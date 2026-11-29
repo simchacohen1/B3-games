@@ -6,7 +6,12 @@ const validKey=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(val
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const rootFor=classId=>['et','wt'].includes(classId)?'b3Quiz':`b3Quiz/classes/${classId}`;
 
-function safeLaunch(id,launch){
+function safeMove(m){
+  const q=Number(m?.q),n=Number(m?.n);
+  return Number.isInteger(q)&&q>=0&&Number.isFinite(n)?{q,n}:null;
+}
+
+function safeLaunch(id,launch,studentId){
   if(!launch||typeof launch!=='object')return null;
   const snapshot=launch.quizSnapshot||{};
   const questionStates={};
@@ -34,6 +39,9 @@ function safeLaunch(id,launch){
     attemptGroupId:String(launch.attemptGroupId||''),
     attemptNumber:Number(launch.attemptNumber)||1,
     retakeOf:String(launch.retakeOf||''),
+    // "Move everyone to question X" and "move just this student": a question number and a counter the page watches.
+    moveTo:safeMove(launch.moveTo),
+    myMove:studentId?safeMove(launch.studentMoves?.[studentId]):null,
     quizSnapshot:{title:String(snapshot.title||''),skillType:String(snapshot.skillType||''),questions}
   };
 }
@@ -97,7 +105,7 @@ async function studentAssignments({student,get}){
     const answered=Object.values(responses||{}).filter(Boolean).length;
     return {
       id,source,
-      launch:safeLaunch(id,launch),
+      launch:safeLaunch(id,launch,student.studentId),
       completion:safeCompletion(launch,completion),
       answered,
       status:completion?'completed':(answered?'in-progress':'not-started')
@@ -150,7 +158,7 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
       if(!assignedTo(launch,student.studentId,student.classId,{allowRevoked:true}))continue;
       const completion=await get(`${student.root}/completions/${id}/${student.studentId}`);
       if(!completion)continue;
-      safeLaunches[id]=safeLaunch(id,launch);
+      safeLaunches[id]=safeLaunch(id,launch,student.studentId);
       ownCompletions[id]=safeCompletion(launch,completion);
     }
     return {launches:safeLaunches,completions:ownCompletions};
@@ -165,7 +173,7 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
       get(`${student.root}/responses/${launchId}/${student.studentId}`),
       get(`${student.root}/completions/${launchId}/${student.studentId}`)
     ]);
-    return {launch:safeLaunch(launchId,launch),responses:safeResponses(launch,responses),completion:safeCompletion(launch,completion)};
+    return {launch:safeLaunch(launchId,launch,student.studentId),responses:safeResponses(launch,responses),completion:safeCompletion(launch,completion)};
   }
   if(action==='review'){
     const [completion,responses]=await Promise.all([
@@ -173,7 +181,7 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
       get(`${student.root}/responses/${launchId}/${student.studentId}`)
     ]);
     if(!completion)fail(403,'This quiz review is not available.');
-    return {launch:safeLaunch(launchId,launch),responses:safeResponses(launch,responses),completion:safeCompletion(launch,completion)};
+    return {launch:safeLaunch(launchId,launch,student.studentId),responses:safeResponses(launch,responses),completion:safeCompletion(launch,completion)};
   }
   if(action==='answer'){
     if(launch.started!==true||launch.endedAt)fail(409,'This quiz is not open yet.');

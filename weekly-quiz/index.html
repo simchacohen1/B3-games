@@ -802,7 +802,7 @@ function chooseActiveLaunch(id){
   const refresh=async()=>{
     try{
       const result=await callStudentQuiz('launch',{launchId:id});if(activeLaunchId!==id)return;
-      failures=0;quizLoadError='';launchData=result.launch||null;
+      failures=0;quizLoadError='';launchData=result.launch||null;applyTeacherMoves(id);
       if(!teacherPreview)myResponses=result.responses||{};
       assignedInfo[id]={launch:launchData,error:'',answered:Object.keys(myResponses||{}).length};
       if(result.completion)allCompletions[id]={[myStudentId]:result.completion};
@@ -844,6 +844,21 @@ function rawQuestions(){return launchData&&launchData.quizSnapshot?asArray(launc
 function publicView(q,i,launch,reveal){
   if(q&&q.pub===true)return q;
   return WQTypes.publicQuestion(q||{},{reveal:!!reveal,seed:launch&&launch.id||''});
+}
+// The teacher can move everyone (moveTo) or just this student (myMove) to a question. Each move carries a counter; a
+// move this browser has not seen yet takes him to that question once, and he can still move around freely afterwards.
+function applyTeacherMoves(id){
+  try{
+    const l=launchData;if(!l||teacherPreview)return;
+    const key='wqMovesSeen_'+id,seen=JSON.parse(localStorage.getItem(key)||'{}');let changed=false;
+    [['all',l.moveTo],['me',l.myMove]].forEach(([who,m])=>{
+      if(!m||!(m.n>(seen[who]||0)))return;
+      seen[who]=m.n;changed=true;
+      const total=asArray(l.quizSnapshot&&l.quizSnapshot.questions).length;
+      if(Number.isInteger(m.q)&&m.q>=0&&m.q<total)displayedQuestion=m.q;
+    });
+    if(changed)localStorage.setItem(key,JSON.stringify(seen));
+  }catch(e){}
 }
 function getQuestions(){
   return rawQuestions().map((q,i)=>publicView(q,i,launchData,!!questionState(i).reveal));
