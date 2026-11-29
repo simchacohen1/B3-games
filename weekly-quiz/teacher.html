@@ -961,6 +961,8 @@ let modalContext=null;
 let makeupSourceLaunchId='';
 let makeupPreselected=new Set();
 
+// The owner's own test student is never listed or given quizzes.
+function isHiddenStudent(id){return id==='simcha_cohen';}
 function asArray(v){if(!v)return[];if(Array.isArray(v))return v;return Object.keys(v).sort((a,b)=>Number(a)-Number(b)).map(k=>v[k]);}
 function slugTitle(s){return String(s||'quiz').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,35)||'quiz';}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}

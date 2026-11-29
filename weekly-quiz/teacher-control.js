@@ -34,7 +34,7 @@ async function rosterForClass(classId) {
     try { members = (await db.ref('b3Games/workspaces/b3-2026/classes/' + classId + '/members').once('value')).val() || {}; } catch (e) { members = {}; }
     rows = Object.keys(members).filter(id => members[id] && members[id].active !== false).map(id => ({ id, name: members[id].name || id }));
   }
-  rows = rows.filter(x => x.id !== 'simcha_cohen').sort((a, b) => a.name.localeCompare(b.name));
+  rows = rows.filter(x => !isHiddenStudent(x.id)).sort((a, b) => a.name.localeCompare(b.name));
   giveRosterCache[classId] = rows; return rows;
 }
 async function renderGiveStep() {
@@ -146,7 +146,7 @@ function rosterRowsForLaunch(launch = liveLaunch) {
   if (!launch) return [];
   const targets = launch.targetStudents && Object.keys(launch.targetStudents).filter(k => launch.targetStudents[k]);
   const allowed = targets && targets.length ? targets : ((CLASS_ROSTERS[launch.classId] || {}).students || (giveRosterCache[launch.classId] || []).map(x => x.id));
-  return allowed.map(id => ({ id, name: nameOf(id) })).filter(x => x.id !== 'simcha_cohen').sort((a, b) => a.name.localeCompare(b.name));
+  return allowed.map(id => ({ id, name: nameOf(id) })).filter(x => !isHiddenStudent(x.id)).sort((a, b) => a.name.localeCompare(b.name));
 }
 function questionOptions(n, selected) { let s = ''; for (let i = 0; i < n; i++) s += '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>Question ' + (i + 1) + '</option>'; return s; }
 function renderLive() {
