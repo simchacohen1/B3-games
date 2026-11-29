@@ -34,6 +34,7 @@ function safeLaunch(id,launch,studentId){
     endedAt:launch.endedAt||null,
     started:launch.started===true,
     mode:String(launch.mode||'paced'),
+    strictLocks:launch.strictLocks===true,
     activeQuestion:Number(launch.activeQuestion)||0,
     questionStates,
     attemptGroupId:String(launch.attemptGroupId||''),
@@ -196,7 +197,7 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
     if(!graded.valid)fail(400,graded.error||'Choose a valid answer.');
     const state=launch.questionStates?.[questionIndex]||launch.questionStates?.[String(questionIndex)]||{};
     const mode=String(launch.mode||'paced');
-    const canAnswer=mode==='test'||state.open===true||questionIndex<Number(launch.activeQuestion||0);
+    const canAnswer=mode==='test'||state.open===true||(launch.strictLocks!==true&&questionIndex<Number(launch.activeQuestion||0));
     if(!canAnswer)fail(409,'This question is not open yet.');
     const finished=await get(`${student.root}/completions/${launchId}/${student.studentId}`);
     if(finished)fail(409,'This quiz has already been completed.');

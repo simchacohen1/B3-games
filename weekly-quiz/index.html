@@ -870,7 +870,7 @@ function studentEffectiveQuestionState(i,mode){
   const st=questionState(i);
   if(mode==='test')return {...st,open:true};
   const active=Math.max(0,Number(launchData&&launchData.activeQuestion)||0);
-  if(i<active&&!responseFor(i)){
+  if(i<active&&!responseFor(i)&&!(launchData&&launchData.strictLocks)){
     // A student who fell behind may always finish an earlier unanswered question.
     // Do not reveal the answer first, even if the class has moved on.
     return {...st,open:true,reveal:false};

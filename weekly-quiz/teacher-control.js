@@ -55,7 +55,7 @@ function giveTickAll(on) { document.querySelectorAll('#giveStudents input').forE
 function newLaunchBase(snapshot, classId, quizId, extra) {
   const n = asArray(snapshot.questions).length, id = extra.id;
   return Object.assign({
-    quizId: quizId || '', quizSnapshot: snapshot, classId, targetStudents: null, note: '', deliveryType: 'link', showScore: false,
+    quizId: quizId || '', quizSnapshot: snapshot, classId, targetStudents: null, note: '', deliveryType: 'link', strictLocks: true, showScore: false,
     createdAt: TS(), started: true, startedAt: TS(), mode: 'paced', activeQuestion: 0, questionStates: openAllStates(n),
     attemptGroupId: id, attemptNumber: 1, retakeOf: ''
   }, extra.fields || {});
