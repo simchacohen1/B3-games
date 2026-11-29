@@ -350,12 +350,12 @@ const dateLabel=p=>{const t=when(p);return t?new Date(t).toLocaleDateString(unde
 const starCount=p=>Object.keys(starData[p.id]||{}).length;
 const iStarred=p=>!!(presenceStudentId&&starData[p.id]&&starData[p.id][presenceStudentId]);
 // "Moshe lapine" and "Moshe Lapine" are the same boy: names are matched without caring about capitals or extra spaces.
-const normName=s=>String(s||'').trim().replace(/s+/g,' ').toLowerCase();
+const normName=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
 const canonNames=new Map();
 function rebuildNames(){
   canonNames.clear();
   rosterNames().forEach(n=>canonNames.set(normName(n),n));
-  [...posts].sort((a,b)=>when(a)-when(b)).forEach(p=>{const raw=String(p.studentName||'').trim().replace(/s+/g,' ');if(raw&&!canonNames.has(normName(raw)))canonNames.set(normName(raw),raw);});
+  [...posts].sort((a,b)=>when(a)-when(b)).forEach(p=>{const raw=String(p.studentName||'').trim().replace(/\s+/g,' ');if(raw&&!canonNames.has(normName(raw)))canonNames.set(normName(raw),raw);});
 }
 const boyName=p=>canonNames.get(normName(p.studentName))||String(p.studentName||'').trim()||'Unknown';
 // Work everyone sees: approved. A boy also sees his own work that is still waiting for the teacher.

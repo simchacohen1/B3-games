@@ -42,3 +42,9 @@ test('star rules: a boy may only write his own star, and only the value true',()
     assert.match(stars.$postId['.write'],/teachers\//);
   }
 });
+test('the same boy is one boy, whatever the capitals or spacing',()=>{
+  const fn=html.match(/const normName=[^\n]*/)[0];
+  const normName=new Function(fn+';return normName;')();
+  assert.equal(normName('  Moshe   lapine '),normName('Moshe Lapine'));
+  assert.equal(normName('Test Student A1'),'test student a1');
+});
