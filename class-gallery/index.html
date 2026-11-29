@@ -582,8 +582,10 @@ if(dbRef){
     // Version check: the server keeps a small per-class change counter. While it is unchanged the poll is a tiny reply.
     // A full reload still happens every 5 minutes as a safety net in case a counter update is ever missed.
     let galleryVersion=null,galleryFullAt=0;const GALLERY_FULL_REFRESH_MS=5*60*1000;
-    const loadScopedPosts=async()=>{
+    const loadScopedPosts=async(force)=>{
       if(galleryFetchInFlight)return;
+      // After a boy adds work, skip the "nothing changed" shortcut so his new piece shows right away.
+      if(force===true){galleryVersion=null;galleryResponseHash=null;}
       galleryFetchInFlight=true;
       try{
         const user=firebase.auth().currentUser;
@@ -608,7 +610,7 @@ if(dbRef){
       finally{galleryFetchInFlight=false;}
     };
     window.__loadGalleryPosts=loadScopedPosts;
-    B3SiteSettings.onAuthStateChanged(loadScopedPosts);
+    B3SiteSettings.onAuthStateChanged(()=>loadScopedPosts());
     // Skip hidden tabs, and immediately catch up when a student comes back.
     setInterval(()=>{if(!document.hidden)loadScopedPosts()},20000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadScopedPosts()});
@@ -747,7 +749,7 @@ $('projectForm').addEventListener('submit',async e=>{
     }
     await newRef.set({studentId:presenceStudentId,workspaceId:galleryWorkspaceId,classId:galleryClassId,studentName,className,title,category:subject,subject,galleryRoom:'hallway',description:'',link:'',image,audioUrl:null,videoUrl:null,audioStoragePath,videoStoragePath,status:isTeacher?'approved':'pending',createdAt:new Date().toISOString()});
     status.textContent=isTeacher?'Added!':'Sent to your teacher for approval!';status.style.color='#427250';
-    window.__loadGalleryPosts&&window.__loadGalleryPosts();
+    window.__loadGalleryPosts&&window.__loadGalleryPosts(true);
     setTimeout(()=>{$('projectForm').reset();setChosen(null);bindStudentGalleryIdentity();status.textContent='';closeAdd();submit.disabled=false;},700);
   }catch(err){console.error(err);fail('Save failed: '+(err?.message||'unknown error'));submit.disabled=false;}
 });
