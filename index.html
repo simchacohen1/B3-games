@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script src="/domain-redirect.js"></script>
 
 <script>document.documentElement.classList.add("b3-home-auth-pending");</script>
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fun Torah Tools</title>
+<title>Home · SOLS</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -21,6 +21,7 @@
   h1{font-size:46px;margin:8px 0 8px;color:#26364a}
   .subtitle{color:#64748b;margin-bottom:24px}
   .hidden{display:none!important}
+  .tile-locked-out{display:none!important}
   /* Keep the login form hidden until saved student and teacher sessions are checked. */
   #homeAuthLoading{display:none;max-width:520px;margin:24px auto;padding:30px;color:#475569;background:#fff;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
   html.b3-home-auth-pending #homeAuthLoading{display:block!important}
@@ -435,10 +436,16 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 });
 </script>
+<script src="shared/home-tool-registry.js?v=20261120-shared-tiles"></script>
 <script src="approval-queue.js?v=20261021-approvals" defer></script>
 <script src="student-roster-csv.js?v=20261118-roster1" defer></script>
 <script src="record_pesukim/grading-queue.js" defer></script>
+<script src="record_pesukim/posuk-word-marks-core.js?v=20261122-student" defer></script>
+<script src="rashi-letters/rashi-letter-marks-core.js" defer></script>
+<script src="shared/grade-alerts-core.js?v=20261129-grade-alerts" defer></script>
+<script src="grade-alerts.js?v=20261129-grade-alerts" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
+<script defer src="student-lock.js?v=20261125-ctx1" data-feature="home"></script>
 </head>
 <body>
   <h1>Fun Torah Tools</h1>
@@ -480,74 +487,16 @@ document.addEventListener("DOMContentLoaded",function(){
   <div id="gamesArea" class="hidden">
     <div id="specialAccessNote" class="special-access-note hidden">Special access from Rabbi Cohen: while Fun Torah Tools is locked, only the activity or activities shown below are available to you.</div>
     <div class="island-intro"><div><h2>Welcome to Learning Island!</h2><p>Choose a place to explore.</p></div></div>
-    <div class="game-container island-map" aria-label="Learning Island destinations">
-            <section class="game-group island-place island-main" data-game-group="learn">
-        <div class="game-group-head"><span class="game-group-icon" aria-hidden="true"><svg viewBox="0 0 64 64" width="52" height="52" role="img" aria-label="Rebbe"><path d="M9 64c0-13 10-20 23-20s23 7 23 20z" fill="#1f2937"/><path d="M26 44l6 13 6-13z" fill="#fff"/><ellipse cx="32" cy="29" rx="11" ry="12" fill="#f3c79d"/><path d="M20.5 28c0 15 5 25 11.5 25s11.5-10 11.5-25c-2 6-6 9-11.5 9s-9.5-3-11.5-9z" fill="#4a3426"/><path d="M27 36.5c2-1.6 3.5-1.6 5-.6 1.5-1 3-1 5 .6-2 .8-3.5 1-5 .4-1.5.6-3 .4-5-.4z" fill="#4a3426"/><circle cx="28" cy="28" r="1.5" fill="#1f2937"/><circle cx="36" cy="28" r="1.5" fill="#1f2937"/><path d="M25.5 24.5q2.5-1.5 5 0M33.5 24.5q2.5-1.5 5 0" stroke="#4a3426" stroke-width="1.3" fill="none" stroke-linecap="round"/><ellipse cx="32" cy="19" rx="18" ry="3.6" fill="#111827"/><path d="M21.5 19c0-8 3-12.5 10.5-12.5S42.5 11 42.5 19z" fill="#111827"/><path d="M21.8 15.5h20.4v3H21.8z" fill="#374151"/><path d="M32 7.5v4" stroke="#374151" stroke-width="1.4" stroke-linecap="round"/></svg></span><div><div class="game-group-title">Chumash Cheder</div><div class="game-group-subtitle">Learn your posuk, then review it</div></div></div>
-        <div class="game-group-grid"><a class="game-card" data-game-id="posuk-practice-scroll" href="record_pesukim/student.html"><span class="card-icon">📜</span><span class="card-title">Posuk Practice Scroll</span></a>
-<a class="game-card" data-game-id="posuk-practice-scroll" data-companion-of="posuk-practice-scroll" href="record_pesukim/student.html?mode=quiz"><span class="card-icon">🧠</span><span class="card-title">Chumash חידון</span></a>
-<a class="game-card" data-game-id="posuk-practice-scroll" data-companion-of="posuk-practice-scroll" href="record-mishnayos/student.html"><span class="card-icon">📖</span><span class="card-title">Mishnayos Practice</span></a>
-<a class="game-card" data-game-id="posuk-practice-scroll" data-companion-of="posuk-practice-scroll" href="record-mishnayos/student.html?mode=quiz"><span class="card-icon">🧠</span><span class="card-title">Mishnayos חידון</span></a>
-<a class="game-card" data-game-id="chazara" href="chazara/index.html"><span class="card-icon">🔁</span><span class="card-title">Chazara Chart</span></a></div>
-      </section>
-            <section class="game-group island-place island-main island-roots" data-game-group="roots">
-        <div class="game-group-head"><span class="game-group-icon" aria-hidden="true">🌳</span><div><div class="game-group-title">Shorashim Grove</div><div class="game-group-subtitle">Grow your Hebrew word skills</div></div></div>
-        <div class="game-group-grid"><a class="game-card" data-game-id="shorashim" href="shorashim/index.html"><span class="card-icon">🌳</span><span class="card-title">Shorashim</span></a></div>
-      </section>
-            <section class="game-group island-place " data-game-group="skills">
-        <div class="game-group-head"><span class="game-group-icon" aria-hidden="true">📚</span><div><div class="game-group-title">Skills Library</div><div class="game-group-subtitle">Rashi letters, Yiddish, and Gematria</div></div></div>
-        <div class="game-group-grid"><a class="game-card" data-game-id="rashi-letters" href="rashi-letters/student.html"><span class="card-icon rashi-icon" lang="he" dir="rtl">אב</span><span class="card-title">Rashi Letters</span></a>
-<a class="game-card" data-game-id="yiddish" href="yiddish/index.html"><img class="yiddish-icon" src="assets/yiddish-icon-v2.png" loading="lazy" decoding="async" width="74" height="74" alt="" aria-hidden="true"><span class="card-title">Yiddish</span></a>
-<a class="game-card" data-game-id="gematria" href="gematria/index.html"><span class="card-icon">🔢</span><span class="card-title">Gematria</span></a></div>
-      </section>
-            <section class="game-group island-place " data-game-group="more-learning">
-        <div class="game-group-head"><span class="game-group-icon" aria-hidden="true">🕍</span><div><div class="game-group-title">Learning Beis Midrash</div><div class="game-group-subtitle">Halacha and Sefer HaMitzvos</div></div></div>
-        <div class="game-group-grid"><a class="game-card" data-game-id="halacha" href="halacha/index.html?v=20261007-teacher-sync"><span class="card-icon">📔</span><span class="card-title">Halacha</span></a>
-<a class="game-card" data-game-id="sefer-hamitzvos" href="sefer-hamitzvos/index.html"><span class="card-icon">📖</span><span class="card-title">Sefer HaMitzvos</span></a></div>
-      </section>
-            <section class="game-group island-place " data-game-group="class">
-        <div class="game-group-head"><span class="game-group-icon" aria-hidden="true">🏡</span><div><div class="game-group-title">Class Village</div><div class="game-group-subtitle">Your gallery and rewards</div></div></div>
-        <div class="game-group-grid"><a class="game-card" data-game-id="class-gallery" href="class-gallery/index.html"><span class="card-icon">🖼️</span><span class="card-title">Class Gallery</span></a>
-<a class="game-card" data-game-id="student-rewards" href="student-rewards/student.html"><span class="card-icon">🌟</span><span class="card-title">Student Rewards</span></a></div>
-      </section>
-            <section class="game-group island-place " data-game-group="challenge">
-        <div class="game-group-head"><span class="game-group-icon" aria-hidden="true">🏆</span><div><div class="game-group-title">Challenge Playground</div><div class="game-group-subtitle">Quiz yourself or play a game</div></div></div>
-        <div class="game-group-grid"><a class="game-card" data-game-id="weekly-quiz" href="weekly-quiz/index.html"><span class="card-icon">📝</span><span class="card-title">Weekly Quiz &amp; Practice</span></a>
-<a class="game-card" data-game-id="game-show" href="game-show/player.html"><span class="card-icon">🏆</span><span class="card-title">Game Show</span></a>
-<a class="game-card" data-game-id="multiplayer-center" href="multiplayer/index.html"><span class="card-icon">🎲</span><span class="card-title">Multiplayer Center</span></a></div>
-      </section>
-    </div>
+    <div class="game-container island-map" id="islandMap" aria-label="Learning Island destinations"></div>
+    <script>document.getElementById("islandMap").innerHTML=B3HomeToolRegistry.renderMap({audience:"student"});</script>
     <p id="disabledMessage" class="disabled-note hidden">No activities are available right now.</p>
   </div>
 
   <div id="teacherToolsSection" class="teacher-tools-section hidden">
     <h2>👨‍🏫 Teacher Tools</h2>
     <p class="teacher-tools-subtitle">Always available to you, regardless of student toggle state.</p>
-    <div class="teacher-tools-container">
-      <button type="button" id="actAsStudentCard" class="teacher-tool-card" style="cursor:pointer;font:inherit;border:1px solid #bbf7d0;background:#f0fdf4"><span class="card-icon">👀</span><span class="card-title" style="color:#166534">Sign in as a Student</span></button>
-      <a class="teacher-tool-card" href="admin.html?tab=students"><span class="card-icon">🎛️</span><span class="card-title">Student tool access</span></a>
-      <a class="teacher-tool-card" id="homeworkCenterCard" href="assignment-center/teacher.html"><span class="card-icon">📚</span><span class="card-title">Homework &amp; Assignments</span></a>
-      <a class="teacher-tool-card" href="student-rewards/teacher.html" ><span class="card-icon">✓</span><span class="card-title">Daily Points</span></a>
-      <a class="teacher-tool-card" href="class-pointer-prototype/dashboard.html?teacher=1" ><span class="card-icon">👆</span><span class="card-title">Classroom Pointer</span></a>
-      <a class="teacher-tool-card" href="follow-teacher/teacher.html" target="_blank" rel="noopener"><span class="card-icon">👣</span><span class="card-title">Follow the Teacher</span></a>
-      <a class="teacher-tool-card" href="game-show/teacher.html" ><span class="card-icon">🏆</span><span class="card-title">Game Show — Host</span></a>
-      <a class="teacher-tool-card" href="record_pesukim/teacher.html" ><span class="card-icon">📜</span><span class="card-title">Posuk Practice Scroll — Teacher Dashboard</span></a>
-      <a class="teacher-tool-card" href="record-mishnayos/teacher.html" ><span class="card-icon">📖</span><span class="card-title">Mishnayos Practice — Teacher Dashboard</span></a>
-      <a class="teacher-tool-card" href="shorashim/teacher.html?v=20260917-correct-dashboard" ><span class="card-icon">🌳</span><span class="card-title">Shorashim — Teacher Dashboard</span></a>
-      <a class="teacher-tool-card" href="chazara/teacher.html" ><span class="card-icon">🔁</span><span class="card-title">Chazara — Teacher Dashboard</span></a>
-      <a class="teacher-tool-card" href="rashi-letters/teacher.html" ><span class="card-icon rashi-icon" lang="he" dir="rtl">אב</span><span class="card-title">Rashi Letters — Teacher Dashboard</span></a>
-      <a class="teacher-tool-card" href="gematria/teacher.html" ><span class="card-icon">🔢</span><span class="card-title">Gematria — Teacher Dashboard</span></a>
-      <a class="teacher-tool-card" href="student-rewards/teacher.html" ><span class="card-icon">🏅</span><span class="card-title">Student Rewards — Teacher</span></a>
-      <a class="teacher-tool-card" href="weekly-quiz/teacher.html" ><span class="card-icon">📝</span><span class="card-title">Weekly Quiz — Teacher</span></a>
-      <a class="teacher-tool-card" href="halacha/index.html?teacher=1&v=20261007-teacher-sync" ><span class="card-icon">📔</span><span class="card-title">Halacha — Teacher Lesson</span></a>
-      <a class="teacher-tool-card" href="halacha/teacher.html" ><span class="card-icon">🗂️</span><span class="card-title">Halacha — Student Work</span></a>
-      <a class="teacher-tool-card" href="chavrusa/index.html" ><span class="card-icon">👥</span><span class="card-title">Chavrusa of the Day</span></a>
-      <a class="teacher-tool-card" href="name-picker/index.html" ><span class="card-icon">🎡</span><span class="card-title">Name Picker</span></a>
-      <a class="teacher-tool-card" href="class-dashboard/index.html" ><span class="card-icon">📊</span><span class="card-title">Class Dashboard</span></a>
-      <a class="teacher-tool-card" href="student-report/index.html" ><span class="card-icon">📈</span><span class="card-title">Student Report — All Tools</span></a>
-      <a class="teacher-tool-card nigri-hidden" href="sync-to-nigri/index.html" id="nigriSyncCard"><span class="card-icon">🔄</span><span class="card-title">Sync to Nigri</span></a>
-      <a class="teacher-tool-card" href="davening_student_app_et/index.html" ><span class="card-icon" role="img" aria-label="Siddur">📖</span><span class="card-title">Davening Player — ET</span></a>
-      <a class="teacher-tool-card" href="davening_student_app_wt/index.html" ><span class="card-icon" role="img" aria-label="Siddur">📖</span><span class="card-title">Davening Player — WT</span></a>
-    </div>
+    <div class="teacher-tools-container" id="teacherToolsContainer"></div>
+    <script>document.getElementById("teacherToolsContainer").innerHTML=B3HomeToolRegistry.renderTeacherTools({audience:"admin"});</script>
   </div>
 
   <div id="versionModal" class="version-modal hidden" role="dialog" aria-modal="true" aria-labelledby="versionModalTitle">
@@ -580,6 +529,7 @@ document.addEventListener("DOMContentLoaded",function(){
         <div><h2 id="approvalCenterTitle">🔔 Teacher Approval Center</h2><p id="approvalCenterSummary">Checking what needs your attention…</p></div>
         <button id="approvalCenterClose" class="approval-center-x" type="button" aria-label="Close">×</button>
       </div>
+      <div class="approval-center-scope" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;color:#475569;font-size:15px"><label style="display:flex;gap:6px;align-items:center;font-weight:800;color:#26364a"><input type="checkbox" id="approvalAllClassesBox"> All classes</label><span id="approvalScopeNote"></span></div>
       <div id="approvalCenterList" class="approval-center-list"><div class="approval-center-empty">Checking approvals…</div></div>
       <div id="approvalCenterWarning" class="approval-center-warning hidden"></div>
       <div class="approval-center-footer"><button id="approvalCenterRefresh" class="approval-center-refresh" type="button">Refresh</button><button id="approvalCenterDone" class="approval-center-done" type="button">Close</button></div>
@@ -800,12 +750,14 @@ document.addEventListener("DOMContentLoaded",function(){
     "posuk-practice-scroll":"record_pesukim/teacher.html",
     "rashi-letters":"rashi-letters/teacher.html",
     "gematria":"gematria/teacher.html",
+    "daily-checklist":"daily-checklist/teacher.html",
     "shorashim":"shorashim/teacher.html?v=20260917-correct-dashboard",
     "chazara":"chazara/teacher.html",
     "game-show":"game-show/teacher.html",
     "student-rewards":"student-rewards/teacher.html",
     "weekly-quiz":"weekly-quiz/teacher.html",
     "sefer-hamitzvos":"sefer-hamitzvos/index.html",
+    "chayus-meter":"chayus-meter/teacher.html",
     "halacha":"halacha/index.html?teacher=1&v=20261007-teacher-sync"
   };
   const pairedTeacherHrefs=new Set(Object.values(teacherVersionByGame).map(h=>h.split("?")[0]));
@@ -827,8 +779,15 @@ document.addEventListener("DOMContentLoaded",function(){
     if(!isAuthorizedTeacher)return;
     const isOwner=currentAccess.role==="admin";
     const allowedClassIds=new Set(isOwner?[]:(currentAccess.classIds||[]));
-    const classesSnap=await db.ref("b3Games/workspaces/"+workspaceId+"/classes").once("value");
-    const allClasses=classesSnap.val()||{};
+    // An owner reads the whole list. A teacher may only read the classes they are assigned to (the database rules allow
+    // each class on its own, not the list), so reading the list gave "permission_denied" and an empty class picker.
+    let allClasses={};
+    if(isOwner){
+      allClasses=(await db.ref("b3Games/workspaces/"+workspaceId+"/classes").once("value")).val()||{};
+    }else{
+      const rows=await Promise.all([...allowedClassIds].filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)).map(async id=>[id,(await db.ref("b3Games/workspaces/"+workspaceId+"/classes/"+id).once("value")).val()]));
+      rows.forEach(([id,row])=>{if(row)allClasses[id]=row});
+    }
     const classes={};
     Object.entries(allClasses).forEach(([id,row])=>{
       // The owner can manage students in every active platform class.
@@ -1147,6 +1106,7 @@ document.addEventListener("DOMContentLoaded",function(){
     const total=active.reduce(function(n,item){return n+Number(approvalCounts[item.key]||0);},0);
     el("approvalCenterBadge").textContent=String(total);
     el("approvalCenterBadge").classList.toggle("hidden",total===0);
+    renderApprovalScope();
     if(approvalCenterLoading){
       el("approvalCenterSummary").textContent="Checking what needs your attention…";
     }else if(total){
@@ -1198,13 +1158,50 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   function openApprovalCenter(){if(isAuthorizedAdmin)el("approvalCenterModal").classList.remove("hidden");}
   function closeApprovalCenter(){el("approvalCenterModal").classList.add("hidden");}
+  // Which classes the Approval Center covers. The owner is also an admin, but as a teacher should only see the classes
+  // they teach: their teacher assignment, or ET and WT when there is none. "All classes" is a saved switch (this browser only).
+  const APPROVAL_ALL_CLASSES_KEY="b3ApprovalAllClasses";
+  function approvalAllClasses(){try{return localStorage.getItem(APPROVAL_ALL_CLASSES_KEY)==="1";}catch(e){return false;}}
+  function setApprovalAllClasses(on){try{localStorage.setItem(APPROVAL_ALL_CLASSES_KEY,on?"1":"0");}catch(e){}}
+  let approvalMyClassesPromise=null,approvalMyClassesUid="";
+  function approvalMyClassIds(){
+    const user=firebase.auth().currentUser;
+    if(!user)return Promise.resolve(["et","wt"]);
+    if(!approvalMyClassesPromise||approvalMyClassesUid!==user.uid){
+      approvalMyClassesUid=user.uid;
+      approvalMyClassesPromise=db.ref("b3Games/workspaces/"+workspaceId+"/teachers/"+user.uid+"/classIds").once("value").then(function(snap){
+        const row=snap.val()||{};
+        const ids=Object.keys(row).filter(function(id){return id!=="*"&&row[id]===true&&/^[A-Za-z0-9_-]{1,100}$/.test(id);});
+        return ids.length?ids:["et","wt"];
+      }).catch(function(){return ["et","wt"];});
+    }
+    return approvalMyClassesPromise;
+  }
+  function renderApprovalScope(){
+    const box=el("approvalAllClassesBox"),note=el("approvalScopeNote");
+    if(!box||!note)return;
+    box.checked=approvalAllClasses();
+    if(approvalAllClasses()){note.textContent="Showing every class.";return;}
+    approvalMyClassIds().then(function(ids){
+      if(approvalAllClasses())return;
+      note.textContent="Posuk recordings: only my classes ("+ids.map(function(id){return approvalClassNames[id]||id.toUpperCase();}).join(", ")+").";
+    });
+  }
   // Approval sources are watched with live listeners instead of being
   // re-downloaded with once() every minute: Realtime Database charges for data
   // downloaded, and a listener downloads each tree once and then receives only
   // the changes. (posukPractice/attempts alone is large.)
   const APPROVAL_SOURCES=[
     ["attempts","posukPractice/attempts"],
-    ["posukRecordings",(onValue,onError)=>window.B3PosukGradingQueue.watchClassCounts(db,workspaceId,onValue,onError)],
+    ["posukRecordings",(onValue,onError)=>{
+      // Default: only the classes this teacher teaches. The owner can switch to "All classes" in the Approval Center.
+      let stop=null,stopped=false;
+      (approvalAllClasses()?Promise.resolve(null):approvalMyClassIds()).then(function(ids){
+        if(stopped)return;
+        stop=window.B3PosukGradingQueue.watchClassCounts(db,workspaceId,onValue,onError,ids?{classIds:ids}:undefined);
+      }).catch(onError);
+      return function(){stopped=true;if(stop)stop();};
+    }],
     ["pointRequests","studentRewards/pointRequests"],
     ["shorashimRecordings","posukPractice/shorashimLearning/recordingEvents"],
     ["shorashimWords","posukPractice/shorashimLearning/catalog/shorashim"],
@@ -1555,6 +1552,7 @@ document.addEventListener("DOMContentLoaded",function(){
     "chazara/teacher.html":"Teachers see each student's chazara chart.",
     "rashi-letters/teacher.html":"Teachers see each student's Rashi letters progress.",
     "gematria/teacher.html":"Teachers see each student's gematria practice.",
+    "daily-checklist/teacher.html":"Teachers see each student's daily checklist answers and can edit the items.",
     "weekly-quiz/teacher.html":"Teachers build and release the weekly quiz.",
     "halacha/index.html":"Teachers teach a Halacha lesson together with the class.",
     "halacha/teacher.html":"Teachers review the Halacha work students handed in.",
@@ -1665,18 +1663,30 @@ document.addEventListener("DOMContentLoaded",function(){
 
     const legacyB3Class=["et","wt"].includes(myClassId);
     if(!legacyB3Class){
-      if(myClassRecord?.active===false||myClassRecord?.siteEnabled===false||myClassRecord?.access?.mode==="locked"){
+      // A timed unlock (access/openUntil) opens a locked class until it runs out; a starred tool (access/stars/<tool> = the time the
+      // star ends) stays open while the class is locked. Same rules as the shared page gate.
+      const accessNow=myClassRecord?.access||{},nowMs=Date.now();
+      const timedOpen=Number(accessNow.openUntil)>nowMs;
+      const classLocked=!timedOpen&&(myClassRecord?.siteEnabled===false||accessNow.mode==="locked");
+      const starOpen=id=>Number((accessNow.stars||{})[id==="class-gallery"?"gallery":id])>nowMs;
+      // Tiles that share one tool (Chumash Cheder has four) each keep their own star, under their own tile key.
+      const tileKeyOf=card=>card.dataset.tileKey||card.dataset.gameId;
+      const familyStar=gameId=>gameCards.some(card=>card.dataset.gameId===gameId&&starOpen(tileKeyOf(card)));
+      const anyStar=classLocked&&gameDefinitions.some(game=>familyStar(game.id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id));
+      if(myClassRecord?.active===false||(classLocked&&!anyStar)){
         el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent="Your class is locked";el("lockedMessage").textContent="Your teacher can reopen your class.";return;
       }
       const grants=myClassRecord?.toolGrants||{};
       let visible=0;
       gameDefinitions.forEach(game=>{
-        const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id);
+        const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id)&&(!classLocked||familyStar(game.id));
         game.element.classList.toggle("hidden",!show);
         game.element.classList.remove("activity-closed");
         game.element.querySelector(".activity-closed-badge")?.remove();
         if(show)visible++;
       });
+      // While locked, only the tiles with their own star stay (the other tiles of the same tool are hidden individually).
+      gameCards.forEach(card=>card.classList.toggle("tile-locked-out",classLocked&&!starOpen(tileKeyOf(card))));
       updateGameGroupVisibility();
       const className=String(myClassRecord?.name||myClassId||"Class");
       el("studentClassLabel").textContent=className;
@@ -1914,7 +1924,12 @@ document.addEventListener("DOMContentLoaded",function(){
     if(btn.disabled)return;
     // startTestLinkSignIn passes {testLink:true}; clicks pass an Event.
     const testLink=arguments[0]?.testLink===true;
-    btn.disabled=true;setLoginMsg("Checking…");
+    // Tell the extra script the sols.tools copy adds (it never loads here) not to reload the page while we sign in. Firebase reports the
+    // new user before we have saved who it is, and a reload then empties the form: the student has to type everything twice.
+    globalThis.__b3SignInBusy=true;
+    btn.disabled=true;setLoginMsg("Signing in…");
+    // A slow connection: say so, and tell the student to wait rather than retype.
+    const slowNote=setTimeout(()=>{if(el("loginMsg").textContent==="Signing in…")setLoginMsg("Still signing in… this is slow today. Please wait, you do not need to type it again.");},6000);
     try{
       const studentName=el("studentNameInput").value;
       const r=await checkStudentAccess(studentName,el("classPinInput").value);
@@ -1942,13 +1957,13 @@ document.addEventListener("DOMContentLoaded",function(){
         if(!picked){setLoginMsg("");return;}
         if(picked!==r.classId)entry={...r,classId:picked,customToken:""};
       }
-      setLoginMsg("Opening your games…");await enterStudent(entry);setLoginMsg("");
+      setLoginMsg("Signing in…");await enterStudent(entry);setLoginMsg("");
       // A student who opened a direct activity link (e.g. a teacher-assigned
       // Weekly Quiz) before signing in goes straight back to it.
       let returnTo="";try{returnTo=sessionStorage.getItem("b3StudentReturnTo")||"";sessionStorage.removeItem("b3StudentReturnTo");}catch(e){}
       if(returnTo&&/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(returnTo)){location.replace(new URL(returnTo,location.href).href);return;}
     }catch(e){console.error(e);setLoginMsg(e&&e.message?e.message:"Could not check your login. Try again.");}
-    finally{btn.disabled=false;}
+    finally{clearTimeout(slowNote);globalThis.__b3SignInBusy=false;btn.disabled=false;}
   }
 
   let actingStudentRestoreInFlight=false;
@@ -2498,6 +2513,7 @@ document.addEventListener("DOMContentLoaded",function(){
   el("approvalCenterClose")?.addEventListener("click",closeApprovalCenter);
   el("approvalCenterDone")?.addEventListener("click",closeApprovalCenter);
   el("approvalCenterRefresh")?.addEventListener("click",()=>{unwatchApprovalSources();loadApprovalCenter(false);});
+  el("approvalAllClassesBox")?.addEventListener("change",e=>{setApprovalAllClasses(e.target.checked);renderApprovalScope();unwatchApprovalSources();loadApprovalCenter(false);});
   el("approvalCenterModal")?.addEventListener("click",e=>{if(e.target===el("approvalCenterModal"))closeApprovalCenter();});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeVersionModal();closeApprovalCenter();}});
   function handleTeacherCombinedTile(e){
@@ -2697,11 +2713,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(!show){closeHomeClassAccess();return;}
     if(homeClassUnsub)return;
     const ref=db.ref("b3Games/workspaces/"+workspaceId+"/classes");
-    const onValue=snapshot=>{
-      const rows=snapshot.val()||{};
-      const all=Object.entries(rows).filter(([id,row])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&row&&row.active!==false);
-      all.sort(([a,ar],[b,br])=>{const p=id=>id==="et"?0:id==="wt"?1:2;return p(a)-p(b)||String(ar.name||a).localeCompare(String(br.name||b));});
-      const list=all.length?all.map(([id,row])=>({id,name:String(row.name||id)})):[{id:"et",name:"ET"},{id:"wt",name:"WT"}];
+    const applyList=list=>{
       homeClassNames={};list.forEach(c=>homeClassNames[c.id]=c.id==="et"||c.id==="wt"?c.id.toUpperCase():c.name);
       if(!homeClassNames[homeClassId])homeClassId=list[0].id;
       const select=el("homeClassSelect");select.innerHTML="";
@@ -2709,9 +2721,39 @@ document.addEventListener("DOMContentLoaded",function(){
       select.value=homeClassId;
       syncHomeClassAccess();
     };
-    ref.on("value",onValue,e=>console.warn("Could not load classes for the home class bar",e));
+    const onValue=snapshot=>{
+      const rows=snapshot.val()||{};
+      const all=Object.entries(rows).filter(([id,row])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&row&&row.active!==false);
+      all.sort(([a,ar],[b,br])=>{const p=id=>id==="et"?0:id==="wt"?1:2;return p(a)-p(b)||String(ar.name||a).localeCompare(String(br.name||b));});
+      applyList(all.length?all.map(([id,row])=>({id,name:String(row.name||id)})):[{id:"et",name:"ET"},{id:"wt",name:"WT"}]);
+    };
+    // Some databases (the staging one) allow reading one class at a time but not the whole list: then use the admin's own classes.
+    const onError=async e=>{
+      console.warn("Could not load classes for the home class bar",e);
+      try{
+        const ids=new Set();
+        try{const saved=localStorage.getItem("b3ControlClass");if(saved)ids.add(saved)}catch(err){}
+        const uid=firebase.auth().currentUser&&firebase.auth().currentUser.uid;
+        if(uid){const mine=(await db.ref("b3Games/workspaces/"+workspaceId+"/teachers/"+uid+"/classIds").once("value")).val()||{};Object.keys(mine).forEach(id=>{if(mine[id]===true)ids.add(id)});}
+        const found=(await Promise.all([...ids].filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)).map(async id=>{try{const row=(await db.ref("b3Games/workspaces/"+workspaceId+"/classes/"+id).once("value")).val();return row&&row.active!==false?{id,name:String(row.name||id)}:null}catch(err){return null}}))).filter(Boolean);
+        if(found.length)applyList(found);
+      }catch(err){console.warn("Home class bar fallback failed",err);}
+    };
+    ref.on("value",onValue,onError);
     homeClassUnsub=()=>ref.off("value",onValue);
   }
+  // The picker inside the Class Access panel changes the class too: keep this title and picker in step with it.
+  window.addEventListener("message",e=>{
+    if(e.origin!==location.origin||!e.data||e.data.type!=="b3-class-access-class")return;
+    const id=String(e.data.classId||"");
+    if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return;
+    if(e.data.className&&!homeClassNames[id])homeClassNames[id]=String(e.data.className);
+    homeClassId=id;
+    el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[id]||id);
+    const select=el("homeClassSelect");
+    if(![...select.options].some(o=>o.value===id)){const o=document.createElement("option");o.value=id;o.textContent=homeClassNames[id]||id;select.appendChild(o);}
+    select.value=id;
+  });
   el("homeClassSelect").addEventListener("change",e=>{
     homeClassId=e.target.value;
     try{localStorage.setItem("b3ControlClass",homeClassId)}catch(err){}
@@ -2765,7 +2807,7 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 },{once:true});
 </script>
-<script defer src="class-pointer-prototype/activity-share.js?v=combo2"></script>
+<script defer src="class-pointer-prototype/activity-share.js?v=20261130-sp1"></script>
 </body>
 </html>
 

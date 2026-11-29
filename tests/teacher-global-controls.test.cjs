@@ -23,13 +23,12 @@ test('toolbar only initializes for verified teachers and never in embedded stude
   assert.match(s, /all\[id\]\.active !== false/);
 });
 
-test('class selection and lock reuse existing controls, no new lock database writes', () => {
+test('class selection reuses existing controls; the lock button opens the one Class Access panel', () => {
   const s = read('teacher-global-controls.js');
   assert.match(s, /b3ControlClass/);
   assert.match(s, /homeClassBar/);
-  assert.match(s, /admin\.html/);
-  assert.match(s, /tab:'access',embed:'1'/);
-  assert.doesNotMatch(s, /updateClassMode|\.ref\(\)\.update\(/);
+  assert.match(s, /classUrl\('admin\.html', id, \{tab:'access',embed:'1'\}\)/, 'the lock button opens Class Access');
+  assert.doesNotMatch(s, /class-locks|studentLocks|updateClassMode|\.ref\(\)\.update\(/, 'the bar has no second lock panel and writes no locks itself');
 });
 
 test('Follow can be opened and closed without removing its iframe, and standalone window is available', () => {
@@ -67,9 +66,9 @@ test('a button press is never silent: with no class chosen it asks which class (
   // The Yiddish app defines its own global open(), which replaces window.open there.
   assert.doesNotMatch(s, /window\.open\(/);
   assert.match(s, /link\.target = name;/);
-  // Still never picks between several classes by itself.
+  // Never picks between several classes by itself: the link's class, else the saved site-wide class.
   assert.match(s, /classes\.length === 1/);
-  assert.match(s, /selected = ids\.includes\(requested\) \? requested : '';/);
+  assert.match(s, /selected = ids\.includes\(requested\) \? requested : siteClass\(\);/);
 });
 
 test('pages fetch the fixed toolbar, not a cached older copy', () => {

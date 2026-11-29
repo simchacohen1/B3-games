@@ -60,7 +60,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await ownerPage.locator('#addSchool').click();
   await expect(ownerPage.locator('#schools')).toContainText('Fictional Pilot School');
   await ownerPage.locator('#schools').getByRole('button',{name:'Fictional Pilot School'}).click();
-  await ownerPage.locator('#oaNav').getByRole('button',{name:'Classes'}).click();
+  await ownerPage.locator('#oaNav').getByRole('button',{name:/Classes$/}).click();
   await ownerPage.locator('#className').fill('Pilot Room Alpha');
   await ownerPage.locator('#addClass').click();
   await expect(ownerPage.locator('#classes')).toContainText('Pilot Room Alpha');
@@ -73,7 +73,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await ownerPage.locator('#teacherName').fill('Fictional Teacher');
   await ownerPage.locator('#addTeacher').click();
   await expect(ownerPage.locator('#teachers')).toContainText('Fictional Teacher');
-  await ownerPage.locator('#oaNav').getByRole('button',{name:'Classes'}).click();
+  await ownerPage.locator('#oaNav').getByRole('button',{name:/Classes$/}).click();
   await ownerPage.locator('#classes').getByRole('button',{name:'Pilot Room Alpha'}).click();
   await ownerPage.locator('#teacherSelect').selectOption('teacher_example_test');
   await ownerPage.locator('#assign').click();
@@ -142,7 +142,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await expect.poll(async()=> (await readFixture(`${quizRoot}/responses/quiz_one/${ariId}/0`))?.choiceIndex).toBe(1);
   await page.reload();
   await expect(page.locator('#progressText')).toHaveText('1 of 2 answered');
-  await expect(page.locator('#choices .choice.selected')).toBeDisabled();
+  await expect(page.locator('#choices .wq-choice.selected')).toBeDisabled();
   await page.locator('#questionNav').getByRole('button',{name:'2',exact:true}).click();
   await page.getByRole('button',{name:/B\. Two/}).click();
   await page.locator('#submitBtn').click();
@@ -223,7 +223,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await page.route('https://us-central1-b3-games.cloudfunctions.net/gradeQuestionAnswer', route =>
     route.fulfill(syntheticJson({verdict: 'correct', feedback: 'You found the right words!', gradingVersion: 'semantic-v1'})));
   await page.route('https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward', route =>
-    /"action":"posuk-submit"/.test(route.request().postData() || '') ? route.fallback() : route.fulfill(syntheticJson({ok: true, awarded: false})));
+    /"action":"(posuk-submit|submission-open-status)"/.test(route.request().postData() || '') ? route.fallback() : route.fulfill(syntheticJson({ok: true, awarded: false})));
   // The server checks the recording in the production bucket name; send the
   // student's real upload to that bucket in the Storage emulator.
   await page.route(/\/v0\/b\/synthetic\.invalid\/o.*_combined_/, route =>
@@ -257,6 +257,13 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   // #732: the subtitle, the yellow instruction box and the mic caption are gone.
   for (const removed of ['#toolSubtitle', '#combinedPanel .instruction-card', '#combinedInstructionBtn', '#combinedPanel .record-caption']) await expect(page.locator(removed)).toHaveCount(0);
   await expect(page.locator('#combinedPanel h3')).toContainText('Read & Translate');
+  await expect(page.locator('#combinedRecordBtn')).toBeVisible();
+  // Closed by default: the boy can record and practice but there is no Send button until the teacher opens the posuk.
+  await expect(page.locator('#combinedOpenBox')).toContainText('Practice only');
+  await expect(page.locator('#combinedSubmitBtn')).toBeHidden();
+  await writeFixture(`b3Games/workspaces/${WORKSPACE}/classes/${CLASS_ID}/submissionOpen`, {items: {'p:Vayeira_18': true}});
+  await page.reload();
+  await expect(page.locator('#combinedOpenBox')).toContainText('Open for sending');
   await expect(page.locator('#combinedRecordBtn')).toBeVisible();
   const attemptsPath = `posukPractice/attempts/${ariId}/Vayeira_18_1`;
   const rewardBalancePath = `studentRewards/students/${ariId}/rewardBalance`;
@@ -311,22 +318,37 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   const posukTeacherReads:string[]=[];
   posukTeacherPage.on('request',request=>{ if(request.url().startsWith(`http://127.0.0.1:${DB_PORT}/`))posukTeacherReads.push(request.url()); });
   await posukTeacherPage.goto(`${origin}/record_pesukim/teacher.html?class=${CLASS_ID}`);
-  const gradeCard=posukTeacherPage.locator('.grade-card').filter({hasText:'Ari Example'});
+  // Waiting to mark shows one card per recording; its Grade button opens the grade card right there.
+  const gradeRow=posukTeacherPage.locator('.wt-card').filter({hasText:'Ari Example'});
+  await expect(gradeRow).toBeVisible({timeout:20000});
+  await expect(gradeRow.locator('.wt-play')).toBeVisible();
+  await gradeRow.locator('.wt-grade').click();
+  const gradeCard=gradeRow.locator('.grade-card');
   await expect(gradeCard).toBeVisible({timeout:20000});
   await expect(gradeCard).toContainText('Posuk 1');
-  await expect(gradeCard.locator('.grade-hebrew')).toContainText('אֵלָיו');
+  // The posuk is shown as tappable words (one button per word), each with a small T for "translated wrong".
+  await expect(gradeCard.locator('.grade-words .gw-word').filter({hasText:'אֵלָיו'})).toHaveCount(1);
+  await expect(gradeCard.locator('.grade-words .gw-t').first()).toBeVisible();
   await expect(gradeCard.locator('audio')).toHaveCount(1);
   await expect(posukTeacherPage.locator('#gradeTabCount')).toHaveText('1');
-  await gradeCard.locator('[data-choice="gold"]').click();
-  await gradeCard.locator('[data-field="mistakes"]').fill('1');
-  await gradeCard.locator('[data-field="bonus"]').fill('2');
-  await gradeCard.locator('[data-field="note"]').fill('Beautiful reading');
-  await expect(gradeCard.locator('[data-field="points"]')).toHaveText('= 11 points');
-  await gradeCard.locator('[data-save]').click();
-  await expect.poll(async()=>(await readFixture(reviewPath))?.status, {timeout: 20000}).toBe('gold');
-  expect(await readFixture(rewardBalancePath)).toBe(9); // −2 + (10 − 1 mistake + 2 bonus)
-  await expect(posukTeacherPage.locator('.graded-row').filter({hasText:'Ari Example'})).toContainText('Gold standard',{timeout:15000});
-  await expect(posukTeacherPage.locator('.grade-card')).toHaveCount(0);
+  // One row of grades 0-10, no Gold / Not gold buttons, no bonus box, no note, no Save button. 10 is gold.
+  await expect(gradeCard.locator('[data-choice], [data-field="bonus"], [data-field="note"], [data-save]')).toHaveCount(0);
+  await expect(gradeCard.locator('[data-pts]')).toHaveCount(11);
+  await expect(gradeCard.locator('[data-delete]')).toHaveCount(1);
+  // Tapping a number grades it a few seconds later; the last tap wins.
+  await gradeCard.locator('[data-pts="7"]').click();
+  await gradeCard.locator('[data-pts="10"]').click();
+  await expect.poll(async()=>(await readFixture(reviewPath))?.status, {timeout: 30000}).toBe('gold');
+  expect((await readFixture(reviewPath))?.score).toBe(10);
+  expect(await readFixture(rewardBalancePath)).toBe(8); // −2 + 10 points
+  await expect(gradeCard.locator('[data-field="msg"]')).toContainText('Saved 10/10',{timeout:15000});
+  // The teacher can change it again: 6 takes back 4 points and removes the one-month lock.
+  await gradeCard.locator('[data-pts="6"]').click();
+  await expect.poll(async()=>(await readFixture(reviewPath))?.status, {timeout: 30000}).toBe('scored');
+  expect(await readFixture(rewardBalancePath)).toBe(4);
+  await gradeCard.locator('[data-pts="10"]').click();
+  await expect.poll(async()=>(await readFixture(reviewPath))?.status, {timeout: 30000}).toBe('gold');
+  expect(await readFixture(rewardBalancePath)).toBe(8);
   expect(posukTeacherReads.some(url=>url.includes('/classes/et/')||url.includes('/classes/wt/'))).toBe(false);
   await posukTeacherContext.close();
 
@@ -334,7 +356,6 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await page.goto(`${origin}/record_pesukim/student.html?sefer=Bereishis&perek=18&posuk=1`);
   await expect(page.locator('#combinedStateBox')).toContainText('Gold standard');
   await expect(page.locator('#combinedRecordStage')).toBeHidden();
-  await expect(page.locator('#bonusNotices')).toContainText('2 bonus points');
   await page.goto(`${origin}/record_pesukim/progress.html`);
   await expect(page.locator('.review-group').filter({hasText: 'Gold standard'}).locator('.review-tile')).toContainText('18:1');
   await expect(page.locator('.review-group').filter({hasText: 'Waiting for your teacher'}).locator('.review-tile')).toHaveCount(0);
@@ -391,14 +412,18 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await page.goto(`${origin}/shorashim/index.html`);
   await expect(page.locator('#signedInStudentName')).toHaveText('Ari Example');
   await expect(page.locator('#appShell')).toBeVisible();
-  await page.getByRole('button',{name:/Learn New Shorashim/}).click();
-  await expect(page.locator('[data-learning-perek="perek:18"] .perek-progress')).toContainText('1 of 1 learned');
-  await page.locator('[data-learning-perek="perek:18"]').click();
+  // New Shorashim now opens the learning cards directly; "Switch list" shows the lists.
+  await page.getByRole('button',{name:/^New Shorashim/}).click();
+  await expect(page.locator('#editorContent')).toBeVisible();
+  await page.locator('#changeLearningPerekBtn').click();
+  await expect(page.locator('#switchListMenu')).toContainText('1 of 1 learned');
+  await page.locator('#switchListMenu .switch-list-item').first().click();
   await expect(page.locator('#editorContent')).toBeVisible();
   await page.reload();
   await expect(page.locator('#signedInStudentName')).toHaveText('Ari Example');
-  await page.getByRole('button',{name:/Learn New Shorashim/}).click();
-  await expect(page.locator('[data-learning-perek="perek:18"] .perek-progress')).toContainText('1 of 1 learned');
+  await page.getByRole('button',{name:/^New Shorashim/}).click();
+  await page.locator('#changeLearningPerekBtn').click();
+  await expect(page.locator('#switchListMenu')).toContainText('1 of 1 learned');
   expect(await readFixture(`posukPractice/shorashimLearning/students/${ariId}`)).toBeNull();
   const chazaraTeacherContext=await browser.newContext(),chazaraTeacherPage=await chazaraTeacherContext.newPage();
   await configureBrowser(chazaraTeacherPage,pageErrors,failedFirebase);
@@ -422,8 +447,9 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   expect(posukClassReads.some(url=>url.includes('/classes/et/')||url.includes('/classes/wt/'))).toBe(false);
   await chazaraTeacherPage.goto(`${origin}/shorashim/index.html?class=${CLASS_ID}`);
   await expect(chazaraTeacherPage.locator('#signedInStudentName')).toHaveText('Teacher Preview');
-  await chazaraTeacherPage.getByRole('button',{name:/Learn New Shorashim/}).click();
-  await expect(chazaraTeacherPage.locator('[data-learning-perek="perek:18"] .perek-progress')).toContainText('0 of 1 learned');
+  await chazaraTeacherPage.getByRole('button',{name:/^New Shorashim/}).click();
+  await chazaraTeacherPage.locator('#changeLearningPerekBtn').click();
+  await expect(chazaraTeacherPage.locator('#switchListMenu')).toContainText('0 of 1 learned');
   await chazaraTeacherContext.close();
   const claims=await page.evaluate(async()=> (await window.firebase.auth().currentUser.getIdTokenResult()).claims);
   expect(claims.b3StudentId).toBe(ariId);expect(claims.b3ClassId).toBe(CLASS_ID);

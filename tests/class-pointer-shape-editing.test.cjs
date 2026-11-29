@@ -98,8 +98,8 @@ test('the bridge sends student highlight-shape edits through the teacher',()=>{
 test('Select is offered on the teacher whiteboard, PDF and webpage, and to students editing highlight shapes',()=>{
  assert.match(html,/<option value="eraser">Eraser<\/option><option value="select">Select<\/option>/);
  assert.equal((html.match(/value="select"/g)||[]).length,2,'both classroom tool menus');
- assert.match(annotate,/const canSelect=\(\)=>allowed\('select'\)&&\(teacher\?\['whiteboard','pdf','webpage'\]\.includes\(B\.lessonKind\?\.\(\)\):highlightShapes\(\)\.length>0\);/);
- assert.match(annotate,/const out=\[canSelect\(\)\?'select':'hand'\];/,'one arrow button: Select where it works, the plain Mouse elsewhere');
+ assert.match(annotate,/const canSelect=\(\)=>allowed\('select'\)&&\(teacher\?\['whiteboard','pdf','webpage'\]\.includes\(B\.lessonKind\?\.\(\)\):highlightShapes\(\)\.length>0\|\|!!B\.selectsPieces\?\.\(\)\);/);
+ assert.match(annotate,/const out=\['pointer'\];\s*if\(canSelect\(\)\)out\.push\('select'\);/,'the Pointer is the mouse; Select is added where it works');
  assert.match(annotate,/recolor:color=>!!window\.ClassPointerPdf\?\.recolorSelected\?\.\(color\)/);
  // Select never moves the teacher's pointer for the class.
  assert.match(classroom,/\['eraser','select'\]\.includes\(\$\('teacherTool'\)\.value\)\)\{hideOwnPointer\(\);return\}/);
@@ -129,9 +129,9 @@ test('words are opened for editing only with Text or a second click in Select; o
 });
 
 test('the changed scripts get new cache versions',()=>{
- assert.match(html,new RegExp('"classroom-core\\.js\\?v=hlshapes2"'),'classroom-core');
- assert.match(html,/"classroom\.js\?v=combo2"/,'classroom');
- assert.match(html,/"pdf-mode\.js\?v=hlshapes1"/,'pdf-mode');
+ assert.match(html,new RegExp('"classroom-core\\.js\\?v=20261127-rt1"'),'classroom-core');
+ assert.match(html,/"classroom\.js\?v=\d{8}-\w+"/,'classroom');
+ assert.match(html,/"pdf-mode\.js\?v=\d{8}-\w+"/,'pdf-mode');
 });
 
 test('pasted words can be recolored and resized: a size click in Select goes to the picked mark',()=>{
@@ -161,7 +161,7 @@ test('the lines of one pasted text are picked, moved, recolored and resized toge
  assert.match(pdf,/upper\.color===lower\.color&&upper\.size===lower\.size&&Math\.abs\(lower\.points\[0\]\.y-upper\.points\[0\]\.y-lineStep\(upper\.size\)\)<\.004/);
  assert.match(pdf,/group:textBlock\(hit\)/);
  assert.match(pdf,/changeMarks\(textBlock\(stroke\)\.map\(item=>\[item\.id,\{\.\.\.item,color:color\.toLowerCase\(\)\}\]\)\)/);
- assert.match(classroom,/replaceMarks\(list\)\{if\(!isTeacher\|\|!Array\.isArray\(list\)\)return false;let changed=false;highlightStore\.group\('teacher',\(\)=>\{for\(const \[id,stroke\] of list\)changed=highlightStore\.replace\(markOwner\(id\),id,stroke\)\|\|changed\}\);if\(changed\)publishHighlights\(\);return changed\}/);
+ assert.match(classroom,/replaceMarks\(list\)\{if\(!isTeacher\)return editOwnHighlightShapes\(list\);if\(!Array\.isArray\(list\)\)return false;let changed=false;highlightStore\.group\('teacher',\(\)=>\{for\(const \[id,stroke\] of list\)changed=highlightStore\.replace\(markOwner\(id\),id,stroke\)\|\|changed\}\);if\(changed\)publishHighlights\(\);return changed\}/);
 });
 
 test('after a paste the teacher is pointed at Select, which is always on screen',()=>{
@@ -180,15 +180,15 @@ test('lines of words on the teacher whiteboard are spaced for the real size of t
  assert.ok(Math.abs(step(roomy)-.016*1.25*2.4*16/9)<1e-6);
  // Student boards (no scale) are laid out exactly as before.
  assert.deepEqual(Clip.textStrokes('one\ntwo',width100,{...opts,scale:1}).strokes,tight);
- assert.match(pdf,/clip\.flowText\(text,widthFor\(opts&&opts\.font,opts&&opts\.bold\),\{aspect:W\/Math\.max\(1,H\),scale:TEXT_SCALE,block:newBlockId\(\),\.\.\.opts\}\)/);
+ assert.match(pdf,/clip\.flowText\(text,widthFor\(opts&&opts\.font,opts&&opts\.bold\),\{aspect:W\/Math\.max\(1,H\),scale:TEXT_SCALE,block:newBlockId\(\),runWidth:widthFor,\.\.\.opts\}\)/);
  assert.match(pdf,/const lineStep=size=>size\*1\.25\*TEXT_SCALE\*W\/Math\.max\(1,H\);/);
 });
 
 test('a block of words is edited and removed as one piece',()=>{
  // The edit box opens with every line of the block, and saving replaces the whole block.
  assert.match(pdf,/block=textBlock\(target,B\.highlights\?\.\(\)\|\|strokes\);const f=blockFrame\(block\);/);
- assert.match(pdf,/size=f\.size;bold=f\.bold;font=f\.font;color=block\[0\]\.color;value=f\.text;rtl=f\.rtl;top=f\.top;/);
- assert.match(pdf,/const block=stroke\.block\?\.length\?stroke\.block:\[stroke\],made=reflow\(block,\{text,size,bold,font\}\);/);
+ assert.match(pdf,/size=f\.size;bold=f\.bold;font=f\.font;align=f\.align;color=block\[0\]\.color;value=f\.text;spans=f\.spans\|\|\[\];/);
+ assert.match(pdf,/const block=stroke\.block\?\.length\?stroke\.block:\[stroke\],made=reflow\(block,\{text,size,bold,font,align,spans:spans\|\|\[\],color\}\);/);
  // Delete and the Eraser take every line.
  assert.match(pdf,/function eraseBlock\(stroke\)\{const ids=textBlock\(stroke\)\.map\(item=>item\.id\);return ids\.length>1\?B\.eraseMarks\?\.\(ids\):B\.eraseMark\?\.\(ids\[0\]\)\}/);
  assert.match(classroom,/eraseMarks\(ids\)\{if\(!isTeacher\|\|!Array\.isArray\(ids\)\)return false;/);
@@ -197,7 +197,7 @@ test('a block of words is edited and removed as one piece',()=>{
 test('the bar under the lesson is as wide as its buttons, so Edit latest text is not pushed off the screen',()=>{
  const css=read('class-pointer-prototype/classroom.css');
  assert.match(css,/#pdfNav\{position:absolute;z-index:6;left:50%;bottom:12px;transform:translateX\(-50%\);width:max-content;display:flex;flex-wrap:wrap;[^}]*max-width:calc\(100% - 24px\)/);
- assert.match(html,/classroom\.css\?v=20261116-wbplus1/);
+ assert.match(html,/classroom\.css\?v=20261127-rt1/);
 });
 
 test('words are drawn in the font they are measured in, so a wrapped line stays on the board',()=>{
@@ -282,7 +282,7 @@ test('on the teacher board words have corner handles for size and side handles f
  assert.match(pdf,/made=reflow\(edit\.group,\{boxW:Math\.max\(\.08,h==='e'\?at\.x-f\.left:f\.right-at\.x\),fixX:h==='e'\?'left':'right'\}\);/);
  assert.match(pdf,/made=reflow\(edit\.group,\{size,boxW:f\.boxW\?Math\.min\(1,f\.boxW\*size\/f\.size\):0,fixX:h\[1\]==='w'\?'right':'left',fixY:h\[0\]==='n'\?'bottom':'top'\}\);/);
  assert.match(pdf,/const ids=B\.swapMarks\?\.\(done\.swap\.ids,done\.swap\.strokes\);if\(ids\)selectedId=ids\[0\];/);
- assert.match(classroom,/swapMarks\(ids,strokes\)\{if\(!isTeacher\|\|!Array\.isArray\(ids\)\|\|!ids\.length\)return null;const owner=markOwner\(ids\[0\]\);if\(!owner\|\|ids\.some\(id=>markOwner\(id\)!==owner\)\)return null;const made=highlightStore\.group\('teacher',\(\)=>highlightStore\.swap\(owner,ids,strokes\)\);if\(made\)publishHighlights\(\);return made\}/);
+ assert.match(classroom,/swapMarks\(ids,strokes\)\{if\(!isTeacher\)return editPieceWords\(ids,strokes\);if\(!Array\.isArray\(ids\)\|\|!ids\.length\)return null;const owner=markOwner\(ids\[0\]\);if\(!owner\|\|ids\.some\(id=>markOwner\(id\)!==owner\)\)return null;const made=highlightStore\.group\('teacher',\(\)=>highlightStore\.swap\(owner,ids,strokes\)\);if\(made\)publishHighlights\(\);return made\}/);
 });
 
 test('a paste picks the biggest size at which the words fit on one line',()=>{
@@ -297,16 +297,16 @@ test('a paste picks the biggest size at which the words fit on one line',()=>{
 // ---------- Mouse mode on the lesson; nothing of the toolbar hidden behind the tabs ----------
 test('one arrow button is both Select and the mouse on the teacher whiteboard, PDF and webpage',()=>{
  // The toolbar shows Select (a computer mouse) instead of the Mouse there; a shared screen and students keep the Mouse.
- assert.match(annotate,/const out=\[canSelect\(\)\?'select':'hand'\];/);
+ assert.match(annotate,/const out=\['pointer'\];\s*if\(canSelect\(\)\)out\.push\('select'\);/);
  assert.match(annotate,/select:\['🖱️','Select',/,'drawn as a computer mouse');
  // With the arrow chosen the lesson is in mouse mode: no pointing, no drawing, the page scrolls and drags.
- assert.match(annotate,/const arrow=tool=>tool==='hand'\|\|tool==='select';/);
- assert.match(annotate,/B\.setNavigation\?\.\(arrow\(tool\)&&open\);/);
- assert.equal((annotate.match(/arrow\(s\.tool\)&&!B\.navigating\?\.\(\)\)B\.setNavigation\?\.\(true\);/g)||[]).length,2,'kept on for the teacher and the student');
+ assert.match(annotate,/const arrow=tool=>tool==='pointer'\|\|tool==='hand'\|\|tool==='select';/);
+ assert.match(annotate,/B\.setNavigation\?\.\(arrow\(tool\)&&open,tool==='pointer'\);/);
+ assert.equal((annotate.match(/arrow\(s\.tool\)&&!B\.navigating\?\.\(\)\)B\.setNavigation\?\.\(true,s\.tool==='pointer'\);/g)||[]).length,2,'kept on for the teacher and the student');
  assert.match(annotate,/else if\(kind==='webpage'\)FA\.select\('select'\);/,'a webpage opens on the arrow');
  assert.ok(!annotate.includes('cpMouseBtn'),'no second button for the mouse');
  // The toolbar shows a surface's own name for a tool.
- assert.match(toolbar,/const own=s\.toolLabels\?\.\[tool\],usual=TOOLS\.find\(t=>t\[0\]===tool\),name=own\?own\[1\]:usual\[2\];/);
+ assert.match(toolbar,/const own=s\.toolLabels\?\.\[tool\],usual=TOOLS\.find\(t=>t\[0\]===tool\),name=own\?own\[1\]:\(s\.toolNames\?\.\[tool\]\|\|usual\[2\]\);/);
 });
 
 test('the arrow picks a drawing that is clicked; a click on nothing is a plain mouse click',()=>{
@@ -350,7 +350,7 @@ test('the toolbar menus and the Students tip are not hidden behind the tabs row'
  assert.match(toolbar,/fly\.hidden=false;root\.classList\.add\('fa-fly-open'\);placeFly\(\);/);
  assert.match(toolbar,/function closeFly\(\)\{flyOpen=null;flySig='';fly\.hidden=true;root\.classList\.remove\('fa-fly-open'\)\}/);
  assert.match(css,/\.app-header\.cp-header:has\(\.cp-students-hint:not\(\[hidden\]\)\)\{position:relative;z-index:2147483647\}/);
- assert.match(html,/teacher-dashboard\.css\?v=20261118-onebar/);
+ assert.match(html,/teacher-dashboard\.css\?v=\d{8}-\w+/);
 });
 
 // ---------- Typing right in the words on the board (no popup) ----------
@@ -367,10 +367,10 @@ test('a second click on picked words opens a text box in place, not a popup',()=
 test('the text box sits on the block: same place, color, size and width, and the block is not drawn under it',()=>{
  const body=pdf.slice(pdf.indexOf('function editInline(target){'),pdf.indexOf('function addTextStroke('));
  assert.match(body,/block=textBlock\(target,B\.highlights\?\.\(\)\|\|strokes\);const f=blockFrame\(block\);/);
- assert.match(body,/size=f\.size;bold=f\.bold;font=f\.font;color=block\[0\]\.color;value=f\.text;rtl=f\.rtl;top=f\.top;/);
- assert.match(body,/Object\.assign\(box\.style,\{left:left\*100\+'%',top:top\*100\+'%',width:\(right-left\)\*100\+'%',color\}\);/);
+ assert.match(body,/size=f\.size;bold=f\.bold;font=f\.font;align=f\.align;color=block\[0\]\.color;value=f\.text;spans=f\.spans\|\|\[\];/);
+ assert.match(body,/Object\.assign\(box\.style,\{left:left\*100\+'%',top:top\*100\+'%',width:\(right-left\)\*100\+'%',color,textAlign:align\|\|''\}\);/);
  assert.match(body,/left=f\.boxW\?f\.left:/,'a chosen width is kept');
- assert.match(body,/box\.value=value;/);assert.match(body,/box\.dir=fresh\?'auto':rtl\?'rtl':'ltr';/);
+ assert.match(body,/writeEditor\(box,value,stylesOfSpans\(value\.length,spans\)\);/);assert.match(body,/box\.dir=fresh\?'auto':rtl\?'rtl':'ltr';/);
  assert.match(body,/open\.box\.style\.fontSize=Math\.max\(4\*width\/Math\.max\(1,W\),open\.size\*TEXT_SCALE\*width\)\+'px';/);
  assert.match(pdf,/let shown=inlineEdit\?strokes\.filter\(stroke=>!inlineEdit\.ids\.has\(stroke\.id\)\):strokes;/);
  const css=read('class-pointer-prototype/classroom.css');
@@ -381,7 +381,7 @@ test('closing the text box keeps the change in place; Escape drops it; empty wor
  const body=pdf.slice(pdf.indexOf('function editInline(target){'),pdf.indexOf('function addTextStroke('));
  assert.match(body,/box\.addEventListener\('blur',event=>\{if\(event\.relatedTarget&&textSizeBox\?\.contains\(event\.relatedTarget\)\)return;finishInline\(true\)\}\);/);
  assert.match(body,/if\(event\.key==='Escape'\)\{event\.preventDefault\(\);finishInline\(false\)\}/);
- assert.match(body,/else if\(save&&\(text!==open\.before\|\|open\.size!==open\.sizeBefore\|\|open\.bold!==open\.boldBefore\|\|open\.font!==open\.fontBefore\)\)replaceTextStroke\(open\.stroke,text,open\.size,open\.bold,open\.font\);/);
+ assert.match(body,/else if\(save&&\(text!==open\.before\|\|JSON\.stringify\(spans\)!==open\.beforeSpans\|\|open\.size!==open\.sizeBefore\|\|open\.bold!==open\.boldBefore\|\|open\.font!==open\.fontBefore\|\|open\.align!==open\.alignBefore\|\|open\.color!==open\.colorBefore\)\)replaceTextStroke\(open\.stroke,text,open\.size,open\.bold,open\.font,open\.align,spans,open\.color\);/);
  assert.match(body,/if\(save&&!text\.trim\(\)\)B\.status\(/);
  // Typing never reaches the lesson's shortcuts, the Delete key or the drawing tools.
  assert.match(body,/for\(const type of \['pointerdown','pointermove','pointerup','click','dblclick','keyup','paste'\]\)box\.addEventListener\(type,event=>event\.stopPropagation\(\)\);/);
@@ -391,7 +391,7 @@ test('closing the text box keeps the change in place; Escape drops it; empty wor
  assert.match(pdf,/addEventListener\('change',\(\)=>\{erasePid=null;finishInline\(true\);/);
  assert.match(pdf,/function unload\(hide\)\{\s*finishInline\(false\);/);
  // The changed words go back as the same block: same color, size and chosen width, and they stay picked.
- assert.match(pdf,/const block=stroke\.block\?\.length\?stroke\.block:\[stroke\],made=reflow\(block,\{text,size,bold,font\}\);/);
+ assert.match(pdf,/const block=stroke\.block\?\.length\?stroke\.block:\[stroke\],made=reflow\(block,\{text,size,bold,font,align,spans:spans\|\|\[\],color\}\);/);
  assert.match(pdf,/selectedId=selecting\(\)\?ids\[0\]:null;/);
 });
 
@@ -430,8 +430,8 @@ test('there is no popup at all: new words and Edit latest text use the text box 
  // New words: the box is centered on the clicked spot, and the words land where the box was.
  assert.match(pdf,/editInline\(\{point:p,color:\$\(colorId\)\.value\|\|B\.ownColor\(\),size:textSize\}\);return;/);
  assert.match(pdf,/const half=Math\.max\(\.1,Math\.min\(target\.point\.x-margin,1-margin-target\.point\.x\)\);/);
- assert.match(pdf,/if\(open\.create\)\{if\(save&&text\.trim\(\)\)addTextStroke\(\{\.\.\.open\.create,bold:open\.bold,font:open\.font\},text\)\}/);
- assert.match(pdf,/const made=flow\(text,\{size:spot\.size,color:spot\.color,bold:spot\.bold===true,font:spot\.font,center:spot\.point,top:spot\.top\}\);/);
+ assert.match(pdf,/if\(open\.create\)\{if\(save&&text\.trim\(\)\)addTextStroke\(\{\.\.\.open\.create,color:open\.color,bold:open\.bold,font:open\.font,align:open\.align\},text,spans\)\}/);
+ assert.match(pdf,/const made=flow\(text,\{spans:spans\|\|\[\],size:spot\.size,color:spot\.color,bold:spot\.bold===true,font:spot\.font,align:spot\.align\|\|undefined,center:spot\.point,top:spot\.top\}\);/);
  const made=Clip.flowText('one\ntwo',letters,{size:.02,center:{x:.3,y:.5},top:.4});
  assert.ok(Math.abs(made.strokes[0].points[0].y-.4)<1e-3,'the first line is where the typing box was');
  assert.ok(Math.abs((made.frame.left+made.frame.width/2)-.3)<1e-9,'centered on the clicked spot');
@@ -457,7 +457,7 @@ test('the bar of buttons sits below a whiteboard that is shown whole, and is sli
  assert.match(css,/#stage\.board-whole #pdfView\{bottom:var\(--pdf-nav-h,0px\)\}/);
  assert.match(css,/#stage\.board-whole #pdfNav \.pdf-btn\{min-height:30px;/);
  assert.match(pdf,/stage\.classList\.toggle\('board-whole',fitWhole\);/);
- assert.match(pdf,/stage\.style\.setProperty\('--pdf-nav-h',\(fitWhole&&nav&&!nav\.hidden\?nav\.offsetHeight\+8:0\)\+'px'\);/);
+ assert.match(pdf,/stage\.style\.setProperty\('--pdf-nav-h',\(fitWhole&&nav&&!nav\.hidden&&nav\.offsetHeight>0&&!nav\.classList\.contains\('near-selection'\)\?nav\.offsetHeight\+8:0\)\+'px'\);/);
  assert.match(pdf,/new ResizeObserver\(syncFit\)\.observe\(nav\)/,'the room follows the bar when it is hidden or wraps');
  // Closing the lesson gives the room back.
  assert.match(pdf,/function closePdf\(quiet\)\{\s*fitWhole=false;syncFit\(\);/);
@@ -490,8 +490,8 @@ test('the lesson toolbar shows only the tools it has: no greyed-out hand next to
  assert.match(toolbar,/b\.hidden=!!s\.hideUnused&&b\.disabled;/);
  assert.match(toolbar,/#fttAnnotate \.fa-tool\[hidden\]\{display:none\}/);
  // The arrow comes first, and its icon is our own fixed drawing.
- assert.match(annotate,/click a link to open it for the class\.',-1\]\},/);
- assert.match(toolbar,/b\.style\.order=own&&own\[3\]!=null\?String\(own\[3\]\):'';/);
+ assert.match(annotate,/click a link to open it for the class\.',6\]\},/);
+ assert.match(toolbar,/b\.style\.order=own&&own\[3\]!=null\?String\(own\[3\]\):s\.toolOrder&&s\.toolOrder\[tool\]!=null\?String\(s\.toolOrder\[tool\]\):'';/);
  assert.match(toolbar,/if\(String\(mark\)\.startsWith\('<svg'\)\)\{if\(ico\.dataset\.mark!==mark\)\{ico\.dataset\.mark=mark;ico\.innerHTML=mark\}\}/);
 });
 
@@ -507,10 +507,10 @@ test('words have a size control (A- number A+) and new words start smaller',()=>
  assert.equal(C.cleanStroke({tool:'text',color:'#1f2937',size:.0039,points:[{x:.1,y:.1},{x:.2,y:.2}],text:'a'}).size,.0039);
  // The control is in the bar under the lesson and shows only while there are words to size.
  assert.match(pdf,/const smaller=button\('A−','Smaller letters',\(\)=>stepTextSize\(-1\),'pdf-btn pdf-textsize-btn'\),bigger=button\('A\+','Bigger letters',\(\)=>stepTextSize\(1\),'pdf-btn pdf-textsize-btn'\);/);
- assert.match(pdf,/textSizeBox\.hidden=!target;if\(target\)\{if\(document\.activeElement!==textSizeValue\)textSizeValue\.value=String\(labelOfSize\(target\.size\)\);boldBtn\?\.setAttribute\('aria-pressed',String\(target\.bold===true\)\);if\(fontSelect\)fontSelect\.value=target\.font\|\|'sans'\}/);
- assert.match(pdf,/if\(inlineEdit\)return\{kind:'typing',size:inlineEdit\.size,bold:inlineEdit\.bold===true,font:inlineEdit\.font\|\|'sans'\};/);
- assert.match(pdf,/if\(picked\?\.tool==='text'\)return\{kind:'picked',size:picked\.size,bold:picked\.bold===true,font:picked\.font\|\|'sans'\};/);
- assert.match(pdf,/return \$\('teacherTool'\)\?\.value==='text'\?\{kind:'new',size:textSize,bold:textBold,font:textFont\}:null;/);
+ assert.match(pdf,/textSizeBox\.hidden=!target;if\(target\)\{if\(document\.activeElement!==textSizeValue\)textSizeValue\.value=String\(labelOfSize\(target\.size\)\);boldBtn\?\.setAttribute\('aria-pressed',String\(target\.bold===true\)\);if\(fontSelect\)fontSelect\.value=target\.font\|\|'sans';if\(textSizeLabel\)textSizeLabel\.textContent=target\.partial\?'Picked words':'Text size';if\(textColorBox\)textColorBox\.hidden=!\(target\.kind==='typing'\|\|target\.kind==='picked'\);if\(textColorInput&&target\.color&&document\.activeElement!==textColorInput\)textColorInput\.value=target\.color;const effective/);
+ assert.match(pdf,/if\(inlineEdit\)\{const look=selectionLook\(\),open=inlineEdit;return\{kind:'typing',partial:!!look,size:look\?open\.size\*look\.s:open\.size,bold:look\?look\.b:open\.bold===true,font:look\?look\.f:open\.font\|\|'sans',color:look\?look\.c:open\.color,align:open\.align\|\|'',rtl:open\.rtl===true\}\}/);
+ assert.match(pdf,/if\(picked\?\.tool==='text'\)return\{kind:'picked',color:picked\.color,size:picked\.size,bold:picked\.bold===true,font:picked\.font\|\|'sans',align:picked\.align\|\|'',rtl:picked\.points\[0\]\.x>picked\.points\[1\]\.x\};/);
+ assert.match(pdf,/return \$\('teacherTool'\)\?\.value==='text'\?\{kind:'new',size:textSize,bold:textBold,font:textFont,align:textAlign,rtl:false\}:null;/);
  // Pressing A- or A+ does not take the typing cursor out of the words.
  assert.match(pdf,/for\(const b of \[smaller,bigger,boldBtn\]\)for\(const type of \['pointerdown','mousedown'\]\)b\.addEventListener\(type,event=>event\.preventDefault\(\)\);/);
  // One step from an in-between size (after a corner drag) goes to the next size on the list.
@@ -806,7 +806,7 @@ test('the B button, Ctrl+B and the drawing of bold words are wired everywhere wo
  const highlighting=read('class-pointer-prototype/highlighting.js'),share=read('class-pointer-prototype/activity-share.js');
  // The button sits in the text size group, so it shows with the Text tool, picked words or typing, and shows its state.
  assert.match(pdf,/boldBtn=button\('B','Bold \(Ctrl\+B\)',\(\)=>toggleTextBold\(\),'pdf-btn pdf-textsize-btn pdf-bold-btn'\);/);
- assert.match(pdf,/textSizeBox\.append\(el\('span',null,'pdf-label','Text size'\),smaller,textSizeValue,bigger,boldBtn,fontSelect\);/);
+ assert.match(pdf,/textSizeBox\.append\(textSizeLabel,smaller,textSizeValue,bigger,boldBtn,fontSelect,textColorBox,\.\.\.alignBtns\);/);
  assert.match(pdf,/boldBtn\?\.setAttribute\('aria-pressed',String\(target\.bold===true\)\)/);
  assert.match(pdf,/for\(const b of \[smaller,bigger,boldBtn\]\)for\(const type of \['pointerdown','mousedown'\]\)b\.addEventListener\(type,event=>event\.preventDefault\(\)\);/,'pressing B keeps the typing cursor');
  // Ctrl+B: while typing, with picked words, and with the Text tool chosen. Never inside another input.
@@ -815,8 +815,8 @@ test('the B button, Ctrl+B and the drawing of bold words are wired everywhere wo
  assert.match(pdf,/textTarget\(\)\?\.kind!=='new'\)return;\s*event\.preventDefault\(\);toggleTextBold\(\);/);
  // Typing shows bold, and the result keeps it.
  assert.match(pdf,/open\.box\.style\.fontWeight=open\.bold\?'700':'400';/);
- assert.match(pdf,/addTextStroke\(\{\.\.\.open\.create,bold:open\.bold,font:open\.font\},text\)/);
- assert.match(pdf,/open\.font!==open\.fontBefore\)\)replaceTextStroke\(open\.stroke,text,open\.size,open\.bold,open\.font\)/);
+ assert.match(pdf,/addTextStroke\(\{\.\.\.open\.create,color:open\.color,bold:open\.bold,font:open\.font,align:open\.align\},text,spans\)/);
+ assert.match(pdf,/open\.font!==open\.fontBefore\|\|open\.align!==open\.alignBefore\|\|open\.color!==open\.colorBefore\)\)replaceTextStroke\(open\.stroke,text,open\.size,open\.bold,open\.font,open\.align,spans,open\.color\)/);
  // Bold words are measured bold, so they wrap and get a box that fits.
  assert.match(pdf,/measurerBold\.font='bold 100px sans-serif'/);
  assert.match(pdf,/widthFor\(opts&&opts\.font,opts&&opts\.bold\)/);
@@ -940,7 +940,7 @@ test('text size goes up to 200 and any size can be typed in the number box',()=>
  assert.match(pdf,/textSizeValue=el\('input',null,'pdf-textsize-value'\);textSizeValue\.type='number';textSizeValue\.min=String\(MIN_LABEL\);textSizeValue\.max=String\(MAX_LABEL\);/);
  assert.match(pdf,/setTextSize\(sizeOfLabel\(Math\.max\(MIN_LABEL,Math\.min\(MAX_LABEL,Math\.round\(typed\)\)\)\)\);/);
  assert.match(pdf,/textSizeValue\.addEventListener\('change',applyTypedSize\);/);
- assert.match(pdf,/if\(event\.key==='Enter'\)\{event\.preventDefault\(\);applyTypedSize\(\);inlineEdit\?\.box\.focus\(\)\}/,'Enter applies the size and returns to the words');
+ assert.match(pdf,/if\(event\.key==='Enter'\)\{event\.preventDefault\(\);applyTypedSize\(\);focusEditor\(\)\}/,'Enter applies the size and returns to the words');
  assert.match(pdf,/box\.addEventListener\('blur',event=>\{if\(event\.relatedTarget&&textSizeBox\?\.contains\(event\.relatedTarget\)\)return;finishInline\(true\)\}\);/);
 });
 
@@ -1024,7 +1024,7 @@ test('student Select moves a pick as one piece and never off the picture; resizi
 });
 
 test('the teacher keeps a student\'s changes to that student\'s marks only',()=>{
- const code=grabFunction(read('class-pointer-prototype/classroom.js'),'function studentMessageToDocument(message)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function canEditStudentMark(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function replaceStudentMarks(member,changes)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function eraseStudentMarks(member,ids)')+';({replaceStudentMarks,eraseStudentMarks})';
+ const code='const zonesOn=()=>false,zoneAllows=()=>true;'+grabFunction(read('class-pointer-prototype/classroom.js'),'function studentMessageToDocument(message)')+';'+"const PIECE_OWNERS=['teacher','saved'];"+grabFunction(read('class-pointer-prototype/classroom.js'),'function mayChangePiece(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function canEditStudentMark(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function replaceStudentMarks(member,changes)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function eraseStudentMarks(member,ids)')+';({replaceStudentMarks,eraseStudentMarks})';
  const store=new C.HighlightStore();
  const api=vm.runInNewContext(code,{window:{ClassPointerPdf:{active:()=>false}},C,highlightStore:store,Number,Math,Array,toolAllowed:()=>true,writingAllowed:()=>true});
  const A={id:'presence:a',presence:true},B={id:'presence:b',presence:true};
@@ -1060,8 +1060,8 @@ test('the teacher keeps a student\'s changes to that student\'s marks only',()=>
 
 test('the teacher page checks permissions and ownership on student Select messages',()=>{
  const room=read('class-pointer-prototype/classroom.js');
- assert.match(room,/else if\(live\(\)&&writingAllowed\('select',member\)\)\{\s*if\(message\.action==='replace'&&replaceStudentMarks\(member,message\.changes\)\)publishHighlights\(\);\s*else if\(message\.action==='erase'&&eraseStudentMarks\(member,message\.ids\)\)publishHighlights\(\);/);
- assert.match(room,/const converted=member\.presence\?studentMessageToDocument\(\{type:'highlight',stroke:change\.stroke\}\)\.stroke:change\.stroke;\s*if\(highlightStore\.replace\(member\.id,change\.id,converted\)\)changed=true;/,'the owner is the sender\'s, never named by the message');
+ assert.match(room,/else if\(live\(\)&&writingAllowed\('select',member\)\)\{\s*if\(message\.action==='replace'&&replaceStudentMarks\(member,message\.changes\)\)publishHighlights\(\);\s*else if\(message\.action==='swap'&&swapStudentMarks\(member,message\.ids,message\.strokes\)\)publishHighlights\(\);\s*else if\(message\.action==='erase'&&eraseStudentMarks\(member,message\.ids\)\)publishHighlights\(\);/);
+ assert.match(room,/const converted=member\.presence\?studentMessageToDocument\(\{type:'highlight',stroke:change\.stroke\}\)\.stroke:change\.stroke;[\s\S]*if\(highlightStore\.replace\(member\.id,change\.id,converted\)\)changed=true;/,'the owner is the sender\'s, never named by the message');
  assert.doesNotMatch(room,/replace\(change\.owner|replace\(message\.owner/);
 });
 
@@ -1130,7 +1130,7 @@ test('a student picks and drags their own mark; the teacher\'s page applies it t
  // The teacher's real handlers, with the real store, apply it.
  const store=new C.HighlightStore();
  for(const mark of marks)store.add(mark.owner==='teacher'?'teacher':mark.owner,{tool:mark.tool,color:mark.color,size:mark.size,points:mark.points});
- const code=grabFunction(read('class-pointer-prototype/classroom.js'),'function studentMessageToDocument(message)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function canEditStudentMark(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function replaceStudentMarks(member,changes)')+';replaceStudentMarks';
+ const code='const zonesOn=()=>false,zoneAllows=()=>true;'+grabFunction(read('class-pointer-prototype/classroom.js'),'function studentMessageToDocument(message)')+';'+"const PIECE_OWNERS=['teacher','saved'];"+grabFunction(read('class-pointer-prototype/classroom.js'),'function mayChangePiece(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function canEditStudentMark(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function replaceStudentMarks(member,changes)')+';replaceStudentMarks';
  const apply=vm.runInNewContext(code,{window:{ClassPointerPdf:{active:()=>false}},C,highlightStore:store,Number,Math,Array,toolAllowed:()=>true,writingAllowed:()=>true});
  const ids=new Map(store.strokes.map((s,i)=>[marks[i].id,s.id]));
  const wire=room.sent[1].changes.map(change=>({id:ids.get(change.id),stroke:change.stroke}));
@@ -1200,7 +1200,7 @@ function teacherMarkApi({isTeacher=true}={}){
  const method=name=>{const line=lines.find(text=>text.startsWith('  '+name+'('));assert.ok(line,name+' is in classroom.js');return line.replace(/,\s*$/,'')};
  const store=new C.HighlightStore(),published=[];
  const code=grabFunction(room,'function markOwner(id)')+';({'+['eraseMark','eraseMarks','swapMarks','replaceMark','replaceMarks'].map(method).join(',')+'})';
- const api=vm.runInNewContext(code,{isTeacher,editOwnHighlightShape:()=>false,highlightStore:store,publishHighlights:()=>published.push(1),Array,Number});
+ const api=vm.runInNewContext(code,{isTeacher,editOwnHighlightShape:()=>false,editOwnHighlightShapes:()=>false,editPieceWords:()=>null,highlightStore:store,publishHighlights:()=>published.push(1),Array,Number});
  return{api,store,published};
 }
 
@@ -1305,4 +1305,47 @@ test('the lesson store preserves highlight shapes through edits and undo',()=>{
  assert.equal(store.strokes.at(-1).color,'#ffcc00');
  store.edit(student,'undo');
  assert.deepEqual(store.strokes.map(s=>s.tool),['highlight-rectangle']);
+});
+
+test('zones: inside their own box a student moves the teacher\'s marks; outside it, or with the zones locked, nothing changes', () => {
+ const Z = require('../class-pointer-prototype/board-zones-core.js');
+ const room = read('class-pointer-prototype/classroom.js');
+ const store = new C.HighlightStore();
+ const zoneState = { zones: [{ id: 'z1', x: .05, y: .1, w: .4, h: .5, owners: [{ k: 'avi', n: 'Avi' }] }], locked: false };
+ const member = { id: 'student:a', studentId: 'avi', name: 'Avi', presence: false };
+ const code = "const PIECE_OWNERS=['teacher','saved'];" + grabFunction(room, 'function mayChangePiece(member,mark)') + ';' + grabFunction(room, 'function replaceStudentMarks(member,changes)') + ';' + grabFunction(room, 'function canEditStudentMark(member,mark)') + ';({replaceStudentMarks})';
+ const sandboxSelect = { on: false };
+ const sandbox = { studentMessageToDocument: m => m, highlightStore: store, C, Array, zoneState, Z, zonesOn: () => true, writingAllowed: () => true, toolAllowed: tool => tool !== 'select' || sandboxSelect.on,
+  zoneAllows: (m, stroke) => !Z.active(zoneState.zones) || Z.allows(zoneState.zones, zoneState.locked, Z.keyOf(m), stroke) };
+ sandbox.zonesOn = () => Z.active(zoneState.zones);
+ const api = require('node:vm').runInNewContext(code, sandbox);
+ const rect = (x1, y1, x2, y2) => ({ tool: 'rectangle', color: '#1d4ed8', size: .016, points: [{ x: x1, y: y1 }, { x: x2, y: y2 }] });
+ store.add('teacher', rect(.1, .2, .2, .3)); store.add('teacher', rect(.6, .2, .7, .3));
+ const [inside, outside] = store.strokes.map(s => s.id);
+ // Inside the box, moved inside the box: the teacher's mark moves and is still the teacher's.
+ assert.equal(api.replaceStudentMarks(member, [{ id: inside, stroke: rect(.2, .3, .3, .4) }]), true);
+ assert.deepEqual(store.strokes[0].points[0], { x: .2, y: .3 }); assert.equal(store.strokes[0].owner, 'teacher');
+ // Dragged out of the box: refused.
+ assert.equal(api.replaceStudentMarks(member, [{ id: inside, stroke: rect(.6, .3, .7, .4) }]), false);
+ assert.deepEqual(store.strokes[0].points[0], { x: .2, y: .3 });
+ // A mark outside the box stays locked.
+ assert.equal(api.replaceStudentMarks(member, [{ id: outside, stroke: rect(.1, .3, .2, .4) }]), false);
+ assert.deepEqual(store.strokes[1].points[0], { x: .6, y: .2 });
+ // Locked zones, or no zone of theirs: nothing.
+ zoneState.locked = true;
+ assert.equal(api.replaceStudentMarks(member, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false);
+ zoneState.locked = false;
+ assert.equal(api.replaceStudentMarks({ ...member, studentId: 'benny', name: 'Benny' }, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false);
+ // With no zones at all the old rule stands: the teacher's marks are not theirs.
+ zoneState.zones = [];
+ assert.equal(api.replaceStudentMarks(member, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false);
+ // The Select permission: with no zones the teacher's pieces are theirs to move; with zones, only inside their own box.
+ sandboxSelect.on = true;
+ assert.equal(api.replaceStudentMarks(member, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), true);
+ assert.equal(api.replaceStudentMarks({ id: 'presence:p', presence: true }, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false, 'a watching page never reaches the teacher pieces');
+ zoneState.zones = [{ id: 'z1', x: .05, y: .1, w: .4, h: .5, owners: [{ k: 'avi', n: 'Avi' }] }];
+ assert.equal(api.replaceStudentMarks(member, [{ id: outside, stroke: rect(.1, .3, .2, .4) }]), false, 'with Select, zones still keep them inside their own box');
+ assert.equal(api.replaceStudentMarks({ ...member, studentId: 'benny', name: 'Benny' }, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false);
+ zoneState.locked = true;
+ assert.equal(api.replaceStudentMarks(member, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false);
 });

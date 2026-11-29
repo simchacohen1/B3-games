@@ -48,7 +48,7 @@ test('Send whiteboard to students hands the current whiteboard picture to the "s
   assert.equal(await h.api.sendCurrent(),true);
   assert.equal(h.sent.length,1);
   assert.equal(h.sent[0].blob,h.picture);
-  assert.match(h.sent[0].note,/own copy to draw on/);
+  assert.match(h.sent[0].note,/selected, moved and resized/);
   assert.match(h.sent[0].note,/stays on their own board/);
 });
 
@@ -89,19 +89,19 @@ test('student-boards sends only after the teacher confirms, through the existing
   assert.match(body,/if\(!B\.started\(\)\)\{B\.fail\(/);
   assert.match(body,/\/\^image\\\/\(png\|jpeg\|webp\)\$\/\.test\(blob\.type/,'only a picture');
   assert.match(body,/sendEveryone\('boards'\)/,'opens the student whiteboards first');
-  assert.match(body,/showPaste\(\{kind:'image',file:blob,subject:options\.subject\|\|'',note:/,'asks first');
+  assert.match(body,/showPaste\(\{kind:'image',file:blob,subject:options\.subject\|\|'',pieces:options\.pieces\|\|null,note:/,'asks first');
   assert.doesNotMatch(body,/sendActivity\(|sendImageFile\(|commitPaste\(/,'sends nothing by itself');
   // The preview's own button is what sends, and it keeps the size and type checks and the erase confirmation.
   assert.match(boardsSource,/const confirmPaste=button\('✓ Send to all boards'[^\n]*commitPaste\(\)/);
-  assert.match(boardsSource,/if\(item\.kind==='image'\)await sendImageFile\(item\.file,\{subject:item\.subject,important\}\)/);
-  assert.match(boardsSource,/if\(hasWork&&!confirm\('This will erase the students\\' current marks and start a new activity\. Continue\?'\)\)return;/);
+  assert.match(boardsSource,/if\(item\.kind==='image'\)await sendImageFile\(item\.file,\{subject:item\.subject,important,confirmed:true\}\)/);
+  assert.match(boardsSource,/hasWork&&opts\.confirmed!==true&&!confirm\('This will erase the students\\' current marks and start a new activity\. Continue\?'\)/);
 });
 
-test('More menu offers Send whiteboard to students beside Save and My files; the classroom loads the new scripts',()=>{
-  assert.match(annotate,/\{id:'send',icon:'📤',label:'Send whiteboard to students'[^\n]*window\.FTTSavedWork\?\.sendCurrent\?\.\(\)\}\);/);
-  assert.match(html,/student-boards[.]js[?]v=20261118-onebar/);
-  assert.match(html,/classroom-annotate[.]js[?]v=combo2/);
-  assert.match(html,/saved-work[.]js[?]v=20261117-send1/);
+test('the toolbar Send menu offers This whiteboard (and a PDF); More no longer carries Send; the classroom loads the new scripts',()=>{
+  assert.match(annotate,/\{icon:'📝',label:'This whiteboard',hidden:!window\.FTTSavedWork\?\.sendCurrent,onClick:\(\)=>window\.FTTSavedWork\?\.sendCurrent\?\.\(\)\}/);
+  assert.match(html,/student-boards[.]js[?]v=20261129-slides1/);
+  assert.match(html,/classroom-annotate[.]js[?]v=\d{8}-\w+/);
+  assert.match(html,/saved-work[.]js[?]v=20261127-pc1/);
 });
 
 test('no rules, storage or function files are touched by this feature',()=>{

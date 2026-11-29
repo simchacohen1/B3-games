@@ -83,7 +83,7 @@ function ensurePerekUnitsAnd19(){
   const list=state.catalog.shorashim=Array.isArray(state.catalog.shorashim)?state.catalog.shorashim:[];
   let tagged=0;
   for(const item of list){
-    if(!item.perek){
+    if(!item.perek&&!/^chumash-vocab-l\d/.test(String(item.id||''))){
       item.perek=String(item.id||'').startsWith('19-')?19:18;
       tagged++;
     }
@@ -107,6 +107,51 @@ teacherArtStyle.textContent=`
 .teacher-art-preview{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .teacher-art-chip{font-size:28px;line-height:1;border:1px solid #d7dbea;background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer}
 .teacher-art-chip:hover{background:#fff3f3;border-color:#e39b9b}
+.picture-grid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.picture-cell{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #d7dbea;background:#fff;border-radius:10px;padding:6px 8px}
+.picture-emoji{font-size:30px;line-height:1.1}
+.picture-img{width:34px;height:34px;object-fit:contain}
+.picture-btn{padding:2px 7px;font-size:11px;border-radius:8px;font-weight:700}
+.picture-cell{gap:3px;padding:4px 6px}
+.picture-count{font-size:1.1rem;font-weight:800;margin:4px 0}
+.picture-group{margin:12px 0 2px}
+.lib-wrap{margin:8px 0 16px}
+.lib-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.lib-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.lib-tab{border:1px solid #c5cbe6;background:#fff;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer}
+.lib-tab.on{background:#4338ca;color:#fff;border-color:#4338ca}
+.lib-count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#e0e7ff;color:#3730a3;font-size:.75rem;text-align:center}
+.lib-tab.on .lib-count{background:#fff;color:#4338ca}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.lib-card{border:1px solid #d7dbea;border-left:5px solid #cbd5e1;background:#fff;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.lib-card.is-assigned{border-left-color:#16a34a}
+.lib-head{display:flex;gap:8px;align-items:center}
+.lib-title{font-size:1.05rem}
+.lib-badge{font-size:.7rem;font-weight:900;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.lib-badge.mine{background:#dbeafe;color:#1e40af}
+.lib-badge.shared{background:#fef3c7;color:#92400e}
+.lib-meta{color:#475569;font-size:.85rem}
+.lib-assigned{font-size:.85rem;font-weight:700}
+.lib-assigned.on{color:#166534}.lib-assigned.off{color:#94a3b8}
+.lib-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.lib-btn{padding:4px 10px;font-size:.8rem;border-radius:8px}
+.lib-share{font-size:.8rem;font-weight:700;display:flex;align-items:center;gap:4px}
+.danger-text{color:#b91c1c}
+.lib-empty{color:#94a3b8;padding:18px}
+.lib-opt{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700}
+.lib-opt input{width:auto;margin:0;flex:none}
+.lib-share input{width:auto;margin:0}
+.lib-dialog h3{margin:0 0 8px}
+.lib-dialog .lib-opt{flex-direction:row!important;justify-content:flex-start!important;text-align:left!important}
+.lib-dialog .lib-opt input{width:auto!important}
+.lib-students{margin:4px 0 8px 22px;max-height:240px;overflow:auto}
+.lib-preview{max-height:320px;overflow:auto;margin:8px 0}
+.lib-prow{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #eef0f7}
+.picture-move-label{font-size:10px;color:#556;display:flex;flex-direction:column;align-items:center;gap:1px}
+.picture-move{max-width:92px;font-size:10px;padding:1px 2px}
+.own-pic-grid{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}
+.own-pic-card{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #d7dbea;background:#fff;border-radius:10px;padding:8px;width:170px;text-align:center}
+.own-pic-img{width:150px;height:110px;object-fit:contain;background:#f6f7ff;border-radius:8px}
 `;
 document.head.appendChild(teacherArtStyle);
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -127,9 +172,17 @@ const UNSUITABLE_ART_CHOICES=new Set([
   '👩‍👦','👩‍👧','👩‍👧‍👦','👩‍👦‍👦','👩‍👧‍👧','👨‍👧','👨‍👧‍👦'
 ]);
 
+// Pictures the teacher blocked (settings.blockedArt). A blocked picture is never offered again.
+function artValuesOf(b){return Array.isArray(b)?b:b&&typeof b==='object'?Object.values(b):[];}
+// Teacher's own extras for this class (settings.blockedArt) and the owner/admin's site-wide list (adminBlockedArt, outside every class).
+function classBlockedList(){return artValuesOf(typeof state!=='undefined'&&state&&state.settings&&state.settings.blockedArt);}
+function adminBlockedList(){return artValuesOf(typeof state!=='undefined'&&state&&state.adminBlocked);}
+// Everything hidden from students of this class: the admin's site-wide blocks plus the teacher's own.
+function blockedArtList(){return [...new Set([...classBlockedList(),...adminBlockedList()])];}
 function isClassSafeArtChoice(value){
   const v=String(value||'').trim();
   if(!v) return false;
+  if(blockedArtList().includes(v)) return false;
   if(UNSUITABLE_ART_CHOICES.has(v)) return false;
 
   // A simple boy/child icon is useful for literal vocabulary such as נַעַר.
@@ -437,7 +490,9 @@ async function fillArtForShorashim(items,{onProgress=()=>{},useAI=false}={}){
     const pool=sanitizeSuggestionPool([...(ai.get(String(item.id))||[]),...smartArtCandidatesFor(item.english,item.front)]);
     const art=sanitizeClassArt(pool);
     if(art.length){
-      item.art=art; item.artPool=pool; item.autoArt=false; item.aiArtGenerated=ai.has(String(item.id));
+      // Automatic pictures go straight to students (blocked pictures are already filtered out).
+      // Pictures a teacher already selected are never touched here.
+      item.art=art; item.artPool=pool; delete item.pendingArt; item.autoArt=false; item.aiArtGenerated=ai.has(String(item.id));
       item.aiArtGeneratedAt=Date.now(); changed++;
     }else item.autoArt=true;
   }
@@ -459,6 +514,12 @@ function mergeCatalogWithoutReplacingPictures(current,local){
     const existing=list[index.get(id)];
     if(existing&&!existing.perek&&candidate.perek)existing.perek=candidate.perek;
     const art=sanitizeClassArt(candidate.art);
+    // The per-word "waiting for approval" step is off: pictures waiting from before go to students.
+    if(existing&&existing.pendingArt){
+      const waiting=sanitizeClassArt(existing.pendingArt);
+      if(!sanitizeClassArt(existing.art).length&&waiting.length){existing.art=waiting;existing.autoArt=false;}
+      delete existing.pendingArt;
+    }
     if(existing&&!sanitizeClassArt(existing.art).length&&art.length){
       existing.art=art; existing.autoArt=false; existing.aiArtGenerated=!!candidate.aiArtGenerated;
       existing.aiArtGeneratedAt=candidate.aiArtGeneratedAt||timestamp;
@@ -468,8 +529,185 @@ function mergeCatalogWithoutReplacingPictures(current,local){
   return next;
 }
 
-function splitKey(k){const i=k.indexOf(':');return[k.slice(0,i),k.slice(i+1)]}function itemFor(key){const[t,id]=splitKey(key);return(state.catalog[t]||[]).find(x=>x.id===id)||(t==='shorashim'&&Array.isArray(window.FTT_BOOKLET_SHORASHIM)?window.FTT_BOOKLET_SHORASHIM.find(x=>x.id===id):null)||null}function fmtSec(sec){sec=Math.round(sec||0);const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60);return h?`${h}h ${m}m`:m?`${m}m`:`${sec}s`}function dateLabel(ts){if(!ts)return'Never';return new Date(ts).toLocaleString()}function today(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
-function learned(s,type){return Object.values(s.cards||{}).filter(c=>c.learnedAt&&(!type||c.itemType===type)&&itemFor(c.itemKey)&&!itemFor(c.itemKey).hidden)}function reviewDone(s){const r=s.dailyReview||{};const total=learned(s).length;const seen=r.date===today()?Object.keys(r.seen||{}).length:0;return{total,seen,complete:!!total&&r.date===today()&&seen>=total}}
+// Chumash Vocab Level 1/2/3 (shorashim/chumash-vocab.js) are copied into the class catalog once,
+// with the SAME word ids, so student progress saved under shorashim:chumash-vocab-lN-NNN carries
+// over. The version flag lives in Firebase, so a word the teacher deletes later stays deleted.
+const CHUMASH_VOCAB_SEED_VERSION=1;
+function ensureChumashVocabLists(){
+  if(legacyScoped()||Number(state.settings.chumashVocabSeedVersion||0)>=CHUMASH_VOCAB_SEED_VERSION)return[];
+  const source=Array.isArray(window.FTT_CHUMASH_VOCAB)?window.FTT_CHUMASH_VOCAB:[];
+  const list=state.catalog.shorashim=Array.isArray(state.catalog.shorashim)?state.catalog.shorashim:[];
+  const have=new Set(list.map(i=>String(i&&i.id)));
+  const added=[];
+  for(const w of source){
+    if(!w||have.has(String(w.id)))continue;
+    const item={id:w.id,front:w.front,english:w.english,hebrew:w.front,listName:w.listName,art:[],artPool:[],hidden:false,source:w.source};
+    list.push(item);added.push(item);
+  }
+  return added;
+}
+/* ===== Blocked pictures: one simple list for the whole class ===== */
+const blockedSettingsPath=()=>`${teacherSettingsPath()}/blockedArt`;
+// Every picture a student can see on any word (any track/list/level), once each, in first-seen order.
+// This mirrors what the student Art Lab offers (review-categories.js renderArtChoices):
+//  - the word's own selected pictures (item.art), exactly as saved (even ones the teacher-side
+//    safety filter would reject, because students still see them and the teacher must be able to block them),
+//  - the automatic suggestions students get when a word has no real picture of its own (smartArt),
+//  - the emoji suggestions every Chumash Vocab word gets (FTT_CHUMASH_EMOJI),
+//  - the built-in picture files, and
+//  - each word's teacher-side suggested pictures (artPool / waiting pictures).
+// Blocked pictures are left out here; they are listed in their own Blocked group.
+function pictureValues(a){return(Array.isArray(a)?a:(a&&typeof a==='object'?Object.values(a):[])).map(v=>String(v==null?'':v).trim()).filter(Boolean);}
+function studentVisiblePictures(item){
+  const out=[],sa=window.FTT_STUDENT_ART,ce=window.FTT_CHUMASH_EMOJI;
+  const own=pictureValues(item.art);
+  if(sa&&(item.autoArt||sa.genericArt(own)))out.push(...pictureValues(sa.smartArt(item)));else out.push(...own);
+  if(ce&&String(item.id||'').startsWith('chumash-vocab-'))out.push(...pictureValues(ce.suggest(item)));
+  return out;
+}
+function usedPictureList(){
+  const seen=new Set(),out=[],blocked=new Set(blockedArtList());
+  const addRaw=a=>{for(const x of a){if(x&&!seen.has(x)&&!blocked.has(x)){seen.add(x);out.push(x);}}};
+  const take=i=>{
+    if(!i)return;
+    addRaw(studentVisiblePictures(i));
+    addRaw(pictureValues(i.artPool).filter(isClassSafeArtChoice));
+    addRaw(pictureValues(i.pendingArt).filter(isClassSafeArtChoice));
+  };
+  for(const t of Object.keys(state.catalog||{}))for(const i of (Array.isArray(state.catalog[t])?state.catalog[t]:[]))take(i);
+  for(const l of [window.FTT_BOOKLET_SHORASHIM,window.FTT_CHUMASH_VOCAB])for(const i of (Array.isArray(l)?l:[]))take(i);
+  const bi=window.FTT_BUILTIN_PICTURES;if(bi)addRaw(bi.allBuiltIn().map(p=>p.key).filter(k=>/^builtin:file:/.test(k)));
+  return out;
+}
+// Categories live in picture-categories.js (shared with the tests). The teacher can move a picture
+// to another group: settings.pictureGroups is a list of {v,g}; a move beats the automatic group.
+function pictureGroupOf(v){return window.FTT_PICTURE_GROUPS.groupOf(v,state.settings&&state.settings.pictureGroups);}
+async function movePictureToGroup(v,g){
+  const PG=window.FTT_PICTURE_GROUPS;if(!PG.GROUPS.includes(g))return;
+  const keep=[...PG.overrideMap(state.settings.pictureGroups)].filter(([k])=>k!==v).map(([k,grp])=>({v:k,g:grp}));
+  if(PG.autoGroup(v)!==g)keep.push({v,g});
+  state.settings.pictureGroups=keep;
+  status('☁️ Saving…','syncing');
+  await db.ref(`${teacherSettingsPath()}/pictureGroups`).set(keep.length?keep:null);
+  status('☁️ Saved');renderPictureBlockPanel();
+}
+function pictureCellHtml(v,btn){
+  const bi=window.FTT_BUILTIN_PICTURES,p=/^builtin:/.test(v)&&bi?bi.allBuiltIn().find(x=>x.key===v):null;
+  const face=p?`<img class="picture-img" src="${esc(p.src)}" alt="${esc(p.label)}" title="${esc(p.label)}">`:/^(data:|https?:)/.test(v)?`<img class="picture-img" src="${esc(v)}" alt="Picture">`:`<span class="picture-emoji">${esc(v)}</span>`;
+  return `<span class="picture-cell">${face}${btn}</span>`;
+}
+// After a block, a word that lost a picture gets another from its own suggestions, or none.
+function refillItemArt(item,hadCount){
+  let art=sanitizeClassArt(item.art);
+  if(art.length<hadCount){
+    const extra=suggestionPoolOf(item).filter(x=>!art.includes(x));
+    art=[...art,...extra].slice(0,Math.min(hadCount,ART_STUDENT_MAX));
+    if(!art.length)art=sanitizeClassArt(smartArtCandidatesFor(item.english,item.front));
+  }
+  item.art=art;item.artPool=suggestionPoolOf(item);delete item.pendingArt;
+}
+async function setBlockedPictures(list){
+  state.settings.blockedArt=list;
+  await db.ref(blockedSettingsPath()).set(list.length?list:null);
+}
+function allCatalogItems(){return Object.keys(state.catalog||{}).flatMap(t=>Array.isArray(state.catalog[t])?state.catalog[t]:[]);}
+async function blockPicture(v){
+  v=String(v||'').trim();if(!v||blockedArtList().includes(v))return; // already blocked (an admin block cannot be doubled up)
+  const had=new Map();
+  for(const i of allCatalogItems())if(i&&Array.isArray(i.art))had.set(i,i.art.filter(x=>String(x).trim()).length);
+  state.settings.blockedArt=[...classBlockedList(),v]; // from here every picture filter drops it
+  for(const i of allCatalogItems()){
+    if(!i)continue;
+    const touched=[i.art,i.artPool,i.pendingArt].some(a=>Array.isArray(a)&&a.includes(v));
+    if(touched)refillItemArt(i,had.get(i)||0);
+  }
+  status('☁️ Saving…','syncing');
+  await setBlockedPictures(state.settings.blockedArt);
+  await saveCatalog();
+  renderCatalog();
+}
+async function unblockPicture(v){
+  if(adminBlockedList().includes(v))return; // only the owner/admin can lift a site-wide block
+  await setBlockedPictures(classBlockedList().filter(x=>x!==v));
+  status('☁️ Saved');
+  renderCatalog();
+}
+// Owner/admin block: hidden for every class and every student on the whole site. No teacher can lift it.
+async function adminBlockPicture(v){
+  v=String(v||'').trim();if(!v||!isSiteAdmin||adminBlockedList().includes(v))return;
+  const list=[...adminBlockedList(),v];
+  state.adminBlocked=list;
+  status('☁️ Saving…','syncing');
+  await db.ref(adminBlockedPath()).set(list);
+  status('☁️ Saved');renderCatalog();
+}
+async function adminUnblockPicture(v){
+  if(!isSiteAdmin)return;
+  const list=adminBlockedList().filter(x=>x!==v);
+  state.adminBlocked=list;
+  status('☁️ Saving…','syncing');
+  await db.ref(adminBlockedPath()).set(list.length?list:null);
+  status('☁️ Saved');renderCatalog();
+}
+const isFilePicture=v=>/^(data:|https?:|builtin:)/.test(v);
+function renderPictureBlockPanel(){
+  const box=$('teacherPictureBlockPanel');if(!box)return;
+  const used=usedPictureList(),mine=classBlockedList().filter(v=>!adminBlockedList().includes(v)),adminList=adminBlockedList();
+  const PG=window.FTT_PICTURE_GROUPS,groups=PG.groupAll(used,state.settings&&state.settings.pictureGroups);
+  const blockBtn=v=>`<button type="button" class="danger picture-btn" data-block-art="${esc(v)}">${isSiteAdmin?'Block for whole site':'Block'}</button>`;
+  const moveOpts=v=>PG.GROUPS.filter(g=>g!==pictureGroupOf(v)&&(g!=='Uploaded or drawn'||isFilePicture(v))).map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
+  const cell=v=>pictureCellHtml(v,blockBtn(v)+`<label class="picture-move-label">Move to <select class="picture-move" data-move-art="${esc(v)}" aria-label="Move this picture to another group"><option value="">…</option>${moveOpts(v)}</select></label>`);
+  const shown=PG.GROUPS.filter(g=>groups.get(g).length);
+  const sections=shown.map(g=>`<h4 class="picture-group" data-group="${esc(g)}">${esc(g)} <span class="mini-note">(${groups.get(g).length})</span></h4><div class="picture-grid">${groups.get(g).map(cell).join('')}</div>`).join('');
+  const breakdown=shown.map(g=>`${esc(g)} ${groups.get(g).length}`).join(' + ');
+  const adminCells=adminList.map(v=>pictureCellHtml(v,isSiteAdmin?`<button type="button" class="ghost picture-btn" data-admin-unblock-art="${esc(v)}">Unblock</button>`:'<span class="mini-note">Admin only</span>')).join('')||'<span class="mini-note">Nothing blocked by the admin.</span>';
+  const note=isSiteAdmin?'<b>Block for whole site</b> hides a picture for every class and student on the site, and no teacher can lift it.':'<b>Block</b> hides a picture from every word in this class. Pictures the admin blocked are hidden for everyone; only the admin can unblock them.';
+  box.innerHTML=`<h3>🖼️ Pictures used for words</h3><p id="pictureCount" class="picture-count">${used.length} picture${used.length===1?'':'s'}${mine.length||adminList.length?` · ${mine.length+adminList.length} blocked`:''}</p><p id="pictureBreakdown" class="mini-note">${breakdown?`${breakdown} = ${used.length}`:''}</p><p class="mini-note">Every picture a student can see on any word, once each, in one group. Use <b>Move to</b> if one is in the wrong group. ${note}</p>
+  <div id="pictureGrid">${sections||'<span class="mini-note">No pictures yet.</span>'}</div>
+  <h4 class="picture-group" id="adminBlockedHeading">🛑 Blocked by admin <span class="mini-note">(${adminList.length})</span></h4><div id="adminBlockedGrid" class="picture-grid">${adminCells}</div>
+  <h4 class="picture-group" id="blockedHeading">🚫 Blocked by you for this class <span class="mini-note">(${mine.length})</span></h4><div id="blockedGrid" class="picture-grid">${mine.map(v=>pictureCellHtml(v,`<button type="button" class="ghost picture-btn" data-unblock-art="${esc(v)}">Unblock</button>`)).join('')||'<span class="mini-note">Nothing blocked.</span>'}</div>
+  <div id="ownPicturesPanel"></div>`;
+  box.querySelectorAll('[data-block-art]').forEach(b=>b.onclick=()=>isSiteAdmin?adminBlockPicture(b.dataset.blockArt):blockPicture(b.dataset.blockArt));
+  box.querySelectorAll('[data-unblock-art]').forEach(b=>b.onclick=()=>unblockPicture(b.dataset.unblockArt));
+  box.querySelectorAll('[data-admin-unblock-art]').forEach(b=>b.onclick=()=>adminUnblockPicture(b.dataset.adminUnblockArt));
+  box.querySelectorAll('[data-move-art]').forEach(sel=>sel.onchange=()=>{if(sel.value)movePictureToGroup(sel.dataset.moveArt,sel.value);});
+  renderOwnPicturesPanel();
+}
+// Students' own pictures ("My own picture"): the teacher sees every one and can remove any.
+const removedOwnKey=k=>String(k).replace(/[.#$\/\[\]]/g,'_');
+function studentOwnPictures(){
+  const out=[],removed=(state.settings&&state.settings.removedStudentPictures)||{};
+  for(const [id,s] of Object.entries(state.students||{})){
+    const mp=s&&s.myPictures;if(!mp||typeof mp!=='object')continue;
+    for(const [key,p] of Object.entries(mp)){
+      if(!p||!p.src)continue;
+      const at=removed[id]&&removed[id][removedOwnKey(key)];if(at&&Number(at)>=Number(p.at||0))continue;
+      const it=itemFor(key);
+      out.push({id,name:s.name||id,key,src:p.src,at:p.at||0,word:it?`${it.front} — ${it.english}`:key});
+    }
+  }
+  return out.sort((x,y)=>String(x.name).localeCompare(String(y.name))||y.at-x.at);
+}
+async function removeStudentOwnPicture(id,key){
+  const stamp=Date.now(),k=removedOwnKey(key),cur=state.settings.removedStudentPictures||{};
+  state.settings.removedStudentPictures={...cur,[id]:{...(cur[id]||{}),[k]:stamp}};
+  status('☁️ Saving…','syncing');
+  await db.ref(`${teacherSettingsPath()}/removedStudentPictures/${id}/${k}`).set(stamp);
+  status('☁️ Saved');renderOwnPicturesPanel();
+}
+function renderOwnPicturesPanel(){
+  const box=$('ownPicturesPanel');if(!box)return;
+  const list=studentOwnPictures();
+  const cards=list.map((p,i)=>`<div class="own-pic-card"><img class="own-pic-img" src="${esc(p.src)}" alt="Picture by ${esc(p.name)}"><div><b>${esc(p.name)}</b><div class="mini-note">${esc(p.word)}</div></div><button type="button" class="danger picture-btn" data-remove-own="${i}">Remove</button></div>`).join('')||'<span class="mini-note">No student has added their own picture yet.</span>';
+  box.innerHTML=`<h4 class="picture-group" id="ownPicturesHeading">📷 Students' own pictures <span class="mini-note">(${list.length})</span></h4><p class="mini-note">Added by students with My own picture. Each is shown only to that student, in place of the regular picture.</p><div id="ownPicturesGrid" class="own-pic-grid">${cards}</div>`;
+  box.querySelectorAll('[data-remove-own]').forEach(b=>b.onclick=()=>{const p=list[Number(b.dataset.removeOwn)];if(p&&confirm(`Remove ${p.name}'s picture for "${p.word}"?`))removeStudentOwnPicture(p.id,p.key);});
+}
+function splitKey(k){const i=k.indexOf(':');return[k.slice(0,i),k.slice(i+1)]}function itemFor(key){const[t,id]=splitKey(key);return(state.catalog[t]||[]).find(x=>x.id===id)||(t==='shorashim'&&Array.isArray(window.FTT_BOOKLET_SHORASHIM)?window.FTT_BOOKLET_SHORASHIM.find(x=>x.id===id):null)||(t==='shorashim'&&Array.isArray(window.FTT_CHUMASH_VOCAB)?window.FTT_CHUMASH_VOCAB.find(x=>x.id===id):null)||null}function fmtSec(sec){sec=Math.round(sec||0);const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60);return h?`${h}h ${m}m`:m?`${m}m`:`${sec}s`}function dateLabel(ts){if(!ts)return'Never';return new Date(ts).toLocaleString()}function today(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+// A learned word counts only while it is a real, visible, teacher-approved word: the same rule the student page uses (class-metrics-core.js).
+function isCountedWord(item){return !!item&&(window.ShorashimClass?window.ShorashimClass.isAvailable(item):!item.hidden)}
+function learned(s,type){return Object.values(s.cards||{}).filter(c=>c.learnedAt&&(!type||c.itemType===type)&&isCountedWord(itemFor(c.itemKey)))}function reviewDone(s){const r=s.dailyReview||{};const total=learned(s).length;const seen=r.date===today()?Object.keys(r.seen||{}).length:0;return{total,seen,complete:!!total&&r.date===today()&&seen>=total}}
+function learnedWordKeys(s,type){const M=window.ShorashimMastery,done=(s.reviewCycles&&s.reviewCycles[type]&&s.reviewCycles[type].done)||{};if(!M)return learned(s,type).map(c=>c.itemKey);return M.learnedGroups(s,k=>{const it=itemFor(k);return isCountedWord(it)?it:null},type).map(g=>g.keys.find(k=>done[k])||g.keys[0]);}
+function learnedWords(s,type){return learnedWordKeys(s,type).length}
 function status(t,k=''){const e=$('teacherCloudStatus');e.textContent=t;e.className='cloud-status '+k}
 // Firebase cost (#51): loadAll() reads the catalog, settings, students and scores once, and the
 // live listeners bound right after it subscribe to the same paths. Holding the paths open first
@@ -482,8 +720,17 @@ function holdPaths(paths){
   return()=>refs.forEach(ref=>ref.off('value',noSync));
 }
 let releaseStartupHold=noSync;
+const adminBlockedPath=()=>`${ROOT}/adminBlockedArt`;
+let adminBlockedBound=false;
+async function loadAdminBlocked(){
+  if(adminBlockedBound)return;adminBlockedBound=true;
+  const apply=snap=>{state.adminBlocked=artValuesOf(snap.val());if(!$('teacherApp').classList.contains('hidden'))renderPictureBlockPanel();};
+  try{apply(await db.ref(adminBlockedPath()).once('value'));}catch(err){console.warn('Could not read the site picture block list',err);}
+  db.ref(adminBlockedPath()).on('value',apply,()=>{});
+}
 async function loadAll(){
   status('☁️ Loading…','syncing');
+  await loadAdminBlocked();
   if(legacyScoped()){
     const roster=await window.B3TeacherClassRosters.load();
     const selected=roster.classes.find(row=>row.id===activeLegacyClassScope);
@@ -512,30 +759,40 @@ async function loadAll(){
   // Kept for the life of the page: the live score listener sits one level below
   // `leaderboards`, so letting go of this would download the scores a second time.
   holdPaths([`${SPACE}/catalog`,`${SPACE}/settings`,`${SPACE}/students`,`${SPACE}/leaderboards`]);
-  const[a,b,c,d]=await Promise.all([db.ref(`${SPACE}/catalog`).once('value'),db.ref(`${SPACE}/settings`).once('value'),db.ref(`${SPACE}/students`).once('value').catch(err=>{studentListBlocked=true;console.warn('Could not read the class student list',err);return null;}),db.ref(`${SPACE}/leaderboards`).once('value')]);
+  const[a,b,c,d]=await Promise.all([db.ref(`${SPACE}/catalog`).once('value'),db.ref(`${SPACE}/settings`).once('value'),db.ref(`${SPACE}/students`).once('value').catch(err=>{studentListBlocked=true;console.warn('Could not read the class student list',err);return null;}),db.ref(`${SPACE}/leaderboards`).once('value').catch(err=>{console.warn('Could not read the class leaderboards',err);return null;})]);
   state.catalog=withAllTracks(a.val()||state.catalog);
   state.settings={minReviewMs:500,studentSiteOpen:true,...(b.val()||{})};
   state.students=(c&&c.val())||{};
-  state.leaderboards=d.val()||{};
+  state.leaderboards=(d&&d.val())||{};
   // Seed the Perek-unit catalog only once.  The version flag is stored in Firebase,
   // so a word deleted later stays deleted even after page reloads or file updates.
   const needsCatalogSeed=!CLASS_MODE&&!legacyScoped()&&Number(state.settings.catalogSeedVersion||0)<CATALOG_SEED_VERSION;
   const p18Added=needsCatalogSeed?ensurePerek18FinalShorashim():[];
   const unitMigration=needsCatalogSeed?ensurePerekUnitsAnd19():{tagged:0,added:[]};
   if(needsCatalogSeed)state.settings.catalogSeedVersion=CATALOG_SEED_VERSION;
+  const chumashAdded=ensureChumashVocabLists();
+  if(chumashAdded.length)state.settings.chumashVocabSeedVersion=CHUMASH_VOCAB_SEED_VERSION;
+  let promoted=0;
+  for(const i of (state.catalog.shorashim||[])){ // waiting-for-approval step is off: waiting pictures go to students
+    if(!i||!i.pendingArt)continue;
+    const w=sanitizeClassArt(i.pendingArt);
+    if(!sanitizeClassArt(i.art).length&&w.length)i.art=w;
+    delete i.pendingArt;promoted++;
+  }
   const needsArt=(state.catalog.shorashim||[]).filter(i=>!i.hidden&&!sanitizeClassArt(i.art).length);
   let repaired=0;
   if(needsArt.length){
     status(`☁️ Checking matching pictures for ${needsArt.length} words…`,'syncing');
     repaired=await fillArtForShorashim(needsArt);
   }
-  if(repaired||p18Added.length||unitMigration.tagged||unitMigration.added.length){
+  if(promoted||repaired||chumashAdded.length||p18Added.length||unitMigration.tagged||unitMigration.added.length){
     const saved=await db.ref(`${SPACE}/catalog`).transaction(current=>mergeCatalogWithoutReplacingPictures(current,state.catalog));
     if(saved.committed)state.catalog=withAllTracks(saved.snapshot.val()||state.catalog);
   }
   const stillMissingArt=(state.catalog.shorashim||[]).filter(i=>!i.hidden && !sanitizeClassArt(i.art).length).length;
   if(stillMissingArt)console.warn(`${stillMissingArt} Shorashim words need teacher-selected pictures; no paid API request was made automatically.`);
   if(needsCatalogSeed)await db.ref(`${SPACE}/settings/catalogSeedVersion`).set(CATALOG_SEED_VERSION);
+  if(chumashAdded.length)await db.ref(`${SPACE}/settings/chumashVocabSeedVersion`).set(CHUMASH_VOCAB_SEED_VERSION);
   $('teacherMinReview').value=String(state.settings.minReviewMs||500);
   renderStudentSiteControl();
   renderAll();
@@ -550,7 +807,7 @@ async function loadAll(){
   status(updates.length?`☁️ Connected • ${updates.join(' • ')}`:'☁️ Connected');
   applyRequestedTeacherView();
 }
-function renderAll(){renderDashboard();renderCatalog();renderLeaderboard()}
+function renderAll(){if(window.renderShorashimLibrary)window.renderShorashimLibrary();renderDashboard();renderCatalog();renderLeaderboard();if(window.renderShorashimMastery)window.renderShorashimMastery()}
 /* ===== Perakim, lists and labels: all teacher-configurable ===== */
 function refreshPerekFilter(){
   const sel=$('teacherPerekFilter');if(!sel)return;
@@ -612,9 +869,10 @@ async function loadTeacherLibrary(){
     // gets them in their own library. Nothing in the class is moved or changed.
     if(!window.B3ShorashimUnits.countWords(teacherLibrary.catalog)&&window.B3ShorashimUnits.countWords(state.catalog)){
       const added=await saveClassToLibrary();
-      renderLibraryStatus(added?`(${added} word${added===1?' was':'s were'} copied from this class to start your library.)`:'');return;
+      renderLibraryStatus(added?`(${added} word${added===1?' was':'s were'} copied from this class to start your library.)`:'');if(window.initShorashimLibrary)window.initShorashimLibrary();return;
     }
     renderLibraryStatus();
+    if(window.initShorashimLibrary)window.initShorashimLibrary();
   }catch(err){console.error('Could not load teacher library',err);if($('teacherLibraryStatus'))$('teacherLibraryStatus').textContent='Could not load your library. Please reload the page.';}
 }
 async function saveClassToLibrary(){
@@ -707,9 +965,11 @@ function bindLegacyScopedListeners(initialGlobalSettings={}){
   scopedStudentIds.forEach(id=>on(`${ROOT}/students/${id}`,snap=>{if(snap.exists())state.students[id]=snap.val();else delete state.students[id];renderAll();}));
   scopedStudentIds.forEach(id=>on(`${ROOT}/leaderboards/match/8/${id}`,snap=>{if(snap.exists())state.leaderboards.match['8'][id]=snap.val();else delete state.leaderboards.match['8'][id];renderLeaderboard();}));
 }
-function renderDashboard(){const arr=Object.entries(state.students),total=arr.reduce((n,[,s])=>n+learned(s).length,0),done=arr.filter(([,s])=>reviewDone(s).complete).length,time=arr.reduce((n,[,s])=>n+(s.totalActiveSeconds||0),0);$('teacherStats').innerHTML=[['Students',arr.length],['Learned cards',total],['Class study time',fmtSec(time)],['Review complete today',`${done}/${arr.length}`]].map(([a,b])=>`<div class="tstat"><span>${a}</span><b>${b}</b></div>`).join('');const body=$('teacherStudentsBody');body.innerHTML='';arr.sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,s])=>{const r=reviewDone(s),tr=document.createElement('tr');tr.innerHTML=`<td><b>${esc(s.name||id)}</b></td><td>${learned(s,'shorashim').length}</td><td>${learned(s,'prefix').length+learned(s,'suffix').length}</td><td>${fmtSec(s.totalActiveSeconds)}</td><td>${r.total?`${r.seen}/${r.total}${r.complete?' ✓':''}`:'—'}</td><td>${dateLabel(s.lastActive)}</td>`;tr.onclick=()=>openStudent(id);body.appendChild(tr)})}
-function openStudent(id){const s=state.students[id];if(!s)return;const cards=learned(s);$('studentDetail').classList.remove('hidden');$('studentDetail').innerHTML=`<div class="student-detail-head"><div><div class="eyebrow">Student details</div><h2>${esc(s.name||id)}</h2></div><button id="closeStudentCloud" class="ghost">Close</button></div><div class="teacher-grid">${[['Shorashim',learned(s,'shorashim').length],['Affixes',learned(s,'prefix').length+learned(s,'suffix').length],['Study time',fmtSec(s.totalActiveSeconds)],['Sessions',(s.sessions||[]).length+(s.activeSession?1:0)]].map(([a,b])=>`<div class="tstat"><span>${a}</span><b>${b}</b></div>`).join('')}</div><h3>Learning history</h3><div>${cards.slice().sort((a,b)=>b.learnedAt-a.learnedAt).map(c=>{const i=itemFor(c.itemKey);return`<div class="history-row-cloud"><b dir="rtl">${esc(i?.front||c.itemId)}</b><span>${esc(i?.english||'')}</span><span>${esc(c.itemType)}${c.itemType==='shorashim'&&i?` • ${perekLabel(i)}`:''}</span><span>${dateLabel(c.learnedAt)}</span></div>`}).join('')||'<p>No learned cards yet.</p>'}</div><h3>Card gallery</h3><div class="teacher-gallery">${cards.map(cardHTML).join('')}</div>`;$('closeStudentCloud').onclick=()=>$('studentDetail').classList.add('hidden');$('studentDetail').scrollIntoView({behavior:'smooth'})}
-function cardHTML(c){const i=itemFor(c.itemKey);if(!i)return'';const d=c.design||{},arts=(d.arts||[]).map(a=>a.kind==='illustration'?`<div class="art" style="left:${a.left||50}%;top:${a.top||66}%;width:${(a.size||84)*.55}px;height:${(a.size||84)*.4}px"><img src="${esc(a.value)}"></div>`:`<div class="art" style="left:${a.left||50}%;top:${a.top||66}%;font-size:${(a.size||84)*.55}px">${a.value||''}</div>`).join('');return`<div class="teacher-card-mini"><div class="teacher-card-face" style="background:${d.backgroundColor||'#fff9e8'}"><div class="term" style="left:${d.hebrewPos?.left||50}%;top:${d.hebrewPos?.top||28}%;font-size:${Math.min(34,(d.hebrewSize||58)*.55)}px;color:${d.hebrewColor||'#222'}">${esc(i.front)}</div>${arts}${d.drawing?`<img class="drawing" src="${esc(d.drawing)}">`:''}</div><div class="teacher-card-meta">${esc(i.english)}${c.itemType==='shorashim'?` • ${perekLabel(i)}`:''} • ${dateLabel(c.learnedAt)}</div></div>`}
+function renderDashboard(){const arr=Object.entries(state.students),total=arr.reduce((n,[,s])=>n+learned(s).length,0),done=arr.filter(([,s])=>reviewDone(s).complete).length,time=arr.reduce((n,[,s])=>n+(s.totalActiveSeconds||0),0);$('teacherStats').innerHTML=[['Students',arr.length],['Learned cards',total],['Class study time',fmtSec(time)],['Review complete today',`${done}/${arr.length}`]].map(([a,b])=>`<div class="tstat"><span>${a}</span><b>${b}</b></div>`).join('');const body=$('teacherStudentsBody');body.innerHTML='';arr.sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,s])=>{const r=reviewDone(s),tr=document.createElement('tr');tr.innerHTML=`<td><b>${esc(s.name||id)}</b></td><td>${learnedWords(s,'shorashim')}</td><td>${learned(s,'prefix').length+learned(s,'suffix').length}</td><td>${fmtSec(s.totalActiveSeconds)}</td><td>${r.total?`${r.seen}/${r.total}${r.complete?' ✓':''}`:'—'}</td><td>${dateLabel(s.lastActive)}</td>`;tr.onclick=()=>openStudent(id);body.appendChild(tr)})}
+function openStudent(id){const s=state.students[id];if(!s)return;const cards=learned(s);$('studentDetail').classList.remove('hidden');$('studentDetail').innerHTML=`<div class="student-detail-head"><div><div class="eyebrow">Student details</div><h2>${esc(s.name||id)}</h2></div><button id="closeStudentCloud" class="ghost">Close</button></div><div class="teacher-grid">${[['Shorashim',learned(s,'shorashim').length],['Affixes',learned(s,'prefix').length+learned(s,'suffix').length],['Study time',fmtSec(s.totalActiveSeconds)],['Sessions',(s.sessions||[]).length+(s.activeSession?1:0)],...cycleStats(s)].map(([a,b])=>`<div class="tstat"><span>${a}</span><b>${b}</b></div>`).join('')}</div><h3>Learning history</h3><div>${cards.slice().sort((a,b)=>b.learnedAt-a.learnedAt).map(c=>{const i=itemFor(c.itemKey);return`<div class="history-row-cloud"><b dir="rtl">${esc(i?.front||c.itemId)}</b><span>${esc(i?.english||'')}</span><span>${esc(c.itemType)}${c.itemType==='shorashim'&&i?` • ${perekLabel(i)}`:''}</span><span>${dateLabel(c.learnedAt)}</span><span>${reviewCountText(c)}</span></div>`}).join('')||'<p>No learned cards yet.</p>'}</div><h3>Card gallery</h3><div class="teacher-gallery">${cards.map(cardHTML).join('')}</div>`;$('closeStudentCloud').onclick=()=>$('studentDetail').classList.add('hidden');$('studentDetail').scrollIntoView({behavior:'smooth'})}
+function reviewCountText(c){const n=window.B3ReviewCycles?window.B3ReviewCycles.reviewCountOf(c):Math.max(0,Math.floor(Number(c&&c.reviewCount)||0));return n?`Reviewed ${n}×`:'Not reviewed yet'}
+function cycleStats(s){const R=window.B3ReviewCycles;if(!R)return[];const out=[];[['shorashim','Review cycle'],['prefix','Prefix cycle'],['suffix','Suffix cycle']].forEach(([t,label])=>{const keys=learnedWordKeys(s,t);if(!keys.length)return;const p=R.peek(s,t,keys);out.push([label,`#${p.cycle} · ${p.left} left`])});return out}
+function cardHTML(c){const i=itemFor(c.itemKey);if(!i)return'';const d=c.design||{},arts=(d.arts||[]).map(a=>a.kind==='illustration'?`<div class="art" style="left:${a.left||50}%;top:${a.top||66}%;width:${(a.size||84)*.55}px;height:${(a.size||84)*.4}px"><img src="${esc(a.value)}"></div>`:`<div class="art" style="left:${a.left||50}%;top:${a.top||66}%;font-size:${(a.size||84)*.55}px">${a.value||''}</div>`).join('');return`<div class="teacher-card-mini"><div class="teacher-card-face" style="background:${d.backgroundColor||'#fff9e8'}"><div class="term" style="left:${d.hebrewPos?.left||50}%;top:${d.hebrewPos?.top||28}%;font-size:${Math.min(34,(d.hebrewSize||58)*.55)}px;color:${d.hebrewColor||'#222'}">${esc(i.front)}</div>${arts}${d.drawing?`<img class="drawing" src="${esc(d.drawing)}">`:''}</div><div class="teacher-card-meta">${esc(i.english)}${c.itemType==='shorashim'?` • ${perekLabel(i)}`:''} • ${dateLabel(c.learnedAt)} • ${reviewCountText(c)}</div></div>`}
 function listNameOf(i){return i.listName||'Main List'}
 function namedLists(){
   state.settings.namedLists=state.settings.namedLists||{};
@@ -723,6 +983,7 @@ function needsTeacherApproval(item){const n=commonnessOf(item);return currentTra
 async function toggleTeacherApproval(id){const item=(state.catalog[currentTrack]||[]).find(x=>x.id===id);if(!item)return;item.teacherApproved=item.teacherApproved!==true;renderCatalog();await saveCatalog();}
 function renderCatalog(){
   currentTrack=$('teacherTrack').value;
+  renderPictureBlockPanel();
   refreshNamedLists();
   refreshPerekFilter();
   renderBookletControl();
@@ -749,6 +1010,7 @@ function renderCatalog(){
         <div class="mini-note">${currentTrack==='shorashim'?`<span class="unit-pill">${perekLabel(i)}</span> • `:''}${i.pasuk?`Pasuk ${esc(i.pasuk)} • `:''}${i.hidden?'Hidden from future learning':'Active'} • ${esc(chosen)}</div>
         ${approvalBlock}
         ${duplicateBlock}
+        
         ${artBlock}
       </div>
       <div class="mini-actions">
@@ -1194,8 +1456,7 @@ function renderShorashimRecordings(){
 async function teacherRewardsToken(){
   let user=firebase.auth().currentUser;
   if(!user){
-    const provider=new firebase.auth.GoogleAuthProvider();
-    const result=await firebase.auth().signInWithPopup(provider); user=result.user;
+    user=(await window.B3SiteSettings.signInWithGoogle())||firebase.auth().currentUser;
   }
   if(String(user?.email||"").toLowerCase()!=="simcha5770@gmail.com")throw new Error("Please sign in with simcha5770@gmail.com.");
   return user.getIdToken(true);
@@ -1331,7 +1592,7 @@ async function togglePictureChoice(id,artValue){
   }else{
     item.art=[...selected,v];
   }
-  item.autoArt=false;
+  item.autoArt=false;delete item.pendingArt;
   renderCatalog();
   await saveCatalog();
 }

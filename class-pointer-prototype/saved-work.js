@@ -137,7 +137,7 @@
       if(!id){await checkRoom(me);id=Core.newId()}
       const folder=firebase.storage().ref(me.prefix);
       if(me.teacher)await folder.child(Core.objectName(id,'png')).put(picture,{contentType:'image/png'});
-      await folder.child(Core.objectName(id,'json')).put(blob,{contentType:'application/json',customMetadata:Core.fileMetadata({name,kind:'whiteboard',folderId,subject,template,fromTeacher,important,savedAt:Date.now()})});
+      await folder.child(Core.objectName(id,'json')).put(blob,{contentType:'application/json',customMetadata:Core.fileMetadata({name,kind:'whiteboard',folderId,subject,template,fromTeacher,important,boardPages:Array.isArray(data?.pages)?data.pages.length:1,savedAt:Date.now()})});
       // A student's small picture is only for looking at the file later. The save counts without it.
       if(!me.teacher&&picture&&!Core.sizeProblem('png',picture.size))await folder.child(Core.objectName(id,'png')).put(picture,{contentType:'image/png'}).then(null,()=>{});
       return id;
@@ -251,6 +251,22 @@
     document.body.append(dialog);dialog.showModal();
     return{dialog,body,say(text){status.textContent=text||''},fail(error){status.textContent=Core.errorText(error,teacherPage)}};
   }
+  // A yes/no question shown on the page (not the browser's grey box), above any open window. Resolves true or false.
+  // Where the page cannot show a dialog it falls back to the browser's own question.
+  function ask(question,yes,danger){
+    const probe=h('dialog');
+    if(typeof probe.showModal!=='function')return Promise.resolve(confirm(question));
+    return new Promise(resolve=>{
+      const dialog=h('dialog','ftt-saved ftt-saved-dialog'),actions=h('div','ftt-saved-actions');
+      dialog.setAttribute('aria-label','Please confirm');dialog.style.width='min(440px,92vw)';
+      let answer=false;
+      actions.append(button(yes||'Yes',()=>{answer=true;dialog.close()},danger?'danger':'main'),button('Cancel',()=>dialog.close()));
+      dialog.append(h('p','ftt-saved-note',question),actions);
+      dialog.addEventListener('close',()=>{dialog.remove();resolve(answer)});
+      ['keydown','keyup'].forEach(type=>dialog.addEventListener(type,event=>event.stopPropagation()));
+      document.body.append(dialog);dialog.showModal();
+    });
+  }
   // Drop-down of the class folders. Returns {node,value()}; node is null when the class has no folders.
   function folderPicker(state,chosen){
     const options=Core.folderOptions(state);
@@ -280,7 +296,8 @@
       if(groups.length>1||group.folderId||group.subject)container.append(h('h3','ftt-saved-group','📁 '+group.label));
       for(const file of group.files){
         const row=h('div','ftt-saved-row'),name=h('span','ftt-saved-name',file.name);
-        if(file.savedAt||file.template)name.append(h('small',null,(file.template?'⭐ Template · ':'')+(file.savedAt?'Saved '+savedText(file.savedAt):'')));
+        if(file.starter)name.append(h('small',null,'⭐ Starter template · '+file.description));
+        else if(file.savedAt||file.template)name.append(h('small',null,(file.template?'⭐ Template · ':'')+(file.boardPages>1?file.boardPages+' pages · ':'')+(file.savedAt?'Saved '+savedText(file.savedAt):'')));
         row.append(thumb(file),name,...actions(file));container.append(row);
       }
     }
@@ -294,8 +311,9 @@
   // after the list is shown; a missing picture just leaves the icon.
   const thumbQueue=[];let thumbBusy=false;
   function thumb(file){
-    const box=h('span','ftt-saved-thumb',file.kind==='pdf'?'PDF':'📝');
+    const box=h('span','ftt-saved-thumb',file.kind==='pdf'?'PDF':file.starter?'▦':'📝');
     box.setAttribute('aria-hidden','true');
+    if(file.starter)return box;   // built-in starter templates have no stored picture
     if(file.kind==='pdf')box.classList.add('pdf');
     else{thumbQueue.push({file,box});setTimeout(pumpThumbs,0)}
     return box;
@@ -321,8 +339,8 @@
         try{await store.rename(file,next);await refresh()}catch(error){ui.fail(error)}
       }),
       button('Delete',async()=>{
-        if(!confirm('Delete "'+file.name+'"? You cannot get it back.'))return;
-        try{await store.remove(file);if(current?.id===file.id)current=null;await refresh()}catch(error){ui.fail(error)}
+        if(!await ask('Delete "'+file.name+'"? You cannot get it back.','Delete',true))return;
+        try{await store.remove(file);if(current?.id===file.id)current=null;try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'delete'}}))}catch(_){}await refresh()}catch(error){ui.fail(error)}
       },'danger')
     ];
   }
@@ -333,6 +351,8 @@
     const owner=teacherPage?window.ClassPointerPdf:window.ClassPointerBoards,read=teacherPage?'exportWhiteboard':'exportBoard',write=teacherPage?'importWhiteboard':'importBoard';
     return{
       kind:teacherPage?'lesson-whiteboard':'student-board',
+      // Which whiteboard is open (a new one is a new id): the automatic save keeps one file for one board.
+      id:()=>{try{return owner?.boardId?.()??null}catch(_){return null}},
       canSave:typeof owner?.[read]==='function',canOpen:typeof owner?.[write]==='function',
       read:()=>owner[read](),write:data=>owner[write](data),
       picture:async()=>{try{return typeof owner.exportPng==='function'?await owner.exportPng():null}catch(_){return null}}
@@ -351,6 +371,13 @@
   }
 
   async function saveCurrent(){
+    // Teacher with a student group's board open large: Save keeps that board (the same file Save group boards makes).
+    if(teacherPage&&window.ClassPointerBoards?.groupBoardOpen?.()){
+      let item=null;
+      try{item=await window.ClassPointerBoards.openGroupBoardItem()}catch(error){const ui=openDialog('Save group board');ui.fail(error);return false}
+      if(!item){openDialog('Save group board').say('This group board is empty. Draw something on it first, then press Save.');return false}
+      return saveGroupBoards([item]);
+    }
     const ui=openDialog(teacherPage?'Save whiteboard':'Save my whiteboard');
     ui.say('Getting ready…');
     try{
@@ -364,7 +391,9 @@
         ui.say('Saving…');
         const existing=(await store.list()).map(file=>file.name);
         const title=Core.autoName({date:new Date(),lesson:lessonName(),existing});
-        await store.saveBoard({name:title,folderId:state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'',data,picture:await api.picture()});
+        const savedId=await store.saveBoard({name:title,folderId:state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'',data,picture:await api.picture()});
+        // From here the automatic save keeps this file up to date as the student keeps working.
+        current={id:savedId,name:title,folderId:state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'',subject:'',template:false};fromTemplate=null;auto.noteSaved(data);
         ui.say('Saved as "'+title+'".');setTimeout(()=>ui.dialog.close(),1800);
         return;
       }
@@ -390,8 +419,8 @@
         actions.querySelectorAll('button').forEach(node=>{node.disabled=true});ui.say('Saving…');
         try{
           const saved=await store.saveBoard({id,name:clean,folderId:picker.value(),subject:subject.value(),template:asTemplate.checked,data,picture:await api.picture()});
-          current=asTemplate.checked?null:{id:saved,name:clean,folderId:picker.value(),subject:subject.value(),template:false};fromTemplate=null;
-          ui.say('Saved.');setTimeout(()=>ui.dialog.close(),900);
+          current=asTemplate.checked?null:{id:saved,name:clean,folderId:picker.value(),subject:subject.value(),template:false};fromTemplate=null;auto.noteSaved(data);
+          ui.say('Saved as "'+clean+'". Find it in My files.');setTimeout(()=>ui.dialog.close(),2200);
         }catch(error){ui.fail(error);actions.querySelectorAll('button').forEach(node=>{node.disabled=false})}
       };
       if(current&&!current.template)actions.append(button('Save over "'+current.name+'"',()=>run(current.id),'main'),button('Save as new',()=>run(null)));
@@ -406,14 +435,22 @@
   async function openBoard(file,ui){
     const api=board();
     if(!api.canOpen){ui.say('Open your whiteboard first, then open this file.');return}
-    if(!confirm(file.template?'Open a fresh copy of the template "'+file.name+'"? It will replace what is on the whiteboard now. The template itself never changes.':'Open "'+file.name+'"? It will replace what is on the whiteboard now.'))return;
+    if(!await ask(file.template?'Open a fresh copy of the template "'+file.name+'"? It will replace what is on the whiteboard now. The template itself never changes.':'Open "'+file.name+'"? It will replace what is on the whiteboard now.','Open'))return;
+    // A built-in starter template (starter-templates.js) comes from the page itself, not from a stored file.
+    const starter=file.starter?window.ClassPointerStarterTemplates?.build?.(file.starter):null;
+    if(file.starter&&!starter){ui.say('This starter template could not be opened.');return}
     ui.say('Opening…');
+    // The automatic save waits while the file is put on the board, so it never saves the half-opened board.
+    auto.pause();
     try{
-      if(!await api.write(await store.readBoard(file,api.kind)))throw Core.plain('This file could not be opened. Make sure your whiteboard is open.');
+      if(!await api.write(starter||await store.readBoard(file,api.kind)))throw Core.plain('This file could not be opened. Make sure your whiteboard is open.');
       current=file.template?null:{id:file.id,name:file.name,folderId:file.folderId,subject:file.subject,template:false};
       fromTemplate=file.template?{name:file.name+' – '+new Date().toLocaleDateString(),subject:file.subject}:null;
+      // The opened file is this board's file now (a template is not: its copy gets a new file at the first change).
+      await auto.adopt();
       ui.dialog.close();
     }catch(error){ui.fail(error)}
+    finally{auto.resume()}
   }
 
   // ---------- Teacher: send a whiteboard to every student ----------
@@ -421,20 +458,36 @@
   // student then has the picture on their own board with a private drawing layer of their own.
   const NOT_READY='Open the classroom first, then try again.';
   function boardsApi(){const api=window.ClassPointerBoards;return typeof api?.sendPictureToAll==='function'?api:null}
-  // The current whiteboard on the lesson screen.
-  async function sendCurrent(){
+  // The current whiteboard on the lesson screen. With pages, `options` says which: {page: 2} for one page, {all:true} for
+  // every page. One page (and an ordinary one-page whiteboard) goes exactly as it always did: one picture on every board.
+  async function sendCurrent(options){
     if(!teacherPage)return false;
-    const boards=boardsApi(),pdf=window.ClassPointerPdf;
+    const boards=boardsApi(),pdf=window.ClassPointerPdf,opts=options&&typeof options==='object'?options:{};
     if(!boards||typeof pdf?.exportPng!=='function'){const ui=openDialog('Send to students');ui.body.append(h('p','ftt-saved-note',NOT_READY));return false}
-    let picture;
-    try{picture=await pdf.exportPng()}catch(_){picture=null}
-    if(!picture){const ui=openDialog('Send to students');ui.body.append(h('p','ftt-saved-note','Open the whiteboard on the lesson first, then press Send whiteboard to students.'));return false}
-    return boards.sendPictureToAll(picture,'This is the whiteboard as it is now. Every student gets their own copy to draw on. What they draw stays on their own board.',{subject:current?.subject||''});
+    const info=pdf.pagesInfo?.(),all=opts.all===true&&info&&info.count>1&&typeof pdf.exportPagePngs==='function'&&typeof boards.sendPagesToAll==='function';
+    let pictures=null;
+    try{
+      if(all)pictures=await pdf.exportPagePngs();
+      else if(info&&info.count>1&&typeof pdf.exportPagePngs==='function')pictures=await pdf.exportPagePngs(Number(opts.page)||info.current+1);
+      else pictures=[await pdf.exportPng()];
+    }catch(_){pictures=null}
+    if(!pictures||!pictures.length||!pictures[0]){const ui=openDialog('Send to students');ui.body.append(h('p','ftt-saved-note','Open the whiteboard on the lesson first, then press Send whiteboard to students.'));return false}
+    // The words, pictures, shapes and lines also go along as separate pieces, so a student can select, move and resize them.
+    let pieces=null;
+    try{
+      if(typeof pdf.exportPieces==='function'&&typeof boards.sendPieces==='function'){
+        const list=await pdf.exportPieces(all?0:info&&info.count>1?Number(opts.page)||info.current+1:0);
+        if(list&&list.length&&list.some(piece=>piece.strokes.length||piece.hasBackground))pieces=list;
+      }
+    }catch(_){pieces=null}
+    if(all)return boards.sendPagesToAll(pictures,'These are the '+pictures.length+' pages of the whiteboard as they are now. Every student gets their own copy of every page: the words, pictures and shapes can be selected, moved and resized. What they do stays on their own board.',{subject:current?.subject||'',pieces});
+    return boards.sendPictureToAll(pictures[0],'This is the whiteboard as it is now. Every student gets their own copy: the words, pictures and shapes can be selected, moved and resized. What they do stays on their own board.',{subject:current?.subject||'',pieces});
   }
   // A whiteboard saved earlier. Its small picture was saved with it.
   async function sendFile(file,ui){
     const boards=boardsApi();
     if(!boards){ui.say(NOT_READY);return}
+    if(file.boardPages>1){ui.say('This whiteboard has '+file.boardPages+' pages. Open it first, then press Send and choose one page or all pages.');return}
     ui.say('Getting the picture…');
     try{
       const picture=await store.picture(file);
@@ -448,7 +501,8 @@
   function teacherButtons(file,ui,refresh){
     return[
       button(file.template?'Use template':'Open',()=>openBoard(file,ui),'main'),
-      button('📤 Send to students',()=>sendFile(file,ui)),
+      // Starter templates are built in: they can only be used (a copy opens; the template never changes).
+      ...(file.starter?[]:[button('📤 Send to students',()=>sendFile(file,ui)),
       button('Move to folder',async()=>{
         const next=prompt('Folder for "'+file.name+'" (for example Chumash). Leave empty for no folder:',file.subject||'');
         if(next==null)return;
@@ -457,13 +511,13 @@
       button(file.template?'Not a template':'Make template',async()=>{
         try{await patch(file,{template:file.template?'':'1'});await refresh()}catch(error){ui.fail(error)}
       }),
-      ...manageButtons(file,ui,refresh)
+      ...manageButtons(file,ui,refresh)])
     ];
   }
 
-  async function open(){
+  async function open(opts){
     const ui=openDialog('My files'),list=h('div');
-    let onlyTemplates=false;
+    let onlyTemplates=!!(teacherPage&&opts&&opts.templates===true);
     // Student pop-up: it follows what the teacher sends while it is open (see watch above).
     let seenIds=null,popSig=null;const sheetBox=h('div');
     const showFiles=async(quiet)=>{
@@ -482,7 +536,10 @@
           }
           if(fresh.length)setTimeout(()=>ui.say('New from your teacher: '+(fresh.length===1?(fresh[0].name):fresh.length+' new files')),0);
         }
-        const boards=files.filter(file=>file.kind==='whiteboard'&&(!(teacherPage&&onlyTemplates)||file.template));
+        const saved=files.filter(file=>file.kind==='whiteboard'&&(!(teacherPage&&onlyTemplates)||file.template));
+        // Every teacher also gets the built-in starter templates (starter-templates.js) at the top of the list.
+        const starters=teacherPage&&window.ClassPointerStarterTemplates?.list?window.ClassPointerStarterTemplates.list().map(t=>({id:'starter-'+t.id,starter:t.id,name:t.name,description:t.description,subject:t.subject,template:true,kind:'whiteboard',savedAt:0,boardPages:1})):[];
+        const boards=[...starters,...saved];
         boards.templatesOnly=teacherPage&&onlyTemplates;
         fileList(list,boards,state,file=>teacherPage?teacherButtons(file,ui,showFiles):file.worksheet
           ?[button('Continue in My files',()=>window.open(new URL('my-files.html',scriptUrl).href,'_blank'),'main'),...manageButtons(file,ui,showFiles)]
@@ -501,7 +558,7 @@
     }
     const folders=h('div');folders.hidden=true;
     const studentsPanel=h('div');studentsPanel.hidden=true;
-    const only=h('input');only.type='checkbox';only.id='fttSavedOnlyTemplates';
+    const only=h('input');only.type='checkbox';only.id='fttSavedOnlyTemplates';only.checked=onlyTemplates;
     const filter=h('label');filter.append(only,' Show templates only');
     only.addEventListener('change',()=>{onlyTemplates=only.checked;showFiles()});
     const tabs=h('div','ftt-saved-tabs');tabs.setAttribute('role','tablist');
@@ -521,7 +578,7 @@
     const row=h('div','ftt-saved-row'),box=h('span','ftt-saved-thumb',file.hasPicture?'…':'📝');
     box.setAttribute('aria-hidden','true');
     const name=h('span','ftt-saved-name',file.name);
-    name.append(h('small',null,(file.fromTeacher?'Sent by you · ':'')+(file.worksheet?'Worksheet, '+file.pages+(file.pages===1?' page':' pages')+' · ':'')+(file.savedAt?'Saved '+savedText(file.savedAt):'')));
+    name.append(h('small',null,(file.fromTeacher?'Sent by you · ':'')+(file.worksheet?'Worksheet, '+file.pages+(file.pages===1?' page':' pages')+' · ':'')+(file.boardPages>1?file.boardPages+' pages · ':'')+(file.savedAt?'Saved '+savedText(file.savedAt):'')));
     row.append(box,name);
     if(!file.hasPicture){name.append(h('small',null,'No picture saved for this file.'));return row}
     // One picture at a time, so a long list does not flood the server.
@@ -651,6 +708,57 @@
       return await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     }catch(_){return null}
   }
+  // ---------- Teacher: save the boards of the student groups ----------
+  // student-boards.js hands over one entry for each group: {name, pages:[JPEG picture of each page], picture: PNG of page 1}.
+  // Each becomes a whiteboard file of the teacher's own: one page the old way, several pages as a pages file. The page
+  // pictures are the whole group board (everyone's lines), so opening the file shows exactly what the group made.
+  async function saveGroupBoards(items){
+    if(!teacherPage)return false;
+    const ui=openDialog('Save group boards');
+    ui.say('Saving…');
+    try{
+      const Pages=window.ClassPointerPages,size={w:1280,h:720},day=new Date().toLocaleDateString();
+      const state=await store.folders().catch(()=>NO_FOLDERS),folderId=state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'';
+      const saved=[];
+      for(const item of items){
+        const pages=item.pages.map(data=>({pictures:[{data,x:0,y:0,w:1,h:1}],strokes:[]}));
+        if(pages.length>1&&!Pages)throw Core.plain('Pages are not ready yet. Reload the page and try again.');
+        const data=pages.length===1?{version:1,kind:'lesson-whiteboard',size,...pages[0]}:{...Pages.wrap('lesson-whiteboard',pages,0),size};
+        ui.say('Saving '+(saved.length+1)+' of '+items.length+'…');
+        await store.saveBoard({name:Core.cleanName(item.name+' '+day),folderId,data,picture:item.picture});
+        saved.push(item.name);
+      }
+      ui.say('Saved '+saved.length+' group board'+(saved.length===1?'':'s')+' in your whiteboard files. Open 📂 My files to find '+(saved.length===1?'it':'them')+'.');
+      return true;
+    }catch(error){ui.fail(error);return false}
+  }
+
+  // The same for pictures the teacher sent as pages: one file of my own with every page picture as the background of
+  // a page and nothing drawn on it yet. Opening it later brings the pages back (student-boards.js importBoard).
+  async function keepTeacherPages(sent){
+    const pages=Array.isArray(sent?.pages)?sent.pages.filter(p=>p&&typeof p.bg==='string'):[];
+    if(teacherPage||!pages.length||pages.length>20||pages.some(p=>p.bg.length>200000))return false;
+    const key=/^[A-Za-z0-9_-]{8,48}$/.test(String(sent.id||''))?'id:'+sent.id:copyKey(pages.map(p=>p.bg).join(''));
+    if(copying.has(key)||kept.has(key))return false;
+    copying.add(key);
+    try{
+      const me=await who(),memory=COPIES+me.prefix;
+      let seen=[];try{seen=JSON.parse(localStorage.getItem(memory)||'[]')}catch(_){}
+      if(!Array.isArray(seen)||seen.includes(key))return false;
+      const state=await store.folders().catch(()=>NO_FOLDERS);
+      const data={version:2,kind:'student-board',current:0,activity:null,pages:pages.map(p=>({strokes:[],images:[],text:null,bg:p.bg}))};
+      await store.saveBoard({name:'From your teacher '+new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),folderId:state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'',data,picture:await copyPicture(pages[0].bg),
+        subject:Core.cleanName(sent.subject,Core.LIMITS.folderName),fromTeacher:true,important:sent.important===true});
+      kept.add(key);seen.push(key);try{localStorage.setItem(memory,JSON.stringify(seen.slice(-30)))}catch(_){}
+      toast('Your teacher sent '+pages.length+' whiteboard pages. Your own copy is saved in 📂 My files.');
+      try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'teacher'}}))}catch(_){}
+      return true;
+    }catch(error){
+      const text=Core.errorText(error);
+      if(/already have \d+ saved files/.test(text))toast('Your teacher sent whiteboard pages, but My files is full ('+Core.LIMITS.studentFiles+' files), so your copy was NOT saved. Delete a file in 📂 My files, then ask your teacher to send them again.',15000);
+      return false;
+    }finally{copying.delete(key)}
+  }
   async function keepTeacherCopy(activity){
     if(teacherPage||activity?.kind!=='image'||typeof activity.data!=='string'||activity.data.length>420000)return false;
     // One copy for each send (its id). Older teacher pages send no id: then the picture itself decides.
@@ -697,5 +805,211 @@
     return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',back)};
   }
 
-  window.FTTSavedWork={saveCurrent,open,sendCurrent,keepTeacherCopy,store,worksheets,snapshot,watch,ui:{h,button,openDialog,folderPicker,fileList,manageButtons}};
+  // ---------- Auto-save ----------
+  // The whiteboard on this page saves itself as you work: the teacher's whiteboard and slides, a template opened as a copy,
+  // and a student's own board and the copies the teacher sent. A small chip says "Saving…" / "✓ Saved". It uses the same
+  // files, folders and rules as Save (nothing new is written anywhere else), plus a copy kept on this device until the
+  // save has gone through, so closing or refreshing the page loses nothing.
+  //   • A board is written to ONE file for as long as it is the same board (api.id()); a new board (New Slides, a board the
+  //     teacher sent, a file opened) never writes over the old one's file.
+  //   • A blank board is never saved, and a board that was cleared does not replace the saved copy with nothing.
+  //   • Opening a template saves the copy as a new file; the template itself never changes.
+  const auto=(()=>{
+    const POLL=3000,GAP=teacherPage?15000:10000,RETRY=30000,DRAFT_KEEP=14*24*3600*1000,DRAFT_MAX=2400000,MAX_DRAFTS=5;
+    let boardKey=null,savedJson='',lastJson='',lastSaveAt=0,failedAt=0,paused=0,prefixKey='',offered=false,chip=null,running=Promise.resolve(),started=false;
+    const draftKey=()=>prefixKey?'ftt-board-draft:'+prefixKey:'';
+    // Unsaved copies kept on this device, newest first. The newest is the stored value; the copies of other boards sit in "more" (at most MAX_DRAFTS in all), so a new board never pushes an older unsaved one out.
+    const nonce=Date.now().toString(36)+Math.random().toString(36).slice(2,6),mineRef=()=>nonce+':'+(boardKey||'');
+    function loadDrafts(){
+      const key=draftKey();if(!key)return[];
+      try{
+        const saved=JSON.parse(localStorage.getItem(key)||'null');if(!saved)return[];
+        const {more,...top}=saved,list=[top,...(Array.isArray(more)?more:[])];
+        return list.filter(item=>item&&typeof item.json==='string'&&Date.now()-Number(item.at)<DRAFT_KEEP);
+      }catch(_){return[]}
+    }
+    function storeDrafts(list){
+      const key=draftKey();if(!key)return false;
+      try{
+        if(!list.length){localStorage.removeItem(key);return true}
+        // If the browser has no room for all of them, the oldest go first; the newest is kept whenever it fits at all.
+        for(let keep=Math.min(list.length,MAX_DRAFTS);keep>=1;keep-=1){
+          try{localStorage.setItem(key,JSON.stringify({...list[0],more:list.slice(1,keep)}));return true}catch(_){}
+        }
+      }catch(_){}
+      return false;
+    }
+    function writeDraft(json){
+      const key=draftKey();if(!key||json.length>DRAFT_MAX)return false;
+      const ref=mineRef();
+      return storeDrafts([{at:Date.now(),json,b:ref},...loadDrafts().filter(item=>item.b!==ref)]);
+    }
+    function clearDraft(json){const ref=mineRef();storeDrafts(loadDrafts().filter(item=>item.b!==ref&&(!json||item.json!==json)))}
+    function dropDraft(draft){storeDrafts(loadDrafts().filter(item=>!(item.b===draft.b&&item.at===draft.at)))}
+    function readDraft(){return loadDrafts()[0]||null}
+    // Which file this device last saved a board to, and what the board looked like then. After a refresh the class copy of the board comes back as a new board; if it is exactly what was saved, it carries on in the same file instead of making another.
+    const linkKey=()=>prefixKey?'ftt-board-last:'+prefixKey:'';
+    const hash=text=>{let n=5381;for(let i=0;i<text.length;i+=1)n=((n*33)^text.charCodeAt(i))>>>0;return text.length+':'+n};
+    function writeLink(id,json){const key=linkKey();if(key)try{localStorage.setItem(key,JSON.stringify({id,hash:hash(json),at:Date.now()}))}catch(_){}}
+    function readLink(json){const key=linkKey();if(!key)return null;try{const link=JSON.parse(localStorage.getItem(key)||'null');return link&&typeof link.id==='string'&&link.hash===hash(json)&&Date.now()-Number(link.at)<DRAFT_KEEP?link:null}catch(_){return null}}
+    // My files is full: say so where it cannot be missed, for as long as it is true.
+    let full=false,banner=null,bannerMsg=null;
+    function showFull(text,onDevice){
+      full=true;
+      const limit=(String(text).match(/already have (\d+) saved files/)||[])[1];
+      if(!banner){
+        banner=h('div','ftt-autosave-full');banner.setAttribute('role','alert');
+        banner.style.cssText='position:fixed;left:14px;bottom:52px;z-index:2147483000;max-width:min(92vw,380px);padding:12px 14px;border-radius:14px;background:#fff7ed;color:#7c2d12;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #ea580c';
+        bannerMsg=h('div');banner.append(bannerMsg);
+        const row=h('div');row.style.cssText='display:flex;gap:8px;margin-top:10px';
+        row.append(button('Open My files',()=>{void open()},'main'));banner.append(row);
+        document.body.append(banner);
+      }
+      bannerMsg.textContent='My files is full'+(limit?' ('+limit+' files)':'')+'. Your whiteboard is not saved in your account yet'+(onDevice?', only on this computer':' and is NOT kept on this computer either')+'. Delete a file you no longer need in My files and this will save by itself.';
+      banner.hidden=false;
+    }
+    function hideFull(){full=false;if(banner)banner.hidden=true}
+    function say(text,tone,title){
+      if(!text){if(chip)chip.hidden=true;return}
+      if(!chip){
+        chip=h('div','ftt-autosave');chip.setAttribute('role','status');chip.setAttribute('aria-live','polite');
+        chip.style.cssText='position:fixed;left:14px;bottom:14px;z-index:2147483000;padding:5px 12px;border-radius:999px;color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;box-shadow:0 2px 10px #0003';
+        document.body.append(chip);
+      }
+      chip.hidden=false;chip.textContent=text;chip.title=title||'';chip.style.background=tone==='warn'?'#9a3412e6':tone==='busy'?'#334155e6':'#14532de6';
+    }
+    // A board with nothing on it (no marks, pictures or pages with pictures on them) is never saved.
+    function blank(data){
+      const pages=Array.isArray(data?.pages)?data.pages:[data];
+      return !pages.some(page=>page&&((page.strokes&&page.strokes.length)||(page.pictures&&page.pictures.length)||(page.images&&page.images.length)));
+    }
+    const unique=(base,existing)=>{
+      const taken=new Set(existing.map(item=>Core.cleanName(item))),first=Core.cleanName(base);
+      if(!taken.has(first))return first;
+      for(let n=2;n<1000;n+=1){const next=Core.cleanName(first+' ('+n+')');if(!taken.has(next))return next}
+      return Core.cleanName(first+' ('+Date.now().toString(36)+')');
+    };
+    // Writes the board to its file (a new one the first time). Returns the file, or throws.
+    async function write(api,data){
+      const me=await who();prefixKey=me.prefix;
+      let file=null;
+      if(current&&!current.template){
+        // Keep the name, folder and star the owner gave the file in My files since the last save.
+        try{const found=Core.fileFromMetadata(await firebase.storage().ref(me.prefix).child(Core.objectName(current.id,'json')).getMetadata());file=found&&!found.template?found:null}
+        catch(error){if(error?.code!=='storage/object-not-found')throw error}
+        if(!file)current=null;
+      }
+      let name,folderId,subject;
+      if(file){name=file.name;folderId=file.folderId||'';subject=file.subject||''}
+      else{
+        const state=me.teacher?NO_FOLDERS:await store.folders().catch(()=>NO_FOLDERS),existing=(await store.list().catch(()=>[])).map(item=>item.name);
+        name=fromTemplate?.name?unique(fromTemplate.name,existing):Core.autoName({date:new Date(),lesson:lessonName(),existing});
+        folderId=state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'';subject=fromTemplate?.subject||'';
+      }
+      const id=await store.saveBoard({id:file?file.id:undefined,name,folderId,subject,fromTeacher:file?.fromTeacher,important:file?.important,data,picture:await api.picture()});
+      return{id,name,folderId,subject,template:false,created:!file};
+    }
+    async function step(force){
+      if(paused)return{ok:false,reason:'busy'};
+      const api=board();if(!api.canSave)return{ok:true,blank:true};
+      let data=null;try{data=await api.read()}catch(_){data=null}
+      if(!data){say('');return{ok:true,blank:true}}
+      const key=api.id?api.id():null;
+      // A different board from the one that was being saved: it starts its own file.
+      const json=JSON.stringify(data);
+      if(key!==boardKey){
+        boardKey=key;current=null;savedJson='';lastJson='';failedAt=0;
+        // The same board as was last saved on this device (a refresh brought it back): keep using that file.
+        if(!fromTemplate&&!blank(data)){
+          // On a page that has only just opened nobody has been looked up yet: find out whose files these are first.
+          if(!prefixKey)try{prefixKey=(await who()).prefix}catch(_){}
+          const link=readLink(json);if(link){current={id:link.id,name:'',folderId:'',subject:'',template:false};savedJson=json;if(!offered)void offerRestore(api)}}
+      }
+      lastJson=json;
+      if(blank(data)){
+        if(!offered)offerRestore(api);
+        if(!savedJson)say('');
+        return{ok:true,blank:true};
+      }
+      if(json===savedJson){say('✓ Saved');return{ok:true,id:current?.id}}
+      const onDevice=writeDraft(json);
+      if(!force&&(Date.now()-lastSaveAt<GAP||Date.now()-failedAt<RETRY)){say(failedAt&&Date.now()-failedAt<RETRY?(onDevice?'⚠ Saved on this device only':'⚠ Not saved yet'):'● Changes not saved yet',failedAt?'warn':'busy');return{ok:false,reason:'waiting'}}
+      say('Saving…','busy');
+      try{
+        // With no connection an upload would just wait for minutes: say so at once. The copy on this device is already kept, and the save is tried again when the connection is back.
+        if(typeof navigator!=='undefined'&&navigator.onLine===false)throw Core.plain('You are offline. Your work is kept on this computer and will save when you are back online.');
+        const saved=await write(api,data);
+        // The board may have been replaced while it was uploading: that file stays, but it is not the new board's file.
+        if((api.id?api.id():null)===key){current={id:saved.id,name:saved.name,folderId:saved.folderId,subject:saved.subject,template:false};fromTemplate=null;savedJson=json}
+        lastSaveAt=Date.now();failedAt=0;clearDraft(json);hideFull();say('✓ Saved');
+        if((api.id?api.id():null)===key)writeLink(saved.id,json);
+        if(saved.created)try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'autosave'}}))}catch(_){}
+        return{ok:true,id:saved.id};
+      }catch(error){
+        failedAt=Date.now();
+        const text=Core.errorText?Core.errorText(error):String(error?.message||error);
+        // Who is saving is known by now (unless nobody is signed in), so the copy on this device can be kept under their id.
+        const kept=onDevice||writeDraft(json);
+        const limitHit=/already have \d+ saved files/.test(text);if(limitHit)showFull(text,kept);
+        say(text===SIGN_IN?'⚠ Not saved: sign in to save':limitHit?'⚠ My files full – not saved':kept?'⚠ Saved on this device only':'⚠ Not saved yet','warn',text);
+        return{ok:false,error:text};
+      }
+    }
+    // One step at a time, so a save never overlaps the next one.
+    function run(force){const next=running.then(()=>step(force));running=next.catch(()=>{});return next}
+    // A copy of the last board that was never saved (the page was closed or refreshed first): offer to bring it back.
+    async function offerRestore(api){
+      offered=true;
+      // Only the person signed in on this device is offered their own copy (it is kept under their own id).
+      try{prefixKey=(await who()).prefix}catch(_){return}
+      const draft=readDraft();if(!draft||!api.canOpen)return;
+      // A copy that is the board already saved is nothing to bring back.
+      if(draft.json===savedJson){dropDraft(draft);return offerRestore(api)}
+      let data=null;try{data=JSON.parse(draft.json)}catch(_){dropDraft(draft);return offerRestore(api)}
+      if(!data||data.kind!==api.kind||blank(data)){dropDraft(draft);return offerRestore(api)}
+      // The board may have been used while the sign-in was checked: then keep it as it is.
+      let now=null;try{now=await api.read()}catch(_){}
+      // Only a board with nothing on it, or one that is exactly what is already saved, can be replaced: never one with unsaved work.
+      if(!now||!(blank(now)||(savedJson&&JSON.stringify(now)===savedJson)))return;
+      const box=h('div','ftt-autosave-restore');box.setAttribute('role','alertdialog');box.setAttribute('aria-label','Restore your whiteboard');
+      box.style.cssText='position:fixed;left:14px;bottom:52px;z-index:2147483000;max-width:min(92vw,360px);padding:12px 14px;border-radius:14px;background:#fff;color:#1f2937;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #2563eb';
+      const when=new Date(draft.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'});
+      box.append(h('div',null,'Your last whiteboard ('+when+') was not saved before the page closed.'));
+      const row=h('div');row.style.cssText='display:flex;gap:8px;margin-top:10px';
+      row.append(button('Bring it back',async()=>{
+        box.remove();paused++;
+        try{if(!await api.write(data))throw Core.plain('Open your whiteboard first, then try again.');dropDraft(draft)}
+        catch(error){say('⚠ Could not bring it back','warn',Core.errorText?Core.errorText(error):'')}
+        finally{paused--}
+        void run(true);
+      },'main'),button('Not now',()=>{box.remove();dropDraft(draft);void offerRestore(api)}));
+      box.append(row);document.body.append(box);
+    }
+    function start(){
+      if(started||typeof setInterval!=='function')return;started=true;
+      setInterval(()=>{void run(false)},POLL);
+      // A file was deleted in My files: if the board was waiting for room, save it now instead of at the next retry.
+      window.addEventListener?.('online',()=>{failedAt=0;void run(true)});
+      window.addEventListener?.('ftt-myfiles-changed',event=>{if(full&&event?.detail?.from!=='autosave'){failedAt=0;void run(true)}});
+      // Leaving the page: keep what is there on this device at once, and try to save it too.
+      const leaving=()=>{if(lastJson&&lastJson!==savedJson){let blankNow=true;try{blankNow=blank(JSON.parse(lastJson))}catch(_){}if(!blankNow)writeDraft(lastJson)}};
+      window.addEventListener('pagehide',leaving);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden){leaving();void run(true)}});
+    }
+    return{
+      start,
+      // Saves now (waiting for any save in progress). {ok:true} when the board is saved or has nothing on it.
+      flush:()=>run(true),
+      pause(){paused++},resume(){paused=Math.max(0,paused-1)},
+      // A file was opened onto the board (or saved by hand): this board now lives in that file and is up to date.
+      async adopt(){
+        const api=board();let data=null;try{data=api.canSave?await api.read():null}catch(_){}
+        boardKey=api.id?api.id():null;savedJson=data?JSON.stringify(data):'';lastJson=savedJson;lastSaveAt=Date.now();failedAt=0;offered=true;
+      },
+      noteSaved(data){try{savedJson=JSON.stringify(data);if(current?.id)writeLink(current.id,savedJson);lastSaveAt=Date.now();failedAt=0;boardKey=board().id?.()??boardKey;clearDraft(savedJson);say('✓ Saved')}catch(_){}}
+    };
+  })();
+  auto.start();
+
+  window.FTTSavedWork={saveCurrent,open,sendCurrent,saveGroupBoards,keepTeacherCopy,keepTeacherPages,store,worksheets,snapshot,watch,auto,ui:{h,button,openDialog,folderPicker,fileList,manageButtons}};
 })();

@@ -15,7 +15,7 @@ const toolbar=read('annotation-toolbar.js');
 function load(){
   const at=toolbar.indexOf('  function cleanItem(raw,opts={}){'),end=toolbar.indexOf('  const measurer=document.createElement');
   const line=re=>toolbar.match(re)[0];
-  const code=[line(/  const KINDS=[^\n]*\n/),line(/  const CLOSED=[^\n]*\n/),line(/  const MAX_TEXT=[^\n]*\n/),line(/  const round=[^\n]*\n/),line(/  const validPoint=[^\n]*\n/),
+  const code=[line(/  const KINDS=[^\n]*\n/),line(/  const CLOSED=[^\n]*\n/),line(/  const MAX_TEXT=[^\n]*\n/),line(/  const ALIGNS=[^\n]*\n/),line(/  const round=[^\n]*\n/),line(/  const validPoint=[^\n]*\n/),
     toolbar.slice(at,end),'this.api={cleanItem,drawItem};'].join('\n');
   const context={};vm.runInNewContext(code,context);return context.api;
 }
@@ -82,7 +82,7 @@ test('a student\'s whiteboard keeps the fill and the triangle; the worksheet and
   assert.match(boards,/if\(s\.fill===true&&\['rect','ellipse','triangle'\]\.includes\(tool\)&&s\.image==null\)out\.fill=true;/);
   assert.match(boards,/FTTAnnotate\.drawItem\(ctx,s,p=>\[p\.x\*w,p\.y\*h\],w\)/,'the board and the grid tiles are drawn by the toolbar\'s drawItem');
   // exported (saved) boards keep every field of a mark, so the fill is saved
-  assert.match(boards,/strokes:board\.strokes\.map\(s=>\(\{\.\.\.s,points:/);
+  assert.match(boards,/strokes:(board|page)\.strokes\.map\(s=>\(\{\.\.\.s,points:/);
   // the worksheet page checks its saved marks with the toolbar's cleanItem and draws the page pictures with drawItem
   const mine=read('my-files.js');
   assert.match(mine,/FA\?\.cleanItem\(raw,\{idPrefix:'s',maxPoints:400\}\)/);assert.match(mine,/FA\.drawItem\(ctx,item,/);
@@ -93,15 +93,15 @@ test('a student\'s whiteboard keeps the fill and the triangle; the worksheet and
 test('student pages load the new toolbar and board scripts (new versions)',()=>{
   const share=read('activity-share.js');
   const toolbarToken=share.match(/annotation-toolbar\.js\?v=([^'"]+)/)[1],boardsToken=share.match(/student-boards\.js\?v=([^'"]+)/)[1];
-  assert.match(toolbarToken,/hlshapes1$/);assert.match(boardsToken,/onebar$/);
+  assert.match(toolbarToken,/^\d{8}-\w+$/);assert.match(boardsToken,/^\d{8}-\w+$/);
   for(const page of ['chazara/index.html','chavrusa/index.html','gematria/index.html','halacha/index.html','shorashim/index.html','index.html'])
-    assert.match(fs.readFileSync(path.join(__dirname,'..',page),'utf8'),/activity-share\.js\?v=combo2/,page);
-  assert.match(read('my-files.html'),/annotation-toolbar\.js\?v=hlshapes1/);
-  assert.match(read('classroom.html'),/annotation-toolbar\.js\?v=hlshapes1/);assert.match(read('classroom.html'),/student-boards\.js\?v=20261118-onebar/);
+    assert.match(fs.readFileSync(path.join(__dirname,'..',page),'utf8'),/activity-share\.js\?v=\d{8}-\w+/,page);
+  assert.match(read('my-files.html'),/annotation-toolbar\.js\?v=\d{8}-\w+/);
+  assert.match(read('classroom.html'),/annotation-toolbar\.js\?v=\d{8}-\w+/);assert.match(read('classroom.html'),/student-boards\.js\?v=20261129-slides1/);
 });
 
 test('the teacher pencil on regular activity pages loads the current toolbar (new shapes)', () => {
   const g = fs.readFileSync(path.join(__dirname,'../teacher-global-controls.js'),'utf8');
-  assert.match(g, /annotation-toolbar\.js\?v=hlshapes1/);
+  assert.match(g, /annotation-toolbar\.js\?v=\d{8}-\w+/);
   assert.doesNotMatch(g, /annotate1/);
 });

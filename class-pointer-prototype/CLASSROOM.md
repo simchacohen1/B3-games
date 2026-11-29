@@ -68,6 +68,28 @@ Board lines travel as `board-*` messages over the existing PeerJS data connectio
 
 **Whiteboards or Screens, and pausing a student.** The Student boards bar has a class-wide switch: **📝 Whiteboards** (above) or **🖥 Screens**. In Screens mode each student sees a **Share my screen** button (his browser asks which screen or window), and his live screen appears in his tile; click a tile to watch it large. The share is a one-way PeerJS media call from the student to the teacher (low frame rate, up to 1600×900), accepted by the teacher only in Screens mode and only for admitted, non-paused students. Switching modes, closing boards, or ending the class stops every student's share; whiteboards are kept. Every tile has **🚫** to pause one student (he sees "Your teacher paused this for you"; his board messages and screen are refused) and **✅** to allow him again. A pause follows the student's name, so it survives a refresh. Screen sharing needs Chrome or Edge on a computer. Each shared screen uses the teacher's download bandwidth, so test with the full class on the school network.
 
+## Pages (slides) in a whiteboard
+
+A whiteboard can have up to **20 pages**, on the teacher's lesson whiteboard and on every student's own board. Nothing is stored online for pages: they live in the page, in saved files, and in the existing `board-*` messages.
+
+- **Teacher whiteboard.** A strip at the top right shows *Page 2 of 4*, previous / next, **＋ New page** and **Pages**, which opens a small picture of every page. From the pictures the teacher can go to a page, copy it, delete it (after a question) or move it earlier or later; pictures can also be dragged into a new place. Each page keeps its own pictures and marks. Students always see the page the teacher is on.
+- **Student boards.** Each student has the same strip on their own board (add, delete, move, small pictures). The teacher's copy follows live. When the teacher opens one student's board, a strip lets the teacher look at any page of that board and draw on the page being looked at; it follows the student's page until the teacher chooses another. Changes name their page (`pg`), so a mark always lands on the right page. The first page of every board is `pg0`.
+- **Send to class.** In the **Send** menu a one-page whiteboard works exactly as before. With several pages the menu offers **This page** (one picture on every board, as before) and **All N pages** (every student gets every page as the background of one page, with a private drawing layer on each, and a copy in My files).
+- **Saving.** A one-page whiteboard is saved exactly as before (`version:1`). More than one page is saved as `version:2` (`{version:2, kind, current, pages:[...]}`, each page shaped like the old file). Old one-page files open as one page. Templates, folders and My files only name and list the file, so they work the same; a file with several pages shows *N pages* in its row and carries a `boardPages` note beside it.
+- **No Firebase rules, functions or Storage rules change.** A saved board is still one JSON file inside the same size limits (3 MB for a student, 10 MB for a teacher).
+
+## Group work: students who share one board
+
+In **Student boards → Whiteboards** the teacher's **👥 Groups** button splits the students who are here into groups (a number of groups, or students per group), shuffled at random, and then lets the teacher move any student to another group, add a group, rename groups, or **Ungroup everyone** (each student returns to their own board, which was kept).
+
+- **One board per group.** The board lives on the teacher's page, like every student board. A line a member draws is checked there, marked with that member's code (`who`, e.g. `m3`; set by the teacher's page, never by the sender) and passed on to the other members as a `board-peer` message. A member can only remove, move or clear their own lines. Pages work as on any board: adding, deleting or moving a page is shared; moving to a page is each member's own. Live drawing previews show one member at a time; finished lines always show.
+- **Teacher.** The gallery shows one tile for each group (and one for each student in no group). A click opens it large with the usual toolbar and page strip; the teacher's lines go to every member. 🚫 pauses the whole group.
+- **Send to class.** Words, tiles, pictures and **All pages** go to group boards too.
+- **Save group boards.** One whiteboard file for each group that has something on it, in the teacher's own files: a picture of every page (everyone's lines), with the group name and members in the file name. Students can still save their own copy of the group board.
+- **Rejoining.** Who is in which group is remembered in the teacher's browser for 12 hours, so a student who leaves and comes back returns to the same group and the same lines. **End class** forgets the groups.
+- **The teacher's page must stay open**: group boards are kept there. If it closes the groups stop syncing; each student still has what they last saw.
+- **No Firebase rules, functions or Storage rules change.**
+
 ## Send a word or coloring page to all student whiteboards
 
 Teachers can open **Student boards → Whiteboards** to see each boy’s private board in a live grid. The new **Send to all boards** bar lets the teacher enter a Hebrew word or shoresh, optionally add a short instruction, and click **Send word**. Alternatively, click **Coloring page** to upload a JPEG, PNG, WebP or GIF. Uploaded pictures are resized and converted into a bounded JPEG background before being sent over the existing PeerJS connections; animated GIFs display as a still image. All students receive the same fixed word/picture but can draw, mark, underline, or color independently. The word or image is locked beneath the drawing layer; erasers and clear only affect marks.
@@ -111,7 +133,7 @@ How it travels: positions are 0..1 across and down the captured screen. `screen-
 - **Privacy:** a student's files are readable only with that student's own sign-in for that class. Other students and teachers cannot list or open them. Deleting a class folder never deletes files; they show under "Other".
 - **Sign-in:** students need the Firebase sign-in made on the home page (`signInWithCustomToken`, kept per tab). If it is missing, or belongs to a different student than the tab, Save says to sign in on the home page first. Activity pages get it from `game-gate.js`; `saved-work.js` loads the Firebase Auth and Storage parts itself the first time they are needed.
 - **Safety on open:** a saved whiteboard must parse as JSON, be `version: 1`, be the right `kind` and fit the size limit before it is handed to the whiteboard code, which checks every mark again. PDFs are only ever given to pdf.js. Names are always written as text.
-- **Limits:** student whiteboard 3 MB, teacher whiteboard 10 MB, picture 2 MB, PDF 25 MB (rules and page agree); 50 files per student and 200 whiteboards per teacher (page only, rules cannot count); 60 folders per class, names up to 40 letters.
+- **Limits:** student whiteboard 3 MB, teacher whiteboard 10 MB, picture 2 MB, PDF 25 MB (rules and page agree); 200 files per student and 200 whiteboards per teacher (page only, rules cannot count); 60 folders per class, names up to 40 letters.
 - **Tests:** `tests/class-pointer-saved-work.test.cjs`, `-ui.test.cjs`, `tests/class-pointer-home-saved-files.test.cjs`; rules in `tests/storage-rules-emulator.test.cjs` (needs the Firebase emulator).
 
 ## Send a whiteboard to every student (issue #835)
@@ -144,3 +166,15 @@ No new Firebase rules, Storage rules or functions.
 - **Templates:** tick *Keep as a template* when saving, or press **Make template** on a saved whiteboard. **Use template**
   puts a fresh copy on the whiteboard that is not tied to the file: Save can only make a new file, never save over the
   template. **Show templates only** filters the list. Templates and folders are the teacher's own; students never see them.
+
+## Student zones on the shared whiteboard
+
+On the teacher's **Whiteboard** (the one every student sees), the toolbar's **▦ Zones** button gives each student their own part of the board.
+
+- **Making zones.** *Draw a zone* (drag a box on the board), or open *Zones…* to split the whole board into rows × columns, or press **One box for each student here** (one box each, given out automatically). The window lists every zone; each one is given to one student, several students or a whole group (a group from 🧑‍🤝‍🧑 Groups) with *＋ Give to…*, and can be taken away again. **Lock all zones** stops every student at once (they still see the board); **Unlock all zones** gives it back. **Remove all zones** frees the board.
+- **What a student can do.** Only inside a box that is theirs they can draw, move, resize or take away their marks. A press outside it does nothing and says the part is locked; a line dragged out of the box stops at its edge. Everything else is dimmed for them, with *Your box* and the other boxes' owners named, so they can still see the whole board. A student with no zone can write nowhere while zones are on. The teacher can write, move and erase everywhere.
+- **Enforced on the teacher's page.** `classroom.js` checks every new, changed and removed mark of a student against that student's zones (who the student is comes from the connection, never from the message). A student page that has been changed cannot get around it. Without zones on the slide being shown the board is free, exactly as before.
+- **Slides, saving and templates.** Each slide has its own zones (a copied slide copies them; a new slide has none). They are saved inside the whiteboard file (`zones` on each page, `zonesLocked` on the file) with who has each zone, so *Save*, *My files*, the automatic save, *Make template* and *Use template* all keep them, and an old file opens with none. A student that joins or refreshes is told their zones again.
+- **Not changed.** Private student copies (*Send to class*, Student boards) and Group boards work exactly as before; zones never apply to them. No Firebase rules, Storage rules or functions change.
+- **Limits.** Up to 30 zones on a slide and 12 owners on a zone. Students that are on another Fun Torah Tools page (not in the classroom page) are held to their zones by the teacher's page too, but only see the dimming on the classroom page.
+- **Code.** `board-zones-core.js` (the rules, no page needed), `board-zones.js` (the teacher's Zones button, window and drawing), `pdf-mode.js` (boxes per slide, saving, the student's guards and dimming), `classroom.js` (checks and messages `lesson-zones`). Tests: `tests/class-pointer-board-zones.test.cjs`.

@@ -8,16 +8,27 @@ const fs = require('node:fs');
 
 // Paths (inside "rules") where a NEW node may appear that did not exist in the live rules.
 const ALLOWED_NEW = [
+  // 2026-11-27 (owner approved): students could not read their own class contributions or file refund requests
+  // because the live rules never had these two nodes. Own-record read, and pending-only refund writes.
+  ['studentRewards', 'classRewardContributionsByStudent'],
+  ['studentRewards', 'refundRequests'],
   ['b3Private'],
   // Issue #460: isolated class-scoped rooms and invitation summaries; no broad grants at this root.
   ['multiplayerCenter'],
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'classPointerSessions'],
+  // Issue #770 (owner approved 2026-11-29 for staging; production after staging passes): Class Pointer saved-work
+  // class folders. Same .write expression as classPointerSessions plus shape checks. No .read on the live file
+  // (workspaces are already publicly readable there).
+  ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'pointerFileFolders'],
   // Not Pointer: already on main since a804b7e (2026-10-11, owner) but never published to the live database.
   // Approved by the owner on 2026-10-18 to go live together with the Pointer additive step.
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'halachaAccess'],
   // Issue #611 (PENDING OWNER REVIEW): per-teacher Shorashim libraries. New, private node only:
   // each teacher reads/writes only their own uid; owner and active admins may read/write any.
   ['shorashimLibraries'],
+  // 2026-11-29 (owner approved): Shorashim lists teachers choose to share. Active teachers, admins and the owner read; only the
+  // sharing teacher writes their own uid. Students have no access.
+  ['shorashimSharedLists'],
   // Issue #634 Mishnayos Practice: copies of the Posuk Practice rules for the new tool's own data,
   // plus a teacher-only answer key. Requested by the owner 2026-11-08; the owner reviews these on
   // the PR, and they go live only with a separately approved rules deploy.
@@ -28,11 +39,23 @@ const ALLOWED_NEW = [
   // reads as posukPractice/attempts.
   ['posukPractice', 'submissions'],
   ['posukPractice', 'reviews'],
+  // Teacher-recorded translation per posuk (PENDING OWNER REVIEW): one small audio data URL per class and posuk.
+  // Read by that class's students, its assigned teachers, admins and the owner; written only by the latter three (never students).
+  ['posukPractice', 'translationAudio'],
+  // Class locks (PENDING OWNER REVIEW): a class's locks, schedules and timed overrides. Written only by the studentLocks
+  // function (the node has no write rule of its own: only the class's existing owner/admin write rule applies, so a
+  // teacher or student can never write it from a browser). The student/teacher read rule is in the hardened file; the
+  // live file has none here, like its sibling `access` node.
+  ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'locks'],
+  // 2026-11-29 (owner approved): Class Gallery stars. One tiny record per classmate (classGalleryStars/<class>/<post>/<student> = true);
+  // a boy writes only his own star, the class's boys and teachers read, teachers may clear a removed post's stars.
+  ['classGalleryStars'],
   // Teacher Add-ons step 1 (PENDING OWNER REVIEW): records only (who owns an add-on, its name/icon/classes, the owner's off switch).
   // New private top-level node; no student access, no uploads, nothing existing changes.
   ['teacherAddons'],
 ];
 
+const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';
 // Owner-approved privacy tightenings, accepted only at this exact path with this exact value.
 // 2026-10-24: Posuk Practice recording links stop being public (student, active teacher, admin, owner).
 const APPROVED_CHANGES = [
@@ -49,10 +72,15 @@ const APPROVED_CHANGES = [
     "(auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true) || (auth != null && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)"],
   [['b3Games', 'students', '$studentId', '.read'],
     "auth != null && (auth.token.b3StudentId == $studentId || (root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid).exists() && root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/active').val() != false))"],
+  // #889 (PENDING OWNER REVIEW): Chazara event writes. The open "$section" write rule (anyone could write any student's
+  // Chazara data) is replaced by two explicit nodes that only the signed-in student can write for their own id.
+  ...['students', 'events'].map(k => [['posukPractice', 'chazara', k], { $studentId: { '.write': CHAZARA_STUDENT_WRITE } }]),
 ];
 // Approved removals, each allowed only while its replacement is present in the candidate.
 const APPROVED_REMOVALS = [
   [['b3Games', '.read'], candidate => candidate.b3Games?.$other?.['.read'] === true],
+  [['posukPractice', 'chazara', '$section'], candidate => ['students', 'events'].every(k =>
+    JSON.stringify(candidate.posukPractice?.chazara?.[k]) === JSON.stringify({ $studentId: { '.write': CHAZARA_STUDENT_WRITE } }))],
 ];
 
 function stripComments(text) { // the console allows // and /* */ comments; remove them outside strings

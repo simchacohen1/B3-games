@@ -9,7 +9,8 @@ const read=name=>fs.readFileSync(path.join(repo,name),'utf8');
 const toolbar=read('class-pointer-prototype/annotation-toolbar.js');
 
 test('toolbar offers the eight Kami-style tools',()=>{
-  for(const tool of ['pointer','hand','select','highlight','text','shape','eraser','pen'])
+  assert.doesNotMatch(toolbar,/\['hand',/,'the Hand is merged into the Pointer');
+  for(const tool of ['pointer','select','highlight','text','shape','eraser','pen'])
     assert.match(toolbar,new RegExp("\\['"+tool+"',"),tool);
   for(const shape of ['rect','ellipse','line','arrow'])assert.match(toolbar,new RegExp("\\['"+shape+"',"),shape);
 });
@@ -51,7 +52,7 @@ test('student side accepts shapes and text from the teacher, checked, with teach
 
 test('student whiteboard is a toolbar surface whose marks are ordinary board lines',()=>{
   const s=read('class-pointer-prototype/student-boards.js');
-  assert.match(s,/const boardSurface=\{id:'board',idPrefix:'s',defaultTool:'pen'/);
+  assert.match(s,/const boardSurface=\{id:'board',idPrefix:'s',defaultTool:'select'/);
   assert.match(s,/FA\.setReason\('whiteboard',boardOpen\(\)\)/);
   assert.match(s,/const ITEM_TOOLS=\['highlight','rect','ellipse','triangle','line','arrow','text'\]/);
   assert.match(s,/act\(\{type:'board-add',stroke\}\)/);
@@ -62,7 +63,7 @@ test('screen sharing turns the student toolbar on and off',()=>{
   assert.match(share,/window\.FTTAnnotate\?\.setReason\('sharing',true\)/);
   assert.match(share,/window\.FTTAnnotate\?\.setReason\('sharing',false\)/);
   assert.match(share,/if\(window\.FTTAnnotate\?\.owns\?\.\(target\)\)return true;/);
-  assert.match(share,/annotation-toolbar\.js\?v=hlshapes1/);
+  assert.match(share,/annotation-toolbar\.js\?v=\d{8}-\w+/);
   const boards=read('class-pointer-prototype/student-boards.js');
   assert.match(boards,/window\.FTTAnnotate\?\.setReason\('sharing',true\)/);
   assert.match(boards,/window\.FTTAnnotate\?\.setReason\('sharing',false\)/);

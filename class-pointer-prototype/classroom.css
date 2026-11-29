@@ -115,6 +115,23 @@ body.teacher-view #stage:fullscreen #exitFullScreenLesson,body.teacher-view #sta
 /* B: bold for the words. It shows lit while the words being typed, picked or about to be added are bold. */
 #pdfNav .pdf-bold-btn{margin-left:6px;font-weight:900;font-family:Georgia,'Times New Roman',serif}
 #pdfNav .pdf-bold-btn[aria-pressed="true"]{background:#fff;color:#1d4ed8;border-color:#fff}
+/* Left / Center / Right for the text box, and the layer buttons (Bring to front ... Send to back) for a picked picture, shape or words. */
+#pdfNav .pdf-align-btn{margin-left:2px;min-width:52px}
+#pdfNav .pdf-textcolor{display:inline-flex;align-items:center;gap:4px;margin-left:6px}
+#pdfNav .pdf-textcolor[hidden]{display:none}
+#pdfNav .pdf-swatch{box-sizing:border-box;width:24px;height:24px;min-width:0;padding:0;border-radius:50%;border:2px solid #fff;cursor:pointer;box-shadow:0 0 0 1px #0006}
+#pdfNav .pdf-colorpick{box-sizing:border-box;width:34px;height:30px;padding:0;border:2px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer}
+.board-text-inline[data-placeholder]:empty::before{content:attr(data-placeholder);opacity:.45}
+#pdfNav .pdf-align-btn[aria-pressed="true"],#pdfNav .pdf-layer-btn:focus-visible{background:#fff;color:#1d4ed8;border-color:#fff}
+#pdfNav .pdf-arrange{display:inline-flex;align-items:center;gap:4px;color:#dbeafe;font-size:14px;font-weight:700;white-space:nowrap}
+#pdfNav .pdf-arrange[hidden]{display:none}
+#pdfNav .pdf-layer-btn{min-width:62px}
+/* The whiteboard's own right-click menu (Cut, Copy, Paste, layers). The browser's menu is replaced on the whiteboard only. */
+.board-ctx-menu{position:absolute;z-index:30;min-width:190px;padding:6px;border-radius:12px;background:#fff;color:#1f2937;box-shadow:0 8px 30px #0f172a55,0 0 0 1px #0f172a22;display:flex;flex-direction:column;gap:2px;font:600 14px system-ui,'Segoe UI',sans-serif}
+.board-ctx-item{display:block;width:100%;min-height:36px;padding:6px 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.board-ctx-item:hover:enabled,.board-ctx-item:focus-visible{background:#eef2ff;outline:none}
+.board-ctx-item:disabled{opacity:.4;cursor:default}
+.board-ctx-sep{height:1px;margin:4px 6px;background:#e2e8f0}
 /* A whiteboard shown whole: the board ends above the bar of buttons, and the bar is slim. */
 #stage.board-whole #pdfView{bottom:var(--pdf-nav-h,0px)}
 #stage.board-whole #pdfNav{bottom:3px;padding:3px 8px;gap:6px;border-radius:10px;flex-wrap:nowrap}
@@ -187,3 +204,7 @@ body.teacher-view #endClass{display:none!important}
 body.teacher-view .session-controls>#cpShareEnabled{display:inline-flex!important;align-items:center;border-radius:10px;padding:9px 15px;font-weight:800;background:#e9f1ff;color:#164b97;border:1px solid #aec9f2}
 body.teacher-view #cpShareEnabled.cp-sharing-on{background:#eaf7ee;color:#12633a;border-color:#9ed4b4}
 body.teacher-view #cpShareEnabled:disabled{opacity:.52;cursor:not-allowed}
+
+/* Brief status feedback fades without moving the tabs or lesson. */
+#connectionStatus{transition:opacity .35s}
+#connectionStatus.status-faded{opacity:0}

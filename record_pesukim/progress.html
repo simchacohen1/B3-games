@@ -1,14 +1,12 @@
 <!DOCTYPE html>
 <!-- Posuk Practice individual-delete fix v2 — 2026-09-22 -->
 <html lang="en">
-<head>
+<head><script src="/domain-redirect.js"></script>
 <meta charset="UTF-8">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>My Progress — Posuk Practice Scroll</title>
+<title>Posuk Progress · SOLS</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/posuk.svg">
 <script src="../game-gate.js?v=20261008-owner-demo" data-game-id="posuk-practice-scroll" data-back-href="../index.html"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Quicksand:wght@500;600;700&family=Noto+Serif+Hebrew:wght@500;700&display=swap" rel="stylesheet">
@@ -214,13 +212,14 @@
   }
 </style>
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
+<script defer src="../student-lock.js?v=20261125-ctx1" data-feature="posuk-practice-scroll"></script>
 </head>
 <body>
 <div class="wrap">
 
   <header class="top">
     <h1>📊 My Progress</h1>
-    <p>Your recordings: gold standard, waiting for your teacher, and ones to try again. Below: your earlier results.</p>
+    <p>Your recordings: your grades out of 10 (10 = gold standard), recordings waiting for your teacher, and ones to try again. Below: your earlier results.</p>
   </header>
 
   <!-- Shown if no student is signed in on this browser -->
@@ -496,8 +495,9 @@ async function loadReviewProgress(){
     const order = (a, b) => SEFER_ORDER.indexOf(a.ref.sefer) - SEFER_ORDER.indexOf(b.ref.sefer) || a.ref.perek - b.ref.perek || a.ref.posuk - b.ref.posuk;
     const groups = [
       { id:'gold', title:'🏅 Gold standard', empty:'No gold standard pesukim yet — keep practicing!', rows: rows.filter(r => r.status === 'gold') },
+      { id:'scored', title:'⭐ Graded — try again for gold', empty:'Nothing to improve right now.', rows: rows.filter(r => r.status === 'scored') },
       { id:'pending', title:'⏳ Waiting for your teacher', empty:'Nothing waiting for your teacher.', rows: rows.filter(r => r.status === 'pending') },
-      { id:'retry', title:'🔁 Graded — not gold standard yet', empty:'Nothing to try again right now.', rows: rows.filter(r => r.status === 'retry') }
+      { id:'retry', title:'🔁 Graded 0 — try again', empty:'Nothing to try again right now.', rows: rows.filter(r => r.status === 'retry') }
     ];
     const now = Date.now();
     wrap.innerHTML = groups.map(g => {
@@ -507,9 +507,10 @@ async function loadReviewProgress(){
         let detail = '';
         if(g.id === 'gold') detail = '+' + (Number(r.pointsAwarded) || 0) + ' pts' + (Number(r.bonus) ? ' · 🎉 ' + r.bonus + ' bonus' : '') +
           (Number(r.lockedUntil) > now ? ' · 🔒 until ' + reviewDate(r.lockedUntil) : '');
+        else if(g.id === 'scored') detail = (Number(r.score) || 0) + '/10 · +' + (Number(r.pointsAwarded) || 0) + ' pts';
         else if(g.id === 'pending') detail = 'Sent ' + reviewDate(r.submittedAt);
-        else detail = (Number(r.mistakes) ? r.mistakes + ' mistake' + (Number(r.mistakes) === 1 ? '' : 's') + ' · ' : '') + 'Try again';
-        return '<a class="posuk-tile review-tile tile-' + (g.id === 'gold' ? 'high' : g.id === 'pending' ? 'mid' : 'low') + '" href="' + href + '">' +
+        else detail = '0/10 · Try again';
+        return '<a class="posuk-tile review-tile tile-' + (g.id === 'gold' ? 'high' : g.id === 'pending' || g.id === 'scored' ? 'mid' : 'low') + '" href="' + href + '">' +
           '<span class="tile-num">' + reviewEscape(ref.sefer) + ' ' + ref.perek + ':' + ref.posuk + '</span><span class="tile-score">' + reviewEscape(detail) + '</span></a>';
       }).join('');
       return '<div class="perek-section expanded review-group"><div class="perek-header"><span>' + g.title + '</span><span class="summary">' + g.rows.length + '</span></div>' +
@@ -712,7 +713,7 @@ function readTranslateCell(attempts){
   return chips.length ? { read, translate, html: chips.join('') } : null;
 }
 // The teacher's grade for a posuk (the new one-recording way), as a small mark on its tile.
-function reviewFlag(row){ return !row ? '' : row.status === 'gold' ? '🏅' : row.status === 'pending' ? '⏳' : row.status === 'retry' ? '🔁' : ''; }
+function reviewFlag(row){ return !row ? '' : row.status === 'gold' ? '🏅' : row.status === 'scored' ? '⭐' : row.status === 'pending' ? '⏳' : row.status === 'retry' ? '🔁' : ''; }
 function slugKeyFor(sefer, perek, posuk){
   const slug = Object.keys(PARSHA_TO_SEFER).find(s => PARSHA_TO_SEFER[s] === sefer && reviewRows[s + '_' + perek + '_' + posuk]);
   return slug ? slug + '_' + perek + '_' + posuk : '';

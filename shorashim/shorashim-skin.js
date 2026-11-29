@@ -38,11 +38,20 @@
     h1.innerHTML = LOGO + '<span class="sk-words"><span>Shorashim</span><span>Learning Lab</span></span>';
   }
 
+  /* Top tracker: two numbers for the signed-in student.
+     Learned  = words the student has learned (same count as Review cycles, My Words and the path).
+     Mastered = words with Learned + Tracing + Multiple choice + Matching done (mastery tracking).
+     Read-only: nothing here writes progress. */
+  var trk = { at: 0, timer: 0, learned: -1, mastered: -1 };
+  function trackerCounts() {
+    if (!window.B3Words || typeof student !== "function" || !student()) return null;
+    var c = window.B3Words.counts("shorashim");
+    return { learned: c.learned, mastered: c.mastered };
+  }
+
   function progressPill() {
     var actions = document.querySelector(".topbar-actions");
-    var src = document.getElementById("availableCount");
-    if (!actions || !src) return;
-
+    if (!actions) return;
     var pill = actions.querySelector(".sk-progress");
     if (!pill) {
       pill = document.createElement("div");
@@ -50,24 +59,24 @@
       pill.hidden = true;
       pill.innerHTML =
         '<span class="sk-trophy" aria-hidden="true">🏆</span>' +
-        '<div class="sk-count"><b>0 / 0</b><small>LEARNED</small></div>' +
-        '<div class="sk-bar"><i></i></div>' +
-        '<span class="sk-pct">0%</span>';
+        '<div class="sk-count" data-kind="learned" role="button" tabindex="0" title="See my learned words"><b>0</b><small>LEARNED</small></div>' +
+        '<div class="sk-count" data-kind="mastered" role="button" tabindex="0" title="See my mastered words"><b>0</b><small>MASTERED</small></div>';
+      var openWords = function (e) { var c = e.target.closest && e.target.closest('.sk-count'); if (!c) return; if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (window.B3MyWords) window.B3MyWords.open(c.dataset.kind); };
+      pill.addEventListener('click', openWords); pill.addEventListener('keydown', openWords);
       actions.insertBefore(pill, actions.firstChild);
     }
-
-    var m = String(src.textContent || "").match(/(\d+)\s*\/\s*(\d+)/);
-    if (!m) { pill.hidden = true; return; }
-    var done = +m[1], total = +m[2];
-    var pct = total ? Math.round((done / total) * 100) : 0;
-    pill.hidden = false;
-    setText(pill.querySelector(".sk-count b"), done + " / " + total);
-    setText(pill.querySelector(".sk-pct"), pct + "%");
-    var bar = pill.querySelector(".sk-bar i");
-    if (bar) {
-      var w = Math.max(pct, done ? 4 : 0) + "%";
-      if (bar.style.width !== w) bar.style.width = w;
+    // Working this out is a bit heavy, so do it at most twice a second.
+    var wait = 500 - (Date.now() - trk.at);
+    if (wait > 0) {
+      if (!trk.timer) trk.timer = setTimeout(function () { trk.timer = 0; progressPill(); }, wait);
+      return;
     }
+    trk.at = Date.now();
+    var c = trackerCounts();
+    if (!c) { pill.hidden = true; return; }
+    pill.hidden = false;
+    setText(pill.querySelector('[data-kind="learned"] b'), String(c.learned));
+    setText(pill.querySelector('[data-kind="mastered"] b'), String(c.mastered));
   }
 
   function friendlyLabels() {

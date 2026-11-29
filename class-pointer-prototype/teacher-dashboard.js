@@ -23,7 +23,11 @@ const P={
  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
  full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
  close:'<path d="M6 6l12 12M18 6L6 18"/>',
- stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>'
+ stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01"/>',
+ exit:'<path d="M10 4H5a1 1 0 00-1 1v14a1 1 0 001 1h5M15 8l4 4-4 4M19 12H9"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+ back:'<path d="M15 6l-6 6 6 6"/>'
 };
 function icon(name,size=18,color='currentColor'){
  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -44,10 +48,14 @@ function init(){
  /* ---------- Top bar: title, class, joined count, invite, students, back ---------- */
  const header=document.querySelector('.app-header');
  const topbar=el('div','cp-topbar');
+ /* Buttons that now live in the ... menu stay in the page (hidden), because the menu and other scripts click them. */
+ const holder=el('div','cp-topbar-holder');holder.hidden=true;
  const title=el('div','cp-topbar-title');
  const logo=el('span','cp-topbar-logo');logo.append(icon('pointer',28,'#F5B800'));
  const h1=header?.querySelector('h1')||el('h1',null,'Class Pointer');
- title.append(logo,h1);
+ const brand=el('a','cp-topbar-brand');brand.href='../index.html';brand.title='Back to SOLS Tools';
+ brand.append(logo,el('span','cp-topbar-brandname','SOLS Tools'));
+ title.append(brand,h1);
  topbar.append(title);
  const picker=controls.querySelector('.pointer-class-picker');if(picker)topbar.append(picker);
  topbar.append(el('span','cp-topbar-spacer'));
@@ -68,20 +76,20 @@ function init(){
   shareState.setAttribute("aria-pressed",String(on));
  }
  shareState.addEventListener("click",()=>{const real=$("cpShareEnabled");if(real&&!real.disabled)real.click();setTimeout(syncShareState,0)});
- topbar.append(shareState);
+ holder.append(shareState);
  {const real=$("cpShareEnabled");if(real)new MutationObserver(syncShareState).observe(real,{attributes:true,attributeFilter:["aria-pressed","disabled","class"]});}
  document.addEventListener("classpointer:sharing-state",syncShareState);
  syncShareState();
  const invite=iconButton('cp-topbar-btn','link','Invite students');invite.id='cpInviteBtn';
  invite.title='Copy the student join link';
  const inviteText=invite.querySelector('span');
- topbar.append(invite);
+ holder.append(invite);
  /* Students: the one place to choose who can point, highlight or draw. Big and yellow so it cannot be missed. */
  const studentsBtn=el('button','cp-topbar-btn cp-students-toggle');studentsBtn.type='button';studentsBtn.id='cpStudentsToggle';
  const studentsText=el('span','cp-students-text');
- studentsText.append(el('strong',null,'Students'),el('small',null,'who can point & draw'));
+ studentsText.append(el('strong',null,'Let students draw'));
  studentsBtn.append(icon('users',26),studentsText);
- studentsBtn.setAttribute('aria-label','Students: choose who can point and draw');
+ studentsBtn.setAttribute('aria-label','Let students draw: choose who can point and draw');
  studentsBtn.title='Choose which students can point, highlight or draw on your lesson';
  studentsBtn.setAttribute('aria-controls','cpStudentsDrawer');
  /* A small tip points at the button the first time a lesson is live. It goes away for good on first use. */
@@ -90,7 +98,14 @@ function init(){
  const hintClose=el('button','cp-students-hint-x','✕');hintClose.type='button';hintClose.setAttribute('aria-label','Close this tip');
  studentsHint.append(el('span',null,'Let students point or draw: click here'),hintClose);
  studentsWrap.append(studentsBtn,studentsHint);
- topbar.append(studentsWrap);
+ /* Share Screen: starts sharing from the hidden Share my screen control. */
+ const shareScreenBtn=el('button','cp-topbar-btn cp-sharescreen-btn');shareScreenBtn.type='button';shareScreenBtn.id='cpShareScreenBtn';
+ shareScreenBtn.append(icon('screen',22),el('span',null,'Share screen'));
+ shareScreenBtn.title='Share your screen with the class';
+ shareScreenBtn.addEventListener('click',()=>{const real=$('shareScreen');if(real&&!real.disabled)real.click()});
+ function syncShareScreen(){const real=$('shareScreen');shareScreenBtn.hidden=!real||real.disabled}
+ setInterval(syncShareScreen,600);syncShareScreen();
+ topbar.append(shareScreenBtn,studentsWrap);
  const HINT_KEY='classPointerStudentsHintSeen';
  let hintSeen=false;try{hintSeen=localStorage.getItem(HINT_KEY)==='1'}catch{}
  function dismissHint(){studentsHint.hidden=true;if(hintSeen)return;hintSeen=true;try{localStorage.setItem(HINT_KEY,'1')}catch{}}
@@ -99,7 +114,7 @@ function init(){
  /* First-time guide: five short steps. Opens by itself the first time a teacher uses Class Pointer. */
  const guideBtn=el('button','cp-topbar-btn cp-guide-btn','❓ Help');guideBtn.type='button';guideBtn.id='cpGuideBtn';
  guideBtn.title='How Class Pointer works: a short guide';
- topbar.append(guideBtn);
+ holder.append(guideBtn);
  const guide=el('dialog','cp-guide');guide.id='cpGuide';guide.setAttribute('aria-labelledby','cpGuideTitle');
  const guideHead=el('div','cp-guide-head');
  const guideTitle=el('h2',null,'How Class Pointer works');guideTitle.id='cpGuideTitle';
@@ -129,12 +144,43 @@ function init(){
  // Automated browser tests (navigator.webdriver) open it themselves, so it does not cover the page they test.
  if(!seenGuide&&!navigator.webdriver)setTimeout(openGuide,400);
  const back=header?.querySelector('a[href]');
- if(back){back.classList.add('cp-topbar-back');topbar.append(back)}
+ if(back){back.classList.add('cp-topbar-back');holder.append(back)}
+ /* The ... menu: settings, Help and Exit. */
+ const menuBtn=el('button','cp-topbar-btn cp-topmenu-btn','\u22EF');menuBtn.type='button';menuBtn.id='cpTopMenuBtn';
+ menuBtn.replaceChildren(el('span','cp-menu-dots','⋯'),el('span',null,'Menu'));
+ menuBtn.setAttribute('aria-haspopup','true');menuBtn.setAttribute('aria-expanded','false');menuBtn.setAttribute('aria-label','Settings, Help and Exit');menuBtn.title='Settings, Help and Exit';
+ const topMenu=el('div','cp-topmenu');topMenu.id='cpTopMenu';topMenu.hidden=true;topMenu.setAttribute('role','menu');
+ function closeTopMenu(){topMenu.hidden=true;menuBtn.setAttribute('aria-expanded','false')}
+  let menuView='main';
+ function menuItem(label,iconName,onClick,keepOpen){
+  const b=el('button','cp-topmenu-item');b.type='button';b.setAttribute('role','menuitem');
+  b.append(icon(iconName,28),el('span',null,label));
+  b.addEventListener('click',()=>{if(!keepOpen)closeTopMenu();onClick()});return b;
+ }
+ function buildTopMenu(){
+  if(menuView==='settings'){
+   const real=$('cpShareEnabled'),on=real?.getAttribute('aria-pressed')==='true';
+   topMenu.replaceChildren(el('strong','cp-topmenu-head','Settings'),
+    menuItem(real?.disabled?'Student screen sharing: waiting for class':on?'Student screen sharing: ON (turn off)':'Student screen sharing: off (turn on)','screen',()=>{shareState.click();setTimeout(buildTopMenu,50)},true),
+    menuItem('Copy student join link','link',()=>invite.click()),
+    menuItem('Back','back',()=>{menuView='main';buildTopMenu()},true));
+   return;
+  }
+  topMenu.replaceChildren(
+   menuItem('Help','help',()=>guideBtn.click()),
+   menuItem('Settings','settings',()=>{menuView='settings';buildTopMenu()},true),
+   menuItem('Exit','exit',()=>{if(back?.href)location.href=back.href}));
+ }
+ menuBtn.addEventListener('click',event=>{event.stopPropagation();if(topMenu.hidden){menuView='main';buildTopMenu();topMenu.hidden=false;menuBtn.setAttribute('aria-expanded','true')}else closeTopMenu()});
+ document.addEventListener('click',event=>{if(!topMenu.hidden&&!topMenu.contains(event.target)&&event.target!==menuBtn)closeTopMenu()});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!topMenu.hidden){closeTopMenu();menuBtn.focus?.()}});
+ const menuWrap=el('span','cp-topmenu-wrap');menuWrap.append(menuBtn,topMenu);
+ topbar.append(menuWrap,holder);
  if(header){header.replaceChildren(topbar);header.classList.add('cp-header')}
 
  /* ---------- Students drawer (beside the lesson) ---------- */
  const compactStyle=document.createElement('style');compactStyle.id='cpStudentsCompact';
- compactStyle.textContent="/* Compact Students popover: smaller, floats over the lesson, colored levels. */\n@media (min-width:1000px){\n body.teacher-view.cp-compact-workspace main{padding-right:16px}\n body.teacher-view.cp-compact-workspace:not(.cp-drawer-closed) .app-header.cp-header{margin-right:0}\n body.teacher-view .cp-permissions-sidebar{bottom:auto;width:300px;max-height:calc(100dvh - var(--cp-drawer-top,12px) - 12px);z-index:50;box-shadow:0 12px 32px rgba(15,23,42,.18)}\n}\n.cp-permissions-sidebar{padding:10px 12px;border-radius:12px}\n.cp-drawer-head{margin-bottom:6px}\n.cp-drawer-head h2{font-size:16px}\n.cp-drawer-close{width:30px;height:30px;border-radius:8px}\n.cp-everyone{flex-direction:row;align-items:center;gap:8px;padding:8px 10px;margin-bottom:8px;border-radius:10px}\n.cp-everyone strong{font-size:13px;flex:1}\n.cp-everyone-row{flex-wrap:nowrap}\n.cp-everyone-row>span,.cp-everyone-help{display:none}\n.cp-everyone-row select{min-height:30px;font-size:13px;padding:2px 6px;width:150px}\n.cp-student-head,.cp-student-body{grid-template-columns:minmax(0,1fr) 112px;gap:4px 6px;font-size:13px}\n.cp-student-head{padding-bottom:4px;margin-bottom:4px}\n.cp-level{min-height:30px;font-size:13px;padding:2px 4px}\n.cp-more{margin-top:8px;padding-top:6px}\n.cp-more>summary{font-size:13px;min-height:26px}\n.cp-level[data-level=\"point\"],#cpEveryoneLevel[data-level=\"point\"]{background:#dbeafe;border-color:#3b82f6;color:#1e3a8a;font-weight:600}\n.cp-level[data-level=\"highlight\"],#cpEveryoneLevel[data-level=\"highlight\"]{background:#fef3c7;border-color:#f59e0b;color:#78350f;font-weight:600}\n.cp-level[data-level=\"pen\"],#cpEveryoneLevel[data-level=\"pen\"]{background:#dcfce7;border-color:#16a34a;color:#14532d;font-weight:600}\n#stage .cp-permissions-sidebar.cp-drawer-overlay{width:300px;height:auto;resize:none!important;min-height:0!important}\n#stage .cp-permissions-sidebar.cp-drawer-overlay select,#stage .cp-permissions-sidebar.cp-drawer-overlay .cp-level{min-height:30px;font-size:13px}\n#stage .cp-permissions-sidebar.cp-drawer-overlay .cp-drawer-close{min-height:30px}\n";
+ compactStyle.textContent="/* Compact Students popover: smaller, floats over the lesson, colored levels. */\n@media (min-width:1000px){\n body.teacher-view.cp-compact-workspace main{padding-right:16px}\n body.teacher-view.cp-compact-workspace:not(.cp-drawer-closed) .app-header.cp-header{margin-right:0}\n body.teacher-view .cp-permissions-sidebar{bottom:auto;width:300px;max-height:calc(100dvh - var(--cp-drawer-top,12px) - 12px);z-index:50;box-shadow:0 12px 32px rgba(15,23,42,.18)}\n}\n.cp-permissions-sidebar{padding:10px 12px;border-radius:12px}\n.cp-drawer-head{margin-bottom:6px}\n.cp-drawer-head h2{font-size:16px}\n.cp-drawer-close{width:30px;height:30px;border-radius:8px}\n.cp-everyone{flex-direction:row;align-items:center;gap:8px;padding:8px 10px;margin-bottom:8px;border-radius:10px}\n.cp-everyone strong{font-size:13px;flex:1}\n.cp-everyone-row{flex-wrap:nowrap}\n.cp-everyone-row>span,.cp-everyone-help{display:none}\n.cp-everyone-row select{min-height:30px;font-size:13px;padding:2px 6px;width:150px}\n.cp-student-head,.cp-student-body{grid-template-columns:minmax(0,1fr) 112px;gap:4px 6px;font-size:13px}\n.cp-student-head{padding-bottom:4px;margin-bottom:4px}\n.cp-level{min-height:30px;font-size:13px;padding:2px 4px}\n.cp-more{margin-top:8px;padding-top:6px}\n.cp-more>summary{font-size:13px;min-height:26px}\n.cp-level[data-level=\"point\"],#cpEveryoneLevel[data-level=\"point\"]{background:#dbeafe;border-color:#3b82f6;color:#1e3a8a;font-weight:600}\n.cp-level[data-level=\"highlight\"],#cpEveryoneLevel[data-level=\"highlight\"]{background:#fef3c7;border-color:#f59e0b;color:#78350f;font-weight:600}\n.cp-level[data-level=\"pen\"],#cpEveryoneLevel[data-level=\"pen\"]{background:#dcfce7;border-color:#16a34a;color:#14532d;font-weight:600}\n.cp-level[data-level=\"select\"],#cpEveryoneLevel[data-level=\"select\"]{background:#ede9fe;border-color:#7c3aed;color:#4c1d95;font-weight:600}\n#stage .cp-permissions-sidebar.cp-drawer-overlay{width:300px;height:auto;resize:none!important;min-height:0!important}\n#stage .cp-permissions-sidebar.cp-drawer-overlay select,#stage .cp-permissions-sidebar.cp-drawer-overlay .cp-level{min-height:30px;font-size:13px}\n#stage .cp-permissions-sidebar.cp-drawer-overlay .cp-drawer-close{min-height:30px}\n";
  document.head.append(compactStyle);
  const sidebar=el('aside','cp-permissions-sidebar');sidebar.id='cpStudentsDrawer';
  sidebar.setAttribute('aria-label','Students');
@@ -150,8 +196,8 @@ function init(){
  everyone.append(el('strong',null,'Everyone'));
  const everyoneLabel=el('div','cp-everyone-row');
  everyoneLabel.append(el('span',null,'Can use on my screen'));
- const LEVEL_LONG=[['none','Nothing'],['point','Pointer'],['highlight','Pointer + highlight'],['pen','Pointer + highlight + pen']];
- const LEVEL_SHORT=[['none','Nothing'],['point','Pointer'],['highlight','+ Highlight'],['pen','+ Pen']];
+ const LEVEL_LONG=[['none','Nothing'],['point','Pointer'],['highlight','Pointer + highlight'],['pen','Pointer + highlight + pen'],['select','Pointer + highlight + pen + select']];
+ const LEVEL_SHORT=[['none','Nothing'],['point','Pointer'],['highlight','+ Highlight'],['pen','+ Pen'],['select','+ Select']];
  // One button per level. A drop-down only reports a CHANGE, so choosing the level that was already selected did nothing and left
  // students set one by one on their own level. Every press of a button sets every student to that level, even the selected one.
  const everyoneGroup=el('div','cp-everyone-seg');everyoneGroup.id='cpEveryoneLevel';everyoneGroup.setAttribute('role','group');everyoneGroup.setAttribute('aria-label','Level for everyone');
@@ -164,9 +210,9 @@ function init(){
  }
  everyoneLabel.append(everyoneGroup);
  const everyoneStyle=document.createElement('style');
- everyoneStyle.textContent='.cp-everyone-seg{display:flex;flex-wrap:wrap;gap:4px}.cp-everyone-opt{min-height:36px;padding:4px 10px;border:1px solid #b8c6dc;border-radius:8px;background:#f4f7fc;color:#172d49;font:700 13px system-ui,sans-serif;cursor:pointer}.cp-everyone-opt[aria-pressed=true]{background:#234ea8;border-color:#234ea8;color:#fff}';
+ everyoneStyle.textContent='.cp-everyone-seg{display:flex;flex-wrap:wrap;gap:4px}.cp-everyone-opt{min-height:36px;padding:4px 10px;border:1px solid #b8c6dc;border-radius:8px;background:#f4f7fc;color:#172d49;font:700 13px system-ui,sans-serif;cursor:pointer}.cp-everyone-opt[aria-pressed=true]{background:#234ea8;border-color:#234ea8;color:#fff}#cpEveryoneLevel .cp-everyone-opt[aria-pressed=true]{background:#234ea8!important;border-color:#234ea8!important;color:#fff!important}';
  document.head.append(everyoneStyle);
- everyone.append(everyoneLabel,el('span','cp-everyone-help','Nothing = watch only. Pointer, + Highlight and + Pen let students mark your lesson. Change one student below if needed.'));
+ everyone.append(everyoneLabel,el('span','cp-everyone-help','Nothing = watch only. Pointer, + Highlight and + Pen let students mark your lesson. + Select also lets them pick, move, resize and change the pieces on your whiteboard (inside their own box when you use zones). Change one student below if needed.'));
  sidebar.append(everyone);
 
  /* One table: name, level on my screen, screen sharing, whiteboard. */
@@ -334,39 +380,19 @@ function init(){
  const liveWrap=el('div','cp-live-wrap');
  const live=el('span','cp-live-chip','Live');
  const tabControls=$('tabControls');
- const switchWrap=el('div','cp-switch-wrap');
- const switchBtn=el('button','cp-switch-btn','Switch lesson');switchBtn.type='button';
- switchBtn.setAttribute('aria-haspopup','true');switchBtn.setAttribute('aria-expanded','false');switchBtn.setAttribute('aria-controls','cpSwitchMenu');
- const switchMenu=el('div','cp-switch-menu');switchMenu.id='cpSwitchMenu';switchMenu.hidden=true;
- switchMenu.append(el('small',null,'Switch to'));
- const short={shareScreen:['screen','Share my screen'],openWhiteboard:['board','Whiteboard'],openPdf:['pdf','PDF'],openWebpage:['web','Webpage'],openBrowserTab:['camera','Still picture of a tab']};
- for(const id of ['shareScreen','openWhiteboard','openPdf','openWebpage','openBrowserTab','pdfFile','stopScreen']){
-  const node=$(id);if(!node)continue;
-  if(short[id]){node.dataset.longLabel=node.textContent;node.replaceChildren(icon(short[id][0]),el('span',null,short[id][1]))}
-  switchMenu.append(node);
- }
+ // Presentation source controls stay in the hidden session controls; the side toolbar clicks them.
  /* The one red Stop button, above the lesson. In full screen this row is hidden; the drawing toolbar shows its own red Stop that clicks this one. */
  const stopBtn=iconButton('cp-stop-btn','stop','Stop presenting');stopBtn.id='cpStopBtn';
  stopBtn.title='Stop what students are watching (PDF, whiteboard, webpage or shared screen)';
- switchWrap.append(switchBtn,switchMenu);
  const fullBtn=$('fullScreenLesson');
  if(fullBtn){fullBtn.replaceChildren(icon('full'));fullBtn.setAttribute('aria-label','Full screen');fullBtn.title='Full screen';fullBtn.classList.add('cp-icon-btn')}
  liveWrap.append(live);
  if(tabControls)liveWrap.append(tabControls);
- liveWrap.append(switchWrap,stopBtn);
+ liveWrap.append(stopBtn);
  if(fullBtn)liveWrap.append(fullBtn);
  tabsRow.append(liveWrap);
  controls.hidden=true;controls.classList.add('teacher-dashboard-source');
  const emptyActions=document.querySelector('.lesson-actions');if(emptyActions&&!emptyActions.children.length)emptyActions.hidden=true;
-
- function openSwitch(open){
-  switchMenu.hidden=!open;switchBtn.setAttribute('aria-expanded',String(open));
-  if(open)switchMenu.querySelector('button:not(:disabled)')?.focus();
- }
- switchBtn.addEventListener('click',()=>openSwitch(switchMenu.hidden));
- switchMenu.addEventListener('click',e=>{if(e.target.closest('button'))openSwitch(false)});
- document.addEventListener('click',e=>{if(!switchMenu.hidden&&!switchWrap.contains(e.target))openSwitch(false)});
- switchWrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&!switchMenu.hidden){openSwitch(false);switchBtn.focus()}});
 
  /* ---------- What is live right now ---------- */
  const stage=$('stage'),stopScreen=$('stopScreen');
@@ -405,7 +431,36 @@ function init(){
   grid.append(b);tileButtons.push([b,original]);
  }
  pickerCard.append(grid);
- // The still picture of a tab or window is not a start-screen choice any more: it is in the Lesson menu, right under Share my screen.
+ /* Resume presenting: shown on My screen after opening Student screens set the teacher's presentation aside. */
+ let heldPresentation=null;
+ const resumeBtn=el('button','cp-resume-btn','');resumeBtn.type='button';resumeBtn.hidden=true;resumeBtn.id='cpResumePresenting';
+ resumeBtn.style.cssText='display:block;margin:0 auto 18px;padding:16px 26px;border:0;border-radius:14px;background:#1d4ed8;color:#fff;font:800 20px system-ui,sans-serif;cursor:pointer';
+ pickerCard.prepend(resumeBtn);
+ function showResume(){resumeBtn.hidden=!heldPresentation;if(heldPresentation)resumeBtn.textContent='▶ Resume presenting: '+heldPresentation.label}
+ async function setPresentationAside(){
+  if(heldPresentation)return;
+  if(docOpen()){const label=lastDoc;if(await window.ClassPointerPdf?.suspend?.())heldPresentation={label}}
+  else if(sharingScreen()){stopScreen.click();heldPresentation={label:'Shared screen',screen:true}}
+  showResume();
+ }
+ resumeBtn.addEventListener('click',async()=>{
+  const h=heldPresentation;heldPresentation=null;showResume();
+  if(!h)return;
+  if(h.screen){$('shareScreen')?.click();return}   // the browser asks again which screen to share
+  await window.ClassPointerPdf?.resumeHeld?.();
+ });
+ // Student screens / Student whiteboards: the teacher's presentation stops, so students can share and their tiles go live.
+ function onWorkspaceChange(){setTimeout(()=>{
+  const w=window.ClassPointerBoards?.workspace?.();
+  if(w==='screens'||w==='boards')void setPresentationAside();else showResume();
+ },0)}
+ // The tab event names the tab itself (screens / whiteboards / teach), so a slow browser cannot make this miss it.
+ document.addEventListener('class-pointer-workspace',event=>{
+  if(event.detail==='screens'||event.detail==='whiteboards')setTimeout(()=>{void setPresentationAside()},0);
+  else if(event.detail==='teach')setTimeout(showResume,0);
+ });
+ document.addEventListener('classpointer:sharing-state',onWorkspaceChange);
+ // The still picture of a tab or window is not a start-screen choice any more: it is in Switch presentation, right under Share my screen.
  pickerCard.append(el('p','cp-source-note','Students who are signed in join by themselves. You can switch anytime.'));
  stage?.append(pickerCard);
  for(const [b,original] of tileButtons){
@@ -417,22 +472,37 @@ function init(){
  const IDLE_MS=5*60*1000,AWAY_MS=30*1000;
  const reminder=el('div','cp-board-reminder');reminder.hidden=true;reminder.setAttribute('role','alert');
  const reminderStop=el('button','cp-reminder-stop','Stop whiteboard'),reminderKeep=el('button','cp-reminder-keep','Keep it on');
+ const reminderText=el('span',null,'The whiteboard is still on for your students. Close it when you are done.');
  reminderStop.type='button';reminderKeep.type='button';
- reminder.append(el('span',null,'The whiteboard is still on for your students. Close it when you are done.'),reminderStop,reminderKeep);
+ reminder.append(reminderText,reminderStop,reminderKeep);
  document.body.append(reminder);
  const baseTitle=document.title;
- let boardLive=false,idleTimer=null,hiddenAt=0;
- function showReminder(){if(boardLive)reminder.hidden=false}
- function resetIdle(){clearTimeout(idleTimer);idleTimer=boardLive?setTimeout(showReminder,IDLE_MS):null}
- function syncReminder(live){
-  boardLive=live;
+ let boardLive=false,screenLive=false,idleTimer=null,hiddenAt=0;
+ /* A shared SCREEN is left on by accident the same way: the teacher walks away or goes to another window. Same 5 minutes
+    without any pointer or keyboard use of this page. The same moment tells the students (lesson.shareMayBeLeftOn) so they
+    can shrink or close the share; it is cleared when the teacher keeps sharing, stops, or pushes something new. */
+ function tellStudents(flag){try{void window.ClassPointerDashboard?.setShareMayBeLeftOn?.(flag)?.catch?.(()=>{})}catch{}}
+ function showReminder(){
+  if(!boardLive&&!screenLive)return;
+  if(screenLive){reminderText.textContent='You\u2019re still sharing. Stop?';reminderStop.textContent='Stop sharing';reminderKeep.textContent='Keep sharing';tellStudents(true)}
+  else{reminderText.textContent='The whiteboard is still on for your students. Close it when you are done.';reminderStop.textContent='Stop whiteboard';reminderKeep.textContent='Keep it on'}
+  reminder.hidden=false;
+ }
+ function resetIdle(){clearTimeout(idleTimer);idleTimer=(boardLive||screenLive)?setTimeout(showReminder,IDLE_MS):null}
+ function syncReminder(live,screen){
+  const wasScreen=screenLive;
+  boardLive=live&&screen!==true;screenLive=live&&screen===true;
+  if(wasScreen&&!screenLive)tellStudents(false);
   if(!live){reminder.hidden=true;clearTimeout(idleTimer);idleTimer=null;document.title=baseTitle;return}
   if(!idleTimer)resetIdle();
  }
- reminderStop.addEventListener('click',()=>{reminder.hidden=true;stopBtn.click()});
- reminderKeep.addEventListener('click',()=>{reminder.hidden=true;resetIdle()});
+ reminderStop.addEventListener('click',()=>{reminder.hidden=true;if(screenLive)tellStudents(false);stopBtn.click()});
+ reminderKeep.addEventListener('click',()=>{reminder.hidden=true;if(screenLive)tellStudents(false);resetIdle()});
  for(const type of ['pointerdown','pointermove','keydown','wheel'])stage?.addEventListener(type,()=>{if(boardLive&&reminder.hidden)resetIdle()},{passive:true});
+ // While a screen is shared the teacher works in that window, so any use of this page counts (not only the lesson area).
+ for(const type of ['pointerdown','keydown','wheel','focus'])window.addEventListener(type,()=>{if(screenLive&&reminder.hidden)resetIdle()},{passive:true,capture:true});
  document.addEventListener('visibilitychange',()=>{
+  if(screenLive){if(!document.hidden&&reminder.hidden)resetIdle();return}
   if(!boardLive)return;
   if(document.hidden){hiddenAt=Date.now();document.title='⚠ Whiteboard still on – '+baseTitle}
   else{document.title=baseTitle;if(hiddenAt&&Date.now()-hiddenAt>=AWAY_MS)showReminder();hiddenAt=0}
@@ -444,6 +514,7 @@ function init(){
   // Leaving the whiteboard (or a PDF, webpage or screen share): the old "Whiteboard open for everyone…" line must go.
   if(wasLive&&!isLive){const line=$('connectionStatus');if(line)line.textContent='Nothing is shown to students right now. Pick what to teach from.'}
   const changed=wasLive!==isLive;wasLive=isLive;
+  if(isLive&&heldPresentation){heldPresentation=null;window.ClassPointerPdf?.discardHeld?.();showResume()}
   if(changed){try{syncJoined()}catch{}}
   const boards=document.body.classList.contains('boards-on');
   document.body.classList.toggle('cp-is-live',isLive);
@@ -452,8 +523,7 @@ function init(){
   live.textContent='Live: '+(docOpen()?lastDoc:'Shared screen');
   stopBtn.textContent='';stopBtn.append(icon('stop'),el('span',null,'Stop '+(docOpen()?(lastDoc==='PDF'?'PDF':lastDoc.toLowerCase()):'sharing my screen')));
   syncHint();
-  syncReminder(isLive&&docOpen()&&lastDoc==='Whiteboard');
-  if(!isLive)openSwitch(false);
+  syncReminder(isLive&&((docOpen()&&lastDoc==='Whiteboard')||(!docOpen()&&sharingScreen())),!docOpen()&&sharingScreen());
  }
  if(stage)new MutationObserver(syncLive).observe(stage,{attributes:true,attributeFilter:['class']});
  if(stopScreen)new MutationObserver(syncLive).observe(stopScreen,{attributes:true,attributeFilter:['disabled']});

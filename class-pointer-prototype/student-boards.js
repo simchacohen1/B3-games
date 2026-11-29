@@ -23,7 +23,7 @@
   const round=value=>Math.round(value*1e4)/1e4;
   // A pasted picture is an ordinary board mark: a rectangle (two corners) that also carries a small picture.
   // So it is added, moved, removed, undone, limited and sent exactly like every other mark.
-  const MAX_IMAGE=150000,MAX_IMAGES=6,IMAGE_DATA=/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i,RTL=/[֐-ࣿיִ-﷿ﹰ-ﻼ]/;
+  const MAX_IMAGE=150000,MAX_IMAGES=40,MAX_IMAGE_TOTAL=900000,IMAGE_DATA=/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i,RTL=/[֐-ࣿיִ-﷿ﹰ-ﻼ]/;
   const FULL='This board is full. Clear some marks first.';
   // Paste and Copy (board-clipboard.js). Pages that did not load it get it from beside this file.
   const here=document.currentScript?.src;
@@ -52,10 +52,15 @@
     if(!s||typeof s.id!=='string'||!/^[a-z0-9-]{2,40}$/i.test(s.id)||!COLORS.includes(s.color)||!Array.isArray(s.points)||!s.points.length||s.points.length>MAX_POINTS||!s.points.every(validPoint))return null;
     const tool=s.tool==null||s.tool==='pen'?null:s.tool;
     if(tool!==null&&!ITEM_TOOLS.includes(tool))return null;
-    if(!(tool?ITEM_SIZES:SIZE_VALUES).includes(s.size))return null;
-    const out={id:s.id,color:s.color,size:s.size,points:s.points.map(p=>({x:round(p.x),y:round(p.y)}))};
+    // Words may be any size a teacher's words can be (an editable copy of the teacher's board keeps them); lines keep the fixed sizes.
+    if(tool==='text'?!(Number.isFinite(s.size)&&s.size>=.01&&s.size<=.08):!(tool?ITEM_SIZES:SIZE_VALUES).includes(s.size))return null;
+    const out={id:s.id,color:s.color,size:tool==='text'?round(s.size):s.size,points:s.points.map(p=>({x:round(p.x),y:round(p.y)}))};
+    // On a group board the teacher's page marks each line with the code of the student who drew it ("m3").
+    if(typeof s.who==='string'&&/^m[0-9]{1,5}$/.test(s.who))out.who=s.who;
     if(tool){
-      if(tool==='text'){if(typeof s.text!=='string'||!s.text.trim()||s.text.length>200||out.points.length!==1)return null;out.text=s.text}
+      if(tool==='text'){if(typeof s.text!=='string'||!s.text.trim()||s.text.length>200||out.points.length!==1)return null;out.text=s.text;
+        // Left is the usual and stored as nothing; the lines of the words may also be centered or right.
+        if(s.align==='center'||s.align==='right')out.align=s.align}
       else if(tool!=='highlight'&&out.points.length!==2)return null;
       out.tool=tool;
       // A closed shape may be filled with its own color (a picture, which is also a rectangle, never is).
@@ -70,13 +75,20 @@
     return out;
   }
   const pictureCount=board=>board.strokes.filter(s=>s.image).length;
+  // A board holds up to MAX_IMAGES pictures, but together no more than MAX_IMAGE_TOTAL characters (what 6 full-size pictures were),
+  // so a board message never gets bigger than it used to. `gone` is a picture being replaced.
+  const pictureChars=(board,gone)=>board.strokes.reduce((n,s)=>n+(s.image&&s!==gone?s.image.length:0),0);
+  const pictureRoom=(board,image,gone)=>pictureCount(board)-(gone&&gone.image?1:0)<MAX_IMAGES&&pictureChars(board,gone)+image.length<=MAX_IMAGE_TOTAL;
   // One teacher-owned activity is copied to every student's independent board.
   // Uploaded pictures remain locked under the boys' marks. Word activities have a
   // separate, editable text object on each boy's board.
   const MAX_ACTIVITY_IMAGE=420000;
   let activity=null,activityImage=null;
+  // Hebrew word tiles and word boxes (board-tiles-core.js). Without that file a tiles activity is simply not shown.
+  const Tiles=window.ClassPointerTiles||null;
   function cleanActivity(raw){
     if(!raw||raw.kind==='blank')return null;
+    if(raw.kind==='tiles')return Tiles?Tiles.cleanActivity(raw):null;
     if(raw.kind==='word'&&typeof raw.text==='string'){
       const text=raw.text.trim().slice(0,80),instruction=String(raw.instruction||'').trim().slice(0,120);
       if(text)return{kind:'word',text,instruction};
@@ -95,6 +107,7 @@
   }
   function chooseActivity(next,done){
     activity=cleanActivity(next);activityImage=null;
+    if(activity?.kind==='tiles')Tiles.loadFont(done);
     if(activity?.kind==='image'){
       const img=new Image();
       img.onload=()=>{if(activity?.data===img.src){activityImage=img;done()}};
@@ -113,8 +126,12 @@
     return{value:raw.value,size:round(raw.size),color:raw.color.toLowerCase(),x:round(raw.x),y:round(raw.y)};
   }
   function paintActivity(ctx,w,h,board){
+    const bx=board.box||{x:0,y:0,w:1,h:1};
+    if(board.bg){const bg=pictureOf(board.bg);if(bg)ctx.drawImage(bg,bx.x*w,bx.y*h,bx.w*w,bx.h*h)}
     if(activity?.kind==='image'){
-      if(activityImage?.complete&&activityImage.naturalWidth)ctx.drawImage(activityImage,0,0,w,h);
+      if(activityImage?.complete&&activityImage.naturalWidth)ctx.drawImage(activityImage,bx.x*w,bx.y*h,bx.w*w,bx.h*h);
+    }else if(activity?.kind==='tiles'){
+      Tiles.paint(ctx,w,h,activity,board.tiles);
     }else if(activity?.kind==='word'){
       const word=board.text||defaultWord();
       ctx.save();ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -132,7 +149,42 @@
       ctx.restore();
     }
   }
-  function emptyBoard(){return{strokes:[],drafts:{student:null,teacher:null},text:defaultWord()}}
+  // ---------- Pages (slides) ----------
+  // A board is a list of pages. `board` (the "set") answers for the page being shown (its strokes, drafts, text, tiles
+  // and background), so everything that draws or edits a board works on that page unchanged. Page ids are how the two
+  // sides name a page on the network; the first page of every board is FIRST_PAGE. Without board-pages-core.js there
+  // is only ever that one page.
+  const Pages=window.ClassPointerPages||null,FIRST_PAGE='pg0',PAGE_BG_MAX=200000;
+  // Teacher: pictures that were sent as pages [{id,bg}] (+ send info), so every board starts with them.
+  let classPages=null;
+  function cleanBg(raw){return typeof raw==='string'&&raw.length<=PAGE_BG_MAX&&/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(raw)?raw:''}
+  // Where the sent picture sits on a board, as a share of the board (x, y, width, height). Null is "fills the board".
+  function cleanBox(raw){
+    if(!raw||![raw.x,raw.y,raw.w,raw.h].every(Number.isFinite))return null;
+    const w=raw.w,h=raw.h;
+    if(w<.05||h<.05||w>4||h>4||raw.x<-w*.9||raw.x>1-w*.1||raw.y<-h*.9||raw.y>1-h*.1)return null;
+    return{x:round(raw.x),y:round(raw.y),w:round(w),h:round(h)};
+  }
+  function newPage(id,bg){return{id:id||FIRST_PAGE,strokes:[],drafts:{student:null,teacher:null},text:defaultWord(),tiles:activity?.kind==='tiles'?Tiles.defaultState(activity):null,bg:bg||'',box:null}}
+  function makeSet(pages){
+    const set={pages:pages&&pages.length?pages:[newPage()],viewId:'',curId:''};
+    set.viewId=set.curId=set.pages[0].id;
+    Object.defineProperty(set,'at',{get(){const i=set.pages.findIndex(p=>p.id===set.viewId);return i<0?0:i}});
+    for(const key of ['strokes','drafts','text','tiles','bg','box'])Object.defineProperty(set,key,{get(){return set.pages[set.at][key]},set(value){set.pages[set.at][key]=value}});
+    return set;
+  }
+  const pageId=set=>set.pages[set.at].id;
+  // A change to the page being shown names that page, so it still lands on the right page if the other side is elsewhere.
+  const pagedOp=(set,op)=>Pages&&!/^board-page/.test(op.type)?{...op,pg:pageId(set)}:op;
+  const clearDrafts=set=>{if(set)for(const page of set.pages)page.drafts={student:null,teacher:null}};
+  function emptyBoard(){
+    return makeSet(classPages?classPages.map(p=>{
+      const page=newPage(p.id,p.bg);
+      // Pieces sent as editable items: each board gets its own copy of them, owned by the teacher.
+      if(Array.isArray(p.strokes))page.strokes=p.strokes.map(s=>({...s,points:s.points.map(q=>({...q})),by:'teacher'}));
+      return page;
+    }):null);
+  }
   // Student line ids start with "s", teacher line ids with "t". Each side may remove or clear only its own lines;
   // only the teacher may clear a whole board.
   function applyOp(board,op,by){
@@ -141,23 +193,38 @@
       const text=cleanWord(op.text);if(!text)return false;
       board.text=text;return true;
     }
+    // A tile moved (by the student, or by the teacher on a student's board). Only the tile's place changes, never its words.
+    if(op.type==='board-tile'){
+      if(activity?.kind!=='tiles'||!board.tiles)return false;
+      const next=Tiles.move(activity,board.tiles,op.tile);
+      if(!next)return false;
+      board.tiles=next;return true;
+    }
+    // The picture the teacher sent (the page background or the class picture) is the student's own copy to move and resize.
+    if(op.type==='board-box'){
+      if(by!=='student')return false;
+      const b=cleanBox(op.box);if(!b)return false;
+      board.box=b;return true;
+    }
     if(op.type==='board-add'){
       const s=cleanStroke(op.stroke);
-      if(!s||s.id[0]!==by[0]||board.strokes.length>=MAX_STROKES||board.strokes.some(item=>item.id===s.id)||(s.image&&pictureCount(board)>=MAX_IMAGES))return false;
+      if(!s||s.id[0]!==by[0]||board.strokes.length>=MAX_STROKES||board.strokes.some(item=>item.id===s.id)||(s.image&&!pictureRoom(board,s.image)))return false;
       s.by=by;board.strokes.push(s);board.drafts[by]=null;return true;
     }
     // Move or resize one of my own marks without sending it again (a picture stays where it is in the pile).
     if(op.type==='board-move'){
-      const old=board.strokes.find(item=>item.by===by&&item.id===op.id);if(!old)return false;
+      // A student on their own (not a group's) board may also move and resize what the teacher put there (op.any): it is their copy.
+      const old=board.strokes.find(item=>item.id===op.id&&(item.by===by||(by==='student'&&op.any===true&&item.by==='teacher')));if(!old)return false;
       const s=cleanStroke({...old,id:typeof op.newId==='string'?op.newId:old.id,points:op.points});
-      if(!s||s.id[0]!==by[0]||s.points.length!==old.points.length||(s.id!==old.id&&board.strokes.some(item=>item.id===s.id)))return false;
+      if(!s||s.id[0]!==(old.by===by?by[0]:'s')||(old.by!==by&&s.id===old.id)||s.points.length!==old.points.length||(s.id!==old.id&&board.strokes.some(item=>item.id===s.id)))return false;
       s.by=by;board.strokes[board.strokes.indexOf(old)]=s;return true;
     }
     if(op.type==='board-remove'){
       if(!Array.isArray(op.ids))return false;
       const ids=new Set(op.ids.slice(0,MAX_STROKES).filter(id=>typeof id==='string')),before=board.strokes.length;
-      // Only the teacher may also remove a student's mark (op.any); a student can never remove the teacher's.
-      const anyOwner=by==='teacher'&&op.any===true;
+      // The teacher may also remove a student's mark (op.any). A student may remove the teacher's marks only from their own board (a group
+      // board never passes it on: groupOp keeps just the student's own lines).
+      const anyOwner=op.any===true;
       board.strokes=board.strokes.filter(s=>!((anyOwner||s.by===by)&&ids.has(s.id)));return board.strokes.length!==before;
     }
     // Teacher only: put a mark on the board that is owned by the student (the teacher moved, resized or recolored the
@@ -167,10 +234,21 @@
       const s=cleanStroke(op.stroke);if(!s)return false;
       const at=typeof op.replaces==='string'?board.strokes.findIndex(item=>item.id===op.replaces):-1;
       if(board.strokes.some((item,i)=>i!==at&&item.id===s.id)||(at<0&&board.strokes.length>=MAX_STROKES))return false;
-      if(s.image&&pictureCount(board)-(at>=0&&board.strokes[at].image?1:0)>=MAX_IMAGES)return false;
+      if(s.image&&!pictureRoom(board,s.image,at>=0?board.strokes[at]:null))return false;
       s.by=op.owner==='student'?'student':'teacher';
       if(at>=0)board.strokes[at]=s;else board.strokes.push(s);
       return true;
+    }
+    // Layers: the marks named in `ids` are put in that order, in the places those marks already hold in the pile. A student
+    // orders only their own marks (the teacher's marks and everyone else's keep their places); the teacher may order any.
+    if(op.type==='board-order'){
+      if(!Array.isArray(op.ids))return false;
+      const want=[...new Set(op.ids.slice(0,MAX_STROKES).filter(id=>typeof id==='string'))],rank=new Map(want.map((id,i)=>[id,i])),slots=[],picked=[];
+      board.strokes.forEach((s,i)=>{if(rank.has(s.id)&&(by==='teacher'||s.by===by)){slots.push(i);picked.push(s)}});
+      if(picked.length<2)return false;
+      const sorted=picked.slice().sort((a,b)=>rank.get(a.id)-rank.get(b.id));
+      if(sorted.every((s,i)=>s===picked[i]))return false;
+      slots.forEach((at,i)=>{board.strokes[at]=sorted[i]});return true;
     }
     if(op.type==='board-clear'){
       board.strokes=op.all===true&&by==='teacher'?[]:board.strokes.filter(s=>s.by!==by);board.drafts={student:null,teacher:null};return true;
@@ -180,18 +258,65 @@
     }
     return false;
   }
+  // Where a change from the network goes: the page it names (`pg`), or the page being shown when it names none.
+  function applyTo(set,op,by){
+    if(!op||typeof op.type!=='string')return false;
+    if(op.type.startsWith('board-page'))return applyPageOp(set,op,by);
+    const page=op.pg===undefined?set.pages[set.at]:set.pages.find(item=>item.id===op.pg);
+    return page?applyOp(page,op,by):false;
+  }
+  // Only the student changes the pages of their own board (the teacher can look at any page, and send pages to everyone).
+  function applyPageOp(set,op,by){
+    if(!Pages||by!=='student')return false;
+    const list=set.pages;
+    if(op.type==='board-page-add'){
+      if(!Pages.validId(op.id)||list.length>=Pages.MAX_PAGES||list.some(p=>p.id===op.id))return false;
+      const at=typeof op.after==='string'?list.findIndex(p=>p.id===op.after):-1;
+      set.pages=Pages.insert(list,(at<0?list.length-1:at)+1,newPage(op.id));return true;
+    }
+    if(op.type==='board-page-remove'){
+      const place=Pages.after(list,op.id),next=Pages.remove(list,op.id);
+      if(next===list)return false;
+      const wasCurrent=set.curId===op.id,wasShown=set.viewId===op.id;
+      set.pages=next;
+      if(wasCurrent)set.curId=next[place].id;
+      if(wasShown)set.viewId=wasCurrent?set.curId:next[place].id;
+      return true;
+    }
+    if(op.type==='board-page-at'){
+      if(!list.some(p=>p.id===op.pg))return false;
+      const following=set.viewId===set.curId;
+      set.curId=op.pg;if(following)set.viewId=op.pg;return true;
+    }
+    if(op.type==='board-page-move'){
+      const next=Pages.reorder(list,op.order);
+      if(next===list)return false;
+      set.pages=next;return true;
+    }
+    return false;
+  }
   // The shared drawing toolbar hands over the whole list of one side's marks; turn the difference into board changes.
   // A picture that was only moved keeps its picture: send its new place, not the whole picture again.
-  function syncBoardItems(board,by,list,act){
-    const mine=board.strokes.filter(item=>item.by===by),keep=new Set(list.map(item=>item.id)),had=new Set(mine.map(item=>item.id));
+  function syncBoardItems(board,by,list,act,own,anyOwner){
+    // `own` (a group board): only my own lines are mine to add, remove or move; my group's other lines are left alone.
+    // `anyOwner` (a student's own board): the teacher's marks are theirs to change too.
+    const isMine=item=>(item.by===by&&(!own||own(item)))||(anyOwner===true&&item.by==='teacher');
+    const mine=board.strokes.filter(isMine),keep=new Set(list.map(item=>item.id)),had=new Set(mine.map(item=>item.id));
     const gone=mine.filter(item=>!keep.has(item.id)),moved=new Set();
     for(const item of list){
       const from=!had.has(item.id)&&item.image?gone.find(old=>old.image===item.image&&!moved.has(old.id)):null;
-      if(from){moved.add(from.id);moved.add(item.id);act({type:'board-move',id:from.id,newId:item.id,points:item.points})}
+      if(from){moved.add(from.id);moved.add(item.id);act({type:'board-move',id:from.id,newId:item.id,points:item.points,...(from.by!==by?{any:true}:{})})}
     }
     const removed=gone.filter(item=>!moved.has(item.id)).map(item=>item.id);
-    if(removed.length)act({type:'board-remove',ids:removed});
+    if(removed.length)act({type:'board-remove',ids:removed,...(removed.some(id=>board.strokes.find(item=>item.id===id)?.by!==by)?{any:true}:{})});
     for(const item of list)if(!had.has(item.id)&&!moved.has(item.id)){const {by:_by,...stroke}=item;act({type:'board-add',stroke})}
+    syncOrder(board,list,act,item=>item.by===by&&(!own||own(item)));
+  }
+  // The toolbar's list is the pile (last on top). A mark that was moved or recolored is added again at the top, and a Bring
+  // forward / Send back only changes the order, so after the adds and removes send the order when it is not the list's.
+  function syncOrder(board,list,act,mine){
+    const want=list.map(item=>item.id),listed=new Set(want),now=board.strokes.filter(item=>mine(item)&&listed.has(item.id)).map(item=>item.id);
+    if(now.length>1&&now.length===want.length&&now.some((id,i)=>id!==want[i]))act({type:'board-order',ids:want});
   }
   // The teacher's toolbar sees every mark on a student's board. A change to the student's own mark (move, resize,
   // recolor, nudge, delete, or undo of those) keeps it the student's, and only the teacher can make it. The toolbar's
@@ -211,12 +336,81 @@
     const mine=list.filter(item=>item.id[0]==='t'&&(!owner.has(item.id)||owner.get(item.id)==='teacher'));
     syncBoardItems(board,'teacher',mine,act);
     for(const item of fresh)if(item.id[0]==='s')act({type:'board-put',stroke:strip(item),owner:'student'});
+    syncOrder(board,list,act,()=>true);
   }
-  function boardFromMessage(list,rawText){
-    const board=emptyBoard();
-    if(activity?.kind==='word')board.text=cleanWord(rawText)||defaultWord();
-    if(Array.isArray(list))for(const raw of list.slice(0,MAX_STROKES)){const s=cleanStroke(raw);if(s&&!(s.image&&pictureCount(board)>=MAX_IMAGES)){s.by=raw.by==='teacher'?'teacher':'student';board.strokes.push(s)}}
-    return board;
+  function cleanGroup(raw){
+    if(!raw||typeof raw!=='object'||!/^g[0-9]{1,4}$/.test(String(raw.id))||!/^m[0-9]{1,5}$/.test(String(raw.me)))return null;
+    const text=value=>String(value==null?'':value).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g,' ').replace(/\s+/g,' ').trim().slice(0,30);
+    const members=(Array.isArray(raw.members)?raw.members:[]).slice(0,12).map(text).filter(Boolean);
+    return{id:raw.id,name:text(raw.name)||'Group',me:raw.me,members};
+  }
+  function pageFromMessage(id,bg,list,rawText,rawTiles,rawBox){
+    const page=newPage(id,bg);page.box=cleanBox(rawBox);
+    if(activity?.kind==='word')page.text=cleanWord(rawText)||defaultWord();
+    if(activity?.kind==='tiles')page.tiles=Tiles.cleanState(activity,rawTiles);
+    if(Array.isArray(list))for(const raw of list.slice(0,MAX_STROKES)){const s=cleanStroke(raw);if(s&&!(s.image&&!pictureRoom(page,s.image))){s.by=raw.by==='teacher'?'teacher':'student';page.strokes.push(s)}}
+    return page;
+  }
+  // The board a student gets from the teacher: one page the old way, or the list of pages when there is more than one.
+  function boardFromMessage(list,rawText,rawTiles,extra){
+    if(Pages&&Array.isArray(extra?.pages)&&extra.pages.length){
+      const pages=[],seen=new Set();
+      for(const raw of extra.pages.slice(0,Pages.MAX_PAGES)){
+        if(!raw||!Pages.validId(raw.id)||seen.has(raw.id))continue;
+        seen.add(raw.id);pages.push(pageFromMessage(raw.id,cleanBg(raw.bg),raw.strokes,raw.text,raw.tiles,raw.box));
+      }
+      if(pages.length){
+        const set=makeSet(pages);
+        set.viewId=set.curId=pages.some(p=>p.id===extra.at)?extra.at:pages[0].id;
+        return set;
+      }
+    }
+    return makeSet([pageFromMessage(FIRST_PAGE,'',list,rawText,rawTiles,extra?.box)]);
+  }
+
+  // ---------- Page strip (shared by the student and the teacher looking at a student's board) ----------
+  // Page 2 of 4, previous / next, and (for a student's own board) add, delete and move; "Pages" shows a small picture of each.
+  function pageStrip(o){
+    const root=el('span','boards-group board-pages-group'),panel=el('div','board-pages-thumbs'),label=el('span','board-pages-label');
+    panel.hidden=true;let open=false,sig='';
+    const edit=o.canEdit===true,set=()=>o.set();
+    const go=to=>{const s=set();if(s&&to>=0&&to<s.pages.length)o.go(s.pages[to].id)};
+    const prev=button('\u25C0','Previous page',()=>{const s=set();if(s)go(s.at-1)},'board-pages-step'),
+      next=button('\u25B6','Next page',()=>{const s=set();if(s)go(s.at+1)},'board-pages-step'),
+      more=button('\u25B4 Pages','Show a small picture of every page',()=>{open=!open;sig='';update()});
+    root.append(prev,label,next);
+    let add,del,left,right;
+    if(edit){
+      add=button('\uFF0B Page','Add a blank page after this one',()=>o.add());
+      left=button('\u21E6','Move this page earlier',()=>{const s=set();if(s)o.move(pageId(s),s.at-1)});
+      right=button('\u21E8','Move this page later',()=>{const s=set();if(s)o.move(pageId(s),s.at+1)});
+      del=button('\uD83D\uDDD1 Page','Delete this page',()=>{const s=set();if(s)o.remove(pageId(s))},'danger');
+      root.append(add,left,right,del);
+    }
+    root.append(more);
+    function update(){
+      const s=set(),show=!!s&&!!Pages&&(!o.visible||o.visible());
+      root.hidden=!show;panel.hidden=!show||!open;
+      if(!show)return;
+      const n=s.pages.length,at=s.at,studentAt=s.pages.findIndex(p=>p.id===s.curId);
+      label.textContent='Page '+(at+1)+' of '+n+(!edit&&s.viewId!==s.curId?' \u00B7 student is on page '+(studentAt+1):'');
+      prev.disabled=at===0;next.disabled=at>=n-1;
+      if(edit){add.disabled=n>=Pages.MAX_PAGES;del.disabled=n<=1;left.disabled=at===0;right.disabled=at>=n-1}
+      more.textContent=(open?'\u25BE':'\u25B4')+' Pages';
+      if(!open)return;
+      let waiting=false;
+      const mark=s.pages.map(p=>{const last=p.strokes[p.strokes.length-1];if(p.bg&&!pictureOf(p.bg))waiting=true;return p.id+':'+p.strokes.length+':'+(last?last.id+':'+last.points.length:'')+':'+(p.bg?1:0)+(p.box?':'+p.box.x+','+p.box.y+','+p.box.w+','+p.box.h:'')});
+      const now=[s.viewId,s.curId,...mark].join('|');
+      if(now===sig&&!waiting)return;
+      sig=waiting?'':now;
+      panel.replaceChildren(...s.pages.map((page,i)=>{
+        const c=el('canvas');c.width=128;c.height=72;
+        const ctx=c.getContext('2d');if(ctx)paintOn(ctx,128,72,page,[]);
+        const b=el('button','board-page-thumb'+(i===at?' current':''));b.type='button';b.title='Go to page '+(i+1);b.setAttribute('aria-label','Page '+(i+1));
+        b.append(c,el('span','board-page-num',String(i+1)));b.addEventListener('click',()=>go(i));return b;
+      }));
+    }
+    return{root,panel,update};
   }
 
   // ---------- Drawing on a canvas ----------
@@ -385,10 +579,17 @@
       lastTextMove=Date.now();
       o.apply({type:'board-text',text:{...t,x:p.x,y:p.y}});
     }
+    // Hebrew word tiles: picking one up works with any tool, so a student never has to switch tools to move a word.
+    const tileDrag=Tiles?Tiles.dragger({activity:()=>activity,state:()=>o.board().tiles,size:()=>({w:canvas.clientWidth,h:canvas.clientHeight}),
+      apply:op=>o.apply(op),redraw:()=>o.redraw()}):null;
     canvas.addEventListener('pointerdown',event=>{
       if(event.button!==0||pid!==null||!o.enabled())return;
       event.preventDefault();pid=event.pointerId;canvas.setPointerCapture(pid);
       const p=pos(event);
+      if(tileDrag&&activity?.kind==='tiles'&&tileDrag.down(p))return;
+      // With the drawing toolbar on Select or Pointer this board is not a pen: an empty press does nothing.
+      const fa=o.by==='student'?window.FTTAnnotate?.state?.():null;
+      if(fa&&fa.mode==='open'&&fa.surface==='board'&&(fa.tool==='select'||fa.tool==='pointer')){pid=null;try{canvas.releasePointerCapture(event.pointerId)}catch(_){}return}
       if(o.tools.tool==='move'){
         const picture=pictureAt(p);
         grab=picture?{id:picture.id,dx:p.x-picture.points[0].x,dy:p.y-picture.points[0].y}:null;
@@ -400,6 +601,7 @@
     });
     canvas.addEventListener('pointermove',event=>{
       if(event.pointerId!==pid)return;
+      if(tileDrag?.active()){tileDrag.move(pos(event),false);return}
       const list=event.getCoalescedEvents?.();
       for(const item of list&&list.length?list:[event]){
         const p=pos(item);
@@ -416,16 +618,18 @@
     });
     const finish=event=>{
       if(event.pointerId!==pid)return;
+      if(tileDrag?.active()){tileDrag.up(pos(event));pid=null;return}
       if(grab){movePicture(pos(event),true);grab=null}
       else if(o.tools.tool==='move'&&o.board().text)moveWord(pos(event),true);
       pid=null;if(draft)commit();
     };
     canvas.addEventListener('pointerup',finish);canvas.addEventListener('lostpointercapture',finish);
-    canvas.addEventListener('pointercancel',event=>{if(event.pointerId!==pid)return;pid=null;grab=null;dropDraft()});
+    canvas.addEventListener('pointercancel',event=>{if(event.pointerId!==pid)return;pid=null;grab=null;tileDrag?.cancel();dropDraft()});
     return{
+      tiles:tileDrag,
       draft:()=>draft,
       point:()=>hover,
-      cancel(){if(pid!==null&&canvas.hasPointerCapture?.(pid))canvas.releasePointerCapture(pid);pid=null;grab=null;if(draft)dropDraft()}
+      cancel(){if(pid!==null&&canvas.hasPointerCapture?.(pid))canvas.releasePointerCapture(pid);pid=null;grab=null;tileDrag?.cancel();if(draft)dropDraft()}
     };
   }
 
@@ -448,6 +652,7 @@
           const picture=await Clip.encodeImage(payload.blob,{maxChars:MAX_IMAGE});
           // The teacher may have opened another student's board while the picture was being made ready.
           if(!o.open()||o.key()!==key){say('');return}
+          if(!pictureRoom(board,picture.data)){say('This board has no room for another picture. Remove one first.');return}
           const id=newId(o.by[0]);
           o.act({type:'board-add',stroke:{id,tool:'rect',color:COLORS[0],size:SIZE_VALUES[0],points:Clip.placeImage(picture.width,picture.height,{aspect:ASPECT,center:o.point()||undefined}),image:picture.data}});
           say(has(id)?'Picture pasted. Use ✋ Move picture to move it.':FULL);
@@ -498,7 +703,7 @@
     function update(){pictureGroup.hidden=!mine();move.setAttribute('aria-pressed',String(o.tools.tool==='move'))}
     clipReady.then(clip=>{if(clip)clip.register(target);else root.hidden=true});
     update();
-    return{root,update,say};
+    return{root,update,say,paste:()=>{if(Clip)void Clip.pasteInto(target)}};
   }
 
   // =====================================================================
@@ -506,16 +711,57 @@
   // The teacher may pause ("block") one student; then that student sees a short message instead.
   // =====================================================================
   if(!isTeacher){
-    let on=false,mode='boards',blocked=false,board=emptyBoard(),drawer=null,stream=null,call=null,shareWindow=null;
+    // My group (when the teacher put me in one): {id, name, me, members}. `me` is the code my lines carry.
+    let group=null;
+    const ownItem=item=>!group||!item.who||item.who===group.me;
+    let on=false,mode='boards',blocked=false,board=emptyBoard(),drawer=null,stream=null,call=null,shareWindow=null,teacherPresenting=false;
+    // Which whiteboard this is. It changes when the board is replaced (New Slides, a board the teacher sends, a saved file
+    // opened), so the automatic save (saved-work.js) never writes one whiteboard over another.
+    let boardSerial=0;
+    // Tell the page when this student's whiteboard is actually on display (activity-share.js hides Share My Screen meanwhile).
+    let announced=null;
+    function announceBoard(){
+      const shown=on&&mode==='boards'&&!blocked&&!view.hidden&&(!B.embedded||stage.style.display!=='none');
+      if(shown===announced)return;announced=shown;
+      try{document.dispatchEvent(new CustomEvent('classpointer:student-board',{detail:{on:shown}}))}catch{}
+    }
+    // Whatever the teacher presents comes first: no Share My Screen button meanwhile, and a share from this page is paused until the teacher stops.
+    document.addEventListener('classpointer:teacher-presenting',event=>{
+      teacherPresenting=event.detail?.on===true;
+      try{stream?.getVideoTracks().forEach(t=>{t.enabled=!teacherPresenting})}catch{}
+      try{redraw()}catch{}
+    });
     const view=el('div','boards-view student-board');view.id='myBoard';view.dataset.stageUi='true';view.hidden=true;view.setAttribute('aria-label','My whiteboard');
     const bar=el('div','boards-bar'),title=el('strong','boards-title'),drawGroup=el('span','boards-group');
     const focus=el('div','boards-focus'),surface=el('div','board-fit'),canvas=el('canvas');
     canvas.setAttribute('aria-label','My whiteboard. Draw with the mouse, pen or finger.');
     bar.append(title,drawGroup);
+    // Pages (slides): add, delete, move and look at every page of my own board.
+    const studentPages=pageStrip({canEdit:true,set:()=>board,visible:()=>on&&mode==='boards'&&!blocked,
+      go:id=>act({type:'board-page-at',pg:id}),
+      add:()=>{if(board.pages.length>=Pages.MAX_PAGES){B.status('A whiteboard can have up to '+Pages.MAX_PAGES+' pages.');return}const id=Pages.newId();act({type:'board-page-add',id,after:pageId(board)});act({type:'board-page-at',pg:id})},
+      remove:id=>{if(board.pages.length>1&&confirm('Delete this page and everything on it?'))act({type:'board-page-remove',id})},
+      move:(id,to)=>{const order=Pages.move(board.pages,id,to).map(p=>p.id);act({type:'board-page-move',order})}});
+    bar.append(studentPages.root);
+    // New Slides: a fresh blank whiteboard right from the board. The one I have is saved in My files first (saved-work.js);
+    // when that cannot be done I am asked before anything is lost. A group board is shared, so only the teacher starts a new one.
+    async function newSlides(){
+      if(!on||mode!=='boards'||blocked||group)return false;
+      const used=board.pages.length>1||board.pages.some(p=>p.strokes.some(s=>s.by==='student'));
+      const kept=used?await window.FTTSavedWork?.auto?.flush?.().catch(()=>null):null;
+      if(used&&!kept?.ok&&!confirm('Your whiteboard could not be saved to My files. If you start new slides, what you drew will be lost. Start new slides anyway?'))return false;
+      for(const page of board.pages.slice(1))act({type:'board-page-remove',id:page.id});
+      act({type:'board-page-at',pg:board.pages[0].id});
+      clearMine();boardSerial++;redraw();
+      B.status(used&&kept?.ok?'New blank slides. Your last whiteboard is saved in My files.':'New blank slides.');
+      return true;
+    }
+    const newSlidesBtn=button('🆕 New Slides','Start a new, blank whiteboard. The one you have now is saved in My files first.',()=>void newSlides());
+    bar.append(newSlidesBtn);
     const tools=makeTools(drawGroup,COLORS[0],st=>{drawer?.cancel();surface.classList.toggle('erasing',st.tool==='eraser');surface.classList.toggle('moving',st.tool==='move')});
     drawGroup.append(
-      button('↶ Undo','Undo my last line',()=>{const mine=board.strokes.filter(s=>s.by==='student');const last=mine[mine.length-1];if(last)act({type:'board-remove',ids:[last.id]})}),
-      button('🗑 Clear','Clear everything I drew',()=>{if(board.strokes.some(s=>s.by==='student')&&confirm('Clear everything you drew on your board?'))act({type:'board-clear'})},'danger'));
+      button('↶ Undo','Undo my last line',()=>{const mine=board.strokes.filter(s=>s.by==='student'&&ownItem(s));const last=mine[mine.length-1];if(last)act({type:'board-remove',ids:[last.id]})}),
+      button('🗑 Clear','Clear everything I drew',()=>{if(board.strokes.some(s=>s.by==='student'&&ownItem(s))&&confirm(group?'Clear everything you drew on this page? Your group\'s other lines stay.':'Clear everything you drew on your board?'))clearMine()},'danger'));
     // What is picked with the drawing toolbar's Select tool (when the toolbar reports it).
     const pickedId=()=>{const state=window.FTTAnnotate?.state?.();return state?.surface==='board'?state.selected||null:null};
     const clip=clipboardTools(bar,{by:'student',priority:3,tools,open:()=>on&&mode==='boards'&&!blocked&&!view.hidden&&canvas.getClientRects().length>0,key:()=>'mine',board:()=>board,act:op=>act(op),point:()=>drawer?.point(),selected:pickedId});
@@ -525,10 +771,10 @@
     if(!B.embedded)bar.append(full);
     else{
       const back=button('↩ Back to Activity','Hide the whiteboard without losing your drawing',()=>{
-        stage.style.display='none';returnBoard.hidden=false;
+        stage.style.display='none';returnBoard.hidden=false;announceBoard();
       });
       const returnBoard=button('📝 Show My Whiteboard','Return to your whiteboard',()=>{
-        if(on&&mode==='boards'&&!blocked){stage.style.display='block';returnBoard.hidden=true;redraw()}
+        if(on&&mode==='boards'&&!blocked){stage.style.display='block';returnBoard.hidden=true;redraw();announceBoard()}
       });
       returnBoard.id='fttReturnPointerBoard';
       returnBoard.hidden=true;
@@ -543,42 +789,119 @@
     sharePanel.append(shareText,shareBtn,preview,shareNote);
     // Paused panel.
     const pausedPanel=el('div','board-panel');pausedPanel.append(el('p','board-panel-text','⏸ Your teacher paused this for you.'),el('p','board-panel-note','Please wait. Your teacher can turn it back on.'));
-    surface.appendChild(canvas);focus.append(surface,sharePanel,pausedPanel);view.append(bar,focus);stage.appendChild(view);shield(view);
+    surface.appendChild(canvas);focus.append(surface,sharePanel,pausedPanel);view.append(bar,studentPages.panel,focus);stage.appendChild(view);shield(view);
 
     function ui(){
       const boardsOn=on&&mode==='boards'&&!blocked,screensOn=on&&mode==='screens'&&!blocked;
-      title.textContent=mode==='screens'?'🖥 Share my screen':'📝 My board';
+      title.textContent=mode==='screens'?'🖥 Share my screen':group?'\uD83D\uDC65 '+group.name:'📝 My board';title.title=group&&mode!=='screens'?'Your group: '+group.members.join(', '):'';
       // The left drawing toolbar carries Pen, Eraser, colors, Undo and Clear, so the old tool row is hidden (one toolbar).
       // The slim top bar keeps the title, Paste, Copy board, Save, My files, Back to Activity and Full screen.
       const oneToolbar=boardsOn&&!!window.FTTAnnotate;view.classList.toggle('boards-annotated',oneToolbar);
       drawGroup.hidden=!boardsOn||oneToolbar;surface.hidden=!boardsOn;sharePanel.hidden=!screensOn;pausedPanel.hidden=!(on&&blocked);
-      editWord.update();editWord.root.hidden=!boardsOn||activity?.kind!=='word';
+      editWord.update();editWord.root.hidden=!boardsOn||activity?.kind!=='word';studentPages.update();newSlidesBtn.hidden=!boardsOn||!!group;announceBoard();
       clip.root.hidden=!boardsOn||!Clip;clip.update();
       shareText.textContent=stream?'✅ Your screen is being shared from this Pointer page.':'Use Share My Screen to open the same blue Share / red Stop Sharing controls used in your activities. Choose Entire Screen and keep that window open.';
+      shareBtn.hidden=teacherPresenting;
       shareBtn.textContent=stream?'⏹ Stop Sharing':(shareWindow&&!shareWindow.closed?'↗ Sharing window open':'🖥 Share My Screen');shareBtn.classList.toggle('sharing',!!stream||!!(shareWindow&&!shareWindow.closed));
       preview.hidden=!stream;if(stream&&preview.srcObject!==stream){preview.srcObject=stream;preview.play().catch(()=>{})}if(!stream)preview.srcObject=null;
       full.textContent=expanded()?'⤢ Exit full screen':'⛶ Full screen';
     }
     const redraw=scheduler(()=>{if(view.hidden)return;ui();if(!surface.hidden){fit(focus,surface);paint(canvas,board,drawer?.draft())}});
     pictureLoaded=redraw;clipReady.then(redraw);
+    /* share-window-open:start */
+    // Opens the sharing window by name WITHOUT ever reloading one that already exists. window.open(url, name) would
+    // navigate an existing window to url, and a page reload ends a screen capture. window.open('', name) only
+    // returns the existing window, which is then just brought to the front; a window that did not exist yet comes
+    // back blank and is sent to the sharing page once.
+    function openShareWindowOnce(win,url,name){
+      let target=null;
+      try{target=win.open('',name)}catch{}
+      if(!target)return{win:null,existing:false};
+      let existing=false;
+      try{existing=/\/student-share-window\.html$/.test(String(target.location.pathname))}catch{}
+      if(existing){try{target.focus?.()}catch{}return{win:target,existing:true}}
+      try{target.location.href=url}catch{try{target.close?.()}catch{}return{win:null,existing:false}}
+      return{win:target,existing:false};
+    }
+    /* share-window-open:end */
     function openShareWindow(){
+      if(teacherPresenting)return;
       if(shareWindow&&!shareWindow.closed){shareWindow.focus?.();return}
       const url=new URL('student-share-window.html?pointerShare=1',location.href);
-      shareWindow=window.open(url.href,'classPointerStudentShare');
-      if(shareWindow){shareNote.textContent='Sharing window opened. Approve Entire Screen there and leave it open while visiting activities.';shareWindow.focus?.();return}
+      // After this page is refreshed it no longer holds the window it opened, so it asks the browser for the window by
+      // name. An open sharing window is only brought to the front: reloading it would end the share.
+      const opened=openShareWindowOnce(window,url.href,'classPointerStudentShare');
+      shareWindow=opened.win;
+      if(shareWindow){shareNote.textContent=opened.existing?'Your sharing window is already open and keeps sharing. Click its tab to see it.':'Sharing window opened. Approve Entire Screen there and leave it open while visiting activities.';return}
       shareNote.textContent='Your browser blocked the separate window. You can share from this page, but navigation will stop sharing.';
       void startShare('screen');
     }
-    function act(op){if(!on||mode!=='boards'||blocked)return;if(applyOp(board,op,'student'))B.sendTeacher(op);redraw()}
+    // Clear what I drew: my own lines on this page. On a group board that must never remove my group's lines.
+    function clearMine(){
+      if(!group){act({type:'board-clear'});return}
+      const ids=board.strokes.filter(s=>s.by==='student'&&ownItem(s)).map(s=>s.id);
+      if(ids.length)act({type:'board-remove',ids});
+    }
+    function act(op){if(!on||mode!=='boards'||blocked)return;const sent=pagedOp(board,op);if(applyTo(board,sent,'student'))B.sendTeacher(sent);redraw()}
     // My whiteboard as a surface for the shared drawing toolbar. Its marks are ordinary board lines, so the teacher
     // sees them live in my tile, and my own Undo / Clear / Eraser work on them too.
     const boardOpen=()=>on&&mode==='boards'&&!blocked;
-    const boardSurface={id:'board',idPrefix:'s',defaultTool:'pen',renders:true,maxItems:MAX_STROKES,maxPoints:MAX_POINTS,
+    // `arrange`: the right-click menu, layers (Bring forward / Send back) and text alignment of the shared toolbar.
+    const boardSurface={id:'board',idPrefix:'s',defaultTool:'select',renders:true,arrange:true,maxItems:MAX_STROKES,maxPoints:MAX_POINTS,
+      pasteFromClipboard:()=>clip.paste(),
       label:'Drawing on your whiteboard. Your teacher sees it.',
       rect:()=>{if(!boardOpen()||view.hidden||surface.hidden)return null;const r=canvas.getBoundingClientRect();return r.width&&r.height?r:null},
-      getItems:()=>board.strokes.filter(item=>item.by==='student'),
-      setItems(list){syncBoardItems(board,'student',list,act)},
-      live(draft){if(!boardOpen())return;const op={type:'board-draft',stroke:draft||null};applyOp(board,op,'student');B.sendTeacher(op);redraw()}};
+      getItems:()=>{const own=board.strokes.filter(item=>(item.by==='student'&&ownItem(item))||(!group&&item.by==='teacher')),pic=sentPicture();return pic?[pic,...own]:own},
+      setItems(list){
+        // The toolbar gives a moved or resized item a new id, so the sent picture is found by its picture too.
+        const own=sentPicture(),pic=own?list.find(item=>item.id===own.id)||list.find(item=>item.image===own.image&&!board.strokes.some(s=>s.id===item.id)):null;
+        if(pic)sentId=pic.id;
+        if(pic&&!group&&pic.points.length===2){
+          const [a,b]=pic.points,box=cleanBox({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)}),now=board.box||{x:0,y:0,w:1,h:1};
+          if(box&&(Math.abs(box.x-now.x)>.0005||Math.abs(box.y-now.y)>.0005||Math.abs(box.w-now.w)>.0005||Math.abs(box.h-now.h)>.0005))act({type:'board-box',box});
+        }
+        syncBoardItems(board,'student',list.filter(item=>item!==pic),act,group?ownItem:null,!group);
+      },
+      // Hebrew word tiles can be picked up with any drawing tool.
+      // The teacher's sent word can be picked up with Select (and dragged) as well.
+      solid:true,
+      grab:{hit:p=>boardOpen()&&((!!drawer?.tiles&&activity?.kind==='tiles'&&drawer.tiles.hit(p))||wordHit(p)),
+        down:p=>{if(!boardOpen())return false;if(drawer?.tiles&&activity?.kind==='tiles'&&drawer.tiles.hit(p))return drawer.tiles.down(p);return wordDown(p)},
+        move:(p,f)=>{if(wordGrab)wordMove(p,f);else drawer?.tiles?.move(p,f)},up:p=>{if(wordGrab){if(p)wordMove(p,true);wordGrab=null}else drawer?.tiles?.up(p)},cancel:()=>{wordGrab=null;drawer?.tiles?.cancel()}},
+      live(draft){if(!boardOpen())return;const op=pagedOp(board,{type:'board-draft',stroke:draft||null});applyTo(board,op,'student');B.sendTeacher(op);redraw()}};
+    // The picture the teacher sent (a page background, or the class picture) is shown to the toolbar as one more item at the
+    // bottom of the pile, so Select can pick it, move it and resize it. It is only this student's own copy that changes.
+    let sentId='sbg';
+    function sentPicture(){
+      const data=board.bg||(activity?.kind==='image'?activity.data:'');
+      if(!data||group)return null;
+      const b=board.box||{x:0,y:0,w:1,h:1};
+      return{id:sentId,tool:'rect',color:'#1f2937',size:.006,points:[{x:b.x,y:b.y},{x:b.x+b.w,y:b.y+b.h}],image:data,by:'teacher'};
+    }
+    // The word the teacher sent: where it is on the board, so a press on it can pick it up (Select tool only).
+    let wordGrab=null,wordAt=0;
+    function wordBox(){
+      const t=board.text,w=canvas.clientWidth,h=canvas.clientHeight;
+      if(activity?.kind!=='word'||!t||!t.value||!w||!h)return null;
+      const ctx=canvas.getContext('2d');let size=Math.max(10,h*t.size);
+      ctx.save();ctx.font='700 '+size+'px Arial, sans-serif';
+      while(size>12&&ctx.measureText(t.value).width>w*.90){size*=.9;ctx.font='700 '+size+'px Arial, sans-serif'}
+      const width=Math.min(w*.95,ctx.measureText(t.value).width);ctx.restore();
+      return{cx:t.x*w,cy:t.y*h,hw:width/2+8,hh:size*.6,w,h};
+    }
+    function wordHit(p){
+      if(window.FTTAnnotate?.state?.().tool!=='select')return false;
+      const b=wordBox();return !!b&&Math.abs(p.x*b.w-b.cx)<=b.hw&&Math.abs(p.y*b.h-b.cy)<=b.hh;
+    }
+    function wordDown(p){
+      if(!wordHit(p))return false;
+      wordGrab={dx:p.x-board.text.x,dy:p.y-board.text.y};return true;
+    }
+    function wordMove(p,final){
+      if(!wordGrab||!board.text)return;
+      if(!final&&Date.now()-wordAt<70)return;wordAt=Date.now();
+      act({type:'board-text',text:{...board.text,x:round(Math.min(1,Math.max(0,p.x-wordGrab.dx))),y:round(Math.min(1,Math.max(0,p.y-wordGrab.dy)))}});
+    }
     // The toolbar is there only while my whiteboard is open (or while I share my screen).
     function syncAnnotate(){
       const FA=window.FTTAnnotate;if(!FA)return;
@@ -586,7 +909,7 @@
       FA.setReason('whiteboard',boardOpen());
       if(!boardOpen())FA.release(boardSurface);
     }
-    drawer=attachDrawing(canvas,{by:'student',tools,enabled:()=>on&&mode==='boards'&&!blocked,board:()=>board,apply:act,send:op=>{if(on&&mode==='boards'&&!blocked)B.sendTeacher(op)},redraw});
+    drawer=attachDrawing(canvas,{by:'student',tools,enabled:()=>on&&mode==='boards'&&!blocked,board:()=>board,apply:act,send:op=>{if(on&&mode==='boards'&&!blocked)B.sendTeacher(pagedOp(board,op))},redraw});
 
     async function startShare(){
       shareNote.textContent='';
@@ -628,7 +951,7 @@
       view.hidden=!next;document.body.classList.toggle('boards-on',next);
       if(B.embedded){stage.style.display=next?'block':'none';stage.dispatchEvent(new Event('classpointer:board-state'))}
       if(next)stage.dispatchEvent(new PointerEvent('pointerleave'));
-      redraw();
+      redraw();announceBoard();
     }
     // ---------- The teacher's pointer and drawings on MY shared screen ----------
     // The teacher opens my screen large and points or draws on it (screen-annotate.js). Positions are 0..1 across
@@ -703,9 +1026,13 @@
         on=message.on===true;mode=message.mode==='screens'?'screens':'boards';blocked=on&&message.blocked===true;
         if(!on||mode!=='screens'||blocked)stopShare(false);
         chooseActivity(on&&mode==='boards'?message.activity:null,redraw);
+        group=on&&mode==='boards'&&!blocked?cleanGroup(message.group):null;
         // A picture the teacher sent to every board: keep this student's own copy in My files (saved-work.js).
         if(activity?.kind==='image'&&on&&mode==='boards'&&!blocked)window.FTTSavedWork?.keepTeacherCopy?.({kind:'image',data:activity.data,id:activity.id,subject:activity.subject,important:activity.important});
-        board=on&&mode==='boards'&&!blocked?boardFromMessage(message.strokes,message.text):emptyBoard();
+        board=on&&mode==='boards'&&!blocked?boardFromMessage(message.strokes,message.text,message.tiles,message):emptyBoard();
+        if(message.send)boardSerial++;
+        // Pictures the teacher sent as pages: keep this student's own copy in My files (saved-work.js).
+        if(on&&mode==='boards'&&!blocked&&message.send&&Pages&&Array.isArray(message.pages)&&board.pages.length&&board.pages.every(p=>p.bg))window.FTTSavedWork?.keepTeacherPages?.({id:message.send.id,subject:message.send.subject,important:message.send.important,pages:board.pages.map(p=>({bg:p.bg}))});
         // In embedded mode, screens are shared via the existing activity button;
         // never cover Shorashim with the old Pointer screen-sharing panel.
         show(on&&!(B.embedded&&mode==='screens'));
@@ -713,22 +1040,37 @@
         else if(blocked){if(!wasBlocked)B.status('Your teacher paused your board for now.')}
         else if(!was||wasMode!==mode||wasBlocked)B.status(mode==='screens'?'Your teacher asked you to share your screen. Click Share my screen.':'Your teacher opened your own whiteboard. Draw with the pen. Your teacher can see your board.');
         syncAnnotate();
-      }else if(on&&mode==='boards'&&!blocked)applyOp(board,message,'teacher');
+      }else if(message.type==='board-peer'){
+        // A line, page change or draft from someone in my group (the teacher's page passes it on after checking it).
+        if(on&&mode==='boards'&&!blocked&&group)applyTo(board,message.op,'student');
+      }else if(on&&mode==='boards'&&!blocked)applyTo(board,message,'teacher');
       redraw();return true;
     }
     new ResizeObserver(redraw).observe(stage);document.addEventListener('fullscreenchange',redraw);
     // ---------- Save and restore (used by "Save whiteboard") ----------
     // Everything on my board, in drawing order. A pasted picture is a mark with an `image`; `images` lists their ids.
+    // One page of my board: its marks (a pasted picture is a mark with an `image`; `images` lists their ids), words, tiles and background.
+    function pageData(page){
+      return{strokes:page.strokes.map(s=>({...s,points:s.points.map(p=>({x:p.x,y:p.y}))})),
+        images:page.strokes.filter(s=>s.image).map(s=>s.id),text:page.text?{...page.text}:null,
+        // Where every Hebrew tile is (the words themselves are in `activity`).
+        ...(activity?.kind==='tiles'&&page.tiles?{tiles:page.tiles.map(t=>({...t}))}:{}),
+        ...(page.bg?{bg:page.bg}:{})};
+    }
+    // A board with one page and no page background is saved exactly as it always was (version 1). More pages, or a
+    // background that came as a page from the teacher, make a version 2 file that lists the pages (board-pages-core.js).
     function exportBoard(){
       if(!boardOpen())return null;
-      return{version:1,kind:'student-board',strokes:board.strokes.map(s=>({...s,points:s.points.map(p=>({x:p.x,y:p.y}))})),
-        images:board.strokes.filter(s=>s.image).map(s=>s.id),text:board.text?{...board.text}:null,activity:activity?{...activity}:null};
+      if(!Pages||(board.pages.length===1&&!board.pages[0].bg)){
+        const one=pageData(board.pages[0]);
+        return{version:1,kind:'student-board',strokes:one.strokes,images:one.images,text:one.text,activity:activity?{...activity}:null,...(one.tiles?{tiles:one.tiles}:{})};
+      }
+      return{...Pages.wrap('student-board',board.pages.map(pageData),board.at),activity:activity?{...activity}:null};
     }
-    // Replaces my own marks with the saved ones. Saved data is checked like anything from the network, sent to the
-    // teacher as normal board changes (so every limit holds), and the teacher's marks and activity are left alone.
-    function importBoard(data){
-      if(!boardOpen()||!data||data.version!==1||data.kind!=='student-board'||!Array.isArray(data.strokes))return false;
-      act({type:'board-clear'});
+    // Puts the saved marks of ONE page on the page being shown. Saved data is checked like anything from the network,
+    // sent to the teacher as normal board changes (so every limit holds), and the teacher's marks and activity are left alone.
+    function restorePage(data){
+      clearMine();
       for(const raw of data.strokes.slice(0,MAX_STROKES)){
         if(!raw||raw.by==='teacher')continue;
         const stroke=cleanStroke({...raw,id:newId('s')});
@@ -740,10 +1082,48 @@
       // locked background when the teacher has no picture of their own on this board now.
       const picture=cleanActivity(data.activity);
       if(picture?.kind==='image'&&!activity)chooseActivity(picture,redraw);
+      // Hebrew tiles: put each tile back where the student left it. If the teacher is not showing tiles now, the saved
+      // words and boxes come back too (on this student's board only).
+      const savedTiles=Tiles&&data.activity?.kind==='tiles'?Tiles.cleanActivity(data.activity):null;
+      if(savedTiles){
+        if(!activity){chooseActivity(savedTiles,redraw);board.tiles=Tiles.cleanState(activity,data.tiles)}
+        else if(activity.kind==='tiles'&&JSON.stringify(activity.tiles)===JSON.stringify(savedTiles.tiles)&&JSON.stringify(activity.boxes)===JSON.stringify(savedTiles.boxes)){
+          // A box can hold one tile, so tiles are put down one by one, free ones first.
+          const wanted=Tiles.cleanState(activity,data.tiles);
+          for(const tile of board.tiles)act({type:'board-tile',tile:{id:tile.id,x:tile.x,y:tile.y,box:''}});
+          for(const tile of wanted)act({type:'board-tile',tile});
+        }
+      }
+    }
+    // Replaces my own marks with the saved ones. A version 1 file is one page; a version 2 file brings back its pages.
+    function importBoard(data){
+      if(!boardOpen()||!data||data.kind!=='student-board')return false;
+      boardSerial++;
+      if(data.version===1){
+        if(!Array.isArray(data.strokes))return false;
+        // One page: any other pages on my board go, and the saved marks fill the first page.
+        if(Pages){for(const page of board.pages.slice(1))act({type:'board-page-remove',id:page.id});act({type:'board-page-at',pg:board.pages[0].id})}
+        restorePage(data);return true;
+      }
+      const list=Pages?Pages.pagesOf(data,'student-board'):null;
+      if(!list)return false;
+      // My pages become the saved file's pages: the extra ones go, then one page is made for each saved page.
+      for(const page of board.pages.slice(1))act({type:'board-page-remove',id:page.id});
+      const ids=[board.pages[0].id];
+      act({type:'board-page-at',pg:ids[0]});
+      list.forEach((raw,index)=>{
+        if(index>0){const id=Pages.newId();act({type:'board-page-add',id,after:ids[ids.length-1]});ids.push(id);act({type:'board-page-at',pg:id})}
+        restorePage({strokes:Array.isArray(raw.strokes)?raw.strokes:[],text:raw.text,tiles:raw.tiles,activity:data.activity});
+        // A page picture from the teacher comes back as the background of this page, on this board only.
+        const bg=cleanBg(raw.bg),page=board.pages.find(p=>p.id===ids[index]);
+        if(bg&&page&&!page.bg)page.bg=bg;
+      });
+      act({type:'board-page-at',pg:ids[Pages.currentOf(data,ids.length)]});
+      redraw();
       return true;
     }
     const exportPng=()=>boardOpen()?boardPng(board):Promise.reject(Error('Your whiteboard is not open.'));
-    window.ClassPointerBoards={fromTeacher,clearScreenMarks,exportBoard,importBoard,exportPng,reset(){clearScreenMarks();drawer.cancel();stopShare(false);on=false;blocked=false;mode='boards';chooseActivity(null,redraw);board=emptyBoard();show(false);syncAnnotate()}};
+    window.ClassPointerBoards={fromTeacher,clearScreenMarks,exportBoard,importBoard,exportPng,boardId:()=>boardOpen()?'b'+boardSerial:null,newSlides:()=>newSlides(),reset(){clearScreenMarks();drawer.cancel();stopShare(false);on=false;blocked=false;mode='boards';chooseActivity(null,redraw);board=emptyBoard();show(false);syncAnnotate()}};
     return;
   }
 
@@ -758,6 +1138,22 @@
   // changing classmates' access or his independent Pointer/Highlight settings.
   const denied={screens:new Set(),boards:new Set()};
   let classStudents=[],permissionsLoad=null,permissionsWrite=Promise.resolve();
+  // ---------- Groups: students who share one board ----------
+  // The teacher puts the students who are here into groups (board-groups-core.js). A group has ONE board, kept on the
+  // teacher's page: a line a member draws is checked here, marked with that member's code, and passed on to the others in
+  // the group, so everyone sees the same board live. The teacher watches one tile for each group and can draw on it.
+  // Who is in which group is remembered in this browser for the rest of the day, so a student who leaves and comes back
+  // returns to the same group.
+  const Groups=window.ClassPointerGroups||null;
+  const GROUP_STORE='fttPointerGroups:'+(()=>{try{return new URLSearchParams(location.search).get('class')||''}catch(_){return ''}})();
+  const GROUP_KEEP_MS=12*60*60*1000;
+  function loadGroups(){
+    if(!Groups)return null;
+    try{const saved=JSON.parse(localStorage.getItem(GROUP_STORE)||'null');if(saved&&Date.now()-Number(saved.at)<GROUP_KEEP_MS)return Groups.clean(saved.state)}catch(_){}
+    return Groups.empty();
+  }
+  let gstate=loadGroups();
+  function saveGroups(){if(!Groups)return;try{if(gstate.groups.length)localStorage.setItem(GROUP_STORE,JSON.stringify({at:Date.now(),state:gstate}));else localStorage.removeItem(GROUP_STORE)}catch(_){}}
   const policy=()=>Object.fromEntries(['screens','boards'].map(kind=>[kind,Object.fromEntries(Array.from(denied[kind],id=>[id,true]))]));
   function personId(m){
     if(m.studentId&&classStudents.some(student=>student.id===m.studentId&&student.name.toLowerCase()===String(m.name).toLowerCase()))return m.studentId;
@@ -857,6 +1253,12 @@
     if(!confirm('Erase every student whiteboard? This cannot be undone.'))return;
     boards.clear();for(const m of admitted())sendMode(m);dirtyAll();
   },'danger');
+  // Groups: students who share one board.
+  const groupsBtn=button('\uD83D\uDC65 Groups','Put the students in small groups. Each group shares one board',()=>openGroupsDialog());
+  const saveGroupsBtn=button('\uD83D\uDCBE Save group boards','Save every group\u2019s board in your whiteboard files',()=>void saveGroupBoards());
+  groupsBtn.hidden=!Groups;saveGroupsBtn.hidden=true;
+  const groupsDialog=el('div','boards-groups-dialog');groupsDialog.hidden=true;groupsDialog.setAttribute('role','dialog');groupsDialog.setAttribute('aria-label','Groups');
+  groupsDialog.style.cssText='position:fixed;inset:0;z-index:2147483500;background:#0b1837a8;display:none;align-items:center;justify-content:center;padding:18px';
   gridBar.append(el('strong','boards-title','🧑‍🎨 Students'),count,modes,chooseParticipants,el('span','boards-hint','Click a tile to open it large · 🚫 pauses a student'),el('span','boards-spacer'),clearAll,
     button('✕ Close boards','Return everyone to the lesson. Whiteboards are kept until the class ends.',()=>setOn(false)));
 
@@ -894,7 +1296,7 @@
     pendingPaste=value;previewBody.replaceChildren();
     if(value.kind==='word')previewBody.append(el('p',null,value.text));
     else{
-      const img=el('img');img.src=URL.createObjectURL(value.file);img.alt='Copied picture preview';img.style.cssText='max-width:100%;max-height:45vh;object-fit:contain';
+      const img=el('img');img.src=URL.createObjectURL(value.kind==='pages'?value.files[0]:value.file);img.alt=value.kind==='pages'?'First page preview':'Copied picture preview';img.style.cssText='max-width:100%;max-height:45vh;object-fit:contain';
       img.addEventListener('load',()=>URL.revokeObjectURL(img.src),{once:true});
       previewBody.append(img);
       // Each student's copy is saved in their My files; if ticked it arrives already starred (they can unstar it).
@@ -902,6 +1304,15 @@
       tick.style.cssText='display:flex;align-items:center;gap:8px;margin:10px 0;font-weight:700';
       tick.append(box,el('span',null,'⭐ Mark as important (every student\'s copy arrives starred)'));
       previewBody.append(tick);
+      // A whiteboard goes as pieces students can select, move and resize, unless the teacher wants it static.
+      if(value.pieces||value.kind==='image'){
+        const lock=el('label',null),lockBox=el('input');lockBox.type='checkbox';lockBox.id='boardsLocked';
+        lock.style.cssText='display:flex;align-items:center;gap:8px;margin:10px 0;font-weight:700';
+        lock.append(lockBox,el('span',null,'🔒 Send as a locked picture (students can only draw on top of it)'));
+        previewBody.append(lock);
+      }
+      // Anything a student has drawn (even a stray tap) is replaced by the new board. Say so here, before the green button.
+      if(hasStudentWork()){const warn=el('p',null,'⚠ Some students have marks on their boards. Sending replaces their boards with this one.');warn.style.cssText='margin:10px 0;padding:8px 10px;border-radius:10px;background:#fff4d6;color:#7a4b00;font-weight:700';previewBody.append(warn)}
     }
     if(value.note)previewBody.append(el('p',null,value.note));
     pastePreview.hidden=false;pastePreview.style.display='flex';confirmPaste.focus();
@@ -910,9 +1321,17 @@
   }
   async function commitPaste(){
     const item=pendingPaste;if(!item)return;
-    const important=!!previewBody.querySelector('#boardsImportant')?.checked;
+    const important=!!previewBody.querySelector('#boardsImportant')?.checked,locked=!!previewBody.querySelector('#boardsLocked')?.checked;
     closePreview();
-    if(item.kind==='image')await sendImageFile(item.file,{subject:item.subject,important});
+    if(item.pieces&&!locked&&await sendPieces(item.pieces,{confirmed:true,subject:item.subject}))return;
+    // A picture or words pasted straight to every board arrive as separate pieces too, the same as a whole whiteboard.
+    if(!item.pieces&&!locked&&(item.kind==='image'||item.kind==='word')){
+      const made=item.kind==='image'?await pastedImagePieces(item.file):pastedWordPieces(item.text);
+      if(made&&await sendPieces(made,{confirmed:true,subject:item.subject}))return;
+    }
+    // The preview already told the teacher that students' marks are replaced, and the green button was the yes: no second question.
+    if(item.kind==='image')await sendImageFile(item.file,{subject:item.subject,important,confirmed:true});
+    else if(item.kind==='pages')await sendPagesFiles(item.files,{subject:item.subject,important,confirmed:true});
     else{wordInput.value=item.text;sendActivity({kind:'word',text:item.text,instruction:instructionInput.value})}
   }
   // The gallery of all boards: Ctrl+V and the 📋 Paste to All Boards button both end in the same preview, and
@@ -927,7 +1346,177 @@
     }};
   clipReady.then(clip=>{if(clip)clip.register(classTarget);else pasteAll.hidden=true});
   const removeActivity=button('✕ Blank boards','Remove the shared word or picture and clear the current drawings',()=>sendActivity(null));
-  activityBar.append(el('strong',null,'Send to all boards:'),wordInput,instructionInput,sendWord,sendImage,pasteAll,removeActivity,imageFile,activityLabel,el('span','boards-paste-hint','📋 Ctrl+V here to send copied text or pictures'));
+  // 🔤 Hebrew tiles: the teacher types or pastes Hebrew (nikud is kept). Each word becomes a tile that every student can
+  // drag into the word boxes on their own board. "Split into parts" lets the teacher cut words with | (ו|אמר|ו).
+  const sendTiles=button('🔤 Hebrew tiles','Type or paste Hebrew words. Each word becomes a tile students drag into word boxes',()=>openTilesDialog());
+  const tilesDialog=el('div','boards-tiles-dialog');tilesDialog.hidden=true;tilesDialog.setAttribute('role','dialog');tilesDialog.setAttribute('aria-label','Hebrew word tiles');
+  tilesDialog.style.cssText='position:fixed;inset:0;z-index:2147483500;background:#0b1837a8;display:none;align-items:center;justify-content:center;padding:18px';
+  // Every student gets the board they now belong to (a group's, or their own again), and the gallery is redrawn.
+  function applyGroups(){
+    saveGroups();
+    const live=new Set(gstate.groups.map(g=>'group:'+g.id));
+    for(const key of Array.from(boards.keys()))if(key.startsWith('group:')&&!live.has(key))boards.delete(key);
+    for(const key of Array.from(blocked))if(key.startsWith('group:')&&!live.has(key))blocked.delete(key);
+    drawer?.cancel();
+    for(const m of admitted())sendMode(m);
+    controls();gridSize='';syncTiles();dirtyAll();syncAnnotate();
+  }
+  const hasGroupWork=()=>Array.from(boards.entries()).some(([key,set])=>key.startsWith('group:')&&set.pages.some(p=>p.strokes.length));
+  function openGroupsDialog(){
+    if(!Groups||mode!=='boards')return;
+    if(!B.started()){B.fail('Wait for your classroom to finish opening, then try again.');return}
+    const panel=el('div','boards-groups-panel');
+    panel.style.cssText='background:white;color:#142642;border-radius:15px;padding:18px;width:min(720px,95vw);max-height:90vh;overflow:auto;box-shadow:0 16px 55px #0005;display:grid;gap:12px';
+    const box='padding:6px;border:2px solid #94a3b8;border-radius:9px;font:600 15px system-ui';
+    const note=el('p');note.setAttribute('role','status');note.style.cssText='margin:0;min-height:1.3em;font-weight:700;color:#475569';
+    const say=(text,bad)=>{note.style.color=bad?'#b91c1c':'#475569';note.textContent=text||''};
+    const close=()=>{Groups.dropEmpty(gstate);applyGroups();groupsDialog.hidden=true;groupsDialog.style.display='none';groupsDialog.replaceChildren()};
+    function people(){
+      const rows=[],seen=new Set();
+      for(const m of admitted()){
+        if(excluded(m,'boards'))continue;
+        const key=personKeyOf(m);if(seen.has(key))continue;seen.add(key);rows.push({key,name:m.name,here:true});
+      }
+      for(const key of Object.keys(gstate.assign))if(!seen.has(key)){seen.add(key);rows.push({key,name:gstate.assign[key].n||key,here:false})}
+      return rows;
+    }
+    function render(){
+      panel.replaceChildren();
+      const rows=people(),here=rows.filter(p=>p.here);
+      // 1. Make random groups
+      const make=el('div');make.style.cssText='display:flex;gap:10px;flex-wrap:wrap;align-items:center';
+      const how=el('select');how.style.cssText=box;
+      for(const [value,label] of [['count','Number of groups'],['size','Students in each group']]){const o=el('option',null,label);o.value=value;how.append(o)}
+      const amount=el('input');amount.type='number';amount.min='1';amount.max='30';amount.value=String(Math.max(2,Math.round(here.length/3))||2);amount.style.cssText=box+';width:80px';amount.setAttribute('aria-label','How many');
+      how.addEventListener('change',()=>{amount.value=how.value==='size'?'3':String(Math.max(2,Math.round(here.length/3))||2)});
+      const go=button('\uD83C\uDFB2 Make random groups','Shuffle the students who are here into groups',()=>{
+        const result=Groups.split(gstate,here.map(p=>({key:p.key,name:p.name})),how.value==='size'?{size:amount.value}:{count:amount.value});
+        if(result.error){say(result.error,true);return}
+        if(hasGroupWork()&&!confirm('Making new groups starts new group boards, and the old group boards are erased. (Save group boards first to keep them.) Continue?'))return;
+        gstate=result.state;applyGroups();render();
+        say(gstate.groups.length+' group'+(gstate.groups.length===1?'':'s')+' made. Every student now sees their group\u2019s board. You can move students below.');
+      },'main');
+      make.append(how,amount,go);
+      // 2. Group names
+      const names=el('div');names.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+      for(const g of gstate.groups){
+        const input=el('input');input.type='text';input.maxLength=Groups.LIMITS.name;input.value=g.name;input.style.cssText=box+';width:150px';input.setAttribute('aria-label','Name of '+g.name);
+        input.addEventListener('change',()=>{
+          if(Groups.rename(gstate,g.id,input.value)){saveGroups();for(const m of admitted())if(groupIdOf(m)===g.id)sendMode(m);syncTiles()}
+          input.value=Groups.groupById(gstate,g.id)?.name||g.name;
+        });
+        names.append(input);
+      }
+      // 3. Each student: which group
+      const list=el('div');list.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px';
+      for(const p of rows){
+        const row=el('label');row.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:700';
+        const select=el('select');select.style.cssText=box;
+        const choices=[['','No group'],...gstate.groups.map(g=>[g.id,g.name]),['__new','\uFF0B New group']];
+        for(const [value,label] of choices){const o=el('option',null,label);o.value=value;select.append(o)}
+        select.value=Groups.groupOf(gstate,p.key);
+        select.addEventListener('change',()=>{
+          let target=select.value;
+          if(target==='__new'){const g=Groups.newGroup(gstate);if(!g){say('There can be at most '+Groups.LIMITS.groups+' groups.',true);render();return}target=g.id}
+          if(Groups.move(gstate,p.key,target,p.name))applyGroups();
+          render();
+        });
+        row.append(el('span',null,p.name+(p.here?'':' (away)')),select);list.append(row);
+      }
+      const buttons=el('div');buttons.style.cssText='display:flex;gap:10px;flex-wrap:wrap';
+      const ungroup=button('Ungroup everyone','Everyone goes back to their own board (group boards are erased)',()=>{
+        if(!gstate.groups.length){say('There are no groups.');return}
+        if(hasGroupWork()&&!confirm('The group boards will be erased. (Save group boards first to keep them.) Ungroup everyone?'))return;
+        gstate=Groups.ungroup();for(const key of Array.from(boards.keys()))if(key.startsWith('group:'))boards.delete(key);
+        applyGroups();render();say('Everyone is back on their own board.');
+      },'danger');
+      const done=button('Done','Close',close,'main');
+      buttons.append(done,ungroup);
+      panel.append(el('h3',null,'\uD83D\uDC65 Groups'),
+        el('p',null,here.length?here.length+' student'+(here.length===1?' is':'s are')+' here. Each group shares one board: whatever one student draws, the others see.':'No students are here yet.'),
+        make,note,gstate.groups.length?el('strong',null,'Group names'):el('span'),names,el('strong',null,'Students'),list,buttons);
+    }
+    render();
+    groupsDialog.replaceChildren(panel);groupsDialog.hidden=false;groupsDialog.style.display='flex';
+  }
+  // ---------- Save group boards: each group's board becomes a whiteboard file of the teacher's own ----------
+  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function pageJpeg(page,limit){
+    for(const data of new Set([page.bg,...page.strokes.map(line=>line.image)].filter(Boolean)))for(let i=0;i<30&&!pictureOf(data);i++)await pause(100);
+    const c=document.createElement('canvas');c.width=1280;c.height=720;
+    paintOn(c.getContext('2d'),c.width,c.height,page,[]);
+    let data='';
+    for(const quality of [0.85,0.7,0.55,0.4]){data=c.toDataURL('image/jpeg',quality);if(data.length<=limit)break}
+    c.width=0;
+    return data.length<=limit?data:null;
+  }
+  // One group's board as something saved-work.js can save: its name, a picture of every page, and a picture of page 1.
+  // null when the board has nothing on it yet.
+  async function groupItem(g){
+    const set=boards.get('group:'+g.id);
+    if(!set||!set.pages.some(page=>page.strokes.length||page.bg))return null;
+    const limit=Math.max(150000,Math.min(600000,Math.floor(8500000/set.pages.length)));
+    const pages=[];
+    for(const page of set.pages){
+      const jpeg=await pageJpeg(page,limit);
+      if(!jpeg)throw Error('A page of '+g.name+' is too detailed to save.');
+      pages.push(jpeg);
+    }
+    const members=Groups.membersOf(gstate,g.id).map(key=>gstate.assign[key].n).filter(Boolean).join(', ');
+    return{name:g.name+(members?' - '+members:''),pages,picture:await boardPng(set.pages[0])};
+  }
+  // The group board that is open large right now (its group id), or ''. The regular Save on the toolbar saves this one.
+  const openGroupId=()=>mode==='boards'&&on&&!suspended&&!view.hidden&&typeof focusId==='string'&&focusId.startsWith('g:')&&Groups?.groupById(gstate,focusId.slice(2))?focusId.slice(2):'';
+  async function saveGroupBoards(){
+    const api=window.FTTSavedWork;
+    if(typeof api?.saveGroupBoards!=='function'){B.status('Saving is not ready yet. Try again in a moment.');return}
+    saveGroupsBtn.disabled=true;
+    try{
+      const items=[];
+      for(const g of gstate.groups){const item=await groupItem(g);if(item)items.push(item)}
+      if(!items.length){B.status('The group boards are empty. There is nothing to save yet.');return}
+      await api.saveGroupBoards(items);
+    }catch(error){B.fail(error?.message||'Could not save the group boards.')}
+    finally{saveGroupsBtn.disabled=false}
+  }
+  function openTilesDialog(){
+    if(!Tiles)return;
+    const panel=el('div','boards-tiles-panel');
+    panel.style.cssText='background:white;color:#142642;border-radius:15px;padding:18px;width:min(640px,95vw);max-height:90vh;overflow:auto;box-shadow:0 16px 55px #0005;display:grid;gap:10px';
+    const field=(label,node)=>{const wrap=el('label');wrap.style.cssText='display:grid;gap:4px;font-weight:700';wrap.append(el('span',null,label),node);return wrap};
+    const text=el('textarea');text.rows=4;text.dir='rtl';text.lang='he';text.maxLength=Tiles.LIMITS.source;
+    text.style.cssText='font:400 26px "David Libre","Frank Ruehl CLM","Times New Roman",serif;padding:8px;border:2px solid #94a3b8;border-radius:10px;width:100%;box-sizing:border-box';
+    text.placeholder='Paste or type the Hebrew words here';text.setAttribute('aria-label','Hebrew words');
+    const whole=el('input'),parts=el('input');for(const r of [whole,parts]){r.type='radio';r.name='boardsTilesMode'}whole.checked=true;
+    const modeRow=el('div');modeRow.style.cssText='display:flex;gap:18px;flex-wrap:wrap;font-weight:700';
+    const wholeLabel=el('label',null),partsLabel=el('label',null);
+    wholeLabel.append(whole,' Whole words (students get each word as one tile)');
+    partsLabel.append(parts,' Already split into parts (write | between parts, like ו|אמר|ו)');
+    modeRow.append(wholeLabel,partsLabel);
+    const boxes=el('input');boxes.type='number';boxes.min='0';boxes.max=String(Tiles.LIMITS.boxes);boxes.placeholder='One box for each tile';boxes.style.cssText='padding:6px;border:2px solid #94a3b8;border-radius:8px;width:100%;box-sizing:border-box';
+    const labels=el('input');labels.type='text';labels.dir='auto';labels.maxLength=120;labels.placeholder='Box names (optional), separated by commas, for example: prefix, shoresh, suffix';labels.style.cssText=boxes.style.cssText;
+    const instruction=el('input');instruction.type='text';instruction.dir='auto';instruction.maxLength=Tiles.LIMITS.instruction;instruction.placeholder='Instructions (optional)';instruction.style.cssText=boxes.style.cssText;
+    const note=el('p');note.setAttribute('role','status');note.style.cssText='margin:0;min-height:1.3em;font-weight:700;color:#475569';
+    const close=()=>{tilesDialog.hidden=true;tilesDialog.style.display='none';tilesDialog.replaceChildren()};
+    const build=()=>Tiles.parse(text.value,{presplit:parts.checked,boxes:boxes.value,labels:labels.value,instruction:instruction.value});
+    const refresh=()=>{const r=text.value.trim()?build():null;note.style.color=r?.error?'#b91c1c':'#475569';note.textContent=!r?'':r.error||(r.activity.tiles.length+' tile'+(r.activity.tiles.length===1?'':'s')+' and '+r.activity.boxes.length+' box'+(r.activity.boxes.length===1?'':'es')+'.')};
+    for(const node of [text,whole,parts,boxes,labels,instruction])node.addEventListener('input',refresh);
+    for(const node of [whole,parts])node.addEventListener('change',refresh);
+    const send=button('✓ Send to all boards','Every student gets their own copy of these tiles and boxes',()=>{
+      const r=build();if(r.error){note.style.color='#b91c1c';note.textContent=r.error;return}
+      close();sendActivity(r.activity);
+    });
+    const cancel=button('Cancel','Close without sending',()=>{close();B.status('Nothing was sent.')});
+    const row=el('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap';row.append(send,cancel);
+    panel.append(el('h3',null,'Hebrew word tiles'),field('Hebrew words',text),modeRow,field('Number of word boxes',boxes),field('Box names',labels),field('Instructions',instruction),note,row);
+    tilesDialog.replaceChildren(panel);tilesDialog.hidden=false;tilesDialog.style.display='flex';text.focus();
+  }
+  tilesDialog.addEventListener('keydown',e=>{if(e.key==='Escape')tilesDialog.querySelector('button:last-child')?.click()});
+  stage.appendChild(tilesDialog);shield(tilesDialog);
+  stage.appendChild(groupsDialog);shield(groupsDialog);
+  if(!Tiles)sendTiles.hidden=true;
+  // Groups sit first in this bar: it is the bar that shows on the teacher page (the gallery's own top bar is hidden there).
+  activityBar.append(groupsBtn,saveGroupsBtn,el('strong',null,'Send to all boards:'),wordInput,instructionInput,sendWord,sendTiles,sendImage,pasteAll,removeActivity,imageFile,activityLabel,el('span','boards-paste-hint','📋 Ctrl+V here to send copied text or pictures'));
   wordInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendWord.click()}});
   imageFile.addEventListener('change',async()=>{
     const file=imageFile.files?.[0];imageFile.value='';
@@ -940,12 +1529,12 @@
     try{
       const data=await pictureData(file);
       if(!data)throw Error('Picture is too large to send to the class. Try a simpler or smaller image.');
-      sendActivity({kind:'image',data,id:newSendId(),subject:extra.subject,important:extra.important===true});
+      sendActivity({kind:'image',data,id:newSendId(),subject:extra.subject,important:extra.important===true},{confirmed:extra.confirmed===true});
     }catch(e){B.fail(e.message||'Could not load that picture.')}
     finally{sendImage.disabled=false;updateActivityLabel()}
   }
 
-  function pictureData(file){
+  function pictureData(file,limit){
     return new Promise((resolve,reject)=>{
       const url=URL.createObjectURL(file),img=new Image();
       img.onload=()=>{
@@ -962,10 +1551,16 @@
             ctx.drawImage(img,(c.width-w)/2,(c.height-h)/2,w,h);
           }
           draw();let data=c.toDataURL('image/jpeg',0.76);
-          if(data.length>MAX_ACTIVITY_IMAGE){
+          const most=limit||MAX_ACTIVITY_IMAGE;
+          if(data.length>most){
             c.width=900;c.height=506;draw();data=c.toDataURL('image/jpeg',0.55);
           }
-          resolve(data.length<=MAX_ACTIVITY_IMAGE?data:null);
+          // Sending several pages: keep stepping down until it fits.
+          for(const [width,height,quality] of limit?[[800,450,0.5],[640,360,0.45],[640,360,0.35]]:[]){
+            if(data.length<=most)break;
+            c.width=width;c.height=height;draw();data=c.toDataURL('image/jpeg',quality);
+          }
+          resolve(data.length<=most?data:null);
         }catch(e){reject(e)}
       };
       img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('This image could not be opened.'))};
@@ -973,7 +1568,7 @@
     });
   }
   function updateActivityLabel(){
-    activityLabel.textContent=activity?.kind==='word'?'Showing: '+activity.text:activity?.kind==='image'?'Coloring page sent to all students':'Boards are blank now';
+    activityLabel.textContent=classPages?'Pages sent: '+classPages.length+' page'+(classPages.length===1?'':'s'):activity?.kind==='tiles'?'Hebrew tiles sent: '+activity.tiles.length+' tile'+(activity.tiles.length===1?'':'s'):activity?.kind==='word'?'Showing: '+activity.text:activity?.kind==='image'?'Coloring page sent to all students':'Boards are blank now';
   }
 
   // Focus bar: one student large.
@@ -999,10 +1594,14 @@
     button('🧽 Clear mine','Erase only my marks on this board',()=>act({type:'board-clear'})),
     button('🗑 Clear board','Erase this whole board, including the student’s work',()=>{const m=focusMember();if(m&&confirm('Erase '+m.name+'’s whole board?'))act({type:'board-clear',all:true})},'danger'));
 
+  // The teacher can look at any page of the student's board (it follows the page the student is on until a page is chosen).
+  const focusPages=pageStrip({canEdit:false,set:()=>focusBoard(),visible:()=>mode==='boards'&&!!focusMember()&&!isBlocked(focusMember()),
+    go:id=>{const set=focusBoard();if(set){set.viewId=id;drawer?.cancel();if(focusId)dirty(focusId)}}});
+  focusBar.append(focusPages.root);
   const grid=el('div','boards-grid'),empty=el('p','boards-empty','No students have joined yet. Their tiles appear here as they join.');
   // Screens mode: who is in the class but has not started sharing yet (live; see renderWaiting).
   const waiting=el('div','boards-waiting');waiting.hidden=true;waiting.setAttribute('role','status');waiting.setAttribute('aria-live','polite');
-  view.append(gridBar,gridPermissions,waiting,activityBar,focusBar,grid,empty,focus);stage.appendChild(view);shield(view);
+  view.append(gridBar,gridPermissions,waiting,activityBar,focusBar,focusPages.panel,grid,empty,focus);stage.appendChild(view);shield(view);
 
   // Include students verified by the background activity connection without
   // sending them to a separate Pointer page. Choose one tab per student.
@@ -1019,9 +1618,58 @@
     if(!m.boardKey){const base='name:'+String(m.name||'student').toLowerCase();m.boardKey=admitted().some(o=>o!==m&&o.boardKey===base)?base+'#'+m.id:base}
     return m.boardKey;
   }
-  function boardFor(m){const key=keyFor(m);let b=boards.get(key);if(!b){b=emptyBoard();boards.set(key,b)}return b}
-  const isBlocked=m=>blocked.has(keyFor(m));
-  const focusMember=()=>focusId?admitted().find(m=>m.id===focusId)||null:null;
+  const groupsOn=()=>!!Groups&&gstate.groups.length>0;
+  const personKeyOf=m=>personId(m)||keyFor(m);
+  const groupIdOf=m=>groupsOn()?Groups.groupOf(gstate,personKeyOf(m)):'';
+  const groupNameOf=gid=>Groups?.groupById(gstate,gid)?.name||'Group';
+  // The board a student draws on: their group's board, or their own.
+  const boardKeyOf=m=>{const gid=groupIdOf(m);return gid?'group:'+gid:keyFor(m)};
+  function boardFor(m){const key=boardKeyOf(m);let b=boards.get(key);if(!b){b=emptyBoard();boards.set(key,b)}return b}
+  const isBlocked=m=>{const gid=groupIdOf(m);return blocked.has(keyFor(m))||(!!gid&&blocked.has('group:'+gid))};
+  // Everyone who shares this student's board (just the student when there is no group), who may still take part.
+  function audience(m){
+    const gid=groupIdOf(m);
+    if(!gid)return[m];
+    return admitted().filter(x=>groupIdOf(x)===gid&&!excluded(x,'boards')&&!isBlocked(x));
+  }
+  const sendBoard=(m,message)=>{for(const x of audience(m))B.send(x.connection,message)};
+  // A tile (and the large view) stands for one student, or for one whole group ("g:" + the group's id).
+  const unitIdOf=m=>mode==='boards'&&groupIdOf(m)?'g:'+groupIdOf(m):m.id;
+  function repOf(id){
+    if(typeof id==='string'&&id.startsWith('g:')){const gid=id.slice(2);return admitted().find(m=>groupIdOf(m)===gid)||null}
+    return admitted().find(m=>m.id===id)||null;
+  }
+  // What the teacher's page may pass on from a member of a group: it is checked against the board it is now on, marked with
+  // the member's code, and a member can only change their own lines. Anything else is dropped (null).
+  function groupOp(set,op,code){
+    if(!op||typeof op.type!=='string'||!code)return null;
+    const page=op.pg===undefined?set.pages[set.at]:set.pages.find(p=>p.id===op.pg);
+    const mineOf=ids=>(Array.isArray(ids)?ids:[]).filter(id=>{const line=page?.strokes.find(x=>x.id===id);return !!line&&line.by==='student'&&(!line.who||line.who===code)});
+    switch(op.type){
+      case 'board-add':case 'board-draft':
+        return{...op,stroke:op.stroke&&typeof op.stroke==='object'?{...op.stroke,who:code}:op.stroke};
+      case 'board-move':{
+        const line=page?.strokes.find(x=>x.by==='student'&&x.id===op.id);
+        return line&&(!line.who||line.who===code)?op:null;
+      }
+      case 'board-remove':{const ids=mineOf(op.ids);return ids.length?{...op,ids}:null}
+      // Layers: a member orders only their own lines.
+      case 'board-order':{const ids=mineOf(op.ids);return ids.length>1?{...op,ids}:null}
+      case 'board-clear':{
+        const ids=(page?.strokes||[]).filter(x=>x.by==='student'&&(!x.who||x.who===code)).map(x=>x.id);
+        return ids.length?{type:'board-remove',...(op.pg!==undefined?{pg:op.pg}:{}),ids}:null;
+      }
+      case 'board-text':case 'board-tile':case 'board-page-add':case 'board-page-remove':case 'board-page-move':case 'board-page-at':return op;
+      default:return null;
+    }
+  }
+  function relayToGroup(m,op){
+    // Each member moves between pages on their own, so a page change of one is not copied to the others.
+    if(op.type==='board-page-at')return;
+    const message={type:'board-peer',op};
+    for(const x of audience(m))if(x!==m)B.send(x.connection,message);
+  }
+  const focusMember=()=>focusId?repOf(focusId):null;
   const focusBoard=()=>{const m=focusMember();return m?boardFor(m):null};
   const focusWord=wordEditor(focusBar,()=>focusBoard(),text=>act({type:'board-text',text}),tools);
   // Paste and Copy on the one board that is open large. What the teacher pastes goes to that student.
@@ -1033,13 +1681,26 @@
     if(!on||suspended||excluded(m,mode)){if(!on||excluded(m,mode))closeScreen(m);B.send(m.connection,{type:'board-mode',on:false});return}
     const paused=isBlocked(m);if(paused||mode!=='screens')closeScreen(m);
     const message={type:'board-mode',on:true,mode,blocked:paused};
-    if(mode==='boards'){message.activity=activity;if(!paused){const b=boardFor(m);b.drafts={student:null,teacher:null};message.strokes=b.strokes;message.text=b.text}}
+    if(mode==='boards'){message.activity=activity;if(!paused){
+      const b=boardFor(m);clearDrafts(b);message.strokes=b.strokes;message.text=b.text;message.tiles=b.tiles;if(b.box)message.box=b.box;
+      const gid=groupIdOf(m);
+      if(gid){
+        const code=Groups.codeOf(gstate,personKeyOf(m));
+        if(code)message.group={id:gid,name:groupNameOf(gid),me:code,members:Groups.membersOf(gstate,gid).map(k=>gstate.assign[k].n||'').filter(Boolean).slice(0,12)};
+      }
+      // More than one page, a page that is not the first one, or pictures sent as pages: the whole list goes along.
+      if(Pages&&(b.pages.length>1||b.pages[0].id!==FIRST_PAGE||b.pages[0].bg)){
+        message.pages=b.pages.map(p=>({id:p.id,strokes:p.strokes,text:p.text,tiles:p.tiles,...(p.bg?{bg:p.bg}:{}),...(p.box?{box:p.box}:{})}));message.at=b.curId;
+        if(classPages?.send&&b.pages.every(p=>p.bg))message.send=classPages.send;
+      }
+    }}
     B.send(m.connection,message);
   }
 
   // ---------- Painting (only tiles that changed, once per frame) ----------
   const dirtySet=new Set();let frame=0;
-  function dirty(id){dirtySet.add(id);if(!frame)frame=requestAnimationFrame(flush)}
+  // `id` may be a student's id: on a group board it is the group's tile that has to be painted.
+  function dirty(id){const m=typeof id==='string'&&!id.startsWith('g:')?admitted().find(entry=>entry.id===id):null;dirtySet.add(m?unitIdOf(m):id);if(!frame)frame=requestAnimationFrame(flush)}
   function dirtyAll(){for(const id of tiles.keys())dirtySet.add(id);if(focusId)dirtySet.add(focusId);if(!frame)frame=requestAnimationFrame(flush)}
   function setVideo(video,stream){if(video.srcObject!==stream){video.srcObject=stream||null;if(stream)video.play().catch(()=>{})}}
   // A student's live screen. A boy who joined Pointer shares by a direct call (m.screenStream). A boy sharing from
@@ -1050,25 +1711,32 @@
     const id=personId(m);
     return (id&&shares.streamFor(id))||(m.studentId&&shares.streamFor(m.studentId))||null;
   }
+  // The student's share ended by itself and he has not resumed yet: his last picture is shown, but labelled.
+  function stoppedOf(m){
+    if(m.screenStream)return false;
+    const shares=window.ClassPointerActivityShares;if(!shares?.stopped)return false;
+    const id=personId(m);
+    return !!((id&&shares.stopped(id))||(m.studentId&&shares.stopped(m.studentId)));
+  }
   function flush(){
     frame=0;
     if(!view.hidden)for(const id of dirtySet){
-      const m=admitted().find(entry=>entry.id===id);if(!m)continue;
+      const m=repOf(id);if(!m)continue;
       const disabled=excluded(m,mode),paused=isBlocked(m)||disabled,screens=mode==='screens',tile=tiles.get(id),live=screens?streamOf(m):null;
       if(tile&&!grid.hidden){
         tile.node.classList.toggle('blocked',paused);tile.node.classList.toggle('screen',screens);
-        tile.block.textContent=paused?'✅':'🚫';tile.block.title=(paused?'Allow ':'Pause ')+m.name;tile.block.setAttribute('aria-label',tile.block.title);
-        tile.note.textContent=disabled?'Not selected for '+(screens?'screen sharing':'whiteboard'):paused?'⏸ Paused':screens&&!live?'Waiting for their screen…':'';
+        tile.block.textContent=paused?'✅ Allow':'🚫 Pause';tile.block.title=(paused?'Allow ':'Pause ')+m.name;tile.block.setAttribute('aria-label',tile.block.title);
+        tile.note.textContent=disabled?'Not selected for '+(screens?'screen sharing':'whiteboard'):paused?'⏸ Paused':screens&&!live?'Waiting for their screen…':screens&&stoppedOf(m)?'⏸ Sharing stopped. Waiting for them to resume…':'';
         tile.canvas.hidden=screens;tile.video.hidden=!screens||paused||!live;
         setVideo(tile.video,screens&&!paused?live:null);
         if(!screens){const b=boardFor(m);paint(tile.canvas,b,null);tile.node.classList.toggle('drawing',!paused&&!!b.drafts.student)}else tile.node.classList.remove('drawing');
       }
       if(id===focusId){
-        focusBlock.textContent=paused?'✅ Allow':'🚫 Pause';focusBlock.title=(paused?'Allow ':'Pause ')+m.name;
+        focusBlock.textContent=paused?'✅ Allow':'🚫 Pause';focusBlock.title=(paused?'Allow ':'Pause ')+nameOf(m);
         drawGroup.hidden=screens||paused;surface.hidden=screens||paused;screenBox.hidden=!screens||paused;pausedBox.hidden=!paused;
         focusWord.update();focusWord.root.hidden=screens||paused||activity?.kind!=='word';
-        focusClip.root.hidden=screens||paused||!Clip;focusClip.update();
-        if(screens&&!paused){setVideo(screenVideo,live);screenVideo.hidden=!live;screenNote.hidden=!!live;screenNote.textContent='Waiting for '+m.name+' to share their screen…'}
+        focusClip.root.hidden=screens||paused||!Clip;focusClip.update();focusPages.update();
+        if(screens&&!paused){const stopped=!!live&&stoppedOf(m);setVideo(screenVideo,live);screenVideo.hidden=!live;screenNote.hidden=!!live&&!stopped;screenNote.textContent=stopped?'⏸ '+m.name+' stopped sharing. Waiting for them to resume…':'Waiting for '+m.name+' to share their screen…'}
         else setVideo(screenVideo,null);
         screenInk?.refresh();
         if(!surface.hidden){fit(focus,surface);paint(canvas,boardFor(m),drawer?.draft())}
@@ -1078,15 +1746,32 @@
   }
 
   // ---------- Grid: one tile per student, as large as the lesson area allows ----------
-  function makeTile(m){
-    const node=el('div','board-tile'),c=el('canvas'),v=el('video'),note=el('span','board-note');
-    node.tabIndex=0;node.setAttribute('role','button');node.title='Open '+m.name+'’s tile large';
+  function makeTile(unit){
+    const node=el('div','board-tile'),c=el('canvas'),v=el('video'),note=el('span','board-note'),label=el('span','board-name',unit.name);
+    const tile={node,canvas:c,video:v,note,block:null,label,unit};
+    node.tabIndex=0;node.setAttribute('role','button');node.title='Open '+unit.name+'’s tile large';
     v.muted=true;v.autoplay=true;v.playsInline=true;v.hidden=true;
-    const block=button('🚫','Pause '+m.name,event=>{event.stopPropagation();toggleBlock(m)},'board-block');
-    node.append(c,v,note,el('span','board-name',m.name),block);
-    node.addEventListener('click',()=>setFocus(m.id));
-    node.addEventListener('keydown',event=>{if(event.target===node&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setFocus(m.id)}});
-    return{node,canvas:c,video:v,note,block};
+    const block=button('🚫 Pause','Pause '+unit.name,event=>{event.stopPropagation();toggleBlock(tile.unit.rep)},'board-block');
+    tile.block=block;
+    node.append(c,v,note,label,block);
+    node.addEventListener('click',()=>setFocus(tile.unit.id));
+    node.addEventListener('keydown',event=>{if(event.target===node&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setFocus(tile.unit.id)}});
+    return tile;
+  }
+  // The tiles of the gallery: one for each student, or (boards, with groups) one for each group and one for each student
+  // who is in no group. `rep` is the student who stands for the tile when something has to be sent or looked up.
+  function unitsOf(list){
+    if(mode!=='boards'||!groupsOn())return list.map(m=>({id:m.id,rep:m,name:m.name,group:''}));
+    const units=[],byGroup=new Map();
+    for(const m of list){
+      const gid=groupIdOf(m);
+      if(!gid){units.push({id:m.id,rep:m,name:m.name,group:''});continue}
+      let unit=byGroup.get(gid);
+      if(!unit){unit={id:'g:'+gid,rep:m,name:'',group:gid,members:[]};byGroup.set(gid,unit);units.push(unit)}
+      unit.members.push(m.name);
+    }
+    for(const unit of byGroup.values())unit.name='\uD83D\uDC65 '+groupNameOf(unit.group)+' · '+unit.members.join(', ');
+    return units;
   }
   // "Who has not started sharing?" Every boy on the class roster who may share his screen is either sharing (live
   // stream) or listed here. Boys who are connected to the class show in orange; boys not connected show in grey.
@@ -1124,12 +1809,18 @@
     const present=admitted();
     // Screen tiles exist only for streams that are actually live. One stream
     // therefore fills the available gallery; tiles shrink as more join.
-    const list=mode==='screens'?present.filter(m=>!excluded(m,'screens')&&!!streamOf(m)):present.filter(m=>!excluded(m,'boards'));
-    const ids=new Set(list.map(m=>m.id));
+    const people=mode==='screens'?present.filter(m=>!excluded(m,'screens')&&!!streamOf(m)):present.filter(m=>!excluded(m,'boards'));
+    const list=unitsOf(people);
+    const ids=new Set(list.map(u=>u.id));
     for(const [id,tile] of tiles)if(!ids.has(id)){tile.video.srcObject=null;tile.node.remove();tiles.delete(id)}
-    for(const m of list)if(!tiles.has(m.id)){const tile=makeTile(m);grid.appendChild(tile.node);tiles.set(m.id,tile);dirty(m.id)}
-    const paused=list.filter(isBlocked).length;
-    count.textContent=list.length?list.length+(list.length===1?(mode==='screens'?' screen':' whiteboard'):(mode==='screens'?' screens':' whiteboards'))+(paused?' · '+paused+' paused':''):'';
+    for(const unit of list){
+      let tile=tiles.get(unit.id);
+      if(!tile){tile=makeTile(unit);grid.appendChild(tile.node);tiles.set(unit.id,tile);dirty(unit.id)}
+      tile.unit=unit;
+      if(tile.label.textContent!==unit.name){tile.label.textContent=unit.name;tile.node.title='Open '+unit.name+'’s tile large';dirty(unit.id)}
+    }
+    const paused=list.filter(u=>isBlocked(u.rep)).length,grouped=list.some(u=>u.group);
+    count.textContent=list.length?list.length+(grouped?(list.length===1?' board':' boards'):list.length===1?(mode==='screens'?' screen':' whiteboard'):(mode==='screens'?' screens':' whiteboards'))+(paused?' · '+paused+' paused':''):'';
     empty.textContent=mode==='screens'?'Waiting for students to share their screens…':'Waiting for students to join their whiteboards…';
     if(focusId&&!ids.has(focusId)){setFocus(null);return}
     grid.hidden=!!focusId||!list.length;empty.hidden=!!focusId||!!list.length;
@@ -1154,30 +1845,200 @@
   function controls(){
     modeBoards.setAttribute('aria-pressed',String(mode==='boards'));modeScreens.setAttribute('aria-pressed',String(mode==='screens'));
     clearAll.hidden=mode!=='boards';activityBar.hidden=mode!=='boards'||!!focusId;
+    groupsBtn.hidden=!Groups||mode!=='boards';saveGroupsBtn.hidden=!groupsOn()||mode!=='boards';
     updateActivityLabel();
   }
-  function sendActivity(next){
+  // Is there anything on a student's board that a new send would erase? (Marks, answers, or pages they added.)
+  function hasStudentWork(){
+    return Array.from(boards.values()).some(set=>set.pages.length>1||set.pages.some(b=>b.strokes.length||(activity?.kind==='word'&&b.text&&JSON.stringify(b.text)!==JSON.stringify(defaultWord()))||(activity?.kind==='tiles'&&b.tiles&&JSON.stringify(b.tiles)!==JSON.stringify(Tiles.defaultState(activity)))));
+  }
+  // Pictures sent to every board as pages: pages=[{id,bg}] (bg = a small JPEG picture), info={id,subject,important}.
+  // Each student gets every picture as the background of one page, with a private drawing layer on each, and keeps
+  // their own copy in My files. Like any new activity it replaces what is on the boards, so the teacher is asked first.
+  async function sendPages(pages,info={}){
+    if(!Pages||!on||mode!=='boards')return false;
+    const clean=[],seen=new Set(),given=Array.isArray(pages)?pages.slice(0,Pages.MAX_PAGES):[];
+    for(const page of given){
+      const bg=cleanBg(page?.bg);
+      if(bg&&Pages.validId(page.id)&&!seen.has(page.id)){seen.add(page.id);clean.push({id:page.id,bg})}
+    }
+    if(!clean.length||clean.length!==given.length){B.status('Those pages could not be sent. Try again.');return false}
+    if(hasStudentWork()&&info.confirmed!==true&&!confirm('This will erase the students\' current marks and pages and start the new pages. Continue?')){B.status('Nothing was sent. Students still have their marks.');return false}
+    const subject=String(info.subject||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
+    const id=/^[A-Za-z0-9_-]{8,48}$/.test(String(info.id||''))?String(info.id):newSendId();
+    boards.clear();chooseActivity(null,dirtyAll);
+    classPages=clean;classPages.send={id,...(subject?{subject}:{}),...(info.important===true?{important:true}:{})};
+    for(const m of admitted())sendMode(m);
+    dirtyAll();updateActivityLabel();
+    const here=admitted(),skipped=here.filter(m=>excluded(m,'boards')||isBlocked(m)),got=here.length-skipped.length;
+    B.status('Sent '+clean.length+' page'+(clean.length===1?'':'s')+' to '+got+' of '+here.length+' student'+(here.length===1?'':'s')+'. '+(skipped.length?'Not sent to '+skipped.slice(0,5).map(m=>m.name).join(', ')+(skipped.length>5?' and more':'')+' (their whiteboard is paused or off).':'Each student gets their own copy in My files.'));
+    return true;
+  }
+  // The same, from picture files (one PNG per page): each is made small enough that every student can also save a copy.
+  async function sendPagesFiles(files,extra={}){
+    if(!Pages||!files.length){return false}
+    sendImage.disabled=true;activityLabel.textContent='Preparing '+files.length+' page'+(files.length===1?'':'s')+'…';
+    try{
+      // The student's saved copy must fit in their 3 MB file, so the pictures share about 2.4 MB between them.
+      const budget=Math.max(60000,Math.min(PAGE_BG_MAX,Math.floor(2400000/files.length)));
+      const pages=[];
+      for(const file of files){
+        const bg=await pictureData(file,budget);
+        if(!bg)throw Error('A page is too detailed to send. Remove a big picture from it, or send fewer pages.');
+        pages.push({id:Pages.newId(),bg});
+      }
+      return await sendPages(pages,{id:newSendId(),subject:extra.subject,important:extra.important===true,confirmed:extra.confirmed===true});
+    }catch(e){B.fail(e.message||'Could not prepare the pages.');return false}
+    finally{sendImage.disabled=false;updateActivityLabel()}
+  }
+  // ---------- The teacher's whiteboard as editable pieces ----------
+  // Each mark of the whiteboard (words, pictures, shapes, lines) becomes a board mark of the teacher's on every student's board, so
+  // the student can select, move and resize it. Anything that cannot travel as a piece (too big, too many) is painted into the page
+  // background instead, so nothing is lost.
+  const MARK_TOOLS={pen:'pen',pencil:'pen',crayon:'pen',highlight:'highlight',underline:'line',box:'rect',line:'line','pen-arrow':'arrow',arrow:'arrow',rectangle:'rect',rect:'rect',ellipse:'ellipse',triangle:'triangle',text:'text',picture:'rect'};
+  let markSeq=0;
+  const nearestOf=(list,value)=>list.reduce((a,b)=>Math.abs(b-value)<Math.abs(a-value)?b:a);
+  function nearestColor(hex){
+    const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||''));if(!m)return COLORS[0];
+    const n=parseInt(m[1],16),r=n>>16,g=(n>>8)&255,b=n&255;let best=COLORS[0],bd=1e9;
+    for(const c of COLORS){const k=parseInt(c.slice(1),16),d=(r-(k>>16))**2+(g-((k>>8)&255))**2+(b-(k&255))**2;if(d<bd){bd=d;best=c}}
+    return best;
+  }
+  const clamp01=v=>Math.min(1,Math.max(0,v));
+  let measureCtx=null;
+  // The words of a teacher's text box, broken into lines the way they sit in the box, and the box's top-left corner as one point.
+  function wordsLayout(raw){
+    const [a,b]=raw.points,size=Math.min(.08,Math.max(.01,Number(raw.size)||.04));
+    measureCtx=measureCtx||document.createElement('canvas').getContext('2d');
+    measureCtx.font='600 '+(size*1000)+'px Arial, "Segoe UI", sans-serif';
+    const left=Math.min(a.x,b?b.x:a.x),right=Math.max(a.x,b?b.x:a.x),top=Math.min(a.y,b?b.y:a.y),boxW=Math.max(.05,right-left)*1000;
+    const lines=[];
+    for(const para of String(raw.text||'').split('\n')){
+      let line='';
+      for(const word of para.split(/\s+/).filter(Boolean)){
+        const next=line?line+' '+word:word;
+        if(line&&measureCtx.measureText(next).width>boxW){lines.push(line);line=word}else line=next;
+      }
+      lines.push(line);
+    }
+    const widest=Math.max(0,...lines.map(line=>measureCtx.measureText(line).width))/1000,align=raw.align==='center'||raw.align==='right'?raw.align:'left';
+    const x=align==='right'?right-widest:align==='center'?left+((right-left)-widest)/2:left;
+    return{lines,size,align,x:clamp01(x),y:clamp01(top)};
+  }
+  function markToBoardMark(raw){
+    const tool=MARK_TOOLS[raw?.tool||'pen'];
+    if(!raw||!tool||!Array.isArray(raw.points)||!raw.points.length||!raw.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)))return null;
+    const id='t'+Date.now().toString(36)+'-'+(++markSeq).toString(36),color=nearestColor(raw.color);
+    if(tool==='text'){
+      const w=wordsLayout(raw);
+      if(!w.lines.length||w.lines.length>8)return null;
+      const text=w.lines.join('\n');
+      return cleanStroke({id,tool:'text',color,size:w.size,points:[{x:w.x,y:w.y}],text,...(w.align!=='left'?{align:w.align}:{})});
+    }
+    if(raw.tool==='picture'){
+      if(typeof raw.image!=='string'||raw.points.length!==2||!raw.points.every(validPoint))return null;
+      const [a,b]=raw.points;
+      return cleanStroke({id,tool:'rect',color:COLORS[0],size:.006,points:[{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},{x:Math.max(a.x,b.x),y:Math.max(a.y,b.y)}],image:raw.image});
+    }
+    let points=raw.points.slice(0,MAX_POINTS).map(p=>({x:clamp01(p.x),y:clamp01(p.y)}));
+    if(tool!=='pen'&&tool!=='highlight')points=[points[0],points[points.length-1]];
+    const size=nearestOf(tool==='pen'?SIZE_VALUES:ITEM_SIZES,Number(raw.size)||.006);
+    return cleanStroke({id,tool:tool==='pen'?null:tool,color,size,points,...(raw.fill===true?{fill:true}:{})});
+  }
+  // One picture (centered, as large as fits) as a one-page set of pieces, so students can select, move and resize it.
+  async function pastedImagePieces(file){
+    try{
+      const picture=await Clip.encodeImage(file,{maxChars:MAX_IMAGE});
+      if(!picture?.data)return null;
+      const points=Clip.placeImage(picture.width,picture.height,{aspect:ASPECT,max:.9,boardWidth:picture.width});
+      return[{strokes:[{tool:'picture',color:COLORS[0],size:.006,points,image:picture.data}],hasBackground:false}];
+    }catch(_){return null}
+  }
+  // Pasted words as one text box in the middle-left of the board, the way a teacher's text box is sent.
+  function pastedWordPieces(text){
+    const value=String(text||'').trim();
+    if(!value)return null;
+    return[{strokes:[{tool:'text',color:COLORS[0],size:.05,text:value,points:[{x:.1,y:.4},{x:.9,y:.4}]}],hasBackground:false}];
+  }
+  // The teacher's words come as one mark per line, and are drawn 2.4 times their mark size. A block of words (lines that share a block id,
+  // for example a text box from an imported slide) reaches a student as ONE piece at the size the teacher sees, so a student moves
+  // the whole text box, not a line of it. A piece holds up to 200 letters; a longer block continues in another piece. Marks that did
+  // not come from the teacher's board (no owner) are left exactly as they were.
+  const TEACHER_TEXT_SCALE=2.4,PIECE_TEXT_MAX=200,PIECE_TEXT_LINES=8;
+  function mergeTextBlocks(list){
+    const out=[];
+    // A student's words are measured in their own font, which is a little different from the teacher's, so the box is made a bit
+    // wider than the teacher's words (on the side the words do not line up with) so a line never wraps in two for no reason.
+    const roomy=(points,align,rtl)=>{
+      const xs=points.map(p=>p.x),left=Math.min(...xs),right=Math.max(...xs),extra=Math.max(.01,(right-left)*.16),edge=align||(rtl?'right':'left');
+      return edge==='right'?[Math.max(0,left-extra),right]:edge==='center'?[Math.max(0,left-extra/2),Math.min(1,right+extra/2)]:[left,Math.min(1,right+extra)];
+    };
+    const flush=run=>{
+      if(!run)return;
+      const ys=run.marks.flatMap(m=>m.points.map(p=>p.y)),first=run.marks[0],rtl=first.points[0].x>first.points[1].x;
+      const[x1,x2]=roomy(run.marks.flatMap(m=>m.points),first.align,rtl);
+      out.push({tool:'text',owner:first.owner,color:first.color,size:Math.min(.08,Math.max(.01,first.size*TEACHER_TEXT_SCALE)),text:run.text,...(first.align?{align:first.align}:{}),
+        points:[{x:x1,y:Math.min(...ys)},{x:Math.max(x2,x1+.05),y:Math.max(...ys)}],src:run.marks});
+    };
+    let run=null;
+    for(const raw of list){
+      const text=raw&&raw.tool==='text'&&raw.owner&&typeof raw.text==='string'&&Array.isArray(raw.points)&&raw.points.length>=2&&raw.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
+      if(!text||!raw.block){flush(run);run=null;if(text){const[x1,x2]=roomy(raw.points,raw.align,raw.points[0].x>raw.points[1].x),y=raw.points.map(p=>p.y);out.push({...raw,size:Math.min(.08,Math.max(.01,raw.size*TEACHER_TEXT_SCALE)),points:[{x:x1,y:Math.min(...y)},{x:Math.max(x2,x1+.05),y:Math.max(...y)}],src:[raw]})}else out.push(raw);continue}
+      const same=run&&run.block===raw.block&&run.owner===raw.owner,join=same?(raw.soft?' ':'\n'):'';
+      if(same&&run.text.length+join.length+raw.text.length<=PIECE_TEXT_MAX&&run.marks.length<PIECE_TEXT_LINES){run.text+=join+raw.text;run.marks.push(raw);continue}
+      flush(run);run={block:raw.block,owner:raw.owner,text:raw.text,marks:[raw]};
+    }
+    flush(run);
+    return out;
+  }
+  async function sendPieces(pieces,info={}){
+    if(!Pages||!on||mode!=='boards'||!Array.isArray(pieces)||!pieces.length)return false;
+    const clean=[];
+    for(const piece of pieces.slice(0,Pages.MAX_PAGES)){
+      const strokes=[],left=[];
+      for(const raw of mergeTextBlocks(piece.strokes||[])){
+        const s=strokes.length<MAX_STROKES-1?markToBoardMark(raw):null;
+        if(s&&(!s.image||pictureRoom({strokes},s.image))){strokes.push(s)}else left.push(...(raw.src||[raw]));
+      }
+      let bg='';
+      if(left.length||piece.hasBackground){
+        try{bg=cleanBg(await piece.render(left,PAGE_BG_MAX-1000))}catch(_){bg=''}
+        if(!bg){B.status('A page is too detailed to send as pieces. Try "Send as a locked picture".');return false}
+      }
+      clean.push({id:Pages.newId(),strokes,bg});
+    }
+    if(clean.length===1)clean[0].id=FIRST_PAGE;
+    if(hasStudentWork()&&info.confirmed!==true&&!confirm('This will erase the students\' current marks and pages and start the new board. Continue?')){B.status('Nothing was sent. Students still have their marks.');return false}
+    boards.clear();chooseActivity(null,dirtyAll);
+    classPages=clean;
+    for(const m of admitted())sendMode(m);
+    dirtyAll();updateActivityLabel();
+    const here=admitted(),skipped=here.filter(m=>excluded(m,'boards')||isBlocked(m)),got=here.length-skipped.length;
+    B.status('Sent the whiteboard to '+got+' of '+here.length+' student'+(here.length===1?'':'s')+' as pieces they can select, move and resize.'+(skipped.length?' Not sent to '+skipped.slice(0,5).map(m=>m.name).join(', ')+' (their whiteboard is paused or off).':''));
+    return true;
+  }
+  function sendActivity(next,opts={}){
     if(!on||mode!=='boards')return;
     const item=cleanActivity(next);
     if(next&&!item){B.fail('Please enter a word or choose a valid picture.');return}
-    const hasWork=Array.from(boards.values()).some(b=>b.strokes.length||(activity?.kind==='word'&&b.text&&JSON.stringify(b.text)!==JSON.stringify(defaultWord())));
-    if(hasWork&&!confirm('This will erase the students\' current marks and start a new activity. Continue?'))return;
-    boards.clear();chooseActivity(item,dirtyAll);
+    const hasWork=hasStudentWork();
+    if(hasWork&&opts.confirmed!==true&&!confirm('This will erase the students\' current marks and start a new activity. Continue?')){B.status('Nothing was sent. Students still have their marks.');return}
+    classPages=null;boards.clear();chooseActivity(item,dirtyAll);
     for(const m of admitted())sendMode(m);
     dirtyAll();updateActivityLabel();
     if(item?.kind==='image'){
       // How many boards got it, and who did not (a paused or turned-off whiteboard gets nothing).
       const here=admitted(),skipped=here.filter(m=>excluded(m,'boards')||isBlocked(m)),got=here.length-skipped.length;
       B.status('Sent to '+got+' of '+here.length+' student'+(here.length===1?'':'s')+'. '+(skipped.length?'Not sent to '+skipped.slice(0,5).map(m=>m.name).join(', ')+(skipped.length>5?' and more':'')+' (their whiteboard is paused or off).':'Each student gets their own copy in My files.'));
-    }else B.status(item?.kind==='word'?'The word is on every student\'s board. Their answers appear live.':'All boards are blank.');
+    }else B.status(item?.kind==='tiles'?'The tiles and word boxes are on every student\'s board. Click a student\'s board to watch them move the words live.':item?.kind==='word'?'The word is on every student\'s board. Their answers appear live.':'All boards are blank.');
   }
   function setFocus(id){
-    drawer?.cancel();focusId=id&&admitted().some(m=>m.id===id)?id:null;const m=focusMember();
-    focusBar.hidden=!m;gridBar.hidden=!!m;activityBar.hidden=!!m||mode!=='boards';focus.hidden=!m;focusWord.root.hidden=!m||mode!=='boards'||activity?.kind!=='word';if(m)who.textContent=m.name+(mode==='screens'?'’s screen':'’s board');
+    drawer?.cancel();focusId=id&&repOf(id)?id:null;const m=focusMember();
+    focusBar.hidden=!m;gridBar.hidden=!!m;activityBar.hidden=!!m||mode!=='boards';focus.hidden=!m;focusWord.root.hidden=!m||mode!=='boards'||activity?.kind!=='word';if(m)who.textContent=mode==='boards'&&groupIdOf(m)?groupNameOf(groupIdOf(m))+' · '+groupMemberNames(groupIdOf(m)):m.name+(mode==='screens'?'’s screen':'’s board');
     if(!m)setVideo(screenVideo,null);
     screenInk?.refresh();
-    controls();gridSize='';syncTiles();if(m)dirty(m.id);else dirtyAll();
-    syncAnnotate();
+    controls();gridSize='';syncTiles();if(m)dirty(focusId);else dirtyAll();
+    focusPages.update();syncAnnotate();
   }
   function setOn(next){
     if(next&&!B.started())return;
@@ -1265,18 +2126,22 @@
     document.dispatchEvent(new Event('classpointer:sharing-state'));
     B.status('Back to My screen. Student screens and whiteboards are kept; open their tab any time.');
   }
+  function groupMemberNames(gid){return admitted().filter(x=>groupIdOf(x)===gid).map(x=>x.name).join(', ')}
+  const nameOf=m=>mode==='boards'&&groupIdOf(m)?groupNameOf(groupIdOf(m)):m.name;
   function toggleBlock(m){
-    const key=keyFor(m);if(blocked.has(key))blocked.delete(key);else blocked.add(key);
-    drawer?.cancel();sendMode(m);syncTiles();dirty(m.id);syncAnnotate();
+    // On a group board the pause is the group's: everyone in the group is paused or allowed together.
+    const gid=mode==='boards'?groupIdOf(m):'';
+    const key=gid?'group:'+gid:keyFor(m);if(blocked.has(key))blocked.delete(key);else blocked.add(key);
+    drawer?.cancel();for(const x of gid?admitted().filter(y=>groupIdOf(y)===gid):[m])sendMode(x);syncTiles();dirty(m.id);syncAnnotate();
     // A student sharing from Shorashim or another activity is not joined to Pointer, so hiding his video is not enough:
     // record the pause as a screen-sharing permission so his browser stops capturing and the teacher stops receiving.
     if(mode==='screens'){const person=personId(m);if(person)updatePermission(person,'screens',!blocked.has(key))}
-    B.status(blocked.has(key)?m.name+' is paused.':m.name+' is allowed again.');
+    B.status(blocked.has(key)?nameOf(m)+' is paused.':nameOf(m)+' is allowed again.');
   }
   // The teacher writes on the board that is open large; the same change goes to that student.
-  function act(op){const m=focusMember();if(!m||!on||mode!=='boards'||isBlocked(m))return;if(applyOp(boardFor(m),op,'teacher'))B.send(m.connection,op);dirty(m.id)}
+  function act(op){const m=focusMember();if(!m||!on||mode!=='boards'||isBlocked(m))return;const set=boardFor(m),sent=pagedOp(set,op);if(applyTo(set,sent,'teacher'))sendBoard(m,sent);dirty(m.id)}
   drawer=attachDrawing(canvas,{by:'teacher',tools,enabled:()=>{const m=focusMember();return on&&mode==='boards'&&!!m&&!isBlocked(m)&&(!window.FTTAnnotate||tools.tool==='move')},board:()=>focusBoard()||emptyBoard(),apply:act,
-    send:op=>{const m=focusMember();if(m&&on&&mode==='boards')B.send(m.connection,op)},redraw:()=>{if(focusId)dirty(focusId)}});
+    send:op=>{const m=focusMember();if(m&&on&&mode==='boards')sendBoard(m,pagedOp(boardFor(m),op))},redraw:()=>{if(focusId)dirty(focusId)}});
 
   // ---------- The shared drawing toolbar on the student board that is open large ----------
   // This is the same toolbar as on my main whiteboard (annotation-toolbar.js). Its marks become ordinary board lines
@@ -1284,20 +2149,22 @@
   // refreshes. A shared screen gets the same tools from screen-annotate.js.
   const FA=window.FTTAnnotate;
   const boardOpen=()=>{const m=focusMember();return on&&!suspended&&!view.hidden&&mode==='boards'&&!focus.hidden&&!!m&&!isBlocked(m)};
-  const boardInk=FA&&{id:'student-board',idPrefix:'t',autoOpen:true,defaultTool:'pen',renders:true,maxItems:MAX_STROKES,maxPoints:MAX_POINTS,
-    tools:['select','highlight','text','shape','eraser','pen'],hideUnused:true,
+  const boardInk=FA&&{id:'student-board',idPrefix:'t',autoOpen:true,defaultTool:'select',renders:true,arrange:true,pasteFromClipboard:()=>focusClip.paste(),maxItems:MAX_STROKES,maxPoints:MAX_POINTS,
+    tools:['select','highlight','text','shape','eraser','pen'],hideUnused:true,noPencil:true,noHide:true,
     toolLabels:{select:['🖱️','Select','Click any mark on this board, the student’s or yours, to pick it: drag to move it, drag a corner to resize it, click a color or a size. Click words again to type in them.',-1]},
     keys:{h:{tool:'highlight'},d:{tool:'pen'},e:{tool:'eraser'},u:'undo'},
     historyKey:()=>'board:'+(focusMember()?.studentId||focusId||''),
-    label:()=>{const m=focusMember();return m?'You are writing on '+m.name+'’s board. They see it live.':''},
+    label:()=>{const m=focusMember();return m?(groupIdOf(m)?'You are writing on the board of '+groupNameOf(groupIdOf(m))+'. They see it live.':'You are writing on '+m.name+'’s board. They see it live.'):''},
     rect:()=>{if(!boardOpen())return null;const r=canvas.getBoundingClientRect();return r.width&&r.height?r:null},
     // Every mark on the board: the student's too, so Select, move, resize, recolor, nudge and delete work on them.
     getItems:()=>focusBoard()?.strokes.slice()||[],
     setItems(list){if(boardOpen())syncTeacherBoardItems(focusBoard(),list,act)},
+    // The teacher can move a student's tiles too (for example to show where a word goes).
+    grab:{hit:p=>!!drawer?.tiles&&activity?.kind==='tiles'&&boardOpen()&&drawer.tiles.hit(p),down:p=>!!drawer?.tiles&&activity?.kind==='tiles'&&boardOpen()&&drawer.tiles.down(p),move:(p,f)=>drawer?.tiles?.move(p,f),up:p=>drawer?.tiles?.up(p),cancel:()=>drawer?.tiles?.cancel()},
     live(draft){
       const m=focusMember();if(!m||!boardOpen())return;
-      const op={type:'board-draft',stroke:draft||null};
-      applyOp(boardFor(m),op,'teacher');B.send(m.connection,op);dirty(m.id);
+      const set=boardFor(m),op=pagedOp(set,{type:'board-draft',stroke:draft||null});
+      applyTo(set,op,'teacher');sendBoard(m,op);dirty(m.id);
     }};
   // The grid of all the boards: nothing can be drawn there, so the toolbar and the drawing layer step aside
   // (a click always opens the board, whatever tool was picked) and the full toolbar comes back inside one board.
@@ -1333,6 +2200,19 @@
   window.ClassPointerBoards={
     // What the teacher is looking at, for the tabs above the lesson: null (My screen), 'screens' or 'boards'.
     workspace:()=>on&&!suspended&&!view.hidden?mode:null,
+    // The regular Save (saved-work.js) saves a group board that is open large: is one open, and what is on it?
+    groupBoardOpen:()=>!!openGroupId(),
+    async openGroupBoardItem(){const gid=openGroupId();return gid?groupItem(Groups.groupById(gstate,gid)):null},
+    // Groups, for the drawing toolbar (classroom-annotate.js): the gallery's own top bar is hidden on the teacher page, so the
+    // toolbar carries the Groups button. `available` = student whiteboards are showing; `active` = there are groups.
+    groups:{
+      available:()=>!!Groups&&on&&!suspended&&!view.hidden&&mode==='boards',
+      active:()=>groupsOn(),
+      open:()=>openGroupsDialog(),
+      save:()=>saveGroupBoards(),
+      // The groups and who is in each (names only), so the whiteboard's student zones can be given to a whole group.
+      list:()=>groupsOn()?gstate.groups.map(g=>({id:g.id,name:g.name,names:Groups.membersOf(gstate,g.id).map(key=>gstate.assign[key].n).filter(Boolean)})):[]
+    },
     // A PNG picture of the student board that is open large.
     exportPng(){const board=focusBoard();return board&&mode==='boards'?boardPng(board):Promise.reject(Error('Open one student whiteboard first.'))},
     // Teacher: offer a picture (a PNG of a whiteboard) to every student whiteboard. It opens the usual
@@ -1343,9 +2223,22 @@
       if(!blob||!/^image\/(png|jpeg|webp)$/.test(blob.type||'')){B.fail('There is no whiteboard picture to send.');return false}
       if(!on||mode!=='boards'||suspended||view.hidden)await sendEveryone('boards');
       if(!on||mode!=='boards')return false;
-      showPaste({kind:'image',file:blob,subject:options.subject||'',note:note||'Every student gets their own copy to draw on. What they draw stays on their own board.'});
+      showPaste({kind:'image',file:blob,subject:options.subject||'',pieces:options.pieces||null,note:note||'Every student gets their own copy to draw on. What they draw stays on their own board.'});
       return true;
     },
+    // Teacher: offer one picture per whiteboard page to every student whiteboard, as pages. Opens the same
+    // "Send to every whiteboard?" preview and sends nothing until the teacher confirms.
+    async sendPagesToAll(blobs,note,options={}){
+      if(!Pages)return this.sendPictureToAll(blobs[0],note,options);
+      if(!B.started()){B.fail('Wait for your classroom to finish opening, then try again.');return false}
+      const files=Array.isArray(blobs)?blobs:[];
+      if(!files.length||!files.every(blob=>blob&&/^image\/(png|jpeg|webp)$/.test(blob.type||''))){B.fail('There is no whiteboard picture to send.');return false}
+      if(!on||mode!=='boards'||suspended||view.hidden)await sendEveryone('boards');
+      if(!on||mode!=='boards')return false;
+      showPaste({kind:'pages',files,subject:options.subject||'',pieces:options.pieces||null,note:note||'Every student gets their own copy of these pages to draw on. What they draw stays on their own board.'});
+      return true;
+    },
+    sendPages,sendPieces,
     navigateWorkspace(destination){
       if(destination==='teach'){hideWorkspace();return true}
       if(destination!=='screens'&&destination!=='whiteboards')return false;
@@ -1354,11 +2247,17 @@
       return true;
     },
     fromStudent(m,message){
+      // His own page reports that he stopped sharing from his sharing tab: take his screen tile away straight away.
+      if(m.presence&&m.studentId&&message.type==='board-screen'&&message.sharing===false&&message.from==='share-tab'){window.ClassPointerActivityShares?.studentStopped?.(m.studentId);return}
       if(!on)return;
       if(m.presence&&admitted().find(entry=>entry.studentId===m.studentId)!==m)return;
       if(message.type==='board-screen'){if(message.sharing!==true){closeScreen(m);dirty(m.id)}return}
       if(mode!=='boards'||isBlocked(m)||excluded(m,'boards'))return;
-      if(applyOp(boardFor(m),message,'student'))dirty(m.id);
+      const set=boardFor(m);
+      if(!groupIdOf(m)){if(applyTo(set,message,'student'))dirty(m.id);return}
+      // A member of a group: checked, marked with their code, and shown to the whole group.
+      const checked=groupOp(set,message,Groups.codeOf(gstate,personKeyOf(m)));
+      if(checked&&applyTo(set,checked,'student')){dirty(m.id);relayToGroup(m,checked)}
     },
     // A student's screen arrives as a one-way media call (student → teacher). Only accepted in Screens mode.
     incomingCall(call){
@@ -1370,14 +2269,15 @@
       call.on('close',end);call.on('error',end);
       call.answer();return true;
     },
-    studentJoined(m){window.ClassPointerScreenMarks?.resend(m);const b=boardFor(m);b.drafts={student:null,teacher:null};renderPermissions();if(on){sendMode(m);syncTiles()}},
-    studentLeft(m){closeScreen(m);if(m.boardKey&&boards.has(m.boardKey))boards.get(m.boardKey).drafts={student:null,teacher:null};if(on)syncTiles()},
+    studentJoined(m){window.ClassPointerScreenMarks?.resend(m);clearDrafts(boardFor(m));renderPermissions();if(on){sendMode(m);syncTiles()}},
+    studentLeft(m){closeScreen(m);clearDrafts(boards.get(boardKeyOf(m)));if(on)syncTiles()},
     endClass(){
+      if(Groups){gstate=Groups.empty();saveGroups()}
       window.ClassPointerScreenMarks?.reset();drawer?.cancel();for(const m of B.members().values())closeScreen(m);
       // The enclosing classroom ends by deleting the entire Firebase session.
       // Do not send an asynchronous child update here: it could recreate an
       // orphan studentScreenSharing flag after the session is removed.
-      boards.clear();blocked.clear();denied.screens.clear();denied.boards.clear();classStudents=[];permissionsLoad=null;renderPermissions();chooseActivity(null,dirtyAll);mode='screens';suspended=false;screenPermissionEnabled=false;++workspaceRevision;controls();
+      classPages=null;boards.clear();blocked.clear();denied.screens.clear();denied.boards.clear();classStudents=[];permissionsLoad=null;renderPermissions();chooseActivity(null,dirtyAll);mode='screens';suspended=false;screenPermissionEnabled=false;++workspaceRevision;controls();
       for(const tile of tiles.values()){tile.video.srcObject=null;tile.node.remove()}tiles.clear();
       if(on){on=false;focusId=null;view.hidden=true}
       if(toggle){toggle.setAttribute('aria-pressed','false');toggle.textContent='🖥 Student Screens';toggle.disabled=true}

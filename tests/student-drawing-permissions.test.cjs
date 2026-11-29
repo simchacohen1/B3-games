@@ -36,7 +36,7 @@ test('each level gives a student only its tools, with no greyed-out buttons (Not
   // The student's own screen only gets those tools; a teacher's page keeps all of them.
   assert.match(toolbar,/get tools\(\)\{return role==='teacher'\|\|ownDrawing\(\)\?undefined:LEVEL_TOOLS\[studentLevel\]\}/);
   assert.match(toolbar,/get hideUnused\(\)\{return role!=='teacher'&&!ownDrawing\(\)\}/);
-  assert.match(toolbar,/get defaultTool\(\)\{return role==='teacher'\?'hand':'pointer'\}/);
+  assert.match(toolbar,/get defaultTool\(\)\{return 'pointer'\}/);
   // Unknown levels fall back to Nothing.
   assert.match(toolbar,/Object\.prototype\.hasOwnProperty\.call\(LEVEL_TOOLS,next\)\?next:'none'/);
 });
@@ -53,7 +53,7 @@ test('a student\'s own whiteboard and worksheet surfaces are not limited by the 
 test('the per-student permission already used for the lesson also drives the toolbar, and hides tools that are not allowed',()=>{
   const cls=read('class-pointer-prototype/classroom.js'),share=read('class-pointer-prototype/activity-share.js');
   // Classroom page (student): the level comes from the teacher's per-student tools; not selected means none.
-  assert.match(cls,/const own=ownMember\(\),level=!selected\(own\)\?'none':memberTools\(own\)\?\.pen\?'pen':memberTools\(own\)\?\.highlight\?'highlight':memberTools\(own\)\?\.pointer\?'point':'none';\s*window\.FTTAnnotate\?\.setStudentLevel\?\.\(level\);/);
+  assert.match(cls,/const own=ownMember\(\),level=!selected\(own\)\?'none':memberTools\(own\)\?\.select\?'select':memberTools\(own\)\?\.pen\?'pen':memberTools\(own\)\?\.highlight\?'highlight':memberTools\(own\)\?\.pointer\?'point':'none';\s*window\.FTTAnnotate\?\.setStudentLevel\?\.\(level\);/);
   assert.match(cls,/option\.hidden=option\.disabled/,'tools the student may not use are not shown');
   // Activity pages: the level the teacher sends (lesson-tools) is the same one.
   assert.match(share,/function redrawToolbar\(\)\{\s*\/\/[^\n]*\n\s*window\.FTTAnnotate\?\.setStudentLevel\?\.\(lessonLevel\);/);

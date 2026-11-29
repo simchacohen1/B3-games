@@ -5,6 +5,8 @@ const path = require('node:path');
 const { configFromEnvironment, renderConfigScript } = require('./generate-config.cjs');
 
 const TEXT_EXTENSIONS = new Set(['.html', '.js', '.mjs', '.cjs', '.css', '.json', '.txt', '.svg', '.xml', '.webmanifest', '.map', '.yaml', '.yml']);
+// Staging Firebase Auth ids (project fun-torah-tools-staging only) that may open Owner Admin in staging besides the staging owner account.
+const STAGING_EXTRA_OWNER_UIDS = ['4rUS8c2iqafUrs7w31ugAo5J2Sg1'];
 const FORBIDDEN = [
   'b3-games.firebaseapp.com',
   'simcha5770@gmail.com',
@@ -124,6 +126,10 @@ function stageSource(siteRoot, env = process.env) {
       content = "window.B3_STAGING_DISABLED_INTEGRATIONS = window.B3_STAGING_DISABLED_INTEGRATIONS || [];\n" +
         "window.B3_STAGING_DISABLED_INTEGRATIONS.push('nigri-sync');\n";
     }
+    if (relative === 'record_pesukim/weekly-nigri-roster.js') {
+      // Real rosters never go to staging: the weekly marks screen then runs on the fictional class and cannot send.
+      content = "window.WEEKLY_NIGRI_ROSTER = null;\n";
+    }
     if (relative === 'paid-api.js') {
       // The allowlist is a regex, so its host is written with escaped dots and
       // the plain-text host replacement above never reaches it. Point the
@@ -161,9 +167,10 @@ function stageSource(siteRoot, env = process.env) {
       content = content.replace(pattern, 'const LEGACY_CLASS_MIGRATION={et:[],wt:[]};');
     }
     if (relative === 'class-gallery/index.html') {
-      const pattern = /const PRESENCE_STUDENTS\s*=\s*\{[\s\S]*?\n\};/;
+      // The flat gallery embeds the real class lists (ROSTERS); staging gets empty ones.
+      const pattern = /const ROSTERS\s*=\s*\{[\s\S]*?\n\};/;
       if (!pattern.test(content)) throw new Error('Cannot safely remove the embedded class-gallery student roster.');
-      content = content.replace(pattern, 'const PRESENCE_STUDENTS={};');
+      content = content.replace(pattern, "const ROSTERS={'B3 WT':[],'B3 ET':[]};");
     }
     if (relative === 'chazara/teacher.html') {
       const pattern = /ET=new Set\(\[[\s\S]*?\]\),WT=new Set\(\[[\s\S]*?\]\);/;
@@ -189,6 +196,18 @@ function stageSource(siteRoot, env = process.env) {
       content = content.replace(sheetPattern, "const CSV_URL = 'https://staging-disabled.invalid/student-comments.csv';");
     }
     content = content.replace(/(\b(?:SYNC_KEY|API_KEY)\s*=\s*)['"][^'"]*['"]/g, '$1""');
+    if (relative === 'owner-admin.html') {
+      // Staging only: when Owner Admin refuses an account, say WHICH account this browser is signed in as and whether its email is verified.
+      const refusal = 'q("gateMsg").textContent=user?"This Google account is not the Fun Torah Tools owner.":';
+      if (!content.includes(refusal)) throw new Error('Cannot find the Owner Admin refusal message to extend for staging.');
+      content = content.replace(refusal, 'q("gateMsg").textContent=user?"This account is not the staging owner. This browser is signed in as "+(user.email||"(no email)")+", email verified: "+(user.emailVerified?"yes":"NO")+". The staging owner is owner@funtorahtools-staging.test: sign in at /staging/owner-signin.html.":');
+      // Staging only: the owner's own Google account (matched by its staging user id, so the real email is never written into staging pages)
+      // may also open Owner Admin. The staging database rules and functions already treat this id as an active owner (b3Games/admins).
+      const ownerCheck = 'function isOwner(user){return user?.emailVerified===true&&String(user.email||"").toLowerCase()===OWNER;}';
+      if (!content.includes(ownerCheck)) throw new Error('Cannot find the Owner Admin owner check to extend for staging.');
+      content = content.replace(ownerCheck, 'function isOwner(user){return user?.emailVerified===true&&(String(user.email||"").toLowerCase()===OWNER||STAGING_EXTRA_OWNER_UIDS.indexOf(user.uid)>=0);}');
+      content = content.replace('function isOwner(user)', 'const STAGING_EXTRA_OWNER_UIDS=' + JSON.stringify(STAGING_EXTRA_OWNER_UIDS) + ';\nfunction isOwner(user)');
+    }
     if (relative === 'guest-mode.js') {
       // The Guest Mode sample gradebook is keyed by real student names (Last First). Staging gets generic names.
       let n = 0;
@@ -238,6 +257,9 @@ function stageSource(siteRoot, env = process.env) {
       "if (window.B3_STAGING_FIREBASE_CONFIG?.projectId === 'fun-torah-tools-staging') window.B3_STAGING_TEST_FIXTURES = true;\n";
   }
   fs.writeFileSync(path.join(stageDir, 'staging-config.js'), stagingRuntimeConfig, 'utf8');
+  // A small page to sign in to the staging test accounts (owner, teachers) with email and password. Staging builds only:
+  // the source is a .template file so the live site never serves it as a page.
+  fs.copyFileSync(path.join(__dirname, 'owner-signin.template'), path.join(stageDir, 'owner-signin.html'));
 
   const outputFiles = listFiles(root);
   const violations = [];

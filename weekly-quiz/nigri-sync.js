@@ -22,12 +22,12 @@
   const NIGRI_TOPICS = ['Shoroshim', 'Chumash Comprehension', 'Chumash Translation', 'Chumash Havana', 'Chumash',
     'Chumash-Rashi', 'Chumash-HW', 'Halacha-Yahadus', 'Parsha'];
   const NIGRI_ROSTERS = {
-    et: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler'],
+    et: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler'],
     wt: ['ari_greenberg', 'zev_rosenfeld', 'levi_schtroks', 'yisroel_aryeh_simmonds', 'leibel_vogel', 'leib_wolf']
   };
   const NIGRI_NAMES = {
     chaim_chaikin: 'Chaikin Mayer Chaim', yossi_gourarie: 'Gourarie Yossi', sholom_huebner: 'Huebner Sholom DovBer',
-    moshe_lapine: 'Lapine Moshe', kehos_notik: 'Notik Kehos', yisroel_oirechman: 'Oirechman Yisroel',
+    moshe_lapine: 'Lapine Moshe', kehos_notik: 'Notik Kehos', yisroel_oirechman: 'Oirechman Yisroel', berel_raichik: 'Raichik Berel',
     moshe_raichman: 'Raichman Moshe Tuvia', avrohom_rosenfeld: 'Rosenfeld Avrohom', levi_rozmarin: 'Rozmarin Levi',
     arik_traxler: 'Traxler Arik', ari_greenberg: 'Greenberg Ari', zev_rosenfeld: 'Rosenfeld Zev',
     levi_schtroks: 'Schtroks Levi', yisroel_aryeh_simmonds: 'Simmonds Yisroel Aryeh', leibel_vogel: 'Vogel Leibel',
@@ -70,7 +70,8 @@
     const l = allLaunches[lid]; if (!l) return null;
     const qs = questionsOf(l), sr = (allResponses[lid] || {})[sid] || {};
     let correct = 0, answered = 0;
-    qs.forEach((q, i) => { const r = sr[i] || sr[String(i)]; if (r) { answered++; if (r.correct) correct++; } });
+    qs.forEach((q, i) => { const r = sr[i] || sr[String(i)]; if (r) { answered++; correct += (r.points != null && isFinite(Number(r.points))) ? Number(r.points) : (r.correct ? 1 : 0); } });
+    correct = Math.round(correct * 100) / 100;
     const done = !!(completions[lid] && completions[lid][sid]) || (qs.length > 0 && answered === qs.length);
     return { correct, answered, total: qs.length, pct: qs.length ? Math.round(correct / qs.length * 100) : null, done };
   }
@@ -179,8 +180,9 @@
     drawPageHeader();
     (questions || []).forEach((q, i) => {
       const resp = studentResponses[i] || studentResponses[String(i)] || null;
-      const chosenText = resp ? choiceLabel(arr(q.choices), Number(resp.choiceIndex)) : '— no answer —';
-      const correctText = choiceLabel(arr(q.choices), Number(q.correctIndex));
+      const T = window.WQTypes, special = !!(T && T.typeOf(q) !== 'mc'), view = special ? T.publicQuestion(q, { reveal: true, seed: meta && meta.launchId || '' }) : null;
+      const chosenText = resp ? (special ? (T.answerText(view, T.answerOf(resp)) || '— no answer —') : choiceLabel(arr(q.choices), Number(resp.choiceIndex))) : '— no answer —';
+      const correctText = special ? T.keyText(view) : choiceLabel(arr(q.choices), Number(q.correctIndex));
       const isCorrect = !!(resp && resp.correct);
       doc.setFontSize(9);
       const qLines = doc.splitTextToSize(String(q.q || ''), colQ - 4).length;
@@ -307,7 +309,7 @@
       try {
         const l = allLaunches[s.lid], sr = (allResponses[s.lid] || {})[s.id] || {};
         const pdf = buildStudentReportPDF({ quizTitle: packet.name, className: packet.grade, dateStr: packet.date,
-          attemptTag: s.attempt || attemptTag(l), studentName: s.nigriName, scoreText: 'Score: ' + s.mark + '%' }, questionsOf(l), sr);
+          launchId: s.lid, attemptTag: s.attempt || attemptTag(l), studentName: s.nigriName, scoreText: 'Score: ' + s.mark + '%' }, questionsOf(l), sr);
         const safeName = (s.nigriName || 'student').replace(/[^A-Za-z0-9 _-]/g, ''), safeQuiz = (packet.name || 'Report').replace(/[^A-Za-z0-9 _-]/g, '');
         return Object.assign({}, s, { report_base64: pdf, report_filename: safeName + ' - ' + safeQuiz + '.pdf' });
       } catch (e) { console.error('Report build failed for', s.nigriName, e); return s; }

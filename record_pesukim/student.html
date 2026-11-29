@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <!-- Posuk Practice individual-delete fix v2 — 2026-09-22 -->
 <html lang="en">
-<head>
+<head><script src="/domain-redirect.js"></script>
 <meta charset="UTF-8">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../guest-mode.js?v=20261011-guest"></script>
-<script src="../game-gate.js?v=20261021-follow-unblock" data-game-id="posuk-practice-scroll"></script>
+<script src="posuk-word-marks-core.js?v=20261122-student"></script>
+<script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
+<script src="../game-gate.js?v=20261126-gate-streams1" data-game-id="posuk-practice-scroll"></script>
 <script>
 /* חידון (quiz) mode. The AI comprehension questions (tap the Hebrew words)
    live in their own home tile, which opens this same page with ?mode=quiz.
@@ -27,7 +27,7 @@
   window.B3_QUIZ_MODE = p.get('mode') === 'quiz' || p.get('tool') === 'test-me';
   document.documentElement.classList.toggle('quiz-mode', window.B3_QUIZ_MODE);
   if(window.B3_QUIZ_MODE){
-    document.title = 'Chumash חידון';
+    document.title = 'Chumash Quiz · SOLS'; (function(l){ if(l) l.href = '/assets/favicons/quiz.svg'; })(document.querySelector('link[rel="icon"]'));
     document.addEventListener('DOMContentLoaded', function(){
       var h = document.querySelector('header.top h1'), d = document.querySelector('header.top p');
       if(h) h.textContent = '🧠 Chumash חידון';
@@ -41,7 +41,8 @@
   html.quiz-mode #comprehensionPanel .step-chip{ display:none; }
   html:not(.quiz-mode) #tabComprehensionBtn{ display:none; }
 </style>
-<title>Posuk Practice Scroll</title>
+<title>Posuk · SOLS</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/posuk.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Quicksand:wght@500;600;700&family=Noto+Serif+Hebrew:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -182,6 +183,34 @@
     margin-bottom:8px;
   }
   #seferSelect{direction:ltr;min-width:190px;}
+  /* Button picker (sefer / perek / posuk). The old dropdowns stay in the page, hidden, as the state layer. */
+  .content-picker .selectors{position:absolute !important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0;padding:0;border:0;opacity:0;pointer-events:none;}
+  .content-picker-title,.scroll .placeholder,.msg,.mode-card,.range-dispute-note{direction:ltr;unicode-bidi:isolate;}
+  bdi[lang="he"]{font-family:'Noto Serif Hebrew','Noto Sans Hebrew',serif;font-size:1.12em;font-weight:700;}
+  .pk{display:grid;gap:14px;direction:ltr;}
+  .pk-step.hidden{display:none !important;}
+  .pk-label{font-size:.9rem;font-weight:800;color:var(--ink-soft);margin:0 0 8px;text-align:center;unicode-bidi:isolate;}
+  .pk-grid{display:grid;gap:8px;direction:rtl;}
+  .pk-sefer{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));}
+  .pk-num{grid-template-columns:repeat(auto-fill,minmax(54px,1fr));}
+  .pk-btn{appearance:none;-webkit-appearance:none;font-family:'Quicksand',sans-serif;cursor:pointer;touch-action:manipulation;
+    min-height:48px;padding:6px 4px;border-radius:12px;border:2px solid rgba(36,52,74,.28);background:#fff;color:var(--tent-navy);
+    font-weight:800;font-size:1.15rem;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    box-shadow:0 2px 0 rgba(36,52,74,.15);transition:transform .08s,background .12s;-webkit-tap-highlight-color:transparent;}
+  .pk-btn:active{transform:translateY(1px);}
+  .pk-btn small{font-size:.68rem;font-weight:700;color:var(--ink-soft);direction:ltr;}
+  .pk-sefer .pk-btn{min-height:60px;font-size:1.3rem;}
+  .pk-btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+  .pk-btn.active{background:var(--tent-navy);border-color:var(--tent-navy);color:#fff;box-shadow:0 2px 6px rgba(31,46,61,.3);}
+  .pk-btn.active small{color:rgba(255,255,255,.8);}
+  .pk-btn.inrange{background:rgba(201,162,39,.28);border-color:var(--gold);}
+  .pk-btn.dim{opacity:.4;}
+  @media (max-width:620px){
+    .pk-sefer{grid-template-columns:repeat(2,1fr);}
+    .pk-num{grid-template-columns:repeat(5,1fr);gap:6px;}
+    .pk-btn{font-size:1.05rem;min-height:46px;}
+  }
+  @media (max-width:340px){ .pk-num{grid-template-columns:repeat(4,1fr);} }
   .selectors{
     display:flex;
     justify-content:center;
@@ -646,6 +675,8 @@
     .nav-arrow:hover, .nav-arrow:focus, .nav-arrow:active{ opacity: 1; }
     #prevPosukBtn{ left: 8px; right:auto; }
     #nextPosukBtn{ right: 8px; left:auto; }
+    /* The sticky posuk box stops below the arrow row (10px + 40px) so the arrows never sit on top of the text. */
+    .scroll{ top: 58px; }
   }
   .nav-arrow:disabled{
     opacity: 0.4;
@@ -1242,17 +1273,37 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   .tool-test-me #combinedPanel, .tool-test-me #bonusNotices,
   .tool-test-me #comprehensionPanel .step-chip, .tool-test-me a[href="progress.html"]{ display:none !important; }
   .combined-state{ margin:10px 0; padding:12px 14px; border-radius:14px; font-weight:700; line-height:1.4; }
+  .combined-unsent{ margin:10px 0; padding:14px 16px; border-radius:14px; background:#fff1e0; border:3px solid #e8590c; color:#7a2e00; font-weight:800; font-size:1.05rem; line-height:1.45; }
+  .combined-unsent small{ display:block; font-weight:600; font-size:.88rem; margin-top:4px; }
+  .combined-unsent.cannot-send{ background:#f1f3f5; border-color:#868e96; color:#343a40; }
+  #combinedSubmitBtn.needs-send{ animation:combinedNudge 1.4s ease-in-out infinite; box-shadow:0 0 0 3px #e8590c; }
+  @keyframes combinedNudge{ 0%,100%{ box-shadow:0 0 0 3px #e8590c; } 50%{ box-shadow:0 0 0 8px rgba(232,89,12,.35); } }
   .combined-state.pending{ background:#eef4ff; border:2px solid #9db8e8; color:#1f3d73; }
   .combined-state.gold{ background:#fff7dc; border:2px solid var(--gold); color:#6b4a00; }
   .combined-state.retry{ background:#fff0ec; border:2px solid #e8a797; color:#7a2a17; }
+  .combined-open{ margin:10px 0; padding:10px 14px; border-radius:14px; font-weight:800; line-height:1.4; }
+  .combined-open.is-open{ background:#e3f6e8; border:2px solid #7cc38f; color:#14532d; }
+  .combined-open.is-practice{ background:#f1f1f6; border:2px solid #c7c7d6; color:#40405a; }
+  .combined-open small{ display:block; font-weight:600; margin-top:4px; }
   .combined-history{ margin-top:14px; }
   .combined-history h4{ margin:0 0 6px; font-size:.95rem; }
   .combined-history-row{ display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; padding:8px 10px; border-radius:10px; background:#faf6ec; margin-bottom:6px; font-size:.86rem; }
   .combined-history-row audio{ height:32px; max-width:100%; }
+  .combined-marks{ flex:1 1 100%; background:#fff; border:2px solid #eadfc2; border-radius:10px; padding:6px 10px; }
+  .combined-marks summary{ cursor:pointer; font-weight:800; }
+  .combined-marks .pm-text{ direction:rtl; font-size:1.5rem; line-height:2.1; margin:6px 0; }
+  .combined-marks .pm-w{ padding:1px 5px; border-radius:7px; margin:0 1px; }
+  .combined-marks .pm-read{ background:#ffd0d0; color:#b00020; font-weight:800; }
+  .combined-marks .pm-tr{ background:#ffe2b8; color:#8a4b00; font-weight:800; }
+  .combined-marks .pm-both{ background:#ffd0d0; color:#b00020; font-weight:800; box-shadow:0 3px 0 #f59e0b; }
+  .combined-marks .pm-legend{ font-size:.82rem; font-weight:700; color:#5b5b5b; }
+  .combined-marks .pm-legend .pm-w{ margin-left:6px; }
+  .combined-history-row.from-alert{ outline:3px solid #dc2626; outline-offset:3px; border-radius:10px; }
   .bonus-notice{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:10px 0; padding:12px 14px; border-radius:14px; background:#fff7dc; border:2px solid var(--gold); font-weight:800; }
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
+<script defer src="../student-lock.js?v=20261125-ctx1" data-feature="posuk-practice-scroll" data-feature-quiz="chumash-quiz"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1284,8 +1335,8 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
       <div class="mode-card">
         <div class="mode-label">How much do you want to practice?</div>
         <div class="mode-toggle" role="group" aria-label="Choose one posuk or several pesukim">
-          <button type="button" class="mode-choice active" id="modeSingleBtn" data-mode="single">① One פסוק</button>
-          <button type="button" class="mode-choice" id="modeRangeBtn" data-mode="range">①–③ Several פסוקים</button>
+          <button type="button" class="mode-choice active" id="modeSingleBtn" data-mode="single">① One <bdi dir="rtl" lang="he">פסוק</bdi></button>
+          <button type="button" class="mode-choice" id="modeRangeBtn" data-mode="range">①–③ Several <bdi dir="rtl" lang="he">פסוקים</bdi></button>
         </div>
         <select id="selectionModeSelect" aria-hidden="true" tabindex="-1">
           <option value="single">One פסוק</option>
@@ -1293,8 +1344,14 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
         </select>
       </div>
       <div class="content-picker">
-        <div class="content-picker-title" id="contentPickerTitle">Choose what to practice</div>
-        <div class="selectors" id="selectorsRow">
+        <div class="content-picker-title" id="contentPickerTitle" dir="ltr">Choose what to practice</div>
+        <div id="ofsPanelHost"></div>
+        <div class="pk" id="pk">
+          <div class="pk-step"><div class="pk-label">Choose a <bdi dir="rtl" lang="he">ספר</bdi></div><div class="pk-grid pk-sefer" id="pkSefer" role="group" aria-label="Choose a sefer"></div></div>
+          <div class="pk-step hidden" id="pkPerekStep"><div class="pk-label">Choose a <bdi dir="rtl" lang="he">פרק</bdi></div><div class="pk-grid pk-num" id="pkPerek" role="group" aria-label="Choose a perek"></div></div>
+          <div class="pk-step hidden" id="pkPosukStep"><div class="pk-label" id="pkPosukLabel"></div><div class="pk-grid pk-num" id="pkPosuk" role="group" aria-label="Choose a posuk"></div></div>
+        </div>
+        <div class="selectors" id="selectorsRow" aria-hidden="true">
           <select id="endPosukSelect" class="hidden" disabled><option value="">עד פסוק</option></select>
           <select id="posukSelect" disabled><option value="">פסוק</option></select>
           <select id="perekSelect"><option value="">פרק</option></select>
@@ -1313,7 +1370,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
     </div>
 
     <div class="scroll" id="scrollBox">
-      <div class="placeholder" id="scrollPlaceholder">Choose a פרק and פסוק to begin 📖</div>
+      <div class="placeholder" id="scrollPlaceholder" dir="ltr">Choose a <bdi dir="rtl" lang="he">פרק</bdi> and <bdi dir="rtl" lang="he">פסוק</bdi> to begin 📖</div>
       <div class="posuk-text hidden" id="posukText"></div>
     </div>
     <div class="msg" id="fetchMsg"></div>
@@ -1337,6 +1394,8 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
           <h3>🎙️ Read &amp; Translate</h3>
         </div>
         <div id="combinedStateBox" class="combined-state hidden"></div>
+        <div id="combinedUnsentBox" class="combined-unsent hidden" role="status"></div>
+        <div id="combinedOpenBox" class="combined-open is-practice hidden" role="status"></div>
         <div class="record-stage" id="combinedRecordStage">
           <div class="record-row">
             <button class="seal-btn" id="combinedRecordBtn" title="Start recording" aria-label="Start or stop recording">🎙️</button>
@@ -1348,6 +1407,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
         </div>
         <div style="text-align:center;margin-top:10px;">
           <button class="btn gold hidden" id="combinedSubmitBtn" type="button">📤 Send to my teacher (costs 5 points)</button>
+          <span class="status-tag hidden" id="combinedPracticeOnlyTag">🎧 Practice only</span>
         </div>
         <div class="comp-status" id="combinedMsg"></div>
         <div class="combined-history" id="combinedHistory"></div>
@@ -1432,6 +1492,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
           <h3>🧠 Show You Understand</h3>
           <span class="step-chip">STEP 3</span>
         </div>
+        <div style="text-align:center;margin:6px 0;"><button class="btn small hidden" id="teacherRegenBtn" type="button" title="Teachers only: throw away the saved questions for this posuk and make a new set for every boy">🔄 Make new questions (teacher)</button></div>
 
         <!-- Question-by-question mode (primary way comprehension is graded
              when this posuk/range has a question set authored for it — see
@@ -1527,6 +1588,8 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
 <script src="../firebase-config.js?v=20261029-staging-config"></script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
+<script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
+<script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
 
 <script>
 /* =========================================================
@@ -1789,9 +1852,9 @@ function readLocalGeneratedQuestions(cacheKey, posukNum){
     return null;
   }
 }
-function saveLocalGeneratedQuestions(cacheKey, items){
+function saveLocalGeneratedQuestions(cacheKey, items, generatedAt){
   try{
-    localStorage.setItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey, JSON.stringify({ items }));
+    localStorage.setItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey, JSON.stringify({ items, generatedAt: generatedAt || null }));
   }catch(err){
     // localStorage can be unavailable/full; Firebase still remains the source of truth.
   }
@@ -1809,6 +1872,14 @@ function normalizeDivineNames(text){
     .replace(/\bGod\b/gi, 'Hashem');
 }
 
+// The saved set is shared by every boy. When a teacher makes a new one, the old copy a browser kept is dropped (used next time).
+async function dropStaleLocalQuestions(cacheKey){
+  try{
+    const at = (await db.ref('posukPractice/generatedQuestions/' + cacheKey + '/generatedAt').once('value')).val();
+    const raw = JSON.parse(localStorage.getItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey) || 'null');
+    if(at && raw && raw.generatedAt !== at) localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey);
+  }catch(_e){}
+}
 async function getGeneratedQuestionsForPart(part){
   if(!part || !part.translation || !part.translation.trim()) return [];
   const cacheKey = generatedQuestionCacheKey(part);
@@ -1822,6 +1893,7 @@ async function getGeneratedQuestionsForPart(part){
   const localItems = readLocalGeneratedQuestions(cacheKey, part.posukNum);
   if(localItems){
     generatedQuestionMemoryCache.set(cacheKey, localItems);
+    dropStaleLocalQuestions(cacheKey);
     return localItems;
   }
 
@@ -1841,7 +1913,7 @@ async function getGeneratedQuestionsForPart(part){
         const items = normalizeGeneratedItems(cached.items, part.posukNum);
         if(items.length){
           generatedQuestionMemoryCache.set(cacheKey, items);
-          saveLocalGeneratedQuestions(cacheKey, cached.items);
+          saveLocalGeneratedQuestions(cacheKey, cached.items, cached.generatedAt);
           return items;
         }
       }
@@ -1861,7 +1933,8 @@ async function getGeneratedQuestionsForPart(part){
         sefer: currentSefer,
         perekNum: currentPerekNum,
         posukNum: part.posukNum,
-        questionLimit: 5
+        questionLimit: 5,
+        questionCacheKey: cacheKey   // lets the server save the set once for every boy (posukPractice/generatedQuestions)
       })
     });
     if(!res.ok) throw new Error('Question generation request failed');
@@ -2461,10 +2534,21 @@ async function checkAccess(name,pin,idHint=''){
   const typed=String(name||'').trim(),enteredPin=String(pin||'').trim();
   if(!typed.replace(/[^a-z0-9]/gi,'')||!enteredPin)return {ok:false,reason:'Enter your name and passcode.'};
   let data;
-  try{
+  // A boy in two classes picked one on the main site. Ask for THAT class: with none named the server starts him in his
+  // first class, and the new token would then not match the class this page reads (every class read is refused).
+  let pickedClass='';
+  try{if(idHint&&sessionStorage.getItem('b3Games_studentId')===idHint)pickedClass=String(sessionStorage.getItem('b3Games_studentClass')||'').trim();}catch(_e){}
+  const loginOnce=async classId=>{
     const response=await fetch(STUDENT_AUTH_URL,{method:'POST',signal:AbortSignal.timeout(15000),
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',name:typed,pin:enteredPin})});
-    data=await response.json().catch(()=>({}));
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',name:typed,pin:enteredPin,...(classId?{classId}:{})})});
+    return {response,data:await response.json().catch(()=>({}))};
+  };
+  try{
+    let out=await loginOnce(pickedClass);
+    // The picked class may have been closed to him since: fall back to the server's own choice, as before.
+    if(!out.response.ok&&pickedClass&&out.response.status===403)out=await loginOnce('');
+    const response=out.response;
+    data=out.data;
     if(!response.ok)return {ok:false,reason:data.error||'Check your name and passcode. Sign in from the main site if needed.'};
   }catch(err){
     return {ok:false,reason:'Could not check your login. Try again.'};
@@ -2523,13 +2607,14 @@ function enterApp(){
   if(teacherPreview){
     document.getElementById('studentNameLabel').textContent=(window.B3Guest&&B3Guest.isGuest())?'Guest preview — try 3 pesukim, nothing is saved':'Teacher Preview — no student work or points saved';
     practiceScopeReady=true;ownClassSpace=false;classPracticeLimit=null;
-    rebuildPerekOptionsForClassLimit();applyDeepLinkFromURL();return;
+    rebuildPerekOptionsForClassLimit();applyDeepLinkFromURL();if(typeof initOpenForSending==='function')initOpenForSending();return;
   }
   // update(), not set(): keeps seenBonus (bonus-point notices already shown).
   db.ref('posukPractice/students/' + studentId).update({
     name: studentName,
     lastActive: firebase.database.ServerValue.TIMESTAMP
   });
+  if(typeof initOpenForSending==='function')initOpenForSending();
   if(window.POSUK_TOOL_MODE === 'practice') loadBonusNotices();
   // Nothing is selectable until we know which class's practice window applies.
   practiceScopeReady = false;
@@ -2838,12 +2923,13 @@ function syncModeButtons(){
   modeRangeBtn.classList.toggle('active', range);
   selectorsRow.classList.toggle('range-active', range);
   document.getElementById('rangeDisputeNote').classList.toggle('hidden', !range);
-  document.getElementById('contentPickerTitle').textContent = range
-    ? 'Choose a פרק, first פסוק, and last פסוק'
-    : 'Choose a פרק and פסוק';
-  document.getElementById('scrollPlaceholder').textContent = range
-    ? 'Choose a פרק and פסוק range to begin 📖'
-    : 'Choose a פרק and פסוק to begin 📖';
+  const he = w => '<bdi dir="rtl" lang="he">' + w + '</bdi>';
+  document.getElementById('contentPickerTitle').innerHTML = range
+    ? 'Choose a ' + he('פרק') + ', first ' + he('פסוק') + ', and last ' + he('פסוק')
+    : 'Choose a ' + he('פרק') + ' and ' + he('פסוק');
+  document.getElementById('scrollPlaceholder').innerHTML = range
+    ? 'Choose a ' + he('פרק') + ' and ' + he('פסוק') + ' range to begin 📖'
+    : 'Choose a ' + he('פרק') + ' and ' + he('פסוק') + ' to begin 📖';
 }
 
 function expandSelectionPicker(){
@@ -2924,7 +3010,7 @@ selectionModeSelect.onchange = async () => {
     // If a single posuk is already open, begin the range at that same posuk
     // but wait for the student to choose the ending posuk explicitly.
     resetScroll();
-    document.getElementById('fetchMsg').textContent = posukSelect.value ? 'Choose the last פסוק in the range.' : '';
+    setMsgHe(document.getElementById('fetchMsg'), posukSelect.value ? 'Choose the last פסוק in the range.' : '');
   }else{
     endPosukSelect.value = '';
     if(posukSelect.value) await loadSelectedPesukim();
@@ -2983,11 +3069,11 @@ async function loadSelectedPesukim(){
   }
   if(rangeModeOn() && !endPosuk){
     resetScroll();
-    document.getElementById('fetchMsg').textContent = 'Choose the last פסוק in the range.';
+    setMsgHe(document.getElementById('fetchMsg'), 'Choose the last פסוק in the range.');
     return;
   }
   if(endPosuk < startPosuk){
-    document.getElementById('fetchMsg').textContent = 'The last פסוק must come after the first one.';
+    setMsgHe(document.getElementById('fetchMsg'), 'The last פסוק must come after the first one.');
     return;
   }
   const startParsha = resolveParsha(perekNum, startPosuk);
@@ -3043,7 +3129,7 @@ posukSelect.onchange = async () => {
   if(rangeModeOn()){
     populateEndPosukOptions();
     resetScroll();
-    document.getElementById('fetchMsg').textContent = posukSelect.value ? 'Choose the last פסוק in the range.' : '';
+    setMsgHe(document.getElementById('fetchMsg'), posukSelect.value ? 'Choose the last פסוק in the range.' : '');
     return;
   }
   await loadSelectedPesukim();
@@ -3052,6 +3138,127 @@ posukSelect.onchange = async () => {
 endPosukSelect.onchange = async () => {
   if(rangeModeOn()) await loadSelectedPesukim();
 };
+
+/* ---------- Button picker (sefer -> perek -> posuk) ----------
+   The <select>s above remain the single source of truth (class limits,
+   deep links, prev/next arrows all drive them). These big buttons just
+   read from and write to them. */
+window.setMsgHe = function(el, text){
+  const safe = String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  el.innerHTML = safe.replace(/[\u05D0-\u05EA]+/g, m => '<bdi dir="rtl" lang="he">' + m + '</bdi>');
+  el.setAttribute('dir', 'ltr');
+};
+(function(){
+  const pkSefer = document.getElementById('pkSefer');
+  const pkPerek = document.getElementById('pkPerek');
+  const pkPosuk = document.getElementById('pkPosuk');
+  const pkPerekStep = document.getElementById('pkPerekStep');
+  const pkPosukStep = document.getElementById('pkPosukStep');
+  const pkPosukLabel = document.getElementById('pkPosukLabel');
+  let seferTapped = false;
+  const he = w => '<bdi dir="rtl" lang="he">' + w + '</bdi>';
+  const vals = sel => Array.from(sel.options).filter(o => o.value !== '').map(o => o.value);
+
+  function fill(box, items, makeBtn){
+    const sig = items.map(i => i.key).join('|');
+    if(box._sig !== sig){
+      box._sig = sig;
+      box.innerHTML = '';
+      items.forEach(i => { const b = makeBtn(i); b._v = i.v; box.appendChild(b); });
+    }
+  }
+  function btn(label, sub, onTap){
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pk-btn';
+    const span = document.createElement('span'); span.textContent = label; span.setAttribute('lang','he');
+    b.appendChild(span);
+    if(sub){ const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm); }
+    b.onclick = onTap;
+    return b;
+  }
+  function mark(box, isActive, isRange, isDim){
+    Array.from(box.children).forEach(b => {
+      const a = isActive(b._v), r = isRange ? isRange(b._v) : false, d = isDim ? isDim(b._v) : false;
+      b.classList.toggle('active', a);
+      b.classList.toggle('inrange', !a && r);
+      b.classList.toggle('dim', !a && !r && d);
+      b.setAttribute('aria-pressed', a ? 'true' : 'false');
+    });
+  }
+
+  function render(){
+    const seferChosen = seferTapped || !!perekSelect.value;
+    const seferItems = vals(seferSelect).map(v => ({key:v, v, label:SEFORIM[v].hebrew, sub:v}));
+    fill(pkSefer, seferItems, i => btn(i.label, i.sub, () => onSefer(i.v)));
+    mark(pkSefer, v => seferChosen && v === seferSelect.value);
+
+    pkPerekStep.classList.toggle('hidden', !seferChosen);
+    const perekItems = vals(perekSelect).map(v => ({key:selectedSefer + ':' + v, v, label:hebrewNumeral(parseInt(v))}));
+    fill(pkPerek, perekItems, i => btn(i.label, '', () => onPerek(i.v)));
+    mark(pkPerek, v => v === perekSelect.value);
+
+    const showPosuk = seferChosen && !!perekSelect.value && !posukSelect.disabled;
+    pkPosukStep.classList.toggle('hidden', !showPosuk);
+    const posukItems = vals(posukSelect).map(v => ({key:selectedSefer + ':' + perekSelect.value + ':' + v, v, label:hebrewNumeral(parseInt(v))}));
+    fill(pkPosuk, posukItems, i => btn(i.label, '', () => onPosuk(i.v)));
+    const range = rangeModeOn(), st = parseInt(posukSelect.value), en = parseInt(endPosukSelect.value);
+    if(!range){
+      pkPosukLabel.innerHTML = 'Choose a ' + he('פסוק');
+      mark(pkPosuk, v => v === posukSelect.value);
+    }else{
+      const ends = st ? vals(endPosukSelect).map(Number) : [];
+      pkPosukLabel.innerHTML = !st ? 'Tap the first ' + he('פסוק')
+        : (!en ? 'Now tap the last ' + he('פסוק') : 'Tap any ' + he('פסוק') + ' to start over');
+      mark(pkPosuk,
+        v => { const n = +v; return st && (n === st || (en && n === en)); },
+        v => { const n = +v; return st && en && n > st && n < en; },
+        v => { const n = +v; return st && !en && n > st && !ends.includes(n); });
+    }
+  }
+  window.renderPickerButtons = render;
+
+  function reveal(el){ try{ el.scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(e){} }
+  function onSefer(v){
+    if(seferTapped && v === seferSelect.value) { render(); return; }
+    seferTapped = true;
+    seferSelect.value = v;
+    seferSelect.onchange();
+    render();
+    reveal(pkPerekStep);
+  }
+  async function onPerek(v){
+    perekSelect.value = v;
+    const p = perekSelect.onchange();
+    render();
+    await p;
+    render();
+    reveal(pkPosukStep);
+  }
+  async function onPosuk(v){
+    const n = +v;
+    if(!rangeModeOn()){
+      posukSelect.value = v; await posukSelect.onchange(); render(); return;
+    }
+    const st = parseInt(posukSelect.value), en = parseInt(endPosukSelect.value);
+    if(st && !en && vals(endPosukSelect).map(Number).includes(n)){
+      endPosukSelect.value = v; render(); await endPosukSelect.onchange(); render(); return;
+    }
+    posukSelect.value = v; endPosukSelect.value = '';
+    await posukSelect.onchange(); render();
+  }
+
+  // Keep buttons in sync with every programmatic change to the dropdowns.
+  [seferSelect, perekSelect, posukSelect, endPosukSelect, selectionModeSelect].forEach(sel => {
+    const orig = sel.onchange;
+    if(typeof orig !== 'function') return;
+    sel.onchange = async function(...a){ try{ return await orig.apply(this, a); } finally { render(); } };
+  });
+  let queued = false;
+  const queue = () => { if(queued) return; queued = true; requestAnimationFrame(() => { queued = false; render(); }); };
+  const mo = new MutationObserver(queue);
+  [seferSelect, perekSelect, posukSelect, endPosukSelect].forEach(sel => mo.observe(sel, {childList:true, attributes:true, attributeFilter:['disabled']}));
+  render();
+})();
 
 /* ---------- Posuk navigation arrows ----------
    Always-visible previous/next arrows so a student can move through
@@ -3419,7 +3626,69 @@ function applyManualCorrections(text, perekNum, posukNum){
   return text;
 }
 
+
+/* ---------- Teacher's recorded translation ("Need help? Hear it") ----------
+   One recording per posuk per class, made by the teacher. No recording = no button. */
+let teacherHelpToken = 0, teacherHelpAudio = null, teacherHelpClassId;
+function stopTeacherHelpAudio(){ if(teacherHelpAudio){ try{ teacherHelpAudio.pause(); }catch(_e){} teacherHelpAudio = null; } }
+function clearTeacherHelp(){
+  teacherHelpToken++;
+  stopTeacherHelpAudio();
+  document.querySelectorAll('.teacher-help-wrap').forEach(el => el.remove());
+}
+async function studentClassIdForHelp(){
+  if(teacherHelpClassId !== undefined) return teacherHelpClassId;
+  try{
+    const user = firebase.auth().currentUser;
+    const tok = user ? await user.getIdTokenResult() : null;
+    teacherHelpClassId = (tok && tok.claims && tok.claims.b3ClassId) || '';
+  }catch(_e){ teacherHelpClassId = ''; }
+  return teacherHelpClassId;
+}
+function addTeacherHelpButton(host, audioUrl){
+  const wrap = document.createElement('div');
+  wrap.className = 'teacher-help-wrap';
+  wrap.style.cssText = 'margin:6px 0;text-align:left;direction:ltr;';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'btn small teacher-help-btn';
+  const idle = '🎧 Need help? Hear it';
+  btn.textContent = idle;
+  btn.onclick = () => {
+    if(teacherHelpAudio && teacherHelpAudio._btn === btn){ stopTeacherHelpAudio(); btn.textContent = idle; return; }
+    stopTeacherHelpAudio();
+    document.querySelectorAll('.teacher-help-btn').forEach(b => { b.textContent = idle; });
+    const a = new Audio(audioUrl); a._btn = btn; teacherHelpAudio = a;
+    btn.textContent = '⏹ Stop';
+    a.onended = () => { btn.textContent = idle; if(teacherHelpAudio === a) teacherHelpAudio = null; };
+    a.onerror = () => { btn.textContent = idle; };
+    a.play().catch(() => { btn.textContent = idle; });
+  };
+  wrap.appendChild(btn);
+  host.appendChild(wrap);
+}
+async function loadTeacherTranslationHelp(){
+  clearTeacherHelp();
+  if(teacherPreview) return;
+  const token = teacherHelpToken;
+  const classId = await studentClassIdForHelp();
+  if(!classId || token !== teacherHelpToken) return;
+  const sefer = currentSefer, perek = currentPerekNum;
+  (currentSelectionParts || []).forEach(part => {
+    db.ref('posukPractice/translationAudio/' + classId + '/' + sefer + '_' + perek + '_' + part.posukNum).once('value').then(snap => {
+      const v = snap.val();
+      if(token !== teacherHelpToken || !v || typeof v.audio !== 'string' || v.audio.indexOf('data:audio/') !== 0) return;
+      const host = currentIsRange
+        ? document.querySelector('#posukText .range-posuk[data-posuk="' + part.posukNum + '"]')
+        : document.getElementById('scrollBox');
+      if(!host) return;
+      if(!currentIsRange){ const w = document.createElement('div'); host.insertAdjacentElement('afterend', w); w.className = 'teacher-help-wrap'; addTeacherHelpButton(w, v.audio); }
+      else addTeacherHelpButton(host, v.audio);
+    }).catch(() => {});
+  });
+}
+
 function resetScroll(){
+  clearTeacherHelp();
   document.getElementById('scrollPlaceholder').classList.remove('hidden');
   document.getElementById('posukText').classList.add('hidden');
   document.getElementById('recordingArea').classList.add('hidden');
@@ -3461,7 +3730,7 @@ function showPosuk(parsha, perekNum, posukNum, text, translation, endPosukNum = 
   const textEl = document.getElementById('posukText');
   if(isRange){
     textEl.innerHTML = currentSelectionParts.map(p =>
-      '<div class="range-posuk"><span class="range-posuk-num">' + hebrewNumeral(p.posukNum) + '</span><span class="range-posuk-text">' + safeHebrewHtml(p.text) + '</span></div>'
+      '<div class="range-posuk" data-posuk="' + p.posukNum + '"><span class="range-posuk-num">' + hebrewNumeral(p.posukNum) + '</span><span class="range-posuk-text">' + safeHebrewHtml(p.text) + '</span></div>'
     ).join('');
   }else{
     textEl.innerHTML = safeHebrewHtml(text);
@@ -3472,6 +3741,7 @@ function showPosuk(parsha, perekNum, posukNum, text, translation, endPosukNum = 
   collapseSelectionPicker();
   updateNavArrows();
   resetRecordingUI();
+  loadTeacherTranslationHelp();
   if(window.POSUK_TOOL_MODE === 'practice') loadCombinedState();
   else loadHistory();
 }
@@ -4660,7 +4930,8 @@ async function showComprehensionResult(verdict, score, feedback, transcript){
   comprehensionScore = score;
   comprehensionFeedback = feedback;
 
-  const badgeText = { excellent: '🌟 Excellent!', correct: '✅ Got it!', partial: '🤔 Almost', incorrect: '💡 Try again' }[verdict] || '';
+  const badgeText = { excellent: '🌟 Excellent!', correct: '✅ Got it!', partial: '🤔 Almost', incorrect: '💡 Try again', teacher_review: '📤 Sent to your teacher' }[verdict] || '';
+  const teacherWillMark = verdict === 'teacher_review'; // AI grading switch is off: the teacher marks it
   const scoreText = (typeof comprehensionScore === 'number') ? ' (' + comprehensionScore + '%)' : '';
   // Show what the scorer actually heard, same as the history view already
   // does via a.comprehensionTranscript - previously only visible after
@@ -4669,7 +4940,7 @@ async function showComprehensionResult(verdict, score, feedback, transcript){
   if(transcript){
     transcriptHtml = '<span style="width:100%;font-style:italic;color:var(--ink-soft);font-size:0.85rem;">"' + transcript + '"</span>';
   }
-  const comprehensionDisputeHtml = disputesAllowedForCurrentSelection()
+  const comprehensionDisputeHtml = (!teacherWillMark && disputesAllowedForCurrentSelection())
     ? '<div class="dispute-row" id="comprehensionDisputeRow"><button class="btn small ghost-delete" id="comprehensionDisputeBtn">⚠️ Dispute this grade</button></div>'
     : '';
   resultEl.className = 'comp-result ' + verdict;
@@ -4677,10 +4948,11 @@ async function showComprehensionResult(verdict, score, feedback, transcript){
     '<span class="comp-badge">' + badgeText + scoreText + '</span>' +
     '<span>' + comprehensionFeedback + '</span>' +
     transcriptHtml +
-    '<button class="speak-btn" id="compReplayBtn" title="Hear this read aloud">🔊 Hear feedback</button>' +
+    (teacherWillMark ? '' : '<button class="speak-btn" id="compReplayBtn" title="Hear this read aloud">🔊 Hear feedback</button>') +
     comprehensionDisputeHtml;
   resultEl.classList.remove('hidden');
-  document.getElementById('compReplayBtn').onclick = () => speakText(comprehensionFeedback);
+  const compReplayBtn = document.getElementById('compReplayBtn');
+  if(compReplayBtn) compReplayBtn.onclick = () => speakText(comprehensionFeedback);
   const comprehensionDisputeBtn = document.getElementById('comprehensionDisputeBtn');
   if(comprehensionDisputeBtn) comprehensionDisputeBtn.onclick = openComprehensionDisputeForm;
   gradingMsg.textContent = '';
@@ -5260,7 +5532,7 @@ function renderCurrentChunk(){
       else if(translationPillPhase === 'recording') classes.push('tap-recording');
       else if(translationPillPhase === 'finishing') classes.push('tap-finishing');
     }
-    if(translationGradedResults[i]) classes.push(translationGradedResults[i].verdict === 'correct' ? 'correct' : 'incorrect');
+    if(translationGradedResults[i] && translationGradedResults[i].verdict !== 'teacher_review') classes.push(translationGradedResults[i].verdict === 'correct' ? 'correct' : 'incorrect');
     else if(translationSegments[i]) classes.push('recorded');
     const safeHtml = chunk.hebrew
       .split(/(\u05C3)/)
@@ -5319,7 +5591,9 @@ function renderCurrentChunk(){
     // rather than only once every piece in the posuk has been checked.
     const gradedCount = Object.keys(translationGradedResults).length;
     const correctSoFar = Object.values(translationGradedResults).filter(r => r.verdict === 'correct').length;
-    progressEl.textContent = gradedCount === total
+    const teacherMarks = Object.values(translationGradedResults).some(r => r.verdict === 'teacher_review');
+    if(teacherMarks) progressEl.textContent = gradedCount + ' of ' + total + ' pieces recorded — your teacher will mark them.';
+    else progressEl.textContent = gradedCount === total
       ? correctSoFar + ' of ' + total + ' correct. Tap any piece again if you want to replace that recording.'
       : correctSoFar + ' of ' + total + ' correct so far — keep going, or tap any checked piece again to replace it.';
   }else if(recordedCount){
@@ -5739,6 +6013,17 @@ function showTranslationSummary(level){
   const attempted = idxs.length;
   const total = level.chunks.length;
   const pct = total ? Math.round((correctCount / total) * 100) : 0;
+
+  // AI grading switch is off: recordings are kept for the teacher to mark, so
+  // show that instead of a 0% score.
+  if(idxs.some(i => translationGradedResults[i].verdict === 'teacher_review')){
+    resultEl.className = 'comp-result translation-result-shell';
+    resultEl.innerHTML = '<div class="translation-summary-head"><span class="translation-summary-score">📤 Sent to your teacher</span>' +
+      '<span class="translation-summary-count">' + attempted + ' of ' + total + ' pieces recorded — your teacher will mark them.</span></div>';
+    resultEl.classList.remove('hidden');
+    retryBtn.classList.remove('hidden');
+    return;
+  }
 
   const overallOk = attempted === total && correctCount === total;
   const translationSummaryText = overallOk
@@ -6724,8 +7009,30 @@ const COMBINED_SUBMIT_COST = 5;
 let combinedBlob = null, combinedExt = 'webm', combinedMime = '', combinedDurationMs = 0;
 let combinedRecorder = null, combinedStream = null, combinedChunks = [], combinedStartedAt = 0, combinedMaxTimer = null;
 let combinedBusy = false, combinedLoadToken = 0, combinedUploaded = null, combinedLocked = false;
+let combinedMarksWanted = new URLSearchParams(location.search).get('marks') || '';
 
 function combinedEl(id){ return document.getElementById(id); }
+// A recording that is waiting to be sent: either just recorded here, or saved earlier and loaded back.
+function hasCombinedRecording(){ return !!(combinedBlob || combinedUploaded); }
+// Makes it very clear that a saved recording still has to be sent to the teacher.
+function updateCombinedUnsent(){
+  const box = combinedEl('combinedUnsentBox'), btn = combinedEl('combinedSubmitBtn');
+  if(!box) return;
+  const show = hasCombinedRecording() && !combinedLocked && !teacherPreview;
+  btn.classList.toggle('needs-send', show && combinedSendOpen && !btn.classList.contains('hidden'));
+  if(!show){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const saved = !!combinedUploaded;
+  box.classList.remove('hidden');
+  if(combinedSendOpen){
+    box.className = 'combined-unsent';
+    box.innerHTML = '⚠️ NOT SENT YET! Your teacher does NOT have this recording.' +
+      '<small>' + (saved ? 'It is saved, so you can come back to it later. ' : 'It is not saved yet. Wait a moment, then ') + 'Tap “📤 Send to my teacher” below to submit it.</small>';
+  }else{
+    box.className = 'combined-unsent cannot-send';
+    box.innerHTML = '🎧 Saved, but not sent. Your teacher has not opened this posuk for sending yet.' +
+      '<small>You can listen and practice. It cannot be sent until your teacher opens it.</small>';
+  }
+}
 function combinedEscape(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function combinedDate(t){ return t ? new Date(Number(t)).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }) : ''; }
 // Same expansion as backend/functions/posuk-review-core.cjs.
@@ -6743,6 +7050,89 @@ function combinedRefLabel(s){
   if(!s) return '';
   const perek = Number(s.perek), a = Number(s.startPosuk), b = Number(s.endPosuk || a);
   return 'Perek ' + perek + ' · Posuk ' + a + (b > a ? '–' + b : '');
+}
+
+/* Open for sending. A boy can always record, listen and practice any posuk. He can only SEND to the teacher when the
+   teacher has opened that posuk for him or his class. The server enforces this; this only shows it clearly. */
+let combinedSendOpen = false, combinedOpenKey = null;
+// Read-only check (no points, nothing saved), so unlike sending it also works on the staging site, where the staging build points it at the staging function.
+const SUBMISSION_OPEN_STATUS_URL = "https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward";
+async function fetchCombinedOpen(key){
+  const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+  if(!user) return null;
+  const idToken = await user.getIdToken();
+  const response = await fetch(SUBMISSION_OPEN_STATUS_URL, {
+    method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken },
+    body: JSON.stringify({ action:'submission-open-status', kind:'posuk', selectionKey:key })
+  });
+  const data = await response.json().catch(() => ({}));
+  if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
+  return data;
+}
+/* Green / grey-with-a-lock colours on the posuk grid, and the teacher's "Choose what's open" mode (shared/open-for-sending-ui.js).
+   Boys: one status call when the page opens, then it is refreshed when they come back to the page and whenever a posuk is checked. */
+let ofs = null, ofsStatusAt = 0;
+function ofsPosukItems(){
+  const perek = parseInt(perekSelect.value), box = document.getElementById('pkPosuk');
+  if(!perek || !box) return [];
+  return Array.from(box.children).map(b => {
+    const n = parseInt(b._v), parsha = n ? resolveParsha(perek, n) : null;
+    return parsha ? { el:b, rule:'p:' + parsha.replace(/\s+/g,'') + '_' + perek + '_' + n + '-' + n } : null;
+  }).filter(Boolean);
+}
+async function refreshOpenForSending(force, tries){
+  if(!ofs || teacherPreview) return;
+  if(!force && Date.now() - ofsStatusAt < 30000) return;
+  try{
+    const info = await fetchCombinedOpen(null);
+    if(info){ ofsStatusAt = Date.now(); ofs.setStatus(info); }
+    else if((tries || 0) < 4) setTimeout(() => refreshOpenForSending(true, (tries || 0) + 1), 2000);
+  }catch(err){ console.warn('Could not check what is open for sending', err); }
+}
+function initOpenForSending(){
+  if(ofs || !window.B3OpenForSending || !document.getElementById('ofsPanelHost')) return;
+  const common = { getItems: ofsPosukItems, observe: [document.getElementById('pkPosuk')], scopeLabel: () => 'this perek', panelHost: document.getElementById('ofsPanelHost') };
+  const classId = (new URLSearchParams(location.search).get('class') || '');
+  if(!teacherPreview){
+    ofs = B3OpenForSending.create(Object.assign({ mode:'student' }, common));
+    refreshOpenForSending(true);
+    const again = () => { if(!document.hidden) refreshOpenForSending(false); };
+    window.addEventListener('focus', again); document.addEventListener('visibilitychange', again);
+    return;
+  }
+  // A signed-in teacher looking at the page with a class chosen: Student view with "Choose what's open".
+  if(!/^[A-Za-z0-9_-]{1,100}$/.test(classId) || !window.B3SiteSettings || (window.B3Guest && B3Guest.isGuest())) return;
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;font-family:inherit;font-weight:800';
+  bar.innerHTML = '<span>View:</span><span style="padding:8px 14px;border-radius:12px;background:#0f172a;color:#fff">Student view</span>'
+    + '<a href="teacher.html?class=' + encodeURIComponent(classId) + '" style="padding:8px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none">Teacher view</a>'
+    + '<small style="font-weight:700;color:#64748b">Class ' + classId.toUpperCase() + ' · nothing you do here is saved as student work</small>';
+  document.getElementById('app').prepend(bar);
+  ofs = B3OpenForSending.create(Object.assign({ mode:'teacher', classId, className: classId.toUpperCase(),
+    call: B3OpenForSending.teacherCall(classId), students: () => B3OpenForSending.loadRoster(classId) }, common));
+}
+function applyCombinedOpenUi(info, problem){
+  if(ofs && info && !teacherPreview){ ofsStatusAt = Date.now(); ofs.setStatus(info); }
+  const box = combinedEl('combinedOpenBox'), sendBtn = combinedEl('combinedSubmitBtn'), tag = combinedEl('combinedPracticeOnlyTag');
+  combinedSendOpen = !!(info && info.selectionOpen === true);
+  const names = (info && Array.isArray(info.rules) ? info.rules : []).filter(r => r && r.rule && r.rule.charAt(0) === 'p').map(r => combinedEscape(r.label));
+  const openList = info && info.all ? 'Everything is open for sending right now.'
+    : names.length ? 'Open for sending now: ' + names.slice(0, 8).join(' · ') + (names.length > 8 ? ' · +' + (names.length - 8) + ' more' : '') : 'Nothing is open for sending right now.';
+  box.classList.remove('hidden');
+  if(problem){
+    box.className = 'combined-open is-practice';
+    box.innerHTML = '🎧 Practice only<small>Could not check whether your teacher opened this posuk. You can still record and practice. Reload to try again.</small>';
+  }else if(combinedSendOpen){
+    box.className = 'combined-open is-open';
+    box.innerHTML = '✅ Open for sending — you can send this one to your teacher<small>' + openList + '</small>';
+  }else{
+    box.className = 'combined-open is-practice';
+    box.innerHTML = '🎧 Practice only — your teacher has not opened this posuk for sending yet<small>You can record, listen and practice as much as you like. ' + openList + '</small>';
+  }
+  tag.classList.toggle('hidden', combinedSendOpen || combinedLocked);
+  if(!combinedSendOpen) sendBtn.classList.add('hidden');
+  else if(hasCombinedRecording() && !combinedLocked) sendBtn.classList.remove('hidden');
+  updateCombinedUnsent();
 }
 
 function stopCombinedStream(){
@@ -6765,6 +7155,62 @@ function resetCombinedRecording(){
   combinedEl('combinedDeleteBtn').classList.add('hidden');
   combinedEl('combinedSubmitBtn').classList.add('hidden');
   combinedEl('combinedStatus').textContent = 'Not recorded yet';
+  updateCombinedUnsent();
+}
+
+// Saves a finished recording right away (storage + the student's attempt list) so it is not lost if the student
+// leaves, reloads or picks another posuk. It is NOT sent to the teacher: that still needs the Send button.
+async function saveCombinedDraft(blob, mime, ext, elapsed, key){
+  if(teacherPreview || !studentId || !key) return;
+  const status = combinedEl('combinedStatus');
+  try{
+    const ref = db.ref('posukPractice/attempts/' + studentId + '/' + key).push();
+    const path = 'posukPractice/' + studentId + '/' + key + '_combined_' + ref.key + '.' + ext;
+    await storage.ref(path).put(blob, { contentType: (mime || 'audio/webm').split(';')[0] });
+    await ref.set({
+      timestamp: Date.now(), sefer: currentSefer, parsha: currentParshaName || null,
+      perek: currentPerekNum, posukStart: currentPosukNum, posukEnd: currentPosukEndNum || currentPosukNum,
+      isRange: currentIsRange, posukText: currentPosukText,
+      combinedAudioStoragePath: path, combinedAudioMimeType: mime || null,
+      combinedDurationMs: elapsed || null, combinedSubmitted: false
+    });
+    if(combinedBlob !== blob || key !== currentPosukKey) return;   // the student already moved on; the draft is saved for later
+    combinedUploaded = { key, id: ref.key, ref };
+    status.textContent = '✓ Recorded and saved (' + Math.round(elapsed / 1000) + ' sec). It is NOT SENT to your teacher yet.';
+    updateCombinedUnsent();
+  }catch(err){
+    console.warn('Could not save the recording draft', err);
+    if(combinedBlob === blob) status.textContent = '⚠️ Recorded, but not saved yet. Stay on this page, then send it or try again.';
+  }
+}
+// The student threw this saved recording away (Record again / a newer recording replaces it). The record is kept, just hidden.
+function discardCombinedDraft(draft){
+  if(draft && draft.ref) draft.ref.update({ combinedDiscarded: true, combinedDiscardedAt: Date.now() }).catch(() => {});
+}
+// Brings back a recording that was saved earlier but never sent, so the student can listen and send it.
+async function restoreCombinedDraft(key, subs, token){
+  if(teacherPreview || !studentId || hasCombinedRecording() || combinedRecorder) return;
+  let tries;
+  try{ tries = (await db.ref('posukPractice/attempts/' + studentId + '/' + key).once('value')).val() || {}; }
+  catch(err){ console.warn('Could not look for a saved recording', err); return; }
+  const drafts = Object.entries(tries).filter(([id, a]) => a && a.combinedAudioStoragePath && a.combinedSubmitted !== true && !a.combinedDiscarded
+      && !(subs && subs[id]))
+    .sort((x, y) => (Number(y[1].timestamp) || 0) - (Number(x[1].timestamp) || 0));
+  if(!drafts.length) return;
+  const [id, a] = drafts[0];
+  let url;
+  try{ url = await storage.ref(a.combinedAudioStoragePath).getDownloadURL(); }
+  catch(err){ console.warn('Saved recording not available', err); return; }
+  if(token !== combinedLoadToken || key !== currentPosukKey || hasCombinedRecording() || combinedRecorder || combinedLocked) return;
+  combinedUploaded = { key, id, ref: db.ref('posukPractice/attempts/' + studentId + '/' + key + '/' + id) };
+  combinedMime = a.combinedAudioMimeType || ''; combinedDurationMs = Number(a.combinedDurationMs) || 0;
+  combinedExt = mimeTypeToExtension(combinedMime || 'audio/webm');
+  const audio = combinedEl('combinedAudioPlayback');
+  audio.src = url; audio.classList.remove('hidden');
+  combinedEl('combinedDeleteBtn').classList.remove('hidden');
+  if(combinedSendOpen) combinedEl('combinedSubmitBtn').classList.remove('hidden');
+  combinedEl('combinedStatus').textContent = '✓ Your saved recording from ' + combinedDate(a.timestamp) + ' is back. It is NOT SENT to your teacher yet.';
+  updateCombinedUnsent();
 }
 
 async function toggleCombinedRecording(){
@@ -6802,12 +7248,17 @@ async function toggleCombinedRecording(){
         combinedEl('combinedStatus').textContent = 'That recording was too short — please try again.';
         return;
       }
+      discardCombinedDraft(combinedUploaded);   // a newer recording replaces an older saved one
       combinedBlob = blob; combinedMime = mime; combinedExt = mimeTypeToExtension(mime); combinedDurationMs = elapsed; combinedUploaded = null;
+      saveCombinedDraft(blob, mime, combinedExt, elapsed, currentPosukKey);
       const audio = combinedEl('combinedAudioPlayback');
       audio.src = URL.createObjectURL(blob); audio.classList.remove('hidden');
       combinedEl('combinedDeleteBtn').classList.remove('hidden');
-      combinedEl('combinedSubmitBtn').classList.remove('hidden');
-      combinedEl('combinedStatus').textContent = '✓ Recorded (' + Math.round(elapsed / 1000) + ' sec). Listen, then send it to your teacher.';
+      if(combinedSendOpen) combinedEl('combinedSubmitBtn').classList.remove('hidden');
+      updateCombinedUnsent();
+      combinedEl('combinedStatus').textContent = combinedSendOpen
+        ? '✓ Recorded (' + Math.round(elapsed / 1000) + ' sec). Saving… It is NOT SENT to your teacher yet: listen, then tap Send.'
+        : '✓ Recorded (' + Math.round(elapsed / 1000) + ' sec). Listen and practice. This posuk is practice only, so it cannot be sent.';
     };
     rec.start();
   }catch(err){
@@ -6820,7 +7271,7 @@ async function toggleCombinedRecording(){
 }
 
 async function submitCombinedRecording(){
-  if(!combinedBlob || combinedBusy || combinedLocked || !currentPosukKey) return;
+  if(!hasCombinedRecording() || combinedBusy || combinedLocked || !currentPosukKey || !combinedSendOpen) return;
   const msg = combinedEl('combinedMsg'), btn = combinedEl('combinedSubmitBtn');
   if(teacherPreview){ msg.textContent = 'Preview only — nothing is sent to the teacher and no points change.'; return; }
   if(!STUDENT_REWARDS_AUTO_AWARD_URL){ msg.textContent = 'Sending recordings to the teacher is not available on this site.'; return; }
@@ -6830,6 +7281,7 @@ async function submitCombinedRecording(){
   msg.textContent = '📤 Sending…';
   try{
     if(!combinedUploaded || combinedUploaded.key !== key){
+      if(!combinedBlob) throw new Error('The saved recording could not be found. Please record again.');
       const ref = db.ref('posukPractice/attempts/' + studentId + '/' + key).push();
       const path = 'posukPractice/' + studentId + '/' + key + '_combined_' + ref.key + '.' + combinedExt;
       await storage.ref(path).put(combinedBlob, { contentType: (combinedMime || 'audio/webm').split(';')[0] });
@@ -6858,7 +7310,7 @@ async function submitCombinedRecording(){
   }catch(err){
     console.error('Posuk Practice submit failed', err);
     msg.textContent = '⚠️ ' + (err.message || 'Could not send. Please try again.');
-    if(/waiting for your teacher|gold standard/i.test(err.message || '')) await loadCombinedState(true);
+    if(/waiting for your teacher|gold standard|not opened this for sending/i.test(err.message || '')) await loadCombinedState(true);
   }finally{
     combinedBusy = false; btn.disabled = false;
   }
@@ -6866,9 +7318,10 @@ async function submitCombinedRecording(){
 
 function setCombinedLocked(locked){
   combinedLocked = !!locked;
+  updateCombinedUnsent();
   combinedEl('combinedRecordStage').classList.toggle('hidden', combinedLocked);
   combinedEl('combinedRecordBtn').disabled = combinedLocked;
-  if(combinedLocked){ combinedEl('combinedSubmitBtn').classList.add('hidden'); }
+  if(combinedLocked){ combinedEl('combinedSubmitBtn').classList.add('hidden'); combinedEl('combinedPracticeOnlyTag').classList.add('hidden'); }
 }
 
 // Decides what the student may do on the current selection.
@@ -6881,12 +7334,35 @@ function combinedSelectionState(reviews, keys, now){
   return { kind:'open' };
 }
 
+function combinedScoreOf(s){
+  if(Number.isFinite(Number(s.score)) && s.score != null) return Number(s.score);
+  return s.status === 'gold' ? Math.max(0, 10 - (Number(s.mistakes) || 0)) : 0;
+}
+// The teacher's word marks: words read wrong in red, words translated wrong in orange. Always the current marks.
+function combinedMarksHtml(x, open){
+  const WM = window.B3PosukWordMarks, rev = x && x.wordReview;
+  if(!WM || !rev || x.status === 'pending' || !x.hebrewText) return '';
+  const words = WM.splitWords(x.hebrewText);
+  if(!words.length || rev.total !== words.length || !(rev.words || []).every((w, n) => w && w.w === words[n])) return '';
+  const wrong = WM.wrongSets(rev);
+  const html = words.map((w, i) => {
+    const r = wrong.read.has(i), t = wrong.translation.has(i);
+    return '<span class="pm-w' + (r && t ? ' pm-both' : r ? ' pm-read' : t ? ' pm-tr' : '') + '"' +
+      (r || t ? ' title="' + (r ? 'Read wrong' : '') + (r && t ? ' + ' : '') + (t ? 'Translated wrong' : '') + '"' : '') + '>' + combinedEscape(w) + '</span>';
+  }).join(' ');
+  const none = !wrong.read.size && !wrong.translation.size;
+  return '<details class="combined-marks"' + (open ? ' open' : '') + '><summary>🔍 See my marks · Grade ' + combinedScoreOf(x) + '/10</summary>' +
+    '<div class="pm-text" lang="he">' + html + '</div>' +
+    '<div class="pm-legend">' + (none ? 'Every word was right. Great job!' :
+      '<span class="pm-w pm-read">Read wrong</span><span class="pm-w pm-tr">Translated wrong</span><span class="pm-w pm-both">Both</span>') + '</div></details>';
+}
 function combinedStatusLabel(s){
   if(s.status === 'pending') return '⏳ Waiting for your teacher';
-  if(s.status === 'gold') return '🏅 Gold standard · +' + (Number(s.pointsAwarded) || 0) + ' points' +
-    (Number(s.mistakes) ? ' (' + s.mistakes + ' mistake' + (Number(s.mistakes) === 1 ? '' : 's') + ')' : '') +
+  const pts = Number(s.pointsAwarded) || 0;
+  if(s.status === 'gold') return '🏅 Gold standard ' + combinedScoreOf(s) + '/10 · +' + pts + ' points' +
     (Number(s.bonus) ? ' · 🎉 ' + s.bonus + ' bonus' : '');
-  if(s.status === 'retry') return '🔁 Not gold standard yet' + (Number(s.mistakes) ? ' (' + s.mistakes + ' mistake' + (Number(s.mistakes) === 1 ? '' : 's') + ')' : '') + ' — try again';
+  if(s.status === 'scored') return '⭐ ' + combinedScoreOf(s) + '/10 · +' + pts + ' points — try again for gold';
+  if(s.status === 'retry') return '🔁 0/10 — try again';
   return '';
 }
 
@@ -6895,15 +7371,17 @@ async function loadCombinedState(keepMessage){
   const box = combinedEl('combinedStateBox'), hist = combinedEl('combinedHistory');
   if(!keepMessage) combinedEl('combinedMsg').textContent = '';
   box.classList.add('hidden'); hist.innerHTML = '';
+  combinedSendOpen = false; combinedEl('combinedOpenBox').classList.add('hidden'); combinedEl('combinedPracticeOnlyTag').classList.add('hidden');
   setCombinedLocked(false);
   if(!key || teacherPreview) return;
-  let reviews = {}, subs = {};
+  let reviews = {}, subs = {}, openInfo = null, openProblem = false;
   try{
-    const [r, s] = await Promise.all([
+    const [r, s, o] = await Promise.all([
       db.ref('posukPractice/reviews/' + studentId).once('value'),
-      db.ref('posukPractice/submissions/' + studentId).once('value')
+      db.ref('posukPractice/submissions/' + studentId).once('value'),
+      fetchCombinedOpen(key).catch(err => { console.warn('Could not check what is open for sending', err); openProblem = true; return null; })
     ]);
-    reviews = r.val() || {}; subs = s.val() || {};
+    reviews = r.val() || {}; subs = s.val() || {}; openInfo = o;
   }catch(err){
     console.warn('Could not load Posuk Practice review status', err);
     if(token === combinedLoadToken) combinedEl('combinedMsg').textContent = '⚠️ Could not check this posuk’s status. Check your internet and reload.';
@@ -6912,7 +7390,7 @@ async function loadCombinedState(keepMessage){
   if(token !== combinedLoadToken || key !== currentPosukKey) return;
   const keys = combinedKeysFor(key), now = Date.now();
   const state = combinedSelectionState(reviews, keys, now);
-  const mine = Object.values(subs).filter(x => x && Array.isArray(x.posukKeys) && x.posukKeys.some(k => keys.includes(k)))
+  const mine = Object.values(subs).filter(x => x && x.status !== 'deleted' && Array.isArray(x.posukKeys) && x.posukKeys.some(k => keys.includes(k)))
     .sort((a, b) => (Number(b.submittedAt) || 0) - (Number(a.submittedAt) || 0));
   if(state.kind === 'pending'){
     box.className = 'combined-state pending';
@@ -6925,9 +7403,12 @@ async function loadCombinedState(keepMessage){
     setCombinedLocked(true);
   }else if(mine[0] && mine[0].status === 'retry' && mine[0].selectionKey === key){
     box.className = 'combined-state retry';
-    box.textContent = '🔁 Your teacher graded your last try: not gold standard yet' +
-      (Number(mine[0].mistakes) ? ' (' + mine[0].mistakes + ' mistake' + (Number(mine[0].mistakes) === 1 ? '' : 's') + ')' : '') +
+    box.textContent = '🔁 Your teacher gave your last try 0/10' +
       (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Practice and try again!';
+  }else if(mine[0] && mine[0].status === 'scored' && mine[0].selectionKey === key){
+    box.className = 'combined-state retry';
+    box.textContent = '⭐ Your teacher gave your last try ' + combinedScoreOf(mine[0]) + '/10 (+' + (Number(mine[0].pointsAwarded) || 0) +
+      ' points)' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Record it again to try for 10/10 gold standard!';
   }else if(mine[0] && mine[0].status === 'gold'){
     box.className = 'combined-state gold';
     box.textContent = '🏅 You got gold standard on this on ' + combinedDate(mine[0].gradedAt) + '. You may practice it again.';
@@ -6935,14 +7416,30 @@ async function loadCombinedState(keepMessage){
     box.className = 'combined-state hidden';
   }
   if(box.className.indexOf('hidden') < 0) box.classList.remove('hidden');
+  applyCombinedOpenUi(openInfo, openProblem);
+  // Opening a graded posuk counts as seeing its grades: clear their badge on the home page.
+  if(window.B3GradeSeen && window.B3GradeAlerts) B3GradeSeen.markOpened(studentId, mine.map(x => B3GradeAlerts.posukSeen(x, Date.now())));
+  if(state.kind === 'open') await restoreCombinedDraft(key, subs, token);
   if(mine.length){
-    hist.innerHTML = '<h4>📈 My recordings for this posuk</h4>' + mine.slice(0, 10).map(x =>
-      '<div class="combined-history-row" data-path="' + combinedEscape(x.audioStoragePath) + '">' +
+    // Opened from a grade alert on the home page (?marks=<recording id>): open that recording's marks and scroll to it.
+    const wantId = combinedMarksWanted;
+    const wantAt = wantId ? mine.slice(0, 10).findIndex(x => x.id === wantId) : -1;
+    const firstMarked = wantAt >= 0 && combinedMarksHtml(mine[wantAt], false) ? wantAt : mine.slice(0, 10).findIndex(x => combinedMarksHtml(x, false));
+    hist.innerHTML = '<h4>📈 My recordings for this posuk</h4>' + mine.slice(0, 10).map((x, n) =>
+      '<div class="combined-history-row' + (n === wantAt ? ' from-alert' : '') + '" data-sub-id="' + combinedEscape(x.id) + '" data-path="' + combinedEscape(x.audioStoragePath) + '">' +
         '<span>' + combinedEscape(combinedDate(x.submittedAt)) + (x.selectionKey !== key ? ' · ' + combinedEscape(combinedRefLabel(x)) : '') + '</span>' +
         '<strong>' + combinedEscape(combinedStatusLabel(x)) + '</strong>' +
         (x.teacherNote && x.status !== 'pending' ? '<span>💬 ' + combinedEscape(x.teacherNote) + '</span>' : '') +
         '<button class="btn small" type="button" data-listen="1">▶️ Listen</button>' +
+        (x.status === 'pending' && x.id ? '<button class="btn small combined-delete-sub" type="button" data-delete-sub="' + combinedEscape(x.id) + '">🗑️ Delete</button>' : '') +
+        combinedMarksHtml(x, n === firstMarked) +
       '</div>').join('');
+    hist.querySelectorAll('[data-delete-sub]').forEach(b => b.onclick = () => deleteSubmittedRecording(b.dataset.deleteSub, b));
+    if(wantAt >= 0){
+      combinedMarksWanted = '';   // only the first time this posuk opens
+      const row = hist.querySelector('.from-alert');
+      if(row) setTimeout(() => row.scrollIntoView({ behavior:'smooth', block:'center' }), 150);
+    }
     hist.querySelectorAll('[data-listen]').forEach(b => b.onclick = async () => {
       const row = b.closest('.combined-history-row');
       try{
@@ -6951,6 +7448,34 @@ async function loadCombinedState(keepMessage){
         b.replaceWith(a); a.play().catch(() => {});
       }catch(err){ console.warn(err); b.textContent = 'Recording not available'; b.disabled = true; }
     });
+  }
+}
+
+// The student deletes a recording the teacher has not graded yet. The server decides: it refuses once graded.
+async function deleteSubmittedRecording(submissionId, btn){
+  const msg = combinedEl('combinedMsg');
+  if(teacherPreview || !submissionId || combinedBusy) return;
+  if(!confirm('Are you sure you want to delete this recording? Your teacher will not see it, your ' + COMBINED_SUBMIT_COST + ' points will be given back, and you can record this posuk again.')) return;
+  combinedBusy = true; if(btn) btn.disabled = true;
+  const key = currentPosukKey;
+  msg.textContent = 'Deleting…';
+  try{
+    const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+    if(!user) throw new Error('Please sign in again.');
+    const idToken = await user.getIdToken();
+    const response = await fetch(STUDENT_REWARDS_AUTO_AWARD_URL, {
+      method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken },
+      body: JSON.stringify({ action:'posuk-student-delete', submissionId })
+    });
+    const data = await response.json().catch(() => ({}));
+    if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
+    msg.textContent = '🗑️ Recording deleted.' + (data.refunded ? ' ' + data.refunded + ' points were given back.' : '') + ' You can record this posuk again.';
+  }catch(err){
+    console.error('Posuk Practice delete failed', err);
+    msg.textContent = '⚠️ ' + (err.message || 'Could not delete. Please try again.');
+  }finally{
+    combinedBusy = false; if(btn) btn.disabled = false;
+    if(key === currentPosukKey) await loadCombinedState(true);
   }
 }
 
@@ -6976,7 +7501,11 @@ async function loadBonusNotices(){
 }
 
 combinedEl('combinedRecordBtn').onclick = toggleCombinedRecording;
-combinedEl('combinedDeleteBtn').onclick = () => { resetCombinedRecording(); combinedEl('combinedMsg').textContent = ''; };
+combinedEl('combinedDeleteBtn').onclick = () => {
+  if(combinedUploaded && !confirm('Throw away this saved recording and record again? It has NOT been sent to your teacher.')) return;
+  discardCombinedDraft(combinedUploaded);
+  resetCombinedRecording(); combinedEl('combinedMsg').textContent = '';
+};
 combinedEl('combinedSubmitBtn').onclick = submitCombinedRecording;
 </script>
 <script src="../assignment-center/homework-mode.js?v=20261108-hw649"></script>
@@ -7035,7 +7564,42 @@ combinedEl('combinedSubmitBtn').onclick = submitCombinedRecording;
   },500);
 })();
 </script>
-<script defer src="../class-pointer-prototype/activity-share.js?v=combo2"></script>
+<script>
+/* Teachers only (the page in Teacher Preview, Chidun mode): throw away the saved question set for the part on screen and make a new one.
+   The new set is saved once and every boy gets it. The server refuses anyone who is not a signed-in teacher. */
+async function teacherRegenerateQuestions(btn){
+  const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+  if(!user){ alert('Sign in as a teacher first.'); return; }
+  if(!currentSelectionParts || !currentSelectionParts.length){ alert('Choose what to practice first.'); return; }
+  if(!confirm('Make a brand new set of questions for this part? Every boy will get the new set. This uses AI (a few cents).')) return;
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making new questions…';
+  try{
+    const token = await user.getIdToken();
+    const url = GENERATE_COMPREHENSION_QUESTIONS_URL.replace('generateComprehensionQuestions', 'regenerateComprehensionQuestions');
+    for(const part of currentSelectionParts){
+      const response = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + token },
+        body: JSON.stringify({ posukText: part.text || '', posukTranslation: part.translation || '', classroomReferenceTranslation: await getClassroomReferenceForPart(part), sefer: currentSefer, perekNum: currentPerekNum, posukNum: part.posukNum, questionLimit: 5, questionCacheKey: generatedQuestionCacheKey(part) }) });
+      const data = await response.json().catch(() => ({}));
+      if(!response.ok) throw new Error(data.error || ('The service returned ' + response.status));
+      try{ localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + generatedQuestionCacheKey(part)); }catch(_e){}
+    }
+    location.reload();
+  }catch(err){
+    console.error(err); alert('Could not make new questions: ' + (err.message || err));
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+(function(){
+  const btn = document.getElementById('teacherRegenBtn');
+  if(btn) btn.onclick = () => teacherRegenerateQuestions(btn);
+  // Show it only to a signed-in teacher looking at the quiz (not to boys, not to guests).
+  const t = setInterval(() => {
+    if(typeof teacherPreview !== 'undefined' && teacherPreview && window.B3_QUIZ_MODE && !(window.B3Guest && B3Guest.isGuest()) && btn){ btn.classList.remove('hidden'); clearInterval(t); }
+  }, 800);
+  setTimeout(() => clearInterval(t), 60000);
+})();
+</script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261130-sp1"></script>
 </body>
 </html>
 

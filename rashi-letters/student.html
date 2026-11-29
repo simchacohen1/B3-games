@@ -1,17 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script src="/domain-redirect.js"></script>
 
 
 <meta charset="UTF-8">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../guest-mode.js?v=20261011-guest"></script>
-<script src="../game-gate.js?v=20261021-follow-unblock" data-game-id="rashi-letters"></script>
-<title>Rashi Letters</title>
+<script src="../game-gate.js?v=20261126-gate-streams1" data-game-id="rashi-letters"></script>
+<title>Rashi · SOLS</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/rashi.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Gveret+Levin&display=swap" rel="stylesheet">
@@ -286,6 +284,7 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
+<script defer src="../student-lock.js?v=20261125-ctx1" data-feature="rashi-letters"></script>
 </head>
 <body>
 <div class="wrap">
@@ -390,7 +389,12 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../b3-race.js?v=race-sync-20261109"></script>
-<script src="recordings.js?v=20261112-vayeira"></script>
+<script src="rashi-letter-marks-core.js?v=20261122-student"></script>
+<script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
+<script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
+<script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
+<script src="recordings.js?v=20261122-student"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js?v=20261007-tab-login"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <script src="../firebase-config.js?v=20261029-staging-config"></script>
@@ -772,6 +776,12 @@ let teacherPreview = false;
     banner.textContent='Teacher preview - no student progress is saved. ';
     const home=document.createElement('a');home.href='../index.html';home.textContent='Back to Fun Torah Tools';
     banner.append(home);document.querySelector('header').append(banner);
+    { const cid=new URLSearchParams(location.search).get('class')||'';
+      if(/^[A-Za-z0-9_-]{1,100}$/.test(cid)){
+        const bar=document.createElement('div');bar.style.cssText='display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;font-weight:800';
+        bar.innerHTML='<span>View:</span><span style="padding:6px 14px;border-radius:12px;background:#0f172a;color:#fff">Student view</span><a href="teacher.html?class='+encodeURIComponent(cid)+'" style="padding:6px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none;background:#fff">Teacher view</a><small style="font-weight:700">Class '+cid.toUpperCase()+' · open "Reading with Mic" to choose what is open for sending</small>';
+        document.querySelector('header').append(bar);
+      } }
     msg.textContent='';updateRewardHud();gate.style.display='none';showModeGate();return;
   }
   if(!id)return sendHome('Please sign in on Fun Torah Tools first.');
@@ -786,8 +796,16 @@ let teacherPreview = false;
     updateRewardHud();
     gate.style.display='none';
     showModeGate();
+    openGradeAlertFromUrl();
   }catch(e){console.error(e);sendHome('Something went wrong.');}
 })();
+// Opened from a grade alert on the home page (?gradeAlert=<section id>): show that graded reading with the teacher's marks.
+function openGradeAlertFromUrl(){
+  const id=new URLSearchParams(location.search).get('gradeAlert');
+  if(!id||!window.RashiRecordings)return;
+  const sec=allRecSections().find(s=>s.id===id)||{id,label:id.startsWith('vayeira-')?'Parshas Vayeira · '+id.slice(8).replace('-',':'):'Rashi reading',words:[]};
+  window.RashiRecordings.open(sec,null,()=>showModeGate());
+}
 
 async function loadProgress(){
   const snap = await db.ref('rashiLetters/progress/' + studentId).once('value');
@@ -828,7 +846,7 @@ function renderLetterGrid(){
   if(window.RashiRecordings){
     const mic=document.createElement('button');
     mic.className='letter-pick-btn mic-tile';
-    mic.innerHTML='<span>🎤</span><small>Reading with Mic — earn 2 points per reading</small>';
+    mic.innerHTML='<span>🎤</span><small>Reading with Mic — costs 2, earn up to 5</small>';
     mic.setAttribute('aria-label','Reading with Mic: record yourself reading Rashi words');
     mic.onclick=()=>window.RashiRecordings.openHub(allRecSections());
     grid.appendChild(mic);
@@ -1215,6 +1233,7 @@ function allRecSections(){
 }
 if(window.RashiRecordings) window.RashiRecordings.init({
   isPreview:()=>teacherPreview,
+  teacherClassId:()=>{ const c=new URLSearchParams(location.search).get('class')||''; return /^[A-Za-z0-9_-]{1,100}$/.test(c)?c:''; },
   onBack:()=>showModeGate(),
   hideOthers:()=>{
     ['app','modeGate','similarScreen','practiceCompleteScreen'].forEach(id=>{ const e=document.getElementById(id); if(e) e.style.display='none'; });
@@ -1837,7 +1856,7 @@ async function logAttempt(unitId, ph, correct){
   status();
 })();
 </script>
-<script defer src="../class-pointer-prototype/activity-share.js?v=combo2"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261130-sp1"></script>
 </body>
 </html>
 

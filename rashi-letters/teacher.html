@@ -1,13 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<head><script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
 <meta charset="UTF-8">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rashi Letters — Teacher</title>
+<title>Rashi Teacher · SOLS</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/rashi-teacher.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -85,6 +83,34 @@
   .btn.green{ background:#2e7d4f; box-shadow:0 3px 0 #1f5736; }
   .btn:disabled{ opacity:.55; cursor:default; }
   .rec-msg{ min-height:1.2em; font-size:0.85rem; }
+  .rec-section-title{ margin:22px 0 4px; font-size:1.1rem; color:var(--rimon-dark); }
+  .rec-text{ direction:rtl; display:flex; flex-wrap:wrap; gap:6px 26px; background:#fbf7ee; border-radius:12px; padding:14px 16px; margin:4px 0; line-height:1.3; }
+  .rec-text .lw{ display:inline-flex; white-space:nowrap; }
+  .rec-text .lp{ font-family:'Mekorot Rashi', serif; font-size:3.4rem; }
+  .rec-text .lt{ font-family:'Mekorot Rashi', serif; font-size:3.4rem; line-height:1.25; padding:0 3px; margin:0; border:2px solid transparent; border-radius:10px; background:transparent; color:inherit; cursor:pointer; }
+  .rec-text .lt.part-odd{ background:#f3ecd7; }
+  .rec-text .lt:hover{ border-color:#d9cba6; }
+  .rec-text .lt.bad{ background:#fde0e0; border-color:#c0392b; color:#8e1b10; }
+  .rec-words-help{ font-size:.8rem; color:var(--ink-soft); }
+  .rec-form{ display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin-top:4px; }
+  .rec-score{ font-weight:700; }
+  .rec-parts{ display:inline-flex; gap:5px; vertical-align:middle; }
+  .rec-parts i{ display:inline-block; width:22px; height:22px; border-radius:50%; border:2px solid #cfc3a6; background:#fff; }
+  .rec-parts i.ok{ background:#2e7d4f; border-color:#1f5736; }
+  .rec-parts i.no{ background:#fde0e0; border-color:#c0392b; }
+  .rec-item.is-graded{ background:#f7fcf4; }
+  .btn-delete-rec{ margin-left:auto; background:#fff; color:#b3261e; border:1.5px solid #e0a29d; border-radius:8px; padding:3px 10px; font-size:.75rem; font-weight:700; cursor:pointer; }
+  .btn-delete-rec:hover{ background:#fdecea; border-color:#b3261e; }
+  .btn-delete-rec:disabled{ opacity:.5; cursor:not-allowed; }
+  #letterPanel{ background:#fff; border:2px solid var(--gold); border-radius:14px; padding:14px 18px; margin-bottom:18px; }
+  #letterPanel h2{ margin:0 0 4px; font-size:1.25rem; color:var(--rimon-dark); }
+  #letterPanel .rec-sub{ margin:0 0 10px; color:var(--ink-soft); font-size:0.9rem; }
+  #letterHolder{ overflow-x:auto; }
+  #letterHolder table{ font-size:.85rem; }
+  #letterHolder th, #letterHolder td{ padding:6px 8px!important; text-align:center; white-space:nowrap; font-size:.85rem!important; }
+  #letterHolder th:first-child, #letterHolder td:first-child{ text-align:left; position:sticky; left:0; background:#fff; }
+  #letterHolder th.lh{ font-family:'Mekorot Rashi', serif; font-size:1.5rem!important; }
+  .ls-good{ background:#dcefd9; } .ls-mid{ background:#fff3c4; } .ls-low{ background:#fde0e0; } .ls-none{ color:#9aa3b5; }
 
 :root{--parchment:#fff;--parchment-dark:#e5eafa;--ink:#172547;--ink-soft:#475675;--rimon:#6553d6;--rimon-dark:#3f3099;--gold:#b8c4e7;--gold-light:#ede9ff;--shadow:#283f7520}
 body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial-gradient(ellipse at 95% 60%,#ccf5ed,transparent 45%),#f3f6ff;font-family:'Quicksand',Arial,sans-serif}
@@ -94,6 +120,70 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
 .wrap{max-width:1250px}header.top{display:block}#tableHolder{overflow-x:auto}table{border:1px solid #dce3f4}thead th{font-size:15px;padding:18px 14px}tbody td{font-size:17px;padding:18px 14px}.unit-pill{font-size:15px;padding:7px 10px}.phase-tag{font-size:14px}.toolbar{background:white;border-color:#dce3f4;padding:20px}.toolbar label{font-size:18px!important}tbody tr:nth-child(even){background:#f6f8ff}
+  .who-recorded{ margin:0 0 14px; padding:10px 12px; border-radius:14px; background:#fffdf6; border:2px solid #e0d3ad; }
+  .who-recorded:empty{ display:none; }
+  .wr-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:8px; color:#5a4310; }
+  .wr-head span{ font-size:.85rem; font-weight:700; color:#7a6a3d; }
+  .wr-chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .wr-chip{ font:inherit; font-size:.88rem; font-weight:700; padding:6px 12px; border-radius:999px; cursor:pointer; border:2px solid transparent; }
+  .wr-chip.done{ background:#d3f2d8; color:#14532d; border-color:#4caf6a; }
+  .wr-chip.none{ background:#eceae4; color:#6b6558; border-color:#d4d0c4; }
+  .wr-chip:hover,.wr-chip:focus-visible{ outline:2px solid #1f3d73; outline-offset:1px; }
+  .wr-check{ font-weight:900; }
+  .wr-n{ margin-left:4px; font-size:.78rem; opacity:.8; }
+  .wr-empty{ color:#7a6a3d; font-size:.88rem; }
+  .wr-head{ flex-wrap:wrap; }
+  .wr-switch{ display:inline-flex; gap:4px; }
+  .wr-switch button{ font:inherit; font-size:.82rem; font-weight:800; padding:4px 11px; border-radius:999px; border:2px solid #d4c79a; background:#fff; color:#5a4310; cursor:pointer; }
+  .wr-switch button[aria-pressed=true]{ background:#5a4310; border-color:#5a4310; color:#fff; }
+  .wr-chip.sel{ outline:3px solid #1f3d73; outline-offset:1px; }
+  .wr-pick{ margin-top:8px; font-size:.88rem; font-weight:700; color:#1f3d73; }
+  .wr-pick button{ font:inherit; font-weight:800; margin-left:6px; padding:2px 10px; border-radius:999px; border:2px solid #1f3d73; background:#fff; color:#1f3d73; cursor:pointer; }
+  #earlierPanel{ background:#fff; border:2px solid var(--gold); border-radius:14px; padding:14px 18px; margin-bottom:18px; }
+  #earlierPanel h2{ margin:0 0 4px; font-size:1.25rem; color:var(--rimon-dark); }
+  .er-bar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0 12px; }
+  .er-bar button{ font:inherit; font-size:.85rem; font-weight:800; padding:6px 13px; border-radius:999px; border:2px solid #cfd6ee; background:#fff; color:var(--ink); cursor:pointer; }
+  .er-bar button[aria-pressed=true]{ background:var(--rimon-dark); border-color:var(--rimon-dark); color:#fff; }
+  .er-bar input{ font:inherit; padding:6px 11px; border-radius:10px; border:2px solid #cfd6ee; min-width:150px; margin-left:auto; }
+  .er-day{ margin:14px 0 4px; font-weight:900; color:var(--rimon-dark); font-size:1.02rem; border-bottom:2px solid #eef0fa; padding-bottom:3px; }
+  .er-row{ display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; padding:7px 2px; border-bottom:1px solid #f1f2f8; font-size:.95rem; }
+  .er-row .er-name{ font-weight:800; min-width:120px; }
+  .er-row .er-time{ color:var(--ink-soft); font-variant-numeric:tabular-nums; min-width:70px; }
+  .er-row .er-what{ flex:1 1 180px; font-weight:700; }
+  .er-row .er-res{ color:var(--ink-soft); }
+  .er-pill{ font-size:.78rem; font-weight:800; padding:2px 9px; border-radius:999px; background:#e8eaf3; color:#344; white-space:nowrap; }
+  .er-pill.ok{ background:#d3f2d8; color:#14532d; } .er-pill.wait{ background:#fff0c2; color:#6b4a00; } .er-pill.bad{ background:#fde0e0; color:#8a1c1c; }
+  .er-row audio{ height:30px; max-width:240px; }
+  .er-empty{ padding:18px; text-align:center; color:var(--ink-soft); }
+  .hidden{ display:none!important; }
+  /* Recordings redesign: two tabs, one clean card per recording */
+  .how-marks{ margin:0 0 12px; }
+  .how-marks summary{ display:inline-block; cursor:pointer; color:var(--rimon-dark); font-weight:700; font-size:.9rem; text-decoration:underline; }
+  .how-marks > div{ margin-top:8px; padding:10px 14px; background:#f6f8ff; border-radius:12px; color:var(--ink-soft); font-size:.9rem; line-height:1.55; }
+  .rec-tabs{ display:flex; gap:8px; margin:6px 0 14px; border-bottom:2px solid #dce3f4; }
+  .rec-tab{ font:800 1.05rem 'Quicksand',Arial,sans-serif; padding:12px 20px; border:0; border-bottom:4px solid transparent; margin-bottom:-2px; background:none; color:var(--ink-soft); cursor:pointer; border-radius:12px 12px 0 0; }
+  .rec-tab[aria-selected="true"]{ color:var(--rimon-dark); border-bottom-color:var(--rimon); background:#f3f0ff; }
+  .rec-opt{ display:flex; gap:8px; align-items:center; margin:0 0 12px; font-weight:600; font-size:.9rem; color:var(--ink-soft); }
+  .rec-item.rcard{ border:2px solid #dce3f4; border-radius:18px; padding:18px 20px; margin:0 0 16px; background:#fff; gap:10px; }
+  .rec-item.rcard.is-graded{ background:#f7fcf4; border-color:#b9dfbf; }
+  .rc-top{ display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+  .rc-name{ font-size:1.7rem; font-weight:800; color:var(--ink); line-height:1.15; }
+  .rec-status{ margin-left:auto; font-weight:800; font-size:.95rem; padding:5px 14px; border-radius:999px; background:#fff0cf; color:#8a5a00; }
+  .rec-status.marked{ background:#d3f2d8; color:#14532d; }
+  .rc-sub{ color:var(--ink-soft); font-size:.95rem; font-weight:600; }
+  .rc-sub b{ color:var(--ink); }
+  .rc-player{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+  .rc-play{ font:800 1.25rem 'Quicksand',Arial,sans-serif; min-width:150px; min-height:56px; padding:0 26px; border:0; border-radius:16px; background:var(--rimon); color:#fff; box-shadow:0 5px 0 #4433a1; cursor:pointer; }
+  .rc-play:active{ transform:translateY(2px); box-shadow:0 3px 0 #4433a1; }
+  .rc-clock{ font-variant-numeric:tabular-nums; font-weight:700; color:var(--ink-soft); }
+  .rc-speed{ margin-left:auto; display:inline-flex; gap:6px; }
+  .rc-speed button{ font:800 .85rem 'Quicksand',Arial,sans-serif; min-width:46px; padding:7px 10px; border:2px solid #cfd6ee; border-radius:10px; background:#fff; color:var(--ink); cursor:pointer; }
+  .rc-speed button.on{ background:var(--rimon-dark); border-color:var(--rimon-dark); color:#fff; }
+  .rc-scrub{ display:block; width:100%; height:36px; margin:0; cursor:pointer; accent-color:var(--rimon-dark); }
+  .rec-item.rcard .rec-form{ margin-top:6px; }
+  .btn.rc-done{ font-size:1.25rem; min-height:58px; padding:0 34px; border-radius:16px; }
+  .rec-empty-tab{ text-align:center; padding:36px 10px; color:var(--ink-soft); font-size:1.05rem; }
+  @media(max-width:600px){ .rec-tab{ padding:10px 12px; font-size:.95rem; } .rc-name{ font-size:1.4rem; } .rec-status{ margin-left:0; } .rc-play,.btn.rc-done{ width:100%; } .rc-speed{ margin-left:0; } .rec-item.rcard .rec-text .lt,.rec-item.rcard .rec-text .lp{ font-size:2.6rem; } }
 </style>
 </head>
 <body>
@@ -102,6 +192,10 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
   <header class="top">
     <h1>אותיות רש"י</h1>
     <p>Rashi Quest • Teacher dashboard</p>
+    <div id="viewSwitch" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-weight:800">
+      <span style="padding:6px 14px;border-radius:12px;background:#0f172a;color:#fff">Teacher view</span>
+      <a id="studentViewLink" href="student.html" title="See the Rashi grid the boys see and choose what is open for sending" style="padding:6px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none;background:#fff">Student view (choose what's open)</a>
+    </div>
   </header>
 
   <div class="toolbar">
@@ -114,11 +208,37 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
     <button class="btn gold" id="refreshBtn">Refresh</button>
   </div>
 
+  <div id="whoRecordedStrip" class="who-recorded" aria-label="Who recorded"></div>
+
   <section id="recPanel" aria-live="polite">
-    <h2>🎤 Rashi Letters Recordings <span id="recCount"></span></h2>
-    <p class="rec-sub">Listen, then approve (+2 points) or ask the student to try again.</p>
+    <h2>🎤 Rashi Letters Recordings</h2>
+    <details class="how-marks"><summary>How marking works</summary><div>Listen and follow along. All letters count as correct: tap a letter that was <b>not recognized</b> (tap again to undo). The text is split into 5 equal parts and each part with no missed letter earns <b>1 point</b> (perfect = 5). The student paid 2 points to send it; if it earned less than 5 he can record it again (and pay 2 again), and you will see the new one here. <b>Delete</b> removes a bad recording and refunds the 2 points. There is no Save button: it saves a few seconds after your last tap, and you can change it again at any time (points are adjusted for you, never paid twice). If every letter was right, press <b>Done</b>.</div></details>
     <div class="rec-bulk"><button class="btn green hidden" id="approveLegacyAllBtn" type="button">✅ Approve All Legacy Readings</button><span id="approveLegacyAllMsg" aria-live="polite"></span></div>
+    <div class="rec-tabs" role="tablist" aria-label="Recordings">
+      <button type="button" class="rec-tab" role="tab" id="tabWaiting" data-tab="waiting" aria-selected="true">Waiting to mark (<span id="cntWaiting">0</span>)</button>
+      <button type="button" class="rec-tab" role="tab" id="tabMarked" data-tab="marked" aria-selected="false">Marked today (<span id="cntMarked">0</span>)</button>
+    </div>
     <div id="recList"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section id="earlierPanel">
+    <h2>🗂 Earlier</h2>
+    <p class="rec-sub">Every Rashi reading and practice, newest first. Practice shows each boy's latest practice only.</p>
+    <div class="er-bar" role="group" aria-label="Show">
+      <button type="button" data-range="today" aria-pressed="false">Today</button>
+      <button type="button" data-range="yesterday" aria-pressed="false">Yesterday</button>
+      <button type="button" data-range="week" aria-pressed="false">This week</button>
+      <button type="button" data-range="month" aria-pressed="false">This month</button>
+      <button type="button" data-range="all" aria-pressed="true">All</button>
+      <input type="search" id="erSearch" placeholder="Search posuk…" aria-label="Search posuk">
+    </div>
+    <div id="earlierList"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section id="letterPanel">
+    <h2>🔤 Letter scores</h2>
+    <p class="rec-sub">For each boy: how often each letter was read correctly, over all his graded readings. Hover a number to see how many times the letter came up. The weekly Nigri Rashi mark is the average over all the letters he read that week.</p>
+    <div id="letterHolder"><div class="empty">Loading…</div></div>
   </section>
 
   <div id="tableHolder">
@@ -132,6 +252,9 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
 <script src="../site-settings.js?v=20261020-demo-student"></script>
 <script src="../teacher-class-scope.js"></script>
+<script src="../shared/one-audio-at-a-time.js?v=20261124"></script>
+<script src="./rashi-letter-marks-core.js?v=20261122"></script>
+<script src="./history-core.js?v=20261126-onepage"></script>
 <script>
 if(!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 const db = firebase.database();
@@ -170,6 +293,7 @@ async function loadDashboard(){
   const entries = await Promise.all(ids.map(async id => [id, (await db.ref('rashiLetters/progress/' + id).once('value')).val()]));
   const data = {};
   entries.forEach(([id, rec]) => { if(rec) data[id] = { ...rec, name: teacherScope.students[id].name || rec.name }; });
+  window.rashiProgress = data; if(window.drawRashiHistory) window.drawRashiHistory();
   const rows = Object.keys(data).map(slug => {
     const rec = data[slug];
     const units = rec.units || {};
@@ -215,7 +339,7 @@ async function loadDashboard(){
     const phaseTag = r.phase === 'word'
       ? '<span class="phase-tag word">Word</span>'
       : '<span class="phase-tag">Letter</span>';
-    html += '<tr>' +
+    html += '<tr data-sid="' + escapeHtml(r.slug) + '">' +
       '<td>' + escapeHtml(r.name) + '</td>' +
       '<td>' + (r.alphabetStarted ? r.masterCount + ' / 27' : 'Not started') +
         (r.troubleLetters.length ? '<br><small>Needs practice: ' + escapeHtml(r.troubleLetters.join(' · ')) + '</small>' : '') + '</td>' +
@@ -229,6 +353,7 @@ async function loadDashboard(){
   });
   html += '</tbody></table>';
   holder.innerHTML = html;
+  if(window.applyStudentFilter) window.applyStudentFilter();
 }
 
 // ---- Rashi reading recordings: approval list (server checks class scope) ----
@@ -244,59 +369,248 @@ async function rashiApi(action, extra){
   return data;
 }
 let pendingLegacyIds=[];
-function renderRecordings(rows){
-  const list = document.getElementById('recList');
-  document.getElementById('recCount').textContent = rows.length ? '(' + rows.length + ')' : '';
-  // Vayeira entries require an individual numeric reading grade, so bulk approve only legacy word missions.
-  pendingLegacyIds=rows.filter(r=>!String(r.sectionId||'').startsWith('vayeira-')).map(r=>r.id);
+const RASHI_SAVE_DELAY_MS=3000;
+const gradeSavers=new Set();          // one entry per card with a tap that is not saved yet
+let recRows={};                       // id -> row, so a card can find its own recording
+const LM=B3RashiLetterMarks;
+function rashiTextOf(r){ return (r.words||[]).join(' '); }
+function rashiPartOf(total,i){ const b=LM.partBounds(total); for(let k=0;k<b.length;k++) if(i>=b[k][0]&&i<b[k][1]) return k; return b.length-1; }
+function rashiTextHtml(r){
+  const tk=LM.tokenize(rashiTextOf(r));
+  if(!tk.total) return '';
+  return '<div class="rec-text" data-letters="1" lang="he">'+tk.words.map(word=>'<span class="lw">'+word.map(p=>p.letter
+    ? '<button type="button" class="lt'+(rashiPartOf(tk.total,p.i)%2?' part-odd':'')+'" data-l="'+p.i+'" aria-pressed="false" title="Tap if this letter was not recognized">'+escapeHtml(p.text)+'</button>'
+    : '<span class="lp">'+escapeHtml(p.text)+'</span>').join('')+'</span>').join('')+'</div>'+
+    '<div class="rec-words-help">Tap a letter that was not recognized. Tap again to undo. Every other letter counts as correct.</div>';
+}
+// Time shown on a card: just the time for today, date + time for older recordings.
+function rashiWhen(ts){
+  if(!ts) return '—';
+  const d=new Date(Number(ts)),t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return d.toDateString()===new Date().toDateString()?t:d.toLocaleDateString([],{month:'short',day:'numeric'})+' '+t;
+}
+function rashiCardHtml(r,graded){
+  return '<div class="rec-item rcard'+(graded?' is-graded':'')+'" data-id="'+escapeHtml(r.id)+'">'+
+    '<div class="rc-top"><span class="rc-name">'+escapeHtml(r.studentName)+'</span>'+
+      (r.className?'<span class="rec-class">'+escapeHtml(r.className)+'</span>':'')+
+      '<span class="rec-status" data-field="status"></span></div>'+
+    '<div class="rc-sub"><b>'+escapeHtml(r.sectionLabel)+'</b> · Try #'+(Number(r.attempt)>1?Number(r.attempt):1)+' · '+escapeHtml(rashiWhen(r.createdAt))+(r.durationMs?' · '+Math.round(r.durationMs/1000)+' sec':'')+'</div>'+
+    rashiPlayerHtml(r)+
+    rashiTextHtml(r)+
+    '<div class="rec-form"><span class="rec-score" data-field="score"></span>'+
+      '<button type="button" class="btn green rc-done" data-done="1"'+(graded?' hidden':'')+'>✅ Done — save</button>'+
+      '<button type="button" class="btn-delete-rec" data-delete="1" title="Remove this bad recording and refund the 2 points">Delete</button></div>'+
+    '<div class="rec-msg" data-field="msg"></div></div>';
+}
+/* Player: a big Play button, a scrubber to jump anywhere, and 1x / 1.5x / 2x. The sound still comes from a plain <audio>
+   element, so the "one recording at a time" rule (shared/one-audio-at-a-time.js) keeps working. */
+let rashiSpeed=1;
+function rashiPlayerHtml(r){
+  if(!r.audioUrl) return '<div class="rec-meta">Audio could not be loaded. Press Refresh.</div>';
+  return '<div data-player="1"><audio preload="metadata" src="'+escapeHtml(r.audioUrl)+'"></audio>'+
+    '<div class="rc-player"><button type="button" class="rc-play" data-play="1" aria-label="Play">▶ Play</button><span class="rc-clock" data-clock="1">0:00 / 0:00</span>'+
+      '<span class="rc-speed" role="group" aria-label="Speed">'+[1,1.5,2].map(v=>'<button type="button" data-speed="'+v+'" aria-pressed="false">'+v+'x</button>').join('')+'</span></div>'+
+    '<input type="range" class="rc-scrub" data-scrub="1" min="0" max="1000" step="1" value="0" aria-label="Recording position — click anywhere to jump"></div>';
+}
+function wireRashiPlayer(card,r){
+  const box=card.querySelector('[data-player]');
+  if(!box) return;
+  const audio=box.querySelector('audio'),scrub=box.querySelector('[data-scrub]'),play=box.querySelector('[data-play]'),clock=box.querySelector('[data-clock]');
+  const total=()=>Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:(Number(r.durationMs)||0)/1000;
+  const fmt=sec=>{ sec=Math.max(0,Math.round(sec||0)); return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); };
+  let dragging=false;
+  const paint=()=>{
+    const t=total();
+    if(!dragging) scrub.value=t?String(Math.min(1000,Math.round(audio.currentTime/t*1000))):'0';
+    clock.textContent=fmt(audio.currentTime)+' / '+fmt(t);
+    play.textContent=audio.paused?'▶ Play':'⏸ Pause';
+    play.setAttribute('aria-label',audio.paused?'Play':'Pause');
+  };
+  const setSpeed=v=>{
+    rashiSpeed=v; audio.playbackRate=v;
+    box.querySelectorAll('[data-speed]').forEach(b=>{ const on=Number(b.dataset.speed)===v; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+  };
+  ['timeupdate','play','pause','ended','loadedmetadata','durationchange'].forEach(ev=>audio.addEventListener(ev,paint));
+  audio.addEventListener('loadedmetadata',()=>{ audio.playbackRate=rashiSpeed; });
+  audio.addEventListener('play',()=>{ audio.playbackRate=rashiSpeed; });
+  play.onclick=()=>{ if(audio.paused){ const p=audio.play(); if(p&&p.catch) p.catch(()=>{}); } else audio.pause(); };
+  scrub.addEventListener('pointerdown',()=>{ dragging=true; });
+  scrub.addEventListener('input',()=>{ const t=total(); if(t) audio.currentTime=Number(scrub.value)/1000*t; clock.textContent=fmt(audio.currentTime)+' / '+fmt(t); });
+  const stop=()=>{ dragging=false; paint(); };
+  scrub.addEventListener('change',stop); scrub.addEventListener('pointerup',stop); scrub.addEventListener('pointercancel',stop);
+  box.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>setSpeed(Number(b.dataset.speed)));
+  setSpeed(rashiSpeed);
+  paint();
+}
+/* "Only items I've opened": a reading a boy already sent stays on the list by default (he sent it while it was open).
+   Tick the box to see only readings for items that are open for sending right now (for the class or for that boy). */
+const OPEN_ONLY_KEY='b3RashiGradeOpenOnly';
+function openOnlyPref(){ try{ return localStorage.getItem(OPEN_ONLY_KEY)==='1'; }catch(_e){ return false; } }
+function setOpenOnlyPref(on){ try{ localStorage.setItem(OPEN_ONLY_KEY,on?'1':'0'); }catch(_e){} }
+function renderRecordings(allRows,recent){
+  recent=recent||[];
+  const onlyOpen=openOnlyPref();
+  const rows=onlyOpen?allRows.filter(r=>r.sendOpen!==false):allRows;
+  recRows={};rows.concat(recent).forEach(r=>{recRows[r.id]=r;});
+  const midnight=new Date();midnight.setHours(0,0,0,0);
+  recState={allCount:allRows.length,onlyOpen,waiting:rows,marked:recent.filter(r=>Number(r.gradedAt)>=midnight.getTime())};
+  // Older recordings (sent before letter marking) can be approved all at once: +2 points, no letter data.
+  pendingLegacyIds=rows.filter(r=>!r.v2&&!String(r.sectionId||'').startsWith('vayeira-')).map(r=>r.id);
   const bulk=document.getElementById('approveLegacyAllBtn');
   bulk.classList.toggle('hidden',!pendingLegacyIds.length);
   bulk.textContent='✅ Approve All Legacy Readings ('+pendingLegacyIds.length+')';
-  if(!rows.length){ list.innerHTML = '<div class="empty">✅ No Rashi recordings are waiting.</div>'; return; }
-  list.innerHTML = rows.map(r =>
-    '<div class="rec-item" data-id="' + escapeHtml(r.id) + '">' +
-      '<div class="rec-head"><span>' + escapeHtml(r.studentName) + '</span>' +
-        (r.className ? '<span class="rec-class">' + escapeHtml(r.className) + '</span>' : '') +
-        '<span>' + escapeHtml(r.sectionLabel) + (r.attempt > 1 ? ' · try #' + Number(r.attempt) : '') + '</span></div>' +
-      (r.words && r.words.length ? '<div class="rec-words" lang="he">' + r.words.map(escapeHtml).join(' &nbsp; ') + '</div>' : '') +
-      (String(r.sectionId||'').startsWith('vayeira-')
-        ? '<div class="rec-meta">Reading score (0–100): <input type="number" class="rashi-grade" min="0" max="100" step="1" required aria-label="Rashi reading score" style="width:90px;padding:6px"></div><label class="rec-meta">Feedback <input type="text" class="rashi-feedback" maxlength="500" placeholder="Optional student feedback" style="max-width:380px;width:90%;padding:6px"></label>'
-        : '') +
-      '<div class="rec-meta">' + escapeHtml(fmtTime(r.createdAt)) + (r.durationMs ? ' · ' + Math.round(r.durationMs/1000) + ' sec' : '') + '</div>' +
-      (r.audioUrl ? '<audio controls preload="none" src="' + escapeHtml(r.audioUrl) + '"></audio>' : '<div class="rec-meta">Audio could not be loaded. Press Refresh.</div>') +
-      '<div class="rec-actions"><button class="btn green" data-act="approve">✅ Approve (+2 Points)</button><button class="btn gold" data-act="reject">🔄 Try Again</button></div>' +
-      '<div class="rec-msg"></div></div>').join('');
+  drawRecTab();
 }
-async function loadRecordings(){
-  const list = document.getElementById('recList');
-  if(!teacherScope){ list.innerHTML = '<div class="empty">Sign in to see recordings.</div>'; return; }
-  try{ renderRecordings((await rashiApi('rashi-list-pending')).requests || []); }
-  catch(error){ list.innerHTML = '<div class="empty">' + escapeHtml(error.message || 'Could not load recordings.') + '</div>'; }
+/* Two tabs. "Waiting to mark" = readings with no marks yet. "Marked today" = readings marked today (including ones
+   marked in this visit, which move over as soon as they are saved). */
+let recState={allCount:0,onlyOpen:false,waiting:[],marked:[]},recTab='waiting';
+const recIsDone=r=>!!r._done;
+let selSid='';                        // a boy picked in the "Who recorded" strip: filters the whole page
+const selOk=r=>!selSid||r.studentId===selSid;
+function recWaitingNow(){ return recState.waiting.filter(r=>!recIsDone(r)&&selOk(r)); }
+function recMarkedNow(){ return recState.marked.concat(recState.waiting.filter(recIsDone)).filter(selOk).sort((a,b)=>(Number(b.gradedAt)||0)-(Number(a.gradedAt)||0)); }
+function updateRecCounts(){
+  document.getElementById('cntWaiting').textContent=recWaitingNow().length;
+  document.getElementById('cntMarked').textContent=recMarkedNow().length;
+  [['waiting','tabWaiting'],['marked','tabMarked']].forEach(([k,id])=>document.getElementById(id).setAttribute('aria-selected',String(recTab===k)));
 }
-document.getElementById('recList').addEventListener('click', async e => {
-  const btn = e.target.closest('button[data-act]'); if(!btn || btn.disabled) return;
-  const item = btn.closest('.rec-item'), msg = item.querySelector('.rec-msg');
-  item.querySelectorAll('button').forEach(b => b.disabled = true);   // one click only
-  try{
-    const scoreInput=item.querySelector('.rashi-grade'),feedbackInput=item.querySelector('.rashi-feedback');
-    const action=btn.dataset.act === 'approve' ? 'rashi-approve' : 'rashi-reject';
-    const grade=scoreInput?.value;
-    if(scoreInput&&action==='rashi-approve'&&(grade===''||!Number.isInteger(Number(grade))||Number(grade)<0||Number(grade)>100)){
-      throw new Error('Enter a reading grade from 0 to 100.');
-    }
-    const out = await rashiApi(action, { requestId: item.dataset.id,...(scoreInput&&action==='rashi-approve'?{grade:Number(grade)}:{}),...(feedbackInput?{feedback:feedbackInput.value}:{}) });
-    msg.textContent = out.alreadyHandled ? 'Already handled earlier — nothing more was changed.'
-      : btn.dataset.act === 'approve' ? '✅ Approved. +' + (out.actualAmount ?? 2) + ' points.' : '🔄 Sent back to try again.';
-    setTimeout(loadRecordings, 1200);
-  }catch(error){ msg.textContent = error.message || 'Could not save.'; item.querySelectorAll('button').forEach(b => b.disabled = false); }
+function drawRecTab(){
+  const list=document.getElementById('recList');
+  updateRecCounts();
+  let html='';
+  if(recTab==='waiting'){
+    const rows=recWaitingNow();
+    html+='<label class="rec-opt"><input type="checkbox" id="recOpenOnly"'+(recState.onlyOpen?' checked':'')+'> Only show items I have opened for sending'+(recState.onlyOpen?' (showing '+rows.length+' of '+recState.allCount+')':'')+'</label>';
+    html+=rows.length?rows.map(r=>rashiCardHtml(r,false)).join(''):'<div class="rec-empty-tab">'+(recState.onlyOpen&&recState.allCount>recState.waiting.length?'No waiting readings are for items you have opened.':'✅ Nothing is waiting to be marked.')+'</div>';
+  }else{
+    const rows=recMarkedNow();
+    html+=rows.length?'<div class="rec-opt">Tap letters to change a mark. Points are adjusted for you (a student is never paid twice).</div>'+rows.map(r=>rashiCardHtml(r,true)).join(''):'<div class="rec-empty-tab">Nothing has been marked yet today.</div>';
+  }
+  list.innerHTML=html;
+  const openOnlyBox=document.getElementById('recOpenOnly');
+  if(openOnlyBox)openOnlyBox.onchange=()=>{setOpenOnlyPref(openOnlyBox.checked);loadRecordings();};
+  list.querySelectorAll('.rec-item').forEach(card=>{ const r=recRows[card.dataset.id]; wireRashiPlayer(card,r); wireRashiCard(card,r); });
+}
+document.querySelector('.rec-tabs').addEventListener('click',async e=>{
+  const t=e.target.closest('[data-tab]'); if(!t||t.dataset.tab===recTab) return;
+  await flushGradeSaves();   // never lose a tap when switching tabs
+  recTab=t.dataset.tab; drawRecTab();
 });
+async function flushGradeSaves(){ await Promise.all([...gradeSavers].map(fn=>fn())); }
+window.addEventListener('beforeunload',e=>{ if(gradeSavers.size){ e.preventDefault(); e.returnValue=''; } });
+async function loadRecordings(){
+  const list=document.getElementById('recList');
+  if(!teacherScope){ list.innerHTML='<div class="empty">Sign in to see recordings.</div>'; return; }
+  await flushGradeSaves();   // never lose a tap when the list is refreshed
+  try{ const out=await rashiApi('rashi-list-pending'); renderRecordings(out.requests||[],out.recent||[]); }
+  catch(error){ list.innerHTML='<div class="empty">'+escapeHtml(error.message||'Could not load recordings.')+'</div>'; }
+}
+function wireRashiCard(card,r){
+  if(!card||!r) return;
+  const box=card.querySelector('[data-letters]');
+  const msg=card.querySelector('[data-field="msg"]'),scoreEl=card.querySelector('[data-field="score"]'),doneBtn=card.querySelector('[data-done]');
+  const total=LM.tokenize(rashiTextOf(r)).total;
+  if(!box||!total){ scoreEl.textContent='This recording has no letters to mark.'; if(doneBtn) doneBtn.hidden=true; return; }
+  const review=r.letterReview;
+  const missed=new Set(review&&review.total===total?review.missed:[]);
+  let graded=!!review, savedKey=graded?JSON.stringify([...missed].sort((a,b)=>a-b)):null;
+  let timer=null,busy=null,dirty=false;
+  const paint=()=>{
+    box.querySelectorAll('[data-l]').forEach(b=>{ const on=missed.has(Number(b.dataset.l)); b.classList.toggle('bad',on); b.setAttribute('aria-pressed',String(on)); });
+    const s=LM.score(rashiTextOf(r),[...missed]);
+    scoreEl.innerHTML='<b>'+s.points+'/5 points</b> &nbsp; <span class="rec-parts" aria-label="Parts with no missed letter">'+s.partsClean.map(ok=>'<i class="'+(ok?'ok':'no')+'"></i>').join('')+'</span> &nbsp; '+
+      (total-missed.size)+'/'+total+' letters correct ('+s.pct+'%)'+(graded?'':' · not graded yet');
+    const st=card.querySelector('[data-field="status"]');
+    if(st){ st.textContent=graded?'✔ Marked · '+s.points+'/5':'Waiting'; st.classList.toggle('marked',graded); }
+  };
+  paint();
+  if(graded) msg.textContent='Saved. You can still change it.';
+  const send=async()=>{
+    clearTimeout(timer);timer=null;
+    if(busy) return busy;
+    const key=JSON.stringify([...missed].sort((a,b)=>a-b));
+    if(!dirty&&graded&&key===savedKey){ gradeSavers.delete(send); return; }
+    if(!dirty&&!graded){ gradeSavers.delete(send); return; }
+    dirty=false;
+    busy=(async()=>{
+      msg.textContent='Saving…';
+      try{
+        const out=await rashiApi('rashi-letter-marks',{requestId:r.id,missed:[...missed].sort((a,b)=>a-b)});
+        graded=true;savedKey=key;
+        const moved=Number(out.points)||0;
+        msg.textContent='✔️ Saved. '+out.parts+' of 5 parts perfect'+(out.priorPoints?' (he already earned '+out.priorPoints+' before, so this send adds '+out.paidTotal+')':'')+(moved>0?' · +'+moved+' points now':moved<0?' · '+Math.abs(moved)+' points taken back':'')+'.'+(out.canRerecord?' He can record it again.':'');
+        card.classList.add('is-graded');paint();
+        if(doneBtn) doneBtn.hidden=true;
+        // Remember the marks on the row so the card still looks marked if the tab is redrawn, and move it to "Marked today".
+        r.letterReview={total,missed:[...missed].sort((a,b)=>a-b)};
+        if(!r.gradedAt) r.gradedAt=Date.now();
+        r._done=true; updateRecCounts();
+        scheduleLetterScores();
+      }catch(err){
+        console.error(err);dirty=true;
+        msg.textContent='⚠️ Could not save: '+(err.message||'try again')+' Tap a letter or press Done to try again.';
+      }
+    })();
+    await busy;busy=null;
+    if(dirty&&!/Could not save/.test(msg.textContent)) return send();
+    if(!dirty) gradeSavers.delete(send);
+  };
+  const changed=()=>{ paint();dirty=true;msg.textContent='Saving in a few seconds… (tap again to change)';gradeSavers.add(send);clearTimeout(timer);timer=setTimeout(send,RASHI_SAVE_DELAY_MS); };
+  box.addEventListener('click',e=>{
+    const b=e.target.closest('[data-l]'); if(!b) return;
+    const n=Number(b.dataset.l); if(missed.has(n)) missed.delete(n); else missed.add(n);
+    changed();
+  });
+  if(doneBtn) doneBtn.onclick=()=>{ dirty=true; send(); };
+  const deleteBtn=card.querySelector('[data-delete]');
+  if(deleteBtn) deleteBtn.onclick=async()=>{
+    if(!confirm('Delete this recording from '+r.studentName+' ('+r.sectionLabel+')?\n\nHe gets his 2 points back (and any points it earned are taken back), it does not count anywhere, and he can send it again.')) return;
+    clearTimeout(timer);timer=null;gradeSavers.delete(send);dirty=false;
+    card.querySelectorAll('button').forEach(b=>b.disabled=true);msg.textContent='Deleting…';
+    try{
+      const out=await rashiApi('rashi-delete',{requestId:r.id});
+      msg.textContent='🗑️ Deleted. '+(out.refunded?out.refunded+' points refunded.':'Nothing had been charged, so nothing to refund.')+(out.takenBack?' '+out.takenBack+' earned points taken back.':'')+' He can send it again.';
+      setTimeout(()=>{ loadRecordings(); loadLetterScores(); },900);
+    }catch(err){
+      console.error(err);msg.textContent='⚠️ '+(err.message||'Could not delete the recording.');
+      card.querySelectorAll('button').forEach(b=>b.disabled=false);
+    }
+  };
+}
 
+// ---- Each boy's running letter scores ----
+let letterTimer=null;
+function scheduleLetterScores(){ clearTimeout(letterTimer); letterTimer=setTimeout(loadLetterScores,1500); }
+async function loadLetterScores(){
+  const holder=document.getElementById('letterHolder');
+  if(!teacherScope){ holder.innerHTML=''; return; }
+  const ids=Object.keys(teacherScope.students||{});
+  if(!ids.length){ holder.innerHTML='<div class="empty">No students in this class.</div>'; return; }
+  try{
+    const out=await rashiApi('rashi-letter-stats',{studentIds:ids});
+    const names=id=>(teacherScope.students[id]&&teacherScope.students[id].name)||id;
+    const boys=ids.filter(id=>out.students&&out.students[id]&&out.students[id].readings>0).sort((a,b)=>names(a).localeCompare(names(b)));
+    if(!boys.length){ holder.innerHTML='<div class="empty">No graded readings yet.</div>'; return; }
+    let html='<table><thead><tr><th>Boy</th>'+LM.LETTER_KEYS.map(k=>'<th class="lh">'+k+'</th>').join('')+'<th>Readings</th></tr></thead><tbody>';
+    boys.forEach(id=>{
+      const st=out.students[id];
+      html+='<tr data-sid="'+escapeHtml(id)+'"><td>'+escapeHtml(names(id))+'</td>'+LM.LETTER_KEYS.map(k=>{
+        const row=st.letters[k],pct=LM.letterPct(row);
+        if(pct===null) return '<td class="ls-none">–</td>';
+        return '<td class="'+(pct>=90?'ls-good':pct>=70?'ls-mid':'ls-low')+'" title="'+k+': '+(row.seen-row.missed)+' of '+row.seen+' read correctly">'+pct+'%</td>';
+      }).join('')+'<td>'+st.readings+'</td></tr>';
+    });
+    holder.innerHTML=html+'</tbody></table>';
+    if(window.applyStudentFilter) window.applyStudentFilter();
+  }catch(error){ holder.innerHTML='<div class="empty">'+escapeHtml(error.message||'Could not load letter scores.')+'</div>'; }
+}
 
 document.getElementById('approveLegacyAllBtn').addEventListener('click',async e=>{
   const btn=e.currentTarget,msg=document.getElementById('approveLegacyAllMsg'),ids=pendingLegacyIds.slice();
   if(btn.disabled||!ids.length)return;
-  if(!confirm('Approve '+ids.length+' legacy Rashi word recording(s)? Vayeira Rashis must each receive their own grade.'))return;
+  if(!confirm('Approve '+ids.length+' legacy Rashi word recording(s)? Each gets +2 points and no letter marks. Recordings sent with the new 2-point cost are graded by marking letters.'))return;
   btn.disabled=true;
+  await flushGradeSaves();
   document.querySelectorAll('#recList button').forEach(x=>x.disabled=true);
   let done=0,failed=0;
   for(const requestId of ids){
@@ -314,7 +628,7 @@ async function loadLockState(){
 document.getElementById('lockToggle').addEventListener('change', async (e) => {
   await db.ref('rashiLetters/settings/accessLocked').set(e.target.checked);
 });
-document.getElementById('refreshBtn').addEventListener('click', () => { loadDashboard(); loadRecordings(); });
+document.getElementById('refreshBtn').addEventListener('click', () => { loadDashboard(); loadRecordings(); loadLetterScores(); });
 
 async function loadTeacher(user, access){
   const gate = document.getElementById('teacherGate'), app = document.getElementById('teacherApp');
@@ -336,10 +650,12 @@ async function loadTeacher(user, access){
     teacherScope = await window.FunTorahTeacherScope.roster(async p => (await db.ref(p).once('value')).val(), access, chosenClass, 'rashi-letters');
     document.getElementById('scopeLabel').textContent = Object.values(teacherScope.classes).map(c => c.name).join(' + ');
     document.getElementById('lockLabel').style.display = isOwner ? '' : 'none';
+    { const one = String(teacherScope.selected || ''); if(/^[A-Za-z0-9_-]{1,100}$/.test(one)){ document.getElementById('studentViewLink').href = 'student.html?class=' + encodeURIComponent(one); document.getElementById('viewSwitch').style.display = 'flex'; } }
     gate.style.display = 'none'; app.style.display = '';
     if(isOwner) loadLockState();
     loadDashboard();
     loadRecordings();
+    loadLetterScores();
     if(new URLSearchParams(location.search).get('tab') === 'recordings') document.getElementById('recPanel').scrollIntoView();
   }catch(error){
     app.style.display = 'none'; gate.style.display = '';
@@ -348,6 +664,133 @@ async function loadTeacher(user, access){
 }
 window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => loadTeacher(user, access || { authorized }));
 </script>
-<script src="../back-nav.js" data-href="../teacher-home.html" data-label="← Teacher Home"></script></body>
+<script>
+/* One page: the "Who recorded" strip (Today / Yesterday / This week), the waiting cards above, and "Earlier" below.
+   Everything here only READS. It never changes marking, points or refunds. Every count is Rashi only. */
+(function(){
+  const H=window.RashiHistoryCore;
+  const strip=document.getElementById('whoRecordedStrip'),earlier=document.getElementById('earlierList');
+  if(!H||!strip||!earlier||typeof renderRecordings!=='function') return;
+  const esc=escapeHtml;
+  let stripPeriod='today',erRange='all',erText='';
+  let serverRows=[],historyRows=[],historyState='loading';   // readings: the server list (marks, recording) + the older rewards history
+  const names=()=>{ const o={}; Object.entries((teacherScope&&teacherScope.students)||{}).forEach(([id,s])=>{ o[id]=(s&&s.name)||id; }); return o; };
+  const nameOf=id=>names()[id]||id;
+
+  function readingFromServer(r,marked){
+    const rev=r.letterReview, pct=rev&&Number(rev.total)>0?Math.round((Number(rev.total)-Number(rev.missedCount||0))/Number(rev.total)*100):null;
+    return {id:r.id,sid:r.studentId,name:r.studentName||nameOf(r.studentId),kind:'reading',when:Number(r.createdAt)||0,label:r.sectionLabel||r.sectionId||'Reading',
+      result:pct!==null?'Reading '+pct+'%':(r.durationMs?Math.round(r.durationMs/1000)+' sec':''),status:marked||pct!==null||r.gradedAt?'Marked':'Waiting to mark',audioUrl:r.audioUrl||''};
+  }
+  function setServer(allRows,recent){
+    serverRows=(allRows||[]).map(r=>readingFromServer(r,false)).concat((recent||[]).map(r=>readingFromServer(r,true)));
+    drawStrip(); drawEarlier();
+  }
+  function practiceRows(){
+    const out=[],p=window.rashiProgress||{};
+    Object.keys(p).forEach(id=>{
+      const rec=p[id]||{},u=rec.units||{};let a=0,c=0;
+      Object.keys(u).forEach(k=>{ if(/_(letter|word)$/.test(k)){ a+=Number(u[k]&&u[k].attempts)||0; c+=Number(u[k]&&u[k].correct)||0; } });
+      const when=Number(rec.lastActive)||0; if(!when&&!a) return;
+      const unit=typeof rec.currentUnitIndex==='number'?Math.min(rec.currentUnitIndex+1,UNITS.length):1;
+      out.push({id:'practice:'+id,sid:id,name:nameOf(id),kind:'practice',when,label:'Practice · unit '+unit+' of '+UNITS.length,result:a?Math.round(c/a*100)+'% over '+a+' answers (all time)':'',status:'Latest practice'});
+    });
+    return out;
+  }
+  const inScope=sid=>!!(teacherScope&&teacherScope.students&&teacherScope.students[sid]);
+  const readings=()=>H.mergeReadings(serverRows,historyRows).filter(r=>inScope(r.sid)).map(r=>Object.assign({},r,{name:nameOf(r.sid)}));
+  const allRows=()=>readings().concat(practiceRows());
+
+  /* ---------- strip ---------- */
+  function drawStrip(){
+    const now=Date.now(),cnt=H.counts(readings(),H.range(stripPeriod,now));
+    const list=H.chips(names(),cnt),done=list.filter(c=>c.recorded).length;
+    const word={today:'today',yesterday:'yesterday',week:'this week'}[stripPeriod];
+    const sw=[['today','Today'],['yesterday','Yesterday'],['week','This week']].map(([k,l])=>'<button type="button" data-period="'+k+'" aria-pressed="'+(stripPeriod===k)+'">'+l+'</button>').join('');
+    strip.innerHTML='<div class="wr-head"><b>Who recorded</b><span class="wr-switch" role="group" aria-label="Period">'+sw+'</span><span>'+done+' of '+list.length+'</span></div>'+
+      '<div class="wr-chips">'+(list.length?list.map(c=>'<button type="button" class="wr-chip '+(c.recorded?'done':'none')+(selSid===c.sid?' sel':'')+'" data-wr-sid="'+esc(c.sid)+'" aria-pressed="'+(selSid===c.sid)+'" aria-label="'+esc(c.name+(c.recorded?': recorded '+c.count+(c.count===1?' time ':' times ')+word:': no recording '+word))+'">'+
+        (c.recorded?'<span class="wr-check" aria-hidden="true">✓</span> ':'')+esc(c.name)+(c.recorded?'<span class="wr-n">×'+c.count+'</span>':'')+'</button>').join(''):'<span class="wr-empty">No students in this class.</span>')+'</div>'+
+      (selSid?'<div class="wr-pick">Showing only '+esc(nameOf(selSid))+'<button type="button" data-clear="1">Show everyone</button></div>':'');
+  }
+  strip.addEventListener('click',e=>{
+    const per=e.target.closest&&e.target.closest('[data-period]'),chip=e.target.closest&&e.target.closest('[data-wr-sid]'),clr=e.target.closest&&e.target.closest('[data-clear]');
+    if(per){ stripPeriod=per.dataset.period; drawStrip(); return; }
+    if(clr){ pick(''); return; }
+    if(chip) pick(selSid===chip.dataset.wrSid?'':chip.dataset.wrSid);
+  });
+  async function pick(sid){
+    try{ await flushGradeSaves(); }catch(_e){}
+    selSid=sid; drawStrip(); drawRecTab(); drawEarlier(); applyStudentFilter();
+  }
+  window.applyStudentFilter=function(){
+    document.querySelectorAll('#letterHolder tr[data-sid],#tableHolder tr[data-sid]').forEach(tr=>{ tr.hidden=!!selSid&&tr.dataset.sid!==selSid; });
+  };
+
+  /* ---------- Earlier ---------- */
+  const PILL={'Marked':'ok','Waiting to mark':'wait','Rejected':'bad'};
+  function drawEarlier(){
+    document.querySelectorAll('.er-bar [data-range]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.range===erRange)));
+    if(!teacherScope){ earlier.innerHTML=''; return; }
+    const rows=H.filter(allRows(),{sid:selSid,range:H.range(erRange,Date.now()),text:erText});
+    const groups=H.groupByDay(rows,Date.now());
+    let html='';
+    if(historyState==='failed') html+='<div class="rec-sub">Older readings could not be loaded right now, so only recent readings are listed.</div>';
+    else if(historyState==='loading') html+='<div class="rec-sub">Loading older readings…</div>';
+    if(!groups.length) html+='<div class="er-empty">Nothing matches.</div>';
+    groups.forEach(g=>{
+      html+='<div class="er-day">'+esc(g.heading)+'</div>';
+      g.rows.forEach(r=>{
+        const t=r.when?new Date(r.when).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+        html+='<div class="er-row"><span class="er-name">'+esc(r.name)+'</span><span class="er-time">'+esc(t)+'</span><span class="er-what">'+(r.kind==='practice'?'🔤 ':'🎤 ')+esc(r.label)+'</span><span class="er-res">'+esc(r.result||'')+'</span>'+
+          '<span class="er-pill '+(PILL[r.status]||'')+'">'+esc(r.status)+'</span>'+(r.audioUrl?'<audio controls preload="none" src="'+esc(r.audioUrl)+'"></audio>':'')+'</div>';
+      });
+    });
+    earlier.innerHTML=html;
+  }
+  window.drawRashiHistory=drawEarlier;
+  document.querySelector('.er-bar').addEventListener('click',e=>{ const b=e.target.closest('[data-range]'); if(b){ erRange=b.dataset.range; drawEarlier(); } });
+  document.getElementById('erSearch').addEventListener('input',e=>{ erText=e.target.value; drawEarlier(); });
+
+  /* Older readings: the Student Rewards request list (read only). The owner reads it directly, a teacher through the
+     same server call the Rewards page uses. If it cannot be loaded, the page still shows the readings from the server list. */
+  async function loadHistory(){
+    historyState='loading'; drawEarlier();
+    try{
+      let reqs=null;
+      if(isOwner){ try{ reqs=(await db.ref('studentRewards/pointRequests').once('value')).val()||{}; }catch(_e){ reqs=null; } }
+      if(!reqs){
+        const user=firebase.auth().currentUser; if(!user) throw new Error('signed out');
+        const res=await fetch('https://us-central1-b3-games.cloudfunctions.net/studentRewardsTeacher',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({action:'load'})});
+        const data=await res.json().catch(()=>({})); if(!res.ok) throw new Error(data.error||('HTTP '+res.status));
+        reqs=(data.root&&data.root.pointRequests)||{};
+      }
+      historyRows=Object.keys(reqs).filter(id=>reqs[id]&&reqs[id].source==='rashi-recording'&&inScope(reqs[id].practiceStudentId)).map(id=>{
+        const it=reqs[id],st=String(it.status||'pending');
+        return {id,sid:it.practiceStudentId,name:nameOf(it.practiceStudentId),kind:'reading',when:Number(it.createdAt)||0,label:H.labelFromReason(it.reason),result:'',
+          status:st==='approved'?'Marked':st==='rejected'?'Rejected':'Waiting to mark'};
+      });
+      historyState='ok';
+    }catch(e){ console.warn('Rashi history',e); historyState='failed'; }
+    drawStrip(); drawEarlier();
+  }
+
+  const baseRender=renderRecordings;
+  renderRecordings=function(allRows,recent){
+    baseRender.apply(this,arguments);
+    try{ setServer(allRows,recent); }catch(e){ console.warn('Rashi strip',e); }
+  };
+  let historyStarted=false;
+  const baseLoad=loadRecordings;
+  loadRecordings=async function(){
+    await baseLoad.apply(this,arguments);
+    if(!historyStarted&&teacherScope){ historyStarted=true; loadHistory(); }
+  };
+  document.getElementById('refreshBtn').addEventListener('click',()=>{ historyStarted=false; });
+  drawEarlier();
+})();
+</script>
+
+<script src="../back-nav.js" data-href="../teacher-home.html" data-label="← Teacher Home"></script>
+</body>
 </html>
 

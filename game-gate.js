@@ -53,6 +53,8 @@
   // Bound slow Firebase reads while preserving the fail-closed decision.
   var FETCH_TIMEOUT_MS = 15000;
   var FIRST_LOAD_FAILSAFE_MS = 5500;
+  var FAILED_CHECK_RETRY_MS = 4000;
+  var failedCheckRetryTimer = null;
   var authReadyResolve;
   var authReadyPromise = new Promise(function (resolve) { authReadyResolve = resolve; });
   // Other student clients share this initialization instead of loading a second SDK.
@@ -425,6 +427,43 @@
     }).catch(error=>console.warn("Follow Teacher not available",error));
   }
 
+  // Live push for the student's own class record (new classes keep their lock in classes/<id>/access and siteEnabled, which
+  // need a signed-in read). Re-opened with a fresh sign-in token when Firebase ends the stream (tokens last an hour).
+  var classWatch = { id: "", sources: [], timer: null };
+  function watchClassLive(classId, classPath) {
+    if (typeof EventSource !== "function" || isGuestPreview() || classId === "et" || classId === "wt") return;
+    // A hidden tab's background checks must not reopen the streams it released (they reopen when the tab is visible).
+    if (document.visibilityState === "hidden") return;
+    if (classWatch.id === classId && classWatch.sources.length) return;
+    classWatch.id = classId;
+    classWatch.sources.forEach(function (s) { try { s.close(); } catch (e) {} });
+    classWatch.sources = [];
+    var auth = window.firebase && window.firebase.auth && window.firebase.auth();
+    var user = auth && auth.currentUser;
+    if (!user || typeof user.getIdToken !== "function") return;
+    user.getIdToken().then(function (token) {
+      if (classWatch.id !== classId) return;
+      ["access", "siteEnabled"].forEach(function (leaf) {
+        var first = true, url = classPath + "/" + leaf + ".json?auth=" + encodeURIComponent(token) + (databaseNamespace ? "&ns=" + encodeURIComponent(databaseNamespace) : "");
+        var src = new EventSource(url);
+        var changed = function () { if (first) { first = false; return; } clearTimeout(classWatch.timer); classWatch.timer = setTimeout(checkNow, 250); };
+        src.addEventListener("put", changed); src.addEventListener("patch", changed);
+        src.addEventListener("auth_revoked", function () { try { src.close(); } catch (e) {} classWatch.id = ""; });
+        src.addEventListener("cancel", function () { try { src.close(); } catch (e) {} classWatch.id = ""; });
+        classWatch.sources.push(src);
+      });
+    }).catch(function () { classWatch.id = ""; });
+  }
+
+  // Each open stream holds one of the browser's ~6 connections to the database host. Hidden tabs release theirs, so a
+  // student with several tool tabs open cannot starve the access check (and freeze every page) with idle streams.
+  function closeClassWatch() {
+    classWatch.sources.forEach(function (s) { try { s.close(); } catch (e) {} });
+    classWatch.sources = [];
+    classWatch.id = "";
+    clearTimeout(classWatch.timer);
+  }
+
   async function resolveStudentClass() {
     var studentId=getStoredStudentId(), storedClass=getStoredClass();
     studentActive=false;assignedClass=null;studentClassId="";
@@ -454,6 +493,7 @@
       fetchJson(classPath+"/toolGrants.json"),
       fetchJson(classPath+"/members/"+encodeURIComponent(studentId)+".json")
     ]);
+    watchClassLive(studentClassId, classPath);
     var member=classFields[4];
     assignedClass={active:classFields[0],siteEnabled:classFields[1],access:classFields[2],toolGrants:classFields[3],members:{}};
     assignedClass.members[studentId]=member;
@@ -495,6 +535,7 @@
     var access = settings && settings.classAccess && settings.classAccess[classId] ? settings.classAccess[classId] : null;
     var mode = access && (access.mode === "open" || access.mode === "locked" || access.mode === "auto") ? access.mode : "auto";
 
+    if (access && Number(access.openUntil) > Date.now()) return { open:true, reason:"Timed unlock" };
     if (mode === "open") return { open:true, reason:"Manual override: OPEN" };
     if (mode === "locked") return { open:false, reason:"Manual override: LOCKED" };
 
@@ -564,6 +605,13 @@
     }, 0);
   }
 
+  // A teacher's temporary unlock from the Locks panel (student-lock.js). It reopens this one activity despite the class
+  // lock hours or the class lock, but never the owner's emergency lock or an activity switched off for the class.
+  function teacherOverrideOpen() {
+    return Boolean(window.B3StudentLock && window.B3StudentLock.overrideOpen && window.B3StudentLock.overrideOpen(gameId));
+  }
+  window.addEventListener("b3lock:override", function () { if (lastSettings) decide(lastSettings); });
+
   function decide(settings) {
     lastSettings = settings || lastSettings || {};
 
@@ -600,7 +648,16 @@
       }
       var grantId=gameId==="class-gallery"?"gallery":gameId;
       if(!assignedClass||!window.B3StudentTools.granted(assignedClass,grantId)){showClosed("This activity is turned off", "Your teacher has not enabled this tool for your class.");return;}
-      if(!followActivityOpen&&(assignedClass.siteEnabled===false||assignedClass.access?.mode==="locked")){showClosed("Your class is locked", "Your teacher can reopen your class.");return;}
+      // A starred tool stays open while the class is locked (same idea as the ET/WT star; saved in access/stars/<tool> as the
+      // time it switches itself off). The emergency lock above and the tool switch just before still win.
+      // The Chumash Cheder tool serves four tiles from two pages (practice and ?mode=quiz); each tile has its own star.
+      var starKey=grantId;
+      if(grantId==="posuk-practice-scroll"){
+        var sp=new URLSearchParams(location.search),quizTile=sp.get("mode")==="quiz"||sp.get("tool")==="test-me",mishTile=location.pathname.indexOf("record-mishnayos")!==-1;
+        starKey=mishTile?(quizTile?"record-mishnayos-quiz":"record-mishnayos"):(quizTile?"chumash-quiz":"posuk-practice-scroll");
+      }
+      var starOpen=Number(assignedClass.access&&assignedClass.access.stars&&assignedClass.access.stars[starKey])>Date.now();
+      if(!starOpen&&!followActivityOpen&&!teacherOverrideOpen()&&!(Number(assignedClass.access&&assignedClass.access.openUntil)>Date.now())&&(assignedClass.siteEnabled===false||assignedClass.access?.mode==="locked")){showClosed("Your class is locked", "Your teacher can reopen your class.");return;}
       showOpen();return;
     }
 
@@ -659,6 +716,9 @@
       showOpen();
       return;
     }
+    // The teacher unlocked this activity for a set time from the Locks panel: the class lock hours do not apply to it.
+    // (The owner's emergency lock above is checked first and still wins.)
+    if (teacherOverrideOpen()) { showOpen(); return; }
     var info = classIsOpen(lastSettings, studentClassId);
     if (info.open) {
       showOpen();
@@ -711,6 +771,9 @@
           "Having trouble checking access",
           "We could not reach the Fun Torah Tools access settings yet. This page will try again automatically in a few seconds."
         );
+        // The 30 second poll is too slow for this message; retry soon (checkNow ignores a call while one is in flight).
+        clearTimeout(failedCheckRetryTimer);
+        failedCheckRetryTimer = setTimeout(checkNow, FAILED_CHECK_RETRY_MS);
       }
     }).finally(function () {
       requestInFlight = false;
@@ -730,8 +793,34 @@
   if (!isGuestPreview()) watchTeacherAccess();
   checkNow();
   setInterval(checkNow, POLL_INTERVAL_MS);
+  // Live push: the settings are watched with a Firebase streaming read, so a lock or unlock a teacher presses reaches a
+  // student who is already inside a tool within seconds (the 30 second poll above stays as the backup).
+  var settingsLive = { open: function () {}, close: function () {} };
+  (function watchSettingsLive(){
+    if (typeof EventSource !== "function" || isGuestPreview()) return;
+    var first = true, timer = null, source = null;
+    settingsLive.open = function () {
+      if (source) return;
+      first = true;
+      try {
+        source = new EventSource(databaseUrl() + "/" + SETTINGS_PATH + ".json");
+        var onChange = function(){
+          if (first) { first = false; return; }          // the first message is just the current state
+          clearTimeout(timer); timer = setTimeout(checkNow, 250);
+        };
+        source.addEventListener("put", onChange);
+        source.addEventListener("patch", onChange);
+      } catch (e) { source = null; /* the poll still covers it */ }
+    };
+    settingsLive.close = function () {
+      clearTimeout(timer);
+      if (source) { try { source.close(); } catch (e) {} source = null; }
+    };
+    if (document.visibilityState !== "hidden") settingsLive.open();
+  })();
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") checkNow();
+    if (document.visibilityState === "visible") { settingsLive.open(); checkNow(); }
+    else { settingsLive.close(); closeClassWatch(); }
   });
   window.addEventListener("focus", checkNow);
   window.addEventListener("ftt:follow-policy-changed", checkNow);

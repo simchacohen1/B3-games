@@ -83,9 +83,19 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
       return route.fulfill({contentType:'text/javascript',body:bootstrap});
     }
     if(url.hostname==='b3-games-default-rtdb.firebaseio.com'){
+      // Student pages hold live Firebase streams (EventSource) so a lock reaches them in seconds. route.fetch waits for a
+      // response body that never ends, which would still be pending when the test finishes. Answer a stream with an empty
+      // one: the page keeps working from its normal polling and the browser simply reconnects later.
+      if(String(req.headers()['accept']||'').includes('text/event-stream'))return route.fulfill({status:200,headers:{'content-type':'text/event-stream','cache-control':'no-cache','access-control-allow-origin':origin()},body:': synthetic stream, no live events\n\n'});
       url.protocol='http:';url.host=`127.0.0.1:${DB_PORT}`;url.searchParams.set('ns',PROJECT);
       const response=await route.fetch({url:url.href});
       return route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':origin()}});
+    }
+    // The Arcade "I'm online" ping goes to the page's own Firebase project, which is a demo project in these tests.
+    if(/^us-central1-[a-z0-9-]+\.cloudfunctions\.net$/.test(url.hostname)&&url.pathname.endsWith('/multiplayerGameAction')){
+      const cors={'access-control-allow-origin':origin(),'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'POST, OPTIONS'};
+      if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+      return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify({result:{ok:true}})});
     }
     if(url.hostname==='us-central1-b3-games.cloudfunctions.net'){
       if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':origin(),'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization,content-type'}});
@@ -93,11 +103,13 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
         generateTranslationChunks:{levels:[{chunks:[{hebrew:'וַיֵּרָ֤א אֵלָיו֙',english:['appeared to him'],posukNum:1}]}]},
         generateComprehensionQuestions:{items:[{question:'What happened to Abraham?',expectedAnswer:'Hashem appeared to him.',answerHebrewPhrases:['וַיֵּרָ֤א אֵלָיו֙'],answerWordSets:[[0,1]]}]},
         privateMediaUrl:{url:'data:audio/webm;base64,AA=='},
+        // Teacher Home asks for new Prize Store purchases (not in the emulator): none.
+        studentRewardsTeacher:{ok:true,count:0,items:[]},
       };
       const functionName=path.basename(url.pathname);
       if(functionName in syntheticFunctions)return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(syntheticFunctions[functionName]),headers:{'access-control-allow-origin':origin(),'access-control-allow-headers':'authorization,content-type'}});
       try{
-        const response=await route.fetch({url:`http://127.0.0.1:${FUNCTIONS_PORT}/${PROJECT}/us-central1/${path.basename(url.pathname)}`,headers:{...req.headers(),origin:'https://funtorahtools.com'}});
+        const response=await route.fetch({url:`http://127.0.0.1:${FUNCTIONS_PORT}/${PROJECT}/us-central1/${path.basename(url.pathname)}`,headers:{...req.headers(),origin:'https://sols.tools'}});
         if(!response.ok())failed.push(`${response.status()} ${url.pathname}`);
         return route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':origin(),vary:'Origin'}});
       }catch(error){
@@ -108,6 +120,8 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
       }
     }
     if(['fonts.googleapis.com','fonts.gstatic.com'].includes(url.hostname))return route.fulfill({status:204,body:''});
+    // Nigri pages ping the sync service's /health on load to wake it; answer locally so CI never calls the real service.
+    if(url.hostname==='nigrisync.onrender.com'&&url.pathname==='/health')return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":true}'});
     if(url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname))return route.continue();
     failed.push('Unexpected external request: '+url.origin+url.pathname);return route.abort();
   });

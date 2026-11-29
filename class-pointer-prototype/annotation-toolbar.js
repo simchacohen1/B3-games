@@ -47,9 +47,8 @@
   // A menu choice as a mark: {tool, fill}.
   const shapeKind=id=>{const filled=/f$/.test(id)&&id!=='arrow';const tool=filled?id.slice(0,-1):id;return{tool:KINDS.includes(tool)?tool:'rect',fill:filled&&CLOSED.includes(tool)}};
   const TOOLS=[
-    ['pointer','🔴','Pointer','Show a pointer dot. Clicks still reach the page.'],
-    ['hand','✋','Hand','Use the page normally: click, type and scroll.'],
-    ['select','🖱️','Select','Click a mark to pick it. Drag to move it, drag a corner to resize it, click a color or a size to change it. Arrow keys move it 1 pixel (Shift: 10). Delete removes it. Double-click text to change it.'],
+    ['select','🖱️','Select','Click a mark to pick it. Drag to move it, drag a corner to resize it, click a color or a size to change it. Arrow keys move it 1 pixel (Shift: 10). Delete removes it. Double-click text to change it. Buttons and links on the page still work.'],
+    ['pointer','🔴','Pointer','Use the page normally: click, type and scroll. Others see a dot where you point.'],
     ['highlight','🖍','Highlight','Highlight over words.'],
     ['text','T','Text','Click where the text should go, then type.'],
     ['shape','◻','Shapes','Drag to draw a rectangle, circle, line or arrow.'],
@@ -57,6 +56,8 @@
     ['pen','✏️','Pen','Draw freehand.']];
   const CAPTURES=new Set(['select','highlight','text','shape','eraser','pen']);
   const MAX_TEXT=200,MAX_ITEMS_DEFAULT=200,MAX_POINTS_DEFAULT=600,HISTORY=40;
+  // How the lines of a text mark line up inside its box (left is the usual, and is stored as nothing).
+  const ALIGNS=['left','center','right'];
   const Z=2147483645;
   const round=v=>Math.round(v*1e4)/1e4;
   const clamp01=v=>Math.max(0,Math.min(1,v));
@@ -81,6 +82,7 @@
     if(tool==='text'){
       if(typeof raw.text!=='string'||!raw.text.trim()||raw.text.length>MAX_TEXT||out.points.length!==1)return null;
       out.text=raw.text;
+      if(ALIGNS.includes(raw.align)&&raw.align!=='left')out.align=raw.align;
     }
     return out;
   }
@@ -94,7 +96,10 @@
     if(tool==='text'){
       const [x,y]=at(pts[0]),fs=Math.max(9,s.size*w);
       ctx.font='600 '+fs+'px Arial, "Segoe UI", sans-serif';ctx.textBaseline='top';ctx.textAlign='left';
-      String(s.text||'').split('\n').slice(0,8).forEach((line,i)=>ctx.fillText(line,x,y+i*fs*1.25));
+      const lines=String(s.text||'').split('\n').slice(0,8),share=s.align==='center'?.5:s.align==='right'?1:0;
+      // The box is as wide as its longest line; the other lines sit left, centered or right inside it.
+      const widest=share?Math.max(...lines.map(line=>ctx.measureText(line).width)):0;
+      lines.forEach((line,i)=>ctx.fillText(line,x+(share?(widest-ctx.measureText(line).width)*share:0),y+i*fs*1.25));
     }else if(tool==='rect'||tool==='ellipse'||tool==='triangle'||tool==='line'||tool==='arrow'){
       const [x1,y1]=at(pts[0]),[x2,y2]=at(pts[pts.length-1]);ctx.beginPath();
       if(tool==='rect')ctx.rect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));
@@ -197,16 +202,31 @@
   }
   const geometry={END_TOOLS,handlesOf,resizePoints,movePoints,handleAt};
 
+  // ---------- Layers ----------
+  // The list of marks is the pile: the last one is on top. `ids` are the marks to move (they keep their order among
+  // themselves) and `how` is front | forward | backward | back. Returns the new list, or null when nothing would change.
+  function reorder(list,ids,how){
+    const want=new Set(ids),moving=list.filter(item=>want.has(item.id));
+    if(!moving.length||moving.length===list.length)return null;
+    let next;
+    if(how==='front')next=list.filter(item=>!want.has(item.id)).concat(moving);
+    else if(how==='back')next=moving.concat(list.filter(item=>!want.has(item.id)));
+    else if(how==='forward'){next=list.slice();for(let i=next.length-2;i>=0;i--)if(want.has(next[i].id)&&!want.has(next[i+1].id))[next[i],next[i+1]]=[next[i+1],next[i]]}
+    else if(how==='backward'){next=list.slice();for(let i=1;i<next.length;i++)if(want.has(next[i].id)&&!want.has(next[i-1].id))[next[i],next[i-1]]=[next[i-1],next[i]]}
+    else return null;
+    return next.every((item,i)=>item===list[i])?null:next;
+  }
+
   // ---------- State ----------
   let role=null;                 // null | 'student' | 'teacher'
   let studentLevel='none';       // what the teacher allows this student off their own whiteboard: none | point | highlight | pen
   // The tools of each level on a student's own shared screen (a pen level also writes and erases).
-  const LEVEL_TOOLS={none:[],point:['pointer'],highlight:['pointer','highlight'],pen:['select','pointer','highlight','text','shape','eraser','pen']};
+  const LEVEL_TOOLS={none:[],point:['pointer'],highlight:['pointer','highlight'],pen:['select','pointer','highlight','text','shape','eraser','pen'],select:['select','pointer','highlight','text','shape','eraser','pen']};
   const reasons=new Set();       // 'sharing', 'whiteboard', ...
   const stack=[];                // surfaces pushed by other scripts (top = last)
   let mode='hidden';             // hidden | mini | open
   let autoOpened=false;
-  const st={tool:'hand',shape:'rect',variant:{},color:PALETTE[1][0],sizeIndex:1};
+  const st={tool:'pointer',shape:'rect',variant:{},color:PALETTE[1][0],sizeIndex:1};
   const TOOL_ICON=Object.fromEntries(TOOLS.map(t=>[t[0],t[1]]));
   let actionsFn=null;            // page buttons under the tools (setActions)
   const toolColors={pen:PALETTE[1][0],highlight:PALETTE[6][0],shape:PALETTE[1][0],text:PALETTE[1][0]};
@@ -217,7 +237,7 @@
   // The whole-window surface: marks stay on this page only.
   const viewport={id:'viewport',idPrefix:'a',items:[],
     // A teacher's page keeps every tool. A student gets only the tools their level allows, and no greyed-out buttons.
-    get defaultTool(){return role==='teacher'?'hand':'pointer'},
+    get defaultTool(){return 'pointer'},
     // (On the student's own whiteboard the whiteboard's own surface is on top; if it is ever not, they still have every tool.)
     get tools(){return role==='teacher'||ownDrawing()?undefined:LEVEL_TOOLS[studentLevel]},
     get hideUnused(){return role!=='teacher'&&!ownDrawing()},
@@ -263,30 +283,38 @@
 #fttAnnotate .fa-capture[data-tool="text"]{cursor:text}
 #fttAnnotate .fa-capture[data-tool="eraser"]{cursor:cell}
 #fttAnnotate .fa-capture[data-tool="select"]{cursor:default}
-#fttAnnotate .fa-bar{position:fixed;left:12px;top:50%;transform:translateY(-50%);pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 5px;border-radius:16px;background:#fff;color:#1f2937;box-shadow:0 8px 30px #0f172a40,0 0 0 1px #0f172a1f;max-height:calc(100vh - 24px);overflow:auto;user-select:none}
-#fttAnnotate .fa-grip{cursor:grab;color:#94a3b8;font-size:12px;letter-spacing:-2px;padding:0 0 2px;touch-action:none}
+#fttAnnotate .fa-bar{position:fixed;left:12px;top:50%;transform:translateY(-50%);pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 5px;border-radius:16px;background:#fff;color:#1f2937;box-shadow:0 8px 30px #0f172a40,0 0 0 1px #0f172a1f;max-height:calc(100vh - 24px);overflow:auto;user-select:none}
+#fttAnnotate .fa-grip{cursor:grab;color:#1e3a8a;font:800 13px system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:0 0 3px;touch-action:none}
 #fttAnnotate button{font:inherit;color:inherit;margin:0;box-shadow:none;text-transform:none;letter-spacing:normal}
-#fttAnnotate .fa-tools,#fttAnnotate .fa-actions{display:flex;flex-direction:column;align-items:center;gap:3px}
-#fttAnnotate .fa-tool.fa-more::after{content:"";position:absolute;right:3px;bottom:3px;border:4px solid transparent;border-right-color:#64748b;border-bottom-color:#64748b}
-#fttAnnotate .fa-tool{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:54px;min-height:44px;padding:3px 2px;border:0;border-radius:11px;background:transparent;cursor:pointer;line-height:1.05}
+#fttAnnotate .fa-tools{display:flex;flex-direction:column;align-items:center;gap:3px}
+#fttAnnotate .fa-tool.fa-more::after{content:none}
+#fttAnnotate .fa-tool{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;min-height:40px;padding:2px 2px;border:0;border-radius:11px;background:transparent;cursor:pointer;line-height:1.05}
 #fttAnnotate .fa-tool:hover:enabled{background:#eef2ff}
-#fttAnnotate .fa-tool[aria-pressed="true"]{background:#dbeafe;color:#1e3a8a;box-shadow:inset 0 0 0 2px #3b82f6}
+#fttAnnotate .fa-tool[aria-pressed="true"]{background:#2563eb;color:#fff;box-shadow:0 2px 0 #1e3a8a}
 #fttAnnotate .fa-tool:disabled{opacity:.35;cursor:default}
-#fttAnnotate .fa-ico{font-size:19px;line-height:22px}
+#fttAnnotate .fa-ico{font-size:18px;line-height:20px}
 #fttAnnotate .fa-tool[data-tool="text"] .fa-ico{font:800 20px Georgia,serif}
-#fttAnnotate .fa-name{font-size:10px;font-weight:700;margin-top:1px}
+#fttAnnotate .fa-name{font-size:11px;font-weight:700;margin-top:1px}
 #fttAnnotate .fa-sep{width:40px;height:1px;background:#e2e8f0;margin:3px 0;flex:none}
-#fttAnnotate .fa-colors{display:grid;grid-template-columns:repeat(2,22px);gap:5px;padding:2px 0}
-#fttAnnotate .fa-color{width:22px;height:22px;border-radius:50%;border:2px solid #cbd5e1;background:var(--c);padding:0;cursor:pointer}
-#fttAnnotate .fa-colors.fa-many{grid-template-columns:repeat(3,19px);gap:4px}
-#fttAnnotate .fa-colors.fa-many .fa-color{width:19px;height:19px}
+#fttAnnotate .fa-colors{display:grid;grid-template-columns:repeat(4,20px);gap:4px;padding:2px 0}
+#fttAnnotate .fa-color{width:20px;height:20px;border-radius:50%;border:2px solid #cbd5e1;background:var(--c);padding:0;cursor:pointer}
+#fttAnnotate .fa-colors.fa-many{grid-template-columns:repeat(4,20px);gap:4px}
+#fttAnnotate .fa-colors.fa-many .fa-color{width:20px;height:20px}
 #fttAnnotate .fa-custom{position:relative;box-sizing:border-box;display:block;overflow:hidden;background:conic-gradient(#f44336,#ffeb3b,#4caf50,#00bcd4,#3f51b5,#e91e63,#f44336)}
 #fttAnnotate .fa-custom[data-active=true]{background:var(--c)}
 #fttAnnotate .fa-custom input{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);opacity:0;cursor:pointer;padding:0;border:0}
 #fttAnnotate .fa-shapestyle{display:flex;flex-direction:column;gap:3px}
+#fttAnnotate .fa-ctx{position:fixed;pointer-events:auto;min-width:190px;padding:5px;border-radius:12px;background:#fff;color:#1f2937;box-shadow:0 8px 30px #0f172a40,0 0 0 1px #0f172a1f}
+#fttAnnotate .fa-ctx-item{display:block;width:100%;margin:0;padding:8px 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:700 14px system-ui,"Segoe UI",sans-serif;text-align:left;cursor:pointer}
+#fttAnnotate .fa-ctx-item:hover:not(:disabled),#fttAnnotate .fa-ctx-item:focus-visible{background:#e8f0ff;outline:none}
+#fttAnnotate .fa-ctx-item:disabled{opacity:.4;cursor:default}
+#fttAnnotate .fa-ctx-sep{height:1px;margin:4px 6px;background:#e2e8f0}
 #fttAnnotate .fa-style[aria-pressed=true]{background:#dbe7ff;border-color:#2563eb}
 #fttAnnotate .fa-color[aria-pressed="true"]{outline:3px solid #3b82f6;outline-offset:1px}
-#fttAnnotate .fa-sizes{display:flex;gap:2px}
+#fttAnnotate .fa-sizes{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;width:62px}
+#fttAnnotate .fa-colors::before,#fttAnnotate .fa-sizes::before{grid-column:1/-1;width:100%;text-align:center;font-size:11px;font-weight:700;color:#475569}
+#fttAnnotate .fa-colors::before{content:"Color"}
+#fttAnnotate .fa-sizes::before{content:"Thickness"}
 #fttAnnotate .fa-size{width:17px;height:24px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center;cursor:pointer;padding:0}
 #fttAnnotate .fa-size i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:#1f2937}
 #fttAnnotate .fa-size[aria-pressed="true"]{background:#dbeafe}
@@ -294,16 +322,35 @@
 #fttAnnotate .fa-small:hover:enabled{background:#f1f5f9}
 #fttAnnotate .fa-small:disabled{opacity:.35;cursor:default}
 #fttAnnotate .fa-min{background:#f1f5f9}
-#fttAnnotate .fa-pair{display:flex;gap:2px}
-#fttAnnotate .fa-half,#fttAnnotate .fa-act{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 1px;line-height:1.1}
-#fttAnnotate .fa-half{width:26px;min-height:34px}
-#fttAnnotate .fa-half .fa-al{font-size:9px}
-#fttAnnotate .fa-act{position:relative;min-height:36px}
-#fttAnnotate .fa-act .fa-al{font-size:10px}
-#fttAnnotate .fa-ai{font-size:16px;line-height:19px}
-#fttAnnotate .fa-al:empty,#fttAnnotate .fa-ai:empty{display:none}
-#fttAnnotate .fa-act.fa-primary{min-height:46px;background:#ffd60a;color:#17233b;box-shadow:inset 0 0 0 2px #17233b}
+#fttAnnotate .fa-undo,#fttAnnotate .fa-clear,#fttAnnotate .fa-act{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 1px;line-height:1.1}
+#fttAnnotate .fa-clear{width:54px;min-height:40px}
+#fttAnnotate .fa-clear .fa-al{font-size:11px}
+#fttAnnotate .fa-undo{width:56px;min-height:50px;margin:2px 0 0;border-radius:12px;background:#2563eb;color:#fff;box-shadow:0 2px 0 #1e3a8a}
+#fttAnnotate .fa-undo:hover:enabled{background:#1d4ed8}
+#fttAnnotate .fa-undo:disabled{opacity:.5;background:#64748b;box-shadow:none}
+#fttAnnotate .fa-undo .fa-ai{font-size:26px;line-height:28px}
+#fttAnnotate .fa-undo .fa-al{font-size:12px;font-weight:800}
+#fttAnnotate .fa-actions{position:fixed;pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;gap:4px 10px;min-height:66px;padding:5px 10px;border-radius:14px;background:#fff;color:#1f2937;box-shadow:0 4px 18px #0f172a30,0 0 0 1px #0f172a1f;user-select:none}
+#fttAnnotate .fa-actions .fa-act{flex:none;width:auto;min-width:56px;min-height:44px;padding:2px 8px;border-radius:10px}
+#fttAnnotate .fa-actions .fa-act .fa-al{font-size:12px;white-space:nowrap}
+#fttAnnotate .fa-actions .fa-act .fa-ai{font-size:18px;line-height:20px}
+#fttAnnotate .fa-act.fa-primary{background:#ffd60a;color:#17233b;box-shadow:inset 0 0 0 2px #17233b}
 #fttAnnotate .fa-act.fa-primary:hover:enabled{background:#ffe45c}
+#fttAnnotate .fa-act.fa-danger{background:#dc2626;color:#fff}
+#fttAnnotate .fa-act[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #3b82f6}
+#fttAnnotate .fa-group{display:flex;flex-direction:column;gap:1px;padding-right:10px;border-right:1px solid #e2e8f0}
+#fttAnnotate .fa-group:last-of-type{border-right:0}
+#fttAnnotate .fa-group-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#64748b;padding-left:4px}
+#fttAnnotate .fa-group-row{display:flex;flex-wrap:nowrap;align-items:center;gap:3px}
+#fttAnnotate .fa-spacer{flex:1 1 8px;min-width:4px}
+#fttAnnotate .fa-actions .fa-act.fa-chip{min-width:34px;width:34px;padding:2px 0;border-radius:9px;background:#f1f5f9;font-weight:800}
+#fttAnnotate .fa-actions .fa-act.fa-chip[aria-pressed="true"]{background:#dbeafe;color:#1e3a8a;box-shadow:inset 0 0 0 2px #3b82f6}
+#fttAnnotate .fa-actions .fa-act.fa-step{min-width:34px;width:34px;padding:2px 0}
+#fttAnnotate .fa-actions .fa-act.fa-plain{min-width:0;padding:2px 6px;pointer-events:none;background:transparent;font-weight:700}
+#fttAnnotate .fa-actions .fa-act.fa-plain .fa-al{font-size:13px}
+#fttAnnotate .fa-actions .fa-act.fa-main{background:#eef4ff;box-shadow:inset 0 0 0 1px #bfd2f7}
+#fttAnnotate .fa-tool .fa-ai{font-size:19px;line-height:22px}
+#fttAnnotate .fa-tool .fa-al{font-size:11px;font-weight:700;margin-top:1px}
 #fttAnnotate .fa-act.fa-danger{background:#dc2626;color:#fff}
 #fttAnnotate .fa-act.fa-danger:hover:enabled{background:#b91c1c}
 #fttAnnotate .fa-act[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #3b82f6}
@@ -313,6 +360,14 @@
 #fttAnnotate .fa-fly button:hover:enabled{background:#eef2ff}
 #fttAnnotate .fa-fly button:disabled{opacity:.4;cursor:default}
 #fttAnnotate .fa-fly button[aria-pressed="true"]{background:#dbeafe;box-shadow:inset 0 0 0 2px #3b82f6}
+#fttAnnotate .fa-fly.fa-tiles{display:grid;grid-template-columns:repeat(var(--cols,3),112px);gap:8px;padding:10px;max-width:none;max-height:calc(100vh - 12px);overflow:visible;border-radius:14px}
+#fttAnnotate .fa-fly.fa-tiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:112px;height:84px;min-width:0;padding:6px;border-radius:12px;background:#f1f5f9;font-size:14px;font-weight:700;line-height:1.15;text-align:center;white-space:normal}
+#fttAnnotate .fa-fly.fa-tiles button:hover:enabled{background:#e0e7ff}
+#fttAnnotate .fa-fly.fa-tiles button[aria-pressed="true"]{background:#2563eb;color:#fff}
+#fttAnnotate .fa-fly.fa-tiles .fa-ai{font-size:28px;line-height:32px;width:auto}
+#fttAnnotate .fa-fly.fa-tiles .fa-al{font-size:13px}
+#fttAnnotate .fa-fly.fa-tiles .fa-danger{color:#b91c1c}
+#fttAnnotate .fa-fly.fa-tiles small{grid-column:1/-1;padding:2px 4px 0}
 #fttAnnotate .fa-fly.fa-list{flex-direction:column;flex-wrap:nowrap;gap:2px;padding:6px;width:max-content;min-width:200px}
 #fttAnnotate .fa-fly.fa-list button{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:38px;padding:6px 10px;font-size:14px;font-weight:700;text-align:left;flex:none}
 #fttAnnotate .fa-fly.fa-list .fa-ai{width:22px;text-align:center;flex:none}
@@ -323,12 +378,17 @@
 #fttAnnotate .fa-pencil:hover{background:#1d4ed8}
 #fttAnnotate .fa-pencil.dragging{cursor:grabbing}
 #fttAnnotate .fa-editor{position:fixed;pointer-events:auto;min-width:120px;min-height:1.4em;margin:0;padding:2px 4px;border:2px dashed #3b82f6;border-radius:4px;background:#ffffffd9;resize:none;overflow:hidden;font-family:Arial,"Segoe UI",sans-serif;font-weight:600;line-height:1.25;outline:none;unicode-bidi:plaintext}
+#fttAnnotate.fa-labeled .fa-bar{top:98px;transform:none;max-height:calc(100vh - 110px)}
+#fttAnnotate.fa-two .fa-tools{display:grid;grid-template-columns:repeat(2,56px);gap:1px 4px}
+#fttAnnotate.fa-two .fa-bar{padding:5px 8px}
+#fttAnnotate.fa-two .fa-undo{width:100%}
 #fttAnnotate.fa-compact .fa-tools{display:grid;grid-template-columns:repeat(2,30px);gap:2px}
 #fttAnnotate.fa-compact .fa-tool{width:30px;min-height:30px;padding:2px}
 #fttAnnotate.fa-compact .fa-name{display:none}
 #fttAnnotate.fa-compact .fa-colors{grid-template-columns:repeat(3,18px);gap:4px}
 #fttAnnotate.fa-compact .fa-color{width:18px;height:18px}
-#fttAnnotate.fa-compact .fa-small{min-height:28px}
+#fttAnnotate.fa-compact .fa-clear{min-height:34px}
+#fttAnnotate.fa-compact .fa-undo{min-height:46px}
 #fttAnnotate.fa-compact .fa-act.fa-primary{min-height:40px}
 @media print{#fttAnnotate{display:none!important}}`;
   const root=document.createElement('div');root.id='fttAnnotate';root.hidden=true;root.setAttribute('data-ftt-annotate','');
@@ -338,7 +398,7 @@
   const capture=document.createElement('div');capture.className='fa-capture';capture.hidden=true;
   capture.setAttribute('aria-label','Drawing area');
   const bar=document.createElement('div');bar.className='fa-bar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Drawing tools');bar.setAttribute('aria-orientation','vertical');
-  const grip=document.createElement('div');grip.className='fa-grip';grip.textContent='⠿⠿';grip.title='Drag to move the toolbar';
+  const grip=document.createElement('div');grip.className='fa-grip';grip.textContent='Draw';grip.title='Draw: drag to move the toolbar';
   const pencil=document.createElement('button');pencil.type='button';pencil.className='fa-pencil';pencil.textContent='✏️';
   pencil.title='Open drawing tools (drag to move)';pencil.setAttribute('aria-label','Open drawing tools');
   const fly=document.createElement('div');fly.className='fa-fly';fly.hidden=true;fly.setAttribute('role','group');fly.setAttribute('aria-label','More choices');
@@ -346,7 +406,6 @@
   const btn=(cls,html,title,on)=>{const b=document.createElement('button');b.type='button';b.className=cls;if(html!=null)b.innerHTML=html;b.title=title;b.setAttribute('aria-label',title);b.addEventListener('click',on);return b};
   const toolButtons=new Map();
   const toolBox=document.createElement('div');toolBox.className='fa-tools';
-  bar.append(grip,toolBox);
   for(const [tool,icon,name,help] of TOOLS){
     const b=btn('fa-tool','<span class="fa-ico"></span><span class="fa-name"></span>',name+': '+help,()=>chooseTool(tool,true));
     b.dataset.tool=tool;b.querySelector('.fa-ico').textContent=icon;b.querySelector('.fa-name').textContent=name;
@@ -354,8 +413,10 @@
   }
   // A button with an icon and a short name: the small toolbar buttons and every row of a little menu.
   function itemButton(item,cls,on){
-    const b=btn(cls+(item.danger?' fa-danger':'')+(item.primary?' fa-primary':''),'<span class="fa-ai"></span><span class="fa-al"></span>',item.title||item.label||'',on);
+    const b=btn(cls+(item.danger?' fa-danger':'')+(item.primary?' fa-primary':'')+(item.cls?' '+item.cls:''),'<span class="fa-ai"></span><span class="fa-al"></span>',item.title||item.label||'',on);
     b.querySelector('.fa-ai').textContent=item.icon||'';b.querySelector('.fa-al').textContent=item.label||'';
+    // A screen reader says what the button shows; the longer title is the hover tip.
+    if(item.label&&item.title&&!item.title.toLowerCase().includes(item.label.toLowerCase()))b.setAttribute('aria-label',item.label+': '+item.title);
     if(item.id)b.dataset.action=item.id;b.disabled=!!item.disabled;
     if(item.pressed!=null)b.setAttribute('aria-pressed',String(!!item.pressed));
     if(item.badge){const s=document.createElement('span');s.className='fa-badge';s.textContent=item.badge;b.append(s)}
@@ -370,10 +431,14 @@
   customInput.addEventListener('input',()=>pickColor(customInput.value.toLowerCase()));
   const sizeBox=document.createElement('div');sizeBox.className='fa-sizes';sizeBox.setAttribute('role','group');sizeBox.setAttribute('aria-label','Size');
   const sep2=document.createElement('div');sep2.className='fa-sep';
-  const undoBtn=itemButton({icon:'↶',label:'Undo',title:'Undo my last change'},'fa-small fa-half',()=>undo());
-  const clearBtn=itemButton({icon:'🗑',label:'Clear',title:'Erase all my marks here'},'fa-small fa-half',()=>clearClick());
-  const pair=document.createElement('div');pair.className='fa-pair';pair.append(undoBtn,clearBtn);
-  const actionBox=document.createElement('div');actionBox.className='fa-actions';actionBox.hidden=true;
+  // Undo is big and always at the top of the toolbar; Clear sits below the colors and sizes.
+  const undoBtn=itemButton({icon:'↶',label:'Undo',title:'Undo my last change'},'fa-small fa-undo',()=>undo());
+  const clearBtn=itemButton({icon:'🗑',label:'Clear',title:'Erase all my marks here'},'fa-small fa-clear',()=>clearClick());
+  // The class buttons (Students, Save, Send, Poll...) are a row of their own along the top of the board, not part of the tool column.
+  const actionBox=document.createElement('div');actionBox.className='fa-actions';actionBox.hidden=true;actionBox.setAttribute('role','toolbar');actionBox.setAttribute('aria-label','Class actions');
+  let hidePencil=false;          // setHidePencil: a page that never wants the floating pencil
+  let extraFn=null;               // setToolActions: extra buttons in the tool column (Insert)
+  let actionsAnchor=null;        // setActions: where the row goes ({left,top,width} of the board), or null for the top of the screen
   const minBtn=btn('fa-small fa-min','➖ Hide','Shrink the toolbar to a pencil button. Clicks go to the page.',()=>minimize());
   // A picked shape: outline or filled (shown only with Select while a shape is picked).
   const styleBox=document.createElement('div');styleBox.className='fa-shapestyle';styleBox.setAttribute('role','group');styleBox.setAttribute('aria-label','The picked shape: outline or filled');styleBox.hidden=true;
@@ -394,11 +459,25 @@
   const outlineBtn=btn('fa-small fa-act fa-style','<span class="fa-ai"></span><span class="fa-al">Outline</span>','Outline: only the line',()=>setPickedShape(false));
   const filledBtn=btn('fa-small fa-act fa-style','<span class="fa-ai"></span><span class="fa-al">Filled</span>','Filled with its color',()=>setPickedShape(true));
   styleBox.append(outlineBtn,filledBtn);
-  bar.append(sep1,colorBox,sizeBox,styleBox,sep2,pair,actionBox,minBtn);
-  root.append(ink,capture,fly,bar,pencil,tip);
+  // Words: left, center or right (a surface that says `arrange` has it). Marks: bring forward or send back, in the same pile.
+  let textAlign='left';
+  const alignBox=document.createElement('div');alignBox.className='fa-shapestyle fa-alignbox';alignBox.setAttribute('role','group');alignBox.setAttribute('aria-label','Line up the words');alignBox.hidden=true;
+  const alignBtns=new Map();
+  for(const [id,icon,name] of [['left','⯇','Left'],['center','☰','Center'],['right','⯈','Right']]){
+    const b=btn('fa-small fa-act fa-style','<span class="fa-ai"></span><span class="fa-al"></span>','Line the words up on the '+name.toLowerCase()+(id==='center'?' (centered)':''),()=>setAlign(id));
+    b.querySelector('.fa-ai').textContent=icon;b.querySelector('.fa-al').textContent=name;alignBox.append(b);alignBtns.set(id,b);
+  }
+  const LAYERS=[['front','⤒','To front','Bring to front: above everything else'],['forward','↑','Forward','Bring forward: one layer up'],['backward','↓','Backward','Send backward: one layer down'],['back','⤓','To back','Send to back: below everything else']];
+  const layerBox=document.createElement('div');layerBox.className='fa-shapestyle fa-layerbox';layerBox.setAttribute('role','group');layerBox.setAttribute('aria-label','Layer: which mark is on top');layerBox.hidden=true;
+  for(const [how,icon,name,title] of LAYERS){
+    const b=btn('fa-small fa-act','<span class="fa-ai"></span><span class="fa-al"></span>',title,()=>arrangeSelected(how));
+    b.querySelector('.fa-ai').textContent=icon;b.querySelector('.fa-al').textContent=name;layerBox.append(b);
+  }
+  bar.append(grip,toolBox,sep1,colorBox,sizeBox,styleBox,alignBox,layerBox,sep2,undoBtn,clearBtn,minBtn);
+  root.append(ink,capture,fly,bar,actionBox,pencil,tip);
   pencil.addEventListener('click',()=>openBar());
   // Clicks and mouse moves on the toolbar never reach the page or the lesson underneath.
-  for(const node of [bar,pencil,fly])for(const type of ['pointerdown','pointermove','pointerup','click','dblclick','wheel','contextmenu'])node.addEventListener(type,e=>e.stopPropagation());
+  for(const node of [bar,actionBox,pencil,fly])for(const type of ['pointerdown','pointermove','pointerup','click','dblclick','wheel','contextmenu'])node.addEventListener(type,e=>e.stopPropagation());
 
   // The toolbar lives on the page. While something is in real full screen the browser hides everything outside
   // that element, so the toolbar moves inside it and comes back afterwards.
@@ -422,21 +501,22 @@
   function listOf(value,arg){
     try{return ((typeof value==='function'?value(arg):value)||[]).filter(i=>i&&!i.hidden)}catch(e){console.warn('Drawing tools:',e);return[]}
   }
-  const itemSig=list=>list.map(i=>[i.id,i.icon,i.label,i.title,i.heading,!!i.disabled,i.pressed,!!i.danger,!!i.primary,i.badge||'',!!i.items].join('~')).join('|');
+  const itemSig=list=>list.map(i=>[i.spacer,i.cls,i.order,i.id,i.icon,i.label,i.title,i.heading,!!i.disabled,i.pressed,!!i.danger,!!i.primary,i.badge||'',!!i.items].join('~')).join('|');
   function runItem(item){try{item.onClick?.()}catch(e){console.warn('Drawing tools:',e)}}
   function closeFly(){flyOpen=null;flySig='';fly.hidden=true;root.classList.remove('fa-fly-open')}
   // Opens a menu; asking for the menu that is already open closes it.
-  function openFly(key,anchor,items,list){
+  function openFly(key,anchor,items,list,anyMode){
     if(flyOpen&&flyOpen.key===key)return closeFly();
-    flyOpen={key,anchor,items,list:!!list};flySig='';renderFly();
+    flyOpen={key,anchor,items,list:list||false,anyMode:!!anyMode};flySig='';renderFly();
   }
   function renderFly(){
     if(!flyOpen)return;
     const items=listOf(flyOpen.items),anchor=flyOpen.anchor();
-    if(mode!=='open'||!items.length||!anchor||!anchor.isConnected)return closeFly();
+    if((mode!=='open'&&!flyOpen.anyMode)||!items.length||!anchor||!anchor.isConnected)return closeFly();
     const sig=flyOpen.key+'#'+itemSig(items);
     if(sig!==flySig){
-      flySig=sig;fly.className='fa-fly'+(flyOpen.list?' fa-list':'');
+      flySig=sig;fly.className='fa-fly'+(flyOpen.list==='tiles'?' fa-tiles':flyOpen.list?' fa-list':'');
+      fly.style.setProperty('--cols',String(Math.max(1,Math.min(3,items.filter(i=>!i.heading).length))));
       fly.replaceChildren(...items.map(item=>{
         if(item.heading){const h=document.createElement('small');h.textContent=item.heading;return h}
         return itemButton(item,'',()=>{if(!item.keepOpen)closeFly();runItem(item);sync()});
@@ -449,34 +529,48 @@
     if(fly.hidden||!flyOpen)return;
     const anchor=flyOpen.anchor();if(!anchor)return;
     const r=anchor.getBoundingClientRect(),b=bar.getBoundingClientRect(),w=fly.offsetWidth||190,h=fly.offsetHeight||40;
+    const place=(left,top)=>{fly.style.left=Math.round(Math.max(4,Math.min(left,window.innerWidth-w-6)))+'px';fly.style.top=Math.round(Math.max(4,Math.min(top,window.innerHeight-h-6)))+'px'};
+    // A bottom-bar button: the panel opens just above it. A top-bar button: just under it.
+    // (above the whole bar, which may have wrapped to two rows)
+    if(actionBox.contains(anchor)){place(r.left,actionBox.getBoundingClientRect().top-h-8);return}
+    if(!bar.contains(anchor)){place(r.left,r.bottom+8);return}
     const left=b.left+b.width/2>window.innerWidth/2?b.left-w-8:b.right+8;
-    fly.style.left=Math.round(Math.max(4,left))+'px';fly.style.top=Math.round(Math.max(4,Math.min(r.top,window.innerHeight-h-6)))+'px';
+    place(left,r.top);
   }
   function variantItems(tool){
-    return (variantsOf(surface(),tool)||[]).map(([id,icon,name])=>({id,icon,title:name,pressed:id===variantOf(tool),onClick(){setVariant(tool,id);chooseTool(tool)}}));
+    const s=surface(),kinds=(variantsOf(s,tool)||[]).map(([id,icon,name])=>({id,icon,label:name,title:name,pressed:id===variantOf(tool),onClick(){setVariant(tool,id);chooseTool(tool)}}));
+    const extras=listOf(s.toolPanelExtras&&s.toolPanelExtras[tool]);
+    return extras.length&&kinds.length?[...kinds,...extras]:kinds.length?kinds:extras;
   }
-  const openVariants=tool=>openFly('tool:'+tool,()=>toolButtons.get(tool),()=>variantItems(tool));
+  const hasPanel=(s,tool)=>!!variantsOf(s,tool)||listOf(s.toolPanelExtras&&s.toolPanelExtras[tool]).length>0;
+  const openVariants=tool=>openFly('tool:'+tool,()=>toolButtons.get(tool),()=>variantItems(tool),'tiles');
   function actionClick(item){
     if(!item.items){closeFly();runItem(item);sync();return}
     // The menu is read again each time it is shown, so its rows are always up to date.
     openFly('act:'+item.id,()=>actionBox.querySelector('[data-action="'+item.id+'"]'),
-      ()=>{const now=listOf(actionsFn,actionContext()).find(a=>a.id===item.id);return now?listOf(now.items):[]},true);
+      ()=>{const now=listOf(actionsFn,actionContext()).find(a=>a.id===item.id);return now?listOf(now.items):[]},'tiles');
   }
   const actionContext=()=>({surface:surface().id,role,mode});
   function clearClick(){
     const s=surface();
-    if(isDelegate(s)&&s.delegate.clearMenu)openFly('clear',()=>clearBtn,()=>listOf(surface().delegate?.clearMenu),true);
+    if(isDelegate(s)&&s.delegate.clearMenu)openFly('clear',()=>clearBtn,()=>listOf(surface().delegate?.clearMenu),'tiles');
     else clearAll();
   }
   // A click anywhere else closes the little menu.
-  document.addEventListener('pointerdown',e=>{if(flyOpen&&!bar.contains(e.target)&&!fly.contains(e.target))closeFly()},true);
+  document.addEventListener('pointerdown',e=>{
+    if(!flyOpen)return;
+    const opener=flyOpen.anchor?.();
+    if((opener&&opener.contains&&opener.contains(e.target))||bar.contains(e.target)||actionBox.contains(e.target)||fly.contains(e.target))return;
+    closeFly();
+  },true);
 
   // ---------- Toolbar state ----------
   const colorKey=(s,tool)=>s.variantColor?.(tool,variantOf(tool))?.key||tool;
   function chooseTool(tool,fromClick){
+    if(tool==='hand')tool='pointer';
     const s=surface();if(!supports(s,tool))return;
     // Clicking the chosen tool again shows its kinds (pointer shapes, highlight box, shapes).
-    if(fromClick&&st.tool===tool&&variantsOf(s,tool)){openVariants(tool);return}
+    if(fromClick&&st.tool===tool&&hasPanel(s,tool)){openVariants(tool);return}
     finishEditor(true);
     if(st.tool!==tool){selected=tool==='select'?selected:null;laser=null;try{s.live?.(null,null)}catch{}}
     st.tool=tool;closeFly();
@@ -484,8 +578,8 @@
     const color=toolColors[colorKey(s,tool)]||s.variantColor?.(tool,variantOf(tool))?.defaultColor;
     if(color&&colorsOf(s).some(c=>c[0]===color))st.color=color;
     applyDelegate();
-    // Shapes show their kinds straight away.
-    if(tool==='shape'&&fromClick)openVariants(tool);
+    // A tool with kinds (shapes, highlighter, pointer) shows them in a labeled panel next to its button straight away.
+    if(fromClick&&hasPanel(s,tool))openVariants(tool);
     sync();
   }
   // Choosing a color (a swatch or the custom picker). Select: the color goes to the picked mark and the tool stays Select.
@@ -515,7 +609,7 @@
     }
     // A tool or a kind that is not allowed here (any more) gives way to one that is.
     let changed=false;
-    if(!s.bare&&!supports(s,st.tool)){st.tool=s.defaultTool&&supports(s,s.defaultTool)?s.defaultTool:'hand';changed=true}
+    if(!s.bare&&!supports(s,st.tool)){st.tool=s.defaultTool&&supports(s,s.defaultTool)?s.defaultTool:'pointer';changed=true}
     for(const [tool] of toolButtons){
       const kinds=variantsOf(s,tool);
       if(kinds&&!kinds.some(k=>k[0]===variantOf(tool))){setVariant(tool,kinds[0][0]);if(tool===st.tool)changed=true}
@@ -526,19 +620,19 @@
       applyDelegate();
     }
     const open=mode==='open';
-    bar.hidden=!open||!!s.bare;pencil.hidden=open||!!s.bare;if(!open||s.bare){closeFly();tip.hidden=true}
+    bar.hidden=!open||!!s.bare;pencil.hidden=open||!!s.bare||!!s.noPencil||hidePencil;if(!open||s.bare){closeFly();tip.hidden=true}
     for(const [tool,b] of toolButtons){
       const kinds=variantsOf(s,tool),kind=kinds&&kinds.find(k=>k[0]===variantOf(tool));
       b.disabled=!supports(s,tool);b.setAttribute('aria-pressed',String(tool===st.tool));
       // A surface that says so shows only the tools it has (no greyed-out buttons that do nothing).
       b.hidden=!!s.hideUnused&&b.disabled;
       b.classList.toggle('fa-more',!!kinds&&!b.disabled);
-      const own=s.toolLabels?.[tool],usual=TOOLS.find(t=>t[0]===tool),name=own?own[1]:usual[2];
+      const own=s.toolLabels?.[tool],usual=TOOLS.find(t=>t[0]===tool),name=own?own[1]:(s.toolNames?.[tool]||usual[2]);
       // A surface's own icon may be a small drawing (our own fixed SVG text, never anything from outside).
-      const ico=b.querySelector('.fa-ico'),mark=kind?kind[1]:own?own[0]:TOOL_ICON[tool];
+      const ico=b.querySelector('.fa-ico'),mark=s.fixedIcons&&s.fixedIcons[tool]?s.fixedIcons[tool]:kind?kind[1]:own?own[0]:TOOL_ICON[tool];
       if(String(mark).startsWith('<svg')){if(ico.dataset.mark!==mark){ico.dataset.mark=mark;ico.innerHTML=mark}}
       else{delete ico.dataset.mark;ico.textContent=mark}
-      b.style.order=own&&own[3]!=null?String(own[3]):'';
+      b.style.order=own&&own[3]!=null?String(own[3]):s.toolOrder&&s.toolOrder[tool]!=null?String(s.toolOrder[tool]):'';
       b.querySelector('.fa-name').textContent=name;b.title=name+': '+(own?own[2]:usual[3]);b.setAttribute('aria-label',name);
     }
     // Colors and sizes for this surface. A color of '' means "the page's own color" (shown as ↺).
@@ -562,6 +656,11 @@
       outlineBtn.querySelector('.fa-ai').textContent=shapeInfo.outline;filledBtn.querySelector('.fa-ai').textContent=shapeInfo.filled;
       outlineBtn.setAttribute('aria-pressed',String(!shapeInfo.filledNow));filledBtn.setAttribute('aria-pressed',String(!!shapeInfo.filledNow));
     }
+    // Words can be lined up, and any picked mark can move up or down the pile, on a surface that offers it.
+    const picked=s.arrange&&!isDelegate(s)&&st.tool==='select'&&selected?itemsOf(s).find(i=>i.id===selected):null;
+    alignBox.hidden=!(s.arrange&&!isDelegate(s)&&(picked?picked.tool==='text':st.tool==='text'));
+    layerBox.hidden=!picked;
+    if(!alignBox.hidden){const now=picked&&picked.tool==='text'?picked.align||'left':textAlign;for(const [id,b] of alignBtns)b.setAttribute('aria-pressed',String(id===now))}
     const drawing=['pen','highlight','shape','text'].includes(st.tool);
     colorBox.hidden=!drawing&&!isDelegate(s)&&st.tool!=='select';sizeBox.hidden=(!drawing&&st.tool!=='select')||(st.tool==='text'&&!!s.ownTextSize);
     const sizes=sizesOf(s,st.tool);st.sizeIndex=Math.min(st.sizeIndex,sizes.length-1);
@@ -577,18 +676,63 @@
     const acts=actionsFn?listOf(actionsFn,actionContext()):[],actSig=itemSig(acts);
     if(actionBox.dataset.sig!==actSig){
       actionBox.dataset.sig=actSig;
-      actionBox.replaceChildren(...acts.map(item=>{const b=itemButton(item,'fa-small fa-act',()=>actionClick(item));if(item.items)b.setAttribute('aria-haspopup','true');return b}));
+      // Items that say `group` sit together under a small title (Pages, Share); the others stand alone.
+      const nodes=[];let groupName=null,groupRow=null;
+      for(const item of acts){
+        if(item.spacer){groupName=null;const sp=document.createElement('span');sp.className='fa-spacer';nodes.push(sp);continue}
+        const b=itemButton(item,'fa-small fa-act',()=>actionClick(item));if(item.items)b.setAttribute('aria-haspopup','true');
+        if(item.group){
+          if(groupName!==item.group){
+            groupName=item.group;
+            const box=document.createElement('div');box.className='fa-group';box.setAttribute('role','group');box.setAttribute('aria-label',item.group);
+            const title=document.createElement('span');title.className='fa-group-title';title.textContent=item.group;
+            groupRow=document.createElement('div');groupRow.className='fa-group-row';box.append(title,groupRow);nodes.push(box);
+          }
+          groupRow.append(b);
+        }else{groupName=null;nodes.push(b)}
+      }
+      actionBox.replaceChildren(...nodes);
     }
-    actionBox.hidden=!acts.length;
+    actionBox.hidden=!acts.length||!!s.bare||mode==='hidden';layoutActions();
+    // Extra buttons in the tool column (a lesson's Insert), rebuilt only when something about them changed.
+    const side=extraFn?listOf(extraFn,actionContext()):[],extraSig=itemSig(side);
+    if(toolBox.dataset.extraSig!==extraSig){
+      toolBox.dataset.extraSig=extraSig;
+      for(const old of Array.from(toolBox.children))if(old.dataset.extra)old.remove();
+      for(const item of side){
+        const b=itemButton(item,'fa-tool fa-extra',()=>{
+          if(item.items)return openFly('extra:'+item.id,()=>toolBox.querySelector('[data-action="'+item.id+'"]'),()=>{const now=listOf(extraFn,actionContext()).find(a=>a.id===item.id);return now?listOf(now.items):[]},'tiles');
+          closeFly();runItem(item);sync();
+        });b.dataset.extra='1';b.style.order=item.order!=null?String(item.order):'';toolBox.append(b)}
+    }
+    // A lesson can leave out Clear (it moves into its More menu) and the Hide button.
+    clearBtn.hidden=!!s.noClear;minBtn.hidden=!!s.noHide;
     // On a short screen the tools sit two in a row with no names, so the toolbar still fits without scrolling.
-    root.classList.remove('fa-compact');
-    if(open&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-compact');
+    root.classList.remove('fa-compact','fa-two');
+    root.classList.toggle('fa-labeled',!!open&&!!s.alwaysLabels);
+    if(open&&!s.alwaysLabels&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-compact');
+    // A panel that always keeps its labels fits a short window by putting the tools in two columns, never by scrolling.
+    if(open&&s.alwaysLabels&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-two');
     renderFly();layoutCapture();scheduleRender();
   }
+  // The row of class buttons sits along the top of the board (or the top of the screen when the page gives no place).
+  function layoutActions(){
+    if(actionBox.hidden)return;
+    let a=null;try{a=actionsAnchor?.()}catch(e){console.warn('Drawing tools:',e)}
+    const box=actionBox.style;
+    // Always along the bottom of the window, as wide as the board.
+    box.top='auto';box.bottom='8px';
+    if(a&&a.width>0){box.left=Math.round(a.left)+'px';box.width=Math.round(a.width)+'px';box.right='auto'}
+    else{box.left='84px';box.right='12px';box.width='auto'}
+  }
+  window.addEventListener('resize',()=>layoutActions());
+  window.addEventListener('scroll',()=>layoutActions(),true);
   function layoutCapture(){
     const s=surface(),r=s.rect?.();
     const on=mode==='open'&&!s.bare&&!isDelegate(s)&&CAPTURES.has(st.tool)&&!!r;
     capture.hidden=!on;capture.dataset.tool=st.tool;
+    // Select lets every click through to the page except one on a mark (see the document pointerdown below).
+    if(pid===null)capture.style.pointerEvents=st.tool==='select'?'none':'';
     if(on){
       const key=[r.left,r.top,r.width,r.height].map(Math.round).join();
       if(key!==lastRectKey){lastRectKey=key;Object.assign(capture.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}
@@ -598,14 +742,14 @@
     if(!text||mode!=='open'){tip.hidden=true;return}
     tip.textContent=text;tip.hidden=false;
     const r=bar.getBoundingClientRect(),right=r.left+r.width/2>window.innerWidth/2;
-    tip.style.left=Math.round(right?Math.max(4,r.left-270):r.right+10)+'px';tip.style.top=Math.max(8,Math.round(r.bottom-40))+'px';
+    tip.style.left=Math.round(right?Math.max(4,r.left-270):r.right+10)+'px';tip.style.top=Math.max(8,Math.round(r.top+70))+'px';
     clearTimeout(showTip.timer);showTip.timer=setTimeout(()=>{tip.hidden=true},4500);
   }
 
   function openBar(auto){
     if(!visible())return;
     autoOpened=!!auto;mode='open';sync();
-    const s=surface();showTip(typeof s.label==='function'?s.label():s.label);
+    const s=surface();if(!s.alwaysLabels)showTip(typeof s.label==='function'?s.label():s.label);
   }
   function minimize(){
     if(mode==='hidden')return;
@@ -651,17 +795,24 @@
     return null;
   }
   let pid=null,liveTimer=0,lastLive=0;
+  // A surface may carry movable things of its own (the Hebrew word tiles on a whiteboard): surface.grab = {down(p), move(p), up(p), cancel()}
+  // with p = {x,y} from 0 to 1. When down() takes the press, the tool underneath (pen, text, select...) is left alone.
+  let tileGrab=null;
   function sendLive(force){
     const s=surface();if(!s.live)return;
     const go=()=>{liveTimer=0;lastLive=Date.now();try{s.live(draft?{...draft,points:draft.points.slice()}:null,laser)}catch{}};
     clearTimeout(liveTimer);liveTimer=0;const wait=60-(Date.now()-lastLive);
     if(force||wait<=0)go();else liveTimer=setTimeout(go,wait);
   }
-  capture.addEventListener('pointerdown',e=>{
+  function onCaptureDown(e){
     if(e.button!==0||pid!==null)return;
     const s=surface(),p=rel(e,s);if(!p)return;
     closeFly();
     e.preventDefault();e.stopPropagation();
+    if(s.grab){
+      let took=false;try{took=!!s.grab.down({x:p.x,y:p.y})}catch(err){console.warn('Drawing tools:',err)}
+      if(took){if(editor)finishEditor(true);pid=e.pointerId;try{capture.setPointerCapture(pid)}catch{}tileGrab=s;return}
+    }
     if(st.tool==='text'){
       const hit=topHit(s,p,true);
       if(hit&&hit.tool==='text'){startEditor(s,hit);return}
@@ -683,9 +834,38 @@
     const kind=st.tool==='shape'?shapeKind(st.shape):{tool:st.tool,fill:false},tool=kind.tool;
     draft={id:newId(s.idPrefix),tool,color:st.color,size:currentSize(s),points:tool==='pen'||tool==='highlight'?[{x:p.x,y:p.y}]:[{x:p.x,y:p.y},{x:p.x,y:p.y}],...(kind.fill?{fill:true}:{})};
     sendLive();scheduleRender();
-  });
+  }
+  capture.addEventListener('pointerdown',onCaptureDown);
+  // With Select chosen the drawing layer does not block the page: a press on one of your marks (or a handle, or a word tile)
+  // is taken over here, any other press goes to the page as usual, so its buttons and links keep working.
+  const insideSurface=(e,s)=>{const r=s.rect?.();return !!r&&e.clientX>=r.left&&e.clientX<=r.left+r.width&&e.clientY>=r.top&&e.clientY<=r.top+r.height};
+  function markUnder(e){
+    const s=surface();if(!insideSurface(e,s))return null;
+    const p=rel(e,s);if(!p)return null;
+    const picked=selected&&itemsOf(s).find(i=>i.id===selected);
+    if(picked&&handleAt(picked,p.px,p.py,p.w,p.h))return{s,p,kind:'handle'};
+    const hit=topHit(s,p,true);if(hit)return{s,p,kind:'mark',hit};
+    let tile=false;try{tile=!!s.grab?.hit?.({x:p.x,y:p.y})}catch{}
+    return tile?{s,p,kind:'tile'}:null;
+  }
+  document.addEventListener('pointerdown',e=>{
+    if(mode!=='open'||st.tool!=='select'||capture.hidden||pid!==null||e.button!==0)return;
+    if(root.contains(e.target))return;
+    const found=markUnder(e);
+    if(!found){
+      if(selected){selected=null;sync()}
+      // A drawing board (surface.solid) is itself a pen underneath: an empty press must do nothing there, never draw a line.
+      const s=surface();
+      if(s.solid&&!isDelegate(s)&&insideSurface(e,s)&&!root.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}
+      return;
+    }
+    capture.style.pointerEvents='auto';
+    e.stopImmediatePropagation();
+    onCaptureDown(e);
+  },true);
   capture.addEventListener('pointermove',e=>{
     if(e.pointerId!==pid)return;
+    if(tileGrab){const q=rel(e,tileGrab);e.stopPropagation();if(q)try{tileGrab.grab.move({x:q.x,y:q.y},false)}catch{}return}
     const s=surface(),p=rel(e,s);if(!p)return;e.stopPropagation();
     if(st.tool==='select'){
       if(!drag)return;const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
@@ -709,6 +889,12 @@
   });
   function endPointer(e,cancel){
     if(e&&e.pointerId!==pid)return;pid=null;
+    setTimeout(()=>{if(pid===null)capture.style.pointerEvents=st.tool==='select'?'none':''},0);
+    if(tileGrab){
+      const g=tileGrab;tileGrab=null;
+      try{if(cancel)g.grab.cancel();else{const q=e&&rel(e,g);g.grab.up(q?{x:q.x,y:q.y}:null)}}catch(err){console.warn('Drawing tools:',err)}
+      return;
+    }
     const s=surface();
     if(st.tool==='select'){
       if(drag?.moved&&!cancel){if(drag.resize)changeItem(s,drag.item,{points:drag.points.map(q=>({x:round(q.x),y:round(q.y)}))});else moveItem(s,drag.item,drag.dx,drag.dy)}
@@ -728,10 +914,15 @@
   capture.addEventListener('pointerup',e=>endPointer(e,false));
   capture.addEventListener('pointercancel',e=>endPointer(e,true));
   capture.addEventListener('lostpointercapture',e=>{if(e.pointerId===pid)endPointer(e,false)});
-  capture.addEventListener('dblclick',e=>{
+  function onDouble(e){
     if(st.tool!=='select')return;const s=surface(),p=rel(e,s);if(!p)return;
     const hit=topHit(s,p,true);if(hit?.tool==='text'){e.preventDefault();startEditor(s,hit)}
-  });
+  }
+  capture.addEventListener('dblclick',onDouble);
+  document.addEventListener('dblclick',e=>{
+    if(mode!=='open'||st.tool!=='select'||capture.hidden||root.contains(e.target)||e.target===capture)return;
+    const s=surface();if(insideSurface(e,s))onDouble(e);
+  },true);
   for(const type of ['click','contextmenu','wheel'])capture.addEventListener(type,e=>{if(type!=='wheel')e.preventDefault();e.stopPropagation()},{passive:false});
   // The browser moves focus on mouse down; a new text box must keep it so the typing goes into it.
   capture.addEventListener('mousedown',e=>e.preventDefault());
@@ -765,6 +956,24 @@
     if(item.color!==color.toLowerCase())changeItem(s,item,{color:color.toLowerCase()});
     return true;
   }
+  // Line the words up left, center or right: the picked words, otherwise the next words typed.
+  function setAlign(next){
+    if(!ALIGNS.includes(next))return;
+    const s=surface(),item=st.tool==='select'&&selected&&!isDelegate(s)?itemsOf(s).find(i=>i.id===selected):null;
+    if(item&&item.tool==='text'){if((item.align||'left')!==next){const {align:_old,...rest}=item;changeItem(s,next==='left'?rest:{...rest,align:next},{})}}
+    else textAlign=next;
+    if(editor){editor.align=next;editor.ta.style.textAlign=next}
+    sync();
+  }
+  // Move the picked mark up or down the pile (To front, Forward, Backward, To back).
+  const LAYER_WORDS={front:'Brought to the front.',forward:'Brought forward one layer.',backward:'Sent back one layer.',back:'Sent to the back.'};
+  function arrangeSelected(how){
+    const s=surface();if(!s.arrange||isDelegate(s))return false;
+    if(!selected){showTip('Pick a mark first (Select tool).');return false}
+    const list=itemsOf(s),next=reorder(list,[selected],how);
+    if(!next){showTip(how==='front'||how==='forward'?'It is already on top.':'It is already at the bottom.');return false}
+    commit(s,next);showTip(LAYER_WORDS[how]);scheduleRender();return true;
+  }
   // One arrow-key step of `px` screen pixels for the picked mark, as a fraction of the surface. True when a mark moved.
   const ARROW_STEP={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   function nudgeSelected(direction,px){
@@ -781,6 +990,66 @@
     return false;
   }
 
+  // ---------- Right-click menu (only on a surface that says `arrange`: the whiteboards) ----------
+  // Cut, Copy and Paste keep one mark in memory here (pictures and words from outside come through surface.pasteFromClipboard).
+  let itemClip=null,menu=null,pastedCount=0;
+  const cloneItem=item=>JSON.parse(JSON.stringify(item));
+  function closeMenu(){if(menu){menu.remove();menu=null}}
+  function copySelected(cut){
+    const s=surface(),item=selected&&!isDelegate(s)&&itemsOf(s).find(i=>i.id===selected);
+    if(!item)return false;
+    itemClip={item:cloneItem(item)};pastedCount=0;
+    if(cut)deleteSelected();
+    showTip(cut?'Cut. Right-click and choose Paste to put it back.':'Copied. Right-click and choose Paste.');
+    return true;
+  }
+  function pasteClip(spot){
+    const s=surface();if(!itemClip||isDelegate(s))return false;
+    const items=itemsOf(s);
+    if(items.length>=(s.maxItems||MAX_ITEMS_DEFAULT)){showTip('That is a lot of marks. Use 🗑 Clear first.');return false}
+    const base=itemClip.item,xs=base.points.map(p=>p.x),ys=base.points.map(p=>p.y);
+    pastedCount++;
+    const dx=spot?spot.x-(Math.min(...xs)+Math.max(...xs))/2:.03*pastedCount,dy=spot?spot.y-(Math.min(...ys)+Math.max(...ys))/2:.03*pastedCount;
+    const copy={...cloneItem(base),id:newId(s.idPrefix),points:movePoints(base,dx,dy).map(p=>({x:round(p.x),y:round(p.y)}))};
+    commit(s,items.concat(copy));selected=copy.id;showTip('Pasted. Drag it where you want it.');scheduleRender();return true;
+  }
+  function openMenu(e,s,hit){
+    closeMenu();
+    const box=document.createElement('div');box.className='fa-ctx';box.setAttribute('role','menu');box.setAttribute('aria-label','Whiteboard');
+    const add=(label,run,disabled)=>{const b=document.createElement('button');b.type='button';b.className='fa-ctx-item';b.setAttribute('role','menuitem');b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',()=>{closeMenu();run()});box.append(b)};
+    const p=rel(e,s),spot=p?{x:p.x,y:p.y}:null,has=!!hit;
+    add('Cut',()=>copySelected(true),!has);
+    add('Copy',()=>copySelected(false),!has);
+    add('Paste',()=>{if(itemClip)pasteClip(spot);else try{s.pasteFromClipboard?.(spot)}catch{}},!itemClip&&!s.pasteFromClipboard);
+    add('Delete',()=>deleteSelected(),!has);
+    if(has){
+      const sep=document.createElement('div');sep.className='fa-ctx-sep';box.append(sep);
+      for(const [how,label] of [['front','Bring to Front'],['forward','Bring Forward'],['backward','Send Backward'],['back','Send to Back']])add(label,()=>arrangeSelected(how));
+    }
+    for(const type of ['pointerdown','pointerup','click','dblclick','wheel','contextmenu'])box.addEventListener(type,ev=>{ev.stopPropagation();if(type==='contextmenu')ev.preventDefault()});
+    root.append(box);menu=box;
+    const mw=box.offsetWidth,mh=box.offsetHeight;
+    box.style.left=Math.max(4,Math.min(e.clientX,window.innerWidth-mw-4))+'px';box.style.top=Math.max(4,Math.min(e.clientY,window.innerHeight-mh-4))+'px';
+    try{box.querySelector('button:not(:disabled)')?.focus({preventScroll:true})}catch{}
+  }
+  document.addEventListener('contextmenu',e=>{
+    const s=surface();
+    if(mode!=='open'||root.hidden||!s.arrange||isDelegate(s))return;
+    if(root.contains(e.target)&&e.target!==capture)return;
+    // Typing boxes keep the browser's own menu (spelling, paste of words).
+    if(e.target?.closest?.('textarea,input'))return;
+    if(!insideSurface(e,s))return;
+    const p=rel(e,s);if(!p)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    finishEditor(true);
+    const hit=topHit(s,p,true);
+    if(hit){if(st.tool!=='select')chooseTool('select');selected=hit.id}else selected=null;
+    sync();openMenu(e,s,hit);
+  },true);
+  document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target))closeMenu()},true);
+  document.addEventListener('keydown',e=>{if(menu&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeMenu()}},true);
+  for(const type of ['blur','resize'])window.addEventListener(type,closeMenu);
+
   // Text boxes: a real text field while typing, then a mark.
   function startEditor(s,item,p){
     finishEditor(true);
@@ -791,6 +1060,7 @@
     const fs=Math.max(9,size*r.width);
     Object.assign(ta.style,{left:(r.left+at.x*r.width-6)+'px',top:(r.top+at.y*r.height-4)+'px',fontSize:fs+'px',color,maxWidth:Math.max(140,r.left+r.width-(r.left+at.x*r.width))+'px'});
     ta.value=item?item.text:'';
+    const align=s.arrange?(item?item.align||'left':textAlign):'left';ta.style.textAlign=align;
     const grow=()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';ta.style.width='auto';ta.style.width=Math.max(120,Math.min(ta.scrollWidth+8,r.width))+'px'};
     ta.addEventListener('input',grow);
     ta.addEventListener('keydown',e=>{
@@ -800,18 +1070,18 @@
     });
     ta.addEventListener('blur',()=>setTimeout(()=>{if(editor&&editor.ta===ta)finishEditor(true)},0));
     for(const type of ['pointerdown','click'])ta.addEventListener(type,e=>e.stopPropagation());
-    editor={ta,s,item,at,size,color};root.append(ta);grow();
+    editor={ta,s,item,at,size,color,align};root.append(ta);grow();
     if(item){selected=null;scheduleRender()}
     setTimeout(()=>{try{ta.focus({preventScroll:true})}catch{ta.focus()}},0);
   }
   function finishEditor(save){
-    if(!editor)return;const {ta,s,item,at,size,color}=editor;editor=null;
+    if(!editor)return;const {ta,s,item,at,size,color,align}=editor;editor=null;
     const text=ta.value.replace(/\r/g,'').split('\n').slice(0,8).join('\n').slice(0,MAX_TEXT);ta.remove();
     if(!save)return scheduleRender();
     const items=itemsOf(s);
     if(!text.trim()){if(item)commit(s,items.filter(i=>i.id!==item.id));return}
-    if(item&&item.text===text)return scheduleRender();
-    const mark={id:newId(s.idPrefix),tool:'text',color,size,points:[{x:at.x,y:at.y}],text};
+    if(item&&item.text===text&&(item.align||'left')===align)return scheduleRender();
+    const mark={id:newId(s.idPrefix),tool:'text',color,size,points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{})};
     if(!item&&items.length>=(s.maxItems||MAX_ITEMS_DEFAULT)){showTip('That is a lot of marks. Use 🗑 Clear first.');return}
     commit(s,item?items.map(i=>i.id===item.id?mark:i):items.concat(mark));
   }
@@ -967,7 +1237,7 @@
 
   // ---------- Public API ----------
   window.FTTAnnotate={
-    PALETTE,SIZE_SETS,KINDS,cleanItem,drawItem,
+    PALETTE,SIZE_SETS,KINDS,ALIGNS,cleanItem,drawItem,reorder,
     // role: 'teacher' shows the pencil everywhere. Anything else: only while a reason is on.
     setRole(next){
       const was=role;role=next==='teacher'?'teacher':next==='student'?'student':null;
@@ -985,6 +1255,8 @@
       if(role==='teacher')return;
       if(!visible())return hideAll();
       if(before==='none'&&reasons.has('sharing')){mount();st.tool=viewport.defaultTool;lastSurface=null;openBar(true);return}
+      // A higher grant picks that tool for the student, so allowing Pen does not leave them on Pointer.
+      if((level==='highlight'||level==='pen')&&LEVEL_TOOLS[level].includes(level))st.tool=level;
       sync();
     },
     // name: 'sharing' | 'whiteboard'. Turning a reason on opens the toolbar.
@@ -992,7 +1264,7 @@
       on=!!on;if(reasons.has(name)===on)return;
       if(on){
         // Start with the surface's own tool: Hand on a page (the student keeps working), Pen on a whiteboard.
-        reasons.add(name);mount();const s=stack[stack.length-1]||surface();st.tool=s.defaultTool&&supports(s,s.defaultTool)?s.defaultTool:'hand';lastSurface=null;openBar(true);return}
+        reasons.add(name);mount();const s=stack[stack.length-1]||surface();st.tool=s.defaultTool&&supports(s,s.defaultTool)?s.defaultTool:'pointer';lastSurface=null;openBar(true);return}
       reasons.delete(name);
       if(!visible())return hideAll();
       if(!reasons.size&&autoOpened&&role==='teacher')mode='mini';
@@ -1019,7 +1291,18 @@
     //   {id, icon, label, title, onClick} or {id, icon, label, title, items} where items is a list (or a function
     //   that returns one) of menu rows: {icon, label, onClick, heading?, danger?, pressed?, disabled?, hidden?, keepOpen?}.
     // Extra item switches: primary (stands out), danger (red), badge (small count), disabled, hidden.
-    setActions(fn){actionsFn=typeof fn==='function'?fn:null;sync()},
+    // setActions(fn, {anchor}) — the optional anchor() says where the row goes: the board's {left, width} on the screen,
+    // or null when the page gives no place (the row then sits at the top of the screen).
+    // setToolActions(fn) — the same kind of items, as buttons in the tool column (after the tools, or in the order each item's `order` says).
+    // setHidePencil(true) — never show the floating pencil button (the classroom has its own way back to the tools).
+    // openPanel(key, anchorElement, items) — a small labeled panel of big tiles right next to any button of the page (items as in setActions).
+    openPanel(key,anchorElement,items){openFly(key,()=>anchorElement,items,'tiles',true)},
+    closePanel(){closeFly()},
+    setHidePencil(on){hidePencil=!!on;sync()},
+    setToolActions(fn){extraFn=typeof fn==='function'?fn:null;sync()},
+    setActions(fn,opts){actionsFn=typeof fn==='function'?fn:null;actionsAnchor=opts&&typeof opts.anchor==='function'?opts.anchor:null;sync()},
+    // Where the row of class buttons is on the screen (null while it is hidden).
+    actionsRect(){return actionBox.hidden||root.hidden?null:actionBox.getBoundingClientRect()},
     // Where the open toolbar is on the screen (null while it is hidden or shrunk to the pencil).
     barRect(){return mode==='open'&&!root.hidden?bar.getBoundingClientRect():null},
     // Pick a tool from code (for example: a whiteboard starts with a black pen).

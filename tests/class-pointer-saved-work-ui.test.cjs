@@ -24,7 +24,8 @@ class El{
   setAttribute(name,value){this.attrs[name]=value}
   querySelector(){return this.found||null}
   querySelectorAll(){return[]}
-  showModal(){this.open=true}
+  // The page's own "Please confirm" question answers itself with its first (yes) button, like the old confirm:()=>true.
+  showModal(){this.open=true;if(this.attrs['aria-label']==='Please confirm')queueMicrotask(()=>walk(this).find(item=>item.tag==='button')?.click())}
   close(){this.open=false;this.listeners.close?.()}
   remove(){}
   focus(){}
@@ -108,17 +109,17 @@ test('when the rules are not published yet, saving says so plainly',async()=>{
   assert.equal(await fails(h.api.store.readPdf({id:'abc'})),'Saving is not turned on yet. Ask your teacher.');
 });
 
-test('a student may keep 50 files: a new one is refused, saving over an old one still works',async()=>{
+test('a student may keep 200 files: a new one is refused, saving over an old one still works',async()=>{
   const existing={};
-  for(let i=0;i<50;i++)existing['studentFiles/et/stu1/f'+i+'.json']={customMetadata:{displayName:'Board '+i}};
+  for(let i=0;i<200;i++)existing['studentFiles/et/stu1/f'+i+'.json']={customMetadata:{displayName:'Board '+i}};
   existing['studentFiles/et/stu1/f0.png']={};
   const h=harness({existing});
-  assert.match(await fails(h.api.store.saveBoard({name:'One more',data:{version:1,kind:'student-board'}})),/already have 50 saved files/);
-  assert.match(await fails(h.api.store.savePdf({name:'a.pdf',type:'application/pdf',size:100},{name:'A'})),/already have 50 saved files/);
+  assert.match(await fails(h.api.store.saveBoard({name:'One more',data:{version:1,kind:'student-board'}})),/already have 200 saved files/);
+  assert.match(await fails(h.api.store.savePdf({name:'a.pdf',type:'application/pdf',size:100},{name:'A'})),/already have 200 saved files/);
   await h.api.store.saveBoard({id:'f3',name:'Board 3',data:{version:1,kind:'student-board'}});
   assert.equal(h.puts.length,1);
   const files=await h.api.store.list();
-  assert.equal(files.length,50,'pictures are not listed as files');
+  assert.equal(files.length,200,'pictures are not listed as files');
 });
 
 test('PDF upload: PDFs only, 25 MB at most, progress is reported',async()=>{
@@ -196,7 +197,7 @@ test('Student Save is one click: no name box, an automatic Hebrew-day name, save
   assert.equal(h.puts.filter(put=>put.path.endsWith('.json')).length,1,'saved without another click');
   const first=h.puts[0].metadata.customMetadata;
   assert.equal(first.folderId,'p1');
-  assert.match(first.displayName,/^יום [א-ו]׳ [א-ת׳״]+ [א-ת]+$/,'Hebrew weekday, day and month');
+  assert.match(first.displayName,/^(יום [א-ו]׳|שבת) [א-ת׳״]+ [א-ת]+$/,'Hebrew weekday, day and month');
   assert.ok(texts(dialog).includes('Saved as "'+first.displayName+'".'));
   // The same day again: (2), then (3).
   await h.api.saveCurrent();await tick();
@@ -209,10 +210,10 @@ test('Student Save puts the lesson name first when the page has one',async()=>{
   // The page title "Chumash | Fun Torah Tools" names the lesson; the site's own names do not.
   const titled=harness({title:'Chumash | Fun Torah Tools'});
   await titled.api.saveCurrent();await tick();
-  assert.match(titled.puts[0].metadata.customMetadata.displayName,/^Chumash · יום /);
+  assert.match(titled.puts[0].metadata.customMetadata.displayName,/^Chumash · (יום|שבת) /);
   const plain=harness({title:'Class Pointer | Fun Torah Tools'});
   await plain.api.saveCurrent();await tick();
-  assert.match(plain.puts[0].metadata.customMetadata.displayName,/^יום /);
+  assert.match(plain.puts[0].metadata.customMetadata.displayName,/^(יום|שבת) /);
 });
 
 test('Save window says so plainly when there is no whiteboard code, no sign-in, or the rules refuse',async()=>{
@@ -318,7 +319,7 @@ test('when saving is off or My files is full the copy is not kept; a full My fil
   assert.equal(await off.api.keepTeacherCopy(PICTURE),false);
   assert.equal(texts(off.body).length,0,'no confusing message when saving is not turned on');
   const existing={};
-  for(let i=0;i<50;i++)existing['studentFiles/et/stu1/f'+i+'.json']={customMetadata:{displayName:'Board '+i}};
+  for(let i=0;i<200;i++)existing['studentFiles/et/stu1/f'+i+'.json']={customMetadata:{displayName:'Board '+i}};
   const full=harness({existing});
   assert.equal(await full.api.keepTeacherCopy(PICTURE),false);
   assert.ok(texts(full.body).some(text=>/My files is full/.test(text)));

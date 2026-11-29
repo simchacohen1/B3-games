@@ -1,20 +1,18 @@
 <!DOCTYPE html>
 <!-- BUILD: 2026-10-08 UI-REDESIGN -->
 <html lang="en">
-<head>
+<head><script src="/domain-redirect.js"></script>
 
 
 <meta charset="UTF-8">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="../game-gate.js?v=20261021-follow-unblock" data-game-id="weekly-quiz"></script>
+  <script src="../game-gate.js?v=20261126-gate-streams1" data-game-id="weekly-quiz"></script>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>B3 Weekly Quiz</title>
+<title>Weekly Quiz · SOLS</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/quiz.svg">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -84,6 +82,9 @@
   .question-audio{text-align:center;margin:0 0 18px}
   .listen-btn{background:var(--sun);color:#5b4a00;border:1.5px solid var(--sun-line);border-radius:999px;padding:8px 16px;font-size:16px}
   .listen-btn:hover{background:#ffec8f}
+  .read-all{background:#dff1ff;border-color:#9cc9ea;color:#17476b;margin-left:6px}.read-all:hover{background:#c9e8fc}
+  .audio-note{margin-top:8px;font-size:13.5px;color:#7a5200;background:#fff8e1;border:1px solid #ecd270;border-radius:10px;padding:6px 10px;display:inline-block}
+  .msg-audio{display:block;margin:6px auto 0;min-width:40px;height:40px;padding:0 8px;background:var(--sun);color:#5b4a00;border:1.5px solid var(--sun-line);border-radius:12px;font-size:18px;vertical-align:middle}.msg-audio[hidden]{display:none}
   .choices{display:grid;gap:12px}
   .choice-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:stretch}
   .choice{width:100%;text-align:left;background:#fff;border:2px solid var(--line2);color:var(--ink);font-size:20px;padding:16px 18px;border-radius:16px;font-weight:600;min-height:62px}
@@ -99,6 +100,10 @@
   .status{margin-top:16px;padding:14px;border-radius:14px;text-align:center;font-weight:700;background:var(--soft)}
   .status.good{background:var(--good-bg);color:#17683d}
   .status.bad{background:var(--bad-bg);color:#a3333a}
+  .status.part{background:#fff3d6;color:#7a5200}
+  .review-question.partial{border-color:#e7cd88;background:#fffaf0}
+  .review-result.part{color:#8a5a00}
+  .review-key{margin:6px 0;overflow-wrap:anywhere}
   .nav{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
   .nav button{width:44px;height:44px;padding:0;background:#fff;border:1.5px solid var(--line2);color:var(--ink);border-radius:12px}
   .nav button.answered{background:var(--good-bg);border-color:#8fd0ac;color:#17683d}
@@ -106,12 +111,6 @@
   .nav button:disabled{opacity:.35}
   .progress{text-align:center;color:var(--muted);font-size:14px;margin-top:10px}
 
-  /* practice link */
-  .practice-link-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,#fff6c9,#f1e4ff);border:1.5px solid #e6d27a;border-radius:20px;padding:16px 20px;margin-bottom:16px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow);transition:transform .12s}
-  .practice-link-card:hover{transform:translateY(-2px)}
-  .practice-link-title{font-size:19px;font-weight:800;color:#5a44b7}
-  .practice-link-sub{font-size:14px;color:var(--muted);margin-top:2px}
-  .practice-link-go{font-size:26px;color:#5a44b7}
 
   /* past quizzes + review */
   .history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -160,7 +159,12 @@
   }
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
+<script src="question-types.js?v=20261128-types"></script>
+<script src="hebrew-speech-fixes.js?v=20261129-heb2"></script>
+<script src="hebrew-speech.js?v=20261129-heb2"></script>
+<script src="question-ui.js?v=20261129-audio2"></script>
 <script src="../teacher-account.js?v=20261008"></script><script defer src="../gallery-share.js?v=20261022-pointer2"></script>
+<script defer src="../student-lock.js?v=20261125-ctx1" data-feature="weekly-quiz"></script>
 </head>
 <body>
 <header>
@@ -242,7 +246,7 @@
       <div class="progress-bar" aria-hidden="true"><span id="progressFill"></span></div>
       <div class="qmeta" id="qmeta"></div>
       <div class="question" id="questionText" dir="auto"></div>
-      <div class="question-audio"><button id="questionListenBtn" class="listen-btn" type="button">🔊 Hear the question</button></div>
+      <div class="question-audio"><button id="questionListenBtn" class="listen-btn" type="button">🔊 Hear the question</button> <button id="readAllBtn" class="listen-btn read-all" type="button" onclick="readQuestionAloud()">▶ Read question aloud</button></div>
       <div class="choices" id="choices"></div>
       <div class="submit-row"><button class="primary" id="submitBtn" onclick="submitAnswer()">Submit answer</button></div>
       <div id="answerStatus" class="status hidden"></div>
@@ -259,11 +263,6 @@
       <div id="reviewNotice" class="status"></div>
       <div id="reviewQuestions"></div>
     </div>
-
-    <a class="practice-link-card" href="practice.html">
-      <div><div class="practice-link-title">🌈 Make a practice quiz</div><div class="practice-link-sub">Pick your own pesukim and practice before the real quiz.</div></div>
-      <div class="practice-link-go">➜</div>
-    </a>
 
     <div id="pastQuizzesCard" class="card">
       <div class="history-head"><h2>📚 My past quizzes</h2></div>
@@ -291,11 +290,13 @@ let launchData=null;
 let myResponses={};
 let selectedChoice=null;
 let displayedQuestion=0;
+const moveTargets={}; // question the teacher last moved this student to, per quiz (survives re-selecting the quiz)
 let classLaunchRef=null, personalLaunchRef=null, assignmentQueueRef=null, launchPollTimer=null, refreshActiveLaunch=null;
 let assignmentQueueIds=[];
 let allLaunches={}, allCompletions={};
 let markingComplete=false;
-window.addEventListener('ftt:before-follow-navigation',e=>{if(markingComplete||(selectedChoice!==null&&!responseFor(displayedQuestion)))e.preventDefault();});
+let currentAnswer=null,answerView=null,answerSig='',lastQKey='',submitting=false;
+window.addEventListener('ftt:before-follow-navigation',e=>{if(markingComplete||(currentAnswer&&!responseFor(displayedQuestion)))e.preventDefault();});
 
 // A direct link from the teacher (e.g. index.html?launch=xxxx) always wins over
 // whatever launch would otherwise be chosen for this student, so a teacher can
@@ -344,7 +345,8 @@ function launchAssignedTo(launch,studentId,classId){
 async function dbGet(path){return (await db.ref(path).once('value')).val();}
 function scoreRecord(questions,answers){
   let correct=0,answered=0;
-  questions.forEach((_,i)=>{const r=answers[i]||answers[String(i)];if(r){answered++;if(r.correct===true)correct++;}});
+  questions.forEach((_,i)=>{const r=answers[i]||answers[String(i)];if(r){answered++;correct+=WQTypes.pointsOf(r);}});
+  correct=Math.round(correct*100)/100;
   return {correct,answered,total:questions.length,pct:questions.length?Math.round(correct/questions.length*100):0};
 }
 async function directStudentQuiz(action,payload={}){
@@ -386,13 +388,14 @@ async function directStudentQuiz(action,payload={}){
   const questions=asArray(launch.quizSnapshot&&launch.quizSnapshot.questions);
   if(action==='answer'){
     if(launch.started!==true||launch.endedAt)throw quizError(409,'This quiz is not open yet.');
-    const qi=Number(payload.questionIndex),ci=Number(payload.choiceIndex),question=questions[qi];
-    if(!Number.isInteger(qi)||!question||!Number.isInteger(ci)||ci<0||ci>=asArray(question.choices).length)throw quizError(400,'Choose a valid answer.');
+    const qi=Number(payload.questionIndex),question=questions[qi];
+    const graded=question?WQTypes.grade(question,payload.answer||{choiceIndex:payload.choiceIndex},{seed:launchId}):null;
+    if(!Number.isInteger(qi)||!question||!graded.valid)throw quizError(400,(graded&&graded.error)||'Choose a valid answer.');
     const state=(launch.questionStates||{})[qi]||(launch.questionStates||{})[String(qi)]||{};
     if(!((launch.mode||'paced')==='test'||state.open===true||qi<Number(launch.activeQuestion||0)))throw quizError(409,'This question is not open yet.');
     if(await dbGet(root+'/completions/'+launchId+'/'+sid))throw quizError(409,'This quiz has already been completed.');
-    const correct=ci===Number(question.correctIndex);
-    const answer={choiceIndex:ci,originalCorrect:correct,correct,adjusted:false,name:myName,submittedAt:firebase.database.ServerValue.TIMESTAMP};
+    const correct=graded.correct;
+    const answer={type:WQTypes.typeOf(question),answer:graded.answer,choiceIndex:graded.answer.choiceIndex!==undefined?graded.answer.choiceIndex:-1,points:graded.points,originalPoints:graded.points,originalCorrect:correct,correct,adjusted:false,name:myName,submittedAt:firebase.database.ServerValue.TIMESTAMP};
     const result=await db.ref(root+'/responses/'+launchId+'/'+sid+'/'+qi).transaction(current=>current===null?answer:undefined);
     if(!result.committed)throw quizError(409,'An answer is already saved for this question.');
     return {ok:true};
@@ -473,19 +476,50 @@ async function playStudentAudioChunk(text){
   if(!ttsAudioEl)ttsAudioEl=new Audio();ttsAudioEl.pause();ttsAudioEl.src=await getStudentAudioUrl(clean);
   await new Promise((resolve,reject)=>{ttsAudioEl.onended=resolve;ttsAudioEl.onerror=reject;const p=ttsAudioEl.play();if(p&&p.catch)p.catch(reject);});
 }
+// ---- Reading aloud: everything is spoken by the site's English voice. Hebrew words are first spelled out in
+// Ashkenazi-style English (hebrew-speech.js; corrections in hebrew-speech-fixes.js), so it works on every device
+// and nothing is skipped. English voice = the synthesizeSpeech service, or the browser's English voice if that is
+// not available (for example on staging).
+let speakGen=0,readToken=0,reading=false;
+function waitSpeechDone(){return new Promise(r=>{const t0=Date.now();const tick=()=>{if(!window.speechSynthesis||(!speechSynthesis.speaking&&!speechSynthesis.pending&&Date.now()-t0>350)||Date.now()-t0>30000)return r();setTimeout(tick,120);};setTimeout(tick,120);});}
+async function speakEnglishPart(text){
+  text=String(text||'').replace(/\s+/g,' ').trim();if(!text)return;
+  if(SYNTHESIZE_SPEECH_URL){try{await playStudentAudioChunk(text);return;}catch(e){console.warn('Natural voice unavailable, using browser speech:',e);}}
+  if(window.FTTAudio&&window.FTTAudio.speak(text,{force:true}))await waitSpeechDone();
+}
+function stopSpeaking(){
+  speakGen++;readToken++;
+  try{if(ttsAudioEl){ttsAudioEl.pause();const f=ttsAudioEl.onended;if(typeof f==='function')f();}}catch(e){}
+  try{window.speechSynthesis&&window.speechSynthesis.cancel();}catch(e){}
+  setReading(false);
+}
 async function speakStudentText(text,rootEl){
   if(!text)return;
+  const gen=++speakGen;
+  try{if(ttsAudioEl)ttsAudioEl.pause();if(window.speechSynthesis)window.speechSynthesis.cancel();}catch(e){}
+  const hebrewEls=rootEl?Array.from(rootEl.querySelectorAll('.tts-hebrew')):[];
+  hebrewEls.forEach(el=>el.classList.add('tts-highlight'));
   try{
-    if(ttsAudioEl)ttsAudioEl.pause();
-    const hebrewEls=rootEl?Array.from(rootEl.querySelectorAll('.tts-hebrew')):[];let hi=0;
-    for(const seg of splitAudioSegments(text)){
-      if(seg.kind==='hebrew'){
-        const el=hebrewEls[hi++];if(el){el.classList.add('tts-highlight');el.scrollIntoView({block:'nearest',inline:'nearest'});}
-        await waitMs(Math.max(650,Math.min(1400,seg.text.trim().length*110)));
-        if(el)el.classList.remove('tts-highlight');
-      }else if(/[A-Za-z0-9]/.test(seg.text)) await playStudentAudioChunk(seg.text);
-    }
-  }catch(e){console.warn('Natural voice unavailable, using free browser speech:',e);if(window.FTTAudio)window.FTTAudio.speak(text,{force:true});}
+    if(gen!==speakGen)return;
+    await speakEnglishPart(window.WQHeb?WQHeb.speakable(text):text);
+  }finally{hebrewEls.forEach(el=>el.classList.remove('tts-highlight'));}
+}
+function setReading(on){reading=on;const b=document.getElementById('readAllBtn');if(b)b.textContent=on?'■ Stop reading':'▶ Read question aloud';}
+async function readQuestionAloud(){
+  if(reading){stopSpeaking();return;}
+  const token=++readToken;setReading(true);
+  const qEl=document.getElementById('questionText'),qText=(extractQuestionType(document.getElementById('questionText').dataset.fullText||qEl.textContent).text);
+  const items=[qText].concat(answerView&&answerView.getReadList?answerView.getReadList():[]);
+  for(const it of items){if(token!==readToken)return;await speakStudentText(it,it===qText?qEl:null);}
+  if(token===readToken)setReading(false);
+}
+// A small speaker next to a message that changes (feedback, scores, waiting notes).
+function attachMessageSpeaker(id){
+  const el=document.getElementById(id);if(!el||el.dataset.spk)return;el.dataset.spk='1';
+  const b=document.createElement('button');b.type='button';b.className='msg-audio';b.textContent='🔊';b.title='Hear this';b.setAttribute('aria-label','Hear this message');
+  b.onclick=()=>speakStudentText(el.textContent,el);el.insertAdjacentElement('afterend',b);
+  const sync=()=>{b.hidden=!el.textContent.trim()||el.classList.contains('hidden');};
+  new MutationObserver(sync).observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['class']});sync();
 }
 function asArray(v){if(!v)return[];if(Array.isArray(v))return v;return Object.keys(v).sort((a,b)=>Number(a)-Number(b)).map(k=>v[k]);}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -748,7 +782,7 @@ function chooseActiveLaunch(id){
   id=id||'';
   if(id===activeLaunchId&&(launchData||launchPollTimer))return;
   if(launchPollTimer)clearTimeout(launchPollTimer);launchPollTimer=null;refreshActiveLaunch=null;
-  activeLaunchId=id;launchData=null;myResponses={};selectedChoice=null;displayedQuestion=0;quizLoadError='';
+  activeLaunchId=id;launchData=null;myResponses={};selectedChoice=null;currentAnswer=null;answerSig='';lastQKey='';displayedQuestion=moveTargets[id]||0;quizLoadError='';
   if(!id){render();return;}
   const cached=assignedInfo[id];
   if(cached&&cached.error&&!cached.launch){quizLoadError=cached.error;render();}
@@ -758,7 +792,7 @@ function chooseActiveLaunch(id){
   const refresh=async()=>{
     try{
       const result=await callStudentQuiz('launch',{launchId:id});if(activeLaunchId!==id)return;
-      failures=0;quizLoadError='';launchData=result.launch||null;
+      failures=0;quizLoadError='';launchData=result.launch||null;applyTeacherMoves(id);
       if(!teacherPreview)myResponses=result.responses||{};
       assignedInfo[id]={launch:launchData,error:'',answered:Object.keys(myResponses||{}).length};
       if(result.completion)allCompletions[id]={[myStudentId]:result.completion};
@@ -794,14 +828,38 @@ function chooseActiveLaunch(id){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&refreshActiveLaunch)refreshActiveLaunch();});
 
-function getQuestions(){return launchData&&launchData.quizSnapshot?asArray(launchData.quizSnapshot.questions):[];}
+function rawQuestions(){return launchData&&launchData.quizSnapshot?asArray(launchData.quizSnapshot.questions):[];}
+// Every question as a PUBLIC question. The secure function already sends public ones;
+// teacher preview (and any older function) sends raw ones, converted here.
+function publicView(q,i,launch,reveal){
+  if(q&&q.pub===true)return q;
+  return WQTypes.publicQuestion(q||{},{reveal:!!reveal,seed:launch&&launch.id||''});
+}
+// The teacher can move everyone (moveTo) or just this student (myMove) to a question. Each move carries a counter; a
+// move this browser has not seen yet takes him to that question once, and he can still move around freely afterwards.
+function applyTeacherMoves(id){
+  try{
+    const l=launchData;if(!l||teacherPreview)return;
+    const key='wqMovesSeen_'+id,seen=JSON.parse(localStorage.getItem(key)||'{}');let changed=false;
+    [['all',l.moveTo],['me',l.myMove]].forEach(([who,m])=>{
+      if(!m||!(m.n>(seen[who]||0)))return;
+      seen[who]=m.n;changed=true;
+      const total=asArray(l.quizSnapshot&&l.quizSnapshot.questions).length;
+      if(Number.isInteger(m.q)&&m.q>=0&&m.q<total){displayedQuestion=m.q;moveTargets[id]=m.q;}
+    });
+    if(changed)localStorage.setItem(key,JSON.stringify(seen));
+  }catch(e){}
+}
+function getQuestions(){
+  return rawQuestions().map((q,i)=>publicView(q,i,launchData,!!questionState(i).reveal));
+}
 function questionState(i){const qs=(launchData&&launchData.questionStates)||{};return qs[i]||qs[String(i)]||{open:false,reveal:false};}
 function responseFor(i){return myResponses[i]||myResponses[String(i)]||null;}
 function studentEffectiveQuestionState(i,mode){
   const st=questionState(i);
   if(mode==='test')return {...st,open:true};
   const active=Math.max(0,Number(launchData&&launchData.activeQuestion)||0);
-  if(i<active&&!responseFor(i)){
+  if(i<active&&!responseFor(i)&&!(launchData&&launchData.strictLocks)){
     // A student who fell behind may always finish an earlier unanswered question.
     // Do not reveal the answer first, even if the class has moved on.
     return {...st,open:true,reveal:false};
@@ -840,7 +898,8 @@ function render(){
     document.getElementById('noQuizCard').classList.remove('hidden');renderPastQuizzes();return;
   }
   if(!launchAllowsStudent()){showQuizError('This quiz is for a different class','This quiz was not assigned to '+classLabel(myClassId)+'. Ask your teacher which quiz to take.');renderPastQuizzes();return;}
-  const questions=getQuestions();if(!questions.length){document.getElementById('noQuizCard').classList.remove('hidden');renderPastQuizzes();return;}
+  const questions=getQuestions();try{if(window.WQHeb)WQHeb.addPairs(questions.flatMap(x=>asArray(x&&x.speech)));}catch(e){}
+  if(!questions.length){document.getElementById('noQuizCard').classList.remove('hidden');renderPastQuizzes();return;}
   // A completed launch is read-only, including after a refresh or direct link.
   if(allCompletions?.[activeLaunchId]?.[myStudentId]){
     renderCompletionCard(questions);
@@ -887,9 +946,10 @@ function render(){
   document.getElementById('launchMeta').textContent=classLabel(launchData.classId)+retake;
   document.getElementById('qmeta').textContent='Question '+(displayedQuestion+1)+' of '+questions.length;
   const questionTextEl=document.getElementById('questionText'),questionParts=renderStudentQuestion(questionTextEl,q.q||'');
+  questionTextEl.dataset.fullText=q.q||'';
   document.getElementById('questionListenBtn').onclick=()=>speakStudentText(questionParts.text,questionTextEl);
-  selectedChoice=resp?Number(resp.choiceIndex):null;
-  renderChoices(q,resp,st);renderNav(mode,questions);
+
+  renderAnswer(q,resp,st);renderNav(mode,questions);
   document.getElementById('progressText').textContent=answeredCount+' of '+questions.length+' answered';
   const fill=document.getElementById('progressFill');if(fill)fill.style.width=Math.round(answeredCount/questions.length*100)+'%';
   renderPastQuizzes();
@@ -897,7 +957,8 @@ function render(){
 
 function scoreFromResponses(questions,responses){
   const rr=responses||{};let correct=0,answered=0;
-  questions.forEach((_,i)=>{const r=rr[i]||rr[String(i)];if(r){answered++;if(r.correct===true)correct++;}});
+  questions.forEach((_,i)=>{const r=rr[i]||rr[String(i)];if(r){answered++;correct+=WQTypes.pointsOf(r);}});
+  correct=Math.round(correct*100)/100;
   return {correct,answered,total:questions.length,pct:questions.length?Math.round(correct/questions.length*100):0};
 }
 function renderCompletionCard(questions){
@@ -905,7 +966,7 @@ function renderCompletionCard(questions){
   card.classList.remove('hidden');
   const score=scoreFromResponses(questions,myResponses);
   if(launchData&&launchData.showScore===true){
-    scoreEl.textContent=score.correct+' / '+score.total+' — '+score.pct+'%';scoreEl.classList.remove('hidden');
+    scoreEl.textContent=WQTypes.fmtPoints(score.correct)+' / '+score.total+' — '+score.pct+'%';scoreEl.classList.remove('hidden');
     msg.textContent='Great job! Tap below to see your answers. You can also find this quiz later in My past quizzes.';
     btn.classList.remove('hidden');
   }else{
@@ -915,24 +976,38 @@ function renderCompletionCard(questions){
   }
 }
 
-function renderChoices(q,resp,st){
-  const box=document.getElementById('choices');box.innerHTML='';const choices=asArray(q.choices);
-  choices.forEach((choice,i)=>{
-    const row=document.createElement('div');row.className='choice-row';
-    const b=document.createElement('button');b.className='choice';b.type='button';b.dir='auto';renderAudioAwareText(b,choice,String.fromCharCode(65+i)+'. ');
-    if(selectedChoice===i)b.classList.add('selected');
-    if(st.reveal){if(Number(q.correctIndex)===i)b.classList.add('correct-reveal');else if(resp&&Number(resp.choiceIndex)===i)b.classList.add('wrong-reveal');}
-    b.disabled=!!resp||!st.open||!!st.reveal;
-    b.onclick=()=>{selectedChoice=i;document.querySelectorAll('.choice').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');};
-    const sp=document.createElement('button');sp.className='choice-audio';sp.type='button';sp.textContent='🔊';sp.title='Hear this answer';sp.setAttribute('aria-label','Hear answer '+String.fromCharCode(65+i));sp.onclick=()=>speakStudentText(choice,b);
-    row.appendChild(b);row.appendChild(sp);box.appendChild(row);
-  });
-  const submit=document.getElementById('submitBtn');submit.disabled=!!resp||!st.open||!!st.reveal;submit.classList.toggle('hidden',!!resp||!st.open||!!st.reveal);
-  const status=document.getElementById('answerStatus');status.className='status hidden';
+let curLocked=false;
+function updateSubmit(){
+  const submit=document.getElementById('submitBtn');if(!submit)return;
+  submit.classList.toggle('hidden',curLocked);submit.disabled=curLocked||!currentAnswer||submitting;
+}
+function renderAnswer(q,resp,st){
+  const box=document.getElementById('choices'),status=document.getElementById('answerStatus');
+  const locked=!!resp||!st.open||!!st.reveal;curLocked=locked;
+  const key=activeLaunchId+':'+displayedQuestion;
+  const sig=JSON.stringify([key,locked,!!st.reveal,resp||0,q]);
+  if(sig!==answerSig){
+    answerSig=sig;
+    if(answerView)answerView.destroy();
+    const draft=(key===lastQKey&&!locked&&answerView)?answerView.getDraft():null;
+    lastQKey=key;currentAnswer=null;
+    answerView=WQUI.mount(box,q,{
+      response:resp,locked,reveal:!!st.reveal,draft,
+      onChange:a=>{currentAnswer=a;updateSubmit();},
+      onSubmit:()=>submitAnswer(),
+      speak:(text,el)=>speakStudentText(text,el),
+      renderText:(el,text,prefix)=>renderAudioAwareText(el,text,prefix)
+    });
+    if(locked)currentAnswer=null;
+  }
+  updateSubmit();
+  status.className='status hidden';
   if(resp&&!st.reveal){status.textContent='Answer recorded.';status.classList.remove('hidden');}
   if(st.reveal){
-    status.classList.remove('hidden');const correct=resp&&!!resp.correct;status.classList.add(correct?'good':'bad');
-    status.textContent=resp?(correct?'Correct!':'Your answer is marked. The correct answer is shown above.'):'The correct answer is shown above.';
+    status.classList.remove('hidden');
+    const kind=resp?WQTypes.status(resp):'none';
+    status.classList.add(kind==='correct'?'good':(kind==='partial'?'part':'bad'));
+    status.textContent=kind==='correct'?'Correct!':kind==='partial'?'Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(resp))+' of 1 point. The correct answer is shown.':resp?'Your answer is marked. The correct answer is shown.':'The correct answer is shown.';
   }
 }
 
@@ -942,17 +1017,29 @@ function renderNav(mode,questions){
     const st=studentEffectiveQuestionState(i,mode),resp=responseFor(i),b=document.createElement('button');
     b.textContent=i+1;if(i===displayedQuestion)b.classList.add('active');if(resp)b.classList.add('answered');
     b.disabled=!st.open&&!resp&&!st.reveal;
-    b.onclick=()=>{displayedQuestion=i;render();};nav.appendChild(b);
+    b.onclick=()=>{stopSpeaking();displayedQuestion=i;render();};nav.appendChild(b);
   });
 }
 
 async function submitAnswer(){
-  if(selectedChoice===null){const s=document.getElementById('answerStatus');s.textContent='Choose an answer first.';s.className='status bad';return;}
+  if(submitting)return;
   const qs=getQuestions(),q=qs[displayedQuestion],mode=launchData&&launchData.mode||'paced',st=studentEffectiveQuestionState(displayedQuestion,mode);if(!st.open||responseFor(displayedQuestion))return;
-  if(teacherPreview){myResponses[displayedQuestion]={choiceIndex:selectedChoice,correct:Number(selectedChoice)===Number(q.correctIndex)};render();return;}
+  const s=document.getElementById('answerStatus');
+  if(!currentAnswer){s.textContent=q.type==='mc'||q.type==='truefalse'?'Choose an answer first.':'Finish your answer first.';s.className='status bad';return;}
+  const answer=currentAnswer,simple=answer.choiceIndex!==undefined;
+  if(teacherPreview){
+    const g=WQTypes.grade(rawQuestions()[displayedQuestion],answer,{seed:launchData.id||''});
+    if(!g.valid){s.textContent=g.error;s.className='status bad';return;}
+    myResponses[displayedQuestion]={type:q.type,answer:g.answer,choiceIndex:simple?answer.choiceIndex:-1,points:g.points,correct:g.correct};render();return;
+  }
   // Never permit another submission for a finished attempt.
-  try{await callStudentQuiz('answer',{launchId:activeLaunchId,questionIndex:displayedQuestion,choiceIndex:selectedChoice});if(refreshActiveLaunch)await refreshActiveLaunch();}
-  catch(e){console.error(e);const s=document.getElementById('answerStatus');s.textContent=e.message||'Could not save your answer. Try again.';s.className='status bad';}
+  submitting=true;updateSubmit();
+  try{
+    const payload=simple?{launchId:activeLaunchId,questionIndex:displayedQuestion,choiceIndex:answer.choiceIndex}:{launchId:activeLaunchId,questionIndex:displayedQuestion,answer};
+    await callStudentQuiz('answer',payload);if(refreshActiveLaunch)await refreshActiveLaunch();
+  }
+  catch(e){console.error(e);s.textContent=e.message||'Could not save your answer. Try again.';s.className='status bad';}
+  finally{submitting=false;updateSubmit();}
 }
 
 async function markCompletion(){
@@ -983,7 +1070,7 @@ function renderPastQuizzes(){
   box.innerHTML=rows.map(({id,launch,comp})=>{
     const snap=launch.quizSnapshot||{},title=snap.title||'Weekly Quiz',retake=launch.retakeOf?' • Retake '+(launch.attemptNumber||2):'',date=fmtDate(comp.completedAt||launch.createdAt),released=launch.showScore===true;
     let scoreText='Score not released yet';
-    if(released&&Number.isFinite(Number(comp.total))&&Number(comp.total)>0)scoreText=Number(comp.correct||0)+' / '+Number(comp.total)+' — '+Number(comp.pct||0)+'%';
+    if(released&&Number.isFinite(Number(comp.total))&&Number(comp.total)>0)scoreText=WQTypes.fmtPoints(comp.correct||0)+' / '+Number(comp.total)+' — '+Number(comp.pct||0)+'%';
     return '<div class="past-row"><div><div class="past-title">'+esc(title)+'</div><div class="past-meta">'+esc(date)+esc(retake)+'</div><span class="score-pill '+(released?'':'hidden-score')+'">'+esc(scoreText)+'</span></div><button class="secondary" onclick="openPastQuiz(\''+esc(id)+'\')">Review</button></div>';
   }).join('');
 }
@@ -995,25 +1082,30 @@ async function openPastQuiz(launchId){
   try{
     const result=await callStudentQuiz('review',{launchId}),launch=result.launch;
     if(!launch)throw new Error('This quiz review is not available.');
-    const snap=launch.quizSnapshot||{},questions=asArray(snap.questions),responses=result.responses||{},completion=result.completion||{},score=scoreFromResponses(questions,responses),released=launch.showScore===true;
+    const snap=launch.quizSnapshot||{},questions=asArray(snap.questions);try{if(window.WQHeb)WQHeb.addPairs(questions.flatMap(x=>asArray(x&&x.speech)));}catch(e){}
+    const responses=result.responses||{},completion=result.completion||{},score=scoreFromResponses(questions,responses),released=launch.showScore===true;
     document.getElementById('reviewTitle').textContent=snap.title||'Weekly Quiz';
     document.getElementById('reviewMeta').textContent=fmtDate(completion.completedAt||launch.createdAt)+(launch.retakeOf?' • Retake '+(launch.attemptNumber||2):'');
     const scoreEl=document.getElementById('reviewScore'),notice=document.getElementById('reviewNotice');
-    if(released){scoreEl.textContent=score.correct+' / '+score.total+' — '+score.pct+'%';scoreEl.classList.remove('hidden');notice.textContent='This review is read-only. Green answers were correct; red answers were incorrect.';notice.className='status good';}
+    if(released){scoreEl.textContent=WQTypes.fmtPoints(score.correct)+' / '+score.total+' — '+score.pct+'%';scoreEl.classList.remove('hidden');notice.textContent='This review is read-only. Green answers were correct; red answers were incorrect.';notice.className='status good';}
     else{scoreEl.textContent='';scoreEl.classList.add('hidden');notice.textContent='Your answers are saved. Your teacher has not released the score/right-wrong review yet.';notice.className='status';}
-    document.getElementById('reviewQuestions').innerHTML=questions.map((q,i)=>{
-      const r=responses[i]||responses[String(i)]||null,choices=asArray(q.choices),chosen=r?choices[Number(r.choiceIndex)]:'No answer',correct=choices[Number(q.correctIndex)]||'';
-      const cls=released&&r?(r.correct===true?' correct':' incorrect'):'';
-      const result=released?(r?(r.correct===true?'✓ Correct':'✗ Incorrect'):'No answer'):'';
-      return '<div class="review-question'+cls+'"><div class="review-q"><span id="rq_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(q.q||'')+'" data-target="rq_'+i+'">🔊</button></div><div class="review-answer"><b>Your answer:</b> <span id="ra_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(chosen||'')+'" data-target="ra_'+i+'">🔊</button></div>'+(released?'<div class="review-answer"><b>Correct answer:</b> <span id="rc_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(correct)+'" data-target="rc_'+i+'">🔊</button></div><div class="review-result '+(r&&r.correct===true?'good':'bad')+'">'+esc(result)+'</div>':'')+'</div>';
+    const views=questions.map((q,i)=>publicView(q,i,launch,released));
+    const hasKey=v=>(v.correctIndex!==undefined&&!Number.isNaN(v.correctIndex))||v.correctIndexes!==undefined||v.correctWords!==undefined||v.answers!==undefined||v.solution!==undefined;
+    const texts=views.map((v,i)=>{const r=responses[i]||responses[String(i)]||null;return{r,chosen:r?(WQTypes.answerText(v,WQTypes.answerOf(r))||'No answer'):'No answer',correct:released&&hasKey(v)?WQTypes.keyText(v):''};});
+    document.getElementById('reviewQuestions').innerHTML=views.map((v,i)=>{
+      const {r,chosen,correct}=texts[i],kind=released?WQTypes.status(r):'';
+      const cls=released&&r?(kind==='correct'?' correct':kind==='partial'?' partial':' incorrect'):'';
+      const result=released?(r?(kind==='correct'?'✓ Correct':kind==='partial'?'◐ Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(r))+' of 1 point':'✗ Incorrect'):'No answer'):'';
+      return '<div class="review-question'+cls+'"><div class="review-q"><span id="rq_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(WQTypes.questionLine(v)||'')+'" data-target="rq_'+i+'">🔊</button></div><div class="review-answer"><b>Your answer:</b> <span id="ra_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(chosen||'')+'" data-target="ra_'+i+'">🔊</button></div>'+(released?'<div class="review-answer"><b>Correct answer:</b> <span id="rc_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(correct)+'" data-target="rc_'+i+'">🔊</button></div><div class="review-result '+(kind==='correct'?'good':kind==='partial'?'part':'bad')+'">'+esc(result)+'</div>'+(v.explanation?'<div class="review-answer"><b>Explanation:</b> '+esc(v.explanation)+' <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(v.explanation)+'" data-target="">🔊</button></div>':''):'')+'</div>';
     }).join('');
-    questions.forEach((q,i)=>{const r=responses[i]||responses[String(i)],choices=asArray(q.choices),chosen=r?choices[Number(r.choiceIndex)]||'No answer':'No answer',correct=choices[Number(q.correctIndex)]||'';renderAudioAwareText(document.getElementById('rq_'+i),q.q||'',(i+1)+'. ');renderAudioAwareText(document.getElementById('ra_'+i),chosen||'');const ce=document.getElementById('rc_'+i);if(ce)renderAudioAwareText(ce,correct);});
+    views.forEach((v,i)=>{renderAudioAwareText(document.getElementById('rq_'+i),WQTypes.questionLine(v)||'',(i+1)+'. ');renderAudioAwareText(document.getElementById('ra_'+i),texts[i].chosen||'');const ce=document.getElementById('rc_'+i);if(ce)renderAudioAwareText(ce,texts[i].correct);});
     document.querySelectorAll('#reviewQuestions [data-speak]').forEach(btn=>{btn.onclick=()=>speakStudentText(decodeURIComponent(btn.dataset.speak||''),document.getElementById(btn.dataset.target));});
   }catch(e){console.error(e);document.getElementById('reviewQuestions').innerHTML='<div class="status bad">Could not load this review. Please try again.</div>';}
 }
 function closePastQuiz(){document.getElementById('reviewCard').classList.add('hidden');document.getElementById('pastQuizzesCard').scrollIntoView({behavior:'smooth',block:'start'});}
 
 ['classPinInput','studentNameInput'].forEach(id=>{const input=document.getElementById(id);if(input)input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinQuiz();}})});
+['answerStatus','completeMessage','completeScore','waitingTitle','waitingText','reviewNotice','quizErrorText'].forEach(id=>{if(document.getElementById(id))attachMessageSpeaker(id);});
 restoreLogin().catch(error=>console.warn('Could not restore quiz session:',error)).finally(()=>{
   quizAuthPending=false;
   document.getElementById('quizAuthLoading').classList.add('hidden');
@@ -1022,7 +1114,7 @@ restoreLogin().catch(error=>console.warn('Could not restore quiz session:',error
 </script>
 <!-- Homework mode (#649): only active when opened from a homework checklist (?hw=...). -->
 <script src="../assignment-center/homework-mode.js?v=20261108-hw649" data-manual-done></script>
-<script defer src="../class-pointer-prototype/activity-share.js?v=combo2"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261130-sp1"></script>
 </body>
 </html>
 

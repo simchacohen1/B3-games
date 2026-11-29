@@ -74,7 +74,7 @@ test('the font and Fill reach every place a mark is drawn: the board picture, th
   // students
   assert.match(share,/fill:stroke\.fill===true&&\['rectangle','ellipse','triangle'\]\.includes\(stroke\.tool\)\?color:'none'/);
   assert.match(share,/'font-family':window\.ClassPointerCore\?\.fontStack\?\.\(stroke\.font\)\|\|'sans-serif'/);
-  assert.match(share,/classroom-core\.js\?v=hlshapes2/,'student activity pages load the fonts');
+  assert.match(share,/classroom-core\.js\?v=20261127-rt1/,'student activity pages load the fonts');
   assert.match(highlighting,/'font-family':window\.ClassPointerCore\?\.fontStack\?\.\(stroke\.font\)\|\|'sans-serif'/);
   assert.match(highlighting,/'fill':stroke\.fill===true&&\['rectangle','ellipse','triangle'\]\.includes\(stroke\.tool\)\?color:'none'/);
   // saving a whiteboard keeps them
@@ -85,7 +85,7 @@ test('the font and Fill reach every place a mark is drawn: the board picture, th
 
 test('fonts: a font control beside bold works on typed, picked and new words, like bold does',()=>{
   assert.match(pdf,/fontSelect=el\('select',null,'pdf-font-select'\)/);
-  assert.match(pdf,/textSizeBox\.append\(el\('span',null,'pdf-label','Text size'\),smaller,textSizeValue,bigger,boldBtn,fontSelect\)/);
+  assert.match(pdf,/textSizeBox\.append\(textSizeLabel,smaller,textSizeValue,bigger,boldBtn,fontSelect,textColorBox,\.\.\.alignBtns\)/);
   assert.match(pdf,/function setTextFont\(next\)/);assert.match(pdf,/function fontSelected\(next\)/);
   assert.match(pdf,/if\(target\.kind==='typing'\)\{inlineEdit\.font=next;sizeInline\(\)\}/);
   assert.match(pdf,/open\.box\.style\.fontFamily=C\.fontStack\(open\.font\)/);
@@ -155,19 +155,21 @@ test('a picked shape: a clear Outline / Filled choice with the same two icons, h
   assert.match(pdf,/function fillSelected\(on\)\{/);
 });
 
-test('Save, My files and Send to class are right on the toolbar, and still under More',()=>{
-  const actions=annotate.slice(annotate.indexOf('function actions(){'),annotate.indexOf('FA.setActions?.(actions)'));
-  for(const id of ['quick-save','quick-files','quick-send'])assert.match(actions,new RegExp("id:'"+id+"'"),id);
+test('Pages and Share are the two groups of the one bottom bar; Templates is in Pages, Send has a chooser, My files is a button',()=>{
+  const pages=annotate.slice(annotate.indexOf('function pageItems(){'),annotate.indexOf('// The buttons of the old row'));
+  const actions=annotate.slice(annotate.indexOf('function actions(){'),annotate.indexOf('FA.setActions?.(actions'));
+  assert.match(pages,/id:'quick-templates'[^\n]*open\?\.\(\{templates:true\}\)/);
+  assert.match(pages,/label:'Add page'/);assert.match(pages,/label:'All pages'/);assert.match(pages,/label:'Previous'/);assert.match(pages,/label:'Next'/);
+  for(const id of ['quick-save','quick-files','quick-send','quick-export','quick-clear'])assert.match(actions,new RegExp("id:'"+id+"',group:'Share'"),id);
   assert.match(actions,/id:'quick-save'[^\n]*window\.FTTSavedWork\?\.saveCurrent\?\.\(\)/);
   assert.match(actions,/id:'quick-files'[^\n]*window\.FTTSavedWork\?\.open\?\.\(\)/);
   assert.match(actions,/id:'quick-send'[^\n]*Every student gets their own copy|id:'quick-send'[^\n]*every student gets their own copy/i);
-  assert.match(actions,/id:'quick-send'[^\n]*window\.FTTSavedWork\?\.sendCurrent\?\.\(\)/);
-  // The order: Students, Stop, Save, My files, Send, Poll, Lesson, More.
-  const order=[...actions.matchAll(/\{id:'([a-z-]+)'/g)].map(m=>m[1]);
-  assert.deepEqual(order,['students','stop','quick-save','quick-files','quick-send','poll','lesson','more']);
-  // Still under More.
-  assert.match(annotate,/\{id:'save',icon:'💾',label:'Save'/);assert.match(annotate,/\{id:'files',icon:'📂',label:'My files'/);assert.match(annotate,/\{id:'send',icon:'📤',label:'Send whiteboard to students'/);
+  assert.match(actions,/id:'quick-send'[^\n]*label:'Send to students'|label:'Send to students'[^\n]*id:'quick-send'/);
+  assert.match(actions,/id:'quick-send'[^\n]*items:sendItems/);
+  const more=annotate.slice(annotate.indexOf('function moreItems(){'),annotate.indexOf('// The class buttons'));
+  assert.doesNotMatch(more,/FTTSavedWork|My files|Save/);
 });
+
 
 test('nothing on the students\' own boards or the other tools changed',()=>{
   // The student's own whiteboard marks use their own model (no fonts or fill there) and the same toolbar as before.

@@ -22,11 +22,11 @@ function openFollowWhiteboard(){
 // is ready as well as when the authorized classroom connection opens.
 document.addEventListener('DOMContentLoaded',openFollowWhiteboard,{once:true});
 let reconnectTimer=null,reconnectAttempts=0,stopReconnecting=false,replacedHere=false;
-let peer=null,teacherConnection=null,screen=null,mediaCall=null,viewportController=null,state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false},members:[],points:{}},started=false,openingClass=false,admitted=false,joining=false,joinTimer=null;
+let peer=null,teacherConnection=null,screen=null,mediaCall=null,viewportController=null,state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false,select:false},members:[],points:{}},started=false,openingClass=false,admitted=false,joining=false,joinTimer=null;
 let closingClass=false,endPromise=Promise.resolve();
 let captureControl=null,tabScrollOn=false;
 let generation=0,colorIndex=0,pendingPoint=null,hoverTimer=null,lastHover=0;
-let navigating=false;
+let navigating=false,navPointer=false,shiftNav=false,toolNav=false,toolPointer=false;
 const pointerNodes=new Map();
 const highlightStore=new C.HighlightStore();let highlighter=null;
 const pointerIcons={
@@ -36,7 +36,17 @@ const pointerIcons={
   paw:'<circle cx="16" cy="21" r="7" fill="currentColor"/><ellipse cx="7" cy="11" rx="3.3" ry="4.5" fill="currentColor"/><ellipse cx="15" cy="7" rx="3.3" ry="4.5" fill="currentColor"/><ellipse cx="23" cy="9" rx="3.3" ry="4.5" fill="currentColor"/><ellipse cx="28" cy="15" rx="2.8" ry="3.8" fill="currentColor"/>',
   sparkle:'<path d="M16 1L19.5 12.5L31 16L19.5 19.5L16 31L12.5 19.5L1 16L12.5 12.5Z" fill="currentColor"/><path d="M26 1L27.5 5.5L32 7L27.5 8.5L26 13L24.5 8.5L20 7L24.5 5.5Z" fill="currentColor"/>'
 };
-function status(text){$('connectionStatus').textContent=text}
+let statusTimer=null;
+function status(text){
+  const line=$('connectionStatus');
+  clearTimeout(statusTimer);
+  // This line is for brief feedback, not tool instructions.
+  const message=String(text||'').split(/(?<=[.!?])\s+/)[0];
+  line.textContent=/^(?:Use|Press|Click|Pick|Choose|Drag|Move|Type|Enter|Select)\b/.test(message)?'':message;
+  line.classList.toggle('status-faded',false);
+  statusTimer=setTimeout(()=>line.classList.toggle('status-faded',true),4000);
+}
+status($('connectionStatus').textContent);
 // A student who is in the class but sees nothing yet is told so plainly (the teacher never sees this text).
 if(!isTeacher){const waiting=$('placeholder');if(waiting)waiting.textContent='Waiting for your teacher… What your teacher shows will appear here by itself. You do not need to do anything.'}
 function fail(text){$('error').textContent=text;$('error').hidden=false}
@@ -61,6 +71,20 @@ function studentMessageToDocument(message){
 // The teacher's Select works on any mark. The store still files a changed mark under its own owner (a student's mark stays that
 // student's, with its id), so only the teacher's page, never a student's message, can change a mark that is not the sender's.
 function markOwner(id){return highlightStore.strokes.find(mark=>mark.id===id)?.owner||'\u0000none'}
+// Student zones on the teacher's whiteboard (board-zones-core.js). With zones on the page being shown, a student may only write,
+// move or erase inside a zone that is theirs. The check is made here, from who the connection belongs to, so a changed student
+// page cannot get around it. The teacher is never held back. No zones on the page: the board is free, as before.
+const Z=window.ClassPointerZones||null;
+let zoneState=null;
+const zonesOn=()=>!!Z&&!!zoneState&&Z.active(zoneState.zones);
+const zoneAllows=(member,stroke)=>!zonesOn()||Z.allows(zoneState.zones,zoneState.locked,Z.keyOf(member),stroke);
+function sendZones(member){
+  if(!Z||!member?.connection)return;
+  if(!zoneState&&!member.zonesSent)return;
+  member.zonesSent=!!zoneState;
+  send(member.connection,{type:'lesson-zones',...Z.forStudent(zoneState?.zones||[],zoneState?.locked,Z.keyOf(member))});
+}
+function publishZones(){for(const member of [...members.values(),...presence.values()])if(member.admitted)sendZones(member)}
 // A student picks, moves, resizes, recolors and deletes their OWN marks (activity-share.js Select). The store files every
 // mark under the connection that made it and only ever changes marks of the sender, so no message can reach another
 // student's marks or the teacher's. Each change is converted like a new mark. Returns true when something changed.
@@ -71,33 +95,82 @@ function replaceStudentMarks(member,changes){
   // A move of several marks is one step for the student's Undo.
   highlightStore.group(member.id,()=>{
     for(const change of changes.slice(0,60)){
-      if(!change||typeof change.id!=='string'||!editable(change.id)||!change.stroke||!C.cleanStroke(change.stroke))continue;
+      if(!change||typeof change.id!=='string'||!change.stroke||!C.cleanStroke(change.stroke))continue;
       const converted=member.presence?studentMessageToDocument({type:'highlight',stroke:change.stroke}).stroke:change.stroke;
+      const mark=highlightStore.strokes.find(item=>item.id===change.id);
+      // Inside a box of their own (zones on, not locked) a student may also move and resize the teacher's marks and pictures.
+      // Both where the mark is and where it goes must be wholly inside one of their boxes; everything else stays locked.
+      if(mark&&mark.owner!==member.id){
+        if(mayChangePiece(member,mark)&&(!zonesOn()||zoneAllows(member,converted))&&highlightStore.replace(mark.owner,change.id,converted))changed=true;
+        continue;
+      }
+      if(!editable(change.id))continue;
+      if(zonesOn()&&!(zoneAllows(member,mark)&&zoneAllows(member,converted)))continue;
       if(highlightStore.replace(member.id,change.id,converted))changed=true;
     }
   });
   return changed;
+}
+// The Select permission: a student may pick, move, resize and change the teacher's pieces (words, pictures, shapes, pieces that came
+// from an imported slide). With zones on, only pieces wholly inside a box of their own (and never while the zones are locked).
+const PIECE_OWNERS=['teacher','saved'];
+function mayChangePiece(member,mark){
+  if(!mark||mark.owner===member.id)return true;
+  if(member.presence)return false; // a page that only watches the lesson video cannot reach the teacher's pieces
+  if(zonesOn())return !zoneState.locked&&zoneAllows(member,mark);
+  return toolAllowed('select',member)&&PIECE_OWNERS.includes(mark.owner);
+}
+// Words that are typed in again or made bigger are laid out as new lines in place of the old ones: all of one maker, all or nothing.
+function swapStudentMarks(member,ids,strokes){
+  if(!Array.isArray(ids)||!ids.length||ids.length>60||!Array.isArray(strokes)||!strokes.length||strokes.length>60)return false;
+  const marks=ids.map(id=>highlightStore.strokes.find(mark=>mark.id===id));
+  if(marks.some(mark=>!mark||mark.tool!=='text'||mark.owner!==marks[0].owner))return false;
+  const owner=marks[0].owner;
+  if(!marks.every(mark=>mayChangePiece(member,mark)&&(owner!==member.id||canEditStudentMark(member,mark))))return false;
+  const clean=strokes.map(C.cleanStroke);
+  if(clean.some(stroke=>!stroke||stroke.tool!=='text'||!zoneAllows(member,stroke)))return false;
+  return !!highlightStore.group(member.id,()=>highlightStore.swap(owner,ids,clean));
 }
 function canEditStudentMark(member,mark){return C.isHighlightShape(mark.tool)?writingAllowed(mark.tool,member):member.presence&&toolAllowed('pen',member)}
 function eraseStudentMarks(member,ids){
   if(!Array.isArray(ids))return false;
   let changed=false;
   highlightStore.group(member.id,()=>{
-    for(const id of ids.slice(0,60))if(typeof id==='string'&&highlightStore.strokes.some(mark=>mark.owner===member.id&&mark.id===id&&canEditStudentMark(member,mark))){highlightStore.edit(member.id,'erase',id);changed=true}
+    for(const id of ids.slice(0,60))if(typeof id==='string'&&highlightStore.strokes.some(mark=>mark.owner===member.id&&mark.id===id&&canEditStudentMark(member,mark)&&zoneAllows(member,mark))){highlightStore.edit(member.id,'erase',id);changed=true}
   });
   return changed;
 }
 // A whiteboard lesson is a picture of the board with every mark already painted into it (pdf-mode.js paintInk), so a
 // student page that also draws the marks on top must not draw the words a second time. PDF and screen lessons carry no marks.
 function marksInVideo(){return state.pdf===true&&state.documentKind==='whiteboard'}
-function send(connection,message){if(connection?.open){try{if(message.type==='lesson-marks'&&window.ClassPointerPdf?.active())message=window.ClassPointerPdf.activityMarks?.(message)||message;if(message.type==='lesson-marks')message={...message,marksInVideo:marksInVideo(),boardBox:window.ClassPointerPdf?.active()?window.ClassPointerPdf.activityBoardBox?.()||null:null};connection.send(message)}catch{fail('The connection was interrupted. Please rejoin the class.')}}}
+// Pictures on the whiteboard are marks, but the picture itself is big. The teacher sends each picture to a student once ('pictures'),
+// and every list of marks after that carries only its short reference. A page that only watches the lesson video gets no pictures.
+function wireStrokes(connection,strokes){
+  const sent=connection.fttPictures||(connection.fttPictures=new Set());
+  return strokes.map(stroke=>{
+    if(!stroke||stroke.tool!=='picture')return stroke;
+    if(stroke.image&&!sent.has(stroke.ref)){sent.add(stroke.ref);try{connection.send({type:'pictures',items:[{ref:stroke.ref,image:stroke.image}]})}catch{}}
+    const {image,...rest}=stroke;return rest;
+  });
+}
+const pictureCache=new Map();let lastWireStrokes=null;
+function resolvePictures(strokes){return Array.isArray(strokes)?strokes.map(stroke=>stroke&&stroke.tool==='picture'&&!stroke.image&&pictureCache.has(stroke.ref)?{...stroke,image:pictureCache.get(stroke.ref)}:stroke):strokes}
+function receivePictures(items){
+  for(const item of (Array.isArray(items)?items:[]).slice(0,4)){
+    const clean=item&&typeof item.ref==='string'?C.cleanStroke({tool:'picture',points:[{x:0,y:0},{x:1,y:1}],image:item.image}):null;
+    if(clean&&clean.ref===item.ref){pictureCache.set(item.ref,item.image);while(pictureCache.size>40)pictureCache.delete(pictureCache.keys().next().value)}
+  }
+  if(lastWireStrokes)highlighter?.receive(resolvePictures(lastWireStrokes));
+}
+function send(connection,message){if(connection?.open){try{if(message.type==='highlights'&&Array.isArray(message.strokes))message={...message,strokes:wireStrokes(connection,message.strokes)};if(message.type==='lesson-marks'&&Array.isArray(message.strokes))message={...message,strokes:message.strokes.filter(stroke=>stroke.tool!=='picture')};if(message.type==='lesson-marks'&&window.ClassPointerPdf?.active())message=window.ClassPointerPdf.activityMarks?.(message)||message;if(message.type==='lesson-marks')message={...message,marksInVideo:marksInVideo(),boardBox:window.ClassPointerPdf?.active()?window.ClassPointerPdf.activityBoardBox?.()||null:null};connection.send(message)}catch{fail('The connection was interrupted. Please rejoin the class.')}}}
 function ownMember(){return state.members.find(member=>member.id==='student:'+peer?.id)}
 function selected(member){return !!member?.admitted&&member.allowed===true&&state.mode==='selected'}
 function memberTools(member){return member?.tools||state.tools}
 function toolAllowed(tool,member=ownMember()){return isTeacher||selected(member)&&memberTools(member)?.[tool]===true}
 function allowed(){return toolAllowed('pointer')}
 function writingAllowed(tool,member=ownMember()){
-  if(C.isHighlightShape(tool)||tool==='select')return toolAllowed('highlight',member)||toolAllowed('pen',member);
+  if(tool==='select')return toolAllowed('highlight',member)||toolAllowed('pen',member)||toolAllowed('select',member);
+  if(C.isHighlightShape(tool))return toolAllowed('highlight',member)||toolAllowed('pen',member);
   return toolAllowed(['pen','line','pen-arrow','rectangle','ellipse','triangle','text'].includes(tool)?'pen':'highlight',member);
 }
 function pointerPermission(){
@@ -105,7 +178,7 @@ function pointerPermission(){
   if(!mayPoint)cancelHover();if(!mayWrite)highlighter?.cancel()
   if(!isTeacher){
     // The same permission decides the drawing toolbar on the student's own shared screen (none by default).
-    const own=ownMember(),level=!selected(own)?'none':memberTools(own)?.pen?'pen':memberTools(own)?.highlight?'highlight':memberTools(own)?.pointer?'point':'none';
+    const own=ownMember(),level=!selected(own)?'none':memberTools(own)?.select?'select':memberTools(own)?.pen?'pen':memberTools(own)?.highlight?'highlight':memberTools(own)?.pointer?'point':'none';
     window.FTTAnnotate?.setStudentLevel?.(level);
     const tool=$('studentTool');if(tool){for(const option of tool.options){if(C.highlightTools.includes(option.value)||option.value==='select')option.disabled=!writingAllowed(option.value);else option.disabled=!mayPoint;option.hidden=option.disabled}if(tool.selectedOptions[0]?.disabled){const first=Array.from(tool.options).find(o=>!o.disabled);if(first){tool.value=first.value;tool.dispatchEvent(new Event('change',{bubbles:true}))}}}
     $('permissionText').textContent=!admitted?'Connecting to your class.':!mayPoint?'Watch the lesson. Your teacher has not enabled your pointer.':mayWrite?'Use the tools your teacher enabled.':'Pointer only. Your teacher has not enabled writing tools.';
@@ -218,6 +291,29 @@ document.addEventListener('class-pointer-teacher-signed-out',()=>{
   if(!isTeacher)return;activityTeacherAuthorized=false;activityTeacherEpoch++;stopSharing();window.ClassPointerPdf?.close(true);
   $('shareScreen').disabled=true;$('openBrowserTab').disabled=true;$('openWhiteboard').disabled=true;
 });
+// Another teacher window opened a newer lesson for this class: students moved to it and this lesson ends (one live lesson per class).
+let takenOverNow=false,takenOverNotice=null;
+function showTakenOver(detail){
+  if(!takenOverNotice){
+    takenOverNotice=document.createElement('div');takenOverNotice.id='cpTakenOverNotice';takenOverNotice.setAttribute('role','alert');
+    takenOverNotice.style.cssText='position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:#0f172acc;font:16px/1.5 system-ui,sans-serif';
+    const box=document.createElement('div');box.style.cssText='max-width:480px;margin:16px;padding:24px;border-radius:16px;background:#fff;color:#172033;text-align:center;box-shadow:0 12px 40px #0006';
+    const h=document.createElement('h2');h.textContent='This lesson was taken over';h.style.cssText='margin:0 0 8px;font-size:22px';
+    const p=document.createElement('p');p.className='cp-taken-text';p.style.cssText='margin:0 0 16px';
+    const back=document.createElement('button');back.type='button';back.textContent='Take this class back';back.style.cssText='min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#1d4ed8;color:#fff;font:800 16px system-ui;cursor:pointer';
+    back.addEventListener('click',()=>{back.disabled=true;takenOverNow=false;endPromise.then(()=>{takenOverNotice.hidden=true;back.disabled=false;return startClass()})});
+    box.append(h,p,back);takenOverNotice.appendChild(box);document.body.appendChild(takenOverNotice);
+  }
+  const ownerBack=detail&&detail.byLead===true&&detail.mineLead===false;
+  takenOverNotice.querySelector('h2').textContent=ownerBack?'The class’s own teacher started their lesson':'This lesson was taken over';
+  takenOverNotice.querySelector('.cp-taken-text').textContent=ownerBack?'Students always see their own teacher’s lesson, so your lesson in this class has ended and nothing you share reaches them. You can open it again after the teacher ends their lesson.':'Another Class Pointer window (or teacher) opened this class after you, so the students moved to that lesson and this one has ended. Only one lesson can be live for a class at a time.';
+  takenOverNotice.querySelector('button').hidden=ownerBack;
+  takenOverNotice.hidden=false;
+}
+document.addEventListener('class-pointer-taken-over',event=>{
+  if(!isTeacher||!started&&!openingClass)return;
+  takenOverNow=true;endClass();showTakenOver(event&&event.detail);
+});
 document.addEventListener('class-pointer-teacher-restored',()=>{
   if(!isTeacher)return;activityTeacherAuthorized=true;
   $('shareScreen').disabled=!started||!activityTeacherAuthorized;$('openBrowserTab').disabled=!started||!activityTeacherAuthorized;$('openWhiteboard').disabled=!started;
@@ -264,7 +360,7 @@ function receiveStudent(connection){
         send(duplicate.connection,{type:'replaced'});
         setTimeout(()=>duplicate.connection.close(),300);
       }
-      clearTimeout(handshake);member={id:'student:'+connection.peer,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);window.ClassPointerBoards?.studentJoined(member);return;
+      clearTimeout(handshake);member={id:'student:'+connection.peer,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);return;
   };
   let joinPending=false;
   connection.on('data',message=>{
@@ -311,12 +407,13 @@ function receiveStudent(connection){
     if(!member||(member.presence?presence.get(member.id):members.get(member.id))!==member)return;
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
-    if(message.type==='highlight'&&live()&&selected(member)&&writingAllowed(message.stroke?.tool,member)){if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
-    if(message.type==='edit-highlights'&&member.admitted&&(!member.presence||selected(member)&&memberTools(member)?.highlight||selected(member)&&memberTools(member)?.pen)){
-      if(['undo','clear'].includes(message.action)){highlightStore.edit(member.id,message.action);publishHighlights()}
+    if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
+    if(message.type==='edit-highlights'&&member.admitted&&(!member.presence||selected(member)&&memberTools(member)?.highlight||selected(member)&&memberTools(member)?.pen||selected(member)&&memberTools(member)?.select)){
+      if(['undo','clear'].includes(message.action)){if(zonesOn()&&zoneState.locked){send(member.connection,{type:'lesson-zone-denied'});return}highlightStore.edit(member.id,message.action);publishHighlights()}
       // Select edits only the sender's own marks. Highlight permission covers highlight shapes.
       else if(live()&&writingAllowed('select',member)){
         if(message.action==='replace'&&replaceStudentMarks(member,message.changes))publishHighlights();
+        else if(message.action==='swap'&&swapStudentMarks(member,message.ids,message.strokes))publishHighlights();
         else if(message.action==='erase'&&eraseStudentMarks(member,message.ids))publishHighlights();
       }
       return}
@@ -342,7 +439,7 @@ function admitPresence(connection,verified,activity){
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
   const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now()};
   applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
-  window.ClassPointerBoards?.studentJoined(entry);roster();
+  sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);roster();
   return entry;
 }
 function dropPresence(entry,notice){
@@ -378,10 +475,13 @@ function peerError(error){
   }
   // Temporary PeerJS signalling interruptions should not end a functioning lesson.
   if(['network','socket-error','socket-closed','server-error'].includes(kind)&&(started||admitted)){
-    status('Classroom connection interrupted. Trying to reconnect; your current lesson may still work.');
+    status('Classroom connection interrupted; reconnecting…');
     if(peer&&!peer.destroyed&&peer.disconnected){try{peer.reconnect()}catch{}}
     return;
   }
+  // The teacher's own class is open: "peer-unavailable" only means one student's tab or sharing window is already gone
+  // (for example when they stop sharing). That is not a closed class, so the join-link message must not be shown.
+  if(isTeacher&&started&&kind==='peer-unavailable'){status('A student has just left.');return}
   fail(message);if(!started&&!admitted){if(isTeacher){endClass();fail(message)}else{leaveClass();fail(message)}}
 }
 function makePeer(id){
@@ -568,8 +668,8 @@ function endClass(){
   for(const entry of presence.values()){closeActivityCall(entry);send(entry.connection,{type:'ended'});try{entry.connection.close()}catch{}}
   presence.clear();
   const oldPeer=peer;peer=null;oldPeer?.destroy();
-  state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false},members:[],points:{}};
-  for(const [id,tool] of [['allowPointer','pointer'],['allowHighlight','highlight'],['allowPen','pen']])$(id).checked=state.tools[tool];
+  state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false,select:false},members:[],points:{}};
+  for(const [id,tool] of [['allowPointer','pointer'],['allowHighlight','highlight'],['allowPen','pen'],['allowSelect','select']])$(id).checked=state.tools[tool];
   defaultLevel='none';nameLevels.clear();
   $('accessMode').value='selected';$('spotlight').checked=false;
   const button=$('startClass');
@@ -581,7 +681,7 @@ function endClass(){
   endPromise=Promise.resolve().then(()=>window.ClassPointerDashboard?.end()).then(()=>{
     closingClass=false;
     button.disabled=false;button.textContent='↻ Start another class';
-    status('Class ended. Click Start another class to reopen it.');
+    status(takenOverNow?'This lesson was taken over by another window. Click Start another class to take the class back.':'Class ended. Click Start another class to reopen it.');
   }).catch(error=>{
     closingClass=false;
     button.disabled=true;button.textContent='Classroom cleanup failed';
@@ -592,7 +692,7 @@ function endClass(){
 function clearStudentVideo(){const oldCall=mediaCall;mediaCall=null;oldCall?.close();$('lesson').srcObject=null;$('placeholder').hidden=false;drawPointers()}
 function leaveClass(){
   window.ClassPointerPoll?.reset();window.ClassPointerBoards?.reset();window.ClassPointerPdf?.reset();cancelHover();highlighter?.cancel();highlighter?.receive([]);clearTimeout(joinTimer);joining=false;admitted=false;clearStudentVideo();const oldConnection=teacherConnection;teacherConnection=null;oldConnection?.close();const oldPeer=peer;peer=null;oldPeer?.destroy();
-  state={sharing:false,mode:'selected',tools:{pointer:false,highlight:false,pen:false},members:[],points:{}};$('joinForm').hidden=autoJoin;$('joinClass').disabled=false;$('leaveClass').hidden=true;$('pointerLayer').replaceChildren();$('permissionText').textContent=autoJoin?'Connecting to your class.':'Enter your name to join your class.';status(autoJoin?'Connecting to your class…':'Not connected.');
+  state={sharing:false,mode:'selected',tools:{pointer:false,highlight:false,pen:false,select:false},members:[],points:{}};$('joinForm').hidden=autoJoin;$('joinClass').disabled=false;$('leaveClass').hidden=true;$('pointerLayer').replaceChildren();$('permissionText').textContent=autoJoin?'Connecting to your class.':'Enter your name to join your class.';status(autoJoin?'Connecting to your class…':'Not connected.');
 }
 function joinSucceeded(){
   reconnectAttempts=0;clearError();
@@ -643,8 +743,11 @@ function joinClass(event){
       if(teacherConnection!==connection||!message)return;
       if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
       if(window.ClassPointerBoards?.fromTeacher(message))return;
+      if(message.type==='lesson-zones'){window.ClassPointerPdf?.setStudentZones?.(message);return}
+      if(message.type==='lesson-zone-denied'){status('That part of the board is locked for you. Write inside your own box.');return}
       if(window.ClassPointerPdf?.handleMessage(message))return;
-      if(message.type==='highlights'){highlighter?.receive(message.strokes);return}
+      if(message.type==='pictures'){receivePictures(message.items);return}
+      if(message.type==='highlights'){lastWireStrokes=message.strokes;highlighter?.receive(resolvePictures(message.strokes));return}
       if(message.type==='highlight-error'){fail('Could not add the highlight. Try a shorter stroke or clear some of your highlights.');return}
       if(message.type==='waiting'){clearTimeout(joinTimer);joining=false;$('joinForm').hidden=true;$('leaveClass').hidden=false;status('Connected. Waiting for your teacher to admit you.');pointerPermission()}
       if(message.type==='points'&&admitted&&state&&message.points&&typeof message.points==='object'){
@@ -681,13 +784,13 @@ function hideOwnPointer(){
   if(isTeacher){if(state.points.teacher){delete state.points.teacher;queuePoint('teacher')}}else send(teacherConnection,{type:'pointer-hide'});
 }
 function sendHover(){
-  hoverTimer=null;const point=pendingPoint;pendingPoint=null;if(navigating||!point||!live()||!allowed())return;
+  hoverTimer=null;const point=pendingPoint;pendingPoint=null;if((navigating&&!navPointer)||!point||!live()||!allowed())return;
   lastHover=Date.now();
   if(isTeacher){state.points.teacher=point;queuePoint('teacher')}else send(teacherConnection,{type:'point',point});
 }
 function pointAt(event,immediate=false){
   if(isTeacher&&['eraser','select'].includes($('teacherTool').value)){hideOwnPointer();return}
-  if(navigating||!live())return;
+  if((navigating&&!navPointer)||!live())return;
   if(!allowed()){if(immediate)$('pointerStatus').textContent='Your teacher has not enabled your pointer.';return}
   const pdfOpen=window.ClassPointerPdf?.active();const video=$('lesson'),rect=$('stage').getBoundingClientRect(),box=pdfOpen?{left:0,top:0,w:1,h:1}:pointerPictureBox(rect,video);if(!box)return;
   const pdfPoint=pdfOpen?window.ClassPointerPdf.normalized(event):null;if(pdfOpen&&!pdfPoint){hideOwnPointer();return}
@@ -707,10 +810,10 @@ $('stage').addEventListener('click',event=>{
 });
 // Per-student levels for the Students table: none, point, highlight (point+highlight), pen (all three).
 // Levels are remembered by name for students who have not joined yet; "Everyone" sets the default.
-const LEVELS=['none','point','highlight','pen'];
+const LEVELS=['none','point','highlight','pen','select'];
 let defaultLevel='none';const nameLevels=new Map();
-function levelTools(level){return{pointer:level!=='none',highlight:level==='highlight'||level==='pen',pen:level==='pen'}}
-function levelOf(member){if(!member.allowed)return 'none';const t=memberTools(member)||{};return t.pen?'pen':t.highlight?'highlight':t.pointer?'point':'none'}
+function levelTools(level){return{pointer:level!=='none',highlight:level==='highlight'||level==='pen'||level==='select',pen:level==='pen'||level==='select',select:level==='select'}}
+function levelOf(member){if(!member.allowed)return 'none';const t=memberTools(member)||{};return t.select?'select':t.pen?'pen':t.highlight?'highlight':t.pointer?'point':'none'}
 function savedLevel(name){return nameLevels.get(String(name).toLocaleLowerCase())||defaultLevel}
 function applyLevel(member,level){
   member.allowed=level!=='none';member.tools=levelTools(level);
@@ -741,7 +844,7 @@ function setAllPointerAccess(enabled){
   if(!isTeacher)return;
   state.mode='selected';
   $('accessMode').value='selected';
-  defaultLevel=enabled?(state.tools.pen?'pen':state.tools.highlight?'highlight':'point'):'none';nameLevels.clear();
+  defaultLevel=enabled?(state.tools.select?'select':state.tools.pen?'pen':state.tools.highlight?'highlight':'point'):'none';nameLevels.clear();
   for(const member of [...members.values(),...presence.values()]){
     if(!member.admitted)continue;
     member.allowed=enabled;if(enabled)member.tools={...state.tools};
@@ -754,7 +857,7 @@ function setAllPointerAccess(enabled){
 }
 $('pointerSelectAll')?.addEventListener('click',()=>setAllPointerAccess(true));
 $('pointerClearAll')?.addEventListener('click',()=>setAllPointerAccess(false));
-for(const [id,tool] of [['allowPointer','pointer'],['allowHighlight','highlight'],['allowPen','pen']]){$(id)?.addEventListener('change',()=>{state.tools[tool]=$(id).checked;for(const member of [...members.values(),...presence.values()])if(member.allowed)member.tools={...state.tools};if(!state.tools.pointer){for(const member of [...members.values(),...presence.values()]){clearStudentHover(member);delete state.points[member.id]}}publish()})}
+for(const [id,tool] of [['allowPointer','pointer'],['allowHighlight','highlight'],['allowPen','pen'],['allowSelect','select']]){$(id)?.addEventListener('change',()=>{state.tools[tool]=$(id).checked;for(const member of [...members.values(),...presence.values()])if(member.allowed)member.tools={...state.tools};if(!state.tools.pointer){for(const member of [...members.values(),...presence.values()]){clearStudentHover(member);delete state.points[member.id]}}publish()})}
 $('accessMode').addEventListener('change',()=>{
   state.mode=$('accessMode').value;for(const member of members.values())if(!C.canPoint(state.mode,member)){clearStudentHover(member);delete state.points[member.id];member.writeAllowed=false}publish();roster();
 });
@@ -789,6 +892,18 @@ function editOwnHighlightShape(id,stroke){
   send(teacherConnection,stroke?{type:'edit-highlights',action:'replace',changes:[{id,stroke}]}:{type:'edit-highlights',action:'erase',ids:[id]});
   return true;
 }
+// Words changed on the teacher's page: the lines to take away and the lines to put in their place. The teacher's page checks it all again.
+function editPieceWords(ids,strokes){
+  if(!Array.isArray(ids)||!Array.isArray(strokes)||!window.ClassPointerPdf?.active()||!live()||!writingAllowed('select')||!teacherConnection?.open)return null;
+  send(teacherConnection,{type:'edit-highlights',action:'swap',ids:ids.slice(0,60),strokes:strokes.slice(0,60)});
+  return [];
+}
+// Several of my own marks at once (a block of words moved together).
+function editOwnHighlightShapes(list){
+  if(!Array.isArray(list)||!list.length||!window.ClassPointerPdf?.active()||!live()||!writingAllowed('select')||!teacherConnection?.open)return false;
+  send(teacherConnection,{type:'edit-highlights',action:'replace',changes:list.slice(0,60).map(([id,stroke])=>{const {image,...rest}=stroke||{};return{id,stroke:rest}})});
+  return true;
+}
 // Small, fixed doorway used by PDF mode (pdf-mode.js). Nothing else reaches into this file.
 window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   // What the lesson shows now: 'screen', 'pdf', 'webpage', 'whiteboard' or null (used by classroom-annotate.js).
@@ -796,7 +911,7 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   ownerName:owner=>owner==='teacher'?'Teacher':state.members.find(m=>m.id===owner)?.name||'Student',
   sendTeacher:message=>send(teacherConnection,message),started:()=>started,
   // Student → teacher screen (Student boards, Screens mode). One-way: the teacher answers without sending video back.
-  callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,
+  callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,selectsPieces:()=>!isTeacher&&toolAllowed('select'),submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,
   navigating:()=>navigating,
   refreshActivityMarks(){for(const entry of presence.values())if(entry.admitted)send(entry.connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members})},
   highlights:()=>highlightStore.strokes,
@@ -806,32 +921,54 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   // Erase several of the teacher's own marks (every line of one block of words). Sent to the class once.
   eraseMarks(ids){if(!isTeacher||!Array.isArray(ids))return false;const before=highlightStore.strokes.length;highlightStore.group('teacher',()=>{for(const id of ids)highlightStore.edit(markOwner(id),'erase',id)});if(highlightStore.strokes.length===before)return false;publishHighlights();return true},
   // Put new marks in the place of some of the teacher's own (a block of words laid out again). Returns the new ids or null.
-  swapMarks(ids,strokes){if(!isTeacher||!Array.isArray(ids)||!ids.length)return null;const owner=markOwner(ids[0]);if(!owner||ids.some(id=>markOwner(id)!==owner))return null;const made=highlightStore.group('teacher',()=>highlightStore.swap(owner,ids,strokes));if(made)publishHighlights();return made},
+  swapMarks(ids,strokes){if(!isTeacher)return editPieceWords(ids,strokes);if(!Array.isArray(ids)||!ids.length)return null;const owner=markOwner(ids[0]);if(!owner||ids.some(id=>markOwner(id)!==owner))return null;const made=highlightStore.group('teacher',()=>highlightStore.swap(owner,ids,strokes));if(made)publishHighlights();return made},
+  // Teacher only: layers. Move marks (by id) to the front or back, or one step forward or backward. Sent to the class once.
+  reorderMarks(ids,how){if(!isTeacher||!Array.isArray(ids)||!ids.length)return false;const changed=highlightStore.group('teacher',()=>highlightStore.reorder('teacher',ids,how));if(changed)publishHighlights();return changed},
   replaceMark(id,stroke){if(!isTeacher)return editOwnHighlightShape(id,stroke);if(!highlightStore.group('teacher',()=>highlightStore.replace(markOwner(id),id,stroke)))return false;publishHighlights();return true},
   // The same for several marks at once (the lines of one pasted text): [[id,stroke],...]. Sent to the class once.
-  replaceMarks(list){if(!isTeacher||!Array.isArray(list))return false;let changed=false;highlightStore.group('teacher',()=>{for(const [id,stroke] of list)changed=highlightStore.replace(markOwner(id),id,stroke)||changed});if(changed)publishHighlights();return changed},
+  replaceMarks(list){if(!isTeacher)return editOwnHighlightShapes(list);if(!Array.isArray(list))return false;let changed=false;highlightStore.group('teacher',()=>{for(const [id,stroke] of list)changed=highlightStore.replace(markOwner(id),id,stroke)||changed});if(changed)publishHighlights();return changed},
   owner:()=>isTeacher?'teacher':'student:'+peer?.id,ownColor:()=>isTeacher?'#ffcc00':state.members.find(m=>m.id==='student:'+peer?.id)?.color||'#ffcc00',
   setPdf(on,kind='pdf'){state.pdf=on;state.documentKind=on?kind:null;state.points={};if(!on){highlightStore.reset();publishHighlights()}highlighter?.render();publish()},
   resetMarks(){state.points={};highlightStore.reset();publishHighlights();publish()},
   // Teacher only: put the marks of a saved whiteboard back for everyone (pdf-mode.js importWhiteboard).
-  restoreMarks(list){if(!isTeacher)return;state.points={};highlightStore.restore(list);publishHighlights();publish()}};
-function setNavigation(on){
-  if(navigating===on)return;
-  navigating=on;cancelHover();hideOwnPointer();highlighter?.cancel();
+  restoreMarks(list){if(!isTeacher)return;state.points={};highlightStore.restore(list);publishHighlights();publish()},
+  // Teacher only: the zones of the whiteboard page on show (none: the board is free). Every student is told which are theirs.
+  setZones(list,locked){if(!isTeacher||!Z)return;zoneState=Array.isArray(list)&&list.length?{zones:list,locked:locked===true}:null;publishZones()},
+  // The students who are here, for giving a zone to one of them: [{key,name}].
+  zoneStudents(){
+    const seen=new Map();
+    for(const member of [...members.values(),...presence.values()])if(member.admitted){const key=Z?.keyOf(member);if(key&&!seen.has(key))seen.set(key,{key,name:member.name})}
+    return Array.from(seen.values()).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  }};
+// Mouse mode comes from two places: holding Shift, and the toolbar's Pointer or Select tool. With the Pointer tool the page is used
+// normally AND the class still sees the dot (navPointer); holding Shift is the plain mouse with no dot, as before.
+function setNavigation(on,pointer=false){toolNav=!!on;toolPointer=!!pointer;applyNavigation()}
+function applyNavigation(){
+  const on=shiftNav||toolNav,withPointer=!shiftNav&&toolNav&&toolPointer;
+  if(navigating===on&&navPointer===withPointer)return;
+  navigating=on;navPointer=withPointer;cancelHover();hideOwnPointer();highlighter?.cancel();
   $('stage').classList.toggle('mouse-navigation',on);pointerPermission();
   const hint=$('navigationHint');if(hint)hint.textContent=on?'🖱 Mouse mode — release Shift to return to your tool':'Hold Shift for mouse navigation';
   document.dispatchEvent(new Event('class-pointer-navigation'));
 }
 document.addEventListener('keydown',event=>{
   if(event.key!=='Shift'||event.repeat||event.target.closest?.('input,select,textarea,[contenteditable],dialog[open]'))return;
-  setNavigation(true);
+  shiftNav=true;applyNavigation();
 });
-document.addEventListener('keyup',event=>{if(event.key==='Shift'||!event.shiftKey)setNavigation(false)});
-window.addEventListener('blur',()=>setNavigation(false));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setNavigation(false)});
+document.addEventListener('keyup',event=>{if(event.key==='Shift'||!event.shiftKey){shiftNav=false;applyNavigation()}});
+window.addEventListener('blur',()=>{shiftNav=false;applyNavigation()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){shiftNav=false;applyNavigation()}});
 $('teacherPanel').hidden=!isTeacher;$('studentPanel').hidden=isTeacher;if(!isTeacher)status(autoJoin?'Connecting to your class…':'Join your teacher’s class.');
 if(autoJoin){$('joinForm').hidden=true;$('leaveClass').hidden=true}
 window.addEventListener('pagehide',()=>{if(isTeacher)endClass();else leaveClass()});
+// A student whose tab or computer vanished without saying goodbye stops pinging (every 4 seconds). The browser can take
+// a long time to notice the dead link, so the teacher drops anyone silent for a minute (a student still there reconnects by himself).
+const SILENT_MS=60000;
+if(isTeacher&&typeof setInterval==='function')setInterval(()=>{
+  const now=Date.now();
+  for(const m of Array.from(presence.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){try{m.connection.close()}catch{}dropPresence(m)}
+  for(const m of Array.from(members.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){try{m.connection.close()}catch{}removeMember(m)}
+},5000);
 // Open teacher classroom is the only start action needed. Wait for class-scoped
 // authorization in startClass, then establish and publish the session automatically.
 // Browser screen capture itself must still be initiated by an explicit user click.
