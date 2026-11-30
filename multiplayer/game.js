@@ -16,7 +16,11 @@
   };
   const params = new URLSearchParams(location.search);
   const gameKey = params.get('game') || '';
+  // Chess, Backgammon, Mancala, Battleship, Hangman and Rainbow are drawn by board-games.js.
+  const boardGames = window.FTT_BOARD_GAMES || null;
+  if (boardGames) Object.assign(GAMES, boardGames.games);
   const game = GAMES[gameKey];
+  let privateData = {};
   const el = id => document.getElementById(id);
   const title = el('gameTitle'), hint = el('gameHint'), message = el('message'), roomSection = el('room');
   const board = el('board'), actions = el('actions');
@@ -71,10 +75,10 @@
       if (room.state === 'finished') settleFinishedRoom();
       else el('coinResult').hidden = true;
     }, () => notice('The game connection was interrupted. Refresh to reconnect.', true));
-    if (['bingo', 'dominoes', 'go-fish', 'uno-style'].includes(gameKey)) {
+    if (['bingo', 'dominoes', 'go-fish', 'uno-style'].includes(gameKey) || game?.private === true) {
       privateRef = db.ref(`b3Private/multiplayerGames/workspaces/${classInfo.workspaceId}/classes/${classInfo.classId}/rooms/${roomCode}/hands/${studentId}`);
       privateListener = privateRef.on('value', snapshot => {
-        const privateData = snapshot.val() || {};
+        privateData = snapshot.val() || {};
         privateHand = privateData.hand || [];
         privateCard = privateData.card || null;
         draw();
@@ -99,6 +103,8 @@
     if (gameKey === 'dominoes') return room.turn === studentId ? 'Your turn. Match either end of the table.' : ((room.players || []).find(player => player.studentId === room.turn)?.name || 'A classmate') + ' is choosing a tile.';
     if (gameKey === 'go-fish') return room.turn === studentId ? 'Your turn. Ask a classmate for a card rank.' : ((room.players || []).find(player => player.studentId === room.turn)?.name || 'A classmate') + ' is asking for cards.';
     if (gameKey === 'uno-style') return room.turn === studentId ? 'Your turn. Match a color or number.' : ((room.players || []).find(player => player.studentId === room.turn)?.name || 'A classmate') + ' is playing a card.';
+    const boardStatus = boardGames?.has(gameKey) ? boardGames.status(gameKey, { room, me: studentId }) : '';
+    if (boardStatus) return boardStatus;
     const current = (room.players || []).find(player => player.studentId === room.turn);
     return current ? (current.studentId === studentId ? 'Your turn!' : current.name + ' is taking a turn.') : 'Game in progress.';
   }
@@ -291,7 +297,14 @@
   }
   const COMPUTER_WAIT_MS = 30000;
   async function quickPlay() {
-    const supportsComputer = game?.computerOpponent === true;
+    let supportsComputer = game?.computerOpponent === true;
+    if (supportsComputer) {
+      // The teacher decides whether students may play the computer; without it, Quick Play only waits for a classmate.
+      try {
+        const setting = (await callable({ action: 'computer-setting', workspaceId: classInfo.workspaceId, classId: classInfo.classId })).data?.computer || {};
+        supportsComputer = boardGames?.has(gameKey) ? setting.boardGames === true : setting.classic !== false;
+      } catch (error) { supportsComputer = !boardGames?.has(gameKey); /* the server still enforces the teacher's choice */ }
+    }
     let searchCancelled = false;
     const cancelSearch = async () => {
       searchCancelled = true;
@@ -360,7 +373,9 @@
     board.replaceChildren();
     if (!room || room.state !== 'playing' && room.state !== 'finished') return;
     if (room.finished || room.state === 'finished') board.appendChild(text('div', 'game-result', statusText()));
-    if (gameKey === 'connect-four') {
+    if (boardGames?.has(gameKey)) {
+      boardGames.draw(gameKey, board, { room, me: studentId, priv: privateData, busy: pending, redraw: draw, send: move => call('move', { move }).catch(showError) });
+    } else if (gameKey === 'connect-four') {
       const grid = text('div', 'board connect-board');
       const ownTurn = room.turn === studentId && !room.finished;
       for (let index = 0; index < 42; index += 1) {
@@ -797,6 +812,7 @@
     setTitle();
     document.title = game.name + ' · Arcade · SOLS';
     hint.textContent = gameKey === 'memory-match' ? 'Flip cards to find pairs. A match earns another turn.' : gameKey === 'bingo' ? 'The host draws numbers. Your card is marked as numbers are called.' : gameKey === 'go-fish' ? 'Ask for a rank already in your hand and collect four-of-a-kind books.' : gameKey === 'uno-style' ? 'Play a matching color or number. Wild cards let you pick a color.' : 'Take turns, make your move, and see who wins!';
+    if (game.hint) hint.textContent = game.hint;
     try {
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
       db = firebase.database();

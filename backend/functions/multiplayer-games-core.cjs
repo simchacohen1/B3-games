@@ -1,5 +1,7 @@
 'use strict';
 
+const boardGames = require('./multiplayer-board-games-core.cjs');
+
 const GAMES = Object.freeze({
   'connect-four': { name: 'Connect 4', minPlayers: 2, maxPlayers: 2, computerOpponent: true },
   'tic-tac-toe': { name: 'Tic Tac Toe', minPlayers: 2, maxPlayers: 2, computerOpponent: true },
@@ -13,6 +15,7 @@ const GAMES = Object.freeze({
   dominoes: { name: 'Dominoes', minPlayers: 2, maxPlayers: 4 },
   'go-fish': { name: 'Go Fish', minPlayers: 2, maxPlayers: 6 },
   'uno-style': { name: 'Uno-style Cards', minPlayers: 2, maxPlayers: 6 },
+  ...boardGames.GAMES, // Chess, Backgammon, Mancala, Battleship, Hangman, Rainbow: rules in multiplayer-board-games-core.cjs
 });
 
 const MEMORY_FACES = Object.freeze(['🍎', '⭐', '🐟', '🌈', '⚽', '🦁', '🚀', '🌻']);
@@ -20,6 +23,9 @@ const MEMORY_FACES = Object.freeze(['🍎', '⭐', '🐟', '🌈', '⚽', '🦁'
 function gameConfig(gameKey) {
   return GAMES[gameKey] || null;
 }
+
+// The six newer board games: their computer player stays off until the class's teacher turns it on.
+function computerNeedsTeacher(gameKey) { return boardGames.has(gameKey); }
 
 function supportsComputerOpponent(gameKey) {
   return GAMES[gameKey]?.computerOpponent === true;
@@ -44,6 +50,7 @@ function asList(value) {
 // before every mutation; board empty cells are strings so the public board persists.
 function hydrateGameState(gameKey, input) {
   const state = input && typeof input === 'object' ? input : {};
+  if (boardGames.has(gameKey)) return boardGames.hydrateGameState(gameKey, state);
   const ids = asList(state.playersOrder);
   if (['connect-four', 'tic-tac-toe', 'checkers', 'reversi'].includes(gameKey)) {
     const size = gameKey === 'connect-four' ? 42 : gameKey === 'tic-tac-toe' ? 9 : 64;
@@ -86,6 +93,7 @@ function seededShuffle(values, seed) {
 function createGameState(gameKey, players, options = {}) {
   const ids = participantIds(players);
   if (!GAMES[gameKey]) throw new Error('Unknown multiplayer game.');
+  if (boardGames.has(gameKey)) return boardGames.createGameState(gameKey, ids, options);
   if (gameKey === 'connect-four') return { board: Array(42).fill(''), playersOrder: ids.slice(), otherPlayer: ids[1] || '', turn: ids[0] || '', winner: null, draw: false, finished: false, moves: 0 };
   if (gameKey === 'tic-tac-toe') return { board: Array(9).fill(''), playersOrder: ids.slice(), otherPlayer: ids[1] || '', turn: ids[0] || '', winner: null, draw: false, finished: false, moves: 0 };
   if (gameKey === 'memory-match') {
@@ -164,6 +172,7 @@ function applyMove(gameKey, state, playerId, move, players) {
   if (!players?.[playerId] || players[playerId].active === false) reject('Join this room before playing.');
   if (!move || typeof move !== 'object' || Array.isArray(move)) reject('Invalid move.');
   const ids = participantIds(players);
+  if (boardGames.has(gameKey)) return boardGames.applyMove(gameKey, state, playerId, move, ids);
   if (gameKey === 'memory-match') return moveMemory(state, playerId, move, ids);
   if (gameKey === 'bingo') return moveBingo(state, playerId, move, players);
   if (gameKey === 'math-race') return moveMathRace(state, playerId, move, players);
@@ -182,6 +191,7 @@ function applyMove(gameKey, state, playerId, move, players) {
 }
 
 function computerMove(gameKey, state, computerId) {
+  if (boardGames.has(gameKey)) return boardGames.computerMove(gameKey, state, computerId);
   if (gameKey === 'tic-tac-toe') {
     const botMark = state.playersOrder[0] === computerId ? 'X' : 'O';
     const humanMark = botMark === 'X' ? 'O' : 'X';
@@ -609,6 +619,7 @@ function startGameState(gameKey, state, ids) {
   if (ids.length < config.minPlayers) reject('Wait for another player to join.');
   if (ids.length > config.maxPlayers) reject('This room is full.');
   state.turn = ids[0];
+  if (boardGames.has(gameKey)) return boardGames.startGameState(gameKey, state, ids);
   if (gameKey === 'tic-tac-toe' || gameKey === 'connect-four') {
     state.playersOrder = ids.slice();
     state.otherPlayer = ids[1];
@@ -649,6 +660,7 @@ function skipAbsentPlayers(gameKey, state, players) {
   if (gameKey === 'ludo') state.lastRoll = null;
   if (gameKey === 'memory-match') state.flipped = [];
   if (gameKey === 'uno-style') state.drawPending = 0;
+  if (boardGames.has(gameKey)) boardGames.afterSkip(gameKey, state);
   return true;
 }
 
@@ -661,6 +673,7 @@ function publicView(gameKey, state, room, now = Date.now()) {
     players, playerCount: players.length, turn: state.turn, finished: !!state.finished,
     winner: state.winner || null, draw: !!state.draw, moves: state.moves || 0,
   };
+  if (boardGames.has(gameKey)) return Object.assign(view, boardGames.publicExtras(gameKey, state));
   if (gameKey === 'connect-four' || gameKey === 'tic-tac-toe') {
     view.board = state.board.slice();
     if (gameKey === 'connect-four') view.playersOrder = state.playersOrder.slice();
@@ -696,6 +709,7 @@ function publicView(gameKey, state, room, now = Date.now()) {
 }
 
 function privateView(gameKey, state, studentId) {
+  if (boardGames.has(gameKey)) return boardGames.privateView(gameKey, state, studentId);
   if (gameKey === 'bingo') {
     const card = state.cards?.[studentId];
     return card ? { card: { board: asList(card.board), marked: asList(card.marked) } } : {};
@@ -704,4 +718,4 @@ function privateView(gameKey, state, studentId) {
   return {};
 }
 
-module.exports = { GAMES, gameConfig, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };
+module.exports = { GAMES, gameConfig, computerNeedsTeacher, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };

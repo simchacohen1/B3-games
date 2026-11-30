@@ -1,0 +1,57 @@
+/* Boards for Chess, Backgammon, Mancala, Battleship, Hangman and Rainbow. Class names start with "rg-" so nothing here touches the other games. */
+.rg-note{margin:8px 0;color:#475569;font-size:14px;text-align:center}
+.rg-choices{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:10px 0}
+.rg-choices .btn.selected{outline:3px solid #f59e0b}
+/* Chess */
+.rg-chess{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,520px);margin:0 auto;border:4px solid #5b3a1e;border-radius:8px;overflow:hidden}
+.rg-square{aspect-ratio:1;border:0;padding:0;font-size:clamp(22px,6.2vw,44px);line-height:1;cursor:pointer;display:grid;place-items:center;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif}
+.rg-square.light{background:#f0d9b5}.rg-square.dark{background:#b58863}
+.rg-square.white-piece{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 2px #000}.rg-square.black-piece{color:#111;text-shadow:0 0 2px #ffffff80}
+.rg-square.last{box-shadow:inset 0 0 0 4px #facc1599}.rg-square.selected{box-shadow:inset 0 0 0 4px #2563eb}
+.rg-square.target{background-image:radial-gradient(circle,#16a34acc 0 22%,transparent 24%)}.rg-square.check{background:#f87171}
+/* Backgammon */
+.rg-bg{background:#7a4a22;border:6px solid #4a2c12;border-radius:10px;padding:6px;max-width:680px;margin:0 auto;display:grid;gap:18px}
+.rg-bg-row{display:grid;grid-template-columns:repeat(6,1fr) 14px repeat(6,1fr);gap:2px}
+.rg-bg-gap{background:#4a2c12;border-radius:3px}
+.rg-point{position:relative;height:150px;border:0;padding:0;background:transparent;cursor:pointer;display:flex;justify-content:center}
+.rg-point::before{content:"";position:absolute;inset:0;clip-path:polygon(0 0,100% 0,50% 100%);background:#e8cfa5}
+.rg-point.odd::before{background:#a8472c}.rg-point.bottom::before{clip-path:polygon(50% 0,0 100%,100% 100%)}
+.rg-point.top{align-items:flex-start}.rg-point.bottom{align-items:flex-end}
+.rg-point:disabled{cursor:default}.rg-point.pick{filter:drop-shadow(0 0 5px #fde047)}.rg-point.selected{outline:3px solid #2563eb;outline-offset:-3px}
+.rg-point.target{outline:3px dashed #22c55e;outline-offset:-3px;background:#22c55e33}
+.rg-stack{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px}.rg-point.bottom .rg-stack{flex-direction:column-reverse}
+.rg-checker{display:inline-block;width:clamp(16px,4.4vw,26px);height:clamp(16px,4.4vw,26px);border-radius:50%;border:2px solid #0006;flex:none}
+.rg-checker.p0{background:#fafafa}.rg-checker.p1{background:#1f2937}
+.rg-count{font-size:12px;font-weight:800;color:#fff;background:#0009;border-radius:8px;padding:0 5px}
+.rg-bg-side{display:grid;gap:4px;max-width:680px;margin:0 auto 8px;font-size:14px}.rg-bg-player{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rg-dice{font-weight:800;font-size:17px}
+/* Mancala */
+.rg-mancala{display:grid;grid-template-columns:86px 1fr 86px;gap:10px;background:#a9743f;border-radius:44px;padding:14px;max-width:680px;margin:0 auto}
+.rg-mancala-rows{display:grid;gap:12px}.rg-mancala-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.rg-pit{position:relative;aspect-ratio:1;border-radius:50%;border:3px solid #6b4423;background:#e9cfa4;font:inherit;padding:0;color:#3b2410}
+.rg-pebbles{position:absolute;inset:0;display:block;pointer-events:none}
+.rg-pebble{position:absolute;width:20%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);border:1px solid #0005;box-shadow:inset -2px -2px 3px #0004,inset 2px 2px 3px #fff6}
+.rg-pit-count{position:absolute;right:-4px;bottom:-4px;min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:#3b2410;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center}
+.rg-pit.pick{cursor:pointer;border-color:#facc15;box-shadow:0 0 0 3px #facc1588}.rg-pit:disabled{opacity:.85}
+.rg-store{position:relative;min-height:150px;background:#e9cfa4;border:3px solid #6b4423;border-radius:40px;display:grid;place-content:center;text-align:center;gap:4px;padding:6px;color:#3b2410}
+.rg-store strong{font-size:24px;position:relative;align-self:end;background:#fffc;border-radius:10px;padding:0 6px;justify-self:center}.rg-store .rg-pebble{width:17%}.rg-store span:not(.rg-pebbles):not(.rg-pebble){position:relative}.rg-store span{font-size:12px;overflow-wrap:anywhere}
+/* Battleship */
+.rg-seas{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}.rg-sea-wrap h3{font-size:15px;margin:0 0 6px}
+.rg-sea{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;background:#0c4a6e;padding:3px;border-radius:8px;max-width:380px}
+.rg-cell{aspect-ratio:1;border:0;padding:0;background:#7dd3fc;border-radius:3px;font-size:clamp(11px,2.6vw,17px);font-weight:800;color:#0c4a6e;cursor:pointer}
+.rg-cell:disabled{cursor:default}.rg-cell.ship{background:#64748b}.rg-cell.miss{background:#e0f2fe}.rg-cell.hit{background:#f97316;color:#fff}.rg-cell.sunk{background:#b91c1c;color:#fff}
+.rg-cell.picked{background:#f59e0b;outline:2px solid #92400e}.rg-setup .rg-sea{margin:0 auto}.rg-setup h3,.rg-setup .rg-note{text-align:center}
+/* Hangman */
+.rg-balloons{display:flex;gap:6px;justify-content:center;font-size:34px;margin:8px 0}.rg-balloon.popped{opacity:.45;font-size:26px;align-self:center}
+.rg-word{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.rg-letter{width:38px;height:48px;display:grid;place-items:center;font-size:28px;font-weight:800;border-bottom:4px solid #1e293b}
+.rg-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:6px;max-width:560px;margin:0 auto}
+.rg-key{height:44px;border:0;border-radius:8px;background:#2359a8;color:#fff;font:inherit;font-weight:800;font-size:17px;cursor:pointer}
+.rg-key:disabled{opacity:.5;cursor:default}.rg-key.right{background:#16a34a;opacity:1}.rg-key.wrong{background:#94a3b8}
+/* Rainbow */
+.rg-path{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;max-width:620px;margin:10px auto}
+.rg-step{aspect-ratio:1;border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px;font-size:15px;box-shadow:inset 0 -3px 0 #0002}
+.rg-step.empty{visibility:hidden}.rg-step.finish{background:#fff;border:3px solid #facc15;font-size:26px}
+.rg-token{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid #fff;color:#fff;font-size:12px;font-weight:800;box-shadow:0 1px 3px #0008}
+.rg-legend{display:inline-flex;gap:6px;align-items:center;font-size:14px}
+.rg-card{display:inline-grid;place-items:center;width:38px;height:52px;border-radius:8px;border:3px solid #fff;box-shadow:0 2px 6px #0005;color:#fff;font-weight:800}

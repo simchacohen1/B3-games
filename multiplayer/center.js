@@ -19,13 +19,59 @@
     { key: "go-fish", name: "Go Fish", icon: "🐟", description: "Ask classmates for cards and collect complete sets.", url: "game.html?game=go-fish", mode: "start" },
     { key: "uno-style", name: "Uno-style Cards", icon: "UNO", description: "Match colors and numbers with simple action cards.", url: "game.html?game=uno-style", mode: "start" },
     { key: "tag", name: "Regular Tag", icon: "🏷️", description: "Run around the playground. Tag a classmate and they are IT!", url: "playground.html?game=tag", mode: "start" },
-    { key: "manhunt", name: "Manhunt", icon: "🔍", description: "Seekers hunt, hiders hide behind the slide, trees and bushes.", url: "playground.html?game=manhunt", mode: "start" }
+    { key: "manhunt", name: "Manhunt", icon: "🔍", description: "Seekers hunt, hiders hide behind the slide, trees and bushes.", url: "playground.html?game=manhunt", mode: "start" },
+    { key: "chess", name: "Chess", icon: "♟️", description: "Checkmate your classmate's king.", url: "game.html?game=chess", mode: "start" },
+    { key: "backgammon", name: "Backgammon", icon: "🎲", description: "Roll the dice and bring your checkers home first.", url: "game.html?game=backgammon", mode: "start" },
+    { key: "mancala", name: "Mancala", icon: "🥣", description: "Spread your stones and fill your store.", url: "game.html?game=mancala", mode: "start" },
+    { key: "battleship", name: "Battleship", icon: "🚢", description: "Find and sink your classmate's hidden ships.", url: "game.html?game=battleship", mode: "start" },
+    { key: "hangman", name: "Hangman", icon: "🎈", description: "Take turns guessing letters before the balloons pop.", url: "game.html?game=hangman", mode: "start" },
+    { key: "rainbow", name: "Rainbow", icon: "🌈", description: "Draw color cards and race to the end of the rainbow.", url: "game.html?game=rainbow", mode: "start" }
   ];
   var sessionId = "", sessionName = "", db = null, roomsPollTimer = null, roomsCallable = null, roomsRequest = 0, scopeKey = "", classInfo = null, lockRef = null, lockListener = null;
   var statusBox = document.getElementById("accountStatus");
   var invitations = document.getElementById("invitations");
   var invitationSection = document.getElementById("invitationSection");
   var invitationSummary = document.getElementById("invitationSummary");
+  // ── Computer player: the teacher's switch ────────────────────────────────
+  // Tic Tac Toe and Connect 4 keep their computer player unless the teacher turns it off.
+  // The six newer board games only offer it after the teacher turns it on.
+  function setupComputerSwitch() {
+    if (typeof firebase.functions !== "function" || document.getElementById("computerSwitch")) return;
+    var send = firebase.app().functions("us-central1").httpsCallable("multiplayerGameAction");
+    var box = document.createElement("section");
+    box.id = "computerSwitch"; box.className = "class-leaderboard";
+    box.append(make("h2", "", "🤖 Playing against the computer"),
+      make("p", "", "When no classmate is free, a student can play the computer in these games. You decide which."));
+    var rows = document.createElement("div"); rows.style.cssText = "display:flex;flex-wrap:wrap;gap:8px";
+    var status = make("p", ""); status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
+    box.append(rows, status);
+    var labels = { classic: "Tic Tac Toe and Connect 4", boardGames: "Chess, Backgammon, Mancala, Battleship, Hangman, Rainbow" };
+    function draw(setting) {
+      rows.replaceChildren();
+      Object.keys(labels).forEach(function (key) {
+        var on = setting[key] === true;
+        var btn = make("button", "btn", (on ? "✓ On: " : "✕ Off: ") + labels[key]);
+        btn.type = "button"; btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.style.background = on ? "#15803d" : "#b91c1c";
+        btn.addEventListener("click", function () {
+          btn.disabled = true; status.textContent = "Saving…";
+          var change = {}; change[key] = !on;
+          send({ action: "set-computer-setting", workspaceId: classInfo.workspaceId, classId: classInfo.classId, computer: change })
+            .then(function (result) { draw(result.data.computer); status.textContent = "Saved. The computer player is now " + (!on ? "on" : "off") + " for " + labels[key] + "."; })
+            .catch(function (err) { btn.disabled = false; status.textContent = "Not saved. " + (err && err.message || ""); });
+        });
+        rows.appendChild(btn);
+      });
+    }
+    send({ action: "computer-setting", workspaceId: classInfo.workspaceId, classId: classInfo.classId })
+      .then(function (result) {
+        draw(result.data.computer);
+        var anchor = document.getElementById("gameCoinSettings") || document.querySelector("section[aria-labelledby='gamesHeading']");
+        anchor.parentNode.insertBefore(box, anchor);
+      })
+      .catch(function () { /* the switch stays hidden if the setting cannot be loaded */ });
+  }
+
   // ── Game lock ──────────────────────────────────────────────────────────────
   function setupGameLock() {
     var wid = classInfo.workspaceId, cid = classInfo.classId;
@@ -194,7 +240,8 @@
     "connect-four": "strategy", "tic-tac-toe": "strategy", checkers: "strategy", reversi: "strategy", ludo: "strategy",
     "memory-match": "cards", set: "cards", dominoes: "cards", "go-fish": "cards", "uno-style": "cards",
     bingo: "challenges", "math-race": "challenges",
-    tag: "playground", manhunt: "playground"
+    tag: "playground", manhunt: "playground",
+    chess: "strategy", backgammon: "strategy", mancala: "strategy", battleship: "strategy", hangman: "challenges", rainbow: "challenges"
   };
   var gameIllustration = window.FTT_GAME_ART.illustration;
   // Keep every game visible at its full app-tile size from the first render.
@@ -221,7 +268,7 @@
     return card;
   }
   function drawCategoryHome() {
-    document.getElementById("gamesHeading").textContent = "All 19 games, ready to play";
+    document.getElementById("gamesHeading").textContent = "All 25 games, ready to play";
     categoriesEl.replaceChildren();
     categoriesEl.className = "category-shelf";
     CATEGORIES.filter(function (category) { return category.key !== "all"; }).forEach(function (category) {
@@ -241,7 +288,7 @@
       group.append(heading, gameGrid);
       categoriesEl.appendChild(group);
     });
-    gameResultsSummary.textContent = "All 19 games are ready to browse. Choose a game to play with your classmates.";
+    gameResultsSummary.textContent = "All 25 games are ready to browse. Choose a game to play with your classmates.";
   }
   function declinedRooms() {
     try { return new Set(JSON.parse(sessionStorage.getItem("fttMultiplayerDeclined:" + scopeKey) || "[]")); }
@@ -389,6 +436,7 @@
         readyToPlay = true;
         drawCategoryHome();
         setupGameLock();
+        if (classInfo.role === "teacher") setupComputerSwitch();
         // The teacher's Locks panel (Arcade switch, schedules, temporary locks) and the site lock: also grey out the games.
         if (window.B3StudentLock && classInfo.role !== "teacher") {
           var applyPanelLock = function () {

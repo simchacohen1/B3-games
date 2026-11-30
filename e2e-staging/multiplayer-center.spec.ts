@@ -60,7 +60,7 @@ function latestInvite(page: Page, studentName: string, gameName: string) {
   return page.locator('.invite').filter({ hasText: studentName }).filter({ hasText: gameName }).last();
 }
 
-test('all 19 full-size game apps stay visible in 3+2 category grids on desktop, tablet, and phone', async ({ browser }) => {
+test('all 25 full-size game apps stay visible in 3+2 category grids on desktop, tablet, and phone', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   const watch = await watchPage(page);
@@ -68,12 +68,12 @@ test('all 19 full-size game apps stay visible in 3+2 category grids on desktop, 
     await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
     await expectStagingIsolation(page);
 
-    await expect(page.getByRole('heading', { name: 'All 19 games, ready to play' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'All 25 games, ready to play' })).toBeVisible();
     await expect(page.locator('.category-group')).toHaveCount(5);
-    await expect(page.locator('.game')).toHaveCount(19);
+    await expect(page.locator('.game')).toHaveCount(25);
     await expect(page.locator('.game-mini')).toHaveCount(0);
-    await expect(page.locator('.game-illustration')).toHaveCount(19);
-    await expect(page.getByRole('button', { name: /^Start Game:/ })).toHaveCount(19);
+    await expect(page.locator('.game-illustration')).toHaveCount(25);
+    await expect(page.getByRole('button', { name: /^Start Game:/ })).toHaveCount(25);
     await expect(page.getByRole('button', { name: /make (all )?(bigger|smaller)/i })).toHaveCount(0);
     await expect(page.locator('.category-expand-label, .all-games-link')).toHaveCount(0);
 
@@ -128,7 +128,7 @@ test('all 19 full-size game apps stay visible in 3+2 category grids on desktop, 
 
     for (const viewport of [{ width: 820, height: 1180 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
-      await expect(page.locator('.game')).toHaveCount(19);
+      await expect(page.locator('.game')).toHaveCount(25);
       await expectCenteredThreeTwoLayout();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.width}px layout has no horizontal page overflow`).toBe(true);
     }
@@ -193,7 +193,7 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
       await expectStagingIsolation(page);
       await expect(page.locator('#accountStatus')).toContainText(classAccounts[0].name, { timeout: 30000 });
       await expect(page.locator('.category-group')).toHaveCount(5);
-      await expect(page.locator('.game')).toHaveCount(19);
+      await expect(page.locator('.game')).toHaveCount(25);
       expect(pageWatch.productionRequests, 'sign-in journey requests to production').toEqual([]);
       expect(pageWatch.pageErrors, 'sign-in journey browser errors').toEqual([]);
     } finally {

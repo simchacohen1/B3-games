@@ -133,6 +133,33 @@ function roomPublic(gameKey, room, state, timestamp) {
   return view;
 }
 
+// ── Computer player: the teacher's switch ──
+// "classic" covers Tic Tac Toe and Connect 4 (on unless the teacher turns it off, as before).
+// "boardGames" covers Chess, Backgammon, Mancala, Battleship, Hangman and Rainbow (off until the teacher turns it on).
+// Kept under b3Private, which no browser can read or write; only this function touches it.
+const computerSettingPath = actor => `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/classes/${actor.classId}/computerPlayer`;
+const normalizeComputerSetting = value => ({ classic: value?.classic !== false, boardGames: value?.boardGames === true });
+async function getComputerSetting(db, actor) {
+  return normalizeComputerSetting((await db.ref(computerSettingPath(actor)).get()).val());
+}
+async function setComputerSetting(db, actor, value) {
+  if (actor.actorRole !== 'teacher') throw new HttpsError('permission-denied', 'Only this class’s teacher can change the computer player setting.');
+  const wanted = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  if (!['classic', 'boardGames'].some(key => typeof wanted[key] === 'boolean') ||
+      ['classic', 'boardGames'].some(key => wanted[key] !== undefined && typeof wanted[key] !== 'boolean')) {
+    throw new HttpsError('invalid-argument', 'Choose on or off for the computer player.');
+  }
+  const tx = await db.ref(computerSettingPath(actor)).transaction(current => {
+    const next = normalizeComputerSetting(current);
+    if (typeof wanted.classic === 'boolean') next.classic = wanted.classic;
+    if (typeof wanted.boardGames === 'boolean') next.boardGames = wanted.boardGames;
+    return { ...next, updatedAt: now(), updatedBy: actor.studentId };
+  }, undefined, false);
+  if (!tx.committed) throw new HttpsError('aborted', 'The setting could not be saved. Try again.');
+  return { computer: normalizeComputerSetting(tx.snapshot.val()) };
+}
+const computerAllowed = (setting, gameKey) => core.computerNeedsTeacher(gameKey) ? setting.boardGames : setting.classic;
+
 function inviteSummary(gameKey, room, state, timestamp) {
   const config = core.gameConfig(gameKey);
   return {
@@ -199,6 +226,8 @@ async function publishRoom(db, gameKey, room, state, p, beforeRoom) {
   };
   const ids = new Set([...Object.keys(beforeRoom?.players || {}), ...Object.keys(room.players || {})]);
   for (const studentId of ids) {
+    // The computer player's hidden pieces (its Battleship fleet) stay only in the server's room.
+    if ((room.players?.[studentId] || beforeRoom?.players?.[studentId])?.role === 'computer') continue;
     const previous = beforeRoom?.players?.[studentId]?.active === false
       ? {}
       : core.privateView(gameKey, beforeRoom?.game || {}, studentId);
@@ -236,7 +265,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
   if (!roomCode) throw new HttpsError('resource-exhausted', 'Could not open a game room. Try again.');
   const computerOpponent = options.computerOpponent === true;
   if (computerOpponent && (actor.actorRole !== 'student' || !core.supportsComputerOpponent(gameKey))) {
-    throw new HttpsError('invalid-argument', 'Computer opponents are available for Tic Tac Toe and Connect 4.');
+    throw new HttpsError('invalid-argument', 'This game does not have a computer player.');
   }
   const computerId = computerOpponent ? `computer_${roomCode}` : '';
   const players = { [actor.studentId]: { name: actor.name, role: actor.actorRole, active: true, joinedAt: timestamp } };
@@ -274,7 +303,8 @@ async function newRoom(db, actor, gameKey, options = {}) {
   } else {
     const multi = { [p.publicRoom]: publicSnapshot, [p.invite]: inviteSnapshot, [p.privateRoom]: privateRoom };
     const secret = core.privateView(gameKey, publishedState, actor.studentId);
-    if (secret.hand?.length || secret.card?.board?.length) multi[p.privateHands + '/' + actor.studentId] = secret;
+    // (Battleship against the computer starts at once, so the student's own ships are published here too.)
+    if (secret.hand?.length || secret.card?.board?.length || secret.fleet?.length) multi[p.privateHands + '/' + actor.studentId] = secret;
     await db.ref().update(multi);
   }
   return { roomCode, public: roomPublic(gameKey, publishedRoom, publishedState, now()) };
@@ -365,7 +395,16 @@ async function listPublicRooms(db, actor) {
       (key.startsWith('arcade-') && core.gameConfig(room.gameKey) || RACE_GAME_KEYS.has(room.gameKey) && key === `${room.gameKey}-${room.roomCode}`))
     .sort((a, b) => Number(b[1].updatedAt || b[1].createdAt || 0) - Number(a[1].updatedAt || a[1].createdAt || 0))
     .slice(0, 50);
-  return { rooms: Object.fromEntries(recent) };
+  // The database rules stop a browser from writing a waiting-room entry for the original Arcade games.
+  // The six newer board games are not in those rules, so their entries are rebuilt here from the server's
+  // own room; an entry with no matching server room is left out. Names shown always come from the class list.
+  const checked = await Promise.all(recent.map(async ([key, entry]) => {
+    if (!key.startsWith('arcade-') || !core.computerNeedsTeacher(entry.gameKey)) return [key, entry];
+    const room = (await db.ref(paths(actor.workspaceId, actor.classId, String(entry.roomCode)).privateRoom).get()).val();
+    if (!room || room.gameKey !== entry.gameKey || key !== `arcade-${room.roomCode}` || ['closed'].includes(room.state)) return null;
+    return [key, inviteSummary(room.gameKey, room, room.game, Number(room.updatedAt || room.createdAt || 0))];
+  }));
+  return { rooms: Object.fromEntries(checked.filter(Boolean)) };
 }
 
 const POLICY_PATH = actor => `b3Games/workspaces/${actor.workspaceId}/classes/${actor.classId}/multiplayerGamePoints`;
@@ -578,9 +617,12 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
       if (room.state !== 'playing') { operationError = 'Wait for the host to start the game.'; return; }
       try { core.applyMove(gameKey, game, actor.studentId, move, room.players); }
       catch (error) { operationError = error.message; return; }
-      if (!game.finished && room.computerOpponent === true && game.turn === room.computerId) {
+      // The computer keeps playing while it is still its turn (a Backgammon roll and its checkers,
+      // an extra Mancala turn). Tic Tac Toe and Connect 4 always stop after one move.
+      for (let turns = 0; turns < 16 && !game.finished && room.computerOpponent === true && game.turn === room.computerId; turns += 1) {
         const botMove = core.computerMove(gameKey, game, room.computerId);
-        if (botMove) core.applyMove(gameKey, game, room.computerId, botMove, room.players);
+        if (!botMove) break;
+        core.applyMove(gameKey, game, room.computerId, botMove, room.players);
       }
       if (game.finished) { room.state = 'finished'; room.finishedAt = now(); recordWin(room, game); }
     } else if (action === 'settle') {
@@ -779,6 +821,12 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     if (data.action === 'online-list') return await onlineClassmates(db, actor);
     if (data.action === 'send-invite') return await sendInvite(db, actor, data);
     if (data.action === 'respond-invite') return await respondInvite(db, actor, data);
+    if (data.action === 'computer-setting') return { computer: await getComputerSetting(db, actor) };
+    if (data.action === 'set-computer-setting') return await setComputerSetting(db, actor, data.computer);
+    if (data.action === 'create' && data.computerOpponent === true && core.supportsComputerOpponent(String(data.gameKey || '')) &&
+        !computerAllowed(await getComputerSetting(db, actor), String(data.gameKey))) {
+      throw new HttpsError('failed-precondition', 'Your teacher has not turned on the computer player for this game. Wait for a classmate to join.');
+    }
     if (data.action === 'cleanup') return await cleanupStaleRooms(db, actor);
     if (data.action === 'list-rooms') return await listPublicRooms(db, actor);
     if (data.action === 'quick-play') return await quickPlay(db, actor, String(data.gameKey || ''));
@@ -823,4 +871,4 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
   }
 });
 
-exports._test = { authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };
+exports._test = { getComputerSetting, setComputerSetting, authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };
