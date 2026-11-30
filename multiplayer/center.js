@@ -44,7 +44,10 @@
       make("p", "", "When no classmate is free, a student can play the computer in these games. You decide which."));
     var rows = document.createElement("div"); rows.style.cssText = "display:flex;flex-wrap:wrap;gap:8px";
     var status = make("p", ""); status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
-    box.append(rows, status);
+    // Hangman words come from Torah and Chabad life; the teacher picks the list that fits the class.
+    var levelRows = document.createElement("div"); levelRows.style.cssText = "display:flex;flex-wrap:wrap;gap:8px";
+    box.append(rows, make("h2", "", "🎈 Hangman words"), make("p", "", "Choose the word list for this class."), levelRows, status);
+    var levels = { 1: "Level 1 (grades 2–4)", 2: "Level 2 (grades 5–8)" };
     var labels = { classic: "Tic Tac Toe and Connect 4", boardGames: "Chess, Backgammon, Mancala, Battleship, Hangman, Rainbow" };
     function draw(setting) {
       rows.replaceChildren();
@@ -61,6 +64,21 @@
             .catch(function (err) { btn.disabled = false; status.textContent = "Not saved. " + (err && err.message || ""); });
         });
         rows.appendChild(btn);
+      });
+      levelRows.replaceChildren();
+      [1, 2].forEach(function (level) {
+        var current = setting.hangmanLevel === level;
+        var btn = make("button", "btn", (current ? "✓ " : "") + levels[level]);
+        btn.type = "button"; btn.setAttribute("aria-pressed", current ? "true" : "false");
+        btn.style.background = current ? "#1d4ed8" : "#64748b";
+        btn.addEventListener("click", function () {
+          if (current) return;
+          btn.disabled = true; status.textContent = "Saving…";
+          send({ action: "set-computer-setting", workspaceId: classInfo.workspaceId, classId: classInfo.classId, computer: { hangmanLevel: level } })
+            .then(function (result) { draw(result.data.computer); status.textContent = "Saved. New Hangman games in this class use " + levels[level] + "."; })
+            .catch(function (err) { btn.disabled = false; status.textContent = "Not saved. " + (err && err.message || ""); });
+        });
+        levelRows.appendChild(btn);
       });
     }
     send({ action: "computer-setting", workspaceId: classInfo.workspaceId, classId: classInfo.classId })

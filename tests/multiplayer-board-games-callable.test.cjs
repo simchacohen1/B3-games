@@ -113,7 +113,7 @@ test('a made-up waiting-room entry for a new game is never shown to classmates',
 test('computer player: off for the new games until the teacher turns it on; Tic Tac Toe and Connect 4 stay as they were', async () => {
   const database = makeDatabase(fictionalClass());
   const { student, teacher } = load(database);
-  assert.deepEqual((await student('avi', { action: 'computer-setting' })).computer, { classic: true, boardGames: false });
+  assert.deepEqual((await student('avi', { action: 'computer-setting' })).computer, { classic: true, boardGames: false, hangmanLevel: 1 });
   for (const gameKey of ['chess', 'backgammon', 'mancala', 'battleship', 'hangman', 'rainbow']) {
     await assert.rejects(student('avi', { action: 'create', gameKey, computerOpponent: true }), /has not turned on the computer player/);
   }
@@ -121,8 +121,8 @@ test('computer player: off for the new games until the teacher turns it on; Tic 
   await assert.rejects(student('avi', { action: 'set-computer-setting', computer: { boardGames: true } }), /Only this class’s teacher/);
   await assert.rejects(teacher({ action: 'set-computer-setting', computer: { boardGames: 'yes' } }), /on or off/);
   await assert.rejects(teacher({ action: 'set-computer-setting', computer: {} }), /on or off/);
-  assert.deepEqual((await teacher({ action: 'set-computer-setting', computer: { boardGames: true } })).computer, { classic: true, boardGames: true });
-  assert.deepEqual((await teacher({ action: 'set-computer-setting', computer: { classic: false } })).computer, { classic: false, boardGames: true });
+  assert.deepEqual((await teacher({ action: 'set-computer-setting', computer: { boardGames: true } })).computer, { classic: true, boardGames: true, hangmanLevel: 1 });
+  assert.deepEqual((await teacher({ action: 'set-computer-setting', computer: { classic: false } })).computer, { classic: false, boardGames: true, hangmanLevel: 1 });
   await assert.rejects(student('avi', { action: 'create', gameKey: 'connect-four', computerOpponent: true }), /has not turned on the computer player/);
   await assert.rejects(student('avi', { action: 'create', gameKey: 'checkers', computerOpponent: true }), /does not have a computer player/);
 
@@ -152,4 +152,24 @@ test('computer player: off for the new games until the teacher turns it on; Tic 
   }
   await teacher({ action: 'set-computer-setting', computer: { boardGames: false } });
   await assert.rejects(student('avi', { action: 'create', gameKey: 'chess', computerOpponent: true }), /has not turned on the computer player/);
+});
+
+test('hangman word level: level 1 until the teacher chooses, then new games in that class use the chosen list', async () => {
+  const database = makeDatabase(fictionalClass());
+  const { student, teacher } = load(database);
+  const words = require('../backend/functions/multiplayer-board-games-core.cjs').HANGMAN_WORDS;
+  const wordOf = code => database.read(`b3Private/multiplayerGames/workspaces/testSchool/classes/grade5/rooms/${code}/game`);
+  for (let i = 0; i < 6; i += 1) {
+    const game = wordOf((await student('avi', { action: 'create', gameKey: 'hangman' })).roomCode);
+    assert.equal(game.level, 1); assert.ok(words[1][game.category].includes(game.word));
+  }
+  await assert.rejects(student('avi', { action: 'set-computer-setting', computer: { hangmanLevel: 2 } }), /Only this class’s teacher/);
+  await assert.rejects(teacher({ action: 'set-computer-setting', computer: { hangmanLevel: 3 } }), /level 1 or 2/);
+  assert.deepEqual((await teacher({ action: 'set-computer-setting', computer: { hangmanLevel: 2 } })).computer, { classic: true, boardGames: false, hangmanLevel: 2 });
+  for (let i = 0; i < 6; i += 1) {
+    const created = await student('benny', { action: 'create', gameKey: 'hangman' });
+    const game = wordOf(created.roomCode);
+    assert.equal(game.level, 2); assert.ok(words[2][game.category].includes(game.word));
+    assert.equal(created.public.level, 2); assert.ok(!JSON.stringify(created.public).includes(game.word));
+  }
 });

@@ -12,10 +12,13 @@ other Arcade games. Nothing about the existing games changes.
 - Battleship: each player sets out their own five ships (tap a ship, tap where it goes, turn it, or mix them all up) and
   presses Ready before any shot. Mancala shows the stones in each pit as well as the count.
 - `multiplayer/center.js`, `art.js`, `index.html`: six new cards (25 games), each with its own picture.
+- **Hangman words** come from Torah and Chabad life (Chabad English spellings, no Names of Hashem), in two lists:
+  level 1 for grades 2-4 (50 words) and level 2 for grades 5-8 (60 words). The teacher picks the level on the Arcade
+  page; a class with no choice gets level 1. Stored with the computer switch in `arcadeSettings`.
 - **Computer player switch for teachers** (on the Arcade page, teacher sign-in):
   - Tic Tac Toe and Connect 4: on unless the teacher turns it off (unchanged for classes that never touch it).
   - The six new games: off until the teacher turns it on. Until then Quick Play only waits for a classmate.
-  - Stored at `b3Private/multiplayerGames/workspaces/<w>/classes/<c>/computerPlayer`; enforced in the function.
+  - Stored at `b3Private/multiplayerGames/workspaces/<w>/classes/<c>/arcadeSettings`; enforced in the function.
 
 ## HIGH RISK items for review
 - `backend/functions/multiplayer-games.js` and `multiplayer-games-core.cjs` (Firebase function), copied to

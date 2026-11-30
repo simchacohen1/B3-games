@@ -137,15 +137,17 @@ function roomPublic(gameKey, room, state, timestamp) {
 // "classic" covers Tic Tac Toe and Connect 4 (on unless the teacher turns it off, as before).
 // "boardGames" covers Chess, Backgammon, Mancala, Battleship, Hangman and Rainbow (off until the teacher turns it on).
 // Kept under b3Private, which no browser can read or write; only this function touches it.
-const computerSettingPath = actor => `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/classes/${actor.classId}/computerPlayer`;
-const normalizeComputerSetting = value => ({ classic: value?.classic !== false, boardGames: value?.boardGames === true });
+const computerSettingPath = actor => `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/classes/${actor.classId}/arcadeSettings`;
+// hangmanLevel: which Hangman word list the class gets. 1 = grades 2-4 (the default), 2 = grades 5-8.
+const normalizeComputerSetting = value => ({ classic: value?.classic !== false, boardGames: value?.boardGames === true, hangmanLevel: Number(value?.hangmanLevel) === 2 ? 2 : 1 });
 async function getComputerSetting(db, actor) {
   return normalizeComputerSetting((await db.ref(computerSettingPath(actor)).get()).val());
 }
 async function setComputerSetting(db, actor, value) {
   if (actor.actorRole !== 'teacher') throw new HttpsError('permission-denied', 'Only this class’s teacher can change the computer player setting.');
   const wanted = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  if (!['classic', 'boardGames'].some(key => typeof wanted[key] === 'boolean') ||
+  if (wanted.hangmanLevel !== undefined && ![1, 2].includes(wanted.hangmanLevel)) throw new HttpsError('invalid-argument', 'Choose Hangman level 1 or 2.');
+  if (!['classic', 'boardGames'].some(key => typeof wanted[key] === 'boolean') && wanted.hangmanLevel === undefined ||
       ['classic', 'boardGames'].some(key => wanted[key] !== undefined && typeof wanted[key] !== 'boolean')) {
     throw new HttpsError('invalid-argument', 'Choose on or off for the computer player.');
   }
@@ -153,6 +155,7 @@ async function setComputerSetting(db, actor, value) {
     const next = normalizeComputerSetting(current);
     if (typeof wanted.classic === 'boolean') next.classic = wanted.classic;
     if (typeof wanted.boardGames === 'boolean') next.boardGames = wanted.boardGames;
+    if (wanted.hangmanLevel !== undefined) next.hangmanLevel = wanted.hangmanLevel;
     return { ...next, updatedAt: now(), updatedBy: actor.studentId };
   }, undefined, false);
   if (!tx.committed) throw new HttpsError('aborted', 'The setting could not be saved. Try again.');
@@ -276,7 +279,9 @@ async function newRoom(db, actor, gameKey, options = {}) {
     ...(computerOpponent ? { computerOpponent: true, computerId } : {}), ...(options.matchmaking === true ? { matchmaking: true } : {}),
     ...(options.autoStart === true ? { autoStart: true, invitedStudentId: options.invitedStudentId, invitedStudentName: options.invitedStudentName } : {}),
   };
-  const state = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff) });
+  // Hangman takes its word from the list the class's teacher chose.
+  const hangmanLevel = gameKey === 'hangman' ? (await getComputerSetting(db, actor)).hangmanLevel : undefined;
+  const state = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff), hangmanLevel });
   if (computerOpponent) { core.startGameState(gameKey, state, core.participantIds(room.players)); room.state = 'playing'; room.startedAt = timestamp; }
   const privateRoom = { ...room, game: state };
   let publishedRoom = privateRoom;

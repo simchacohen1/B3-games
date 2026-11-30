@@ -361,19 +361,32 @@ function battleshipSide(state, ownerId) {
 }
 
 // ───────────────────────────── Hangman ─────────────────────────────
-// The secret word always comes from this list. Students never type a word, so nothing unkind can be written.
+// The secret word always comes from these lists. Students never type a word, so nothing unkind can be written.
+// Words from Torah and Chabad life, in the usual Chabad English spellings, one fixed spelling per word.
+// Level 1 is for grades 2-4, level 2 for grades 5-8. The class's teacher chooses the level. No Names of Hashem.
 const HANGMAN_WORDS = Object.freeze({
-  Animals: ['RABBIT', 'TURTLE', 'GIRAFFE', 'DOLPHIN', 'PENGUIN', 'ELEPHANT', 'KANGAROO', 'BUTTERFLY', 'SQUIRREL', 'OSTRICH', 'HAMSTER', 'PARROT', 'LEOPARD', 'BEAVER', 'CAMEL', 'ZEBRA', 'EAGLE', 'OTTER', 'GOAT', 'SHEEP'],
-  Food: ['APPLE', 'BANANA', 'CARROT', 'PRETZEL', 'PANCAKE', 'POPCORN', 'ORANGE', 'CHALLAH', 'CUCUMBER', 'NOODLES', 'COOKIE', 'MUFFIN', 'GRAPES', 'TOMATO', 'CEREAL', 'HONEY', 'BAGEL', 'LEMON', 'PICKLE', 'POTATO'],
-  School: ['PENCIL', 'ERASER', 'NOTEBOOK', 'TEACHER', 'RECESS', 'LIBRARY', 'COMPUTER', 'BACKPACK', 'MARKER', 'SCISSORS', 'FOLDER', 'LESSON', 'FRIEND', 'CRAYON', 'RULER', 'DESK', 'CHALK', 'PAPER', 'CLOCK', 'GLOBE'],
-  Outdoors: ['RAINBOW', 'MOUNTAIN', 'RIVER', 'FOREST', 'GARDEN', 'THUNDER', 'SUNSHINE', 'SNOWFLAKE', 'OCEAN', 'ISLAND', 'DESERT', 'FLOWER', 'CLOUD', 'BREEZE', 'MEADOW', 'VALLEY', 'PEBBLE', 'BRANCH', 'PUDDLE', 'STREAM'],
-  Things: ['BICYCLE', 'UMBRELLA', 'BALLOON', 'BLANKET', 'CANDLE', 'LADDER', 'MIRROR', 'PUZZLE', 'ROCKET', 'TRUMPET', 'WINDOW', 'BASKET', 'HAMMER', 'PILLOW', 'BUCKET', 'KETTLE', 'LANTERN', 'COMPASS', 'ANCHOR', 'WAGON'],
+  1: Object.freeze({
+    'Yomim Tovim': ['PESACH', 'SUKKOS', 'PURIM', 'CHANUKAH', 'SHAVUOS', 'MATZAH', 'SUKKAH', 'LULAV', 'ESROG', 'SHOFAR'],
+    'Shabbos and the home': ['SHABBOS', 'CHALLAH', 'KIDDUSH', 'HAVDALAH', 'MENORAH', 'DREIDEL', 'GRAGGER', 'MEZUZAH', 'KOSHER', 'SEDER'],
+    'Mitzvos and davening': ['MITZVAH', 'TORAH', 'TEFILLIN', 'TZITZIS', 'TZEDAKAH', 'SIDDUR', 'CHUMASH', 'BRACHA', 'SHEMA', 'YARMULKE'],
+    'People in the Torah': ['AVRAHAM', 'YITZCHAK', 'YAAKOV', 'SARAH', 'RIVKAH', 'RACHEL', 'LEAH', 'MOSHE', 'AHARON', 'MIRIAM'],
+    Chabad: ['REBBE', 'CHASSID', 'SHLIACH', 'NIGGUN', 'MOSHIACH', 'LUBAVITCH', 'TANYA', 'CHITAS', 'TEHILLIM', 'PUSHKA'],
+  }),
+  2: Object.freeze({
+    'Chumash and the Mishkan': ['BEREISHIS', 'SHEMOS', 'VAYIKRA', 'BAMIDBAR', 'DEVARIM', 'MISHKAN', 'MIZBEACH', 'KORBAN', 'KOHEN', 'PARSHA'],
+    Learning: ['MISHNAH', 'GEMARA', 'RASHI', 'TOSAFOS', 'RAMBAM', 'HALACHA', 'MASECHTA', 'CHAVRUSA', 'YESHIVA', 'MACHLOKES'],
+    'Chassidus and Chabad': ['CHASSIDUS', 'FARBRENGEN', 'MAAMAR', 'SICHA', 'SHLICHUS', 'MIVTZOIM', 'HISKASHRUS', 'BITTUL', 'GEULAH', 'NESHAMA'],
+    'Middos and avodah': ['TESHUVAH', 'TEFILLAH', 'EMUNAH', 'BITACHON', 'SIMCHA', 'KAVANAH', 'MIDDOS', 'CHESSED', 'EMES', 'ANAVAH'],
+    Months: ['TISHREI', 'CHESHVAN', 'KISLEV', 'TEVES', 'SHEVAT', 'ADAR', 'NISSAN', 'IYAR', 'SIVAN', 'TAMMUZ'],
+    'Nevi\'im and Kesuvim': ['YEHOSHUA', 'SHMUEL', 'ELIYAHU', 'DEVORAH', 'SHIMSHON', 'YONAH', 'DANIEL', 'DOVID', 'SHLOMO', 'YIRMIYAHU'],
+  }),
 });
+const hangmanLevel = value => Number(value) === 2 ? 2 : 1;
 const HANGMAN_MISSES = 8;
-function pickHangmanWord(seed) {
-  const categories = Object.keys(HANGMAN_WORDS);
-  const category = categories[Math.floor(rand(seed, 1) * categories.length)], words = HANGMAN_WORDS[category];
-  return { category, word: words[Math.floor(rand(seed, 2) * words.length)] };
+function pickHangmanWord(seed, level) {
+  const lists = HANGMAN_WORDS[hangmanLevel(level)], categories = Object.keys(lists);
+  const category = categories[Math.floor(rand(seed, 1) * categories.length)], words = lists[category];
+  return { level: hangmanLevel(level), category, word: words[Math.floor(rand(seed, 2) * words.length)] };
 }
 function moveHangman(state, playerId, move, ids) {
   if (state.turn !== playerId) reject('Wait for your turn.');
@@ -510,7 +523,7 @@ function createGameState(gameKey, ids, options = {}) {
   if (gameKey === 'backgammon') return { ...base, points: bgStartPoints(), bar: [0, 0], off: [0, 0], dice: [], rolls: 0, lastRoll: null };
   if (gameKey === 'mancala') return { ...base, pits: [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0], scores: {} };
   if (gameKey === 'battleship') return { ...base, fleets: {}, shots: {}, shuffles: 0, phase: 'place', ready: {} };
-  if (gameKey === 'hangman') return { ...base, ...pickHangmanWord(base.seed), guessed: [], misses: 0, scores: {} };
+  if (gameKey === 'hangman') return { ...base, ...pickHangmanWord(base.seed, options.hangmanLevel), guessed: [], misses: 0, scores: {} };
   if (gameKey === 'rainbow') return { ...base, positions: {}, draws: 0, lastCard: null };
   throw new Error('Unknown multiplayer game.');
 }
@@ -578,7 +591,7 @@ function publicExtras(gameKey, state) {
     view.phase = state.phase; view.ready = { ...state.ready };
   } else if (gameKey === 'hangman') {
     const word = String(state.word || '');
-    view.category = state.category; view.guessed = state.guessed.slice(); view.misses = state.misses; view.maxMisses = HANGMAN_MISSES;
+    view.category = state.category; view.level = hangmanLevel(state.level); view.guessed = state.guessed.slice(); view.misses = state.misses; view.maxMisses = HANGMAN_MISSES;
     view.letters = word.split('').map(char => state.finished || state.guessed.includes(char) ? char : '');
     view.scores = { ...state.scores };
   } else if (gameKey === 'rainbow') {

@@ -184,6 +184,8 @@ const server = http.createServer((request, response) => {
   const teacher = await open('teacher1', '/multiplayer/index.html');
   await teacher.getByRole('button', { name: /Off: Chess, Backgammon/ }).click();
   await teacher.getByText(/computer player is now on for Chess/).waitFor();
+  await teacher.getByRole('button', { name: /Level 2/ }).click();
+  await teacher.getByText(/New Hangman games in this class use Level 2/).waitFor();
   await shot(teacher, '20-teacher-switch'); await teacher.context().close();
   for (const key of ['mancala', 'rainbow', 'battleship', 'backgammon', 'hangman']) {
     const solo = await open('avi', '/multiplayer/game.html?game=' + key + '&b3Multiplayer=start');

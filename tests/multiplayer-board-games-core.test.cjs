@@ -230,13 +230,25 @@ test('battleship: fleets are legal, hidden from the opponent, and sinking every 
 });
 
 // ── Hangman ──
-test('hangman: the word comes from the built-in list and stays hidden until the game ends', () => {
-  const allWords = Object.values(boardGames.HANGMAN_WORDS).flat();
-  assert.ok(allWords.every(word => /^[A-Z]{4,9}$/.test(word)));
-  assert.equal(new Set(allWords).size, allWords.length);
+test('hangman: two word lists from Torah and Chabad life; one fixed English spelling per word; no repeats', () => {
+  assert.deepEqual(Object.keys(boardGames.HANGMAN_WORDS), ['1', '2']);
+  for (const [level, count] of [[1, 50], [2, 60]]) {
+    const words = Object.values(boardGames.HANGMAN_WORDS[level]).flat();
+    assert.equal(words.length, count);
+    assert.ok(words.every(word => /^[A-Z]{4,10}$/.test(word)), 'single words in capital English letters');
+    assert.equal(new Set(words).size, words.length);
+    assert.ok(Object.values(boardGames.HANGMAN_WORDS[level]).every(list => list.length === 10));
+  }
+  const firstLevel = new Set(Object.values(boardGames.HANGMAN_WORDS[1]).flat());
+  assert.ok(Object.values(boardGames.HANGMAN_WORDS[2]).flat().every(word => !firstLevel.has(word)), 'the two levels share no words');
+});
+test('hangman: the word comes from the class level and stays hidden until the game ends', () => {
   for (let seed = 1; seed <= 30; seed += 1) {
-    const { room, state } = begin('hangman', ['avi', 'ben', 'chaim'], seed);
-    assert.ok(boardGames.HANGMAN_WORDS[state.category].includes(state.word));
+    const level = seed % 2 ? 1 : 2, room = players(['avi', 'ben', 'chaim']);
+    const state = core.createGameState('hangman', room, { seed, hangmanLevel: level });
+    core.startGameState('hangman', state, ['avi', 'ben', 'chaim']);
+    assert.equal(state.level, level);
+    assert.ok(boardGames.HANGMAN_WORDS[level][state.category].includes(state.word));
     const roomRow = { roomCode: '1', host: 'avi', hostName: 'avi', state: 'playing', players: room };
     assert.ok(!JSON.stringify(core.publicView('hangman', state, roomRow)).includes(state.word));
     assert.throws(() => core.applyMove('hangman', state, state.turn, { type: 'guess', letter: 'hello' }, room), /one letter/);
@@ -252,6 +264,9 @@ test('hangman: the word comes from the built-in list and stays hidden until the 
     assert.ok(saved.misses <= boardGames.HANGMAN_MISSES);
     assert.equal(core.publicView('hangman', saved, roomRow).letters.join(''), saved.word);
   }
+  const fallback = core.createGameState('hangman', players(['a', 'b']), { seed: 5 });
+  assert.equal(fallback.level, 1, 'a class with no level chosen gets level 1');
+  assert.equal(core.createGameState('hangman', players(['a', 'b']), { seed: 5, hangmanLevel: 7 }).level, 1);
 });
 
 // ── Rainbow ──
