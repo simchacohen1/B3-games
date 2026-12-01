@@ -39,8 +39,9 @@ test('student page: buttons appear only with the flag; shrink/close keep him in 
   assert.doesNotMatch(close, /signOut|classId|location\./);
 });
 
-test('database rules (staging and hardened) accept the optional boolean flag on a lesson', () => {
-  for (const file of ['staging/database.rules.json', 'firebase-rules.hardened.json']) {
+test('database rules (hardened) accept the optional boolean flag on a lesson', () => {
+  // Staging mirrors the live rules file (see tests/staging-rules-mirror-live.test.cjs), so it only has this once live does.
+  for (const file of ['firebase-rules.hardened.json']) {
     const rules = JSON.parse(read(file)).rules;
     const room = rules.b3Games.workspaces.$workspaceId.classes.$classId.classPointerSessions.$roomId;
     assert.equal(room.shareMayBeLeftOn['.validate'], 'newData.isBoolean()', file);
