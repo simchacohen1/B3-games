@@ -44,6 +44,7 @@
     '#b3OwnerSidebar button:hover{background:#2d3f55;color:#fff}' +
     '#b3OwnerSidebar button.on{background:#2d3f55;color:#fff;border-left-color:#3b82f6}' +
     '#b3OwnerSidebar button:focus-visible{outline:3px solid #60a5fa;outline-offset:-3px}' +
+    '@media(min-width:761px){body.b3-owner-sidebar>h1,body.b3-owner-sidebar>.subtitle{margin-left:-12px!important;margin-right:calc(-1*clamp(12px,2vw,30px))!important}}' +
     '#b3OwnerPane{position:fixed;left:224px;right:0;top:0;bottom:0;z-index:9980;background:#fff;display:none;flex-direction:column}' +
     '#b3OwnerPane.open{display:flex}' +
     '#b3OwnerPane iframe{flex:1;border:0;width:100%;background:#fff}' +
