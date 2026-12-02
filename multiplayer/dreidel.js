@@ -1073,6 +1073,7 @@
   // What a boy sees before a game: the dreidels to choose from (one for a regular game, three for the Championship, with the rounds coming up).
   // Re-run with every room update; the boy's unsent choice is kept on the host element in between.
   function renderLobby(host, ctx) {
+    host.__ctx = ctx;     // handlers redraw from the newest room data, never from the one they were created with
     var room = ctx.room, dd = room && room.dreidel, key = ctx.gameKey, champ = key === E.CHAMP_KEY, me = ctx.me, menu = ctx.menu === true;   // menu: before a room exists
     var st = host.__draft = host.__draft || { list: [], slot: 0, sending: false, locked: false, error: '' };
     var saved = dd && dd.picks && dd.picks[me] ? dd.picks[me].slice() : [];
@@ -1092,7 +1093,7 @@
       for (var i = 0; i < 3; i += 1) (function (i) {
         var id = st.list[i], slot = el('button', 'dr-slot' + (st.slot === i ? ' active' : '') + (id ? ' filled' : '')); slot.type = 'button';
         slot.append(el('small', '', 'Dreidel ' + (i + 1)), id ? dreidelIcon(id) : el('span', 'dr-slot-empty', '?'), el('b', '', id ? E.dreidelOf(id).name : 'Pick one below'));
-        slot.addEventListener('click', function () { st.slot = i; renderLobby(host, ctx); });
+        slot.addEventListener('click', function () { st.slot = i; renderLobby(host, host.__ctx || ctx); });
         slots.appendChild(slot);
       })(i);
       box.append(slots);
@@ -1103,19 +1104,19 @@
     E.DREIDEL_IDS.forEach(function (id) {
       var on = champ ? st.list[st.slot] === id : st.list[0] === id;
       grid.appendChild(dreidelCardEl(id, { on: on }, function (typeId) {
-        if (menu) { if (champ) { st.list[st.slot] = typeId; var nxt = [0, 1, 2].filter(function (i) { return !st.list[i]; })[0]; st.slot = nxt == null ? st.slot : nxt; } else st.list = [typeId]; renderLobby(host, ctx); return; }
-        if (!champ) { st.list = [typeId]; st.sending = true; renderLobby(host, ctx); ctx.pick([typeId]).then(function () { st.sending = false; renderLobby(host, ctx); }, function () { st.sending = false; renderLobby(host, ctx); }); return; }
+        if (menu) { if (champ) { st.list[st.slot] = typeId; var nxt = [0, 1, 2].filter(function (i) { return !st.list[i]; })[0]; st.slot = nxt == null ? st.slot : nxt; } else st.list = [typeId]; renderLobby(host, host.__ctx || ctx); return; }
+        if (!champ) { st.list = [typeId]; st.sending = true; renderLobby(host, host.__ctx || ctx); ctx.pick([typeId]).then(function () { st.sending = false; renderLobby(host, host.__ctx || ctx); }, function () { st.sending = false; renderLobby(host, host.__ctx || ctx); }); return; }
         st.list[st.slot] = typeId; st.locked = false;
         var next = [0, 1, 2].filter(function (i) { return !st.list[i]; })[0];
-        st.slot = next == null ? st.slot : next; renderLobby(host, ctx);
+        st.slot = next == null ? st.slot : next; renderLobby(host, host.__ctx || ctx);
       }));
     });
     box.append(grid);
     if (champ) {
       var row = el('div', 'dr-lobby-actions'), same = el('button', 'dr-btn quiet', 'Use the selected dreidel 3 times'); same.type = 'button';
-      same.addEventListener('click', function () { var id = st.list[st.slot] || st.list[0]; if (id) { st.list = [id, id, id]; renderLobby(host, ctx); } });
+      same.addEventListener('click', function () { var id = st.list[st.slot] || st.list[0]; if (id) { st.list = [id, id, id]; renderLobby(host, host.__ctx || ctx); } });
       var ready = st.list[0] && st.list[1] && st.list[2], lock = el('button', 'dr-btn', picked ? '✓ Locked in. Change my dreidels' : 'Lock in my 3 dreidels'); lock.type = 'button'; lock.disabled = !ready || st.sending; lock.hidden = menu;
-      lock.addEventListener('click', function () { if (!ready) return; st.sending = true; renderLobby(host, ctx); ctx.pick(st.list.slice(0, 3)).then(function () { st.sending = false; renderLobby(host, ctx); }, function () { st.sending = false; renderLobby(host, ctx); }); });
+      lock.addEventListener('click', function () { if (!ready) return; st.sending = true; renderLobby(host, host.__ctx || ctx); ctx.pick(st.list.slice(0, 3)).then(function () { st.sending = false; renderLobby(host, host.__ctx || ctx); }, function () { st.sending = false; renderLobby(host, host.__ctx || ctx); }); });
       row.append(same, lock); box.append(row);
       if (menu) box.append(el('p', 'dr-champ-rules', ready ? '✓ Your three dreidels are chosen. Now choose how to play.' : 'Choose all three dreidels, then choose how to play.'));
     }
@@ -1247,7 +1248,7 @@
       drawHead(); drawTray();
     }
     function destroy() { destroyed = true; clearInterval(timer); if (inner) { inner.destroy(); inner = null; } mount.replaceChildren(); }
-    window.__dreidelChamp = { state: function () { return { idx: viewIdx, serverIdx: dd && dd.champ && dd.champ.idx, roundMode: dd && dd.champ && dd.champ.roundMode, mySlot: mySlot, advancing: advancing, alive: dd && dd.champ && dd.champ.alive, finished: !!(dd && dd.finished), overlay: !overlay.hidden, overlayText: overlay.hidden ? '' : overlay.textContent, boysIn: boysIn().length }; },
+    window.__dreidelChamp = { state: function () { return { idx: viewIdx, serverIdx: dd && dd.champ && dd.champ.idx, roundMode: dd && dd.champ && dd.champ.roundMode, mySlot: mySlot, advancing: advancing, alive: dd && dd.champ && dd.champ.alive, finished: !!(dd && dd.finished) || !!(room && room.finished), overlay: !overlay.hidden, overlayText: overlay.hidden ? '' : overlay.textContent, boysIn: boysIn().length }; },
       pickSlot: function (i) { mySlot = i; if (inner) inner.setMyType(myType()); drawTray(); } };
     return { update: update, destroy: destroy };
   }

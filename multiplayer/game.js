@@ -28,6 +28,7 @@
   const game = GAMES[gameKey];
   const isDreidel = /^dreidel-/.test(gameKey) && !!game;
   let dreidelUi = null;
+  let lastRoomState = '';
   let lobbyHost = null;     // keeps the dreidel picker (and a boy's unsent choice) across redraws
   const el = id => document.getElementById(id);
   const title = el('gameTitle'), hint = el('gameHint'), message = el('message'), roomSection = el('room');
@@ -73,10 +74,14 @@
     ref = db.ref(roomPath);
     listener = ref.on('value', snapshot => {
       room = snapshot.val();
+      window.__dreidelRoom = room;     // read-only hook so automated browser checks can see what the room says
       if (!room || ['closed'].includes(room.state)) {
         unlisten(); notice('This game room has closed. You can choose another game.'); roomSection.hidden = true; showBrowse(); return;
       }
       roomSection.hidden = false;
+      // A message from the lobby (such as who the host is still waiting for) must not stay on screen once the game has begun.
+      if (isDreidel && lastRoomState === 'lobby' && room.state === 'playing') notice('');
+      lastRoomState = room.state;
       el('roomCode').textContent = 'Room code ' + roomCode;
       // The boy who was waiting in line has just been seated: replace the "you're in the next round" message.
       const lineNow = inLine();
