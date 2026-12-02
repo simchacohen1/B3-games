@@ -202,6 +202,30 @@ test('a class lock stops the students; opening the class again lets them in', as
   await shot(teacher, 'teacher-class-access-OPEN');
 });
 
+test('a 20 MB activity (a coloring page with pictures) uploads through the page and opens for a student', async () => {
+  const sample = fs.readFileSync(FIXTURE, 'utf8');
+  const big = sample.replace('</body>', '<!-- ' + 'p'.repeat(20 * 1024 * 1024) + ' --></body>');
+  await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+  await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
+  await teacher.locator('#title').fill('Big coloring page');
+  await teacher.locator('#file').setInputFiles({ name: 'coloring.html', mimeType: 'text/html', buffer: Buffer.from(big) });
+  await teacher.locator('#classes label', { hasText: CLASS_LABEL }).locator('input').check();
+  await teacher.locator('#upload').click();
+  await expect(teacher.locator('#uploadErr')).toContainText('Uploaded', { timeout: 120000 });
+  const row = teacher.locator('#list .row', { hasText: 'Big coloring page' });
+  await expect(row).toContainText('20.0 MB');
+  const bigId = (await row.getAttribute('data-id')) || '';
+  await shot(teacher, 'teacher-20mb-uploaded');
+  try {
+    await studentList();
+    await student.locator('#cards .card', { hasText: 'Big coloring page' }).click();
+    await expect(student.frameLocator('iframe').locator('#title')).toHaveText('Sample activity is running', { timeout: 120000 });
+    await shot(student, 'student-20mb-activity-open');
+  } finally {
+    await call(teacher, { action: 'delete', id: bigId });
+  }
+});
+
 test('delete removes it for the students', async () => {
   const before = await call(student, { action: 'open', id: activityId });
   const oldUrl = new URL(before.data.url);
