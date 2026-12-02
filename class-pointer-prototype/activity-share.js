@@ -465,8 +465,9 @@
     // The embedded activity presence view must have its own tools: the retired Pointer page is never opened.
     const drawTools=document.createElement('div');drawTools.id='fttLessonDrawTools';
     drawTools.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;max-width:100%';
-    const highlightMenu=document.createElement('div');highlightMenu.id='fttHighlightKinds';highlightMenu.setAttribute('role','group');highlightMenu.setAttribute('aria-label','Highlight kinds');highlightMenu.hidden=true;highlightMenu.style.cssText='flex-basis:100%;display:flex;gap:8px;justify-content:center;';
+    const highlightMenu=document.createElement('div');highlightMenu.id='fttHighlightKinds';highlightMenu.setAttribute('role','group');highlightMenu.setAttribute('aria-label','Highlight kinds');highlightMenu.style.cssText='flex-basis:100%;display:none;gap:8px;justify-content:center;';
     const highlightKindButtons=new Map();
+    const setHighlightMenu=open=>{highlightMenu.style.display=open?'flex':'none'};
     const highlightShapes=[['highlight-rectangle','▧','Highlight box'],['highlight-ellipse','◉','Highlight ellipse']];
     const isHighlightShape=tool=>highlightShapes.some(([id])=>id===tool);
     // The Highlight tool has kinds (Freehand, Box, Ellipse); the last choice is remembered and all of them use the same highlight color.
@@ -496,7 +497,7 @@
       if(!allowedMode(lessonTool))lessonTool=lessonLevel==='none'?'point':lessonLevel==='highlight'?'highlight':lessonLevel==='pen'?'pen':'point';
       for(const [mode,button] of toolButtons){button.hidden=!allowedMode(mode);button.setAttribute('aria-pressed',String(toolOn(mode)));button.style.background=toolOn(mode)?'#fef08a':'#193b6c';button.style.color=toolOn(mode)?'#102748':'white';button.style.borderColor=toolOn(mode)?'#facc15':'#86a6df'}
       for(const [id,kindButton] of highlightKindButtons){const on=viaHighlight&&lessonTool===id;kindButton.setAttribute('aria-pressed',String(on));kindButton.style.background=on?'#fef08a':'#193b6c';kindButton.style.color=on?'#102748':'white'}
-      if(!allowedMode('highlight')||!isHighlightKind(lessonTool))highlightMenu.hidden=true;
+      if(!allowedMode('highlight')||!isHighlightKind(lessonTool))setHighlightMenu(false);
       viewOnly.textContent=lessonLevel==='none'?'👀 Watch only':lessonLevel==='point'?'You may point':lessonLevel==='highlight'?'You may point and highlight':'You may point, highlight and write';
       viewOnly.title=lessonLevel==='none'?'Your teacher has not turned on pointing or drawing for you.':'Pick a tool, then use it on the lesson. Everyone sees it.';
       undo.hidden=lessonLevel==='none';clear.hidden=lessonLevel==='none';for(const button of [...colorButtons,...sizeButtons])button.disabled=lessonLevel==='none';colorSelect.style.display=sizeSelect.style.display=lessonLevel==='none'?'none':'flex';
@@ -512,12 +513,12 @@
       const caption=document.createElement('span');caption.textContent=name.replace('Highlight box','Box');caption.setAttribute('aria-hidden','true');caption.style.cssText='display:block;margin-top:2px;font:700 10px/1.1 system-ui;white-space:nowrap';
       button.append(icon,caption);
       button.style.cssText='min-width:52px;height:50px;padding:3px 5px;border-radius:12px;border:3px solid #86a6df;background:#193b6c;color:white;cursor:pointer;line-height:1;touch-action:manipulation';
-      button.addEventListener('click',()=>{if(mode==='highlight'&&viaHighlight&&isHighlightKind(lessonTool)){highlightMenu.hidden=!highlightMenu.hidden;redrawToolbar();return}const entering=isHighlightKind(mode==='highlight'?lastHighlight:mode)&&!isHighlightKind(lessonTool);viaHighlight=mode==='highlight';lessonTool=viaHighlight?lastHighlight:mode;if(entering)selectColor(highlightColor);highlightMenu.hidden=!viaHighlight;redrawToolbar()});drawTools.append(button);toolButtons.set(mode,button);
+      button.addEventListener('click',()=>{if(mode==='highlight'&&viaHighlight&&isHighlightKind(lessonTool)){setHighlightMenu(highlightMenu.style.display==='none');redrawToolbar();return}const entering=isHighlightKind(mode==='highlight'?lastHighlight:mode)&&!isHighlightKind(lessonTool);viaHighlight=mode==='highlight';lessonTool=viaHighlight?lastHighlight:mode;if(entering)selectColor(highlightColor);setHighlightMenu(viaHighlight);redrawToolbar()});drawTools.append(button);toolButtons.set(mode,button);
     }
     for(const [id,name] of highlightKinds){
       const kindButton=document.createElement('button');kindButton.type='button';kindButton.textContent=name;kindButton.title='Highlight: '+name;kindButton.dataset.kind=id;
       kindButton.style.cssText='min-width:72px;height:36px;padding:3px 12px;border-radius:10px;border:3px solid #86a6df;background:#193b6c;color:white;cursor:pointer;font:700 13px system-ui;touch-action:manipulation';
-      kindButton.addEventListener('click',()=>{const entering=!isHighlightKind(lessonTool);lastHighlight=id;viaHighlight=true;lessonTool=id;if(entering)selectColor(highlightColor);highlightMenu.hidden=true;redrawToolbar()});
+      kindButton.addEventListener('click',()=>{const entering=!isHighlightKind(lessonTool);lastHighlight=id;viaHighlight=true;lessonTool=id;if(entering)selectColor(highlightColor);setHighlightMenu(false);redrawToolbar()});
       highlightMenu.append(kindButton);highlightKindButtons.set(id,kindButton);
     }
     drawTools.append(highlightMenu);
