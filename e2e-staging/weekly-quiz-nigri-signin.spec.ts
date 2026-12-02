@@ -108,18 +108,9 @@ async function giveQuiz(quizId: string, s: { pacing: string; change: string; sho
   await teacher.locator('#giveShow').selectOption(s.show);
   await teacher.locator('#giveTimer').selectOption(String(s.timer));
   await shot(teacher, 'teacher-give-quiz-settings-' + s.pacing);
-  // The launch is written exactly as the page's "Give quiz" does (same helpers and settings), without the student-assignment
-  // note: this test is about the Nigri sign-in, and the boys open the quiz by its link.
-  const made = await teacher.evaluate(`(async () => {
-    const quiz = quizzes[${JSON.stringify(quizId)}], questions = asArray(quiz.questions);
-    const snapshot = { title: quiz.title || 'Untitled', skillType: quiz.skillType || 'comprehension', sourceLabel: '', questions };
-    const id = Date.now() + '_link_' + slugTitle(snapshot.title), settings = qsetRead('give');
-    const launch = newLaunchBase(snapshot, giveClassId, ${JSON.stringify(quizId)}, { id, settings, fields: { targetStudents: null } });
-    await db.ref(quizRootFor(giveClassId) + '/launches/' + id).set(launch);
-    await db.ref(quizRootFor(giveClassId) + '/settings/activeLaunchByClass/' + giveClassId).set(id);
-    return getLaunchLink(id);
-  })()`) as string;
-  const link = made;
+  await teacher.locator('#giveBtn').click();
+  await expect(teacher.locator('#giveResult')).toBeVisible({ timeout: 30000 });
+  const link = await teacher.locator('#giveLinkBox').inputValue();
   const id = new URL(link).searchParams.get('launch') || '';
   expect(id).not.toBe('');
   return { id, link: SITE + new URL(link).pathname + '?launch=' + encodeURIComponent(id) + (new URL(link).searchParams.get('class') ? '&class=' + CLASS : '') };
@@ -156,7 +147,7 @@ let run: { id: string; link: string };
 
 test('1. no separate Nigri box on the page; a small "not connected" link instead', async () => {
   run = await giveQuiz('wqtest1', { pacing: 'self', change: 'finish', show: 'now', timer: 0 });
-  await teacher.locator('#giveOpenPanelBtn').click();
+  await teacher.evaluate(`selectedRunId=${JSON.stringify(run.id)};showTab('live');syncLive()`);
   await expect(teacher.locator('#liveGrid tbody tr')).toHaveCount(2, { timeout: 30000 });
   for (const b of boys) await b.goto(run.link, { waitUntil: 'domcontentloaded' });
   for (const b of boys) await expect(b.locator('#quizCard')).toBeVisible({ timeout: 45000 });
