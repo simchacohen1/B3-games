@@ -98,9 +98,9 @@ test('Clear all: asks first, then erases the teacher\u2019s and every student\u2
   await shareWhiteboard(teacher);
   await teacher.evaluate(() => (window as any).ClassPointerRoster.setAll('pen'));
 
-  // Clear all sits between Eraser and Pen and is the same size as the other tools.
-  const eraser = (await tool(teacher, 'eraser').boundingBox())!, clear = (await tool(teacher, 'clear-all').boundingBox())!, pen = (await tool(teacher, 'pen').boundingBox())!;
-  expect(eraser.y).toBeLessThan(clear.y); expect(clear.y).toBeLessThan(pen.y);
+  // Clear all sits directly after the Eraser and is the same size as the other tools.
+  const eraser = (await tool(teacher, 'eraser').boundingBox())!, clear = (await tool(teacher, 'clear-all').boundingBox())!;
+  expect(clear.y).toBeGreaterThan(eraser.y); expect(clear.y - eraser.y).toBeLessThan(eraser.height + 24); // directly under the Eraser, nothing between
   expect(Math.abs(clear.width - eraser.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(clear.height - eraser.height)).toBeLessThanOrEqual(12);
   await expect(tool(teacher, 'clear-all')).toContainText('Clear all');
