@@ -142,7 +142,10 @@ test('the live and staging copies match, functions are exported, hosting routes 
     assert.match(read(f),/exports\.classActivityServe\s*=\s*require\('\.\/class-activities'\)\.classActivityServe;/);
   }
   for(const f of ['firebase.apps-staging.json','firebase.apps-live.json']){
-    const j=JSON.parse(read(f));assert.deepEqual(j.hosting.rewrites,[{source:'/a/**',function:{functionId:'classActivityServe',region:'us-central1'}}]);
+    const j=JSON.parse(read(f));
+    // Hosting headers would override the serving function's own stricter ones, so they must not cover /a/<id>/.
+    for(const h of j.hosting.headers)assert.ok(['/','/index.html','/a/ad_selftest01/**'].includes(h.source),'header source '+h.source);
+    assert.deepEqual(j.hosting.rewrites,[{source:'/a/**',function:{functionId:'classActivityServe',region:'us-central1'}}]);
   }
   const live=read('backend/functions/class-activities.js'),stg=read('backend/functions-staging/class-activities.js');
   assert.match(live,/BUCKET='b3-games\.firebasestorage\.app'/);assert.match(live,/HOST='https:\/\/apps\.sols\.tools'/);

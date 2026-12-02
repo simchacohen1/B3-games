@@ -63,6 +63,9 @@ test.beforeAll(async ({ browser }) => {
   await signInStudent(student, aleph[0], CLASS_LABEL);
   await signInStudent(studentOther, beis!, null);
   await signInAdult(teacher, teacherAccount!, SITE);
+  // Start clean: remove anything an earlier (failed) run left in this teacher's list.
+  const mine = await call(teacher, { action: 'mine' });
+  for (const a of mine.data.activities || []) if (a.name.includes('crossword')) await call(teacher, { action: 'delete', id: a.id });
 });
 test.afterAll(async () => { for (const c of contexts) await c.close(); });
 
