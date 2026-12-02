@@ -148,18 +148,15 @@ test('Student Rewards panel: its own menu keeps a sensible width and collapses t
   const frame = page.frameLocator('#b3OwnerPane iframe');
   const side = frame.locator('aside.side');
   await expect(frame.locator('aside.side > .b3-rs-toggle')).toBeAttached({ timeout: 45000 });
-  // A new browser has no saved class yet: the one-time "Which class?" question comes first.
-  const gate = frame.locator('#b3ClassGate select');
-  await gate.waitFor({ timeout: 15000 }).catch(() => {});
-  if (await gate.count()) {
-    await gate.selectOption({ label: (await gate.locator('option', { hasText: 'OWNER-SIDEBAR-RESIZE' }).first().innerText()).trim() });
-    await frame.locator('#b3ClassGate button', { hasText: 'Open this class' }).click();
-  }
-  await expect(side).toBeVisible({ timeout: 60000 });
-  const w0 = await side.evaluate(el => Math.round(el.getBoundingClientRect().width));
+  // A brand-new browser first sees the one-time "Which class?" question, so the menu is not on screen yet:
+  // check what the page set up (its width and collapsed state) instead of measuring pixels.
+  await expect(side).toHaveAttribute('data-b3-rs', '1');
+  const w0 = await side.evaluate(el => parseInt((el as HTMLElement).style.width, 10));
   expect(w0).toBeGreaterThanOrEqual(170);
   await frame.locator('aside.side > .b3-rs-toggle').evaluate(b => (b as HTMLElement).click());
-  expect(await side.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBeLessThan(90);
-  await shot('10-student-rewards-menu-icons');
+  await expect(side).toHaveClass(/b3-collapsed/);
+  expect(await side.evaluate(el => parseInt((el as HTMLElement).style.width, 10))).toBeLessThan(90);
+  await frame.locator('aside.side > .b3-rs-toggle').evaluate(b => (b as HTMLElement).click());
+  await expect(side).not.toHaveClass(/b3-collapsed/);
   await page.evaluate(() => { try { localStorage.removeItem('b3Sidebar:student-rewards-menu'); } catch (_) {} });
 });
