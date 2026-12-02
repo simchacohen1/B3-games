@@ -27,6 +27,10 @@
   const gameKey = params.get('game') || '';
   const game = GAMES[gameKey];
   const isDreidel = /^dreidel-/.test(gameKey) && !!game;
+  // The Dreidel games (not the Championship) have a class table: one tap on "Join class game", no host and no Start button.
+  const hasClassTable = isDreidel && gameKey !== 'dreidel-championship';
+  const NEXT_GAME_DELAY_MS = 6000;
+  let nextGameTimer = null, nextGameKey = '', pingedKey = '', rejoinTries = 0, pickerOpen = false;
   let dreidelUi = null;
   let lastRoomState = '';
   let lobbyHost = null;     // keeps the dreidel picker (and a boy's unsent choice) across redraws
@@ -93,6 +97,7 @@
       maybeStartQueuedRound();
       if (room.state === 'finished') settleFinishedRoom();
       else el('coinResult').hidden = true;
+      classTableHousekeeping();
     }, () => notice('The game connection was interrupted. Refresh to reconnect.', true));
     if (['bingo', 'dominoes', 'go-fish', 'uno-style'].includes(gameKey)) {
       privateRef = db.ref(`b3Private/multiplayerGames/workspaces/${classInfo.workspaceId}/${scopePath}/rooms/${roomCode}/hands/${studentId}`);
@@ -104,7 +109,7 @@
       }, () => notice('Your private game information could not be loaded. Refresh to reconnect.', true));
     }
   }
-  function unlisten() { if (dreidelUi) { dreidelUi.destroy(); dreidelUi = null; } if (ref && listener) ref.off('value', listener); if (privateRef && privateListener) privateRef.off('value', privateListener); clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); clearTimeout(settlementRetryTimer); clearTimeout(awayTimer); clearTimeout(queuedRoundTimer); queuedRoundTimer = null; queuedRoundKey = ''; countdownTimer = countdownRetryTimer = settlementRetryTimer = awayTimer = null; ref = listener = privateRef = privateListener = null; }
+  function unlisten() { if (dreidelUi) { dreidelUi.destroy(); dreidelUi = null; } if (ref && listener) ref.off('value', listener); if (privateRef && privateListener) privateRef.off('value', privateListener); clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); clearTimeout(settlementRetryTimer); clearTimeout(awayTimer); clearTimeout(queuedRoundTimer); clearTimeout(nextGameTimer); nextGameTimer = null; nextGameKey = ''; queuedRoundTimer = null; queuedRoundKey = ''; countdownTimer = countdownRetryTimer = settlementRetryTimer = awayTimer = null; ref = listener = privateRef = privateListener = null; }
   function clearSavedRejoin(code) {
     try {
       const key = 'fttMultiplayerRejoin:' + studentId, saved = JSON.parse(sessionStorage.getItem(key) || 'null');
@@ -119,7 +124,7 @@
   function inLine() { return (room?.waiting || []).some(person => person.studentId === studentId); }
   const QUEUED_ROUND_DELAY_MS = 6000;
   function maybeStartQueuedRound() {
-    if (!room || room.state !== 'finished' || !(room.waiting || []).length) return;
+    if (!room || room.classGame === true || room.state !== 'finished' || !(room.waiting || []).length) return;   // a class table starts its own next game (classTableHousekeeping)
     const seated = (room.players || []).some(player => player.studentId === studentId && player.active !== false);
     if (!seated && !inLine()) return;
     const key = roomCode + ':' + (room.round || 1);
@@ -138,8 +143,48 @@
     };
     queuedRoundTimer = setTimeout(attempt, delay);
   }
+  const isMine = () => (room?.players || []).some(player => player.studentId === studentId && player.active !== false);
+  // A class table runs by itself: when a game ends the next one starts a few seconds later, and a boy is told apart from a closed page by a ping.
+  function classTableHousekeeping() {
+    if (!room || room.classGame !== true || !callable || !classInfo) return;
+    const here = isMine() || inLine();
+    if (!here) {
+      // He is not at the table (a slow connection counted him as gone): sit down again, a few tries only.
+      if (room.state !== 'closed' && rejoinTries < 3 && !(window.B3GameGate && window.B3GameGate.isLocked && window.B3GameGate.isLocked())) {
+        rejoinTries += 1;
+        callable({ action: 'join', gameKey, workspaceId: classInfo.workspaceId, classId: classInfo.classId, roomCode }).catch(() => {});
+      }
+      return;
+    }
+    rejoinTries = 0;
+    if (room.state !== 'finished') return;
+    const key = roomCode + ':' + (room.round || 1);
+    if (pingedKey !== key) {
+      pingedKey = key;
+      callable({ action: 'ping', gameKey, workspaceId: classInfo.workspaceId, classId: classInfo.classId, roomCode }).catch(() => {});
+    }
+    if (nextGameKey === key) return;
+    nextGameKey = key;
+    // Every screen at the table tries, the boys in line first and the others a little apart, so one of them always starts the next game.
+    const order = Math.max(0, (room.players || []).filter(player => player.active !== false).findIndex(player => player.studentId === studentId));
+    const delay = Math.max(0, Number(room.finishedAt || serverNow()) + NEXT_GAME_DELAY_MS - serverNow()) + (inLine() ? 300 : 800 + order * 700);
+    let attempts = 0;
+    const attempt = () => {
+      clearTimeout(nextGameTimer); nextGameTimer = null;
+      if (!room || room.state !== 'finished' || !callable) return;
+      if (window.B3GameGate && window.B3GameGate.isLocked && window.B3GameGate.isLocked()) return;
+      attempts += 1;
+      callable({ action: 'next-game', gameKey, workspaceId: classInfo.workspaceId, classId: classInfo.classId, roomCode })
+        .catch(() => { if (attempts < 5) nextGameTimer = setTimeout(attempt, 1500); });
+    };
+    nextGameTimer = setTimeout(attempt, delay);
+  }
   function statusText() {
     if (!room) return 'Connecting…';
+    if (room.classGame === true && room.state === 'finished' && !inLine()) {
+      const winner = room.draw ? '' : (room.winner === studentId ? 'You won! ' : ((room.players || []).find(p => p.studentId === room.winner)?.name || 'A classmate') + ' won. ');
+      return winner + 'The next game starts in a moment. Classmates can join any time.';
+    }
     if (inLine() && room.state !== 'lobby') return room.state === 'finished' ? 'You\'re in the next round. It starts in a moment…' : 'You\'re in the next round. You will join automatically when this round ends.';
     if (room.state === 'lobby') return room.host === studentId ? 'Waiting for classmates. You start the game when everyone is ready.' : 'Waiting for the host to start.';
     if ((room.finished || room.state === 'finished') && room.forfeitBy?.length && room.winner === studentId) return 'Your classmate left, so you win this game.';
@@ -218,9 +263,31 @@
     actions.append(selector, load, invite);
     if (room.invitedStudentName) actions.append(text('div', 'player-turn', 'Waiting for ' + room.invitedStudentName + '. They are saved from random matchmaking.'));
   }
+  // A class table: no host, no Start button. He can leave any time; the game goes on for everyone else.
+  function drawClassActions() {
+    if (inLine()) {
+      actions.append(text('div', 'player-turn', statusText()));
+      actions.append(button('Leave the line', leaveRoom, 'quiet', pending));
+    } else {
+      if (room.state === 'playing' && (room.waiting || []).length) actions.append(text('div', 'player-turn', waitingNames() + ' will join the next game.'));
+      if (isDreidel && isMine()) {
+        // Choosing is optional: he is already playing with a default dreidel.
+        const details = document.createElement('details'); details.className = 'dr-change'; details.open = pickerOpen;
+        details.addEventListener('toggle', () => { pickerOpen = details.open; });
+        details.append(text('summary', '', '🕎 Choose a different dreidel (optional)'));
+        if (!lobbyHost) lobbyHost = text('div', 'dr-lobby-host');
+        details.append(lobbyHost);
+        actions.append(details);
+        window.FTT_DREIDEL_UI?.renderLobby?.(lobbyHost, { room, me: studentId, gameKey, pick: list => call('dreidel-pick', { move: { dreidels: list } }).catch(showError) });
+      }
+      actions.append(button('Leave game', leaveRoom, 'quiet', pending));
+    }
+    actions.append(button('Browse other games', leaveRoom, 'quiet', pending));
+  }
   function drawActions() {
     actions.replaceChildren();
     if (!room) return;
+    if (room.classGame === true) { drawClassActions(); return; }
     const ids = (room.players || []).map(player => player.studentId);
     if (room.state === 'countdown') { actions.append(text('div', 'player-turn', 'Your classmate is here. Game starts together!')); return; }
     if (room.state === 'lobby') {
@@ -899,7 +966,7 @@
       if (roomCode) {
         await call('leave');
         // The host now hands a game in progress to another player, so a host can rejoin it too.
-        if (room && (room.state === 'playing' || room.state === 'lobby' && room.host !== studentId)) {
+        if (room && room.classGame !== true && (room.state === 'playing' || room.state === 'lobby' && room.host !== studentId)) {
           sessionStorage.setItem('fttMultiplayerRejoin:' + studentId, JSON.stringify({ gameKey, roomCode }));
         }
       }
@@ -946,6 +1013,15 @@
             history.replaceState(null, '', location.pathname + '?' + params.toString());
             const waitingNow = (result.public?.waiting || []).some(person => person.studentId === studentId);
             listen(code); notice(isSpectating ? 'You are watching this match.' : waitingNow ? 'You\'re in the next round. You will join automatically when this round ends.' : result.public?.state && result.public.state !== 'lobby' ? 'You joined a game that is already going.' : 'Connected to your class game.');
+          } else if (params.get('b3Multiplayer') === 'class' && hasClassTable) {
+            // "Join class game": straight into the class's running game (the first boy in opens it and it starts at once).
+            roomSection.hidden = false;
+            notice('Joining your class game…');
+            const joined = await call('join-class-game');
+            const next = new URL(location.href); next.searchParams.set('b3Multiplayer', 'join'); next.searchParams.set('b3MultiplayerRoom', joined.roomCode);
+            history.replaceState(null, '', next.href);
+            listen(joined.roomCode);
+            notice(joined.waiting ? "You're in the next game. It starts in a moment." : joined.created ? "You're in! The game has started. Aim, hold, let go to spin!" : "You joined your class game. Jump in!");
           } else if (params.get('b3Multiplayer') === 'start' || !params.has('b3Multiplayer')) {
             if (params.get('b3Multiplayer') === 'start') {
               roomSection.hidden = false;
@@ -986,8 +1062,8 @@
   }
   if (isDreidel) {
     // The 3D table is only downloaded for the Dreidel games.
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'dreidel.css?v=dreidel-20261202-1'; document.head.appendChild(css);
-    loadScript('../vendor/three/0.149.0/three.min.js').then(() => loadScript('../backend/functions/dreidel-physics.js?v=dreidel-20261202-1')).then(() => loadScript('../backend/functions/dreidel-engine.js?v=dreidel-20261202-1')).then(() => loadScript('dreidel.js?v=dreidel-20261202-1')).then(launch)
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'dreidel.css?v=dropin-20261202-1'; document.head.appendChild(css);
+    loadScript('../vendor/three/0.149.0/three.min.js').then(() => loadScript('../backend/functions/dreidel-physics.js?v=dropin-20261202-1')).then(() => loadScript('../backend/functions/dreidel-engine.js?v=dropin-20261202-1')).then(() => loadScript('dreidel.js?v=dropin-20261202-1')).then(launch)
       .catch(() => { notice('The Dreidel game could not load. Check your connection and try again.', true); showBrowse(); });
   } else launch();
 })();

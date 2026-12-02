@@ -112,13 +112,21 @@ function awardGameCoins(ledger, roomId, results, policy) {
   return { ledger: next, awarded: true, existing: awards };
 }
 
+// A game against the computer, or a class table where only one boy was left to play, pays at the computer rate.
+function isComputerGame(room) {
+  if (room?.computerOpponent === true) return true;
+  if (room?.classGame !== true) return false;
+  const humans = Object.values(room.players || {}).filter(player => player && player.active !== false && player.role !== 'computer');
+  return humans.length < 2;
+}
+
 function completionResults(room) {
   if (!room || room.state !== 'finished' || !room.game?.finished) return [];
   return Object.entries(room.players || {}).filter(([, player]) => player && player.active !== false && player.role === 'student')
     .map(([studentId, player]) => ({
       studentId, name: String(player.name || 'Student').slice(0, 32),
       outcome: room.game.draw ? 'draw' : room.game.winner === studentId ? 'win' : 'loss',
-      abandoned: false, computerOpponent: room.computerOpponent === true,
+      abandoned: false, computerOpponent: isComputerGame(room),
     }));
 }
 
@@ -129,4 +137,4 @@ function leaderboard(rows, limit = 10) {
     .slice(0, Math.max(1, Math.min(50, Number(limit) || 10)));
 }
 
-module.exports = { QUEUE_TTL_MS, queueKey, availableEntries, enqueue, reserveForInvite, releaseInvite, cancelQueue, shouldAbortCountdown, awardGameCoins, completionResults, leaderboard };
+module.exports = { isComputerGame, QUEUE_TTL_MS, queueKey, availableEntries, enqueue, reserveForInvite, releaseInvite, cancelQueue, shouldAbortCountdown, awardGameCoins, completionResults, leaderboard };

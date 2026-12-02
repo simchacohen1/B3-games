@@ -93,3 +93,8 @@ body.dr-compact #gameHint{display:none}body.dr-compact h1{font-size:24px;margin:
 .dr-champ-card h3{margin:0 0 8px;font-size:22px}.dr-champ-card ul,.dr-champ-card ol{list-style:none;margin:6px 0 0;padding:0;text-align:left}
 .dr-champ-card li{padding:5px 8px;border-radius:10px;font-weight:800;display:flex;justify-content:space-between;gap:10px}.dr-champ-card li.me{background:#ffe9a6}.dr-champ-card li.win{background:#bff3c9}
 @media(max-width:560px){.dr-cards{grid-template-columns:1fr}.dr-slots{gap:5px}.dr-tray-row{gap:5px}.dr-card.small b{font-size:12px}}
+
+/* Class table: the optional dreidel picker under the table (closed by default; choosing is optional). */
+.dr-change{flex:1 1 100%;width:100%;max-width:760px;margin:6px auto;border:1px solid #d9e5f4;border-radius:12px;background:#f8fbff;padding:6px 12px}
+.dr-change>summary{cursor:pointer;font-weight:800;color:#1d4ed8;padding:6px 0;list-style-position:inside}
+.dr-change[open]>summary{margin-bottom:6px}

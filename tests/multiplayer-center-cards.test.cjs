@@ -24,8 +24,8 @@ test('all 28 multiplayer cards have a distinct illustration, category, and playa
     assert.ok(categories[game.key], `${game.key} belongs to a visible category`);
     assert.match(artwork[game.key] || '', /<|>/, `${game.key} has custom vector artwork`);
   }
-  assert.match(source, /button\.addEventListener\("click", function \(\) \{ route\(game, game\.mode\); \}\)/,
-    'every card button launches its game route');
+  assert.match(source, /button\.addEventListener\("click", function \(\) \{ route\(game, hasClassTable\(game\) \? "class" : game\.mode\); \}\)/,
+    'every card button launches its game route (the Dreidel games join the class table)');
   assert.match(source, /games\.forEach\(function \(game\) \{ gameGrid\.appendChild\(drawGameCard\(game\)\); \}\)/,
     'every catalog entry renders as a card');
 });
