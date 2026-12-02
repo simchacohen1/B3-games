@@ -1133,7 +1133,7 @@
       stopPresence(true);
       try{
         if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
-        const own=new Peer('class-pointer-student-'+crypto.randomUUID());
+        if(!window.ClassPointerPeerOptions)await load(new URL('class-pointer-prototype/peer-config.js?v=20261202-own1',root).href).catch(()=>{});await window.ClassPointerPeerReady;const own=new Peer('class-pointer-student-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());
         if(typeof own.on!=='function'||typeof own.connect!=='function'){try{own.destroy?.()}catch{}return}
         presencePeer=own;
         own.on('call',incoming=>{if(presencePeer!==own){try{incoming.close()}catch{}return}incomingLesson(incoming)});
@@ -1478,7 +1478,7 @@
       const ticket=await issueTicket(lesson);
       if(!usable())throw Error('The lesson ended or sharing permission changed.');
       if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
-      const connection=new Peer('class-pointer-activity-'+crypto.randomUUID());
+      if(!window.ClassPointerPeerOptions)await load(new URL('class-pointer-prototype/peer-config.js?v=20261202-own1',root).href).catch(()=>{});await window.ClassPointerPeerReady;const connection=new Peer('class-pointer-activity-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());
       peer=connection;
       await new Promise((resolve,reject)=>{
         const timeout=setTimeout(()=>reject(Error('Connection timed out')),15000);
