@@ -253,15 +253,29 @@
                 "folders": {
                   "$folderId": {
                     ".validate": "$folderId.length <= 64 && newData.hasChildren(['name', 'order', 'createdAt'])",
-                    "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
-                    "parentId": { ".validate": "newData.isString() && newData.val() != $folderId && newData.parent().parent().child(newData.val()).exists() && !newData.parent().parent().child(newData.val()).child('parentId').exists()" },
-                    "order": { ".validate": "newData.isNumber()" },
-                    "createdAt": { ".validate": "newData.isNumber()" },
-                    "$other": { ".validate": false }
+                    "name": {
+                      ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+                    },
+                    "parentId": {
+                      ".validate": "newData.isString() && newData.val() != $folderId && newData.parent().parent().child(newData.val()).exists() && !newData.parent().parent().child(newData.val()).child('parentId').exists()"
+                    },
+                    "order": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "createdAt": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
                   }
                 },
-                "saveTarget": { ".validate": "newData.isString() && newData.parent().child('folders').child(newData.val()).exists()" },
-                "$other": { ".validate": false }
+                "saveTarget": {
+                  ".validate": "newData.isString() && newData.parent().child('folders').child(newData.val()).exists()"
+                },
+                "$other": {
+                  ".validate": false
+                }
               },
               "strategyRooms": {
                 ".indexOn": [
