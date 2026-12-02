@@ -63,12 +63,16 @@ const studentMarks = async (teacher: Page) => (await marks(teacher)).filter(m =>
 async function studentDraws(student: Page, fy: number) {
   const overlay = student.locator('#fttTeacherLessonOverlay');
   await expect(overlay).toBeVisible({ timeout: 90000 });
-  const box = (await overlay.locator('canvas:visible').first().boundingBox())!;
+  const hit = overlay.locator('div[style*="crosshair"]:visible').first();
+  await expect(hit).toBeVisible({ timeout: 60000 });
+  const box = (await hit.boundingBox())!;
   const y = box.y + box.height * fy;
   await student.mouse.move(box.x + box.width * 0.2, y); await student.mouse.down();
   for (let i = 1; i <= 8; i++) await student.mouse.move(box.x + box.width * (0.2 + 0.05 * i), y + i * 3);
   await student.mouse.up();
 }
+// How many marks a boy's own screen is drawing (the mark layer over the teacher's lesson).
+const screenMarks = (student: Page) => student.evaluate(() => document.querySelector('#fttTeacherLessonOverlay svg[viewBox="0 0 1000 1000"]')?.childElementCount ?? -1);
 async function goToPage(teacher: Page, num: number) {
   await teacher.locator('.fa-pagebox input').fill(String(num));
   await teacher.locator('.fa-pagebox input').press('Enter');
@@ -108,18 +112,21 @@ test('one tap on the top bar clears every student drawing, on every whiteboard p
   await goToPage(teacher, 2);
   await studentDraws(s2, 0.5);
   await expect.poll(() => studentMarks(teacher), { timeout: 30000 }).toBeGreaterThan(0);
-  await shot(teacher, 'teacher-page-2-with-student-drawing-and-top-bar-clear-button');
+  await shot(teacher, 'teacher-page-2-with-student-drawing-and-clear-button');
   await shot(s2, 'boy-2-sees-his-drawing-on-page-2');
   await goToPage(teacher, 1);
   expect(await studentMarks(teacher)).toBeGreaterThan(0);
   await shot(teacher, 'teacher-page-1-with-teacher-and-student-drawings');
   await shot(s1, 'boy-1-sees-drawings-on-page-1');
+  await expect.poll(() => screenMarks(s1), { timeout: 30000 }).toBeGreaterThan(1);
+  const s1Before = await screenMarks(s1);
 
   // One tap, from page 1.
   await teacher.locator('#cpClearStudentsDrawingsBtn').click();
   await expect.poll(() => studentMarks(teacher), { timeout: 15000 }).toBe(0);
   expect((await marks(teacher)).filter(m => m.owner === 'teacher').length).toBe(1); // the teacher's own mark stays
   await shot(teacher, 'teacher-page-1-after-one-tap-clear-only-teacher-mark-left');
+  await expect.poll(() => screenMarks(s1), { timeout: 30000 }).toBeLessThan(s1Before); // boy 1's drawing is gone from his screen
   await shot(s1, 'boy-1-page-1-after-clear');
   // Page 2 is clean too (it was not on screen when the button was tapped).
   await goToPage(teacher, 2);
@@ -127,3 +134,30 @@ test('one tap on the top bar clears every student drawing, on every whiteboard p
   await shot(teacher, 'teacher-page-2-after-clear-also-empty');
   await shot(s2, 'boy-2-page-2-after-clear');
 });
+
+// The row under the top bar (Whiteboard/PDF, Live, Stop, Clear students' drawings) stays tidy while a lesson is live: nothing on it sits on top of anything else, nothing runs off the right edge.
+for (const [label, width, height] of [['laptop', 1366, 768], ['small laptop', 1280, 720], ['Chromebook', 1024, 700]] as const) {
+  test(`the row with the Clear button has no overlap (${label} ${width}px)`, async ({ browser }) => {
+    const teacher = await newPage(browser, width, height);
+    await openTeacherClassroom(teacher);
+    await teacher.locator('[data-source="openWhiteboard"]').click();
+    await expect(teacher.locator('#cpBoardShare')).toBeVisible({ timeout: 30000 });
+    await teacher.locator('[data-action="quick-stop"]').click();
+    await expect(teacher.locator('#cpClearStudentsDrawingsBtn')).toBeVisible({ timeout: 15000 });
+    await shot(teacher, `teacher-clear-button-row-${width}px`);
+    const report = await teacher.evaluate(() => {
+      const bar = document.querySelector('.cp-tabs-row') as HTMLElement;
+      const bb = bar.getBoundingClientRect();
+      const items = Array.from(bar.children).map(n => n as HTMLElement).filter(n => n.getBoundingClientRect().width > 0).map(n => ({ name: (n.id || n.className || n.tagName).toString().slice(0, 40), r: n.getBoundingClientRect() }));
+      const bad: string[] = [];
+      for (const i of items) if (i.r.right > bb.right + 1 || i.r.left < bb.left - 1) bad.push('outside bar: ' + i.name);
+      for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) {
+        const x = items[a].r, y = items[b].r;
+        if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) bad.push(items[a].name + ' overlaps ' + items[b].name);
+      }
+      return { bad, scroll: bar.scrollWidth - bar.clientWidth };
+    });
+    expect(report.bad).toEqual([]);
+    expect(report.scroll).toBeLessThanOrEqual(1);
+  });
+}

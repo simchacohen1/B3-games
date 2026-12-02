@@ -114,12 +114,11 @@ function init(){
  myFilesBtn.title='Your saved whiteboards, PDFs and worksheets';
  myFilesBtn.addEventListener('click',()=>{if(window.FTTTeacherFiles?.open)void window.FTTTeacherFiles.open()});
  topbar.append(myFilesBtn,shareScreenBtn,studentsWrap);
- /* One tap: erase every student's drawing on the lesson (PDF or whiteboard, every page). Teacher's own marks stay. Shown while the lesson is live. */
- const clearStudentsBtn=iconButton('cp-topbar-btn cp-clear-students-btn','eraser','Clear all students’ drawings');clearStudentsBtn.id='cpClearStudentsDrawingsBtn';
+ /* One tap: erase every student's drawing on the lesson (PDF or whiteboard, every page). Teacher's own marks stay. Shown while the lesson is live, in the row under the top bar. */
+ const clearStudentsBtn=iconButton('cp-stop-btn cp-stop-students-btn cp-clear-students-btn','eraser','Clear all students’ drawings');clearStudentsBtn.id='cpClearStudentsDrawingsBtn';
  clearStudentsBtn.title='Erase every student’s drawing on every page, on every student’s screen. Your own marks stay.';
  clearStudentsBtn.hidden=true;
  clearStudentsBtn.addEventListener('click',()=>{const real=$('clearAllHighlights');if(real&&!real.disabled){real.click();window.ClassPointerBridge?.status?.('Cleared all students’ drawings.')}});
- topbar.append(clearStudentsBtn);
  const syncClearStudents=()=>{clearStudentsBtn.hidden=!document.body.classList.contains('cp-is-live')};
  setInterval(()=>{if(!document.hidden)syncClearStudents()},600);syncClearStudents();
  const HINT_KEY='classPointerStudentsHintSeen';
@@ -439,6 +438,8 @@ function init(){
  stopStudentsBtn.hidden=true;
  stopStudentsBtn.addEventListener('click',()=>{window.ClassPointerBoards?.stopAllStudentShares?.();setTimeout(syncStudentShares,300)});
  tabsRow.append(stopStudentsBtn);
+ /* Next to it: the one-tap Clear all students' drawings (built above; the top bar itself is already full). */
+ tabsRow.append(clearStudentsBtn);
  function syncStudentShares(){stopStudentsBtn.hidden=!(window.ClassPointerBoards?.anyStudentSharing?.())}
  setInterval(syncStudentShares,600);
  document.addEventListener('class-pointer-workspace',()=>setTimeout(syncStudentShares,50));

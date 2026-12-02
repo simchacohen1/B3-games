@@ -400,7 +400,7 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 .cp-tabs-row>.cp-stop-students-btn[hidden]{display:none}
 .cp-tabs-row>.cp-stop-students-btn svg{stroke:currentColor}
 
-.cp-clear-students-btn{border-radius:10px;border:1px solid #b91c1c;background:#dc2626;color:#fff;font-weight:700}
+.cp-clear-students-btn{font-weight:700}
 .cp-clear-students-btn:hover{background:#b91c1c}
 .cp-clear-students-btn[hidden]{display:none}
 .cp-clear-students-btn svg{stroke:currentColor}
