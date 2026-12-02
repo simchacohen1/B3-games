@@ -93,6 +93,12 @@ test("the deploy workflow only ever deploys main, one function at a time", () =>
   assert.doesNotMatch(workflow, /firebase deploy --only functions(?:\s|$|")/);
   assert.doesNotMatch(workflow, /FIREBASE_TOKEN|firebase login|secrets\./);
   assert.match(workflow, /done < deploy\.txt/);
+  // The CLI logs in with a credentials file; the generated entry hides it from the function code,
+  // because firebase-admin cannot read that file type when the module loads.
+  assert.match(workflow, /create_credentials_file: true/);
+  assert.match(workflow, /delete process.env.GOOGLE_APPLICATION_CREDENTIALS/);
+  assert.doesNotMatch(workflow, /token_format/);
+  assert.doesNotMatch(workflow, /GOOGLE_OAUTH_ACCESS_TOKEN/);
   assert.match(workflow, /set -euo pipefail/);
 });
 

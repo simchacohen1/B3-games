@@ -33,7 +33,9 @@
   // [toolbar kind, icon, name, value in the lesson's tool menu, filled?]
   const SHAPES=[['rect','▭','Rectangle','rectangle'],['rectf','▬','Filled rectangle','rectangle',true],['ellipse','◯','Circle','ellipse'],['ellipsef','⬤','Filled circle','ellipse',true],['triangle','△','Triangle','triangle'],['trianglef','▲','Filled triangle','triangle',true],['line','━','Line','line'],['arrow','➜','Arrow','pen-arrow']];
   const HIGHLIGHT_SHAPES=[['highlight-rectangle','▧','Highlight box'],['highlight-ellipse','◉','Highlight ellipse']];
-  const highlightShapes=()=>['pdf','whiteboard','webpage'].includes(B.lessonKind?.())?HIGHLIGHT_SHAPES:[];
+  const SELECTABLE=['whiteboard','pdf','webpage'];
+  // The Highlight box and ellipse are in Shapes on every lesson, a shared screen too.
+  const highlightShapes=()=>[...SELECTABLE,'screen'].includes(B.lessonKind?.())?HIGHLIGHT_SHAPES:[];
   const lessonShapes=()=>[...SHAPES.slice(0,2),...highlightShapes().slice(0,1),...SHAPES.slice(2,4),...highlightShapes().slice(1),...SHAPES.slice(4)];
   let shapeVariant='rect';
   const shapeNamed=(value,filled)=>SHAPES.find(kind=>valueOf(kind)===value&&(kind[4]===true)===filled);
@@ -42,7 +44,7 @@
   const allowed=value=>{if(toolSel.disabled)return false;const o=Array.from(toolSel.options).find(o=>o.value===value);return !!o&&!o.disabled};
   const kinds=list=>list.filter(kind=>allowed(valueOf(kind))).map(kind=>kind.slice(0,3));
   // Students can select their own highlight shapes on the whiteboard and PDF.
-  const canSelect=()=>allowed('select')&&(teacher?['whiteboard','pdf','webpage'].includes(B.lessonKind?.()):highlightShapes().length>0||!!B.selectsPieces?.());
+  const canSelect=()=>allowed('select')&&(teacher?['whiteboard','pdf','webpage'].includes(B.lessonKind?.()):(highlightShapes().length>0&&SELECTABLE.includes(B.lessonKind?.()))||!!B.selectsPieces?.());
   // The arrow: where Select works it is also the mouse (scroll, drag the page, click a link), so there is one
   // button for both. A shared screen keeps the plain Mouse.
   const arrow=tool=>tool==='pointer'||tool==='hand'||tool==='select';
@@ -362,7 +364,7 @@
       {spacer:true},
       {id:'quick-send',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
       ...(boardShare()==='private'
-        ?[{id:'quick-stop',icon:'▶',label:'Show to students',title:'Start showing this to the whole class. Right now only you can see it.',cls:'fa-main',hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(true)}]
+        ?[{id:'quick-stop',icon:'▶',label:'Show to students',title:'Start showing this to the whole class. Right now only you can see it.',cls:'fa-main fa-go',hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(true)}]
         :boardShare()==='shared'
         ?[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing this to the students. It stays open for you with all your work.',danger:true,hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(false)}]
         :[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, webpage or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()}]),

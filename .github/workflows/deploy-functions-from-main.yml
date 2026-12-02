@@ -148,6 +148,9 @@ jobs:
             exit 1
           fi
 
+      # The Firebase CLI only authenticates through a credentials file (it has no
+      # access-token variable). That file is for the CLI alone: the generated entry
+      # file below hides it from the function code, which firebase-admin cannot read.
       - name: Authenticate with GitHub OIDC
         if: steps.plan.outputs.count != '0'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -174,8 +177,11 @@ jobs:
               const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
               const e = plan.entries.find(x => x.name === process.env.NAME);
               if (!e) throw new Error("Not an auto-deployable function: " + process.env.NAME);
+              // GOOGLE_APPLICATION_CREDENTIALS is only the CLI login file during deploy (the
+              // function code runs here to be discovered). In production it is never set, so the
+              // delete does nothing there. Without it admin.initializeApp() at load does not throw.
               fs.writeFileSync("backend/functions/live-deploy-entry.js",
-                `"use strict";\nexports.${e.name} = require("./${e.module}").${e.prop};\n`);
+                `"use strict";\ndelete process.env.GOOGLE_APPLICATION_CREDENTIALS;\nexports.${e.name} = require("./${e.module}").${e.prop};\n`);
             '
             npm pkg set main=live-deploy-entry.js --prefix backend/functions
             NAME="$name" node -e '
