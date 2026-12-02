@@ -57,6 +57,10 @@ test('owner view: home page and quick bar stay still', async ({ browser }) => {
       await page.screenshot({ path: path.join(SHOTS, '1-owner-view-' + (u === '/' ? 'root' : 'index') + '.png') });
       calm(r, 'owner ' + u);
     }
+    // The owner's Teacher Home (per-class Teacher Tools) includes Sync to Nigri.
+    await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#classes a[href*="sync-to-nigri/"]').first()).toBeVisible({ timeout: 30000 });
+    await page.screenshot({ path: path.join(SHOTS, '1b-owner-teacher-home-has-sync-to-nigri.png') });
   } finally { await ctx.close(); }
 });
 
@@ -70,11 +74,6 @@ test('owner Teacher view: Teacher Home and quick bar stay still', async ({ brows
       const r = await watch(page, SITE + u);
       await page.screenshot({ path: path.join(SHOTS, '2-owner-teacher-view-' + u.replace(/[^a-z]/g, '') + '.png') });
       calm(r, 'owner teacher view ' + u);
-      if (u === '/teacher-home.html') {
-        // The owner keeps Sync to Nigri in Teacher view.
-        await expect(page.locator('#classes a[href*="sync-to-nigri/"]').first()).toBeVisible({ timeout: 20000 });
-        await page.screenshot({ path: path.join(SHOTS, '2b-owner-teacher-view-has-sync-to-nigri.png') });
-      }
     }
     await page.evaluate(() => { try { localStorage.removeItem('b3OwnerViewMode'); } catch { /* none */ } });
   } finally { await ctx.close(); }
