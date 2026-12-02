@@ -48,7 +48,7 @@
     '#b3OwnerPane{position:fixed;left:224px;right:0;top:0;bottom:0;z-index:9980;background:#fff;display:none;flex-direction:column}' +
     '#b3OwnerPane.open{display:flex}' +
     '#b3OwnerPane iframe{flex:1;border:0;width:100%;background:#fff}' +
-    '@media(max-width:760px){body.b3-owner-sidebar{padding-left:0;padding-top:48px}#b3OwnerSidebar{position:fixed;right:0;bottom:auto;width:auto;height:48px;display:flex;overflow-x:auto;padding:0;align-items:center}' +
+    '@media(max-width:760px){body.b3-owner-sidebar{padding-left:0;padding-top:48px}#b3OwnerSidebar{position:fixed;right:112px;bottom:auto;width:auto;height:48px;display:flex;overflow-x:auto;padding:0;align-items:center}' +
     '#b3OwnerSidebar h2{display:none}#b3OwnerSidebar button{width:auto;white-space:nowrap;border-left:0;border-bottom:3px solid transparent;padding:14px 12px}#b3OwnerSidebar button.on{border-bottom-color:#3b82f6}#b3OwnerPane{left:0;top:48px}}';
 
   function mount(opts) {

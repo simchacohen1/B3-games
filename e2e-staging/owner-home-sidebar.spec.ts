@@ -79,7 +79,7 @@ test('sidebar tools open in a panel on the same page and Teacher Home closes it'
   await shot(ownerPage, 'teacher-home-button-closes-panel');
 });
 
-for (const size of [{ w: 1366, h: 768 }, { w: 1024, h: 600 }, { w: 700, h: 800 }]) {
+for (const size of [{ w: 1366, h: 768 }, { w: 1024, h: 600 }, { w: 700, h: 800 }, { w: 420, h: 800 }]) {
   test(`nothing overlaps the sidebar at ${size.w}x${size.h}`, async () => {
     await ownerPage.setViewportSize({ width: size.w, height: size.h });
     await ownerPage.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
