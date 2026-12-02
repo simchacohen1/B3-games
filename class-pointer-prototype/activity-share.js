@@ -922,13 +922,13 @@
       if(on){
         s.position='relative';s.inset='auto';s.right='';s.bottom='';s.width='100%';s.height='132px';s.boxSizing='border-box';s.flexDirection='row';s.borderRadius='0';s.boxShadow='none';s.overflow='hidden';
         lessonToolbar.style.flex='1 1 auto';lessonToolbar.style.flexWrap='wrap';lessonToolbar.style.justifyContent='flex-start';lessonToolbar.style.alignContent='center';
-        lessonStage.style.flex='0 0 236px';lessonStage.style.height='100%';
+        lessonStage.style.flex='0 0 236px';lessonStage.style.height='100%';lessonStage.style.margin='0 160px 0 0';   // leaves the page's own top-right pill (Teacher Tools) its space
         drawTools.style.display='none';lessonStatus.style.display='none';hitLayer.style.pointerEvents='none';
         try{if(document.body.firstChild!==lessonOverlay)document.body.insertBefore(lessonOverlay,document.body.firstChild)}catch{}
       }else{
         s.position='fixed';s.inset='0';s.right='';s.bottom='';s.width='';s.height='';s.boxSizing='';s.flexDirection='column';s.borderRadius='';s.boxShadow='';s.overflow='';
         lessonToolbar.style.flex='';lessonToolbar.style.flexWrap='';lessonToolbar.style.justifyContent='space-between';lessonToolbar.style.alignContent='';
-        lessonStage.style.flex='1';lessonStage.style.height='';
+        lessonStage.style.flex='1';lessonStage.style.height='';lessonStage.style.margin='';
         try{document.body.appendChild(lessonOverlay)}catch{}
         drawTools.style.display='flex';lessonStatus.style.display='';redrawToolbar();
       }
