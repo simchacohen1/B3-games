@@ -12,7 +12,7 @@ If GitHub issues are unavailable or another agent has overlapping work, stop
 rather than guessing. These instructions also apply to Claude Desktop.
 
 ## Live Cloud Functions: only from main, only by the Action
-Live Cloud Functions are deployed ONLY from `main`, never from a branch. After a PR that changes `backend/functions` merges, the Action `deploy-functions-from-main.yml` deploys the changed functions automatically, one at a time. Never run a live function deploy yourself (no `firebase deploy` or `gcloud functions deploy` against `b3-games`, and do not dispatch that workflow). Temporary exception until he says the Action works: after your PR has merged, you may deploy the functions it changed by hand, but only from a worktree at current `origin/main` (fetch first, nothing uncommitted), one function at a time, never from a branch. If the Action fails or lists changes as needing the owner, tell him. Do not deploy by hand. See [AGENTS.md](AGENTS.md) and `docs/LIVE-FUNCTIONS-DEPLOY.md`.
+Live Cloud Functions are deployed ONLY from `main`, never from a branch. After a PR that changes `backend/functions` merges, the Action `deploy-functions-from-main.yml` deploys the changed functions automatically, one at a time. Never run a live function deploy yourself (no `firebase deploy` or `gcloud functions deploy` against `b3-games`, and do not dispatch that workflow). If the Action fails or lists changes as needing the owner, tell him. Do not deploy by hand. See [AGENTS.md](AGENTS.md) and `docs/LIVE-FUNCTIONS-DEPLOY.md`.
 
 ## Worktrees: one per session, cleaned up after merge (disk space rule)
 Each copy of B3-games is about 0.5 GB and his C: drive is nearly full. Every coding assistant (Claude, Codex, anyone else) must:
@@ -32,6 +32,7 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 - If anything fails, fix it, redeploy the preview and test again. Do not report a failing or partly tested change as done; say plainly what was and was not verified.
 - Use your OWN temporary fictional test class, never the shared `TEST-ALEF` / `TEST-BEIS`. Create it before the run and delete it after, also when the run fails: `node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>] [--teacher <uid>]` prints the class id (`TEST-<BRANCH>`, staging only); `node scripts/staging-test-class.mjs delete <classId>` removes it and everything it wrote. It refuses the shared fixtures and any class it did not create.
 - Keep the browser tests in the repo (`e2e-staging/`, run with `playwright.staging.config.ts`) so they can be rerun later. Reuse the helpers in `e2e-staging/staging-common.ts`. Never commit credentials or screenshots of passcodes.
+- For Playwright, always use the shared install at `D:\GitHub\_pwtools` (install there if it is missing). Never link to, copy, or borrow another worktree's `node_modules`, and do not `npm install` in a worktree just for Playwright.
 - Only ask him to test what needs a teacher's judgment: how it looks, teaching content, stroke order and the like. Do not ask him to check whether it works.
 - The PR description lists what the browser tests covered and what is left for his judgment.
 
