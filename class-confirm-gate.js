@@ -331,7 +331,7 @@
     root.__b3ClassWatch = true;
     doc.addEventListener('change', function (e) {
       var t = e.target;
-      if (e.isTrusted && t && t.tagName === 'SELECT' && t.value === SCHOOL) {
+      if (t && t.tagName === 'SELECT' && t.value === SCHOOL) {
         // Not a class: flips between "my classes" and every class in the school, and keeps the current class.
         e.stopImmediatePropagation(); e.preventDefault();
         t.value = t.__b3Prev || ''; setShowAllSchool(!showAllSchool()); limitOwnerDropdowns(doc);

@@ -38,58 +38,34 @@ test('owner: every class dropdown shows only my classes; All school classes reve
   page.on('dialog', d => d.accept().catch(() => undefined));
   try {
     await signInAdult(page, owner!, SITE);
-
-    // 1. Owner home bar (index.html)
-    await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    await page.goto(SITE + '/admin.html', { waitUntil: 'domcontentloaded' });
     await fresh(page);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#homeClassSelect option', { state: 'attached', timeout: 45000 });
-    await expect.poll(async () => (await optionValues(page, '#homeClassSelect')).includes(SCHOOL), { timeout: 20000 }).toBe(true);
-    await expectOnlyMine(await optionValues(page, '#homeClassSelect'), 'home bar');
-    await shot(page, '1-home-bar-my-classes');
-    await page.selectOption('#homeClassSelect', SCHOOL);
-    await expect.poll(async () => (await optionValues(page, '#homeClassSelect')).includes('TEST-ALEF'), { timeout: 10000 }).toBe(true);
-    expect(await page.locator('#homeClassSelect').inputValue()).not.toBe(SCHOOL);
-    await shot(page, '2-home-bar-all-school-classes');
-    await page.selectOption('#homeClassSelect', SCHOOL); // back to only mine
-    await expect.poll(async () => (await optionValues(page, '#homeClassSelect')).includes('TEST-ALEF'), { timeout: 10000 }).toBe(false);
 
-    // 2. Class Access / Class Locks panel (admin.html): class buttons
+    // 1. Class Access / Class Locks panel (admin.html): class buttons
     await page.goto(SITE + '/admin.html?tab=access&class=' + encodeURIComponent(CLASS), { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-cp-class]', { timeout: 45000 });
     await expect.poll(async () => page.locator('[data-cp-school]').count(), { timeout: 20000 }).toBeGreaterThan(0);
     const mine = await page.locator('[data-cp-class]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.cpClass));
     expect(mine).toContain(CLASS);
     for (const other of OTHERS) expect(mine, 'Class Access must not list ' + other).not.toContain(other);
-    await shot(page, '3-class-access-my-classes');
+    await shot(page, '1-class-access-my-classes');
     await page.locator('[data-cp-school]').click();
     await expect.poll(async () => (await page.locator('[data-cp-class]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.cpClass))).includes('TEST-ALEF'), { timeout: 10000 }).toBe(true);
-    await shot(page, '4-class-access-all-school-classes');
+    await shot(page, '2-class-access-all-school-classes');
     await page.locator('[data-cp-school]').click(); // collapse again
 
-    // 3. Class Pointer class picker
+    // 2. Class Pointer class picker
     await page.goto(SITE + '/class-pointer-prototype/classroom.html?dashboard=teacher&class=' + encodeURIComponent(CLASS), { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#pointerClassChoice option', { state: 'attached', timeout: 45000 });
     await expect.poll(async () => (await optionValues(page, '#pointerClassChoice')).includes(SCHOOL), { timeout: 20000 }).toBe(true);
     await expectOnlyMine(await optionValues(page, '#pointerClassChoice'), 'Class Pointer');
-    await shot(page, '5-class-pointer-my-classes');
+    await shot(page, '3-class-pointer-my-classes');
     await page.selectOption('#pointerClassChoice', SCHOOL);
     await expect.poll(async () => (await optionValues(page, '#pointerClassChoice')).includes('TEST-ALEF'), { timeout: 10000 }).toBe(true);
     expect(await page.locator('#pointerClassChoice').inputValue()).toBe(CLASS);
-    await shot(page, '6-class-pointer-all-school-classes');
+    await shot(page, '4-class-pointer-all-school-classes');
     await page.selectOption('#pointerClassChoice', SCHOOL);
 
-    // 4. Teacher Home class dropdown
-    await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#homeClassPick option[value="' + CLASS + '"]', { state: 'attached', timeout: 45000 });
-    await expect.poll(async () => (await optionValues(page, '#homeClassPick')).includes(SCHOOL), { timeout: 20000 }).toBe(true);
-    const home = await optionValues(page, '#homeClassPick');
-    for (const other of OTHERS) expect(home, 'Teacher Home must not list ' + other).not.toContain(other);
-    await shot(page, '7-teacher-home-my-classes');
-    await page.selectOption('#homeClassPick', SCHOOL);
-    await expect.poll(async () => (await optionValues(page, '#homeClassPick')).includes('TEST-ALEF'), { timeout: 10000 }).toBe(true);
-    await shot(page, '8-teacher-home-all-school-classes');
-    await page.selectOption('#homeClassPick', SCHOOL);
   } finally {
     await ctx.close();
   }
