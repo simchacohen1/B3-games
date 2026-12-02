@@ -68,6 +68,7 @@ async function newPage(browser: Browser, nigriStandIn = false) {
       if (url.pathname === '/sync-marks') { const b = JSON.parse(req.postData() || '{}'); return json(200, { status: 'success', test_id: 'FAKE-1', results: (b.students || []).map((s: any) => s.name + ' ok') }); }
       return json(404, {});
     });
+  }
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', d => { console.log('DIALOG:', d.message().slice(0, 300)); d.accept().catch(() => undefined); });
@@ -222,5 +223,4 @@ test('5. Disconnect puts the link back to "not connected"; its sign-in box opens
   await expect(dialog()).toContainText('Sign in to Nigri');
   await shot(teacher, 'teacher-after-disconnect-link-offers-sign-in');
   await dialog().getByRole('button', { name: 'Cancel' }).click();
-});
 });
