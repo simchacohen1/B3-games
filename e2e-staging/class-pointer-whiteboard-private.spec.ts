@@ -85,7 +85,7 @@ test('a new whiteboard is private; Show to students shares it; Stop sharing keep
   await teacher.locator('[data-source="openWhiteboard"]').click();
   const bar = teacher.locator('#cpBoardShare');
   await expect(bar).toBeVisible({ timeout: 30000 });
-  await expect(bar).toContainText('Private — only you can see this');
+  await expect(teacher.locator('#cpShareTag')).toHaveText('🔒 Private');
   await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
   await expect(teacher.locator('#cpStopBtn')).toContainText('Close whiteboard');
   await expect(teacher.locator('#cpStopBtn')).not.toContainText('Stop whiteboard');
@@ -112,7 +112,7 @@ test('a new whiteboard is private; Show to students shares it; Stop sharing keep
   // 2. Show to students starts sharing.
   await teacher.locator('#cpBoardShareBtn').click();
   await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Stop sharing');
-  await expect(bar).toContainText('Students can see this');
+  await expect(teacher.locator('#cpShareTag')).toHaveText('🟢 Live');
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(true);
   await shot(student, 'student-sees-the-board-after-show-to-students');
   await shot(teacher, 'teacher-board-shared-stop-sharing-button');
@@ -120,7 +120,7 @@ test('a new whiteboard is private; Show to students shares it; Stop sharing keep
   // 3. Stop sharing only stops showing it: the board and all the work stay open for the teacher.
   await teacher.locator('#cpBoardShareBtn').click();
   await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
-  await expect(bar).toContainText('Private — only you can see this');
+  await expect(teacher.locator('#cpShareTag')).toHaveText('🔒 Private');
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(false);
   expect(await teacher.evaluate(() => (window as any).ClassPointerPdf.isBoardOpen())).toBe(true);
   expect(await teacher.evaluate(() => (window as any).ClassPointerBridge.highlights().length)).toBe(marksBefore);
@@ -160,7 +160,7 @@ async function teacherAndStudent(browser: Browser) {
 }
 const closeTop = (teacher: Page) => teacher.locator('#cpStopBtn').click();
 async function expectPrivate(teacher: Page, student: Page, what: string, closeLabel: RegExp) {
-  await expect(teacher.locator('#cpBoardShare')).toContainText('Private — only you can see this', { timeout: 30000 });
+  await expect(teacher.locator('#cpShareTag')).toHaveText('🔒 Private', { timeout: 30000 });
   await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
   await expect(teacher.locator('#cpStopBtn')).toContainText(closeLabel);
   await teacher.waitForTimeout(3500);
@@ -269,7 +269,7 @@ test('mode switch Whiteboard | PDF | Fill-in worksheet: the board is kept, nothi
   await expect(modes.locator('.cp-mode-btn')).toHaveText(['Whiteboard', 'PDF', 'Fill-in worksheet']);
   await shot(teacher, 'mode-switch-before-anything-open');
   await modes.getByRole('button', { name: 'Whiteboard' }).click();
-  await expect(teacher.locator('#cpBoardShare')).toContainText('Private — only you can see this', { timeout: 30000 });
+  await expect(teacher.locator('#cpShareTag')).toHaveText('🔒 Private', { timeout: 30000 });
   await expect(modes.getByRole('button', { name: 'Whiteboard' })).toHaveAttribute('aria-pressed', 'true');
   await teacher.locator('#fttAnnotate button[data-tool="pen"]').click();
   const box = (await teacher.locator('#stage').boundingBox())!;

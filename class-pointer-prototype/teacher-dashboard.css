@@ -400,13 +400,13 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 .cp-tabs-row>.cp-stop-students-btn svg{stroke:currentColor}
 
 /* Whiteboard sharing bar (teacher-dashboard.js): private by default, big button to show it to the class. */
-.cp-board-share{position:absolute;z-index:30;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:8px 10px 8px 16px;border-radius:14px;border:2px solid #c2410c;background:#fff7ed;box-shadow:0 6px 18px #0003;cursor:default;max-width:calc(100% - 24px)}
+.cp-board-share{position:absolute;z-index:30;right:14px;bottom:14px;display:flex;cursor:default;max-width:calc(100% - 28px)}
 .cp-board-share[hidden]{display:none}
-.cp-board-share-label{font:800 16px system-ui,sans-serif;color:#7c2d12}
-.cp-board-share-btn{min-height:48px;padding:0 24px;border-radius:10px;border:2px solid #166534;background:#16a34a;color:#fff;font:800 18px system-ui,sans-serif;cursor:pointer}
+.cp-share-tag{display:inline-flex;align-items:center;margin-left:10px;padding:4px 10px;border-radius:999px;border:1px solid #94a3b8;background:#f1f5f9;color:#334155;font:700 13px system-ui,sans-serif;white-space:nowrap}
+.cp-share-tag[hidden]{display:none}
+.cp-share-tag.cp-share-tag-live{border-color:#16a34a;background:#f0fdf4;color:#14532d}
+.cp-board-share-btn{min-height:48px;padding:0 24px;border-radius:10px;border:2px solid #166534;background:#16a34a;color:#fff;font:800 18px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 12px #0003}
 .cp-board-share-btn:hover{background:#15803d}
-.cp-board-share.cp-board-live{border-color:#166534;background:#f0fdf4}
-.cp-board-share.cp-board-live .cp-board-share-label{color:#14532d}
 .cp-board-share.cp-board-live .cp-board-share-btn{border-color:#b91c1c;background:#dc2626}
 .cp-board-share.cp-board-live .cp-board-share-btn:hover{background:#b91c1c}
 

@@ -79,7 +79,7 @@ test('teacher: Highlight box in the Shapes menu is yellow and see-through over w
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
   await teacher.locator('[data-source="openWhiteboard"]').click();
-  await expect(teacher.locator('#cpBoardShare')).toContainText('Private', { timeout: 30000 });
+  await expect(teacher.locator('#cpShareTag')).toHaveText('🔒 Private', { timeout: 30000 });
   await pasteWords(teacher, 'Read this lesson');
   const text = teacher.locator('#pdfInk text[data-text-mark]').filter({ hasText: 'Read this lesson' });
   await expect(text).toBeVisible();

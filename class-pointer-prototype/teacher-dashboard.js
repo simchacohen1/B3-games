@@ -560,15 +560,19 @@ function init(){
 
  /* ---------- Whiteboard sharing: a new board is private; this bar shows it to the class or stops showing it ---------- */
  const shareBar=el('div','cp-board-share');shareBar.dataset.stageUi='true';shareBar.hidden=true;shareBar.id='cpBoardShare';
- const shareLabel=el('span','cp-board-share-label'),shareBtn=el('button','cp-board-share-btn');shareBtn.type='button';shareBtn.id='cpBoardShareBtn';
- shareBar.append(shareLabel,shareBtn);stage?.append(shareBar);
+ const shareBtn=el('button','cp-board-share-btn');shareBtn.type='button';shareBtn.id='cpBoardShareBtn';
+ /* Status is a small tag in the top bar beside the Whiteboard | PDF | Fill-in worksheet switch, never a banner over the work. */
+ const shareTag=el('span','cp-share-tag');shareTag.id='cpShareTag';shareTag.hidden=true;shareTag.setAttribute('role','status');
+ if(modeSwitch.isConnected)modeSwitch.after(shareTag);else tabsRow.append(shareTag);
+ shareBar.append(shareBtn);stage?.append(shareBar);
  for(const type of ['pointerdown','pointerup','pointermove','click','dblclick','wheel'])shareBar.addEventListener(type,e=>e.stopPropagation());
  shareBtn.addEventListener('click',()=>{const pdf=window.ClassPointerPdf;if(!pdf?.isDocOpen?.())return;pdf.shareBoard(!pdf.isBoardShared());syncShareBar()});
  function syncShareBar(){
   const open=docOpen(),shared=boardShared();
-  shareBar.hidden=!open;if(!open)return;
+  shareBar.hidden=!open;shareTag.hidden=!open;if(!open)return;
   shareBar.classList.toggle('cp-board-private',!shared);shareBar.classList.toggle('cp-board-live',shared);
-  shareLabel.textContent=shared?'Students can see this':'🔒 Private — only you can see this';
+  shareTag.textContent=shared?'🟢 Live':'🔒 Private';shareTag.classList.toggle('cp-share-tag-live',shared);
+  shareTag.title=shared?'Students can see this':'Only you can see this';
   shareBtn.textContent=shared?'Stop sharing':'Show to students';
   shareBtn.title=shared?'Stop showing it to students. It stays open for you with all your work.':'Start showing this to the whole class';
  }
