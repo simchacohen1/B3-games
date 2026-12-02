@@ -184,7 +184,8 @@ jobs:
                 `"use strict";\ndelete process.env.GOOGLE_APPLICATION_CREDENTIALS;\nexports.${e.name} = require("./${e.module}").${e.prop};\n`);
             '
             npm pkg set main=live-deploy-entry.js --prefix backend/functions
-            NAME="$name" node -e '
+            # Same setting the live runtime gives the code: some modules (student rewards) open the database as they load.
+            FIREBASE_CONFIG='{"projectId":"b3-games","databaseURL":"https://b3-games-default-rtdb.firebaseio.com"}' NAME="$name" node -e '
               const names = Object.keys(require("./backend/functions/live-deploy-entry.js"));
               if (names.length !== 1 || names[0] !== process.env.NAME) throw new Error("Entry must export only " + process.env.NAME + "; got " + names.join(", "));
             '
