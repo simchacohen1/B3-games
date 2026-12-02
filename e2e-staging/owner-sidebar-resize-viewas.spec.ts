@@ -148,6 +148,14 @@ test('Student Rewards panel: its own menu keeps a sensible width and collapses t
   const frame = page.frameLocator('#b3OwnerPane iframe');
   const side = frame.locator('aside.side');
   await expect(frame.locator('aside.side > .b3-rs-toggle')).toBeAttached({ timeout: 45000 });
+  // A new browser has no saved class yet: the one-time "Which class?" question comes first.
+  const gate = frame.locator('#b3ClassGate select');
+  await gate.waitFor({ timeout: 15000 }).catch(() => {});
+  if (await gate.count()) {
+    await gate.selectOption({ label: (await gate.locator('option', { hasText: 'OWNER-SIDEBAR-RESIZE' }).first().innerText()).trim() });
+    await frame.locator('#b3ClassGate button', { hasText: 'Open this class' }).click();
+  }
+  await expect(side).toBeVisible({ timeout: 60000 });
   const w0 = await side.evaluate(el => Math.round(el.getBoundingClientRect().width));
   expect(w0).toBeGreaterThanOrEqual(170);
   await frame.locator('aside.side > .b3-rs-toggle').evaluate(b => (b as HTMLElement).click());

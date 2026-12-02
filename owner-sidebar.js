@@ -159,12 +159,19 @@
     heading.textContent = 'Admin tools';
     scroll.appendChild(heading);
     items(opts.registry, opts.classId).forEach(item => {
-      add(item.icon + ' ' + item.title, btn => {
+      const row = add(item.icon + ' ' + item.title, btn => {
         if (item.newTab) { root.open(item.href, '_blank', 'noopener'); return; }
         frame.src = item.href;
         pane.classList.add('open');
         select(btn);
       });
+      // The registry's own icon is the icon part (so every row lines up and the icons-only view shows it), the title is the label.
+      row.textContent = '';
+      row.dataset.b3Ic = '1';
+      row.title = item.title;
+      const ic = doc.createElement('span'); ic.className = 'b3-ic'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = item.icon;
+      const lb = doc.createElement('span'); lb.className = 'b3-lb'; lb.textContent = item.title;
+      row.append(ic, lb);
     });
     // Sign out lives here, not as a floating pill over the tool panel's top-right corner.
     const out = add('🚪 Sign out', () => { const pill = doc.getElementById('signOut'); if (pill) pill.click(); }, foot, false);
