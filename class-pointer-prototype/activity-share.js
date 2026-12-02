@@ -44,7 +44,7 @@
   // ---------- Class connection status (shown to the student, and logged for support) ----------
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
   // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
-  let linkPill=null,linkTimer=null,linkKey='';
+  let linkPill=null,linkText=null,linkTimer=null,linkKey='';
   // What a boy reads for a problem: plain words, no technical terms. Messages that are already plain and say what to do pass through.
   function friendlyLink(text){
     const t=String(text||'');
@@ -63,11 +63,16 @@
       if(persistentShareWindow||typeof document.body?.appendChild!=='function')return;
       if(!linkPill){
         linkPill=document.createElement('div');linkPill.id='fttClassLinkStatus';linkPill.setAttribute('role','status');linkPill.setAttribute('aria-live','polite');
-        linkPill.style.cssText='position:fixed;right:14px;top:14px;z-index:2147483638;max-width:min(360px,calc(100vw - 28px));padding:8px 14px;border-radius:12px;font:700 14px/1.35 system-ui,sans-serif;color:#fff;box-shadow:0 4px 18px #0004;pointer-events:none';
-        document.body.appendChild(linkPill);
+        // A row of its own at the very top of the page (the page flows below it), never floating over the content.
+        linkPill.style.cssText='display:block;box-sizing:border-box;width:100%;padding:8px 14px;font:700 14px/1.35 system-ui,sans-serif;color:#fff;text-align:center';
+        linkText=document.createElement('span');linkPill.appendChild(linkText);
+        const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Close this message');
+        x.style.cssText='margin-left:10px;border:0;background:transparent;color:#fff;font:700 16px system-ui;cursor:pointer;padding:4px 8px';
+        x.addEventListener('click',()=>{linkPill.style.display='none'});linkPill.appendChild(x);
+        if(typeof document.body.insertBefore==='function'&&document.body.firstChild)document.body.insertBefore(linkPill,document.body.firstChild);else document.body.appendChild(linkPill);
       }
       clearTimeout(linkTimer);linkTimer=null;
-      linkPill.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
+      linkText.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
       linkPill.style.background=kind==='ok'?'#15803d':kind==='bad'?'#b91c1c':'#475569';
       linkPill.style.display='block';
       if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?3000:12000);
@@ -465,8 +470,16 @@
     // The embedded activity presence view must have its own tools: the retired Pointer page is never opened.
     const drawTools=document.createElement('div');drawTools.id='fttLessonDrawTools';
     drawTools.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;max-width:100%';
+    const highlightMenu=document.createElement('div');highlightMenu.id='fttHighlightKinds';highlightMenu.setAttribute('role','group');highlightMenu.setAttribute('aria-label','Highlight kinds');highlightMenu.style.cssText='flex-basis:100%;display:none;gap:8px;justify-content:center;';
+    const highlightKindButtons=new Map();
+    const setHighlightMenu=open=>{highlightMenu.style.display=open?'flex':'none'};
     const highlightShapes=[['highlight-rectangle','▧','Highlight box'],['highlight-ellipse','◉','Highlight ellipse']];
     const isHighlightShape=tool=>highlightShapes.some(([id])=>id===tool);
+    // The Highlight tool has kinds (Freehand, Box, Ellipse); the last choice is remembered and all of them use the same highlight color.
+    const isHighlightKind=tool=>tool==='highlight'||isHighlightShape(tool);
+    const highlightKinds=[['highlight','Freehand'],['highlight-rectangle','Box'],['highlight-ellipse','Ellipse']];
+    let lastHighlight='highlight',viaHighlight=false;
+    const toolOn=mode=>mode==='highlight'?viaHighlight&&isHighlightKind(lessonTool):mode===lessonTool&&!(viaHighlight&&isHighlightKind(lessonTool));
     const lessonModes=[['select','🖱️','Select'],['point','☝','Pointer'],['highlight','🖍','Highlight'],['box','▨','Box highlighter'],['pen','✎','Pen'],['line','━','Line'],['pen-arrow','➜','Arrow'],['rectangle','▭','Rectangle'],['ellipse','◯','Oval'],...highlightShapes,['triangle','△','Triangle'],['text','T','Text']];
     const toolButtons=new Map();let lessonLevel='none',lessonTool='point',lessonColor='#57b8ff',lessonSize=.016,lessonMarks={points:{},strokes:[],members:[]},lessonDraft=null;
     let selIds=[],selDrag=null,selPreview=new Map(),selSendAt=0;
@@ -487,7 +500,9 @@
       // The same permission also decides whether the drawing toolbar shows while this student shares their screen.
       window.FTTAnnotate?.setStudentLevel?.(lessonLevel);
       if(!allowedMode(lessonTool))lessonTool=lessonLevel==='none'?'point':lessonLevel==='highlight'?'highlight':lessonLevel==='pen'?'pen':'point';
-      for(const [mode,button] of toolButtons){button.hidden=!allowedMode(mode);button.setAttribute('aria-pressed',String(mode===lessonTool));button.style.background=mode===lessonTool?'#fef08a':'#193b6c';button.style.color=mode===lessonTool?'#102748':'white';button.style.borderColor=mode===lessonTool?'#facc15':'#86a6df'}
+      for(const [mode,button] of toolButtons){button.hidden=!allowedMode(mode);button.setAttribute('aria-pressed',String(toolOn(mode)));button.style.background=toolOn(mode)?'#fef08a':'#193b6c';button.style.color=toolOn(mode)?'#102748':'white';button.style.borderColor=toolOn(mode)?'#facc15':'#86a6df'}
+      for(const [id,kindButton] of highlightKindButtons){const on=viaHighlight&&lessonTool===id;kindButton.setAttribute('aria-pressed',String(on));kindButton.style.background=on?'#fef08a':'#193b6c';kindButton.style.color=on?'#102748':'white'}
+      if(!allowedMode('highlight')||!isHighlightKind(lessonTool))setHighlightMenu(false);
       viewOnly.textContent=lessonLevel==='none'?'👀 Watch only':lessonLevel==='point'?'You may point':lessonLevel==='highlight'?'You may point and highlight':'You may point, highlight and write';
       viewOnly.title=lessonLevel==='none'?'Your teacher has not turned on pointing or drawing for you.':'Pick a tool, then use it on the lesson. Everyone sees it.';
       undo.hidden=lessonLevel==='none';clear.hidden=lessonLevel==='none';for(const button of [...colorButtons,...sizeButtons])button.disabled=lessonLevel==='none';colorSelect.style.display=sizeSelect.style.display=lessonLevel==='none'?'none':'flex';
@@ -503,15 +518,22 @@
       const caption=document.createElement('span');caption.textContent=name.replace('Highlight box','Box');caption.setAttribute('aria-hidden','true');caption.style.cssText='display:block;margin-top:2px;font:700 10px/1.1 system-ui;white-space:nowrap';
       button.append(icon,caption);
       button.style.cssText='min-width:52px;height:50px;padding:3px 5px;border-radius:12px;border:3px solid #86a6df;background:#193b6c;color:white;cursor:pointer;line-height:1;touch-action:manipulation';
-      button.addEventListener('click',()=>{const enteringHighlightShape=isHighlightShape(mode)&&!isHighlightShape(lessonTool);lessonTool=mode;if(enteringHighlightShape)selectColor(highlightColor);redrawToolbar()});drawTools.append(button);toolButtons.set(mode,button);
+      button.addEventListener('click',()=>{if(mode==='highlight'&&viaHighlight&&isHighlightKind(lessonTool)){setHighlightMenu(highlightMenu.style.display==='none');redrawToolbar();return}const entering=isHighlightKind(mode==='highlight'?lastHighlight:mode)&&!isHighlightKind(lessonTool);viaHighlight=mode==='highlight';lessonTool=viaHighlight?lastHighlight:mode;if(entering)selectColor(highlightColor);setHighlightMenu(viaHighlight);redrawToolbar()});drawTools.append(button);toolButtons.set(mode,button);
     }
+    for(const [id,name] of highlightKinds){
+      const kindButton=document.createElement('button');kindButton.type='button';kindButton.textContent=name;kindButton.title='Highlight: '+name;kindButton.dataset.kind=id;
+      kindButton.style.cssText='min-width:72px;height:36px;padding:3px 12px;border-radius:10px;border:3px solid #86a6df;background:#193b6c;color:white;cursor:pointer;font:700 13px system-ui;touch-action:manipulation';
+      kindButton.addEventListener('click',()=>{const entering=!isHighlightKind(lessonTool);lastHighlight=id;viaHighlight=true;lessonTool=id;if(entering)selectColor(highlightColor);setHighlightMenu(false);redrawToolbar()});
+      highlightMenu.append(kindButton);highlightKindButtons.set(id,kindButton);
+    }
+    drawTools.append(highlightMenu);
     undo.addEventListener('click',()=>{if(admitted&&presenceConn?.open&&allowedMode(lessonTool))presenceConn.send({type:'edit-highlights',action:'undo'})});
     const colors=[['#57b8ff','Sky blue'],['#ffcc00','Yellow'],['#ff7979','Coral'],['#75df9a','Green'],['#dca0ff','Purple'],['#ffa65c','Orange'],['#7ce4dc','Teal'],['#1f2937','Black'],['#1d4ed8','Blue ink']];
     const colorSelect=document.createElement('div');colorSelect.setAttribute('role','group');colorSelect.setAttribute('aria-label','Choose drawing color');
     colorSelect.style.cssText='display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:center';
     const colorButtons=[];
     let highlightColor='#ffcc00';
-    const selectColor=color=>{lessonColor=color;if(isHighlightShape(lessonTool))highlightColor=color;if(lessonTool==='select')recolorSelection(color);for(const b of colorButtons){const on=b.dataset.color===color;b.setAttribute('aria-pressed',String(on));b.style.border=on?'4px solid #fff':'3px solid #55739c';b.style.outline=on?'3px solid #facc15':'none';b.style.transform=on?'scale(1.09)':'none'}};
+    const selectColor=color=>{lessonColor=color;if(isHighlightKind(lessonTool))highlightColor=color;if(lessonTool==='select')recolorSelection(color);for(const b of colorButtons){const on=b.dataset.color===color;b.setAttribute('aria-pressed',String(on));b.style.border=on?'4px solid #fff':'3px solid #55739c';b.style.outline=on?'3px solid #facc15':'none';b.style.transform=on?'scale(1.09)':'none'}};
     for(const [color,name] of colors){const b=document.createElement('button');b.type='button';b.dataset.color=color;b.title=name;b.setAttribute('aria-label',name);b.style.cssText='width:39px;height:39px;border-radius:50%;background:'+color+';cursor:pointer;touch-action:manipulation;flex:none';b.addEventListener('click',()=>selectColor(color));colorButtons.push(b);colorSelect.append(b)}
     const sizeSelect=document.createElement('div');sizeSelect.setAttribute('role','group');sizeSelect.setAttribute('aria-label','Choose line thickness');sizeSelect.style.cssText='display:flex;gap:6px;align-items:center';
     const sizeButtons=[];
@@ -975,8 +997,9 @@
     function showConn(state){
       if(!connPill){
         connPill=document.createElement('div');connPill.id='fttConnectionSign';connPill.setAttribute('role','status');
-        connPill.style.cssText='display:none;position:fixed;left:14px;bottom:14px;z-index:2147483639;max-width:min(380px,calc(100vw - 28px));padding:9px 14px;border-radius:14px;font:800 15px/1.35 system-ui,sans-serif;color:white;box-shadow:0 6px 22px #0005;pointer-events:none';
-        document.body.appendChild(connPill);
+        // A row of its own at the very top of the page (the page flows below it), never floating over the content.
+        connPill.style.cssText='display:none;box-sizing:border-box;width:100%;padding:9px 14px;font:800 15px/1.35 system-ui,sans-serif;color:white;text-align:center';
+        if(typeof document.body.insertBefore==='function'&&document.body.firstChild)document.body.insertBefore(connPill,document.body.firstChild);else document.body.appendChild(connPill);
       }
       if(state==='ok'){connSince=0}else if(connState==='ok'||!connSince){connSince=Date.now()}
       // For the failure log: the connection dropped after it had worked, or the boy's internet is off.
@@ -997,12 +1020,20 @@
     // Every 4 seconds the student pings the teacher's page. No answer for 12 seconds, or a closed connection, is "Reconnecting…";
     // a slow answer (over 2 seconds) is a "Weak connection". The teacher sees the same as a dot next to the student's name.
     function stopHeartbeat(){cancelLater(pingTimer);pingTimer=null}
+    // Read-only view of the connection, for support and browser tests: is he connected, and did his teacher answer him recently?
+    window.ClassPointerConn={state:()=>({conn:connState,admitted,open:!!presenceConn?.open,pongAgeMs:lastPong?Date.now()-lastPong:null,lastPongAt:lastPong,failures:presenceFailures,delayMs:presenceDelay,retryWaiting:!!presenceTimer}),
+      // Browser tests only: ends his direct connection to the teacher, the way a real network loss eventually does (the page then rebuilds it).
+      simulateDrop:()=>{try{presenceConn?.close()}catch{}}};
     function startHeartbeat(conn){
       stopHeartbeat();lastPong=Date.now();rtt=0;
+      let lastTickAt=Date.now();
       const tick=()=>{
         pingTimer=null;
         if(presenceConn!==conn)return;
-        const age=Date.now()-lastPong;
+        const age=Date.now()-lastPong,gap=Date.now()-lastTickAt;lastTickAt=Date.now();
+        // No answer at all for 20 seconds (and this check itself was not held up by a sleeping tab): the connection is dead.
+        // Build a new one now, instead of waiting for the browser to notice.
+        if(age>20000&&gap<9000){rebuildPresence();return}
         if(!conn.open||age>12000)showConn('reconnecting');
         else if(rtt>2000||age>7000)showConn('weak');
         else showConn('ok');
@@ -1068,11 +1099,26 @@
     function schedulePresence(ms){cancelLater(presenceTimer);presenceTimer=later(connectPresence,ms)}
     // Give up after repeated failures until the teacher's lesson changes; never retry in a tight loop.
     // Never retry in a tight loop, and never give up for good: a poor connection keeps trying, slowly, while the lesson is on.
-    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>6?30000:60000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
-    window.addEventListener('online',()=>{if(latestSession&&!presenceConn&&!presenceTimer){presenceDelay=0;schedulePresence(300)}});
+    // Waits between tries: 4, 8, then 15 seconds at most for the first few minutes; only a long run of failures slows to 30–60 seconds.
+    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>8?60000:15000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
+    // Throw away a connection that is dead or unsure, and build a new one now (no waiting for a retry timer).
+    function rebuildPresence(){const old=presenceConn;presenceConn=null;try{old?.close()}catch{}stopHeartbeat();presenceFailures=0;presenceDelay=0;schedulePresence(300)}
+    // The internet came back, or the screen woke up: do not wait out a retry timer. A connection that still looks fine must prove it
+    // (his teacher answers a ping within 3 seconds), otherwise it is replaced.
+    function reconnectNow(){
+      if(!latestSession||persistentShareWindow)return;
+      const conn=presenceConn;
+      if(conn&&conn.open){
+        const asked=Date.now();try{conn.send({type:'ping',t:asked,rtt:0,weak:connState!=='ok'})}catch{}
+        const check=later(()=>{if(presenceConn===conn&&lastPong<asked)rebuildPresence()},3000);check?.unref?.();
+        return;
+      }
+      rebuildPresence();
+    }
+    window.addEventListener('online',reconnectNow);
     window.addEventListener('offline',()=>{if(latestSession)showConn('reconnecting')});
     // Self-heal: a tab that was in the background (timers are paused there) or a screen that woke up tries again at once.
-    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&latestSession&&!presenceConn&&!persistentShareWindow){presenceDelay=0;schedulePresence(300)}});
+    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reconnectNow()});
     function showRemovedNotice(){
       const note=document.createElement('div');note.setAttribute('role','status');
       note.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483641;padding:12px 18px;border-radius:12px;background:#fff2ef;color:#8a2119;border:1px solid #e4a69e;font:700 15px system-ui,sans-serif;box-shadow:0 6px 24px #0003';
