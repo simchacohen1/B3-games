@@ -980,8 +980,9 @@
     function showConn(state){
       if(!connPill){
         connPill=document.createElement('div');connPill.id='fttConnectionSign';connPill.setAttribute('role','status');
-        connPill.style.cssText='display:none;position:fixed;left:14px;bottom:14px;z-index:2147483639;max-width:min(380px,calc(100vw - 28px));padding:9px 14px;border-radius:14px;font:800 15px/1.35 system-ui,sans-serif;color:white;box-shadow:0 6px 22px #0005;pointer-events:none';
-        document.body.appendChild(connPill);
+        // A row of its own at the very top of the page (the page flows below it), never floating over the content.
+        connPill.style.cssText='display:none;box-sizing:border-box;width:100%;padding:9px 14px;font:800 15px/1.35 system-ui,sans-serif;color:white;text-align:center';
+        document.body.insertBefore(connPill,document.body.firstChild);
       }
       if(state==='ok'){connSince=0}else if(connState==='ok'||!connSince){connSince=Date.now()}
       // For the failure log: the connection dropped after it had worked, or the boy's internet is off.
