@@ -107,9 +107,9 @@ test('a teacher cannot upload something that is not an HTML page, or is too big'
   await teacher.locator('#file').setInputFiles({ name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from('x') });
   await teacher.locator('#upload').click();
   await expect(teacher.locator('#uploadErr')).toContainText('not an .html file');
-  await teacher.locator('#file').setInputFiles({ name: 'big.html', mimeType: 'text/html', buffer: Buffer.from('<html>' + 'a'.repeat(5 * 1024 * 1024)) });
+  await teacher.locator('#file').setInputFiles({ name: 'big.html', mimeType: 'text/html', buffer: Buffer.from('<html>' + 'a'.repeat(25 * 1024 * 1024)) });
   await teacher.locator('#upload').click();
-  await expect(teacher.locator('#uploadErr')).toContainText('bigger than 5 MB');
+  await expect(teacher.locator('#uploadErr')).toContainText('25.0 MB, which is bigger than the 25 MB limit');
   await shot(teacher, 'teacher-too-big-refused');
 });
 
