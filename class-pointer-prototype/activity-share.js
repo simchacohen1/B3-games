@@ -17,6 +17,26 @@
   const endpoint='https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth';
   const studentAuth='https://us-central1-b3-games.cloudfunctions.net/funTorahStudentAuth';
   const ws='b3-2026';
+  // Failure log: which reason a boy hits when he cannot connect, and for how long. See link-log.js for exactly what is sent
+  // (no name, no student id, no passcode, no IP address). If link-log.js does not load, nothing is logged and nothing else changes.
+  let linkTracker=null,logClass='';
+  const logAnon=(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('')}catch{return 'anon'+Math.random().toString(16).slice(2,10)}})();
+  function startLinkLog(){
+    try{
+      const lib=window.ClassPointerLinkLog;if(!lib||linkTracker||persistentShareWindow)return;
+      const version=(()=>{try{return new URL(src).searchParams.get('v')||''}catch{return ''}})().slice(0,24);
+      const browser=lib.browserFamily();
+      linkTracker=lib.createTracker({
+        meta:()=>({cls:/^[A-Za-z0-9_-]{1,100}$/.test(logClass)?logClass:'unknown',anon:logAnon,v:version,ua:browser.ua,mobile:browser.mobile}),
+        send:record=>{try{fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:'linkLog'},record)),keepalive:true}).catch(()=>{})}catch{}}
+      });
+      if(typeof setInterval==='function'){const timer=setInterval(()=>linkTracker.tick(),15000);timer?.unref?.()}
+      window.addEventListener('pagehide',()=>linkTracker?.hide());
+    }catch{/* logging must never break the page */}
+  }
+  function linkNote(kind,text){
+    try{if(!linkTracker)return;if(kind==='ok')linkTracker.connected();else linkTracker.note(window.ClassPointerLinkLog.codeFor(kind,text))}catch{}
+  }
   const load=(url)=>new Promise((resolve,reject)=>{
     const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=reject;
     document.head.appendChild(script);
@@ -24,7 +44,7 @@
   // ---------- Class connection status (shown to the student, and logged for support) ----------
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
   // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
-  let linkPill=null,linkTimer=null,linkKey='';
+  let linkPill=null,linkText=null,linkTimer=null,linkKey='';
   // What a boy reads for a problem: plain words, no technical terms. Messages that are already plain and say what to do pass through.
   function friendlyLink(text){
     const t=String(text||'');
@@ -38,16 +58,21 @@
       const key=kind+'|'+text;
       window.ClassPointerLinkStatus={kind,text,at:Date.now()};
       if(key===linkKey)return;
-      linkKey=key;
+      linkKey=key;linkNote(kind,text);
       (kind==='bad'?console.warn:console.info)('[Class Pointer] '+text);
       if(persistentShareWindow||typeof document.body?.appendChild!=='function')return;
       if(!linkPill){
         linkPill=document.createElement('div');linkPill.id='fttClassLinkStatus';linkPill.setAttribute('role','status');linkPill.setAttribute('aria-live','polite');
-        linkPill.style.cssText='position:fixed;right:14px;top:14px;z-index:2147483638;max-width:min(360px,calc(100vw - 28px));padding:8px 14px;border-radius:12px;font:700 14px/1.35 system-ui,sans-serif;color:#fff;box-shadow:0 4px 18px #0004;pointer-events:none';
-        document.body.appendChild(linkPill);
+        // A row of its own at the very top of the page (the page flows below it), never floating over the content.
+        linkPill.style.cssText='display:block;box-sizing:border-box;width:100%;padding:8px 14px;font:700 14px/1.35 system-ui,sans-serif;color:#fff;text-align:center';
+        linkText=document.createElement('span');linkPill.appendChild(linkText);
+        const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Close this message');
+        x.style.cssText='margin-left:10px;border:0;background:transparent;color:#fff;font:700 16px system-ui;cursor:pointer;padding:4px 8px';
+        x.addEventListener('click',()=>{linkPill.style.display='none'});linkPill.appendChild(x);
+        if(typeof document.body.insertBefore==='function'&&document.body.firstChild)document.body.insertBefore(linkPill,document.body.firstChild);else document.body.appendChild(linkPill);
       }
       clearTimeout(linkTimer);linkTimer=null;
-      linkPill.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
+      linkText.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
       linkPill.style.background=kind==='ok'?'#15803d':kind==='bad'?'#b91c1c':'#475569';
       linkPill.style.display='block';
       if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?3000:12000);
@@ -87,6 +112,8 @@
       pin=sessionStorage.getItem('b3Games_classPin');
     }
     if(!id||!pin||!(/^[A-Za-z0-9_-]{1,100}$/).test(id))return;
+    // Not awaited: if the log script is slow or missing, the page carries on exactly as before.
+    load(new URL('class-pointer-prototype/link-log.js?v=20261202-log1',root).href).then(startLinkLog,()=>{});
     // game-gate owns Firebase startup on activity/presentation pages. Waiting
     // here prevents two app SDK loads from replacing each other's services.
     if(window.B3GameGateAuthReady)await window.B3GameGateAuthReady;
@@ -118,7 +145,7 @@
     // It respects a selected class and never revives a removed membership.
     if(!window.FunTorahStudentClass)await load(new URL('student-class.js',root).href);
     const scope=await window.FunTorahStudentClass.resolve(firebase.database(),id);
-    let classId=scope.classId;
+    let classId=scope.classId;logClass=classId;
     let classIdSet=new Set([classId]);
     if(scope.workspaceId!==ws||!/^[A-Za-z0-9_-]{1,100}$/.test(classId||'')){classLink('bad','Can’t connect – you are not in a class that uses Class Pointer (class: '+(classId||'none')+').');return}
     function sameStudent(){return sessionStorage.getItem('b3Games_studentId')===id &&
@@ -953,10 +980,13 @@
     function showConn(state){
       if(!connPill){
         connPill=document.createElement('div');connPill.id='fttConnectionSign';connPill.setAttribute('role','status');
-        connPill.style.cssText='display:none;position:fixed;left:14px;bottom:14px;z-index:2147483639;max-width:min(380px,calc(100vw - 28px));padding:9px 14px;border-radius:14px;font:800 15px/1.35 system-ui,sans-serif;color:white;box-shadow:0 6px 22px #0005;pointer-events:none';
-        document.body.appendChild(connPill);
+        // A row of its own at the very top of the page (the page flows below it), never floating over the content.
+        connPill.style.cssText='display:none;box-sizing:border-box;width:100%;padding:9px 14px;font:800 15px/1.35 system-ui,sans-serif;color:white;text-align:center';
+        if(typeof document.body.insertBefore==='function'&&document.body.firstChild)document.body.insertBefore(connPill,document.body.firstChild);else document.body.appendChild(connPill);
       }
       if(state==='ok'){connSince=0}else if(connState==='ok'||!connSince){connSince=Date.now()}
+      // For the failure log: the connection dropped after it had worked, or the boy's internet is off.
+      if(state==='reconnecting'){if(typeof navigator!=='undefined'&&navigator.onLine===false)linkNote('bad','No internet');else if(connState==='ok'&&everConnected)linkNote('bad','dropped')}
       connState=state;
       connPill.style.display=state==='ok'?'none':'block';
       if(state==='reconnecting'){
@@ -973,12 +1003,20 @@
     // Every 4 seconds the student pings the teacher's page. No answer for 12 seconds, or a closed connection, is "Reconnecting…";
     // a slow answer (over 2 seconds) is a "Weak connection". The teacher sees the same as a dot next to the student's name.
     function stopHeartbeat(){cancelLater(pingTimer);pingTimer=null}
+    // Read-only view of the connection, for support and browser tests: is he connected, and did his teacher answer him recently?
+    window.ClassPointerConn={state:()=>({conn:connState,admitted,open:!!presenceConn?.open,pongAgeMs:lastPong?Date.now()-lastPong:null,lastPongAt:lastPong,failures:presenceFailures,delayMs:presenceDelay,retryWaiting:!!presenceTimer}),
+      // Browser tests only: ends his direct connection to the teacher, the way a real network loss eventually does (the page then rebuilds it).
+      simulateDrop:()=>{try{presenceConn?.close()}catch{}}};
     function startHeartbeat(conn){
       stopHeartbeat();lastPong=Date.now();rtt=0;
+      let lastTickAt=Date.now();
       const tick=()=>{
         pingTimer=null;
         if(presenceConn!==conn)return;
-        const age=Date.now()-lastPong;
+        const age=Date.now()-lastPong,gap=Date.now()-lastTickAt;lastTickAt=Date.now();
+        // No answer at all for 20 seconds (and this check itself was not held up by a sleeping tab): the connection is dead.
+        // Build a new one now, instead of waiting for the browser to notice.
+        if(age>20000&&gap<9000){rebuildPresence();return}
         if(!conn.open||age>12000)showConn('reconnecting');
         else if(rtt>2000||age>7000)showConn('weak');
         else showConn('ok');
@@ -1044,11 +1082,26 @@
     function schedulePresence(ms){cancelLater(presenceTimer);presenceTimer=later(connectPresence,ms)}
     // Give up after repeated failures until the teacher's lesson changes; never retry in a tight loop.
     // Never retry in a tight loop, and never give up for good: a poor connection keeps trying, slowly, while the lesson is on.
-    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>6?30000:60000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
-    window.addEventListener('online',()=>{if(latestSession&&!presenceConn&&!presenceTimer){presenceDelay=0;schedulePresence(300)}});
+    // Waits between tries: 4, 8, then 15 seconds at most for the first few minutes; only a long run of failures slows to 30–60 seconds.
+    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>8?60000:15000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
+    // Throw away a connection that is dead or unsure, and build a new one now (no waiting for a retry timer).
+    function rebuildPresence(){const old=presenceConn;presenceConn=null;try{old?.close()}catch{}stopHeartbeat();presenceFailures=0;presenceDelay=0;schedulePresence(300)}
+    // The internet came back, or the screen woke up: do not wait out a retry timer. A connection that still looks fine must prove it
+    // (his teacher answers a ping within 3 seconds), otherwise it is replaced.
+    function reconnectNow(){
+      if(!latestSession||persistentShareWindow)return;
+      const conn=presenceConn;
+      if(conn&&conn.open){
+        const asked=Date.now();try{conn.send({type:'ping',t:asked,rtt:0,weak:connState!=='ok'})}catch{}
+        const check=later(()=>{if(presenceConn===conn&&lastPong<asked)rebuildPresence()},3000);check?.unref?.();
+        return;
+      }
+      rebuildPresence();
+    }
+    window.addEventListener('online',reconnectNow);
     window.addEventListener('offline',()=>{if(latestSession)showConn('reconnecting')});
     // Self-heal: a tab that was in the background (timers are paused there) or a screen that woke up tries again at once.
-    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&latestSession&&!presenceConn&&!persistentShareWindow){presenceDelay=0;schedulePresence(300)}});
+    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reconnectNow()});
     function showRemovedNotice(){
       const note=document.createElement('div');note.setAttribute('role','status');
       note.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483641;padding:12px 18px;border-radius:12px;background:#fff2ef;color:#8a2119;border:1px solid #e4a69e;font:700 15px system-ui,sans-serif;box-shadow:0 6px 24px #0003';
@@ -1306,7 +1359,7 @@
       lastRows=snapshot.val();
       const next=current(lastRows);
       // The lesson that is live right now decides which of his classes this page is working in.
-      if(next&&next.__classId&&next.__classId!==classId)classId=next.__classId;
+      if(next&&next.__classId&&next.__classId!==classId){classId=next.__classId;logClass=classId}
       // Tell the lock check which class is teaching now: that class's locks govern his tools (not another class's).
       try{const liveClass=next?(next.__classId||classId):'';if((window.ClassPointerLiveClass||'')!==liveClass){window.ClassPointerLiveClass=liveClass;window.dispatchEvent(new Event('b3:live-class'))}}catch{}
       watchGrace(next);
