@@ -86,6 +86,10 @@ If GitHub is unavailable, say that the overlap check could not be completed.
   8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
 - Only one Playwright run at a time across all sessions: take a lock file in
   `D:GitHub_pwtools`; if it is taken, wait. Release it when the run ends, even on failure.
+  Use the helper: `node scripts/pw-lock.cjs run <your-session-name> -- <test command>` (or `acquire` / `release` / `status`).
+  Stale rule: a lock held for more than 45 minutes while NO Playwright process is running (no `chrome-headless-shell`, no
+  node running Playwright) is stale: the helper releases it (it deletes only the lock file, never a process) and continues.
+  If any Playwright process is running, the lock is never stale, however old.
 - Run tests with at most 2 workers (`--workers=2` or lower).
 - After a test run, stop only the `chrome-headless-shell` processes that YOUR OWN run started.
   Record the process IDs (PIDs) of the browsers/processes your run launches and stop only
@@ -93,6 +97,22 @@ If GitHub is unavailable, say that the overlap check could not be completed.
   same time: never stop, kill or sweep their browsers, and never use `Stop-Process`, `taskkill`
   or `pkill` by image name or a broad command-line match (all `chrome-headless-shell`, all
   `node` or all Playwright processes). If a leftover is not provably yours, leave it alone.
+
+## Nothing may overlap (every page, every window size)
+
+- No text, button, link, banner, pop-up, badge or floating control may ever sit on top of other text or controls,
+  at any window size (laptop, small laptop, Chromebook). If two things would collide, change the layout, not the z-index.
+- Floating buttons (Share screen, the teacher bar, pills, round action buttons) get their own reserved space, and the
+  page leaves room for them (padding, a reserved column or row), so they never cover navigation such as
+  "Back to SOLS Tools", the page title, or anything else.
+- Status messages (private / live, connected, saved, poll ended, warnings) go in the top bar or a small corner tag
+  that has its own space, never over the work area.
+- Notices close on their own within a few seconds or have a clear ✕. A notice that has to stay (for example an error
+  that needs action) still takes its own row, it does not float over content.
+- Real dialogs only take over the screen when an action is needed from the person.
+- `e2e/no-overlap-every-page.spec.ts` opens every teacher and student page at a laptop, a small laptop and a
+  Chromebook size and fails if any visible elements overlap. It must pass before a PR is ready. A deliberate layering
+  (rare) is marked `data-overlap-ok="why"` on the element; never silence the check any other way.
 
 ## Workspace and disk space
 
