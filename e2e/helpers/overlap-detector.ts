@@ -30,6 +30,8 @@ export async function findOverlaps(page: Page, scrolled = false): Promise<Overla
         if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse' || Number(s.opacity) < 0.05) return false;
         if ((e as HTMLElement).hidden || e.getAttribute('aria-hidden') === 'true') return false;
         if (e.hasAttribute('data-overlap-ok')) return false;
+        // The inside of a closed <details> is not drawn (only its <summary> is).
+        if (e.tagName === 'DETAILS' && !(e as HTMLDetailsElement).open && !(el.closest('summary') && el.closest('summary')!.parentElement === e)) return false;
       }
       return true;
     };

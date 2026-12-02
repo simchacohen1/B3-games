@@ -7,7 +7,7 @@ import path from 'node:path';
 const ROOT = path.resolve(__dirname, '..', '..');
 export const BASE = 'https://overlap.test';
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
-const SKIP_DIR = /^(node_modules|\.git|\.claude|\.github|docs|vendor|e2e|e2e-monitor|tests|test-results|playwright-report|backend|scripts)$|^preview-|backup/i;
+const SKIP_DIR = /^(node_modules|\.git|\.claude|\.github|docs|vendor|e2e|e2e-monitor|tests|test-results|playwright-report|backend|scripts|staging-build|.preview-build|staging-results)$|^preview-|backup/i;
 
 export function pages(dir = ''): string[] {
   const out: string[] = [];

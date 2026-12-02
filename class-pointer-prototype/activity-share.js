@@ -44,10 +44,10 @@
       if(!linkPill){
         linkPill=document.createElement('div');linkPill.id='fttClassLinkStatus';linkPill.setAttribute('role','status');linkPill.setAttribute('aria-live','polite');
         // A row of its own at the very top of the page (the page flows below it), never floating over the content.
-        linkPill.style.cssText='display:block;box-sizing:border-box;width:100%;padding:8px 40px 8px 14px;position:relative;font:700 14px/1.35 system-ui,sans-serif;color:#fff;text-align:center';
+        linkPill.style.cssText='display:block;box-sizing:border-box;width:100%;padding:8px 14px;font:700 14px/1.35 system-ui,sans-serif;color:#fff;text-align:center';
         linkText=document.createElement('span');linkPill.appendChild(linkText);
         const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Close this message');
-        x.style.cssText='position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#fff;font:700 16px system-ui;cursor:pointer;padding:4px 8px';
+        x.style.cssText='margin-left:10px;border:0;background:transparent;color:#fff;font:700 16px system-ui;cursor:pointer;padding:4px 8px';
         x.addEventListener('click',()=>{linkPill.style.display='none'});linkPill.appendChild(x);
         document.body.insertBefore(linkPill,document.body.firstChild);
       }

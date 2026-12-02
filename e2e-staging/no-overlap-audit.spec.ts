@@ -10,6 +10,7 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 // at a laptop, a small laptop and a Chromebook window size. Fails with the list of overlapping things per page and
 // saves a screenshot of every page that has any (these are the before/after pictures).
 //   FTT_AUDIT_SITE=https://fun-torah-tools-staging--<channel>.web.app   (or the main staging address, for "before")
+//   FTT_AUDIT_ONLY=<comma list of pages to re-check>  (default: every page)
 //   FTT_AUDIT_SHOTS=<folder for the screenshots and report.json>
 //   FTT_STAGING_CREDENTIALS_FILE=<the ignored staging/test-credentials.local.json>
 // Uses its OWN temporary fictional class (scripts/staging-test-class.mjs), never the shared TEST-ALEF / TEST-BEIS.
@@ -68,7 +69,9 @@ async function signInStudent(page: Page) {
 }
 
 async function sweep(page: Page, role: 'teacher' | 'student') {
+  const only = (process.env.FTT_AUDIT_ONLY || '').split(',').filter(Boolean);
   for (const rel of pages()) {
+    if (only.length && !only.includes(rel)) continue;
     const url = SITE + '/' + rel + (rel in LINK ? LINK[rel] + CLASS : '');
     try {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
