@@ -313,7 +313,8 @@
     if (bar) return;
     var style = el('style');
     style.textContent = [
-      '#fttTeacherQuickStrip{display:flex;justify-content:center;align-items:center;box-sizing:border-box;width:100%;min-height:52px;padding:6px 190px;position:relative;z-index:1}',
+      '#fttTeacherQuickStrip{display:flex;justify-content:center;align-items:center;box-sizing:border-box;width:100%;min-height:52px;padding:6px 190px;position:relative;z-index:99980;pointer-events:none}',
+      '#fttTeacherQuickStrip>*{pointer-events:auto}',
       '#fttTeacherQuickStrip:has(#fttTeacherQuickBar[hidden]){display:none}',
       '#fttTeacherQuickStrip #b3BackNav{position:absolute;left:10px;top:50%;transform:translateY(-50%);max-width:170px}',
       '@media print{#fttTeacherQuickStrip{display:none!important}}',
