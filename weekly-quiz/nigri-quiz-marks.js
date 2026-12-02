@@ -18,6 +18,23 @@
     if (skill === 'mixed' || skill === 'integrated') return 'Chumash';
     return 'Chumash Comprehension';
   }
+  // Plain-words reasons a mark cannot be filed in Nigri yet. Checked BEFORE anything is sent, so the teacher is told which
+  // field is missing and how to fix it (the server only says "missing class_section, topic, test_name, or students").
+  // Only B3 ET and B3 WT exist as Nigri classes for marks today; staging and localhost use a stand-in Nigri that takes any class.
+  const NIGRI_MARK_SECTIONS = ['B3 ET', 'B3 WT'];
+  const onTestSite = /(^|\.)fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  function whyNotSendable(classId, skill) {
+    if (!topicFor(skill)) {
+      return 'Nothing was sent. Missing: the subject (Nigri calls it "topic"). This quiz is set to “Any subject”, and Nigri files every mark under a subject. '
+        + 'To fix it: make or edit the quiz and set its Subject to Shoroshim, Chumash Translation, Chumash Comprehension or Chumash (mixed), then launch it and send again.';
+    }
+    const section = sectionFor(classId);
+    if (!section || (!onTestSite && !NIGRI_MARK_SECTIONS.includes(section))) {
+      return 'Nothing was sent. Missing: the Nigri class (Nigri calls it "class_section"). This class (“' + (classLabel(classId) || classId) + '”) is not linked to a Nigri class yet. '
+        + 'Right now only the B3 ET and B3 WT classes can send marks to Nigri. To fix it: ask the owner to link this class to its Nigri class, or send from the ET or WT class.';
+    }
+    return '';
+  }
   const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
   // One boy's mark for the quiz that is out, worked out as he goes (a percentage of ALL the questions).
@@ -72,6 +89,8 @@
     const p = plan();
     if (!p.toSend.length) { alert(p.already.length ? 'Every boy with a mark has already been sent to Nigri.' : 'No boy has answered yet, so there is no mark to send.'); return; }
     // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
+    const notSendable = whyNotSendable(liveLaunch.classId, (liveLaunch.quizSnapshot || {}).skillType);
+    if (notSendable) { say(notSendable, 'err'); alert(notSendable); return; }
     const blocked = window.NigriConnect ? await (window.NigriConnect.ensureConnected || window.NigriConnect.cannotSync)() : 'The Nigri sync helper did not load. Refresh the page.';
     if (blocked) { say(blocked, 'err'); alert(blocked); return; }
     const snap = liveLaunch.quizSnapshot || {}, baseTitle = snap.title || 'Weekly Quiz';
@@ -110,7 +129,10 @@
         if (Object.keys(updates).length) await ref.update(updates);
         say('Sent ' + ok.length + ' mark' + (ok.length === 1 ? '' : 's') + ' to Nigri' + (data.test_id ? ' (mark #' + data.test_id + ')' : '') + '.' + (failed.length ? ' Nigri refused: ' + failed.join('; ') + ' — press the button again to retry those.' : ''), failed.length ? 'err' : 'ok');
       } else {
-        say('Nigri did not save the marks: ' + (data.detail || data.error || 'Unknown error (' + (res ? res.status : 'no answer') + ').') + ' Nothing was marked as sent.', 'err');
+        const why = data.detail || data.error || 'Unknown error (' + (res ? res.status : 'no answer') + ').';
+        const empty = ['class_section', 'topic', 'test_name'].filter(k => !body[k]).concat(body.students && body.students.length ? [] : ['students']);
+        const named = /^missing /i.test(String(why)) && empty.length ? ' The empty field(s): ' + empty.join(', ') + '.' : '';
+        say('Nigri did not save the marks: ' + why + named + ' Nothing was marked as sent.', 'err');
       }
     } catch (e) {
       console.error(e); say('Could not send: ' + (e && e.message ? e.message : e) + ' Nothing was marked as sent.', 'err');

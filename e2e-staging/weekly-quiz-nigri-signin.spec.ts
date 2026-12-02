@@ -27,8 +27,8 @@ test.setTimeout(12 * 60 * 1000);
 test.skip(!SITE || !CLASS || students.length < 2 || !teacherAccount, 'NOT VERIFIED: set FTT_WQ_PREVIEW, FTT_WQ_CLASS and the fictional staging credentials to run this');
 
 const QROOT = 'b3Quiz/classes/' + CLASS;
-const QUIZ = (title: string) => ({
-  title, skillType: 'general', sourceLabel: '', createdAt: Date.now(), updatedAt: Date.now(), archived: false,
+const QUIZ = (title: string, skillType = 'mixed') => ({
+  title, skillType, sourceLabel: '', createdAt: Date.now(), updatedAt: Date.now(), archived: false,
   questions: [
     { q: 'First question?', choices: ['First right', 'First wrong A', 'First wrong B'], correctIndex: 0, skillType: 'general' },
     { q: 'Second question?', choices: ['Second wrong A', 'Second right', 'Second wrong B'], correctIndex: 1, skillType: 'general' },
@@ -126,10 +126,10 @@ test.beforeAll(async ({ browser }) => {
   await signInAdult(teacher, teacherAccount!, SITE);
   await teacher.goto(`${SITE}/weekly-quiz/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#giveSettings, #panelLive').first()).toBeAttached({ timeout: 60000 });
-  await teacherEval(async ({ root, q1, q2 }) => {
+  await teacherEval(async ({ root, q1, q2, q3 }) => {
     const db = (window as any).firebase.database();
-    await db.ref(root + '/quizzes/wqtest1').set(q1); await db.ref(root + '/quizzes/wqtest2').set(q2);
-  }, { root: QROOT, q1: QUIZ('Nigri sign-in quiz one'), q2: QUIZ('Nigri sign-in quiz two') });
+    await db.ref(root + '/quizzes/wqtest1').set(q1); await db.ref(root + '/quizzes/wqtest2').set(q2); await db.ref(root + '/quizzes/wqtest3').set(q3);
+  }, { root: QROOT, q1: QUIZ('Nigri sign-in quiz one'), q2: QUIZ('Nigri sign-in quiz two'), q3: QUIZ('Nigri any-subject quiz', 'general') });
   await teacher.reload({ waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#giveSettings')).toBeAttached({ timeout: 60000 });
   for (let i = 0; i < 2; i++) await signInStudent(boys[i], students[i]);
@@ -223,4 +223,24 @@ test('5. Disconnect puts the link back to "not connected"; its sign-in box opens
   await expect(dialog()).toContainText('Sign in to Nigri');
   await shot(teacher, 'teacher-after-disconnect-link-offers-sign-in');
   await dialog().getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('6. A quiz set to "Any subject" is stopped before sending, and the message names the missing field and the fix', async () => {
+  const before = nigriLog.filter(r => r.path === '/sync-marks').length;
+  const any = await giveQuiz('wqtest3', { pacing: 'self', change: 'finish', show: 'now', timer: 0 });
+  await teacher.evaluate(`selectedRunId=${JSON.stringify(any.id)};showTab('live');syncLive()`);
+  await expect(teacher.locator('#liveGrid tbody tr')).toHaveCount(2, { timeout: 30000 });
+  await boys[0].goto(any.link, { waitUntil: 'domcontentloaded' });
+  await expect(boys[0].locator('#quizCard')).toBeVisible({ timeout: 45000 });
+  await answer(boys[0], 'First right');
+  await expect(teacher.locator('#liveGrid td.live-mark').first()).toContainText('so far', { timeout: 20000 });
+  await expect(sendBtn()).toBeEnabled({ timeout: 20000 });
+  await sendBtn().click();
+  const msg = teacher.locator('#nigriMarksStatus');
+  await expect(msg).toContainText('Missing: the subject', { timeout: 15000 });
+  await expect(msg).toContainText('Any subject');
+  await expect(msg).toContainText('set its Subject to Shoroshim');
+  await expect(msg).toContainText('Nothing was sent');
+  expect(nigriLog.filter(r => r.path === '/sync-marks').length).toBe(before);
+  await shot(teacher, 'teacher-any-subject-quiz-blocked-with-plain-message');
 });
