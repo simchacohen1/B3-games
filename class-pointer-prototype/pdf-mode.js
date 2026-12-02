@@ -2250,6 +2250,20 @@
     }
     return out;
   }
+  // Clear students' drawings, teacher only: the page on show is cleared by the store; this clears every OTHER whiteboard page
+  // (students' marks there, or marks that came back from a saved board). The teacher's own marks and the pictures stay.
+  // A PDF keeps all its marks in the one list, so there is nothing more to do for it. Returns how many marks went.
+  function clearStudentMarksOtherPages(){
+    if(!isTeacher||!Pages||!wbPages)return 0;
+    let n=0;
+    wbPages.forEach((page,i)=>{
+      if(i===wbAt||!Array.isArray(page.strokes))return;
+      const keep=page.strokes.filter(s=>s.tool==='picture'||s.owner==='teacher');
+      if(keep.length!==page.strokes.length){n+=page.strokes.length-keep.length;page.strokes=keep;page.thumb=''}
+    });
+    if(n){try{renderPages(true)}catch(_){}}
+    return n;
+  }
   function pagesInfo(){return isBoardOpen()&&Pages&&wbPages?{count:wbPages.length,current:wbAt}:null}
   // The strip: previous / next, "Page 2 of 4", New page, and a panel of small pictures to jump to, copy, delete or move a page.
   function pageSignature(){
@@ -2628,7 +2642,7 @@
     studentJoined:member=>{if(isTeacher&&docId&&(bytes||paged))deliver(member)},
     close:closePdf,openSnapshot,shareBoard,isBoardShared:()=>docIsOpen()&&docShared,isDocOpen:docIsOpen,isBoardOpen:()=>isBoardOpen(),shareNextBoard:()=>{shareNextOpen=true},reset:()=>{myZones=null;renderZones();studentReset()},isOpen:()=>!!lay,
     pastePicture,openUpload,uploadFiles,arrange,boardPictureCount:()=>boardPictures.length+pictureEdits.length+pictureCount(),
-    pagesInfo,exportPagePngs,exportPieces,piecesFromSaved,showPage,addPage,newSlides,
+    pagesInfo,clearStudentMarksOtherPages,exportPagePngs,exportPieces,piecesFromSaved,showPage,addPage,newSlides,
     // Which whiteboard is open (a new one is a new id), so the automatic save never writes one board over another.
     boardId:()=>isBoardOpen()?boardUid:null,
     exportWhiteboard,importWhiteboard,exportPng,boardRatio,

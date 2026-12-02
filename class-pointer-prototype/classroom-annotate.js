@@ -269,7 +269,7 @@
     return [
       {icon:'🧽',label:board?'Clear whiteboard':'Clear my drawings',title:'Erase all my drawings here',onClick:()=>click('clearTeacherHighlights')},
       {icon:'🔴',label:'Clear my pointer',onClick:()=>click('clearTeacher')},
-      {icon:'👥',label:'Clear students’ drawings',title:'Erase everyone’s drawings on my lesson',danger:true,onClick:()=>click('clearAllHighlights')},
+      {icon:'👥',label:'Clear students’ drawings',title:'Erase every student’s drawing on every page of my lesson. My own marks stay.',danger:true,onClick:()=>click('clearAllHighlights')},
       {icon:'🧹',label:'Clear all pointers',danger:true,onClick:()=>click('clearAll')}
     ];
   }
@@ -371,6 +371,8 @@
         ?[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing this to the students. It stays open for you with all your work.',danger:true,hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(false)}]
         :[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, webpage or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()}]),
       {id:'quick-stop-students',icon:'⏹',label:'Stop students sharing',title:'Stop every student’s screen or whiteboard share at once',danger:true,hidden:!(full&&window.ClassPointerBoards?.anyStudentSharing?.()),onClick:()=>window.ClassPointerBoards?.stopAllStudentShares?.()},
+      // Full screen hides the top bar, so its one-tap Clear comes along here.
+      {id:'quick-clear-students',icon:'🧽',label:'Clear all students’ drawings',title:'Erase every student’s drawing on every page, on every student’s screen. Your own marks stay.',danger:true,hidden:!(full&&live()),onClick:()=>click('clearAllHighlights')},
       {id:'quick-more',icon:'⋯',label:'More',title:'Two pages, Flip sides, Page 1 alone, Save, My files, Templates and Clear',items:moreItems},
       // Full screen hides the top bar, so its buttons come along here.
       ...(full?classSpecs().map(spec=>({...spec,group:undefined,fullOnly:undefined})):[])

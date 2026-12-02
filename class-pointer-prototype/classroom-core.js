@@ -165,6 +165,14 @@
       this.group(actor,()=>this.note(actor,{op:'remove',items:this.strokes.map((stroke,index)=>({index,stroke:{...stroke}})).filter(x=>x.stroke.tool!=='picture')}));
       this.strokes=this.strokes.filter(s=>s.tool==='picture');return true;
     }
+    // Every student's drawing goes (the Clear students' drawings button). The teacher's own marks and the pictures stay.
+    // Marks that came back from a saved whiteboard (owner "saved") are students' work too. One step for Undo.
+    clearStudents(actor){
+      const gone=s=>s.tool!=='picture'&&s.owner!=='teacher';
+      if(!this.strokes.some(gone))return false;
+      this.group(actor,()=>this.note(actor,{op:'remove',items:this.strokes.map((stroke,index)=>({index,stroke:{...stroke}})).filter(x=>gone(x.stroke))}));
+      this.strokes=this.strokes.filter(s=>!gone(s));return true;
+    }
     add(owner,value){const stroke=cleanStroke(value);if(!stroke)return false;
       // Highlights keep the original limits (40 per person, 240 per class). Pen writing needs more lines: 150 per person, 400 marks in total.
       const mine=this.strokes.filter(s=>s.owner===owner),pen=['pen','line','pen-arrow','rectangle','ellipse','triangle','text','picture'].includes(stroke.tool);
