@@ -2642,7 +2642,7 @@
     studentJoined:member=>{if(isTeacher&&docId&&(bytes||paged))deliver(member)},
     close:closePdf,openSnapshot,shareBoard,isBoardShared:()=>docIsOpen()&&docShared,isDocOpen:docIsOpen,isBoardOpen:()=>isBoardOpen(),shareNextBoard:()=>{shareNextOpen=true},reset:()=>{myZones=null;renderZones();studentReset()},isOpen:()=>!!lay,
     pastePicture,openUpload,uploadFiles,arrange,boardPictureCount:()=>boardPictures.length+pictureEdits.length+pictureCount(),
-    pagesInfo,clearStudentMarksOtherPages,exportPagePngs,exportPieces,piecesFromSaved,showPage,addPage,newSlides,
+    pagesInfo,exportPagePngs,exportPieces,piecesFromSaved,showPage,addPage,newSlides,
     // Which whiteboard is open (a new one is a new id), so the automatic save never writes one board over another.
     boardId:()=>isBoardOpen()?boardUid:null,
     exportWhiteboard,importWhiteboard,exportPng,boardRatio,
@@ -2654,6 +2654,7 @@
     deleteCurrentPage:()=>wbPages&&wbPages[wbAt]?deletePage(wbPages[wbAt].id):Promise.resolve(false),
     togglePagesPanel:()=>{if(!pagesInfo())return false;pagesPanelOpen=!pagesPanelOpen;renderPages(true);return pagesPanelOpen},
     pagesPanelOpen:()=>!!pagesPanelOpen,
+    clearStudentMarksOtherPages,
     presentationStream:()=>boardPresentation
   };
 })();
