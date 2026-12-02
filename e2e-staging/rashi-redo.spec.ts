@@ -57,12 +57,15 @@ const teacher = () => credentials!.adultAccounts.find(a => a.email === 'teacher.
 test('Rashi: teacher marks letters AND asks for a redo: opens for sending (even closed), badge, message, resend clears it', async ({ browser }) => {
   test.setTimeout(300000);
   const tctx = await browser.newContext(); const tp = await tctx.newPage();
+  tp.on('pageerror', e => console.log('TEACHER PAGEERROR', e.message));
   await relayFunctions(tp);
   await signInAdult(tp, teacher(), SITE);
   await tp.goto(SITE + '/rashi-letters/teacher.html?class=' + CLASS + '&tab=recordings', { waitUntil: 'domcontentloaded' });
   await expect(tp.locator('#approveLegacyAllBtn')).toBeAttached({ timeout: 60000 });
-  const rule = (op: string) => tp.evaluate(async ({ op, cls }) => { try { await (window as any).B3SiteSettings.manageClassAccessAction(cls, 'submissionOpenChange', { op, rule: 'r:zayin' }); return true; } catch (_e) { return false; } }, { op, cls: CLASS });
-  expect(await rule('open')).toBe(true);
+  await tp.waitForFunction(() => !!((window as any).firebase && (window as any).firebase.auth().currentUser), null, { timeout: 60000 });
+  await tp.waitForTimeout(3000);
+  const rule = (op: string) => tp.evaluate(async ({ op, cls }) => { try { await (window as any).B3SiteSettings.manageClassAccessAction(cls, 'submissionOpenChange', { op, rule: 'r:zayin' }); return true; } catch (e) { console.log('RULEERR', String(e && e.message || e)); return String(e && e.message || e); } }, { op, cls: CLASS });
+  const ro = await rule('open'); console.log('RULEOPEN', ro); expect(ro).toBe(true);
 
   const sctx = await browser.newContext(); const sp = await sctx.newPage();
   await signInStudent(sp, student());
