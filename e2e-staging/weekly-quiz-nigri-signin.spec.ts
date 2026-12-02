@@ -223,3 +223,4 @@ test('5. Disconnect puts the link back to "not connected"; its sign-in box opens
   await shot(teacher, 'teacher-after-disconnect-link-offers-sign-in');
   await dialog().getByRole('button', { name: 'Cancel' }).click();
 });
+});
