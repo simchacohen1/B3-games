@@ -46,10 +46,18 @@ async function shot(page: Page, name: string) {
 }
 async function recordAndSend(page: Page, posuk: number) {
   await page.goto(SITE + '/record_pesukim/student.html?sefer=Bereishis&perek=1&posuk=' + posuk, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(6000);
+  // A recording of his that is still waiting for a teacher (left by an earlier run, saved under the boy not the class): delete it first.
+  const del = page.getByRole('button', { name: /Delete/ });
+  if (await del.count()) {
+    page.once('dialog', d => d.accept());
+    const gone = page.waitForResponse(r => /posuk-student-delete/.test(r.request().postData() || ''), { timeout: 30000 }).catch(() => null);
+    await del.first().click();
+    const r = await gone; console.log('STUDENTDELETE', r && r.status(), r && (await r.text().catch(() => '')).slice(0, 300));
+    await page.waitForTimeout(4000);
+  }
   await expect(page.locator('#combinedRecordBtn')).toBeVisible({ timeout: 60000 });
-  await page.waitForTimeout(3000);
-  if (await page.locator('#combinedDeleteBtn').isVisible()) { page.once('dialog', d => d.accept()); await page.locator('#combinedDeleteBtn').click(); }
-  await expect(page.locator('#combinedRecordBtn')).toBeEnabled();
+  await expect(page.locator('#combinedRecordBtn')).toBeEnabled({ timeout: 30000 });
   await page.locator('#combinedRecordBtn').click();
   await expect(page.locator('#combinedRecordBtn')).toHaveText('⏹️', { timeout: 15000 });
   await page.waitForTimeout(2600);
@@ -73,6 +81,8 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   // ---- teacher opens Bereishis 1 for sending in my temporary class
   const tctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   const tp = await tctx.newPage();
+  tp.on('pageerror', e => console.log('TEACHER PAGEERROR', e.message));
+  tp.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('TEACHER CONSOLE', m.type(), m.text().slice(0, 300)); });
   await relayFunctions(tp);
   await signInAdult(tp, teacher(), SITE);
   await tp.goto(SITE + '/record_pesukim/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
@@ -95,7 +105,9 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await tp.reload({ waitUntil: 'domcontentloaded' });
   await tp.locator('#gradeTabBtn').click();
   await expect(tp.locator('.wt-card').filter({ hasText: 'Test Student A1' }).filter({ hasText: 'Posuk ' + POSUK }).first()).toBeVisible({ timeout: 60000 });
-  await tp.evaluate(async () => { (window as any).gradeView.sid = 'test_student_alef'; await (window as any).gradeRerender(); });   // only this boy
+  await tp.addScriptTag({ content: "window.__gv = gradeView; window.__rr = gradeRerender;" });   // the page's own marking state (top-level const)
+  await tp.evaluate(async () => { (window as any).__gv.sid = 'test_student_alef'; await (window as any).__rr(); });   // only this boy
+  await tp.waitForTimeout(4000);   // the list finishes its own re-draw first
   await tp.locator('#gradeStartBtn').click();
   const card = tp.locator('#gradeCard_mark');
   await expect(card).toBeVisible({ timeout: 30000 });
@@ -121,7 +133,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
     const r = await fetch(fn + '/homeworkPortal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'dmThread', classId: cls, studentId: 'test_student_alef' }) });
     return r.json();
   }, { fn: STAGING_FN, cls: CLASS });
-  expect(JSON.stringify(thread.messages || [])).toContain('Please record Perek 1 · Posuk ' + POSUK + ' again');
+  expect(JSON.stringify(thread.messages || [])).toContain('Please record Bereishis · Perek 1 · Posuk ' + POSUK + ' again');
 
   // ---- the teacher closes sending: the redo must still open the posuk for him (even though 10/10 would be locked a month)
   expect(await openRule('close')).toBe(true);
