@@ -20,6 +20,16 @@ const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 test.skip(!SITE || !CLASS || !student || !teacherAccount, 'NOT VERIFIED: set FTT_ACTIVITIES_PREVIEW, FTT_ACTIVITIES_CLASS and the fictional credentials');
 test.setTimeout(4 * 60 * 1000);
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
+// A teacher with several classes picks one once ("Which class?"); every teacher page then uses it.
+const pickClassIfAsked = async (page: Page) => {
+  const sel = page.getByLabel('Choose a class');
+  const ready = page.locator('.class-card, #upload, #cpTopMenuBtn').first();
+  await sel.or(ready).first().waitFor({ timeout: 45000 });
+  if (await sel.isVisible()) {
+    await sel.selectOption(CLASS);
+    await page.getByRole('button', { name: 'Open this class' }).click();
+  }
+};
 const onUploadPage = async (page: Page) => {
   await expect(page).toHaveURL(/class-activities\/teacher\.html/, { timeout: 30000 });
   await expect(page.getByRole('heading', { name: /Class Activities/ })).toBeVisible({ timeout: 30000 });
@@ -32,16 +42,23 @@ test('teacher: the Teacher Home tile (in every class) and the Teacher Tools card
   try {
     await signInAdult(page, teacherAccount!, SITE);
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.class-card').first()).toBeVisible({ timeout: 45000 });
-    const cards = await page.locator('.class-card').count();
-    expect(cards).toBeGreaterThan(0);
-    for (let i = 0; i < cards; i++) await expect(page.locator('.class-card').nth(i).locator('a.game-card[data-game-id="class-activities"]'), 'tile in class card ' + i).toBeVisible();
+    await pickClassIfAsked(page);
+    await expect(page.locator('.class-card:visible').first()).toBeVisible({ timeout: 45000 });
+    // The tile must be there in EVERY class the teacher has, whether or not that class has the tool switched on.
+    const values = await page.locator('#homeClassPick option').evaluateAll(o => o.map(x => (x as HTMLOptionElement).value).filter(v => v !== 'all'));
+    expect(values.length).toBeGreaterThan(0);
+    for (const v of values) {
+      await page.locator('#homeClassPick').selectOption(v);
+      await expect(page.locator('.class-card:visible a.game-card[data-game-id="class-activities"]'), 'tile in class ' + v).toBeVisible();
+    }
+    await page.locator('#homeClassPick').selectOption(CLASS);
     await shot(page, '01-teacher-home-class-activities-tile');
-    await page.locator('.class-card').first().locator('a.game-card[data-game-id="class-activities"]').click();
+    await page.locator('.class-card:visible a.game-card[data-game-id="class-activities"]').click();
+    await pickClassIfAsked(page);
     await onUploadPage(page);
     await shot(page, '02-teacher-tile-opens-upload-page');
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    const toolCard = page.locator('.class-card').first().locator('.teacher-tools-container a.teacher-tool-card', { hasText: 'Class Activities' });
+    const toolCard = page.locator('.class-card:visible .teacher-tools-container a.teacher-tool-card', { hasText: 'Class Activities' });
     await expect(toolCard).toBeVisible({ timeout: 45000 });
     await toolCard.scrollIntoViewIfNeeded();
     await shot(page, '03-teacher-tools-menu-class-activities-card');
@@ -55,7 +72,7 @@ test('teacher: the Class Pointer Menu has Class Activities and opens the upload 
   const page = await ctx.newPage();
   try {
     await signInAdult(page, teacherAccount!, SITE);
-    await page.goto(SITE + '/class-pointer-prototype/dashboard.html?teacher=1', { waitUntil: 'domcontentloaded' });
+    await page.goto(SITE + '/class-pointer-prototype/classroom.html?dashboard=teacher&class=' + CLASS, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#cpTopMenuBtn')).toBeVisible({ timeout: 60000 });
     await page.locator('#cpTopMenuBtn').click();
     const item = page.getByRole('menuitem', { name: 'Class Activities' });
