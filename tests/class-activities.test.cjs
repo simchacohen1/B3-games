@@ -19,7 +19,7 @@ function makeBucket(){const files=new Map();return{files,file:name=>({save:async
 const WSB='b3Games/workspaces/b3-2026/';
 const seed=()=>({b3Games:{workspaces:{'b3-2026':{
   teachers:{t1:{active:true,classIds:{c1:true,c2:true}},t2:{active:true,classIds:{c3:true}}},
-  classes:{c1:{name:'Alef',active:true,members:{s1:{active:true},s2:{active:true}}},c2:{name:'Beis',active:true,members:{s3:{active:true}}},c3:{name:'Gimel',active:true,members:{s4:{active:true}}}}}},siteSettings:{}}});
+  classes:{c1:{name:'Alef',active:true,toolGrants:{'class-activities':true},members:{s1:{active:true},s2:{active:true}}},c2:{name:'Beis',active:true,toolGrants:{'class-activities':true},members:{s3:{active:true}}},c3:{name:'Gimel',active:true,toolGrants:{'class-activities':true},members:{s4:{active:true}}}}}},siteSettings:{}}});
 const teacher=uid=>({uid,firebase:{sign_in_provider:'google.com'}});
 const student=(id,cls)=>({uid:'u_'+id,b3StudentRole:'student',b3StudentId:id,b3ClassId:cls});
 const HTML='<!doctype html><html><body><h1>Hi</h1><script>1</script></body></html>';
@@ -113,6 +113,13 @@ test('class locks: Class Access (locked mode, scheduled lock, switch) and the te
   await assert.rejects(run(c,student('s1','c1'),{action:'open',id:up.id}),/locked/);
   db.data.b3Games.siteSettings={};
   db.data.b3Games.workspaces['b3-2026'].classes.c1.siteEnabled=false;
+  await assert.rejects(run(c,student('s1','c1'),{action:'open',id:up.id}),/locked/);
+});
+
+test('a class without the Class Access grant for this tool cannot open it',async()=>{
+  const db=makeDb(seed()),c=ctx(db,makeBucket());
+  const up=await run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:HTML});
+  delete db.data.b3Games.workspaces['b3-2026'].classes.c1.toolGrants;
   await assert.rejects(run(c,student('s1','c1'),{action:'open',id:up.id}),/locked/);
 });
 

@@ -62,7 +62,9 @@ async function authorizeStudent({get,identity}){
 }
 // Is Class Activities open for this class right now? (Class Access switches/schedules and the teacher's own locks.)
 async function lockedFor({get,classId,studentId,now}){
-  const [settings,access,siteEnabled]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`)]);
+  const [settings,access,siteEnabled,grant]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`${base}classes/${classId}/toolGrants/${FEATURE}`)]);
+  // Like every other tool, a class other than the two original ones needs the teacher's Class Access grant for it.
+  if(classId!=='et'&&classId!=='wt'&&grant!==true)return true;
   const open=allowsTool({tool:FEATURE,actorRole:'student',classId,studentId,settings:settings||{},classRow:{access:access||{},siteEnabled:siteEnabled===false?false:undefined},date:new Date(now())});
   if(!open)return true;
   return(await featureLockedForClass({get},classId,FEATURE,now(),WS)).locked===true;

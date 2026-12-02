@@ -55,7 +55,7 @@ let student: Page, studentOther: Page, teacher: Page;
 let activityId = '';
 
 test.describe.configure({ mode: 'serial' });
-test.setTimeout(10 * 60 * 1000);
+test.setTimeout(3 * 60 * 1000);
 test.skip(!SITE || !CLASS || aleph.length < 1 || !beis || !teacherAccount, 'NOT VERIFIED: set FTT_ACTIVITIES_PREVIEW, FTT_ACTIVITIES_CLASS and the fictional staging credentials to run this');
 
 test.beforeAll(async ({ browser }) => {
