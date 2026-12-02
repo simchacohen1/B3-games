@@ -51,7 +51,7 @@
   const CSS = '' +
     ':root{--b3-sb-w:224px}' +
     'body.b3-owner-sidebar{padding-left:calc(var(--b3-sb-w) + 12px)}' +
-    '#b3OwnerSidebar{position:fixed;left:0;top:0;bottom:0;width:var(--b3-sb-w);z-index:9990;background:#1e293b;color:#e2e8f0;display:flex;flex-direction:column;font:700 14px/1.3 system-ui,sans-serif;box-shadow:2px 0 14px rgba(0,0,0,.2)}' +
+    '#b3OwnerSidebar{position:fixed;left:0;top:0;bottom:0;width:var(--b3-sb-w);z-index:99990;background:#1e293b;color:#e2e8f0;display:flex;flex-direction:column;font:700 14px/1.3 system-ui,sans-serif;box-shadow:2px 0 14px rgba(0,0,0,.2)}' +
     '#b3OwnerSidebar .b3-sb-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 0}' +
     '#b3OwnerSidebar .b3-sb-foot{flex:none;border-top:1px solid rgba(148,163,184,.35)}' +
     '#b3OwnerSidebar h2{margin:4px 16px 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8}' +
@@ -64,7 +64,7 @@
     '#b3OwnerSidebar.b3-collapsed button:not(.b3-rs-toggle){padding-left:0;padding-right:0;text-align:center}' +
     '@media(min-width:761px){body.b3-owner-sidebar>h1,body.b3-owner-sidebar>.subtitle{margin-left:-12px!important;margin-right:calc(-1*clamp(12px,2vw,30px))!important}' +
     'body.b3-owner-sidebar>.signout-pill{display:none!important}}' +
-    '#b3OwnerPane{position:fixed;left:var(--b3-sb-w);right:0;top:0;bottom:0;z-index:9980;background:#fff;display:none;flex-direction:column}' +
+    '#b3OwnerPane{position:fixed;left:var(--b3-sb-w);right:0;top:0;bottom:0;z-index:99985;background:#fff;display:none;flex-direction:column}' +
     '#b3OwnerPane.open{display:flex}' +
     '#b3OwnerPane iframe{flex:1;border:0;width:100%;background:#fff}' +
     '#b3ViewAsDialog{border:0;border-radius:14px;padding:20px 22px;max-width:min(440px,92vw);width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35);font:600 15px/1.4 system-ui,sans-serif;color:#0f172a}' +

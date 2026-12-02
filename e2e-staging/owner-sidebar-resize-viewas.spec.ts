@@ -15,7 +15,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const owner = loadCredentials()?.adultAccounts.find(a => a.role === 'owner');
 const BASE = 'b3Games/workspaces/b3-2026/teacherInvites/';
 const OWNER_INVITE = BASE + 'owner_funtorahtools_staging_test';
-const TEACHER_INVITE = BASE + 'view_as_test_teacher';
+const TEACHER_INVITE = BASE + 'viewasteacher_funtorahtools_staging_test';
 
 test.skip(!SITE || !CLASS || !owner, 'Needs FTT_OWNERLINKS_PREVIEW, FTT_OWNERLINKS_CLASS and the staging credentials file.');
 test.describe.configure({ mode: 'serial' });
@@ -41,7 +41,7 @@ test.beforeAll(async ({ browser }) => {
   await page.evaluate(async ({ own, teach, cls }) => {
     const db = (window as any).firebase.database();
     await db.ref(own).set({ email: 'owner@funtorahtools-staging.test', name: 'Test Staging Owner', role: 'teacher', active: true, classIds: { [cls]: true } });
-    await db.ref(teach).set({ email: 'view-as-teacher@funtorahtools-staging.test', name: 'Viewable Test Teacher', role: 'teacher', active: true, classIds: { [cls]: true } });
+    await db.ref(teach).set({ email: 'viewasteacher@funtorahtools-staging.test', name: 'Viewable Test Teacher', role: 'teacher', active: true, classIds: { [cls]: true } });
   }, { own: OWNER_INVITE, teach: TEACHER_INVITE, cls: CLASS });
 });
 test.afterAll(async () => {
@@ -118,6 +118,9 @@ test('Sign out sits in the sidebar, not over the panel; Owner Admin shows no hea
   const frame = page.frameLocator('#b3OwnerPane iframe');
   await expect(frame.locator('#oaNav .oa-nav-btn').first()).toBeVisible({ timeout: 45000 });
   await expect(frame.locator('header .back')).toBeHidden();
+  // Nothing from Teacher Home (teacher bar, class pill) paints over the panel: the top of the panel belongs to the frame.
+  const topHit = await page.evaluate(() => { const pane = document.getElementById('b3OwnerPane')!.getBoundingClientRect(); const hit = document.elementFromPoint(pane.left + 300, 40); return hit ? hit.tagName : ''; });
+  expect(topHit).toBe('IFRAME');
   await shot('07-owner-admin-panel');
   // Inner menu: drag its edge.
   const inner = frame.locator('.oa-sidebar');
@@ -136,4 +139,19 @@ test('Sign out sits in the sidebar, not over the panel; Owner Admin shows no hea
   await shot('09-owner-admin-menu-icons');
   await frame.locator('.oa-sidebar > .b3-rs-toggle').click();
   await page.evaluate(() => { try { localStorage.removeItem('b3Sidebar:owner-admin-menu'); } catch (_) {} });
+});
+
+test('Student Rewards panel: its own menu keeps a sensible width and collapses to icons', async () => {
+  await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 45000 });
+  await page.locator('#b3OwnerSidebar button', { hasText: 'Student Rewards' }).first().click();
+  const frame = page.frameLocator('#b3OwnerPane iframe');
+  const side = frame.locator('aside.side');
+  await expect(frame.locator('aside.side > .b3-rs-toggle')).toBeAttached({ timeout: 45000 });
+  const w0 = await side.evaluate(el => Math.round(el.getBoundingClientRect().width));
+  expect(w0).toBeGreaterThanOrEqual(170);
+  await frame.locator('aside.side > .b3-rs-toggle').evaluate(b => (b as HTMLElement).click());
+  expect(await side.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBeLessThan(90);
+  await shot('10-student-rewards-menu-icons');
+  await page.evaluate(() => { try { localStorage.removeItem('b3Sidebar:student-rewards-menu'); } catch (_) {} });
 });

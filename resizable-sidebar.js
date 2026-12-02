@@ -24,7 +24,7 @@
     '.b3-rs-toggle:focus-visible{outline:3px solid #60a5fa;outline-offset:-3px}' +
     '.b3-collapsed .b3-rs-toggle{text-align:center;padding-left:0;padding-right:0}' +
     '.b3-collapsed .b3-lb,.b3-collapsed .b3-hide-collapsed{display:none!important}' +
-    '.b3-ic{display:inline-block;min-width:1.4em;text-align:center;margin-right:.55em}' +
+    '.b3-ic{display:inline-block;min-width:1.4em;text-align:center;margin-right:.55em}.b3-ic-fb{display:none}.b3-collapsed .b3-ic-fb{display:inline-block}' +
     '.b3-collapsed .b3-ic{margin-right:0;min-width:0;width:100%;font-size:1.25em}' +
     '@media(max-width:760px){.b3-rs-handle{display:none}}';
 
@@ -56,7 +56,7 @@
         if (!node) return;
         const t = node.textContent.trim();
         const mm = t.match(/^((?:\p{Extended_Pictographic}|️|‍)+)\s*(.*)$/u);
-        const ic = doc.createElement('span'); ic.className = 'b3-ic'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = mm ? mm[1] : t.charAt(0).toUpperCase();
+        const ic = doc.createElement('span'); ic.className = mm ? 'b3-ic' : 'b3-ic b3-ic-fb'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = mm ? mm[1] : t.charAt(0).toUpperCase();
         const lb = doc.createElement('span'); lb.className = 'b3-lb'; lb.textContent = mm ? mm[2] : t;
         Array.prototype.forEach.call(el.children, c => c.classList.add('b3-lb'));
         el.dataset.b3Ic = '1';
@@ -72,7 +72,7 @@
       el.dataset.b3Ic = '1';
       el.title = el.title || label;
       el.textContent = '';
-      const a = doc.createElement('span'); a.className = 'b3-ic'; a.setAttribute('aria-hidden', 'true'); a.textContent = icon;
+      const a = doc.createElement('span'); a.className = m ? 'b3-ic' : 'b3-ic b3-ic-fb'; a.setAttribute('aria-hidden', 'true'); a.textContent = icon;
       const b = doc.createElement('span'); b.className = 'b3-lb'; b.textContent = label;
       el.append(a, b);
     });
