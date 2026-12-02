@@ -70,3 +70,33 @@ Staging has only some Cloud Functions. These work only with the production funct
 3. Re-run the sweep on a preview channel with staging data reshaped like production, as student, teacher and owner.
 4. Follow `security/SECURITY-DEPLOYMENT-PROCEDURE.md` (backups, maintenance window, functions first, then site, then rules). Prefer `firebase.security-deploy.json` only if Storage rules are ready too; Storage hardened rules still lack the PDF Library rule, so for this change deploy Realtime Database rules only.
 5. Rollback: redeploy `firebase-rules.json` (the exact file production runs now). Keep a copy of the fetched production rules beside the backup.
+
+
+---
+
+## Update 2026-12-02 (night): second sweep. NOT deployed; hardened rules are still not safe to switch
+
+Run: all four roles on a staging preview, staging on the hardened rules, then the same sweep with staging on the live-based rules, and the denied paths compared. Live data prerequisites are done (readiness check: no blockers; index triggers deployed; all 252 teacher-student links present).
+
+### Found, and fixed in `firebase-rules.hardened.json` (inert until deployed; emulator tests added)
+| Who | What broke | Fix |
+|---|---|---|
+| Weekly Quiz teacher + boys | The ET/WT (top-level) `b3Quiz` nodes lost the list reads and launch-level deletes the teacher page uses, the boy's own personal quiz pointer, assignment and practice save; "Give quiz" failed (no `studentAssignments`). Per-class nodes lost owner/admin access | The whole `b3Quiz` subtree now equals the live rules exactly, so behaviour is identical to live |
+| Owner | Quiz history (`b3Quiz/classes/<id>/responses`) not readable | Covered by the b3Quiz parity above |
+| Owner Admin | Workspace `schools` list and `students` directory not readable/writable | Owner/admin read+write on those two nodes (new emulator test) |
+| Shorashim Match leaderboard (ET/WT boys) | Page listened to the whole shared leaderboard node, which hardened closes | Page change only (`shorashim/app.js`): boys read the class leaderboard path; existing bests copied across once. Works under both rule sets |
+
+Rashi Letters: no live page reads `rashiLetters/matchRooms` any more (only a stale snapshot folder does), so that old blocker no longer applies.
+
+### Still open (why it was not deployed)
+The sweep only loads pages. It does not exercise writes, and the production classes ET/WT use different paths from the staging test classes. A whole-tree comparison of live vs hardened (role by role) still shows hardened dropping access that live gives, for example:
+- Owner/admin **writes** on `b3Games/students/<id>` and `/memberships`, `b3Games/teachers`, `b3Games/admins`, `b3Games/workspaces/<ws>` (Owner Admin may rely on them; the sweep never tried).
+- Teacher/admin on the Multiplayer Center lobby/room paths (boys keep access).
+- Teacher writes on Posuk Practice and Rashi Letters settings (now owner/admin only).
+- Owner/admin reads on `posukPractice/submissions` and `reviews`.
+- Game Show teacher page for a teacher with no class (class-scoped question library).
+- Owner sign-in "mirror"/"migrate" writes (documented harmless).
+Each needs a browser test of the actual action (add student, add teacher, give quiz, answer, results, Game Show start, Multiplayer start) under the hardened rules on staging before switching.
+
+### Test status
+18-21 staging suite failures exist on current main with or without the hardened rules: stale expectations in the Multiplayer Center and Homework specs, and a staging fixture (the principal's staging record lists TEST-ALEF). Zero permission-denied errors appear in the suite. To be fixed separately.
