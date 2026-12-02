@@ -180,8 +180,8 @@ async function playToEnd(page: Page, mode: typeof MODES[number], how: 'mouse' | 
   // There are no separate Flick / Power meter buttons any more: one control for everything.
   await expect(page.getByRole('button', { name: /Flick|Power meter/ })).toHaveCount(0);
   // A two-second hint comes before the first turn.
-  await expect.poll(async () => (await dbg(page))?.introShown, { timeout: 60000 }).toBe(true);
-  const intro = await dbg(page);
+  const introSeen = await (await page.waitForFunction(() => { const st = (window as any).__dreidelDebug?.state?.(); return st && st.introShown ? (st.intro ? 'live' : 'past') : false; }, null, { polling: 30, timeout: 60000 })).jsonValue();
+  const intro = introSeen === 'live' ? await dbg(page) : null;
   if (intro?.intro) {
     expect(intro.introText).toMatch(mode.key === 'dreidel-letter' ? /Watch, then tap!/ : mode.aim ? /Aim, hold, let go!/ : /Hold, let go!/);
     if (shotName) await shot(page, `${shotName}-2c-two-second-hint`);
