@@ -45,7 +45,10 @@ test('owner: every class dropdown shows only my classes; All school classes reve
     await page.goto(SITE + '/admin.html?tab=access&class=' + encodeURIComponent(CLASS), { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-cp-class]', { timeout: 45000 });
     await expect.poll(async () => page.locator('[data-cp-school]').count(), { timeout: 20000 }).toBeGreaterThan(0);
-    const mine = await page.locator('[data-cp-class]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.cpClass));
+    const cpIds = () => page.locator('[data-cp-class]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.cpClass));
+    // the owner's own classes load a moment after the first draw (ET/WT stand in until then)
+    await expect.poll(async () => (await cpIds()).includes('et'), { timeout: 20000 }).toBe(false);
+    const mine = await cpIds();
     expect(mine).toContain(CLASS);
     for (const other of OTHERS) expect(mine, 'Class Access must not list ' + other).not.toContain(other);
     await shot(page, '1-class-access-my-classes');
@@ -58,6 +61,7 @@ test('owner: every class dropdown shows only my classes; All school classes reve
     await page.goto(SITE + '/class-pointer-prototype/classroom.html?dashboard=teacher&class=' + encodeURIComponent(CLASS), { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#pointerClassChoice option', { state: 'attached', timeout: 45000 });
     await expect.poll(async () => (await optionValues(page, '#pointerClassChoice')).includes(SCHOOL), { timeout: 20000 }).toBe(true);
+    await expect.poll(async () => (await optionValues(page, '#pointerClassChoice')).includes('et'), { timeout: 20000 }).toBe(false);
     await expectOnlyMine(await optionValues(page, '#pointerClassChoice'), 'Class Pointer');
     await shot(page, '3-class-pointer-my-classes');
     await page.selectOption('#pointerClassChoice', SCHOOL);

@@ -222,9 +222,10 @@ function cpClassTabs(){
  if(isOwnerNow()&&(cpShowAll()||vis.length<CP_CLASSES.length))html+='<button type="button" data-cp-school="1">'+(cpShowAll()?"Only my classes":"All school classes")+'</button>';
  return html;
 }
-async function cpLoadTaught(db,ws,w){
+async function cpLoadTaught(db,ws,w,tries){
  try{
-  const uid=w.firebase.auth().currentUser?.uid;if(!uid)return;
+  const uid=w.firebase.auth().currentUser?.uid;
+  if(!uid){if((tries||0)<40)setTimeout(()=>cpLoadTaught(db,ws,w,(tries||0)+1),500);return}
   const mine=(await db.ref("b3Games/workspaces/"+ws+"/teachers/"+uid+"/classIds").once("value")).val()||{};
   cpTaught=Object.keys(mine).filter(id=>mine[id]===true);
   if(currentTab==="access"&&isOwnerNow())renderOwnerControl();
