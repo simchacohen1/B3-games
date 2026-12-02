@@ -359,7 +359,7 @@ $('overview').addEventListener('click',e=>{
  drillTo(c.dataset.tool,c.dataset.student);
 });
 /* ---------- Hover / press-and-hold preview for the "Each student, by tool" numbers (mouse, touchpad, keyboard, touch) ---------- */
-const POP_MAX=10;
+const POP_MAX=10; /* newest 10 shown, the rest as "+ X more" */
 const pop=document.createElement('div');pop.className='cellpop';pop.id='cellPop';pop.setAttribute('role','tooltip');pop.setAttribute('data-overlap-ok','hover preview of a table cell, shown only while pointing at it');
 document.body.appendChild(pop);
 let popTimer=0,popCell=null,pressTimer=0,suppressClick=false,pressXY=null;
