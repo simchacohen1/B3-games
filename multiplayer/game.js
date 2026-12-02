@@ -175,7 +175,7 @@
       if (window.B3GameGate && window.B3GameGate.isLocked && window.B3GameGate.isLocked()) return;
       attempts += 1;
       callable({ action: 'next-game', gameKey, workspaceId: classInfo.workspaceId, classId: classInfo.classId, roomCode })
-        .catch(() => { if (attempts < 5) nextGameTimer = setTimeout(attempt, 1500); });
+        .catch(() => { if (attempts < 5) nextGameTimer = setTimeout(attempt, 1500); else nextGameKey = ''; });  // out of tries: the next update of the room tries again
     };
     nextGameTimer = setTimeout(attempt, delay);
   }
