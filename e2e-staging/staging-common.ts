@@ -7,10 +7,13 @@ import fs from 'node:fs';
 
 const BASE_SITE = 'https://fun-torah-tools-staging.web.app';
 const requestedSite = (process.env.FTT_STAGING_SITE || BASE_SITE).replace(/\/$/, '');
-if (!/^https:\/\/(?:fun-torah-tools-staging\.web\.app|fun-torah-tools-staging--(?:homework-406-preview|pr-597-homework-notes)-[a-z0-9]+\.web\.app)$/.test(requestedSite)) {
-  throw new Error('FTT_STAGING_SITE must be the staging live site or the exact issue #406 preview channel.');
+// A session's own preview channel of the staging project (named claude-<branch>, see AGENTS.md) is also allowed: the whole suite
+// then runs against that build. The issue #406 homework previews keep their special handling below.
+const OWN_PREVIEW = /^https:\/\/fun-torah-tools-staging--claude-[a-z0-9-]+\.web\.app$/;
+if (!/^https:\/\/(?:fun-torah-tools-staging\.web\.app|fun-torah-tools-staging--(?:homework-406-preview|pr-597-homework-notes)-[a-z0-9]+\.web\.app)$/.test(requestedSite) && !OWN_PREVIEW.test(requestedSite)) {
+  throw new Error('FTT_STAGING_SITE must be the staging live site, your own claude-<branch> preview channel of it, or the exact issue #406 preview channel.');
 }
-const isHomeworkPreview = requestedSite !== BASE_SITE;
+const isHomeworkPreview = requestedSite !== BASE_SITE && !OWN_PREVIEW.test(requestedSite);
 export const SITE = isHomeworkPreview ? BASE_SITE : requestedSite;
 export const HOMEWORK_SITE = requestedSite;
 export const STAGING_PROJECT = 'fun-torah-tools-staging';
