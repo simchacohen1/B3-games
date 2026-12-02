@@ -23,6 +23,9 @@ test.use({
 test.setTimeout(240000);
 
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
+const pick = () => ({ perek: 10 + Math.floor(Math.random() * 20), posuk: 2 + Math.floor(Math.random() * 7) });
+const FRESH1 = pick(); let FRESH2 = pick();
+if (FRESH2.perek === FRESH1.perek) FRESH2 = { perek: FRESH1.perek + 1, posuk: FRESH2.posuk };
 let CLASS = '';
 let TOKEN = '';
 let n = 0;
@@ -42,10 +45,19 @@ function silentWavDataUri(seconds: number) {
 test.beforeAll(async () => {
   CLASS = helper('create', '--name', 'posuk-rec', '--student', 'test_student_alef').split(/\s+/).pop()!;
   TOKEN = execFileSync('gcloud', ['auth', 'application-default', 'print-access-token'], { encoding: 'utf8', shell: true }).trim();
-  const r = await fetch(`${DB}/posukPractice/translationAudio/${CLASS}/Bereishis_1_1.json?access_token=${encodeURIComponent(TOKEN)}`, {
-    method: 'PUT', body: JSON.stringify({ audio: silentWavDataUri(30), mime: 'audio/wav', updatedAt: Date.now() }),
+  // Open Bereishis 1:1 to 30:10 for this temporary class (the class node, and so this setting, is deleted afterwards).
+  const lim = await fetch(`${DB}/b3Games/workspaces/b3-2026/classes/${CLASS}/posukPracticeLimit.json?access_token=${encodeURIComponent(TOKEN)}`, {
+    method: 'PUT', body: JSON.stringify({ startSefer: 'Bereishis', startPerek: 1, startPosuk: 1, endSefer: 'Bereishis', endPerek: 30, endPosuk: 10 }),
   });
-  if (!r.ok) throw new Error('Could not write the test recording: ' + r.status);
+  if (!lim.ok) throw new Error('Could not open the posuk range: ' + lim.status);
+  // Posuk 1:1 for the pause test. The recording tests use a random far-away perek, which earlier runs and other sessions
+  // have not touched, so the shared fictional student has no saved or sent take there (that would hide Split and lock recording).
+  for (const k of ['1_1', FRESH1.perek + '_' + FRESH1.posuk, FRESH2.perek + '_' + FRESH2.posuk]) {
+    const r = await fetch(`${DB}/posukPractice/translationAudio/${CLASS}/Bereishis_${k}.json?access_token=${encodeURIComponent(TOKEN)}`, {
+      method: 'PUT', body: JSON.stringify({ audio: silentWavDataUri(30), mime: 'audio/wav', updatedAt: Date.now() }),
+    });
+    if (!r.ok) throw new Error('Could not write the test recording: ' + r.status);
+  }
 });
 test.afterAll(async () => {
   if (TOKEN && CLASS) await fetch(`${DB}/posukPractice/translationAudio/${CLASS}.json?access_token=${encodeURIComponent(TOKEN)}`, { method: 'DELETE' }).catch(() => undefined);
@@ -80,8 +92,8 @@ async function trackAudio(page: Page) {
 }
 const audioState = (page: Page) => page.evaluate(() => { const l = (window as any).__audios; const a = l[l.length - 1]; return a ? { t: a.currentTime, paused: a.paused, count: l.length } : null; });
 
-async function openPosuk(page: Page) {
-  await page.goto(SITE + '/record_pesukim/student.html?sefer=Bereishis&perek=1&posuk=1', { waitUntil: 'domcontentloaded' });
+async function openPosuk(page: Page, at: { perek: number; posuk: number } = { perek: 1, posuk: 1 }) {
+  await page.goto(SITE + '/record_pesukim/student.html?sefer=Bereishis&perek=' + at.perek + '&posuk=' + at.posuk, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.teacher-help-btn')).toBeVisible({ timeout: 60000 });
 }
 
@@ -143,7 +155,7 @@ test('pressing the teacher audio while recording stops the recording and throws 
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   await trackAudio(page);
   await signIn(page);
-  await openPosuk(page);
+  await openPosuk(page, FRESH1);
   const mic = page.locator('#combinedRecordBtn'), status = page.locator('#combinedStatus');
   await mic.click();
   await expect(mic).toHaveClass(/recording/, { timeout: 20000 });
@@ -167,7 +179,7 @@ test('split-into-parts: a recording in progress is discarded when the teacher au
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   await trackAudio(page);
   await signIn(page);
-  await openPosuk(page);
+  await openPosuk(page, FRESH2);
   const splitOn = page.locator('#splitOnBtn');
   await expect(splitOn).toBeVisible({ timeout: 20000 });
   await splitOn.click();
