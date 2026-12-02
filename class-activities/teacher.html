@@ -62,7 +62,7 @@ button.b[disabled]{opacity:.5;cursor:default}
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261020-demo-student"></script>
-<script src="common.js?v=20261203-activities2"></script>
+<script src="common.js?v=20261203-activities3"></script>
 <script>
 (function () {
   'use strict';
@@ -72,7 +72,7 @@ button.b[disabled]{opacity:.5;cursor:default}
 
   function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }
   function checked(box) { return Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); }
-  function mb(n) { return (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + ' MB'; }
+  function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
 
   function load() {
     return api.call({ action: 'mine' }).then(function (d) {
