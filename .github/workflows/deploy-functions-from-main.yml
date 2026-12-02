@@ -148,15 +148,20 @@ jobs:
             exit 1
           fi
 
+      # A short-lived access token, not a credentials file: the functions' own code
+      # calls admin.initializeApp() when it is loaded during deploy, and firebase-admin
+      # cannot read the credentials file GitHub's login produces.
       - name: Authenticate with GitHub OIDC
+        id: auth
         if: steps.plan.outputs.count != '0'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           project_id: b3-games
           workload_identity_provider: ${{ vars.LIVE_FUNCTIONS_WIF_PROVIDER }}
           service_account: ${{ vars.LIVE_FUNCTIONS_DEPLOY_SERVICE_ACCOUNT }}
-          create_credentials_file: true
-          cleanup_credentials: true
+          create_credentials_file: false
+          token_format: access_token
+          access_token_lifetime: 3600s
 
       # One function at a time. Each deploy loads an entry file that exports only
       # that function, so unrelated secret parameters in index.js are never read.
@@ -164,6 +169,8 @@ jobs:
       - name: Deploy the changed functions in order
         if: steps.plan.outputs.count != '0'
         shell: bash
+        env:
+          GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           set -euo pipefail
           while read -r name; do
