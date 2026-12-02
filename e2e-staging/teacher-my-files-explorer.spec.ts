@@ -25,7 +25,7 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(420000);
 
 const TAG = ' [e2e]';
-const PDF_COUNT = 130, BOARD_COUNT = 90;
+const PDF_COUNT = 130, BOARD_COUNT = 40; // a teacher may keep at most 200 saved whiteboards, and the shared fictional account already holds about 90
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
