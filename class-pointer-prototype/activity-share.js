@@ -24,7 +24,7 @@
   // ---------- Class connection status (shown to the student, and logged for support) ----------
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
   // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
-  let linkPill=null,linkTimer=null,linkKey='';
+  let linkPill=null,linkText=null,linkTimer=null,linkKey='';
   // What a boy reads for a problem: plain words, no technical terms. Messages that are already plain and say what to do pass through.
   function friendlyLink(text){
     const t=String(text||'');
@@ -43,11 +43,16 @@
       if(persistentShareWindow||typeof document.body?.appendChild!=='function')return;
       if(!linkPill){
         linkPill=document.createElement('div');linkPill.id='fttClassLinkStatus';linkPill.setAttribute('role','status');linkPill.setAttribute('aria-live','polite');
-        linkPill.style.cssText='position:fixed;right:14px;top:14px;z-index:2147483638;max-width:min(360px,calc(100vw - 28px));padding:8px 14px;border-radius:12px;font:700 14px/1.35 system-ui,sans-serif;color:#fff;box-shadow:0 4px 18px #0004;pointer-events:none';
-        document.body.appendChild(linkPill);
+        // A row of its own at the very top of the page (the page flows below it), never floating over the content.
+        linkPill.style.cssText='display:block;box-sizing:border-box;width:100%;padding:8px 40px 8px 14px;position:relative;font:700 14px/1.35 system-ui,sans-serif;color:#fff;text-align:center';
+        linkText=document.createElement('span');linkPill.appendChild(linkText);
+        const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Close this message');
+        x.style.cssText='position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#fff;font:700 16px system-ui;cursor:pointer;padding:4px 8px';
+        x.addEventListener('click',()=>{linkPill.style.display='none'});linkPill.appendChild(x);
+        document.body.insertBefore(linkPill,document.body.firstChild);
       }
       clearTimeout(linkTimer);linkTimer=null;
-      linkPill.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
+      linkText.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
       linkPill.style.background=kind==='ok'?'#15803d':kind==='bad'?'#b91c1c':'#475569';
       linkPill.style.display='block';
       if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?3000:12000);
