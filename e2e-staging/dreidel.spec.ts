@@ -81,13 +81,13 @@ test.beforeAll(async ({ browser }) => {
   if (ownerAccount) {
     const ownerPage = await newPage(browser, 'owner');
     await signInAdult(ownerPage, ownerAccount, SITE);
-    const granted = await ownerPage.evaluate(async () => {
+    const granted = await ownerPage.evaluate(async (soloClass: string) => {
       try {
-        const ref = (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + SOLO_CLASS + '/toolGrants/multiplayer-center');
+        const ref = (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + soloClass + '/toolGrants/multiplayer-center');
         if ((await ref.once('value')).val() !== true) await ref.set(true);
         return true;
       } catch (e: any) { return String(e?.message || e); }
-    });
+    }, SOLO_CLASS);
     expect(granted, 'the owner could not enable the Arcade for the temporary solo class').toBe(true);
   }
 });
