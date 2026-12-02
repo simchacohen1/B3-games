@@ -20,7 +20,9 @@ test('the default lock is ONE absolute file named playwright.lock in the shared 
   delete require.cache[helper];
   const { LOCK, LEGACY_LOCKS } = require(helper);
   Object.assign(process.env, saved);
-  assert.ok(path.isAbsolute(LOCK), 'the path must not be drive-relative: ' + LOCK);
+  // On Windows (where the lock is used) a drive-relative path like D:GitHub_pwtools is the bug this guards against.
+  if (process.platform === 'win32') assert.ok(path.isAbsolute(LOCK), 'the path must not be drive-relative: ' + LOCK);
+  assert.doesNotMatch(LOCK, /^D:[^\\/]/i, 'drive-relative path: ' + LOCK);
   assert.match(LOCK.replace(/\\/g, '/'), /^D:\/GitHub\/_pwtools\/playwright\.lock$/i);
   assert.deepEqual(LEGACY_LOCKS.map(f => path.basename(f)), ['run.lock']);
   delete require.cache[helper];
