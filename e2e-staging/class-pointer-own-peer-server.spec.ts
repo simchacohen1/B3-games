@@ -88,8 +88,9 @@ async function run(browser: Browser, mode: Mode, expectHost: string) {
 
 test('our server healthy: teacher and student connect through peer.sols.tools', async ({ browser }) => {
   const { teacher } = await run(browser, 'ours', 'peer.sols.tools');
-  const cfg = await teacher.evaluate(() => (window as any).ClassPointerPeerConfig);
-  expect(JSON.stringify(cfg)).toContain('turn');
+  const opts = await teacher.evaluate(() => (window as any).ClassPointerPeerOptions());
+  expect(opts.host).toBe('peer.sols.tools');
+  expect(JSON.stringify(opts.config.iceServers)).toContain('turns:turn.cloudflare.com');
 });
 
 test('our server unreachable: both fall back to 0.peerjs.com and still connect', async ({ browser }) => {
