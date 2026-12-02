@@ -1,0 +1,196 @@
+name: Deploy live functions from main
+
+# The ONLY way live Cloud Functions are deployed: from main, by this workflow,
+# after a pull request that changes backend/functions has merged. Branches and
+# AI sessions never deploy live functions (see AGENTS.md).
+#
+# One-time setup by the owner (repository Settings > Secrets and variables >
+# Actions > Variables): LIVE_FUNCTIONS_WIF_PROVIDER and
+# LIVE_FUNCTIONS_DEPLOY_SERVICE_ACCOUNT. The workload identity provider must
+# accept only this workflow file on refs/heads/main. See docs/LIVE-FUNCTIONS-DEPLOY.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/functions/**'
+      - '.github/workflows/deploy-functions-from-main.yml'
+      - 'scripts/plan-live-functions.cjs'
+  workflow_dispatch:
+    inputs:
+      functions:
+        description: 'Optional: comma-separated function names to redeploy from main now (owner only)'
+        required: false
+        type: string
+      acknowledge_manual_changes:
+        description: 'Owner only: I handled the changes the last run listed as manual; mark main as deployed'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+# Deploys queue one after another and are never cancelled half way.
+concurrency:
+  group: firebase-production-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'simchacohen1/B3-games' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.actor == 'simchacohen1')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      # Compare against the last commit this workflow deployed successfully, so a
+      # skipped or failed earlier run is caught up by the next one.
+      - name: Find the last deployed commit
+        id: base
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const sha = context.sha;
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "deploy-functions-from-main.yml",
+              branch: "main",
+              status: "success",
+              per_page: 20
+            });
+            for (const run of data.workflow_runs) {
+              if (run.head_sha === sha) continue;
+              const { data: cmp } = await github.rest.repos.compareCommitsWithBasehead({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                basehead: `${run.head_sha}...${sha}`
+              });
+              if (["ahead", "identical"].includes(cmp.status)) {
+                core.setOutput("sha", run.head_sha);
+                core.info(`Last successful deploy run: ${run.head_sha}`);
+                return;
+              }
+            }
+            const before = context.payload.before;
+            if (before && !/^0+$/.test(before)) {
+              core.setOutput("sha", before);
+              core.info(`No earlier successful run; using this push's parent ${before}`);
+              return;
+            }
+            core.setFailed("No earlier deploy to compare with. Run this workflow by hand with the function names to deploy.");
+
+      - name: Work out which functions changed
+        id: plan
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          EVENT: ${{ github.event_name }}
+          FUNCTIONS_INPUT: ${{ inputs.functions }}
+          ACK: ${{ inputs.acknowledge_manual_changes }}
+        run: |
+          set -euo pipefail
+          git diff --name-only "$BASE_SHA" "$GITHUB_SHA" -- backend/functions > changed.txt
+          git show "$BASE_SHA:backend/functions/index.js" > base-index.js 2>/dev/null || rm -f base-index.js
+          node scripts/plan-live-functions.cjs changed.txt base-index.js > plan.json
+          node -e '
+            const fs = require("fs");
+            const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
+            let deploy = plan.deploy, manual = plan.manual;
+            if (process.env.EVENT === "workflow_dispatch") {
+              const asked = (process.env.FUNCTIONS_INPUT || "").split(",").map(s => s.trim()).filter(Boolean);
+              const known = new Set(plan.entries.map(e => e.name));
+              const bad = asked.filter(n => !known.has(n));
+              if (bad.length) { console.error("Cannot deploy from here (inline, factory or unknown): " + bad.join(", ")); process.exit(1); }
+              deploy = plan.entries.map(e => e.name).filter(n => asked.includes(n));
+              if (asked.length || process.env.ACK === "true") manual = [];
+            }
+            fs.writeFileSync("deploy.txt", deploy.join("\n") + (deploy.length ? "\n" : ""));
+            fs.writeFileSync("manual.txt", manual.join("\n") + (manual.length ? "\n" : ""));
+            const lines = ["## Live functions deploy plan", "", "Compared with `" + process.env.BASE_SHA.slice(0, 8) + "`.", "",
+              "Deploying, one at a time, in this order: " + (deploy.length ? deploy.map(n => "`" + n + "`").join(", ") : "none"), ""];
+            if (manual.length) lines.push("**Needs the owner (not deployed):**", ...manual.map(m => "- " + m), "");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+          echo "count=$(grep -c . deploy.txt || true)" >> "$GITHUB_OUTPUT"
+          cat deploy.txt
+
+      - name: Install Cloud Functions dependencies
+        if: steps.plan.outputs.count != '0'
+        run: npm ci --prefix backend/functions --ignore-scripts
+
+      - name: Install the Firebase CLI
+        if: steps.plan.outputs.count != '0'
+        run: npm ci --ignore-scripts
+
+      - name: Check the one-time deploy setup exists
+        if: steps.plan.outputs.count != '0'
+        env:
+          WIF: ${{ vars.LIVE_FUNCTIONS_WIF_PROVIDER }}
+          SA: ${{ vars.LIVE_FUNCTIONS_DEPLOY_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$WIF" ] || [ -z "$SA" ]; then
+            echo "::error::LIVE_FUNCTIONS_WIF_PROVIDER and LIVE_FUNCTIONS_DEPLOY_SERVICE_ACCOUNT are not set. The owner must finish the one-time setup in docs/LIVE-FUNCTIONS-DEPLOY.md. Nothing was deployed."
+            exit 1
+          fi
+
+      - name: Authenticate with GitHub OIDC
+        if: steps.plan.outputs.count != '0'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: b3-games
+          workload_identity_provider: ${{ vars.LIVE_FUNCTIONS_WIF_PROVIDER }}
+          service_account: ${{ vars.LIVE_FUNCTIONS_DEPLOY_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          cleanup_credentials: true
+
+      # One function at a time. Each deploy loads an entry file that exports only
+      # that function, so unrelated secret parameters in index.js are never read.
+      # The first failure stops the run; the next run starts again from the same base.
+      - name: Deploy the changed functions in order
+        if: steps.plan.outputs.count != '0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r name; do
+            [ -n "$name" ] || continue
+            echo "::group::Deploy $name"
+            NAME="$name" node -e '
+              const fs = require("fs");
+              const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
+              const e = plan.entries.find(x => x.name === process.env.NAME);
+              if (!e) throw new Error("Not an auto-deployable function: " + process.env.NAME);
+              fs.writeFileSync("backend/functions/live-deploy-entry.js",
+                `"use strict";\nexports.${e.name} = require("./${e.module}").${e.prop};\n`);
+            '
+            npm pkg set main=live-deploy-entry.js --prefix backend/functions
+            NAME="$name" node -e '
+              const names = Object.keys(require("./backend/functions/live-deploy-entry.js"));
+              if (names.length !== 1 || names[0] !== process.env.NAME) throw new Error("Entry must export only " + process.env.NAME + "; got " + names.join(", "));
+            '
+            npx --no-install firebase deploy --only "functions:$name" --project=b3-games --non-interactive
+            echo "::endgroup::"
+            echo "Deployed $name from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          done < deploy.txt
+
+      - name: Stop if changes need the owner
+        run: |
+          if [ -s manual.txt ]; then
+            echo "::error::Some changes could not be deployed automatically. See the run summary. After handling them, run this workflow by hand with acknowledge_manual_changes ticked."
+            cat manual.txt
+            exit 1
+          fi

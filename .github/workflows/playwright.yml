@@ -4,34 +4,98 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+  # Full suite every night on main, so the per-PR runs can stay selective.
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
 # Newer runs on the same PR/branch cancel superseded ones (including main,
-# where only the latest commit is what gets deployed).
+# where only the latest commit is what gets deployed). The nightly run has its
+# own group so a push to main never cancels it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
-    timeout-minutes: 60
+  # Works out which specs the change needs (see scripts/ci/select-playwright-specs.cjs).
+  # Pull requests and pushes run only the specs related to the changed files;
+  # shared test infrastructure changes, the nightly run and manual runs run everything.
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.pick.outputs.mode }}
+      specs: ${{ steps.pick.outputs.specs }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+    - name: Pick the specs for this change
+      id: pick
+      env:
+        EVENT: ${{ github.event_name }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        PUSH_AFTER: ${{ github.sha }}
+      run: |
+        case "$EVENT" in
+          pull_request) node scripts/ci/select-playwright-specs.cjs "$PR_BASE" "$PR_HEAD" ;;
+          push)         node scripts/ci/select-playwright-specs.cjs "$PUSH_BEFORE" "$PUSH_AFTER" ;;
+          *)            node scripts/ci/select-playwright-specs.cjs --all ;;
+        esac | tee -a "$GITHUB_STEP_SUMMARY"
+
+  shard:
+    needs: select
+    if: needs.select.outputs.mode != 'none'
+    name: playwright-shard (${{ matrix.shard }}/4)
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
     env:
       HOME: /root
+      SPECS: ${{ needs.select.outputs.specs }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
       with:
         node-version: lts/*
+        cache: npm
     - name: Install dependencies
       run: npm ci
-    - name: Run Playwright tests
-      run: npx playwright test
+    - name: Run Playwright tests (shard ${{ matrix.shard }} of 4)
+      # SPECS is empty for a full run, otherwise a space-separated list of spec files.
+      # A shard that is handed no tests is fine.
+      run: npx playwright test --shard=${{ matrix.shard }}/4 --pass-with-no-tests $SPECS
     # Artifact hosting is auxiliary; the required Playwright step above is the test gate.
     - name: Upload Playwright report (best effort)
       uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       continue-on-error: true
       with:
-        name: playwright-report
+        name: playwright-report-${{ matrix.shard }}
         path: playwright-report/
         retention-days: 30
+
+  # The single required check. Its name ("test") is what branch protection and
+  # deploy-class-access.yml look for, so it must keep this name.
+  test:
+    needs: [select, shard]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+    - name: All Playwright shards passed (or no spec was affected)
+      env:
+        SELECT: ${{ needs.select.result }}
+        SHARD: ${{ needs.shard.result }}
+      run: |
+        echo "select=$SELECT shard=$SHARD"
+        if [ "$SELECT" != "success" ]; then exit 1; fi
+        if [ "$SHARD" != "success" ] && [ "$SHARD" != "skipped" ]; then exit 1; fi

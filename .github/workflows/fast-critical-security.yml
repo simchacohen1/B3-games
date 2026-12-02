@@ -48,4 +48,5 @@ jobs:
             tests/student-management.test.cjs \
             tests/passcode-migration-safety.test.cjs \
             tests/yiddish-backend.test.cjs \
-            tests/chazara-teacher-scope.test.cjs
+            tests/chazara-teacher-scope.test.cjs \
+            tests/live-functions-deploy-from-main.test.cjs
