@@ -597,7 +597,7 @@ function wireRashiCard(card,r){
     if(!graded){ msg.textContent='Mark the letters (or press Done) and the redo is saved with the marks.'; return; }
     msg.textContent='Saving in a few seconds… (tap again to change)';gradeSavers.add(send);clearTimeout(timer);timer=setTimeout(send,RASHI_SAVE_DELAY_MS);
   };
-  redoBtn.onclick=()=>{ redoOn=!redoOn; if(redoOn) noteEl.focus({preventScroll:true}); redoChange(); };
+  redoBtn.onclick=ev=>{ redoOn=!redoOn; if(redoOn&&ev&&ev.detail>0) noteEl.focus({preventScroll:true}); redoChange(); };
   noteEl.addEventListener('input',redoChange);
   const deleteBtn=card.querySelector('[data-delete]');
   if(deleteBtn) deleteBtn.onclick=async()=>{

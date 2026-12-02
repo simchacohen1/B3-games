@@ -5571,7 +5571,8 @@ function wireGradeCard(card, s){
     clearTimeout(timer); timer = setTimeout(send, POSUK_GRADE_DELAY_MS);
   };
   card.querySelectorAll('[data-pts]').forEach(b => b.onclick = () => { shown = Number(b.dataset.pts); paint(); schedule(); });
-  redoBtn.onclick = () => { redoOn = !redoOn; paint(); if(redoOn) noteEl.focus({ preventScroll:true }); schedule(); };
+  // A mouse click on Redo moves into the note box; the R key does not, so the grade key can follow right away.
+  redoBtn.onclick = ev => { redoOn = !redoOn; paint(); if(redoOn && ev && ev.detail > 0) noteEl.focus({ preventScroll:true }); schedule(); };
   noteEl.addEventListener('input', schedule);
   noteEl.addEventListener('keydown', e => { e.stopPropagation(); });
   if(deleteBtn) deleteBtn.onclick = async () => {
