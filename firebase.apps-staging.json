@@ -47,6 +47,15 @@
           }
         ]
       }
+    ],
+    "rewrites": [
+      {
+        "source": "/a/**",
+        "function": {
+          "functionId": "classActivityServe",
+          "region": "us-central1"
+        }
+      }
     ]
   }
 }
