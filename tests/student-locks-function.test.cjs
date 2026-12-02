@@ -150,7 +150,7 @@ test('prod and staging carry identical lock code; the staging function is limite
 });
 
 test('rules: the locks node is readable by the class (and a student by his membership), never writable by a client', () => {
-  for (const file of ['firebase-rules.hardened.json', 'staging/database.rules.json']) {
+  for (const file of ['firebase-rules.hardened.json']) { // staging mirrors live, see tests/staging-rules-mirror-live.test.cjs
     const node = JSON.parse(fs.readFileSync(file, 'utf8')).rules.b3Games.workspaces.$workspaceId.classes.$classId.locks;
     assert.ok(node && node['.read'], file + ' has a read rule');
     assert.match(node['.read'], /b3ClassId == \$classId/); assert.match(node['.read'], /memberships\/' \+ \$workspaceId/);
