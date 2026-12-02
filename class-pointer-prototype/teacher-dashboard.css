@@ -400,11 +400,6 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 .cp-tabs-row>.cp-stop-students-btn[hidden]{display:none}
 .cp-tabs-row>.cp-stop-students-btn svg{stroke:currentColor}
 
-.cp-clear-students-btn{font-weight:700}
-.cp-clear-students-btn:hover{background:#b91c1c}
-.cp-clear-students-btn[hidden]{display:none}
-.cp-clear-students-btn svg{stroke:currentColor}
-
 .cp-recent{width:100%;max-width:1000px}
 .cp-recent-title{margin:0 0 8px;font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:var(--cp-muted)}
 .cp-recent-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}

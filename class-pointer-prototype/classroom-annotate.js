@@ -269,7 +269,7 @@
     return [
       {icon:'🧽',label:board?'Clear whiteboard':'Clear my drawings',title:'Erase all my drawings here',onClick:()=>click('clearTeacherHighlights')},
       {icon:'🔴',label:'Clear my pointer',onClick:()=>click('clearTeacher')},
-      {icon:'👥',label:'Clear students’ drawings',title:'Erase every student’s drawing on every page of my lesson. My own marks stay.',danger:true,onClick:()=>click('clearAllHighlights')},
+      {icon:'👥',label:'Clear students’ drawings',title:'Erase everyone’s drawings on my lesson',danger:true,onClick:()=>click('clearAllHighlights')},
       {icon:'🧹',label:'Clear all pointers',danger:true,onClick:()=>click('clearAll')}
     ];
   }
@@ -371,8 +371,6 @@
         ?[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing this to the students. It stays open for you with all your work.',danger:true,hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(false)}]
         :[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, webpage or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()}]),
       {id:'quick-stop-students',icon:'⏹',label:'Stop students sharing',title:'Stop every student’s screen or whiteboard share at once',danger:true,hidden:!(full&&window.ClassPointerBoards?.anyStudentSharing?.()),onClick:()=>window.ClassPointerBoards?.stopAllStudentShares?.()},
-      // Full screen hides the top bar, so its one-tap Clear comes along here.
-      {id:'quick-clear-students',icon:'🧽',label:'Clear all students’ drawings',title:'Erase every student’s drawing on every page, on every student’s screen. Your own marks stay.',danger:true,hidden:!(full&&live()),onClick:()=>click('clearAllHighlights')},
       {id:'quick-more',icon:'⋯',label:'More',title:'Two pages, Flip sides, Page 1 alone, Save, My files, Templates and Clear',items:moreItems},
       // Full screen hides the top bar, so its buttons come along here.
       ...(full?classSpecs().map(spec=>({...spec,group:undefined,fullOnly:undefined})):[])
@@ -384,7 +382,13 @@
     return r.width?{left:r.left,width:r.width}:null;
   }});
   // The Insert tool sits with the other tools: pictures and PDFs go on the whiteboard.
-  FA.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Insert a picture or PDF, or paste',hidden:!(isBoard()&&pdfApi()?.openUpload),items:insertItems}]);
+  // Clear all sits right after the Eraser (teacher only): every drawing on this board or PDF goes, mine and every student's.
+  // The Eraser is the sixth tool, at -950 in the column; Pen follows at -940.
+  function clearAllDrawings(){
+    if(!confirm('Clear all drawings?\n\nThis erases every drawing on this page, yours and every student\u2019s. Pictures stay. Undo brings them back.'))return;
+    click('clearAllHighlights');
+  }
+  FA.setToolActions?.(()=>[{id:'clear-all',icon:'\u{1F5D1}\uFE0F',label:'Clear all',order:-945,title:'Clear all drawings on this page: yours and every student\u2019s',hidden:!teacher,onClick:clearAllDrawings},{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Insert a picture or PDF, or paste',hidden:!(isBoard()&&pdfApi()?.openUpload),items:insertItems}]);
 
   // Class buttons on the top bar (Poll, Groups, Zones, Slides). Each opens a small labeled panel right under its button.
   function placeTopButtons(){

@@ -443,8 +443,10 @@
   const btn=(cls,html,title,on)=>{const b=document.createElement('button');b.type='button';b.className=cls;if(html!=null)b.innerHTML=html;b.title=title;b.setAttribute('aria-label',title);b.addEventListener('click',on);return b};
   const toolButtons=new Map();
   const toolBox=document.createElement('div');toolBox.className='fa-tools';
+  // Each tool has its own place in the column (negative numbers, so a lesson's extra buttons sit after them, or between two of them: setToolActions `order`).
   for(const [tool,icon,name,help] of TOOLS){
     const b=btn('fa-tool','<span class="fa-ico"></span><span class="fa-name"></span>',name+': '+help,()=>chooseTool(tool,true));
+    b.style.order=String(TOOLS.findIndex(t=>t[0]===tool)*10-1000);
     b.dataset.tool=tool;b.querySelector('.fa-ico').textContent=icon;b.querySelector('.fa-name').textContent=name;
     toolBox.append(b);toolButtons.set(tool,b);
   }

@@ -2250,20 +2250,6 @@
     }
     return out;
   }
-  // Clear students' drawings, teacher only: the page on show is cleared by the store; this clears every OTHER whiteboard page
-  // (students' marks there, or marks that came back from a saved board). The teacher's own marks and the pictures stay.
-  // A PDF keeps all its marks in the one list, so there is nothing more to do for it. Returns how many marks went.
-  function clearStudentMarksOtherPages(){
-    if(!isTeacher||!Pages||!wbPages)return 0;
-    let n=0;
-    wbPages.forEach((page,i)=>{
-      if(i===wbAt||!Array.isArray(page.strokes))return;
-      const keep=page.strokes.filter(s=>s.tool==='picture'||s.owner==='teacher');
-      if(keep.length!==page.strokes.length){n+=page.strokes.length-keep.length;page.strokes=keep;page.thumb=''}
-    });
-    if(n){try{renderPages(true)}catch(_){}}
-    return n;
-  }
   function pagesInfo(){return isBoardOpen()&&Pages&&wbPages?{count:wbPages.length,current:wbAt}:null}
   // The strip: previous / next, "Page 2 of 4", New page, and a panel of small pictures to jump to, copy, delete or move a page.
   function pageSignature(){
@@ -2654,7 +2640,6 @@
     deleteCurrentPage:()=>wbPages&&wbPages[wbAt]?deletePage(wbPages[wbAt].id):Promise.resolve(false),
     togglePagesPanel:()=>{if(!pagesInfo())return false;pagesPanelOpen=!pagesPanelOpen;renderPages(true);return pagesPanelOpen},
     pagesPanelOpen:()=>!!pagesPanelOpen,
-    clearStudentMarksOtherPages,
     presentationStream:()=>boardPresentation
   };
 })();

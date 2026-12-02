@@ -4,15 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
-// Class Pointer: the one-tap "Clear all students' drawings" button on the teacher's top bar (and the same choice in the
-// ⋯ menu). Two boys draw on the teacher's shared whiteboard, on two different pages. One tap must remove every student
-// mark on every page, on the teacher's screen and on each boy's screen, while the teacher's own mark stays.
+// Class Pointer: the "Clear all" tool in the teacher's left DRAW toolbar, right after the Eraser and the same size as the
+// other tools. After a "Clear all drawings?" confirm it erases every drawing on the page on show: the teacher's and every
+// student's, on the teacher's screen and on each boy's screen. Cancel leaves everything as it was.
+
 // Runs on a preview channel of fun-torah-tools-staging in the session's own temporary class, never TEST-ALEF / TEST-BEIS.
 //   FTT_CLEAR_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
 //   FTT_STAGING_CREDENTIALS_FILE=<the ignored staging/test-credentials.local.json>
 const SITE = String(process.env.FTT_CLEAR_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_CLEAR_PREVIEW must be a fun-torah-tools-staging address.');
-const SHOTS = process.env.FTT_CLEAR_SHOTS || path.join('staging-results', 'clear-students-drawings-shots');
+const SHOTS = process.env.FTT_CLEAR_SHOTS || path.join('staging-results', 'clear-all-tool-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as ({ email: string; password: string; uid?: string } | undefined);
@@ -79,85 +80,84 @@ async function goToPage(teacher: Page, num: number) {
   await expect(teacher.locator('.fa-pagebox input')).toHaveValue(String(num), { timeout: 15000 });
 }
 
-test('one tap on the top bar clears every student drawing, on every whiteboard page, for the teacher and each boy', async ({ browser }) => {
-  const teacher = await newPage(browser);
-  const s1 = await newPage(browser, 1100, 850);
-  const s2 = await newPage(browser, 1100, 850);
-  await openTeacherClassroom(teacher);
-  await signInStudent(s1, studentAccounts[0]);
-  await signInStudent(s2, studentAccounts[1]);
-  await expect(teacher.getByText(/ of \d+ joined/)).toBeVisible({ timeout: 120000 });
-
-  // No lesson yet: the button is not there. Then a whiteboard is shown to the class and it appears next to "Let students draw".
-  await expect(teacher.locator('#cpClearStudentsDrawingsBtn')).toBeHidden();
+const tool = (page: Page, id: string) => page.locator(`#fttAnnotate [data-action="${id}"], #fttAnnotate .fa-tool[data-tool="${id}"]`).first();
+async function shareWhiteboard(teacher: Page) {
   await teacher.locator('[data-source="openWhiteboard"]').click();
   await expect(teacher.locator('#cpBoardShare')).toBeVisible({ timeout: 30000 });
   await teacher.locator('[data-action="quick-stop"]').click();
   await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Stop sharing');
-  await expect(teacher.locator('#cpClearStudentsDrawingsBtn')).toBeVisible({ timeout: 15000 });
-  await expect(teacher.locator('#cpClearStudentsDrawingsBtn')).toContainText('Clear all students’ drawings');
+}
+
+test('Clear all: asks first, then erases the teacher\u2019s and every student\u2019s drawings, for the teacher and each boy', async ({ browser }) => {
+  const teacher = await newPage(browser);
+  const s1 = await newPage(browser, 1100, 850);
+  await openTeacherClassroom(teacher);
+  await signInStudent(s1, studentAccounts[0]);
+  await expect(teacher.getByText(/ of \d+ joined/)).toBeVisible({ timeout: 120000 });
+  await expect(teacher.locator('#cpClearStudentsDrawingsBtn')).toHaveCount(0); // the big top-bar button is gone
+  await shareWhiteboard(teacher);
   await teacher.evaluate(() => (window as any).ClassPointerRoster.setAll('pen'));
 
-  // A second page, then back to page 1.
-  await teacher.locator('[data-action="quick-more"]').click();
-  await teacher.locator('#fttAnnotate').getByText('Add page', { exact: true }).first().click();
-  await expect(teacher.locator('.fa-pagebox .fa-pagetotal')).toHaveText('/ 2', { timeout: 15000 });
-  await goToPage(teacher, 1);
+  // Clear all sits between Eraser and Pen and is the same size as the other tools.
+  const eraser = (await tool(teacher, 'eraser').boundingBox())!, clear = (await tool(teacher, 'clear-all').boundingBox())!, pen = (await tool(teacher, 'pen').boundingBox())!;
+  expect(eraser.y).toBeLessThan(clear.y); expect(clear.y).toBeLessThan(pen.y);
+  expect(Math.abs(clear.width - eraser.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(clear.height - eraser.height)).toBeLessThanOrEqual(12);
+  await expect(tool(teacher, 'clear-all')).toContainText('Clear all');
 
-  // The teacher's own mark and boy 1's drawing on page 1.
+  // The teacher's own mark and boy 1's drawing.
   await teacher.evaluate(() => (window as any).ClassPointerBridge.submitStroke({ tool: 'pen', color: '#1d4ed8', size: 0.01, points: [{ x: 0.2, y: 0.8 }, { x: 0.5, y: 0.85 }] }));
   await studentDraws(s1, 0.3);
   await expect.poll(() => studentMarks(teacher), { timeout: 30000 }).toBeGreaterThan(0);
-  // Page 2: boy 2's drawing.
-  await goToPage(teacher, 2);
-  await studentDraws(s2, 0.5);
-  await expect.poll(() => studentMarks(teacher), { timeout: 30000 }).toBeGreaterThan(0);
-  await shot(teacher, 'teacher-page-2-with-student-drawing-and-clear-button');
-  await shot(s2, 'boy-2-sees-his-drawing-on-page-2');
-  await goToPage(teacher, 1);
-  expect(await studentMarks(teacher)).toBeGreaterThan(0);
-  await shot(teacher, 'teacher-page-1-with-teacher-and-student-drawings');
-  await shot(s1, 'boy-1-sees-drawings-on-page-1');
+  expect((await marks(teacher)).length).toBe((await studentMarks(teacher)) + 1);
   await expect.poll(() => screenMarks(s1), { timeout: 30000 }).toBeGreaterThan(1);
   const s1Before = await screenMarks(s1);
+  await shot(teacher, 'teacher-clear-all-tool-next-to-eraser-with-both-drawings');
+  await shot(s1, 'boy-1-sees-teacher-and-his-own-drawing');
 
-  // One tap, from page 1.
-  await teacher.locator('#cpClearStudentsDrawingsBtn').click();
-  await expect.poll(() => studentMarks(teacher), { timeout: 15000 }).toBe(0);
-  expect((await marks(teacher)).filter(m => m.owner === 'teacher').length).toBe(1); // the teacher's own mark stays
-  await shot(teacher, 'teacher-page-1-after-one-tap-clear-only-teacher-mark-left');
-  await expect.poll(() => screenMarks(s1), { timeout: 30000 }).toBeLessThan(s1Before); // boy 1's drawing is gone from his screen
-  await shot(s1, 'boy-1-page-1-after-clear');
-  // Page 2 is clean too (it was not on screen when the button was tapped).
-  await goToPage(teacher, 2);
-  expect(await studentMarks(teacher)).toBe(0);
-  await shot(teacher, 'teacher-page-2-after-clear-also-empty');
-  await shot(s2, 'boy-2-page-2-after-clear');
+  // Cancel: nothing is erased.
+  const asked: string[] = [];
+  teacher.removeAllListeners('dialog');
+  teacher.once('dialog', d => { asked.push(d.message()); void d.dismiss(); });
+  await tool(teacher, 'clear-all').click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain('Clear all drawings?');
+  expect((await marks(teacher)).length).toBeGreaterThan(1);
+
+  // OK: everything goes, for the teacher and for the boy.
+  teacher.once('dialog', d => void d.accept());
+  await tool(teacher, 'clear-all').click();
+  await expect.poll(async () => (await marks(teacher)).length, { timeout: 15000 }).toBe(0);
+  await expect.poll(() => screenMarks(s1), { timeout: 30000 }).toBeLessThan(s1Before);
+  expect(await screenMarks(s1)).toBeLessThanOrEqual(0);
+  await shot(teacher, 'teacher-after-clear-all-board-empty');
+  await shot(s1, 'boy-1-after-clear-all-nothing-left');
+  // Undo brings it back (one step).
+  await teacher.locator('#fttAnnotate .fa-undo').click();
+  await expect.poll(async () => (await marks(teacher)).length, { timeout: 15000 }).toBeGreaterThan(1);
 });
 
-// The row under the top bar (Whiteboard/PDF, Live, Stop, Clear students' drawings) stays tidy while a lesson is live: nothing on it sits on top of anything else, nothing runs off the right edge.
+// The DRAW toolbar with the new tool: no overlap, nothing cut off the bottom of the window.
 for (const [label, width, height] of [['laptop', 1366, 768], ['small laptop', 1280, 720], ['Chromebook', 1024, 700]] as const) {
-  test(`the row with the Clear button has no overlap (${label} ${width}px)`, async ({ browser }) => {
+  test(`DRAW toolbar with Clear all has no overlap (${label} ${width}px)`, async ({ browser }) => {
     const teacher = await newPage(browser, width, height);
     await openTeacherClassroom(teacher);
-    await teacher.locator('[data-source="openWhiteboard"]').click();
-    await expect(teacher.locator('#cpBoardShare')).toBeVisible({ timeout: 30000 });
-    await teacher.locator('[data-action="quick-stop"]').click();
-    await expect(teacher.locator('#cpClearStudentsDrawingsBtn')).toBeVisible({ timeout: 15000 });
-    await shot(teacher, `teacher-clear-button-row-${width}px`);
+    await shareWhiteboard(teacher);
+    await expect(tool(teacher, 'clear-all')).toBeVisible({ timeout: 15000 });
+    await shot(teacher, `teacher-draw-toolbar-${width}px`);
     const report = await teacher.evaluate(() => {
-      const bar = document.querySelector('.cp-tabs-row') as HTMLElement;
-      const bb = bar.getBoundingClientRect();
-      const items = Array.from(bar.children).map(n => n as HTMLElement).filter(n => n.getBoundingClientRect().width > 0).map(n => ({ name: (n.id || n.className || n.tagName).toString().slice(0, 40), r: n.getBoundingClientRect() }));
+      const bar = document.querySelector('#fttAnnotate .fa-bar, #fttAnnotate') as HTMLElement;
+      const items = Array.from(document.querySelectorAll('#fttAnnotate .fa-tool, #fttAnnotate .fa-colors, #fttAnnotate .fa-sizes, #fttAnnotate .fa-undo')).map(n => n as HTMLElement)
+        .filter(n => n.getBoundingClientRect().width > 0).map(n => ({ name: (n.dataset.tool || n.dataset.action || n.className).toString().slice(0, 30), r: n.getBoundingClientRect() }));
       const bad: string[] = [];
-      for (const i of items) if (i.r.right > bb.right + 1 || i.r.left < bb.left - 1) bad.push('outside bar: ' + i.name);
+      for (const i of items) if (i.r.bottom > window.innerHeight + 1 || i.r.top < -1) bad.push('off screen: ' + i.name);
       for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) {
         const x = items[a].r, y = items[b].r;
         if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) bad.push(items[a].name + ' overlaps ' + items[b].name);
       }
-      return { bad, scroll: bar.scrollWidth - bar.clientWidth };
+      void bar;
+      return bad;
     });
-    expect(report.bad).toEqual([]);
-    expect(report.scroll).toBeLessThanOrEqual(1);
+    expect(report).toEqual([]);
   });
 }

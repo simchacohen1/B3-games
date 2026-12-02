@@ -112,16 +112,6 @@ test('Clear removes everything and Undo brings everything back; a student cleari
   s.edit('s1', 'undo'); assert.equal(snap(s), before, 'the student gets their own mark back');
 });
 
-test('Clear students\' drawings removes every student mark (and saved-board marks), keeps the teacher\'s marks, and Undo brings them back', () => {
-  const s = board(); s.add('s1', KINDS.pen); s.add('s2', KINDS.line);
-  s.restore([{ ...KINDS.pen, owner: 'teacher' }, { ...KINDS.line, owner: 'student:old' }]); // a saved board: the student's mark becomes "saved"
-  s.add('s1', KINDS.ellipse); const before = snap(s);
-  assert.equal(s.clearStudents('teacher'), true);
-  assert.deepEqual(s.strokes.map(m => m.owner), ['teacher'], 'only the teacher mark is left');
-  assert.equal(s.clearStudents('teacher'), false, 'nothing left to clear');
-  s.edit('teacher', 'undo'); assert.equal(snap(s), before);
-});
-
 test('Undo is per person: the teacher undo never touches a student mark, and the student never touches the teacher', () => {
   const s = new HighlightStore();
   s.add('teacher', KINDS.pen); s.add('s1', KINDS.highlightRect); s.add('teacher', KINDS.line); s.add('s1', KINDS.pen);
@@ -173,6 +163,6 @@ test('the classroom page files every teacher and student change as one step of t
     "highlightStore.group('teacher',()=>highlightStore.replace(markOwner(id),id,stroke))",
     "highlightStore.group('teacher',()=>{for(const [id,stroke] of list)changed=highlightStore.replace(markOwner(id),id,stroke)||changed})",
     "highlightStore.group(member.id,()=>{",
-    "if(action==='all'){window.ClassPointerPdf?.clearStudentMarksOtherPages?.();highlightStore.clearStudents('teacher')}"
+    "if(action==='all')highlightStore.clearAll('teacher')"
   ]) assert.ok(page.replace(/\r\n/g, '\n').includes(fragment), fragment);
 });
