@@ -70,6 +70,11 @@ test('owner Teacher view: Teacher Home and quick bar stay still', async ({ brows
       const r = await watch(page, SITE + u);
       await page.screenshot({ path: path.join(SHOTS, '2-owner-teacher-view-' + u.replace(/[^a-z]/g, '') + '.png') });
       calm(r, 'owner teacher view ' + u);
+      if (u === '/teacher-home.html') {
+        // The owner keeps Sync to Nigri in Teacher view.
+        await expect(page.locator('#classes a[href*="sync-to-nigri/"]').first()).toBeVisible({ timeout: 20000 });
+        await page.screenshot({ path: path.join(SHOTS, '2b-owner-teacher-view-has-sync-to-nigri.png') });
+      }
     }
     await page.evaluate(() => { try { localStorage.removeItem('b3OwnerViewMode'); } catch { /* none */ } });
   } finally { await ctx.close(); }
@@ -83,5 +88,7 @@ test('regular teacher: Teacher Home and quick bar stay still', async ({ browser 
     const r = await watch(page, SITE + '/teacher-home.html');
     await page.screenshot({ path: path.join(SHOTS, '3-teacher-home.png') });
     calm(r, 'teacher /teacher-home.html');
+    // Other teachers never get the owner's Sync to Nigri card here.
+    await expect(page.locator('#classes a[href*="sync-to-nigri/"]')).toHaveCount(0);
   } finally { await ctx.close(); }
 });
