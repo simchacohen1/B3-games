@@ -311,6 +311,24 @@ for (const mode of MODES.filter(m => !ONLY.length || ONLY.includes(m.key))) {
   });
 }
 
+// ── 2b. The two-second hint before the first turn ────────────────────────────────────────────────────────────
+for (const mode of [MODES[1], MODES[0], MODES[6]]) {
+  test(`${mode.key}: a two-second hint shows before the first turn, then the boy can spin`, async () => {
+    test.setTimeout(5 * 60 * 1000);
+    await solo.goto(`${SITE}/multiplayer/game.html?game=${mode.key}&classId=${SOLO_CLASS}&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
+    await solo.getByRole('button', { name: /Play alone vs the computer/ }).click({ timeout: 45000 });
+    await solo.waitForFunction(() => (window as any).__dreidelDebug?.state?.().intro === true, null, { polling: 20, timeout: 60000 });
+    const st = await dbg(solo);
+    expect(st.introText).toMatch(mode.key === 'dreidel-letter' ? /Watch, then tap!/ : mode.aim ? /Aim, hold, let go!/ : /Hold, let go!/);
+    expect(st.canSpin, 'nobody can spin while the hint is showing').toBe(false);
+    await shot(solo, `${mode.key}-hint-two-seconds-before-the-first-turn`);
+    await solo.waitForFunction(() => (window as any).__dreidelDebug?.state?.().intro === false, null, { polling: 50, timeout: 10000 });
+    await expect.poll(async () => (await dbg(solo))?.canSpin, { timeout: 15000 }).toBe(true);
+    await shot(solo, `${mode.key}-hint-gone-ready-to-spin`);
+    await solo.getByRole('button', { name: /Leave game|Browse other games/ }).first().click({ timeout: 8000 }).catch(() => undefined);
+  });
+}
+
 // ── 3. Late joining: a boy who arrives mid-game waits for the next round, then plays ─────────────────────────
 test('late joining: a third boy joins a game under way, waits, and is seated in the next game', async () => {
   test.setTimeout(15 * 60 * 1000);
