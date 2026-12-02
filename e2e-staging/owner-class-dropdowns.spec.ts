@@ -64,7 +64,7 @@ test('owner: every class dropdown shows only my classes; All school classes reve
     await expect.poll(async () => (await optionValues(page, '#pointerClassChoice')).includes('et'), { timeout: 20000 }).toBe(false);
     await page.waitForTimeout(3000);
     const pointer = await optionValues(page, '#pointerClassChoice');
-    expect(pointer, 'Class Pointer lists the owner's class').toContain(CLASS);
+    expect(pointer, 'Class Pointer lists my class').toContain(CLASS);
     for (const other of OTHERS) expect(pointer, 'Class Pointer must not list ' + other).not.toContain(other);
     await shot(page, '3-class-pointer-my-classes');
     if (pointer.includes(SCHOOL)) {
