@@ -70,6 +70,7 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
 
 let s1: Page, s2: Page, s3: Page, solo: Page, teacher: Page;
 test.beforeAll(async ({ browser }) => {
+  for (const id of ['TEST-DREIDEL-AIM', 'TEST-DREIDEL-AIM-SOLO']) { try { tempClass('delete', id); } catch (_) { /* nothing left over from an earlier run */ } }
   CLASS = tempClass('create', '--name', 'dreidel-aim', '--student', 'test_student_alef', '--student', 'test_student_alef2', '--student', 'test_student_alef3', '--teacher', teacherAccount!.uid!);
   SOLO_CLASS = tempClass('create', '--name', 'dreidel-aim-solo', '--student', 'test_student_beis');
   [s1, s2, s3, solo, teacher] = await Promise.all([newPage(browser, 'boy1'), newPage(browser, 'boy2'), newPage(browser, 'boy3', 420, 860, true), newPage(browser, 'solo-boy'), newPage(browser, 'teacher')]);
