@@ -100,3 +100,29 @@ Each needs a browser test of the actual action (add student, add teacher, give q
 
 ### Test status
 18-21 staging suite failures exist on current main with or without the hardened rules: stale expectations in the Multiplayer Center and Homework specs, and a staging fixture (the principal's staging record lists TEST-ALEF). Zero permission-denied errors appear in the suite. To be fixed separately.
+
+---
+
+## Update 2026-12-02 (after midnight): write actions tested under the hardened rules
+
+Staging was brought up to current main (merged into this branch) and ran the hardened rules during the tests. It was put back on the live-based rules afterwards.
+
+### Browser tests (real signed-in sessions, staging preview, hardened rules)
+| Flow | Result |
+|---|---|
+| Weekly Quiz, B3's own top-level class WT (`b3Quiz/...`, the ET/WT paths): owner gives a quiz, a boy in class WT opens it, answers 3 questions, finishes; owner sees the live grid and the 67% result; the boy reads his own assignment and saves a practice attempt, and cannot read other boys' assignments | **5/5 pass, 0 permission-denied** (`e2e-staging/weekly-quiz-legacy-class.spec.ts`; same 5/5 on the live-based rules) |
+| Weekly Quiz per class (`b3Quiz/classes/<id>`): teacher gives quiz, two boys answer, live marks, pending answer, finish | 4/6 pass, same 4/6 on the live-based rules; the failure is the page itself (below) |
+| Full staging suite | **21 failures under hardened, 25 under the live-based rules. Every hardened failure also fails on the live-based rules; the 4 extra live-based failures are the privacy tests (student/teacher cannot read another class, anonymous cannot read), which hardened passes. 0 permission-denied errors in both runs.** |
+
+Note: only the owner can open the top-level (ET/WT) Weekly Quiz teacher page; other teachers are sent to their own class page. That is why the ET/WT test signs in as the owner.
+
+### Rules compared path by path (same sign-in, live rules vs hardened, 110 probes)
+Run in the emulator with the paths the pages really write. Everything the pages use still works. What hardened refuses that live allows, and why it does not matter today:
+- Owner/admin write anywhere under `workspaces/<ws>` and read of all `posukPractice/submissions` and `reviews` as one node: no page does either (the pages read per student).
+- Teacher global Posuk limits and `rashiLetters/settings`: the Rashi "close practice" switch only exists for the owner in the page; a class teacher's per-class Posuk limit still works.
+- Teacher whole-student-record and memberships read: only backend code does this (with its own access).
+- **Delegated admins (accounts under `b3Games/admins` other than the owner) lose** `teacherInvites`, `workspaces/<ws>/teachers/<uid>/classIds`, `b3Games/teachers` and `siteSettings` writes. If such accounts exist, Owner Admin actions that add teachers would fail for them. Not checked on live (I may not read live data); owner to confirm there are none, or add those rules before switching.
+- Game Show: boys buzz through a server action, so the hardened refusal of direct score writes does not matter.
+
+### Found, not caused by the rules
+"End quiz" on the Weekly Quiz control panel throws after saving the ended quiz (`stopLaunch` reads `liveLaunch` after its own listener cleared it), so the class's active-quiz pointer is not removed. Same on the live-based rules and on main. Separate fix.
