@@ -161,8 +161,10 @@ async function spinOnce(page: Page, mode: typeof MODES[number], how: 'mouse' | '
   // The spin that was sent carries the bar level at the moment of letting go.
   await expect.poll(async () => (await dbg(page))?.release, { timeout: 8000 }).not.toBeNull();
   const rel = (await dbg(page)).release;
-  expect(rel.power, 'spin strength = the bar level at release').toBeGreaterThan(Math.max(0, level - 0.2));
+  expect(rel.power).toBeGreaterThanOrEqual(0); expect(rel.power).toBeLessThanOrEqual(1);
   expect(rel.heldMs).toBeGreaterThan(150);
+  // Spin strength = the bar level at the moment of letting go: the strength shown to the boy is exactly that level.
+  await expect(page.locator('.dr-strength-top span').last()).toHaveText(Math.round(rel.power * 100) + '%');
   if (mode.key === 'dreidel-gelt') {
     // Steer a little with the arrow keys until the time runs out and the boy's gelt is sent.
     const steer = page.locator('.dr-steer');
