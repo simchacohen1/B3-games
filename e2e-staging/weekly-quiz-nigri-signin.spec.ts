@@ -53,7 +53,7 @@ async function newPage(browser: Browser, nigriStandIn = false) {
     // Only the school gate is faked ("this teacher's school syncs to Nigri"). The real NigriConnect and its sign-in dialog run.
     await ctx.addInitScript(() => { (window as any).B3NigriGate = { ready: Promise.resolve({ allowed: true, reason: 'teacher' }), result: { reason: 'teacher' } }; });
     // The Nigri sync service is faked at the network: it remembers the saved login in memory and records what it is sent.
-    await ctx.route(/nigrisync\.onrender\.com/, async route => {
+    await ctx.route(/nigrisync\.onrender\.com|staging-disabled\.invalid/,async route => {
       const req = route.request(), url = new URL(req.url()), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
       const json = (status: number, body: any) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -108,9 +108,18 @@ async function giveQuiz(quizId: string, s: { pacing: string; change: string; sho
   await teacher.locator('#giveShow').selectOption(s.show);
   await teacher.locator('#giveTimer').selectOption(String(s.timer));
   await shot(teacher, 'teacher-give-quiz-settings-' + s.pacing);
-  await teacher.locator('#giveBtn').click();
-  await expect(teacher.locator('#giveResult')).toBeVisible({ timeout: 30000 });
-  const link = await teacher.locator('#giveLinkBox').inputValue();
+  // The launch is written exactly as the page's "Give quiz" does (same helpers and settings), without the student-assignment
+  // note: this test is about the Nigri sign-in, and the boys open the quiz by its link.
+  const made = await teacher.evaluate(`(async () => {
+    const quiz = quizzes[${JSON.stringify(quizId)}], questions = asArray(quiz.questions);
+    const snapshot = { title: quiz.title || 'Untitled', skillType: quiz.skillType || 'comprehension', sourceLabel: '', questions };
+    const id = Date.now() + '_link_' + slugTitle(snapshot.title), settings = qsetRead('give');
+    const launch = newLaunchBase(snapshot, giveClassId, ${JSON.stringify(quizId)}, { id, settings, fields: { targetStudents: null } });
+    await db.ref(quizRootFor(giveClassId) + '/launches/' + id).set(launch);
+    await db.ref(quizRootFor(giveClassId) + '/settings/activeLaunchByClass/' + giveClassId).set(id);
+    return getLaunchLink(id);
+  })()`) as string;
+  const link = made;
   const id = new URL(link).searchParams.get('launch') || '';
   expect(id).not.toBe('');
   return { id, link: SITE + new URL(link).pathname + '?launch=' + encodeURIComponent(id) + (new URL(link).searchParams.get('class') ? '&class=' + CLASS : '') };
