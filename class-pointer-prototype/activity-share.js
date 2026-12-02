@@ -69,7 +69,7 @@
         const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Close this message');
         x.style.cssText='margin-left:10px;border:0;background:transparent;color:#fff;font:700 16px system-ui;cursor:pointer;padding:4px 8px';
         x.addEventListener('click',()=>{linkPill.style.display='none'});linkPill.appendChild(x);
-        document.body.insertBefore(linkPill,document.body.firstChild);
+        if(typeof document.body.insertBefore==='function'&&document.body.firstChild)document.body.insertBefore(linkPill,document.body.firstChild);else document.body.appendChild(linkPill);
       }
       clearTimeout(linkTimer);linkTimer=null;
       linkText.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
@@ -982,7 +982,7 @@
         connPill=document.createElement('div');connPill.id='fttConnectionSign';connPill.setAttribute('role','status');
         // A row of its own at the very top of the page (the page flows below it), never floating over the content.
         connPill.style.cssText='display:none;box-sizing:border-box;width:100%;padding:9px 14px;font:800 15px/1.35 system-ui,sans-serif;color:white;text-align:center';
-        document.body.insertBefore(connPill,document.body.firstChild);
+        if(typeof document.body.insertBefore==='function'&&document.body.firstChild)document.body.insertBefore(connPill,document.body.firstChild);else document.body.appendChild(connPill);
       }
       if(state==='ok'){connSince=0}else if(connState==='ok'||!connSince){connSince=Date.now()}
       // For the failure log: the connection dropped after it had worked, or the boy's internet is off.
