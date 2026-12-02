@@ -5,6 +5,9 @@
   'use strict';
   var URL_ = 'https://us-central1-b3-games.cloudfunctions.net/classActivities';
 
+  // Pages that did not start Firebase themselves (the teacher page) start it with the site's settings.
+  try { if (window.firebase && !firebase.apps.length && window.B3_FIREBASE_CONFIG) firebase.initializeApp(window.B3_FIREBASE_CONFIG); } catch (e) { /* the call below reports it */ }
+
   function waitForUser() {
     return new Promise(function (resolve) {
       var auth = window.firebase && firebase.auth && firebase.auth();
