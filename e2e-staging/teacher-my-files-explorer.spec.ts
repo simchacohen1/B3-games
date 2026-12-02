@@ -103,10 +103,10 @@ async function seed(page: Page) {
       const topic = topics[(i + 2) % topics.length], parsha = parshas[(i + 3) % parshas.length], name = `${topic} ${parsha} board ${pad(i)}${tag}`;
       jobs.push(async () => w.FTTSavedWork.store.saveBoard({ name, subject: topic, data: { version: 1, kind: 'lesson-whiteboard', size: { w: 1600, h: 900 }, pictures: [], strokes: [] }, picture: await png(`${topic} ${pad(i)}`, hues[i % hues.length]) }));
     }
-    let done = 0, failed = 0;
-    const lanes = Array.from({ length: 8 }, async () => { while (jobs.length) { const job = jobs.shift()!; try { await job(); done += 1; } catch (_) { failed += 1; } } });
+    let done = 0, failed = 0; const errors: string[] = [];
+    const lanes = Array.from({ length: 8 }, async () => { while (jobs.length) { const job = jobs.shift()!; try { await job(); done += 1; } catch (e) { failed += 1; if (errors.length < 3) errors.push(String((e as any)?.message || e)); } } });
     await Promise.all(lanes);
-    return { done, failed };
+    return { done, failed, errors };
   }, { pdfCount: PDF_COUNT, boardCount: BOARD_COUNT, tag: TAG });
 }
 async function cleanup(page: Page) {
