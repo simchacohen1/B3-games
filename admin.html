@@ -218,7 +218,7 @@ async function renderTeacherAccess(msg){
 // class is locked.
 let CP_CLASSES=[{id:"et",name:"ET"},{id:"wt",name:"WT"}];
 let cpRecords={},cpClassesUnsub=false,cpFallbackWatching=false,cpHostedClass="";
-let cpClass=requestedClassId||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
+let cpClass=requestedClassId||(()=>{try{let v=localStorage.getItem("b3TeacherClass:*")||"";if(v==="all")v=localStorage.getItem("b3TeacherClassLast:*")||"";return v||localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})(); // the link wins, then the class shared by every teacher page, then the old memory
 let cpSettings=null,cpUnsub=null,cpTimer=null,cpBusy=false,cpMsg="";
 // Owner view: the class buttons show only the classes the owner teaches (teachers/<uid>/classIds, else ET and WT),
 // with an "All school classes" button that reveals the rest. Teachers only ever get their own classes anyway.
@@ -261,7 +261,7 @@ function cpBindClassTabs(panel){
  });
  panel.querySelectorAll("[data-cp-class]").forEach(b=>b.onclick=()=>{
    cpClass=b.dataset.cpClass;cpMsg="";
-   try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}
+   try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}try{if(window.self===window.top&&window.B3ClassGate)window.B3ClassGate.setSite(cpClass)}catch(e){}
    cpTellHost();
    renderOwnerControl();
  });
@@ -508,19 +508,24 @@ function renderOwnerPlatformClass(panel){
  // ONE switch sets every layer, so they cannot disagree: class access (access/mode, siteEnabled, openUntil),
  // per-feature locks (locks/features, timed locks) and, on OPEN, every tool grant.
  panel.querySelectorAll("[data-cp-big]").forEach(b=>b.onclick=()=>{
-   const open=b.dataset.cpBig==="open",api=cpApi();
-   return cpSave(async()=>{
+   const open=b.dataset.cpBig==="open",api=cpApi();let grantFailed=[];
+   return Promise.resolve(cpSave(async()=>{
      if(open){
        if(teacherMode){
          await api.manageClassAccessAction(id,"platform",{mode:"open"});
-         await Promise.all(distinct.map(t=>api.manageClassAccessAction(id,"grant",{toolId:t.id,enabled:true})));
+         // One tool the server refuses must never stop OPEN before the locks are cleared (it did: "Invalid tool setting").
+         const grantResults=await Promise.allSettled(distinct.map(t=>api.manageClassAccessAction(id,"grant",{toolId:t.id,enabled:true})));
+         grantFailed=distinct.filter((t,i)=>grantResults[i].status==="rejected").map(t=>t.name||t.id);
        }else{
          const u={[base+"/access/mode"]:"open",[base+"/siteEnabled"]:true,[base+"/access/openUntil"]:null,[base+"/access/stars"]:null};
          distinct.forEach(t=>{u[base+"/toolGrants/"+t.id]=true});
          await db.ref().update(u);
        }
        await api.manageStudentLocks(id,{action:"setAll",locked:false});
-       if(lockOverrides.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:lockOverrides})}catch(e){console.warn("Could not end timed feature settings",e)}}
+       // Timed feature settings are read fresh, not from the panel's last picture (which can be a moment behind right after LOCK).
+       let ov=lockOverrides;
+       try{ov=Object.keys((await db.ref(base+"/locks/overrides").once("value")).val()||{})}catch(e){}
+       if(ov.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:ov})}catch(e){console.warn("Could not end timed feature settings",e)}}
      }else{
        if(teacherMode)await api.manageClassAccessAction(id,"platform",{mode:"locked"});
        else await db.ref().update({[base+"/access/mode"]:"locked",[base+"/access/openUntil"]:null});
@@ -528,7 +533,9 @@ function renderOwnerPlatformClass(panel){
        // Starred tools stay open: put their feature lock back to open after locking everything.
        for(const [k,v] of Object.entries(row.access?.stars||{})){if(Number(v)>Date.now()){try{await api.manageStudentLocks(id,{action:"setFeature",featureId:cpFeatureOf(k),locked:false})}catch(e){console.warn("Could not keep starred tool open",k,e)}}}
      }
-   },open?name+" is OPEN: class, features and all tools ✓":name+" is LOCKED ✓");
+   },open?name+" is OPEN: class, features and all tools ✓":name+" is LOCKED ✓")).then(()=>{
+     if(open&&grantFailed.length){cpMsg=name+" is OPEN and every lock is cleared, but these tools could not be switched on: "+grantFailed.join(", ")+".";renderOwnerControl()}
+   });
  });
  panel.querySelectorAll("[data-cp-new-timed]").forEach(b=>b.onclick=()=>{const m=Number(b.dataset.cpNewTimed);
    return cpSave(async()=>{
@@ -727,7 +734,7 @@ frame.addEventListener("load",()=>{
 </style>
 <dialog id="teacherPreviewPicker" aria-labelledby="teacherPreviewPickerTitle"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="teacherPreviewPickerTitle">View as teacher</h2><button id="closeTeacherPreviewPicker" type="button">Close</button></div><p>Preview a teacher’s classes and tools. You stay signed in as the owner; this preview is read-only.</p><div id="teacherPreviewList"></div></dialog>
 <script src="owner-teacher-view.js?v=20261110-switch"></script>
-<script src="teacher-preview.js?v=20261008-1"></script>
-<script src="admin-teacher-preview.js?v=20261008-1"></script>
+<script src="teacher-preview.js?v=20261203-principal"></script>
+<script src="admin-teacher-preview.js?v=20261203-principal"></script>
 <script src="resizable-sidebar.js?v=20261203-resize"></script><script>(function(){var side=document.querySelector("aside");if(!window.B3Resizable||!side||document.documentElement.classList.contains("panelmode"))return;B3Resizable.iconize(side);B3Resizable.attach(side,{key:"admin-menu",def:230,min:170,max:420,collapsedW:60,onChange:function(w){document.documentElement.style.setProperty("--b3-aw",w+"px")}});})();</script></body>
 </html>
