@@ -17,15 +17,16 @@ const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher');
 test.skip(!SITE || !owner || !principal || !teacher, 'NOT VERIFIED: set FTT_PRINCIPAL_PREVIEW and the fictional credentials');
 test.setTimeout(4 * 60 * 1000);
 
-async function previewLink(page: Page, email: string) {
-  return page.evaluate(async email => {
+async function previewLink(page: Page, email: string, wantPrincipal: boolean) {
+  return page.evaluate(async ({ email, wantPrincipal }) => {
     const w = window as any;
     const uid = w.firebase.auth().currentUser.uid;
     const list = await w.B3TeacherPreview.list(w.firebase.database(), 'b3-2026', { authorized: true, role: 'admin' }, uid);
-    const t = list.find((x: any) => String(x.email).toLowerCase() === email.toLowerCase());
-    console.log('PREVIEW-ENTRY '+JSON.stringify({id:t&&t.id,type:t&&t.type,at:t&&t.accountType}));
-    return t ? 'teacher-home.html?previewTeacher=' + encodeURIComponent(t.id) + '&previewType=' + t.type : '';
-  }, email);
+    // The fictional staging principal has both an invitation and a teacher record; use the one that is marked principal.
+    const same = list.filter((x: any) => String(x.email).toLowerCase() === email.toLowerCase());
+    const t = same.find((x: any) => (x.accountType === 'principal') === wantPrincipal) || same[0];
+    return t ? 'teacher-home.html?previewTeacher=' + encodeURIComponent(t.id) + '&previewType=' + t.type + '#' + t.accountType + '|' + Object.keys(t.supervisedTeachers || {}).length : '';
+  }, { email, wantPrincipal });
 }
 
 test('principal home has the button; view-as shows the same; a teacher has none', async ({ browser }) => {
@@ -66,8 +67,8 @@ test('principal home has the button; view-as shows the same; a teacher has none'
     await signInAdult(op, owner!, SITE);
     await op.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
     await op.waitForFunction(() => !!(window as any).B3TeacherPreview && !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 60000 });
-    const pHref = await previewLink(op, principal!.email);
-    expect(pHref, 'principal is in the view-as list').not.toBe('');
+    const pHref = await previewLink(op, principal!.email, true);
+    expect(pHref, 'principal is in the view-as list').toContain('#principal');
     await op.goto(`${SITE}/${pHref}`, { waitUntil: 'domcontentloaded' });
     await expect(op.locator('#teacherPreviewBanner')).toContainText('Viewing as', { timeout: 60000 });
     await expect(op.locator('#homeTitle')).toHaveText('Principal Center');
@@ -75,7 +76,7 @@ test('principal home has the button; view-as shows the same; a teacher has none'
     await op.screenshot({ path: path.join(SHOTS, '3-owner-view-as-principal-has-button.png') });
 
     // 4. View-as an ordinary teacher still has no button.
-    const tHref = await previewLink(op, teacher!.email);
+    const tHref = await previewLink(op, teacher!.email, false);
     expect(tHref, 'teacher is in the view-as list').not.toBe('');
     await op.goto(`${SITE}/${tHref}`, { waitUntil: 'domcontentloaded' });
     await expect(op.locator('#teacherPreviewBanner')).toContainText('Viewing as', { timeout: 60000 });
