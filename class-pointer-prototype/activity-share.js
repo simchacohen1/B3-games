@@ -43,11 +43,13 @@
   });
   // Connection settings for the PeerJS server (our own server when healthy, else the free public one). Never blocks for long:
   // if the settings file cannot load or the check hangs, the page carries on with the default settings.
-  const peerOptions=async()=>{
+  const peerOptions=async(teacherSide)=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
     try{
-      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261202-own4',root).href).catch(()=>{}),wait(4000)]);
+      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261203-side1',root).href).catch(()=>{}),wait(4000)]);
       await Promise.race([window.ClassPointerPeerReady,wait(4000)]);
+      // The teacher's lesson record says which service he is on: go straight there.
+      if(teacherSide==='ours'||teacherSide==='public')window.ClassPointerPeerUseSide?.(teacherSide);
     }catch{}
     try{return window.ClassPointerPeerOptions?.()}catch{return undefined}
   };
@@ -210,9 +212,9 @@
     // Shared drawing toolbar: shown only while this student shares his screen or has his whiteboard open.
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
     await load(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261201-stop1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261203-geo1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/poll-core.js?v=3',root).href);
-    await load(new URL('class-pointer-prototype/poll.js?v=5',root).href);
+    await load(new URL('class-pointer-prototype/poll.js?v=20261203-tap1',root).href);
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-light1',root).href);
@@ -911,6 +913,12 @@
     hitLayer.addEventListener('pointercancel',()=>{if(lessonTool==='select'){endSelect(false);return}lessonDraft=null;renderLessonMarks()});
     hitLayer.addEventListener('pointerleave',()=>{if(lessonTool==='point'&&presenceConn?.open)presenceConn.send({type:'pointer-hide'})});
     lessonVideo.addEventListener('loadedmetadata',renderLessonMarks);
+    // The teacher's picture can change size or shape in the middle of a lesson (he zooms the page, resizes his window, or shows a bigger
+    // board). The video then reports a new size ("resize"): lay the pointer and drawings out again at once so they stay on the right spot
+    // and the picture keeps fitting this boy's own screen.
+    lessonVideo.addEventListener('resize',renderLessonMarks);
+    if(typeof window.addEventListener==='function'){window.addEventListener('resize',renderLessonMarks);window.addEventListener('orientationchange',renderLessonMarks)}
+    try{window.visualViewport?.addEventListener?.('resize',renderLessonMarks)}catch{}
     if(typeof ResizeObserver==='function')new ResizeObserver(renderLessonMarks).observe(lessonStage);
     lessonToolbar.append(lessonStatus,drawTools,back);
     // A plain dark window is what students called "a black or blue screen": the window was open but there was no picture in it
@@ -1173,7 +1181,7 @@
       stopPresence(true);
       try{
         if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
-        const peerOpts=await peerOptions();const own=new Peer('class-pointer-student-'+crypto.randomUUID(),peerOpts);
+        const peerOpts=await peerOptions(session.peerSide);const own=new Peer('class-pointer-student-'+crypto.randomUUID(),peerOpts);
         if(typeof own.on!=='function'||typeof own.connect!=='function'){try{own.destroy?.()}catch{}return}
         presencePeer=own;
         own.on('call',incoming=>{if(presencePeer!==own){try{incoming.close()}catch{}return}incomingLesson(incoming)});
@@ -1532,7 +1540,7 @@
       const ticket=await issueTicket(lesson);
       if(!usable())throw Error('The lesson ended or sharing permission changed.');
       if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
-      const peerOpts=await peerOptions();const connection=new Peer('class-pointer-activity-'+crypto.randomUUID(),peerOpts);
+      const peerOpts=await peerOptions(lesson?.peerSide);const connection=new Peer('class-pointer-activity-'+crypto.randomUUID(),peerOpts);
       peer=connection;
       await new Promise((resolve,reject)=>{
         const timeout=setTimeout(()=>reject(Error('Connection timed out')),15000);
