@@ -21,6 +21,7 @@ test('weekly marks page: week buttons, editable Nigri fields with defaults, reme
   const page = await ctx.newPage();
   page.on('dialog', d => d.dismiss().catch(() => undefined));
   try {
+    await page.addInitScript(() => { (window as any).__WEEKLY_NIGRI_TEST__ = {}; }); // lets the test load a sample week
     await signInAdult(page, owner!, SITE);
     await page.goto(SITE + '/sync-to-nigri/weekly-marks.html', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#wpnBox button[data-week]', { timeout: 60000 });
@@ -74,16 +75,29 @@ test('weekly marks page: week buttons, editable Nigri fields with defaults, reme
     await form('posuk').locator('[data-f="subject"]').fill('');
     await form('posuk').locator('[data-f="subject"]').dispatchEvent('change');
 
-    // Score breakdown (only when the fictional class has a graded score this week)
+    // Score breakdown: load a sample week with real-shaped results (staging has no graded work), then click a score.
+    await page.evaluate(() => {
+      const C = (window as any).WeeklyPracticeMarks, t = (window as any).__WEEKLY_NIGRI_TEST__;
+      const range = C.weekRange('2026-11-18'), at = range.from + 3600000;
+      const result = C.collectStudent({
+        submissions: { a: { status: 'scored', score: 8, gradedAt: at, title: 'Bereishis 1:1' }, b: { status: 'scored', score: 10, gradedAt: at + 86400000, title: 'Bereishis 1:5' } },
+        attempts: {}, rashi: [{ grade: 70, weight: 10, gradedAt: at }, { grade: 90, weight: 30, gradedAt: at + 1 }]
+      }, range);
+      const fields: any = {}; C.KIND_ORDER.forEach((k: string) => { fields[k] = C.defaultFields(k, range, 'Staging test class'); });
+      t.loadState({ cls: 'test', range, rows: [{ sid: 'x', id: 'x', name: 'Sample Boy', result }], nigriNames: { x: 'Sample Boy' }, pending: [], unmatched: [], sent: {}, rashiError: '', fields });
+    });
     const score = page.locator('button.wpn-score').first();
-    if (await score.count()) {
-      await score.click();
-      await expect(page.locator('#wpnBreakdown')).toBeVisible();
-      await expect(page.locator('#wpnBreakdown')).toContainText('counted');
-      await page.screenshot({ path: path.join(SHOTS, '4-score-breakdown.png') });
-    } else {
-      console.log('NOTE: no graded score in the staging class this week; the breakdown is covered by unit tests only.');
-    }
+    await expect(score).toBeVisible();
+    await score.click();
+    await expect(page.locator('#wpnBreakdown')).toBeVisible();
+    await expect(page.locator('#wpnBreakdown')).toContainText('2 results counted');
+    await expect(page.locator('#wpnBreakdown')).toContainText('Bereishis 1:1');
+    await expect(page.locator('#wpnBreakdown')).toContainText('Sun Nov 15');
+    await page.screenshot({ path: path.join(SHOTS, '4-score-breakdown.png') });
+    await page.locator('button.wpn-score').nth(1).click();
+    await expect(page.locator('#wpnBreakdown')).toContainText('letters');
+    await page.locator('#wpnBdClose').click();
+    await expect(page.locator('#wpnBreakdown')).toBeHidden();
   } finally {
     await ctx.close();
   }

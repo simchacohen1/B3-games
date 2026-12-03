@@ -508,7 +508,7 @@
     if (want || INLINE) preview(true); // the Sync to Nigri page opens straight on last week
   }
 
-  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome }; // lets tests check which route a send takes
+  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome, loadState: st => { state = st; render(); } }; // lets tests check which route a send takes
   injectUi();
   autoOpen();
 })();
