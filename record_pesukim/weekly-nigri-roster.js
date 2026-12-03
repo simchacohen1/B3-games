@@ -9,6 +9,11 @@ window.WEEKLY_NIGRI_ROSTER = {
     // said these are the real boys. 'zev_rosenfeld_b5' is the B5 boy (the id has b5 only to tell him apart from the B3 WT boy).
     // Not on this list on purpose: two odd entries of the class (a single-name entry and a test entry).
     b5_et_morning: ['eliyahu_cheruff', 'binyamin_kramer', 'dovber_goldwasser', 'zelig_baumgarten', 'mendel_cohen', 'nissan_greisman', 'menachem_mendel_huebner',
+      'yaakov_simcha_oirechman', 'moshe_perl', 'tzvi_perlstein', 'meir_ross', 'elimelech_rosenfeld', 'zev_rosenfeld_b5', 'itche_scheiman', 'sroli_super', 'nissi_waks'],
+    // B5 ET Afternoon (added 3 Dec 2026). Same Nigri class "B5 ET" as the morning, and the same 16 boys by the same ids and names. Seven more
+    // names are on the afternoon class file but are NOT here until confirmed (see the pull request): Abrams, Blachman, Greenberg, Groner,
+    // Schtroks, Vogel (all also in the morning file) and Federman (morning file only).
+    b5_et_afternoon: ['eliyahu_cheruff', 'binyamin_kramer', 'dovber_goldwasser', 'zelig_baumgarten', 'mendel_cohen', 'nissan_greisman', 'menachem_mendel_huebner',
       'yaakov_simcha_oirechman', 'moshe_perl', 'tzvi_perlstein', 'meir_ross', 'elimelech_rosenfeld', 'zev_rosenfeld_b5', 'itche_scheiman', 'sroli_super', 'nissi_waks']
   },
   names: {
@@ -25,7 +30,10 @@ window.WEEKLY_NIGRI_ROSTER = {
     elimelech_rosenfeld: 'Rosenfeld Elimelech', zev_rosenfeld_b5: 'Rosenfeld Zev', itche_scheiman: 'Scheiman Itche', sroli_super: 'Super Sroli', nissi_waks: 'Waks Nissi'
   },
   // The text is also the class name Nigri knows. The Nigri class for B5 ET Morning is "B5 ET" (confirmed by the owner).
-  classSections: { et: 'B3 ET', wt: 'B3 WT', b5_et_morning: 'B5 ET' },
+  // Both B5 ET classes are ONE class in Nigri, so both point at "B5 ET".
+  classSections: { et: 'B3 ET', wt: 'B3 WT', b5_et_morning: 'B5 ET', b5_et_afternoon: 'B5 ET' },
+  // What the screens call each class (the two B5 ET classes must not look the same in a list). Not sent to Nigri.
+  classTitles: { et: 'B3 ET', wt: 'B3 WT', b5_et_morning: 'B5 ET Morning', b5_et_afternoon: 'B5 ET Afternoon' },
   // Same old shared key as weekly-quiz/nigri-sync.js: used only if the server refuses the owner's Google sign-in (401), exactly like the quiz.
   syncKey: '1qaz2wsx'
 };
