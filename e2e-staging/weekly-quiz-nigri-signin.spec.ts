@@ -233,8 +233,7 @@ test('6. A quiz set to "Any subject" is stopped before sending, and the message 
   await boys[0].goto(any.link, { waitUntil: 'domcontentloaded' });
   await expect(boys[0].locator('#quizCard')).toBeVisible({ timeout: 45000 });
   await answer(boys[0], 'First right');
-  await expect(teacher.locator('#liveGrid td.live-mark').first()).toContainText('so far', { timeout: 20000 });
-  await expect(sendBtn()).toBeEnabled({ timeout: 20000 });
+  await expect(sendBtn()).toHaveText(/Send marks to Nigri \(1\)/, { timeout: 30000 });   // the button counts the boy only once his answer has reached the teacher
   await sendBtn().click();
   const msg = teacher.locator('#nigriMarksStatus');
   await expect(msg).toContainText('Missing: the subject', { timeout: 15000 });
