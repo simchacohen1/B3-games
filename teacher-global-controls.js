@@ -442,7 +442,7 @@
     classMenu = el('div'); classMenu.id = 'fttTeacherClassMenu'; classMenu.hidden = true; classMenu.setAttribute('role', 'menu');
     classMenu.setAttribute('aria-label', 'Switch class for every teacher page');
     classBtn.addEventListener('click', openClassMenu);
-    document.addEventListener('click', function(e) { if (classMenu && !classMenu.hidden && e.target !== classBtn && !classMenu.contains(e.target)) closeClassMenu(); });
+    document.addEventListener('click', function(e) { if (classMenu && !classMenu.hidden && !classBtn.contains(e.target) && !classMenu.contains(e.target)) closeClassMenu(); });
     document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
     window.addEventListener('b3-class-changed', onClassChanged);
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
