@@ -13,9 +13,9 @@
 /* The two-column layout lives on .shell, never on <body>: the teacher quick-controls strip is inserted as the first child of
    <body>, and as a grid item it used to take the narrow menu column and squeeze the page into a strip. */
 body{display:flex;flex-direction:column;height:100vh}
-.shell{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr)}
+.shell{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--b3-aw,230px) minmax(0,1fr)}
 /* Bottom room: the owner's floating "Switch to Teacher view" button is fixed at the bottom-left, so the menu keeps its own space above it. */
-aside{background:#172033;color:#fff;padding:24px 0 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+aside{position:relative;background:#172033;color:#fff;padding:24px 0 0;min-height:0;display:flex;flex-direction:column;overflow:visible}aside.b3-collapsed{padding-top:16px}aside.b3-collapsed .aside-scroll{padding:0 6px 12px}aside.b3-collapsed .nav-btn,aside.b3-collapsed .back{padding-left:0;padding-right:0;text-align:center}
 .aside-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 16px 12px}
 aside::after{content:"";flex:none;height:68px}
 .brand{font-size:22px;font-weight:900;margin:0 8px 5px}.brand-sub{font-size:12px;color:#aebbd0;margin:0 8px 24px;line-height:1.4}
@@ -25,7 +25,7 @@ nav{display:grid;gap:7px}.nav-btn{width:100%;border:0;border-radius:11px;backgro
 main{min-width:0;min-height:0;display:flex;flex-direction:column}.topbar{flex:none;height:72px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 28px}.workspace{position:relative;flex:1 1 auto;min-height:0}
 .topbar h1{font-size:23px;margin:0}.topbar p{font-size:12px;color:#64748b;margin:4px 0 0}
 iframe{display:block;width:100%;height:100%;border:0;background:#f1f5f9}
-@media(max-width:760px){body{height:auto;min-height:100vh;display:block}.shell{display:block}aside{padding:14px;display:block;overflow:visible}.aside-scroll{overflow:visible;padding:0}aside::after{display:none}.brand-sub{margin-bottom:12px}nav{grid-template-columns:repeat(2,1fr)}.back{margin-top:12px}.topbar{display:none}main{display:block}.workspace{height:calc(100vh - 270px);min-height:420px}}
+@media(max-width:760px){aside{width:auto!important}aside .b3-rs-toggle{display:none}body{height:auto;min-height:100vh;display:block}.shell{display:block}aside{padding:14px;display:block;overflow:visible}.aside-scroll{overflow:visible;padding:0}aside::after{display:none}.brand-sub{margin-bottom:12px}nav{grid-template-columns:repeat(2,1fr)}.back{margin-top:12px}.topbar{display:none}main{display:block}.workspace{height:calc(100vh - 270px);min-height:420px}}
 .ta-panel{display:none;position:absolute;inset:0;overflow:auto;background:#f1f5f9;padding:28px 20px;z-index:4}
 #ownerControlPanel{position:relative;inset:auto;overflow:visible}
 .workspace{overflow:auto}
@@ -103,8 +103,8 @@ html.panelmode .workspace{height:100vh!important}
 <div class="shell">
 <aside>
 <div class="aside-scroll">
-  <div class="brand">Teacher Tools</div>
-  <div class="brand-sub">Your classes, students, and activities.</div>
+  <div class="brand b3-hide-collapsed">Teacher Tools</div>
+  <div class="brand-sub b3-hide-collapsed">Your classes, students, and activities.</div>
   <nav>
     <button class="nav-btn active" data-tab="access" id="classAccessNav">🔐 Class Access<small>Lock / unlock · schedules · exceptions</small></button>
     <button class="nav-btn" data-tab="students">👥 Students<small>Roster · passcodes · each student's tools</small></button>
@@ -220,14 +220,45 @@ let CP_CLASSES=[{id:"et",name:"ET"},{id:"wt",name:"WT"}];
 let cpRecords={},cpClassesUnsub=false,cpFallbackWatching=false,cpHostedClass="";
 let cpClass=requestedClassId||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
 let cpSettings=null,cpUnsub=null,cpTimer=null,cpBusy=false,cpMsg="";
+// Owner view: the class buttons show only the classes the owner teaches (teachers/<uid>/classIds, else ET and WT),
+// with an "All school classes" button that reveals the rest. Teachers only ever get their own classes anyway.
+let cpTaught=null;
+function cpShowAll(){try{return sessionStorage.getItem("b3ShowAllSchoolClasses")==="1"}catch(e){return false}}
+function cpVisibleClasses(){
+ if(!isOwnerNow()||cpShowAll())return CP_CLASSES;
+ let mine=CP_CLASSES.filter(c=>cpTaught&&cpTaught.includes(c.id));
+ if(!mine.length)mine=CP_CLASSES.filter(c=>c.id==="et"||c.id==="wt");
+ mine=CP_CLASSES.filter(c=>mine.includes(c)||c.id===cpClass);
+ return mine.length?mine:CP_CLASSES;
+}
 function cpClassTabs(){
- return CP_CLASSES.map(c=>'<button type="button" data-cp-class="'+cpEsc(c.id)+'" class="'+(c.id===cpClass?'on':'')+'"><span class="cp-dot"></span>'+cpEsc(c.name)+'</button>').join('');
+ const vis=cpVisibleClasses();
+ let html=vis.map(c=>'<button type="button" data-cp-class="'+cpEsc(c.id)+'" class="'+(c.id===cpClass?'on':'')+'"><span class="cp-dot"></span>'+cpEsc(c.name)+'</button>').join('');
+ if(isOwnerNow()&&(cpShowAll()||vis.length<CP_CLASSES.length))html+='<button type="button" data-cp-school="1">'+(cpShowAll()?"Only my classes":"All school classes")+'</button>';
+ return html;
+}
+async function cpLoadTaught(db,ws,w,tries){
+ try{
+  const uid=w.firebase.auth().currentUser?.uid;
+  if(!uid){if((tries||0)<40)setTimeout(()=>cpLoadTaught(db,ws,w,(tries||0)+1),500);return}
+  const mine=(await db.ref("b3Games/workspaces/"+ws+"/teachers/"+uid+"/classIds").once("value")).val()||{};
+  // The owner's own teacher invitation lists classes too: use both.
+  const key=String(w.firebase.auth().currentUser?.email||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+  let inv={};
+  try{const i=key?(await db.ref("b3Games/workspaces/"+ws+"/teacherInvites/"+key).once("value")).val()||{}:{};if(i.active!==false&&i.accountType!=="principal"&&i.role!=="principal")inv=i.classIds||{}}catch(e){}
+  cpTaught=[...new Set([...Object.keys(mine).filter(id=>mine[id]===true),...Object.keys(inv).filter(id=>inv[id]===true)])];
+  if(currentTab==="access"&&isOwnerNow())renderOwnerControl();
+ }catch(e){}
 }
 // When this page is shown inside the owner home bar, tell it which class is showing (it names it in its title).
 function cpTellHost(){
   try{if(window.parent!==window)window.parent.postMessage({type:"b3-class-access-class",classId:cpClass,className:(CP_CLASSES.find(c=>c.id===cpClass)||{}).name||cpClass},location.origin)}catch(e){}
 }
 function cpBindClassTabs(panel){
+ panel.querySelectorAll("[data-cp-school]").forEach(b=>b.onclick=()=>{
+   try{if(cpShowAll())sessionStorage.removeItem("b3ShowAllSchoolClasses");else sessionStorage.setItem("b3ShowAllSchoolClasses","1")}catch(e){}
+   renderOwnerControl();
+ });
  panel.querySelectorAll("[data-cp-class]").forEach(b=>b.onclick=()=>{
    cpClass=b.dataset.cpClass;cpMsg="";
    try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}
@@ -245,6 +276,7 @@ function cpWatchClasses(){
    cpWatchClassIds(db,ws,ids,()=>currentTab==="access"&&!isOwnerNow());
    return;
  }
+ cpLoadTaught(db,ws,w);
  db.ref("b3Games/workspaces/"+ws+"/classes").on("value",snapshot=>{
    cpRecords=snapshot.val()||{};
    const all=Object.entries(cpRecords).filter(([id,row])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&row&&row.active!==false);
@@ -697,5 +729,5 @@ frame.addEventListener("load",()=>{
 <script src="owner-teacher-view.js?v=20261110-switch"></script>
 <script src="teacher-preview.js?v=20261008-1"></script>
 <script src="admin-teacher-preview.js?v=20261008-1"></script>
-</body>
+<script src="resizable-sidebar.js?v=20261203-resize"></script><script>(function(){var side=document.querySelector("aside");if(!window.B3Resizable||!side||document.documentElement.classList.contains("panelmode"))return;B3Resizable.iconize(side);B3Resizable.attach(side,{key:"admin-menu",def:230,min:170,max:420,collapsedW:60,onChange:function(w){document.documentElement.style.setProperty("--b3-aw",w+"px")}});})();</script></body>
 </html>

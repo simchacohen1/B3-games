@@ -49,6 +49,7 @@
     {id:"manage-class",icon:"🎛️",title:"Student tool access",teacherTitle:"Manage Class",href:"admin.html?tab=students",audiences:["admin","teacher"],previewTool:"manage-class"},
     {id:"homework",elId:"homeworkCenterCard",icon:"📚",title:"Homework & Assignments",href:"assignment-center/teacher.html",grant:"homework",audiences:["admin","teacher"]},
     {id:"daily-points-dashboard",icon:"✓",title:"Daily Points",href:"student-rewards/teacher.html",audiences:["admin"]},
+    {id:"class-activities",icon:"🧩",title:"Class Activities",href:"class-activities/teacher.html",audiences:["admin","teacher"],noPreview:true},
     {id:"class-pointer",icon:"👆",title:"Classroom Pointer",href:"class-pointer-prototype/dashboard.html?teacher=1",grant:"class-pointer",audiences:["admin","teacher"]},
     {id:"send-everyone-share",icon:"🖥",title:"Send Everyone to Share Screen",href:"class-pointer-prototype/classroom.html?dashboard=teacher&sendEveryoneShare=1",grant:"class-pointer",audiences:["teacher"],noPreview:true},
     {id:"follow-teacher",icon:"👣",title:"Follow the Teacher",href:"follow-teacher/teacher.html",newTab:true,audiences:["admin","teacher"],noPreview:true},
@@ -70,7 +71,7 @@
     {id:"activity-history",icon:"🕘",title:"Activity History",href:"activity-history/index.html",audiences:["admin","teacher"],noPreview:true},
     {id:"student-report",icon:"📈",title:"Student Report — All Tools",teacherTitle:"Student Report",href:"student-report/index.html",audiences:["admin","teacher"],previewTool:"student-report"},
     {id:"vocab-progress",icon:"📚",title:"Vocabulary Progress",href:"word-bank/teacher.html",audiences:["teacher"],noPreview:false},
-    {id:"nigri-sync",elId:"nigriSyncCard",idLast:true,cls:" nigri-hidden",icon:"🔄",title:"Sync to Nigri",href:"sync-to-nigri/index.html",audiences:["admin"]},
+    {id:"nigri-sync",elId:"nigriSyncCard",idLast:true,cls:" nigri-hidden",icon:"🔄",title:"Sync to Nigri",href:"sync-to-nigri/index.html",audiences:["admin","teacher"],ownerOnly:true},
     {id:"davening",icon:"📖",title:"Davening Player",href:"davening_student_app/index.html",grant:"davening",audiences:["teacher"]},
     {id:"davening-et",icon:"📖",iconLabel:"Siddur",title:"Davening Player — ET",href:"davening_student_app_et/index.html",audiences:["admin"]},
     {id:"davening-wt",icon:"📖",iconLabel:"Siddur",title:"Davening Player — WT",href:"davening_student_app_wt/index.html",audiences:["admin"]}
@@ -108,6 +109,7 @@
       if(t.audiences.indexOf(opts.audience)<0)return false;
       if(teacher){
         if(t.grant&&!opts.isOn(t.grant))return false;
+        if(t.ownerOnly&&!opts.isOwner)return false; // owner-only tools stay in the owner's Teacher view, never for other teachers
         if(opts.preview&&t.noPreview)return false;
       }
       return true;
