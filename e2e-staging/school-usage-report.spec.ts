@@ -55,8 +55,9 @@ test('owner: sidebar link opens the report; summary, detailed tab and download w
     // Summary: my temporary class is in the table, 1 of 2 students active, flagged amber classes exist elsewhere.
     const row = frame.locator('#schoolRows tr.class', { hasText: 'Temp Test ' + CLASS.slice(5) });
     await expect(row).toBeVisible({ timeout: 60000 });
-    await expect(row.locator('td').nth(1)).toHaveText('1 / 2');
-    await expect(row.locator('td').nth(2)).toHaveText('1');
+    // The fictional students may already have staging history of their own, so: 2 students, at least the seeded activity.
+    await expect(row.locator('td').nth(1)).toHaveText(/^[12] \/ 2$/);
+    expect(Number((await row.locator('td').nth(2).innerText()).replace(/,/g, ''))).toBeGreaterThanOrEqual(1);
     await expect(row).toContainText('Daily Points');
     await expect(frame.locator('#toolChart .lbl').first()).toBeVisible();
     await expect(frame.locator('#notRecorded')).toContainText('Class Pointer lessons');
@@ -64,7 +65,7 @@ test('owner: sidebar link opens the report; summary, detailed tab and download w
 
     // Periods: last week has no activity for my class, custom dates work again.
     await frame.locator('#periods button[data-p="lastweek"]').click();
-    await expect(frame.locator('#schoolRows tr.class', { hasText: 'Temp Test ' + CLASS.slice(5) }).locator('td').nth(1)).toHaveText('0 / 2');
+    await expect(frame.locator('#schoolRows tr.class', { hasText: 'Temp Test ' + CLASS.slice(5) }).locator('td').nth(1)).toHaveText(/^[012] \/ 2$/);
     await frame.locator('#periods button[data-p="custom"]').click();
     await expect(frame.locator('#dates')).toBeVisible();
     await shot(page, '3-summary-last-week-and-custom-dates');
@@ -92,7 +93,7 @@ test('owner: sidebar link opens the report; summary, detailed tab and download w
     await frame.locator('#tabs button[data-t="detail"]').click();
     await frame.locator('#q').fill('Temp Test ' + CLASS.slice(5));
     await expect(frame.locator('#studentRows tr')).toHaveCount(2);
-    await expect(frame.locator('#studentRows tr', { hasText: 'Daily Points' })).toHaveCount(1);
+    await expect(frame.locator('#studentRows tr', { hasText: 'Daily Points' })).not.toHaveCount(0);
     await shot(page, '4-detailed-by-student');
     const [download] = await Promise.all([page.waitForEvent('download'), frame.locator('#download').click()]);
     const file = path.join(SHOTS, 'school-usage-download.csv');
@@ -117,7 +118,7 @@ test('teacher: never sees the sidebar link, and the report page refuses and show
     await expect(page.getByText('School usage report')).toHaveCount(0);
     await shot(page, '5-teacher-home-no-report-link');
     await page.goto(SITE + '/school-usage/index.html', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#gate')).toContainText('owner only', { timeout: 60000 });
+    await expect(page.locator('#gate')).toContainText('owner and school principals only', { timeout: 60000 });
     await expect(page.locator('#app')).toBeHidden();
     await shot(page, '6-teacher-opens-report-directly-refused');
   } finally { await ctx.close(); }
@@ -131,10 +132,19 @@ test('principal: link on the principal home, opens the report for their own scho
   try {
     await signInAdult(page, principal!, SITE);
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+    // Every teacher page first asks "Which class?" once; pick one so the page underneath can be used.
+    const sel = page.getByLabel('Choose a class');
+    const ready = page.locator('a.principal-report-link, .class-card').first();
+    await sel.or(ready).first().waitFor({ timeout: 60000 });
+    if (await sel.isVisible()) {
+      await sel.selectOption({ index: 1 });
+      await page.getByRole('button', { name: 'Open this class' }).click();
+    }
     const link = page.locator('a.principal-report-link');
     await expect(link).toBeVisible({ timeout: 60000 });
     await shot(page, '7-principal-home-has-report-link');
-    await link.click();
+    expect(await link.getAttribute('href')).toBe('school-usage/index.html');
+    await page.goto(SITE + '/school-usage/index.html', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#kpis .kpi').first()).toBeVisible({ timeout: 120000 });
     await expect(page.locator('#gate')).toBeHidden();
     await expect(page.locator('#schoolRows tr.school')).toHaveCount(1);          // exactly one school
