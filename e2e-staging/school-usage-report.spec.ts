@@ -70,6 +70,24 @@ test('owner: sidebar link opens the report; summary, detailed tab and download w
     await shot(page, '3-summary-last-week-and-custom-dates');
     await frame.locator('#periods button[data-p="week"]').click();
 
+    // Progress tab: classes side by side, inside-a-class view with my two students, two downloads.
+    await frame.locator('#tabs button[data-t="progress"]').click();
+    await expect(frame.locator('#progressNote')).toContainText('Last 6 weeks');
+    await expect(frame.locator('#gradeBlocks table.cmp').first()).toBeVisible({ timeout: 30000 });
+    await frame.locator('#progClass').selectOption(CLASS.toLowerCase().startsWith('test-') ? { index: 0 } : { index: 0 });
+    const ids = await frame.locator('#progClass option').evaluateAll(o => o.map(x => (x as HTMLOptionElement).value));
+    expect(ids).toContain(CLASS);
+    await frame.locator('#progClass').selectOption(CLASS);
+    await expect(frame.locator('#classBlock tbody tr')).toHaveCount(2);
+    await expect(frame.locator('#classBlock')).toContainText('Too little data to judge this class');
+    await shot(page, '3b-progress-classes-side-by-side-and-inside-a-class');
+    const [dl1] = await Promise.all([page.waitForEvent('download'), frame.locator('#dlProgStudents').click()]);
+    const f1 = path.join(SHOTS, 'progress-students.csv'); await dl1.saveAs(f1);
+    expect(fs.readFileSync(f1, 'utf8')).toContain('Falling behind');
+    const [dl2] = await Promise.all([page.waitForEvent('download'), frame.locator('#dlProgClasses').click()]);
+    const f2 = path.join(SHOTS, 'progress-classes.csv'); await dl2.saveAs(f2);
+    expect(fs.readFileSync(f2, 'utf8')).toContain('Enough data to judge');
+
     // Detailed tab: one row per student, with the download.
     await frame.locator('#tabs button[data-t="detail"]').click();
     await frame.locator('#q').fill('Temp Test ' + CLASS.slice(5));
@@ -102,5 +120,28 @@ test('teacher: never sees the sidebar link, and the report page refuses and show
     await expect(page.locator('#gate')).toContainText('owner only', { timeout: 60000 });
     await expect(page.locator('#app')).toBeHidden();
     await shot(page, '6-teacher-opens-report-directly-refused');
+  } finally { await ctx.close(); }
+});
+
+test('principal: link on the principal home, opens the report for their own school only', async ({ browser }) => {
+  const principal = credentials?.adultAccounts.find(a => a.role === 'principal');
+  test.skip(!principal, 'NOT VERIFIED: no fictional principal account in the credentials file');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  try {
+    await signInAdult(page, principal!, SITE);
+    await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+    const link = page.locator('a.principal-report-link');
+    await expect(link).toBeVisible({ timeout: 60000 });
+    await shot(page, '7-principal-home-has-report-link');
+    await link.click();
+    await expect(page.locator('#kpis .kpi').first()).toBeVisible({ timeout: 120000 });
+    await expect(page.locator('#gate')).toBeHidden();
+    await expect(page.locator('#schoolRows tr.school')).toHaveCount(1);          // exactly one school
+    await expect(page.locator('#schoolRows')).not.toContainText('Temp Test ' + CLASS.slice(5)); // the owner's temp class is another school/teacher
+    await shot(page, '8-principal-summary-own-school-only');
+    await page.locator('#tabs button[data-t="progress"]').click();
+    await expect(page.locator('#gradeBlocks')).toBeVisible();
+    await shot(page, '9-principal-progress-tab');
   } finally { await ctx.close(); }
 });

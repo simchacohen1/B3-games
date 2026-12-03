@@ -122,5 +122,9 @@ test('owner sidebar links the report; the page itself checks for the verified ow
   assert.match(page, /B3OwnerTeacherView\.isOwnerUser\(u\)/);
   assert.match(page, /Download Excel\/CSV/);
   assert.doesNotMatch(page, /ref\([^)]*\)\.(set|update|remove|push|transaction)\(/, 'the report never writes');
-  assert.doesNotMatch(read('teacher-home.html'), /school-usage\/index\.html/, 'teachers are never linked to it');
+  const home = read('teacher-home.html');
+  assert.equal((home.match(/school-usage\/index\.html/g) || []).length, 1, 'one link, in the principal summary only');
+  assert.match(home, /principal\?'<p><b>Supervised teachers:<\/b>[^]*?school-usage\/index\.html[^]*?':""/, 'the link sits inside the principal-only summary');
+  assert.match(page, /accountType==='principal'/);
+  assert.match(page, /isOwner=!!\(u&&/);
 });

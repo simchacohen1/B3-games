@@ -59,20 +59,28 @@ tr.zero td.name:after{content:" · no activity";color:#b45309;font-weight:700;fo
 .note{padding:12px 16px;font-size:13px;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;margin-top:14px}
 .search{padding:8px 10px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;min-width:220px}
 .empty{padding:26px;text-align:center;color:#64748b}
+.gtitle{margin:14px 0 6px;font-size:15px}
+.cmp th,.cmp td{text-align:center}.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp td small{display:block;color:#64748b;font-size:11px}
+.cmp td.muted{color:#94a3b8;background:#f8fafc}
+.tr{font-weight:700}.tr.up{color:#15803d}.tr.down{color:#b91c1c}.tr.flat{color:#64748b}
+.spark{display:flex;gap:2px;align-items:flex-end;height:18px;justify-content:center;margin-top:3px}
+.spark i{display:block;width:6px;background:#93c5fd;border-radius:2px 2px 0 0;min-height:2px}
+tr.behind td{background:#fef2f2}
 .legend{font-size:12px;color:#64748b;margin-top:6px}
 @media(max-width:700px){header{padding:14px 16px}.chart{grid-template-columns:minmax(90px,140px) 1fr 40px}}
 </style>
 </head><body>
-<header><div><h1>📊 School usage report</h1><div class="sub">Which schools, grades, classes, teachers and students are using which tools. Owner only. Read only.</div></div></header>
+<header><div><h1>📊 School usage report</h1><div class="sub">Which schools, grades, classes, teachers and students are using which tools. For the owner and each school’s principal. Read only.</div></div></header>
 <div class="wrap">
 <div id="gate" class="gate card">Checking your account…</div>
 <div id="app" style="display:none">
  <div class="bar">
-  <div class="tabs" id="tabs" role="group" aria-label="Report view"><button type="button" data-t="summary" aria-pressed="true">Summary</button><button type="button" data-t="detail" aria-pressed="false">Detailed (by student)</button></div>
+  <div class="tabs" id="tabs" role="group" aria-label="Report view"><button type="button" data-t="summary" aria-pressed="true">Summary</button><button type="button" data-t="progress" aria-pressed="false">Progress</button><button type="button" data-t="detail" aria-pressed="false">Detailed (by student)</button></div>
   <span class="grow"></span>
   <button class="btn light" id="refresh" type="button">↻ Refresh</button>
  </div>
- <div class="bar">
+ <div class="bar" id="periodBar">
   <div class="periods" id="periods" role="group" aria-label="Period"><button type="button" data-p="week" aria-pressed="true">This week</button><button type="button" data-p="lastweek" aria-pressed="false">Last week</button><button type="button" data-p="month" aria-pressed="false">This month</button><button type="button" data-p="custom" aria-pressed="false">Custom dates</button></div>
   <div class="dates" id="dates"><label>From<input type="date" id="fFrom"></label><label>To<input type="date" id="fTo"></label></div>
  </div>
@@ -91,6 +99,16 @@ tr.zero td.name:after{content:" · no activity";color:#b45309;font-weight:700;fo
   <h2 class="sec">Teachers <small>what the students in each teacher's classes did</small></h2>
   <div class="card tablebox"><table><thead><tr><th>Teacher</th><th>School</th><th>Classes</th><th class="n">Active / total students</th><th class="n">Activities</th><th>Tools used</th></tr></thead><tbody id="teacherRows"></tbody></table><div id="teacherEmpty" class="empty" style="display:none">No teachers with classes found.</div></div>
   <div class="note" id="notRecorded"></div>
+ </div>
+
+ <div id="progress" style="display:none">
+  <div class="note" id="progressNote" style="margin-top:0"></div>
+  <div class="bar" style="margin-top:12px"><button class="btn go" id="dlProgStudents" type="button">⬇ Download students (Excel/CSV)</button><button class="btn go" id="dlProgClasses" type="button">⬇ Download class comparison (Excel/CSV)</button></div>
+  <h2 class="sec">Classes side by side <small>average score in the last 6 weeks and how it is changing · classes of the same grade are together</small></h2>
+  <div id="gradeBlocks"></div>
+  <h2 class="sec">Inside a class <small>each student, with strengths, weak spots and who is falling behind</small></h2>
+  <div class="bar"><label style="font-size:12px;font-weight:700;color:#475569">Class <select id="progClass" class="search" style="display:block;margin-top:3px"></select></label></div>
+  <div id="classBlock"></div>
  </div>
 
  <div id="detail" style="display:none">
@@ -120,9 +138,11 @@ tr.zero td.name:after{content:" · no activity";color:#b45309;font-weight:700;fo
 <script src="../shorashim/booklet-3rd-grade.js"></script>
 <script src="../shorashim/chumash-vocab.js"></script>
 <script src="../owner-teacher-view.js"></script>
+<script src="../school-scope.js"></script>
 <script src="../owner-classes.js"></script>
 <script src="../activity-history/core.js?v=20261127-activity4"></script>
-<script src="core.js?v=20261203-usage1"></script>
+<script src="core.js?v=20261203-usage2"></script>
+<script src="progress.js?v=20261203-usage2"></script>
 <script>
 (function(){
 'use strict';
@@ -136,10 +156,26 @@ const LEGACY=['et','wt'];
 const obj=v=>v&&typeof v==='object'?v:{};
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){return undefined}};
-let user=null,data=null,period='week',tab='summary',report=null;
+let user=null,access=null,isOwner=false,data=null,period='week',tab='summary',report=null,progress=null;
 
 /* ---------- Loading (reads only) ---------- */
+/* A principal sees only the classes of the teachers they supervise, and only in their own school. */
+async function loadPrincipalStructure(){
+ const ids=B3OwnerClasses.unique(access.classIds||[]).filter(c=>c!=='*');
+ const raw=(await B3OwnerClasses.readClasses(db,WS,ids)).classes;
+ const mine=Object.entries(obj(raw)).filter(([,c])=>c&&c.active!==false).map(([id,c])=>({id,name:String(c.name||id.toUpperCase()),schoolId:String(c.schoolId||''),members:obj(c.members),toolGrants:obj(c.toolGrants)}));
+ let school='';
+ try{const inv=await get('b3Games/workspaces/'+WS+'/teacherInvites/'+B3SchoolScope.inviteKey(user.email));school=String(obj(inv).schoolId||'')}catch(e){}
+ if(!school){const n={};mine.forEach(c=>{n[c.schoolId]=(n[c.schoolId]||0)+1});school=Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||''}
+ const classes=mine.filter(c=>c.schoolId===school);
+ const rec=await get('b3Games/workspaces/'+WS+'/schools/'+school);
+ const name=String(obj(rec).name||'').trim()||school.replace(/_/g,' ')||'My school';
+ const have=new Set(classes.map(c=>c.id));
+ const teachers=Object.entries(obj(access.supervisedTeachers)).map(([id,t])=>({id,name:String(obj(t).name||id),schoolId:school,classIds:Object.keys(obj(obj(t).classIds)).filter(c=>obj(t).classIds[c]===true&&have.has(c))})).filter(t=>t.classIds.length);
+ return {schools:{[school]:{name}},classes,teachers};
+}
 async function loadStructure(){
+ if(!isOwner)return loadPrincipalStructure();
  const [schoolsRaw,invites]=await Promise.all([get('b3Games/workspaces/'+WS+'/schools'),get('b3Games/workspaces/'+WS+'/teacherInvites')]);
  const schools={};Object.entries(obj(schoolsRaw)).forEach(([id,s])=>{const n=String(obj(s).name||'').trim();if(n)schools[id]=n});
  const schoolObj=Object.fromEntries(Object.entries(schools).map(([id,n])=>[id,{name:n}]));
@@ -198,6 +234,14 @@ async function rashiList(classId){
  return data;
 }
 async function loadRewards(){
+ if(!isOwner){
+  /* A principal reads the ledger through the same backend call the teacher Rewards page uses. */
+  const token=await user.getIdToken();
+  const res=await fetch('https://us-central1-b3-games.cloudfunctions.net/studentRewardsTeacher',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'load'})});
+  const d=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(d.error||('HTTP '+res.status));
+  return d.root||{};
+ }
  const ownerPaths=['dailyAwards','pointRequests','pointAdjustments','redemptionsByStudent','rewards','classes','students'];
  const vals=await Promise.all(ownerPaths.map(async p=>(await db.ref('studentRewards/'+p).once('value')).val()));
  return Object.fromEntries(ownerPaths.map((p,i)=>[p,vals[i]||{}]));
@@ -219,10 +263,11 @@ async function loadAll(){
  await Promise.all([worker(),worker(),worker()]);
  /* Recorded Rashi readings: the owner's server list covers every class, so ask once. */
  try{
-  const first=st.classes.find(c=>(classMembers[c.id]||[]).length);
-  if(first){
-   const list=await rashiList(first.id);
-   const asPeople=Object.fromEntries(Object.entries(people).map(([sid,p])=>[sid,{name:p.name,classId:first.id,className:first.name}]));
+  const asPeople=Object.fromEntries(Object.entries(people).map(([sid,p])=>[sid,{name:p.name,classId:'',className:''}]));
+  const withKids=st.classes.filter(c=>(classMembers[c.id]||[]).length);
+  /* The owner's server list covers every class, so ask once; a principal's list is limited by the server to the class asked for. */
+  for(const c of (isOwner?withKids.slice(0,1):withKids)){
+   const list=await rashiList(c.id);
    rows.push(...H.rashiListRows(list,asPeople));
   }
  }catch(e){console.warn('Rashi recordings',e);notes.push('Rashi recordings could not be loaded.')}
@@ -243,6 +288,10 @@ function range(){
  if(period==='custom')return U.periodRange('custom',Date.now(),{from:$('fFrom').value,to:$('fTo').value});
  return U.periodRange(period,Date.now());
 }
+function computeProgress(){
+ const classes=data.structure.classes.map(c=>({id:c.id,name:c.name,schoolId:c.schoolId,studentIds:data.classMembers[c.id]||[]}));
+ progress=SchoolUsageProgress.build({schools:data.structure.schools,classes,students:data.people,rows:data.rows,now:Date.now()});
+}
 function compute(){
  const r=range();
  const classes=data.structure.classes.map(c=>({id:c.id,name:c.name,schoolId:c.schoolId,studentIds:data.classMembers[c.id]||[]}));
@@ -255,8 +304,10 @@ function draw(){
  $('status').textContent=label()+' · '+fmtN(report.totals.activities)+' activities'+(data.notes.length?' · '+data.notes.join(' '):'');
  $('summary').style.display=tab==='summary'?'':'none';
  $('detail').style.display=tab==='detail'?'':'none';
+ $('progress').style.display=tab==='progress'?'':'none';
+ $('periodBar').style.display=tab==='progress'?'none':'';
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tab?'true':'false'));
- if(tab==='summary')drawSummary();else drawDetail();
+ if(tab==='summary')drawSummary();else if(tab==='progress')drawProgress();else drawDetail();
 }
 function drawSummary(){
  const t=report.totals;
@@ -297,6 +348,43 @@ function drawDetail(){
  $('studentEmpty').style.display=list.length?'none':'';
  if(list.length>500)$('studentRows').insertAdjacentHTML('beforeend','<tr><td colspan="6" class="none">Showing the first 500 of '+list.length+'. Use the download for everyone.</td></tr>');
 }
+const PT=()=>SchoolUsageProgress;
+const trendHtml=(t)=>t==='improving'?'<span class="tr up">↗ Improving</span>':t==='dropping'?'<span class="tr down">↘ Dropping</span>':t==='flat'?'<span class="tr flat">→ Flat</span>':'<span class="tr flat">Too little data</span>';
+function spark(w){const v=w.filter(x=>x!==null);if(!v.length)return '';const max=Math.max(...v,1);return '<div class="spark" aria-hidden="true">'+w.map(x=>'<i style="height:'+(x===null?2:Math.max(2,Math.round(x/max*18)))+'px'+(x===null?';background:#e2e8f0':'')+'"></i>').join('')+'</div>'}
+function drawProgress(){
+ computeProgress();
+ const R=PT().RULES,tools=progress.tools;
+ $('progressNote').innerHTML='<b>Last '+progress.weeks+' weeks</b> (Sunday to Saturday weeks). Scores are averages of what students did: Weekly Quiz (finished quizzes), Posuk Practice (reading and translation), Chidon (the question part), Rashi Letters (graded readings). Shorashim shows cards learned per student. The trend compares the earlier weeks with the later weeks. A class is only judged with at least '+R.minClassStudents+' students and '+R.minClassItems+' scored results; a single tool needs at least '+R.minToolItems+' results. A student is flagged when the overall average is under '+R.lowScore+'% or there has been no activity for '+R.quietDays+' days or more.';
+ $('gradeBlocks').innerHTML=progress.grades.map(g=>{
+  const head='<tr><th>Tool</th>'+g.classes.map(c=>'<th>'+esc(c.name)+(c.tooLittle?'<br><span class="chip y">Too little data</span>':'')+'</th>').join('')+'</tr>';
+  const body=tools.map(t=>'<tr><td>'+esc(t.icon+' '+t.label)+'</td>'+g.classes.map(c=>{
+   const x=c.tools[t.id];
+   if(!x.enough||c.tooLittle)return '<td class="muted">'+(x.n?esc(String(x.avg))+(t.kind==='score'?'%':'')+'<small>only '+x.n+' result'+(x.n===1?'':'s')+' · too little data</small>':'—')+'</td>';
+   return '<td><b>'+esc(String(x.avg))+(t.kind==='score'?'%':' per student')+'</b><small>'+trendHtml(x.trend)+'</small>'+spark(x.weekly)+'</td>';
+  }).join('')+'</tr>').join('');
+  const behind='<tr><td>Students falling behind</td>'+g.classes.map(c=>'<td>'+(c.behind?'<span class="chip r">'+c.behind+' of '+c.total+'</span>':'<span class="chip g">0 of '+c.total+'</span>')+'</td>').join('')+'</tr>';
+  return '<h3 class="gtitle">'+(isOwner?esc(g.school)+' · ':'')+esc(g.grade)+'</h3><div class="card tablebox"><table class="cmp"><thead>'+head+'</thead><tbody>'+body+behind+'</tbody></table></div>';
+ }).join('')||'<div class="card empty">No classes found.</div>';
+ const sel=$('progClass'),keep=sel.value;
+ sel.innerHTML=progress.classes.slice().sort((a,b)=>(isOwner?a.school.localeCompare(b.school):0)||a.name.localeCompare(b.name)).map(c=>'<option value="'+esc(c.id)+'">'+esc((isOwner?c.school+' · ':'')+c.name)+'</option>').join('');
+ if(keep&&progress.classes.some(c=>c.id===keep))sel.value=keep;
+ drawClassBlock();
+}
+function drawClassBlock(){
+ const c=progress.classes.find(x=>x.id===$('progClass').value);
+ if(!c){$('classBlock').innerHTML='';return}
+ const tools=progress.tools,lab=id=>{const t=tools.find(x=>x.id===id);return t?t.label:id};
+ const cell=(s,t)=>{const x=s.tools[t.id];return '<td class="n">'+(x.n?esc(String(x.avg))+(t.kind==='score'?'%':''):'—')+'</td>'};
+ $('classBlock').innerHTML=(c.tooLittle?'<div class="note" style="margin:0 0 10px"><b>Too little data to judge this class</b> ('+c.withData+' student'+(c.withData===1?'':'s')+' with results). The numbers below are shown for information only.</div>':'')+
+  '<div class="card tablebox"><table><thead><tr><th>Student</th>'+tools.map(t=>'<th class="n">'+esc(t.icon+' '+t.label)+'</th>').join('')+'<th class="n">Overall</th><th>Strengths</th><th>Weak spots</th><th>Falling behind?</th></tr></thead><tbody>'+
+  c.students.map(s=>'<tr'+(s.behind?' class="behind"':'')+'><td><b>'+esc(s.name)+'</b><br><small style="color:#64748b">'+(s.lastActive?'last active '+esc(fmtDay(s.lastActive)):'never active')+'</small></td>'+tools.map(t=>cell(s,t)).join('')+'<td class="n"><b>'+(s.overall===null?'—':esc(String(s.overall))+'%')+'</b></td><td>'+(s.strengths.length?'<div class="chips">'+s.strengths.map(id=>'<span class="chip g">'+esc(lab(id))+'</span>').join('')+'</div>':'<span class="none">—</span>')+'</td><td>'+(s.weak.length?'<div class="chips">'+s.weak.map(id=>'<span class="chip y">'+esc(lab(id))+'</span>').join('')+'</div>':'<span class="none">—</span>')+'</td><td>'+(s.behind?'<div class="chips">'+s.reasons.map(r=>'<span class="chip r">'+esc(r)+'</span>').join('')+'</div>':'<span class="chip g">No</span>')+'</td></tr>').join('')+
+  '</tbody></table></div>';
+}
+function downloadText(text,name){
+ const blob=new Blob([text],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
 function download(){
  const blob=new Blob([U.studentsCsv(report)],{type:'text/csv;charset=utf-8'});
  const a=document.createElement('a');
@@ -317,14 +405,19 @@ document.querySelectorAll('#periods button').forEach(b=>b.addEventListener('clic
 ['fFrom','fTo'].forEach(id=>$(id).addEventListener('change',draw));
 $('q').addEventListener('input',()=>{if(report)drawDetail()});
 $('download').onclick=download;
+$('progClass').addEventListener('change',()=>{if(progress)drawClassBlock()});
+$('dlProgStudents').onclick=()=>{computeProgress();downloadText(SchoolUsageProgress.studentsCsv(progress),'school-progress-students.csv')};
+$('dlProgClasses').onclick=()=>{computeProgress();downloadText(SchoolUsageProgress.classesCsv(progress),'school-progress-classes.csv')};
 $('refresh').onclick=async()=>{$('refresh').disabled=true;try{data=await loadAll();draw()}catch(e){$('status').textContent='Could not refresh: '+(e.message||e)}$('refresh').disabled=false};
 
 async function start(u,authorized,acc){
- user=u;
- /* Owner only: the verified owner account. Teachers, principals and other admins see nothing. */
- if(!u||!window.B3OwnerTeacherView||!B3OwnerTeacherView.isOwnerUser(u)){
+ user=u;access=acc||{};
+ /* Who may open it: the verified owner (every school), or a principal (their own school only). Teachers never. */
+ isOwner=!!(u&&window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(u));
+ const principal=!!(u&&authorized&&access.role==='teacher'&&access.accountType==='principal'&&!access.actingAsStudent);
+ if(!isOwner&&!principal){
   $('app').style.display='none';$('gate').style.display='';
-  $('gate').innerHTML=u?'The school usage report is for the owner only.':'Sign in with the owner Google account to see the school usage report.<br><button class="btn" id="login" style="margin-top:14px">Sign in with Google</button>';
+  $('gate').innerHTML=u?'The school usage report is for the owner and school principals only.':'Sign in with the owner or principal Google account to see the school usage report.<br><button class="btn" id="login" style="margin-top:14px">Sign in with Google</button>';
   if(!u&&$('login'))$('login').onclick=()=>api.signInWithGoogle();
   return;
  }

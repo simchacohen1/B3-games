@@ -36,6 +36,9 @@
      A name that says nothing about a grade (for example "ET") is reported as "Grade not set". */
   function gradeOf(className) {
     var s = String(className || '').toLowerCase();
+    /* Our class names start with B and the grade number: "B3 ET" is grade 3, "B5 ET Morning" grade 5, "B8 ET2" grade 8. */
+    var b = s.match(/^\s*b\s*(\d{1,2})(?!\d)/);
+    if (b && +b[1] >= 1 && +b[1] <= 12) return 'Grade ' + (+b[1]);
     var m = s.match(/(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:grade|gr\b)/) || s.match(/(?:grade|gr\.?|kita|כיתה)\s*[-:]?\s*(\d{1,2})\b/);
     if (m && +m[1] >= 1 && +m[1] <= 12) return 'Grade ' + (+m[1]);
     var w = s.match(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\b\s*grade/);
