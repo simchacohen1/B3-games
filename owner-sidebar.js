@@ -24,7 +24,9 @@
     { id: 'tool-access', icon: '🧮', title: 'Tool access overview', href: 'owner-admin.html?embedded=1#tool-access-overview/' },
     { id: 'class-access', icon: '🔐', title: 'Class Access', href: 'admin.html?tab=access&panel=1' },
     { id: 'student-tools', icon: '🎛️', title: 'Student tool access', href: 'admin.html?tab=students&panel=1' },
-    { id: 'class-activities', icon: '🧩', title: 'Class Activities', href: 'class-activities/teacher.html' }
+    { id: 'class-activities', icon: '🧩', title: 'Class Activities', href: 'class-activities/teacher.html' },
+    // Owner-only usage summary and per-student download (read only; the page checks the owner account again).
+    { id: 'school-usage', icon: '📊', title: 'School usage report', href: 'school-usage/index.html?embedded=1' }
   ];
 
   // The admin-only tools from the shared registry (the same list the old owner home used).

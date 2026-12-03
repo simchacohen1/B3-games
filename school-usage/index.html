@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en"><head><script src="/domain-redirect.js"></script>
+<script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School usage report · SOLS</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/report.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937}
+header{background:#172033;color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+body.embed header{display:none}
+h1{margin:0;font-size:23px}.sub{color:#b9c6da;font-size:13px;margin-top:4px}
+h2.sec{font-size:17px;margin:22px 0 8px}h2.sec small{font-weight:400;color:#64748b;font-size:13px;margin-left:6px}
+button,select,input{font:inherit}
+.btn{border:0;border-radius:10px;padding:9px 13px;font-weight:700;cursor:pointer;background:#334155;color:#fff}
+.btn.light{background:#fff;color:#1f2937;border:1px solid #cbd5e1}
+.btn.go{background:#15803d}
+.wrap{max-width:1300px;margin:20px auto;padding:0 16px 40px}
+.gate{text-align:center;padding:70px 20px;font-size:17px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 5px 18px rgba(15,23,42,.05)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:10px}
+.bar .grow{flex:1 1 auto}
+.tabs,.periods{display:inline-flex;flex-wrap:wrap;gap:6px}
+.tabs button,.periods button{border:1px solid #cbd5e1;background:#fff;color:#1f2937;border-radius:999px;padding:8px 15px;font-weight:700;cursor:pointer}
+.tabs button[aria-pressed=true],.periods button[aria-pressed=true]{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.dates{display:none;gap:8px;align-items:end;flex-wrap:wrap}.dates.on{display:flex}
+.dates label{font-size:12px;font-weight:700;color:#475569}
+.dates input{display:block;margin-top:3px;padding:7px 9px;border-radius:9px;border:1px solid #cbd5e1;background:#fff}
+.status{color:#64748b;font-size:14px;margin:6px 0 10px;min-height:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi{padding:14px 16px}.kpi b{display:block;font-size:26px}.kpi span{color:#64748b;font-size:13px}
+.kpi.warn{border-color:#fcd34d;background:#fffbeb}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.panel{padding:14px 16px}
+.panel h3{margin:0 0 8px;font-size:15px}
+.chart{display:grid;grid-template-columns:minmax(120px,210px) 1fr 48px;gap:6px 10px;align-items:center;font-size:13px}
+.chart .lbl{white-space:normal}.chart .num{text-align:right;font-weight:700}
+.chart .track{background:#eef2f7;border-radius:6px;height:16px;overflow:hidden}
+.chart .fill{display:block;height:100%;background:#3b82f6;border-radius:6px}
+.chart .fill.top{background:#16a34a}.chart .fill.low{background:#f59e0b}.chart .fill.zero{background:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:#e2e8f0;color:#334155}
+.chip.g{background:#dcfce7;color:#166534}.chip.y{background:#fef3c7;color:#92400e}.chip.r{background:#fee2e2;color:#991b1b}
+.list{margin:0;padding-left:18px;font-size:14px}.list li{margin:3px 0}
+.none{color:#64748b;font-size:14px}
+.tablebox{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #eef2f7;vertical-align:top}
+th{background:#f8fafc;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:#64748b;white-space:nowrap}
+td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
+tr.school td{background:#e8eefc;font-weight:700;font-size:15px}
+tr.grade td{background:#f4f7fd;font-weight:700}
+tr.grade td:first-child{padding-left:26px}
+tr.class td:first-child{padding-left:50px}
+tr.zero td{background:#fffbeb}
+tr.zero td.name:after{content:" · no activity";color:#b45309;font-weight:700;font-size:12px}
+.note{padding:12px 16px;font-size:13px;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;margin-top:14px}
+.search{padding:8px 10px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;min-width:220px}
+.empty{padding:26px;text-align:center;color:#64748b}
+.legend{font-size:12px;color:#64748b;margin-top:6px}
+@media(max-width:700px){header{padding:14px 16px}.chart{grid-template-columns:minmax(90px,140px) 1fr 40px}}
+</style>
+</head><body>
+<header><div><h1>📊 School usage report</h1><div class="sub">Which schools, grades, classes, teachers and students are using which tools. Owner only. Read only.</div></div></header>
+<div class="wrap">
+<div id="gate" class="gate card">Checking your account…</div>
+<div id="app" style="display:none">
+ <div class="bar">
+  <div class="tabs" id="tabs" role="group" aria-label="Report view"><button type="button" data-t="summary" aria-pressed="true">Summary</button><button type="button" data-t="detail" aria-pressed="false">Detailed (by student)</button></div>
+  <span class="grow"></span>
+  <button class="btn light" id="refresh" type="button">↻ Refresh</button>
+ </div>
+ <div class="bar">
+  <div class="periods" id="periods" role="group" aria-label="Period"><button type="button" data-p="week" aria-pressed="true">This week</button><button type="button" data-p="lastweek" aria-pressed="false">Last week</button><button type="button" data-p="month" aria-pressed="false">This month</button><button type="button" data-p="custom" aria-pressed="false">Custom dates</button></div>
+  <div class="dates" id="dates"><label>From<input type="date" id="fFrom"></label><label>To<input type="date" id="fTo"></label></div>
+ </div>
+ <div class="status" id="status" role="status"></div>
+
+ <div id="summary">
+  <div class="kpis" id="kpis"></div>
+  <h2 class="sec">Tools <small>activities in the chosen dates, all schools</small></h2>
+  <div class="two">
+   <div class="card panel"><div class="chart" id="toolChart"></div></div>
+   <div class="card panel" id="highlights"></div>
+  </div>
+  <h2 class="sec">Schools, grades and classes <small>active students / all students · amber = nothing happened</small></h2>
+  <div class="card tablebox"><table><thead><tr><th>School / grade / class</th><th class="n">Active / total students</th><th class="n">Activities</th><th>Tools used</th></tr></thead><tbody id="schoolRows"></tbody></table><div id="schoolEmpty" class="empty" style="display:none">No classes found.</div></div>
+  <div class="legend">Grade is read from the class name (for example “3rd Grade A” or “Kita Gimmel”). A class name with no grade in it is listed under “Grade not set”.</div>
+  <h2 class="sec">Teachers <small>what the students in each teacher's classes did</small></h2>
+  <div class="card tablebox"><table><thead><tr><th>Teacher</th><th>School</th><th>Classes</th><th class="n">Active / total students</th><th class="n">Activities</th><th>Tools used</th></tr></thead><tbody id="teacherRows"></tbody></table><div id="teacherEmpty" class="empty" style="display:none">No teachers with classes found.</div></div>
+  <div class="note" id="notRecorded"></div>
+ </div>
+
+ <div id="detail" style="display:none">
+  <div class="bar">
+   <input class="search" id="q" type="search" placeholder="Search student, class or tool…" aria-label="Search students">
+   <span class="grow"></span>
+   <button class="btn go" id="download" type="button">⬇ Download Excel/CSV</button>
+  </div>
+  <div class="card tablebox"><table><thead><tr><th>Student</th><th>School</th><th>Class</th><th>Tools used</th><th class="n">Activities</th><th>Last active</th></tr></thead><tbody id="studentRows"></tbody></table><div id="studentEmpty" class="empty" style="display:none">No students match.</div></div>
+  <div class="legend">Activities are counted in the chosen dates. “Last active” looks at all time. The download has the same list with one column per tool.</div>
+ </div>
+</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script>
+<script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261020-demo-student"></script>
+<script src="../backend/functions/student-tool-policy.js"></script>
+<script src="../weekly-quiz/question-types.js?v=20261128-types"></script>
+<script src="../student-report/quiz-history.js?v=20261201-livemarks"></script>
+<script src="../chayus-meter/history.js?v=20261126-history"></script>
+<script src="../shorashim/booklet-3rd-grade.js"></script>
+<script src="../shorashim/chumash-vocab.js"></script>
+<script src="../owner-teacher-view.js"></script>
+<script src="../owner-classes.js"></script>
+<script src="../activity-history/core.js?v=20261127-activity4"></script>
+<script src="core.js?v=20261203-usage1"></script>
+<script>
+(function(){
+'use strict';
+const H=window.ActivityHistoryCore,U=window.SchoolUsageCore;
+const api=window.B3SiteSettings,WS=(api&&api.workspaceId)||'b3-2026';
+const EMBED=new URLSearchParams(location.search).get('embedded')==='1'||new URLSearchParams(location.search).get('embed')==='1';
+if(EMBED)document.body.classList.add('embed');
+if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
+const db=firebase.database(),$=id=>document.getElementById(id);
+const LEGACY=['et','wt'];
+const obj=v=>v&&typeof v==='object'?v:{};
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){return undefined}};
+let user=null,data=null,period='week',tab='summary',report=null;
+
+/* ---------- Loading (reads only) ---------- */
+async function loadStructure(){
+ const [schoolsRaw,invites]=await Promise.all([get('b3Games/workspaces/'+WS+'/schools'),get('b3Games/workspaces/'+WS+'/teacherInvites')]);
+ const schools={};Object.entries(obj(schoolsRaw)).forEach(([id,s])=>{const n=String(obj(s).name||'').trim();if(n)schools[id]=n});
+ const schoolObj=Object.fromEntries(Object.entries(schools).map(([id,n])=>[id,{name:n}]));
+ let allRaw=await get('b3Games/workspaces/'+WS+'/classes');
+ if(allRaw===undefined||allRaw===null){
+  /* The rules may not allow the whole classes list: read the classes teachers are assigned to, one at a time. */
+  const ids=B3OwnerClasses.unique(B3OwnerClasses.idsFromInvites(obj(invites)).concat(B3OwnerClasses.remembered(WS)));
+  allRaw=(await B3OwnerClasses.readClasses(db,WS,ids)).classes;
+ }
+ const classes=Object.entries(obj(allRaw)).filter(([,c])=>c&&c.active!==false).map(([id,c])=>({
+  id,name:String(c.name||id.toUpperCase()),schoolId:String(c.schoolId||''),members:obj(c.members),toolGrants:obj(c.toolGrants)
+ }));
+ const teachers=Object.entries(obj(invites)).filter(([,v])=>v&&v.accountType!=='principal'&&v.role!=='principal').map(([id,v])=>({
+  id,name:String(v.name||v.email||id),schoolId:String(v.schoolId||''),classIds:Object.keys(obj(v.classIds)).filter(c=>c!=='*'&&v.classIds[c]===true)
+ })).filter(t=>t.classIds.length);
+ return {schools:schoolObj,classes,teachers};
+}
+async function chayusOn(c,legacy){
+ try{
+  if(legacy){const st=await api.readOnce();return api.isGameEnabledForClass(st,c.id,'chayus-meter')}
+  return window.B3StudentTools.granted(c,'chayus-meter');
+ }catch(e){return false}
+}
+async function loadClass(c,people,notes){
+ const legacy=LEGACY.includes(c.id),rows=[];
+ const ids=Object.entries(c.members).filter(([id,m])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&(!m||m.active!==false)).map(([id])=>id);
+ if(!ids.length)return {rows,ids};
+ const shRoot=legacy?'posukPractice/shorashimLearning/students/':'posukPractice/shorashimLearning/classes/'+c.id+'/students/';
+ const [catalog,quizRoot,chayus]=await Promise.all([
+  get(shRoot.replace(/students\/$/,'catalog')),
+  (async()=>{const q=legacy?'b3Quiz':'b3Quiz/classes/'+c.id;const [launches,responses,completions]=await Promise.all([get(q+'/launches'),get(q+'/responses'),get(q+'/completions')]);return {launches,responses,completions}})(),
+  (async()=>{try{if(!user||!window.ChayusHistory||!(await chayusOn(c,legacy)))return null;return await ChayusHistory.fetchHistory({idToken:await user.getIdToken(),classId:c.id,days:90,projectId:firebase.app().options.projectId})}catch(e){return null}})()
+ ]);
+ const wordLookup=H.shorashimLookup(catalog,[window.FTT_BOOKLET_SHORASHIM,window.FTT_CHUMASH_VOCAB]);
+ await Promise.all(ids.map(async id=>{
+  const m=obj(c.members[id]);
+  const [profile,att,chzEv,sh,rashiP]=await Promise.all([
+   m.name?null:get('b3Games/students/'+id+'/profile'),
+   get('posukPractice/attempts/'+id),get('posukPractice/chazara/events/'+id),get(shRoot+id),get('rashiLetters/progress/'+id)
+  ]);
+  const name=String(m.name||(profile&&profile.name)||id);
+  const who={sid:id,name,classId:c.id,className:c.name};
+  people[id]={name};
+  rows.push(...H.posukRows(who,att),...H.chazaraRows(who,chzEv),...H.shorashimRows(who,sh,wordLookup),...H.chayusRows(who,chayus),...H.rashiProgressRows(who,rashiP));
+  if(window.B3QuizHistory){
+   try{rows.push(...H.quizRows(who,B3QuizHistory.buildHistory({root:quizRoot,studentId:id,classId:c.id,joinedAt:0,since:0})))}catch(e){}
+  }
+ }));
+ return {rows,ids};
+}
+async function rashiList(classId){
+ const token=await user.getIdToken();
+ const res=await fetch('https://us-central1-'+firebase.app().options.projectId+'.cloudfunctions.net/studentRewardsAutoAward',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'rashi-list-pending',classId})});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+ return data;
+}
+async function loadRewards(){
+ const ownerPaths=['dailyAwards','pointRequests','pointAdjustments','redemptionsByStudent','rewards','classes','students'];
+ const vals=await Promise.all(ownerPaths.map(async p=>(await db.ref('studentRewards/'+p).once('value')).val()));
+ return Object.fromEntries(ownerPaths.map((p,i)=>[p,vals[i]||{}]));
+}
+async function loadAll(){
+ const notes=[];
+ $('status').textContent='Loading the list of schools and classes…';
+ const st=await loadStructure();
+ const people={},rows=[],classMembers={};
+ let done=0;const queue=st.classes.slice();
+ async function worker(){
+  while(queue.length){
+   const c=queue.shift();
+   try{const r=await loadClass(c,people,notes);rows.push(...r.rows);classMembers[c.id]=r.ids}
+   catch(e){console.error(e);notes.push('Could not load '+c.name+'.');classMembers[c.id]=[]}
+   done++;$('status').textContent='Loading student activity… '+done+' of '+st.classes.length+' classes';
+  }
+ }
+ await Promise.all([worker(),worker(),worker()]);
+ /* Recorded Rashi readings: the owner's server list covers every class, so ask once. */
+ try{
+  const first=st.classes.find(c=>(classMembers[c.id]||[]).length);
+  if(first){
+   const list=await rashiList(first.id);
+   const asPeople=Object.fromEntries(Object.entries(people).map(([sid,p])=>[sid,{name:p.name,classId:first.id,className:first.name}]));
+   rows.push(...H.rashiListRows(list,asPeople));
+  }
+ }catch(e){console.warn('Rashi recordings',e);notes.push('Rashi recordings could not be loaded.')}
+ /* Student Rewards ledger (Daily Points, Prize Store, Teacher Points). */
+ try{
+  const root=await loadRewards();
+  const asPeople=Object.fromEntries(Object.entries(people).map(([sid,p])=>[sid,{name:p.name,classId:'',className:'',classNames:{}}]));
+  rows.push(...H.rewardRows(root,asPeople));
+ }catch(e){console.warn('Rewards history',e);notes.push('Daily Points, Prize Store and Teacher Points could not be loaded.')}
+ return {structure:st,people,rows,classMembers,notes};
+}
+
+/* ---------- Drawing ---------- */
+const fmtN=n=>Number(n||0).toLocaleString();
+const toolName=id=>{const t=U.TOOL_BY_ID[id];return t?t.icon+' '+t.label:id};
+const chips=(ids,cls)=>ids.length?'<div class="chips">'+ids.map(id=>'<span class="chip '+(cls||'')+'">'+esc(toolName(id))+'</span>').join('')+'</div>':'<span class="none">none</span>';
+function range(){
+ if(period==='custom')return U.periodRange('custom',Date.now(),{from:$('fFrom').value,to:$('fTo').value});
+ return U.periodRange(period,Date.now());
+}
+function compute(){
+ const r=range();
+ const classes=data.structure.classes.map(c=>({id:c.id,name:c.name,schoolId:c.schoolId,studentIds:data.classMembers[c.id]||[]}));
+ report=U.buildReport({schools:data.structure.schools,classes,students:data.people,teachers:data.structure.teachers,rows:data.rows,from:r.from,to:r.to});
+}
+const label=()=>{const r=report;return r.from||r.to?(r.from||'…')+' to '+(r.to||'…'):'all time'};
+function draw(){
+ if(!data)return;
+ compute();
+ $('status').textContent=label()+' · '+fmtN(report.totals.activities)+' activities'+(data.notes.length?' · '+data.notes.join(' '):'');
+ $('summary').style.display=tab==='summary'?'':'none';
+ $('detail').style.display=tab==='detail'?'':'none';
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tab?'true':'false'));
+ if(tab==='summary')drawSummary();else drawDetail();
+}
+function drawSummary(){
+ const t=report.totals;
+ $('kpis').innerHTML=
+  '<div class="card kpi"><b>'+fmtN(t.active)+' / '+fmtN(t.students)+'</b><span>active students / all students</span></div>'+
+  '<div class="card kpi"><b>'+fmtN(t.activities)+'</b><span>activities</span></div>'+
+  '<div class="card kpi'+(t.inactiveClasses?' warn':'')+'"><b>'+fmtN(t.inactiveClasses)+' / '+fmtN(t.classes)+'</b><span>classes with no activity</span></div>'+
+  '<div class="card kpi'+(report.teachers.some(x=>x.noActivity)?' warn':'')+'"><b>'+fmtN(report.teachers.filter(x=>x.noActivity).length)+' / '+fmtN(report.teachers.length)+'</b><span>teachers with no activity</span></div>';
+ const max=Math.max(1,...report.tools.map(x=>x.count));
+ const top=new Set(report.mostUsed.map(x=>x.id)),low=new Set(report.leastUsed.map(x=>x.id));
+ $('toolChart').innerHTML=report.tools.slice().sort((a,b)=>b.count-a.count).map(x=>'<div class="lbl">'+esc(x.icon+' '+x.label)+'</div><div class="track"><span class="fill '+(x.count===0?'zero':top.has(x.id)?'top':low.has(x.id)?'low':'')+'" style="width:'+Math.round(x.count/max*100)+'%"></span></div><div class="num">'+fmtN(x.count)+'</div>').join('');
+ const inactiveClasses=[];report.schools.forEach(s=>s.grades.forEach(g=>g.classes.forEach(c=>{if(c.noActivity)inactiveClasses.push(s.name+' · '+c.name)})));
+ const idleTeachers=report.teachers.filter(x=>x.noActivity).map(x=>x.name+' ('+x.school+')');
+ const li=a=>a.length?'<ul class="list">'+a.slice(0,12).map(x=>'<li>'+esc(x)+'</li>').join('')+(a.length>12?'<li>and '+(a.length-12)+' more</li>':'')+'</ul>':'<div class="none">None — everyone did something.</div>';
+ $('highlights').innerHTML=
+  '<h3>Most used</h3>'+(report.mostUsed.length?'<div class="chips">'+report.mostUsed.map(x=>'<span class="chip g">'+esc(x.icon+' '+x.label+' · '+fmtN(x.count))+'</span>').join('')+'</div>':'<div class="none">Nothing was used.</div>')+
+  '<h3 style="margin-top:12px">Least used</h3><div class="chips">'+report.leastUsed.map(x=>'<span class="chip y">'+esc(x.icon+' '+x.label+' · '+fmtN(x.count))+'</span>').join('')+'</div>'+
+  '<h3 style="margin-top:12px">Classes with no activity</h3>'+li(inactiveClasses)+
+  '<h3 style="margin-top:12px">Teachers with no activity</h3>'+li(idleTeachers);
+ const rows=[];
+ report.schools.forEach(s=>{
+  rows.push('<tr class="school'+(s.noActivity?' zero':'')+'"><td class="name">🏫 '+esc(s.name)+'</td><td class="n">'+s.active+' / '+s.total+'</td><td class="n">'+fmtN(s.activities)+'</td><td>'+chips(s.tools)+'</td></tr>');
+  s.grades.forEach(g=>{
+   rows.push('<tr class="grade'+(g.noActivity?' zero':'')+'"><td class="name">'+esc(g.grade)+'</td><td class="n">'+g.active+' / '+g.total+'</td><td class="n">'+fmtN(g.activities)+'</td><td>'+chips(g.tools)+'</td></tr>');
+   g.classes.forEach(c=>rows.push('<tr class="class'+(c.noActivity?' zero':'')+'"><td class="name">'+esc(c.name)+'</td><td class="n">'+c.active+' / '+c.total+'</td><td class="n">'+fmtN(c.activities)+'</td><td>'+chips(c.tools)+'</td></tr>'));
+  });
+ });
+ $('schoolRows').innerHTML=rows.join('');$('schoolEmpty').style.display=rows.length?'none':'';
+ $('teacherRows').innerHTML=report.teachers.map(x=>'<tr'+(x.noActivity?' class="zero"':'')+'><td class="name"><b>'+esc(x.name)+'</b></td><td>'+esc(x.school)+'</td><td>'+esc(x.classes.join(', '))+'</td><td class="n">'+x.active+' / '+x.total+'</td><td class="n">'+fmtN(x.activities)+'</td><td>'+chips(x.tools)+'</td></tr>').join('');
+ $('teacherEmpty').style.display=report.teachers.length?'none':'';
+ $('notRecorded').innerHTML='<b>Not counted:</b> '+esc(U.NOT_RECORDED.join(', '))+'. These tools do not save a record of student or teacher activity anywhere yet, so no report can show them. The “teachers” table shows what the students in each teacher’s classes did, not what the teacher clicked.';
+}
+const fmtDay=ms=>ms?new Date(ms).toLocaleDateString():'never';
+function drawDetail(){
+ const q=$('q').value.trim().toLowerCase();
+ const list=report.students.filter(s=>!q||(s.name+' '+s.classes+' '+s.school+' '+s.tools.map(id=>U.TOOL_BY_ID[id].label).join(' ')).toLowerCase().includes(q));
+ $('studentRows').innerHTML=list.slice(0,500).map(s=>'<tr'+(s.activities?'':' class="zero"')+'><td><b>'+esc(s.name)+'</b></td><td>'+esc(s.school)+'</td><td>'+esc(s.classes)+'</td><td>'+chips(s.tools)+'</td><td class="n">'+fmtN(s.activities)+'</td><td>'+esc(fmtDay(s.lastActive))+'</td></tr>').join('');
+ $('studentEmpty').style.display=list.length?'none':'';
+ if(list.length>500)$('studentRows').insertAdjacentHTML('beforeend','<tr><td colspan="6" class="none">Showing the first 500 of '+list.length+'. Use the download for everyone.</td></tr>');
+}
+function download(){
+ const blob=new Blob([U.studentsCsv(report)],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download='school-usage-'+(report.from||'start')+'-to-'+(report.to||'now')+'.csv';
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.t;draw()}));
+document.querySelectorAll('#periods button').forEach(b=>b.addEventListener('click',()=>{
+ period=b.dataset.p;
+ document.querySelectorAll('#periods button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+ $('dates').classList.toggle('on',period==='custom');
+ if(period==='custom'&&!$('fFrom').value){const r=U.periodRange('week',Date.now());$('fFrom').value=r.from;$('fTo').value=r.to}
+ draw();
+}));
+['fFrom','fTo'].forEach(id=>$(id).addEventListener('change',draw));
+$('q').addEventListener('input',()=>{if(report)drawDetail()});
+$('download').onclick=download;
+$('refresh').onclick=async()=>{$('refresh').disabled=true;try{data=await loadAll();draw()}catch(e){$('status').textContent='Could not refresh: '+(e.message||e)}$('refresh').disabled=false};
+
+async function start(u,authorized,acc){
+ user=u;
+ /* Owner only: the verified owner account. Teachers, principals and other admins see nothing. */
+ if(!u||!window.B3OwnerTeacherView||!B3OwnerTeacherView.isOwnerUser(u)){
+  $('app').style.display='none';$('gate').style.display='';
+  $('gate').innerHTML=u?'The school usage report is for the owner only.':'Sign in with the owner Google account to see the school usage report.<br><button class="btn" id="login" style="margin-top:14px">Sign in with Google</button>';
+  if(!u&&$('login'))$('login').onclick=()=>api.signInWithGoogle();
+  return;
+ }
+ try{
+  $('gate').style.display='none';$('app').style.display='';
+  data=await loadAll();draw();
+ }catch(e){console.error(e);$('app').style.display='none';$('gate').style.display='';$('gate').textContent='Could not load the report: '+(e.message||e)}
+}
+if(api&&typeof api.onAuthStateChanged==='function')api.onAuthStateChanged(start);
+else $('gate').textContent='Sign-in could not start. Please refresh the page.';
+})();
+</script>
+<script>if(new URLSearchParams(location.search).get('embedded')!=='1'&&new URLSearchParams(location.search).get('embed')!=='1')document.write('<script src="../back-nav.js" data-mode="inline" data-href="../teacher-home.html" data-label="← Teacher Home"><\/script>')</script>
+</body></html>

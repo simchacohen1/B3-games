@@ -80,6 +80,7 @@ const EXEMPT_PAGES = {
   "record_pesukim/teacher.html": "teacher",
   "shorashim/teacher.html": "teacher",
   "activity-history/index.html": "teacher activity history (teacher sign-in)",
+  "school-usage/index.html": "owner school usage report (owner sign-in)",
   "student-report/index.html": "teacher report (teacher sign-in)",
   "student-rewards/teacher.html": "teacher",
   "teacher-home.html": "teacher home",
