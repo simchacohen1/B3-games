@@ -23,6 +23,7 @@ async function previewLink(page: Page, email: string) {
     const uid = w.firebase.auth().currentUser.uid;
     const list = await w.B3TeacherPreview.list(w.firebase.database(), 'b3-2026', { authorized: true, role: 'admin' }, uid);
     const t = list.find((x: any) => String(x.email).toLowerCase() === email.toLowerCase());
+    console.log('PREVIEW-ENTRY '+JSON.stringify({id:t&&t.id,type:t&&t.type,at:t&&t.accountType}));
     return t ? 'teacher-home.html?previewTeacher=' + encodeURIComponent(t.id) + '&previewType=' + t.type : '';
   }, email);
 }
@@ -49,9 +50,12 @@ test('principal home has the button; view-as shows the same; a teacher has none'
     }
     await page.setViewportSize(sizes[0]);
     // 2. The button opens the report for his school (no refusal).
-    await btn.click();
+    // The first-visit "Which class?" dialog can open over the page, so follow the link instead of clicking through it.
+    await expect(btn).toHaveAttribute('href', 'school-usage-report/index.html');
+    await page.goto(`${SITE}/school-usage-report/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/school-usage-report/);
-    await expect(page.locator('#gate')).not.toContainText('only for the owner and school principals');
+    await expect(page.locator('#app')).toBeVisible({ timeout: 90000 });
+    await expect(page.locator('#who')).toContainText('Test School');
     await page.screenshot({ path: path.join(SHOTS, '2-principal-button-opens-report.png') });
     await ctx.close();
 
@@ -61,7 +65,7 @@ test('principal home has the button; view-as shows the same; a teacher has none'
     op.on('pageerror', e => errors.push(String(e)));
     await signInAdult(op, owner!, SITE);
     await op.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
-    await op.waitForFunction(() => !!(window as any).B3TeacherPreview, null, { timeout: 60000 });
+    await op.waitForFunction(() => !!(window as any).B3TeacherPreview && !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 60000 });
     const pHref = await previewLink(op, principal!.email);
     expect(pHref, 'principal is in the view-as list').not.toBe('');
     await op.goto(`${SITE}/${pHref}`, { waitUntil: 'domcontentloaded' });
