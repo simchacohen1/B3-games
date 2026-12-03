@@ -104,35 +104,39 @@ test('the class chosen once is used by every teacher page, in every open tab, an
 
 test('a live Class Pointer lesson keeps its class, then follows the shared choice when it ends', async ({ browser }) => {
   const { ctx, first } = await teacherContext(browser);
-  const a = await open(ctx, `/weekly-quiz/teacher.html?class=${CLS_B}`);
+  const a = await open(ctx, '/weekly-quiz/teacher.html?class=' + CLS_B);
   await expectTag(a, CLS_B);
-  const lesson = await open(ctx, `/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLS_B}`);
-  await expectTag(lesson, CLS_B);
-  await lesson.locator('#startClass').click();
-  await lesson.waitForFunction(() => (window as any).__b3LessonLive && (window as any).__b3LessonLive(), null, { timeout: 90000 });
+  // On the Class Pointer page the class being taught is its own big coloured picker (the page has one toolbar).
+  const picker = (p: Page) => p.locator('#pointerClassChoice');
+  const expectPicker = (p: Page, id: string, timeout = 45000) => expect(picker(p).locator('option:checked')).toHaveText(NAME(id), { timeout });
+  const live = (p: Page) => p.waitForFunction(() => (window as any).__b3LessonLive && (window as any).__b3LessonLive(), null, { timeout: 90000 });
+  const lesson = await open(ctx, '/class-pointer-prototype/classroom.html?dashboard=teacher&class=' + CLS_B);
+  await expectPicker(lesson, CLS_B);
+  await live(lesson);   // the lesson opens by itself
   await shot(lesson, 'lesson-live-on-class-B');
 
   // Another tab moves the site to A: ordinary tabs follow, the live lesson stays on B.
   await switchTo(a, CLS_A);
   await expectTag(a, CLS_A);
-  await expect(label(lesson)).toHaveText('LIVE LESSON', { timeout: 20000 });
-  await expectTag(lesson, CLS_B, 20000);
+  await expect(lesson.locator('html')).toHaveAttribute('data-b3-held', '1', { timeout: 20000 });
+  await expectPicker(lesson, CLS_B, 20000);
   expect(new URL(lesson.url()).searchParams.get('class')).toBe(CLS_B);
   await shot(lesson, 'lesson-still-on-B-while-site-is-on-A');
   await shot(a, 'other-tab-on-A');
 
   // Once the lesson ends it follows the shared choice again.
-  await lesson.locator('#endClass').click();
+  await lesson.evaluate(() => (document.getElementById('endClass') as HTMLButtonElement).click());
   await lesson.waitForFunction(() => !(window as any).__b3LessonLive(), null, { timeout: 30000 });
-  await expectTag(lesson, CLS_A, 30000);
+  await expectPicker(lesson, CLS_A, 30000);
+  expect(new URL(lesson.url()).searchParams.get('class')).toBe(CLS_A);
   await shot(lesson, 'lesson-ended-follows-A');
 
   // Switching on the live lesson's own tab is the one way to move it (it asks first and ends that lesson).
-  const lesson2 = await open(ctx, `/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLS_A}`);
-  await lesson2.locator('#startClass').click();
-  await lesson2.waitForFunction(() => (window as any).__b3LessonLive && (window as any).__b3LessonLive(), null, { timeout: 90000 });
-  await switchTo(lesson2, CLS_B);
-  await expectTag(lesson2, CLS_B, 45000);
+  const lesson2 = await open(ctx, '/class-pointer-prototype/classroom.html?dashboard=teacher&class=' + CLS_A);
+  await expectPicker(lesson2, CLS_A);
+  await live(lesson2);
+  await picker(lesson2).selectOption(CLS_B);
+  await expectPicker(lesson2, CLS_B, 45000);
   await expectTag(a, CLS_B, 45000);
   await shot(lesson2, 'switched-on-the-lesson-tab-itself');
   await first.close();

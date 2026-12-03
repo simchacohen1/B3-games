@@ -230,6 +230,8 @@
     classBtn.replaceChildren(el('span', 'ftt-class-label', held ? 'LIVE LESSON' : 'CLASS'), el('span', 'ftt-class-name', name), el('span', 'ftt-class-caret', '▾'));
     [classBtn, bar, strip].forEach(function(n) { if (n) n.style.setProperty('--ftt-class-colour', toneOf(id)); });
     document.documentElement.setAttribute('data-b3-class', id || '');
+    document.documentElement.setAttribute('data-b3-held', held ? '1' : '');
+    document.documentElement.style.setProperty('--ftt-class-colour', toneOf(id));
     classBtn.title = held ? 'A live lesson is on ' + name + '. It follows the shared class when the lesson ends. Click to switch this lesson.'
       : 'Class for every teacher page. Click to switch.';
     classBtn.setAttribute('aria-label', 'Class: ' + (id ? name : 'none chosen') + '. Switch class for all teacher pages.');
