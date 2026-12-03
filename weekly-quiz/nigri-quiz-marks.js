@@ -12,11 +12,18 @@
   // B5 ET Morning and B5 ET Afternoon (both are Nigri class "B5 ET") come from the weekly marks roster file, the same lists the Weekly marks
   // page uses. That file is empty on staging (real names never go there), so on staging only the fictional-class rules apply.
   const ROSTER = window.WEEKLY_NIGRI_ROSTER || null;
-  const isRosterClass = id => !!(ROSTER && ROSTER.rosters && ROSTER.rosters[id]) && id !== 'et' && id !== 'wt';
+  // The list this class uses: its own id ("b5_et_afternoon"), or else its name written as an id ("B5 ET · Afternoon" -> b5_et_afternoon).
+  function rosterKey(id) {
+    if (!ROSTER || !ROSTER.rosters || id === 'et' || id === 'wt') return '';
+    if (ROSTER.rosters[id]) return id;
+    const k = String(classLabel(id) || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    return ROSTER.rosters[k] ? k : '';
+  }
+  const isRosterClass = id => !!rosterKey(id);
   const nameWords = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
   // The boy's Nigri name ("Last First") from that class's list: by his id, or by the same words in any order. '' = he is not on the list.
   function rosterNigriName(classId, id, name) {
-    const list = ROSTER.rosters[classId], names = ROSTER.names || {};
+    const list = ROSTER.rosters[rosterKey(classId)], names = ROSTER.names || {};
     if (list.includes(id)) return names[id] || '';
     const w = nameWords(name); if (!w) return '';
     const hit = list.filter(sid => nameWords(names[sid]) === w);
@@ -24,7 +31,7 @@
   }
   const nigriNameFor = (id, fallback, classId) => isRosterClass(classId) ? rosterNigriName(classId, id, fallback)
     : ((window.B3QuizNigri && window.B3QuizNigri.nigriName && window.B3QuizNigri.nigriName(id)) || fallback);
-  const sectionFor = classId => classId === 'wt' ? 'B3 WT' : classId === 'et' ? 'B3 ET' : isRosterClass(classId) ? ROSTER.classSections[classId] : classLabel(classId);
+  const sectionFor = classId => classId === 'wt' ? 'B3 WT' : classId === 'et' ? 'B3 ET' : isRosterClass(classId) ? ROSTER.classSections[rosterKey(classId)] : classLabel(classId);
   function topicFor(skill) {
     if (skill === 'general') return '';
     if (skill === 'shorashim') return 'Shoroshim';
@@ -37,7 +44,7 @@
   // A missing SUBJECT is not an error: the teacher picks one in a small box (chooseTopic below).
   // Only these exist as Nigri classes for marks today (B3 ET, B3 WT, and B5 ET from the roster file); staging and localhost use a
   // stand-in Nigri that takes any class.
-  const NIGRI_MARK_SECTIONS = Array.from(new Set(['B3 ET', 'B3 WT'].concat(ROSTER && ROSTER.classSections ? Object.values(ROSTER.classSections) : [])));
+  const NIGRI_MARK_SECTIONS = Array.from(new Set(['B3 ET', 'B3 WT'].concat(ROSTER && ROSTER.classSections ? Object.values(ROSTER.classSections) : []))).sort();
   const onTestSite = /(^|\.)fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   function whyNotSendable(classId) {
     const section = sectionFor(classId);
