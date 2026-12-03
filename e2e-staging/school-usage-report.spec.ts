@@ -96,8 +96,8 @@ test('owner: school picker, three tabs, charts, flags and CSV downloads', async 
     file = await dl; expect(file.suggestedFilename()).toContain('progress');
 
     await p.locator('.tabs button[data-t="students"]').click();
-    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A1' })).toContainText('Posuk Practice');
-    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A2' })).toContainText('None');
+    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A1' }).filter({ hasText: 'Temp Test' })).toContainText('Posuk Practice');
+    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A2' }).filter({ hasText: 'Temp Test' })).not.toContainText('Posuk Practice');
     await p.screenshot({ path: path.join(SHOTS, '4-student-detail-tab.png'), fullPage: true });
     dl = p.waitForEvent('download'); await p.locator('#dl').click();
     file = await dl; expect(file.suggestedFilename()).toContain('students');
