@@ -128,3 +128,37 @@ test('owner sidebar links the report; the page itself checks for the verified ow
   assert.match(page, /accountType==='principal'/);
   assert.match(page, /isOwner=!!\(u&&/);
 });
+
+/* ---- usage log: Class Pointer lessons, Class Activities opens, games ---- */
+const ev = (tool, by, classId, ms, game) => ({ tool, by, classId, at: T(ms), game });
+const usage = [
+  ev('class-pointer', 't1', 'c1', 0), ev('class-pointer', 't1', 'c1', 5000), ev('class-pointer', 't1', 'c2', 6000),
+  ev('class-activities', 't1', 'c1', 7000), ev('class-activities', 'a', 'c1', 8000),
+  ev('game', 'a', 'c1', 9000, 'game-show'), ev('game', 'b', 'c1', 9500, 'gematria'),
+  ev('game', 'zzz', 'c1', 9600, 'gematria'),            /* not a listed student: not counted */
+  ev('class-pointer', 'owner', 'c1', 9700),             /* not a listed teacher: not counted */
+  ev('game', 'd', 'c3', 20 * 86400000, 'game-show')     /* later in the month */
+];
+test('usage log events are counted as Class Pointer lessons, Class Activities opens and games', () => {
+  const r = U.buildReport({ schools, classes, students, teachers, rows: [], usage });
+  const total = id => r.tools.find(t => t.id === id).count;
+  assert.equal(total('pointer'), 3);
+  assert.equal(total('classact'), 2);
+  assert.equal(total('games'), 3);
+  assert.equal(r.usageSince, T(0));
+  const c1 = r.schools.find(s => s.id === 's1').grades.flatMap(g => g.classes).find(c => c.id === 'c1');
+  assert.equal(c1.counts.pointer, 2); assert.equal(c1.counts.classact, 2); assert.equal(c1.counts.games, 2);
+  assert.equal(c1.active, 2, 'students who played a game are active');
+  const t1 = r.teachers.find(t => t.id === 't1');
+  assert.equal(t1.counts.pointer, 3); assert.equal(t1.counts.classact, 2, 'the student open in his class plus his own');
+  const a = r.students.find(s => s.sid === 'a');
+  assert.equal(a.counts.games, 1); assert.equal(a.counts.classact, 1);
+  assert.ok(a.tools.includes('games'));
+});
+test('usage log counts respect the period and nothing breaks with no usage', () => {
+  const week = U.buildReport({ schools, classes, students, teachers, rows: [], usage, from: '2026-12-01', to: '2026-12-02' });
+  assert.equal(week.tools.find(t => t.id === 'games').count, 2, 'the game 20 days later is outside the period');
+  const none = U.buildReport({ schools, classes, students, teachers, rows: [] });
+  assert.equal(none.usageSince, 0); assert.equal(none.tools.find(t => t.id === 'pointer').count, 0);
+  assert.deepEqual(U.NOT_RECORDED, []);
+});

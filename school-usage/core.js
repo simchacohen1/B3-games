@@ -10,11 +10,20 @@
   /* The tools Activity History records, plus Chidon, which is the question part of Posuk Practice
      (counted from the Posuk Practice tries that have a "Questions" score). */
   var CHIDON = { id: 'chidon', label: 'Chidon (Posuk questions)', icon: '🧠' };
-  var TOOLS = H.TOOLS.map(function (t) { return { id: t.id, label: t.label, icon: t.icon }; }).concat([CHIDON]);
+  /* Counted from the usage log (usage-log.js, database node b3UsageLog), which records only who / when / which class:
+     teachers starting Class Pointer lessons, Class Activities opens (teacher or student) and students opening games. */
+  var USAGE_TOOLS = [
+    { id: 'pointer', label: 'Class Pointer lessons', icon: '👆' },
+    { id: 'classact', label: 'Class Activities opens', icon: '🧩' },
+    { id: 'games', label: 'Games played', icon: '🎮' }
+  ];
+  var TOOLS = H.TOOLS.map(function (t) { return { id: t.id, label: t.label, icon: t.icon }; }).concat([CHIDON]).concat(USAGE_TOOLS);
   var TOOL_BY_ID = {};
   TOOLS.forEach(function (t) { TOOL_BY_ID[t.id] = t; });
   /* Things the owner may ask about that no page saves anywhere, so no report can count them honestly. */
-  var NOT_RECORDED = ['Class Pointer lessons', 'Class Activities', 'Games'];
+  var NOT_RECORDED = [];
+  /* Shown instead when the usage log could not be read (its database rules are not deployed yet). */
+  var USAGE_NOT_AVAILABLE = ['Class Pointer lessons', 'Class Activities', 'Games'];
 
   var NO_SCHOOL = '_none';
   var NO_GRADE = 'Grade not set';
@@ -70,6 +79,24 @@
     return out;
   }
 
+  /* Usage log events [{tool, classId, by, at, game?, s?}] -> student rows (games and Class Activities opened by a student)
+     and teacher rows (Class Pointer lessons and Class Activities opened by a teacher). Anyone who is neither a listed student
+     nor a listed teacher (for example the owner looking around) is not counted. */
+  function splitUsage(events, students, teachers) {
+    var teacherIds = {}, studentRows = [], teacherRows = [], since = 0;
+    (teachers || []).forEach(function (t) { teacherIds[t.id] = 1; });
+    (events || []).forEach(function (e) {
+      if (!e || !e.by || !e.classId || !(e.at > 0)) return;
+      if (!since || e.at < since) since = e.at;
+      var isStudent = !!(students && students[e.by]);
+      if (e.tool === 'game' && isStudent) studentRows.push({ tool: 'games', sid: e.by, when: e.at, what: e.game || '', result: '', classId: e.classId });
+      else if (e.tool === 'class-activities' && isStudent) studentRows.push({ tool: 'classact', sid: e.by, when: e.at, what: '', result: '', classId: e.classId });
+      else if (!isStudent && teacherIds[e.by] && (e.tool === 'class-pointer' || e.tool === 'class-activities'))
+        teacherRows.push({ tool: e.tool === 'class-pointer' ? 'pointer' : 'classact', sid: e.by, when: e.at, what: '', result: '', classId: e.classId });
+    });
+    return { studentRows: studentRows, teacherRows: teacherRows, since: since };
+  }
+
   function emptyCounts() { var o = {}; TOOLS.forEach(function (t) { o[t.id] = 0; }); return o; }
   function addInto(into, from) { TOOLS.forEach(function (t) { into[t.id] += from[t.id] || 0; }); }
   function sum(c) { return TOOLS.reduce(function (a, t) { return a + (c[t.id] || 0); }, 0); }
@@ -85,7 +112,14 @@
      Returns {schools: [...], teachers: [...], tools: [...], students: [...], totals}. Class and school levels hold numbers only. */
   function buildReport(input) {
     var schools = input.schools || {}, classes = input.classes || [], students = input.students || {};
-    var rowsAll = uniqueRows(input.rows || []);
+    var split = splitUsage(input.usage, students, input.teachers);
+    var rowsAll = uniqueRows((input.rows || []).concat(split.studentRows));
+    var teacherEv = H.applyFilters(split.teacherRows, { from: input.from || '', to: input.to || '' });
+    var evByClass = {}, evByTeacher = {};
+    teacherEv.forEach(function (r) {
+      var c = evByClass[r.classId] || (evByClass[r.classId] = emptyCounts()); c[r.tool]++;
+      var t = evByTeacher[r.sid] || (evByTeacher[r.sid] = emptyCounts()); t[r.tool]++;
+    });
     var inPeriod = H.applyFilters(rowsAll, { from: input.from || '', to: input.to || '' });
 
     var perStudent = {}; /* sid -> {counts, last (all time), lastInPeriod} */
@@ -109,6 +143,7 @@
         sc.studentIds[sid] = 1; gr.studentIds[sid] = 1;
         if (s && sum(s.counts) > 0) { active++; sc.activeIds[sid] = 1; gr.activeIds[sid] = 1; addInto(counts, s.counts); }
       });
+      if (evByClass[c.id]) addInto(counts, evByClass[c.id]);
       var cls = { id: c.id, name: c.name, total: ids.length, active: active, activities: sum(counts), counts: counts, tools: usedTools(counts), noActivity: sum(counts) === 0 };
       classCounts[c.id] = cls;
       gr.classes.push(cls);
@@ -133,6 +168,7 @@
         (c.studentIds || []).forEach(function (sid) { ids[sid] = 1; });
       });
       Object.keys(ids).forEach(function (sid) { var s = perStudent[sid]; if (s && sum(s.counts) > 0) { active[sid] = 1; addInto(counts, s.counts); } });
+      if (evByTeacher[t.id]) addInto(counts, evByTeacher[t.id]);
       var sc = schools[t.schoolId];
       return { id: t.id, name: t.name, school: sc ? sc.name : 'No school assigned', classes: (t.classIds || []).filter(function (cid) { return classCounts[cid]; }).map(function (cid) { return classCounts[cid].name; }),
         total: Object.keys(ids).length, active: Object.keys(active).length, activities: sum(counts), counts: counts, tools: usedTools(counts), noActivity: sum(counts) === 0 };
@@ -142,6 +178,7 @@
     var everyone = {};
     classes.forEach(function (c) { (c.studentIds || []).forEach(function (sid) { everyone[sid] = 1; }); });
     Object.keys(everyone).forEach(function (sid) { if (perStudent[sid]) addInto(totalCounts, perStudent[sid].counts); });
+    classes.forEach(function (c) { if (evByClass[c.id]) addInto(totalCounts, evByClass[c.id]); });
     var toolList = TOOLS.map(function (t) { return { id: t.id, label: t.label, icon: t.icon, count: totalCounts[t.id] }; });
     var ranked = toolList.slice().sort(function (a, b) { return b.count - a.count || a.label.localeCompare(b.label); });
     var activeStudents = Object.keys(everyone).filter(function (sid) { return perStudent[sid] && sum(perStudent[sid].counts) > 0; }).length;
@@ -163,7 +200,7 @@
     }).sort(function (a, b) { return a.school.localeCompare(b.school) || a.classes.localeCompare(b.classes) || a.name.localeCompare(b.name); });
 
     return {
-      from: input.from || '', to: input.to || '', schools: schoolList, teachers: teacherList, students: studentList, tools: toolList,
+      from: input.from || '', to: input.to || '', usageSince: split.since, schools: schoolList, teachers: teacherList, students: studentList, tools: toolList,
       mostUsed: ranked.filter(function (t) { return t.count > 0; }).slice(0, 3),
       leastUsed: ranked.slice().reverse().slice(0, 3),
       unusedTools: toolList.filter(function (t) { return t.count === 0; }),
@@ -189,6 +226,6 @@
     return '﻿' + lines.join('\r\n') + '\r\n';
   }
 
-  return { TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, NOT_RECORDED: NOT_RECORDED, NO_GRADE: NO_GRADE, periodRange: periodRange, gradeOf: gradeOf,
+  return { TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, NOT_RECORDED: NOT_RECORDED, USAGE_NOT_AVAILABLE: USAGE_NOT_AVAILABLE, splitUsage: splitUsage, NO_GRADE: NO_GRADE, periodRange: periodRange, gradeOf: gradeOf,
     toolsOfRow: toolsOfRow, uniqueRows: uniqueRows, buildReport: buildReport, studentsCsv: studentsCsv, csvCell: csvCell };
 });

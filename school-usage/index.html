@@ -277,7 +277,13 @@ async function loadAll(){
   const asPeople=Object.fromEntries(Object.entries(people).map(([sid,p])=>[sid,{name:p.name,classId:'',className:'',classNames:{}}]));
   rows.push(...H.rewardRows(root,asPeople));
  }catch(e){console.warn('Rewards history',e);notes.push('Daily Points, Prize Store and Teacher Points could not be loaded.')}
- return {structure:st,people,rows,classMembers,notes};
+ /* Usage log (who / when / which class only): Class Pointer lessons, Class Activities opens, games. null = could not be read. */
+ let usage=null;
+ try{
+  const tree=(await db.ref('b3UsageLog/'+WS).once('value')).val()||{};
+  usage=[];Object.keys(tree).forEach(cid=>Object.values(tree[cid]||{}).forEach(e=>{if(e&&typeof e==='object')usage.push({classId:cid,tool:e.tool,by:e.by,at:e.at,game:e.game,s:e.s})}));
+ }catch(e){console.warn('Usage log',e)}
+ return {structure:st,people,rows,classMembers,notes,usage};
 }
 
 /* ---------- Drawing ---------- */
@@ -295,7 +301,7 @@ function computeProgress(){
 function compute(){
  const r=range();
  const classes=data.structure.classes.map(c=>({id:c.id,name:c.name,schoolId:c.schoolId,studentIds:data.classMembers[c.id]||[]}));
- report=U.buildReport({schools:data.structure.schools,classes,students:data.people,teachers:data.structure.teachers,rows:data.rows,from:r.from,to:r.to});
+ report=U.buildReport({schools:data.structure.schools,classes,students:data.people,teachers:data.structure.teachers,rows:data.rows,usage:data.usage||[],from:r.from,to:r.to});
 }
 const label=()=>{const r=report;return r.from||r.to?(r.from||'…')+' to '+(r.to||'…'):'all time'};
 function draw(){
@@ -338,7 +344,9 @@ function drawSummary(){
  $('schoolRows').innerHTML=rows.join('');$('schoolEmpty').style.display=rows.length?'none':'';
  $('teacherRows').innerHTML=report.teachers.map(x=>'<tr'+(x.noActivity?' class="zero"':'')+'><td class="name"><b>'+esc(x.name)+'</b></td><td>'+esc(x.school)+'</td><td>'+esc(x.classes.join(', '))+'</td><td class="n">'+x.active+' / '+x.total+'</td><td class="n">'+fmtN(x.activities)+'</td><td>'+chips(x.tools)+'</td></tr>').join('');
  $('teacherEmpty').style.display=report.teachers.length?'none':'';
- $('notRecorded').innerHTML='<b>Not counted:</b> '+esc(U.NOT_RECORDED.join(', '))+'. These tools do not save a record of student or teacher activity anywhere yet, so no report can show them. The “teachers” table shows what the students in each teacher’s classes did, not what the teacher clicked.';
+ $('notRecorded').innerHTML=(data.usage===null
+  ?'<b>Not counted:</b> '+esc(U.USAGE_NOT_AVAILABLE.join(', '))+'. The usage log could not be read (its database rules may not be deployed yet).'
+  :(U.NOT_RECORDED.length?'<b>Not counted:</b> '+esc(U.NOT_RECORDED.join(', '))+'. ':'')+'<b>Class Pointer lessons, Class Activities opens and Games</b> are counted only from '+(report.usageSince?new Date(report.usageSince).toLocaleDateString():'the day recording starts (nothing recorded yet)')+'; earlier use was never saved. A teacher with several classes counts once per class.')+' The “teachers” table shows what the students in each teacher’s classes did, plus the lessons and Class Activities opens that teacher recorded.';
 }
 const fmtDay=ms=>ms?new Date(ms).toLocaleDateString():'never';
 function drawDetail(){
