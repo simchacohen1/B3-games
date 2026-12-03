@@ -145,7 +145,7 @@ test('the open lesson stamps lastSeenAt and tabId when it opens, and a heartbeat
     const code=source('dashboard-session.js');
     assert.match(code,/const HEARTBEAT_MS=20000,STALE_MS=180000/);
     assert.match(code,/ref\.child\('lastSeenAt'\)\.set\(firebase\.database\.ServerValue\.TIMESTAMP\)/);
-    assert.doesNotMatch(source('activity-share.js'),/lastSeenAt/, 'students never judge a lesson by the stamp (a sleeping teacher tab must not end boys’ shares)');
+    assert.doesNotMatch(source('activity-share.js').match(/const teacherGone=.*/)[0],/lastSeenAt/, 'a lesson is never ended by the stamp (a sleeping teacher tab must not end boys’ shares); it only ranks competing lessons');
   });
 });
 
