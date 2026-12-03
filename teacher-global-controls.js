@@ -195,7 +195,7 @@
     var id = e && e.detail && e.detail.id;
     if (!authorized || !id || !e.detail.remote) { syncClassButton(); return; }
     if (window.__b3ClassLive) { syncClassButton(); return; }            // Teacher Home follows live
-    var same = id === loadedClass || (id === 'all' && !loadedClass);
+    var same = id === loadedClass || id === selected || (id === 'all' && !loadedClass);
     if (same) { held = false; syncClassButton(); return; }
     if (lessonIsLive()) { held = true; syncClassButton(); return; }       // stays on its class until the lesson ends
     if (id !== 'all' && !classIsValid(id)) return;

@@ -55,6 +55,8 @@
   function writeLast(id) { lsSet(KEY, id); }
   function setSite(id) {
     if (id !== ALL && !SAFE.test(id || '')) return;
+    // A panel embedded in a page (Follow, Class Access) never changes the class for the whole site; only a page of its own does.
+    try { if (root.self && root.top && root.self !== root.top) return; } catch (e) { return; }
     var u = uid();
     remoteSeen = '';   // a choice made here: the next change from another tab is news again
     if (u) lsSet(SITE + u, id);
