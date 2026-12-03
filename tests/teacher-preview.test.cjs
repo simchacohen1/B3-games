@@ -71,3 +71,8 @@ test('teacher home shows the School usage report button for a principal, in view
  assert.match(html,/class="school-usage-btn" href="school-usage-report\/index\.html"/);
  assert.match(html,/accountType:teacher\.accountType==='principal'\?'principal':'teacher'/,'preview carries the account type');
 });
+test('teacher home loads principal-scope.js (the live principal access refresh uses B3PrincipalScope)',()=>{
+ const html=require('node:fs').readFileSync('teacher-home.html','utf8');
+ assert.match(html,/<script src="principal-scope\.js/);
+ assert.ok(html.indexOf('principal-scope.js')<html.indexOf('B3PrincipalScope.accessFromPrincipalRecord'));
+});
