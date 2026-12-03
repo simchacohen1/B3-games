@@ -225,7 +225,7 @@ test('5. Disconnect puts the link back to "not connected"; its sign-in box opens
   await dialog().getByRole('button', { name: 'Cancel' }).click();
 });
 
-test('6. A quiz set to "Any subject" is stopped before sending, and the message names the missing field and the fix', async () => {
+test('6. A quiz set to "Any subject" asks which Nigri subject; Cancel sends nothing; the chosen subject is what Nigri gets', async () => {
   const before = nigriLog.filter(r => r.path === '/sync-marks').length;
   const any = await giveQuiz('wqtest3', { pacing: 'self', change: 'finish', show: 'now', timer: 0 });
   await teacher.evaluate(`selectedRunId=${JSON.stringify(any.id)};showTab('live');syncLive()`);
@@ -234,12 +234,33 @@ test('6. A quiz set to "Any subject" is stopped before sending, and the message 
   await expect(boys[0].locator('#quizCard')).toBeVisible({ timeout: 45000 });
   await answer(boys[0], 'First right');
   await expect(sendBtn()).toHaveText(/Send marks to Nigri \(1\)/, { timeout: 30000 });   // the button counts the boy only once his answer has reached the teacher
+  const picker = () => teacher.locator('#fttNigriTopicDialog');
+  // Cancel: nothing is sent and he is told so.
   await sendBtn().click();
-  const msg = teacher.locator('#nigriMarksStatus');
-  await expect(msg).toContainText('Missing: the subject', { timeout: 15000 });
-  await expect(msg).toContainText('Any subject');
-  await expect(msg).toContainText('set its Subject to Shoroshim');
-  await expect(msg).toContainText('Nothing was sent');
+  await expect(picker()).toBeVisible({ timeout: 15000 });
+  await expect(picker()).toContainText('Any subject');
+  await expect(picker().locator('option')).toHaveCount(10);                       // "Choose a subject…" + the 9 Nigri subjects
+  await shot(teacher, 'teacher-any-subject-quiz-asks-which-nigri-subject');
+  await picker().getByRole('button', { name: 'Use this subject' }).click();      // nothing chosen yet
+  await expect(picker()).toContainText('Choose a subject first');
+  await picker().getByRole('button', { name: 'Cancel' }).click();
+  await expect(picker()).toHaveCount(0);
+  await expect(teacher.locator('#nigriMarksStatus')).toContainText('No Nigri subject chosen. Nothing was sent.');
   expect(nigriLog.filter(r => r.path === '/sync-marks').length).toBe(before);
-  await shot(teacher, 'teacher-any-subject-quiz-blocked-with-plain-message');
+  // Choose a subject: then (not connected after test 5) the sign-in box, then the mark goes with that subject.
+  await sendBtn().click();
+  await expect(picker()).toBeVisible({ timeout: 15000 });
+  await picker().locator('#fttNigriTopicSelect').selectOption('Chumash');
+  await picker().getByRole('button', { name: 'Use this subject' }).click();
+  await expect(dialog()).toBeVisible({ timeout: 15000 });
+  await dialog().locator('#fttNigriUser').fill('fictional.teacher');
+  await dialog().locator('#fttNigriPass').fill('fictional-pass-123');
+  await dialog().getByRole('button', { name: 'Sign in and continue' }).click();
+  await expect(teacher.locator('#nigriMarksStatus')).toContainText('Sent 1 mark', { timeout: 30000 });
+  const sent = nigriLog.filter(r => r.path === '/sync-marks');
+  expect(sent.length).toBe(before + 1);
+  const body = JSON.parse(sent[sent.length - 1].body);
+  expect(body.topic).toBe('Chumash');
+  expect(body.test_name).toBe('Nigri any-subject quiz');
+  await shot(teacher, 'teacher-any-subject-quiz-sent-with-chosen-subject');
 });
