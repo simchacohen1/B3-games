@@ -73,6 +73,7 @@
     box.querySelectorAll('button[data-week]').forEach(b => { b.onclick = () => { $('wpnDate').value = b.dataset.date; preview(); }; });
     $('wpnDate').onchange = () => preview();
     $('wpnClass').onchange = () => preview();
+    showWeek(C.weekRange(lastWeek));
   }
 
   async function rashiForWeek(ids, range, cls) {
@@ -504,7 +505,7 @@
     await openModal();
     const wanted = new URLSearchParams(location.search).get('class'), sel = $('wpnClass');
     if (wanted && sel && [...sel.options].some(o => o.value === wanted)) sel.value = wanted;
-    if (want) preview(true);
+    if (want || INLINE) preview(true); // the Sync to Nigri page opens straight on last week
   }
 
   if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome }; // lets tests check which route a send takes
