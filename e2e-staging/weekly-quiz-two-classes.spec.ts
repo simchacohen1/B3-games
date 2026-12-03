@@ -144,10 +144,12 @@ test('4. My Quizzes shows the afternoon quiz to the boy signed in as morning, an
   const boy = await newPage(browser, 'boy-my-quizzes');
   await signInAs(boy, both!, MOR.slice(5));
   await boy.goto(`${SITE}/weekly-quiz/`, { waitUntil: 'domcontentloaded' });
-  const row = boy.locator('#assignedList .assigned-row', { hasText: 'Afternoon quiz for a two-class boy' });
+  const row = boy.locator('#assignedList .assigned-row[data-launch="' + launchId + '"]');           // this run's quiz (an earlier run may have left another)
   await expect(row).toBeVisible({ timeout: 60000 });
   await shot(boy, 'boy-my-quizzes-lists-afternoon-quiz');
-  await row.getByRole('button').click();                                                           // opening it switches him to the afternoon class
+  // It is his only open quiz, so it may already have opened by itself (switching him to the afternoon class); otherwise he taps it.
+  const opened = await expect(row).toHaveClass(/current/, { timeout: 15000 }).then(() => true, () => false);
+  if (!opened) await row.getByRole('button').click();
   await expect(row).toHaveClass(/current/, { timeout: 45000 });
   await expect(boy.locator('#quizCard')).toBeVisible({ timeout: 45000 });
   await expect(boy.locator('#quizErrorCard')).toBeHidden();
