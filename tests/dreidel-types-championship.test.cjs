@@ -221,6 +221,6 @@ test('Championship and Distance are in the game list, the teacher switches and t
   const switches = require('../backend/functions/multiplayer-game-switches-core.cjs');
   for (const key of ['dreidel-distance', E.CHAMP_KEY]) {
     assert.ok(core.gameConfig(key), key); assert.ok(switches.ALL_GAME_KEYS.includes(key)); assert.equal(core.supportsComputerOpponent(key), true);
-    assert.equal(core.lateJoinMode(key), 'next-round', 'a late boy joins the next game, never a game under way');
+    assert.equal(core.lateJoinMode(key), key === E.CHAMP_KEY ? 'next-round' : 'now', 'a late boy joins a round under way, except in the Championship (fixed dreidels)');
   }
 });

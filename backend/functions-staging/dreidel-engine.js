@@ -677,6 +677,42 @@
     return gone.length > 0;
   }
 
+  // ── Dropping in and out of a game that is under way (class tables) ─────────────────────────────────────────────
+  // A boy joins a round that is already going: he plays from the current round with no points yet and the dreidel he picked (the default if he did not).
+  // Only the rounds everyone plays at the same moment can take a new boy; the turn-by-turn Classic and the Championship wait for the next game.
+  const canDropIn = mode => Boolean(MODES[mode]) && MODES[mode].simultaneous === true && mode !== CHAMP_KEY;
+  function addPlayer(mode, state, id, dreidelId) {
+    if (!canDropIn(mode) || state.finished) return false;
+    hydrate(state);
+    if (state.playersOrder.includes(id)) return false;
+    state.playersOrder.push(id);
+    state.scores[id] = 0; state.tie[id] = 0;
+    const pick = validDreidel(dreidelId) ? dreidelId : (state.picks[id] && state.picks[id][0]) || DEFAULT_DREIDEL;
+    state.picks[id] = [pick]; state.dreidels[id] = pick;
+    return true;
+  }
+  // The computer steps out when a classmate takes its seat.
+  function dropPlayer(mode, state, id) {
+    if (!canDropIn(mode)) return false;
+    hydrate(state);
+    const at = state.playersOrder.indexOf(id);
+    if (at < 0) return false;
+    state.playersOrder.splice(at, 1);
+    [state.scores, state.tie, state.inputs, state.picks, state.dreidels, state.picked].forEach(map => { if (map) delete map[id]; });
+    return true;
+  }
+  // A boy changes his dreidel between spins of the round (before he has spun in the current round).
+  function changePick(mode, state, id, dreidelId) {
+    if (mode === CHAMP_KEY) throw new Error('Your three dreidels are fixed for the whole Championship.');
+    hydrate(state);
+    if (!state.playersOrder.includes(id)) throw new Error('Join this game first.');
+    if (!validDreidel(dreidelId)) throw new Error('Choose one of the dreidels.');
+    if (state.inputs[id]) throw new Error('You already spun this round. Change your dreidel before the next one.');
+    if (!MODES[mode].simultaneous && state.turn === id) throw new Error('Change your dreidel while it is a classmate’s turn.');
+    state.picks[id] = [dreidelId]; state.dreidels[id] = dreidelId; state.picked[id] = true;
+    return dreidelId;
+  }
+
   // ctx: { ids: the boys (and computer) still in the game, botIds: the computer players, now: milliseconds }
   function applyMove(mode, state, playerId, move, ctx) {
     const info = MODES[mode];
@@ -768,6 +804,6 @@
     LETTERS, LETTER_NAMES, LETTER_RANK, MODES, MODE_KEYS, CHAMP_KEY, CHAMP_MODES, CHAMP_ROUNDS_MAX, ARENA, LANE, DIST, TARGET_START, isDreidel, modeInfo, spinSeconds, strengthLabel, sanitizeSpin,
     DREIDELS, DREIDEL_IDS, DEFAULT_DREIDEL, dreidelOf, validDreidel, dreidelBars, computeBars, dreidelFacts, dreidelCard, dreidelCatalog, fitScore, PH,
     roundSetup, letterSetup, letterAt, letterRate, targetSetup, targetDistance, bowlingSetup, geltSetup, geltSeconds, geltStart, geltTick, geltRun,
-    battleStarts, champSequence, setPick, picksFor, createState, hydrate, applyMove, botMove, botInput, skipAbsent, publicView, rng, mix, asList,
+    battleStarts, champSequence, setPick, picksFor, canDropIn, addPlayer, dropPlayer, changePick, createState, hydrate, applyMove, botMove, botInput, skipAbsent, publicView, rng, mix, asList,
   };
 });

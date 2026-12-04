@@ -93,3 +93,37 @@ normal completion settlement (winner and players). A boy who joins while a Champ
 ## Teacher switches
 
 Both new games are in `ALL_GAME_KEYS` (28 games now), so the teacher's on/off panel lists them (and the server refuses them when off) with no other change.
+
+## Drop-in class games ("Join class game")
+
+The eight Dreidel games (not the Championship) are drop-in, like tag. On the Arcade their cards say **Join class game** and show "🟢 N playing now" while a table is running.
+
+- One tap goes straight into the class's running game (`action: 'join-class-game'`). The first boy in opens the table and the game **starts at once**: the computer takes the
+  empty seat. No host, no Start button, no lobby, no waiting. A shared lobby of linked classes shares one table.
+- Anyone can join at any time. The seven rounds everyone plays at once (all except Classic) take the new boy **into the round that is going** (`dreidel.addPlayer`: from the
+  current round, score 0, default dreidel); the computer steps out when a classmate arrives (`dreidel.dropPlayer`). Turn-by-turn Classic seats him in the **next game**, which starts
+  a few seconds after the last one ends. A full table (6) puts the next boy in line for the next game.
+- When a game ends, **the next one starts by itself** about 6 seconds later (`action: 'next-game'`, tried by every screen at the table). A boy not heard from since the game ended
+  (a closed page, tracked by `room.seen` and the `ping` action) is not seated again; a table with nobody left closes.
+- Boys can **leave any time** (`leave`): the others play on. There is no "waiting for your classmate" banner at a class table.
+- **Choosing a dreidel is optional**: a boy plays with the default (Classic Wood). A closed "Choose a different dreidel (optional)" panel under the table lets him change it before he
+  spins in a round (`dreidel-pick`, `dreidel.changePick`).
+- A table where only one boy is left pays at the computer rate (`matchmaking.isComputerGame`).
+- **Invitations stay**: the "Online now" invite list, personal invitations and the old Quick Play / room flows are unchanged.
+- **Teacher**: on the Arcade page (opened from Teacher Tools) "Start a game for the whole class" writes a class call (`teacher-start-class-game`, stored at
+  `multiplayerCenter/workspaces/<ws>/<scope>/classGameCall`, readable by the class, written only by the function). Every boy gets a **Join** pop-up on whatever page he is on
+  (`multiplayer/invites.js`) for 10 minutes; "Join it myself" and "Withdraw the call" are beside it.
+
+### Games that cannot work this way, and why
+
+| Game | Why |
+| --- | --- |
+| Connect 4, Tic Tac Toe, Checkers, Othello | Exactly two seats: a third boy cannot join a match. Quick Play still pairs two boys at once (or a computer for Connect 4 / Tic Tac Toe); the others watch or play the winner. |
+| Memory Match, Ludo, Dominoes, Go Fish, Uno-style | Hands, tiles and pieces are dealt at the start and play goes turn by turn, so a boy cannot be added mid-game, and a boy who just closes the page would stall everyone's turn. They keep the lobby and "join the next round". |
+| Math Race, Set | Every question waits for every player, and neither has a computer to start with one boy; a closed page would stall the table. They keep the lobby (late joining as before). |
+| Bingo | Needs a caller (the host draws the numbers). |
+| Dreidel Championship | A tournament: each boy's three dreidels are fixed for the whole tournament, so nobody can join once it starts. It keeps the lobby. |
+| Shorashim / Yiddish / Gematria / Weekly Quiz / Rashi Letters races | Separate pages with their own race lobbies (not part of this change). |
+| Tag, Manhunt | Already drop-in (playground games). |
+
+Tests: `node --test tests/multiplayer-class-tables.test.cjs`; browser: `e2e-staging/dropin-class-game.spec.ts` (`FTT_DROPIN_PREVIEW`).

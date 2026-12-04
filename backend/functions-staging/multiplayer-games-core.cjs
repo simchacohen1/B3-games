@@ -23,7 +23,17 @@ const GAMES = Object.freeze({
 // "next-round": the game is turn based (seats, hands, boards), so he waits in line and is seated when the round ends.
 const LATE_JOIN_NOW = Object.freeze(['bingo', 'math-race']);
 const MAX_WAITING = 12;
-const lateJoinMode = gameKey => (LATE_JOIN_NOW.includes(gameKey) ? 'now' : 'next-round');
+// The Dreidel rounds that everyone plays at the same moment also take a new boy straight away (see dreidel.addPlayer).
+const lateJoinMode = gameKey => (LATE_JOIN_NOW.includes(gameKey) || (dreidel.isDreidel(gameKey) && dreidel.canDropIn(gameKey)) ? 'now' : 'next-round');
+
+// Class tables: one tap on "Join class game" puts a boy at his class's running table for that game, with no host and no Start button.
+// Only the Dreidel games have one (not the Championship, a tournament with fixed dreidels): they start with one boy (the computer takes the
+// empty seat), their rounds run on a timer so a closed page never holds the others up, and a boy can be added to a round under way.
+// The other games cannot: two-player boards have two seats, cards, tiles and pieces are dealt at the start, turns and questions wait for
+// every player (so a closed page would stall the table), and Bingo needs a caller.
+const classTableGame = gameKey => Boolean(GAMES[gameKey]) && dreidel.isDreidel(gameKey) && gameKey !== dreidel.CHAMP_KEY;
+// "Instant" tables start with the first boy: the computer takes the empty seat until a classmate arrives.
+const instantTable = gameKey => classTableGame(gameKey) && GAMES[gameKey].computerOpponent === true;
 
 const MEMORY_FACES = Object.freeze(['🍎', '⭐', '🐟', '🌈', '⚽', '🦁', '🚀', '🌻']);
 
@@ -753,4 +763,20 @@ function setDreidelPick(gameKey, state, playerId, list) {
   return dreidel.setPick(gameKey, state, playerId, list);
 }
 
-module.exports = { setDreidelPick, dreidel, LATE_JOIN_NOW, MAX_WAITING, lateJoinMode, planNextRound, GAMES, gameConfig, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };
+// Who plays the next game at a class table. The boys in line come first, then the ones who were playing and are still here;
+// with one boy at a table that has a computer, the computer takes the second seat. `drop` holds the ids that are no longer here.
+function planClassTable(gameKey, room, drop) {
+  const config = GAMES[gameKey];
+  const gone = drop || new Set();
+  const players = room.players || {};
+  const here = participantIds(players).filter(id => players[id]?.role !== 'computer' && !gone.has(id));
+  const waiting = Object.entries(room.waiting || {}).filter(([id, w]) => w && !gone.has(id))
+    .sort((a, b) => (a[1].queuedAt || 0) - (b[1].queuedAt || 0) || a[0].localeCompare(b[0])).map(([id]) => id);
+  const order = [...waiting, ...here.filter(id => !waiting.includes(id))];
+  if (!order.length) return { empty: true, seated: [], line: [], bot: false, wait: false };
+  const seated = order.slice(0, config.maxPlayers), line = order.slice(config.maxPlayers);
+  const bot = seated.length < config.minPlayers && instantTable(gameKey);
+  return { empty: false, seated, line, bot, wait: seated.length < config.minPlayers && !bot };
+}
+
+module.exports = { classTableGame, instantTable, planClassTable, setDreidelPick, dreidel, LATE_JOIN_NOW, MAX_WAITING, lateJoinMode, planNextRound, GAMES, gameConfig, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };

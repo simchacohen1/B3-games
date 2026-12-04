@@ -20,7 +20,8 @@ test('all nine Dreidel games are registered as 2-6 player games that allow the c
     const config = core.gameConfig(key);
     assert.equal(config.minPlayers, 2); assert.equal(config.maxPlayers, 6);
     assert.equal(core.supportsComputerOpponent(key), true);
-    assert.equal(core.lateJoinMode(key), 'next-round');
+    // The rounds everyone plays at once take a new boy straight away; turn-by-turn Classic and the Championship wait for the next game.
+    assert.equal(core.lateJoinMode(key), E.MODES[key].simultaneous && key !== E.CHAMP_KEY ? 'now' : 'next-round', key);
   }
 });
 

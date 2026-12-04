@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#f0f5ff">
 <title>Arcade · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/arcade.svg">
-<link rel="stylesheet" href="center.css?v=dreidel-20261202-1">
+<link rel="stylesheet" href="center.css?v=dropin-20261202-1">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -23,8 +23,8 @@
 <script src="identity.js?v=siteclass-20261203"></script>
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../b3-race.js"></script>
-<script src="art.js?v=dreidel-20261202-1"></script>
-<script defer src="center.js?v=dreidel-20261202-1"></script>
+<script src="art.js?v=dropin-20261202-1"></script>
+<script defer src="center.js?v=dropin-20261202-1"></script>
 <script defer src="../student-lock.js?v=20261130-mp-lock1" data-feature="multiplayer-center"></script>
 </head>
 <body>
@@ -44,6 +44,17 @@
     <p id="onlineStatus" role="status" aria-live="polite">Looking for classmates…</p>
     <label class="online-game-pick">Game to play <select id="onlineGame"></select></label>
     <ul id="onlineRows" class="online-rows"></ul>
+  </section>
+  <section id="classGameStarter" class="class-leaderboard game-coin-settings" aria-labelledby="classGameStarterHeading" hidden>
+    <h2 id="classGameStarterHeading">🎮 Start a game for the whole class</h2>
+    <p>Pick a game and tap Start. Every boy gets a Join pop-up on whatever page he is on. The game starts the moment the first boy joins, and others can join at any time.</p>
+    <div class="switch-actions">
+      <label>Game <select id="classGamePick"></select></label>
+      <button class="btn" type="button" id="classGameStart">Start for the whole class</button>
+      <button class="btn" type="button" id="classGameJoin">Join it myself</button>
+      <button class="quiet" type="button" id="classGameEnd">Withdraw the call</button>
+    </div>
+    <p id="classGameStatus" role="status" aria-live="polite"></p>
   </section>
   <section id="gameSwitchesSettings" class="class-leaderboard game-coin-settings game-switches" aria-labelledby="gameSwitchesHeading" hidden>
     <h2 id="gameSwitchesHeading">🎛️ Turn games on or off for this class</h2>

@@ -204,7 +204,7 @@
   async function startArcadeInvites() {
     try {
       if (window.top !== window) return;
-      if (!window.FTTArcadeInvites) await load(new URL('multiplayer/invites.js?v=20261201-invites2', base).href);
+      if (!window.FTTArcadeInvites) await load(new URL('multiplayer/invites.js?v=20261202-classcall1', base).href);
       window.FTTArcadeInvites.start({ base: base.href, isLocked: function () { return !lockReady || !!(states['multiplayer-center'] && states['multiplayer-center'].locked); } });
     } catch (e) { /* invitations are optional */ }
   }
