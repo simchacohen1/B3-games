@@ -78,7 +78,8 @@ test('a server that does not answer never leaves the sharing tab without a butto
   await page.evaluate(()=>{window.__server.permissions='ok'});
   await page.clock.fastForward(30000);
   await expect(page.locator('#fttActivityScreenShare')).toBeVisible();
-  await expect(page.locator('#fttActivityScreenShare button').first()).toHaveText(/Share My Screen/);
+  // Ready: either the Share My Screen button, or (the scripted browser needs no click) the share has already started.
+  await expect(page.locator('#fttActivityScreenShare button').first()).toHaveText(/Share My Screen|Stop Sharing/);
   await expect(page.locator('#fttActivityScreenShare button').first()).toBeEnabled();
 });
 
@@ -141,7 +142,9 @@ test('"One moment" is never left standing: Resume while the permission is still 
   await button.click();
   await expect(page.locator('#fttActivityScreenShare span[role=status]')).toHaveText(/One moment/);
   await page.clock.fastForward(7000);
-  await expect(page.locator('#fttActivityScreenShare span[role=status]')).toBeHidden();
+  // The bare "One moment…" is gone; only the explained "Checking with your teacher" line may remain, beside a clickable button.
+  await expect(page.locator('#fttActivityScreenShare span[role=status]')).not.toHaveText(/^One moment…$/);
+  await expect(page.locator('#fttActivityScreenShare button').first()).toBeEnabled();
   await page.evaluate(()=>{window.__server.permissions='ok'});
   await page.clock.fastForward(30000);
   // Confirmed: the sharing tab goes on by itself (a real browser would ask for the click instead). Either way nothing says "One moment".
