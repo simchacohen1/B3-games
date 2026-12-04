@@ -1,6 +1,6 @@
 # Shorashim revamp: plan and mockups
 
-**Status: DRAFT, planning only.** Nothing in the live tool, rules, functions or data changes with this PR. Only files under `docs/`.
+**Status: DRAFT, planning only. Decisions A to G accepted by the owner on 2026-12-04 as recommended (Stage 0 started).** Nothing in the live tool, rules, functions or data changes with this PR. Only files under `docs/`.
 Supporting research (full detail): [`shorashim-revamp/research/`](shorashim-revamp/research/). Mockups are pictures made from HTML in [`shorashim-revamp/mockups/`](shorashim-revamp/mockups/) (fictional names and numbers).
 
 ## 0. Summary and decisions for the owner
@@ -15,7 +15,7 @@ Things I found that change the plan:
 4. **Today's student data is world-readable and world-writable** (`shorashimLearning`, `firebase-rules.json:320`) and each save overwrites the boy's whole record. The new data must go to a new node with proper rules. That makes the build **HIGH RISK** (student data, database rules).
 5. **The merged bank is bigger than "10 roots per level" suggests**: about 730 entries, about 600 unique roots, so **about 60 levels**. About 270 vocab entries are nouns with no verb root; a teacher must assign them a root or a word family (section 3).
 
-### Decisions I need from you
+### Decisions A to G (accepted as recommended, 2026-12-04)
 
 | # | Decision | My recommendation |
 |---|---|---|
@@ -26,6 +26,13 @@ Things I found that change the plan:
 | E | **Export the two Perek word lists** (read-only, word catalog only, after school hours)? | Yes. I will not touch student records. |
 | F | **Who assigns roots to the ~270 noun entries** and confirms the look-alike and same-meaning groups (99 and 126 candidates, auto-found)? | A teacher reviews two spreadsheets, about 2 to 3 hours. |
 | G | **Frequency order**: keep Vocab 1, then 2, then 3, sorted by Chumash counts inside each tier? | Yes (section 3). No Jewish frequency list I could find is freely usable. |
+
+### Stage 0 progress (2026-12-04)
+
+- **E done:** read-only export of the word catalog node only (`posukPractice/shorashimLearning/catalog/shorashim`, no student records, no writes): **233 Perek words, exactly 108 (Perek 18) and 125 (Perek 19), as you said**; the other 689 catalog rows are the Vocab copies. Saved as [`data/perek-18-19-export.json`](shorashim-revamp/data/perek-18-19-export.json). 182 of the 233 match a Vocab word spelling exactly (without vowels), so about **51 are new** to the bank before the booklet and root matching is applied. Class catalogs (`classes/<id>/catalog`) were not read.
+- **F ready for a teacher:** [`data/roots-to-assign.csv`](shorashim-revamp/data/roots-to-assign.csv) lists the **373 of 730 bank entries with no verified root** (about 270 are nouns); the teacher fills `root_to_assign` or `word_family_label`. Look-alike and same-meaning candidates: [`research/lookalike-candidates.csv`](shorashim-revamp/research/lookalike-candidates.csv).
+- **A not done:** the Hebrew voice test needs a person to listen; samples still to be made.
+- **C, D, G:** recorded as decisions; nothing built.
 
 ## 1. What the current Shorashim saves (answer to point 12, first part)
 
