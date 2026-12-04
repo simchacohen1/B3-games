@@ -91,7 +91,7 @@ for (const cls of ['et', 'wt']) {
       await expect(page.locator('#chayusStatus')).toContainText('Microphone on');
       await page.clock.runFor(20000);
       await expect(page.locator('#chayusLevelNext')).toContainText('until Level 1 · Spark');
-      await page.clock.runFor(60000);
+      await page.clock.runFor(80000); // a flat 1 second per second of voice (loudness no longer counts double), so allow extra time
       await expect(page.locator('#chayusLevelName')).toHaveText('Level 1 · Spark');
       expect((await page.evaluate(() => window.__celebrations)).join(' | ')).toContain('Level 1: Spark');
       await expect(page.locator('#chayusPoints')).toHaveText('1 / 10 points today');
@@ -104,6 +104,23 @@ for (const cls of ['et', 'wt']) {
       await page.getByRole('button', { name: 'Turn microphone off' }).click();
       await expect(page.locator('#chayusLevelName')).toHaveText('Level 1 · Spark');
       expect(await page.locator('.chayus-panel').innerText()).not.toMatch(/d+s*%/);
+    });
+
+    test('REGRESSION: a loud voice earns real time only, never double', async ({ page }) => {
+      await page.clock.install();
+      await fakePoints(page);
+      await fakeMic(page, 'ok');
+      await page.goto(`${origin}/davening_student_app_${cls}/index.html`);
+      await page.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
+      await expect(page.locator('#chayusStatus')).toContainText('Microphone on');
+      await page.evaluate(() => { window.__mic.level = 0.6; }); // a strong voice: used to count 2x
+      await page.clock.runFor(63000);
+      await page.getByRole('button', { name: /Pause/ }).click(); // hands over the running total
+      const reports = await page.evaluate(() => window.__reports);
+      expect(reports.length).toBeGreaterThan(0);
+      // about 60 s of meter time, minus the room-sound start-up and the breaths: well under the 126 s a 2x count would give
+      expect(Math.max(...reports)).toBeLessThanOrEqual(62);
+      await expect(page.locator('#chayusLevelName')).not.toHaveText(/Level [2-9]/);
     });
 
     test('nothing starts by itself; permission is asked only on a click', async ({ page }) => {
