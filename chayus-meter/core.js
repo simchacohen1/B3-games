@@ -166,6 +166,7 @@
     let calibrationEchoGain = Infinity;
     let fastFloor = Infinity;
     let calibrationLevels = [];
+    let calibrationSpeech = [];
     let speechEvidence = 1;
     let recentLevels = [];
     let voiceLevel = 0;
@@ -236,9 +237,11 @@
         // Keep the quietest moment heard. A boy who is already davening when he
         // turns the meter on must not teach it that his voice is room noise.
         // Use a low percentile (not the single quietest frame, which one dropped sample would spoil).
-        calibrationLevels.push(level);
-        const sorted = calibrationLevels.slice().sort((a, b) => a - b);
-        calibrationFloor = sorted[Math.floor((sorted.length - 1) * 0.2)];
+        // With a spectrum, speech-like frames are not room sound: a boy who is already davening must not teach the
+        // meter that his own voice is the background. If every frame so far is speech, assume the room is well below it.
+        if (features && isSpeechLike(features)) calibrationSpeech.push(level); else calibrationLevels.push(level);
+        const pct = list => { const sorted = list.slice().sort((a, b) => a - b); return sorted[Math.floor((sorted.length - 1) * 0.2)]; };
+        calibrationFloor = calibrationLevels.length ? pct(calibrationLevels) : 0.25 * pct(calibrationSpeech);
         noiseFloor = clamp(calibrationFloor, MIN_FLOOR, 0.055);
         micMs += elapsed; peakLevel = Math.max(peakLevel, level);
         echoLevel(level, aux, true);

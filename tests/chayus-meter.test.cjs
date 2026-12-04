@@ -627,3 +627,12 @@ test('Davening and Chayus pages refresh themselves when a new version is publish
   assert.match(fs.readFileSync(path.join(root, 'davening_student_app', 'index.html'), 'utf8'), /location\.replace\('\.\.\/index\.html'\)/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'davening_student_app_et', 'index.html'), 'utf8'), /B3 ET Davening Player/);
 });
+
+test('REGRESSION: a boy already davening, without pauses, when he turns the meter on is not taught his own voice as background', () => {
+  const { spectralFeatures } = require('../chayus-meter/core.js');
+  const voice = spectralFeatures(voicedSpectrum(), SR, FFT);
+  const m = createMeter(); // default 3 s calibration
+  m.start(0);
+  for (let t = 200; t <= 63000; t += 200) m.sample(0.06 + 0.02 * Math.sin(t / 220), t, undefined, voice);
+  assert.ok(m.snapshot().countedSeconds >= 50, 'counted ' + m.snapshot().countedSeconds);
+});
