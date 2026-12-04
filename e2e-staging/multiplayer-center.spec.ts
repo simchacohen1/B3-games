@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
-import { SITE, loadCredentials, signInStudent, watchPage, expectStagingIsolation, type PageWatch } from './staging-common';
+import { SITE, loadCredentials, signInStudent, chooseClassIfAsked, watchPage, expectStagingIsolation, type PageWatch } from './staging-common';
 
 // Runs only against the isolated staging site with fictional TEST-ALEF students.
 const credentials = loadCredentials();
@@ -189,6 +189,7 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
       await page.locator('#studentNameInput').fill(classAccounts[0].name);
       await page.locator('#classPinInput').fill(classAccounts[0].passcode);
       await page.locator('#studentSignInBtn').click();
+      await chooseClassIfAsked(page, classAccounts[0].classId);
 
       await expect(page).toHaveURL(/multiplayer\/index\.html$/, { timeout: 45000 });
       await expectStagingIsolation(page);
