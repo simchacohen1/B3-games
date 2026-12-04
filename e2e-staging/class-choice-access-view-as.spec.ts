@@ -68,12 +68,10 @@ test('view as a teacher: Posuk Practice opens that teacher\'s page, read-only', 
   const home = await ctx.newPage();
   await home.goto(`${SITE}/teacher-home.html?previewTeacher=${encodeURIComponent(entry.id)}&previewType=${entry.type}&class=${CLS_A}`, { waitUntil: 'domcontentloaded' });
   await home.waitForTimeout(12000);
-  console.log('TILES: ' + JSON.stringify(await home.evaluate(() => [...document.querySelectorAll('a')].map(a => (a.textContent || '').trim().slice(0, 40) + ' -> ' + a.getAttribute('href')).filter(t => /posuk|pesukim/i.test(t)))));
   await shot(home, 'view-as-home');
   home.on('console', m => { if (m.text().startsWith('PREVIEW-LINK')) console.log(m.text()); });
   await home.locator(`a[href*="class=${CLS_A}"][href*="tool=posuk-practice-scroll"]`).first().click();
   await home.waitForTimeout(20000);
-  console.log('AFTER-CLICK URL: ' + home.url() + ' STATUS: ' + await home.locator('#status').innerText().catch(() => 'n/a'));
   await shot(home, 'view-as-after-click');
   const page = await ctx.newPage();
   const links: string[] = [];
@@ -81,8 +79,6 @@ test('view as a teacher: Posuk Practice opens that teacher\'s page, read-only', 
   page.on('console', m => { if (m.text().startsWith('PREVIEW-LINK')) links.push(m.text()); });
   await page.goto(`${SITE}/teacher-preview-tool.html?previewTeacher=${encodeURIComponent(entry.id)}&previewType=${entry.type}&class=${CLS_A}&tool=posuk-practice-scroll`, { waitUntil: 'domcontentloaded' });
   const viewer = page.locator('#viewer');
-  await page.waitForTimeout(15000);
-  console.log('STATUS: ' + (await page.locator('#status').innerText()) + ' LINKS: ' + links.join(' | '));
   await expect(viewer).toBeVisible({ timeout: 60000 });
   await page.waitForTimeout(6000);   // a page that wrongly sends itself away does it within seconds
   await expect(page.locator('#status')).toBeHidden();
@@ -112,14 +108,12 @@ test('Class Pointer opens on the shared class (not its last class) when no lesso
   await pointer1.close();   // the teacher closes the Class Pointer tab
 
   // Home is switched to A. Reopening Class Pointer from the home page (its Class Pointer button, then the tool tile) lands on A.
-  console.log('STEP home-switch, url ' + home.url());
   await switchTo(other, CLS_A);
   await expect(tag(other)).toHaveText(NAME(CLS_A), { timeout: 45000 });
   await expect(tag(home)).toHaveText(NAME(CLS_A), { timeout: 45000 });
   const popupP = ctx.waitForEvent('page', { timeout: 30000 });
   await home.locator('button[aria-label="Open Class Pointer for the selected class"]:visible').first().click();
   const viaButton = await popupP;
-  console.log('STEP popup ' + viaButton.url());
   await viaButton.waitForURL(/class-pointer-prototype\//, { timeout: 60000 });
   await expect(viaButton.locator('#pointerClassChoice option:checked')).toHaveText(NAME(CLS_A), { timeout: 60000 });
   expect(classOf(viaButton)).toBe(CLS_A);
@@ -129,7 +123,6 @@ test('Class Pointer opens on the shared class (not its last class) when no lesso
 
   const viaTile = await open(ctx, '/class-pointer-prototype/dashboard.html?teacher=1');
   await viaTile.waitForTimeout(15000);
-  console.log('STEP tile ' + viaTile.url() + ' gate=' + await viaTile.locator('#b3ClassGate').count());
   await viaTile.waitForURL(/classroom\.html/, { timeout: 60000 });
   expect(classOf(viaTile), 'the Teacher Tools tile opens Class Pointer on the shared class').toBe(CLS_A);
   await viaTile.evaluate(() => (document.getElementById('endClass') as HTMLButtonElement)?.click());
@@ -141,7 +134,7 @@ test('Class Access panel fills the page and its banner agrees with the tool list
   const { ctx, first } = await signedIn(browser, owner!);
   const page = await open(ctx, '/admin.html?tab=access&panel=1');
   await expect(page.locator('.cp-status')).toBeVisible({ timeout: 60000 });
-  const box = await page.locator('.cp-wrap').boundingBox();
+  const box = await page.locator('.cp-status').first().evaluate(el => { const r = el.closest('.cp-wrap')!.getBoundingClientRect(); return { x: r.x, width: r.width }; });
   const vw = page.viewportSize()!.width;
   expect(box!.width, 'the panel uses the width of the page, not a narrow strip').toBeGreaterThan(Math.min(640, vw - 80));
   expect(box!.x + box!.width / 2, 'and sits in the middle').toBeGreaterThan(vw / 2 - 150);
