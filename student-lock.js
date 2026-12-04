@@ -52,7 +52,9 @@
       }
       document.documentElement.appendChild(cover);
     }
-    cover.hidden = false; cover.style.display = 'flex';   // the inline display would otherwise beat the hidden attribute
+    // showCover runs every second while locked: a cover that was deleted or hidden from the browser's tools is put straight back.
+    if (!cover.isConnected) document.documentElement.appendChild(cover);
+    cover.hidden = false; cover.style.display = 'flex'; cover.style.visibility = 'visible'; cover.style.opacity = '1'; cover.style.pointerEvents = 'auto';   // the inline display would otherwise beat the hidden attribute
     if (document.body) {
       if (!document.body.hasAttribute('data-b3-lock-inert')) { wasInert = document.body.inert === true; document.body.setAttribute('data-b3-lock-inert', '1'); }
       document.body.inert = true;
