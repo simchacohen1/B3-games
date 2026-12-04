@@ -182,12 +182,13 @@
     // Only a clear "no" ends it.
     let scope=null;
     for(let attempt=0;!scope;attempt++){
+      if(attempt&&typeof setTimeout!=='function')return;
       if(attempt)await new Promise(resolve=>setTimeout(resolve,Math.min(30000,2000*2**Math.min(attempt-1,4))));
       if(sessionStorage.getItem('b3Games_studentId')!==id)return;
       let auth;
-      try{auth=await fetch(studentAuth,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',studentId:id,pin}),signal:AbortSignal.timeout(15000)})}
-      catch{classLink('bad','Can’t connect – no internet or the school server can’t be reached.');continue}
-      if(auth.status===429||auth.status>=500){classLink('bad','Can’t reach your teacher’s class right now. Trying again…');continue}
+      try{auth=await fetch(studentAuth,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',studentId:id,pin}),...(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(15000)}:{})})}
+      catch{classLink('bad','Can’t connect – no internet or the school server can’t be reached.');if(typeof setTimeout!=='function')return;continue}
+      if(auth.status===429||auth.status>=500){classLink('bad','Can’t reach your teacher’s class right now. Trying again…');if(typeof setTimeout!=='function')return;continue}
       if(!auth.ok||!(await auth.json().catch(()=>null))?.ok){classLink('bad','Can’t connect – your sign-in was not accepted. Sign out and sign in again.');return}
       // Use the same class resolver as the existing student dashboard.
       // It respects a selected class and never revives a removed membership.
@@ -432,12 +433,14 @@
       // A sharing tab that is open keeps its Stop / Cancel button here whatever else happens.
       // The button is on the screen whenever the teacher has allowed sharing. While the teacher is showing the lesson (it always comes
       // first) or the boy's own whiteboard is open it cannot be used yet: it stays visible but greyed, and says why, instead of vanishing.
-      const checking=!active&&permissionPending&&latestSession?.studentScreenSharing===true&&!s?.open;
-      const offered=(active&&permissionReady)||s?.open||checking,held=!!offered&&!s?.open&&(lessonOnAir||boardShown);
+      const offered=(active&&permissionReady)||s?.open,held=!!offered&&!s?.open&&(lessonOnAir||boardShown);
       holder.style.display=offered?'flex':'none';
-      if(held||checking||busy||btn.disabled)btn.disabled=held||checking||busy;
-      if(checking)label.textContent='Checking with your teacher. One moment…';
-      else if(held)label.textContent=lessonOnAir?'Your teacher is showing the lesson right now. You can share your screen as soon as they stop.':'Close your whiteboard to share your screen.';
+      if(held||busy||btn.disabled)btn.disabled=held||busy;
+      if(held)label.textContent=lessonOnAir?'Your teacher is showing the lesson right now. You can share your screen as soon as they stop.':'Close your whiteboard to share your screen.';
+      // Sharing is on but this boy's own permission is not confirmed yet: the button stays, greyed, instead of vanishing.
+      const checking=!offered&&!active&&permissionPending&&latestSession?.studentScreenSharing===true;
+      btn.style.opacity=checking?'.55':'';
+      if(checking){holder.style.display='flex';label.textContent='Checking with your teacher. One moment…'}
     }
     // While the student's whiteboard is on display there is no Share My Screen button (as while the teacher presents).
     // A share or a sharing tab that is already open keeps its Stop / Cancel button.
@@ -1412,7 +1415,7 @@
         // Still being confirmed (sharing is on, the school server has not answered yet): the button, or its start-up stand-in, stays
         // on the page. A blank page with nothing to click is what a boy reads as "stuck".
         const confirming=permissionPending&&latestSession?.studentScreenSharing===true;
-        if(confirming&&!resumeNeeded&&!document.getElementById('fttShareShell'))setHolderDisplay('flex');
+        if(confirming&&!resumeNeeded&&!(shareArea&&shareArea.children.length>1))setHolderDisplay('flex');
         else if(!confirming)setHolderDisplay(resumeNeeded?'flex':'none');
         if(!was)report();
         return;
@@ -1705,6 +1708,7 @@
         quietLater(()=>{if(holderState===waitedFor&&Date.now()-holderSeen>=2500){holderState=null;window.ClassPointerBoards?.clearScreenMarks?.();showLinked()}},3000);
         return;
       }
+      if(!active&&!busy&&permissionPending){label.textContent='Checking with your teacher. One moment…';return}
       openHolder();
     }
     btn.addEventListener('click',shareClick);
