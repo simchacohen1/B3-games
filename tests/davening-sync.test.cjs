@@ -127,7 +127,7 @@ test('the teacher label for a boy who is not reporting says it may not be reachi
 test('both Davening pages load the version with the notice', () => {
   ['davening_student_app_et', 'davening_student_app_wt'].forEach(dir => {
     const html = fs.readFileSync(path.join(root, dir, 'index.html'), 'utf8');
-    assert.match(html, /davening-sync\/sync\.js\?v=20261201-notice1/);
+    assert.match(html, /davening-sync\/sync\.js\?v=20261204-micnote/);
   });
 });
 
