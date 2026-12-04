@@ -34,6 +34,11 @@ async function newPage(browser: Browser, who: string, ctx?: BrowserContext) {
   const page = await context.newPage();
   page.on('dialog', dialog => dialog.accept().catch(() => undefined));
   watches.push({ who, watch: await watchPage(page) });
+  if (process.env.FTT_DEBUG_GATE) {
+    page.on('console', m => { if (/gate|access|lock/i.test(m.text())) console.log(`[${who}] ${m.text().slice(0, 300)}`); });
+    page.on('requestfailed', r => console.log(`[${who}] FAILED ${r.failure()?.errorText} ${r.url().replace(/auth=[^&]+/, 'auth=X').slice(0, 160)}`));
+    page.on('response', r => { if (r.status() >= 400) console.log(`[${who}] HTTP ${r.status()} ${r.url().replace(/auth=[^&]+/, 'auth=X').slice(0, 200)}`); });
+  }
   return page;
 }
 const shot = async (page: Page, name: string) => { shotNo += 1; await page.screenshot({ path: path.join(SHOTS, String(shotNo).padStart(2, '0') + '-' + name + '.png') }); };
@@ -97,9 +102,10 @@ const removeCovers = (page: Page) => page.evaluate(() => { for (const id of ['b3
 test('1. a locked class: the cover shows by itself, cannot be removed, the server refuses, and an unlock reaches every tab without a reload', async ({ browser }) => {
   await openLobby(s1, alef[0].name); await openLobby(s2, alef[1].name);
   // a second, background tab of boy 1 (the foreground tab is boy 2's context; this one is not in front)
-  s1Background = await newPage(browser, 'boy1-background', s1.context());
-  await lobby(s1Background);
-  await expect(s1Background.locator('.game-launch').first()).toBeEnabled({ timeout: 45000 });
+  // Own browser context: a real hidden tab closes its live streams (visibilitychange), but a headless background tab still counts as visible and two tabs of one profile share Chromium's 6 connections per host.
+  s1Background = await newPage(browser, 'boy1-second-browser');
+  await signInStudent(s1Background, alef[0], 'Temp Test ' + CLASS.slice(5)); // the student sign-in is per tab, so this tab signs in itself
+  await openLobby(s1Background, alef[0].name);
   await s1.bringToFront();
   await shot(s1, '1a-open-before-the-lock');
 
@@ -126,7 +132,7 @@ test('1. a locked class: the cover shows by itself, cannot be removed, the serve
   // The teacher unlocks. Nobody reloads.
   await setClassLock(false);
   for (const [who, page] of [['boy1', s1], ['boy2', s2], ['boy1 background tab', s1Background]] as const) {
-    await expect(coverVisible(page), `${who} opens by itself after the unlock`).toHaveCount(0, { timeout: 60000 });
+    await expect(coverVisible(page), `${who} opens by itself after the unlock`).toBeHidden({ timeout: 60000 });
   }
   await expect(s1.locator('.game-launch').first()).toBeEnabled({ timeout: 30000 });
   await shot(s1, '1e-unlocked-without-reload');
@@ -208,7 +214,10 @@ test('2c. Play again restarts the same room for both boys', async () => {
   await expect.poll(async () => (await s1.evaluate(() => (window as any).__dreidelRoom))?.round, { timeout: 30000 }).toBe(2);
   await shot(s1, '2f-same-room-new-round-boy1');
   await shot(s2, '2g-same-room-new-round-boy2');
-  const rooms = (await callArcade(s3, { action: 'list-rooms' })).data.rooms as Record<string, any>;
+  await openLobby(s3, alef[2].name); // boy 3 looks at the lobby from the Arcade page
+  const listed = await callArcade(s3, { action: 'list-rooms' });
+  expect(listed.ok, listed.message).toBe(true);
+  const rooms = (listed.data?.rooms || {}) as Record<string, any>;
   expect(Object.values(rooms).filter(r => r.roomCode === code).length, 'the same room is still the only one').toBeLessThanOrEqual(1);
   await callArcade(s1, { action: 'leave', gameKey: 'tic-tac-toe', roomCode: code });
   await callArcade(s2, { action: 'leave', gameKey: 'tic-tac-toe', roomCode: code });
