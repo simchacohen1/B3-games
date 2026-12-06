@@ -58,6 +58,16 @@ test('waking up gives every connected boy a fresh "last heard" time, so a 75 s s
   assert.equal(h.presence.get('c').lastPing,0);   // never pinged: left alone
 });
 
+test('the teacher stamps "I am alive" the moment his connection is back, and waiting boys retry on that stamp',()=>{
+  const share=fs.readFileSync(path.join(__dirname,'..','class-pointer-prototype','activity-share.js'),'utf8');
+  const session=fs.readFileSync(path.join(__dirname,'..','class-pointer-prototype','dashboard-session.js'),'utf8');
+  assert.match(session,/pulse\(\)\{return beatNow\?beatNow\(\):Promise\.resolve\(\)\}/);
+  assert.match(session,/heartbeatTimer\?\.unref\?\.\(\);beatNow=beat;/);
+  assert.match(src,/if\(isTeacher&&started\)\{try\{void window\.ClassPointerDashboard\?\.pulse\?\.\(\)\}catch\{\}\}/);
+  // A boy waiting on a long retry delay retries within a couple of seconds (spread) when the stamp changes; never when he is already in.
+  assert.match(share,/next\.lastSeenAt!==lastStampAt&&!admitted&&presenceTimer&&presenceDelay>3000\)\{presenceDelay=2000;schedulePresence\(300\+Math\.floor\(Math\.random\(\)\*REJOIN_SPREAD_MS\)\)\}/);
+});
+
 test('a real silent boy is still dropped by the sweep (after the grace) and counted',()=>{
   assert.match(src,/sweepDrops\+\+;try\{m\.connection\.close\(\)\}catch\{\}dropPresence\(m\)/);
   assert.match(src,/ClassPointerTeacherDebug=\(\)=>\(\{[^}]*sweepDrops,teacherWakes,teacherReconnects\}\)/);

@@ -503,7 +503,9 @@ function peerError(error){
 }
 function makePeer(id){
   if(typeof Peer==='undefined'){fail('The classroom connection library could not load. Refresh or ask the school to allow this page.');return null}
-  const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');});
+  const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');
+    // The teacher is reachable again: tell waiting boys now (they watch this stamp) instead of letting them wait out their timers.
+    if(isTeacher&&started){try{void window.ClassPointerDashboard?.pulse?.()}catch{}}});
   instance.on('disconnected',()=>{status('Connection service interrupted. Existing lesson connections may still work.');if(!instance.destroyed)instance.reconnect()});return instance;
 }
 let sweepDrops=0,teacherWakes=0,teacherReconnects=0,lastSweepAt=Date.now();

@@ -69,15 +69,11 @@ async function timeBack(page: Page, since: number, limit = 90000) {
   return -1;
 }
 const debug = (page: Page) => page.evaluate(() => (window as any).ClassPointerTeacherDebug?.() || null).catch(() => null);
-// The teacher's laptop sleeps: his page is frozen and his internet is off, for ms. Resolves when he wakes (timestamp).
+// The teacher's laptop sleeps for ms: nothing in his page runs (no timers, no heartbeat to the connection service, no answers to
+// the boys' pings), exactly like a closed lid. A browser's own "freeze" switch does not stop timers in this test browser, so the page's
+// main thread is blocked instead. Resolves when he wakes (timestamp).
 async function sleepTeacher(ms: number) {
-  const c = await teacher.context().newCDPSession(teacher);
-  await teacher.context().setOffline(true);
-  await c.send('Page.enable');
-  await c.send('Page.setWebLifecycleState', { state: 'frozen' }).catch(() => undefined);
-  await new Promise(r => setTimeout(r, ms));
-  await c.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => undefined);
-  await teacher.context().setOffline(false);
+  await teacher.evaluate(ms => { const end = Date.now() + ms; while (Date.now() < end) { /* asleep */ } }, ms);
   return Date.now();
 }
 
