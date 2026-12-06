@@ -17,7 +17,7 @@
     });
     Object.entries(teachers||{}).forEach(([id,record])=>{
       if(id===ownerUid||seen.has(id)||record.active===false||['owner','admin'].includes(record.role))return;
-      result.push({id,type:'teacher',name:record.displayName||record.name||record.email||id,email:record.email||'',accountType:kind(record),schoolId:schoolOf(record,(invites||{})[record.inviteId],Object.values(invites||{}).find(i=>i&&i.claimedUid===id)),supervisedTeachers:supervised(record),classIds:Object.keys(record.classIds||{}).filter(k=>k!=='*'&&record.classIds[k]===true)});
+      result.push({id,type:'teacher',name:record.displayName||record.name||record.email||id,email:record.email||'',accountType:kind(record),schoolId:schoolOf(record,(invites||{})[record.inviteId],Object.values(invites||{}).find(i=>i&&(i.claimedUid===id||(i.email&&record.email&&String(i.email).trim().toLowerCase()===String(record.email).trim().toLowerCase())))),supervisedTeachers:supervised(record),classIds:Object.keys(record.classIds||{}).filter(k=>k!=='*'&&record.classIds[k]===true)});
     });
     return result.sort((a,b)=>a.name.localeCompare(b.name));
   }

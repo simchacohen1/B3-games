@@ -102,3 +102,8 @@ test('view-as a principal found through the teacher record still gets the school
  const l=preview.entries({u1:{name:'P',accountType:'principal',classIds:{et:true}}},{inv:{claimedUid:'u1',schoolId:'s-a',active:false}},'o');
  assert.equal(l.find(x=>x.id==='u1').schoolId,'s-a');
 });
+
+test('view-as school is also found by matching the invitation email',()=>{
+ const l=preview.entries({u1:{name:'P',email:'P@x.org',accountType:'principal',classIds:{et:true}}},{inv:{email:'p@x.org',schoolId:'s-a',active:false}},'o');
+ assert.equal(l.find(x=>x.id==='u1').schoolId,'s-a');
+});
