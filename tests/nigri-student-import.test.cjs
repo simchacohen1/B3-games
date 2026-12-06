@@ -174,12 +174,14 @@ test('saving one school keeps the ids already saved for students of other school
 test('wiring: the admin page loads the import, the file is read in the browser only, and only ids go to the service', () => {
   const root = path.join(__dirname, '..');
   const admin = fs.readFileSync(path.join(root, 'owner-admin.html'), 'utf8');
-  for (const f of ['nigri-name-match.js', 'nigri-student-import-core.js', 'nigri-student-import.js', 'nigri-auth.js']) assert.match(admin, new RegExp(f.replace('.', '\\.')), f);
+  for (const f of ['nigri-name-match.js', 'nigri-student-import-core.js', 'nigri-student-import.js']) assert.match(admin, new RegExp(f.replace('.', '\\.')), f);
   assert.match(admin, /data-view="nigri"/);
   const ui = fs.readFileSync(path.join(root, 'sync-to-nigri/nigri-student-import.js'), 'utf8');
   const code = ui.split('\n').filter(l => !l.trim().startsWith('*') && !l.trim().startsWith('//') && !l.trim().startsWith('/*')).join('\n');
   assert.ok(!/localStorage|sessionStorage|indexedDB|console\./.test(code), 'file data is never stored or logged');
   assert.match(code, /\/nigri-student-ids/);
+  assert.match(code, /nigri-auth\.js/, 'the sign-in helper is loaded when the section opens');
+  assert.ok(!/nigri-auth\.js/.test(admin), 'the admin page itself does not load it (the school-gate rule for pages that reach the sync service)');
   assert.ok(!/\bnames?\s*:|gradeText|childGrades/.test(code.slice(code.indexOf('async function save'), code.indexOf('async function save') + 900)), 'the save sends ids only');
 });
 

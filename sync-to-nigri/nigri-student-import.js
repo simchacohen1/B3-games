@@ -1,6 +1,8 @@
 /* Owner-only "Import Nigri student IDs" (admin, inside one school).
  *
- * Needs (load first): nigri-auth.js, nigri-name-match.js, nigri-student-import-core.js.
+ * Needs (load first): nigri-name-match.js, nigri-student-import-core.js. nigri-auth.js (the Google sign-in proof for the sync service) is
+ * loaded only when the owner opens this section, so the admin page does not wake the sync service on every visit. This page is
+ * owner-only (the service refuses anyone else), so it does not use the teacher school gate.
  * The owner picks his own Nigri export (xlsx or csv). The file is read in THIS browser only: it is never uploaded. Names, grades
  * and Hebrew names are used to match each boy to one of our students; the screen shows "Matched X of Y" per class, flags odd
  * classes ("B8", "B8 / B8 ET 1"), and lets him pick the right student for anyone that did not match. Save sends only
@@ -27,7 +29,18 @@
     if (body && typeof body.error === 'string' && status < 600) return body.error;
     return 'Could not do that right now. Try again in a minute.';
   }
+  let authLoading = null;
+  function ensureAuth() {
+    if (window.NigriAuth) return Promise.resolve(true);
+    if (!authLoading) authLoading = new Promise(resolve => {
+      const s = document.createElement('script'); s.src = 'sync-to-nigri/nigri-auth.js?v=20261206-ids';
+      s.onload = () => resolve(!!window.NigriAuth); s.onerror = () => { authLoading = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return authLoading;
+  }
   async function call(method, payload) {
+    await ensureAuth();
     if (window.NigriAuth && window.NigriAuth.wake) { try { await window.NigriAuth.wake(); } catch (e) { /* the call below says what happened */ } }
     const token = window.NigriAuth && await window.NigriAuth.getToken();
     if (!token) return { ok: false, message: describe(401) };
