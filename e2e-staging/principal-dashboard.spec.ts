@@ -18,7 +18,7 @@ const principal = credentials?.adultAccounts.find(a => a.role === 'principal');
 test.skip(!SITE || !owner || !principal, 'NOT VERIFIED: set FTT_PRINCIPAL_PREVIEW and the fictional credentials');
 test.setTimeout(6 * 60 * 1000);
 
-const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name), fullPage: true });
+const shot = (page: Page, name: string, full = false) => page.screenshot({ path: path.join(SHOTS, name), fullPage: full });
 const noPageScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 const cardIds = (page: Page) => page.locator('#pdGrid [data-card]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.card));
 
@@ -108,7 +108,7 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     // 5. Drill-down B: pick the Shorashim subject -> every boy in the school with his level; then one boy -> all his subjects.
     await page.locator('#pdFTool').selectOption('shorashim');
     await expect(page.locator('#principalDashboard')).toContainText('Shorashim: every boy', { timeout: 15000 });
-    await expect(page.locator('#principalDashboard .pd-table')).toBeVisible({ timeout: 120000 });
+    await expect(page.locator('#pdView .pd-table').first()).toBeVisible({ timeout: 120000 });
     await expect(page.locator('#principalDashboard')).not.toContainText('Loading the boys');
     await shot(page, '5-drilldown-shorashim-every-boy.png');
     expect(await noPageScroll(page), 'every-boy list scrolls inside its box, not the page').toBeLessThanOrEqual(2);
@@ -133,7 +133,7 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     for (const id of ['activity', 'notStarted', 'participation', 'trend', 'tools', 'pointer', 'quiz', 'newTools']) await page.locator(`[data-act="toggle"][data-id="${id}"]`).check();
     await page.locator('[data-act="custdone"]').click();
     await page.locator('[data-act="period"][data-id="last30"]').click();
-    await shot(page, '8-all-eight-cards-last-30-days.png');
+    await shot(page, '8-all-eight-cards-last-30-days.png', true);
     await page.locator('[data-act="period"][data-id="week"]').click();
     await page.locator('#pdCustBtn').click();
     await page.locator('[data-act="custreset"]').click();
