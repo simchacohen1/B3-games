@@ -165,3 +165,15 @@ test('the dashboard is wired above the three tiles, only for the principal home,
   assert.doesNotMatch(js, /b3UsageLog\/'\s*\+\s*WS\s*\)/); // never reads the whole workspace log: always one class
   assert.match(js, /'b3UsageLog\/' \+ WS \+ '\/' \+ id/);
 });
+
+test('usage bars are plain thin progress bars, not pill/toggle-looking, and never clickable', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'principal-dashboard', 'dashboard.js'), 'utf8');
+  const track = js.match(/\.pd-track\{([^}]*)\}/)[1];
+  const h = Number(track.match(/height:(\d+)px/)[1]);
+  assert.ok(h <= 6, 'track must be thin (<= 6px), was ' + h);
+  assert.match(track, /pointer-events:none/);
+  const r = Number((track.match(/border-radius:(\d+)px/) || [0, 0])[1]);
+  assert.ok(r <= 2, 'track must not be pill shaped');
+  assert.match(js, /class="pd-track" aria-hidden="true"/);
+  assert.doesNotMatch(js, /pd-track[^>]*(role="switch"|data-act=)/);
+});

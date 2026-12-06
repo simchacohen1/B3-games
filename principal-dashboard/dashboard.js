@@ -35,7 +35,7 @@
     '.pd-card .pd-open{margin-top:auto;padding-top:12px;align-self:flex-start;border:0;background:none;color:#2563eb;font-weight:700;font-size:15px;padding-left:0}' +
     '.pd-row{display:grid;grid-template-columns:minmax(110px,200px) 1fr auto;gap:10px;align-items:center;margin:7px 0;font-size:15px}' +
     '.pd-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.pd-row .nm button,.pd-link{border:0;background:none;padding:0;color:#1e40af;font-weight:700;font-size:inherit;text-align:left;text-decoration:underline;text-decoration-color:#bfdbfe}' +
-    '.pd-track{background:#e2e8f0;border-radius:8px;height:18px;overflow:hidden}.pd-fill{display:block;height:100%;border-radius:8px;background:#2563eb}.pd-fill.alt{background:#94a3b8}.pd-fill.good{background:#16a34a}' +
+    '.pd-track{display:block;background:#e5e7eb;border-radius:1px;height:4px;overflow:hidden;pointer-events:none}.pd-fill{display:block;height:100%;border-radius:0;background:#64748b}.pd-fill.alt{background:#94a3b8}.pd-fill.good{background:#16a34a}' +
     '.pd-val{font-weight:800;font-size:15px;min-width:40px;text-align:right;white-space:nowrap}' +
     '.pd-meta{font-size:13px;color:#64748b;font-weight:400}' +
     '.pd-none{background:#f8fafc;border:1px dashed #94a3b8;border-radius:12px;padding:12px 14px;color:#475569;font-size:15px}' +
@@ -197,7 +197,7 @@
     }
 
     /* ---------- Small drawing helpers ---------- */
-    var bar = function (pct, cls) { return '<span class="pd-track"><span class="pd-fill ' + (cls || '') + '" style="width:' + Math.max(0, Math.min(100, Math.round(pct))) + '%"></span></span>'; };
+    var bar = function (pct, cls) { return '<span class="pd-track" aria-hidden="true"><span class="pd-fill ' + (cls || '') + '" style="width:' + Math.max(0, Math.min(100, Math.round(pct))) + '%"></span></span>'; };
     function nameBtn(act, id, label) { return '<button type="button" class="pd-link" data-act="' + act + '" data-id="' + esc(id) + '">' + esc(label) + '</button>'; }
     function noData(extra) { return '<div class="pd-none"><b>' + NOT_ENOUGH + '.</b>' + (extra ? ' ' + esc(extra) : '') + '</div>'; }
     function logNote(r) { return r.logSince ? 'Class Pointer, Class Activities and games are counted from ' + fmtDay(r.logSince) + ' (when the usage log started).' : 'The usage log has no records yet.'; }
