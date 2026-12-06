@@ -130,3 +130,12 @@ test('the private record is readable only by the owner (students and other teach
   assert.ok(!/studentRewardsStudentId/.test(rewards['.read']));
   assert.equal(rewards.privateClassDashboard, undefined, 'no child rule may open it up');
 });
+
+/* ---------- The class tag itself follows a switch made in another tab ---------- */
+test('class tag: a change in another tab is judged against what the page was on BEFORE the change', () => {
+  const src = read('teacher-global-controls.js');
+  const fn = src.slice(src.indexOf('function onClassChanged'), src.indexOf('function followAfterLesson'));
+  assert.ok(fn.indexOf('var wasSelected = selected;') > -1 && fn.indexOf('var wasSelected = selected;') < fn.indexOf('selected = id;'));
+  assert.match(fn, /var same = id === loadedClass \|\| id === wasSelected \|\|/);
+  assert.ok(!/id === selected/.test(fn), 'selected is already the new class here, so comparing with it would always say "same" and the page would never move');
+});
