@@ -15,7 +15,7 @@
   var ago = function (t, now) { if (!t) return 'never used'; var d = Math.floor(((now || Date.now()) - t) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 
   var CSS = '' +
-    '.pd{margin:0 0 22px;color:#1f2937}.pd *{box-sizing:border-box}' +
+    '.pd{margin:0 auto 22px;max-width:1240px;padding:0 16px;text-align:left;color:#1f2937}.pd *{box-sizing:border-box}' +
     '.pd-top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;justify-content:space-between;margin-bottom:12px}' +
     '.pd-head{flex:1 1 420px;min-width:0}.pd-kicker{font-size:13px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em}' +
     '.pd-sentence{margin:4px 0 0;font-size:26px;line-height:1.25;font-weight:800;color:#172033}' +
