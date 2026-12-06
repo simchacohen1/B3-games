@@ -643,10 +643,12 @@ async function start(u,authorized,acc){
   classes=await classIdsFor(access,u);
   if(!classes.length){$('gate').textContent='No classes are assigned to this teacher account yet.';return}
   const names={};classes.forEach(c=>{names[c.id]=c.name});
-  current=await B3ClassGate.choose({ids:classes.map(c=>c.id),names});
+  /* The Whole school export needs no class choice: its link opens the report on the first class. */
+  const exportAllowed=B3SchoolExport.allowed(access,{readOnlyPreview:/^about:/.test(location.href)});
+  current=exportAllowed&&new URLSearchParams(location.search).get('schoolExport')==='1'?classes[0].id:await B3ClassGate.choose({ids:classes.map(c=>c.id),names});
   $('gate').style.display='none';$('app').style.display='';
   /* The Whole school export is for the principal (their own school) and the owner, never inside the read-only "view as" frame. */
-  if(B3SchoolExport.allowed(access,{readOnlyPreview:/^about:/.test(location.href)}))$('schoolExport').style.display='';
+  if(exportAllowed)$('schoolExport').style.display='';
   drawTabs();show(false);
   if(new URLSearchParams(location.search).get('schoolExport')==='1'&&$('schoolExport').style.display==='')$('schoolExport').focus();
   const sid=new URLSearchParams(location.search).get('student');if(sid)openId=sid;
