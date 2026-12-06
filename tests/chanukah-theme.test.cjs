@@ -97,3 +97,9 @@ test("the theme never re-runs firebase-config.js as a script, and the admin card
   const admin = fs.readFileSync(__dirname + "/../chanukah-theme-admin.js", "utf8");
   assert.ok(/typeof ref\.on === "function"/.test(admin), "admin card must not throw when firebase.database().ref().on is missing");
 });
+
+test("the setting URL keeps a database query (local emulator ?ns=)", () => {
+  const src = require("node:fs").readFileSync(__dirname + "/../chanukah-theme.js", "utf8");
+  assert.ok(/function settingUrl\(/.test(src) && /new URL\(base\)/.test(src));
+  assert.ok(!/url \+ SETTING_PATH/.test(src), "never concatenate the path onto a database URL that may end in ?ns=");
+});

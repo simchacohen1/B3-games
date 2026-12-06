@@ -224,12 +224,17 @@
   }
   // The setting is world readable in the database rules (b3Games/siteSettings). Plain REST read: no Firebase SDK
   // and no sign-in are needed, so the loader stays tiny.
+  // The database URL may carry a query (local emulator: http://127.0.0.1:9000?ns=demo), so build the URL, don't concatenate.
+  function settingUrl(base) {
+    try { var u = new URL(base); u.pathname = u.pathname.replace(/\/+$/, "") + SETTING_PATH + ".json"; return u.href; }
+    catch (e) { return base + SETTING_PATH + ".json"; }
+  }
   function fetchSetting(done) {
     var url = databaseUrl();
     if (!url || !root.fetch) { done(null); return; }
     var ctl = root.AbortController ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : 0;
-    root.fetch(url + SETTING_PATH + ".json", { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+    root.fetch(settingUrl(url), { cache: "no-store", signal: ctl ? ctl.signal : undefined })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (v) { clearTimeout(timer); done(/^(auto|on|off)$/.test(v) ? v : (v === null ? "auto" : null)); })
       .catch(function () { clearTimeout(timer); done(null); });
