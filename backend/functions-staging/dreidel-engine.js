@@ -36,9 +36,10 @@
   // The modes a Championship goes through (each boy's dreidel plays one round of each, then it starts over in a new order).
   const CHAMP_MODES = Object.freeze(['dreidel-target', 'dreidel-longest', 'dreidel-distance', 'dreidel-bowling', 'dreidel-battle', 'dreidel-gelt', 'dreidel-letter']);
   const CHAMP_ROUNDS_MAX = 21;
-  // Nobody waits for a boy who does not spin: every Championship round has a 15 second turn timer (Gelt Grab is a live run and keeps its own, longer one).
-  const CHAMP_TURN_MS = 15000;
-  const champTurnMs = mode => (mode === 'dreidel-gelt' ? MODES[mode].turnMs : CHAMP_TURN_MS);
+  // Nobody waits for a boy who does not spin: every Championship round has a 15 second turn timer. Gelt Grab is a live run of up to 20 seconds
+  // that starts when he launches, so its round also keeps that long after the 15 seconds (the screen counts the 15 down to his launch).
+  const CHAMP_TURN_MS = 15000, GELT_RUN_MS = 20000;
+  const champTurnMs = mode => (mode === 'dreidel-gelt' ? CHAMP_TURN_MS + GELT_RUN_MS : CHAMP_TURN_MS);
   const MAX_PLAYERS = Object.freeze({ 'dreidel-battle': 12 });   // the table holds 6 unless it says otherwise
   const DEFAULT_MAX_PLAYERS = 6;
   const maxPlayersFor = mode => MAX_PLAYERS[mode] || DEFAULT_MAX_PLAYERS;
@@ -836,6 +837,6 @@
     LETTERS, LETTER_NAMES, LETTER_RANK, MODES, MODE_KEYS, CHAMP_KEY, CHAMP_MODES, CHAMP_ROUNDS_MAX, ARENA, LANE, DIST, TARGET_START, isDreidel, modeInfo, spinSeconds, strengthLabel, sanitizeSpin,
     DREIDELS, DREIDEL_IDS, DEFAULT_DREIDEL, dreidelOf, validDreidel, dreidelBars, computeBars, dreidelFacts, dreidelCard, dreidelCatalog, fitScore, PH,
     roundSetup, letterSetup, letterAt, letterRate, targetSetup, targetDistance, bowlingSetup, geltSetup, geltSeconds, geltStart, geltTick, geltRun,
-    battleStarts, champSequence, maxPlayersFor, champTurnMs, CHAMP_TURN_MS, autoInput, setPick, picksFor, canDropIn, addPlayer, dropPlayer, changePick, createState, hydrate, applyMove, botMove, botInput, skipAbsent, publicView, rng, mix, asList,
+    battleStarts, champSequence, maxPlayersFor, champTurnMs, CHAMP_TURN_MS, GELT_RUN_MS, autoInput, setPick, picksFor, canDropIn, addPlayer, dropPlayer, changePick, createState, hydrate, applyMove, botMove, botInput, skipAbsent, publicView, rng, mix, asList,
   };
 });

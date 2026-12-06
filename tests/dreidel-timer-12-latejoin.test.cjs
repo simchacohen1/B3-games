@@ -78,7 +78,9 @@ test('Dreidel Distance and every Championship round give a boy about 15 seconds 
   assert.equal(E.MODES['dreidel-distance'].turnMs, 15000);
   assert.equal(E.MODES[CH].turnMs, 15000);
   assert.equal(E.CHAMP_TURN_MS, 15000);
-  for (const mode of E.CHAMP_MODES) assert.equal(E.champTurnMs(mode), mode === 'dreidel-gelt' ? E.MODES[mode].turnMs : 15000, mode);
+  // 15 seconds for every round; Gelt Grab (a live run of up to 20 seconds) gets the run on top, and its screen counts the 15 down to the launch.
+  for (const mode of E.CHAMP_MODES) assert.equal(E.champTurnMs(mode), mode === 'dreidel-gelt' ? 15000 + 20000 : 15000, mode);
+  assert.ok(E.GELT_RUN_MS >= E.geltSeconds(1, 1, E.dreidelOf('classic')) * 1000, 'the run reserve covers the longest Gelt Grab run');
   const start = E.createState(CH, ['a', 'b'], 9, 1000, {});
   assert.equal(start.roundEnds, 1000 + E.champTurnMs(start.champ.seq[0]) + 4000);
   assert.equal(E.publicView(start).roundEnds, start.roundEnds, 'every screen is told when the timer runs out, so it can show the countdown');

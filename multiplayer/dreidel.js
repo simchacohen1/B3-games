@@ -216,9 +216,12 @@
       var total = (embedded ? E.champTurnMs(mode) : E.MODES[mode].turnMs) / 1000;
       var left = Math.max(0, Math.min(total, Math.ceil((dd.roundEnds - opts.serverNow()) / 1000)));
       var mine = mySubmittedRound === dd.round || (dd.submitted || []).indexOf(me) >= 0;
+      // Gelt Grab in the Championship: the 15 seconds are for launching; the run itself has its own 20 seconds after that.
+      var reserve = embedded && mode === 'dreidel-gelt' && !geltLive && !mine ? E.GELT_RUN_MS / 1000 : 0;
+      if (reserve) left = Math.max(0, Math.min(total - reserve, Math.ceil((dd.roundEnds - opts.serverNow()) / 1000) - reserve));
       timerEl.hidden = false; timerEl.setAttribute('data-seconds', String(left));
       timerEl.classList.toggle('urgent', left <= 5 && left > 0 && !mine);
-      timerEl.textContent = left > 0 ? '⏱ ' + left + 's' + (mine ? '' : ' to spin') : '⏱ Time is up!';
+      timerEl.textContent = left > 0 ? '⏱ ' + left + 's' + (mine ? '' : ' to spin') : (reserve ? '⏱ Launch now!' : '⏱ Time is up!');
       timerEl.title = mine ? 'Waiting for the others.' : 'Spin before the timer runs out, or the game spins for you.';
     }
     var timerTick = setInterval(refreshTimer, 250);
