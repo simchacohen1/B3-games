@@ -201,6 +201,28 @@
   }
 
   // ── Teacher: link classes so their boys share one game lobby ───────────────
+  // The teacher starts a game for the whole class: every boy gets a "Join" pop-up on whatever page he is on, and the first boy in opens the table.
+  function setupClassGameStarter() {
+    var section = document.getElementById("classGameStarter"), pick = document.getElementById("classGamePick"), status = document.getElementById("classGameStatus");
+    if (!section || !pick) return;
+    section.hidden = false;
+    GAMES.filter(hasClassTable).forEach(function (game) { var option = make("option", "", game.icon + " " + game.name); option.value = game.key; pick.appendChild(option); });
+    function send(payload, done) {
+      var buttons = section.querySelectorAll("button"); Array.prototype.forEach.call(buttons, function (b) { b.disabled = true; });
+      arcadeCall(payload).then(done).catch(function (error) { status.textContent = "Could not do that. " + (error && error.message || "Try again."); })
+        .finally(function () { Array.prototype.forEach.call(buttons, function (b) { b.disabled = false; }); });
+    }
+    document.getElementById("classGameStart").addEventListener("click", function () {
+      var game = gameFor(pick.value);
+      send({ action: "teacher-start-class-game", gameKey: pick.value }, function () {
+        status.textContent = game.name + " is called for the whole class. Every boy sees a Join pop-up for the next 10 minutes, and the game starts the moment the first boy joins.";
+      });
+    });
+    document.getElementById("classGameEnd").addEventListener("click", function () {
+      send({ action: "teacher-end-class-game-call" }, function () { status.textContent = "The class call was withdrawn. Games already under way carry on."; });
+    });
+    document.getElementById("classGameJoin").addEventListener("click", function () { route(gameFor(pick.value), "class"); });
+  }
   function setupLinkEditor() {
     var section = document.getElementById("linkedClassesSettings"), form = document.getElementById("linkedClassesForm");
     var list = document.getElementById("linkedClassesList"), status = document.getElementById("linkedClassesStatus");
@@ -339,6 +361,18 @@
     "dreidel-bowling": "dreidel", "dreidel-gelt": "dreidel", "dreidel-letter": "dreidel", "dreidel-distance": "dreidel", "dreidel-championship": "dreidel"
   };
   var gameIllustration = window.FTT_GAME_ART.illustration;
+  // Class tables: one tap on "Join class game" and he is playing (the Dreidel games; the Championship is a tournament with fixed dreidels).
+  function hasClassTable(game) { return /^dreidel-/.test(game.key) && game.key !== "dreidel-championship"; }
+  // How many boys are at each running class table (from the room list the page already reads).
+  function classTableCounts() {
+    var counts = {};
+    Object.values(window.__lastRooms || {}).forEach(function (room) {
+      if (room && room.classGame === true && room.state !== "closed" && Date.now() - Number(room.updatedAt || room.createdAt || 0) < 6 * 3600000) {
+        counts[room.gameKey] = Math.max(0, Number(room.humanCount != null ? room.humanCount : 0));
+      }
+    });
+    return counts;
+  }
   // The teacher's on/off switches for this class: { gameKey: true } for each game that is off. A boy never sees a game that is off.
   var disabledGames = {}, switchesRef = null, switchesListener = null;
   var isTeacherView = function () { return !!classInfo && classInfo.role === "teacher"; };
@@ -361,12 +395,13 @@
     var details = make("span", "game-details");
     details.append(make("span", "game-name", game.name), make("span", "game-description", game.description));
     var footer = make("span", "game-launch-footer");
-    footer.append(make("span", "game-type", CATEGORIES.find(function (c) { return c.key === category; }).label), make("span", "game-play-label", "Play  ›"));
+    var table = hasClassTable(game), playing = table ? classTableCounts()[game.key] : 0;
+    footer.append(make("span", "game-type", table && playing ? "🟢 " + playing + " playing now" : CATEGORIES.find(function (c) { return c.key === category; }).label), make("span", "game-play-label", table ? "Join class game  ›" : "Play  ›"));
     button.append(picture, details, footer);
     button.type = "button";
     button.disabled = !readyToPlay || gamesAreLocked || panelLocked;
-    button.setAttribute("aria-label", "Start Game: " + game.name);
-    button.addEventListener("click", function () { route(game, game.mode); });
+    button.setAttribute("aria-label", (hasClassTable(game) ? "Join class game: " : "Start Game: ") + game.name);
+    button.addEventListener("click", function () { route(game, hasClassTable(game) ? "class" : game.mode); });
     card.appendChild(button);
     return card;
   }
@@ -425,7 +460,7 @@
     };
     var visible = Object.entries(all || {}).filter(function (entry) {
       var id = entry[0], room = entry[1];
-      return liveRoom(room) && room.host !== sessionId && !ignored.has(id) &&
+      return room.classGame !== true && liveRoom(room) && room.host !== sessionId && !ignored.has(id) &&
         (!room.invitedStudentId || room.invitedStudentId === sessionId || room.allowSpectators || room.playerCount >= room.maxPlayers);
     });
     // The game he opened himself: he can go back to it or close it (it used to be hidden from him, so he could never close it).
@@ -517,8 +552,10 @@
     roomsCallable({ action: "list-rooms", workspaceId: classInfo.workspaceId, classId: classInfo.classId })
       .then(function (result) {
         if (request !== roomsRequest) return;
+        var before = JSON.stringify(classTableCounts());
         window.__lastRooms = result.data && result.data.rooms || {};
         renderRooms(window.__lastRooms);
+        if (JSON.stringify(classTableCounts()) !== before) drawCategoryHome();
       })
       .catch(function (error) {
         if (request !== roomsRequest) return;
@@ -588,7 +625,7 @@
           window.B3StudentLock.onChange(applyPanelLock); applyPanelLock();
         }
         if (typeof firebase.functions === "function") {
-          if (classInfo.role === "teacher") { setupSwitchesEditor(); setupPointsEditor(); setupLinkEditor(); } else setupOnline();
+          if (classInfo.role === "teacher") { setupClassGameStarter(); setupSwitchesEditor(); setupPointsEditor(); setupLinkEditor(); } else setupOnline();
         }
         loadRooms();
         clearInterval(roomsPollTimer);

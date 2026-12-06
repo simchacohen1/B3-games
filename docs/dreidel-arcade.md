@@ -87,9 +87,55 @@ three times); they are fixed for the whole tournament. The room's seed fixes the
 bowling, battle, gelt, letter, each once, in a seeded order, then again). Each round every boy still in plays one of his living dreidels (`slot`
 0..2); the round is resolved by the mode's resolver and the **bottom half of the field (at least one)** loses the dreidel it played. A boy with
 no dreidel left is out and can only watch; a boy who leaves loses all three. The last boy with a dreidel wins. Game Center points are paid by the
-normal completion settlement (winner and players). A boy who joins while a Championship is under way waits for the next one.
+normal completion settlement (winner and players). A boy who joins while a Championship is under way is seated at once with three dreidels (his picks if he made them, the default dreidel otherwise), none out yet, and plays the round that is going (`addPlayer`).
+
+### Turn timer and auto-spin
+Nobody waits for a boy who does not spin. Dreidel Distance and every Championship round have a **15 second turn timer** (`CHAMP_TURN_MS`; Gelt Grab in the
+Championship is a live run of up to 20 seconds, so its round keeps `GELT_RUN_MS` more after the 15 seconds and its screen counts the 15 down to his launch).
+`roundEnds` is sent to every screen, which shows the countdown in the bar above the table (`[data-dr-timer]`, red in the last 5 seconds). When it runs out any
+waiting screen sends `timeout`; a boy who has not spun is spun for (`autoInput`, a gentle middling spin, never better than a real one aimed on purpose) and
+the round result is marked `auto` so the screens can say so. The other Dreidel games keep their own, longer timers and score a boy who did not spin zero.
+A boy who leaves is dropped from the round by `skipAbsent`, so the others carry on. A boy who pressed Leave on a class table is not sat down again by his own screen.
+
+### Dreidel Battle holds 12
+Dreidel Battle seats 2 to 12 (`dreidel.maxPlayersFor`, so `GAMES['dreidel-battle'].maxPlayers` is 12); every other Dreidel game still seats 6. With more than 6 boys
+the arena draws smaller dreidels with name-only labels and the score chips shrink so the bar stays two rows (the phone shows them under the round and sound buttons).
 `multiplayer/dreidel.js` shows each round with a regular round screen (one per round), the boy's three dreidels to choose from, and who was knocked out.
 
 ## Teacher switches
 
 Both new games are in `ALL_GAME_KEYS` (28 games now), so the teacher's on/off panel lists them (and the server refuses them when off) with no other change.
+
+## Drop-in class games ("Join class game")
+
+The eight Dreidel games (not the Championship) are drop-in, like tag. On the Arcade their cards say **Join class game** and show "🟢 N playing now" while a table is running.
+
+- One tap goes straight into the class's running game (`action: 'join-class-game'`). The first boy in opens the table and the game **starts at once**: the computer takes the
+  empty seat. No host, no Start button, no lobby, no waiting. A shared lobby of linked classes shares one table.
+- Anyone can join at any time. The seven rounds everyone plays at once (all except Classic) take the new boy **into the round that is going** (`dreidel.addPlayer`: from the
+  current round, score 0, default dreidel); the computer steps out when a classmate arrives (`dreidel.dropPlayer`). Turn-by-turn Classic seats him in the **next game**, which starts
+  a few seconds after the last one ends. A full table (6) puts the next boy in line for the next game.
+- When a game ends, **the next one starts by itself** about 6 seconds later (`action: 'next-game'`, tried by every screen at the table). A boy not heard from since the game ended
+  (a closed page, tracked by `room.seen` and the `ping` action) is not seated again; a table with nobody left closes.
+- Boys can **leave any time** (`leave`): the others play on. There is no "waiting for your classmate" banner at a class table.
+- **Choosing a dreidel is optional**: a boy plays with the default (Classic Wood). A closed "Choose a different dreidel (optional)" panel under the table lets him change it before he
+  spins in a round (`dreidel-pick`, `dreidel.changePick`).
+- A table where only one boy is left pays at the computer rate (`matchmaking.isComputerGame`).
+- **Invitations stay**: the "Online now" invite list, personal invitations and the old Quick Play / room flows are unchanged.
+- **Teacher**: on the Arcade page (opened from Teacher Tools) "Start a game for the whole class" writes a class call (`teacher-start-class-game`, stored at
+  `multiplayerCenter/workspaces/<ws>/<scope>/classGameCall`, readable by the class, written only by the function). Every boy gets a **Join** pop-up on whatever page he is on
+  (`multiplayer/invites.js`) for 10 minutes; "Join it myself" and "Withdraw the call" are beside it.
+
+### Games that cannot work this way, and why
+
+| Game | Why |
+| --- | --- |
+| Connect 4, Tic Tac Toe, Checkers, Othello | Exactly two seats: a third boy cannot join a match. Quick Play still pairs two boys at once (or a computer for Connect 4 / Tic Tac Toe); the others watch or play the winner. |
+| Memory Match, Ludo, Dominoes, Go Fish, Uno-style | Hands, tiles and pieces are dealt at the start and play goes turn by turn, so a boy cannot be added mid-game, and a boy who just closes the page would stall everyone's turn. They keep the lobby and "join the next round". |
+| Math Race, Set | Every question waits for every player, and neither has a computer to start with one boy; a closed page would stall the table. They keep the lobby (late joining as before). |
+| Bingo | Needs a caller (the host draws the numbers). |
+| Dreidel Championship | A tournament: each boy's three dreidels are fixed for the whole tournament, so nobody can join once it starts. It keeps the lobby. |
+| Shorashim / Yiddish / Gematria / Weekly Quiz / Rashi Letters races | Separate pages with their own race lobbies (not part of this change). |
+| Tag, Manhunt | Already drop-in (playground games). |
+
+Tests: `node --test tests/multiplayer-class-tables.test.cjs`; browser: `e2e-staging/dropin-class-game.spec.ts` (`FTT_DROPIN_PREVIEW`).

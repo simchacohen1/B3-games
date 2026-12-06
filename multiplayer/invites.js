@@ -74,6 +74,39 @@
     });
   }
 
+  // The teacher started a game for the whole class: a Join pop-up on any page (the first boy in opens the game, the others drop in).
+  function onGamePage(gameKey) {
+    try { return /\/multiplayer\/game\.html$/.test(location.pathname) && new URLSearchParams(location.search).get('game') === gameKey; } catch (e) { return false; }
+  }
+  function showClassCall(key, call) {
+    if (shownKey === key && card) return;
+    removeCard(); shownKey = key;
+    card = document.createElement('div');
+    card.id = 'fttArcadeInvite'; card.setAttribute('role', 'alertdialog'); card.setAttribute('aria-live', 'assertive');
+    card.setAttribute('aria-label', 'Class game'); card.setAttribute('data-class-game-call', call.gameKey);
+    card.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:2147483000;width:min(340px,calc(100vw - 28px));background:#fff;color:#0f2447;' +
+      'border:3px solid #16a34a;border-radius:18px;box-shadow:0 14px 40px #0004;padding:16px;font-family:system-ui,Segoe UI,Arial,sans-serif;text-align:center';
+    var title = document.createElement('div'); title.style.cssText = 'font-size:34px;line-height:1'; title.textContent = '🎮';
+    var text = document.createElement('div'); text.style.cssText = 'font-weight:800;font-size:18px;margin:6px 0 2px';
+    text.textContent = (call.byName || 'Your teacher') + ' started a game for the class';
+    var game = document.createElement('div'); game.style.cssText = 'font-weight:700;font-size:16px;color:#15803d;margin-bottom:12px'; game.textContent = call.gameName;
+    var msg = document.createElement('div'); msg.style.cssText = 'min-height:18px;font-size:13px;color:#b42318;margin-bottom:8px'; msg.setAttribute('role', 'status');
+    var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px';
+    var join = makeButton('Join', '#16a34a', '#fff'), later = makeButton('Not now', '#e5e7eb', '#1f2937');
+    row.append(join, later);
+    card.append(title, text, game, msg, row);
+    document.body.appendChild(card);
+    join.addEventListener('click', function () {
+      if (busy()) { msg.textContent = 'Finish saving your work first, then tap Join.'; return; }
+      join.disabled = later.disabled = true;
+      var url = new URL('multiplayer/game.html', run.base);
+      url.searchParams.set('game', call.gameKey); url.searchParams.set('b3Multiplayer', 'class');
+      url.searchParams.set('workspaceId', run.workspaceId); url.searchParams.set('classId', run.classId); url.searchParams.set('class', run.classId);
+      location.assign(url.href);
+    });
+    later.addEventListener('click', function () { dismissed[key] = true; removeCard(); render(); });
+  }
+
   // The newest still-open invitation, if the Arcade is open for this student.
   function render() {
     if (!run) return;
@@ -84,6 +117,10 @@
       if (!invite || invite.status !== 'pending' || Number(invite.expiresAt) <= now() || dismissed[key]) return;
       if (!best || Number(invite.at) > Number(best.at)) { best = invite; bestKey = key; }
     });
+    if (!locked && document.body && !best) {
+      var call = run.call, callKey = call && 'class:' + call.gameKey + ':' + call.at;
+      if (call && Number(call.expiresAt) > now() && !dismissed[callKey] && !onGamePage(call.gameKey)) { showClassCall(callKey, call); return; }
+    }
     if (!best || locked || !document.body) { removeCard(); return; }
     showInvite(bestKey, best);
   }
@@ -98,6 +135,7 @@
     if (!run) return;
     if (run.ref && run.handler) run.ref.off('value', run.handler);
     if (run.offsetRef && run.offsetHandler) run.offsetRef.off('value', run.offsetHandler);
+    if (run.callRef && run.callHandler) run.callRef.off('value', run.callHandler);
     clearInterval(run.pingTimer); clearInterval(run.renderTimer);
     removeCard(); run = null;
   }
@@ -114,7 +152,7 @@
       var ws = workspaceId(), classId = String(claims.b3ClassId), studentId = String(claims.b3StudentId);
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(classId + '') || !/^[A-Za-z0-9_-]{1,64}$/.test(studentId) || !/^[A-Za-z0-9_-]{1,64}$/.test(ws)) return;
       var db = fb.database();
-      run = { workspaceId: ws, classId: classId, studentId: studentId, isLocked: options.isLocked, base: options.base || location.href, offset: 0, invites: {} };
+      run = { workspaceId: ws, classId: classId, studentId: studentId, isLocked: options.isLocked, base: options.base || location.href, offset: 0, invites: {}, call: null };
       run.offsetRef = db.ref('.info/serverTimeOffset');
       run.offsetHandler = function (snap) { run.offset = Number(snap.val()) || 0; };
       run.offsetRef.on('value', run.offsetHandler);
@@ -126,6 +164,9 @@
         run.ref = db.ref('multiplayerCenter/workspaces/' + ws + '/' + scope + '/invites/' + studentId);
         // A read refusal (Arcade not turned on for this class) simply means no pop-ups.
         run.ref.on('value', run.handler, function () { run.invites = {}; render(); });
+        run.callRef = db.ref('multiplayerCenter/workspaces/' + ws + '/' + scope + '/classGameCall');
+        run.callHandler = function (snap) { run.call = snap.val() || null; render(); };
+        run.callRef.on('value', run.callHandler, function () { run.call = null; render(); });
       };
       call({ action: 'lobby-of', workspaceId: ws }).then(function (r) { attach(r && r.lobbyId); }, function () { attach(''); });
       run.renderTimer = setInterval(render, 2000);

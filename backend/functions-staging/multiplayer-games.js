@@ -25,6 +25,10 @@ const now = () => Date.now();
 const NEXT_CHALLENGER_DELAY_MS = 10_000;
 // A boy who joined a started turn-based game is seated when the round has been over for this long (the others read the result first).
 const QUEUED_ROUND_DELAY_MS = 6_000;
+// A class table starts its next game this long after the last one ended (every boy sees the result first).
+const CLASS_NEXT_GAME_MS = 6_000;
+const CLASS_TABLE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const CLASS_CALL_TTL_MS = 10 * 60 * 1000;
 const waitingEntries = room => Object.entries(room.waiting || {}).filter(([, w]) => w)
   .sort((a, b) => (a[1].queuedAt || 0) - (b[1].queuedAt || 0) || a[0].localeCompare(b[0]));
 // Rooms a boy may be offered while the game is already going. Games against the computer stay private.
@@ -198,9 +202,10 @@ function roomPublic(gameKey, room, state, timestamp) {
   view.round = room.round || 1;
   view.waiting = waitingEntries(room).map(([studentId, w]) => ({ studentId, name: safeName(w.name) }));
   view.lateJoin = core.lateJoinMode(gameKey);
+  if (room.classGame === true) view.classGame = true;
   if (room.state === 'finished' && room.finishedAt) view.finishedAt = Number(room.finishedAt);
   if (room.state === 'countdown' && Number.isFinite(Number(room.countdownAt))) view.countdownAt = Number(room.countdownAt);
-  if (room.state === 'playing') {
+  if (room.state === 'playing' && room.classGame !== true) {
     const away = Object.entries(room.players || {})
       .filter(([, player]) => player && player.active === false && player.role !== 'computer')
       .map(([studentId, player]) => ({ studentId, name: safeName(player.name), leftAt: Number(player.leftAt) || 0 }));
@@ -218,7 +223,7 @@ function inviteSummary(gameKey, room, state, timestamp) {
     roomCode: room.roomCode, state: room.state, playerCount: core.participantIds(room.players).length,
     maxPlayers: config.maxPlayers, allowSpectators: room.allowSpectators === true,
     spectatorCount: Object.keys(room.spectators || {}).length, queueCount: activeQueue(room).length,
-    lateJoin: core.lateJoinMode(gameKey), waitingCount: waitingEntries(room).length, computerOpponent: room.computerOpponent === true,
+    classGame: room.classGame === true, humanCount: core.participantIds(room.players).filter(id => room.players[id]?.role !== 'computer').length, lateJoin: core.lateJoinMode(gameKey), waitingCount: waitingEntries(room).length, computerOpponent: room.computerOpponent === true,
     invitedStudentId: room.invitedStudentId || null, invitedStudentName: room.invitedStudentName || null,
     createdAt: room.createdAt, updatedAt: timestamp,
   };
@@ -331,24 +336,28 @@ async function newRoom(db, actor, gameKey, options = {}) {
     }
   }
   if (!roomCode) throw new HttpsError('resource-exhausted', 'Could not open a game room. Try again.');
+  const classGame = options.classGame === true;
+  if (classGame && !core.classTableGame(gameKey)) throw new HttpsError('invalid-argument', 'This game has no class table.');
   await closeOwnOtherRooms(db, actor, roomCode);
   const computerOpponent = options.computerOpponent === true;
   if (computerOpponent && (actor.actorRole !== 'student' || !core.supportsComputerOpponent(gameKey))) {
     throw new HttpsError('invalid-argument', 'Computer opponents are available for Tic Tac Toe, Connect 4 and the Dreidel games.');
   }
-  const computerId = computerOpponent ? `computer_${roomCode}` : '';
+  // A class table that can start with one boy (the Dreidel games) seats the computer until a classmate takes its place.
+  const tableBot = classGame && core.instantTable(gameKey);
+  const computerId = computerOpponent || tableBot ? `computer_${roomCode}` : '';
   const players = { [actor.studentId]: { name: actor.name, role: actor.actorRole, active: true, joinedAt: timestamp } };
-  if (computerOpponent) players[computerId] = { name: 'Computer', role: 'computer', active: true, joinedAt: timestamp + 1 };
+  if (computerOpponent || tableBot) players[computerId] = { name: 'Computer', role: 'computer', active: true, joinedAt: timestamp + 1 };
   const room = {
     roomCode, gameKey, host: actor.studentId, hostName: actor.name, hostClassId: actor.classId, state: 'lobby', createdAt: timestamp,
     updatedAt: timestamp, awardId: crypto.randomUUID(), allowSpectators: twoPlayerGame(gameKey), round: 1, players,
-    ...(computerOpponent ? { computerOpponent: true, computerId } : {}), ...(options.matchmaking === true ? { matchmaking: true } : {}),
+    ...(computerOpponent ? { computerOpponent: true, computerId } : {}), ...(classGame ? { classGame: true, seen: { [actor.studentId]: timestamp }, ...(tableBot ? { computerId } : {}) } : {}), ...(options.matchmaking === true ? { matchmaking: true } : {}),
     ...(options.autoStart === true ? { autoStart: true, invitedStudentId: options.invitedStudentId, invitedStudentName: options.invitedStudentName } : {}),
   };
   const state = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff) });
   // The host's dreidel(s), chosen on the start menu (a bad list is ignored: he plays the default one).
   if (options.dreidels && core.dreidel.isDreidel(gameKey)) { try { core.setDreidelPick(gameKey, state, actor.studentId, options.dreidels); } catch (error) { /* default dreidel */ } }
-  if (computerOpponent) { core.startGameState(gameKey, state, core.participantIds(room.players)); room.state = 'playing'; room.startedAt = timestamp; }
+  if (computerOpponent || tableBot) { core.startGameState(gameKey, state, core.participantIds(room.players)); room.state = 'playing'; room.startedAt = timestamp; }
   const privateRoom = { ...room, game: state };
   let publishedRoom = privateRoom;
   let mirrorVersion = Number(privateRoom.updatedAt || timestamp);
@@ -435,6 +444,71 @@ async function quickPlay(db, actor, gameKey) {
     return { status: 'matching', matchedWith: entry.matchedWith };
   }
   return { status: 'waiting', expiresAt: nowAt + matchmaking.QUEUE_TTL_MS };
+}
+
+// ── Class tables: "Join class game" ─────────────────────────────────────────────────────────────────────────────
+// One running table per game per class (or shared lobby). The first boy opens it and the game starts at once (the computer takes the
+// empty seat); every other boy who taps "Join class game" sits at the same table, in the round that is going or in the next game.
+// The pointer below says which room is the table; it is only a pointer, the room itself is the truth.
+const tablePointer = (actor, gameKey) => `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/${scopeOf(actor)}/classGames/${gameKey}`;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function joinClassGame(db, actor, gameKey, options = {}) {
+  if (!core.classTableGame(gameKey)) throw new HttpsError('invalid-argument', 'This game cannot be joined as a class game.');
+  const pointerPath = tablePointer(actor, gameKey);
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const proposed = crypto.randomInt(100000, 1000000).toString();
+    const stamp = now();
+    const tx = await db.ref(pointerPath).transaction(current => {
+      if (current?.roomCode && stamp - Number(current.createdAt || 0) < CLASS_TABLE_MAX_AGE_MS) return current;
+      return { roomCode: proposed, createdAt: stamp };
+    });
+    const pointer = tx.snapshot.val();
+    if (!pointer?.roomCode) continue;
+    if (pointer.roomCode === proposed && tx.committed) {
+      // This boy opens the table.
+      try { await newRoom(db, actor, gameKey, { roomCode: proposed, classGame: true, dreidels: options.dreidels }); }
+      catch (error) { await db.ref(pointerPath).transaction(cur => (cur?.roomCode === proposed ? null : cur)); throw error; }
+      return { roomCode: proposed, created: true };
+    }
+    const code = String(pointer.roomCode);
+    const existing = (await db.ref(paths(actor.workspaceId, scopeOf(actor), code).privateRoom).get()).val();
+    if (!existing) {
+      // Someone is opening it right now: give them a moment. An old pointer to a room that is gone is cleared.
+      if (stamp - Number(pointer.createdAt || 0) < 6000) { await sleep(500); continue; }
+      await db.ref(pointerPath).transaction(cur => (cur?.roomCode === code ? null : cur));
+      continue;
+    }
+    if (existing.state === 'closed' || existing.classGame !== true || existing.gameKey !== gameKey || stamp - Number(existing.createdAt || 0) > CLASS_TABLE_MAX_AGE_MS - 60_000) {
+      await db.ref(pointerPath).transaction(cur => (cur?.roomCode === code ? null : cur));
+      continue;
+    }
+    try {
+      const joined = await mutateRoom(db, actor, gameKey, code, 'join', {});
+      return { roomCode: code, created: false, waiting: (joined.public?.waiting || []).some(person => person.studentId === actor.studentId) };
+    } catch (error) {
+      if (/closed|no longer available/i.test(String(error?.message || ''))) { await db.ref(pointerPath).transaction(cur => (cur?.roomCode === code ? null : cur)); continue; }
+      throw error;
+    }
+  }
+  throw new HttpsError('unavailable', 'Could not open the class game right now. Try again in a moment.');
+}
+
+// The teacher starts a game for the whole class: every boy sees a "Join" pop-up on whatever page he is on. The first boy who joins opens the table.
+async function teacherStartClassGame(db, actor, gameKey) {
+  if (actor.actorRole !== 'teacher') throw new HttpsError('permission-denied', 'Only a teacher can start a game for the class.');
+  const config = core.gameConfig(gameKey);
+  if (!config || !core.classTableGame(gameKey)) throw new HttpsError('invalid-argument', 'Choose a game that the whole class can join.');
+  if (switchesCore.isDisabled(await readGameSwitches(db, actor), gameKey)) throw new HttpsError('failed-precondition', 'This game is turned off for the class. Turn it on first.');
+  const at = now();
+  const call = { gameKey, gameName: config.name, byName: actor.name, at, expiresAt: at + CLASS_CALL_TTL_MS };
+  await db.ref(`${classBase(actor)}/classGameCall`).set(call);
+  return { ok: true, call };
+}
+async function teacherEndClassGameCall(db, actor) {
+  if (actor.actorRole !== 'teacher') throw new HttpsError('permission-denied', 'Only a teacher can do this.');
+  await db.ref(`${classBase(actor)}/classGameCall`).remove();
+  return { ok: true };
 }
 
 async function updateInviteQueue(db, actor, gameKey, inviteId, targetId) {
@@ -633,7 +707,7 @@ async function persistCompletionAwards(db, actor, gameKey, roomCode, room) {
   // Rematches and next-challenger rounds reuse the room, so each round needs its own award id.
   const baseAwardId = room.awardId || `${roomCode}_${room.createdAt}`;
   const awardId = Number(room.round) > 1 ? `${baseAwardId.slice(0, 56)}_r${Number(room.round)}` : baseAwardId;
-  const stayed = !room.forfeitBy && Object.values(room.players || {}).every(player => player && player.active !== false);
+  const stayed = !room.forfeitBy && (room.classGame === true || Object.values(room.players || {}).every(player => player && player.active !== false));
   const day = pointsCore.nyDay(now());
   const earned = {};
   for (const result of results) {
@@ -660,7 +734,40 @@ async function persistCompletionAwards(db, actor, gameKey, roomCode, room) {
 
 function pointsSummary(result, room, studentId) {
   if (!result) return null;
-  return { earned: Number(result.earned?.[studentId]) || 0, cap: result.cap, balance: result.balance, computerGame: room.computerOpponent === true };
+  return { earned: Number(result.earned?.[studentId]) || 0, cap: result.cap, balance: result.balance, computerGame: matchmaking.isComputerGame(room) };
+}
+
+// The computer at a class table steps out when a classmate takes its seat (or when there is no room for him).
+function dropTableBot(room, gameKey, game) {
+  const botId = room.computerId;
+  if (!botId || !room.players?.[botId] || room.players[botId].active === false) return false;
+  if (core.dreidel.isDreidel(gameKey)) core.dreidel.dropPlayer(gameKey, game, botId);
+  delete room.players[botId];
+  return true;
+}
+// Starts a fresh game at a class table from the plan (who sits, who waits, whether the computer fills a seat).
+function seatClassTable(room, gameKey, game, plan, stamp) {
+  const former = room.players || {}, queue = room.waiting || {};
+  const entryOf = id => (former[id] && former[id].active !== false ? former[id] : queue[id]);
+  const nextPlayers = {}, nextWaiting = {};
+  plan.seated.forEach((id, index) => {
+    const source = entryOf(id);
+    nextPlayers[id] = { name: source.name, role: source.role === 'teacher' ? 'teacher' : 'student', active: true, joinedAt: stamp + index };
+  });
+  plan.line.forEach((id, index) => {
+    const source = entryOf(id);
+    nextWaiting[id] = { name: source.name, role: source.role === 'teacher' ? 'teacher' : 'student', queuedAt: queue[id]?.queuedAt || stamp + index };
+  });
+  delete room.computerId;
+  if (plan.bot) { room.computerId = `computer_${room.roomCode}`; nextPlayers[room.computerId] = { name: 'Computer', role: 'computer', active: true, joinedAt: stamp + 50 }; }
+  room.players = nextPlayers; room.waiting = nextWaiting;
+  room.host = plan.seated[0]; room.hostName = nextPlayers[plan.seated[0]].name;
+  room.game = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff), picks: game.picks });
+  room.round = (Number(room.round) || 1) + 1;
+  delete room.finishedAt; delete room.forfeitBy; delete room.countdownAt;
+  if (plan.wait) { room.state = 'lobby'; return; }
+  core.startGameState(gameKey, room.game, core.participantIds(room.players));
+  room.state = 'playing'; room.startedAt = stamp;
 }
 
 async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedInvite = null, blockedIds = null) {
@@ -676,6 +783,11 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
     const room = current;
     if (room.state === 'closed' || (now() - Number(room.createdAt || 0) > 6 * 60 * 60 * 1000)) { operationError = 'That game room has closed.'; return; }
     const game = room.game = core.hydrateGameState(gameKey, room.game);
+    // A class table keeps track of who was last heard from, so a boy who simply closed the page does not hold a seat for ever.
+    if (room.classGame === true && (room.players?.[actor.studentId]?.active !== false && room.players?.[actor.studentId] || room.waiting?.[actor.studentId])) {
+      room.seen = room.seen && typeof room.seen === 'object' ? room.seen : {};
+      room.seen[actor.studentId] = now();
+    }
     if (action === 'join') {
       const previousPlayer = room.players?.[actor.studentId];
       if (previousPlayer && previousPlayer.active !== false) return room;
@@ -702,7 +814,16 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
         room.updatedAt = now();
         return room;
       }
-      if (!returningPlayer && ids.length >= config.maxPlayers) {
+      if (room.classGame === true && !returningPlayer && room.state === 'playing' && core.lateJoinMode(gameKey) === 'now' && core.dreidel.isDreidel(gameKey)) dropTableBot(room, gameKey, game);
+      if (!returningPlayer && core.participantIds(room.players).length >= config.maxPlayers) {
+        if (room.classGame === true && started) {
+          // A full table: he waits in line and sits down when the next game starts.
+          room.waiting ||= {};
+          if (Object.keys(room.waiting).length >= core.MAX_WAITING) { operationError = 'The line for the next game is full.'; return; }
+          room.waiting[actor.studentId] = { name: actor.name, role: actor.actorRole, queuedAt: now() };
+          room.updatedAt = now();
+          return room;
+        }
         operationError = started ? 'This game is full.' : 'This game is full or has already started.'; return;
       }
       room.players ||= {};
@@ -716,6 +837,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
         delete room.invitedStudentId; delete room.invitedStudentName;
       }
       if (!returningPlayer) {
+        if (started && core.dreidel.isDreidel(gameKey)) core.dreidel.addPlayer(gameKey, game, actor.studentId, gameKey === core.dreidel.CHAMP_KEY ? core.dreidel.asList(game.picks?.[actor.studentId]) : game.picks?.[actor.studentId]?.[0]);
         if (gameKey === 'memory-match') game.scores[actor.studentId] = 0;
         if (gameKey === 'bingo') {
           game.cards[actor.studentId] = core.makeBingoCard ? core.makeBingoCard(Date.now(), actor.studentId) : null;
@@ -727,7 +849,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
         }
         if (gameKey === 'math-race') game.scores[actor.studentId] = 0;
       }
-      if ((room.matchmaking === true || room.autoStart === true) && core.participantIds(room.players).length >= 2 && room.state === 'lobby') {
+      if ((room.matchmaking === true || room.autoStart === true || room.classGame === true) && core.participantIds(room.players).length >= 2 && room.state === 'lobby') {
         try { core.startGameState(gameKey, game, core.participantIds(room.players)); }
         catch (error) { operationError = error.message; return; }
         room.state = 'countdown';
@@ -856,10 +978,37 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
       // A boy chooses his dreidel (one for a regular game, three for the Championship) before the game starts; a boy waiting in line may choose for the next one.
       const isPlayer = room.players?.[actor.studentId] && room.players[actor.studentId].active !== false, isWaiting = Boolean(room.waiting?.[actor.studentId]);
       if (!core.dreidel.isDreidel(gameKey) || (!isPlayer && !isWaiting)) { operationError = 'Join this room before choosing a dreidel.'; return; }
-      if (isPlayer && !['lobby', 'countdown'].includes(room.state)) { operationError = 'The game has started, so your dreidel is already chosen.'; return; }
+      if (isPlayer && room.classGame === true && room.state === 'playing') {
+        // At a class table a boy may change his dreidel any time before he spins in a round.
+        try { core.dreidel.changePick(gameKey, game, actor.studentId, Array.isArray(move?.dreidels) ? move.dreidels[0] : undefined); }
+        catch (error) { operationError = error.message; return; }
+        room.updatedAt = now();
+        return room;
+      }
+      if (isPlayer && !['lobby', 'countdown'].includes(room.state) && !(room.classGame === true && room.state === 'finished')) { operationError = 'The game has started, so your dreidel is already chosen.'; return; }
       try { core.setDreidelPick(gameKey, game, actor.studentId, move && move.dreidels); }
       catch (error) { operationError = error.message; return; }
       room.updatedAt = now();
+    } else if (action === 'ping') {
+      // "I am still here": the page tells a class table once when a game ends (the `seen` time is recorded above).
+      if (!(room.players?.[actor.studentId] && room.players[actor.studentId].active !== false) && !room.waiting?.[actor.studentId]) { operationError = 'Join this room first.'; return; }
+      return room;
+    } else if (action === 'next-game') {
+      if (room.classGame !== true) { operationError = 'Only a class table starts its next game by itself.'; return; }
+      const sitting = room.players?.[actor.studentId] && room.players[actor.studentId].active !== false || room.waiting?.[actor.studentId];
+      if (!sitting) { operationError = 'Join this room first.'; return; }
+      if (room.state === 'playing' || room.state === 'lobby') return room;
+      if (room.state !== 'finished' || !room.finishedAt) { operationError = 'There is no next game to start.'; return; }
+      if (now() - Number(room.finishedAt) < CLASS_NEXT_GAME_MS) { operationError = 'The next game starts in a moment.'; return; }
+      // Boys not heard from since the game ended (they closed the page) and boys whose Arcade access was switched off do not sit down again.
+      const gone = new Set();
+      const heard = id => Number(room.seen?.[id]) >= Number(room.finishedAt) - 2000;
+      for (const id of core.participantIds(room.players)) if (room.players[id]?.role !== 'computer' && (id !== actor.studentId && !heard(id) || blockedIds?.has(id))) gone.add(id);
+      for (const id of Object.keys(room.waiting || {})) if (blockedIds?.has(id) || id !== actor.studentId && !heard(id) && Number(room.waiting[id]?.queuedAt) < Number(room.finishedAt) - 60_000) gone.add(id);
+      const plan = core.planClassTable(gameKey, room, gone);
+      if (plan.empty) { room.state = 'closed'; room.closedAt = now(); room.updatedAt = now(); return room; }
+      try { seatClassTable(room, gameKey, game, plan, now()); }
+      catch (error) { operationError = error.message; return; }
     } else if (action === 'start') {
       if (actor.studentId !== room.host) { operationError = 'Only the host can start this game.'; return; }
       if (room.state !== 'lobby') { operationError = 'This game has already started.'; return; }
@@ -883,7 +1032,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
       if (room.state !== 'playing') { operationError = 'Wait for the host to start the game.'; return; }
       try { core.applyMove(gameKey, game, actor.studentId, move, room.players); }
       catch (error) { operationError = error.message; return; }
-      if (!game.finished && room.computerOpponent === true && game.turn === room.computerId) {
+      if (!game.finished && (room.computerOpponent === true || room.classGame === true && room.computerId && room.players?.[room.computerId]) && game.turn === room.computerId) {
         const botMove = core.computerMove(gameKey, game, room.computerId);
         if (botMove) core.applyMove(gameKey, game, room.computerId, botMove, room.players);
       }
@@ -904,7 +1053,19 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
         else if (!room.spectators?.[actor.studentId]) { operationError = 'Join this room before leaving it.'; return; }
         else { delete room.spectators[actor.studentId]; room.winnerQueue = activeQueue(room); }
       } else { room.players[actor.studentId].active = false; room.players[actor.studentId].leftAt = now(); }
-      if (matchmaking.shouldAbortCountdown(room)) {
+      if (room.classGame === true) {
+        // A class table goes on without him: it only closes when nobody is left, and the host seat passes to whoever stays.
+        const humans = core.participantIds(room.players).filter(id => room.players[id]?.role !== 'computer');
+        const inLine = Object.keys(room.waiting || {}).length > 0;
+        if (!humans.length && !inLine) { room.state = 'closed'; room.closedAt = now(); }
+        else if (!humans.length && room.state === 'playing') { game.finished = true; game.draw = true; game.winner = ''; room.state = 'finished'; room.finishedAt = now(); }
+        else if (room.state === 'countdown' && humans.length < (core.gameConfig(gameKey)?.minPlayers || 2)) { room.state = 'lobby'; delete room.countdownAt; }
+        if (room.host === actor.studentId && humans.length && room.state !== 'closed') {
+          room.host = humans[0]; room.hostName = room.players[humans[0]].name;
+          // Bingo numbers are drawn by the first seat, so the new host takes it.
+          if (gameKey === 'bingo') game.playersOrder = [humans[0], ...core.participantIds(room.players).filter(id => id !== humans[0])];
+        }
+      } else if (matchmaking.shouldAbortCountdown(room)) {
         room.state = 'closed'; room.closedAt = now();
       }
       {
@@ -912,7 +1073,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
         const left = core.participantIds(room.players).filter(id => room.players[id]?.role !== 'computer');
         if (room.state !== 'closed' && !left.length && !Object.keys(room.waiting || {}).length) { room.state = 'closed'; room.closedAt = now(); }
       }
-      if (room.host === actor.studentId && room.state !== 'closed') {
+      if (room.classGame !== true && room.host === actor.studentId && room.state !== 'closed') {
         // A host leaving a game in progress (or one just finished, with classmates still looking at the result) hands the room
         // to another player instead of ending it for everyone (the host can still rejoin). A lobby host closes the room.
         const humans = core.participantIds(room.players).filter(id => room.players[id]?.role !== 'computer');
@@ -1104,7 +1265,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     }
     if (data.action === 'get-game-switches') return { disabled: await readGameSwitches(db, actor), keys: switchesCore.ALL_GAME_KEYS };
     if (data.action === 'set-game-switches') return await setGameSwitches(db, actor, data);
-    if (['create', 'join', 'spectate', 'quick-play', 'send-invite'].includes(data.action)) await assertGameOn(db, actor, String(data.gameKey || ''));
+    if (['create', 'join', 'spectate', 'quick-play', 'send-invite', 'join-class-game'].includes(data.action)) await assertGameOn(db, actor, String(data.gameKey || ''));
     if (data.action === 'get-lobby-link') return await getLobbyLink(db, actor);
     if (data.action === 'set-lobby-link') return await setLobbyLink(db, actor, data.classIds);
     if (data.action === 'online-list') return await onlineClassmates(db, actor);
@@ -1125,6 +1286,9 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
         .slice(0, 80).map(([studentId, member]) => ({ studentId, name: safeName(member.name) }))
         .sort((a, b) => a.name.localeCompare(b.name)) };
     }
+    if (data.action === 'join-class-game') return await joinClassGame(db, actor, String(data.gameKey || ''), { dreidels: data.dreidels });
+    if (data.action === 'teacher-start-class-game') return await teacherStartClassGame(db, actor, String(data.gameKey || ''));
+    if (data.action === 'teacher-end-class-game-call') return await teacherEndClassGameCall(db, actor);
     if (data.action === 'create') return await newRoom(db, actor, String(data.gameKey || ''), { computerOpponent: data.computerOpponent === true, dreidels: data.dreidels });
     if (data.action === 'get-private') {
       if (!SAFE_ID.test(data.roomCode || '') || !core.gameConfig(data.gameKey)) throw new HttpsError('invalid-argument', 'Invalid room or game.');
@@ -1148,7 +1312,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
       validatedInvite = { studentId: target, name: safeName(member.name) };
     }
     let blockedIds = null;
-    if (['start-queued-round', 'play-again'].includes(data.action)) {
+    if (['start-queued-round', 'play-again', 'next-game'].includes(data.action)) {
       const [members, lockedClasses] = await Promise.all([lobbyMembers(db, actor), lockedLobbyClassIds(db, actor)]);
       blockedIds = new Set(Object.entries(members).filter(([, member]) => !availableForGames(member, lockedClasses)).map(([id]) => id));
     }
@@ -1165,4 +1329,4 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
   }
 });
 
-exports._test = { resolveLobby, lobbyMembers, getLobbyLink, setLobbyLink, authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };
+exports._test = { joinClassGame, teacherStartClassGame, resolveLobby, lobbyMembers, getLobbyLink, setLobbyLink, authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };
