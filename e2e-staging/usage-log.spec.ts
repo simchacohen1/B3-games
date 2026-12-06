@@ -158,3 +158,30 @@ test('who may read the log: a principal yes, a student no; and nobody can change
   expect(statuses).toEqual([401, 401]);
   await shot(principal, 'principal-can-read-log-page-loaded');
 });
+
+// No new "permission denied" anywhere a student or teacher already worked: the console must stay free of database permission errors.
+test('students and teachers still do everything they did before: no permission denied in the console', async ({ browser }) => {
+  const denied: string[] = [];
+  const watch = (page: Page, who: string) => {
+    page.on('console', m => { if (/permission_denied|permission denied/i.test(m.text())) denied.push(`${who}: ${m.text().slice(0, 200)}`); });
+    page.on('pageerror', e => { if (/permission_denied|permission denied/i.test(String(e))) denied.push(`${who}: ${String(e).slice(0, 200)}`); });
+  };
+  const stu = await newPage(browser); watch(stu, 'student');
+  await signInStudentToClass(stu);
+  for (const p of ['/gematria/index.html', '/yiddish/index.html', '/weekly-quiz/index.html', '/daily-checklist/index.html', '/class-activities/index.html', '/multiplayer/index.html', '/class-pointer-prototype/student-view.html']) {
+    await stu.goto(SITE + p, { waitUntil: 'domcontentloaded' });
+    await stu.waitForTimeout(3500);
+  }
+  await shot(stu, 'student-after-seven-pages-no-denied');
+  const tea = await newPage(browser); watch(tea, 'teacher');
+  await signInAdult(tea, teacherAccount!, SITE);
+  for (const p of [`/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, '/class-activities/teacher.html', '/school-usage-report/index.html']) {
+    await tea.goto(SITE + p, { waitUntil: 'domcontentloaded' });
+    await tea.waitForTimeout(6000);
+  }
+  await shot(tea, 'teacher-after-three-pages-no-denied');
+  await tea.evaluate(async cls => { await (window as any).firebase.database().ref(`b3Games/workspaces/b3-2026/classes/${cls}/classPointerSessions`).remove(); }, CLASS).catch(() => undefined);
+  // Weekly Quiz reads the student's HOME class (TEST-ALEF) while this run is signed in to the temporary class: a fixture mismatch that
+  // predates the usage log and has nothing to do with it. Anything else, above all b3UsageLog, fails the test.
+  expect(denied.filter(d => !/b3Quiz\/classes\/TEST-ALEF\//.test(d))).toEqual([]);
+});
