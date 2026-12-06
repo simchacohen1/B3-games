@@ -83,3 +83,10 @@ test('Whole school export is wired in the page and the ZIP writer',()=>{
  assert.match(s,/id="schoolExport"/);assert.match(s,/\$\('schoolExport'\)\.onclick=schoolExport/);
  assert.match(s,/school-export\.js/);
 });
+
+test('page scripts parse (a stray quote once broke Teacher Home)',()=>{
+ for(const f of ['teacher-home.html','student-report/index.html','school-usage-report/index.html']){
+  const re=/<script>([\s\S]*?)<\/script>/g;let m;
+  while((m=re.exec(read(f))))assert.doesNotThrow(()=>new Function(m[1]),f);
+ }
+});
