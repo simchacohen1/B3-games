@@ -198,7 +198,7 @@ function renderLive() {
   byId('revealBtn').textContent = st.reveal ? 'Hide answer' : 'Reveal answer';
   if (typeof renderLiveExtras === 'function') renderLiveExtras();
   const strip = byId('questionStrip'); strip.innerHTML = '';
-  qs.forEach((_, i) => { const s = qState(i), b = document.createElement('button'); b.textContent = i + 1; b.title = 'Question ' + (i + 1) + (s.open ? ' (open)' : ' (locked)'); if (i === currentQ) b.classList.add('active'); if (s.open) b.classList.add('open'); if (s.reveal) b.classList.add('reveal'); b.onclick = () => goQuestion(i); strip.appendChild(b); });
+  qs.forEach((_, i) => { const s = qState(i), b = document.createElement('button'); b.textContent = i + 1; b.title = 'Question ' + (i + 1) + (s.open ? ' (open)' : ' (locked)'); if (i === currentQ) b.classList.add('active'); if (s.open) b.classList.add('open'); if (s.reveal) b.classList.add('reveal'); b.onclick = () => goQuestion(i); strip.appendChild(b); }); const act = strip.querySelector('button.active'); if (act) strip.scrollLeft = Math.max(0, act.offsetLeft - strip.clientWidth / 2);
 }
 function goQuestion(i) { currentQ = i; liveQuestionPinned = true; renderLive(); renderLiveGrid(); }
 function prevQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.max(0, currentQ - 1)); }
