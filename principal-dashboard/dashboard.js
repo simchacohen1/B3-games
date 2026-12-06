@@ -33,7 +33,7 @@
     '.pd-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:18px 20px;box-shadow:0 6px 20px rgba(15,23,42,.06);display:flex;flex-direction:column;min-width:0}' +
     '.pd-card h3{margin:0;font-size:19px;color:#172033}.pd-card .pd-sub{margin:3px 0 12px;font-size:13px;color:#64748b}' +
     '.pd-card .pd-open{margin-top:auto;padding-top:12px;align-self:flex-start;border:0;background:none;color:#2563eb;font-weight:700;font-size:15px;padding-left:0}' +
-    '.pd-row{display:grid;grid-template-columns:minmax(90px,150px) 1fr auto;gap:10px;align-items:center;margin:7px 0;font-size:15px}' +
+    '.pd-row{display:grid;grid-template-columns:minmax(110px,200px) 1fr auto;gap:10px;align-items:center;margin:7px 0;font-size:15px}' +
     '.pd-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.pd-row .nm button,.pd-link{border:0;background:none;padding:0;color:#1e40af;font-weight:700;font-size:inherit;text-align:left;text-decoration:underline;text-decoration-color:#bfdbfe}' +
     '.pd-track{background:#e2e8f0;border-radius:8px;height:18px;overflow:hidden}.pd-fill{display:block;height:100%;border-radius:8px;background:#2563eb}.pd-fill.alt{background:#94a3b8}.pd-fill.good{background:#16a34a}' +
     '.pd-val{font-weight:800;font-size:15px;min-width:40px;text-align:right;white-space:nowrap}' +
@@ -211,11 +211,11 @@
       if (id === 'pointer') {
         var p = r.pointer; if (!r.covered) return cardShell(id, 'Class Pointer lessons', '', noData(logNote(r)));
         var mxP = Math.max(1, p[0] ? p[0].lessons : 1);
-        return cardShell(id, 'Class Pointer lessons', 'Lessons started ' + esc(r.range.name) + ', per teacher', (p.length ? p.map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.lessons / mxP * 100) + '<span class="pd-val">' + t.lessons + '</span></div>'; }).join('') : noData()) + '<div class="pd-sechead">Average boys joined per lesson</div>' + noData('Boys joining a Class Pointer lesson is not recorded yet.'), 'See who used it');
+        return cardShell(id, 'Class Pointer lessons', 'Lessons started ' + esc(r.range.name) + ', per teacher', (p.length ? p.slice(0, 10).map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.lessons / mxP * 100) + '<span class="pd-val">' + t.lessons + '</span></div>'; }).join('') + (p.length > 10 ? '<div class="pd-note">+ ' + (p.length - 10) + ' more</div>' : '') : noData()) + '<div class="pd-sechead">Average boys joined per lesson</div>' + noData('Boys joining a Class Pointer lesson is not recorded yet.'), 'See who used it');
       }
       if (id === 'quiz') {
         var q = r.quiz, tot = q.reduce(function (a, x) { return a + x.given; }, 0), sent = q.reduce(function (a, x) { return a + x.sent; }, 0), mxQ = Math.max(1, q[0] ? q[0].given : 1);
-        return cardShell(id, 'Weekly Quiz and Nigri', 'Quizzes given ' + esc(r.range.name) + ', and whether marks went to Nigri', '<div class="pd-meta" style="margin-bottom:6px"><b style="color:#172033;font-size:16px">' + sent + ' of ' + tot + '</b> quizzes had marks sent to Nigri</div>' + (q.length ? q.map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.given / mxQ * 100) + '<span class="pd-val">' + t.given + '<span class="pd-meta"> · ' + t.sent + ' sent</span></span></div>'; }).join('') : noData()), 'See who gave quizzes');
+        return cardShell(id, 'Weekly Quiz and Nigri', 'Quizzes given ' + esc(r.range.name) + ', and whether marks went to Nigri', '<div class="pd-meta" style="margin-bottom:6px"><b style="color:#172033;font-size:16px">' + sent + ' of ' + tot + '</b> quizzes had marks sent to Nigri</div>' + (q.length ? q.slice(0, 10).map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.given / mxQ * 100) + '<span class="pd-val">' + t.given + '<span class="pd-meta"> · ' + t.sent + ' sent</span></span></div>'; }).join('') + (q.length > 10 ? '<div class="pd-note">+ ' + (q.length - 10) + ' more</div>' : '') : noData()), 'See who gave quizzes');
       }
       if (id === 'newTools') {
         if (!r.newKnown) return cardShell(id, 'New this period', '', noData('The usage log started on ' + fmtDay(r.logSince) + ', so first-time use cannot be told for this period.'));

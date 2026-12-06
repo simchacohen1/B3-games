@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // Principal Dashboard on Principal Home: headline, cards, time picker, Customize (show/hide + reorder, saved per principal),
@@ -48,6 +49,14 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     // Default cards, in order.
     expect(await cardIds(page)).toEqual(['activity', 'notStarted', 'participation', 'trend']);
     await shot(page, '1-dashboard-default.png');
+
+    await page.locator('[data-act="period"][data-id="lastweek"]').click();
+    await expect(page.locator('#pdSentence')).toContainText(/^Last week:/);
+    await shot(page, '1b-dashboard-last-week.png');
+    await page.locator('[data-act="period"][data-id="week"]').click();
+
+    // Nothing overlaps, at laptop / small laptop / Chromebook sizes, with real data on the page.
+    expect(await overlapsAtEverySize(page), 'overlaps on the principal home').toEqual([]);
 
     // 2. Time picker changes the sentence.
     await page.locator('[data-act="period"][data-id="last30"]').click();
@@ -102,6 +111,12 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     }
     await page.locator('#pdBack').click();
     await expect(page.locator('#pdGrid')).toBeVisible();
+    await page.locator('#pdCustBtn').click();
+    for (const id of ['activity', 'notStarted', 'participation', 'trend', 'tools', 'pointer', 'quiz', 'newTools']) await page.locator(`[data-act="toggle"][data-id="${id}"]`).check();
+    await page.locator('[data-act="custdone"]').click();
+    await page.locator('[data-act="period"][data-id="last30"]').click();
+    await shot(page, '8-all-eight-cards-last-30-days.png');
+    await page.locator('[data-act="period"][data-id="week"]').click();
     await page.locator('#pdCustBtn').click();
     await page.locator('[data-act="custreset"]').click();
     await page.locator('[data-act="custdone"]').click();
