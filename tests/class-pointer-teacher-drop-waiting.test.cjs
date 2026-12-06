@@ -43,3 +43,24 @@ test('behaviour: 12 retries in a row keep the boy on the page with the waiting m
   assert.equal(timers,12);
   assert.ok(shown.every(t=>t==='Waiting for your teacher…'));
 });
+
+// ---- The boys' background connection (every normal student page) ----
+const share=fs.readFileSync(path.join(__dirname,'..','class-pointer-prototype','activity-share.js'),'utf8');
+function friendly(){
+  const a=share.indexOf("const WAITING_TEACHER=");const b=share.indexOf('function classLink(');
+  return new Function(share.slice(a,b)+';return {friendlyLink,tone,WAITING_TEACHER};')();
+}
+test('every "teacher is not there yet" case reads "Waiting for your teacher…" in amber, never red or "closed"',()=>{
+  const {friendlyLink,tone}=friendly();
+  for(const raw of ['Can’t connect – your teacher’s lesson is not reachable yet. Trying again.',
+    'Can’t connect – your teacher’s page did not answer in time. Trying again.',
+    'Can’t connect – your teacher’s page did not accept the connection (your teacher may have refreshed). Trying again.']){
+    const said=friendlyLink(raw);
+    assert.equal(said,'Waiting for your teacher…');
+    assert.equal(tone(said),'#b45309');
+  }
+  // Real problems stay red and keep their advice.
+  assert.equal(tone(friendlyLink('Can’t connect – your teacher removed you from this lesson.')),'#b91c1c');
+  assert.match(friendlyLink('Can’t connect – no internet or the school server can’t be reached.'),/no internet/);
+  assert.doesNotMatch(share,/lesson (has )?closed/i);
+});
