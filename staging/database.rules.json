@@ -848,7 +848,7 @@
                   },
                   "rightDays": {
                     "$i": {
-                      ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+                      ".validate": "$i.matches(/^([0-9]|1[01])$/) && newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
                     }
                   },
                   "recheck": {
@@ -892,12 +892,12 @@
                     },
                     "days": {
                       "$i": {
-                        ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+                        ".validate": "$i.matches(/^([0-9]|1[01])$/) && newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
                       }
                     },
                     "acts": {
                       "$i": {
-                        ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.isString() && newData.val().length <= 30"
+                        ".validate": "$i.matches(/^([0-9]|1[01])$/) && newData.isString() && newData.val().length <= 30"
                       }
                     },
                     "$other": {
