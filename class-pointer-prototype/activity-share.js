@@ -46,7 +46,7 @@
   const peerOptions=async(teacherSide)=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
     try{
-      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261203-side1',root).href).catch(()=>{}),wait(4000)]);
+      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261206-noflip1',root).href).catch(()=>{}),wait(4000)]);
       await Promise.race([window.ClassPointerPeerReady,wait(4000)]);
       // The teacher's lesson record says which service he is on: go straight there.
       if(teacherSide==='ours'||teacherSide==='public')window.ClassPointerPeerUseSide?.(teacherSide);
