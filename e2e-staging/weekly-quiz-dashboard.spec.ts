@@ -223,50 +223,56 @@ test('5. Current Question controls, the table views and Auto-refresh', async () 
   await expect(teacher.locator('#liveRefreshNow')).toBeHidden();
 });
 
-test('5b. 11 boys: the table scrolls inside its own box, the bar stays on screen, Setup is compact', async () => {
+test('5b. 1366x768 with 11 boys: no page scrolling, slim Setup row, two sections side by side, only the table scrolls, bar always visible', async () => {
   await teacher.setViewportSize({ width: 1366, height: 768 });
   await teacher.evaluate('window.scrollTo(0,0)');
-  // Setup & Controls: the quiz link and Open/Lock all questions sit on one line.
-  const line = await teacher.evaluate(() => {
-    const t = (s: string) => (document.querySelector(s) as HTMLElement).getBoundingClientRect().top;
-    return { link: t('#liveLinkBox'), open: t('.wq-allq button'), lock: t('.wq-allq button:last-child') };
-  });
-  expect(Math.abs(line.link - line.open)).toBeLessThan(40);
-  expect(Math.abs(line.open - line.lock)).toBeLessThan(4);
   // Pretend the quiz was given to 11 boys (page only, nothing is written to the database), then redraw the table once.
-  const m = await teacher.evaluate(() => {
-    const w = window as any; const ev = (x: string) => (0, eval)(x);
+  await teacher.evaluate(() => {
+    const ev = (x: string) => (0, eval)(x);
     ev("window.__saveTargets = liveLaunch.targetStudents; setLiveAutoRefresh(true)");
     ev("(function(){ const t = {}; for (let i = 1; i <= 11; i++) { const id = 'boy_' + String(i).padStart(2, '0'); t[id] = true; roster[id] = { name: 'Boy ' + String(i).padStart(2, '0') }; } liveLaunch.targetStudents = t; })()");
     ev('renderLiveGrid(true)');
+  });
+  await teacher.waitForTimeout(700);
+  const m = await teacher.evaluate(() => {
+    const box = (s: string) => { const e = document.querySelector(s) as HTMLElement | null; if (!e || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, h: b.height }; };
     const wrap = document.querySelector('.wq-responses .grid-wrap') as HTMLElement;
-    const bar = document.getElementById('liveBar')!;
-    const rows = document.querySelectorAll('#liveGrid tbody tr').length;
-    window.scrollTo(0, 0);
-    const barTop = bar.getBoundingClientRect().bottom;
-    const out = { rows, wrapClient: wrap.clientHeight, wrapScroll: wrap.scrollHeight, overflowY: getComputedStyle(wrap).overflowY, barBottomAtTop: barTop, inner: window.innerHeight, pageScroll: document.documentElement.scrollHeight };
-    return out;
+    const signIn = [...document.querySelectorAll('#mainContent > button')].filter(b => (b as HTMLElement).offsetParent && /Google teacher sign-in/.test(b.textContent || '')).length;
+    return {
+      rows: document.querySelectorAll('#liveGrid tbody tr').length, wrapClient: wrap.clientHeight, wrapScroll: wrap.scrollHeight, overflowY: getComputedStyle(wrap).overflowY,
+      pageH: document.documentElement.scrollHeight, inner: window.innerHeight, signIn,
+      picker: box('#runSelect'), link: box('#liveLinkBox'), openAll: box('.wq-allq button'), more: box('#liveMore > summary'),
+      question: box('.wq-question'), responses: box('.wq-responses'), bar: box('#liveBar'),
+    };
   });
   console.log('ELEVEN', JSON.stringify(m));
   expect(m.rows).toBe(11);
-  expect(m.wrapScroll, 'the table has more rows than fit, so it scrolls in its box').toBeGreaterThan(m.wrapClient + 4);
+  expect(m.signIn, 'the Google sign-in button is hidden when already signed in').toBe(0);
+  expect(m.pageH, 'the page does not scroll').toBeLessThanOrEqual(m.inner + 1);
+  const row = [m.picker!, m.link!, m.openAll!, m.more!];
+  expect(Math.max(...row.map(r => r.t)) - Math.min(...row.map(r => r.t)), 'Setup is one slim row').toBeLessThan(30);
+  expect(Math.abs(m.question!.t - m.responses!.t), 'Current Question and Responses side by side').toBeLessThan(3);
+  expect(m.question!.r).toBeLessThanOrEqual(m.responses!.l + 1);
+  expect(m.bar!.b, 'the bar is at the bottom of the window').toBeLessThanOrEqual(m.inner + 1);
+  expect(m.question!.b).toBeLessThanOrEqual(m.bar!.t + 1);
+  expect(m.responses!.b).toBeLessThanOrEqual(m.bar!.t + 1);
+  expect(m.wrapScroll, 'the table has more rows than fit, so it scrolls in its own box').toBeGreaterThan(m.wrapClient + 4);
   expect(m.overflowY).toBe('auto');
-  expect(m.barBottomAtTop, 'the action bar is on screen without scrolling').toBeLessThanOrEqual(m.inner + 1);
-  await shot(teacher, 'teacher-eleven-boys-table-scrolls-in-its-box-bar-stays-at-bottom');
-  // The table scrolls on its own: scroll it to the last boy; the page itself does not move.
-  await teacher.locator('.wq-responses .grid-wrap').scrollIntoViewIfNeeded();
-  const before = await teacher.evaluate('window.scrollY');
+  await shot(teacher, 'teacher-1366x768-eleven-boys-no-page-scroll');
+  // The table scrolls on its own: scroll it to the last boy; the page does not move.
   await teacher.evaluate("document.querySelector('.wq-responses .grid-wrap').scrollTop = 9999");
-  expect(await teacher.evaluate('window.scrollY')).toBe(before);
+  expect(await teacher.evaluate('window.scrollY')).toBe(0);
   await expect(teacher.locator('#liveGrid tbody tr').last()).toBeInViewport();
-  await shot(teacher, 'teacher-eleven-boys-table-scrolled-to-last-boy');
-  // Scrolling to the end of the page keeps the bar in view too.
-  await teacher.evaluate('window.scrollTo(0, document.body.scrollHeight)');
-  const bb = await teacher.evaluate("document.getElementById('liveBar').getBoundingClientRect().bottom <= window.innerHeight + 1");
-  expect(bb).toBe(true);
+  await shot(teacher, 'teacher-1366x768-table-scrolled-to-last-boy');
+  // More opens as a panel over the page and fits on screen.
+  await teacher.locator('#liveMore > summary').click();
+  const mb = await teacher.evaluate("(() => { const b = document.querySelector('.wq-more-body').getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right, w: window.innerWidth, h: window.innerHeight, pageH: document.documentElement.scrollHeight }; })()") as any;
+  expect(mb.b).toBeLessThanOrEqual(mb.h + 1); expect(mb.l).toBeGreaterThanOrEqual(0); expect(mb.r).toBeLessThanOrEqual(mb.w + 1);
+  expect(mb.pageH).toBeLessThanOrEqual(mb.h + 1);
+  await shot(teacher, 'teacher-1366x768-more-panel-open');
+  await teacher.locator('#liveMore > summary').click();
   // Put the real boys back.
   await teacher.evaluate("(0, eval)('liveLaunch.targetStudents = window.__saveTargets; renderLiveGrid(true)')");
-  await teacher.evaluate('window.scrollTo(0,0)');
 });
 
 test('6. the bottom bar: Score & review, Make-up, Show on Zoom, Send marks to Nigri, End quiz', async () => {

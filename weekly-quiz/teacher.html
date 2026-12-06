@@ -427,7 +427,7 @@
 <script src="../student-report/quiz-history.js?v=20261201-livemarks"></script>
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261128-types">
-<link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-dash4">
+<link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-dash5">
 </head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -575,35 +575,27 @@
   <section id="panelLive" class="panel active">
     <div class="wq-live" id="wqLive">
 
-      <!-- 1. Setup & Controls -->
+      <!-- 1. Setup & Controls: one slim row -->
       <section class="card wq-card wq-setup" aria-labelledby="wqSetupTitle">
-        <div class="wq-sec-head">
-          <span class="wq-ico" aria-hidden="true">⚙</span>
-          <div class="wq-sec-title"><h2 id="wqSetupTitle">1. Setup &amp; Controls</h2><div class="small">Choose the quiz, set how it runs, and control students.</div></div>
-          <label class="field run-pick" id="runPickWrap">Quiz that is out
+        <h2 id="wqSetupTitle" class="wq-sr">1. Setup &amp; Controls</h2>
+        <div class="wq-setrow">
+          <label class="run-pick" id="runPickWrap"><span class="wq-sr">Quiz that is out</span>
             <select id="runSelect" onchange="selectRunning(this.value)" aria-label="Quiz that is out"></select>
           </label>
-        </div>
-        <div class="wq-quizline">
-          <div class="wq-quizname">
-            <div class="quiz-name" id="liveQuizTitle">No quiz is out</div>
-            <div class="small" id="liveLaunchMeta"></div>
-          </div>
           <span id="liveStatus" class="status-pill">Not out</span>
-        </div>
-        <div class="wq-linkline">
-        <div class="link-row" id="liveLinkRow">
-          <input type="text" id="liveLinkBox" readonly aria-label="Student link" placeholder="The student link appears here">
-          <button type="button" class="primary" onclick="copyStudentLink()">Copy link</button>
-        </div>
-        <div class="control-group wq-allq">
-          <div class="cg-title">All questions</div>
-          <div class="controls">
-            <button class="good" onclick="setAllOpen(true)">Open all questions</button>
-            <button class="danger" onclick="setAllOpen(false)">Lock all questions</button>
+          <div class="wq-linkline">
+            <div class="link-row" id="liveLinkRow">
+              <input type="text" id="liveLinkBox" readonly aria-label="Student link" placeholder="The student link appears here">
+              <button type="button" class="primary" onclick="copyStudentLink()">Copy link</button>
+            </div>
+            <div class="control-group wq-allq">
+              <div class="cg-title">All questions</div>
+              <div class="controls">
+                <button class="good" onclick="setAllOpen(true)">Open all questions</button>
+                <button class="danger" onclick="setAllOpen(false)">Lock all questions</button>
+              </div>
+            </div>
           </div>
-        </div>
-        </div>
         <details class="wq-more" id="liveMore">
           <summary><b>More</b> <span class="small" id="liveMoreHint">Quiz settings, move everyone, one student</span></summary>
           <div class="wq-more-body">
@@ -631,6 +623,8 @@
             </div>
           </div>
         </details>
+          <div class="wq-sr"><div class="quiz-name" id="liveQuizTitle">No quiz is out</div><div id="liveLaunchMeta"></div></div>
+        </div>
       </section>
 
       <!-- 2. Current Question -->
@@ -680,7 +674,7 @@
             <button type="button" id="liveViewAll" onclick="setLiveGridView('all')">All questions</button>
           </div>
         </div>
-        <div class="small wq-grid-help">Click any answer box to review or adjust a student's answer. Click the column heading for that question's results. Use the last column to move one student or give him a retake.</div>
+        <div class="small wq-grid-help" title="Click any answer box to review or adjust a student's answer. Click the column heading for that question's results. Use the last column to move one student or give him a retake.">Click any answer box to review or adjust a student's answer. Click the column heading for that question's results. Use the last column to move one student or give him a retake.</div>
         <div class="grid-wrap"><table id="liveGrid"></table></div>
       </section>
 
@@ -1147,6 +1141,8 @@ paidSignInButton.onclick = async () => {
   catch(error) { setupMsg(error.message || 'Google sign-in did not complete.'); }
 };
 document.getElementById('mainContent').prepend(paidSignInButton);
+// Already signed in as a verified teacher: the sign-in button is not needed, so it gives its space back.
+window.B3SiteSettings.onAuthStateChanged((user, authorized) => { paidSignInButton.style.display = (user && authorized) ? 'none' : ''; });
 
 // ---------- Shared data listeners ----------
 // Reuse the verified owner account for the original shared B3 quiz.
@@ -2009,7 +2005,7 @@ populateProgressStudents();
 <script src="teacher-builder.js?v=20261201-school-library"></script>
 <script src="school-library.js?v=20261201-school-library"></script>
 <script src="teacher-control.js?v=20261205-dash2"></script>
-<script src="teacher-live.js?v=20261205-dash1"></script>
+<script src="teacher-live.js?v=20261206-dash5"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261202-dialog"></script>
 <script src="nigri-sync.js?v=20261202-dialog"></script>

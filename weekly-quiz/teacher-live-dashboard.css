@@ -100,3 +100,40 @@
 }
 
 .wq-grid-tools .legend .pdot{margin-right:5px}
+
+/* ---------- fit-the-window layout (laptop and bigger): no page scrolling, only the responses table scrolls ---------- */
+.wq-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wq-setup{padding:8px 12px}
+.wq-setrow{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.wq-setrow .run-pick{flex:1 1 220px;max-width:300px;margin:0;min-width:0}
+.wq-setrow .run-pick select{width:100%}
+.wq-setrow .status-pill{margin:0;white-space:nowrap}
+.wq-setrow .wq-linkline{margin:0;flex:3 1 420px}
+.wq-more{margin:0;position:relative;border:0;background:none;flex:0 0 auto}
+.wq-more>summary{border:1px solid var(--line2);border-radius:10px;background:#fff;padding:8px 14px}
+.wq-more[open]>summary{border-bottom:1px solid var(--line2)}
+.wq-more>summary .small{display:none}
+.wq-more-body{position:absolute;right:0;top:calc(100% + 6px);width:min(780px,92vw);max-height:70vh;overflow:auto;z-index:25;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(20,40,80,.22)}
+#b3ToolVersions{margin-top:0!important;padding:4px 16px!important}
+#b3ToolVersions a{padding:4px 12px!important}
+.b3-staging-notice{padding-top:3px!important;padding-bottom:3px!important;margin-top:0!important;margin-bottom:0!important}
+
+@media(min-width:1101px){
+  .wq-live{height:calc(100vh - var(--wq-top,330px) - 16px);min-height:440px;grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch;gap:10px}
+  .wq-setrow{flex-wrap:nowrap}
+  .wq-setrow .wq-linkline{flex-wrap:nowrap}
+  .wq-live .wq-question,.wq-live .wq-responses{min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:10px 14px}
+  .wq-live .wq-question{overflow-y:auto}
+  .wq-live .wq-sec-head{margin-bottom:8px;padding:5px 10px}
+  .wq-live .wq-sec-title h2{font-size:17px}
+  .wq-live .wq-sec-title .small{display:none}
+  .wq-live .wq-ico{width:28px;height:28px;flex-basis:28px;font-size:15px}
+  .wq-question .qtext{font-size:21px;margin:2px auto 6px}
+  .wq-question .q-controls{margin-top:6px}
+  .wq-question .q-controls button{padding:6px 12px}
+  .wq-strip-note{margin-top:2px}
+  .wq-responses .wq-grid-help{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
+  .wq-responses .grid-wrap{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+  .wq-responses .wq-grid-tools{margin-bottom:4px}
+  .wq-bar{position:static;box-shadow:none;padding:8px 14px}
+}

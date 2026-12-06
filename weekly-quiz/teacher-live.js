@@ -190,3 +190,17 @@ function renderZoom() {
     + '<button class="secondary" id="zoomExit" onclick="closeZoomView()">Exit (Esc)</button></div>';
   root.innerHTML = html;
 }
+
+// Quiz control fits the window: the three sections fill what is left under the page header, so the page itself never scrolls
+// (only the responses table does). --wq-top is where the dashboard starts, measured from the top of the page.
+(function () {
+  function fit() {
+    const el = document.getElementById('wqLive'); if (!el || !el.offsetParent) return;
+    const top = el.getBoundingClientRect().top + (window.pageYOffset || 0);
+    document.documentElement.style.setProperty('--wq-top', Math.round(top) + 'px');
+  }
+  window.addEventListener('resize', fit);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(document.body); }
+  document.addEventListener('click', e => { const d = document.getElementById('liveMore'); if (d && d.open && !d.contains(e.target)) d.open = false; });
+  window.addEventListener('load', fit); setTimeout(fit, 400); setTimeout(fit, 1500);
+})();
