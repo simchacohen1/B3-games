@@ -99,6 +99,13 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
     tp.on('pageerror', e => errors.push(String(e)));
     await signInAdult(tp, teacher!, SITE);
     await tp.goto(`${SITE}/student-report/index.html?schoolExport=1`, { waitUntil: 'domcontentloaded' });
+    // A teacher still gets the normal class chooser (the export link skips it only for principals/owner).
+    const open = tp.getByRole('button', { name: 'Open this class' });
+    await tp.waitForFunction(() => (document.getElementById('app') as HTMLElement)?.style.display === '' || [...document.querySelectorAll('button')].some(b => /Open this class/.test(b.textContent || '') && (b as HTMLElement).offsetParent), null, { timeout: 90000 });
+    if (await open.first().isVisible()) {
+      await tp.locator('select:visible').first().selectOption({ index: 1 });
+      await open.first().click();
+    }
     await expect(tp.locator('#app')).toBeVisible({ timeout: 90000 });
     await expect(tp.locator('#schoolExport')).toBeHidden();
     await tctx.close();
@@ -121,7 +128,7 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
     const usageHref = await op.locator('#phUsage').getAttribute('href');
     expect(usageHref).toContain('previewTeacher=');
     await op.goto(`${SITE}/${usageHref}`, { waitUntil: 'domcontentloaded' });
-    await expect(op.locator('#app')).toBeVisible({ timeout: 90000 });
+    await expect(op.locator('#app'), 'report gate says: ' + (await op.locator('#gate').textContent().catch(() => ''))).toBeVisible({ timeout: 90000 }).catch(async e => { throw new Error('view-as report did not open. Gate: ' + (await op.locator('#gate').textContent()) + ' | ' + usageHref); });
     await expect(op.locator('#who')).toContainText('Viewing as');
     await expect(op.locator('#schoolWrap')).toBeHidden();
     expect(await op.locator('#fSchool option').count(), 'view-as principal shows one school, not the owner picker').toBe(1);

@@ -97,3 +97,8 @@ test('Whole school export builds each class rows itself (a class never opened ha
  const i=s.indexOf('async function schoolExport'),j=s.indexOf('/* ---------- CSV');
  assert.doesNotMatch(s.slice(i,j),/d\.view/);
 });
+
+test('view-as a principal found through the teacher record still gets the school from the invitation',()=>{
+ const l=preview.entries({u1:{name:'P',accountType:'principal',classIds:{et:true}}},{inv:{claimedUid:'u1',schoolId:'s-a',active:false}},'o');
+ assert.equal(l.find(x=>x.id==='u1').schoolId,'s-a');
+});
