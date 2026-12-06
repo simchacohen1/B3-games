@@ -257,7 +257,7 @@ test('5b. 1366x768, 11 boys answering 10 questions: no page scrolling; with 25 q
     const ev = (x: string) => (0, eval)(x);
     ev("if (!window.__sv) window.__sv = { q: liveLaunch.quizSnapshot.questions, t: liveLaunch.targetStudents, r: liveResponses, c: currentQ }");
     ev("(function(nq){ const qs = []; for (let i = 0; i < nq; i++) qs.push({ q: 'Question ' + (i + 1), type: 'mc', choices: ['a', 'b', 'c'], correctIndex: 0 }); liveLaunch.quizSnapshot.questions = qs;"
-      + " const t = {}, r = {}, qst = {}; for (let i = 1; i <= 11; i++) { const id = 'boy_' + String(i).padStart(2, '0'); t[id] = true; roster[id] = { name: 'Boy ' + i }; r[id] = {}; for (let k = 0; k < Math.min(nq, 3 + (i % 6)); k++) { const m = (i * 7 + k * 3) % 5; r[id][k] = { type: 'mc', choiceIndex: m === 0 ? 1 : 0, points: m === 0 ? 0 : (m === 1 ? 0.5 : 1), correct: m !== 0 && m !== 1, name: 'Boy ' + i }; } }"
+      + " const t = {}, r = {}, qst = {}; for (let i = 1; i <= 11; i++) { const id = 'boy_' + String(i).padStart(2, '0'); t[id] = true; roster[id] = { name: 'Boy ' + String(i).padStart(2, '0') }; r[id] = {}; for (let k = 0; k < Math.min(nq, 3 + (i % 6)); k++) { const m = (i * 7 + k * 3) % 5; r[id][k] = { type: 'mc', choiceIndex: m === 0 ? 1 : 0, points: m === 0 ? 0 : (m === 1 ? 0.5 : 1), correct: m !== 0 && m !== 1, name: 'Boy ' + i }; } }"
       + " for (let i = 0; i < nq; i++) qst[i] = { open: i < 4 }; liveLaunch.targetStudents = t; liveLaunch.questionStates = qst; liveResponses = r; currentQ = 2; })(" + nq + ")");
     ev('renderLive(); renderLiveGrid(true)');
   }, nq);
