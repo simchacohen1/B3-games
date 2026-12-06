@@ -100,7 +100,7 @@ test.afterAll(async () => {
 });
 
 let link = '';
-test('1. give the quiz, open Quiz control: three sections, the bar, the shared class, More closed', async () => {
+test('1. give the quiz, open Quiz control: slim top row, question strip, the grid, the bar, the shared class, More closed', async () => {
   await teacher.waitForFunction(`!!(quizzes && quizzes.wqdash1)`, null, { timeout: 30000 });
   await teacher.evaluate(`showTab('setup');currentQuizId='wqdash1';showSetupStep('assign')`);
   await expect(teacher.locator('#giveClassPicker .class-choice.active')).toBeVisible({ timeout: 30000 });
@@ -112,7 +112,9 @@ test('1. give the quiz, open Quiz control: three sections, the bar, the shared c
   link = SITE + new URL(l).pathname + '?launch=' + encodeURIComponent(new URL(l).searchParams.get('launch') || '') + '&class=' + CLASS;
   await teacher.locator('#giveOpenPanelBtn').click();
 
-  for (const h of ['1. Setup & Controls', '2. Current Question', '3. Live Student Responses']) await expect(teacher.getByRole('heading', { name: h })).toBeVisible();
+  for (const sel of ['#liveQuizTitle', '#liveStatus', '.wq-setup button:has-text("Copy link")', '.wq-setup button:has-text("Open all")', '.wq-setup button:has-text("Lock all")', '#liveMore > summary', '#liveQShort', '#openBtn', '#lockBtn', '#revealBtn', '#liveGrid']) await expect(teacher.locator(sel)).toBeVisible();
+  await expect(teacher.locator('#liveQuizTitle')).toContainText('Dashboard quiz');
+  await expect(teacher.locator('#liveQShort')).toHaveText('Q1 of 2');
   await expect(teacher.locator('#liveStatus')).toContainText('Out');
   await expect(teacher.locator('#liveClassTag')).toContainText('Temp Test ' + CLASS.slice(5));   // the shared class, shown (no page-local class picker)
   await expect(teacher.locator('#liveClassSelect')).toHaveCount(0);
@@ -123,6 +125,7 @@ test('1. give the quiz, open Quiz control: three sections, the bar, the shared c
   await expect(teacher.locator('#liveSettings select').first()).toBeHidden();
   await expect(teacher.locator('#moveAllSelect')).toBeHidden();
   await expect(teacher.locator('#liveGrid tbody tr')).toHaveCount(2, { timeout: 30000 });
+  await expect(teacher.locator('#liveGrid tfoot')).toContainText('Correct (out of 2)');
   await shot(teacher, 'teacher-quiz-control-more-closed');
 });
 
@@ -154,7 +157,7 @@ test('3. screenshots at 1366, 1024 and 800 wide: nothing runs off the page or ov
       const r = (s: string) => { const e = document.querySelector(s) as HTMLElement | null; if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
       const bar = [...document.querySelectorAll('#liveBar button')].filter(b => (b as HTMLElement).offsetParent).map(b => b.getBoundingClientRect());
       let overlap = 0; for (let i = 0; i < bar.length; i++) for (let j = i + 1; j < bar.length; j++) { const a = bar[i], c = bar[j]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) overlap++; }
-      const sections = ['#wqSetupTitle', '#wqQuestionTitle', '#wqResponsesTitle'].map(s => document.querySelector(s)!.closest('section')!.getBoundingClientRect());
+      const sections = [...document.querySelectorAll('.wq-live > section')].map(e => e.getBoundingClientRect());
       let secOverlap = 0; for (let i = 0; i < sections.length; i++) for (let j = i + 1; j < sections.length; j++) { const a = sections[i], c = sections[j]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) secOverlap++; }
       return { scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth, overlap, secOverlap, bar: r('#liveBar'), table: r('.wq-responses .grid-wrap'), tableScroll: (document.querySelector('.wq-responses .grid-wrap') as HTMLElement).scrollWidth - (document.querySelector('.wq-responses .grid-wrap') as HTMLElement).clientWidth };
     });
@@ -174,96 +177,139 @@ test('4. More panel: settings, Move everyone and One student all work from there
   await expect(teacher.locator('#liveSettings select').first()).toBeVisible();
   await expect(teacher.locator('#moveAllSelect')).toBeVisible();
   await expect(teacher.locator('#moveOneStudent')).toBeVisible();
+  await expect(teacher.locator('#runSelect')).toBeVisible();
+  await expect(teacher.locator('#liveLinkBox')).toBeVisible();
   await expect(teacher.getByRole('button', { name: /Next question for everyone/ })).toBeVisible();
-  await shot(teacher, 'teacher-more-panel-open-settings-move-everyone-one-student', true);
+  await shot(teacher, 'teacher-more-panel-open-settings-move-everyone-one-student');
   // a setting changed here reaches the boys (stored on the quiz)
   await teacher.locator('#liveShow').selectOption('end');
   await expect.poll(() => teacher.evaluate('liveLaunch && liveLaunch.settings && liveLaunch.settings.showCorrect'), { timeout: 15000 }).toBe('end');
   // Move one student to question 2: his page follows
   await teacher.locator('#moveOneStudent').selectOption({ label: students[1].name });
   await teacher.locator('#moveOneSelect').selectOption('1');
-  await teacher.getByRole('button', { name: 'Move him' }).click();
+  await teacher.getByRole('button', { name: 'Move him', exact: true }).first().click();
   await expect(boys[1].locator('#qmeta')).toContainText('Question 2 of 2', { timeout: 20000 });
   // Move everyone to question 2
   await teacher.locator('#moveAllSelect').selectOption('1');
   await teacher.getByRole('button', { name: 'Move everyone there' }).click();
   await expect(boys[0].locator('#qmeta')).toContainText('Question 2 of 2', { timeout: 20000 });
-  await expect(teacher.locator('#liveQnum')).toContainText('Question 2 of 2');
+  await expect(teacher.locator('#liveQShort')).toHaveText('Q2 of 2');
   await expect(teacher.locator('#liveGrid th.qcurrent')).toContainText('Q2');
+  await teacher.locator('#liveMore > summary').click();          // close More again
+  await expect(teacher.locator('#liveMore')).not.toHaveJSProperty('open', true);
   await shot(teacher, 'teacher-after-move-everyone-question-2');
 });
 
-test('5. Current Question controls, the table views and Auto-refresh', async () => {
+test('5. the question strip, the grid clicks (box, heading, name) and Auto-refresh', async () => {
   await expect(teacher.locator('#liveQState')).toHaveText('OPEN');
   await teacher.locator('#lockBtn').click();
   await expect(teacher.locator('#liveQState')).toHaveText('LOCKED', { timeout: 15000 });
   await teacher.locator('#openBtn').click();
   await expect(teacher.locator('#liveQState')).toHaveText('OPEN', { timeout: 15000 });
-  await teacher.getByRole('button', { name: '← Previous' }).click();
-  await expect(teacher.locator('#liveQnum')).toContainText('Question 1 of 2');
+  await teacher.locator('#revealBtn').click();
+  await expect(teacher.locator('#revealBtn')).toHaveText('Hide answer', { timeout: 15000 });
+  await teacher.locator('#revealBtn').click();
+  await expect(teacher.locator('#revealBtn')).toHaveText('Reveal answer', { timeout: 15000 });
+  await teacher.locator('.wq-qstrip').getByRole('button', { name: /Previous/ }).click();
+  await expect(teacher.locator('#liveQShort')).toHaveText('Q1 of 2');
   await expect(teacher.locator('#liveGrid th.qcurrent')).toContainText('Q1');
-  await expect(liveRow(students[0].name).locator('td.cell')).toHaveCount(1);
-  await teacher.locator('#liveViewAll').click();
-  await expect(liveRow(students[0].name).locator('td.cell')).toHaveCount(2);
-  await teacher.locator('#liveViewThis').click();
-  // heading opens that question's results; a box opens the answer review
+  await expect(liveRow(students[0].name).locator('td.cell')).toHaveCount(2);      // the grid always shows every question
+  await teacher.locator('.wq-qstrip').getByRole('button', { name: /Next/ }).click();
+  await expect(teacher.locator('#liveQShort')).toHaveText('Q2 of 2');
+  await teacher.locator('#questionStrip button').first().click();                 // the question numbers still jump to a question
+  await expect(teacher.locator('#liveQShort')).toHaveText('Q1 of 2');
+  // a heading shows that question and its results; a box opens the answer review; a name opens Move him / Retake
   await teacher.locator('#liveGrid th.qhead').first().click();
   await expect(teacher.locator('#qResultsModal')).toBeVisible();
-  await shot(teacher, 'teacher-question-results-from-column-heading');
+  await expect(teacher.locator('#qResultsModal')).toContainText('What is 1 + 1?');
+  await expect(teacher.locator('#qResultsModal')).toContainText('Correct answer');
+  await shot(teacher, 'teacher-question-and-its-answers-from-column-heading');
   await teacher.locator('#qResultsModal').getByRole('button', { name: 'Close' }).click();
   await expect(teacher.locator('#qResultsModal')).toBeHidden();
   await liveRow(students[1].name).locator('td.cell').first().click();
   await expect(teacher.locator('#answerModal')).toBeVisible();
   await teacher.evaluate('closeAnswerModal()');
   await expect(teacher.locator('#answerModal')).toBeHidden();
-  // Auto-refresh off freezes the table; Refresh now updates it
+  await liveRow(students[1].name).locator('td.stname').click();
+  await expect(teacher.locator('#boyMenu')).toBeVisible();
+  await expect(teacher.locator('#boyMenu')).toContainText(students[1].name);
+  await shot(teacher, 'teacher-boy-name-menu-move-him-retake');
+  await teacher.locator('#boyMenuQ').selectOption('1');
+  await teacher.locator('#boyMenu').getByRole('button', { name: 'Move him' }).click();
+  await expect(teacher.locator('#boyMenu')).toBeHidden();
+  await expect(boys[1].locator('#qmeta')).toContainText('Question 2 of 2', { timeout: 20000 });
+  await liveRow(students[1].name).locator('td.stname').click();
+  await expect(teacher.locator('#boyMenu').getByRole('button', { name: 'Retake' })).toBeVisible();
+  await teacher.keyboard.press('Escape');
+  await expect(teacher.locator('#boyMenu')).toBeHidden();
+  // Auto-refresh off freezes the grid; Refresh now updates it
   await teacher.locator('#liveAutoRefresh').uncheck();
   await expect(teacher.locator('#liveRefreshNow')).toBeVisible();
   await teacher.locator('#liveAutoRefresh').check();
   await expect(teacher.locator('#liveRefreshNow')).toBeHidden();
 });
 
-test('5b. 1366x768 with 11 boys: no page scrolling, slim Setup row, two sections side by side, only the table scrolls, bar always visible', async () => {
+test('5b. 1366x768, 11 boys answering 10 questions: no page scrolling; with 25 questions the grid scrolls sideways with the names frozen', async () => {
   await teacher.setViewportSize({ width: 1366, height: 768 });
   await teacher.evaluate('window.scrollTo(0,0)');
-  // Pretend the quiz was given to 11 boys (page only, nothing is written to the database), then redraw the table once.
-  await teacher.evaluate(() => {
+  // Pretend the quiz has 10 questions and was given to 11 boys who are answering (page only, nothing is written to the database).
+  const fake = (nq: number) => teacher.evaluate((nq) => {
     const ev = (x: string) => (0, eval)(x);
-    ev("window.__saveTargets = liveLaunch.targetStudents; setLiveAutoRefresh(true)");
-    ev("(function(){ const t = {}; for (let i = 1; i <= 11; i++) { const id = 'boy_' + String(i).padStart(2, '0'); t[id] = true; roster[id] = { name: 'Boy ' + String(i).padStart(2, '0') }; } liveLaunch.targetStudents = t; })()");
-    ev('renderLiveGrid(true)');
-  });
+    ev("if (!window.__sv) window.__sv = { q: liveLaunch.quizSnapshot.questions, t: liveLaunch.targetStudents, r: liveResponses, c: currentQ }");
+    ev("(function(nq){ const qs = []; for (let i = 0; i < nq; i++) qs.push({ q: 'Question ' + (i + 1), type: 'mc', choices: ['a', 'b', 'c'], correctIndex: 0 }); liveLaunch.quizSnapshot.questions = qs;"
+      + " const t = {}, r = {}, qst = {}; for (let i = 1; i <= 11; i++) { const id = 'boy_' + String(i).padStart(2, '0'); t[id] = true; roster[id] = { name: 'Boy ' + i }; r[id] = {}; for (let k = 0; k < Math.min(nq, 3 + (i % 6)); k++) { const m = (i * 7 + k * 3) % 5; r[id][k] = { type: 'mc', choiceIndex: m === 0 ? 1 : 0, points: m === 0 ? 0 : (m === 1 ? 0.5 : 1), correct: m !== 0 && m !== 1, name: 'Boy ' + i }; } }"
+      + " for (let i = 0; i < nq; i++) qst[i] = { open: i < 4 }; liveLaunch.targetStudents = t; liveLaunch.questionStates = qst; liveResponses = r; currentQ = 2; })(" + nq + ")");
+    ev('renderLive(); renderLiveGrid(true)');
+  }, nq);
+  await fake(10);
   await teacher.waitForTimeout(700);
-  const m = await teacher.evaluate(() => {
-    const box = (s: string) => { const e = document.querySelector(s) as HTMLElement | null; if (!e || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, h: b.height }; };
+  const metrics = () => teacher.evaluate(() => {
+    const box = (s: string) => { const e = document.querySelector(s) as HTMLElement | null; if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
     const wrap = document.querySelector('.wq-responses .grid-wrap') as HTMLElement;
     const signIn = [...document.querySelectorAll('#mainContent > button')].filter(b => (b as HTMLElement).offsetParent && /Google teacher sign-in/.test(b.textContent || '')).length;
     return {
-      rows: document.querySelectorAll('#liveGrid tbody tr').length, wrapClient: wrap.clientHeight, wrapScroll: wrap.scrollHeight, overflowY: getComputedStyle(wrap).overflowY,
-      pageH: document.documentElement.scrollHeight, inner: window.innerHeight, signIn,
-      picker: box('#runSelect'), link: box('#liveLinkBox'), openAll: box('.wq-allq button'), more: box('#liveMore > summary'),
-      question: box('.wq-question'), responses: box('.wq-responses'), bar: box('#liveBar'),
+      rows: document.querySelectorAll('#liveGrid tbody tr').length, cols: document.querySelectorAll('#liveGrid thead th.qhead').length,
+      wrapClient: wrap.clientHeight, wrapScroll: wrap.scrollHeight, wrapClientW: wrap.clientWidth, wrapScrollW: wrap.scrollWidth, overflowY: getComputedStyle(wrap).overflowY,
+      pageH: document.documentElement.scrollHeight, pageW: document.documentElement.scrollWidth, inner: window.innerHeight, innerW: window.innerWidth, signIn,
+      title: box('#liveQuizTitle'), status: box('#liveStatus'), copy: box('.wq-setup button'), more: box('#liveMore > summary'),
+      setup: box('.wq-setup'), strip: box('.wq-qstrip'), grid: box('.wq-responses'), bar: box('#liveBar'),
     };
   });
+  const m = await metrics();
   console.log('ELEVEN', JSON.stringify(m));
-  await shot(teacher, 'teacher-1366x768-eleven-boys-no-page-scroll');
-  expect(m.rows).toBe(11);
+  await shot(teacher, 'teacher-1366x768-eleven-boys-ten-questions-no-page-scroll');
+  expect(m.rows).toBe(11); expect(m.cols).toBe(10);
   expect(m.signIn, 'the Google sign-in button is hidden when already signed in').toBe(0);
   expect(m.pageH, 'the page does not scroll').toBeLessThanOrEqual(m.inner + 1);
-  const row = [m.picker!, m.link!, m.openAll!, m.more!];
-  expect(Math.max(...row.map(r => r.t)) - Math.min(...row.map(r => r.t)), 'Setup is one slim row').toBeLessThan(30);
-  expect(Math.abs(m.question!.t - m.responses!.t), 'Current Question and Responses side by side').toBeLessThan(3);
-  expect(m.question!.r).toBeLessThanOrEqual(m.responses!.l + 1);
+  expect(m.pageW, 'the page does not scroll sideways').toBeLessThanOrEqual(m.innerW + 1);
+  expect(Math.max(m.title!.t, m.status!.t, m.copy!.t, m.more!.t) - Math.min(m.title!.t, m.status!.t, m.copy!.t, m.more!.t), 'the top is one slim row').toBeLessThan(30);
+  expect(m.strip!.t, 'the question strip is under the top row').toBeGreaterThanOrEqual(m.setup!.b - 1);
+  expect(m.grid!.t).toBeGreaterThanOrEqual(m.strip!.b - 1);
+  expect(m.grid!.b).toBeLessThanOrEqual(m.bar!.t + 1);
   expect(m.bar!.b, 'the bar is at the bottom of the window').toBeLessThanOrEqual(m.inner + 1);
-  expect(m.question!.b).toBeLessThanOrEqual(m.bar!.t + 1);
-  expect(m.responses!.b).toBeLessThanOrEqual(m.bar!.t + 1);
-  expect(m.wrapScroll, 'the table has more rows than fit, so it scrolls in its own box').toBeGreaterThan(m.wrapClient + 4);
-  expect(m.overflowY).toBe('auto');
-  // The table scrolls on its own: scroll it to the last boy; the page does not move.
-  await teacher.evaluate("document.querySelector('.wq-responses .grid-wrap').scrollTop = 9999");
-  expect(await teacher.evaluate('window.scrollY')).toBe(0);
-  await expect(teacher.locator('#liveGrid tbody tr').last()).toBeInViewport();
-  await shot(teacher, 'teacher-1366x768-table-scrolled-to-last-boy');
+  expect(m.wrapScrollW, '10 questions fit across without scrolling sideways').toBeLessThanOrEqual(m.wrapClientW + 1);
+  expect(m.wrapScroll, 'all 11 boys fit without scrolling').toBeLessThanOrEqual(m.wrapClient + 1);
+  // many more questions: the grid scrolls sideways inside its own box, the names stay in view
+  await fake(25);
+  await teacher.waitForTimeout(500);
+  const m2 = await metrics();
+  console.log('TWENTYFIVE', JSON.stringify(m2));
+  expect(m2.wrapScrollW).toBeGreaterThan(m2.wrapClientW + 20);
+  expect(m2.pageW, 'the page itself still does not scroll sideways').toBeLessThanOrEqual(m2.innerW + 1);
+  expect(m2.pageH).toBeLessThanOrEqual(m2.inner + 1);
+  await teacher.evaluate("document.querySelector('.wq-responses .grid-wrap').scrollLeft = 99999");
+  await teacher.waitForTimeout(200);
+  const frozen = await teacher.evaluate(() => {
+    const wrap = document.querySelector('.wq-responses .grid-wrap') as HTMLElement, name = document.querySelector('#liveGrid td.stname') as HTMLElement, last = document.querySelector('#liveGrid thead th.qhead:last-of-type') as HTMLElement;
+    return { wrapLeft: wrap.getBoundingClientRect().left, nameLeft: name.getBoundingClientRect().left, nameVisible: name.getBoundingClientRect().width > 50, scrollLeft: wrap.scrollLeft, lastRight: last.getBoundingClientRect().right, wrapRight: wrap.getBoundingClientRect().right };
+  });
+  console.log('FROZEN', JSON.stringify(frozen));
+  expect(frozen.scrollLeft).toBeGreaterThan(50);
+  expect(Math.abs(frozen.nameLeft - frozen.wrapLeft), 'the names stay frozen at the left').toBeLessThan(4);
+  expect(frozen.nameVisible).toBe(true);
+  await shot(teacher, 'teacher-1366x768-twenty-five-questions-scrolled-sideways-names-frozen');
+  // put the real quiz back
+  await teacher.evaluate("(0, eval)('liveLaunch.quizSnapshot.questions = window.__sv.q; liveLaunch.targetStudents = window.__sv.t; liveResponses = window.__sv.r; currentQ = window.__sv.c; delete window.__sv; renderLive(); renderLiveGrid(true)')");
   // More opens as a panel over the page and fits on screen.
   await teacher.locator('#liveMore > summary').click();
   const mb = await teacher.evaluate("(() => { const b = document.querySelector('.wq-more-body').getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right, w: window.innerWidth, h: window.innerHeight, pageH: document.documentElement.scrollHeight }; })()") as any;
@@ -271,8 +317,6 @@ test('5b. 1366x768 with 11 boys: no page scrolling, slim Setup row, two sections
   expect(mb.pageH).toBeLessThanOrEqual(mb.h + 1);
   await shot(teacher, 'teacher-1366x768-more-panel-open');
   await teacher.locator('#liveMore > summary').click();
-  // Put the real boys back.
-  await teacher.evaluate("(0, eval)('liveLaunch.targetStudents = window.__saveTargets; renderLiveGrid(true)')");
 });
 
 test('6. the bottom bar: Score & review, Make-up, Show on Zoom, Send marks to Nigri, End quiz', async () => {

@@ -11,10 +11,22 @@ const html = read('weekly-quiz/teacher.html');
 const live = html.slice(html.indexOf('<section id="panelLive"'), html.indexOf('<!-- make-up dialog -->'));
 const between = (src, a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
 
-test('the Live Class page has the three numbered sections in order', () => {
-  const i1 = live.indexOf('1. Setup &amp; Controls'), i2 = live.indexOf('2. Current Question'), i3 = live.indexOf('3. Live Student Responses');
-  assert.ok(i1 > 0 && i2 > i1 && i3 > i2);
-  assert.ok(live.indexOf('id="liveBar"') > i3, 'the action bar comes after the three sections');
+test('Quiz control: a slim top row, a question strip, the big live grid and the bottom bar, in that order', () => {
+  const iTop = live.indexOf('class="card wq-card wq-setup"'), iStrip = live.indexOf('class="card wq-card wq-qstrip"'), iGrid = live.indexOf('class="card wq-card wq-responses"'), iBar = live.indexOf('id="liveBar"');
+  assert.ok(iTop > 0 && iStrip > iTop && iGrid > iStrip && iBar > iGrid);
+  assert.match(live, /<table id="liveGrid" class="wq-grid">/);
+});
+
+test('top row: quiz name, status, Copy link, Open all, Lock all and More', () => {
+  const top = between(live, 'class="card wq-card wq-setup"', 'class="card wq-card wq-qstrip"');
+  for (const x of ['id="liveQuizTitle"', 'id="liveStatus"', 'copyStudentLink()', 'setAllOpen(true)', 'setAllOpen(false)', 'id="liveMore"']) assert.ok(top.includes(x), x);
+});
+
+test('the question strip: Q of N, Previous/Next, Open this question, Lock this question, Reveal answer (and the question numbers)', () => {
+  const strip = between(live, 'class="card wq-card wq-qstrip"', 'class="card wq-card wq-responses"');
+  for (const x of ['id="liveQShort"', 'prevQuestion()', 'nextQuestion()', 'id="openBtn"', 'id="lockBtn"', 'id="revealBtn"', 'id="questionStrip"', 'id="liveCountdown"', 'id="liveQState"']) assert.ok(strip.includes(x), x);
+  // the question text and its answer stay on the page for assistive tools, and show in full when a question heading is clicked
+  for (const x of ['id="liveQtext"', 'id="liveQDetail"', 'id="liveAnswer"']) assert.ok(strip.includes(x), x);
 });
 
 test('the bottom action bar holds Score & review, Make-up, Show on Zoom, Send marks to Nigri and End quiz', () => {
@@ -23,29 +35,20 @@ test('the bottom action bar holds Score & review, Make-up, Show on Zoom, Send ma
   assert.match(bar, /onclick="openMakeupDialog\(\)"/);
   assert.match(bar, /onclick="stopLaunch\(\)"/);
   assert.match(bar, /onclick="sendQuizMarksToNigri\(\)"/);
-  // the Nigri flow's own elements stay (sign-in link slot, status line, summary tiles)
   assert.match(bar, /data-nigri-connect="link"/);
   assert.match(bar, /id="nigriMarksStatus"/);
   assert.match(bar, /id="liveSummary"/);
 });
 
-test('Settings, Move everyone and One student live in the More panel; the rest of section 1 stays outside it', () => {
+test('Settings, Move everyone, One student, the quiz picker and the student link live in the More panel', () => {
   const more = between(live, '<details class="wq-more"', '</details>');
-  for (const needle of ['id="liveSettings"', 'Move everyone', 'id="moveAllSelect"', 'id="nextAllBtn"', 'One student', 'id="moveOneStudent"', 'id="moveOneSelect"', 'moveOneStudent()', 'moveEveryone()', 'nextForEveryone()']) {
-    assert.ok(more.includes(needle), 'More panel has ' + needle);
-  }
-  const setup = between(live, '1. Setup &amp; Controls', '2. Current Question').replace(more, '');
-  for (const needle of ['id="runSelect"', 'id="liveQuizTitle"', 'id="liveStatus"', 'id="liveLinkBox"', 'copyStudentLink()', 'setAllOpen(true)', 'setAllOpen(false)']) {
-    assert.ok(setup.includes(needle), 'section 1 has ' + needle);
-  }
-  assert.ok(!setup.includes('id="liveSettings"') && !setup.includes('moveEveryone()'));
+  for (const x of ['id="liveSettings"', 'id="moveAllSelect"', 'id="nextAllBtn"', 'moveEveryone()', 'id="moveOneStudent"', 'id="moveOneSelect"', 'moveOneStudent()', 'id="runSelect"', 'id="liveLinkBox"']) assert.ok(more.includes(x), x);
 });
 
-test('the current-question controls are all still there', () => {
-  const q = between(live, '2. Current Question', '3. Live Student Responses');
-  for (const needle of ['prevQuestion()', 'id="openBtn"', 'id="lockBtn"', 'id="revealBtn"', 'nextQuestion()', 'id="questionStrip"', 'id="liveQtext"', 'id="liveQDetail"', 'id="liveAnswer"', 'id="liveCountdown"', 'id="liveQnum"', 'id="liveQState"']) {
-    assert.ok(q.includes(needle), 'section 2 has ' + needle);
-  }
+test('a boy\'s name menu has Move him and Retake; Auto-refresh and the legend sit under the grid', () => {
+  assert.match(live, /id="boyMenu"[\s\S]*boyMenuMove\(\)[\s\S]*boyMenuRetake\(\)/);
+  const foot = between(live, 'class="wq-gridfoot"', 'id="liveBar"');
+  for (const x of ['id="liveAutoRefresh"', 'id="liveRefreshNow"', 'id="liveUpdated"', 'In the quiz right now', 'Adjusted by teacher']) assert.ok(foot.includes(x), x);
 });
 
 test('the class is the shared class choice: no page-local class picker, the class is only shown', () => {
@@ -74,7 +77,6 @@ test('the live table is redrawn on realtime answers and on a short timer (a few 
   const m = liveJs.match(/renderLiveGrid\(\); \}, (\d+)\);/);
   assert.ok(m && Number(m[1]) <= 5000, 'timer redraw is 5 s or faster');
 });
-
 // ---- behaviour: run the real teacher-control.js with a small fake page ----
 function pageWith() {
   const els = {};
@@ -87,7 +89,7 @@ function pageWith() {
     liveClassId: 'et', activeLaunchId: 'L1', liveLaunch: null, liveResponses: {}, currentQ: 0, nigriMarkSent: () => null,
     WQTypes: { fmtPoints: n => String(n), pointsOf: r => Number(r.points) || 0 },
     WQMarks: { isPending: r => !!r.pending, markOf: (n, resp) => { let pts = 0, ans = 0; Object.values(resp || {}).forEach(r => { ans++; pts += Number(r.points) || 0; }); return { points: pts, answered: ans, pending: 0, total: n, pct: n ? Math.round(pts / n * 100) : 0 }; } },
-    document: { getElementById: () => null, querySelectorAll: () => [] },
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener() {} },
   };
   ctx.roster = { a: { name: 'Arik' }, b: { name: 'Moshe' } };
   vm.createContext(ctx);
@@ -96,32 +98,45 @@ function pageWith() {
   return { ctx, els, byId };
 }
 
-test('the table shows Student, the current question\'s Answer, Score and Move/retake (This question view)', () => {
+
+test('the grid: boys down the side, a box per question, score at the end of the row, "Correct (out of N)" along the bottom, current column highlighted', () => {
   const { ctx, byId } = pageWith();
   vm.runInContext('renderLiveGrid(true)', ctx);
-  const t = byId('liveGrid').innerHTML;
-  assert.match(t, /<th>Student<\/th><th class="qhead qcurrent"[^>]*>Answer <span class="small">Q1<\/span><\/th><th>Score<\/th><th>Move \/ retake<\/th>/);
-  assert.equal((t.match(/<td class="cell /g) || []).length, 2, 'one answer box per student');
-  assert.match(t, /class="cell correct"/);
-  assert.match(t, /class="live-mark"/);
-  assert.match(t, /Retake<\/button>/);
-  assert.match(byId('liveSummary').innerHTML, /Total students<\/div><b>2<\/b>[\s\S]*Finished[\s\S]*Answers submitted<\/div><b>2<\/b>[\s\S]*Marks sent<\/div><b>0<\/b>/);
+  const h = byId('liveGrid').innerHTML;
+  assert.match(h, /<th class="stcol">Student<\/th>/);
+  assert.match(h, /Q1<\/th>/); assert.match(h, /Q2<\/th>/);
+  assert.match(h, /class="qhead qcurrent"[^>]*onclick="openQuestionResults\(0\)"/);
+  assert.match(h, /Arik/); assert.match(h, /Moshe/);
+  assert.match(h, /class="cell correct qcur"/);            // a right answer is a green box, in the current column
+  assert.match(h, /class="cell incorrect locked"/);       // a wrong one is red
+  assert.match(h, /class="live-mark"[^>]*><b>1\/2<\/b>/);  // the score at the end of the row
+  assert.match(h, /Correct \(out of 2\)/);
+  assert.match(h, /<td class="cor qcur">1\/2<\/td>/);
+  assert.ok(!/Move \/ retake/.test(h), 'the move/retake column is gone: a boy\'s name opens the menu');
+  assert.match(h, /class="stname"[^>]*onclick="openBoyMenu\(this\.dataset\.sid,this\)"/);
+  assert.match(h, /onclick="openAnswerModal\('a',0,'live'\)"/);
 });
 
-test('moving to another question changes the Answer column; All questions shows every question', () => {
+test('moving to another question moves the highlighted column', () => {
   const { ctx, byId } = pageWith();
-  vm.runInContext('goQuestion = goQuestion; currentQ = 1; renderLiveGrid(true)', ctx);
-  assert.match(byId('liveGrid').innerHTML, /Answer <span class="small">Q2<\/span>/);
-  assert.match(byId('liveGrid').innerHTML, /class="cell incorrect locked"/);
-  vm.runInContext("setLiveGridView('all')", ctx);
-  const t = byId('liveGrid').innerHTML;
-  assert.match(t, />Q1<\/th>[\s\S]*>Q2<\/th>/);
-  assert.equal((t.match(/<td class="cell /g) || []).length, 4);
+  vm.runInContext('currentQ = 1; renderLiveGrid(true)', ctx);
+  const h = byId('liveGrid').innerHTML;
+  assert.match(h, /class="qhead qcurrent"[^>]*onclick="openQuestionResults\(1\)"/);
+  assert.match(h, /<td class="cor qcur">0\/2<\/td>/);
 });
 
-test('Auto-refresh off freezes the table, Refresh now and turning it back on update it', () => {
+test('a partly right answer is a yellow ~, a pending one is marked, no answer is a grey dash', () => {
   const { ctx, byId } = pageWith();
-  vm.runInContext('renderLiveGrid()', ctx);
+  vm.runInContext("liveResponses = { a: { 0: { points: 0.5 } }, b: { 0: { pending: true } } }; renderLiveGrid(true)", ctx);
+  const h = byId('liveGrid').innerHTML;
+  assert.match(h, /class="cell partial qcur"[^>]*>~<\/td>/);
+  assert.match(h, /class="cell pending qcur"/);
+  assert.match(h, /class="cell blank locked"[^>]*>\u2013<\/td>/);
+});
+
+test('Auto-refresh off freezes the grid, Refresh now and turning it back on update it', () => {
+  const { ctx, byId } = pageWith();
+  vm.runInContext('renderLiveGrid(true)', ctx);
   const before = byId('liveGrid').innerHTML;
   vm.runInContext("setLiveAutoRefresh(false); liveResponses = { a: { 0: { points: 0 } }, b: { 0: { points: 1 } } }; renderLiveGrid();", ctx);
   assert.equal(byId('liveGrid').innerHTML, before, 'frozen');
@@ -139,6 +154,12 @@ test('Nigri marks sent are counted in the bar and the row keeps its sent chip', 
   assert.match(byId('liveGrid').innerHTML, /nigri-sent/);
 });
 
+test('the Nigri "mark changed" chip does not also open the name menu', () => {
+  const { ctx, byId } = pageWith();
+  vm.runInContext("nigriMarkSent = id => id === 'a' ? { mark: 100 } : null; nigriMarkChange = id => id === 'a' ? { now: 50 } : null; renderLiveGrid(true)", ctx);
+  assert.match(byId('liveGrid').innerHTML, /class="chip nigri-changed"[^>]*onclick="event\.stopPropagation\(\);nigriMarkAcknowledge/);
+});
+
 test('End quiz reads the class id before it awaits (the live launch goes null mid-way, which used to throw and leave the class pointer behind)', () => {
   const src = read('weekly-quiz/teacher-control.js');
   const body = src.slice(src.indexOf('async function stopLaunch'), src.indexOf('async function copyStudentLink'));
@@ -146,25 +167,14 @@ test('End quiz reads the class id before it awaits (the live launch goes null mi
   assert.ok(!/activeLaunchByClass\[liveLaunch\.classId\]/.test(body), 'must not read liveLaunch after an await');
 });
 
-test('compact setup: link and Open/Lock all share one line; the bar stays at the bottom; the table scrolls inside its own box', () => {
-  const css = read('weekly-quiz/teacher-live-dashboard.css');
-  const line = between(live, 'class="wq-linkline"', 'class="wq-more"');
-  assert.match(line, /id="liveLinkBox"/);
-  assert.match(line, /setAllOpen\(true\)/);
-  assert.match(line, /setAllOpen\(false\)/);
-  assert.match(css, /\.wq-bar\{[^}]*position:sticky;bottom:0/);
-  assert.match(css, /\.wq-responses \.grid-wrap\{[^}]*max-height:[^}]*overflow:auto/);
-  assert.match(live, /id="liveBar"[^>]*data-overlap-ok=/);
-});
 
-test('fit-the-window layout: slim Setup row with More, sections side by side filling the window, only the table scrolls, Google sign-in hidden when signed in', () => {
+test('fit-the-window layout: a laptop window holds the whole page (only the grid scrolls, sideways too with the names frozen); Google sign-in hidden when signed in', () => {
   const css = read('weekly-quiz/teacher-live-dashboard.css');
-  const row = between(live, 'class="wq-setrow"', '</section>');
-  ['runSelect', 'liveLinkBox', 'setAllOpen(true)', 'setAllOpen(false)', 'id="liveMore"'].forEach(x => assert.ok(row.includes(x), 'Setup row has ' + x));
-  assert.match(css, /@media\(min-width:1101px\)\{[\s\S]*\.wq-live\{height:calc\(100vh - var\(--wq-top/);
-  assert.match(css, /grid-template-rows:auto minmax\(0,1fr\) auto/);
+  assert.match(css, /@media\(min-width:1101px\)\{[\s\S]*\.wq-live\{display:grid;[^}]*grid-template-rows:auto auto minmax\(0,1fr\) auto;[^}]*height:calc\(100vh - var\(--wq-top/);
+  assert.match(css, /\.wq-responses \.grid-wrap\{[^}]*overflow:auto/);
+  assert.match(css, /\.wq-grid th\.stcol,[^{]*\{[^}]*position:sticky;left:0/);
   assert.match(css, /\.wq-more-body\{position:absolute/);
+  assert.match(css, /\.wq-bar\{display:flex/);
   assert.match(read('weekly-quiz/teacher-live.js'), /--wq-top/);
   assert.match(html, /paidSignInButton\.style\.display = \(user && authorized\)/);
-  assert.match(live, /class="wq-qbody"/);
 });

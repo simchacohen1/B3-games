@@ -1,151 +1,120 @@
-/* Weekly Quiz teacher — Quiz control page: three sections and a bottom action bar (mockup: docs/weekly-quiz-mockup.png).
- * Everything sits in the normal page flow, so nothing can cover anything else at any window size. */
+/* Weekly Quiz teacher: Quiz control. One big live grid (mockup: docs/weekly-quiz-mockup.png and the grid mockup), a slim top row,
+ * a slim question strip and a bottom action bar. On a laptop-sized window the whole thing fits the window, so the page itself never
+ * scrolls; only the grid scrolls inside its own box (sideways when there are many questions, with the names frozen). */
 
 /* ---------- header: the shared class, shown (the Class button at the top of the page changes it) ---------- */
 .class-tag{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-size:14px;color:var(--muted);white-space:nowrap}
 .class-tag b{color:var(--ink);font-size:15px}
 .class-tag:empty{display:none}
 
-/* ---------- the dashboard grid ---------- */
-.wq-live{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
-.wq-live>*{min-width:0;margin-bottom:0}
-.wq-setup,.wq-bar{grid-column:1/-1}
-.wq-card{padding:18px 20px}
-.wq-sec-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:#f3f7fc;border:1px solid var(--line)}
-.wq-sec-title{flex:1 1 220px;min-width:0}
-.wq-sec-title h2{margin:0;font-size:20px;color:#1d3f7a}
-.wq-sec-title .small{margin-top:2px}
-.wq-ico{width:38px;height:38px;flex:0 0 38px;border-radius:10px;background:#e3edfb;color:var(--blue);display:inline-flex;align-items:center;justify-content:center;font-size:20px}
-.wq-setup .run-pick{margin:0;flex:1 1 280px;max-width:520px}
-.wq-setup .run-pick select{width:100%}
-
-/* ---------- 1. setup ---------- */
-.wq-quizline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.wq-quizname{min-width:0}
-.wq-quizline .quiz-name{font-size:26px}
-.wq-quizline .status-pill{margin-top:0}
-.wq-linkline{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-top:10px}
-.wq-linkline .link-row{flex:1 1 360px;min-width:0;margin:0;display:flex;gap:8px;flex-wrap:nowrap}
-.wq-linkline .link-row input{flex:1 1 auto;min-width:0}
-.wq-allq{margin:0;padding:0;border:0;background:none;flex:0 0 auto}
-.wq-allq .cg-title{display:none}
-.wq-allq .controls{margin:0;gap:8px;flex-wrap:nowrap}
-.wq-more{margin-top:10px}
-.wq-more{border:1px solid var(--line);border-radius:12px;background:#fbfcfe}
-.wq-more>summary{cursor:pointer;padding:11px 14px;list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px}
-.wq-more>summary::-webkit-details-marker{display:none}
-.wq-more>summary::before{content:"▸";color:var(--blue);font-size:14px}
-.wq-more[open]>summary::before{content:"▾"}
-.wq-more[open]>summary{border-bottom:1px solid var(--line)}
-.wq-more-body{padding:12px 14px 14px}
-.wq-settings-group{background:#fff}
-.wq-more .control-groups{margin-top:12px}
-.wq-more #liveSettings.disabled{opacity:.5;pointer-events:none}
-
-/* ---------- 2. current question ---------- */
-.wq-question{text-align:center}
-.wq-question .wq-sec-head{text-align:left}
-.wq-state{padding:5px 14px;border-radius:999px;font-size:12.5px;font-weight:800;letter-spacing:.4px;background:var(--gray);color:#4b5d70}
-.wq-state.open{background:var(--good-bg);color:#17683d}
-.wq-question .qtext{font-size:28px;margin:8px auto;overflow-wrap:anywhere}
-.wq-question .q-controls{gap:8px}
-.wq-question .q-controls .primary{min-width:0;font-size:inherit;padding:9px 15px}
-.wq-strip-note{margin-top:6px}
-
-/* ---------- 3. live student responses ---------- */
-.wq-refresh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.wq-switch{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#3d4f62;cursor:pointer}
-.wq-switch input{width:38px;height:22px;appearance:none;-webkit-appearance:none;border-radius:999px;background:#c3cfdc;position:relative;cursor:pointer;margin:0;min-height:0;padding:0;border:0;transition:background .15s}
-.wq-switch input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
-.wq-switch input:checked{background:var(--blue)}
-.wq-switch input:checked::after{left:19px}
-.wq-grid-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
-.wq-grid-tools .legend{margin:0;gap:10px 14px}
-.wq-grid-help{margin-bottom:10px}
-.wq-seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
-.wq-seg button{border-radius:0;border:0;background:#fff;color:#3d4f62;padding:7px 12px;font-size:13px}
-.wq-seg button+button{border-left:1px solid var(--line2)}
-.wq-seg button.active{background:var(--blue);color:#fff}
-.wq-responses .grid-wrap{max-height:clamp(240px,calc(100vh - 430px),520px);overflow:auto}
-.wq-responses th,.wq-responses td{padding:7px 8px}
-.wq-responses th:first-child,.wq-responses td:first-child{min-width:150px;max-width:260px;white-space:normal}
-.wq-responses th.qcurrent{min-width:90px}
-.wq-responses .move-cell select{max-width:112px}
+.wq-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wq-live{display:flex;flex-direction:column;gap:10px}
+.wq-live>*{min-width:0;margin:0}
+.wq-card{padding:8px 12px}
 .small-btn{padding:4px 10px;font-size:13px;border-radius:8px}
 
-/* ---------- bottom action bar ---------- */
-.wq-bar{position:sticky;bottom:0;z-index:10;box-shadow:0 -4px 14px rgba(20,40,80,.12);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:14px 18px}
-.wq-bar .summary-row{margin:0;gap:10px;flex:1 1 auto}
-.wq-bar .summary{min-width:0;padding:5px 10px;display:flex;align-items:baseline;gap:6px;font-size:12.5px;white-space:nowrap}
-.wq-bar .summary b{font-size:16px}
-.wq-bar .summary-row{flex-wrap:nowrap}
-.wq-bar{padding:10px 14px}
-.wq-bar button{padding:8px 12px}
-.wq-bar-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;flex:1 1 auto}
-.wq-bar-buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-/* the Nigri message and its sign-in link have a row of their own above the buttons */
-.wq-bar-actions #nigriMarksStatus{flex:1 1 100%;text-align:right}
-.wq-bar-actions #nigriMarksStatus:empty{display:none}
-
-@media(max-width:1100px){
-  .wq-live{grid-template-columns:minmax(0,1fr)}
-  .wq-bar-actions,.wq-bar-buttons{justify-content:flex-start}
-  .wq-bar-actions #nigriMarksStatus{text-align:left}
-}
-@media(max-width:1280px){ .wq-bar .summary-row{flex-wrap:wrap} }
-@media(max-width:760px){
-  .wq-card{padding:14px}
-  .wq-question .qtext{font-size:24px}
-  .wq-bar-buttons button{flex:1 1 calc(50% - 8px)}
-}
-
-.wq-grid-tools .legend .pdot{margin-right:5px}
-
-/* ---------- fit-the-window layout (laptop and bigger): no page scrolling, only the responses table scrolls ---------- */
-.wq-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.wq-setup{padding:8px 12px}
+/* ---------- top: one slim row ---------- */
 .wq-setrow{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
-.wq-setrow .run-pick{flex:1 1 220px;max-width:300px;margin:0;min-width:0}
-.wq-setrow .run-pick select{width:100%}
+.wq-qname{flex:1 1 220px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wq-qname .quiz-name{font-size:21px;font-weight:700;color:#1d3f7a}
+.wq-qname .wq-meta{margin-left:8px}
 .wq-setrow .status-pill{margin:0;white-space:nowrap}
-.wq-setrow .wq-linkline{margin:0;flex:3 1 420px}
-.wq-more{margin:0;position:relative;border:0;background:none;flex:0 0 auto}
-.wq-more>summary{border:1px solid var(--line2);border-radius:10px;background:#fff;padding:8px 14px}
-.wq-more[open]>summary{border-bottom:1px solid var(--line2)}
+.wq-topbtns{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wq-topbtns>button,.wq-more>summary{padding:7px 12px;white-space:nowrap}
+.wq-more{position:relative;margin:0;border:0;background:none}
+.wq-more>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-size:15px}
+.wq-more>summary::-webkit-details-marker{display:none}
+.wq-more>summary::after{content:"\25BE";color:var(--blue);font-size:13px}
 .wq-more>summary .small{display:none}
-.wq-more-body{position:absolute;right:0;top:calc(100% + 6px);width:min(780px,92vw);max-height:70vh;overflow:auto;z-index:25;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(20,40,80,.22)}
+.wq-more-body{position:absolute;right:0;top:calc(100% + 6px);width:min(780px,92vw);max-height:72vh;overflow:auto;z-index:40;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(20,40,80,.22);padding:12px 14px 14px}
+.wq-more-body .control-group{margin-bottom:10px}
+.wq-more-body .link-row{margin-top:8px}
+.wq-more #liveSettings.disabled{opacity:.5;pointer-events:none}
+
+/* ---------- under it: the question strip ---------- */
+.wq-qstrip{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;background:#f3f8fe}
+.wq-qnum{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.wq-qnum b{font-size:21px;color:#1d3f7a}
+.wq-state{padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.4px;background:var(--gray);color:#4b5d70}
+.wq-state.open{background:var(--good-bg);color:#17683d}
+.wq-qnav,.wq-qact{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wq-qact{padding-left:14px;border-left:1px solid var(--line2)}
+.wq-qstrip button{padding:6px 12px;white-space:nowrap}
+.wq-qstrip .live-timer{margin:0;padding:2px 10px}
+.wq-qstrip .qstrip{flex:1 1 120px;min-width:0;margin:0;display:flex;gap:4px;flex-wrap:nowrap;justify-content:flex-end;overflow-x:auto}
+.wq-qstrip .qstrip button{padding:4px 9px;min-width:30px}
+
+/* ---------- the big live grid ---------- */
+.wq-responses{display:flex;flex-direction:column;min-height:0}
+.wq-responses .grid-wrap{flex:1 1 auto;min-height:0;overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:10px}
+table.wq-grid{width:100%;border-collapse:separate;border-spacing:3px 2px;font-size:14px}
+.wq-grid th,.wq-grid td{border:0;padding:0;text-align:center}
+.wq-grid thead th{background:#fff;position:sticky;top:0;z-index:3;text-transform:none;letter-spacing:0;font-size:14px;font-weight:700;color:#1d3f7a;padding:3px 0}
+.wq-grid th.qhead{background:#e8f0fb;border-radius:6px;cursor:pointer;min-width:46px}
+.wq-grid th.qhead:hover{background:#d6e5fa}
+.wq-grid th.qhead.qcurrent{background:#2f6bd8;color:#fff}
+.wq-grid th.stcol,.wq-grid td.stcol,.wq-grid td.stname{text-align:left;padding-left:8px;min-width:150px;max-width:260px;position:sticky;left:0;background:#fff;z-index:2;border-right:0}
+.wq-grid th.stcol{z-index:4;background:#fff;font-size:15px}
+.wq-grid td.stname{font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wq-grid td.stname:hover .stn{text-decoration:underline}
+.wq-grid td.stname .chip{font-size:10.5px;padding:1px 7px}
+.wq-grid td.cell{height:24px;min-width:46px;border-radius:6px;font-weight:800;font-size:14px;color:#fff;cursor:pointer}
+.wq-grid td.cell.correct{background:#53b56d}
+.wq-grid td.cell.incorrect{background:#e8666b}
+.wq-grid td.cell.partial{background:#f5d24b;color:#6b5300}
+.wq-grid td.cell.blank{background:#e6e9ed;color:#8c97a3}
+.wq-grid td.cell.pending{background:#fbe6b5;color:#7a5200}
+.wq-grid td.cell.adjusted{box-shadow:inset 0 0 0 2px #c98a12}
+.wq-grid td.cell.qcur{outline:2px solid rgba(47,107,216,.55);outline-offset:0}
+.wq-grid tbody tr:hover td.cell{filter:brightness(.95)}
+.wq-grid td.live-mark{white-space:nowrap;font-size:14px;min-width:110px;padding:0 6px}
+.wq-grid td.live-mark .pct{color:#6b7c8e;font-size:12px}
+.wq-grid th.scorecol{min-width:110px}
+.wq-grid tfoot td{position:sticky;bottom:0;background:#eaf2fc;z-index:2;font-weight:700;font-size:13px;padding:3px 0;border-radius:6px}
+.wq-grid tfoot td.stcol{z-index:4;background:#eaf2fc}
+.wq-grid tfoot td.qcur{background:#cfe0fa}
+.wq-gridfoot{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;padding-top:6px;font-size:12px;color:var(--muted)}
+.wq-gridfoot .legend{margin:0;gap:4px 14px;font-size:12px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.sw.ok{background:#53b56d}.sw.part{background:#f5d24b}.sw.bad{background:#e8666b}.sw.none{background:#e6e9ed}.sw.adj{background:#fff;box-shadow:inset 0 0 0 2px #c98a12}
+.wq-refresh{display:flex;align-items:center;gap:10px}
+.wq-switch{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:#3d4f62;cursor:pointer}
+.wq-switch input{width:36px;height:20px;appearance:none;-webkit-appearance:none;border-radius:999px;background:#c3cfdc;position:relative;cursor:pointer;margin:0;min-height:0;padding:0;border:0;transition:background .15s}
+.wq-switch input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.wq-switch input:checked{background:var(--blue)}
+.wq-switch input:checked::after{left:19px}
+
+/* a boy's name opens this small menu */
+.boy-menu{position:fixed;z-index:60;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(20,40,80,.25);padding:12px;min-width:250px}
+.boy-menu.hidden{display:none}
+.boy-menu-name{font-weight:800;font-size:16px;margin-bottom:8px;color:#1d3f7a}
+.boy-menu .controls{margin-top:10px;gap:8px}
+
+/* ---------- bottom action bar ---------- */
+.wq-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:8px 14px}
+.wq-bar .summary-row{display:flex;gap:6px;margin:0;flex:1 1 auto;flex-wrap:wrap}
+.wq-bar .summary{min-width:0;padding:3px 9px;display:flex;align-items:baseline;gap:5px;font-size:12px;white-space:nowrap;border-radius:10px}
+.wq-bar .summary b{display:inline;font-size:15px}
+.wq-bar-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.wq-bar-buttons button{padding:8px 14px;white-space:nowrap}
+.wq-bar #nigriMarksStatus{flex:1 1 100%;order:3;text-align:right}
+.wq-bar #nigriMarksStatus:empty{display:none}
+
+/* ---------- shell above the page (this page only): tighter, so the dashboard has room ---------- */
 #b3ToolVersions{margin-top:0!important;padding:4px 16px!important}
 #b3ToolVersions a{padding:4px 12px!important}
 .b3-staging-notice{padding-top:3px!important;padding-bottom:3px!important;margin-top:0!important;margin-bottom:0!important}
 
+/* ---------- fit the window (laptop and bigger): no page scrolling, only the grid scrolls ---------- */
 @media(min-width:1101px){
-  .wq-live{height:calc(100vh - var(--wq-top,330px) - 10px);min-height:440px;grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch;gap:10px}
-  .wq-setrow{flex-wrap:nowrap}
-  .wq-setrow .wq-linkline{flex-wrap:nowrap}
-  .wq-live .wq-question,.wq-live .wq-responses{min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:10px 14px}
-  .wq-live .wq-question{overflow:hidden}
-  .wq-qbody{flex:1 1 auto;min-height:0;overflow-y:auto}
-  .wq-question .q-controls,.wq-question .qstrip,.wq-question .wq-strip-note,.wq-question .wq-sec-head{flex:none}
-  .wq-question .q-controls{margin-top:6px;gap:6px}
-  .wq-question .qstrip{margin-top:6px}
-  .wq-strip-note{display:none}
-  .wq-question .qd-list{gap:4px;margin-bottom:4px}
-  .wq-question .qd-list li{padding:4px 12px;font-size:16px}
-  .wq-question .answer-line{font-size:13px;padding:2px 10px}
-  .wq-setrow .run-pick{flex:0 1 200px}
-  .wq-setrow button{white-space:nowrap}
-  .wq-live .wq-responses .wq-grid-help{display:none}
+  .wq-live{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;height:calc(100vh - var(--wq-top,300px) - 10px);min-height:420px}
+  .wq-setrow,.wq-topbtns,.wq-qstrip{flex-wrap:nowrap}
+  .wq-qstrip .qstrip{flex-wrap:nowrap}
+  .wq-responses .grid-wrap{max-height:none}
   body:has(#panelLive.active) .wrap{margin:8px auto 0}
   body:has(#panelLive.active) .header-inner{padding-top:4px;padding-bottom:4px}
-  .wq-live .wq-sec-head{margin-bottom:8px;padding:5px 10px}
-  .wq-live .wq-sec-title h2{font-size:17px}
-  .wq-live .wq-sec-title .small{display:none}
-  .wq-live .wq-ico{width:28px;height:28px;flex-basis:28px;font-size:15px}
-  .wq-question .qtext{font-size:21px;margin:2px auto 6px}
-  .wq-question .q-controls{margin-top:6px}
-  .wq-question .q-controls button{padding:6px 12px}
-  .wq-strip-note{margin-top:2px}
-  .wq-responses .grid-wrap{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
-  .wq-responses .wq-grid-tools{margin-bottom:4px}
-  .wq-bar{position:static;box-shadow:none;padding:8px 14px}
+}
+@media(max-width:1100px){
+  .wq-bar{position:sticky;bottom:0;z-index:10;box-shadow:0 -4px 14px rgba(20,40,80,.12)}
+  .wq-bar-buttons{margin-left:0}
 }

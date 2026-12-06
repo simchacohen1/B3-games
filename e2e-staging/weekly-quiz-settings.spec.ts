@@ -178,7 +178,7 @@ test('1. self-paced, change until Finish, right away: ✓ Sent, auto-advance, ch
 });
 
 test('2. teacher: click a question column for results, Zoom view without names, hidden test/demo accounts', async () => {
-  await expect(liveRow('Test Student A2').locator('td.cell').first()).toContainText('×', { timeout: 20000 });
+  await expect(liveRow('Test Student A2').locator('td.cell').first()).toContainText('✗', { timeout: 20000 });
   await teacher.locator('#liveGrid th.qhead').first().click();
   const modal = teacher.locator('#qResultsModal');
   await expect(modal).toBeVisible();
