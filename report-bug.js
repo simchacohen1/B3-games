@@ -188,7 +188,7 @@
 
   // ---- the button, parked in a free spot
   var root_, btn, spot = null, dialogOpen = false, placeTimer = 0;
-  var SIZES = [{ w: 104, h: 26 }, { w: 30, h: 30, compact: true }];
+  var SIZES = [{ w: 120, h: 26 }, { w: 30, h: 30, compact: true }];
 
   function el(tag, attrs, text) {
     var n = doc.createElement(tag);

@@ -147,12 +147,12 @@ async function load(){
     draw();
   }catch(e){const s2=$('status');if(s2){s2.textContent=e.message;s2.className='status err'}else{$('gate').style.display='';$('app').style.display='none';$('gate').textContent=e.message}}
 }
-async function start(u,authorized){
+async function start(u){
   user=u;
-  if(!u||!authorized){
+  if(!u){
     $('app').style.display='none';$('gate').style.display='';
     $('gate').innerHTML='Sign in with your Google account to see bug reports.<br><button class="btn" id="login" style="margin-top:14px" type="button">Sign in with Google</button>';
-    $('login').onclick=()=>api.signInWithGoogle();return;
+    $('login').onclick=()=>{if(api&&api.signInWithGoogle)api.signInWithGoogle();else firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())};return;
   }
   try{
     const d=await call({action:'list'});
@@ -162,7 +162,8 @@ async function start(u,authorized){
     await load();
   }catch(e){$('app').style.display='none';$('gate').style.display='';$('gate').textContent=e.message||'Could not open bug reports.'}
 }
-if(api&&typeof api.onAuthStateChanged==='function')api.onAuthStateChanged(start);
+/* The server decides who may read reports (a teacher of the class, or the owner); this page only asks. */
+if(window.firebase&&firebase.auth){if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);firebase.auth().onAuthStateChanged(start)}
 else $('gate').textContent='Sign-in could not start. Please refresh the page.';
 })();
 </script>

@@ -37,7 +37,7 @@ test('the button is there, small, and never covers anything (at three window siz
   const { page } = await open(context, 'student');
   await expect(button(page)).toBeVisible();
   const box = (await button(page).boundingBox())!;
-  expect(box.width).toBeLessThanOrEqual(110);
+  expect(box.width).toBeLessThanOrEqual(125);
   expect(box.height).toBeLessThanOrEqual(32);
   await page.waitForTimeout(400);
   const problems = await overlapsAtEverySize(page);
