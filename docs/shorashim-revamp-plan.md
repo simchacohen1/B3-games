@@ -1,37 +1,37 @@
 # Shorashim revamp: plan and mockups
 
-**Status: DRAFT, planning only. Decisions A to G accepted by the owner on 2026-12-04 as recommended (Stage 0 started).** Nothing in the live tool, rules, functions or data changes with this PR. Only files under `docs/`.
+**Status: DRAFT, planning only. Decisions B to E and G accepted by the owner on 2026-12-04 as recommended (Stage 0 started). On 2026-12-05 the owner dropped decision A (no Hebrew audio) and decision F (no noun-root assignment, no spreadsheets).** Nothing in the live tool, rules, functions or data changes with this PR. Only files under `docs/`.
 Supporting research (full detail): [`shorashim-revamp/research/`](shorashim-revamp/research/). Mockups are pictures made from HTML in [`shorashim-revamp/mockups/`](shorashim-revamp/mockups/) (fictional names and numbers).
 
 ## 0. Summary and decisions for the owner
 
-The plan: one screen, one path. The boy opens Shorashim and presses **Start**. The tool picks today's words, mixes old with new (especially look-alikes and same-meaning words), tests mostly by multiple choice and games with audio on everything, and decides when a word is mastered. Booklet is a second button. Perakim is **left out** (section 9).
+The plan: one screen, one path. The boy opens Shorashim and presses **Start**. The tool picks today's words, mixes old with new (especially look-alikes and same-meaning words), tests mostly by multiple choice and games (English meanings read aloud with the browser voice the site already uses; Hebrew is not read aloud), and decides when a word is mastered. Booklet is a second button. Perakim is **left out** (section 9).
 
 Things I found that change the plan:
 
-1. **No Hebrew is spoken anywhere today.** Only English meanings are read by browser text-to-speech. Requirement 8 (audio on every word and answer choice) is the biggest new piece of work. Decision A below.
+1. **No Hebrew is spoken today, and none will be (owner, 2026-12-05).** Only English meanings are read aloud, by the browser voice the site already uses. No Hebrew voice test and no Hebrew recordings (old decision A, dropped).
 2. **The Perek Yud-Ches (108) and Yud-Tes (125) lists are only partly in the repo** (70 and 84 words). The rest lives only in the Firebase catalog. They need a read-only export of the *word catalog* (not student data) before the bank can be built.
 3. **Today Shorashim already gives Student Rewards points** (1 point per 100 words reviewed, plus approved recordings). You want Shorashim points to stay inside Shorashim. Decision D.
 4. **Today's student data is world-readable and world-writable** (`shorashimLearning`, `firebase-rules.json:320`) and each save overwrites the boy's whole record. The new data must go to a new node with proper rules. That makes the build **HIGH RISK** (student data, database rules).
-5. **The merged bank is bigger than "10 roots per level" suggests**: about 730 entries, about 600 unique roots, so **about 60 levels**. About 270 vocab entries are nouns with no verb root; a teacher must assign them a root or a word family (section 3).
+5. **The merged bank is bigger than "10 roots per level" suggests**: about 730 entries, about 600 unique roots, so **about 60 levels**. About 270 vocab entries are nouns. They need no root assignment: every entry is its own base word (the root for a verb, the word itself for a noun, e.g. בית, בהמה, בן, אדם), and both nouns and verbs are taught with their common prefixes and suffixes (section 3). Level count is recomputed in Stage 1 (about 60 to 73 at 10 base words per level).
 
-### Decisions A to G (accepted as recommended, 2026-12-04)
+### Decisions A to G (B to E and G accepted as recommended 2026-12-04; A and F dropped by the owner 2026-12-05)
 
 | # | Decision | My recommendation |
 |---|---|---|
-| A | **Hebrew audio**: record a person (about 730 words plus the forms, more work, best quality) or computer voice (cheap, but unproven on pointed Chumash words)? | Before building: I test a Hebrew computer voice on 30 pointed words. If a teacher says they sound right, use it; otherwise record. Audio files are made once and stored, never generated live per boy. |
+| A | ~~Hebrew audio~~ **DROPPED (owner, 2026-12-05).** Hebrew words are not read aloud. Only English meanings are read aloud, with the browser voice the site already uses. | No Hebrew voice test, no recordings. Nothing to build for Hebrew audio. |
 | B | **Perakim**: leave out of version 1? | Yes, leave it out (section 9). Optional later: teacher-built lists for the perakim the school actually learns (Perek 18 and 19 already exist). |
-| C | **Games for the first release**: pick from the 8 on mockup 4. | Match Up, Root Detective, Listen and Tap, Odd One Out first. |
+| C | **Games for the first release**: pick from the 8 on mockup 4. | Match Up, Root Detective, Listen and Tap, Odd One Out first. With no Hebrew audio, Listen and Tap becomes "hear the English meaning, tap the Hebrew word". The mockups still show speaker buttons on Hebrew words; they are drawn before this decision and are updated before Stage 2. |
 | D | **Student Rewards link**: stop the current automatic Student Rewards points from Shorashim when the new tool goes live? | Yes, stop it at the switch-over, announced to teachers. It touches shared reward code, so it is its own small, tested change. |
 | E | **Export the two Perek word lists** (read-only, word catalog only, after school hours)? | Yes. I will not touch student records. |
-| F | **Who assigns roots to the ~270 noun entries** and confirms the look-alike and same-meaning groups (99 and 126 candidates, auto-found)? | A teacher reviews two spreadsheets, about 2 to 3 hours. |
+| F | ~~Teacher assigns roots to nouns~~ **DROPPED (owner, 2026-12-05).** Every entry is its own base word (verb: its root; noun: the word itself). Nouns and verbs are both taught with common prefixes and suffixes. | No spreadsheets for the owner. Look-alike and same-meaning groups use the auto-found lists as they are (section 3). |
 | G | **Frequency order**: keep Vocab 1, then 2, then 3, sorted by Chumash counts inside each tier? | Yes (section 3). No Jewish frequency list I could find is freely usable. |
 
 ### Stage 0 progress (2026-12-04)
 
 - **E done:** read-only export of the word catalog node only (`posukPractice/shorashimLearning/catalog/shorashim`, no student records, no writes): **233 Perek words, exactly 108 (Perek 18) and 125 (Perek 19), as you said**; the other 689 catalog rows are the Vocab copies. Saved as [`data/perek-18-19-export.json`](shorashim-revamp/data/perek-18-19-export.json). 182 of the 233 match a Vocab word spelling exactly (without vowels), so about **51 are new** to the bank before the booklet and root matching is applied. Class catalogs (`classes/<id>/catalog`) were not read.
-- **F ready for a teacher:** [`data/roots-to-assign.csv`](shorashim-revamp/data/roots-to-assign.csv) lists the **373 of 730 bank entries with no verified root** (about 270 are nouns); the teacher fills `root_to_assign` or `word_family_label`. Look-alike and same-meaning candidates: [`research/lookalike-candidates.csv`](shorashim-revamp/research/lookalike-candidates.csv).
-- **A not done:** the Hebrew voice test needs a person to listen; samples still to be made.
+- **F dropped:** the roots-to-assign sheet was removed from this PR. The auto-found look-alike and same-meaning candidates stay as the input for the bank build: [`research/lookalike-candidates.csv`](shorashim-revamp/research/lookalike-candidates.csv).
+- **A dropped:** no Hebrew audio work.
 - **C, D, G:** recorded as decisions; nothing built.
 
 ## 1. What the current Shorashim saves (answer to point 12, first part)
@@ -92,8 +92,9 @@ Detail and numbers: [`research/wordbank-analysis.md`](shorashim-revamp/research/
   - **Form** (וַיֹּאמֶר), real Chumash forms from the existing Find the Shoresh bank (375 roots, 1,229 forms). The family on screen 2 comes from here.
 - **Order:** Vocab 1, then 2, then 3, then booklet-new, then perek-new. Inside each tier, sort by how often the root occurs in Chumash, counted by us from the repo's Sefaria "Miqra according to the Masorah" text (`weekly-quiz/torah-pointed.json`, 5,846 pesukim, 80,708 words; Jewish source, public domain). Vocab levels are already roughly frequency-ordered (Spearman -0.49 at word level, -0.36 at root level) but alphabetical inside, so the in-tier sort improves it. I did **not** re-sort everything by frequency alone: Level 3 has 7 words occurring 100+ times, Level 1 has 12 occurring 3 or fewer times. I found **no freely usable Jewish frequency list**; the only complete lemma-tagged data (OSHB) is Christian-origin. (V for counts, E for the homograph-inflated ones)
 - **Booklet is not frequency-ordered** (later weeks are slightly more frequent), so Booklet mode keeps the school's week order.
-- **Open data work (decision F):** about 270 vocab entries are nouns with no verb root; a teacher assigns each a root or a "word family" label. For "10 per level" those families count as roots.
-- **Look-alike and same-meaning groups:** auto-found, then teacher-confirmed. 99 look-alike candidates (e.g. אבה / אהב, ירא / יאר, עבר / ערב, בחר / ברח, ברא / באר, ישר / יסר) and 126 same-meaning groups (e.g. אָדָם / אִישׁ / אֱנוֹשׁ man; גוֹי / עַם nation; גֶּשֶׁם / מָטָר rain; בָּרַח / נָס ran away). Lists: [`lookalike-candidates.csv`](shorashim-revamp/research/lookalike-candidates.csv). Same-root pairs like אמר / דבר need hand grouping.
+- **Base words, no noun roots (decision F, dropped):** every entry is its own base word: the root for a verb, the word itself for a noun (בית, בהמה, בן, אדם). A level counts base words. Nothing is assigned by hand.
+- **Forms with prefixes and suffixes:** both nouns and verbs are taught with their common prefixes and suffixes so a boy recognizes the same word in other shapes (בית → הבית, בבית, ביתו; אמר → ויאמר, אמרתי). Verbs already have real forms from the Find the Shoresh bank (375 roots, 1,229 forms). Nouns and the other verbs have none yet. **Proposal for Stage 1:** build them by script from a fixed list of common prefixes (ו, ה, ב, ל, מ, כ, ש and combinations) and suffixes (ו, ם, ן, י, ך, נו and the plural endings), and keep only shapes that really occur in the Chumash text (`torah-pointed.json`), so no invented forms reach a boy. Not yet tested; the first run shows how many entries get at least 2 real forms.
+- **Look-alike and same-meaning groups:** auto-found and used as found, no teacher review step (owner, 2026-12-05). 99 look-alike candidates (e.g. אבה / אהב, ירא / יאר, עבר / ערב, בחר / ברח, ברא / באר, ישר / יסר) and 126 same-meaning groups (e.g. אָדָם / אִישׁ / אֱנוֹשׁ man; גוֹי / עַם nation; גֶּשֶׁם / מָטָר rain; בָּרַח / נָס ran away). Lists: [`lookalike-candidates.csv`](shorashim-revamp/research/lookalike-candidates.csv). Pairs the script cannot judge are simply left ungrouped; the bank still works without them.
 - **Where the bank lives:** a static file in the repo built by a script (like the booklet), with permanent ids. Nothing is rewritten in Firebase. Old ids (`chumash-vocab-l1-001`, `booklet-3rd-w01-1`, Perek `19-1-shnayim`) map to new ids so old progress carries over.
 
 ## 4. Levels (point 5)
@@ -135,7 +136,7 @@ Each boy's session is built when he presses Start; he never chooses. Inputs: tod
 
 ### Questions and games
 
-Mostly multiple choice with 4 choices (3 for the youngest if the teacher sets it) plus games. No typing the meaning. Every Hebrew word and every answer choice has a speaker button; Hebrew words **auto-play** when a question appears if audio is on. A "no audio" switch is for quiet rooms.
+Mostly multiple choice with 4 choices (3 for the youngest if the teacher sets it) plus games. No typing the meaning. English meanings and English answer choices have a speaker button using the browser voice the site already uses. Hebrew is not read aloud. A "no audio" switch is for quiet rooms.
 
 ### Points (stay inside Shorashim)
 
@@ -195,7 +196,7 @@ A one-time, re-runnable migration script (never run on live without your OK, aft
 
 ## 10. Audio (point 8)
 
-Hebrew audio does not exist today (decision A). Plan: one audio file per **word and per form that is read aloud**, stored in the site (or Storage) and cached in the browser, never generated live per boy (cost and delay). English meanings use the existing browser voice, or recorded too if you prefer. Answer-choice speakers play the English meaning. Missing audio falls back gracefully and is reported to the teacher, never a silent button.
+Decision (owner, 2026-12-05): **Hebrew is not read aloud; only English meanings are.** Plan: reuse the browser text-to-speech the site already uses for English. No recordings, no stored audio files, no Hebrew voice test. If the browser has no voice, the speaker button is hidden rather than silent.
 
 ## 11. Teacher controls
 
@@ -207,20 +208,20 @@ Sizes are rough: S = a day or two of focused work, M = about a week, L = two wee
 
 | Stage | What | Size | Notes |
 |---|---|---|---|
-| 0 | Decisions A to G; export Perek lists; teacher review of root and group spreadsheets; audio test | S + teacher time | Nothing built that you can't undo. |
+| 0 | Decisions; export Perek lists (done) | S | Nothing built that you can't undo. |
 | 1 | **Engine and bank**: bank build script, ids, three layers, scheduler, mastery, points, with unit tests including thousands of simulated days | M | Pure code, no student impact. |
-| 2 | **Student one-screen tool**: Home, Word, Question with audio, first 4 games, level and shelf, new data node + rules + emulator tests | L | HIGH RISK (rules). Staging with fictional boys, Playwright. |
+| 2 | **Student one-screen tool**: Home, Word, Question with English read-aloud, first 4 games, level and shelf, new data node + rules + emulator tests | L | HIGH RISK (rules). Staging with fictional boys, Playwright. |
 | 3 | **Teacher view, report plumbing, migration script** (dry-run first), parent dashboard path fix | M | Existing boys not moved yet. |
 | 4 | **Booklet button** and Friday readiness | S–M | Reuses engine. |
 | 5 | More games and unlock shelf, themes, badges | M | Can be after launch. |
 | 6 | Perakim | not planned | Only after the check in section 9. |
 
-**Build first:** Stage 0 decisions, then Stage 1 (engine and bank), then a thin end-to-end slice of Stage 2 on staging for Level 1 only (Home, Word, Question with audio, Match Up and Listen and Tap), so you can judge the feel before the rest is built. The engine is built first because mastery and review order are what the whole tool depends on, and it can be tested without any screen.
+**Build first:** Stage 0 decisions, then Stage 1 (engine and bank), then a thin end-to-end slice of Stage 2 on staging for Level 1 only (Home, Word, Question with English read-aloud, Match Up and Listen and Tap), so you can judge the feel before the rest is built. The engine is built first because mastery and review order are what the whole tool depends on, and it can be tested without any screen.
 
 ## 13. Risks
 
-- **Audio quality** for pointed Hebrew: the largest unknown.
-- **Bank accuracy**: roots for nouns and the group lists need a teacher; the existing root bank already carries a list of doubtful forms ([`shoresh-bank-to-check.md`](../shorashim/data/shoresh-bank-to-check.md)).
+- **Form accuracy**: generated prefix and suffix forms are filtered to shapes that occur in the Chumash text, but nobody has checked the first output yet.
+- **Bank accuracy**: the look-alike and same-meaning groups are auto-found and unreviewed; the existing root bank already carries a list of doubtful forms ([`shoresh-bank-to-check.md`](../shorashim/data/shoresh-bank-to-check.md)).
 - **Stricter mastery** will make many boys' counts drop on day one (carry-over softens this).
 - **Rules and data** are high risk; no deploy without your review and an emulator test run.
 - **Overlap:** open PR #1133 (hardened rules) touches `shorashim/app.js` and the rules file; the new tool uses its own node and files, so conflicts should be small, but Stage 2 must start from a fresh `main`.
