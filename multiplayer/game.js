@@ -30,7 +30,7 @@
   // The Dreidel games (not the Championship) have a class table: one tap on "Join class game", no host and no Start button.
   const hasClassTable = isDreidel && gameKey !== 'dreidel-championship';
   const NEXT_GAME_DELAY_MS = 6000;
-  let nextGameTimer = null, nextGameKey = '', pingedKey = '', rejoinTries = 0, pickerOpen = false;
+  let nextGameTimer = null, nextGameKey = '', pingedKey = '', rejoinTries = 0, pickerOpen = false, leaving = false;
   let dreidelUi = null;
   let lastRoomState = '';
   let lobbyHost = null;     // keeps the dreidel picker (and a boy's unsent choice) across redraws
@@ -146,7 +146,7 @@
   const isMine = () => (room?.players || []).some(player => player.studentId === studentId && player.active !== false);
   // A class table runs by itself: when a game ends the next one starts a few seconds later, and a boy is told apart from a closed page by a ping.
   function classTableHousekeeping() {
-    if (!room || room.classGame !== true || !callable || !classInfo) return;
+    if (!room || room.classGame !== true || !callable || !classInfo || leaving) return;   // a boy who is leaving on purpose is never sat down again
     const here = isMine() || inLine();
     if (!here) {
       // He is not at the table (a slow connection counted him as gone): sit down again, a few tries only.
@@ -975,6 +975,7 @@
   function showError(error) { notice(String(error?.message || error || 'The game action could not be saved.'), true); }
   async function leaveRoom() {
     if (pending) return;
+    leaving = true;
     try {
       if (roomCode) {
         await call('leave');

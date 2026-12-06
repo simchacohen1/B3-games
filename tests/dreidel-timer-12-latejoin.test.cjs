@@ -231,3 +231,12 @@ test('the per-game switch list still includes the games that can now be joined l
   const switches = require('../backend/functions/multiplayer-game-switches-core.cjs');
   for (const key of [CH, 'dreidel-battle', 'dreidel-distance']) assert.ok(switches.ALL_GAME_KEYS.includes(key), key);
 });
+
+// ── 4. A boy who leaves on purpose stays out ───────────────────────────────────────────────────────────────────
+test('the class table screen never sits a boy down again once he pressed Leave (it used to re-join him before the page closed)', () => {
+  const fs = require('node:fs');
+  const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'multiplayer', 'game.js'), 'utf8').replace(/\r/g, '');
+  assert.match(src, /let [^;]*leaving = false;/, 'there is a leaving flag');
+  assert.match(src, /function classTableHousekeeping\(\) \{\n\s*if \([^\n]*\|\| leaving\) return;/, 'the housekeeping that sits a boy down again stops when he is leaving');
+  assert.match(src, /async function leaveRoom\(\) \{\n\s*if \(pending\) return;\n\s*leaving = true;/, 'pressing Leave sets the flag before the leave call');
+});
