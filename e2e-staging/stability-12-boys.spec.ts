@@ -61,13 +61,27 @@ async function waitAdmitted(page: Page, ms = 120000) {
   return -1;
 }
 // Time from "internet is back" until he is admitted again AND the teacher's page answered him after that moment.
-async function timeBack(page: Page, since: number, limitMs = 180000) {
+async function timeBack(page: Page, since: number, limitMs = 180000, timeline: string[] = []) {
+  let last = '';
   while (Date.now() - since < limitMs) {
     const s = await connState(page);
+    const sig = s ? `${s.conn} admitted=${s.admitted} open=${s.open} failures=${s.failures} retryWaiting=${s.retryWaiting} delay=${s.delayMs} pongAge=${s.pongAgeMs == null ? '-' : Math.round(s.pongAgeMs / 1000) + 's'}` : 'no state';
+    if (sig !== last) { timeline.push(`+${((Date.now() - since) / 1000).toFixed(1)}s ${sig}`); last = sig; }
     if (admitted(s) && s.lastPongAt > since) return Date.now() - since;
     await page.waitForTimeout(400);
   }
-  return -1;
+  const banner = await page.evaluate(() => (document.body.innerText.match(/(Can.t reach[^
+]*|Still trying[^
+]*|Waiting for[^
+]*)/) || [''])[0]).catch(() => '');
+  timeline.push(`GAVE UP after ${Math.round(limitMs / 1000)}s; banner on boy's screen: "${banner}"`);
+  return Date.now() - since > 0 ? -1 : -1;
+}
+const consoleLogs: Record<string, string[]> = {};
+function captureConsole(page: Page, who: string) {
+  const t0 = Date.now(); consoleLogs[who] = [];
+  page.on('console', m => { const t = m.text(); if (/peer|connect|lesson|reconnect|presence|webrtc|ice|socket|error|fail|unavailable/i.test(t)) consoleLogs[who].push(`+${((Date.now() - t0) / 1000).toFixed(1)}s [${m.type()}] ${t.slice(0, 220)}`); });
+  page.on('pageerror', e => consoleLogs[who].push(`+${((Date.now() - t0) / 1000).toFixed(1)}s [pageerror] ${String(e.message).slice(0, 220)}`));
 }
 async function offline(page: Page, ms: number, slowFirst = false) {
   const c = await cdp(page);
@@ -102,6 +116,7 @@ let toolBoys: Page[] = [];
 
 test('setup: teacher opens a whiteboard lesson, 12 boys sign in', async ({ browser }) => {
   teacher = await newPage(browser, 1400, 900);
+  captureConsole(teacher, 'teacher');
   await teacher.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await teacher.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
   await teacher.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacherAccount!.email, password: teacherAccount!.password });
@@ -115,6 +130,7 @@ test('setup: teacher opens a whiteboard lesson, 12 boys sign in', async ({ brows
   for (let i = 0; i < 12; i += 4) {
     await Promise.all(boys.slice(i, i + 4).map(async (b, k) => {
       const page = await newPage(browser);
+      captureConsole(page, 'boy' + (i + k + 1));
       const t0 = Date.now();
       await signInBoy(page, b);
       signInTimes[i + k] = Date.now() - t0;
@@ -149,8 +165,9 @@ test('network: drops of 6 s and 30 s, reload, second tab, laptop sleep (Class Po
   const out: Record<string, unknown> = {};
   const run = async (label: string, page: Page, fn: () => Promise<number>) => {
     const back = await fn();
-    const took = await timeBack(page, back);
-    out[label] = { backInLessonMsAfterInternetReturned: took };
+    const timeline: string[] = [];
+    const took = await timeBack(page, back, 180000, timeline);
+    out[label] = { backInLessonMsAfterInternetReturned: took, timeline };
     await shot(page, label.replace(/\W+/g, '-'));
   };
   await Promise.all([
@@ -181,6 +198,7 @@ test('network: drops of 6 s and 30 s, reload, second tab, laptop sleep (Class Po
   const control = await connState(lessonBoys[7]);
   out['boy8 control stayed in lesson'] = { admitted: admitted(control) };
   results.lessonNetwork = out;
+  results.consoleLogs = consoleLogs;
   save();
   await shot(teacher, 'teacher-after-all-drops');
   console.log(JSON.stringify(out, null, 1));
@@ -192,6 +210,21 @@ test('teacher roster after the storm: no boy twice, nobody missing', async () =>
   results.teacherRosterMentions = counts;
   save();
   await shot(teacher, 'teacher-roster-after-drops');
+});
+
+test('class-wide Wi-Fi blip: all 8 lesson boys lose the internet together for 10 s', async () => {
+  const out: Record<string, unknown> = {};
+  await Promise.all(lessonBoys.map(async (page, i) => {
+    const back = await offline(page, 10000);
+    const timeline: string[] = [];
+    const took = await timeBack(page, back, 120000, timeline);
+    out['boy' + (i + 1)] = { backInLessonMsAfterInternetReturned: took, timeline: took < 0 ? timeline : timeline.slice(-3) };
+  }));
+  results.wholeClassBlip = out;
+  save();
+  const times = Object.values(out).map((v: any) => v.backInLessonMsAfterInternetReturned);
+  console.log('WHOLE-CLASS BLIP back-in times (ms, -1 = never): ' + JSON.stringify(times));
+  await shot(teacher, 'teacher-after-whole-class-blip');
 });
 
 test('lock and open reach every tab without reload, including after a drop or sleep', async ({ browser }) => {
