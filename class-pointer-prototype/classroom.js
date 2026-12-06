@@ -528,7 +528,9 @@ function teacherWoke(){
   const now=Date.now();
   for(const m of presence.values())m.lastPing=m.lastPing?now:0;
   for(const m of members.values())m.lastPing=m.lastPing?now:0;
-  teacherReconnectNow(true);
+  // Only when the link is really down: a link that survived the sleep still holds the boys' connection requests that arrived while
+  // this page slept, and replacing it would throw those away (they would then wait out their own timeouts).
+  teacherReconnectNow(false);
 }
 if(isTeacher){
   for(const type of ['visibilitychange','focus','online','pageshow'])(type==='visibilitychange'?document:window).addEventListener(type,()=>{if(type==='visibilitychange'&&document.hidden)return;teacherReconnectNow(false)});

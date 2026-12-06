@@ -30,11 +30,17 @@ function harness({disconnected=false,socketState=1,pings={}}={}){
   return {api:env(true,true,peer,presence,members,{info(){}}),peer,presence,log};
 }
 
-test('waking up: a live-looking but stale link is refreshed at once (disconnect, which reconnects, not a second reconnect)',()=>{
+test('waking up: a link that survived the sleep is left alone (it still holds the boys\' waiting requests)',()=>{
   const h=harness({socketState:1});
   h.api.teacherWoke();
-  assert.deepEqual(h.log,['disconnect']);
+  assert.deepEqual(h.log,[]);
   assert.equal(h.api.state().teacherWakes,1);
+});
+
+test('waking up: a dead link is replaced at once (disconnect, whose handler reconnects, not a second reconnect)',()=>{
+  const h=harness({socketState:3});
+  h.api.teacherWoke();
+  assert.deepEqual(h.log,['disconnect']);
 });
 
 test('waking up: a link already known to be down is reconnected immediately',()=>{
