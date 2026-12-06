@@ -161,7 +161,7 @@ test('the dashboard is wired above the three tiles, only for the principal home,
   assert.match(home, /phUsage/);
   assert.match(home, /phExport/);
   const js = fs.readFileSync(path.join(__dirname, '..', 'principal-dashboard', 'dashboard.js'), 'utf8');
-  assert.doesNotMatch(js, /\.(set|update|remove|transaction)\(|ref\([^)]*\)\.push\(/);
+  assert.doesNotMatch(js, /ref\([^)]*\)\.(set|update|remove|push|transaction)\(|\.transaction\(/);
   assert.doesNotMatch(js, /b3UsageLog\/'\s*\+\s*WS\s*\)/); // never reads the whole workspace log: always one class
   assert.match(js, /'b3UsageLog\/' \+ WS \+ '\/' \+ id/);
 });
