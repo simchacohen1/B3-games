@@ -143,5 +143,5 @@ test('class tag: a change in another tab is judged against what the page was on 
 });
 
 test('hidden parts of the message box really stay hidden (display rules must not override [hidden])', () => {
-  for (const cls of ['msg-recent', 'msg-overlay', 'msg-step']) assert.match(html, new RegExp('\.' + cls + '\[hidden\]\s*\{\s*display:\s*none'), cls);
+  for (const cls of ['msg-recent', 'msg-overlay', 'msg-step']) assert.match(html, new RegExp('\\.' + cls + '\\[hidden\\]\\s*\\{\\s*display:\\s*none'), cls);
 });
