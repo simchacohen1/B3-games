@@ -17,7 +17,7 @@ const SHOTS = process.env.FTT_CD_SHOTS || path.join('staging-results', 'class-da
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const owner = credentials?.adultAccounts.find(a => a.role === 'owner');
-const student = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+const student = credentials?.studentAccounts.find(s => s.classId === 'TEST-BEIS');
 test.skip(!SITE || !owner || !student, 'Needs FTT_CD_PREVIEW and the fictional staging credentials file.');
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(240000);
@@ -85,8 +85,13 @@ async function openDashboard(sharedClass?: string) {
     window.open = ((url: string) => { (window as any).__opened.push(String(url)); return null; }) as any;
   });
   if (sharedClass) {
+    // Choose the class the way a teacher does (the class gate), and let the page settle before leaving it.
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    await page.evaluate(id => { for (const k of ['b3TeacherClass:*', 'b3TeacherClassLast:*']) localStorage.setItem(k, id); const u = (window as any).firebase?.auth?.().currentUser?.uid; if (u) { localStorage.setItem('b3TeacherClass:' + u, id); localStorage.setItem('b3TeacherClassLast:' + u, id); } }, sharedClass);
+    await page.waitForFunction(() => !!(window as any).B3ClassGate && !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 45000 });
+    await page.evaluate(id => (window as any).B3ClassGate.setSite(id), sharedClass);
+    await page.waitForTimeout(1500);
+    await page.goto(SITE + '/teacher-home.html?class=' + sharedClass, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1500);
   }
   await page.goto(SITE + '/class-dashboard/index.html', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#privateGate')).toBeHidden({ timeout: 60000 });
@@ -164,7 +169,7 @@ test('2b. one message, first name filled in, father/mother/both, step through th
     class FakeRec { onresult: any; onend: any; onerror: any; continuous = false; interimResults = false; lang = '';
       start() { setTimeout(() => this.onresult && this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: ' and please bring it tomorrow' }], { isFinal: true })] }), 50); }
       stop() { this.onend && this.onend(); } }
-    (window as any).webkitSpeechRecognition = FakeRec;
+    (window as any).webkitSpeechRecognition = FakeRec; (window as any).SpeechRecognition = FakeRec;
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#privateGate')).toBeHidden({ timeout: 60000 });
