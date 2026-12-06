@@ -61,7 +61,7 @@
     'body.pd-mode > h1#homeTitle{margin:0 calc(50% - 50vw) 0 !important;padding:7px 130px 7px 22px !important;font-size:22px !important;text-align:left;text-shadow:none !important;letter-spacing:0;line-height:1.25}' +
     'body.pd-mode > .subtitle,body.pd-mode .teacher-bar{display:none !important}' +
     'body.pd-mode #app{max-width:none;margin:0}' +
-    '.pd{max-width:none;padding:8px 14px 8px}.pd-kicker{display:none}.pd-sentence{font-size:20px;margin:0;line-height:1.3}' +
+    '.pd{max-width:none;margin:0 auto;padding:8px 14px 0}.pd-kicker{display:none}.pd-sentence{font-size:20px;margin:0;line-height:1.3}' +
     '.pd-bar1{margin:0 0 6px}.pd-bar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.pd-bar2 .sp{flex:1 1 20px}' +
     '.pd-links{display:contents}.pd-links .ph-tiles{display:flex;flex-wrap:wrap;gap:8px;margin:0;max-width:none}' +
     '.pd-links .ph-tile{flex-direction:row;align-items:center;gap:5px;padding:6px 11px;border-width:2px;border-radius:999px;box-shadow:none;background:#fff}' +
