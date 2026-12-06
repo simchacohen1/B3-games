@@ -156,3 +156,15 @@ test('compact setup: link and Open/Lock all share one line; the bar stays at the
   assert.match(css, /\.wq-responses \.grid-wrap\{[^}]*max-height:[^}]*overflow:auto/);
   assert.match(live, /id="liveBar"[^>]*data-overlap-ok=/);
 });
+
+test('fit-the-window layout: slim Setup row with More, sections side by side filling the window, only the table scrolls, Google sign-in hidden when signed in', () => {
+  const css = read('weekly-quiz/teacher-live-dashboard.css');
+  const row = between(live, 'class="wq-setrow"', '</section>');
+  ['runSelect', 'liveLinkBox', 'setAllOpen(true)', 'setAllOpen(false)', 'id="liveMore"'].forEach(x => assert.ok(row.includes(x), 'Setup row has ' + x));
+  assert.match(css, /@media\(min-width:1101px\)\{[\s\S]*\.wq-live\{height:calc\(100vh - var\(--wq-top/);
+  assert.match(css, /grid-template-rows:auto minmax\(0,1fr\) auto/);
+  assert.match(css, /\.wq-more-body\{position:absolute/);
+  assert.match(read('weekly-quiz/teacher-live.js'), /--wq-top/);
+  assert.match(html, /paidSignInButton\.style\.display = \(user && authorized\)/);
+  assert.match(live, /class="wq-qbody"/);
+});
