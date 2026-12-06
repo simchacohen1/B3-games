@@ -1,6 +1,6 @@
 # Shorashim revamp: plan and mockups
 
-**Status: DRAFT, planning only. Decisions B to E and G accepted by the owner on 2026-12-04 as recommended (Stage 0 started). On 2026-12-05 the owner dropped decision A (no Hebrew audio) and decision F (no noun-root assignment, no spreadsheets).** Nothing in the live tool, rules, functions or data changes with this PR. Only files under `docs/`.
+**Status: DRAFT, planning only. Decisions B to E and G accepted by the owner on 2026-12-04 as recommended (Stage 0 started). On 2026-12-05 the owner dropped decision A (no Hebrew audio) and decision F (no noun-root assignment, no spreadsheets), and added decision H (a default picture on every card, reviewed by him before anyone sees it). He also asked to see the first output of the forms and groups before Stage 2.** Nothing in the live tool, rules, functions or data changes with this PR. Only files under `docs/`.
 Supporting research (full detail): [`shorashim-revamp/research/`](shorashim-revamp/research/). Mockups are pictures made from HTML in [`shorashim-revamp/mockups/`](shorashim-revamp/mockups/) (fictional names and numbers).
 
 ## 0. Summary and decisions for the owner
@@ -14,6 +14,7 @@ Things I found that change the plan:
 3. **Today Shorashim already gives Student Rewards points** (1 point per 100 words reviewed, plus approved recordings). You want Shorashim points to stay inside Shorashim. Decision D.
 4. **Today's student data is world-readable and world-writable** (`shorashimLearning`, `firebase-rules.json:320`) and each save overwrites the boy's whole record. The new data must go to a new node with proper rules. That makes the build **HIGH RISK** (student data, database rules).
 5. **The merged bank is bigger than "10 roots per level" suggests**: about 730 entries, about 600 unique roots, so **about 60 levels**. About 270 vocab entries are nouns. They need no root assignment: every entry is its own base word (the root for a verb, the word itself for a noun, e.g. בית, בהמה, בן, אדם), and both nouns and verbs are taught with their common prefixes and suffixes (section 3). Level count is recomputed in Stage 1 (about 60 to 73 at 10 base words per level).
+6. **Every card gets its own default picture (owner, 2026-12-05, decision H).** About 730 pictures, made once and stored, none shown until he approves it on a review page. Section 10A; it is its own stage (Stage 1A).
 
 ### Decisions A to G (B to E and G accepted as recommended 2026-12-04; A and F dropped by the owner 2026-12-05)
 
@@ -25,6 +26,7 @@ Things I found that change the plan:
 | D | **Student Rewards link**: stop the current automatic Student Rewards points from Shorashim when the new tool goes live? | Yes, stop it at the switch-over, announced to teachers. It touches shared reward code, so it is its own small, tested change. |
 | E | **Export the two Perek word lists** (read-only, word catalog only, after school hours)? | Yes. I will not touch student records. |
 | F | ~~Teacher assigns roots to nouns~~ **DROPPED (owner, 2026-12-05).** Every entry is its own base word (verb: its root; noun: the word itself). Nouns and verbs are both taught with common prefixes and suffixes. | No spreadsheets for the owner. Look-alike and same-meaning groups use the auto-found lists as they are (section 3). |
+| H | **Default picture on every card** (new, owner, 2026-12-05): an object or symbol that shows the meaning (בית a house, שלח a mailbox, אמר a speech bubble, זכר a thinking bubble). Boys can still change or decorate it. Made once, stored, never live. He approves every picture on a review page first. | Accepted as asked. Plan, cost and Stage 1A are in section 10A. Pilot on 30 words before making the rest. |
 | G | **Frequency order**: keep Vocab 1, then 2, then 3, sorted by Chumash counts inside each tier? | Yes (section 3). No Jewish frequency list I could find is freely usable. |
 
 ### Stage 0 progress (2026-12-04)
@@ -32,6 +34,8 @@ Things I found that change the plan:
 - **E done:** read-only export of the word catalog node only (`posukPractice/shorashimLearning/catalog/shorashim`, no student records, no writes): **233 Perek words, exactly 108 (Perek 18) and 125 (Perek 19), as you said**; the other 689 catalog rows are the Vocab copies. Saved as [`data/perek-18-19-export.json`](shorashim-revamp/data/perek-18-19-export.json). 182 of the 233 match a Vocab word spelling exactly (without vowels), so about **51 are new** to the bank before the booklet and root matching is applied. Class catalogs (`classes/<id>/catalog`) were not read.
 - **F dropped:** the roots-to-assign sheet was removed from this PR. The auto-found look-alike and same-meaning candidates stay as the input for the bank build: [`research/lookalike-candidates.csv`](shorashim-revamp/research/lookalike-candidates.csv).
 - **A dropped:** no Hebrew audio work.
+- **H added:** pictures plan in section 10A; nothing made yet.
+- **Owner checkpoint:** before Stage 2 starts, I show him the first output of the generated forms and the look-alike and same-meaning groups (a short readable sample, not a spreadsheet to fill in).
 - **C, D, G:** recorded as decisions; nothing built.
 
 ## 1. What the current Shorashim saves (answer to point 12, first part)
@@ -154,7 +158,8 @@ New node, never the old one. Static bank in the repo; per-boy data in Firebase.
 shorashimPath/<workspace>/<classId>/students/<studentId>/
   profile:   { level, openLevels:[3,4], createdAt, lastActive, totalActiveSeconds, theme, audioOn }
   words/<wordId>: { s:'learning', right:{act:n}, wrong:{act:n}, rightDays:['2026-12-04'],
-                    recheck:0, due:'2026-12-05', gap:3, recent:[1,1,0], first:'..', last:'..', src:'migrated|new' }
+                    recheck:0, due:'2026-12-05', gap:3, recent:[1,1,0], first:'..', last:'..', src:'migrated|new',
+                    pic:{kind:'default|emoji|drawing', ref:'..'} }   // pic only when he changed it
   daily/<yyyy-mm-dd>: { planned:14, done:14, right:11, seconds:480, points:130 }
   points:    { total, spent, unlocked:{'game:word-race':ts, 'theme:ocean':ts, 'badge:streak5':ts} }
   summary:   { mastered, learning, needsWork, level, lastActive, totalActiveSeconds, gamesPlayed }  // for reports
@@ -198,6 +203,43 @@ A one-time, re-runnable migration script (never run on live without your OK, aft
 
 Decision (owner, 2026-12-05): **Hebrew is not read aloud; only English meanings are.** Plan: reuse the browser text-to-speech the site already uses for English. No recordings, no stored audio files, no Hebrew voice test. If the browser has no voice, the speaker button is hidden rather than silent.
 
+## 10A. Word pictures (decision H, owner 2026-12-05)
+
+**What you asked for:** every flashcard has its own picture by default, to help show the meaning. Styles can be mixed, whatever shows each word best. Objects and symbols preferred over people or faces. A boy can still change or decorate the picture on his own card. Pictures are made once and stored, never made live. You review every picture on one page (grid, Approve, or Redo with a short note). Nothing unapproved is ever shown to boys.
+
+**How many:** one picture per bank entry, about **730** (every entry is its own base word, decision F). Forms with prefixes and suffixes share their base word's picture. Same-spelling words with different meanings (שֵׁם / שָׁם) each get their own.
+
+**What already exists (V):** the student page has 10 built-in illustrations (`shorashim/builtin-pictures.js`, `shorashim/assets/illustrations/`), an emoji suggestion list by English meaning (`chumash-emoji.js`), the Art Lab where a boy draws or picks his own picture (`own-picture.js`), and a teacher Block list that can hide a built-in picture. The new default pictures replace the emoji list as the default; the boy's own picture and the Block list keep working and always win over the default.
+
+**How I would make them (two ways, mixed per word; I pilot both on the same 30 words and you pick):**
+1. **Drawn as simple vector pictures (SVG) by Claude**, one per word from a short brief ("an object or symbol, no people or faces, flat colors, one idea"). Small files, sharp at any size, easy to redo with your note, no outside image service. Best for objects and symbols (בית, a mailbox, speech and thinking bubbles). Weaker for subtle scenes.
+2. **An AI image generator** for words that need a richer picture (an animal, a landscape, a tool). Output is saved as a compressed image file. Needs an image service account and key; none is wired up here, and a new account or paid service is your decision, not mine.
+
+Free icon sets are a third option for the easiest nouns, but each has its own license, so I would use one only after checking it.
+
+**Rules in every brief:** no faces; no people unless the word cannot be shown otherwise (then a plain silhouette, no face); no text or Hebrew letters inside the picture; nothing frightening; nothing from a real person or a copyrighted character. Words that are hard to picture (abstract verbs, particles like אֵת, אַף) get a symbol, and the review page marks them "weak picture, your call".
+
+**Rough cost (E, estimates only; today's prices not checked, I will quote real numbers after the pilot):**
+
+| Route | Rough cost for about 730 pictures, with about 30% redone | Notes |
+|---|---|---|
+| SVG drawn by Claude | roughly $20 to $60 of model use | Mostly my time and your review. |
+| AI image generator | roughly $50 to $150 | Depends on the service; about a thousand tries. |
+| Your review | about 25 pages of 30 cards; roughly 1 to 2 hours for the first pass, then about 20 minutes for the redo round | This is your time, the real cost. |
+
+Hosting is small (about 730 files of a few KB to a few tens of KB each) and fits inside the existing site. No cost per boy and none when a boy opens a card.
+
+**Review page (owner and admin only, behind the existing login):** a grid of cards, each showing the Hebrew word, the English meaning and the picture. Each card has **Approve**, or **Redo** with a short note ("make it a door, not a wall"). Filters: not yet reviewed, approved, redo requested, weak picture. A redo makes a new picture from your note and it returns to the grid as not reviewed. Decisions save as you click, so you can stop and continue, and the page shows how many are done. Built and tested on staging with the fictional class only.
+
+**Nothing unapproved is shown to boys, by design and by test:**
+- Pictures wait in a pending area that boys' pages never read. Only an approved picture is copied into the served bank, by the build script, from your saved decisions.
+- The student screen shows a picture only if its id is in the approved list; otherwise a plain placeholder tile (the Hebrew word, no picture). A test fails the build if any shown picture is not in the approved list.
+- A redone picture is a new file; the old approved one stays until the new one is approved.
+
+**Boy's own picture:** the default is the fallback. If he picks an emoji, draws or decorates, his choice is saved on his own word (`pic` field, section 6) and shown instead. A "back to the original picture" button restores the default. His old drawings from the current Shorashim stay where they are and carry over (section 8).
+
+**Stage 1A (own stage, section 12):** brief and style rules, pilot of 30 words (nouns, verbs, abstract words), pilot review, then Level 1's words (needed for the first end-to-end slice), then the rest level by level, then the review page and approved-only gate. Level 1 pictures must be approved before the Stage 2 slice is shown to anyone.
+
 ## 11. Teacher controls
 
 Per class: Booklet week; session length cap; audio default; whether the Shorashim shelf is on; reset a boy's word; a "show me the words he keeps missing" list. All visible and testable on a fictional class.
@@ -210,16 +252,18 @@ Sizes are rough: S = a day or two of focused work, M = about a week, L = two wee
 |---|---|---|---|
 | 0 | Decisions; export Perek lists (done) | S | Nothing built that you can't undo. |
 | 1 | **Engine and bank**: bank build script, ids, three layers, scheduler, mastery, points, with unit tests including thousands of simulated days | M | Pure code, no student impact. |
+| 1A | **Word pictures** (section 10A): brief, 30-word pilot, review page, approved-only gate, Level 1 first, then the rest | M + your review time | Runs alongside Stage 1. Nothing shown to boys until you approve it. A picture service account, if used, is your decision. |
 | 2 | **Student one-screen tool**: Home, Word, Question with English read-aloud, first 4 games, level and shelf, new data node + rules + emulator tests | L | HIGH RISK (rules). Staging with fictional boys, Playwright. |
 | 3 | **Teacher view, report plumbing, migration script** (dry-run first), parent dashboard path fix | M | Existing boys not moved yet. |
 | 4 | **Booklet button** and Friday readiness | S–M | Reuses engine. |
 | 5 | More games and unlock shelf, themes, badges | M | Can be after launch. |
 | 6 | Perakim | not planned | Only after the check in section 9. |
 
-**Build first:** Stage 0 decisions, then Stage 1 (engine and bank), then a thin end-to-end slice of Stage 2 on staging for Level 1 only (Home, Word, Question with English read-aloud, Match Up and Listen and Tap), so you can judge the feel before the rest is built. The engine is built first because mastery and review order are what the whole tool depends on, and it can be tested without any screen.
+**Build first:** Stage 0 decisions, then Stage 1 (engine and bank), then you see the first output of the forms and groups, then Stage 1A for Level 1's pictures, then a thin end-to-end slice of Stage 2 on staging for Level 1 only (Home, Word, Question with English read-aloud, Match Up and Listen and Tap), so you can judge the feel before the rest is built. The engine is built first because mastery and review order are what the whole tool depends on, and it can be tested without any screen.
 
 ## 13. Risks
 
+- **Picture quality and fit:** abstract words and particles are hard to picture, and a wrong picture teaches the wrong meaning. The review page and the weak-picture flag are the control; a pilot on 30 words comes first. Cost is a rough estimate until the pilot.
 - **Form accuracy**: generated prefix and suffix forms are filtered to shapes that occur in the Chumash text, but nobody has checked the first output yet.
 - **Bank accuracy**: the look-alike and same-meaning groups are auto-found and unreviewed; the existing root bank already carries a list of doubtful forms ([`shoresh-bank-to-check.md`](../shorashim/data/shoresh-bank-to-check.md)).
 - **Stricter mastery** will make many boys' counts drop on day one (carry-over softens this).
@@ -230,5 +274,5 @@ Sizes are rough: S = a day or two of focused work, M = about a week, L = two wee
 
 - Verified from repo: lists and counts, existing saved fields and file lines, current mastery rule, Student Rewards link, that no Hebrew audio exists, existing Chumash text and the occurrence counts.
 - Verified live: one Dicta nakdan call and one Sefaria lookup (no personal data).
-- **Not verified:** live Firebase contents (counts of real boys, Perek 108 and 125 lists), quality of any Hebrew voice, the scheduler against real boys, how the mockups feel to a boy. The mockups were rendered locally, not on staging.
+- **Not verified:** picture quality and cost (nothing generated yet), live Firebase contents (counts of real boys, Perek 108 and 125 lists), quality of any Hebrew voice, the scheduler against real boys, how the mockups feel to a boy. The mockups were rendered locally, not on staging.
 - Nothing was deployed, and no live data, rules or functions were touched.
