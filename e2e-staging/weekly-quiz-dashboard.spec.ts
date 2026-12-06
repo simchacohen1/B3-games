@@ -246,6 +246,7 @@ test('5b. 1366x768 with 11 boys: no page scrolling, slim Setup row, two sections
     };
   });
   console.log('ELEVEN', JSON.stringify(m));
+  await shot(teacher, 'teacher-1366x768-eleven-boys-no-page-scroll');
   expect(m.rows).toBe(11);
   expect(m.signIn, 'the Google sign-in button is hidden when already signed in').toBe(0);
   expect(m.pageH, 'the page does not scroll').toBeLessThanOrEqual(m.inner + 1);
@@ -258,7 +259,6 @@ test('5b. 1366x768 with 11 boys: no page scrolling, slim Setup row, two sections
   expect(m.responses!.b).toBeLessThanOrEqual(m.bar!.t + 1);
   expect(m.wrapScroll, 'the table has more rows than fit, so it scrolls in its own box').toBeGreaterThan(m.wrapClient + 4);
   expect(m.overflowY).toBe('auto');
-  await shot(teacher, 'teacher-1366x768-eleven-boys-no-page-scroll');
   // The table scrolls on its own: scroll it to the last boy; the page does not move.
   await teacher.evaluate("document.querySelector('.wq-responses .grid-wrap').scrollTop = 9999");
   expect(await teacher.evaluate('window.scrollY')).toBe(0);

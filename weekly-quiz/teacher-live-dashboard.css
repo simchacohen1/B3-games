@@ -25,7 +25,7 @@
 .wq-quizline .quiz-name{font-size:26px}
 .wq-quizline .status-pill{margin-top:0}
 .wq-linkline{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-top:10px}
-.wq-linkline .link-row{flex:1 1 360px;min-width:0;margin:0;display:flex;gap:8px}
+.wq-linkline .link-row{flex:1 1 360px;min-width:0;margin:0;display:flex;gap:8px;flex-wrap:nowrap}
 .wq-linkline .link-row input{flex:1 1 auto;min-width:0}
 .wq-allq{margin:0;padding:0;border:0;background:none;flex:0 0 auto}
 .wq-allq .cg-title{display:none}
@@ -119,11 +119,19 @@
 .b3-staging-notice{padding-top:3px!important;padding-bottom:3px!important;margin-top:0!important;margin-bottom:0!important}
 
 @media(min-width:1101px){
-  .wq-live{height:calc(100vh - var(--wq-top,330px) - 16px);min-height:440px;grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch;gap:10px}
+  .wq-live{height:calc(100vh - var(--wq-top,330px) - 10px);min-height:440px;grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch;gap:10px}
   .wq-setrow{flex-wrap:nowrap}
   .wq-setrow .wq-linkline{flex-wrap:nowrap}
   .wq-live .wq-question,.wq-live .wq-responses{min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:10px 14px}
-  .wq-live .wq-question{overflow-y:auto}
+  .wq-live .wq-question{overflow:hidden}
+  .wq-qbody{flex:1 1 auto;min-height:0;overflow-y:auto}
+  .wq-question .q-controls,.wq-question .qstrip,.wq-question .wq-strip-note,.wq-question .wq-sec-head{flex:none}
+  .wq-question .q-controls{margin-top:6px;gap:6px}
+  .wq-question .qstrip{margin-top:6px}
+  .wq-strip-note{display:none}
+  .wq-live .wq-responses .wq-grid-help{display:none}
+  body:has(#panelLive.active) .wrap{margin:8px auto 0}
+  body:has(#panelLive.active) .header-inner{padding-top:4px;padding-bottom:4px}
   .wq-live .wq-sec-head{margin-bottom:8px;padding:5px 10px}
   .wq-live .wq-sec-title h2{font-size:17px}
   .wq-live .wq-sec-title .small{display:none}
@@ -132,7 +140,6 @@
   .wq-question .q-controls{margin-top:6px}
   .wq-question .q-controls button{padding:6px 12px}
   .wq-strip-note{margin-top:2px}
-  .wq-responses .wq-grid-help{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
   .wq-responses .grid-wrap{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
   .wq-responses .wq-grid-tools{margin-bottom:4px}
   .wq-bar{position:static;box-shadow:none;padding:8px 14px}

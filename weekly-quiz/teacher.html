@@ -427,7 +427,7 @@
 <script src="../student-report/quiz-history.js?v=20261201-livemarks"></script>
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261128-types">
-<link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-dash5">
+<link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-dash6">
 </head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -634,10 +634,12 @@
           <div class="wq-sec-title"><h2 id="wqQuestionTitle">2. Current Question</h2><div class="small qnum" id="liveQnum">Question —</div></div>
           <span id="liveQState" class="wq-state hidden"></span>
         </div>
+        <div class="wq-qbody">
         <div class="live-timer hidden" id="liveCountdown"></div>
         <div class="qtext" id="liveQtext" dir="auto">No quiz is out. Go to Home, pick a quiz and use “Give to class”.</div>
         <div class="qdetail" id="liveQDetail"></div>
         <div class="answer-line" id="liveAnswer"></div>
+        </div>
         <div class="controls q-controls">
           <button class="secondary" onclick="prevQuestion()">← Previous</button>
           <button class="good" id="openBtn" onclick="setCurrentOpen(true)">Open this question</button>
