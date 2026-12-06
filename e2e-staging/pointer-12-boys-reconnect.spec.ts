@@ -129,7 +129,8 @@ for (const round of [1, 2]) {
     const times = await Promise.all(boysPages.map(async page => timeBack(page, await offline(page, 10000))));
     results['blip' + round] = times;
     results['blip' + round + 'Why'] = times.map((t, i) => (t < 0 || t > BACK_WITHIN_MS) ? { boy: i + 1, ms: t, ...why(i) } : null).filter(Boolean);
-    results.teacherConsole = (consoleLogs.get(teacher) || []).slice(-40);
+    results.teacherConsole = (consoleLogs.get(teacher) || []).slice(-120);
+    results['teacherState' + round] = await teacher.evaluate(() => (window as any).ClassPointerTeacherDebug?.() || null).catch(() => null);
     save();
     console.log('BLIP ' + round + ' back-in times (ms, -1 = never): ' + JSON.stringify(times));
     await shot(teacher, `teacher-after-blip-${round}`);
