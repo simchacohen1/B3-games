@@ -427,7 +427,7 @@
 <script src="../student-report/quiz-history.js?v=20261201-livemarks"></script>
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261128-types">
-<link rel="stylesheet" href="teacher-live-dashboard.css?v=20261205-dash2">
+<link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-dash3">
 </head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -591,6 +591,7 @@
           </div>
           <span id="liveStatus" class="status-pill">Not out</span>
         </div>
+        <div class="wq-linkline">
         <div class="link-row" id="liveLinkRow">
           <input type="text" id="liveLinkBox" readonly aria-label="Student link" placeholder="The student link appears here">
           <button type="button" class="primary" onclick="copyStudentLink()">Copy link</button>
@@ -601,6 +602,7 @@
             <button class="good" onclick="setAllOpen(true)">Open all questions</button>
             <button class="danger" onclick="setAllOpen(false)">Lock all questions</button>
           </div>
+        </div>
         </div>
         <details class="wq-more" id="liveMore">
           <summary><b>More</b> <span class="small" id="liveMoreHint">Quiz settings, move everyone, one student</span></summary>
@@ -683,7 +685,7 @@
       </section>
 
       <!-- Bottom action bar -->
-      <div class="card wq-bar" id="liveBar" role="region" aria-label="Quiz actions">
+      <div class="card wq-bar" id="liveBar" data-overlap-ok="the action bar stays at the bottom of the window on purpose while the page scrolls under it" role="region" aria-label="Quiz actions">
         <div class="summary-row" id="liveSummary"></div>
         <div class="wq-bar-actions">
           <span data-nigri-connect="link" hidden></span>

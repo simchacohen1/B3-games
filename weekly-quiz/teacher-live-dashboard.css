@@ -24,8 +24,14 @@
 .wq-quizname{min-width:0}
 .wq-quizline .quiz-name{font-size:26px}
 .wq-quizline .status-pill{margin-top:0}
-.wq-allq{margin-top:14px}
-.wq-more{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#fbfcfe}
+.wq-linkline{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-top:10px}
+.wq-linkline .link-row{flex:1 1 360px;min-width:0;margin:0;display:flex;gap:8px}
+.wq-linkline .link-row input{flex:1 1 auto;min-width:0}
+.wq-allq{margin:0;padding:0;border:0;background:none;flex:0 0 auto}
+.wq-allq .cg-title{display:none}
+.wq-allq .controls{margin:0;gap:8px;flex-wrap:nowrap}
+.wq-more{margin-top:10px}
+.wq-more{border:1px solid var(--line);border-radius:12px;background:#fbfcfe}
 .wq-more>summary{cursor:pointer;padding:11px 14px;list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px}
 .wq-more>summary::-webkit-details-marker{display:none}
 .wq-more>summary::before{content:"▸";color:var(--blue);font-size:14px}
@@ -60,7 +66,7 @@
 .wq-seg button{border-radius:0;border:0;background:#fff;color:#3d4f62;padding:7px 12px;font-size:13px}
 .wq-seg button+button{border-left:1px solid var(--line2)}
 .wq-seg button.active{background:var(--blue);color:#fff}
-.wq-responses .grid-wrap{max-height:60vh}
+.wq-responses .grid-wrap{max-height:clamp(240px,calc(100vh - 430px),520px);overflow:auto}
 .wq-responses th,.wq-responses td{padding:7px 8px}
 .wq-responses th:first-child,.wq-responses td:first-child{min-width:150px;max-width:260px;white-space:normal}
 .wq-responses th.qcurrent{min-width:90px}
@@ -68,7 +74,7 @@
 .small-btn{padding:4px 10px;font-size:13px;border-radius:8px}
 
 /* ---------- bottom action bar ---------- */
-.wq-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:14px 18px}
+.wq-bar{position:sticky;bottom:0;z-index:10;box-shadow:0 -4px 14px rgba(20,40,80,.12);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:14px 18px}
 .wq-bar .summary-row{margin:0;gap:10px;flex:1 1 auto}
 .wq-bar .summary{min-width:0;padding:8px 14px}
 .wq-bar .summary b{font-size:20px}

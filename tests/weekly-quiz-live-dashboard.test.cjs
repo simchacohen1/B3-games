@@ -145,3 +145,14 @@ test('End quiz reads the class id before it awaits (the live launch goes null mi
   assert.match(body, /endClassId = liveLaunch\.classId/);
   assert.ok(!/activeLaunchByClass\[liveLaunch\.classId\]/.test(body), 'must not read liveLaunch after an await');
 });
+
+test('compact setup: link and Open/Lock all share one line; the bar stays at the bottom; the table scrolls inside its own box', () => {
+  const css = read('weekly-quiz/teacher-live-dashboard.css');
+  const line = between(live, 'class="wq-linkline"', 'class="wq-more"');
+  assert.match(line, /id="liveLinkBox"/);
+  assert.match(line, /setAllOpen\(true\)/);
+  assert.match(line, /setAllOpen\(false\)/);
+  assert.match(css, /\.wq-bar\{[^}]*position:sticky;bottom:0/);
+  assert.match(css, /\.wq-responses \.grid-wrap\{[^}]*max-height:[^}]*overflow:auto/);
+  assert.match(live, /id="liveBar"[^>]*data-overlap-ok=/);
+});

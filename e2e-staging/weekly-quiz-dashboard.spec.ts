@@ -223,6 +223,51 @@ test('5. Current Question controls, the table views and Auto-refresh', async () 
   await expect(teacher.locator('#liveRefreshNow')).toBeHidden();
 });
 
+test('5b. 11 boys: the table scrolls inside its own box, the bar stays on screen, Setup is compact', async () => {
+  await teacher.setViewportSize({ width: 1366, height: 768 });
+  await teacher.evaluate('window.scrollTo(0,0)');
+  // Setup & Controls: the quiz link and Open/Lock all questions sit on one line.
+  const line = await teacher.evaluate(() => {
+    const t = (s: string) => (document.querySelector(s) as HTMLElement).getBoundingClientRect().top;
+    return { link: t('#liveLinkBox'), open: t('.wq-allq button'), lock: t('.wq-allq button:last-child') };
+  });
+  expect(Math.abs(line.link - line.open)).toBeLessThan(40);
+  expect(Math.abs(line.open - line.lock)).toBeLessThan(4);
+  // Pretend the quiz was given to 11 boys (page only, nothing is written to the database), then redraw the table once.
+  const m = await teacher.evaluate(() => {
+    const w = window as any; const ev = (x: string) => (0, eval)(x);
+    ev("window.__saveTargets = liveLaunch.targetStudents; setLiveAutoRefresh(true)");
+    ev("(function(){ const t = {}; for (let i = 1; i <= 11; i++) { const id = 'boy_' + String(i).padStart(2, '0'); t[id] = true; roster[id] = { name: 'Boy ' + String(i).padStart(2, '0') }; } liveLaunch.targetStudents = t; })()");
+    ev('renderLiveGrid(true)');
+    const wrap = document.querySelector('.wq-responses .grid-wrap') as HTMLElement;
+    const bar = document.getElementById('liveBar')!;
+    const rows = document.querySelectorAll('#liveGrid tbody tr').length;
+    window.scrollTo(0, 0);
+    const barTop = bar.getBoundingClientRect().bottom;
+    const out = { rows, wrapClient: wrap.clientHeight, wrapScroll: wrap.scrollHeight, overflowY: getComputedStyle(wrap).overflowY, barBottomAtTop: barTop, inner: window.innerHeight, pageScroll: document.documentElement.scrollHeight };
+    return out;
+  });
+  console.log('ELEVEN', JSON.stringify(m));
+  expect(m.rows).toBe(11);
+  expect(m.wrapScroll, 'the table has more rows than fit, so it scrolls in its box').toBeGreaterThan(m.wrapClient + 4);
+  expect(m.overflowY).toBe('auto');
+  expect(m.barBottomAtTop, 'the action bar is on screen without scrolling').toBeLessThanOrEqual(m.inner + 1);
+  await shot(teacher, 'teacher-eleven-boys-table-scrolls-in-its-box-bar-stays-at-bottom');
+  // The table scrolls on its own: scroll it to the last boy; the page itself does not move.
+  const before = await teacher.evaluate('window.scrollY');
+  await teacher.evaluate("document.querySelector('.wq-responses .grid-wrap').scrollTop = 9999");
+  expect(await teacher.evaluate('window.scrollY')).toBe(before);
+  await expect(teacher.locator('#liveGrid tbody tr').last()).toBeInViewport();
+  await shot(teacher, 'teacher-eleven-boys-table-scrolled-to-last-boy');
+  // Scrolling to the end of the page keeps the bar in view too.
+  await teacher.evaluate('window.scrollTo(0, document.body.scrollHeight)');
+  const bb = await teacher.evaluate("document.getElementById('liveBar').getBoundingClientRect().bottom <= window.innerHeight + 1");
+  expect(bb).toBe(true);
+  // Put the real boys back.
+  await teacher.evaluate("(0, eval)('liveLaunch.targetStudents = window.__saveTargets; renderLiveGrid(true)')");
+  await teacher.evaluate('window.scrollTo(0,0)');
+});
+
 test('6. the bottom bar: Score & review, Make-up, Show on Zoom, Send marks to Nigri, End quiz', async () => {
   const before = await teacher.locator('#scoreReleaseBtn').innerText();
   await teacher.locator('#scoreReleaseBtn').click();
