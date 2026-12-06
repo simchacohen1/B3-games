@@ -87,12 +87,15 @@ for (const [rulesFile, ownerEmail] of SUITES) {
         await assertFails(remove(ref(student('s_a', 'alpha'), log('alpha'))));
         await assertFails(remove(ref(teacher('t_alpha'), log('alpha'))));
       });
-      await t.test('reading: only the owner or admin, a principal (whole workspace) and the class teachers', async () => {
+      await t.test('reading: only the owner or admin and the class teachers; a principal reads only their own assigned classes', async () => {
         await assertSucceeds(get(ref(owner, log('alpha'))));
         await assertSucceeds(get(ref(dbOf('admin_one'), log('alpha'))));
         await assertSucceeds(get(ref(dbOf('admin_one'), `b3UsageLog/${WS}`)));
         await assertSucceeds(get(ref(teacher('t_alpha'), log('alpha'))));
-        await assertSucceeds(get(ref(dbOf('p_one'), `b3UsageLog/${WS}`)));
+        // A principal can no longer read the whole workspace's log (other schools); only the classes assigned to them.
+        await assertSucceeds(get(ref(dbOf('p_one'), log('alpha'))));
+        await assertFails(get(ref(dbOf('p_one'), log('beta'))));
+        await assertFails(get(ref(dbOf('p_one'), `b3UsageLog/${WS}`)));
         await assertFails(get(ref(teacher('t_alpha'), log('beta'))));
         await assertFails(get(ref(teacher('t_alpha'), `b3UsageLog/${WS}`)));
         await assertFails(get(ref(teacher('t_off'), log('alpha'))));
