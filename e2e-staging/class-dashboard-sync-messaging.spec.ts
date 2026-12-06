@@ -168,6 +168,8 @@ test('2b. one message, first name filled in, father/mother/both, step through th
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#privateGate')).toBeHidden({ timeout: 60000 });
+  await page.locator('.tab-btn', { hasText: 'B3 ET' }).click();
+  await expect(page.locator('#msgRecent')).toBeHidden();   // nothing remembered yet: no empty "Recent messages" heading
   await page.locator('#pickAll').click();
   await page.locator('#msgOpen').click();
   await expect(page.locator('#msgOverlay')).toBeVisible();

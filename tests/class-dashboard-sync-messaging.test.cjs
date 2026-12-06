@@ -141,3 +141,7 @@ test('class tag: a change in another tab is judged against what the page was on 
   assert.match(fn, /var same = id === loadedClass \|\| id === wasSelected \|\|/);
   assert.ok(!/id === selected/.test(fn), 'selected is already the new class here, so comparing with it would always say "same" and the page would never move');
 });
+
+test('hidden parts of the message box really stay hidden (display rules must not override [hidden])', () => {
+  for (const cls of ['msg-recent', 'msg-overlay', 'msg-step']) assert.match(html, new RegExp('\.' + cls + '\[hidden\]\s*\{\s*display:\s*none'), cls);
+});
