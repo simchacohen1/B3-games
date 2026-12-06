@@ -125,7 +125,7 @@
     box.append(el('div', Core.summaryText(r), 'ok'));
     box.append(el('p', Core.detailText(r)));
     const list = el('ul'); list.style.cssText = 'margin:6px 0;padding-left:20px;font-size:14px';
-    r.classes.forEach(c => list.append(el('li', c.classGrade + ': ' + c.boysFound + ' boys' + (c.siteClassId ? ' → our class "' + c.siteClassName + '" (' + c.boysMatched + ' matched)' : ' → no class of ours matches this one yet'))));
+    r.classes.forEach(c => list.append(el('li', c.classGrade + ': ' + c.boysFound + (c.boysFound === 1 ? ' boy' : ' boys') + (c.siteClassId ? ' → our class "' + c.siteClassName + '" (' + c.boysMatched + ' matched)' : ' → no class of ours matches this one yet'))));
     box.append(list);
     if (r.unmatchedBoys.length) {
       const warn = el('div', null, 'warn');
