@@ -72,3 +72,18 @@ test('signed-in student: a game page has the backdrop behind it, the page still 
   await page.screenshot({ path: path.join(SHOTS, 'game-shorashim-student.png') });
   await ctx.close();
 });
+
+test('close-ups: both menorahs have straight diagonal arms and a raised shamash', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 4 });
+  const page = await ctx.newPage();
+  await page.goto(SITE + '/?chanukah=on', { waitUntil: 'load' });
+  await expect(page.locator('#b3-chanukah-menorah')).toBeVisible({ timeout: 15000 });
+  await page.locator('#b3-chanukah-menorah').screenshot({ path: path.join(SHOTS, 'closeup-home-menorah.png') });
+  // The backdrop menorahs, drawn from the live theme file at the same art, enlarged.
+  const svg = await page.evaluate(() => (window as any).B3ChanukahTheme.tileSvg());
+  await page.setContent('<body style="margin:0;background:#f5f7fa"><div style="width:440px;height:440px;position:relative">' + svg + '</div></body>');
+  await page.setViewportSize({ width: 440, height: 440 });
+  await page.screenshot({ path: path.join(SHOTS, 'closeup-backdrop-menorah-top.png'), clip: { x: 190, y: 10, width: 120, height: 100 } });
+  await page.screenshot({ path: path.join(SHOTS, 'closeup-backdrop-menorah-bottom.png'), clip: { x: 320, y: 335, width: 120, height: 100 } });
+  await ctx.close();
+});

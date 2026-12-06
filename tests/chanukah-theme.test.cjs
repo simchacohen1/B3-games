@@ -73,3 +73,19 @@ test('theme stays one shared file: loaded from domain-redirect.js, no page carri
   assert.match(fs.readFileSync(path.join(root, 'owner-admin.html'), 'utf8'), /chanukah-theme-admin\.js/);
   assert.match(fs.readFileSync(path.join(root, 'chanukah-theme-admin.js'), 'utf8'), /b3Games\/siteSettings\/chanukahTheme/);
 });
+
+test('menorahs have straight diagonal arms (no curves) and a raised shamash', () => {
+  const src = fs.readFileSync(path.join(root, 'chanukah-theme.js'), 'utf8');
+  const body = fn => { const s = src.indexOf('function ' + fn); return src.slice(s, src.indexOf('\n  }\n', s)); };
+  for (const fn of ['menorah(', 'menorahBannerSvg(']) {
+    const code = body(fn);
+    assert.doesNotMatch(code, /["' ][QqCcSsTtAa]-?\d/, fn + ' must not draw curves');
+    assert.match(code, /L/, fn + ' draws straight arm lines');
+  }
+  const svg = theme.bannerSvg(5);
+  const rects = [...svg.matchAll(/<rect x="[\d.]+" y="(\d+)"/g)].map(m => +m[1]);
+  assert.equal(rects.length, 9);
+  assert.equal(Math.min(...rects), rects[4], 'shamash (centre) is the tallest');
+  assert.equal(new Set(rects.filter((_, i) => i !== 4)).size, 1, 'the other eight stand level');
+  assert.equal((svg.match(/b3ch-flame/g) || []).length, 6, '5 lit candles plus the shamash');
+});

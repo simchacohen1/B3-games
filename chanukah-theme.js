@@ -102,15 +102,20 @@
       '<path d="M0-30V-20" fill="none" stroke-linecap="round"/><path d="M-5-30H5" fill="none" stroke-linecap="round"/>' +
       '<path d="M-16-20H16L22-2L0 28L-22-2Z"/><path d="M-22-2H22" fill="none"/></g>';
   }
+  // Straight diagonal arms (no curves): four straight arms fan out to each side of a central stem, all ending level;
+  // the shamash (centre candle) stands taller than the other eight.
   function menorah(x, y, r) {
-    var c = "", f = "";
-    for (var i = 0; i < 9; i++) {
-      var cx = -24 + i * 6, top = i === 4 ? -22 : -14;
-      c += '<path d="M' + cx + " " + top + "V-6\" stroke-width=\"2.4\"/>";
-      f += '<ellipse cx="' + cx + '" cy="' + (top - 4) + '" rx="1.9" ry="3" fill="' + G + '" stroke="none"/>';
+    var arms = "", c = "", f = "";
+    for (var k = 1; k <= 4; k++) for (var s = -1; s <= 1; s += 2) {
+      var ex = s * k * 6;
+      arms += "M0 16L" + ex + " 2";
+      c += "M" + ex + " 2V-10";
+      f += '<ellipse cx="' + ex + '" cy="-14" rx="1.9" ry="3" fill="' + G + '" stroke="none"/>';
     }
-    return '<g transform="translate(' + x + " " + y + ") rotate(" + r + ')" fill="none" stroke="' + B + '" stroke-width="2" stroke-linecap="round">' +
-      c + f + '<path d="M-24-6V4Q-24 10-18 10H18Q24 10 24 4V-6M0 10V20M-12 22H12" stroke="' + G + '"/></g>';
+    c += "M0 16V-24";
+    f += '<ellipse cx="0" cy="-28" rx="1.9" ry="3" fill="' + G + '" stroke="none"/>';
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + r + ')" fill="none" stroke="' + B + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="' + c + '" stroke-width="2.4"/>' + f + '<path d="' + arms + 'M0 16V26M-12 26H12" stroke="' + G + '"/></g>';
   }
   function sufganiyah(x, y, r) {
     return '<g transform="translate(' + x + " " + y + ") rotate(" + r + ')">' +
@@ -142,21 +147,21 @@
   }
 
   function menorahBannerSvg(candles) {
-    // Small standalone menorah for the home page: 8 candles + shamash (taller, centre). `candles` of 8 are lit,
-    // counted from the right, which is the order they are lit (a real menorah is lit from the left end of the
-    // night's candles; for a picture, the first n of the 8 from the right are lit, shamash always).
-    var out = "", i;
+    // Small standalone menorah for the home page: straight diagonal arms, 8 candles level, the shamash (centre)
+    // raised above them. `candles` of the 8 are lit, counted from the right (the order they are lit); shamash always.
+    var out = "", arms = "", i;
     for (i = 0; i < 9; i++) {
       var x = 10 + i * 12, centre = i === 4;
-      var top = centre ? 14 : 24;
-      // index among the 8 candles (skip the shamash at i === 4), counted from the right
-      var pos = centre ? -1 : (i < 4 ? 7 - i : 8 - i);
+      var top = centre ? 10 : 28;
+      var pos = centre ? -1 : (i < 4 ? 7 - i : 8 - i);   // 0 = rightmost
       var lit = centre || (pos >= 0 && pos < candles);
-      out += '<rect x="' + (x - 1.6) + '" y="' + top + '" width="3.2" height="' + (50 - top) + '" rx="1.2" fill="' + (lit ? "#fff7d6" : "#cfe0fa") + '" stroke="#7fa6e8" stroke-width="1"/>';
+      if (!centre) arms += "M58 70L" + x + " 46";
+      out += '<rect x="' + (x - 1.8) + '" y="' + top + '" width="3.6" height="' + ((centre ? 70 : 46) - top) + '" rx="1.2" fill="' + (lit ? "#fff7d6" : "#cfe0fa") + '" stroke="#7fa6e8" stroke-width="1"/>';
       if (lit) out += '<ellipse class="b3ch-flame" cx="' + x + '" cy="' + (top - 5) + '" rx="3.2" ry="5" fill="#f5b82e" stroke="#e08a00" stroke-width=".8"/>';
     }
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 84" width="116" height="84" role="img" focusable="false">' + out +
-      '<path d="M6 50V58Q6 66 16 66H100Q110 66 110 58V50M58 66V76M42 78H74" fill="none" stroke="#c9972b" stroke-width="3" stroke-linecap="round"/></svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 90" width="116" height="90" role="img" focusable="false">' +
+      '<path d="' + arms + '" fill="none" stroke="#c9972b" stroke-width="3" stroke-linecap="round"/>' + out +
+      '<path d="M58 70V82M42 82H74" fill="none" stroke="#c9972b" stroke-width="3" stroke-linecap="round"/></svg>';
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -295,7 +300,7 @@
   }
 
   var api = { info: info, chanukahDay: chanukahDay, tonightsNight: tonightsNight, shouldShow: shouldShow,
-    pageIsExcluded: pageIsExcluded, isHomePath: isHomePath, SETTING_PATH: SETTING_PATH, CACHE_KEY: CACHE_KEY };
+    pageIsExcluded: pageIsExcluded, isHomePath: isHomePath, tileSvg: tileSvg, bannerSvg: menorahBannerSvg, SETTING_PATH: SETTING_PATH, CACHE_KEY: CACHE_KEY };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root.document) {
     root.B3ChanukahTheme = api;
