@@ -25,6 +25,9 @@ const R = (...p) => path.join(root, ...p);
 const H = require(R('shorashim', 'revamp', 'hebrew-text.js'));
 const { consonants, tokensOf } = H;
 
+// Small first version (owner, 2026-12-06): Vocab Level 1 only, no prefix/suffix forms, no Booklet/Perek merge.
+// The full build (all lists, forms) is kept in this file for a later stage: SHORASHIM_BANK_SCOPE=full.
+const FULL = process.env.SHORASHIM_BANK_SCOPE === 'full';
 const LEVEL_SIZE = 10;
 const MAX_FORMS = 12;
 
@@ -94,7 +97,7 @@ const topSurface = (idx, k) => { const m = idx.byKey.get(k); if (!m) return ''; 
 
 /* ---------- merge the three lists into one bank ---------- */
 function mergeBank() {
-  const vocab = readVocab(), booklet = readBooklet(), perek = readPerek();
+  const vocab = FULL ? readVocab() : readVocab().filter(v => v.lvl === 1), booklet = FULL ? readBooklet() : [], perek = FULL ? readPerek() : [];
   const entries = [];
   const addEntry = e => { entries.push(e); return e; };
 
@@ -215,7 +218,7 @@ function attachForms(entries, idx) {
   // the spelling that needs no dropped letter first, then the earlier tier, then the more frequent word.
   const claims = new Map();
   for (const e of entries) {
-    if (homographs.get(e.stem)[0] !== e) continue;
+    if (!FULL || homographs.get(e.stem)[0] !== e) continue;
     const bareN = keyCount(idx, e.stem);
     for (const [k, af] of candidateKeys(e.stem, e.kind === 'verb')) {
       if (k === e.stem) continue;
@@ -226,7 +229,7 @@ function attachForms(entries, idx) {
   for (const [k, arr] of claims) { arr.sort((a, b) => a.dropped - b.dropped || a.e.tier - b.e.tier || b.bareN - a.bareN || (a.e.id < b.e.id ? -1 : 1)); winner.set(k, arr[0].e.id); }
   for (const e of entries) {
     const isVerb = e.kind === 'verb';
-    const group = homographs.get(e.stem), isPrimary = group[0] === e;
+    const group = homographs.get(e.stem), isPrimary = FULL && group[0] === e;
     const bare = e.stem;
     const forms = [];
     const bareCount = Math.floor(keyCount(idx, bare) / group.length);

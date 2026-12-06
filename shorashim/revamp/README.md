@@ -1,6 +1,10 @@
-# Shorashim revamp, Stage 1: engine and word bank (nothing boys see)
+# Shorashim revamp, small first version (owner, 2026-12-06)
 
-Plan: PR #1198 (`docs/shorashim-revamp-plan.md`), with the owner's later changes (no Hebrew audio, every entry is its own
-base word, taught with common prefixes and suffixes, look-alike and same-meaning groups used as found).
+Learning engine plus **Vocab Level 1 only** (231 words, 24 levels of 10). Nothing here is loaded by the live Shorashim tool.
 
-Nothing here is loaded by the live Shorashim tool. Work in progress, see the draft PR.
+- `engine.js`: the pure learning engine (mastery, mistakes, levels, daily plan, points).
+- `bank.json`: built by `node scripts/shorashim-revamp/build-bank.cjs` (do not edit by hand; a test checks it).
+- Data goes to its own node `shorashimPath` (rules: separate HIGH RISK PR #1227, not deployed).
+
+**On hold** (kept whole on branch `claude/shorashim-revamp-stage-1-full`): prefix/suffix forms, Booklet + Perek 18/19 merge
+(`SHORASHIM_BANK_SCOPE=full` still builds the 764-word bank), carry-over of old progress (`migrate.js`), the owner sample doc.

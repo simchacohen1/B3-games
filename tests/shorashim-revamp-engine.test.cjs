@@ -147,9 +147,6 @@ test('every field a word record can hold is in the list the database rules accep
     assert.ok(w.rightDays.length <= 12 && (!w.sl || w.sl.days.length <= 12));
   }
   for (const k of seen) assert.ok(E.WORD_FIELDS.includes(k), 'field not allowed by the rules: ' + k);
-  const migrate = require('../shorashim/revamp/migrate.js');
-  const r = migrate.migrateStudent({ cards: { 'shorashim:chumash-vocab-l1-001': { learnedAt: 1 } }, practice: { 'shorashim:chumash-vocab-l1-001': { legacy: true } } }, bank, '2026-12-10');
-  for (const word of Object.values(r.words)) for (const k of Object.keys(word)) assert.ok(E.WORD_FIELDS.includes(k), 'migrated field not allowed: ' + k);
 });
 
 /* ---------- levels ---------- */
@@ -255,7 +252,7 @@ test('activities that need data are not offered when the word lacks it', () => {
 });
 
 test('after a wrong answer the word comes back 3 more times, in different types', () => {
-  const e = bank.entries.find(x => E.availableActivities(x).length >= 5);
+  const e = bank.entries.find(x => E.availableActivities(x).length >= 5 && x.look);
   const items = [{ id: e.id, activity: 'match', reason: 'due' }, ...bank.entries.slice(1, 12).map(x => ({ id: x.id, activity: 'match', reason: 'due' }))];
   const out = E.requeueAfterWrong(items, 0, e, E.newWord(D(0)), rnd());
   const again = out.slice(1).filter(i => i.id === e.id);
