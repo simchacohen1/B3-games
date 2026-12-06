@@ -26,10 +26,8 @@ const DIRECTORY = {
   courses: [
     { className: GRADE + ' - Davening', classGrade: GRADE, coursID: '9001' }, { className: GRADE + ' - Morning Class 1', classGrade: GRADE, coursID: '9002' },
     { className: 'B9 XX - Davening', classGrade: 'B9 XX', coursID: '9003' }],
-  grades: [
-    { classGrade: GRADE, boys: [{ childID: '7001', name: 'Test Student A1' }, { childID: '7002', name: 'Student Test A2' }, { childID: '7003', name: 'Unknown Fakeboy' }] },
-    { classGrade: 'B9 XX', boys: [{ childID: '7004', name: 'Elsewhere Fakeboy' }] }],
-  classCount: 2, boyCount: 4
+  grades: [{ classGrade: GRADE }, { classGrade: 'B9 XX' }],
+  classCount: 2
 };
 
 type Logged = { method: string; path: string; body: string };
@@ -57,7 +55,7 @@ async function newTeacherPage(ctx: BrowserContext, log: Logged[], opts: { gate: 
       return json(200, DIRECTORY);
     }
     if (url.pathname === '/nigri-ids') {
-      if (req.method() === 'PUT') { const b = JSON.parse(req.postData() || '{}'); return json(200, { saved: true, classCount: 2, courseCount: (b.courses || []).length, boyCount: (b.boys || []).length, matchedCount: (b.boys || []).filter((x: any) => x.siteStudentId).length }); }
+      if (req.method() === 'PUT') { const b = JSON.parse(req.postData() || '{}'); return json(200, { saved: true, classCount: 2, courseCount: (b.courses || []).length, matchedClassCount: Object.keys(b.siteClasses || {}).length }); }
       if (req.method() === 'GET') return json(200, { saved: false });
     }
     return json(404, {});
@@ -68,7 +66,7 @@ async function newTeacherPage(ctx: BrowserContext, log: Logged[], opts: { gate: 
   return page;
 }
 
-test('first sign-in reads the teacher\'s own classes, matches them, lets him fix a boy, and saves; the password goes nowhere else', async ({ browser }) => {
+test('first sign-in reads the teacher\'s own classes, (no students), matches them to ours, and saves; the password goes nowhere else', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 1000 } });
   const log: Logged[] = [];
   const page = await newTeacherPage(ctx, log, { gate: true });
@@ -92,23 +90,14 @@ test('first sign-in reads the teacher\'s own classes, matches them, lets him fix
 
     // Then the classes are read at once, with the same login
     const box = page.locator('section.ftt-ni');
-    await expect(box).toContainText('Found 2 classes, 4 boys', { timeout: 60000 });
-    await expect(box).toContainText('boys need your help');
-    await expect(box.locator('table[data-unmatched] tr')).toHaveCount(2);   // the unknown boy and the boy of the class we do not have
-    await shot('found-classes-and-boys');
-
-    // The class that matched ours, with its boys matched by name (any word order)
+    await expect(box).toContainText('Found 2 classes, 3 courses', { timeout: 60000 });
+    await expect(box).toContainText('1 class has no class of ours');
     await expect(box).toContainText('our class "Temp Test ' + CLASS.slice(5) + '"');
-    await expect(box).toContainText('2 matched');
-    // The class we do not have cannot take a student
-    await expect(box.locator('select[data-child="7004"]')).toBeDisabled();
-
-    // Fix the unmatched boy by hand
-    const fixer = box.locator('select[data-child="7003"]');
-    await fixer.selectOption({ label: 'Test Student A3' });
-    await expect(box).toContainText('3 of 4 matched');
-    await shot('fixed-one-boy');
-    await box.getByRole('button', { name: 'Save these IDs' }).click();
+    await expect(box).toContainText('no class of ours matches this one yet');
+    // No students are read or shown here any more: their ids come from the owner's import in admin
+    await expect(box.locator('table, select')).toHaveCount(0);
+    await shot('found-classes-and-course-ids');
+    await box.getByRole('button', { name: 'Save these classes' }).click();
     await expect(box).toContainText('Saved ✓', { timeout: 30000 });
     await shot('saved');
 
@@ -117,8 +106,9 @@ test('first sign-in reads the teacher\'s own classes, matches them, lets him fix
     expect(withPassword.map(l => l.method + ' ' + l.path).sort(), 'the password only goes to the sign-in and the one read').toEqual(['POST /nigri-directory', 'PUT /nigri-login']);
     const save = log.find(l => l.method === 'PUT' && l.path === '/nigri-ids')!;
     const payload = JSON.parse(save.body);
-    expect(Object.keys(payload).sort()).toEqual(['boys', 'courses']);
-    expect(payload.boys.filter((b: any) => b.siteStudentId).length).toBe(3);
+    expect(Object.keys(payload).sort()).toEqual(['courses', 'siteClasses']);
+    expect(Object.keys(payload.siteClasses)).toEqual([GRADE]);
+    expect(save.body).not.toMatch(/childID|boys|Fakeboy/);
     expect(save.body).not.toContain(FAKE_PASSWORD);
     expect(payload.courses.every((c: any) => Object.keys(c).sort().join() === 'classGrade,className,coursID')).toBe(true);
     // Nothing keeps it on the page, in storage or on screen

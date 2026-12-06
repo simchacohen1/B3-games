@@ -6,8 +6,8 @@
  *
  * What happens: the first time a teacher connects his Nigri login, nigri-connect.js hands his username and password to
  * NigriIdsSetup.startRead() for ONE read of his own classes (POST /nigri-directory on the sync service, read only). The service
- * answers with Class_Name, Class_Grade, coursID, childID and each boy's name, nothing else. We match them to our classes and
- * students and show "Found X classes, Y boys", with any boys that did not match so he can fix them. He then presses Save.
+ * answers with Class_Name, Class_Grade and coursID, nothing else (it does not read students: their ids come from the owner's
+ * import in admin). We match the classes to ours and show "Found X classes, Y courses". He then presses Save.
  *
  * The password: used for that one request, never stored (not in this page's state, localStorage, the database or any log) and
  * never shown in an error. The fields are emptied the moment the request is sent.
@@ -51,11 +51,9 @@
     return { ok: true, body };
   }
 
-  // ---------- our own classes and boys (what the Nigri ones are matched to) ----------
+  // ---------- our own classes (what the Nigri ones are matched to) ----------
   async function loadSiteClasses() {
-    const classes = typeof window.NigriIdsSetup.siteClasses === 'function' ? await window.NigriIdsSetup.siteClasses() : await readSiteClasses();
-    state.siteStudents = Object.fromEntries(classes.map(c => [c.id, c.students]));   // for the "pick the right boy" lists
-    return classes;
+    return typeof window.NigriIdsSetup.siteClasses === 'function' ? await window.NigriIdsSetup.siteClasses() : await readSiteClasses();
   }
   async function readSiteClasses() {
     const db = window.firebase.database(), user = window.firebase.auth().currentUser;
@@ -66,8 +64,7 @@
     for (const id of ids) {
       const c = (await db.ref('b3Games/workspaces/' + ws + '/classes/' + id).once('value')).val();
       if (!c || c.active === false) continue;
-      const students = Object.entries(c.members || {}).filter(([, m]) => m && m.active !== false && m.name).map(([sid, m]) => ({ id: sid, name: String(m.name) }));
-      out.push({ id, name: String(c.name || id), students });
+      out.push({ id, name: String(c.name || id) });
     }
     return out;
   }
@@ -125,28 +122,10 @@
     box.append(el('div', Core.summaryText(r), 'ok'));
     box.append(el('p', Core.detailText(r)));
     const list = el('ul'); list.style.cssText = 'margin:6px 0;padding-left:20px;font-size:14px';
-    r.classes.forEach(c => list.append(el('li', c.classGrade + ': ' + c.boysFound + (c.boysFound === 1 ? ' boy' : ' boys') + (c.siteClassId ? ' → our class "' + c.siteClassName + '" (' + c.boysMatched + ' matched)' : ' → no class of ours matches this one yet'))));
+    r.classes.forEach(c => list.append(el('li', c.classGrade + ' (course ids ' + c.courses.map(x => x.coursID).join(', ') + ')' + (c.siteClassId ? ' → our class "' + c.siteClassName + '"' : ' → no class of ours matches this one yet'))));
     box.append(list);
-    if (r.unmatchedBoys.length) {
-      const warn = el('div', null, 'warn');
-      warn.append(el('b', 'These boys did not match one of our students. Pick the right boy, or leave them out:'));
-      const table = el('table'); table.setAttribute('data-unmatched', '1');
-      r.unmatchedBoys.forEach(b => {
-        const site = r.classes.find(c => c.classGrade === b.classGrade);
-        const tr = el('tr'); tr.append(el('td', b.name || '(no name found)'), el('td', b.classGrade));
-        const td = el('td');
-        const sel = document.createElement('select'); sel.setAttribute('data-child', b.childID); sel.setAttribute('aria-label', 'Our student for ' + (b.name || 'this boy'));
-        const none = document.createElement('option'); none.value = ''; none.textContent = site && site.siteClassId ? 'Not one of our boys' : 'No matching class of ours'; sel.append(none);
-        const taken = new Set(r.boys.filter(x => x.classGrade === b.classGrade && x.siteStudentId).map(x => x.siteStudentId));
-        ((state.siteStudents || {})[site && site.siteClassId] || []).filter(s => !taken.has(s.id)).forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; sel.append(o); });
-        sel.disabled = !(site && site.siteClassId);
-        sel.onchange = () => { Core.assign(r, b.childID, sel.value); render(); };
-        td.append(sel); tr.append(td); table.append(tr);
-      });
-      warn.append(table); box.append(warn);
-    }
     const row = el('div', null, 'row');
-    row.append(btn('Save these IDs', save), btn('Cancel', () => set({ phase: 'idle', result: null, message: '' }), 'plain'));
+    row.append(btn('Save these classes', save), btn('Cancel', () => set({ phase: 'idle', result: null, message: '' }), 'plain'));
     box.append(row);
   }
 
@@ -166,10 +145,10 @@
       else if (state.phase === 'found') { foundView(box); box.append(msg); }
       else if (state.phase === 'saved') {
         const s = state.saved || {};
-        box.append(el('div', 'Saved ✓ ' + (s.classCount || 0) + ' classes, ' + (s.boyCount || 0) + ' boys (' + (s.matchedCount || 0) + ' matched to our students).', 'ok'));
+        box.append(el('div', 'Saved ✓ ' + (s.classCount || 0) + ' classes, ' + (s.courseCount || 0) + ' courses (' + (s.matchedClassCount || 0) + ' matched to our classes).', 'ok'));
         box.append(btn('Read again', () => { formOpen = true; set({ phase: 'form' }); }, 'plain'));
       } else if (state.phase === 'form' || formOpen && state.phase === 'error') {
-        box.append(el('p', 'Type your own Nigri login. It is used only for this one read of your classes. It is not stored, logged or shown anywhere. Only your class names, class ids, boys’ names and ids are kept; everything else is thrown away at once.'));
+        box.append(el('p', 'Type your own Nigri login. It is used only for this one read of your classes. It is not stored, logged or shown anywhere. Only your class names and class ids are kept; nothing else is read.'));
         const row = el('div', null, 'row');
         const user = document.createElement('input'); user.placeholder = 'Nigri username'; user.autocomplete = 'off'; user.maxLength = 200; user.setAttribute('aria-label', 'Nigri username');
         const pass = document.createElement('input'); pass.type = 'password'; pass.placeholder = 'Nigri password'; pass.autocomplete = 'off'; pass.maxLength = 200; pass.setAttribute('aria-label', 'Nigri password');
@@ -178,8 +157,8 @@
         row.append(user, pass, go, btn('Cancel', () => { formOpen = false; set({ phase: 'idle', message: '' }); }, 'plain'));
         box.append(row, msg);
       } else {
-        if (state.saved && state.saved.saved) box.append(el('div', 'Saved ✓ ' + (state.saved.classCount || 0) + ' classes, ' + (state.saved.boyCount || 0) + ' boys (' + (state.saved.matchedCount || 0) + ' matched).', 'ok'));
-        else box.append(el('p', 'Read your own classes and boys from Nigri once, so marks can go to the right class and boy. Read only: nothing on Nigri is changed.'));
+        if (state.saved && state.saved.saved) box.append(el('div', 'Saved ✓ ' + (state.saved.classCount || 0) + ' classes, ' + (state.saved.courseCount || 0) + ' courses (' + (state.saved.matchedClassCount || 0) + ' matched).', 'ok'));
+        else box.append(el('p', 'Read your own classes from Nigri once, so marks can go to the right class. Read only: nothing on Nigri is changed.'));
         box.append(btn(state.saved && state.saved.saved ? 'Read again' : 'Read my classes from Nigri', () => { formOpen = true; set({ phase: 'form', message: '' }); }, state.saved && state.saved.saved ? 'plain' : ''));
         box.append(msg);
       }
@@ -196,6 +175,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 
-  // `siteClasses` can be replaced (tests, other pages): () => Promise<[{id, name, students:[{id,name}]}]>.
+  // `siteClasses` can be replaced (tests, other pages): () => Promise<[{id, name}]>.
   window.NigriIdsSetup = { state, startRead, save, render, loadStatus, siteClasses: null };
 })();

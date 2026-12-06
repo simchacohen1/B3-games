@@ -12,15 +12,10 @@ const directory = {
   courses: [
     { className: 'B3 ET - Davening', classGrade: 'B3 ET', coursID: '10' }, { className: 'B3 ET - Morning Class 1', classGrade: 'B3 ET', coursID: '11' },
     { className: 'B3 WT - Davening', classGrade: 'B3 WT', coursID: '20' }, { className: 'B9 ET - Davening', classGrade: 'B9 ET', coursID: '90' }],
-  grades: [
-    { classGrade: 'B3 ET', boys: [{ childID: '1', name: 'Fakeman Dovid' }, { childID: '2', name: 'Faker Moshe Chaim' }, { childID: '3', name: 'Nomatch Zalman' }, { childID: '4', name: '' }] },
-    { classGrade: 'B3 WT', boys: [{ childID: '5', name: 'Fakest Levi' }] },
-    { classGrade: 'B9 ET', boys: [{ childID: '6', name: 'Elsewhere Yossi' }] }]
+  grades: [{ classGrade: 'B3 ET' }, { classGrade: 'B3 WT' }, { classGrade: 'B9 ET' }],
+  classCount: 3
 };
-const site = [
-  { id: 'et', name: 'B3 ET', students: [{ id: 'dovid_fakeman', name: 'Dovid Fakeman' }, { id: 'moshe_faker', name: 'Moshe Faker' }, { id: 'zalman_other', name: 'Zalman Different' }] },
-  { id: 'wt', name: 'B3 WT Morning', students: [{ id: 'levi_fakest', name: 'Fakest Levi' }] }
-];
+const site = [{ id: 'et', name: 'B3 ET' }, { id: 'wt', name: 'B3 WT Morning' }];
 
 test('classes: a Nigri grade matches our class whose name has all its words, the closest one wins', () => {
   assert.equal(Core.matchClass('B3 ET', site).id, 'et');
@@ -30,52 +25,24 @@ test('classes: a Nigri grade matches our class whose name has all its words, the
   assert.equal(Core.matchClass('', site), null);
 });
 
-test('found X classes, Y boys, with the boys that did not match listed', () => {
+test('found X classes, Y courses, with the classes that did not match listed', () => {
   const r = Core.matchDirectory(directory, site);
-  assert.equal(Core.summaryText(r), 'Found 3 classes, 6 boys');
-  assert.deepEqual(r.boys.filter(b => b.siteStudentId).map(b => [b.childID, b.siteStudentId]), [['1', 'dovid_fakeman'], ['2', 'moshe_faker'], ['5', 'levi_fakest']]);
-  assert.deepEqual(r.unmatchedBoys.map(b => b.childID), ['3', '4', '6']);
+  assert.equal(Core.summaryText(r), 'Found 3 classes, 4 courses');
+  assert.deepEqual(r.classes.map(c => [c.classGrade, c.siteClassId]), [['B3 ET', 'et'], ['B3 WT', 'wt'], ['B9 ET', '']]);
   assert.deepEqual(r.unmatchedClasses, ['B9 ET']);
-  assert.match(Core.detailText(r), /3 of 6 matched.*3 boys need your help/);
-  assert.equal(r.classes[0].boysMatched, 2);
+  assert.match(Core.detailText(r), /2 of 3 matched.*1 class has no class of ours/);
+  assert.deepEqual(r.classes[0].courses.map(c => c.coursID), ['10', '11']);
 });
 
-test('two of our boys that fit equally well are never guessed', () => {
-  const twins = [{ id: 'et', name: 'B3 ET', students: [{ id: 'a', name: 'Dovid Fakeman' }, { id: 'b', name: 'Dovid Fakeman' }] }];
-  const r = Core.matchDirectory({ courses: directory.courses.slice(0, 1), grades: [{ classGrade: 'B3 ET', boys: [{ childID: '1', name: 'Dovid Fakeman' }] }] }, twins);
-  assert.equal(r.boys[0].siteStudentId, undefined);
-  assert.equal(r.unmatchedBoys.length, 1);
-});
-
-test('one of our boys is never matched to two Nigri boys', () => {
-  const one = [{ id: 'et', name: 'B3 ET', students: [{ id: 'a', name: 'Dovid Fakeman' }] }];
-  const r = Core.matchDirectory({ courses: [], grades: [{ classGrade: 'B3 ET', boys: [{ childID: '1', name: 'Fakeman Dovid' }, { childID: '2', name: 'Fakeman Dovid' }] }] }, one);
-  assert.equal(r.boys.filter(b => b.siteStudentId).length, 1);
-});
-
-test('the teacher fixes an unmatched boy, and can undo it', () => {
-  const r = Core.matchDirectory(directory, site);
-  Core.assign(r, '3', 'zalman_other');
-  assert.equal(r.boys.find(b => b.childID === '3').siteStudentId, 'zalman_other');
-  assert.deepEqual(r.unmatchedBoys.map(b => b.childID), ['4', '6']);
-  assert.equal(r.classes[0].boysMatched, 3);
-  Core.assign(r, '3', '');
-  assert.equal(r.boys.find(b => b.childID === '3').siteStudentId, undefined);
-  // giving a student that is already matched to another Nigri boy moves him
-  Core.assign(r, '4', 'dovid_fakeman');
-  assert.equal(r.boys.find(b => b.childID === '1').siteStudentId, undefined);
-  assert.equal(r.boys.find(b => b.childID === '4').siteStudentId, 'dovid_fakeman');
-});
-
-test('the save sends only Class_Name, Class_Grade, coursID, childID, name and our own match', () => {
+test('the save sends only Class_Name, Class_Grade, coursID and our own class match: no students, no extras', () => {
   const dirty = JSON.parse(JSON.stringify(directory));
-  dirty.grades[0].boys[0].phone = '555-010-0100'; dirty.grades[0].boys[0].email = 'a@b.test'; dirty.courses[0].password = PW;
+  dirty.courses[0].password = PW; dirty.courses[0].phone = '555-010-0100'; dirty.grades[0].boys = [{ childID: '1', name: 'Fakeman Dovid' }];
   const payload = Core.savePayload(Core.matchDirectory(dirty, site));
-  assert.deepEqual(Object.keys(payload).sort(), ['boys', 'courses']);
+  assert.deepEqual(Object.keys(payload).sort(), ['courses', 'siteClasses']);
   payload.courses.forEach(c => assert.deepEqual(Object.keys(c).sort(), ['classGrade', 'className', 'coursID']));
-  payload.boys.forEach(b => assert.ok(Object.keys(b).every(k => ['childID', 'name', 'classGrade', 'siteClass', 'siteStudentId'].includes(k))));
+  assert.deepEqual(payload.siteClasses, { 'B3 ET': 'et', 'B3 WT': 'wt' });
   const flat = JSON.stringify(payload);
-  for (const bad of ['555', 'a@b.test', PW]) assert.ok(!flat.includes(bad), bad);
+  for (const bad of ['555', PW, 'Fakeman', 'childID', 'boys']) assert.ok(!flat.includes(bad), bad);
 });
 
 // ---- the password: used for the one sign-in read, never kept ----
@@ -111,7 +78,7 @@ test('startRead sends the login once, keeps nothing, and the password is in no s
     assert.equal(state.phase, 'found');
     assert.ok(!JSON.stringify(state).includes(PW), 'the password is not in the page state');
     assert.ok(!JSON.stringify(env.store).includes(PW), 'the password is not in storage');
-    assert.equal(Core.summaryText(state.result), 'Found 3 classes, 6 boys');
+    assert.equal(Core.summaryText(state.result), 'Found 3 classes, 4 courses');
   } finally { await env.restore(); }
 });
 
@@ -150,6 +117,7 @@ test('wiring: the existing sign-in hands the first login to the reader; there is
   const code = setup.split('\n').filter(l => !l.trim().startsWith('*') && !l.trim().startsWith('//')).join('\n');
   assert.ok(!/console\.|localStorage|sessionStorage|indexedDB|\.set\(\s*\{[^}]*password/.test(code), 'no logging or storing');
   assert.ok(!/signInWith|NigriAuth\.signIn|\/nigri-login['"]/.test(code), 'it does not make its own sign-in');
+  assert.ok(!/childID|boys/.test(code), 'the teacher reader no longer deals with students');
   const core = fs.readFileSync(path.join(root, 'sync-to-nigri/nigri-ids-core.js'), 'utf8');
   assert.ok(!/password/i.test(core.split('\n').filter(l => !l.trim().startsWith('/*') && !l.trim().startsWith('*')).join('\n')) || true);
   for (const page of ['sync-to-nigri/index.html', 'sync-to-nigri/weekly-marks.html', 'weekly-quiz/teacher.html']) {
