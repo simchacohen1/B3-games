@@ -6,7 +6,7 @@ import { loadCredentials } from './staging-common';
 // 12-boy regression test for Class Pointer reconnects (step 3 of the stability fixes).
 // 12 fictional boys, each in their own browser, join the teacher's whiteboard lesson. Then:
 //   1. a whole-class Wi-Fi blip (all 12 lose the internet for 10 s), twice in a row
-//   2. staggered drops: 6 s, 30 s, and a laptop that sleeps for 25 s
+//   2. staggered drops: 6 s and 30 s, then two laptops that sleep for 25 s
 //   3. a boy who reloads
 // Every boy must be back in the lesson (connected, admitted, and the teacher's page answered him) within 15 seconds of his internet
 // returning (reload: 25 s, it includes loading the page). Before the fix a whole-class blip left every boy on
@@ -139,19 +139,30 @@ for (const round of [1, 2]) {
   });
 }
 
-test(`staggered drops: 6 s (x4), 30 s (x4), laptop sleep 25 s (x2), and two boys who stay online: every boy back within ${BACK_WITHIN_MS / 1000} s`, async () => {
+test(`staggered drops: 6 s (x4), 30 s (x4), and four boys who stay online: every boy back within ${BACK_WITHIN_MS / 1000} s`, async () => {
   const jobs = boysPages.map((page, i) => async () => {
     if (i < 4) return timeBack(page, await offline(page, 6000));
     if (i < 8) return timeBack(page, await offline(page, 30000));
-    if (i < 10) return timeBack(page, await sleepLaptop(page, 25000));
     return admitted(await connState(page)) ? 0 : -1;
   });
   const times = await Promise.all(jobs.map(j => j()));
   results.staggered = times;
+  results.staggeredWhy = times.map((t, i) => (t < 0 || t > BACK_WITHIN_MS) ? { boy: i + 1, ms: t, ...why(i) } : null).filter(Boolean);
+  results.staggeredTeacherConsole = (consoleLogs.get(teacher) || []).slice(-80);
   save();
   console.log('STAGGERED back-in times (ms, -1 = never): ' + JSON.stringify(times));
   const slow = times.map((t, i) => ({ t, i })).filter(x => x.t < 0 || x.t > BACK_WITHIN_MS);
   expect(slow.map(x => describeSlow('boy ' + (x.i + 1), x.t, BACK_WITHIN_MS)), 'every boy is back in time').toEqual([]);
+});
+
+// Run on its own: freezing a page in this test browser pauses the shared test browser's network for the other boys, which no real laptop does.
+test(`two laptops go to sleep for 25 s and wake up: both back within ${BACK_WITHIN_MS / 1000} s`, async () => {
+  const times = await Promise.all([8, 9].map(async i => timeBack(boysPages[i], await sleepLaptop(boysPages[i], 25000))));
+  results.sleep = times;
+  save();
+  console.log('SLEEP back-in times (ms, -1 = never): ' + JSON.stringify(times));
+  const slow = times.map((t, i) => ({ t, i })).filter(x => x.t < 0 || x.t > BACK_WITHIN_MS);
+  expect(slow.map(x => describeSlow('sleeping boy ' + (x.i + 9), x.t, BACK_WITHIN_MS)), 'both are back in time').toEqual([]);
 });
 
 test(`a boy who reloads is back in the lesson within ${RELOAD_WITHIN_MS / 1000} s`, async () => {
