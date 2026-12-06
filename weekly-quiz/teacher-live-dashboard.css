@@ -129,6 +129,11 @@
   .wq-question .q-controls{margin-top:6px;gap:6px}
   .wq-question .qstrip{margin-top:6px}
   .wq-strip-note{display:none}
+  .wq-question .qd-list{gap:4px;margin-bottom:4px}
+  .wq-question .qd-list li{padding:4px 12px;font-size:16px}
+  .wq-question .answer-line{font-size:13px;padding:2px 10px}
+  .wq-setrow .run-pick{flex:0 1 200px}
+  .wq-setrow button{white-space:nowrap}
   .wq-live .wq-responses .wq-grid-help{display:none}
   body:has(#panelLive.active) .wrap{margin:8px auto 0}
   body:has(#panelLive.active) .header-inner{padding-top:4px;padding-bottom:4px}
