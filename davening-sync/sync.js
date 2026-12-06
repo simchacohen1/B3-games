@@ -118,7 +118,31 @@
     return { kind: 'quiet', label: 'Listening quietly', steadiness: Number(entry.st) || 0 };
   }
 
-  const pure = { cleanKind, playerPath, livePath, makePlayerState, expectedPosition, isStale, resolveTrack, planFollow, makeLiveStatus, describeLive, shareNotice,
+  // A small note for the teacher when one boy's microphone seems too quiet or not working. Built only from what the teacher
+  // already sees (meter on, voice heard yes/no), so it needs no new data from the student. 'state' is kept per boy by the
+  // teacher's page: pass the previous result back in. Returns { state, note } where note is null or { kind, text }.
+  const MIC_NEVER_MS = 90 * 1000, MIC_RARE_MS = 5 * 60 * 1000, MIC_RARE_FRACTION = 0.1, MIC_TICK_MAX_MS = 10 * 1000, MIC_WINDOW_MS = 10 * 60 * 1000;
+  function micWatch(prev, described, nowMs) {
+    const kind = described && described.kind;
+    if (kind === 'off' || kind === 'paused' || !kind) return { state: null, note: null };
+    const st = prev && typeof prev === 'object' ? { onMs: prev.onMs, voiceMs: prev.voiceMs, last: prev.last } : { onMs: 0, voiceMs: 0, last: nowMs };
+    if (kind === 'voice' || kind === 'quiet') {
+      const dt = Math.min(MIC_TICK_MAX_MS, Math.max(0, nowMs - st.last));
+      st.onMs += dt;
+      if (kind === 'voice') st.voiceMs += dt;
+      if (st.onMs > MIC_WINDOW_MS) { st.onMs /= 2; st.voiceMs /= 2; } // judge the last several minutes, not the whole day
+    }
+    st.last = nowMs;
+    let note = null;
+    if (st.voiceMs === 0 && st.onMs >= MIC_NEVER_MS) {
+      note = { kind: 'never', text: '🎤 No voice heard for ' + Math.max(1, Math.round(st.onMs / 60000)) + ' min. The mic may be too quiet or not working.' };
+    } else if (st.onMs >= MIC_RARE_MS && st.voiceMs / st.onMs < MIC_RARE_FRACTION) {
+      note = { kind: 'rare', text: '🎤 Voice rarely heard. The mic may be too quiet.' };
+    }
+    return { state: st, note };
+  }
+
+  const pure = { micWatch, cleanKind, playerPath, livePath, makePlayerState, expectedPosition, isStale, resolveTrack, planFollow, makeLiveStatus, describeLive, shareNotice,
     STALE_PLAYER_MS, STALE_LIVE_MS, HEARTBEAT_MS };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; }
   if (typeof document === 'undefined') return;
@@ -332,7 +356,9 @@
     classes.sort((a, b) => a.name.localeCompare(b.name));
     sel.replaceChildren(...classes.map(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; return o; }));
     const preferred = classes.find(c => c.id === page.kind) || classes[0];
-    try { const saved = localStorage.getItem('daveningClass_' + page.kind); if (saved && classes.some(c => c.id === saved)) sel.value = saved; else sel.value = preferred.id; } catch (_) { sel.value = preferred.id; }
+    // The class shared by every teacher page (never this page's own memory).
+    let shared = ''; try { shared = (window.B3ClassGate && window.B3ClassGate.current && window.B3ClassGate.current()) || localStorage.getItem('b3TeacherClass:*') || localStorage.getItem('b3ControlClass') || ''; if (shared === 'all') shared = localStorage.getItem('b3TeacherClassLast:*') || ''; } catch (_) { /* optional */ }
+    sel.value = classes.some(c => c.id === shared) ? shared : preferred.id;
 
     let pubRef = null, seq = 0, timer = null, liveOff = null, roster = {};
 
@@ -368,25 +394,29 @@
     }
 
     let liveData = {};
+    const micState = {};
     function paintLive() {
       const ids = Object.keys(roster).sort((a, b) => roster[a].localeCompare(roster[b]));
       Object.keys(liveData).forEach(id => { if (!ids.includes(id) && SAFE_ID.test(id)) ids.push(id); });
       let on = 0;
       grid.replaceChildren(...ids.map(id => {
         const d = describeLive(liveData[id], now());
+        const watched = micWatch(micState[id], d, Date.now());
+        if (watched.state) micState[id] = watched.state; else delete micState[id];
         if (d.kind === 'voice' || d.kind === 'quiet' || d.kind === 'calibrating') on += 1;
         const row = document.createElement('div'); row.className = 'live-row live-' + d.kind; row.dataset.student = id;
         const name = document.createElement('span'); name.className = 'live-name'; name.textContent = roster[id] || id;
         const bar = document.createElement('span'); bar.className = 'live-bar'; const fill = document.createElement('i'); fill.style.width = Math.round((d.steadiness || 0) * 100) + '%'; bar.append(fill);
         const label = document.createElement('span'); label.className = 'live-label'; label.textContent = (d.kind === 'voice' ? '🔥 ' : '') + d.label;
         row.append(name, bar, label);
+        if (watched.note) { const note = document.createElement('span'); note.className = 'live-note'; note.dataset.note = watched.note.kind; note.textContent = watched.note.text; row.append(note); }
         return row;
       }));
       count.textContent = ids.length ? on + ' of ' + ids.length + ' have their meter on and listening' : 'No students in this class yet';
     }
 
     async function select(classId) {
-      try { localStorage.setItem('daveningClass_' + page.kind, classId); } catch (_) { /* optional */ }
+      try { if (window.B3ClassGate && window.B3ClassGate.getSite() !== classId) window.B3ClassGate.setSite(classId); } catch (_) { /* optional */ }
       if (pubRef) { try { await pubRef.onDisconnect().cancel(); await pubRef.remove(); } catch (_) { /* ignore */ } }
       if (liveOff) { liveOff(); liveOff = null; }
       pubRef = db.ref(playerPath(classId, page.kind));

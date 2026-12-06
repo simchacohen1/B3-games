@@ -284,17 +284,24 @@
     }
     actions.append(button('Browse other games', leaveRoom, 'quiet', pending));
   }
+  // One clear way out in every state of the room: the boy who opened a waiting game closes it; everyone else leaves.
+  function leaveButton() {
+    const closing = room?.state === 'lobby' && room.host === studentId;
+    const node = button(closing ? '✕ Close room' : '✕ Leave game', leaveRoom, 'quiet', pending);
+    node.setAttribute('data-leave-game', closing ? 'close' : 'leave');
+    return node;
+  }
   function drawActions() {
     actions.replaceChildren();
     if (!room) return;
     if (room.classGame === true) { drawClassActions(); return; }
     const ids = (room.players || []).map(player => player.studentId);
-    if (room.state === 'countdown') { actions.append(text('div', 'player-turn', 'Your classmate is here. Game starts together!')); return; }
+    if (room.state === 'countdown') { actions.append(text('div', 'player-turn', 'Your classmate is here. Game starts together!'), leaveButton()); return; }
     if (room.state === 'lobby') {
       if (room.host === studentId) {
         actions.append(button('Start game', () => call('start').catch(showError), 'btn', pending || ids.length < game.minPlayers));
-        actions.append(button('Close room', leaveRoom, 'quiet', pending));
-      } else actions.append(button('Leave game', leaveRoom, 'quiet', pending));
+      }
+      actions.append(leaveButton());
       addHostRoomOptions();
       addSpectatorControls();
       actions.append(button('Browse other games', leaveRoom, 'quiet'));
@@ -318,7 +325,13 @@
       }
       if (room.draw && ids.includes(studentId)) actions.append(button('Rematch after the draw', () => call('rematch-draw').catch(showError), 'btn', pending));
       addSpectatorControls();
-      actions.append(button('Play again', () => { unlisten(); location.assign(`game.html?game=${encodeURIComponent(gameKey)}&b3Multiplayer=start`); }, 'btn'));
+      // Play again restarts THIS room for the boys still in it (the others see it start too); nobody has to make a new game.
+      if (ids.includes(studentId)) {
+        const again = button('Play again', () => call('play-again').then(() => notice('')).catch(showError), 'btn', pending);
+        again.setAttribute('data-play-again', '1');
+        actions.append(again);
+      }
+      actions.append(leaveButton());
       actions.append(button('Browse other games', leaveRoom, 'quiet'));
       return;
     }

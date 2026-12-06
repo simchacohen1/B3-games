@@ -1224,8 +1224,12 @@ var quizListenersAttached=false;
 function attachQuizListeners(){
   if(quizListenersAttached)return;quizListenersAttached=true;
   db.ref(QROOT+'/quizzes').on('value',snap=>{quizzes=snap.val()||{};renderQuizList();});
+  // Load the School Library up front so its tab count is right on first load (it redraws the tabs when it arrives).
+  if(window.WQLibrary&&typeof window.WQLibrary.ensure==='function')window.WQLibrary.ensure();
   db.ref(QROOT+'/launches').on('value',snap=>{
     allLaunches=snap.val()||{};if(typeof syncLive==='function')syncLive();
+    // The "Given" tab count comes from the launches, so redraw the quiz tabs as soon as they arrive.
+    if(typeof renderQuizList==='function')renderQuizList();
     // A new launch changes which history attempts belong together. Refresh the
     // on-demand response/completion snapshot when a history view is open so a
     // just-finished attempt cannot be hidden by the 60-second session cache.
@@ -1975,7 +1979,8 @@ populateProgressStudents();
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261202-dialog"></script>
 <script src="nigri-sync.js?v=20261202-dialog"></script>
-<script src="nigri-quiz-marks.js?v=20261202-dialog"></script>
+<script src="../record_pesukim/weekly-nigri-roster.js?v=20261203-b5"></script>
+<script src="nigri-quiz-marks.js?v=20261203-b5"></script>
 <script src="teacher-simple.js?v=20261128-home"></script>
 </body>
 </html>

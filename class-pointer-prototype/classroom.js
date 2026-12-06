@@ -461,6 +461,9 @@ function removeStudentDeliberately(entry){
 }
 function peerError(error){
   const kind=error?.type;
+  // A student who cannot find the teacher (or reach the connection service) tries the OTHER service next time: the teacher may
+  // be on the free public service while this page chose ours, or the other way round. Never done by the teacher's page.
+  if(!isTeacher&&!admitted&&['peer-unavailable','network','socket-error','socket-closed','server-error'].includes(kind)){try{window.ClassPointerPeerFlip?.()}catch{}}
   const message=kind==='peer-unavailable'?'This class is no longer open. Ask your teacher for a new join link.':
     ['network','socket-error','socket-closed','server-error'].includes(kind)?'Could not reach the classroom connection service ('+kind+'). Try joining again. If this repeats, ask the school to allow secure WebSocket connections to 0.peerjs.com on port 443.':
     kind==='webrtc'?'The browser could not connect to the teacher. Ask the school to allow WebRTC connections.':
@@ -486,11 +489,15 @@ function peerError(error){
   // The teacher's own class is open: "peer-unavailable" only means one student's tab or sharing window is already gone
   // (for example when they stop sharing). That is not a closed class, so the join-link message must not be shown.
   if(isTeacher&&started&&kind==='peer-unavailable'){status('A student has just left.');return}
+  // Same for "webrtc": on the teacher's page it only means one student's connection failed or was replaced mid-setup
+  // (for example a late connection candidate for a student who just rejoined). The class itself is fine, and the
+  // "ask the school to allow WebRTC" message is for students, so it must never show as a red banner here.
+  if(isTeacher&&(started||openingClass)&&kind==='webrtc'){status('One student’s connection was reset; they will rejoin on their own.');return}
   fail(message);if(!started&&!admitted){if(isTeacher){endClass();fail(message)}else{leaveClass();fail(message)}}
 }
 function makePeer(id){
   if(typeof Peer==='undefined'){fail('The classroom connection library could not load. Refresh or ask the school to allow this page.');return null}
-  const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');});
+  const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');});
   instance.on('disconnected',()=>{status('Connection service interrupted. Existing lesson connections may still work.');if(!instance.destroyed)instance.reconnect()});return instance;
 }
 async function startClass(){
@@ -507,7 +514,7 @@ async function startClass(){
     startButton.textContent='↻ Retry opening classroom';fail(error.message);return;
   }
   if(!openingClass)return;
-  peer=makePeer('class-pointer-'+crypto.randomUUID());if(!peer){
+  await window.ClassPointerPeerReady;peer=makePeer('class-pointer-'+crypto.randomUUID());if(!peer){
     openingClass=false;startButton.disabled=false;startButton.hidden=false;startButton.textContent='↻ Retry opening classroom';return;
   }
   const current=peer;
@@ -727,10 +734,10 @@ function goWaiting(text){
   setTimeout(()=>location.replace('dashboard.html'),2500);
 }
 function joinClass(event){
-  event.preventDefault();if(joining||peer)return;const name=C.cleanName($('studentName').value);if(!name){fail('Please enter your name.');return}
+  event.preventDefault();if(joining||peer)return;if(!window.__peerReadyDone&&window.ClassPointerPeerReady){window.ClassPointerPeerReady.then(()=>{window.__peerReadyDone=true;joinClass(event)});return}const name=C.cleanName($('studentName').value);if(!name){fail('Please enter your name.');return}
   clearError();joining=true;$('joinClass').disabled=true;status('Connecting to your teacher…');peer=makePeer();if(!peer){joining=false;$('joinClass').disabled=false;return}
   const current=peer;
-  joinTimer=setTimeout(()=>{if(peer===current&&joining){if(autoJoin){scheduleReconnect();return}leaveClass();fail('Could not reach your teacher. Check the join link or try another network.')}},20000);
+  joinTimer=setTimeout(()=>{if(peer===current&&joining){try{window.ClassPointerPeerFlip?.()}catch{}if(autoJoin){scheduleReconnect();return}leaveClass();fail('Could not reach your teacher. Check the join link or try another network.')}},20000);
   peer.on('open',()=>{
     if(peer!==current)return;
     teacherConnection=peer.connect(room,{reliable:true});const connection=teacherConnection;
@@ -883,6 +890,8 @@ new ResizeObserver(drawPointers).observe($('stage'));$('lesson').addEventListene
 function publishHighlights(){highlighter?.receive(highlightStore.strokes);for(const member of members.values())if(member.admitted)send(member.connection,{type:'highlights',strokes:highlightStore.strokes});for(const member of presence.values())if(member.admitted)send(member.connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members})}
 function submitStroke(stroke){if(isTeacher){if(highlightStore.add('teacher',stroke))publishHighlights();else fail('Highlight limit reached. Undo or clear some highlights.')}else if(writingAllowed(stroke.tool))send(teacherConnection,{type:'highlight',stroke})}
 function live(){return state.sharing||state.pdf===true}
+// The teacher bar asks this: a lesson that is open, presenting or has students sharing never changes class because another tab did.
+window.__b3LessonLive=()=>!!isTeacher&&!!(started||openingClass||state.sharing||state.pdf===true);
 if(window.createClassHighlighter)highlighter=window.createClassHighlighter({
   teacher:isTeacher,allowed:()=>!navigating&&writingAllowed($(isTeacher?'teacherTool':'studentTool').value),sharing:()=>state.sharing&&!state.pdf,owner:()=>isTeacher?'teacher':'student:'+peer?.id,
   ownerName:owner=>owner==='teacher'?'Teacher':state.members.find(m=>m.id===owner)?.name||'Student',

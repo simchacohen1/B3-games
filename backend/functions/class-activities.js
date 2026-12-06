@@ -18,11 +18,13 @@ const store=()=>{
     set:(path,value)=>db.ref(path).set(value),
     update:updates=>db.ref().update(updates),
     remove:path=>db.ref(path).remove(),
+    // Remove a value and return what was there (only one caller can get it): used to make a link work once.
+    take:async path=>{let seen=null;const r=await db.ref(path).transaction(cur=>{seen=cur;return null});return r.committed?seen:null},
     oldKeys:async(path,cutoff,limit)=>{const snap=await db.ref(path).orderByKey().endAt(cutoff+'').limitToFirst(limit).get();return Object.keys(snap.val()||{})}
   };
 };
 
-exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxInstances:10,memory:'512MiB',timeoutSeconds:60},async(req,res)=>{
+exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxInstances:10,memory:'1GiB',timeoutSeconds:120},async(req,res)=>{
   res.set('Cache-Control','no-store');
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
   try{
@@ -45,7 +47,7 @@ exports.classActivityServe=onRequest({region:'us-central1',maxInstances:20,memor
   try{
     if(req.method!=='GET'&&req.method!=='HEAD')return res.status(405).end();
     const match=/^\/a\/(ad_[a-z0-9]{8,40})\/?$/.exec(req.path||'');
-    const result=match?await core.serve({id:match[1],token:String(req.query?.t||''),store:store(),bucket:admin.storage().bucket(BUCKET)}):{status:404};
+    const result=match?await core.serve({id:match[1],token:String(req.query?.t||''),store:store(),bucket:admin.storage().bucket(BUCKET),fetchDest:String(req.headers['sec-fetch-dest']||'')}):{status:404};
     for(const [k,v] of Object.entries(headers))res.set(k,v);
     if(result.status!==200){res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><title>Not available</title><body style="font:18px system-ui;padding:2em">This activity is not available. Go back and open it again.</body>');return}
     return res.status(200).send(result.html);

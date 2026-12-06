@@ -10,16 +10,22 @@
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/admin.svg">
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937}
-body{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
-aside{background:#172033;color:#fff;padding:24px 16px;position:sticky;top:0;height:100vh}
+/* The two-column layout lives on .shell, never on <body>: the teacher quick-controls strip is inserted as the first child of
+   <body>, and as a grid item it used to take the narrow menu column and squeeze the page into a strip. */
+body{display:flex;flex-direction:column;height:100vh}
+.shell{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--b3-aw,230px) minmax(0,1fr)}
+/* Bottom room: the owner's floating "Switch to Teacher view" button is fixed at the bottom-left, so the menu keeps its own space above it. */
+aside{position:relative;background:#172033;color:#fff;padding:24px 0 0;min-height:0;display:flex;flex-direction:column;overflow:visible}aside.b3-collapsed{padding-top:16px}aside.b3-collapsed .aside-scroll{padding:0 6px 12px}aside.b3-collapsed .nav-btn,aside.b3-collapsed .back{padding-left:0;padding-right:0;text-align:center}
+.aside-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 16px 12px}
+aside::after{content:"";flex:none;height:68px}
 .brand{font-size:22px;font-weight:900;margin:0 8px 5px}.brand-sub{font-size:12px;color:#aebbd0;margin:0 8px 24px;line-height:1.4}
 nav{display:grid;gap:7px}.nav-btn{width:100%;border:0;border-radius:11px;background:transparent;color:#dbe5f4;text-align:left;padding:12px 13px;font-size:14px;font-weight:800;cursor:pointer}
 .nav-btn:hover{background:#24314a}.nav-btn.active{background:#fff;color:#172033}
 .back{display:block;margin-top:24px;color:#cbd5e1;text-decoration:none;font-size:13px;font-weight:800;padding:11px 13px;border-top:1px solid #334155}
-main{min-width:0}.topbar{height:72px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 28px}.workspace{position:relative;height:calc(100vh - 72px)}
+main{min-width:0;min-height:0;display:flex;flex-direction:column}.topbar{flex:none;height:72px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 28px}.workspace{position:relative;flex:1 1 auto;min-height:0}
 .topbar h1{font-size:23px;margin:0}.topbar p{font-size:12px;color:#64748b;margin:4px 0 0}
 iframe{display:block;width:100%;height:100%;border:0;background:#f1f5f9}
-@media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto;padding:14px}.brand-sub{margin-bottom:12px}nav{grid-template-columns:repeat(2,1fr)}.back{margin-top:12px}.topbar{display:none}.workspace{height:calc(100vh - 270px)}}
+@media(max-width:760px){aside{width:auto!important}aside .b3-rs-toggle{display:none}body{height:auto;min-height:100vh;display:block}.shell{display:block}aside{padding:14px;display:block;overflow:visible}.aside-scroll{overflow:visible;padding:0}aside::after{display:none}.brand-sub{margin-bottom:12px}nav{grid-template-columns:repeat(2,1fr)}.back{margin-top:12px}.topbar{display:none}main{display:block}.workspace{height:calc(100vh - 270px);min-height:420px}}
 .ta-panel{display:none;position:absolute;inset:0;overflow:auto;background:#f1f5f9;padding:28px 20px;z-index:4}
 #ownerControlPanel{position:relative;inset:auto;overflow:visible}
 .workspace{overflow:auto}
@@ -80,19 +86,25 @@ iframe{display:block;width:100%;height:100%;border:0;background:#f1f5f9}
 .cp-os-edit label{font-weight:700;font-size:13px}.cp-os-edit input[type=time],.cp-os-edit select{padding:5px;border:1px solid #cbd5e1;border-radius:8px}
 .cp-msg{min-height:22px;margin-top:10px;font-weight:800;color:#475569;text-align:center}
 /* embed=1: Class Access opened from the home-page padlock, locked to one class. */
-html.embed body{grid-template-columns:1fr}
+html.embed body{display:block;height:auto}html.embed .shell{display:block}
 html.embed aside,html.embed .topbar,html.embed .cp-switch{display:none!important}
-html.embed .workspace{height:100vh!important}
+html.embed main{display:block}html.embed .workspace{height:100vh!important}
 html.embed #adminFrame{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
 html.embed .ta-panel{padding:16px 12px}
+/* panel=1: opened inside the owner sidebar on Teacher Home. Hides this page's own menu and header but, unlike embed=1, keeps the content frame visible (Students tab). */
+html.panelmode body{grid-template-columns:1fr}html.panelmode .shell{grid-template-columns:minmax(0,1fr)}
+html.panelmode aside,html.panelmode .topbar{display:none!important}
+html.panelmode .workspace{height:100vh!important}
 </style>
 <script defer src="teacher-global-bootstrap.js?v=20261020"></script>
 <script src="student-lock-core.js?v=20261130-openwin"></script>
 </head>
 <body>
+<div class="shell">
 <aside>
-  <div class="brand">Teacher Tools</div>
-  <div class="brand-sub">Your classes, students, and activities.</div>
+<div class="aside-scroll">
+  <div class="brand b3-hide-collapsed">Teacher Tools</div>
+  <div class="brand-sub b3-hide-collapsed">Your classes, students, and activities.</div>
   <nav>
     <button class="nav-btn active" data-tab="access" id="classAccessNav">🔐 Class Access<small>Lock / unlock · schedules · exceptions</small></button>
     <button class="nav-btn" data-tab="students">👥 Students<small>Roster · passcodes · each student's tools</small></button>
@@ -102,6 +114,7 @@ html.embed .ta-panel{padding:16px 12px}
   <button id="viewAsTeacher" class="nav-btn" type="button" style="display:none;margin-top:18px">👀 View as Teacher<small>Preview another teacher's account</small></button>
   <button id="teacherCenterSignOut" class="nav-btn" type="button" style="display:none">Sign out</button>
   <a class="back" id="backToTools" href="index.html">← Back to Fun Torah Tools</a>
+</div>
 </aside>
 <main>
   <div class="topbar"><div><h1 id="pageTitle">Class Access</h1><p id="pageSub">Open, close, and schedule your classes.</p></div></div>
@@ -113,6 +126,7 @@ html.embed .ta-panel{padding:16px 12px}
 
   </div>
 </main>
+</div>
 <script>
 const tabs={
   access:["Class Access","Lock or unlock classes and games, set schedules, and manage access exceptions."],
@@ -124,6 +138,7 @@ const adminParams=new URLSearchParams(location.search);
 const requestedClassId=String(adminParams.get("class")||"").trim();
 const embedMode=adminParams.get("embed")==="1";
 if(embedMode)document.documentElement.classList.add("embed");
+if(adminParams.get("panel")==="1")document.documentElement.classList.add("panelmode");
 let currentTab=String(adminParams.get("tab")||"access").trim()||"access";
 if(currentTab==="settings"||currentTab==="special")currentTab="access";
 if(!tabs[currentTab])currentTab="access";
@@ -203,19 +218,50 @@ async function renderTeacherAccess(msg){
 // class is locked.
 let CP_CLASSES=[{id:"et",name:"ET"},{id:"wt",name:"WT"}];
 let cpRecords={},cpClassesUnsub=false,cpFallbackWatching=false,cpHostedClass="";
-let cpClass=requestedClassId||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
+let cpClass=requestedClassId||(()=>{try{let v=localStorage.getItem("b3TeacherClass:*")||"";if(v==="all")v=localStorage.getItem("b3TeacherClassLast:*")||"";return v||localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})(); // the link wins, then the class shared by every teacher page, then the old memory
 let cpSettings=null,cpUnsub=null,cpTimer=null,cpBusy=false,cpMsg="";
+// Owner view: the class buttons show only the classes the owner teaches (teachers/<uid>/classIds, else ET and WT),
+// with an "All school classes" button that reveals the rest. Teachers only ever get their own classes anyway.
+let cpTaught=null;
+function cpShowAll(){try{return sessionStorage.getItem("b3ShowAllSchoolClasses")==="1"}catch(e){return false}}
+function cpVisibleClasses(){
+ if(!isOwnerNow()||cpShowAll())return CP_CLASSES;
+ let mine=CP_CLASSES.filter(c=>cpTaught&&cpTaught.includes(c.id));
+ if(!mine.length)mine=CP_CLASSES.filter(c=>c.id==="et"||c.id==="wt");
+ mine=CP_CLASSES.filter(c=>mine.includes(c)||c.id===cpClass);
+ return mine.length?mine:CP_CLASSES;
+}
 function cpClassTabs(){
- return CP_CLASSES.map(c=>'<button type="button" data-cp-class="'+cpEsc(c.id)+'" class="'+(c.id===cpClass?'on':'')+'"><span class="cp-dot"></span>'+cpEsc(c.name)+'</button>').join('');
+ const vis=cpVisibleClasses();
+ let html=vis.map(c=>'<button type="button" data-cp-class="'+cpEsc(c.id)+'" class="'+(c.id===cpClass?'on':'')+'"><span class="cp-dot"></span>'+cpEsc(c.name)+'</button>').join('');
+ if(isOwnerNow()&&(cpShowAll()||vis.length<CP_CLASSES.length))html+='<button type="button" data-cp-school="1">'+(cpShowAll()?"Only my classes":"All school classes")+'</button>';
+ return html;
+}
+async function cpLoadTaught(db,ws,w,tries){
+ try{
+  const uid=w.firebase.auth().currentUser?.uid;
+  if(!uid){if((tries||0)<40)setTimeout(()=>cpLoadTaught(db,ws,w,(tries||0)+1),500);return}
+  const mine=(await db.ref("b3Games/workspaces/"+ws+"/teachers/"+uid+"/classIds").once("value")).val()||{};
+  // The owner's own teacher invitation lists classes too: use both.
+  const key=String(w.firebase.auth().currentUser?.email||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+  let inv={};
+  try{const i=key?(await db.ref("b3Games/workspaces/"+ws+"/teacherInvites/"+key).once("value")).val()||{}:{};if(i.active!==false&&i.accountType!=="principal"&&i.role!=="principal")inv=i.classIds||{}}catch(e){}
+  cpTaught=[...new Set([...Object.keys(mine).filter(id=>mine[id]===true),...Object.keys(inv).filter(id=>inv[id]===true)])];
+  if(currentTab==="access"&&isOwnerNow())renderOwnerControl();
+ }catch(e){}
 }
 // When this page is shown inside the owner home bar, tell it which class is showing (it names it in its title).
 function cpTellHost(){
   try{if(window.parent!==window)window.parent.postMessage({type:"b3-class-access-class",classId:cpClass,className:(CP_CLASSES.find(c=>c.id===cpClass)||{}).name||cpClass},location.origin)}catch(e){}
 }
 function cpBindClassTabs(panel){
+ panel.querySelectorAll("[data-cp-school]").forEach(b=>b.onclick=()=>{
+   try{if(cpShowAll())sessionStorage.removeItem("b3ShowAllSchoolClasses");else sessionStorage.setItem("b3ShowAllSchoolClasses","1")}catch(e){}
+   renderOwnerControl();
+ });
  panel.querySelectorAll("[data-cp-class]").forEach(b=>b.onclick=()=>{
    cpClass=b.dataset.cpClass;cpMsg="";
-   try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}
+   try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}try{if(window.self===window.top&&window.B3ClassGate)window.B3ClassGate.setSite(cpClass)}catch(e){}
    cpTellHost();
    renderOwnerControl();
  });
@@ -230,6 +276,7 @@ function cpWatchClasses(){
    cpWatchClassIds(db,ws,ids,()=>currentTab==="access"&&!isOwnerNow());
    return;
  }
+ cpLoadTaught(db,ws,w);
  db.ref("b3Games/workspaces/"+ws+"/classes").on("value",snapshot=>{
    cpRecords=snapshot.val()||{};
    const all=Object.entries(cpRecords).filter(([id,row])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&row&&row.active!==false);
@@ -329,10 +376,13 @@ function renderOwnerControl(){
   const games=cpGames().filter(g=>s.games?.[g.id]!==false);
   const rows=games.map(g=>{
     const open=s.classGames?.[cls]?.[g.id]!==false,starred=stars.includes(g.id);
-    const note=starred?(info.open?"⭐ stays open during lock":"⭐ open now even though class is locked")+starUntil(g.id):"";
+    // What students really get right now: the class lock beats a game's own switch (a starred game stays open during the lock).
+    // The tool list must never say "Open" while the banner above says the class is locked.
+    const eff=open&&(info.open||starred),lockedNow=open&&!eff;
+    const note=lockedNow?"Switched on, but "+cls.toUpperCase()+" is locked right now":starred?(info.open?"⭐ stays open during lock":"⭐ open now even though class is locked")+starUntil(g.id):"";
     return '<div class="cp-row"><button type="button" class="cp-star'+(starred?" on":"")+'" data-cp-star="'+cpEsc(g.id)+'" title="'+(starred?"Remove "+CL+" star":"Keep this game open for "+CL+" while "+CL+" is locked")+'" aria-label="Star '+cpEsc(g.name)+' for '+CL+'"'+(cpBusy?" disabled":"")+'>⭐</button>'
       +'<div class="cp-name">'+badge+cpEsc(g.name)+(note?'<small>'+note+'</small>':"")+'</div>'
-      +'<button type="button" class="cp-toggle '+(open?"open":"closed")+'" data-cp-game="'+cpEsc(g.id)+'"'+(cpBusy?" disabled":"")+'>'+(open?"✅ "+CL+" Open":"⛔ "+CL+" Closed")+'</button></div>';
+      +'<button type="button" class="cp-toggle '+(eff?"open":"closed")+'" data-cp-game="'+cpEsc(g.id)+'"'+(cpBusy?" disabled":"")+'>'+(eff?"✅ "+CL+" Open":lockedNow?"🔒 "+CL+" Locked":"⛔ "+CL+" Closed")+'</button></div>';
   }).join("");
   panel.innerHTML='<div class="cp-wrap cls-'+cls+'"><div class="cp-switch">'+tabsHtml+'</div>'
     +(s.siteEnabled===false?'<div class="cp-emergency"><span>🚨 Emergency lock is ON — every class is locked.</span><button type="button" id="cpEmergencyOff">Turn emergency lock off</button></div>':"")
@@ -461,19 +511,26 @@ function renderOwnerPlatformClass(panel){
  // ONE switch sets every layer, so they cannot disagree: class access (access/mode, siteEnabled, openUntil),
  // per-feature locks (locks/features, timed locks) and, on OPEN, every tool grant.
  panel.querySelectorAll("[data-cp-big]").forEach(b=>b.onclick=()=>{
-   const open=b.dataset.cpBig==="open",api=cpApi();
-   return cpSave(async()=>{
+   const open=b.dataset.cpBig==="open",api=cpApi();let grantFailed=[];
+   return Promise.resolve(cpSave(async()=>{
      if(open){
        if(teacherMode){
          await api.manageClassAccessAction(id,"platform",{mode:"open"});
-         await Promise.all(distinct.map(t=>api.manageClassAccessAction(id,"grant",{toolId:t.id,enabled:true})));
+         // One tool the server refuses must never stop OPEN before the locks are cleared (it did: "Invalid tool setting").
+         const grantResults=await Promise.allSettled(distinct.map(t=>api.manageClassAccessAction(id,"grant",{toolId:t.id,enabled:true})));
+         grantFailed=distinct.filter((t,i)=>grantResults[i].status==="rejected").map(t=>t.name||t.id);
        }else{
          const u={[base+"/access/mode"]:"open",[base+"/siteEnabled"]:true,[base+"/access/openUntil"]:null,[base+"/access/stars"]:null};
          distinct.forEach(t=>{u[base+"/toolGrants/"+t.id]=true});
          await db.ref().update(u);
        }
        await api.manageStudentLocks(id,{action:"setAll",locked:false});
-       if(lockOverrides.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:lockOverrides})}catch(e){console.warn("Could not end timed feature settings",e)}}
+       // The Arcade's own "Lock Games" button is one more layer: OPEN clears it too, or the boys stay out of the games.
+       try{await db.ref("multiplayerCenter/workspaces/"+ws+"/classes/"+id+"/gamesLocked").set(null)}catch(e){console.warn("Could not clear the Arcade's own lock",e)}
+       // Timed feature settings are read fresh, not from the panel's last picture (which can be a moment behind right after LOCK).
+       let ov=lockOverrides;
+       try{ov=Object.keys((await db.ref(base+"/locks/overrides").once("value")).val()||{})}catch(e){}
+       if(ov.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:ov})}catch(e){console.warn("Could not end timed feature settings",e)}}
      }else{
        if(teacherMode)await api.manageClassAccessAction(id,"platform",{mode:"locked"});
        else await db.ref().update({[base+"/access/mode"]:"locked",[base+"/access/openUntil"]:null});
@@ -481,7 +538,9 @@ function renderOwnerPlatformClass(panel){
        // Starred tools stay open: put their feature lock back to open after locking everything.
        for(const [k,v] of Object.entries(row.access?.stars||{})){if(Number(v)>Date.now()){try{await api.manageStudentLocks(id,{action:"setFeature",featureId:cpFeatureOf(k),locked:false})}catch(e){console.warn("Could not keep starred tool open",k,e)}}}
      }
-   },open?name+" is OPEN: class, features and all tools ✓":name+" is LOCKED ✓");
+   },open?name+" is OPEN: class, features and all tools ✓":name+" is LOCKED ✓")).then(()=>{
+     if(open&&grantFailed.length){cpMsg=name+" is OPEN and every lock is cleared, but these tools could not be switched on: "+grantFailed.join(", ")+".";renderOwnerControl()}
+   });
  });
  panel.querySelectorAll("[data-cp-new-timed]").forEach(b=>b.onclick=()=>{const m=Number(b.dataset.cpNewTimed);
    return cpSave(async()=>{
@@ -491,6 +550,7 @@ function renderOwnerPlatformClass(panel){
        // stay out behind the padlock. Always done, never decided from the panel's last picture of the class, which can be
        // a moment behind right after LOCK. Done first, so a failure shows before the class claims to be unlocked.
        await api.manageStudentLocks(id,{action:"setAll",locked:false});
+       try{await db.ref("multiplayerCenter/workspaces/"+ws+"/classes/"+id+"/gamesLocked").set(null)}catch(e){console.warn("Could not clear the Arcade's own lock",e)}
        let ov=lockOverrides;
        try{ov=Object.keys((await db.ref(base+"/locks/overrides").once("value")).val()||{})}catch(e){}
        if(ov.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:ov})}catch(e){console.warn("Could not end timed feature settings",e)}}
@@ -680,7 +740,7 @@ frame.addEventListener("load",()=>{
 </style>
 <dialog id="teacherPreviewPicker" aria-labelledby="teacherPreviewPickerTitle"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="teacherPreviewPickerTitle">View as teacher</h2><button id="closeTeacherPreviewPicker" type="button">Close</button></div><p>Preview a teacher’s classes and tools. You stay signed in as the owner; this preview is read-only.</p><div id="teacherPreviewList"></div></dialog>
 <script src="owner-teacher-view.js?v=20261110-switch"></script>
-<script src="teacher-preview.js?v=20261008-1"></script>
-<script src="admin-teacher-preview.js?v=20261008-1"></script>
-</body>
+<script src="teacher-preview.js?v=20261203-principal"></script>
+<script src="admin-teacher-preview.js?v=20261203-principal"></script>
+<script src="resizable-sidebar.js?v=20261203-resize"></script><script>(function(){var side=document.querySelector("aside");if(!window.B3Resizable||!side||document.documentElement.classList.contains("panelmode"))return;B3Resizable.iconize(side);B3Resizable.attach(side,{key:"admin-menu",def:230,min:170,max:420,collapsedW:60,onChange:function(w){document.documentElement.style.setProperty("--b3-aw",w+"px")}});})();</script></body>
 </html>

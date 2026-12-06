@@ -83,7 +83,16 @@
       });
     } else {
       // Student: watch lock state and show/hide overlay
-      lockListener = lockRef.on("value", function (snap) {
+      var attachLockListener = function () {
+        if (!lockRef) return;
+        var ref = lockRef;
+        lockListener = ref.on("value", onStudentLockValue, function () {
+          // A failed read ends the listener for good; try again, so a "Games are locked" cover never outlives the lock.
+          try { ref.off("value", lockListener); } catch (e) {}
+          setTimeout(attachLockListener, 3000);
+        });
+      };
+      var onStudentLockValue = function (snap) {
         var locked = !!snap.val();
         var overlay = document.getElementById("gameLockOverlay");
         var gamesSection = document.querySelector("section[aria-labelledby='gamesHeading']");
@@ -101,7 +110,8 @@
           if (overlay) overlay.hidden = true;
           gamesAreLocked = false; applyLockToButtons();
         }
-      });
+      };
+      attachLockListener();
     }
   }
   // ──────────────────────────────────────────────────────────────────────────
@@ -298,6 +308,25 @@
     onlineTimer = setInterval(refresh, 15000);
   }
 
+  // The Dreidel (Chanukah) category mark: a Chabad-style menorah (straight diagonal arms, eight lights in an even row,
+  // the shamash set apart above the row) instead of the 🕎 emoji, whose arms curve in most fonts.
+  function chabadMenorahMark() {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 32 32"); svg.setAttribute("width", "26"); svg.setAttribute("height", "26"); svg.setAttribute("aria-hidden", "true");
+    var gold = "#f2b705", d = "M16 30V9M9 30h14";
+    for (var i = 0; i < 4; i += 1) { var x = 2.5 + i * 3.6; d += "M16 " + (22 - (16 - x) * 0.45).toFixed(1) + "L" + x.toFixed(1) + " 22M16 " + (22 - (16 - x) * 0.45).toFixed(1) + "L" + (32 - x).toFixed(1) + " 22"; }
+    var path = document.createElementNS(ns, "path"); path.setAttribute("d", d); path.setAttribute("stroke", gold); path.setAttribute("stroke-width", "1.6"); path.setAttribute("stroke-linecap", "round"); path.setAttribute("fill", "none"); svg.appendChild(path);
+    for (var j = 0; j < 8; j += 1) { var cx = j < 4 ? 2.5 + j * 3.6 : 32 - (2.5 + (7 - j) * 3.6); [[cx, 22, 4]].forEach(function (c) { var w = document.createElementNS(ns, "rect"); w.setAttribute("x", (c[0] - 0.7).toFixed(1)); w.setAttribute("y", String(c[1] - c[2] - 1)); w.setAttribute("width", "1.4"); w.setAttribute("height", String(c[2])); w.setAttribute("fill", "#fff7e0"); svg.appendChild(w); var f = document.createElementNS(ns, "ellipse"); f.setAttribute("cx", c[0].toFixed(1)); f.setAttribute("cy", String(c[1] - c[2] - 2.4)); f.setAttribute("rx", "1.1"); f.setAttribute("ry", "1.8"); f.setAttribute("fill", "#ffb300"); svg.appendChild(f); }); }
+    var sw = document.createElementNS(ns, "rect"); sw.setAttribute("x", "15.3"); sw.setAttribute("y", "4"); sw.setAttribute("width", "1.4"); sw.setAttribute("height", "5"); sw.setAttribute("fill", "#fff7e0"); svg.appendChild(sw);
+    var sf = document.createElementNS(ns, "ellipse"); sf.setAttribute("cx", "16"); sf.setAttribute("cy", "2.6"); sf.setAttribute("rx", "1.1"); sf.setAttribute("ry", "1.8"); sf.setAttribute("fill", "#ffb300"); svg.appendChild(sf);
+    return svg;
+  }
+  function categoryMark(category) {
+    var mark = make("span", "category-mark");
+    if (category.key === "dreidel") mark.appendChild(chabadMenorahMark()); else mark.textContent = category.icon;
+    return mark;
+  }
+
   function make(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -389,7 +418,7 @@
       var gameGrid = make("div", "category-game-grid");
       var groupId = "category-games-" + category.key;
       heading.id = "category-heading-" + category.key;
-      heading.append(make("span", "category-mark", category.icon),
+      heading.append(categoryMark(category),
         make("span", "category-title", category.label),
         make("span", "category-count", games.length + " games"));
       gameGrid.id = groupId;
@@ -423,19 +452,46 @@
   // turn-based Arcade games seat him when the round ends. Games against the computer stay private.
   function startedAndJoinable(room) { return (room.state === "playing" || room.state === "countdown") && room.computerOpponent !== true; }
   function renderRooms(all) {
-    var ignored = declinedRooms(), visible = Object.entries(all || {}).filter(function (entry) {
+    var ignored = declinedRooms(), liveRoom = function (room) {
+      // The server already leaves out rooms that ended, closed or sat idle; this keeps the page right between two refreshes.
+      return room && room.roomCode && gameFor(room.gameKey) && gameVisible(gameFor(room.gameKey)) &&
+        (room.state === "lobby" || startedAndJoinable(room) || (room.allowSpectators && room.state === "playing")) &&
+        Date.now() - Number(room.updatedAt || room.createdAt || 0) < 10 * 60 * 1000 + 15000;
+    };
+    var visible = Object.entries(all || {}).filter(function (entry) {
       var id = entry[0], room = entry[1];
-      return room && room.classGame !== true && room.host !== sessionId && room.roomCode && gameFor(room.gameKey) && gameVisible(gameFor(room.gameKey)) && !ignored.has(id) &&
-        (room.state === "lobby" || startedAndJoinable(room) || (room.allowSpectators && ["playing", "finished"].includes(room.state))) &&
-        (!room.invitedStudentId || room.invitedStudentId === sessionId || room.allowSpectators || room.playerCount >= room.maxPlayers) &&
-        room.createdAt && Date.now() - Number(room.createdAt) < 20 * 60 * 1000;
+      return room.classGame !== true && liveRoom(room) && room.host !== sessionId && !ignored.has(id) &&
+        (!room.invitedStudentId || room.invitedStudentId === sessionId || room.allowSpectators || room.playerCount >= room.maxPlayers);
     });
+    // The game he opened himself: he can go back to it or close it (it used to be hidden from him, so he could never close it).
+    var mine = Object.entries(all || {}).filter(function (entry) { return liveRoom(entry[1]) && entry[1].host === sessionId; });
     var saved = savedRejoin();
     invitations.replaceChildren();
-    invitationSection.hidden = !visible.length && !saved;
+    invitationSection.hidden = !visible.length && !saved && !mine.length;
     invitationSummary.textContent = visible.length
       ? visible.length + (visible.length === 1 ? " class game" : " class games") + " to join, watch, or start your own match."
-      : "Pick up where you left off.";
+      : mine.length ? "You have a game open." : "Pick up where you left off.";
+    mine.forEach(function (entry) {
+      var room = entry[1], game = gameFor(room.gameKey), card = make("article", "invite own-game");
+      card.setAttribute("data-own-room", String(room.roomCode));
+      card.append(make("h3", "", "Your open game"), make("p", "", game.icon + " " + game.name),
+        make("small", "", room.state === "lobby" ? "Waiting for classmates to join." : "Your game is going on."));
+      var ownActions = make("div", "invite-actions");
+      var back = make("button", "btn", "Go back to my game"); back.type = "button";
+      back.addEventListener("click", function () { back.disabled = true; route(game, "join", String(room.roomCode)); });
+      var close = make("button", "quiet", "✕ Close my game"); close.type = "button"; close.setAttribute("data-close-own-game", "1");
+      close.addEventListener("click", function () {
+        close.disabled = true; close.textContent = "Closing…";
+        arcadeCall({ action: "leave", gameKey: room.gameKey, roomCode: String(room.roomCode) })
+          .catch(function () { /* already closed: the list below refreshes anyway */ })
+          .then(function () {
+            if (window.__lastRooms) { Object.keys(window.__lastRooms).forEach(function (k) { if (window.__lastRooms[k] && String(window.__lastRooms[k].roomCode) === String(room.roomCode)) delete window.__lastRooms[k]; }); renderRooms(window.__lastRooms); }
+            try { var key = "fttMultiplayerRejoin:" + sessionId, savedGame = JSON.parse(sessionStorage.getItem(key) || "null"); if (savedGame && savedGame.roomCode === String(room.roomCode)) sessionStorage.removeItem(key); } catch (e) {}
+            loadRooms();
+          });
+      });
+      ownActions.append(back, close); card.appendChild(ownActions); invitations.appendChild(card);
+    });
     if (saved) {
       var savedGame = gameFor(saved.gameKey), resume = make("article", "invite");
       resume.append(make("h3", "", "Resume your game"),
@@ -501,8 +557,9 @@
         renderRooms(window.__lastRooms);
         if (JSON.stringify(classTableCounts()) !== before) drawCategoryHome();
       })
-      .catch(function () {
+      .catch(function (error) {
         if (request !== roomsRequest) return;
+        if (/locked/i.test(error && error.message || "")) { window.__lastRooms = {}; invitations.replaceChildren(); invitationSection.hidden = true; return; }   // a locked class sees no games
         invitationSection.hidden = false;
         invitationSummary.textContent = "Waiting games are temporarily unavailable. You can still start a new class game.";
       });

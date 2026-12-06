@@ -144,6 +144,13 @@ test('connection errors distinguish blocked service, expired rooms and unsupport
   f.context.peerFailure={type};f.run('started=false;admitted=false;peerError(peerFailure)');assert.ok(f.elements.get('error').textContent.includes(expected));
  }
 });
+test('a WebRTC error on the teacher page during an open class is a brief note, never the red student banner',()=>{
+ const f=teacherFixture();
+ f.context.peerFailure={type:'webrtc'};
+ f.run('started=true;peerError(peerFailure)');
+ assert.equal(f.elements.get('error').textContent||'', '');
+ assert.ok(!(f.elements.get('error').hidden===false));
+});
 test('transient signaling errors during an active lesson show reconnecting instead of a fatal error',()=>{
  const f=teacherFixture();
  f.context.peerFailure={type:'network'};
@@ -161,7 +168,7 @@ test('student connection IDs are generated locally without a server ID request',
 
 test('activity share button waits for class permission without showing a second dialog',()=>{
   const script=fs.readFileSync(require.resolve('../class-pointer-prototype/activity-share.js'),'utf8');
-  assert.ok(script.includes("const shareable=next?.studentScreenSharing===true&&permission?.screenSharingDenied!==true?next:null"));
+  assert.ok(script.includes("const shareable=next?.studentScreenSharing===true&&permission?.screenSharingDenied!==true&&permission?.locked!==true?next:null"));
   assert.ok(script.includes("setHolderDisplay(active||resumeNeeded?'flex':'none')"));
   assert.ok(script.includes("btn.addEventListener('click',shareClick)"));
   assert.ok(script.includes('navigator.mediaDevices.getDisplayMedia'));

@@ -412,7 +412,7 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 @media (max-width:900px){.cp-recent-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* Whiteboard sharing bar (teacher-dashboard.js): private by default, big button to show it to the class. */
-.cp-board-tag{display:inline-flex;align-items:center;margin-left:10px;padding:4px 12px;border-radius:999px;border:2px solid #c2410c;background:#fff7ed;color:#7c2d12;font:800 14px system-ui,sans-serif;white-space:nowrap;cursor:default}
+.cp-board-tag{display:inline-flex;align-items:center;margin-left:10px;padding:4px 12px;min-height:40px;border-radius:999px;border:2px solid #c2410c;background:#fff7ed;color:#7c2d12;font:800 14px system-ui,sans-serif;white-space:nowrap;cursor:pointer}
 .cp-board-tag[hidden]{display:none}
 .cp-board-tag.cp-board-live{border-color:#166534;background:#f0fdf4;color:#14532d}
 
@@ -424,3 +424,8 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 .cp-mode-btn:hover:not(:disabled){background:#eff6ff}
 .cp-mode-btn.cp-mode-on{background:#1d4ed8;color:#fff}
 .cp-mode-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* The class being taught is the big coloured class tag on this page too (colour = the class, set by the teacher bar script). */
+body.teacher-view .cp-topbar .pointer-class-picker{flex:0 0 auto}
+body.teacher-view .cp-topbar .pointer-class-picker select{background:var(--ftt-class-colour,#2a3a5c);color:#fff;font-weight:800;font-size:15px;min-width:84px;max-width:118px;text-overflow:ellipsis;box-shadow:0 0 0 2px #ffffff55}
+html[data-b3-held="1"] body.teacher-view .cp-topbar .pointer-class-picker select{box-shadow:0 0 0 3px #facc15}

@@ -31,7 +31,7 @@ button.b[disabled]{opacity:.5;cursor:default}
 .tag.off{background:#fdecea;color:var(--red)}
 .rename{display:flex;gap:8px;margin-bottom:8px}
 </style>
-</head>
+<script src="../site-class.js?v=20261203"></script></head>
 <body>
 <header class="top"><a href="../teacher-home.html" id="home">← Teacher Home</a><h1>🧩 Class Activities</h1></header>
 <main>
@@ -39,7 +39,7 @@ button.b[disabled]{opacity:.5;cursor:default}
   <div id="app" hidden>
     <section class="panel">
       <h2>Upload an activity</h2>
-      <p class="note" style="margin:0 0 6px">One self-contained <b>.html</b> file (everything inside the file: no outside links needed), up to 5 MB.</p>
+      <p class="note" style="margin:0 0 6px">One self-contained <b>.html</b> file (everything inside the file: no outside links needed), up to 25 MB.</p>
       <div class="warn">The activity runs in a locked box. It cannot use the internet, load other websites, see students' accounts or marks, or send anyone away from this site. A page that needs outside links, fonts or libraries will not work; save it as a single file first.</div>
       <label for="title">Title</label>
       <input type="text" id="title" maxlength="60" placeholder="For example: Parsha crossword">
@@ -62,13 +62,16 @@ button.b[disabled]{opacity:.5;cursor:default}
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261020-demo-student"></script>
-<script src="common.js?v=20261203-activities3"></script>
+<script src="common.js?v=20261203-activities5"></script>
+<script src="../usage-log.js?v=20261203-usage1"></script>
 <script>
 (function () {
   'use strict';
+  // Inside the owner sidebar panel the sidebar already has "Teacher Home", so the page's own link is hidden there.
+  try { if (window.top !== window.self) document.getElementById('home').style.display = 'none'; } catch (e) { /* cross-origin frame: leave it */ }
   var api = window.ClassActivitiesApi, el = api.el;
   var $ = function (id) { return document.getElementById(id); };
-  var classes = [], activities = [], maxBytes = 5 * 1024 * 1024, replacing = '';
+  var classes = [], activities = [], maxBytes = 25 * 1024 * 1024, replacing = '';
 
   function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }
   function checked(box) { return Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); }
@@ -80,10 +83,22 @@ button.b[disabled]{opacity:.5;cursor:default}
       $('msg').hidden = true; $('app').hidden = false;
       var box = $('classes'); box.textContent = '';
       classes.forEach(function (c) {
-        var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); lab.appendChild(cb); lab.appendChild(document.createTextNode(c.name)); box.appendChild(lab);
+        var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); if (window.B3SiteClass && B3SiteClass.get() === c.id) cb.checked = true; lab.appendChild(cb); lab.appendChild(document.createTextNode(c.name)); box.appendChild(lab);
       });
       render();
+      logOpen();
     }).catch(function (e) { $('msg').textContent = e.message || 'Could not load.'; $('msg').hidden = false; });
+  }
+
+  // Usage log: one "opened Class Activities" record per class this teacher has, once per page visit. Best effort and silent.
+  var visit = Math.random().toString(36).slice(2, 12), logged = false;
+  function logOpen() {
+    if (logged) return; logged = true;
+    try {
+      var u = window.firebase && firebase.auth && firebase.auth().currentUser;
+      if (!u || !window.B3UsageLog) return;
+      classes.slice(0, 12).forEach(function (c) { window.B3UsageLog.record({ tool: 'class-activities', classId: c.id, by: u.uid, session: visit }); });
+    } catch (e) { /* never affects the page */ }
   }
 
   function act(body, doneText) {
@@ -124,7 +139,7 @@ button.b[disabled]{opacity:.5;cursor:default}
     return new Promise(function (resolve, reject) {
       if (!file) { reject(new Error('Choose an .html file first.')); return; }
       if (!/\.html?$/i.test(file.name)) { reject(new Error('That is not an .html file.')); return; }
-      if (file.size > maxBytes) { reject(new Error('That file is bigger than 5 MB. Make it smaller and try again.')); return; }
+      if (file.size > maxBytes) { reject(new Error('That file is ' + (file.size / 1048576).toFixed(1) + ' MB, which is bigger than the ' + Math.round(maxBytes / 1048576) + ' MB limit. Make it smaller and try again.')); return; }
       file.text().then(resolve, function () { reject(new Error('That file could not be read.')); });
     });
   }

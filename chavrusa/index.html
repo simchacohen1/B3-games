@@ -147,7 +147,7 @@ body.fullscreen .subtitle,body.fullscreen .footer,body.fullscreen .settings{disp
 <script src="../site-settings.js?v=20261020-demo-student"></script>
 <script src="../class-confirm-gate.js"></script>
 <script src="../teacher-class-rosters.js?v=20261012-membership"></script>
-<script defer src="../student-lock.js?v=20261125-ctx1" data-feature="chavrusa"></script>
+<script defer src="../student-lock.js?v=20261205-lockfix1" data-feature="chavrusa"></script>
 </head>
 <body>
 <div class="app">
@@ -601,7 +601,6 @@ function renderHolidayList(){
 function renderAll(){
   if(!dateSelect.value)return;
   renderAbsentControls(); renderPairs();
-  localStorage.setItem("chavrusaClass_"+teacherScope,classSelect.value);
   localStorage.setItem("chavrusaDate",dateSelect.value);
 }
 
@@ -645,9 +644,8 @@ document.getElementById("fullBtn").addEventListener("click",async()=>{
 });
 
 function startPage(){
-  const savedClass=localStorage.getItem("chavrusaClass_"+teacherScope);
   if(preferredClassId && classes[preferredClassId]) classSelect.value=preferredClassId;
-  else if(savedClass && classes[savedClass]) classSelect.value=savedClass;
+  // (no class memory of its own: the class shared by every teacher page decides)
 
   // Always open to today's school date. If today is not a listed school day,
   // open to the next available school date instead.
@@ -693,7 +691,7 @@ document.addEventListener('visibilitychange', () => {
 });
 startAuthorizedChavrusa();
 </script>
-<script src="../back-nav.js" data-href="../teacher-home.html" data-label="← Teacher Home"></script><script defer src="../class-pointer-prototype/activity-share.js?v=20261202-rejoin1"></script>
+<script src="../back-nav.js" data-href="../teacher-home.html" data-label="← Teacher Home"></script><script defer src="../class-pointer-prototype/activity-share.js?v=20261205-big1"></script>
 </body>
 </html>
 

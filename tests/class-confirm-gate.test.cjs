@@ -67,7 +67,17 @@ test('"All my classes" works only where a page asks for it (Chazara)',()=>{
   for(const f of ['assignment-center/teacher.html','student-report/index.html','follow-teacher/teacher.js','student-rewards/teacher.js','teacher-class-rosters.js','gematria/teacher.html','chayus-meter/teacher.html','class-pointer-prototype/dashboard.js','rashi-letters/teacher.html','shorashim/teacher.js','record_pesukim/teacher.html','weekly-quiz/teacher.html'])
     assert.doesNotMatch(read(f),/B3ClassGate[^\n]*allowAll|requireInUrl\([^\n]*,\s*true\s*\)/,f+' must require one class');
 });
-test('the owner\'s class pickers list only B3 ET and B3 WT; teachers see all their classes',()=>{
+test('"All school classes" is an owner-only choice that reveals every class',()=>{
+  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+  assert.match(read('class-confirm-gate.js'),/All school classes/);
+  assert.match(read('class-confirm-gate.js'),/__school__/);
+  assert.match(read('class-confirm-gate.js'),/homeClassSelect/);
+  assert.match(read('admin.html'),/All school classes/);
+  assert.match(read('admin.html'),/cpVisibleClasses/);
+});
+test('the owner pickers list only the classes they teach (ET/WT until known); teachers see all their classes',()=>{
+  global.B3SiteSettings={getCurrentAccess:()=>({role:'admin'})};
+  assert.deepEqual(gate.mineOf(['et','wt','kriah','x']),['et','wt']);
   const ids=['et','wt','kriah','x'];
   global.B3SiteSettings={getCurrentAccess:()=>({role:'admin'})};
   assert.deepEqual(gate.pickable(ids),['et','wt']);
@@ -83,9 +93,16 @@ test('owner dropdowns inside tools are limited to B3 ET and B3 WT; admin pages a
 });
 test('Class Pointer and the quick-panel class lists use the owner filter',()=>{
   const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
-  assert.match(read('class-pointer-prototype/dashboard-session.js'),/B3ClassGate\?\.pickable/);
+  assert.match(read('class-pointer-prototype/dashboard-session.js'),/pointerClassChoice/);
   assert.match(read('class-pointer-prototype/dashboard.js'),/B3ClassGate\?\.pickable/);
   assert.match(read('class-pointer-prototype/classroom.html'),/class-confirm-gate\.js/);
   assert.match(read('teacher-global-controls.js'),/pickableClasses\(\)\.forEach/);
   assert.match(read('class-confirm-gate.js'),/pointerClassChoice/);
+});
+test('the "All school classes" option is never treated as a class (it caused an endless redraw loop)',()=>{
+  const src=fs.readFileSync(path.join(__dirname,'..','class-confirm-gate.js'),'utf8');
+  assert.match(src,/o\.value !== ALL && o\.value !== SCHOOL/);
+  assert.match(src,/runs\.length > 40/,'a page that redraws nonstop must switch the filter off');
+  assert.match(src,/navAllowed\(\)\) root\.location\.reload\(\)/,'reloads for the class gate are limited');
+  assert.equal(gate.navAllowed(),true);
 });

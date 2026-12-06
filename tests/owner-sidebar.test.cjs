@@ -58,3 +58,32 @@ test('home page sends only the verified owner to Teacher Home, once per tab', ()
   assert.match(i, /b3OwnerLanded/);
   assert.match(i, /emailVerified===true&&String\(user\.email\|\|""\)\.toLowerCase\(\)==="simcha5770@gmail\.com"/);
 });
+
+test('every sidebar link points at a real page in the site (no "Page not found")', () => {
+  const list = S.items(R, 'kita_a').concat(S.items(R, ''));
+  assert.ok(list.length >= 15);
+  list.forEach(i => {
+    const file = i.href.split(/[?#]/)[0];
+    assert.ok(!file.startsWith('/') && !/^https?:/.test(file), i.id + ' must be a site-relative path');
+    assert.ok(fs.existsSync(path.join(ROOT, file)), i.id + ' -> ' + file + ' does not exist');
+  });
+});
+test('the old class-locks/index.html page is not linked (it never existed)', () => {
+  assert.ok(!S.items(R, 'x').some(i => /class-locks/.test(i.href)));
+});
+
+test('View as teacher: the picker link opens the read-only teacher view, and the page wires it up', () => {
+  assert.strictEqual(S.viewAsHref({ id: 'abc', type: 'invite' }), 'teacher-home.html?previewTeacher=abc&previewType=invite');
+  assert.strictEqual(S.viewAsHref({ id: 'a b' }), 'teacher-home.html?previewTeacher=a%20b&previewType=teacher');
+  const th = read('teacher-home.html');
+  assert.match(th, /listTeachers:\(\)=>B3TeacherPreview\.list\(/);
+  assert.match(th, /teacherPreviewBanner/);
+  assert.match(th, /back\.href='teacher-home\.html';back\.textContent='Back to owner'/);
+});
+
+test('resizable sidebars: every sidebar page loads the shared script; storage failures never throw', () => {
+  ['teacher-home.html', 'owner-admin.html', 'admin.html', 'student-rewards/teacher.html'].forEach(f => assert.match(read(f), /resizable-sidebar\.js/, f));
+  const mod = require(path.join(ROOT, 'resizable-sidebar.js'));
+  assert.deepStrictEqual(mod.read('nothing-saved'), {});
+  assert.doesNotThrow(() => mod.write('x', { w: 300, c: true }));
+});

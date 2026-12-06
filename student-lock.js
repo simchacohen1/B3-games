@@ -21,13 +21,22 @@
   if (featureQuiz) { try { var qp = new URLSearchParams(location.search); if (qp.get('mode') === 'quiz' || qp.get('tool') === 'test-me') feature = featureQuiz; } catch (e) { /* practice tile */ } }
   var base = new URL('./', script && script.src || location.href);
   var WS = 'b3-2026', FB = 'https://www.gstatic.com/firebasejs/12.15.0/';
-  var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 30 * 60 * 1000;
+  // The cache only covers the moment between two pages (the cover shows at once, before the network answers). It is short on purpose:
+  // a locked picture that lives for half an hour keeps the whole site shut after the teacher has unlocked it.
+  var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 90 * 1000;
   var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false, lockReady = false;
 
   function load(url) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script'); s.src = url; s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
     });
+  }
+  // My files opens in a new tab, where no lesson is running, so that tab does not know which class the boy is in right now. The page
+  // that opens it adds ?liveClass=<class> (saved-work.js) and the lock check uses that class, as the lesson page does. Without it a
+  // boy in several classes was covered by "Locked by your teacher" when ANY other class had Class Pointer locked.
+  function openerClass() {
+    if (feature !== 'class-pointer') return '';
+    try { var id = new URLSearchParams(location.search).get('liveClass') || ''; return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : ''; } catch (e) { return ''; }
   }
   function emit() { listeners.slice().forEach(function (fn) { try { fn(states); } catch (e) { /* a listener must not stop the others */ } }); }
 
@@ -50,7 +59,9 @@
       }
       document.documentElement.appendChild(cover);
     }
-    cover.hidden = false; cover.style.display = 'flex';   // the inline display would otherwise beat the hidden attribute
+    // showCover runs every second while locked: a cover that was deleted or hidden from the browser's tools is put straight back.
+    if (!cover.isConnected) document.documentElement.appendChild(cover);
+    cover.hidden = false; cover.style.display = 'flex'; cover.style.visibility = 'visible'; cover.style.opacity = '1'; cover.style.pointerEvents = 'auto';   // the inline display would otherwise beat the hidden attribute
     if (document.body) {
       if (!document.body.hasAttribute('data-b3-lock-inert')) { wasInert = document.body.inert === true; document.body.setAttribute('data-b3-lock-inert', '1'); }
       document.body.inert = true;
@@ -104,7 +115,7 @@
     if (!core) return;
     // The locks come from the class the student is in right now (live lesson's class, else the class in session);
     // only when neither applies is a tool locked because ANY of his classes locks it.
-    var now = Date.now(), live = String(window.ClassPointerLiveClass || ''),
+    var now = Date.now(), live = String(window.ClassPointerLiveClass || openerClass()),
       current = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);
@@ -171,16 +182,46 @@
     }
     return ids;
   }
+  // The locks of each class are followed live. A live read that fails (a sign-in that was not ready yet, a dropped connection, a
+  // token refresh) used to end for good, leaving the last picture on screen: a class unlocked by the teacher stayed covered
+  // until the student reloaded. Now a failed read is attached again after a few seconds, and every class is also read fresh
+  // every 15 seconds, when the tab comes back, and when the network returns, so an unlock reaches every open tab by itself.
+  var followDb = null, attached = {};
+  function lockPath(cid) { return 'b3Games/workspaces/' + WS + '/classes/' + cid + '/locks'; }
+  function applyLocks(cid, snap) {
+    readFailed = false; lockReady = true;
+    locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {});
+    remember(); evaluate();
+  }
+  function attachLive(cid) {
+    if (!followDb || attached[cid]) return;
+    var ref = followDb.ref(lockPath(cid)), entry = { ref: ref, cb: null };
+    entry.cb = ref.on('value', function (snap) { applyLocks(cid, snap); }, function () {
+      readFailed = true; lockReady = true;   /* keep the last known state, and try again */
+      try { ref.off('value', entry.cb); } catch (e) { /* already detached */ }
+      delete attached[cid];
+      setTimeout(function () { attachLive(cid); }, 3000);
+    });
+    attached[cid] = entry;
+  }
+  function refreshLocks() {
+    if (!followDb) return;
+    Object.keys(attached).forEach(function (cid) {
+      followDb.ref(lockPath(cid)).once('value').then(function (snap) { applyLocks(cid, snap); }, function () { readFailed = true; });
+    });
+    Object.keys(locksByClass).forEach(function (cid) { if (!attached[cid]) attachLive(cid); });
+  }
   async function follow() {
     var db = await ensureFirebase(), ids = await classIdsOf(db);
+    followDb = db;
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
-    ids.forEach(function (cid) {
-      db.ref('b3Games/workspaces/' + WS + '/classes/' + cid + '/locks').on('value', function (snap) {
-        readFailed = false; lockReady = true; locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {}); remember(); evaluate();
-      }, function () { readFailed = true; lockReady = true; /* keep the last known state */ });
-    });
+    ids.forEach(attachLive);
     if (!ids.length) lockReady = true;
     evaluate();
+    setInterval(refreshLocks, 15000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshLocks(); });
+    window.addEventListener('focus', refreshLocks);
+    window.addEventListener('online', refreshLocks);
   }
 
   async function start() {

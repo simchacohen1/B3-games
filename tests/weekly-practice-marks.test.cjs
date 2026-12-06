@@ -45,7 +45,7 @@ test('a tool with no activity gives no mark', () => {
   const res = C.collectStudent({}, C.weekRange('2026-11-18'));
   assert.equal(res.posuk.mark, null); assert.equal(res.chidon.mark, null); assert.equal(res.rashi.mark, null);
 });
-test('Nigri bodies: right topic, homework, Friday date, only boys with a mark, empty mark skipped', () => {
+test('Nigri bodies: right topic, classwork, Friday date, only boys with a mark, empty mark skipped', () => {
   const range = C.weekRange('2026-11-18');
   const names = { a: 'Boy A', b: 'Boy B' };
   const rows = [
@@ -54,7 +54,7 @@ test('Nigri bodies: right topic, homework, Friday date, only boys with a mark, e
   const bodies = C.nigriBodies(rows, range, 'B3 ET', names);
   assert.deepEqual(bodies.map(b => b.kind), ['posuk', 'chidon']);
   const p = bodies[0].body;
-  assert.equal(p.topic, 'Chumash'); assert.equal(p.type, 'homework'); assert.equal(p.date, '2026-11-20'); assert.equal(p.class_section, 'B3 ET');
+  assert.equal(p.topic, 'Chumash Translation'); assert.equal(p.type, 'classwork'); assert.equal(p.date, '2026-11-20'); assert.equal(p.class_section, 'B3 ET');
   assert.deepEqual(p.students.map(s => [s.name, s.mark]), [['Boy A', 80]]);
   assert.equal(bodies[1].body.topic, 'Chumash Comprehension');
 });
@@ -85,9 +85,38 @@ test('both roster copies (weekly quiz sync and weekly practice marks) list the s
   const names = new Function('return ' + grab(/const NIGRI_NAMES = (\{[\s\S]*?\});/))();
   global.window = {}; eval(fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri-roster.js', 'utf8'));
   const R = global.window.WEEKLY_NIGRI_ROSTER; delete global.window;
-  assert.deepEqual(R.rosters, rosters);
-  assert.deepEqual(R.names, names);
+  // The weekly quiz sync only covers B3. The weekly practice marks may cover more classes (B5 ET Morning, added 3 Dec 2026): the B3 lists
+  // and the B3 boys' Nigri names must stay identical in both copies.
+  assert.deepEqual({ et: R.rosters.et, wt: R.rosters.wt }, rosters);
+  for (const sid of [...rosters.et, ...rosters.wt]) assert.equal(R.names[sid], names[sid], sid);
   assert.ok(R.rosters.et.includes('berel_raichik') && R.names.berel_raichik === 'Raichik Berel');
+});
+
+test('B5 ET Morning is on the weekly marks list: Nigri class "B5 ET", every boy written "Last First", no clashes with B3', () => {
+  global.window = {}; eval(fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri-roster.js', 'utf8'));
+  const R = global.window.WEEKLY_NIGRI_ROSTER; delete global.window;
+  const b5 = R.rosters.b5_et_morning;
+  assert.equal(R.classSections.b5_et_morning, 'B5 ET');
+  assert.equal(b5.length, 16);
+  assert.equal(new Set(b5).size, 16, 'no boy twice');
+  const nigriNames = b5.map(sid => R.names[sid]);
+  assert.ok(nigriNames.every(n => typeof n === 'string' && /^\S+( \S+)+$/.test(n)), 'every name is "Last First" (at least two words)');
+  assert.equal(new Set(nigriNames).size, 16, 'no two B5 boys share a Nigri name');
+  // The boy with the b5 id suffix is written without it, like Nigri writes him.
+  assert.equal(R.names.zev_rosenfeld_b5, 'Rosenfeld Zev');
+  assert.ok(!b5.includes('zev_rosenfeld'), 'the B3 WT boy is a different boy');
+  // Ids never overlap with B3's, so a boy cannot be taken for a B3 boy.
+  for (const sid of b5) { assert.ok(!R.rosters.et.includes(sid) && !R.rosters.wt.includes(sid), sid); assert.ok(R.names[sid], sid + ' has a Nigri name'); }
+  // The two odd class entries (a single name and a test entry) are not sent to Nigri.
+  assert.ok(!nigriNames.some(n => /^simcha$/i.test(n) || /^Zev Reb$|^Reb Zev$/i.test(n)));
+  // The older classes are untouched.
+  assert.equal(R.classSections.et, 'B3 ET'); assert.equal(R.classSections.wt, 'B3 WT');
+});
+
+test('the weekly marks page lists every roster class, so B5 ET is a choice next to B3 ET and B3 WT', () => {
+  const page = fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri.js', 'utf8');
+  assert.match(page, /function classKeys\(\) \{ return ROSTER \? Object\.keys\(ROSTER\.rosters\) : \['test'\]; \}/);
+  assert.match(page, /const classLabel = k => \(ROSTER \? ROSTER\.classSections\[k\] : 'Staging test class'\)/);
 });
 
 test('owner send: sign-in first, old key only as the 401 fallback, same key as the Weekly Quiz', () => {
@@ -114,14 +143,14 @@ test('a 500 AFTER the mark was created keeps the week locked (the old empty-mark
   assert.equal(o.created, true); assert.equal(o.testId, '79'); assert.equal(o.complete, false); assert.deepEqual(o.failed, names);
 });
 test('a 500 BEFORE any mark was created leaves nothing half-saved (safe to try again)', () => {
-  const o = C.parseSendOutcome(false, { status: 'error', detail: "Could not select topic 'Chumash'", completed_before_failure: [] }, names);
+  const o = C.parseSendOutcome(false, { status: 'error', detail: "Could not select topic 'Chumash Translation'", completed_before_failure: [] }, names);
   assert.equal(o.created, false); assert.equal(o.complete, false); assert.deepEqual(o.failed, []);
 });
 test('a server error page with no JSON is treated as not created', () => {
   assert.equal(C.parseSendOutcome(false, null, names).created, false);
 });
 test('retry body: only the failed boys, same mark details, " (retry)" in the name', () => {
-  const body = { class_section: 'B3 ET', topic: 'Chumash', test_name: 'X - week of 2026-11-15', type: 'homework', date: '2026-11-20', students: names.map(n => ({ name: n, mark: 90 })) };
+  const body = { class_section: 'B3 ET', topic: 'Chumash Translation', test_name: 'X - week of 2026-11-15', type: 'classwork', date: '2026-11-20', students: names.map(n => ({ name: n, mark: 90 })) };
   const r = C.retryBody(body, ['Vogel Leibel']);
   assert.equal(r.test_name, 'X - week of 2026-11-15 (retry)'); assert.deepEqual(r.students.map(s => s.name), ['Vogel Leibel']); assert.equal(r.date, '2026-11-20');
   assert.equal(body.students.length, 3);
@@ -149,4 +178,53 @@ test('wiring: wake before claiming, retry, owner-only unlock, name matching, rem
   assert.match(home, /Weekly marks ready to send/); assert.match(home, /Done for this week/); assert.match(home, /sent>=3/); assert.ok(!/day!=='Sun'/.test(home), 'stays until sent, not only on Sunday');
   assert.match(home, /sync-to-nigri\/weekly-marks\.html\?class='\+encodeURIComponent\(chosen\)\+'&weeklyMarks=last/);
   assert.ok(!/\.send|sync-marks|fetch\(/.test(home.slice(home.indexOf('function weeklyMarksReminder'), home.indexOf('async function render'))), 'the reminder never sends anything');
+});
+
+// ---- rework: week buttons, editable fields, score breakdown ----
+test('the week is shown as Sun Nov 22 - Sat Nov 28 and the three quick buttons point at the right weeks', () => {
+  assert.equal(C.weekTitle(C.weekRange('2026-11-25')), 'Sun Nov 22 \u2013 Sat Nov 28');
+  assert.equal(C.weekTitle(C.weekRange('2026-11-22')), 'Sun Nov 22 \u2013 Sat Nov 28');
+  const p = C.weekPresets('2026-12-02'); // a Wednesday
+  assert.deepEqual(p.map(x => [x.key, x.label, x.date]), [['this', 'This week', '2026-11-29'], ['last', 'Last week', '2026-11-22'], ['before', 'Week before', '2026-11-15']]);
+  assert.equal(C.weekPresets('2026-11-29')[0].date, '2026-11-29'); // a Sunday starts its own week
+});
+test('defaults: classwork, Chumash Translation / Chumash Comprehension / Chumash-Rashi, Friday date, no subject', () => {
+  const r = C.weekRange('2026-11-18');
+  const d = k => C.defaultFields(k, r, 'B3 ET');
+  assert.deepEqual([d('posuk').topic, d('chidon').topic, d('rashi').topic], ['Chumash Translation', 'Chumash Comprehension', 'Chumash-Rashi']);
+  assert.ok(['posuk', 'chidon', 'rashi'].every(k => d(k).type === 'classwork' && !('subject' in d(k)) && d(k).date === '2026-11-20'));
+  assert.deepEqual(C.TYPES.map(t => t[1]), ['quiz', 'test', 'classwork', 'homework']);
+});
+test('edited fields change what is sent; a blank field falls back to the default; no subject is ever sent', () => {
+  const rows = [{ sid: 'a', result: { posuk: { mark: 80, n: 1 }, chidon: { mark: 90, n: 1 }, rashi: { mark: null, n: 0 } } }];
+  const names = { a: 'Boy A' }, r = C.weekRange('2026-11-18');
+  const plain = C.nigriBodies(rows, r, 'B3 ET', names);
+  assert.ok(!('subject' in plain[0].body));
+  const edited = C.nigriBodies(rows, r, 'B3 ET', names, { posuk: { class_section: ' B3 WT ', subject: 'Chumash', topic: 'Chumash', type: 'quiz', test_name: 'My quiz', date: '2026-11-19' }, chidon: { topic: '', test_name: '  ' } });
+  const p = edited.find(b => b.kind === 'posuk').body, c = edited.find(b => b.kind === 'chidon').body;
+  assert.deepEqual([p.class_section, p.topic, p.type, p.test_name, p.date], ['B3 WT', 'Chumash', 'quiz', 'My quiz', '2026-11-19']);
+  assert.ok(!('subject' in p), 'even an old remembered subject is never sent');
+  assert.deepEqual([c.topic, c.type, c.test_name], ['Chumash Comprehension', 'classwork', 'Chumash Chidon - week of 2026-11-15']);
+});
+test('a score keeps the results behind it: date, item, score, and how many were counted', () => {
+  const r = C.weekRange('2026-11-18');
+  const at = r.from + 1000;
+  const res = C.collectStudent({
+    submissions: { s1: { status: 'gold', mistakes: 2, gradedAt: at, title: 'Bereishis 1:1' }, s2: { status: 'scored', score: 10, gradedAt: at + 5, submittedAt: at } },
+    attempts: { posuk_a: { x: { comprehensionScore: 95, timestamp: at } } },
+    rashi: [{ grade: 70, weight: 10, gradedAt: at }, { grade: 90, weight: 30, gradedAt: at + 1 }]
+  }, r);
+  assert.equal(res.posuk.n, 2); assert.equal(res.details.posuk.length, 2);
+  assert.deepEqual(res.details.posuk.map(d => d.score).sort((a, b) => a - b), [80, 100]);
+  assert.ok(res.details.posuk.some(d => d.item === 'Bereishis 1:1'));
+  assert.deepEqual(res.details.chidon.map(d => [d.item, d.score]), [['Chidon posuk a', 95]]);
+  assert.equal(res.rashi.mark, 85); assert.deepEqual(res.details.rashi.map(d => d.weight), [10, 30]);
+  assert.equal(res.details.posuk.length, res.posuk.n);
+});
+test('the page shows the week buttons, the editable Nigri fields and clickable scores, and checks fields before sending', () => {
+  const fs = require('fs'), path = require('path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'record_pesukim', 'weekly-nigri.js'), 'utf8');
+  for (const needle of ['data-week', 'wpnWeekTitle', 'what will be created on Nigri', 'data-f="class_section"', 'data-f="topic"', 'data-f="type"', 'data-f="test_name"', 'data-f="date"', 'wpn-score', 'showBreakdown', 'checkFields(item.body)', 'remember(s.cls, kind']) assert.ok(src.includes(needle), needle);
+  assert.ok(!src.includes('Any day in the week'));
+  assert.ok(!/subject/i.test(src.replace(/Nigri has no subject/g, '')), 'the page has no Subject field');
 });

@@ -55,11 +55,32 @@
   function writeLast(id) { lsSet(KEY, id); }
   function setSite(id) {
     if (id !== ALL && !SAFE.test(id || '')) return;
+    // A panel embedded in a page (Follow, Class Access) never changes the class for the whole site; only a page of its own does.
+    try { if (root.self && root.top && root.self !== root.top) return; } catch (e) { return; }
     var u = uid();
+    remoteSeen = '';   // a choice made here: the next change from another tab is news again
     if (u) lsSet(SITE + u, id);
     lsSet(SITE + ANY, id);
-    if (id !== ALL) { if (u) lsSet(LAST + u, id); lsSet(LAST + ANY, id); writeLast(id); }
+    if (id !== ALL) { if (u) lsSet(LAST + u, id); lsSet(LAST + ANY, id); writeLast(id); lsSet('b3ControlClass', id); }
     try { root.dispatchEvent(new root.CustomEvent('b3-class-changed', { detail: { id: id } })); } catch (e) {}
+  }
+  // Another tab of this browser switched the class: tell this page too, right away.
+  // (The browser fires "storage" only in the OTHER tabs, never in the tab that wrote.)
+  // setSite writes the account's key and the "newest teacher" key, so the first one seen
+  // is acted on and the twin write is ignored (same value).
+  var remoteSeen = '';
+  function watchOtherTabs() {
+    if (!root.addEventListener || root.__b3ClassStorageWatch) return;
+    root.__b3ClassStorageWatch = true;
+    root.addEventListener('storage', function (e) {
+      if (!e || !e.key || e.key.indexOf(SITE) !== 0 || !e.newValue) return;
+      var u = uid(), mine = SITE + (u || ANY);
+      if (e.key !== mine && e.key !== SITE + ANY) return;   // another account's choice is not ours
+      if (e.newValue !== ALL && !SAFE.test(e.newValue)) return;
+      if (e.newValue === remoteSeen) return;
+      remoteSeen = e.newValue;
+      try { root.dispatchEvent(new root.CustomEvent('b3-class-changed', { detail: { id: e.newValue, remote: true } })); } catch (err) {}
+    });
   }
   // The owner's class pickers list only B3 ET and B3 WT; every other class is
   // reached through Teacher Tools (a ?class= link still opens any class).
@@ -67,11 +88,75 @@
     try { var a = root.B3SiteSettings && root.B3SiteSettings.getCurrentAccess && root.B3SiteSettings.getCurrentAccess(); return !!a && a.role === 'admin'; }
     catch (e) { return false; }
   }
+  // "My classes" for the owner = the classes on the owner's own teacher record
+  // (teachers/<uid>/classIds). Until that is read (or if there is none) B3 ET and B3 WT stand in.
+  // The owner can still reach every class with the "All school classes" choice.
+  var SCHOOL = '__school__';
+  var taught = null, taughtFor = '', taughtBusy = false;
+  function showAllSchool() { try { return root.sessionStorage.getItem('b3ShowAllSchoolClasses') === '1'; } catch (e) { return false; } }
+  function setShowAllSchool(on) {
+    try { if (on) root.sessionStorage.setItem('b3ShowAllSchoolClasses', '1'); else root.sessionStorage.removeItem('b3ShowAllSchoolClasses'); } catch (e) {}
+    try { root.dispatchEvent(new root.CustomEvent('b3-school-classes', { detail: { all: !!on } })); } catch (e) {}
+  }
+  function loadTaught() {
+    var u = uid();
+    if (!u || taughtBusy || taughtFor === u) return;
+    try {
+      var db = root.firebase && root.firebase.database && root.firebase.database();
+      if (!db) return;
+      var ws = (root.B3SiteSettings && root.B3SiteSettings.workspaceId) || 'b3-2026';
+      taughtBusy = true;
+      // Two places record the owner's classes: the teacher record and the owner's own teacher invitation. Use both.
+      var email = '';
+      try { email = String(root.firebase.auth().currentUser.email || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); } catch (e) {}
+      var base = 'b3Games/workspaces/' + ws;
+      var rec = db.ref(base + '/teachers/' + u + '/classIds').once('value').then(function (s) { return s.val() || {}; }, function () { return {}; });
+      var inv = email ? db.ref(base + '/teacherInvites/' + email).once('value').then(function (s) {
+        var i = s.val() || {};
+        return i.active === false || i.accountType === 'principal' || i.role === 'principal' ? {} : (i.classIds || {});
+      }, function () { return {}; }) : Promise.resolve({});
+      Promise.all([rec, inv]).then(function (both) {
+        var seen = {};
+        both.forEach(function (v) { Object.keys(v).forEach(function (k) { if (v[k] === true && SAFE.test(k)) seen[k] = 1; }); });
+        taught = Object.keys(seen);
+        taughtFor = u; taughtBusy = false;
+        try { root.dispatchEvent(new root.CustomEvent('b3-class-names')); } catch (e) {}
+      }, function () { taughtBusy = false; taughtFor = u; });
+    } catch (e) { taughtBusy = false; }
+  }
+  // Resolves once the owner's own classes are known (at once for everyone else), so a page can filter its lists.
+  function ready() {
+    if (!isOwner()) return Promise.resolve();
+    return new Promise(function (resolve) {
+      var n = 0;
+      (function look() {
+        loadTaught();
+        if ((uid() && taughtFor === uid()) || ++n > 40) resolve(); else root.setTimeout(look, 100);
+      })();
+    });
+  }
+  function mineOf(ids) {
+    ids = ids || [];
+    var mine = ids.filter(function (id) { return taught && taught.indexOf(id) >= 0; });
+    if (!mine.length) mine = ids.filter(function (id) { return id === 'et' || id === 'wt'; });
+    return mine;
+  }
+  // A page may reload or redirect itself for the class gate at most once every 15 seconds, so a bug can never loop.
+  function navAllowed() {
+    try {
+      var last = Number(root.sessionStorage.getItem('b3GateNavAt') || 0), now = Date.now();
+      if (last && now - last < 15000) return false;
+      root.sessionStorage.setItem('b3GateNavAt', String(now));
+    } catch (e) {}
+    return true;
+  }
   function pickable(ids) {
     ids = ids || [];
     if (!isOwner()) return ids;
-    var two = ids.filter(function (id) { return id === 'et' || id === 'wt'; });
-    return two.length ? two : ids;
+    loadTaught();
+    if (showAllSchool()) return ids;
+    var mine = mineOf(ids);
+    return mine.length ? mine : ids;
   }
   function labelOf(id, names) { return label(id, names && names[id]); }
 
@@ -120,7 +205,7 @@
         var cur = new URL(root.location.href);
         if (!(cur.searchParams.get('class') || '').trim()) {
           cur.searchParams.set('class', p.id);
-          root.location.replace(cur.href);
+          if (navAllowed()) root.location.replace(cur.href);
           return new Promise(function () {}); // the page reloads with the class in the link
         }
       }
@@ -164,7 +249,7 @@
         if (opts.reload) {
           var u = new URL(root.location.href);
           u.searchParams.set('class', id);
-          root.location.replace(u.href);
+          if (navAllowed()) root.location.replace(u.href);
           return; // stay pending: the page reloads with the class in the link
         }
         resolve(id);
@@ -182,13 +267,20 @@
         sel.style.cssText = 'width:100%;padding:12px;font-size:17px;border-radius:10px;border:2px solid #94a3b8';
         var ph = doc.createElement('option'); ph.value = ''; ph.textContent = 'Choose a class\u2026'; sel.appendChild(ph);
         if (opts.allowAll) { var oa = doc.createElement('option'); oa.value = ALL; oa.textContent = 'All classes'; sel.appendChild(oa); }
-        pickable(ids).forEach(function (id) {
+        var shown = pickable(ids);
+        shown.forEach(function (id) {
           if (!SAFE.test(id)) return;
           var o = doc.createElement('option'); o.value = id; o.textContent = labelOf(id, names); sel.appendChild(o);
         });
+        // Owner view only: reach every class in the school on request.
+        var hidden = isOwner() && (showAllSchool() || shown.length < ids.length);
+        if (hidden) { var os = doc.createElement('option'); os.value = SCHOOL; os.textContent = showAllSchool() ? 'Only my classes' : 'All school classes'; sel.appendChild(os); }
         var go = btn('Open this class', true);
         go.disabled = true; go.style.opacity = '.5';
-        sel.onchange = function () { go.disabled = !sel.value; go.style.opacity = sel.value ? '1' : '.5'; };
+        sel.onchange = function () {
+          if (sel.value === SCHOOL) { setShowAllSchool(!showAllSchool()); if (navAllowed()) root.location.reload(); return; }
+          go.disabled = !sel.value; go.style.opacity = sel.value ? '1' : '.5';
+        };
         go.onclick = function () { if (sel.value) finish(sel.value); };
         card.append(h, sub, sel, go);
         sel.focus();
@@ -232,7 +324,7 @@
   // class too, and the two classes are always spelled B3 ET / B3 WT.
   var SELECT_IDS = { classSelect: 1, classSel: 1, cls: 1, fClass: 1 };
   // More teacher-page class pickers the owner sees limited (they do not change the site-wide class).
-  var LIMIT_IDS = { classSelect: 1, classSel: 1, cls: 1, fClass: 1, pointerClassChoice: 1, classChoice: 1, homeClassPick: 1, fttTeacherQuickClass: 1, fttTeacherModalClass: 1, liveClassSelect: 1, launchClass: 1, progressClass: 1, wpnClass: 1 };
+  var LIMIT_IDS = { classSelect: 1, classSel: 1, cls: 1, fClass: 1, pointerClassChoice: 1, classChoice: 1, homeClassPick: 1, homeClassSelect: 1, fttTeacherQuickClass: 1, fttTeacherModalClass: 1, liveClassSelect: 1, launchClass: 1, progressClass: 1, wpnClass: 1 };
   function relabelOptions(scope) {
     try {
       Array.prototype.forEach.call(scope.querySelectorAll('select option[value="et"],select option[value="wt"]'), function (o) {
@@ -243,17 +335,33 @@
   }
   // The owner's class dropdowns inside tools list only B3 ET and B3 WT (admin pages keep every class).
   // The option the page has selected is never removed, so a link to another class still shows it.
+  // The owner sees only the classes they teach, plus an "All school classes" choice that reveals the rest.
   function limitOwnerDropdowns(scope) {
     try {
       if (/(?:^|\/)(?:admin|owner-admin)\.html$/.test(root.location.pathname) || !isOwner()) return;
+      loadTaught();
+      var expanded = showAllSchool();
       Object.keys(LIMIT_IDS).forEach(function (id) {
         var sel = scope.getElementById(id);
         if (!sel || sel.tagName !== 'SELECT') return;
-        var classOpts = Array.prototype.filter.call(sel.options, function (o) { return SAFE.test(o.value) && o.value !== ALL; });
-        if (!classOpts.some(function (o) { return o.value === 'et' || o.value === 'wt'; })) return;
-        classOpts.forEach(function (o) {
-          if (o.value !== 'et' && o.value !== 'wt' && o !== sel.options[sel.selectedIndex]) o.remove();
-        });
+        var stash = sel.__b3Stash || (sel.__b3Stash = []);
+        var school = null;
+        Array.prototype.forEach.call(sel.options, function (o) { if (o.value === SCHOOL) school = o; });
+        var classOpts = Array.prototype.filter.call(sel.options, function (o) { return SAFE.test(o.value) && o.value !== ALL && o.value !== SCHOOL; });
+        if (expanded) {
+          while (stash.length) { var back = stash.shift(); if (!Array.prototype.some.call(sel.options, function (o) { return o.value === back.value; })) sel.insertBefore(back, school); }
+        } else {
+          var keep = mineOf(classOpts.map(function (o) { return o.value; }));
+          if (keep.length) classOpts.forEach(function (o) {
+            if (keep.indexOf(o.value) < 0 && o !== sel.options[sel.selectedIndex]) { stash.push(o); o.remove(); }
+          });
+        }
+        var want = expanded ? 'Only my classes' : 'All school classes';
+        if (stash.length || expanded) {
+          if (!school) { school = scope.createElement('option'); school.value = SCHOOL; sel.appendChild(school); }
+          if (school.textContent !== want) school.textContent = want;
+        } else if (school) school.remove();
+        if (sel.value !== SCHOOL) sel.__b3Prev = sel.value;
       });
     } catch (e) {}
   }
@@ -263,6 +371,12 @@
     root.__b3ClassWatch = true;
     doc.addEventListener('change', function (e) {
       var t = e.target;
+      if (t && t.tagName === 'SELECT' && t.value === SCHOOL) {
+        // Not a class: flips between "my classes" and every class in the school, and keeps the current class.
+        e.stopImmediatePropagation(); e.preventDefault();
+        t.value = t.__b3Prev || ''; setShowAllSchool(!showAllSchool()); limitOwnerDropdowns(doc);
+        return;
+      }
       if (!e.isTrusted || !t || t.tagName !== 'SELECT' || !SELECT_IDS[t.id]) return;
       var v = t.value;
       if (SAFE.test(v || '') && t.selectedOptions && t.selectedOptions[0]) { var m = {}; m[v] = t.selectedOptions[0].textContent; setNames(m); }
@@ -270,23 +384,35 @@
       if (v === ALL || SAFE.test(v || '')) { if (v !== readSite()) setSite(v); api.effective = v; }
     }, true);
     var queued = false;
+    // Safety net: if the page ever redraws these lists nonstop, stop trimming them instead of flickering forever.
+    var runs = [], broken = false;
     function schedule() {
-      if (queued) return; queued = true;
-      (root.requestAnimationFrame || root.setTimeout)(function () { queued = false; relabelOptions(doc); limitOwnerDropdowns(doc); });
+      if (queued || broken) return; queued = true;
+      (root.requestAnimationFrame || root.setTimeout)(function () {
+        queued = false;
+        var now = Date.now(); runs.push(now);
+        while (runs.length && now - runs[0] > 2000) runs.shift();
+        if (runs.length > 40) { broken = true; try { console.warn('Class lists changed too often; the owner filter is switched off for this page.'); } catch (e) {} return; }
+        relabelOptions(doc); limitOwnerDropdowns(doc);
+      });
     }
     function start() {
       relabelOptions(doc); limitOwnerDropdowns(doc);
+      root.addEventListener('b3-class-names', schedule);
       // Owner sign-in settles after the page loads: look again for a few seconds.
       var n = 0, t = root.setInterval(function () { limitOwnerDropdowns(doc); if (++n > 12) root.clearInterval(t); }, 1000);
       if (root.MutationObserver) new root.MutationObserver(schedule).observe(doc.body, { childList: true, subtree: true });
     }
     if (doc.body) start(); else doc.addEventListener('DOMContentLoaded', start, { once: true });
   }
-  if (typeof document !== 'undefined') watchPage();
+  if (typeof document !== 'undefined') { watchPage(); watchOtherTabs(); }
 
   var api = {
     choose: choose, plan: plan, requireInUrl: requireInUrl, KEY: KEY,
+    watchOtherTabs: watchOtherTabs,
+    current: function () { var s = readSite(); return s === ALL ? readLast() : s; },
     label: label, setNames: setNames, pickable: pickable, isOwner: isOwner, getSite: readSite, getLast: readLast, setSite: setSite,
+    navAllowed: navAllowed, ready: ready, mineOf: mineOf, showAllSchool: showAllSchool, setShowAllSchool: setShowAllSchool, SCHOOL: SCHOOL,
     effective: '', allowAll: false
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.B3ClassGate = api;

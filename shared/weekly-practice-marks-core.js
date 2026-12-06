@@ -6,7 +6,7 @@
               Reading + translation is ONE combined grade. Topic "Chumash".
      chidon - Chumash chidon: average of that week's comprehension scores. Topic "Chumash Comprehension".
      rashi  - Rashi reading: average over all the letters he read that week (0-100): letters read correctly out of letters read. Topic "Chumash-Rashi".
-   A tool the student did not use that week gives no mark for that tool. Every mark is type "homework".
+   A tool the student did not use that week gives no mark for that tool. Every mark is type "classwork".
 
    A week is Sunday 00:00 to Saturday 23:59:59, New York time. The mark is dated the Friday of that week. */
 (function (root, factory) {
@@ -17,12 +17,15 @@
   'use strict';
   const TZ = 'America/New_York';
   const KINDS = Object.freeze({
-    posuk:  { key: 'posuk',  topic: 'Chumash',               label: 'Posuk Practice', mark: 'Posuk Practice' },
+    posuk:  { key: 'posuk',  topic: 'Chumash Translation',   label: 'Posuk Practice', mark: 'Posuk Practice' },
     chidon: { key: 'chidon', topic: 'Chumash Comprehension', label: 'Chidon',         mark: 'Chumash Chidon' },
     rashi:  { key: 'rashi',  topic: 'Chumash-Rashi',         label: 'Rashi reading',  mark: 'Rashi Reading' }
   });
   const KIND_ORDER = Object.freeze(['posuk', 'chidon', 'rashi']);
-  const TYPE = 'homework';
+  const TYPE = 'classwork';
+  // Nigri's mark types (label, value sent). The page uses these lists as the fallback when Nigri's own lists are not available.
+  const TYPES = Object.freeze([['Quiz', 'quiz'], ['Test / Project', 'test'], ['Classwork', 'classwork'], ['Homework', 'homework']]);
+  const TOPICS = Object.freeze(['Shoroshim', 'Chumash Comprehension', 'Chumash Translation', 'Chumash', 'Chumash-Rashi', 'Halacha-Yahadus', 'Parsha']);
 
   // ---------- dates (all in New York time) ----------
   const pad = n => String(n).padStart(2, '0');
@@ -67,6 +70,15 @@
   }
   const inWeek = (ms, range) => Number.isFinite(Number(ms)) && Number(ms) >= range.from && Number(ms) < range.to;
   function weekLabel(range) { return range.start + ' to ' + range.end; }
+  // "Sun Nov 22 – Sat Nov 28": the week as a teacher reads it.
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function niceDate(iso) { const p = parseIso(iso); return p ? DAY[dayOfWeek(iso)] + ' ' + MON[p.mo - 1] + ' ' + p.d : String(iso || ''); }
+  function weekTitle(range) { return niceDate(range.start) + ' – ' + niceDate(range.end); }
+  // The three quick choices: this week, last week, the week before. `date` is any day inside that week.
+  function weekPresets(todayIso) {
+    const sun = sundayOf(todayIso);
+    return [{ key: 'this', label: 'This week', date: sun }, { key: 'last', label: 'Last week', date: addDays(sun, -7) }, { key: 'before', label: 'Week before', date: addDays(sun, -14) }];
+  }
 
   // ---------- grades ----------
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -93,18 +105,25 @@
     const chidonScore = o.chidonScore || (a => (a && typeof a.comprehensionScore === 'number' ? a.comprehensionScore : null));
     const chidonTime = o.chidonTime || (a => a && a.timestamp);
     const posuk = [], chidon = [];
+    const details = { posuk: [], chidon: [], rashi: [] }; // what went into each average: { at, item, score[, weight] }
     let ungraded = 0;
     Object.values((input && input.submissions) || {}).forEach(sub => {
       if (!sub) return;
       const st = String(sub.status || '');
       if (st === 'pending') { if (inWeek(sub.submittedAt, range)) ungraded++; return; }
       const pct = posukPercent(sub);
-      if (pct !== null && inWeek(sub.gradedAt, range)) posuk.push(pct);
+      if (pct !== null && inWeek(sub.gradedAt, range)) {
+        posuk.push(pct);
+        details.posuk.push({ at: Number(sub.gradedAt), item: String(sub.posukLabel || sub.title || sub.name || sub.posuk || sub.ref || 'Posuk Practice recording'), score: pct });
+      }
     });
-    Object.values((input && input.attempts) || {}).forEach(byAttempt => {
+    Object.entries((input && input.attempts) || {}).forEach(([posukKey, byAttempt]) => {
       Object.values(byAttempt || {}).forEach(a => {
         const s = chidonScore(a);
-        if (typeof s === 'number' && Number.isFinite(s) && inWeek(chidonTime(a), range)) chidon.push(clamp(Math.round(s), 0, 100));
+        if (typeof s === 'number' && Number.isFinite(s) && inWeek(chidonTime(a), range)) {
+          chidon.push(clamp(Math.round(s), 0, 100));
+          details.chidon.push({ at: Number(chidonTime(a)), item: 'Chidon ' + String(posukKey).replace(/_/g, ' '), score: clamp(Math.round(s), 0, 100) });
+        }
       });
     });
     // Rashi reading: each graded reading is the percent of its letters read correctly, weighted by how many letters it had
@@ -115,6 +134,7 @@
       if (r && typeof r.grade === 'number' && Number.isFinite(r.grade) && inWeek(r.gradedAt, range)) {
         const g = clamp(Math.round(r.grade), 0, 100), w = Number(r.weight) > 0 ? Number(r.weight) : 1;
         rashi.push(g); rashiWeightSum += w; rashiWeighted += g * w;
+        details.rashi.push({ at: Number(r.gradedAt), item: 'Rashi reading' + (Number(r.weight) > 0 ? ' (' + Number(r.weight) + ' letters)' : ''), score: g, weight: w });
       }
     });
     ungraded += Number(input && input.rashiPending) || 0;
@@ -122,7 +142,7 @@
       posuk: { n: posuk.length, mark: avg(posuk) },
       chidon: { n: chidon.length, mark: avg(chidon) },
       rashi: { n: rashi.length, mark: rashiWeightSum ? Math.round(rashiWeighted / rashiWeightSum) : null },
-      ungraded
+      ungraded, details
     };
   }
 
@@ -138,8 +158,19 @@
   }
 
   // ---------- Nigri request bodies ----------
+  const FIELD_KEYS = ['class_section', 'topic', 'type', 'test_name', 'date'];
+  function cleanFields(o) {
+    const out = {};
+    FIELD_KEYS.forEach(k => { const v = o && typeof o[k] === 'string' ? o[k].trim() : ''; if (v) out[k] = v.slice(0, 200); });
+    return out;
+  }
   const markName = (kind, range) => KINDS[kind].mark + ' - week of ' + range.start;
-  function nigriBodies(rows, range, classSection, nigriNames) {
+  // What the page shows before sending (and the teacher can edit): every field of the mark that will be created on Nigri.
+  function defaultFields(kind, range, classSection) {
+    return { class_section: classSection, topic: KINDS[kind].topic, type: TYPE, test_name: markName(kind, range), date: range.friday };
+  }
+  // overrides: { [kind]: partial fields }. A blank value falls back to the default. (Nigri has no subject field, so none is sent.)
+  function nigriBodies(rows, range, classSection, nigriNames, overrides) {
     const bodies = [];
     KIND_ORDER.forEach(kind => {
       const students = rows.filter(r => r.result[kind].mark !== null).map(r => ({
@@ -148,10 +179,10 @@
           : r.result[kind].n + ' ' + KINDS[kind].label + ' result' + (r.result[kind].n === 1 ? '' : 's') + ' averaged'
       }));
       if (!students.length) return;
-      bodies.push({ kind, body: {
-        class_section: classSection, topic: KINDS[kind].topic, test_name: markName(kind, range), type: TYPE,
-        date: range.friday, description: KINDS[kind].label + ' average for the week ' + weekLabel(range) + '.', students
-      } });
+      const f = Object.assign(defaultFields(kind, range, classSection), cleanFields((overrides || {})[kind]));
+      const body = { class_section: f.class_section, topic: f.topic, test_name: f.test_name, type: f.type,
+        date: f.date, description: KINDS[kind].label + ' average for the week ' + weekLabel(range) + '.', students };
+      bodies.push({ kind, body });
     });
     return bodies;
   }
@@ -201,6 +232,6 @@
     return Object.assign({}, body, { test_name: body.test_name + ' (retry)', students: body.students.filter(s => want.has(s.name)) });
   }
 
-  return { TZ, KINDS, KIND_ORDER, TYPE, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
+  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
     posukGrade10, posukPercent, avg, collectStudent, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
 });
