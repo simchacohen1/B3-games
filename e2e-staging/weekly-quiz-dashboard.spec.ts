@@ -22,7 +22,8 @@ let n = 0;
 const shot = async (page: Page, name: string, fullPage = false) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png'), fullPage }); };
 
 test.describe.configure({ mode: 'serial' });
-test.setTimeout(10 * 60 * 1000);
+test.setTimeout(5 * 60 * 1000);
+test.use({ actionTimeout: 20000 });
 test.skip(!SITE || !CLASS || students.length < 2 || !teacherAccount, 'NOT VERIFIED: set FTT_WQ_PREVIEW, FTT_WQ_CLASS and the fictional staging credentials to run this');
 
 const QROOT = 'b3Quiz/classes/' + CLASS;
@@ -61,6 +62,7 @@ async function newPage(browser: Browser, nigriStandIn = false) {
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', d => { console.log('DIALOG:', d.message().slice(0, 200)); d.accept().catch(() => undefined); });
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('CONSOLE', label, m.text().slice(0, 300)); });
   page.on('pageerror', e => console.log('PAGE-JS-ERROR', label, String(e).slice(0, 300)));
   return page;
 }
@@ -208,7 +210,8 @@ test('5. Current Question controls, the table views and Auto-refresh', async () 
   await teacher.locator('#liveGrid th.qhead').first().click();
   await expect(teacher.locator('#qResultsModal')).toBeVisible();
   await shot(teacher, 'teacher-question-results-from-column-heading');
-  await teacher.getByRole('button', { name: 'Close' }).first().click();
+  await teacher.locator('#qResultsModal').getByRole('button', { name: 'Close' }).click();
+  await expect(teacher.locator('#qResultsModal')).toBeHidden();
   await liveRow(students[1].name).locator('td.cell').first().click();
   await expect(teacher.locator('#answerModal')).toBeVisible();
   await teacher.evaluate('closeAnswerModal()');
@@ -242,7 +245,8 @@ test('6. the bottom bar: Score & review, Make-up, Show on Zoom, Send marks to Ni
   await expect(tile('Marks sent')).toHaveText('2', { timeout: 15000 });
   await shot(teacher, 'teacher-send-marks-to-nigri-done-marks-sent-count', true);
   // End quiz
+  const endedId = await teacher.evaluate('activeLaunchId') as string;
   await teacher.locator('#liveBar').getByRole('button', { name: 'End quiz' }).click();
-  await expect(teacher.locator('#liveStatus')).toContainText(/Ended|Not out/, { timeout: 20000 });
+  await teacher.waitForFunction(`allLaunches[${JSON.stringify(endedId)}] && allLaunches[${JSON.stringify(endedId)}].endedAt`, null, { timeout: 20000 });
   await shot(teacher, 'teacher-quiz-ended');
 });

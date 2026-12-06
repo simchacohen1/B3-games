@@ -138,3 +138,10 @@ test('Nigri marks sent are counted in the bar and the row keeps its sent chip', 
   assert.match(byId('liveSummary').innerHTML, /Marks sent<\/div><b>1<\/b>/);
   assert.match(byId('liveGrid').innerHTML, /nigri-sent/);
 });
+
+test('End quiz reads the class id before it awaits (the live launch goes null mid-way, which used to throw and leave the class pointer behind)', () => {
+  const src = read('weekly-quiz/teacher-control.js');
+  const body = src.slice(src.indexOf('async function stopLaunch'), src.indexOf('async function copyStudentLink'));
+  assert.match(body, /endClassId = liveLaunch\.classId/);
+  assert.ok(!/activeLaunchByClass\[liveLaunch\.classId\]/.test(body), 'must not read liveLaunch after an await');
+});

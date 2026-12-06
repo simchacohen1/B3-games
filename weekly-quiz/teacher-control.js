@@ -252,12 +252,12 @@ async function stopLaunch() {
   if (!activeLaunchId || !liveLaunch) return;
   const targets = liveLaunch.targetStudents ? Object.keys(liveLaunch.targetStudents).filter(k => liveLaunch.targetStudents[k]) : [];
   if (!confirm('End “' + ((liveLaunch.quizSnapshot && liveLaunch.quizSnapshot.title) || 'this quiz') + '” for ' + launchWho(liveLaunch) + '? Students can no longer answer. All answers stay saved.')) return;
-  const id = activeLaunchId, ended = { started: false, endedAt: TS(), showScore: true };
+  const id = activeLaunchId, endClassId = liveLaunch.classId, ended = { started: false, endedAt: TS(), showScore: true };
   const expected = expectedStudentsUpdate(liveLaunch); if (expected) ended.expectedStudents = expected;
   if (targets.length) await db.ref().update(WeeklyQuizAssignments.clearUpdates(QROOT, id, targets, {}));
   await db.ref(QROOT + '/launches/' + id).update(ended);
   if (targets.length) { for (const sid of targets) { const s = await db.ref(QROOT + '/settings/studentActiveLaunch/' + sid).once('value'); if (s.val() === id) await db.ref(QROOT + '/settings/studentActiveLaunch/' + sid).remove(); } }
-  if (activeLaunchByClass[liveLaunch.classId] === id) await db.ref(QROOT + '/settings/activeLaunchByClass/' + liveLaunch.classId).remove();
+  if (activeLaunchByClass[endClassId] === id) await db.ref(QROOT + '/settings/activeLaunchByClass/' + endClassId).remove();
   selectedRunId = ''; setTimeout(syncLive, 300);
 }
 async function copyStudentLink() {
