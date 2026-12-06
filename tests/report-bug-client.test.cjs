@@ -109,3 +109,7 @@ test('the inbox is registered for teachers and the owner', () => {
   assert.match(read('owner-sidebar.js'), /id: 'bug-reports'/);
   assert.match(read('tests/student-lock-pages.manifest.cjs'), /"bug-reports\/index\.html"/);
 });
+
+test('the tiny student sharing window opts out (its tests expect only the sharing buttons)', () => {
+  assert.match(read('class-pointer-prototype/student-share-window.html').split('\n')[1], /<html[^>]*data-no-report-bug/);
+});
