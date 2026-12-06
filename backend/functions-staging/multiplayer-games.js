@@ -953,7 +953,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
         // Everyone else left: the student who stayed wins. Players who left earn nothing.
         game.finished = true; game.winner = actor.studentId; game.draw = false;
         room.forfeitBy = away.map(([id]) => id).slice(0, 8);
-      } else if (!core.skipAbsentPlayers(gameKey, game, room.players)) {
+      } else if (!core.skipAbsentPlayers(gameKey, game, room.players) && !silentIds.length) {   // a silent boy is taken out even when it is not his turn
         operationError = 'The game can continue — it is not an absent classmate’s turn.'; return;
       }
       if (game.finished) { room.state = 'finished'; room.finishedAt = now(); recordWin(room, game); }

@@ -86,6 +86,18 @@ for (const dir of ['functions', 'functions-staging']) {
     assert.equal(result.public.state, 'playing', 'the others keep playing');
   });
 
+  test(`${dir}: a vanished boy is taken out even when it is not his turn`, async () => {
+    const db = memoryDb();
+    const room = playingRoom('uno-style', ['avi', 'benny', 'chaim']);
+    room.game.turn = 'avi';
+    db.write(roomPath, room);
+    db.write(seenPath, { avi: Date.now(), benny: Date.now(), chaim: Date.now() - 90_000 });
+    const result = await mutateRoom(db, actor('avi'), 'uno-style', roomCode, 'claim-forfeit');
+    assert.equal(db.read(roomPath).players.chaim.active, false);
+    assert.equal(db.read(roomPath).game.turn, 'avi', 'the turn stays with the boy whose turn it is');
+    assert.equal(result.public.state, 'playing');
+  });
+
   test(`${dir}: a boy who is still reporting in cannot be skipped`, async () => {
     const db = memoryDb();
     db.write(roomPath, playingRoom('tic-tac-toe', ['avi', 'benny']));
