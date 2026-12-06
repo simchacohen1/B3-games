@@ -1,0 +1,90 @@
+/* Weekly Quiz teacher — Quiz control page: three sections and a bottom action bar (mockup: docs/weekly-quiz-mockup.png).
+ * Everything sits in the normal page flow, so nothing can cover anything else at any window size. */
+
+/* ---------- header: the shared class, shown (the Class button at the top of the page changes it) ---------- */
+.class-tag{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-size:14px;color:var(--muted);white-space:nowrap}
+.class-tag b{color:var(--ink);font-size:15px}
+.class-tag:empty{display:none}
+
+/* ---------- the dashboard grid ---------- */
+.wq-live{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+.wq-live>*{min-width:0;margin-bottom:0}
+.wq-setup,.wq-bar{grid-column:1/-1}
+.wq-card{padding:18px 20px}
+.wq-sec-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:#f3f7fc;border:1px solid var(--line)}
+.wq-sec-title{flex:1 1 220px;min-width:0}
+.wq-sec-title h2{margin:0;font-size:20px;color:#1d3f7a}
+.wq-sec-title .small{margin-top:2px}
+.wq-ico{width:38px;height:38px;flex:0 0 38px;border-radius:10px;background:#e3edfb;color:var(--blue);display:inline-flex;align-items:center;justify-content:center;font-size:20px}
+.wq-setup .run-pick{margin:0;flex:1 1 280px;max-width:520px}
+.wq-setup .run-pick select{width:100%}
+
+/* ---------- 1. setup ---------- */
+.wq-quizline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.wq-quizname{min-width:0}
+.wq-quizline .quiz-name{font-size:26px}
+.wq-quizline .status-pill{margin-top:0}
+.wq-allq{margin-top:14px}
+.wq-more{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#fbfcfe}
+.wq-more>summary{cursor:pointer;padding:11px 14px;list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px}
+.wq-more>summary::-webkit-details-marker{display:none}
+.wq-more>summary::before{content:"▸";color:var(--blue);font-size:14px}
+.wq-more[open]>summary::before{content:"▾"}
+.wq-more[open]>summary{border-bottom:1px solid var(--line)}
+.wq-more-body{padding:12px 14px 14px}
+.wq-settings-group{background:#fff}
+.wq-more .control-groups{margin-top:12px}
+.wq-more #liveSettings.disabled{opacity:.5;pointer-events:none}
+
+/* ---------- 2. current question ---------- */
+.wq-question{text-align:center}
+.wq-question .wq-sec-head{text-align:left}
+.wq-state{padding:5px 14px;border-radius:999px;font-size:12.5px;font-weight:800;letter-spacing:.4px;background:var(--gray);color:#4b5d70}
+.wq-state.open{background:var(--good-bg);color:#17683d}
+.wq-question .qtext{font-size:28px;margin:8px auto;overflow-wrap:anywhere}
+.wq-question .q-controls{gap:8px}
+.wq-question .q-controls .primary{min-width:0;font-size:inherit;padding:9px 15px}
+.wq-strip-note{margin-top:6px}
+
+/* ---------- 3. live student responses ---------- */
+.wq-refresh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wq-switch{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#3d4f62;cursor:pointer}
+.wq-switch input{width:38px;height:22px;appearance:none;-webkit-appearance:none;border-radius:999px;background:#c3cfdc;position:relative;cursor:pointer;margin:0;min-height:0;padding:0;border:0;transition:background .15s}
+.wq-switch input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.wq-switch input:checked{background:var(--blue)}
+.wq-switch input:checked::after{left:19px}
+.wq-grid-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.wq-grid-tools .legend{margin:0;gap:10px 14px}
+.wq-grid-help{margin-bottom:10px}
+.wq-seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.wq-seg button{border-radius:0;border:0;background:#fff;color:#3d4f62;padding:7px 12px;font-size:13px}
+.wq-seg button+button{border-left:1px solid var(--line2)}
+.wq-seg button.active{background:var(--blue);color:#fff}
+.wq-responses .grid-wrap{max-height:60vh}
+.wq-responses th,.wq-responses td{padding:7px 8px}
+.wq-responses th:first-child,.wq-responses td:first-child{min-width:150px;max-width:260px;white-space:normal}
+.wq-responses th.qcurrent{min-width:90px}
+.wq-responses .move-cell select{max-width:112px}
+.small-btn{padding:4px 10px;font-size:13px;border-radius:8px}
+
+/* ---------- bottom action bar ---------- */
+.wq-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:14px 18px}
+.wq-bar .summary-row{margin:0;gap:10px;flex:1 1 auto}
+.wq-bar .summary{min-width:0;padding:8px 14px}
+.wq-bar .summary b{font-size:20px}
+.wq-bar-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;flex:1 1 auto}
+.wq-bar-buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+/* the Nigri message and its sign-in link have a row of their own above the buttons */
+.wq-bar-actions #nigriMarksStatus{flex:1 1 100%;text-align:right}
+.wq-bar-actions #nigriMarksStatus:empty{display:none}
+
+@media(max-width:1000px){
+  .wq-live{grid-template-columns:minmax(0,1fr)}
+  .wq-bar-actions,.wq-bar-buttons{justify-content:flex-start}
+  .wq-bar-actions #nigriMarksStatus{text-align:left}
+}
+@media(max-width:760px){
+  .wq-card{padding:14px}
+  .wq-question .qtext{font-size:24px}
+  .wq-bar-buttons button{flex:1 1 calc(50% - 8px)}
+}

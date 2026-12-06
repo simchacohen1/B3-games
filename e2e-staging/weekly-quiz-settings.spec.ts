@@ -294,6 +294,8 @@ test('4. teacher-paced with a timer: Waiting for your teacher, Next moves everyo
   await shot(boys[1], 'boy2-time-is-up-question-locked');
   await expect(teacher.locator('#liveCountdown')).toContainText('Time is up', { timeout: 20000 });
   await shot(teacher, 'teacher-timer-ran-out-question-locked');
+  // Settings, "Move everyone" and "One student" sit in the page's More panel.
+  if (!(await teacher.locator('#liveMore').evaluate(el => (el as HTMLDetailsElement).open))) await teacher.locator('#liveMore > summary').click();
   // Teacher presses Next for everyone: all three boys move to question 2.
   await teacher.getByRole('button', { name: /Next question for everyone/ }).click();
   for (const b of boys) await expect(b.locator('#qmeta')).toContainText('Question 2 of 3', { timeout: 15000 });

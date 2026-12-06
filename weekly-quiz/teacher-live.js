@@ -98,13 +98,15 @@ function tickLiveTimer() {
   if (zoomOn()) renderZoom();
 }
 setInterval(tickLiveTimer, 1000);
-setInterval(() => { if (byId('panelLive') && byId('panelLive').classList.contains('active') && typeof renderLiveGrid === 'function') renderLiveGrid(); }, 15000);
+// The "in the quiz right now" dots age by the clock, so the table also redraws every 5 seconds (answers themselves arrive live).
+setInterval(() => { if (byId('panelLive') && byId('panelLive').classList.contains('active') && typeof renderLiveGrid === 'function') renderLiveGrid(); }, 5000);
 
 function renderLiveExtras() {
   const s = liveSettings(), on = !!liveLaunch;
   const box = byId('liveSettings'); if (box) { if (!box.dataset.ready) { box.innerHTML = qsetFormHtml('live', 'saveLiveSettings()'); box.dataset.ready = '1'; } qsetWrite('live', s); box.classList.toggle('disabled', !on); }
   const next = byId('nextAllBtn'); if (next) { next.disabled = !on; next.textContent = 'Next question for everyone ▶'; }
   const zb = byId('zoomBtn'); if (zb) zb.disabled = !on;
+  const hint = byId('liveMoreHint'); if (hint) hint.textContent = on ? (s.pacing === 'teacher' ? 'Teacher-paced' : 'Self-paced') + ' · ' + (s.timerSec ? s.timerSec + ' s timer' : 'no timer') + ' · quiz settings, move everyone, one student' : 'Quiz settings, move everyone, one student';
   tickLiveTimer();
   if (zoomOn()) renderZoom();
 }

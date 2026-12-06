@@ -174,6 +174,7 @@ test('3. a pending answer counts 0, shows as pending, and the mark updates once 
   }, { root: QROOT, lid: one.id, sid: id, name: students[1].name });
   await expect(markCell(students[1].name)).toContainText('1 pending', { timeout: 20000 });
   await expect(markCell(students[1].name)).toContainText('(0%)');
+  await teacher.locator('#liveViewAll').click();   // the table shows one question at a time unless "All questions" is chosen
   await expect(liveRow(students[1].name).locator('td.cell').nth(1)).toHaveClass(/pending/);
   await shot(teacher, 'teacher-pending-answer-counts-zero-and-shows-pending');
   await liveRow(students[1].name).locator('td.cell').nth(1).click();

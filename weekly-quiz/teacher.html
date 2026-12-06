@@ -427,6 +427,7 @@
 <script src="../student-report/quiz-history.js?v=20261201-livemarks"></script>
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261128-types">
+<link rel="stylesheet" href="teacher-live-dashboard.css?v=20261205-dash1">
 </head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -558,6 +559,7 @@
         <div class="subtitle">Teacher dashboard</div>
       </div>
     </div>
+    <div class="class-tag" id="liveClassWrap" title="The class is chosen once for the whole site (the Class button at the top of the page)"><span>Class</span><b id="liveClassTag"></b></div>
     <nav class="tabs" aria-label="Main sections">
       <button id="tabLive" class="tab active" onclick="showTab('live')"><span class="tab-ico">●</span>Live Class</button>
       <button id="tabSetup" class="tab" onclick="showTab('setup')"><span class="tab-ico">✎</span>Quizzes</button>
@@ -571,101 +573,130 @@
 
   <!-- ================= LIVE CLASS ================= -->
   <section id="panelLive" class="panel active">
-    <div class="card control-card">
-      <div class="live-head">
-        <div>
+    <div class="wq-live" id="wqLive">
+
+      <!-- 1. Setup & Controls -->
+      <section class="card wq-card wq-setup" aria-labelledby="wqSetupTitle">
+        <div class="wq-sec-head">
+          <span class="wq-ico" aria-hidden="true">⚙</span>
+          <div class="wq-sec-title"><h2 id="wqSetupTitle">1. Setup &amp; Controls</h2><div class="small">Choose the quiz, set how it runs, and control students.</div></div>
           <label class="field run-pick" id="runPickWrap">Quiz that is out
             <select id="runSelect" onchange="selectRunning(this.value)" aria-label="Quiz that is out"></select>
           </label>
-          <div class="quiz-name" id="liveQuizTitle">No quiz is out</div>
-          <div class="small" id="liveLaunchMeta"></div>
+        </div>
+        <div class="wq-quizline">
+          <div class="wq-quizname">
+            <div class="quiz-name" id="liveQuizTitle">No quiz is out</div>
+            <div class="small" id="liveLaunchMeta"></div>
+          </div>
           <span id="liveStatus" class="status-pill">Not out</span>
         </div>
-        <div class="live-settings">
-          <label class="field" id="liveClassWrap">Class
-            <select id="liveClassSelect" onchange="changeLiveClass()"></select>
-          </label>
+        <div class="link-row" id="liveLinkRow">
+          <input type="text" id="liveLinkBox" readonly aria-label="Student link" placeholder="The student link appears here">
+          <button type="button" class="primary" onclick="copyStudentLink()">Copy link</button>
         </div>
-      </div>
-      <div class="link-row" id="liveLinkRow">
-        <input type="text" id="liveLinkBox" readonly aria-label="Student link" placeholder="The student link appears here">
-        <button type="button" class="primary" onclick="copyStudentLink()">Copy link</button>
-      </div>
-
-      <details class="live-settings-box" open>
-        <summary>Quiz settings <span class="small">— changes reach the boys right away</span></summary>
-        <div id="liveSettings"></div>
-      </details>
-
-      <div class="control-groups">
-        <div class="control-group">
+        <div class="control-group wq-allq">
           <div class="cg-title">All questions</div>
           <div class="controls">
             <button class="good" onclick="setAllOpen(true)">Open all questions</button>
             <button class="danger" onclick="setAllOpen(false)">Lock all questions</button>
           </div>
         </div>
-        <div class="control-group">
-          <div class="cg-title">Move everyone</div>
-          <div class="controls">
-            <select id="moveAllSelect" aria-label="Question to move everyone to"></select>
-            <button class="primary" onclick="moveEveryone()">Move everyone there</button>
-            <button class="good" id="nextAllBtn" onclick="nextForEveryone()">Next question for everyone ▶</button>
+        <details class="wq-more" id="liveMore">
+          <summary><b>More</b> <span class="small" id="liveMoreHint">Quiz settings, move everyone, one student</span></summary>
+          <div class="wq-more-body">
+            <div class="control-group wq-settings-group">
+              <div class="cg-title">Quiz settings <span class="small">— changes reach the boys right away</span></div>
+              <div id="liveSettings"></div>
+            </div>
+            <div class="control-groups">
+              <div class="control-group">
+                <div class="cg-title">Move everyone</div>
+                <div class="controls">
+                  <select id="moveAllSelect" aria-label="Question to move everyone to"></select>
+                  <button class="primary" onclick="moveEveryone()">Move everyone there</button>
+                  <button class="good" id="nextAllBtn" onclick="nextForEveryone()">Next question for everyone ▶</button>
+                </div>
+              </div>
+              <div class="control-group">
+                <div class="cg-title">One student</div>
+                <div class="controls">
+                  <select id="moveOneStudent" aria-label="Student"></select>
+                  <select id="moveOneSelect" aria-label="Question to move him to"></select>
+                  <button class="primary" onclick="moveOneStudent()">Move him</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- 2. Current Question -->
+      <section class="card wq-card question-card wq-question" aria-labelledby="wqQuestionTitle">
+        <div class="wq-sec-head">
+          <span class="wq-ico" aria-hidden="true">⚑</span>
+          <div class="wq-sec-title"><h2 id="wqQuestionTitle">2. Current Question</h2><div class="small qnum" id="liveQnum">Question —</div></div>
+          <span id="liveQState" class="wq-state hidden"></span>
+        </div>
+        <div class="live-timer hidden" id="liveCountdown"></div>
+        <div class="qtext" id="liveQtext" dir="auto">No quiz is out. Go to Home, pick a quiz and use “Give to class”.</div>
+        <div class="qdetail" id="liveQDetail"></div>
+        <div class="answer-line" id="liveAnswer"></div>
+        <div class="controls q-controls">
+          <button class="secondary" onclick="prevQuestion()">← Previous</button>
+          <button class="good" id="openBtn" onclick="setCurrentOpen(true)">Open this question</button>
+          <button class="danger" id="lockBtn" onclick="setCurrentOpen(false)">Lock this question</button>
+          <button class="gold" id="revealBtn" onclick="toggleReveal()">Reveal answer</button>
+          <button class="primary" onclick="nextQuestion()">Next →</button>
+        </div>
+        <div class="qstrip" id="questionStrip"></div>
+        <div class="small wq-strip-note">Green = open to students · grey = locked. Click a number to look at that question.</div>
+      </section>
+
+      <!-- 3. Live Student Responses -->
+      <section class="card wq-card wq-responses" aria-labelledby="wqResponsesTitle">
+        <div class="wq-sec-head">
+          <span class="wq-ico" aria-hidden="true">👥</span>
+          <div class="wq-sec-title"><h2 id="wqResponsesTitle">3. Live Student Responses</h2><div class="small">See answers in real time and manage individual students.</div></div>
+          <div class="wq-refresh">
+            <label class="wq-switch"><input type="checkbox" id="liveAutoRefresh" checked onchange="setLiveAutoRefresh(this.checked)"> Auto-refresh</label>
+            <button type="button" class="secondary small-btn hidden" id="liveRefreshNow" onclick="renderLiveGrid(true)">Refresh now</button>
+            <span class="small" id="liveUpdated"></span>
           </div>
         </div>
-        <div class="control-group">
-          <div class="cg-title">One student</div>
-          <div class="controls">
-            <select id="moveOneStudent" aria-label="Student"></select>
-            <select id="moveOneSelect" aria-label="Question to move him to"></select>
-            <button class="primary" onclick="moveOneStudent()">Move him</button>
+        <div class="wq-grid-tools">
+          <div class="legend">
+            <span><span class="sw" style="background:#fff;border-color:#c9d6e3"></span>No answer</span>
+            <span><span class="sw" style="background:#e6f5ec"></span>Correct</span>
+            <span><span class="sw" style="background:#fff3cf"></span>Partly correct</span>
+            <span><span class="sw" style="background:#fbe9ea"></span>Incorrect</span>
+            <span><span class="sw" style="background:#fff;box-shadow:inset 0 0 0 2px #c98a12"></span>Adjusted by teacher</span>
+            <span><span class="pdot on"></span>In the quiz right now</span>
+          </div>
+          <div class="wq-seg" role="group" aria-label="What the table shows">
+            <button type="button" id="liveViewThis" class="active" onclick="setLiveGridView('this')">This question</button>
+            <button type="button" id="liveViewAll" onclick="setLiveGridView('all')">All questions</button>
+          </div>
+        </div>
+        <div class="small wq-grid-help">Click any answer box to review or adjust a student's answer. Click the column heading for that question's results. Use the last column to move one student or give him a retake.</div>
+        <div class="grid-wrap"><table id="liveGrid"></table></div>
+      </section>
+
+      <!-- Bottom action bar -->
+      <div class="card wq-bar" id="liveBar" role="region" aria-label="Quiz actions">
+        <div class="summary-row" id="liveSummary"></div>
+        <div class="wq-bar-actions">
+          <span data-nigri-connect="link" hidden></span>
+          <span id="nigriMarksStatus" class="small nigri-status" role="status"></span>
+          <div class="wq-bar-buttons">
+            <button id="scoreReleaseBtn" class="secondary" onclick="toggleScoreRelease()">Score & review hidden</button>
+            <button class="secondary" onclick="openMakeupDialog()">Make-up…</button>
+            <button class="secondary" id="zoomBtn" onclick="openZoomView()">Show on Zoom</button>
+            <button class="good" id="nigriMarksBtn" onclick="sendQuizMarksToNigri()" hidden>Send marks to Nigri</button>
+            <button class="danger" onclick="stopLaunch()">End quiz</button>
           </div>
         </div>
       </div>
-
-      <div class="live-actions">
-        <button id="scoreReleaseBtn" class="secondary" onclick="toggleScoreRelease()">Score & review hidden</button>
-        <button class="secondary" onclick="openMakeupDialog()">Make-up…</button>
-        <button class="secondary" id="zoomBtn" onclick="openZoomView()">Show on Zoom</button>
-        <span class="spacer"></span>
-        <span data-nigri-connect="link" hidden></span>
-        <span id="nigriMarksStatus" class="small nigri-status" role="status"></span>
-        <button class="good" id="nigriMarksBtn" onclick="sendQuizMarksToNigri()" hidden>Send marks to Nigri</button>
-        <button class="danger" onclick="stopLaunch()">End quiz</button>
-      </div>
-    </div>
-
-    <div class="card question-card">
-      <div class="qnum" id="liveQnum">Question —</div><div class="live-timer hidden" id="liveCountdown"></div>
-      <div class="qtext" id="liveQtext" dir="auto">No quiz is out. Go to Home, pick a quiz and use “Give to class”.</div>
-      <div class="qdetail" id="liveQDetail"></div>
-      <div class="answer-line" id="liveAnswer"></div>
-      <div class="controls q-controls">
-        <button class="secondary" onclick="prevQuestion()">← Previous</button>
-        <button class="good" id="openBtn" onclick="setCurrentOpen(true)">Open this question</button>
-        <button class="danger" id="lockBtn" onclick="setCurrentOpen(false)">Lock this question</button>
-        <button class="gold" id="revealBtn" onclick="toggleReveal()">Reveal answer</button>
-        <button class="primary" onclick="nextQuestion()">Next →</button>
-      </div>
-      <div class="qstrip" id="questionStrip"></div>
-      <div class="small" style="margin-top:6px">Green = open to students · grey = locked. Click a number to look at that question.</div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <div><h2>Live answers</h2><div class="small">Click any box to review or adjust a student's answer. Use the last column to move one student or give him a retake.</div></div>
-      </div>
-      <div class="legend">
-        <span><span class="sw" style="background:#fff;border-color:#c9d6e3"></span>No answer</span>
-        <span><span class="sw" style="background:#e6f5ec"></span>Correct</span>
-        <span><span class="sw" style="background:#fff3cf"></span>Partly correct</span>
-        <span><span class="sw" style="background:#fbe9ea"></span>Incorrect</span>
-        <span><span class="sw" style="background:#fff;box-shadow:inset 0 0 0 2px #c98a12"></span>Adjusted by teacher</span>
-        <span><span class="pdot on"></span>In the quiz right now</span>
-        <span class="small">Click Q1, Q2 … for that question's results</span>
-      </div>
-      <div class="grid-wrap"><table id="liveGrid"></table></div>
-      <div class="summary-row" id="liveSummary"></div>
     </div>
   </section>
 
@@ -1163,7 +1194,7 @@ if (!CLASS_SPACE) {
       document.getElementById('lockOverlay').style.display = 'none';
       document.getElementById('mainContent').classList.remove('hidden');
       window.weeklyQuizOwnerUnlocked = true;
-      { const lc = document.getElementById('liveClassSelect'); if (lc && lc.querySelector('option[value="' + liveClassId + '"]')) lc.value = liveClassId; }
+      if (typeof fillLiveClassSelect === 'function') fillLiveClassSelect();
       if (typeof attachQuizListeners === 'function') attachQuizListeners();
     } else if (window.weeklyQuizOwnerUnlocked) {
       document.getElementById('lockOverlay').style.display = '';
@@ -1180,6 +1211,7 @@ if(CLASS_SPACE){
   const one=(label)=>'<option value="'+esc(WQ_CLASS)+'">'+esc(label)+'</option>';
   const applyClassLabel=label=>{
     ['liveClassSelect','launchClass','progressClass'].forEach(id=>{const el=document.getElementById(id);if(el){el.innerHTML=one(label);el.value=WQ_CLASS;}});
+    const tag=document.getElementById('liveClassTag');if(tag)tag.textContent=label;
     const filter=document.getElementById('resultsClassFilter');if(filter)filter.innerHTML='<option value="all">'+esc(label)+'</option>';
     const etBtn=document.getElementById('classEtBtn'),wtBtn=document.getElementById('classWtBtn');
     if(etBtn){etBtn.textContent=label;etBtn.onclick=()=>selectLaunchClass(WQ_CLASS);}
@@ -1974,8 +2006,8 @@ populateProgressStudents();
 <script src="quiz-draft.js?v=20261128-types"></script>
 <script src="teacher-builder.js?v=20261201-school-library"></script>
 <script src="school-library.js?v=20261201-school-library"></script>
-<script src="teacher-control.js?v=20261201-livemarks"></script>
-<script src="teacher-live.js?v=20261201-settings"></script>
+<script src="teacher-control.js?v=20261205-dash1"></script>
+<script src="teacher-live.js?v=20261205-dash1"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261202-dialog"></script>
 <script src="nigri-sync.js?v=20261202-dialog"></script>
