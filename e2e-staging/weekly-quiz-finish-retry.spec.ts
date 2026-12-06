@@ -15,7 +15,9 @@ if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].inc
 const SHOTS = process.env.FTT_WQ_SHOTS || path.join('staging-results', 'weekly-quiz-finish-retry');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const students = (credentials?.studentAccounts || []).filter(s => s.classId === 'TEST-ALEF').slice(0, 2);
+// The boy comes from scripts/staging-stability-boys.mjs (--out file kept outside the repo, never committed).
+const boysFile = process.env.FTT_WQ_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_WQ_BOYS, 'utf8')) : null;
+const students: { name: string; passcode: string }[] = (boysFile?.boys || []).slice(0, 1);
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -63,10 +65,11 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
 const teacherEval = <T,>(fn: (a: any) => T | Promise<T>, arg?: any) => teacher.evaluate(fn as any, arg) as Promise<T>;
 const choice = (page: Page, text: string) => page.locator('.wq-choice', { hasText: text }).first();
 async function answer(page: Page, text: string) { await choice(page, text).click(); await page.locator('#submitBtn').click(); }
-const completionCount = () => teacherEval(async ({ root }) => {
-  const s = await (window as any).firebase.database().ref(root + '/completions').once('value');
-  let c = 0; s.forEach((l: any) => { c += Object.keys(l.val() || {}).length; }); return c;
-}, { root: QROOT });
+// Completions written for THIS run's quiz only (a leftover from an earlier run must not count).
+const completionCount = () => teacherEval(async ({ root, lid }) => {
+  const s = await (window as any).firebase.database().ref(root + '/completions/' + lid).once('value');
+  return Object.keys(s.val() || {}).length;
+}, { root: QROOT, lid: launchId });
 
 async function giveQuiz(quizId: string) {
   await teacher.waitForFunction(`!!(quizzes && quizzes[${JSON.stringify(quizId)}])`, null, { timeout: 30000 });
@@ -100,10 +103,12 @@ test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
+let launchId = '';
 const isComplete = (req: { postData(): string | null }) => /"action"\s*:\s*"complete"/.test(req.postData() || '');
 
 test('1. offline press: retry message shows, answers stay safe, the next press finishes', async () => {
   const link = await giveQuiz('wqfin1');
+  launchId = new URL(link).searchParams.get('launch') || '';
   await boy.goto(link, { waitUntil: 'domcontentloaded' });
   await expect(boy.locator('#quizCard')).toBeVisible({ timeout: 45000 });
   await answer(boy, 'First right');
@@ -131,10 +136,13 @@ test('1. offline press: retry message shows, answers stay safe, the next press f
 test('2. reply lost after the server saved: the retry counts as success and there is still one attempt', async () => {
   // A second boy-less path: reload the finished quiz; "complete" again is answered "already completed" and must not be shown as an error.
   await boy.reload({ waitUntil: 'domcontentloaded' });
-  await expect(boy.locator('#completeCard').or(boy.locator('#quizCard'))).toBeVisible({ timeout: 45000 });
-  const r = await boy.evaluate(`callStudentQuiz('complete',{launchId:activeLaunchId}).then(r=>({ok:r&&r.ok,already:!!(r&&r.alreadyCompleted)}),e=>({err:e.status+' '+e.message}))`) as any;
+  await boy.waitForFunction(`typeof callStudentQuiz==='function'&&!!myStudentId&&!!myClassId`, null, { timeout: 45000 });
+  const lid = launchId;
+  // The server answers a second "complete" with ok + alreadyCompleted (or a 409 "already"): both must read as success.
+  const r = await boy.evaluate(`callStudentQuiz('complete',{launchId:${JSON.stringify(lid)}}).then(r=>({ok:r&&r.ok,already:!!(r&&r.alreadyCompleted)}),e=>({err:e.status+' '+e.message}))`) as any;
   console.log('second complete call ->', JSON.stringify(r));
   expect(r.err === undefined || /already/i.test(r.err)).toBeTruthy();
+  await boy.evaluate(`activeLaunchId=${JSON.stringify(lid)}`);
   const ok = await boy.evaluate(`markCompletion()`);
   expect(ok).toBe(true);
   expect(await completionCount()).toBe(1);
