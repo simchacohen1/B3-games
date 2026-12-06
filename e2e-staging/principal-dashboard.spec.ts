@@ -19,6 +19,7 @@ test.skip(!SITE || !owner || !principal, 'NOT VERIFIED: set FTT_PRINCIPAL_PREVIE
 test.setTimeout(6 * 60 * 1000);
 
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name), fullPage: true });
+const noPageScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 const cardIds = (page: Page) => page.locator('#pdGrid [data-card]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.card));
 
 async function dashboardReady(page: Page) {
@@ -28,7 +29,7 @@ async function dashboardReady(page: Page) {
 
 test('dashboard: headline, cards, period, customize, drill-downs, view-as read only', async ({ browser }) => {
   const errors: string[] = [];
-  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e)));
   try {
@@ -43,9 +44,14 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     const sentence = (await page.locator('#pdSentence').innerText()).trim();
     expect(sentence).toMatch(/^This week: .*(teachers? used sols\.tools|Not enough data yet|no teachers)/);
     for (const id of ['phStudentReport', 'phUsage', 'phExport']) await expect(page.locator('#' + id)).toBeVisible();
-    const dashBox = await page.locator('#principalDashboard').boundingBox();
-    const tilesBox = await page.locator('#principalTiles').boundingBox();
-    expect(dashBox!.y + dashBox!.height, 'tiles sit below the dashboard').toBeLessThanOrEqual(tilesBox!.y + 1);
+    // The three report buttons are one slim row inside the dashboard header, next to the time picker.
+    for (const id of ['phStudentReport', 'phUsage', 'phExport']) await expect(page.locator('#principalDashboard #' + id)).toBeVisible();
+    const btnBox = await page.locator('#phUsage').boundingBox();
+    expect(btnBox!.height, 'slim buttons').toBeLessThan(48);
+    expect(await noPageScroll(page), 'default view fits 1366x768 with no page scrolling').toBeLessThanOrEqual(2);
+    expect(await page.locator('#pdGrid [data-card]').count()).toBe(4);
+    const cols = await page.locator('#pdGrid [data-card]').evaluateAll(els => new Set(els.map(e => Math.round(e.getBoundingClientRect().top))).size);
+    expect(cols, 'the four cards sit side by side in one row').toBe(1);
     // Default cards, in order.
     expect(await cardIds(page)).toEqual(['activity', 'notStarted', 'participation', 'trend']);
     await shot(page, '1-dashboard-default.png');
@@ -66,8 +72,11 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     await page.locator('[data-act="period"][data-id="week"]').click();
 
     // 3. Customize: show another card, hide one, move one, and it is saved for this principal.
+    const gridBefore = await page.locator('#pdGrid').boundingBox();
     await page.locator('#pdCustBtn').click();
     await expect(page.locator('#pdCustomize')).toBeVisible();
+    const gridDuring = await page.locator('#pdGrid').boundingBox();
+    expect(gridDuring!.y, 'Customize opens over the page, cards do not move').toBe(gridBefore!.y);
     await shot(page, '2-customize-panel.png');
     await page.locator('[data-act="toggle"][data-id="tools"]').check();
     await page.locator('[data-act="toggle"][data-id="notStarted"]').uncheck();
@@ -85,6 +94,7 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     await page.locator('#principalDashboard [data-act="tool"][data-id="pointer"]').first().click();
     await expect(page.locator('#principalDashboard')).toContainText('Every teacher who used Class Pointer');
     await shot(page, '4-drilldown-class-pointer-teachers.png');
+    expect(await noPageScroll(page), 'drill-down fits the screen').toBeLessThanOrEqual(2);
     const teacherLink = page.locator('#principalDashboard .pd-table [data-act="teacher"]').first();
     if (await teacherLink.count()) {
       await teacherLink.click();
@@ -101,6 +111,14 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     await expect(page.locator('#principalDashboard .pd-table')).toBeVisible({ timeout: 120000 });
     await expect(page.locator('#principalDashboard')).not.toContainText('Loading the boys');
     await shot(page, '5-drilldown-shorashim-every-boy.png');
+    expect(await noPageScroll(page), 'every-boy list scrolls inside its box, not the page').toBeLessThanOrEqual(2);
+    expect(await page.locator('#pdView details.pd-group').count(), 'grouped by class').toBeGreaterThan(5);
+    await page.locator('#pdSearch').fill('zzzz-nobody');
+    await expect(page.locator('#pdView details.pd-group:visible')).toHaveCount(0);
+    await page.locator('#pdSearch').fill('');
+    await page.locator('[data-act="collapse"]').click();
+    expect(await page.locator('#pdView details.pd-group[open]').count()).toBe(0);
+    await page.locator('[data-act="expand"]').click();
     const boy = page.locator('#principalDashboard .pd-table [data-act="boy"]').first();
     if (await boy.count()) {
       await boy.click();
@@ -124,7 +142,7 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     await ctx.close();
 
     // 6. Owner "view as" the principal: same dashboard, read only (changes are not saved).
-    const octx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+    const octx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const op = await octx.newPage();
     op.on('pageerror', e => errors.push(String(e)));
     await signInAdult(op, owner!, SITE);

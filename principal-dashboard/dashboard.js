@@ -56,6 +56,33 @@
     '.pd-bigrow{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 14px}.pd-stat{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 18px;min-width:150px}.pd-stat b{display:block;font-size:28px;color:#172033}.pd-stat span{font-size:13px;color:#64748b}' +
     '@media(max-width:700px){.pd-sentence{font-size:21px}.pd-grid{grid-template-columns:1fr}.pd-row{grid-template-columns:minmax(70px,110px) 1fr auto}}';
 
+  CSS += '' +
+    'body.pd-mode{padding:0 !important;overflow-x:hidden}' +
+    'body.pd-mode > h1#homeTitle{margin:0 calc(50% - 50vw) 0 !important;padding:7px 130px 7px 22px !important;font-size:22px !important;text-align:left;text-shadow:none !important;letter-spacing:0;line-height:1.25}' +
+    'body.pd-mode > .subtitle,body.pd-mode .teacher-bar{display:none !important}' +
+    'body.pd-mode #app{max-width:none;margin:0}' +
+    '.pd{max-width:none;padding:8px 14px 8px}.pd-kicker{display:none}.pd-sentence{font-size:20px;margin:0;line-height:1.3}' +
+    '.pd-bar1{margin:0 0 6px}.pd-bar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.pd-bar2 .sp{flex:1 1 20px}' +
+    '.pd-links{display:contents}.pd-links .ph-tiles{display:flex;flex-wrap:wrap;gap:8px;margin:0;max-width:none}' +
+    '.pd-links .ph-tile{flex-direction:row;align-items:center;gap:6px;padding:7px 14px;border-width:2px;border-radius:999px;box-shadow:none;background:#fff}' +
+    '.pd-links .ph-tile b{font:700 14px Arial,sans-serif;color:#1e293b}.pd-links .ph-tile small{display:none}.pd-links .ph-tile span.ph-icon{font-size:16px}' +
+    '.pd-links a#phClassTools{border:2px solid #cbd5e1;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px;color:#334155;background:#fff;text-decoration:none;white-space:nowrap}' +
+    '.pd-seg button,.pd-btn{padding:7px 14px;font-size:14px}' +
+    '.pd-filters{padding:6px 10px;gap:8px;margin-bottom:8px;align-items:center}.pd-filters label{display:flex;align-items:center;gap:6px;font-size:13px}' +
+    '.pd-filters select,.pd-filters input{margin:0;padding:5px 8px;font-size:14px;min-width:110px;max-width:200px}.pd-filters .pd-btn{padding:6px 14px}' +
+    '.pd-status{min-height:0;margin:0 0 4px;font-size:13px}.pd-status:empty{display:none}' +
+    '.pd-grid{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:stretch}' +
+    '.pd-card{padding:12px 14px;overflow:hidden}.pd-card .pd-sub{margin:2px 0 8px}.pd-cbody{flex:1;min-height:0;overflow-y:auto;padding-right:4px}.pd-card .pd-open{padding-top:6px;margin-top:0}' +
+    '.pd-fit{height:420px}.pd-view{overflow:auto;border:1px solid #e2e8f0;border-radius:14px;background:#fff;padding:10px 12px}' +
+    '.pd-view .pd-tablebox{overflow:visible}.pd-view .pd-table{border:0}.pd-view .pd-table th{position:sticky;top:-10px;z-index:1}' +
+    '.pd-group{border:1px solid #e2e8f0;border-radius:10px;margin:0 0 8px;background:#fff}.pd-group>summary{padding:8px 12px;font-weight:800;color:#172033;background:#f1f5f9;border-radius:10px;cursor:pointer;margin:0}.pd-group[open]>summary{border-radius:10px 10px 0 0}' +
+    '.pd-crumbs{margin:0 0 8px}.pd-crumbs .sp{flex:1}.pd-crumbs input{font:inherit;font-size:14px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:9px;min-width:210px}' +
+    '.pd-side{position:fixed;top:0;right:0;bottom:0;width:min(400px,92vw);background:#fff;z-index:100600;box-shadow:-12px 0 32px rgba(15,23,42,.28);padding:14px 16px;overflow:auto;border-left:1px solid #cbd5e1}' +
+    '.pd-side h3{margin:0 0 4px;font-size:18px}.pd-cust li{padding:7px 10px;font-size:15px}.pd-side .pd-list li{padding:6px 0}' +
+    '.pd-trend{display:flex;align-items:flex-end;gap:6px;height:100%;min-height:120px}.pd-tcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}' +
+    '.pd-tcol b{font-size:13px}.pd-tcol .bar{display:block;width:100%;max-width:34px;background:#2563eb;border-radius:5px 5px 0 0;min-height:3px}.pd-tcol.na .bar{background:#e2e8f0}.pd-tcol small{font-size:10px;color:#64748b;margin-top:3px}.pd-tcol .t{font-size:11px;font-weight:700;color:#166534;background:#dcfce7;border-radius:999px;padding:0 6px;margin-top:2px}' +
+    '@media(max-width:700px){body.pd-mode > h1#homeTitle{padding-right:110px !important}}';
+
   function mount(o) {
     var el = o.el, db = o.db, WS = o.WS, user = o.user || {}, access = o.access || {}, readOnly = !!o.readOnly;
     if (!el || !C || !db) return null;
@@ -161,7 +188,7 @@
     function go(patch, replace) {
       if (!replace) state.stack.push(JSON.parse(JSON.stringify(state.f)));
       state.f = Object.assign({ view: 'home', teacher: '', cls: '', tool: '', boy: '', q: '', sort: 'most' }, patch);
-      state.customizing = false; draw(); focusTop();
+      state.customizing = false; state.teachersPanel = false; state.search = ''; draw(); focusTop();
     }
     function back() { if (state.stack.length) { state.f = state.stack.pop(); } else { state.f = { view: 'home', teacher: '', cls: '', tool: '', boy: '', q: '', sort: 'most' }; } draw(); focusTop(); }
     function focusTop() { try { el.scrollIntoView({ block: 'start' }); } catch (e) { /* ignore */ } }
@@ -176,31 +203,31 @@
     function logNote(r) { return r.logSince ? 'Class Pointer, Class Activities and games are counted from ' + fmtDay(r.logSince) + ' (when the usage log started).' : 'The usage log has no records yet.'; }
 
     /* ---------- Cards ---------- */
-    function cardShell(id, title, sub, body, openLabel) { return '<section class="pd-card" data-card="' + id + '"><h3>' + esc(title) + '</h3><p class="pd-sub">' + sub + '</p>' + body + (openLabel ? '<button type="button" class="pd-open" data-act="card-open" data-id="' + id + '">' + esc(openLabel) + ' →</button>' : '') + '</section>'; }
+    function cardShell(id, title, sub, body, openLabel) { return '<section class="pd-card pd-fit" data-card="' + id + '"><h3>' + esc(title) + '</h3><p class="pd-sub">' + sub + '</p><div class="pd-cbody">' + body + '</div>' + (openLabel ? '<button type="button" class="pd-open" data-act="card-open" data-id="' + id + '">' + esc(openLabel) + ' →</button>' : '') + '</section>'; }
     function cardBody(id, r) {
       var T = r.teachers, none = !T.length;
       if (id === 'activity') {
         if (none) return cardShell(id, 'Teacher activity', '', noData('No teachers are set up for your school yet.'));
         var rows = T.slice().sort(function (a, b) { return b.total - a.total || a.name.localeCompare(b.name); }), mx = Math.max(1, rows[0].total);
-        var show = rows.slice(0, 8).map(function (t) { return '<div class="pd-row"><span class="nm" title="' + esc(t.name) + '">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.total / mx * 100, t.total ? '' : 'alt') + '<span class="pd-val">' + t.total + '</span></div><div class="pd-meta" style="margin:-4px 0 4px 0">' + (t.total ? t.toolCount + ' tool' + (t.toolCount === 1 ? '' : 's') + ' · ' + t.lessons + ' lesson' + (t.lessons === 1 ? '' : 's') + '/quizzes · ' + (t.joinPct === null ? NOT_ENOUGH.toLowerCase() : t.joinPct + '% of his class took part') : (r.covered ? 'No activity ' + esc(r.range.name) : NOT_ENOUGH.toLowerCase())) + '</div>'; }).join('');
-        return cardShell(id, 'Teacher activity', 'Teacher actions ' + esc(r.range.name) + ' (' + esc(r.range.text) + ')', show + (rows.length > 8 ? '<div class="pd-note">+ ' + (rows.length - 8) + ' more</div>' : ''), 'See every teacher');
+        var show = rows.map(function (t) { return '<div class="pd-row"><span class="nm" title="' + esc(t.name) + '">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.total / mx * 100, t.total ? '' : 'alt') + '<span class="pd-val">' + t.total + '</span></div><div class="pd-meta" style="margin:-4px 0 4px 0">' + (t.total ? t.toolCount + ' tool' + (t.toolCount === 1 ? '' : 's') + ' · ' + t.lessons + ' lesson' + (t.lessons === 1 ? '' : 's') + '/quizzes · ' + (t.joinPct === null ? NOT_ENOUGH.toLowerCase() : t.joinPct + '% of his class took part') : (r.covered ? 'No activity ' + esc(r.range.name) : NOT_ENOUGH.toLowerCase())) + '</div>'; }).join('');
+        return cardShell(id, 'Teacher activity', 'Teacher actions ' + esc(r.range.name) + ' (' + esc(r.range.text) + ')', show + (false ? '<div class="pd-note">+ ' + (rows.length - 8) + ' more</div>' : ''), 'See every teacher');
       }
       if (id === 'notStarted') {
         var ns = r.notStarted; if (none) return cardShell(id, 'Not started yet', '', noData());
-        var body = !r.logSince ? noData('The usage log has no records yet.') : ns.length ? '<ul class="pd-list">' + ns.slice(0, 8).map(function (t) { return '<li><span>' + nameBtn('teacher', t.id, t.name) + '</span><span class="pd-meta">' + (t.last ? 'last used ' + ago(t.last) : 'not used since ' + fmtDay(r.logSince)) + '</span></li>'; }).join('') + '</ul>' + (ns.length > 8 ? '<div class="pd-note">+ ' + (ns.length - 8) + ' more</div>' : '') : '<div class="pd-none" style="background:#f0fdf4;border-color:#86efac">Every teacher used it ' + esc(r.range.name) + '. 🎉</div>';
+        var body = !r.logSince ? noData('The usage log has no records yet.') : ns.length ? '<ul class="pd-list">' + ns.map(function (t) { return '<li><span>' + nameBtn('teacher', t.id, t.name) + '</span><span class="pd-meta">' + (t.last ? 'last used ' + ago(t.last) : 'not used since ' + fmtDay(r.logSince)) + '</span></li>'; }).join('') + '</ul>' + (false ? '<div class="pd-note">+ ' + (ns.length - 8) + ' more</div>' : '') : '<div class="pd-none" style="background:#f0fdf4;border-color:#86efac">Every teacher used it ' + esc(r.range.name) + '. 🎉</div>';
         return cardShell(id, 'Not started yet', 'Teachers with no activity ' + esc(r.range.name), body, ns.length ? 'See them all' : '');
       }
       if (id === 'participation') {
         if (!r.classes.length) return cardShell(id, 'Class participation', '', noData());
         var cl = r.classes.slice().sort(function (a, b) { return (b.pct || 0) - (a.pct || 0) || a.name.localeCompare(b.name); });
-        return cardShell(id, 'Class participation', 'Boys who joined in ' + esc(r.range.name) + ': games, Class Activities or a finished quiz', cl.slice(0, 10).map(function (c) { return '<div class="pd-row"><span class="nm" title="' + esc(c.name) + '">' + nameBtn('class', c.id, c.name) + '</span>' + (c.pct === null ? '<span class="pd-meta">no boys</span>' : bar(c.pct, 'good')) + '<span class="pd-val">' + (c.pct === null ? '—' : c.pct + '%') + '</span></div>'; }).join('') + (cl.length > 10 ? '<div class="pd-note">+ ' + (cl.length - 10) + ' more</div>' : ''), 'See every class');
+        return cardShell(id, 'Class participation', 'Boys who joined in ' + esc(r.range.name) + ': games, Class Activities or a finished quiz', cl.map(function (c) { return '<div class="pd-row"><span class="nm" title="' + esc(c.name) + '">' + nameBtn('class', c.id, c.name) + '</span>' + (c.pct === null ? '<span class="pd-meta">no boys</span>' : bar(c.pct, 'good')) + '<span class="pd-val">' + (c.pct === null ? '—' : c.pct + '%') + '</span></div>'; }).join('') + (false ? '<div class="pd-note">+ ' + (cl.length - 10) + ' more</div>' : ''), 'See every class');
       }
       if (id === 'trend') {
         var w = r.weeks, known = w.filter(function (x) { return x.active !== null; });
         if (!known.length) return cardShell(id, 'Weekly trend', '', noData(logNote(r)));
-        var mxA = Math.max(1, Math.max.apply(null, known.map(function (x) { return x.active; }))), mxL = Math.max(1, Math.max.apply(null, known.map(function (x) { return x.lessons; })));
-        var cols = function (key, mx) { return '<div class="pd-cols">' + w.map(function (x) { return '<div class="pd-col' + (x[key] === null ? ' na' : '') + '" title="' + esc(fmtDay(x.from) + ': ' + (x[key] === null ? NOT_ENOUGH : x[key])) + '"><b>' + (x[key] === null ? '·' : x[key]) + '</b><span class="bar" style="height:' + (x[key] === null ? 3 : Math.max(3, Math.round(x[key] / mx * 100))) + '%"></span></div>'; }).join('') + '</div><div class="pd-labels">' + w.map(function (x) { return '<span>' + esc(fmtDay(x.from)) + '</span>'; }).join('') + '</div>'; };
-        return cardShell(id, 'Weekly trend', 'Last 8 weeks, week starting Sunday', '<div class="pd-sechead">Active teachers</div>' + cols('active', mxA) + '<div class="pd-sechead">Lessons and quizzes given</div>' + cols('lessons', mxL) + '<div class="pd-note">' + esc(logNote(r)) + ' Grey weeks: ' + NOT_ENOUGH.toLowerCase() + '.</div>', 'See the numbers');
+        var mxL = Math.max(1, Math.max.apply(null, known.map(function (x) { return x.lessons; })));
+        var chart = '<div class="pd-trend" style="height:calc(100% - 4px)">' + w.map(function (x) { return '<div class="pd-tcol' + (x.lessons === null ? ' na' : '') + '" title="' + esc(fmtDay(x.from) + ': ' + (x.lessons === null ? NOT_ENOUGH : x.lessons + ' lessons and quizzes, ' + x.active + ' teachers')) + '"><b>' + (x.lessons === null ? '·' : x.lessons) + '</b><span class="bar" style="height:' + (x.lessons === null ? 3 : Math.max(3, Math.round(x.lessons / mxL * 72))) + '%"></span><small>' + esc(fmtDay(x.from)) + '</small>' + (x.active === null ? '' : '<span class="t">' + x.active + ' 👤</span>') + '</div>'; }).join('') + '</div>';
+        return cardShell(id, 'Weekly trend', 'Last 8 weeks. Bars = lessons and quizzes given; green = active teachers', '<div style="height:calc(100% - 44px);min-height:150px">' + chart + '</div><div class="pd-note">' + esc(logNote(r)) + ' Grey weeks: ' + NOT_ENOUGH.toLowerCase() + '.</div>', 'See the numbers');
       }
       if (id === 'tools') {
         var tl = r.tools, mxT = Math.max(1, Math.max.apply(null, tl.map(function (t) { return Math.max(t.count || 0, t.prev || 0); })));
@@ -211,15 +238,15 @@
       if (id === 'pointer') {
         var p = r.pointer; if (!r.covered) return cardShell(id, 'Class Pointer lessons', '', noData(logNote(r)));
         var mxP = Math.max(1, p[0] ? p[0].lessons : 1);
-        return cardShell(id, 'Class Pointer lessons', 'Lessons started ' + esc(r.range.name) + ', per teacher', (p.length ? p.slice(0, 10).map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.lessons / mxP * 100) + '<span class="pd-val">' + t.lessons + '</span></div>'; }).join('') + (p.length > 10 ? '<div class="pd-note">+ ' + (p.length - 10) + ' more</div>' : '') : noData()) + '<div class="pd-sechead">Average boys joined per lesson</div>' + noData('Boys joining a Class Pointer lesson is not recorded yet.'), 'See who used it');
+        return cardShell(id, 'Class Pointer lessons', 'Lessons started ' + esc(r.range.name) + ', per teacher', (p.length ? p.map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.lessons / mxP * 100) + '<span class="pd-val">' + t.lessons + '</span></div>'; }).join('') + (false ? '<div class="pd-note">+ ' + (p.length - 10) + ' more</div>' : '') : noData()) + '<div class="pd-sechead">Average boys joined per lesson</div>' + noData('Boys joining a Class Pointer lesson is not recorded yet.'), 'See who used it');
       }
       if (id === 'quiz') {
         var q = r.quiz, tot = q.reduce(function (a, x) { return a + x.given; }, 0), sent = q.reduce(function (a, x) { return a + x.sent; }, 0), mxQ = Math.max(1, q[0] ? q[0].given : 1);
-        return cardShell(id, 'Weekly Quiz and Nigri', 'Quizzes given ' + esc(r.range.name) + ', and whether marks went to Nigri', '<div class="pd-meta" style="margin-bottom:6px"><b style="color:#172033;font-size:16px">' + sent + ' of ' + tot + '</b> quizzes had marks sent to Nigri</div>' + (q.length ? q.slice(0, 10).map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.given / mxQ * 100) + '<span class="pd-val">' + t.given + '<span class="pd-meta"> · ' + t.sent + ' sent</span></span></div>'; }).join('') + (q.length > 10 ? '<div class="pd-note">+ ' + (q.length - 10) + ' more</div>' : '') : noData()), 'See who gave quizzes');
+        return cardShell(id, 'Weekly Quiz and Nigri', 'Quizzes given ' + esc(r.range.name) + ', and whether marks went to Nigri', '<div class="pd-meta" style="margin-bottom:6px"><b style="color:#172033;font-size:16px">' + sent + ' of ' + tot + '</b> quizzes had marks sent to Nigri</div>' + (q.length ? q.map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.given / mxQ * 100) + '<span class="pd-val">' + t.given + '<span class="pd-meta"> · ' + t.sent + ' sent</span></span></div>'; }).join('') + (false ? '<div class="pd-note">+ ' + (q.length - 10) + ' more</div>' : '') : noData()), 'See who gave quizzes');
       }
       if (id === 'newTools') {
         if (!r.newKnown) return cardShell(id, 'New this period', '', noData('The usage log started on ' + fmtDay(r.logSince) + ', so first-time use cannot be told for this period.'));
-        return cardShell(id, 'New this period', 'Teachers who used a tool for the first time ' + esc(r.range.name), r.newTools.length ? '<ul class="pd-list">' + r.newTools.slice(0, 8).map(function (n) { return '<li><span>' + nameBtn('teacher', n.teacherId, n.name) + '</span><span class="pd-meta">' + esc(n.label) + ' · ' + fmtDay(n.when) + '</span></li>'; }).join('') + '</ul>' : '<div class="pd-none">No first-time use ' + esc(r.range.name) + '.</div>', r.newTools.length ? 'See all' : '');
+        return cardShell(id, 'New this period', 'Teachers who used a tool for the first time ' + esc(r.range.name), r.newTools.length ? '<ul class="pd-list">' + r.newTools.map(function (n) { return '<li><span>' + nameBtn('teacher', n.teacherId, n.name) + '</span><span class="pd-meta">' + esc(n.label) + ' · ' + fmtDay(n.when) + '</span></li>'; }).join('') + '</ul>' : '<div class="pd-none">No first-time use ' + esc(r.range.name) + '.</div>', r.newTools.length ? 'See all' : '');
       }
       return '';
     }
@@ -284,21 +311,28 @@
       return html + tbl([{ t: 'Boy' }, { t: 'Shorashim', n: 1 }, { t: 'Posuk', n: 1 }, { t: 'Quiz', n: 1 }, { t: 'Last active' }], list.map(function (b) { return '<tr><td><b>' + nameBtn('boy', b.id, b.name) + '</b></td><td class="n">' + esc(C.levelOf(b, 'shorashim').text) + '</td><td class="n">' + esc(C.levelOf(b, 'posuk').text) + '</td><td class="n">' + esc(C.levelOf(b, 'quiz').text) + '</td><td>' + esc(b.last ? fmtDay(b.last) : 'never') + '</td></tr>'; }), 'No boys in this class.') +
         '<p style="margin-top:12px"><button type="button" class="pd-btn" data-act="fulltable" data-id="' + esc(c.id) + '">Open the full table for this class</button></p>';
     }
+    function groupedBoys(items, head, rowFn, empty) {
+      var groups = {}; items.forEach(function (i) { (groups[i.b.className] = groups[i.b.className] || []).push(i); });
+      var names = Object.keys(groups).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+      if (!names.length) return '<div class="pd-none">' + esc(empty) + '</div>';
+      return '<div class="pd-controls" style="margin-bottom:8px"><button type="button" class="pd-btn" data-act="expand">Expand all</button><button type="button" class="pd-btn" data-act="collapse">Collapse all</button><span class="pd-meta">' + items.length + ' boys in ' + names.length + ' classes</span></div>' +
+        names.map(function (n) { return '<details class="pd-group" open><summary>' + esc(n) + ' <span class="pd-meta">· ' + groups[n].length + ' boys</span></summary>' + tbl(head, groups[n].map(rowFn), empty) + '</details>'; }).join('');
+    }
     function viewStudentsByTool(r) {
       var f = state.f, cids = scopeClasses(), tool = f.tool, label = C.TOOL_LABEL[tool] || tool;
-      var head = '<h3 class="pd-sechead" style="font-size:20px">' + esc(label) + ': every boy' + (f.cls ? ' in ' + esc(className(f.cls)) : f.teacher ? ' of ' + esc((r.teachers.filter(function (t) { return t.id === f.teacher; })[0] || {}).name) : ' in the school') + '</h3>';
+      var head = '<h3 class="pd-sechead" style="font-size:20px;margin-top:0">' + esc(label) + ': every boy' + (f.cls ? ' in ' + esc(className(f.cls)) : f.teacher ? ' of ' + esc((r.teachers.filter(function (t) { return t.id === f.teacher; })[0] || {}).name) : ' in the school') + '</h3>';
       var pending = cids.filter(function (c) { return !boys.loaded[c]; });
       if (boys.error) return head + '<div class="pd-none">' + esc(boys.error) + '</div>';
       if (pending.length) { if (!boys.loading) ensureBoys(pending); return head + '<div class="pd-none">Loading the boys… (' + (cids.length - pending.length) + ' of ' + cids.length + ' classes ready)</div>'; }
       var list = boysFor(cids).map(function (b) { return { b: b, lv: C.levelOf(b, tool) }; }).sort(function (a, b2) { return (b2.lv.value === null ? -1 : b2.lv.value) - (a.lv.value === null ? -1 : a.lv.value) || a.b.name.localeCompare(b2.b.name); });
-      return head + tbl([{ t: 'Boy' }, { t: 'Class' }, { t: 'Level' }, { t: 'Last used' }], list.map(function (x) { var tl = x.b.tools[tool]; return '<tr><td><b>' + nameBtn('boy', x.b.id, x.b.name) + '</b></td><td>' + esc(x.b.className) + '</td><td><b>' + esc(x.lv.text) + '</b></td><td>' + esc(tl ? fmtDay(tl.last) : '—') + '</td></tr>'; }), 'No boys.') +
+      return head + groupedBoys(list, [{ t: 'Boy' }, { t: 'Level' }, { t: 'Last used' }], function (x) { var tl = x.b.tools[tool]; return '<tr><td><b>' + nameBtn('boy', x.b.id, x.b.name) + '</b></td><td><b>' + esc(x.lv.text) + '</b></td><td>' + esc(tl ? fmtDay(tl.last) : '—') + '</td></tr>'; }, 'No boys.') +
         '<div class="pd-note">' + (tool === 'shorashim' ? 'Level = cards learned.' : C.STUDENT_TOOLS.filter(function (t) { return t.id === tool; })[0].kind === 'pct' ? 'Level = average score; with fewer than 3 tries there is no average yet.' : 'Level = number of times used.') + (tool === 'games' ? ' ' + esc(logNote(r)) : '') + '</div>';
     }
     function viewBoySearch(r) {
       var q = state.f.q.trim().toLowerCase(), cids = scopeClasses(), pending = cids.filter(function (c) { return !boys.loaded[c]; });
       if (pending.length) { if (!boys.loading) ensureBoys(pending); return '<div class="pd-none">Loading the boys…</div>'; }
-      var list = boysFor(cids).filter(function (b) { return b.name.toLowerCase().indexOf(q) !== -1; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-      return '<h3 class="pd-sechead" style="font-size:20px">Boys matching “' + esc(state.f.q) + '”</h3>' + tbl([{ t: 'Boy' }, { t: 'Class' }, { t: 'Last active' }], list.map(function (b) { return '<tr><td><b>' + nameBtn('boy', b.id, b.name) + '</b></td><td>' + esc(b.className) + '</td><td>' + esc(b.last ? fmtDay(b.last) : 'never') + '</td></tr>'; }), 'No boy found.');
+      var list = boysFor(cids).filter(function (b) { return b.name.toLowerCase().indexOf(q) !== -1; }).sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (b) { return { b: b }; });
+      return '<h3 class="pd-sechead" style="font-size:20px;margin-top:0">Boys matching “' + esc(state.f.q) + '”</h3>' + groupedBoys(list, [{ t: 'Boy' }, { t: 'Last active' }], function (x) { return '<tr><td><b>' + nameBtn('boy', x.b.id, x.b.name) + '</b></td><td>' + esc(x.b.last ? fmtDay(x.b.last) : 'never') + '</td></tr>'; }, 'No boy found.');
     }
     function viewBoy(r) {
       var cids = data.classes.map(function (c) { return c.id; }), pending = cids.filter(function (c) { return !boys.loaded[c]; });
@@ -333,28 +367,53 @@
     /* ---------- Paint ---------- */
     function paintStatus() { var s = el.querySelector('.pd-status'); if (s && !data) s.textContent = loadingMsg; }
     function customizePanel() {
-      return '<div class="pd-panel" id="pdCustomize"><h3>Customize your dashboard</h3><p class="pd-note" style="margin:0">Tick the cards you want and drag (or use the arrows) to change the order. ' + (readOnly ? 'This is a read-only view, so changes are not saved.' : 'Your choices are saved for you on this computer.') + '</p><ul class="pd-cust" id="pdCustList">' +
+      return '<aside class="pd-side" id="pdCustomize" role="dialog" aria-label="Customize your dashboard" data-overlap-ok="side panel opens over the page by design"><h3>Customize your dashboard</h3><p class="pd-note" style="margin:0">Tick the cards you want and drag (or use the arrows) to change the order. ' + (readOnly ? 'This is a read-only view, so changes are not saved.' : 'Your choices are saved for you on this computer.') + '</p><ul class="pd-cust" id="pdCustList">' +
         layout.map(function (c, i) { return '<li draggable="true" data-id="' + c.id + '"><span class="grip" aria-hidden="true" title="Drag to move">⠿</span><label><input type="checkbox" data-act="toggle" data-id="' + c.id + '"' + (c.on ? ' checked' : '') + '> ' + esc(c.title) + '</label><button type="button" class="mv" data-act="up" data-id="' + c.id + '" aria-label="Move ' + esc(c.title) + ' up"' + (i === 0 ? ' disabled' : '') + '>▲</button><button type="button" class="mv" data-act="down" data-id="' + c.id + '" aria-label="Move ' + esc(c.title) + ' down"' + (i === layout.length - 1 ? ' disabled' : '') + '>▼</button></li>'; }).join('') +
-        '</ul><div class="pd-controls"><button type="button" class="pd-btn dark" data-act="custdone">Done</button><button type="button" class="pd-btn" data-act="custreset">Back to the standard cards</button></div></div>';
+        '</ul><div class="pd-controls"><button type="button" class="pd-btn dark" data-act="custdone">Done</button><button type="button" class="pd-btn" data-act="custreset">Back to the standard cards</button></div></aside>';
     }
+    function teachersPanel() {
+      var list = Object.keys(obj(access.supervisedTeachers)).map(function (id) { return { id: id, name: String(access.supervisedTeachers[id].name || id), n: Object.keys(obj(access.supervisedTeachers[id].classIds)).length }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+      return '<aside class="pd-side" id="pdTeachersPanel" role="dialog" aria-label="Teachers" data-overlap-ok="side panel opens over the page by design"><h3>Teachers (' + list.length + ')</h3><p class="pd-note" style="margin:0">The teachers you supervise. Click a name to see everything that teacher used.</p><ul class="pd-list">' + (list.length ? list.map(function (t) { return '<li><span>' + (data ? nameBtn('teacher', t.id, t.name) : esc(t.name)) + '</span><span class="pd-meta">' + t.n + ' class' + (t.n === 1 ? '' : 'es') + '</span></li>'; }).join('') : '<li>No teachers assigned.</li>') + '</ul><div class="pd-controls"><button type="button" class="pd-btn dark" data-act="custdone">Close</button></div></aside>';
+    }
+    var searchable = { teachersAll: 1, classesAll: 1, teachersByTool: 1, studentsByTool: 1, boySearch: 1, class: 1, fullTable: 1, newAll: 1 };
+    function nTeachers() { return Object.keys(obj(access.supervisedTeachers)).length; }
     function draw() {
       if (destroyed) return;
+      document.body.classList.add('pd-mode');
       var keepFocus = document.activeElement && document.activeElement.id, selStart = null;
-      if (keepFocus === 'pdFBoy') selStart = document.activeElement.selectionStart;
-      var head = '<div class="pd-top"><div class="pd-head"><div class="pd-kicker">School at a glance</div><p class="pd-sentence" id="pdSentence" role="status">' + (data ? esc(result().headline.sentence) : 'Loading your school…') + '</p></div>' +
-        '<div class="pd-controls"><div class="pd-seg" role="group" aria-label="Time period">' + C.PERIODS.map(function (p) { return '<button type="button" data-act="period" data-id="' + p.id + '" aria-pressed="' + (state.period === p.id) + '">' + p.label + '</button>'; }).join('') + '</div><button type="button" class="pd-btn" id="pdCustBtn" data-act="customize" aria-expanded="' + state.customizing + '">⚙ Customize</button></div></div>';
-      if (!data) { el.innerHTML = '<div class="pd">' + head + '<div class="pd-status" role="status">' + esc(loadError || loadingMsg || 'Loading…') + '</div></div>'; return; }
+      if (keepFocus === 'pdFBoy' || keepFocus === 'pdSearch') selStart = document.activeElement.selectionStart;
+      var head = '<div class="pd-bar1"><p class="pd-sentence" id="pdSentence" role="status">' + (data ? esc(result().headline.sentence) : 'Loading your school…') + '</p></div>' +
+        '<div class="pd-bar2"><div class="pd-seg" role="group" aria-label="Time period">' + C.PERIODS.map(function (p) { return '<button type="button" data-act="period" data-id="' + p.id + '" aria-pressed="' + (state.period === p.id) + '">' + p.label + '</button>'; }).join('') + '</div><div class="pd-links" id="pdLinks"></div><span class="sp"></span>' +
+        '<button type="button" class="pd-btn" id="pdTeachersBtn" data-act="teachers">Teachers (' + nTeachers() + ')</button><button type="button" class="pd-btn" id="pdCustBtn" data-act="customize" aria-expanded="' + state.customizing + '">⚙ Customize</button></div>';
+      var panel = state.customizing ? customizePanel() : state.teachersPanel ? teachersPanel() : '';
+      if (!data) { el.innerHTML = '<div class="pd">' + head + '<div class="pd-status" role="status">' + esc(loadError || loadingMsg || 'Loading…') + '</div></div>'; placeLinks(); return; }
       var r = result(), v = state.f.view, body = '';
       if (v === 'home') {
         var on = layout.filter(function (c) { return c.on; });
         body = on.length ? '<div class="pd-grid" id="pdGrid">' + on.map(function (c) { return cardBody(c.id, r); }).join('') + '</div>' : '<div class="pd-none">All cards are hidden. Press “Customize” to turn some on.</div>';
       } else {
         var map = { teachersAll: viewTeachersAll, classesAll: viewClassesAll, toolsAll: viewToolsAll, trendTable: viewTrend, newAll: viewNewAll, teachersByTool: viewTeachersByTool, studentsByTool: viewStudentsByTool, teacher: viewTeacher, class: viewClass, boy: viewBoy, boySearch: viewBoySearch, fullTable: viewFullTable };
-        body = '<div class="pd-crumbs"><button type="button" class="pd-btn dark" data-act="back" id="pdBack">← Back</button>' + (state.stack.length ? '<button type="button" class="pd-btn" data-act="home">Dashboard</button>' : '') + '</div>' + (map[v] ? map[v](r) : '');
+        body = '<div class="pd-crumbs pd-controls"><button type="button" class="pd-btn dark" data-act="back" id="pdBack">← Back</button>' + (state.stack.length ? '<button type="button" class="pd-btn" data-act="home">Dashboard</button>' : '') + '<span class="sp"></span>' + (searchable[v] ? '<input id="pdSearch" type="search" placeholder="Search this list" value="' + esc(state.search || '') + '" aria-label="Search this list">' : '') + '</div><div class="pd-view pd-fit" id="pdView">' + (map[v] ? map[v](r) : '') + '</div>';
       }
-      el.innerHTML = '<div class="pd">' + head + (state.customizing ? customizePanel() : '') + filtersBar(r) + '<div class="pd-status" role="status">' + esc(data.notes.join(' ')) + '</div>' + body + '</div>';
+      el.innerHTML = '<div class="pd">' + head + panel + filtersBar(r) + '<div class="pd-status" role="status">' + esc(data.notes.join(' ')) + '</div>' + body + '</div>';
+      placeLinks(); applySearch(); fit();
       if (keepFocus) { var n = el.querySelector('#' + keepFocus); if (n) { n.focus(); if (selStart !== null && n.setSelectionRange) try { n.setSelectionRange(selStart, selStart); } catch (e) { /* not a text box */ } } }
       wireDrag();
+    }
+    /* The three report buttons (and the class tools link) come from teacher-home.html and are moved into the top row. */
+    var linkNodes = o.links || [];
+    function placeLinks() { var slot = el.querySelector('#pdLinks'); if (slot) linkNodes.forEach(function (n) { if (n) slot.appendChild(n); }); }
+    /* Every box that must fit the screen gets the height that is left below it (no page scrolling at 1366x768). */
+    function fit() {
+      var nodes = el.querySelectorAll('.pd-fit'); if (!nodes.length) return;
+      nodes.forEach(function (n) { n.style.height = 'auto'; });
+      var narrow = window.innerWidth < 700;
+      nodes.forEach(function (n) { var top = n.getBoundingClientRect().top + window.scrollY; n.style.height = (narrow ? 360 : Math.max(280, window.innerHeight - top - 12)) + 'px'; });
+    }
+    function applySearch() {
+      var v = el.querySelector('#pdView'), q = String(state.search || '').trim().toLowerCase(); if (!v) return;
+      v.querySelectorAll('tbody tr').forEach(function (tr) { tr.style.display = !q || tr.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none'; });
+      v.querySelectorAll('details.pd-group').forEach(function (d) { var any = Array.prototype.some.call(d.querySelectorAll('tbody tr'), function (tr) { return tr.style.display !== 'none'; }); d.style.display = any ? '' : 'none'; if (q && any) d.open = true; });
     }
     function wireDrag() {
       var list = el.querySelector('#pdCustList'); if (!list) return; var dragId = '';
@@ -373,8 +432,10 @@
       var b = e.target.closest && e.target.closest('[data-act]'); if (!b || !el.contains(b)) return;
       var act = b.dataset.act, id = b.dataset.id, f = state.f;
       if (act === 'period') { state.period = id; draw(); }
-      else if (act === 'customize') { state.customizing = !state.customizing; draw(); if (state.customizing) { var p = el.querySelector('#pdCustomize'); if (p && p.scrollIntoView) p.scrollIntoView({ block: 'nearest' }); } }
-      else if (act === 'custdone') { state.customizing = false; draw(); }
+      else if (act === 'teachers') { state.teachersPanel = !state.teachersPanel; state.customizing = false; draw(); }
+      else if (act === 'expand' || act === 'collapse') { el.querySelectorAll('details.pd-group').forEach(function (d) { d.open = act === 'expand'; }); }
+      else if (act === 'customize') { state.customizing = !state.customizing; state.teachersPanel = false; draw(); }
+      else if (act === 'custdone') { state.customizing = false; state.teachersPanel = false; draw(); }
       else if (act === 'custreset') { layout = C.normalizeLayout(null); save(); draw(); }
       else if (act === 'toggle') { var c = layout.filter(function (x) { return x.id === id; })[0]; if (c) { c.on = b.checked; save(); } }
       else if (act === 'up' || act === 'down') { layout = C.moveCard(layout, id, act === 'up' ? -1 : 1); save(); draw(); var nb = el.querySelector('[data-act="' + act + '"][data-id="' + id + '"]'); if (nb && !nb.disabled) nb.focus(); }
@@ -400,10 +461,14 @@
     function findBoy() { var q = (el.querySelector('#pdFBoy') || {}).value || ''; if (!q.trim()) return; var f = Object.assign({}, state.f, { q: q, boy: '', tool: '' }); f.view = 'boySearch'; go(f); }
     function onKey(e) { if (e.key === 'Enter' && e.target && e.target.id === 'pdFBoy') { e.preventDefault(); findBoy(); } }
     function onGo(e) { if (e.target && e.target.id === 'pdFGo') findBoy(); }
+    function onInput(e) { if (e.target && e.target.id === 'pdSearch') { state.search = e.target.value; applySearch(); } }
+    function onEsc(e) { if (e.key === 'Escape' && (state.customizing || state.teachersPanel)) { state.customizing = false; state.teachersPanel = false; draw(); } }
+    function onResize() { fit(); }
+    el.addEventListener('input', onInput); document.addEventListener('keydown', onEsc); window.addEventListener('resize', onResize);
     el.addEventListener('click', onClick); el.addEventListener('change', onChange); el.addEventListener('keydown', onKey); el.addEventListener('click', onGo);
 
-    function destroy() { destroyed = true; el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); el.removeEventListener('keydown', onKey); el.removeEventListener('click', onGo); }
-    var api = { destroy: destroy, state: state, reload: start };
+    function destroy() { destroyed = true; document.body.classList.remove('pd-mode'); el.removeEventListener('input', onInput); document.removeEventListener('keydown', onEsc); window.removeEventListener('resize', onResize); el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); el.removeEventListener('keydown', onKey); el.removeEventListener('click', onGo); }
+    var api = { destroy: destroy, state: state, reload: start, setLinks: function (n) { linkNodes.forEach(function (x) { if (x && x.parentNode) x.parentNode.removeChild(x); }); linkNodes = n || []; placeLinks(); } };
     el.__pd = api;
     function start() {
       data = null; loadError = ''; loadingMsg = 'Loading your school…'; draw();
