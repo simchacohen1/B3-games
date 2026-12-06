@@ -78,7 +78,7 @@
 .wq-bar-actions #nigriMarksStatus{flex:1 1 100%;text-align:right}
 .wq-bar-actions #nigriMarksStatus:empty{display:none}
 
-@media(max-width:1000px){
+@media(max-width:1100px){
   .wq-live{grid-template-columns:minmax(0,1fr)}
   .wq-bar-actions,.wq-bar-buttons{justify-content:flex-start}
   .wq-bar-actions #nigriMarksStatus{text-align:left}
@@ -88,3 +88,5 @@
   .wq-question .qtext{font-size:24px}
   .wq-bar-buttons button{flex:1 1 calc(50% - 8px)}
 }
+
+.wq-grid-tools .legend .pdot{margin-right:5px}

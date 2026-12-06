@@ -176,7 +176,7 @@ test('4. More panel: settings, Move everyone and One student all work from there
   await shot(teacher, 'teacher-more-panel-open-settings-move-everyone-one-student', true);
   // a setting changed here reaches the boys (stored on the quiz)
   await teacher.locator('#liveShow').selectOption('end');
-  await expect.poll(() => teacherEval(() => (window as any).liveLaunch?.settings?.showCorrect), { timeout: 15000 }).toBe('end');
+  await expect.poll(() => teacher.evaluate('liveLaunch && liveLaunch.settings && liveLaunch.settings.showCorrect'), { timeout: 15000 }).toBe('end');
   // Move one student to question 2: his page follows
   await teacher.locator('#moveOneStudent').selectOption({ label: students[1].name });
   await teacher.locator('#moveOneSelect').selectOption('1');
