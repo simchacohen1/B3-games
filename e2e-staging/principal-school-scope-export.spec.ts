@@ -47,6 +47,9 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(String(e)));
+  // A page alert means the export failed: show its text and fail fast instead of waiting for a download.
+  let alertText = '';
+  page.on('dialog', d => { alertText = d.message(); d.dismiss().catch(() => {}); });
   try {
     // --- A real principal: Principal Home ---
     await signInAdult(page, principal!, SITE);
@@ -71,7 +74,7 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
     await expect(exportBtn).toBeVisible({ timeout: 90000 });
     await expect(page.locator('#app')).toBeVisible();
     await page.screenshot({ path: path.join(SHOTS, '3-student-report-whole-school-export-button.png') });
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 6 * 60 * 1000 }), exportBtn.click()]);
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 3 * 60 * 1000 }).catch(e => { throw new Error('No download. Page said: ' + alertText + ' / ' + e.message); }), exportBtn.click()]);
     expect(download.suggestedFilename()).toMatch(/^whole-school-export-.*\.zip$/);
     const file = path.join(SHOTS, 'export.zip');
     await download.saveAs(file);

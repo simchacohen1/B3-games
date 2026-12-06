@@ -592,12 +592,12 @@ async function schoolExport(){
    const c=classes[i];
    $('zipStatus').textContent='Reading '+c.name+' ('+(i+1)+' of '+classes.length+')…';
    if(!loaded[c.id])loaded[c.id]=await loadClass(c);
-   const d=loaded[c.id],students=[];
-   for(let k=0;k<d.view.length;k++){
-    $('zipStatus').textContent=c.name+': quizzes '+(k+1)+' of '+d.view.length+'…';
-    students.push({id:d.view[k].id,name:d.view[k].name,report:await quizExportInput(d.view[k],c.id,period,days,d.quizRoot)});
+   const d=loaded[c.id],students=[],view=d.students.map(s=>summarize(s,d)); /* rows for the chosen period, even for classes never drawn */
+   for(let k=0;k<view.length;k++){
+    $('zipStatus').textContent=c.name+': quizzes '+(k+1)+' of '+view.length+'…';
+    students.push({id:view[k].id,name:view[k].name,report:await quizExportInput(view[k],c.id,period,days,d.quizRoot)});
    }
-   out.push({id:c.id,name:c.name,head:classCsvHead(pl),rows:d.view.map(classCsvRow),students});
+   out.push({id:c.id,name:c.name,head:classCsvHead(pl),rows:view.map(classCsvRow),students});
   }
   const plan=B3SchoolExport.plan({classes:out,periodLabel:period});
   await B3QuizExports.saveEntries(plan.entries,plan.zipName,(n,t)=>{$('zipStatus').textContent='Building ZIP '+n+' of '+t+'…'});

@@ -90,3 +90,10 @@ test('page scripts parse (a stray quote once broke Teacher Home)',()=>{
   while((m=re.exec(read(f))))assert.doesNotThrow(()=>new Function(m[1]),f);
  }
 });
+
+test('Whole school export builds each class rows itself (a class never opened has no view)',()=>{
+ const s=read('student-report/index.html');
+ assert.match(s,/view=d\.students\.map\(s=>summarize\(s,d\)\)/);
+ const i=s.indexOf('async function schoolExport'),j=s.indexOf('/* ---------- CSV');
+ assert.doesNotMatch(s.slice(i,j),/d\.view/);
+});
