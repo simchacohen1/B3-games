@@ -116,3 +116,8 @@ test('no phone numbers or parent details were added to the page or the script', 
   }
   assert.ok(!/localStorage\.setItem\([^)]*[Pp]hone/.test(html));
 });
+
+test('the message box leaves room for the class tag bar at the top (nothing floats over it)', () => {
+  assert.match(html, /\.msg-overlay \{[^}]*padding:84px 16px 16px;/);
+  assert.match(html, /\.msg-dialog \{[^}]*max-height:calc\(100vh - 100px\)/);
+});

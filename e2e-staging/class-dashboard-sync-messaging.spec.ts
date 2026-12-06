@@ -359,6 +359,8 @@ test('2c. layout: nothing overlaps at a laptop, small laptop and Chromebook size
     await page.locator('#msgOpen').click();
     const dialogFits = await page.evaluate(() => { const d = document.querySelector('.msg-dialog') as HTMLElement, r = d.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
     expect(dialogFits, `message box fits at ${size.width}x${size.height}`).toBe(true);
+    const clear = await page.evaluate(() => { const d = (document.querySelector('.msg-dialog') as HTMLElement).getBoundingClientRect(), bar = document.querySelector('#fttTeacherClassBtn')?.parentElement?.getBoundingClientRect(); return !bar || d.top >= bar.bottom - 1 || d.left >= bar.right || d.right <= bar.left; });
+    expect(clear, `the class tag bar does not sit over the message box at ${size.width}x${size.height}`).toBe(true);
     if (size.width === 1024) await shot(page, 'message-box-small-laptop');
     await page.locator('#msgCancel').click();
     await page.locator('#pickClear').click();
