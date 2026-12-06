@@ -55,10 +55,13 @@ const STOP = new Set(['to', 'the', 'a', 'an', 'of', 'and', 'or', 'be', 'is', 'wa
 // Past tense and near words folded to one word, so "Said" matches "say" and "Listen" matches "hear".
 const SYN = { said: 'say', made: 'make', did: 'do', went: 'go', saw: 'see', gave: 'give', sent: 'send', knew: 'know', stood: 'stand', took: 'take', fell: 'fall',
   sat: 'sit', ate: 'eat', heard: 'hear', listen: 'hear', afraid: 'fear', born: 'birth', able: 'can', alive: 'live', living: 'live', life: 'live', end: 'finish', ran: 'run',
-  came: 'come', brought: 'bring', built: 'build', found: 'find', set: 'put', lay: 'lie', slept: 'sleep', rose: 'rise', bore: 'birth', led: 'lead', left: 'leave' };
+  came: 'come', brought: 'bring', built: 'build', found: 'find', set: 'put', lay: 'lie', slept: 'sleep', rose: 'rise', bore: 'birth', led: 'lead', left: 'leave',
+  no: 'not', spoke: 'speak', walked: 'go', walk: 'go', ten: '10', '1,000': 'thousand' };
 function stemEn(w) { if (SYN[w]) return SYN[w]; const s = w.replace(/(ing|ed|es|s)$/, ''); return SYN[s] || s; }
 function enTokens(en) {
-  return new Set(String(en).toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[^a-z']+/).filter(w => w && !STOP.has(w)).map(stemEn));
+  const all = String(en).toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[^a-z']+/).filter(Boolean);
+  const real = all.filter(w => !STOP.has(w));
+  return new Set((real.length ? real : all).map(stemEn));   // a gloss made only of small words (on, to, with, who) keeps them
 }
 function enOverlap(a, b) { const A = enTokens(a), B = enTokens(b); for (const x of A) if (B.has(x)) return true; return false; }
 const IRREGULAR_PAST = new Set(('went saw said took gave ran came made did sat stood fell rose built brought sent heard knew found put set drank ate bore born lay slept cut struck hit ' +
@@ -68,7 +71,7 @@ const NOT_VERB = new Set(['seed', 'bread', 'head', 'bed', 'red', 'shed', 'speed'
 function looksVerb(en) {
   const w = String(en).toLowerCase().trim().replace(/^to /, '').split(/[\s/,(]/)[0];
   if (!w || NOT_VERB.has(w)) return false;
-  if (/^to /i.test(en)) return true;
+  if (/^to (?!me|him|her|us|them|you)/i.test(en)) return true;
   return IRREGULAR_PAST.has(w) || /[a-z]{3,}ed$/.test(w);
 }
 
@@ -120,10 +123,12 @@ function mergeBank() {
   }
   // A candidate is the same word only when the English agrees. A booklet ROOT (dotted, a verb) may also match the one verb
   // entry with the same consonants when the English differs. Nothing else is merged: a noun is never folded into a verb.
-  function pick(cands, en, dottedRoot) {
+  // The same spelling WITH the same vowels as exactly one entry is the same word even when the English differs (לֹא "Not" / "no").
+  function pick(cands, en, dottedRoot, front) {
     if (!cands || !cands.length) return null;
     const withEn = cands.filter(c => enOverlap(c.en, en));
     if (withEn.length) return withEn.find(c => c.kind === 'verb') || withEn[0];
+    if (front && !dottedRoot) { const ex = cands.filter(c => H.exactKey(c.he) === H.exactKey(front)); if (ex.length === 1) return ex[0]; }
     if (dottedRoot) { const v = cands.filter(c => c.kind === 'verb'); if (v.length === 1) return v[0]; }
     return null;
   }
@@ -134,14 +139,14 @@ function mergeBank() {
   for (const b of booklet) {
     const k = consonants(b.root);
     const dotted = /\./.test(b.rootDisp);
-    let e = pick(byStem.get(k), b.en, dotted) || pick(byBankRoot.get(k), b.en, dotted) || pick(byLoose.get(loose(k)), b.en, false);
+    let e = pick(byStem.get(k), b.en, dotted, b.rootDisp) || pick(byBankRoot.get(k), b.en, dotted) || pick(byLoose.get(loose(k)), b.en, false);
     if (e) {
       e.old.push(b.oldId); e.sources.push({ s: 'booklet', week: b.week, n: b.num });
       if (e.week == null || b.week < e.week) e.week = b.week;
       stats.bookletMatched++;
     } else {
       e = addEntry({
-        id: `bk-w${String(b.week).padStart(2, '0')}-${b.num}`, he: dotted ? H.finalize(b.root) : b.rootDisp, en: b.en, kind: dotted ? 'verb' : 'word', stem: k, tier: 4, order: b.week * 10 + b.num,
+        id: `bk-w${String(b.week).padStart(2, '0')}-${b.num}`, he: dotted ? H.finalize(H.strip(b.root)) : b.rootDisp, en: b.en, kind: dotted ? 'verb' : 'word', stem: k, tier: 4, order: b.week * 10 + b.num,
         old: [b.oldId], sources: [{ s: 'booklet', week: b.week, n: b.num }], week: b.week, perek: [], forms: [], formsFromBank: [], rootDisp: b.rootDisp,
       });
       bookletEntryByStem.set(k, [e]);
@@ -153,7 +158,7 @@ function mergeBank() {
   for (const p of perek) {
     const k = consonants(String(p.front).split(/[\/,(]/)[0]);
     const exact = vocabEntries.filter(v => H.exactKey(v.he) === H.exactKey(p.front));
-    let e = pick(exact, p.english, false) || pick(byStem.get(k), p.english, false) || pick(bookletEntryByStem.get(k), p.english, false) || pick(byBankRoot.get(k), p.english, false) || pick(byLoose.get(loose(k)), p.english, false);
+    let e = pick(exact, p.english, false, p.front) || pick(byStem.get(k), p.english, false, p.front) || pick(bookletEntryByStem.get(k), p.english, false, p.front) || pick(byBankRoot.get(k), p.english, false) || pick(byLoose.get(loose(k)), p.english, false);
     const oldKey = p.id;
     const ref = { perek: p.perek, pasuk: Number(p.pasuk) || null, form: p.form };
     if (e) {
@@ -174,10 +179,11 @@ function mergeBank() {
 }
 
 /* ---------- prefix / suffix forms that really occur in the Chumash ---------- */
-const PRE_COMMON = ['', 'ו', 'ה', 'ב', 'ל', 'מ', 'כ', 'ש', 'וה', 'וב', 'ול', 'ומ', 'וכ', 'וש', 'שה', 'שב', 'של', 'ולה', 'מה', 'כה', 'לה', 'בה'];
+const PRE_COMMON = ['', 'ו', 'ה', 'ב', 'ל', 'מ', 'כ', 'ש', 'וה', 'וב', 'ול', 'ומ', 'וכ', 'וש'];
 const PRE_SHORT = ['', 'ו', 'ה', 'ב', 'ל', 'מ', 'כ', 'ש', 'וה', 'וב', 'ול'];
 const PRE_VERB = ['י', 'ת', 'נ', 'א', 'וי', 'ות', 'ונ', 'וא'];
 const SUF_COMMON = ['', 'ו', 'ה', 'י', 'ך', 'ם', 'ן', 'נו', 'הם', 'הן', 'כם', 'כן', 'ים', 'ות', 'יו', 'יה', 'יך', 'ינו', 'יהם', 'יהן', 'ני', 'ת'];
+const DROP_SUF = ['ו', 'ים', 'ות', 'תי', 'תם', 'תן', 'ית', 'ינו'];   // endings that really replace a final ה (בנה: בנו, פרות)
 const SUF_SHORT = ['', 'ו', 'י', 'ך', 'ם', 'ן', 'נו', 'ים', 'ות', 'יו', 'יה', 'ינו', 'יהם'];
 const SUF_VERB = ['תי', 'ת', 'תם', 'תן', 'ו', 'נו', 'ה', 'ני', 'ם', 'ן', 'ון', 'נה'];
 
@@ -189,7 +195,7 @@ function candidateKeys(stem, isVerb) {
   const pres = (short ? PRE_SHORT : PRE_COMMON).concat(!short && isVerb ? PRE_VERB : []);
   const sufs = (short ? SUF_SHORT : SUF_COMMON).concat(!short && isVerb ? SUF_VERB : []);
   for (const st of stems) for (const P of pres) for (const X of sufs) {
-    if (st !== stem && !X) continue;
+    if (st !== stem && !DROP_SUF.includes(X)) continue;
     const k = P + st + X;
     if (!out.has(k)) out.set(k, { pre: P, suf: X, dropped: st !== stem });
   }
@@ -234,7 +240,7 @@ function attachForms(entries, idx) {
       if (owners && !owners.has(e.id)) continue;
       if (winner.get(k) !== e.id) continue;
       const n = keyCount(idx, k);
-      if (!n) continue;
+      if (n < (bare.length <= 2 ? 2 : 1)) continue;   // a 2-letter word needs a shape seen twice, or the shape is probably another word
       found.push({ he: topSurface(idx, k), n, pre: af.pre, suf: af.suf, key: k });
     }
     found.sort((a, b) => b.n - a.n || a.key.length - b.key.length);
@@ -268,8 +274,8 @@ function lookalikeType(a0, b0) {
   if (a === b || a.length !== b.length || a.length < 3) return null;
   const A = [...a], B = [...b];
   const diff = A.map((c, i) => (c === B[i] ? -1 : i)).filter(i => i >= 0);
-  if (diff.length === 1 && soundSet.has(A[diff[0]] + B[diff[0]])) return 'sound';
-  if (A.slice().sort().join('') === B.slice().sort().join('')) return 'swap';
+  if (diff.length === 1 && a.length <= 4 && soundSet.has(A[diff[0]] + B[diff[0]])) return 'sound';
+  if (diff.length === 2 && A[diff[0]] === B[diff[1]] && A[diff[1]] === B[diff[0]]) return 'swap';   // exactly two letters traded places
   return null;
 }
 function lookalikeGroups(entries) {

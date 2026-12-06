@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+/* Writes a short, readable sample of the generated forms and groups for the owner (docs/shorashim-revamp-stage1-sample.md). */
+'use strict';
+const fs = require('fs'), path = require('path');
+const root = path.resolve(__dirname, '..', '..');
+const bank = require(path.join(root, 'shorashim', 'revamp', 'bank.json'));
+const by = new Map(bank.entries.map(e => [e.id, e]));
+const name = e => `${e.he} (${e.en})`;
+const fm = e => e.forms.filter(f => !f.base).slice(0, 7).map(f => `${f.he}‎ ×${f.n}`).join('  ·  ') || '(no extra form in the Chumash)';
+const L = [];
+const s = bank.stats;
+L.push('# Shorashim revamp, Stage 1: sample of the word bank, forms and groups', '');
+L.push('For the owner to read before Stage 2. Made by `scripts/shorashim-revamp/make-sample.cjs` from `shorashim/revamp/bank.json`. Nothing here is shown to boys.', '');
+L.push('## The numbers', '');
+L.push(`- **${s.entries} base words** in **${s.levels} levels** of 10 (the last level has ${bank.levels[bank.levels.length - 1].ids.length}). Vocab 1, 2, 3 = ${bank.entries.filter(e => e.tier <= 3).length} words (the one repeated word אַף is counted once), plus **${s.bookletNew}** new from the Booklet and **${s.perekNew}** new from Perek 18/19 (${s.bookletMatched} Booklet roots and ${s.perekMatched} Perek words were already in Vocab and were merged in, keeping their old ids).`);
+L.push(`- **${s.entriesWithTwoOrMoreRealForms}** of ${s.entries} words have at least 2 prefix/suffix forms that really occur in the Chumash text (the rest are rare words or names with only the word itself).`);
+L.push(`- **${s.lookalikePairs}** look-alike pairs and **${s.sameMeaningGroups}** same-meaning groups, found automatically and used as found.`);
+L.push('', '## 1. Forms with prefixes and suffixes (real Chumash shapes only)', '');
+L.push('Each word, then the shapes it takes in the Chumash with how many times each occurs (× number). The first line of each is the word itself.', '');
+const pick = [];
+const want = [e => e.he.startsWith('אָב') && e.tier === 1, e => e.en === 'Son', e => e.en === 'Said', e => e.en === 'House' || e.en === 'Home', e => e.en === 'Went up', e => e.en === 'Sent', e => e.en === 'Land' || e.en === 'Earth', e => e.en === 'Hand', e => e.en === 'Water', e => e.en === 'Took', e => e.en === 'Saw', e => e.en === 'Daughter', e => e.tier === 4 && e.kind === 'verb', e => e.tier === 5, e => e.tier === 2 && e.level > 25, e => e.tier === 3 && e.level > 45];
+for (const w of want) { const e = bank.entries.find(x => w(x) && !pick.includes(x)); if (e) pick.push(e); }
+for (const e of pick) L.push(`- **${name(e)}**, level ${e.level}, ${e.kind === 'verb' ? 'verb' : 'noun or other'}: ${e.he}  ·  ${fm(e)}`);
+L.push('', '## 2. Look-alike pairs (a boy may mix these up)', '');
+L.push('Same number of letters, one letter from the same sound family (ח/כ, ק/כ, ט/ת, א/ע, ב/פ, ד/ת, ג/ק, ס/ש...) or two letters swapped. The most common words first.', '');
+const rank = g => Math.min(...g.ids.map(i => by.get(i).freq));
+const look = bank.groups.lookalike.slice().sort((a, b) => rank(b) - rank(a));
+for (const g of look.slice(0, 40)) L.push(`- ${g.ids.map(i => name(by.get(i))).join('  ≠  ')}  _(${g.type === 'swap' ? 'letters swapped' : 'sound-alike letter'})_`);
+L.push('', '## 3. Same-meaning groups (one answer can look right for the other)', '');
+L.push('Words with the same English meaning but different spellings.', '');
+const same = bank.groups.same.slice().sort((a, b) => b.ids.length - a.ids.length || (a.gloss < b.gloss ? -1 : 1));
+for (const g of same.slice(0, 40)) L.push(`- **${g.gloss}**: ${g.ids.map(i => by.get(i).he).join(' / ')}`);
+L.push('', '## 4. Things the script cannot judge (please look)', '');
+L.push('- **Same-spelling words** (אֶל to / אַל not / אֵל God) share their Chumash counts and their prefix/suffix forms, so the forms are given to the first of them only and the others show just themselves.');
+L.push('- A form is "real" because the same letters occur in the Chumash, not because a teacher checked the meaning. A short word can pick up a form of a different word that happens to be spelled the same (בן + ו, בנו, can also be "built").');
+L.push('- Some look-alike pairs are weak (very different words that only share letters). They are used as found. A pair only matters in a question when a boy is learning both at once.');
+L.push('- Same-meaning groups include different senses of one English word (for example "light" for אוֹר and קַל).');
+L.push('', '## 5. The first 3 levels, in the order boys would meet them', '');
+for (const lv of bank.levels.slice(0, 3)) L.push(`- **Level ${lv.n}**: ${lv.ids.map(i => by.get(i).he).join('  ')}`);
+fs.writeFileSync(path.join(root, 'docs', 'shorashim-revamp-stage1-sample.md'), L.join('\n') + '\n');
+console.log('wrote docs/shorashim-revamp-stage1-sample.md', L.length, 'lines');
