@@ -254,6 +254,7 @@ test('5b. 11 boys: the table scrolls inside its own box, the bar stays on screen
   expect(m.barBottomAtTop, 'the action bar is on screen without scrolling').toBeLessThanOrEqual(m.inner + 1);
   await shot(teacher, 'teacher-eleven-boys-table-scrolls-in-its-box-bar-stays-at-bottom');
   // The table scrolls on its own: scroll it to the last boy; the page itself does not move.
+  await teacher.locator('.wq-responses .grid-wrap').scrollIntoViewIfNeeded();
   const before = await teacher.evaluate('window.scrollY');
   await teacher.evaluate("document.querySelector('.wq-responses .grid-wrap').scrollTop = 9999");
   expect(await teacher.evaluate('window.scrollY')).toBe(before);

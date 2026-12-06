@@ -76,8 +76,11 @@
 /* ---------- bottom action bar ---------- */
 .wq-bar{position:sticky;bottom:0;z-index:10;box-shadow:0 -4px 14px rgba(20,40,80,.12);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:14px 18px}
 .wq-bar .summary-row{margin:0;gap:10px;flex:1 1 auto}
-.wq-bar .summary{min-width:0;padding:8px 14px}
-.wq-bar .summary b{font-size:20px}
+.wq-bar .summary{min-width:0;padding:5px 10px;display:flex;align-items:baseline;gap:6px;font-size:12.5px;white-space:nowrap}
+.wq-bar .summary b{font-size:16px}
+.wq-bar .summary-row{flex-wrap:nowrap}
+.wq-bar{padding:10px 14px}
+.wq-bar button{padding:8px 12px}
 .wq-bar-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;flex:1 1 auto}
 .wq-bar-buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 /* the Nigri message and its sign-in link have a row of their own above the buttons */
@@ -89,6 +92,7 @@
   .wq-bar-actions,.wq-bar-buttons{justify-content:flex-start}
   .wq-bar-actions #nigriMarksStatus{text-align:left}
 }
+@media(max-width:1280px){ .wq-bar .summary-row{flex-wrap:wrap} }
 @media(max-width:760px){
   .wq-card{padding:14px}
   .wq-question .qtext{font-size:24px}

@@ -310,6 +310,9 @@ test('4. teacher-paced with a timer: Waiting for your teacher, Next moves everyo
   await teacher.getByRole('button', { name: /Next question for everyone/ }).click();
   await expect(boys[0].locator('#qmeta')).toContainText('Question 3 of 3', { timeout: 15000 });
   await answer(boys[0], 'Third right');
+  // #1118: a quiz where answers cannot be changed no longer ends by itself; the boy presses Finish after the last question.
+  await expect(boys[0].locator('#finishBtn')).toBeVisible({ timeout: 15000 });
+  await boys[0].locator('#finishBtn').click();
   await expect(boys[0].locator('#completeCard')).toBeVisible({ timeout: 15000 });
   await expect(boys[0].locator('#completeScore')).toContainText('3 / 3', { timeout: 15000 });
   await shot(boys[0], 'boy1-finished-score-shown-at-the-end');
