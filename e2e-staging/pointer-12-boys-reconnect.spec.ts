@@ -40,10 +40,15 @@ const shot = async (page: Page, name: string) => { n += 1; await page.screenshot
 const contexts: BrowserContext[] = [];
 test.afterAll(async () => { save(); for (const c of contexts) await c.close().catch(() => undefined); });
 
+const consoleLogs = new Map<Page, string[]>();
+const t00 = Date.now();
 async function newPage(browser: Browser, w = 1100, h = 800) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
   contexts.push(ctx);
   const page = await ctx.newPage();
+  const log: string[] = []; consoleLogs.set(page, log);
+  page.on('console', m => { const t = m.text(); if (/class pointer|peer|connect|reconnect|webrtc|socket|unavailable|fail/i.test(t)) log.push(`+${((Date.now() - t00) / 1000).toFixed(1)}s [${m.type()}] ${t.slice(0, 200)}`); });
+  page.on('pageerror', e => log.push(`+${((Date.now() - t00) / 1000).toFixed(1)}s [pageerror] ${String(e.message).slice(0, 200)}`));
   page.on('dialog', d => d.accept().catch(() => undefined));
   return page;
 }
@@ -63,14 +68,20 @@ async function waitAdmitted(page: Page, ms = 120000) {
   return -1;
 }
 // From "internet is back" until he is admitted AND the teacher's page answered him after that moment. Gives up after limit.
+const timelines = new Map<Page, string[]>();
 async function timeBack(page: Page, since: number, limit = 90000) {
+  const tl: string[] = []; timelines.set(page, tl); let last = '';
   while (Date.now() - since < limit) {
     const s = await connState(page);
+    const sig = s ? `${s.conn} admitted=${s.admitted} open=${s.open} failures=${s.failures} retryWaiting=${s.retryWaiting} delay=${s.delayMs}` : 'no state';
+    if (sig !== last) { tl.push(`+${((Date.now() - since) / 1000).toFixed(1)}s ${sig}`); last = sig; }
     if (admitted(s) && s.lastPongAt > since) return Date.now() - since;
     await page.waitForTimeout(300);
   }
   return -1;
 }
+// For the slow or stuck boys: what the page did, in order (written to the results file so a failure can be diagnosed).
+function why(i: number) { const p = boysPages[i]; return { timeline: (timelines.get(p) || []).slice(0, 30), console: (consoleLogs.get(p) || []).slice(-25) }; }
 async function offline(page: Page, ms: number) {
   await page.context().setOffline(true);
   await page.evaluate(() => (window as any).ClassPointerConn?.simulateDrop?.()).catch(() => undefined);
@@ -117,6 +128,8 @@ for (const round of [1, 2]) {
   test(`whole-class Wi-Fi blip ${round}: all 12 boys lose the internet for 10 s and are all back within ${BACK_WITHIN_MS / 1000} s`, async () => {
     const times = await Promise.all(boysPages.map(async page => timeBack(page, await offline(page, 10000))));
     results['blip' + round] = times;
+    results['blip' + round + 'Why'] = times.map((t, i) => (t < 0 || t > BACK_WITHIN_MS) ? { boy: i + 1, ms: t, ...why(i) } : null).filter(Boolean);
+    results.teacherConsole = (consoleLogs.get(teacher) || []).slice(-40);
     save();
     console.log('BLIP ' + round + ' back-in times (ms, -1 = never): ' + JSON.stringify(times));
     await shot(teacher, `teacher-after-blip-${round}`);
