@@ -2,7 +2,7 @@
 
 const dreidel = require('./dreidel-engine.js');
 
-const DREIDEL_GAMES = Object.fromEntries(dreidel.MODE_KEYS.map(key => [key, { name: dreidel.MODES[key].name, minPlayers: 2, maxPlayers: 6, computerOpponent: true, dreidel: true }]));
+const DREIDEL_GAMES = Object.fromEntries(dreidel.MODE_KEYS.map(key => [key, { name: dreidel.MODES[key].name, minPlayers: 2, maxPlayers: dreidel.maxPlayersFor(key), computerOpponent: true, dreidel: true }]));
 const GAMES = Object.freeze({
   'connect-four': { name: 'Connect 4', minPlayers: 2, maxPlayers: 2, computerOpponent: true },
   'tic-tac-toe': { name: 'Tic Tac Toe', minPlayers: 2, maxPlayers: 2, computerOpponent: true },

@@ -14,7 +14,7 @@
     'go-fish': { name: 'Go Fish', icon: '🐟', minPlayers: 2 },
     'uno-style': { name: 'Uno-style Cards', icon: '🃏', minPlayers: 2 },
     'dreidel-classic': { name: 'Dreidel Classic', icon: '🕎', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
-    'dreidel-battle': { name: 'Dreidel Battle', icon: '⚔️', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
+    'dreidel-battle': { name: 'Dreidel Battle', icon: '⚔️', minPlayers: 2, maxPlayers: 12, computerOpponent: true },
     'dreidel-target': { name: 'Dreidel Target', icon: '🎯', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
     'dreidel-longest': { name: 'Longest Spin', icon: '⏱️', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
     'dreidel-bowling': { name: 'Dreidel Bowling', icon: '🎳', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
@@ -1075,8 +1075,8 @@
   }
   if (isDreidel) {
     // The 3D table is only downloaded for the Dreidel games.
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'dreidel.css?v=dropin-20261202-1'; document.head.appendChild(css);
-    loadScript('../vendor/three/0.149.0/three.min.js').then(() => loadScript('../backend/functions/dreidel-physics.js?v=dropin-20261202-1')).then(() => loadScript('../backend/functions/dreidel-engine.js?v=dropin-20261202-1')).then(() => loadScript('dreidel.js?v=dropin-20261202-1')).then(launch)
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'dreidel.css?v=dropin-20261206-1'; document.head.appendChild(css);
+    loadScript('../vendor/three/0.149.0/three.min.js').then(() => loadScript('../backend/functions/dreidel-physics.js?v=dropin-20261206-1')).then(() => loadScript('../backend/functions/dreidel-engine.js?v=dropin-20261206-1')).then(() => loadScript('dreidel.js?v=dropin-20261206-1')).then(launch)
       .catch(() => { notice('The Dreidel game could not load. Check your connection and try again.', true); showBrowse(); });
   } else launch();
 })();

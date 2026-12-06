@@ -196,7 +196,7 @@ test('the teacher starts a game for the whole class: a call every boy can see, r
 
 test('the engine adds and drops boys only in rounds everyone plays at once', () => {
   const E = core.dreidel;
-  for (const key of E.MODE_KEYS) assert.equal(E.canDropIn(key), E.MODES[key].simultaneous && key !== E.CHAMP_KEY, key);
+  for (const key of E.MODE_KEYS) assert.equal(E.canDropIn(key), E.MODES[key].simultaneous, key);
   const state = E.createState('dreidel-target', ['a', 'computer_1'], 5, 1000, {});
   assert.equal(E.addPlayer('dreidel-target', state, 'b'), true);
   assert.equal(E.addPlayer('dreidel-target', state, 'b'), false, 'no double seat');

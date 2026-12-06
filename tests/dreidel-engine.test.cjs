@@ -14,14 +14,14 @@ function start(key, ids) {
 }
 const later = () => ({ now: Date.now() + 1e9 });
 
-test('all nine Dreidel games are registered as 2-6 player games that allow the computer', () => {
+test('all nine Dreidel games are registered as 2-6 player games (Battle 2-12) that allow the computer', () => {
   assert.equal(E.MODE_KEYS.length, 9);
   for (const key of E.MODE_KEYS) {
     const config = core.gameConfig(key);
-    assert.equal(config.minPlayers, 2); assert.equal(config.maxPlayers, 6);
+    assert.equal(config.minPlayers, 2); assert.equal(config.maxPlayers, key === 'dreidel-battle' ? 12 : 6);
     assert.equal(core.supportsComputerOpponent(key), true);
-    // The rounds everyone plays at once take a new boy straight away; turn-by-turn Classic and the Championship wait for the next game.
-    assert.equal(core.lateJoinMode(key), E.MODES[key].simultaneous && key !== E.CHAMP_KEY ? 'now' : 'next-round', key);
+    // The rounds everyone plays at once (the Championship too) take a new boy straight away; turn-by-turn Classic waits for the next game.
+    assert.equal(core.lateJoinMode(key), E.MODES[key].simultaneous ? 'now' : 'next-round', key);
   }
 });
 
@@ -112,7 +112,9 @@ for (const key of E.MODE_KEYS.filter(k => k !== 'dreidel-classic' && k !== E.CHA
     assert.throws(() => core.applyMove(key, room.state, 'a', { type: 'timeout' }, room.p), /few more seconds/);
     room.state.roundEnds = Date.now() - 1;
     core.applyMove(key, room.state, 'a', { type: 'timeout' }, room.p);
-    assert.equal(room.state.round, 2); assert.equal(room.state.last.results.b.points, 0, 'a boy who did not spin scores nothing');
+    assert.equal(room.state.round, 2);
+    if (E.MODES[key].autoSpin) assert.equal(room.state.last.results.b.auto, true, 'a boy who did not spin in time is spun for him');
+    else assert.equal(room.state.last.results.b.points, 0, 'a boy who did not spin scores nothing');
     room.p.b.active = false; room.state.inputs = { a: E.sanitizeSpin(key, spin(0.6, 0.7, 0, extra)) };
     assert.equal(core.skipAbsentPlayers(key, room.state, room.p), true);
   });

@@ -151,9 +151,9 @@
     return { root: root, pivot: pivot, spinner: spinner, blur: blurMat, ring: ringMat, shadow: shadow, tint: tint, trim: trim, typeId: dt.id, height: (TIP + BODY + 0.22 + 0.62) * 0.82,
       ang: 0, omega: 0, lie: 0, wob: 0, color: colorHex, label: null, badge: null, alive: true };
   }
-  function setLabel(d, text, color) {
+  function setLabel(d, text, color, size) {
     if (d.label) { d.root.remove(d.label); d.label.material.map.dispose(); d.label.material.dispose(); }
-    d.label = textSprite(text, color || '#fff', 2.3); d.label.position.set(0, (d.height || 1.9) + 0.55, 0); d.root.add(d.label);
+    d.label = textSprite(text, color || '#fff', size || 2.3); d.label.position.set(0, (d.height || 1.9) + 0.55, 0); d.root.add(d.label);
   }
 
   // ── The screen ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -169,7 +169,9 @@
     var wrap = el('div', 'dr-wrap'), hud = el('div', 'dr-hud'), roundEl = el('span', 'dr-round', ''), scoresEl = el('div', 'dr-scores');
     var muteBtn = el('button', 'dr-mute', Sound.isMuted() ? '🔇 Sound off' : '🔊 Sound on'); muteBtn.type = 'button';
     muteBtn.addEventListener('click', function () { Sound.setMuted(!Sound.isMuted()); muteBtn.textContent = Sound.isMuted() ? '🔇 Sound off' : '🔊 Sound on'; Sound.unlock(); Sound.tick(); });
-    hud.append(roundEl, scoresEl, muteBtn);
+    // The turn timer (Distance and the Championship): a clear countdown in the bar above the table, never on top of it.
+    var timerEl = el('span', 'dr-timer'); timerEl.hidden = true; timerEl.setAttribute('role', 'timer'); timerEl.setAttribute('data-dr-timer', '');
+    hud.append(roundEl, timerEl, scoresEl, muteBtn);
     var stage = el('div', 'dr-stage'), canvas = el('canvas'); canvas.setAttribute('aria-label', 'Dreidel table. Point where you want to go, hold to charge the power bar, and let go to spin.');
     var banner = el('div', 'dr-banner'), hint = el('div', 'dr-hint'), called = el('div', 'dr-called'), results = el('div', 'dr-results');
     banner.hidden = true; called.hidden = true; results.hidden = true;
@@ -202,8 +204,24 @@
     // The dreidel a boy plays: chosen before the game (and, in the Championship, revealed in the replay of the round).
     function typeOf(id) { if (typeOverride[id]) return typeOverride[id]; var p = dd && dd.picks && dd.picks[id]; return (p && p[0]) || E.DEFAULT_DREIDEL; }
     function typeName(id) { return E.dreidelOf(typeOf(id)).name; }
-    function labelOf(id) { return nameOf(id) + (id === me ? ' (you)' : '') + ' · ' + typeName(id); }
+    // A full Battle table (up to 12 boys): smaller dreidels and name-only labels, so the arena stays readable.
+    function crowded() { return order.length > 6; }
+    function labelOf(id) { return nameOf(id) + (id === me ? ' (you)' : '') + (crowded() ? '' : ' · ' + typeName(id)); }
     function colorOf(id) { var i = order.indexOf(id); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
+    // Seconds left to spin, counted from the moment the replay is over (the server also gives the round extra time for it).
+    var showTimer = embedded || !!(E.MODES[mode] && E.MODES[mode].autoSpin);
+    function refreshTimer() {
+      var live = showTimer && !destroyed && dd && room && room.state === 'playing' && !dd.finished && !room.finished && amPlayer() && !anim && !queue.length && dd.roundEnds;
+      if (!live) { timerEl.hidden = true; timerEl.removeAttribute('data-seconds'); return; }
+      var total = (embedded ? E.champTurnMs(mode) : E.MODES[mode].turnMs) / 1000;
+      var left = Math.max(0, Math.min(total, Math.ceil((dd.roundEnds - opts.serverNow()) / 1000)));
+      var mine = mySubmittedRound === dd.round || (dd.submitted || []).indexOf(me) >= 0;
+      timerEl.hidden = false; timerEl.setAttribute('data-seconds', String(left));
+      timerEl.classList.toggle('urgent', left <= 5 && left > 0 && !mine);
+      timerEl.textContent = left > 0 ? '⏱ ' + left + 's' + (mine ? '' : ' to spin') : '⏱ Time is up!';
+      timerEl.title = mine ? 'Waiting for the others.' : 'Spin before the timer runs out, or the game spins for you.';
+    }
+    var timerTick = setInterval(refreshTimer, 250);
     function amPlayer() { return !!(room && (room.players || []).some(function (p) { return p.studentId === me; })); }
     function nowMs() { return performance.now(); }
     function w(x, y) { return { x: x * S, z: -y * S }; }
@@ -313,7 +331,7 @@
       Object.keys(dre).forEach(function (id) { if (ids.indexOf(id) < 0) { world.remove(dre[id].root); delete dre[id]; } });
       ids.forEach(function (id, i) {
         if (!dre[id]) { var d = makeDreidel(E.dreidelOf(typeOf(id)).color, scale, typeOf(id), colorOf(id)); dre[id] = d; world.add(d.root); }
-        if (!dre[id].label || dre[id].labelFor !== labelOf(id)) { setLabel(dre[id], labelOf(id), id === me ? '#ffe066' : '#fff'); dre[id].labelFor = labelOf(id); }
+        if (!dre[id].label || dre[id].labelFor !== labelOf(id)) { setLabel(dre[id], labelOf(id), id === me ? '#ffe066' : '#fff', crowded() ? 2.1 : 2.3); dre[id].labelFor = labelOf(id); }
       });
     }
     // A boy's dreidel type changed (he picked another, or a classmate's choice was revealed): rebuild its model in place.
@@ -384,8 +402,8 @@
         var c = dre.center; resetDreidel(c); c.baseScale = 1.25; if (c.trim && c.trim.color) c.trim.color.set(colorOf(turnId)); c.root.position.set(0, 0, 0); c.ang = 0; poseDreidel(c);
         var turnName = (room.turn || dd.turn) ? nameOf((room.turn || dd.turn)) : ''; setLabel(c, turnName ? turnName + "'s spin" : 'Dreidel', '#ffe066'); drawPot(dd.pot);
       } else if (mode === 'dreidel-battle') {
-        ensureDreidels(ids, 1); var starts = E.battleStarts(dd.seed, round, n);
-        ids.forEach(function (id, i) { var d = dre[id]; resetDreidel(d); d.baseScale = 1; d.root.position.set(Math.cos(starts[i]) * 0.62 * S, 0, -Math.sin(starts[i]) * 0.62 * S); d.start = starts[i]; d.ang = Math.random() * TAU; poseDreidel(d); });
+        var bs = n > 6 ? 0.72 : 1; ensureDreidels(ids, bs); var starts = E.battleStarts(dd.seed, round, n);
+        ids.forEach(function (id, i) { var d = dre[id]; resetDreidel(d); d.baseScale = bs; d.root.position.set(Math.cos(starts[i]) * 0.62 * S, 0, -Math.sin(starts[i]) * 0.62 * S); d.start = starts[i]; d.ang = Math.random() * TAU; poseDreidel(d); });
       } else if (mode === 'dreidel-target') {
         ensureDreidels(ids, 0.8);
         if (targetGroup) { world.remove(targetGroup); disposeGroup(targetGroup); }
@@ -719,6 +737,8 @@
       else msg = HINTS[mode];
       hint.hidden = !msg || !!geltLive; if (msg) hint.textContent = msg;
       called.hidden = !(mode === 'dreidel-letter' && glOk && !dd.finished && !room.finished);
+      scoresEl.classList.toggle('dense', (dd.order || order).length > 6);   // up to 12 boys in Battle: smaller chips so the bar stays two rows
+      refreshTimer();
     }
 
     // ── Replays: what the server settled ──
@@ -745,11 +765,11 @@
     }
     function summarize(rec) {
       var ids = rec.order || Object.keys(rec.results);
-      return ids.slice().sort(function (a, b) { return (rec.results[b].points || 0) - (rec.results[a].points || 0); }).map(function (id) { return nameOf(id) + ' +' + (rec.results[id].points || 0); }).join(' · ');
+      return ids.slice().sort(function (a, b) { return (rec.results[b].points || 0) - (rec.results[a].points || 0); }).map(function (id) { return nameOf(id) + ' +' + (rec.results[id].points || 0) + (rec.results[id].auto ? ' (auto-spin)' : ''); }).join(' · ');
     }
     function myLine(rec, extra) {
       var r = rec.results[me]; if (!r) return 'Round ' + rec.round;
-      return 'Round ' + rec.round + ': you scored ' + (r.points || 0) + (extra ? ' · ' + extra : '');
+      return 'Round ' + rec.round + ': you scored ' + (r.points || 0) + (r.auto ? ' · time ran out, so the game spun for you' : extra ? ' · ' + extra : '');
     }
 
     function animClassic(rec, t0) {
@@ -1032,7 +1052,7 @@
     var potShown = -1;
     function drawPotIf() { if (potShown !== dd.pot) { potShown = dd.pot; drawPot(dd.pot); } }
     function destroy() {
-      destroyed = true; cancelAnimationFrame(raf); clearTimeout(introTimer); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
+      destroyed = true; clearInterval(timerTick); cancelAnimationFrame(raf); clearTimeout(introTimer); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
       try { if (renderer) { renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); } } catch (e) {} mount.replaceChildren();
     }
     // A tiny hook so automated browser checks can read what the table shows.

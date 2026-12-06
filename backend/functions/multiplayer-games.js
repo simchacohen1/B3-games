@@ -837,7 +837,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
         delete room.invitedStudentId; delete room.invitedStudentName;
       }
       if (!returningPlayer) {
-        if (started && core.dreidel.isDreidel(gameKey)) core.dreidel.addPlayer(gameKey, game, actor.studentId, game.picks?.[actor.studentId]?.[0]);
+        if (started && core.dreidel.isDreidel(gameKey)) core.dreidel.addPlayer(gameKey, game, actor.studentId, gameKey === core.dreidel.CHAMP_KEY ? core.dreidel.asList(game.picks?.[actor.studentId]) : game.picks?.[actor.studentId]?.[0]);
         if (gameKey === 'memory-match') game.scores[actor.studentId] = 0;
         if (gameKey === 'bingo') {
           game.cards[actor.studentId] = core.makeBingoCard ? core.makeBingoCard(Date.now(), actor.studentId) : null;

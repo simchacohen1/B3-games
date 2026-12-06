@@ -26,8 +26,8 @@
     'dreidel-bowling': { name: 'Dreidel Bowling', icon: '🎳', rounds: 5, simultaneous: true, aim: true, animMs: 6500, turnMs: 40000 },
     'dreidel-gelt': { name: 'Gelt Grab', icon: '🪙', rounds: 3, simultaneous: true, aim: true, animMs: 3500, turnMs: 75000 },
     'dreidel-letter': { name: 'Letter Hunt', icon: '🔤', rounds: 6, simultaneous: true, aim: false, animMs: 3500, turnMs: 35000 },
-    'dreidel-distance': { name: 'Dreidel Distance', icon: '📏', rounds: 4, simultaneous: true, aim: true, animMs: 7500, turnMs: 40000 },
-    'dreidel-championship': { name: 'Dreidel Championship', icon: '🏆', rounds: 0, simultaneous: true, aim: true, animMs: 7500, turnMs: 45000, championship: true },
+    'dreidel-distance': { name: 'Dreidel Distance', icon: '📏', rounds: 4, simultaneous: true, aim: true, animMs: 7500, turnMs: 15000, autoSpin: true },
+    'dreidel-championship': { name: 'Dreidel Championship', icon: '🏆', rounds: 0, simultaneous: true, aim: true, animMs: 7500, turnMs: 15000, championship: true, autoSpin: true },
   });
   const MODE_KEYS = Object.freeze(Object.keys(MODES));
   const CHAMP_KEY = 'dreidel-championship';
@@ -36,6 +36,12 @@
   // The modes a Championship goes through (each boy's dreidel plays one round of each, then it starts over in a new order).
   const CHAMP_MODES = Object.freeze(['dreidel-target', 'dreidel-longest', 'dreidel-distance', 'dreidel-bowling', 'dreidel-battle', 'dreidel-gelt', 'dreidel-letter']);
   const CHAMP_ROUNDS_MAX = 21;
+  // Nobody waits for a boy who does not spin: every Championship round has a 15 second turn timer (Gelt Grab is a live run and keeps its own, longer one).
+  const CHAMP_TURN_MS = 15000;
+  const champTurnMs = mode => (mode === 'dreidel-gelt' ? MODES[mode].turnMs : CHAMP_TURN_MS);
+  const MAX_PLAYERS = Object.freeze({ 'dreidel-battle': 12 });   // the table holds 6 unless it says otherwise
+  const DEFAULT_MAX_PLAYERS = 6;
+  const maxPlayersFor = mode => MAX_PLAYERS[mode] || DEFAULT_MAX_PLAYERS;
 
   const clamp = PH.clamp, clamp01 = PH.clamp01, r2 = PH.r2, r3 = PH.r3, UNIT = PH.UNIT;
   const asList = value => {
@@ -425,6 +431,15 @@
     const b = PH.body(dr), v = Math.sqrt(2 * (surface || 1) * b.mu * PH.G * units * UNIT);
     return clamp01(((v / ((vScale || 1) * PH.P.vMax)) - 0.12) / 0.88);
   }
+  // A boy who does not spin before his timer runs out is spun for him: a gentle, middling spin (never as good as a real one aimed on purpose),
+  // the same on every screen. The result is marked `auto` so the screen can say so.
+  function autoInput(mode, state, id, round) {
+    const r = rng(mix(state.seed, 'auto', id, round));
+    const base = { type: 'spin', power: r2(0.4 + r() * 0.2), aim: 0, steady: r2(0.4 + r() * 0.2) };
+    if (mode === 'dreidel-letter') base.tapMs = Math.round(2500 + r() * 6000);
+    if (mode === 'dreidel-gelt') base.steer = '';
+    return sanitizeSpin(mode, base);
+  }
   function botInput(mode, state, botId, round, drArg) {
     const dr = drArg || dreidelOf((state.dreidels || {})[botId]);
     const r = rng(mix(state.seed, 'bot', botId, round));
@@ -517,7 +532,7 @@
       const seq = champSequence(state.seed);
       state.champ = { seq, idx: 0, alive: {}, outRound: {} };
       ids.forEach(id => { state.champ.alive[id] = [true, true, true]; state.champ.outRound[id] = 0; state.scores[id] = 3; });
-      state.roundEnds = (now || 0) + MODES[seq[0]].turnMs + 4000;
+      state.roundEnds = (now || 0) + champTurnMs(seq[0]) + 4000;
       return state;
     }
     state.dreidels = Object.fromEntries(ids.map(id => [id, state.picks[id][0]]));
@@ -593,14 +608,16 @@
     const order = state.playersOrder.filter(id => ids.includes(id));
     const entries = order.map(id => {
       let input = state.inputs[id];
+      let auto = false;
       if (botIds.includes(id)) input = botInput(state.mode, state, id, round);
-      else if (!input || input.none) input = null;
-      return { id, input, dr: dreidelOf(state.dreidels[id]) };
+      else if (!input || input.none) { input = null; if (missingOk && info.autoSpin) { input = autoInput(state.mode, state, id, round); auto = true; } }
+      return { id, input, dr: dreidelOf(state.dreidels[id]), auto };
     });
     if (!missingOk && entries.some(e => !e.input && !botIds.includes(e.id))) return false;
     const outcome = RESOLVERS[state.mode](state.seed, round, entries);
     for (const e of entries) {
       const res = outcome.results[e.id];
+      if (e.auto) res.auto = true;
       state.scores[e.id] = (state.scores[e.id] || 0) + (res.points || 0);
       state.tie[e.id] = r3((state.tie[e.id] || 0) + (res.tie || 0));
     }
@@ -641,11 +658,14 @@
   function champResolve(state, ids, botIds, now, missingOk) {
     const mode = champRoundMode(state), round = state.champ.idx + 1, boys = champBoys(state, ids);
     const entries = boys.map(id => {
-      let input = state.inputs[id], slot = 0;
+      let input = state.inputs[id], slot = 0, auto = false;
       if (botIds.includes(id)) { slot = champBotSlot(state, id, mode); const dr0 = dreidelOf(state.picks[id][slot]); input = botInput(mode, state, id, round, dr0); }
-      else if (!input || input.none) { input = null; slot = champAliveSlots(state, id)[0]; }
-      else slot = input.slot;
-      return { id, input, dr: dreidelOf(state.picks[id][slot]), slot };
+      else if (!input || input.none) {
+        // He did not spin in time: his first dreidel that is still in is spun for him.
+        input = null; slot = champAliveSlots(state, id)[0];
+        if (missingOk) { input = autoInput(mode, state, id, round); auto = true; }
+      } else slot = input.slot;
+      return { id, input, dr: dreidelOf(state.picks[id][slot]), slot, auto };
     });
     if (!missingOk && entries.some(e => !e.input && !botIds.includes(e.id))) return false;
     const outcome = RESOLVERS[mode](state.seed, round, entries);
@@ -656,7 +676,7 @@
     const out = ranked.slice(entries.length - losers).map(x => ({ id: x.e.id, slot: x.e.slot, dreidel: x.e.dr.id }));
     out.forEach(o => { state.champ.alive[o.id][o.slot] = false; });
     // Each result says which of the boy's dreidels played; the elimination list sits on the round record (`eliminated`).
-    entries.forEach(e => { outcome.results[e.id].slot = e.slot; });
+    entries.forEach(e => { outcome.results[e.id].slot = e.slot; if (e.auto) outcome.results[e.id].auto = true; });
     state.champ.idx += 1;
     boys.forEach(id => {
       const left = champAliveSlots(state, id).length;
@@ -667,7 +687,7 @@
     state.last = { kind: 'round', round, mode, order: boys.slice(), results: outcome.results, eliminated: out, champ: true };
     if (outcome.hits !== undefined) { state.last.hits = outcome.hits; state.last.end = outcome.end; }
     state.round = state.champ.idx + 1;
-    if (!champFinishIfDone(state, ids)) state.roundEnds = now + MODES[mode].animMs + MODES[champRoundMode(state)].turnMs;
+    if (!champFinishIfDone(state, ids)) state.roundEnds = now + MODES[mode].animMs + champTurnMs(champRoundMode(state));
     return true;
   }
   // A boy who left is out: all his dreidels.
@@ -679,15 +699,26 @@
 
   // ── Dropping in and out of a game that is under way (class tables) ─────────────────────────────────────────────
   // A boy joins a round that is already going: he plays from the current round with no points yet and the dreidel he picked (the default if he did not).
-  // Only the rounds everyone plays at the same moment can take a new boy; the turn-by-turn Classic and the Championship wait for the next game.
-  const canDropIn = mode => Boolean(MODES[mode]) && MODES[mode].simultaneous === true && mode !== CHAMP_KEY;
-  function addPlayer(mode, state, id, dreidelId) {
+  // Only the rounds everyone plays at the same moment can take a new boy (the Championship too: he comes in with three dreidels, none out yet);
+  // the turn-by-turn Classic waits for the next game.
+  const canDropIn = mode => Boolean(MODES[mode]) && MODES[mode].simultaneous === true;
+  // `given`: the dreidel he picked (an id), or for the Championship his three (a list); anything else gets the default dreidel.
+  function addPlayer(mode, state, id, given) {
     if (!canDropIn(mode) || state.finished) return false;
     hydrate(state);
     if (state.playersOrder.includes(id)) return false;
+    if (state.playersOrder.length >= maxPlayersFor(mode)) return false;
     state.playersOrder.push(id);
-    state.scores[id] = 0; state.tie[id] = 0;
-    const pick = validDreidel(dreidelId) ? dreidelId : (state.picks[id] && state.picks[id][0]) || DEFAULT_DREIDEL;
+    state.tie[id] = 0;
+    if (mode === CHAMP_KEY) {
+      const list = cleanPicks(given, 3) || cleanPicks(state.picks[id], 3) || new Array(3).fill(DEFAULT_DREIDEL);
+      state.picks[id] = list; state.scores[id] = 3;
+      state.champ.alive[id] = [true, true, true]; state.champ.outRound[id] = 0;
+      return true;
+    }
+    state.scores[id] = 0;
+    const first = Array.isArray(given) ? given[0] : given;
+    const pick = validDreidel(first) ? first : (state.picks[id] && state.picks[id][0]) || DEFAULT_DREIDEL;
     state.picks[id] = [pick]; state.dreidels[id] = pick;
     return true;
   }
@@ -699,6 +730,7 @@
     if (at < 0) return false;
     state.playersOrder.splice(at, 1);
     [state.scores, state.tie, state.inputs, state.picks, state.dreidels, state.picked].forEach(map => { if (map) delete map[id]; });
+    if (state.champ) { delete state.champ.alive[id]; delete state.champ.outRound[id]; }
     return true;
   }
   // A boy changes his dreidel between spins of the round (before he has spun in the current round).
@@ -804,6 +836,6 @@
     LETTERS, LETTER_NAMES, LETTER_RANK, MODES, MODE_KEYS, CHAMP_KEY, CHAMP_MODES, CHAMP_ROUNDS_MAX, ARENA, LANE, DIST, TARGET_START, isDreidel, modeInfo, spinSeconds, strengthLabel, sanitizeSpin,
     DREIDELS, DREIDEL_IDS, DEFAULT_DREIDEL, dreidelOf, validDreidel, dreidelBars, computeBars, dreidelFacts, dreidelCard, dreidelCatalog, fitScore, PH,
     roundSetup, letterSetup, letterAt, letterRate, targetSetup, targetDistance, bowlingSetup, geltSetup, geltSeconds, geltStart, geltTick, geltRun,
-    battleStarts, champSequence, setPick, picksFor, canDropIn, addPlayer, dropPlayer, changePick, createState, hydrate, applyMove, botMove, botInput, skipAbsent, publicView, rng, mix, asList,
+    battleStarts, champSequence, maxPlayersFor, champTurnMs, CHAMP_TURN_MS, autoInput, setPick, picksFor, canDropIn, addPlayer, dropPlayer, changePick, createState, hydrate, applyMove, botMove, botInput, skipAbsent, publicView, rng, mix, asList,
   };
 });
