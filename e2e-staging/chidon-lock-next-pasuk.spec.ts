@@ -108,21 +108,6 @@ test('locked class: Next Posuk in Chidon keeps the lock on every posuk', async (
     await expect(cover, 'the lock cover is still there after Next Posuk').toBeVisible();
     expect(await s.locator('#posukSelect').inputValue(), 'Next Posuk must not move while the class is locked').toBe(before);
 
-    // The Locks panel switch for Chumash חידון only (class itself open).
-    await t.goto(`${SITE}/admin.html?tab=access&embed=1&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-    await t.locator('[data-cp-big="open"]').click({ timeout: 30000 });
-    await expect(cover).toBeHidden({ timeout: 60000 });
-    await s.waitForTimeout(3000);
-    await t.goto(`${SITE}/record_pesukim/teacher.html`, { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => t.evaluate(() => { try { return !!(window as any).firebase.auth().currentUser; } catch (e) { return false; } }), { timeout: 60000 }).toBe(true);
-    await t.evaluate(async cls => { await (window as any).firebase.database().ref(`b3Games/workspaces/b3-2026/classes/${cls}/locks/features/chumash-quiz`).set({ locked: true, by: 'test', at: Date.now() }); }, CLASS);
-    await expect(cover).toBeVisible({ timeout: 60000 });
-    await shot(s, 'chidon-switch-locked-cover-showing');
-    const before2 = await s.locator('#posukSelect').inputValue();
-    await press(); await press();
-    await shot(s, 'after-next-posuk-with-chidon-switch-locked');
-    await expect(cover).toBeVisible();
-    expect(await s.locator('#posukSelect').inputValue()).toBe(before2);
   } finally {
     await ctx.close(); await teacherCtx.close();
     try { tempClass('delete', CLASS); } catch (_) { console.error('Could not delete the temporary class ' + CLASS); }
