@@ -17,6 +17,9 @@
 <script src="bulk-roster.js?v=20261123-706b"></script>
 <script src="class-roster-tools.js?v=20261123-roster"></script>
 <script src="owner-export.js?v=20261109-724"></script>
+<script src="sync-to-nigri/nigri-name-match.js?v=20261206-ids"></script>
+<script src="sync-to-nigri/nigri-student-import-core.js?v=20261206-ids"></script>
+<script src="sync-to-nigri/nigri-student-import.js?v=20261206-ids"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#1f2937;font-size:17px}
@@ -271,6 +274,11 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
  <p class="hint" style="margin-top:14px">To take back a whole import, use <b>Undo Import</b> in this school&rsquo;s menu.</p>
 </div>
 <div id="bmAuditArea" style="margin-top:10px"></div>
+</section>
+
+<section class="card hidden" id="nigriImportCard" data-view="nigri"><div class="card-head"><h2>&#x1F194; Import Nigri student IDs</h2></div>
+<p class="hint">Upload your Nigri students export (<code>.xlsx</code> or <code>.csv</code> with <code>LastName, kidFirst, childID, childGrades</code>, optional Hebrew names). <b>The file is read in this browser only</b> and is never uploaded. Each boy is matched to one of <b>this school's</b> students by name inside his class. Only the Nigri ids are saved (no names, no classes), so weekly marks can reach the right boy on Nigri.</p>
+<div id="nigriImportHost"></div>
 </section>
 
 <section class="card hidden" data-view="tool-access-overview" aria-labelledby="toolAccessHeading">
@@ -1216,7 +1224,7 @@ function classCardHtml(cid){
  const addT=free.length?'<span class="rtadd"><select data-rtsel="'+safe(cid)+'" aria-label="Add a teacher to '+safe(c.name||cid)+'" style="width:auto;padding:6px 8px;font-size:15px"><option value="">Add teacher…</option>'+free.map(([tid,t])=>'<option value="'+safe(tid)+'">'+safe(t.name||t.email)+'</option>').join("")+'</select> <button type="button" data-rtadd="'+safe(cid)+'" style="padding:6px 10px;font-size:14px">Add</button></span>':"";
  const rows=mem.map(m=>{const k=cid+"|"+m.id,nm=rosterNameOf(m.id);rosterKeys.add(k);return '<div class="rstu" data-name="'+safe(nm.toLowerCase())+'"><label><input type="checkbox" data-rsel="'+safe(k)+'"'+(rosterSel.has(k)?' checked':'')+'> '+safe(nm)+(m.blocked?' <small style="display:inline;color:#b45309">(blocked)</small>':'')+'</label>'+(on?'<button type="button" class="x" title="Remove '+safe(nm)+' from this class" aria-label="Remove '+safe(nm)+' from this class" data-rremove="'+safe(k)+'">&times;</button>':'')+'</div>'}).join("")||'<small>No students in this class yet.</small>';
  return '<div class="rcard'+(on?'':' off')+'" data-rcard="'+safe(cid)+'"><div class="rhead"><span><b>'+safe(c.name||cid)+'</b>'+(on?'':' <small style="display:inline;color:#b45309">Turned off</small>')+'<small>'+mem.length+' '+(mem.length===1?'student':'students')+'</small></span><span class="rtool rowbtns">'+
-  (legacy?'':'<button type="button" class="light" data-rrename="'+safe(cid)+'">Rename</button><button type="button" class="light" data-rtoggle="'+safe(cid)+'">'+(on?'Turn off':'Turn on')+'</button>'+(mem.length?'':'<button type="button" class="danger" data-delete-class="'+safe(cid)+'">Delete</button>'))+'</span></div>'+
+  '<button type="button" class="light" data-rrename="'+safe(cid)+'">Rename</button>'+(legacy?'':'<button type="button" class="light" data-rtoggle="'+safe(cid)+'">'+(on?'Turn off':'Turn on')+'</button>'+(mem.length?'':'<button type="button" class="danger" data-delete-class="'+safe(cid)+'">Delete</button>'))+'</span></div>'+
   '<div class="rteach"><b style="font-size:15px">Teachers:</b> <span class="chips" style="display:inline-flex;margin:0 6px">'+chips+'</span>'+addT+'</div>'+
   (mem.length?'<div class="rtool"><button type="button" class="light" data-rall="'+safe(cid)+'">Tick all</button></div>':'')+rows+
   (on?'<div class="radd"><input data-radd="'+safe(cid)+'" placeholder="Add student: type a name" autocomplete="off" aria-label="Add a student to '+safe(c.name||cid)+'"><div class="rsuggest" data-rsug="'+safe(cid)+'" hidden></div></div>':'<small>Turned off: students and teachers do not see this class. Turn it on to change its students.</small>')+'</div>';
@@ -1567,7 +1575,7 @@ q("toolAccessDownload").onclick=()=>{
 // browser's Back button and reloading both work. Every card stays in the page;
 // render() shows only the cards of the open view and fills them with the open
 // school's data or the platform-wide tool access overview.
-const SECTIONS=[["principals","🎓","Principals"],["teachers","👤","Teachers"],["roster","🗂️","Classes & Students"],["classes","📚","Classes"],["students","👥","Students"],["bulk","📋","Bulk Upload"],["undo","↩️","Undo Import"],["manage","🧹","Bulk Manage"]];
+const SECTIONS=[["principals","🎓","Principals"],["teachers","👤","Teachers"],["roster","🗂️","Classes & Students"],["classes","📚","Classes"],["students","👥","Students"],["bulk","📋","Bulk Upload"],["undo","↩️","Undo Import"],["manage","🧹","Bulk Manage"],["nigri","🆔","Nigri Student IDs"]];
 const navPath=(...parts)=>parts.filter(Boolean).map(encodeURIComponent).join("/");
 const byName=(a,b)=>String(a||"").localeCompare(String(b||""));
 const inSchool=o=>!!o&&!!nav.school&&o.schoolId===nav.school;
@@ -1592,7 +1600,12 @@ function applyNav(){
 }
 window.addEventListener("hashchange",applyNav);
 // Bulk tools keep what they loaded on screen; clear it when another school is opened.
+function renderNigriImport(){
+ if(!window.NigriStudentImportUI||!nav.school)return;
+ NigriStudentImportUI.show(q("nigriImportHost"),{classes:()=>schoolClassIds().map(id=>({id,name:classData[id].name||id,students:classStudentIds(id).map(sid=>({id:sid,name:studentName(sid)}))}))},schoolData[nav.school]&&schoolData[nav.school].name);
+}
 function resetSchoolTools(){
+ if(window.NigriStudentImportUI)NigriStudentImportUI.reset();
  bulkReset();q("bulkProgress").style.display="none";q("bulkLog").style.display="none";
  undoSel.clear();q("undoArea").style.display="none";q("rbArea").innerHTML="";
  bm.students=[];bm.batches=[];bm.selected.clear();q("bmArea").style.display="none";q("bmPreviewArea").innerHTML="";q("bmAuditArea").innerHTML="";
@@ -1608,6 +1621,7 @@ function render(){
  if(!nav.school)return;
  renderSchoolHome();renderPrincipalAssignments();renderTeachers();renderClasses();renderStudentSection();
  if(view==="class")renderClassPage();
+ if(view==="nigri")renderNigriImport();
  if(view==="roster")renderRoster();
 }
 function renderNav(view){
@@ -1722,4 +1736,4 @@ auth.onAuthStateChanged(async user=>{
 </script>
 <script>
 (function(){const t=document.getElementById("status");let timer;new MutationObserver(()=>{if(!t.textContent)return;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>{t.classList.remove("show")},3800)}).observe(t,{childList:true,characterData:true,subtree:true})})();
-</script><script src="resizable-sidebar.js?v=20261203-resize"></script><script>(function(){var n=document.getElementById("oaNav");if(!window.B3Resizable||!n)return;var side=n.parentElement;B3Resizable.attach(side,{key:"owner-admin-menu",def:220,min:150,max:420,collapsedW:56});var go=function(){B3Resizable.iconize(n)};go();new MutationObserver(go).observe(n,{childList:true});})();</script></body></html>
+</script><script src="chanukah-theme-admin.js?v=20261205-1"></script><script src="resizable-sidebar.js?v=20261203-resize"></script><script>(function(){var n=document.getElementById("oaNav");if(!window.B3Resizable||!n)return;var side=n.parentElement;B3Resizable.attach(side,{key:"owner-admin-menu",def:220,min:150,max:420,collapsedW:56});var go=function(){B3Resizable.iconize(n)};go();new MutationObserver(go).observe(n,{childList:true});})();</script></body></html>

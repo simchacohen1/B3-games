@@ -304,7 +304,7 @@
     ids.forEach(function(id){
       var btn=document.createElement("button");
       btn.type="button";
-      btn.textContent=id==="et"?"ET":id==="wt"?"WT":id.replace(/[-_]/g," ");
+      btn.textContent=id==="et"?"B3 ET":id==="wt"?"B3 WT":id.replace(/[-_]/g," ");
       btn.style.cssText="border:0;border-radius:10px;padding:12px 18px;background:#2563eb;color:white;font:bold 16px Arial;cursor:pointer";
       btn.addEventListener("click",function(){
         var target=new URL(location.href);
@@ -461,7 +461,7 @@
     if (!classId || !studentId || isGuestPreview() || verifiedTeacherAccess?.authorized) return;
     if (!followLoader) {
       followLoader = loadOneScript(new URL("follow-teacher/core.js?v=20261020-follow-pointer1",rootBase).href)
-        .then(()=>loadOneScript(new URL("follow-teacher/student.js?v=20261020-follow-pointer1",rootBase).href))
+        .then(()=>loadOneScript(new URL("follow-teacher/student.js?v=20261206-follow-reattach1",rootBase).href))
         .catch(error=>{followLoader=null;throw error;});
     }
     return followLoader.then(()=>{
@@ -770,7 +770,7 @@
     if (info.open) {
       showOpen();
     } else {
-      showClosed((studentClassId === "et" ? "ET" : "WT") + " is locked right now", "Your teacher can press Unlock Now for your class. This page checks again every few seconds.", true);
+      showClosed((studentClassId === "et" ? "B3 ET" : "B3 WT") + " is locked right now", "Your teacher can press Unlock Now for your class. This page checks again every few seconds.", true);
     }
   }
 
