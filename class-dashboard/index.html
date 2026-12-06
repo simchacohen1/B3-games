@@ -716,16 +716,22 @@ function sharedTab() {
   const id = window.B3SiteClass ? window.B3SiteClass.get() : "";
   return TAB_FOR_SHARED[id] || "";
 }
+// Tells the class tag this page works on the shared class (not on a ?class= link), so the tag always shows the shared class.
+function declareShownClass() {
+  const id = Object.keys(TAB_FOR_SHARED).find(k => TAB_FOR_SHARED[k] === currentTab);
+  if (id && window.B3ClassGate) window.B3ClassGate.effective = id;
+}
 function followSharedClass(id) {
   const tab = TAB_FOR_SHARED[id];
   if (!tab || tab === currentTab) return;
   currentTab = tab;
+  declareShownClass();
   if (dashboardStarted) { clearPicks(); buildTabs(); renderGrid(); buildGroupActions(); }
 }
 // A switch made in the class tag here, or in another tab, moves the dashboard too.
 window.addEventListener("b3-class-changed", e => followSharedClass(e && e.detail && e.detail.id));
 function pickTab(cls) {
-  currentTab = cls; clearPicks(); buildTabs(); renderGrid(); buildGroupActions();
+  currentTab = cls; declareShownClass(); clearPicks(); buildTabs(); renderGrid(); buildGroupActions();
   // Switching here changes the shared class too, so the class tag at the top follows.
   const id = Object.keys(TAB_FOR_SHARED).find(k => TAB_FOR_SHARED[k] === cls);
   if (id && window.B3ClassGate && window.B3ClassGate.setSite) window.B3ClassGate.setSite(id);
@@ -736,6 +742,7 @@ const classCounts = {};
 // Runs once the private student details have loaded.
 function startDashboard(){
   currentTab = sharedTab() || currentTab;
+  declareShownClass();
   sortStudents();
   STUDENTS.forEach(s => classCounts[s.cls] = (classCounts[s.cls] || 0) + 1);
   init();

@@ -7,18 +7,18 @@ const PM = require('../class-dashboard/parent-messages.js');
 
 /* ---------- Part 1: the dashboard follows the shared class ---------- */
 function syncHarness({ shared = '', started = true } = {}) {
-  const calls = [], listeners = {};
+  const calls = [], listeners = {}, gate = { effective: '', setSite: id => calls.push(['setSite', id]) };
   const from = html.indexOf('let currentTab = "B3 WT";');
   const to = html.indexOf('const zmanimCache', from);
   assert.ok(from > 0 && to > from, 'class-follow block is present');
   const ctx = {
-    window: { B3SiteClass: { get: () => shared }, B3ClassGate: { setSite: id => calls.push(['setSite', id]) }, addEventListener: (t, fn) => { listeners[t] = fn; } },
+    window: { B3SiteClass: { get: () => shared }, B3ClassGate: gate, addEventListener: (t, fn) => { listeners[t] = fn; } },
     clearPicks: () => calls.push(['clearPicks']), buildTabs: () => calls.push(['buildTabs']),
     renderGrid: () => calls.push(['renderGrid']), buildGroupActions: () => calls.push(['buildGroupActions'])
   };
   vm.createContext(ctx);
   vm.runInContext('var dashboardStarted=' + started + ';' + html.slice(from, to) + ';this.api={get tab(){return currentTab},sharedTab,followSharedClass,pickTab};', ctx);
-  return { calls, listeners, api: ctx.api };
+  return { calls, listeners, gate, api: ctx.api };
 }
 test('dashboard opens on the shared class (the class tag), not a fixed tab', () => {
   assert.equal(syncHarness({ shared: 'et' }).api.sharedTab(), 'B3 ET');
@@ -32,6 +32,7 @@ test('a class switch made in the class tag (or another tab) moves the dashboard'
   assert.equal(h.api.tab, 'B3 WT');
   h.listeners['b3-class-changed']({ detail: { id: 'et' } });
   assert.equal(h.api.tab, 'B3 ET');
+  assert.equal(h.gate.effective, 'et');
   assert.deepEqual(h.calls.map(c => c[0]), ['clearPicks', 'buildTabs', 'renderGrid', 'buildGroupActions']);
 });
 test('"All classes", unknown classes and the class already shown change nothing', () => {
@@ -45,6 +46,7 @@ test('switching tabs on the dashboard updates the shared class, so the class tag
   h.api.pickTab('B3 ET');
   assert.equal(h.api.tab, 'B3 ET');
   assert.deepEqual(h.calls.find(c => c[0] === 'setSite'), ['setSite', 'et']);
+  assert.equal(h.gate.effective, 'et', 'the tag is told this page shows the shared class, so a ?class= link cannot pin it');
   h.api.pickTab('B3 WT');
   assert.deepEqual(h.calls.filter(c => c[0] === 'setSite').pop(), ['setSite', 'wt']);
   assert.match(html, /btn\.onclick = \(\) => pickTab\(cls\)/);
