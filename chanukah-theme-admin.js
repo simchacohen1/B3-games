@@ -46,13 +46,16 @@
     }
     paint("auto");
 
-    firebase.database().ref(PATH).on("value", function (s) { paint(s.val()); }, function () { msg.textContent = "Could not read the setting."; });
+    var ref = null;
+    try { ref = firebase.database().ref(PATH); } catch (x) { ref = null; }
+    if (ref && typeof ref.on === "function") ref.on("value", function (s) { paint(s.val()); }, function () { msg.textContent = "Could not read the setting."; });
 
     card.addEventListener("change", function (e) {
       var r = e.target;
       if (!r || r.name !== "chanukahTheme") return;
       msg.textContent = "Saving…";
-      firebase.database().ref(PATH).set(r.value).then(function () {
+      if (!ref || typeof ref.set !== "function") { msg.textContent = "Could not save."; return; }
+      ref.set(r.value).then(function () {
         try { localStorage.setItem("b3ChanukahThemeSetting", JSON.stringify({ v: r.value, t: Date.now() })); } catch (x) {}
         msg.textContent = "Saved ✓";
         setTimeout(function () { if (msg.textContent === "Saved ✓") msg.textContent = ""; }, 4000);

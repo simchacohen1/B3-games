@@ -219,7 +219,8 @@
 
   function databaseUrl() {
     var cfg = root.B3_FIREBASE_CONFIG;
-    return cfg && cfg.databaseURL ? String(cfg.databaseURL).replace(/\/+$/, "") : "";
+    var u = cfg && cfg.databaseURL ? cfg.databaseURL : fetchedDbUrl;
+    return u ? String(u).replace(/\/+$/, "") : "";
   }
   // The setting is world readable in the database rules (b3Games/siteSettings). Plain REST read: no Firebase SDK
   // and no sign-in are needed, so the loader stays tiny.
@@ -234,12 +235,24 @@
       .catch(function () { clearTimeout(timer); done(null); });
   }
 
+  // Never re-run firebase-config.js as a script (it would redeclare the page's own config and Firebase app).
+  // If the page has not defined it yet, read the file as plain text and take only the databaseURL out of it.
+  var fetchedDbUrl = "";
   function ensureConfig(next) {
-    if (root.B3_FIREBASE_CONFIG || !root.document) { next(); return; }
-    var s = root.document.createElement("script");
-    s.src = "/firebase-config.js";
-    s.onload = s.onerror = function () { next(); };
-    (root.document.head || root.document.documentElement).appendChild(s);
+    if (root.B3_FIREBASE_CONFIG || !root.document || !root.fetch) { next(); return; }
+    if (root.document.readyState !== "complete") {
+      // Let the page define its own config first (it may be the staging one); look again once it has loaded.
+      root.addEventListener("load", function () { ensureConfig(next); }, { once: true });
+      return;
+    }
+    root.fetch("/firebase-config.js", { cache: "force-cache" })
+      .then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (t) {
+        var m = /databaseURL["']?\s*:\s*["'](https:\/\/[^"']+)["']/.exec(t || "");
+        if (m) fetchedDbUrl = m[1];
+        next();
+      })
+      .catch(function () { next(); });
   }
 
   function removeBanner() { var b = root.document.getElementById(BANNER_ID); if (b) b.remove(); }

@@ -89,3 +89,11 @@ test('menorahs have straight diagonal arms (no curves) and a raised shamash', ()
   assert.equal(new Set(rects.filter((_, i) => i !== 4)).size, 1, 'the other eight stand level');
   assert.equal((svg.match(/b3ch-flame/g) || []).length, 6, '5 lit candles plus the shamash');
 });
+
+test("the theme never re-runs firebase-config.js as a script, and the admin card tolerates a stubbed firebase", () => {
+  const fs = require("node:fs");
+  const theme = fs.readFileSync(__dirname + "/../chanukah-theme.js", "utf8");
+  assert.ok(!/createElement\(["']script["']\)/.test(theme), "injecting firebase-config.js again redeclares the page's config");
+  const admin = fs.readFileSync(__dirname + "/../chanukah-theme-admin.js", "utf8");
+  assert.ok(/typeof ref\.on === "function"/.test(admin), "admin card must not throw when firebase.database().ref().on is missing");
+});
