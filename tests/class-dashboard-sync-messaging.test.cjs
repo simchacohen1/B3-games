@@ -120,7 +120,8 @@ test('no phone numbers or parent details are in the page or the messaging script
   }
   assert.match(html, /studentRewards\/privateClassDashboard/);
   assert.ok(!/localStorage\.setItem\([^)]*(Phone|phone)/.test(html), 'numbers are never saved to the browser');
-  assert.ok(!/Phone/.test(read('class-dashboard/parent-messages.js').split('rememberMessage')[1] || ''), 'recent messages store wording only');
+  const remember = read('class-dashboard/parent-messages.js').match(/function rememberMessage[\s\S]*?\r?\n  }\r?\n/)[0];
+  assert.ok(!/phone/i.test(remember), 'recent messages store wording only');
 });
 test('the private record is readable only by the owner (students and other teachers cannot read it)', () => {
   const rules = JSON.parse(read('firebase-rules.json')).rules;
