@@ -1184,10 +1184,10 @@
     function jittered(ms){return Math.round(ms*(0.75+Math.random()*0.5))}
     // Safety net: whatever the cause, a boy who has a lesson to join but no working connection for 30 seconds, with nothing waiting
     // to retry, starts again (an attempt that never opened and never failed used to leave him on "Can't reach your teacher" for good).
-    if(typeof setInterval==='function')setInterval(()=>{
+    if(typeof setInterval==='function'){const watchdog=setInterval(()=>{
       if(!latestSession||persistentShareWindow||presenceTimer||!connectingSince)return;
       if(Date.now()-connectingSince>30000&&!(presenceConn&&presenceConn.open&&admitted))rebuildPresence();
-    },10000);
+    },10000);watchdog?.unref?.()}
     function schedulePresence(ms){cancelLater(presenceTimer);presenceTimer=later(connectPresence,ms)}
     // Give up after repeated failures until the teacher's lesson changes; never retry in a tight loop.
     // Never retry in a tight loop, and never give up for good: a poor connection keeps trying, slowly, while the lesson is on.

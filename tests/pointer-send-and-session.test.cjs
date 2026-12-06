@@ -147,5 +147,6 @@ test('reconnect: an attempt that never opens or is never admitted is retried, a 
   assert.match(share, /schedulePresence\(jittered\(presenceDelay\)\)/, 'retry delays vary so boys do not retry in lock-step');
   assert.match(share, /function jittered\(ms\)\{return Math\.round\(ms\*\(0\.75\+Math\.random\(\)\*0\.5\)\)\}/);
   assert.match(share, /if\(Date\.now\(\)-connectingSince>30000&&!\(presenceConn&&presenceConn\.open&&admitted\)\)rebuildPresence\(\)/, 'watchdog: 30 s without a working connection starts over');
+  assert.match(share, /\},10000\);watchdog\?\.unref\?\.\(\)/, 'the watchdog timer is unref-ed so a test process (and CI) can exit');
   assert.match(share, /if\(message\.type==='present'\)\{noteReached\(room\);admitted=true;connectingSince=0;/);
 });
