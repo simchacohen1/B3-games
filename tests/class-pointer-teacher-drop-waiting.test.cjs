@@ -64,3 +64,11 @@ test('every "teacher is not there yet" case reads "Waiting for your teacher…" 
   assert.match(friendlyLink('Can’t connect – no internet or the school server can’t be reached.'),/no internet/);
   assert.doesNotMatch(share,/lesson (has )?closed/i);
 });
+
+test('a boy who is online but cannot reach the teacher, with no other reason, is told he is waiting',()=>{
+  const a=share.indexOf('function connAdvice(){');const b=share.indexOf('function showConn(');
+  const advice=share.slice(a,b);
+  assert.match(advice,/return WAITING_TEACHER;/);
+  // The old catch-all red sentence is no longer what this function ends with.
+  assert.doesNotMatch(advice.split('presenceFailures>=3')[1]||'',/Can’t reach your teacher’s class right now\. Trying again…/);
+});

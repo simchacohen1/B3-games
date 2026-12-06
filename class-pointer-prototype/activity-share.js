@@ -1083,7 +1083,7 @@
       const l=window.ClassPointerLinkStatus;
       if(l&&l.kind==='bad'&&Date.now()-l.at<180000)return friendlyLink(l.text);
       if(presenceFailures>=3)return 'Can’t reach your teacher’s class right now. Try refreshing the page. If it keeps happening, tell your teacher.';
-      return 'Can’t reach your teacher’s class right now. Trying again…';
+      return WAITING_TEACHER;
     }
     // The sign is amber while it is still trying (first 20 seconds), and red with a reason only if it really is stuck.
     function showConn(state){
