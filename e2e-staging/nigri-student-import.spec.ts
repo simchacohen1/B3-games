@@ -54,6 +54,8 @@ async function ownerContext(ctx: BrowserContext, log: Logged[], store: { ids: Re
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept().catch(() => undefined));
   page.on('pageerror', e => console.log('PAGE-JS-ERROR', String(e).slice(0, 300)));
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('DBG-CONSOLE', m.text().slice(0, 200)); });
+  page.on('requestfailed', r => console.log('DBG-REQFAIL', r.url().slice(0, 120), r.failure()?.errorText));
   return page;
 }
 
