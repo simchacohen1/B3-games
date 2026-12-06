@@ -97,3 +97,17 @@ test('rename script: only touches name, never an id, refuses a clash, is repeata
   assert.equal(R.inSchoolHours(new Date('2026-12-06T19:45:00Z')), false);  // Sunday
   assert.equal(R.inSchoolHours(new Date('2026-12-07T22:00:00Z')), false);  // Monday 17:00 NY
 });
+
+test('Nigri class matching: grade "B3 ET" now fits the et class by name, "ET" never did (ids are untouched)', () => {
+  const NM = require('../sync-to-nigri/nigri-name-match.js'), IDS = require('../sync-to-nigri/nigri-ids-core.js');
+  const m = (name) => IDS.matchClass('B3 ET', [{ id: 'et', name }, { id: 'wt', name: name.replace('ET', 'WT') }]);
+  assert.equal(m('B3 ET').id, 'et');
+  assert.equal(IDS.matchClass('B3 WT', [{ id: 'et', name: 'B3 ET' }, { id: 'wt', name: 'B3 WT' }]).id, 'wt');
+  assert.ok(NM && IDS);
+});
+
+test('the owner sign-in migration never puts a renamed et / wt class back to its old name', () => {
+  const src = read('site-settings.js');
+  assert.match(src, /if \(!existingClasses\[classId\] \|\| !existingClasses\[classId\]\.name\) updates\[WORKSPACE_ROOT_KEY \+ "\/classes\/" \+ classId \+ "\/name"\] = "B3 " \+ classId\.toUpperCase\(\)/);
+  assert.doesNotMatch(src, /\/name"\] = classId\.toUpperCase\(\)/);
+});
