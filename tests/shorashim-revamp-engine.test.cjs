@@ -124,6 +124,34 @@ test('a word record stays small: at most 12 right days kept, the first one alway
   assert.ok(Object.keys(w.right).length <= 8);
 });
 
+test('a record read back from Firebase (no empty lists or objects, lists as objects) still works', () => {
+  let w = null;
+  for (const a of ['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb']) w = E.applyAnswer(w, A(a, true, D(0)));
+  const stored = JSON.parse(JSON.stringify(w));
+  delete stored.wrong; delete stored.recent;
+  stored.rightDays = { 0: D(0) };
+  const back = E.applyAnswer(stored, A('match', true, D(1)));
+  assert.equal(back.rightDays.length, 2);
+  assert.ok(Array.isArray(back.recent));
+  const plan = E.buildPlan({ bank, words: { [bank.entries[0].id]: stored }, profile: { openLevels: [1] }, day: D(1), minutes: 8, lastActiveDay: D(0), rand: E.mulberry32(1) });
+  assert.ok(plan.items.some(i => i.id === bank.entries[0].id));
+});
+
+test('every field a word record can hold is in the list the database rules accept', () => {
+  const rand = E.mulberry32(9);
+  let w = null;
+  const seen = new Set();
+  for (let i = 0; i < 400; i++) {
+    w = E.applyAnswer(w, A(E.ACTIVITIES[Math.floor(rand() * E.ACTIVITIES.length)], rand() < 0.6, D(Math.floor(i / 3))));
+    Object.keys(w).forEach(k => seen.add(k));
+    assert.ok(w.rightDays.length <= 12 && (!w.sl || w.sl.days.length <= 12));
+  }
+  for (const k of seen) assert.ok(E.WORD_FIELDS.includes(k), 'field not allowed by the rules: ' + k);
+  const migrate = require('../shorashim/revamp/migrate.js');
+  const r = migrate.migrateStudent({ cards: { 'shorashim:chumash-vocab-l1-001': { learnedAt: 1 } }, practice: { 'shorashim:chumash-vocab-l1-001': { legacy: true } } }, bank, '2026-12-10');
+  for (const word of Object.values(r.words)) for (const k of Object.keys(word)) assert.ok(E.WORD_FIELDS.includes(k), 'migrated field not allowed: ' + k);
+});
+
 /* ---------- levels ---------- */
 function fakeWords(ids, status = 'mastered') { const o = {}; for (const id of ids) { const w = E.newWord(D(0)); w.s = status; o[id] = w; } return o; }
 

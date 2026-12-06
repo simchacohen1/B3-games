@@ -54,6 +54,20 @@
 
   /* ---------- one word ---------- */
   function newWord(day, src) { return { s: 'learning', right: {}, wrong: {}, rightDays: [], recheck: 0, due: day, gap: 1, recent: [], first: day, last: day, lastAct: '', m: 0, src: src || 'new' }; }
+  /* The fields a word record may hold. The database rules (separate HIGH RISK PR) accept exactly these. */
+  const WORD_FIELDS = Object.freeze(['s', 'right', 'wrong', 'rightDays', 'recheck', 'due', 'gap', 'recent', 'first', 'last', 'lastAct', 'm', 'src', 'masteredOn', 'sl', 'mig', 'pic']);
+  const list = v => (Array.isArray(v) ? v.slice() : (v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : []));
+  /* Firebase drops empty lists and objects and may give a list back as an object: this puts a record read from there into the full shape. */
+  function normalizeWord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const w = clone(raw);
+    w.right = (w.right && typeof w.right === 'object') ? w.right : {};
+    w.wrong = (w.wrong && typeof w.wrong === 'object') ? w.wrong : {};
+    w.rightDays = list(w.rightDays); w.recent = list(w.recent);
+    w.recheck = Number(w.recheck) || 0; w.gap = Number(w.gap) || 1; w.m = Number(w.m) || 0;
+    if (w.sl) w.sl = { right: Number(w.sl.right) || 0, days: list(w.sl.days), acts: list(w.sl.acts) };
+    return w;
+  }
   const statusOf = w => (!w ? 'new' : (w.s === 'mastered' ? 'mastered' : (w.s === 'needs' ? 'needs' : 'learning')));
 
   /* Is the word mastered right now? All five conditions of the plan (so a word can never be mastered on day one). */
@@ -69,7 +83,7 @@
   function applyAnswer(word, answer) {
     const { activity, correct, day } = answer;
     if (!ACTIVITIES.includes(activity) && !/^legacy:/.test(activity)) throw new Error('unknown activity: ' + activity);
-    const w = word ? clone(word) : newWord(day);
+    const w = word ? normalizeWord(word) : newWord(day);
     w.last = day; w.lastAct = activity;
     const bucket = correct ? 'right' : 'wrong';
     w[bucket][activity] = (w[bucket][activity] || 0) + 1;
@@ -79,7 +93,7 @@
       if (!w.rightDays.includes(day)) w.rightDays.push(day);
       // the record stays small: keep the first right day (the two-day rule needs it) and the latest 11
       if (w.rightDays.length > RULES.keepRightDays) w.rightDays.splice(1, w.rightDays.length - RULES.keepRightDays);
-      if (w.sl) { w.sl.right++; if (!w.sl.days.includes(day)) w.sl.days.push(day); if (!w.sl.acts.includes(activity)) w.sl.acts.push(activity); }
+      if (w.sl) { w.sl.right++; if (!w.sl.days.includes(day)) { w.sl.days.push(day); if (w.sl.days.length > RULES.keepRightDays) w.sl.days.splice(1, w.sl.days.length - RULES.keepRightDays); } if (!w.sl.acts.includes(activity)) w.sl.acts.push(activity); }
       if (w.recheck > 0 && !wasMastered) w.recheck--;
     }
 
@@ -171,13 +185,15 @@
        { bank, words, profile, day, minutes (his own average), lastActiveDay, rand }
      returns { items:[{id, activity, reason}], counts:{due,maintenance,fresh}, catchUp, target } */
   function buildPlan(opts) {
-    const { bank, words, profile, day } = opts;
+    const { bank, profile, day } = opts;
     const rand = opts.rand || Math.random;
     const E = entryMap(bank);
     const target = Math.min(RULES.maxWords, Math.round(minutesBudget(opts.minutes) * RULES.wordsPerMinute));
     const gap = opts.lastActiveDay ? diffDays(day, opts.lastActiveDay) : 0;
     const catchUp = gap >= RULES.catchUpAfterDays;
-    const ids = Object.keys(words || {}).filter(id => E.has(id));
+    const words = {};
+    for (const id of Object.keys(opts.words || {})) { const n = normalizeWord(opts.words[id]); if (n) words[id] = n; }
+    const ids = Object.keys(words).filter(id => E.has(id));
 
     const owed = ids.filter(id => statusOf(words[id]) !== 'mastered' && words[id].due <= day);
     const rank = id => { const w = words[id]; return (w.s === 'needs' ? 0 : 1) + (w.recheck > 0 ? 0 : 0.5); };
@@ -273,5 +289,5 @@
     return { accuracy: q, effort, total: q + effort };
   }
 
-  return { RULES, ACTIVITIES, EASE, addDays, diffDays, mulberry32, shuffle, newWord, statusOf, meetsMastery, applyAnswer, levelCounts, needToOpen, updateProfile, summary, availableActivities, chooseActivity, buildPlan, requeueAfterWrong, distractors, questionPoints, dayPoints };
+  return { RULES, WORD_FIELDS, normalizeWord, ACTIVITIES, EASE, addDays, diffDays, mulberry32, shuffle, newWord, statusOf, meetsMastery, applyAnswer, levelCounts, needToOpen, updateProfile, summary, availableActivities, chooseActivity, buildPlan, requeueAfterWrong, distractors, questionPoints, dayPoints };
 });
