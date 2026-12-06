@@ -38,7 +38,7 @@ async function schoolIdOf(page: any, classId: string): Promise<string> {
 
 type Logged = { method: string; path: string; body: string; type: string };
 async function ownerContext(ctx: BrowserContext, log: Logged[], store: { ids: Record<string, string> | null }) {
-  await ctx.route(/nigrisync\.onrender\.com/, async route => {
+  await ctx.route(/nigrisync\.onrender\.com|staging-disabled\.invalid/, async route => {
     const req = route.request(), url = new URL(req.url());
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
@@ -54,8 +54,6 @@ async function ownerContext(ctx: BrowserContext, log: Logged[], store: { ids: Re
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept().catch(() => undefined));
   page.on('pageerror', e => console.log('PAGE-JS-ERROR', String(e).slice(0, 300)));
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('DBG-CONSOLE', m.text().slice(0, 200)); });
-  page.on('requestfailed', r => console.log('DBG-REQFAIL', r.url().slice(0, 120), r.failure()?.errorText));
   return page;
 }
 
