@@ -26,7 +26,7 @@
 .wq-more>summary::-webkit-details-marker{display:none}
 .wq-more>summary::after{content:"\25BE";color:var(--blue);font-size:13px}
 .wq-more>summary .small{display:none}
-.wq-more-body{position:absolute;right:0;top:calc(100% + 6px);width:min(780px,92vw);max-height:72vh;overflow:auto;z-index:40;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(20,40,80,.22);padding:12px 14px 14px}
+.wq-more-body{position:absolute;right:0;top:calc(100% + 6px);width:min(780px,92vw);max-height:calc(100vh - var(--wq-top,300px) - 70px);overflow:auto;z-index:40;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(20,40,80,.22);padding:12px 14px 14px}
 .wq-more-body .control-group{margin-bottom:10px}
 .wq-more-body .link-row{margin-top:8px}
 .wq-more #liveSettings.disabled{opacity:.5;pointer-events:none}

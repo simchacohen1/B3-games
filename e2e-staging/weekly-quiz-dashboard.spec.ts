@@ -300,7 +300,7 @@ test('5b. 1366x768, 11 boys answering 10 questions: no page scrolling; with 25 q
   await teacher.evaluate("document.querySelector('.wq-responses .grid-wrap').scrollLeft = 99999");
   await teacher.waitForTimeout(200);
   const frozen = await teacher.evaluate(() => {
-    const wrap = document.querySelector('.wq-responses .grid-wrap') as HTMLElement, name = document.querySelector('#liveGrid td.stname') as HTMLElement, last = document.querySelector('#liveGrid thead th.qhead:last-of-type') as HTMLElement;
+    const wrap = document.querySelector('.wq-responses .grid-wrap') as HTMLElement, name = document.querySelector('#liveGrid td.stname') as HTMLElement, last = [...document.querySelectorAll('#liveGrid thead th.qhead')].pop() as HTMLElement;
     return { wrapLeft: wrap.getBoundingClientRect().left, nameLeft: name.getBoundingClientRect().left, nameVisible: name.getBoundingClientRect().width > 50, scrollLeft: wrap.scrollLeft, lastRight: last.getBoundingClientRect().right, wrapRight: wrap.getBoundingClientRect().right };
   });
   console.log('FROZEN', JSON.stringify(frozen));
