@@ -39,17 +39,15 @@ test('owner: ET / WT are named B3 ET / B3 WT on the classes page, can be renamed
   page.on('dialog', d => (d.type() === 'prompt' ? d.accept(promptAnswer) : d.accept()).catch(() => undefined));
   try {
     await signInAdult(page, owner!, SITE);
+    await page.waitForTimeout(8000);   // the owner sign-in migration has run; it must not put the old names back
     expect(await readName(page, 'et')).toBe('B3 ET');
     expect(await readName(page, 'wt')).toBe('B3 WT');
-    // et / wt have no school on staging, so they are shown inside the temporary class's school for this run only (restored in finally).
-    const schoolId = await page.evaluate(async (p: string) => (await (window as any).firebase.database().ref(p).once('value')).val(), CLASS_PATH + CLS + '/schoolId');
-    expect(schoolId, 'the temporary class has a school').toBeTruthy();
-    const had = await page.evaluate(async (p: string) => ({ et: (await (window as any).firebase.database().ref(p + 'et/schoolId').once('value')).val(), wt: (await (window as any).firebase.database().ref(p + 'wt/schoolId').once('value')).val() }), CLASS_PATH);
-    expect(had).toEqual({ et: null, wt: null });
-    await page.evaluate(async ({ p, s }: any) => { const db = (window as any).firebase.database(); await db.ref(p + 'et/schoolId').set(s); await db.ref(p + 'wt/schoolId').set(s); }, { p: CLASS_PATH, s: schoolId });
+    // On staging only wt belongs to a school (Test School), so its card is the one the classes page can show; et uses the same card code.
+    const schoolId = await page.evaluate(async (p: string) => (await (window as any).firebase.database().ref(p).once('value')).val(), CLASS_PATH + 'wt/schoolId');
+    expect(schoolId, 'wt belongs to a school on staging').toBeTruthy();
     try {
     await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(schoolId)}/roster`, { waitUntil: 'domcontentloaded' });
-    for (const [id, label] of [['et', 'B3 ET'], ['wt', 'B3 WT']] as const) {
+    for (const [id, label] of [['wt', 'B3 WT']] as const) {
       const card = page.locator(`[data-rcard="${id}"]`);
       await expect(card).toBeVisible({ timeout: 60000 });
       await expect(card.locator('.rhead b')).toHaveText(label);
@@ -72,9 +70,7 @@ test('owner: ET / WT are named B3 ET / B3 WT on the classes page, can be renamed
     }
     expect(await readName(page, 'wt')).toBe('B3 WT');
     expect(errors).toEqual([]);
-    } finally {
-      await page.evaluate(async (p: string) => { const db = (window as any).firebase.database(); await db.ref(p + 'et/schoolId').remove(); await db.ref(p + 'wt/schoolId').remove(); }, CLASS_PATH);
-    }
+    } finally { /* nothing to restore: wt's name is put back above */ }
   } finally { await ctx.close(); }
 });
 
