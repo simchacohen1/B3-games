@@ -241,7 +241,7 @@
 
   function addBanner(i) {
     if (root.document.getElementById(BANNER_ID) || !i.night) return;
-    var h1 = root.document.querySelector("body > h1, body h1");
+    var h1 = root.document.querySelector("body > .subtitle, body > h1");
     var body = root.document.body;
     if (!body) return;
     var box = root.document.createElement("div");
