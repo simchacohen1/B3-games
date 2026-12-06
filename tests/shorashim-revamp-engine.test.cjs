@@ -115,6 +115,15 @@ test('unknown activity names are refused', () => {
   assert.throws(() => E.applyAnswer(null, A('typing', true, D(0))));
 });
 
+test('a word record stays small: at most 12 right days kept, the first one always', () => {
+  let w = null;
+  for (let i = 0; i < 100; i++) w = E.applyAnswer(w, A(E.ACTIVITIES[i % 5], true, D(i)));
+  assert.equal(w.rightDays.length, 12);
+  assert.equal(w.rightDays[0], D(0));
+  assert.equal(w.rightDays[11], D(99));
+  assert.ok(Object.keys(w.right).length <= 8);
+});
+
 /* ---------- levels ---------- */
 function fakeWords(ids, status = 'mastered') { const o = {}; for (const id of ids) { const w = E.newWord(D(0)); w.s = status; o[id] = w; } return o; }
 

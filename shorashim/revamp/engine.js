@@ -24,7 +24,7 @@
   const RULES = Object.freeze({
     needRight: 5,            // right answers in total
     needActivities: 3,       // different question types with a right answer
-    needDays: 2,             // different calendar days with a right answer
+    needDays: 2, keepRightDays: 12,             // different calendar days with a right answer
     recheckAfterMistake: 3,  // a mistake does not reset anything: the word comes back this many more times
     maintenanceGaps: [3, 7, 14, 30, 45],   // days between checks after mastery, the last gap repeats
     slipWrongOf: 3, slipWrongCount: 2,     // two wrong among the last 3 maintenance checks: back to "needs"
@@ -77,6 +77,8 @@
 
     if (correct) {
       if (!w.rightDays.includes(day)) w.rightDays.push(day);
+      // the record stays small: keep the first right day (the two-day rule needs it) and the latest 11
+      if (w.rightDays.length > RULES.keepRightDays) w.rightDays.splice(1, w.rightDays.length - RULES.keepRightDays);
       if (w.sl) { w.sl.right++; if (!w.sl.days.includes(day)) w.sl.days.push(day); if (!w.sl.acts.includes(activity)) w.sl.acts.push(activity); }
       if (w.recheck > 0 && !wasMastered) w.recheck--;
     }
