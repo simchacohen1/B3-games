@@ -85,4 +85,29 @@ test('three boys play; one vanishes with no goodbye; the others are offered "Con
   await shot(p1, 'after-continue-game-goes-on-with-two-boys');
 });
 
-test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
+test('a boy whose game tab sits in the background (Zoom) with throttled timers still counts as present', async ({ browser }) => {
+  const b = [] as { ctx: BrowserContext; page: Page }[];
+  for (let i = 0; i < 3; i++) { const x = await newBoy(browser); await signIn(x.page, boys[i]); b.push(x); }
+  const [p1, p2, p3] = b.map(x => x.page);
+  // Boy 3's tab is hidden and the browser has throttled its timers hard: a 10 s report-in only fires every 2 minutes.
+  await p3.addInitScript(() => {
+    const real = window.setInterval.bind(window);
+    (window as any).setInterval = (f: any, ms: number, ...a: any[]) => real(f, ms >= 10000 ? 120000 : ms, ...a);
+    Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
+  });
+  await p1.goto(game(''), { waitUntil: 'domcontentloaded' });
+  await expect(p1.locator('#roomCode')).toContainText('Room code', { timeout: 45000 });
+  const code = ((await p1.locator('#roomCode').textContent()) || '').replace(/\D/g, '');
+  for (const p of [p2, p3]) await p.goto(game(`&b3Multiplayer=join&b3MultiplayerRoom=${code}`), { waitUntil: 'domcontentloaded' });
+  for (const p of [p1, p2, p3]) await expect(p.locator('#players')).toContainText(boys[2].name, { timeout: 45000 });
+  await p1.getByRole('button', { name: 'Start game', exact: true }).click();
+  for (const p of [p1, p2, p3]) await expect(p.locator('#roomState')).toContainText(/playing|turn/i, { timeout: 45000 });
+  // 80 s with nobody moving: a visible boy this quiet would be offered "Continue without him" after 30 s. The hidden boy is not.
+  await p1.waitForTimeout(80000);
+  await expect(continueButton(p1)).toHaveCount(0);
+  await expect(continueButton(p2)).toHaveCount(0);
+  await expect(p1.locator('#players')).toContainText(boys[2].name);
+  await shot(p1, 'hidden-tab-boy3-80s-throttled-still-present-no-prompt');
+});
+
+test.afterEach(async () => { for (const c of contexts.splice(0)) await c.close().catch(() => undefined); });

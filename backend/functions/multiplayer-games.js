@@ -20,6 +20,9 @@ const MAX_SPECTATORS = 12;
 const AWAY_GRACE_MS = 45_000;
 // A player whose page has sent no sign of life for this long is treated as gone: the others may continue without him.
 const SILENT_MS = 30_000;
+// A boy whose game tab is in the background (looking at Zoom) reports in rarely: browsers slow or freeze background timers. He tells the
+// server he is hidden, and then he counts as present for much longer.
+const HIDDEN_SILENT_MS = 10 * 60_000;
 const twoPlayerGame = gameKey => core.gameConfig(gameKey)?.maxPlayers === 2;
 const activeQueue = room => (Array.isArray(room.winnerQueue) ? room.winnerQueue : []).filter(id => room.spectators?.[id]);
 const now = () => Date.now();
@@ -989,10 +992,12 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
 
 // Players (not the asker, not bots) whose page has not been heard from for SILENT_MS. Only a boy who has been heard from at least once counts,
 // so a classmate on an older page that never reports in is never treated as gone.
+// A report-in is stored as { at, hidden }; plain numbers (older reports) are the time only.
+const seenAt = entry => Number(entry && typeof entry === 'object' ? entry.at : entry);
 function silentPlayerIds(players, seen, exceptId, at = now()) {
   return Object.entries(players || {})
     .filter(([id, player]) => id !== exceptId && player && player.active !== false && player.role !== 'computer'
-      && Number.isFinite(Number(seen?.[id])) && at - Number(seen[id]) > SILENT_MS)
+      && Number.isFinite(seenAt(seen?.[id])) && at - seenAt(seen[id]) > (seen[id] && seen[id].hidden === true ? HIDDEN_SILENT_MS : SILENT_MS))
     .map(([id]) => id);
 }
 
@@ -1006,7 +1011,7 @@ async function roomPing(db, request, data) {
   const p = paths(workspaceId, scopePath, roomCode);
   const players = (await db.ref(`${p.publicRoom}/players`).get()).val();
   if (!players || typeof players !== 'object' || !Object.values(players).some(player => player && player.studentId === studentId)) return { ok: false };
-  await db.ref(`${p.seen}/${studentId}`).set(now());
+  await db.ref(`${p.seen}/${studentId}`).set({ at: now(), hidden: data.hidden === true });
   return { ok: true };
 }
 
@@ -1204,4 +1209,4 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
   }
 });
 
-exports._test = { silentPlayerIds, roomPing, SILENT_MS, resolveLobby, lobbyMembers, getLobbyLink, setLobbyLink, authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };
+exports._test = { silentPlayerIds, roomPing, SILENT_MS, HIDDEN_SILENT_MS, resolveLobby, lobbyMembers, getLobbyLink, setLobbyLink, authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };

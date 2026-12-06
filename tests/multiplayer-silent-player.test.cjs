@@ -60,7 +60,7 @@ function playingRoom(gameKey, ids) {
 }
 
 for (const dir of ['functions', 'functions-staging']) {
-  const { mutateRoom, silentPlayerIds, roomPing, SILENT_MS } = loadBackend(dir);
+  const { mutateRoom, silentPlayerIds, roomPing, SILENT_MS, HIDDEN_SILENT_MS } = loadBackend(dir);
 
   test(`${dir}: only a boy who reported in and then went quiet counts as silent`, () => {
     const players = { a: { active: true, role: 'student' }, b: { active: true, role: 'student' }, c: { active: true, role: 'student' }, d: { active: false, role: 'student' }, bot: { active: true, role: 'computer' } };
@@ -98,6 +98,26 @@ for (const dir of ['functions', 'functions-staging']) {
     assert.equal(result.public.state, 'playing');
   });
 
+  test(`${dir}: a boy whose tab is in the background (Zoom) for minutes still counts as present`, async () => {
+    const players = { a: { active: true, role: 'student' }, b: { active: true, role: 'student' }, c: { active: true, role: 'student' } };
+    const at = 10_000_000;
+    // b reported "hidden" 5 minutes ago (the browser has since throttled his timers); c reported as visible 40 s ago.
+    const seen = { a: { at, hidden: false }, b: { at: at - 5 * 60_000, hidden: true }, c: { at: at - 40_000, hidden: false } };
+    assert.deepEqual(silentPlayerIds(players, seen, 'a', at), ['c'], 'hidden b is present, visible-but-quiet c is gone');
+    assert.deepEqual(silentPlayerIds(players, { ...seen, b: { at: at - HIDDEN_SILENT_MS - 1000, hidden: true } }, 'a', at), ['b', 'c'], 'but not for ever');
+    assert.deepEqual(silentPlayerIds(players, { a: at, b: at - 40_000 }, 'a', at), ['b'], 'older plain-number reports still work');
+    // End to end: the room refuses to skip the hidden boy.
+    const db = memoryDb();
+    db.write(roomPath, playingRoom('tic-tac-toe', ['avi', 'benny']));
+    db.write(seenPath, { avi: { at: Date.now(), hidden: false }, benny: { at: Date.now() - 5 * 60_000, hidden: true } });
+    await assert.rejects(mutateRoom(db, actor('avi'), 'tic-tac-toe', roomCode, 'claim-forfeit'), /Everyone is still in the game/);
+    assert.equal(db.read(roomPath).players.benny.active, true);
+    // A page that is hidden says so when it reports in.
+    db.write(publicPath, { players: [{ studentId: 'avi' }] });
+    await roomPing(db, { auth: { token: { b3StudentId: 'avi' } } }, { workspaceId, scopePath: `classes/${classId}`, roomCode, hidden: true });
+    assert.equal(db.read(`${seenPath}/avi`).hidden, true);
+  });
+
   test(`${dir}: a boy who is still reporting in cannot be skipped`, async () => {
     const db = memoryDb();
     db.write(roomPath, playingRoom('tic-tac-toe', ['avi', 'benny']));
@@ -132,7 +152,7 @@ for (const dir of ['functions', 'functions-staging']) {
     db.write(publicPath, { players: [{ studentId: 'avi' }, { studentId: 'benny' }] });
     const call = (studentId, extra = {}) => roomPing(db, { auth: { token: { b3StudentId: studentId } } }, { workspaceId, scopePath: `classes/${classId}`, roomCode, ...extra });
     assert.deepEqual(await call('avi'), { ok: true });
-    assert.ok(db.read(`${seenPath}/avi`) > 0);
+    assert.ok(db.read(`${seenPath}/avi`).at > 0); assert.equal(db.read(`${seenPath}/avi`).hidden, false);
     assert.deepEqual(await call('stranger'), { ok: false });
     assert.equal(db.read(`${seenPath}/stranger`), null, 'someone who is not in the room writes nothing');
     assert.deepEqual(await call('avi', { scopePath: 'classes/../x' }), { ok: false });
@@ -150,10 +170,18 @@ test('the game page reports in, watches the times, and offers "Continue without 
   // Run the real silentPlayers() with fake state.
   const m = /function silentPlayers\(\) \{[\s\S]*?\n  \}\n/.exec(js);
   assert.ok(m, 'silentPlayers exists');
-  const ctx = { room: { state: 'playing', players: [{ studentId: 'me' }, { studentId: 'a', name: 'A' }, { studentId: 'b', name: 'B' }, { studentId: 'c', name: 'C', active: false }] }, studentId: 'me', SILENT_MS: 30000, serverNow: () => 100000,
+  const ctx = { room: { state: 'playing', players: [{ studentId: 'me' }, { studentId: 'a', name: 'A' }, { studentId: 'b', name: 'B' }, { studentId: 'c', name: 'C', active: false }] }, studentId: 'me', SILENT_MS: 30000, HIDDEN_SILENT_MS: 600000, serverNow: () => 100000,
+    seenAtOf: new vm.Script('(entry => Number(entry && typeof entry === "object" ? entry.at : entry))').runInThisContext(),
     seenMap: { me: 1, a: 100000 - 31000, b: 100000 - 5000, c: 1 } };
   vm.createContext(ctx); vm.runInContext(m[0], ctx);
   assert.deepEqual([...ctx.silentPlayers().map(p => p.studentId)], ['a'], 'a is quiet; b reported recently; c already left; I am never listed');
+  // A boy whose tab is in the background (reported "hidden" 5 minutes ago) is still present; a visible one that quiet is not.
+  ctx.seenMap = { a: { at: 100000 - 300000 + 400000, hidden: true }, b: { at: 100000 - 40000, hidden: false } };
+  ctx.serverNow = () => 100000 + 300000;
+  assert.deepEqual([...ctx.silentPlayers().map(p => p.studentId)], ['b']);
+  // The page reports "hidden" and reports in the moment a boy leaves or returns to the tab.
+  assert.match(js, /hidden: document\.hidden === true/);
+  assert.match(js, /addEventListener\('visibilitychange', \(\) => sendPing\(\)\)/);
   ctx.room.state = 'finished';
   assert.equal(ctx.silentPlayers().length, 0, 'only while a game is on');
 });

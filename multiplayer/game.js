@@ -35,7 +35,7 @@
   const board = el('board'), actions = el('actions');
   let db = null, callable = null, classInfo = null, studentId = '', roomCode = '', room = null, privateHand = [], privateCard = null, ref = null, privateRef = null, listener = null, privateListener = null, pending = false, authReady = false, selectedChecker = null, selectedSet = [], askRank = null, selectedUno = null, mathDraft = '', countdownTimer = null, countdownRetryTimer = null, countdownStarting = false, awayTimer = null, settlementRetryTimer = null, settlementInFlight = '', settledRoomCode = '', settlementRetries = 0, queuedRoundTimer = null, queuedRoundKey = '', wasInLine = false;
   // Who has gone quiet: each player's page reports in every PING_MS while a game is on; the others see the times and, after SILENT_MS, may continue without him.
-  const PING_MS = 10000, SILENT_MS = 30000;
+  const PING_MS = 10000, SILENT_MS = 30000, HIDDEN_SILENT_MS = 600000;
   let seenRef = null, seenListener = null, seenMap = {}, pingTimer = null, silentTimer = null, silentKey = '';
 
   function text(tag, className, value) {
@@ -313,13 +313,17 @@
     if (!callable || !classInfo || !roomCode || !room || room.state !== 'playing') return;
     if (!(room.players || []).some(player => player.studentId === studentId)) return;
     const scopePath = classInfo.scopePath || `classes/${classInfo.classId}`;
-    Promise.resolve(callable({ action: 'room-ping', workspaceId: classInfo.workspaceId, scopePath, roomCode })).catch(() => {});
+    Promise.resolve(callable({ action: 'room-ping', workspaceId: classInfo.workspaceId, scopePath, roomCode, hidden: document.hidden === true })).catch(() => {});
   }
+  // A report-in is { at, hidden } (older ones are just the time). A boy whose tab is in the background counts as present for much longer,
+  // because browsers slow or freeze background timers; he reports in at once when he leaves or returns to the tab.
+  const seenAtOf = entry => Number(entry && typeof entry === 'object' ? entry.at : entry);
+  document.addEventListener('visibilitychange', () => sendPing());
   // The other players whose page has said nothing for SILENT_MS (judged by the server's clock). A boy who never reported in is not listed.
   function silentPlayers() {
     if (!room || room.state !== 'playing') return [];
     return (room.players || []).filter(player => player && player.studentId !== studentId && player.active !== false
-      && Number.isFinite(Number(seenMap[player.studentId])) && serverNow() - Number(seenMap[player.studentId]) > SILENT_MS);
+      && Number.isFinite(seenAtOf(seenMap[player.studentId])) && serverNow() - seenAtOf(seenMap[player.studentId]) > (seenMap[player.studentId].hidden === true ? HIDDEN_SILENT_MS : SILENT_MS));
   }
   // Redraw only when the list of quiet boys changes, so the game is not redrawn every few seconds for nothing.
   function checkSilent() {
