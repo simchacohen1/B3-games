@@ -87,7 +87,19 @@ three times); they are fixed for the whole tournament. The room's seed fixes the
 bowling, battle, gelt, letter, each once, in a seeded order, then again). Each round every boy still in plays one of his living dreidels (`slot`
 0..2); the round is resolved by the mode's resolver and the **bottom half of the field (at least one)** loses the dreidel it played. A boy with
 no dreidel left is out and can only watch; a boy who leaves loses all three. The last boy with a dreidel wins. Game Center points are paid by the
-normal completion settlement (winner and players). A boy who joins while a Championship is under way waits for the next one.
+normal completion settlement (winner and players). A boy who joins while a Championship is under way is seated at once with three dreidels (his picks if he made them, the default dreidel otherwise), none out yet, and plays the round that is going (`addPlayer`).
+
+### Turn timer and auto-spin
+Nobody waits for a boy who does not spin. Dreidel Distance and every Championship round have a **15 second turn timer** (`CHAMP_TURN_MS`; Gelt Grab in the
+Championship is a live run of up to 20 seconds, so its round keeps `GELT_RUN_MS` more after the 15 seconds and its screen counts the 15 down to his launch).
+`roundEnds` is sent to every screen, which shows the countdown in the bar above the table (`[data-dr-timer]`, red in the last 5 seconds). When it runs out any
+waiting screen sends `timeout`; a boy who has not spun is spun for (`autoInput`, a gentle middling spin, never better than a real one aimed on purpose) and
+the round result is marked `auto` so the screens can say so. The other Dreidel games keep their own, longer timers and score a boy who did not spin zero.
+A boy who leaves is dropped from the round by `skipAbsent`, so the others carry on. A boy who pressed Leave on a class table is not sat down again by his own screen.
+
+### Dreidel Battle holds 12
+Dreidel Battle seats 2 to 12 (`dreidel.maxPlayersFor`, so `GAMES['dreidel-battle'].maxPlayers` is 12); every other Dreidel game still seats 6. With more than 6 boys
+the arena draws smaller dreidels with name-only labels and the score chips shrink so the bar stays two rows (the phone shows them under the round and sound buttons).
 `multiplayer/dreidel.js` shows each round with a regular round screen (one per round), the boy's three dreidels to choose from, and who was knocked out.
 
 ## Teacher switches

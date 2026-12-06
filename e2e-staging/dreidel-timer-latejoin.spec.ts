@@ -155,8 +155,8 @@ test('Dreidel Championship: boy 3 joins a running Championship late and plays; t
   // Boy 3 arrives while the round is going: he is seated at once, with three dreidels, not put in line.
   await s3.goto(url('join'), { waitUntil: 'domcontentloaded' });
   await expect.poll(async () => humans(await room(s1)).length, { timeout: 60000 }).toBe(3);
+  await expect.poll(async () => (await room(s3))?.state, { timeout: 60000 }).toBe('playing');
   const r = await room(s3);
-  expect(r.state).toBe('playing');
   expect((r.waiting || []).length, 'he is not in line').toBe(0);
   const boy3 = r.players.find((p: any) => p.name === alef[2].name);
   expect(r.dreidel.champ.alive[boy3.studentId]).toEqual([true, true, true]);
@@ -193,18 +193,23 @@ test('Dreidel Championship: a boy who leaves does not hold the Championship up',
   if (slot >= 0) expect((await call(s1, { action: 'move', gameKey: 'dreidel-championship', roomCode: code, move: { ...FULL_SPIN, slot } })).ok).toBe(true);
   await expect.poll(async () => { const c = await champ(s1); return c && (c.serverIdx > idx || c.finished); }, { timeout: 60000 }).toBeTruthy();
   const now = await room(s1);
-  const boy3 = now.players.find((p: any) => p.name === alef[2].name);
-  expect(now.dreidel.champ.alive[boy3.studentId], 'the boy who left has no dreidels in the Championship').toEqual([false, false, false]);
+  expect(now.players.some((p: any) => p.name === alef[2].name), 'he is no longer listed at the table').toBe(false);
+  expect(now.dreidel.champ.alive['test_student_alef3'], 'the boy who left has no dreidels in the Championship').toEqual([false, false, false]);
   await shot(s1, 'boy1-championship-carries-on-after-boy3-left');
 });
 
 test('the Arcade site lock and the per-game lock: a locked game cannot be joined', async () => {
   // The teacher turns Dreidel Distance off for the class; a boy's attempt to join it is refused. Then it is turned back on.
+  await teacher.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect(teacher.locator('#classGameStarter')).toBeVisible({ timeout: 60000 });
+  await openArcade(s1, alef[0].name);
   const set = (mode: string, disabled?: Record<string, boolean>) => call(teacher, { action: 'set-game-switches', mode, disabled });
-  expect((await set('x', { 'dreidel-distance': true })).ok).toBe(true);
+  const off = await set('x', { 'dreidel-distance': true });
+  expect(off.ok, JSON.stringify(off)).toBe(true);
   try {
     const refused = await call(s1, { action: 'join-class-game', gameKey: 'dreidel-distance' });
     expect(refused.ok, 'the locked game is refused').toBe(false);
+    expect(String((refused as any).message), 'with the teacher message').toMatch(/turned this game off/);
     await openArcade(s1, alef[0].name);
     await shot(s1, 'boy1-arcade-with-distance-switched-off');
   } finally {
