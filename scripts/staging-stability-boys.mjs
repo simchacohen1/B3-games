@@ -58,7 +58,7 @@ async function create(o) {
   if (await read(classPath(id), '&shallow=true')) fail(id + ' already exists; delete it first');
   const alef = await read(classPath('TEST-ALEF'));
   const teachers = (await read(`${BASE}/workspaces/${WS}/teachers`)) || {};
-  const teacherUid = Object.keys(teachers).find((t) => teachers[t]?.classIds?.['TEST-ALEF']);
+  const teacherUid = Object.keys(teachers).find((t) => teachers[t]?.classIds?.['TEST-ALEF'] && /^teacher.alef@/.test(String(teachers[t]?.email || '')));
   if (!teacherUid) fail('could not find the fictional TEST-ALEF teacher');
   const used = new Set(Object.values((await read('b3Private/passcodes')) || {}).map((p) => String(p?.passcode || '')));
   const now = Date.now();
@@ -97,7 +97,8 @@ async function del(o) {
   const updates = {};
   if (cls) {
     if (cls.tempTestClass !== true) fail('refusing: ' + id + ' was not created by a helper (no tempTestClass marker)');
-    for (const t of Object.keys(cls.teacherIds || {})) updates[`${BASE}/workspaces/${WS}/teachers/${t}/classIds/${id}`] = null;
+    const allTeachers = (await read(`${BASE}/workspaces/${WS}/teachers`)) || {};
+    for (const t of new Set([...Object.keys(cls.teacherIds || {}), ...Object.keys(allTeachers).filter((k) => allTeachers[k]?.classIds?.[id])])) updates[`${BASE}/workspaces/${WS}/teachers/${t}/classIds/${id}`] = null;
     for (const s of Object.keys(cls.members || {})) {
       if (!/^stab_[a-z0-9]+_\d\d$/.test(s)) continue;
       const prof = await read(`${BASE}/students/${s}/profile`);
