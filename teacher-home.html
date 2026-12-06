@@ -226,7 +226,7 @@ async function render(user,access){
  const pdEl=q("principalDashboard");
  if(pdEl&&!principalHome&&pdEl.__pd){pdEl.__pd.destroy();pdEl.__pd=null;pdEl.replaceChildren();pdEl.dataset.key=""}
  if(principalHome){
-  if(pdEl&&window.B3PrincipalDashboard){const pdLinks=[q("principalTiles"),q("phClassTools")],pdKey=[user?.uid||user?.email||"",previewTeacherId||"",(access.classIds||[]).join(",")].join("|");if(pdEl.dataset.key!==pdKey||!pdEl.__pd){pdEl.dataset.key=pdKey;try{window.B3PrincipalDashboard.mount({el:pdEl,db,WS,user,access,readOnly:previewActive,preview:previewActive?pvq:"",links:pdLinks})}catch(e){console.error(e)}}else if(pdEl.__pd.setLinks)pdEl.__pd.setLinks(pdLinks)}
+  if(pdEl&&window.B3PrincipalDashboard){const pdSum=q("principalSummary"),pdLinks=[pdSum.querySelector("#principalTiles"),pdSum.querySelector("#phClassTools")],pdKey=[user?.uid||user?.email||"",previewTeacherId||"",(access.classIds||[]).join(",")].join("|");if(pdEl.dataset.key!==pdKey||!pdEl.__pd){pdEl.dataset.key=pdKey;try{window.B3PrincipalDashboard.mount({el:pdEl,db,WS,user,access,readOnly:previewActive,preview:previewActive?pvq:"",links:pdLinks})}catch(e){console.error(e)}}else if(pdEl.__pd.setLinks)pdEl.__pd.setLinks(pdLinks)}
   q("classes").replaceChildren();q("homeTopBar").classList.add("hidden");
   q("who").parentElement.querySelector(".sub").textContent="Your school: student reports, usage and exports in one place.";
   finishPreview(user);return;
