@@ -49,7 +49,8 @@ test('excluded pages: lessons, quizzes, recording never get the backdrop (even f
   for (const p of ['/class-pointer-prototype/index.html', '/class-pointer-prototype/dashboard.html', '/weekly-quiz/index.html', '/record_pesukim/student.html']) {
     await page.goto(SITE + p + '?chanukah=on', { waitUntil: 'load' });
     await page.waitForTimeout(1200);
-    expect(await themed(page), p).toBe(false);
+    // A signed-out visitor may be sent home (which is themed); judge the page only when it stayed where it was sent.
+    if (new URL(page.url()).pathname === p) expect(await themed(page), p).toBe(false);
   }
 });
 
