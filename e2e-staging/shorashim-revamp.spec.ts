@@ -136,6 +136,23 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
   return stats;
 }
 
+/* Removes everything the test wrote under the new node for this class (as the owner). A run that was stopped half way leaves data behind, so it also runs before the test. */
+async function wipeNode(ownerCtx: any, CLASS: string) {
+  try {
+    const o = await ownerCtx.newPage();
+    await signInAdult(o, ownerAccount, SITE);
+    await o.goto(SITE + '/', { waitUntil: 'load' });
+    await o.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
+    await o.waitForTimeout(1500);
+    await o.evaluate(async ([cls, ids]: any) => {
+      const db = (window as any).firebase.database();
+      for (const id of ids) await db.ref(`shorashimPath/b3-2026/${cls}/students/${id}`).remove().catch(() => undefined);
+      await db.ref(`shorashimPath/b3-2026/${cls}/settings`).remove().catch(() => undefined);
+    }, [CLASS, STUDENTS]);
+    await o.close();
+  } catch (e) { console.warn('cleanup of shorashimPath data failed', e); }
+}
+
 const readNode = (p: Page, cls: string, sub: string) => p.evaluate(async ([c, s]) => {
   const db = (window as any).firebase.database(); const sid = sessionStorage.getItem('b3Games_studentId');
   return (await db.ref(`shorashimPath/b3-2026/${c}/students/${sid}${s ? '/' + s : ''}`).once('value')).val();
@@ -153,6 +170,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
   const s2Ctx = await browser.newContext({ viewport: view });
   const ownerCtx = await browser.newContext({ viewport: view });
   await recordSpeech(sCtx); await recordSpeech(s2Ctx);
+  await wipeNode(ownerCtx, CLASS);   // data left by an earlier run that was stopped half way
   const nameA = alef[0].name, nameB = alef[1].name;
   try {
     const t = await tCtx.newPage(), s = await sCtx.newPage(), s2 = await s2Ctx.newPage();
@@ -295,18 +313,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(s.locator('#v-blocked')).toBeVisible({ timeout: 45000 });
   } finally {
     // clean up: the boys' new-node data (as owner), then the temporary class
-    try {
-      const o = await ownerCtx.newPage();
-      await signInAdult(o, ownerAccount, SITE);
-      await o.goto(SITE + '/', { waitUntil: 'load' });
-      await o.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
-      await o.waitForTimeout(1500);
-      await o.evaluate(async ([cls, ids]) => {
-        const db = (window as any).firebase.database();
-        for (const id of ids) await db.ref(`shorashimPath/b3-2026/${cls}/students/${id}`).remove().catch(() => undefined);
-        await db.ref(`shorashimPath/b3-2026/${cls}/settings`).remove().catch(() => undefined);
-      }, [CLASS, STUDENTS] as const);
-    } catch (e) { console.warn('cleanup of shorashimPath data failed', e); }
+    await wipeNode(ownerCtx, CLASS);
     try { tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
     await Promise.all([tCtx, sCtx, s2Ctx, ownerCtx].map(c => c.close().catch(() => undefined)));
   }

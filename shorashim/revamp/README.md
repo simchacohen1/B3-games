@@ -2,9 +2,14 @@
 
 Learning engine plus **Vocab Level 1 only** (231 words, 24 levels of 10). Nothing here is loaded by the live Shorashim tool.
 
-- `engine.js`: the pure learning engine (mastery, mistakes, levels, daily plan, points).
+- `engine.js`: the pure learning engine (spaced mastery, reviews, placement test, what comes next, points).
 - `bank.json`: built by `node scripts/shorashim-revamp/build-bank.cjs` (do not edit by hand; a test checks it).
 - Data goes to its own node `shorashimPath` (rules: separate HIGH RISK PR #1227, not deployed).
+
+Rules (owner, 2026-12-06):
+1. **No daily limits.** A boy can keep going as long as he likes. New words keep coming while he is doing well (at least 70% of his last 8 answers right, at most 5 words being learned at once). Each new word is asked in different types (meaning, Hebrew, listen), with a quick match game about every 6 questions.
+2. **Mastered** = 4 right answers that are *spaced out* (at least 3 other questions since the word was last asked, so never in a row) in at least 3 question types. A mastered word comes back in later reviews (1, 3, 7, 14, 30, 45 days); one wrong answer drops it back to learning.
+3. **Placement test** the first time (about 3 to 5 minutes): starts at level 1 and jumps ahead (1, 2, 4, 7, 11...) while he is right, 2 or 3 words per level, then searches back to the first level where he does not know most of the words. "Not sure" counts as a miss. Words he got right count as known but come back once in review (tomorrow) to confirm. The teacher sees each boy's starting level, can change it, and can ask for a retake (saved in the boy's `teacher` note, which only the teacher writes).
 
 **On hold** (kept whole on branch `claude/shorashim-revamp-stage-1-full`): prefix/suffix forms, Booklet + Perek 18/19 merge
 (`SHORASHIM_BANK_SCOPE=full` still builds the 764-word bank), carry-over of old progress (`migrate.js`), the owner sample doc.
