@@ -585,8 +585,8 @@ test('a pasted paragraph has room between its lines at the size the board draws 
 test('students are told when the whiteboard picture already has the marks, and the overlay then skips words only',()=>{
  const sender=read('class-pointer-prototype/classroom.js'),share=read('class-pointer-prototype/activity-share.js');
  assert.match(sender,/function marksInVideo\(\)\{return state\.pdf===true&&state\.documentKind==='whiteboard'\}/);
- assert.match(sender,/if\(message\.type==='lesson-marks'\)message=\{\.\.\.message,marksInVideo:marksInVideo\(\),boardBox:window\.ClassPointerPdf\?\.active\(\)\?window\.ClassPointerPdf\.activityBoardBox\?\.\(\)\|\|null:null\};connection\.send\(message\)/);
- assert.match(share,/marksInVideo:message\.marksInVideo===true,boardBox:Number\.isFinite\(message\.boardBox\?\.w\)&&Number\.isFinite\(message\.boardBox\?\.h\)\?\{w:message\.boardBox\.w,h:message\.boardBox\.h\}:null\};renderLessonMarks\(\)/);
+ assert.match(sender,/if\(message\.type==='lesson-marks'\)message=\{\.\.\.message,spotlight:state\.spotlight===true,marksInVideo:marksInVideo\(\),boardBox:window\.ClassPointerPdf\?\.active\(\)\?window\.ClassPointerPdf\.activityBoardBox\?\.\(\)\|\|null:null\};connection\.send\(message\)/);
+ assert.match(share,/spotlight:message\.spotlight===true,marksInVideo:message\.marksInVideo===true,boardBox:Number\.isFinite\(message\.boardBox\?\.w\)&&Number\.isFinite\(message\.boardBox\?\.h\)\?\{w:message\.boardBox\.w,h:message\.boardBox\.h\}:null\};renderLessonMarks\(\)/);
  assert.match(share,/if\(stroke\.tool==='text'&&lessonMarks\.marksInVideo===true\)continue;/);
  // The whiteboard picture really does carry the words: paintInk draws text marks into it.
  assert.match(pdf,/function paintBoardPresentation\(canvas\)/);
