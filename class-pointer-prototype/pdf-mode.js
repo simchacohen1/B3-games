@@ -2262,13 +2262,13 @@
   }
   function buildPagesBar(){
     pagesBar=el('div',null,'board-pages-bar');pagesBar.dataset.stageUi='true';pagesBar.setAttribute('role','toolbar');pagesBar.setAttribute('aria-label','Whiteboard slides');
-    pagesPanel=el('div',null,'board-pages-panel');pagesPanel.hidden=true;
-    for(const type of ['pointerdown','pointermove','pointerup','pointercancel','click','dblclick','wheel','keydown','keyup'])pagesBar.addEventListener(type,event=>event.stopPropagation());
+    pagesPanel=el('div',null,'board-pages-panel');pagesPanel.hidden=true;pagesPanel.dataset.stageUi='true';
+    for(const type of ['pointerdown','pointermove','pointerup','pointercancel','click','dblclick','wheel','keydown','keyup']){pagesBar.addEventListener(type,event=>event.stopPropagation());pagesPanel.addEventListener(type,event=>event.stopPropagation())}
     stage.appendChild(pagesBar);
   }
   function renderPages(force){
     if(!isTeacher)return;
-    if(!pagesInfo()){if(pagesBar)pagesBar.hidden=true;clearInterval(pagesTimer);pagesTimer=0;return}
+    if(!pagesInfo()){if(pagesBar)pagesBar.hidden=true;if(pagesPanel)pagesPanel.hidden=true;clearInterval(pagesTimer);pagesTimer=0;return}
     if(!pagesBar)buildPagesBar();
     pagesBar.hidden=false;
     if(!pagesTimer)pagesTimer=setInterval(()=>renderPages(false),1500);
@@ -2285,7 +2285,10 @@
       btn('＋ New page','Add a blank page after this one',()=>void addPage(false),'pdf-btn',busy||n>=Pages.MAX_PAGES),
       btn(pagesPanelOpen?'▾ Pages':'▴ Pages','Show small pictures of every page, to jump to, copy, delete or move a page',()=>{pagesPanelOpen=!pagesPanelOpen;renderPages(true)},'pdf-btn'),
       btn('🆕 New Slides','Start a new, blank whiteboard for the class. This one is saved in My files first.',()=>void newSlides(),'pdf-btn board-new-slides',busy));
-    pagesBar.replaceChildren(row,pagesPanel);
+    // The overview is a dialog in the window's middle, so it lives on the page body (the stage would clip it).
+    pagesBar.replaceChildren(row);
+    const host=document.body||pagesBar;
+    if(pagesPanel.parentNode!==host)host.appendChild(pagesPanel);
     pagesPanel.hidden=!pagesPanelOpen;
     pagesBar.className='board-pages-bar'+(pagesPanelOpen?' slides-open':'');
     if(!pagesPanelOpen)return;

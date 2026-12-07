@@ -304,8 +304,7 @@ body.teacher-view.cp-is-live .cp-topbar-back{display:none}
 .board-pages-panel{display:flex;gap:10px;max-width:min(92vw,720px);overflow-x:auto;padding:10px;background:#101827f0;border-radius:14px;box-shadow:0 10px 30px #0006}
 .board-pages-panel[hidden]{display:none}
 /* View slides: a dialog in the middle of the window (opened only on request). Long decks scroll inside the grid, never the page. */
-.board-pages-bar.slides-open{z-index:60}
-.board-pages-bar .board-pages-panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:61;flex-direction:column;gap:10px;width:min(94vw,860px);max-width:none;max-height:min(86vh,640px);overflow:hidden;color:#fff;font:600 15px system-ui}
+.board-pages-panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:61;flex-direction:column;gap:10px;width:min(94vw,860px);max-width:none;max-height:min(86vh,640px);overflow:hidden;color:#fff;font:600 15px system-ui}
 .board-slides-head{display:flex;align-items:center;gap:10px}
 .board-slides-title{flex:1;font:800 18px system-ui}
 .board-slides-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;overflow-y:auto;min-height:0;padding:2px}

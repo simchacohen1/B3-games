@@ -29,7 +29,8 @@ test('the overview lets a slide be dragged to a new place, duplicated, deleted, 
   assert.match(overview,/addEventListener\('dragstart'/);assert.match(overview,/addEventListener\('drop'[^\n]*movePage\(id,i\)/);
   assert.match(overview,/'Duplicate slide'/);assert.match(overview,/'Delete slide'/);assert.match(overview,/'Move this slide earlier'/);
   assert.match(overview,/＋ Add slide/);assert.match(overview,/✕ Close/);
-  assert.match(css,/\.board-pages-bar \.board-pages-panel\{position:fixed[^}]*overflow:hidden/,'a dialog, not a strip over the board');
+  assert.match(overview,/document\.body\|\|pagesBar/,'the dialog lives on the page body, the stage would clip it');
+  assert.match(css,/\.board-pages-panel\{position:fixed[^}]*overflow:hidden/,'a dialog, not a strip over the board');
   assert.match(css,/\.board-slides-grid\{[^}]*overflow-y:auto/,'long decks scroll inside their own box');
 });
 
