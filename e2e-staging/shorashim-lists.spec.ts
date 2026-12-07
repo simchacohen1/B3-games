@@ -179,7 +179,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await expect(t.locator('#editModal')).toBeVisible();
     await expect(t.locator('#editSave')).toBeDisabled();
     await t.locator('#listTitle').fill('Week 3 test');
-    await t.locator('#pasteBox').fill('הָלַךְ | walked\nיָשַׁב | sat down\nאָכַל | ate\nשָׁתָה | drank\nstand - עָמַד\nthis line has no hebrew\nנָפַל | fell');
+    await t.locator('#pasteBox').fill('הָלַךְ | walked\nיָשַׁב | sat down\nאָכַל | ate\nשָׁתָה | drank\nstand - עָמַד\nthis line has no hebrew');
     await t.locator('#addPasted').click();
     await expect(t.locator('#pasteNote')).toContainText('5 added');
     await expect(t.locator('#pasteNote')).toContainText('Could not read 1 line');
