@@ -37,6 +37,15 @@ async function newPage(browser: Browser, width = 1366, height = 768) {
   contexts.push(ctx);
   return ctx.newPage();
 }
+// A teacher with several classes picks one once ("Which class?"); every teacher page then uses it.
+async function pickClassIfAsked(page: Page) {
+  const sel = page.getByLabel('Choose a class');
+  await sel.or(page.locator('#whatsNewLink, #latestWeek, #login').first()).first().waitFor({ timeout: 45000 });
+  if (await sel.isVisible()) {
+    await sel.selectOption(CLASS);
+    await page.getByRole('button', { name: 'Open this class' }).click();
+  }
+}
 async function signInTeacher(page: Page) {
   await page.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
@@ -47,6 +56,7 @@ test('teacher: link and dot on Teacher Home, page shows the latest week, dot cle
   const page = await newPage(browser);
   await signInTeacher(page);
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+  await pickClassIfAsked(page);
   const link = page.locator('#whatsNewLink');
   await expect(link).toBeVisible({ timeout: 45000 });
   await expect(page.locator('#whatsNewDot')).toBeVisible();
@@ -63,6 +73,7 @@ test('teacher: link and dot on Teacher Home, page shows the latest week, dot cle
   await shot(page, 'whats-new-page-1366x768');
 
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+  await pickClassIfAsked(page);
   await expect(page.locator('#whatsNewLink')).toBeVisible({ timeout: 45000 });
   await expect(page.locator('#whatsNewDot')).toBeHidden();
   await shot(page, 'teacher-home-dot-gone');
@@ -73,6 +84,7 @@ test('small laptop and Chromebook sizes: nothing cut off, page still readable', 
     const page = await newPage(browser, w, h);
     await signInTeacher(page);
     await page.goto(SITE + '/whats-new/index.html', { waitUntil: 'domcontentloaded' });
+    await pickClassIfAsked(page);
     await expect(page.locator('#latestWeek')).toBeVisible({ timeout: 45000 });
     await expect(page.locator('#back')).toBeVisible();
     await shot(page, 'whats-new-page-' + w + 'x' + h);
