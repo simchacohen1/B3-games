@@ -20,6 +20,6 @@ test('Multiplayer Center preview follows the arcade rule and is read-only', () =
   assert.match(html, /\["et", "wt"\]\.includes\(classId\)/, 'ET/WT default on unless site settings turn it off');
   assert.match(html, /cls\.toolGrants\?\.\["multiplayer-center"\] === true/, 'other classes need the Class Access grant');
   assert.match(html, /showArcadeSummary\(teacher, cls\)/);
-  const fn = html.slice(html.indexOf('async function showArcadeSummary'), html.indexOf('async function openToolPage'));
+  const fn = html.slice(html.indexOf('function showArcadeSummary'), html.indexOf('async function openToolPage'));
   assert.doesNotMatch(fn, /\.(set|update|remove|push|transaction)\(/, 'the summary never writes');
 });
