@@ -173,6 +173,29 @@ for (const [rulesFile, ownerEmail] of SUITES) {
         await assertFails(set(ref(teacher('t_alpha'), node('alpha', 's_a', 'profile')), { level: 9, start: 9 }));
         await assertFails(update(ref(teacher('t_alpha'), node('alpha', 's_a')), { 'teacher/startLevel': 5, 'words/cv-l1-020': word() }));
       });
+      await t.test('a boy cannot set his own start level: only a first test, an owed retake, or the teacher level', async () => {
+        const b = student('s_a2', 'alpha'), tdb = teacher('t_alpha'), P = node('alpha', 's_a2', 'profile'), N = node('alpha', 's_a2', 'teacher');
+        const prof = (o) => Object.assign({ level: 1, openLevels: [1], completed: [], start: 3, startBy: 'test', placedAt: 1790000001000 }, o || {});
+        await assertSucceeds(set(ref(b, P), prof()));                                                    // first test result
+        await assertSucceeds(set(ref(b, P), prof({ level: 2 })));                                        // same start, other fields move on
+        await assertFails(set(ref(b, P), prof({ start: 15 })));                                          // raising it himself
+        await assertFails(set(ref(b, P + '/start'), 15));
+        await assertFails(set(ref(b, P), prof({ start: 15, placedAt: 1790000009000 })));                 // even with a newer date
+        await assertFails(set(ref(b, P), prof({ start: 15, startBy: 'teacher' })));                      // pretending the teacher did it
+        await assertFails(set(ref(b, P), { level: 1, openLevels: [1], completed: [] }));                 // erasing it to test again
+        await assertFails(set(ref(b, P + '/start'), null));
+        await assertSucceeds(set(ref(tdb, N), { startLevel: 6, updatedAt: 1790000002000 }));            // the teacher sets 6
+        await assertFails(set(ref(b, P), prof({ start: 9, startBy: 'teacher', placedAt: 1790000002000 })));  // not the teacher's level
+        await assertFails(set(ref(b, P), prof({ start: 6, startBy: 'test', placedAt: 1790000002000 })));     // 6 but claimed as a test: no retake owed
+        await assertSucceeds(set(ref(b, P), prof({ start: 6, startBy: 'teacher', placedAt: 1790000002000 })));  // he takes the teacher's level
+        await assertFails(set(ref(b, P), prof({ start: 11, startBy: 'test', placedAt: 1790000003000 })));    // still no retake owed
+        await assertSucceeds(set(ref(tdb, N), { startLevel: 6, retakeAt: 1790000004000, updatedAt: 1790000002000 })); // teacher asks a retake
+        await assertFails(set(ref(b, P), prof({ start: 11, startBy: 'test', placedAt: 1790000003000 })));    // placedAt older than the ask
+        await assertSucceeds(set(ref(b, P), prof({ start: 11, startBy: 'test', placedAt: 1790000005000 }))); // the retake result
+        await assertFails(set(ref(b, P), prof({ start: 14, startBy: 'test', placedAt: 1790000006000 })));    // retake is used up
+        await assertSucceeds(set(ref(tdb, N), { startLevel: 2, retakeAt: 1790000004000, updatedAt: 1790000007000 })); // teacher changes level again
+        await assertSucceeds(set(ref(b, P), prof({ start: 2, startBy: 'teacher', placedAt: 1790000007000 })));
+      });
       await t.test('the old Shorashim node is left as it was (this rule is a separate path)', async () => {
         const rules = JSON.parse(fs.readFileSync(rulesFile, 'utf8')).rules;
         assert.ok(rules.posukPractice && rules.posukPractice.shorashimLearning, 'old node still present');

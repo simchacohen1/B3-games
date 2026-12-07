@@ -810,6 +810,7 @@
             "$studentId": {
               ".read": "auth != null && (auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || auth.token.b3StudentId == $studentId || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
               ".write": "auth != null && (auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || auth.token.b3StudentId == $studentId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() == true)",
+              ".validate": "!data.child('profile/start').exists() || newData.child('profile/start').exists()",
               "teacher": {
                 ".write": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
                 "startLevel": {
@@ -855,13 +856,13 @@
                   ".validate": "newData.isBoolean()"
                 },
                 "start": {
-                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500"
+                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500 && (!data.exists() || data.val() == newData.val() || (data.parent().parent().child('teacher/startLevel').exists() && data.parent().parent().child('teacher/startLevel').val() == newData.val() && newData.parent().child('startBy').val() == 'teacher') || data.parent().parent().child('teacher/retakeAt').exists() && newData.parent().child('placedAt').exists() && newData.parent().child('placedAt').val() >= data.parent().parent().child('teacher/retakeAt').val() && data.parent().parent().child('teacher/retakeAt').val() > data.parent().child('placedAt').val())"
                 },
                 "placedAt": {
                   ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999999999"
                 },
                 "startBy": {
-                  ".validate": "newData.isString() && newData.val().length <= 12"
+                  ".validate": "newData.isString() && (newData.val() == 'test' || newData.val() == 'teacher' && newData.parent().child('start').val() == data.parent().parent().child('teacher/startLevel').val())"
                 },
                 "$other": {
                   ".validate": false
