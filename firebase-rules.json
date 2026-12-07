@@ -261,6 +261,21 @@
             "$studentId": {
               ".read": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || auth.token.b3StudentId == $studentId || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
               ".write": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || auth.token.b3StudentId == $studentId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() == true)",
+              "teacher": {
+                ".write": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
+                "startLevel": {
+                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500"
+                },
+                "retakeAt": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999999999"
+                },
+                "updatedAt": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999999999"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
               "profile": {
                 "level": {
                   ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500"
@@ -289,6 +304,15 @@
                 },
                 "audioOn": {
                   ".validate": "newData.isBoolean()"
+                },
+                "start": {
+                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500"
+                },
+                "placedAt": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999999999"
+                },
+                "startBy": {
+                  ".validate": "newData.isString() && newData.val().length <= 12"
                 },
                 "$other": {
                   ".validate": false
@@ -345,7 +369,13 @@
                     ".validate": "newData.isString() && newData.val().length <= 30"
                   },
                   "src": {
-                    ".validate": "newData.isString() && (newData.val() == 'new' || newData.val() == 'migrated')"
+                    ".validate": "newData.isString() && (newData.val() == 'new' || newData.val() == 'migrated' || newData.val() == 'placed')"
+                  },
+                  "sp": {
+                    ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+                  },
+                  "pk": {
+                    ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
                   },
                   "mig": {
                     ".validate": "newData.isString() && newData.val().length <= 12"

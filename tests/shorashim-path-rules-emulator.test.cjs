@@ -146,6 +146,33 @@ for (const [rulesFile, ownerEmail] of SUITES) {
         await assertFails(set(ref(teacher('t_alpha'), path), { enabled: true, note: 'x' }));
         await assertFails(set(ref(teacher('t_alpha'), path), { enabled: true, updatedAt: -1 }));
       });
+      await t.test('placement: a boy saves his start level and known words; the teacher saves a note (start level, retake) that the boy reads', async () => {
+        const db = student('s_a', 'alpha');
+        await assertSucceeds(set(ref(db, node('alpha', 's_a', 'profile')), { level: 4, start: 4, startBy: 'test', placedAt: 1790000000000, openLevels: [4], completed: [] }));
+        await assertSucceeds(set(ref(db, node('alpha', 's_a', 'words/cv-l1-010')), word({ s: 'mastered', src: 'placed', pk: 1, sp: 0, masteredOn: '2026-12-09' })));
+        await assertSucceeds(update(ref(db, node('alpha', 's_a', 'words')), { 'cv-l1-011': word({ sp: 3 }), 'cv-l1-012': word({ s: 'mastered', src: 'placed', pk: 1 }) }));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'profile')), { level: 4, start: 0 }));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'profile')), { level: 4, startBy: 'x'.repeat(20) }));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'words/cv-l1-013')), word({ sp: 999 })));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'words/cv-l1-013')), word({ pk: 2 })));
+        const note = { startLevel: 7, retakeAt: 1790000000500, updatedAt: 1790000000400 };
+        await assertSucceeds(set(ref(teacher('t_alpha'), node('alpha', 's_a', 'teacher')), note));
+        await assertSucceeds(set(ref(dbOf('p_one'), node('alpha', 's_a', 'teacher')), { startLevel: 8, updatedAt: 1790000000600 }));
+        await assertSucceeds(set(ref(owner, node('alpha', 's_a', 'teacher')), note));
+        await assertSucceeds(set(ref(dbOf('admin_one'), node('alpha', 's_a', 'teacher')), note));
+        await assertSucceeds(get(ref(student('s_a', 'alpha'), node('alpha', 's_a', 'teacher'))));
+        await assertSucceeds(get(ref(teacher('t_alpha'), node('alpha', 's_a', 'teacher'))));
+        await assertFails(get(ref(student('s_a2', 'alpha'), node('alpha', 's_a', 'teacher'))));      // another boy cannot read it
+        await assertFails(set(ref(teacher('t_beta'), node('alpha', 's_a', 'teacher')), note));        // a teacher of another class
+        await assertFails(set(ref(teacher('t_off'), node('alpha', 's_a', 'teacher')), note));         // an inactive teacher
+        await assertFails(set(ref(dbOf(null), node('alpha', 's_a', 'teacher')), note));
+        await assertFails(set(ref(teacher('t_alpha'), node('alpha', 's_a', 'teacher')), { startLevel: 0 }));
+        await assertFails(set(ref(teacher('t_alpha'), node('alpha', 's_a', 'teacher')), { startLevel: 3, grade: 'A' }));
+        await assertFails(set(ref(teacher('t_alpha'), node('alpha', 's_a', 'teacher')), { retakeAt: 'now' }));
+        // a teacher still cannot write the boy's own words or profile, even in the same call
+        await assertFails(set(ref(teacher('t_alpha'), node('alpha', 's_a', 'profile')), { level: 9, start: 9 }));
+        await assertFails(update(ref(teacher('t_alpha'), node('alpha', 's_a')), { 'teacher/startLevel': 5, 'words/cv-l1-020': word() }));
+      });
       await t.test('the old Shorashim node is left as it was (this rule is a separate path)', async () => {
         const rules = JSON.parse(fs.readFileSync(rulesFile, 'utf8')).rules;
         assert.ok(rules.posukPractice && rules.posukPractice.shorashimLearning, 'old node still present');
