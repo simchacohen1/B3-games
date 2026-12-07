@@ -220,6 +220,7 @@
     if (!node || node === doc.documentElement || node === doc.body || inside(node)) return false;
     var tag = node.tagName;
     if (tag === 'CANVAS' || tag === 'IFRAME') return false; // drawing surfaces, like the site's overlap rule
+    if (node.hasAttribute && node.hasAttribute('data-bug-avoid')) return true; // a whole bar (like the new-version bar) to keep clear of
     if (node.matches && node.matches(CONTROL)) return true;
     if (tag === 'svg' || (node.ownerSVGElement && !node.closest('svg').hasAttribute('data-bug-ignore'))) {
       var s = tag === 'svg' ? node : node.closest('svg'), r = s.getBoundingClientRect();
@@ -413,11 +414,13 @@
       }).then(function (res) {
         sending = false;
         if (!dialog) return;
-        if (!res.ok) { setStatus((res.data && res.data.error) || 'It could not be sent. Check the internet and try again.', true); return; }
+        // The server answers 429 + already:true when this boy sent one a moment ago (or 3 this hour): a friendly thank-you, not an error.
+        var already = !res.ok && !!(res.data && res.data.already);
+        if (!res.ok && !already) { setStatus((res.data && res.data.error) || 'It could not be sent. Check the internet and try again.', true); return; }
         var card = dialog.querySelector('.b3rb-card');
         card.innerHTML = '';
         card.appendChild(el('h2', {}, 'Thank you!'));
-        card.appendChild(el('p', {}, res.data && res.data.routedTo === 'teacher' ? 'Your report went to your teacher.' : 'Your report was sent.'));
+        card.appendChild(el('p', {}, already ? (res.data.error || 'We already got your report, thank you.') : res.data && res.data.routedTo === 'teacher' ? 'Your report went to your teacher.' : 'Your report was sent.'));
         var ok = el('button', { type: 'button', class: 'b3rb-go' }, 'Close');
         ok.addEventListener('click', closeDialog);
         card.appendChild(ok);
