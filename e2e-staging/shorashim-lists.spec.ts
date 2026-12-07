@@ -115,8 +115,27 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
   const view = { width: 1366, height: 768 };
   const tCtx = await browser.newContext({ viewport: view }), sCtx = await browser.newContext({ viewport: view }), ownerCtx = await browser.newContext({ viewport: view });
   await recordSpeech(sCtx);
+  /* remove what the test wrote under shorashimPath (as owner); also run first, so a run that timed out cannot leave data behind */
+  const cleanData = async () => {
+    try {
+      const o = await ownerCtx.newPage();
+      await signInAdult(o, ownerAccount, SITE);
+      await o.goto(SITE + '/', { waitUntil: 'load' });
+      await o.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
+      await o.waitForTimeout(1500);
+      await o.evaluate(async ([cls, ids]: any) => {
+        const db = (window as any).firebase.database();
+        const lists = (await db.ref(`shorashimPath/b3-2026/${cls}/lists`).once('value').catch(() => null))?.val() || {};
+        for (const id of Object.keys(lists)) await db.ref(`shorashimPath/b3-2026/${cls}/lists/${id}`).remove().catch(() => undefined);
+        for (const id of ids) await db.ref(`shorashimPath/b3-2026/${cls}/students/${id}`).remove().catch(() => undefined);
+        await db.ref(`shorashimPath/b3-2026/${cls}/settings`).remove().catch(() => undefined);
+      }, [CLASS, STUDENTS]);
+      await o.close();
+    } catch (e) { console.warn('cleanup of shorashimPath data failed', e); }
+  };
   const T0 = Date.now(); const step = (s: string) => console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] ' + s);
   let uid = '';
+  await cleanData();
   try {
     const t = await tCtx.newPage(), s = await sCtx.newPage();
     for (const p of [t, s]) p.on('dialog', d => d.accept().catch(() => undefined));
@@ -295,22 +314,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await noScroll(s, 'boy home at 1280x720');
   } finally {
-    // clean up: what the test wrote under the new node (as owner), then the temporary class
-    try {
-      const o = await ownerCtx.newPage();
-      await signInAdult(o, ownerAccount, SITE);
-      await o.goto(SITE + '/', { waitUntil: 'load' });
-      await o.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
-      await o.waitForTimeout(1500);
-      await o.evaluate(async ([cls, ids]: any) => {
-        const db = (window as any).firebase.database();
-        const lists = (await db.ref(`shorashimPath/b3-2026/${cls}/lists`).once('value').catch(() => null))?.val() || {};
-        for (const id of Object.keys(lists)) await db.ref(`shorashimPath/b3-2026/${cls}/lists/${id}`).remove().catch(() => undefined);
-        for (const id of ids) await db.ref(`shorashimPath/b3-2026/${cls}/students/${id}`).remove().catch(() => undefined);
-        await db.ref(`shorashimPath/b3-2026/${cls}/settings`).remove().catch(() => undefined);
-      }, [CLASS, STUDENTS]);
-      await o.close();
-    } catch (e) { console.warn('cleanup of shorashimPath data failed', e); }
+    await cleanData();
     try { tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
     await Promise.all([tCtx, sCtx, ownerCtx].map(c => c.close().catch(() => undefined)));
   }
