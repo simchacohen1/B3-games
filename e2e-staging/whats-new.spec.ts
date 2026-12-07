@@ -40,7 +40,9 @@ async function newPage(browser: Browser, width = 1366, height = 768) {
 // A teacher with several classes picks one once ("Which class?"); every teacher page then uses it.
 async function pickClassIfAsked(page: Page) {
   const sel = page.getByLabel('Choose a class');
-  await sel.or(page.locator('#whatsNewLink, #latestWeek, #login').first()).first().waitFor({ timeout: 45000 });
+  await page.locator('#whatsNewLink, #latestWeek, #login').first().waitFor({ timeout: 45000 });
+  // The class question can appear a moment after the page itself.
+  await sel.waitFor({ timeout: 12000 }).catch(() => undefined);
   if (await sel.isVisible()) {
     await sel.selectOption(CLASS);
     await page.getByRole('button', { name: 'Open this class' }).click();
