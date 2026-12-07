@@ -37,7 +37,6 @@
     if(!on){if(note)note.remove();note=null;return}
     if(note)return;
     note=document.createElement('div');note.id='cpMirrorNote';note.className='rr-block';note.setAttribute('role','status');
-    note.setAttribute('data-overlap-ok','small privacy note, corner tag shown only while the teacher is viewing');
     note.textContent='Your teacher can see your sols.tools screen';
     note.style.cssText='position:fixed;left:8px;bottom:8px;z-index:2147483000;max-width:260px;padding:3px 9px;border-radius:999px;background:#1e293b;color:#fff;font:12px/1.4 system-ui,sans-serif;opacity:.88;pointer-events:none';
     (document.body||document.documentElement).appendChild(note);
