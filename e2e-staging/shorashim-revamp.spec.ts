@@ -281,7 +281,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await noScroll(s, 'boy home at 1280x720');
     await s.locator('#startBtn').click();
-    await expect(s.locator('#v-intro, #v-q').first()).toBeVisible();
+    await expect(s.locator('#v-intro:not(.hidden), #v-q:not(.hidden)').first()).toBeVisible();
     await noScroll(s, 'question at 1280x720');
     await s.locator('#stopBtn').or(s.locator('#introGo')).first().click();
     await t.reload({ waitUntil: 'domcontentloaded' });

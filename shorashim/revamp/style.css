@@ -113,3 +113,4 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .startsel{font:inherit;font-size:14px;padding:3px 4px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .startcell small,td small{color:var(--muted);display:block}
 #v-q .row .btn{font-size:16px;padding:10px 18px}
+.top .lvl:empty{display:none}
