@@ -73,7 +73,7 @@
 
   function start() {
     try {
-      if (root.top !== root.self || root.__b3FirebaseRecoverStarted) return;
+      if (root.top !== root.self || root.__b3FirebaseRecoverStarted || root.__b3NoFirebaseRecover) return; // __b3NoFirebaseRecover: tests that deliberately run a page without Firebase
       root.__b3FirebaseRecoverStarted = true;
       var run = function () { root.setTimeout(function () { try { check(); } catch (e) { /* never break a page */ } }, CHECK_AFTER_MS); };
       if (root.document.readyState === 'complete') run(); else root.addEventListener('load', run, { once: true });
