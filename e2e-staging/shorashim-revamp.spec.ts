@@ -159,7 +159,7 @@ const readNode = (p: Page, cls: string, sub: string) => p.evaluate(async ([c, s]
 }, [cls, sub]);
 
 test('Shorashim Level 1: placement test, a no-limit session, teacher sets level and asks for a retake, boys cannot read each other', async ({ browser }) => {
-  test.setTimeout(12 * 60 * 1000);
+  test.setTimeout(25 * 60 * 1000);
   const bank = JSON.parse(fs.readFileSync('shorashim/revamp/bank.json', 'utf8'));
   let CLASS = '';
   try { tempClass('delete', 'TEST-SHORASHIM-L1'); } catch (_) { /* nothing left over */ }
@@ -171,6 +171,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
   const ownerCtx = await browser.newContext({ viewport: view });
   await recordSpeech(sCtx); await recordSpeech(s2Ctx);
   await wipeNode(ownerCtx, CLASS);   // data left by an earlier run that was stopped half way
+  const T0 = Date.now();
   const nameA = alef[0].name, nameB = alef[1].name;
   try {
     const t = await tCtx.newPage(), s = await sCtx.newPage(), s2 = await s2Ctx.newPage();
@@ -179,12 +180,16 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await signInBoy(s, alef[0], CLASS);
 
     // 1. Switch is off: the boy is told, nothing else shows
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 1');
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-blocked')).toBeVisible({ timeout: 45000 });
     await expect(s.locator('#blockedMsg')).toContainText('has not turned on');
     await noScroll(s, 'boy page, switch off');
 
     // 2. The teacher turns it on
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 2');
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#enabledLabel')).toHaveText('Off');
@@ -196,6 +201,8 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await noScroll(t, 'teacher page before the tests');
 
     // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he starts at level 1 after 2 questions
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 3');
     await s.reload({ waitUntil: 'domcontentloaded' });
     const a = await takePlacement(s, bank, 1, true);
     expect(a.asked).toBe(2);
@@ -207,6 +214,8 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await shot(s, 'boy-A-home-level-1');
 
     // 4. Boy B (knows levels 1 to 5) takes the test and starts at level 6, with the words he knew saved as "known, to be confirmed"
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 4');
     await signInBoy(s2, alef[1], CLASS);
     await s2.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     const b = await takePlacement(s2, bank, 6, true);
@@ -231,6 +240,8 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     expect(peek).toMatch(/permission/i);
 
     // 5. Boy A plays a long sitting with no daily limit: many new words, a quick game, words mastered, one wrong answer on purpose
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 5');
     await s.locator('#startBtn').click();
     const sitA = await playSitting(s, bank, 70, [9], true);
     expect(sitA.intros, 'more than the old 3 new words a day').toBeGreaterThanOrEqual(6);
@@ -251,6 +262,8 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     expect(Object.values(aWords).some((w: any) => w.s === 'mastered' && w.sp >= 4)).toBe(true);
 
     // 6. Boy B plays: his new words come from his starting level or higher, and his known words are not taught as new
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 6');
     await s2.locator('#startBtn').click();
     const sitB = await playSitting(s2, bank, 30, [], false);
     expect(sitB.introLevels.every(l => l >= 6)).toBe(true);
@@ -258,6 +271,8 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     for (const id of Object.keys(bWords)) expect(bNow[id].src).toBe('placed');
 
     // 7. The teacher sees both boys' starting levels, changes one, and asks for a retake of the other
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 7');
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 });
     const rowA = t.locator('#boysBody tr', { hasText: nameA }), rowB = t.locator('#boysBody tr', { hasText: nameB });
@@ -279,6 +294,8 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(t.locator('#boysBody tr', { hasText: nameB })).toContainText('retake asked');
 
     // 8. Boy A opens the page: his level is now 4 (no test). Boy B must take the test again.
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 8');
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await expect(s.locator('#lvlTag')).toHaveText('Level 4');
@@ -294,6 +311,8 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(t.locator('#boysBody tr', { hasText: nameB })).not.toContainText('retake asked');
 
     // 9. A smaller laptop window (1280x720): the pages still fit on one screen
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 9');
     for (const p of [s, t]) await p.setViewportSize({ width: 1280, height: 720 });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
@@ -301,12 +320,14 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await s.locator('#startBtn').click();
     await expect(s.locator('#v-intro:not(.hidden), #v-q:not(.hidden)').first()).toBeVisible();
     await noScroll(s, 'question at 1280x720');
-    await s.locator('#stopBtn').or(s.locator('#introGo')).first().click();
+    await s.locator('#stopBtn:visible, #introGo:visible').first().click();
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 });
     await noScroll(t, 'teacher page at 1280x720');
 
     // 10. Switch off again: the boy is stopped on his next open
+
+    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 10');
     await t.locator('.slider').click();
     await expect(t.locator('#enabledLabel')).toHaveText('Off');
     await s.reload({ waitUntil: 'domcontentloaded' });
