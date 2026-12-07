@@ -51,6 +51,7 @@ async function assertAudio(p: Page, what: string, shotName?: string) {
     const bad: string[] = [], words: string[] = [];
     const sayOf = (el: Element, holder: Element | null) => (holder && holder.querySelector('button.say')) as HTMLElement | null;
     document.querySelectorAll('#v-q:not(.hidden) #choices .choice:not(.he), #v-q:not(.hidden) #matchEn .choice').forEach(el => {
+      if (!vis(el)) return;   // the match board keeps its old buttons while it is hidden
       const t = (el.textContent || '').trim(), b = sayOf(el, el.closest('.cw'));
       if (!b || b.dataset.say !== t || !vis(b)) bad.push('choice ' + t); else words.push(t);
     });
