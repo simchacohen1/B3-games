@@ -906,6 +906,13 @@
         else {const drawn=stroke.tool==='underline'?[a,{x:b.x,y:a.y}]:points;mark=svg('path',{d:drawn.map((p,i)=>(i?'L':'M')+(p.x*1000)+' '+(p.y*1000)).join(' '),...attrs})}
         markLayer.appendChild(mark);
       }
+      // The teacher's spotlight: the picture is dimmed except for a ring around the teacher's pointer (the same look as the teacher's own page).
+      const lit=lessonMarks.spotlight===true?lessonMarks.points?.teacher:null;
+      if(lit&&Number.isFinite(lit.x)&&Number.isFinite(lit.y)&&lit.x>=0&&lit.x<=1&&lit.y>=0&&lit.y<=1){
+        const ring=document.createElement('div');ring.dataset.spotlight='teacher';const size=Math.max(60,Math.min(260,b.width*.13));
+        ring.style.cssText='position:absolute;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2000px #07152966;border:1px solid #ffffff60;width:'+size+'px;height:'+size+'px;left:'+(lit.x*100)+'%;top:'+(lit.y*100)+'%';
+        pointerLayer.appendChild(ring);
+      }
       for(const [id,point] of Object.entries(lessonMarks.points||{})){
         if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y)||point.x<0||point.x>1||point.y<0||point.y>1)continue;
         const who=id==='teacher'?{name:'Teacher',color:'#ffcc00'}:(lessonMarks.members||[]).find(m=>m.id===id);
@@ -1269,7 +1276,7 @@
             return;
           }
           if(message.type==='lesson-tools'){if(admitted&&['none','point','highlight','pen','select'].includes(message.level)){const level=message.level==='select'?'pen':message.level,raised=level!==lessonLevel&&(level==='highlight'||level==='pen');lessonLevel=level;if(raised)lessonTool=level;lessonDraft=null;redrawToolbar();renderLessonMarks()}return}
-          if(message.type==='lesson-marks'){if(admitted&&Array.isArray(message.strokes)&&message.strokes.length<=1500){if(!selDrag)selPreview=new Map();lessonMarks={points:message.points||{},strokes:message.strokes,members:Array.isArray(message.members)?message.members:[],marksInVideo:message.marksInVideo===true,boardBox:Number.isFinite(message.boardBox?.w)&&Number.isFinite(message.boardBox?.h)?{w:message.boardBox.w,h:message.boardBox.h}:null};renderLessonMarks()}return}
+          if(message.type==='lesson-marks'){if(admitted&&Array.isArray(message.strokes)&&message.strokes.length<=1500){if(!selDrag)selPreview=new Map();lessonMarks={points:message.points||{},strokes:message.strokes,members:Array.isArray(message.members)?message.members:[],spotlight:message.spotlight===true,marksInVideo:message.marksInVideo===true,boardBox:Number.isFinite(message.boardBox?.w)&&Number.isFinite(message.boardBox?.h)?{w:message.boardBox.w,h:message.boardBox.h}:null};renderLessonMarks()}return}
           if(message.type==='lesson-presentation'){if(!persistentShareWindow)announceLesson(message);return}
           // The teacher pressed Stop viewing on this student's screen: end the share in his sharing tab.
           // The teacher's Student Screens grid asks this student's picture to be light, full or paused.
