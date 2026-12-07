@@ -102,7 +102,12 @@
       $('srcSel').innerHTML = sources.map(s => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
       paintSource(); paintIn(); show('pickModal', false); show('editModal', true);
     }
-    const addEntries = list => { const have = inIds(); list.forEach(e => { if (!have.has(e.id) && editing.entries.length < L.MAX) { editing.entries.push({ id: e.id, he: e.he, en: e.en }); have.add(e.id); } }); paintIn(); paintSource(); };
+    /* a Hebrew word can be in the list only once (two tiles with the same Hebrew would make the games unfair); returns how many were added */
+    const addEntries = list => {
+      const have = inIds(), keys = new Set(editing.entries.map(e => L.hebKey(e.he))); let n = 0;
+      list.forEach(e => { const k = L.hebKey(e.he); if (!have.has(e.id) && !keys.has(k) && editing.entries.length < L.MAX) { editing.entries.push({ id: e.id, he: e.he, en: e.en }); have.add(e.id); keys.add(k); n++; } });
+      paintIn(); paintSource(); return n;
+    };
     $('srcSel').onchange = () => { ticked = new Set(); paintSource(); };
     $('srcFind').oninput = paintSource;
     $('srcRows').onchange = ev => { const c = ev.target.closest('input[type=checkbox]'); if (c) { if (c.checked) ticked.add(c.dataset.id); else ticked.delete(c.dataset.id); } };
@@ -110,8 +115,8 @@
     $('addTicked').onclick = () => { const src = sources.find(s => s.key === $('srcSel').value); addEntries(src.entries.filter(e => ticked.has(e.id))); ticked = new Set(); paintSource(); };
     $('addPasted').onclick = () => {
       const r = L.parseLines($('pasteBox').value);
-      addEntries(r.entries);
-      $('pasteNote').textContent = r.entries.length + ' added' + (r.bad.length ? '. Could not read ' + r.bad.length + ' line' + (r.bad.length === 1 ? '' : 's') + ': ' + r.bad.slice(0, 2).join(' / ') : '');
+      const n = addEntries(r.entries), skipped = r.entries.length - n;
+      $('pasteNote').textContent = n + ' added' + (skipped ? ' (' + skipped + ' already in the list)' : '') + (r.bad.length ? '. Could not read ' + r.bad.length + ' line' + (r.bad.length === 1 ? '' : 's') + ': ' + r.bad.slice(0, 2).join(' / ') : '');
       if (!r.bad.length) $('pasteBox').value = '';
     };
     $('inRows').onclick = ev => { const b = ev.target.closest('[data-rm]'); if (!b) return; editing.entries = editing.entries.filter(e => e.id !== b.dataset.rm); paintIn(); paintSource(); };

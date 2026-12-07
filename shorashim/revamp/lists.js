@@ -85,5 +85,5 @@
     return { key, error: 'The list your teacher chose could not be found.' };
   }
 
-  return { ID_RE, MIN, MAX, LEVEL, MAX_NAME, makeId, newListId, parseLines, validate, toBank, toStored, fromStored, activeFor, hash8 };
+  return { ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, toStored, fromStored, activeFor, hash8 };
 });

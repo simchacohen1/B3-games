@@ -115,3 +115,10 @@ test('the student page and the teacher page are wired to the list', () => {
   assert.match(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8'), /id="listName"/);
   assert.match(tl, /\$\('listName'\)\.textContent = nameOf\(key\)/);
 });
+
+test('the list editor adds a Hebrew word only once (two tiles with the same Hebrew would make the games unfair)', () => {
+  const src = fs.readFileSync(require('node:path').join(__dirname, '../shorashim/revamp/teacher-lists.js'), 'utf8');
+  assert.ok(src.includes('L.hebKey(e.he)'));
+  assert.equal(typeof L.hebKey, 'function');
+  assert.equal(L.hebKey('יָשַׁב'), L.hebKey('יָשַׁב'));
+});

@@ -190,6 +190,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await t.locator('#srcRows input[type=checkbox]').nth(0).check();
     await t.locator('#srcRows input[type=checkbox]').nth(1).check();
     await t.locator('#srcRows input[type=checkbox]').nth(2).check();
+    await t.locator('#srcRows input[type=checkbox]').nth(3).check();                  // nth(1) is the Hebrew word already pasted (sat): it is skipped, not added twice
     await t.locator('#addTicked').click();
     await expect(t.locator('#inCount')).toHaveText('8');
     await t.locator('#inRows [data-rm]').nth(7).click();                              // take the last one out again
