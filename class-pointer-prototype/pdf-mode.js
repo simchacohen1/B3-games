@@ -49,7 +49,7 @@
   // Words on the lesson are drawn 2.4 times their mark size; line spacing has to count that too.
   const TEXT_SCALE=2.4;
   let selectedId=null,edit=null,erasePid=null,inlineEdit=null;
-  let layoutOpts={spread:false,rtl:true,shift:false},zoom=1,W=0,H=0,loadToken=0,strokes=[],draft=null,dragId=null,transfer=null,pendingView=null;
+  let layoutOpts={spread:false,rtl:true,shift:false},zoom=1,W=0,H=0,loadToken=0,strokes=[],strokesRevision=0,draft=null,dragId=null,transfer=null,pendingView=null;
   let renderTimer=0,viewTimer=0,lastViewSent=0,frame=0,quietUntil=0;
 
   function el(tag,id,cls,text){const node=document.createElement(tag);if(id)node.id=id;if(cls)node.className=cls;if(text!=null)node.textContent=text;return node}
@@ -610,6 +610,14 @@
     },125);
     document.dispatchEvent(new CustomEvent('class-pointer-document-presentation',{detail:{stream:boardPresentation}}));
   }
+  // Everything the whiteboard picture is made of, in one short text: the window and board size, how far it is scrolled, the marks (a counter
+  // that moves each time the list of marks is replaced, and the one being drawn right now) and the pictures placed on the board.
+  function boardPresentationSignature(){
+    const parts=[scroller.clientWidth,scroller.clientHeight,Math.round(scroller.scrollLeft),Math.round(scroller.scrollTop),Math.round(W),Math.round(H),strokesRevision,
+      draft?(draft.points?.length||0)+':'+(draft.tool||'')+':'+(draft.points?.[draft.points.length-1]?.x||0):'',boardBackground?.complete?1:0,boardPictures.length];
+    for(const picture of boardPictures)parts.push(picture.x,picture.y,picture.w,picture.h,picture.image?.complete?1:0);
+    return parts.join(',');
+  }
   function startBoardPresentation(dataUrl){
     stopBoardPresentation();
     if(!isTeacher||!isBoardOpen())return;
@@ -617,7 +625,14 @@
     boardBackground=new Image();boardBackground.src=dataUrl;
     paintBoardPresentation(canvas);
     try{boardPresentation=canvas.captureStream(8)}catch{return}
-    boardPresentationTimer=setInterval(()=>paintBoardPresentation(canvas),125);
+    // Repaint the whole board only when something about it changed (or once a second, so a boy who joins later still gets a picture).
+    // Repainting it 8 times a second no matter what kept the teacher's computer busy for the whole lesson.
+    let lastSignature=boardPresentationSignature(),lastPaint=Date.now();
+    boardPresentationTimer=setInterval(()=>{
+      const signature=boardPresentationSignature(),now=Date.now();
+      if(signature===lastSignature&&now-lastPaint<PDF_PICTURE_REFRESH_MS)return;
+      lastSignature=signature;lastPaint=now;paintBoardPresentation(canvas);
+    },125);
     document.dispatchEvent(new CustomEvent('class-pointer-document-presentation',{detail:{stream:boardPresentation}}));
   }
   if(isTeacher)window.addEventListener('pagehide',stopBoardPresentation);
@@ -906,7 +921,7 @@
     }
     drawSelection(shown);syncTextSize();
   }
-  function setStrokes(next){strokes=Array.isArray(next)?next:[];drawInk()}
+  function setStrokes(next){strokes=Array.isArray(next)?next:[];strokesRevision++;drawInk()}
 
   // ---------- Select (teacher): pick one of my marks, then move, resize, recolor or delete it ----------
   const geometry=()=>window.FTTAnnotate?.geometry||null;
