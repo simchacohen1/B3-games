@@ -38,6 +38,7 @@
       paths: P,
       async load() { return (await ref('').once('value')).val() || {}; },
       saveWord: (id, w) => ref('words/' + id).set(clean(w)),
+      saveWords: map => ref('words').update(clean(map)),   // several words at once (the placement test)
       saveProfile: p => ref('profile').set(clean(p)),
       saveSummary: s => ref('summary').set(clean(s)),
       saveDaily: (day, d) => ref('daily/' + day).set(clean(d)),
@@ -46,6 +47,8 @@
   }
   const readSettings = async (db, ws, classId) => (await db.ref(paths(ws, classId).settings).once('value')).val() || {};
   const writeSettings = (db, ws, classId, s) => db.ref(paths(ws, classId).settings).set(clean(s));
+  /* The teacher's note on one boy: { startLevel, retakeAt, updatedAt }. Only the teacher writes it; the boy reads it when he opens the page. */
+  const writeTeacherNote = (db, ws, classId, studentId, note) => db.ref(paths(ws, classId, studentId).student + '/teacher').set(clean(note));
 
-  root.ShorashimStore = { schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings };
+  root.ShorashimStore = { schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);

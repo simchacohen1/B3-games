@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shorashim Level 1 · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
-<link rel="stylesheet" href="style.css?v=20261206-1">
+<link rel="stylesheet" href="style.css?v=20261206-2">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -24,6 +24,24 @@
   <section id="v-load" class="view center"><p class="big-note" id="loadMsg">Loading your words&hellip;</p></section>
 
   <section id="v-blocked" class="view center hidden"><div class="card narrow"><p class="big-note" id="blockedMsg"></p><a class="btn ghost" href="../../index.html">Back to SOLS Tools</a></div></section>
+
+  <section id="v-pintro" class="view center hidden">
+    <div class="card narrow">
+      <p class="eyebrow">Before you start</p>
+      <h2>A quick word check</h2>
+      <p class="big-note">About 5 minutes. It finds the right level for you. If you do not know a word, tap <b>Not sure</b>. Do not guess.</p>
+      <div class="row"><button class="btn primary huge" id="pstartBtn" type="button">Start the check</button></div>
+    </div>
+  </section>
+
+  <section id="v-pdone" class="view center hidden">
+    <div class="card narrow">
+      <p class="eyebrow">Check finished</p>
+      <h2 id="pdoneText"></h2>
+      <p class="big-note" id="pdoneSub"></p>
+      <div class="row"><button class="btn primary huge" id="pgoBtn" type="button">Continue</button></div>
+    </div>
+  </section>
 
   <section id="v-home" class="view home hidden">
     <div class="card start">
@@ -56,22 +74,22 @@
       <div class="choices" id="choices"></div>
       <div class="match hidden" id="matchBoard"><div class="col" id="matchHe"></div><div class="col" id="matchEn"></div></div>
       <div class="feedback" id="feedback" aria-live="polite"></div>
-      <div class="row"><button class="btn primary" id="nextBtn" type="button" disabled>Next</button></div>
+      <div class="row"><button class="btn ghost" id="unsureBtn" type="button">Not sure</button><button class="btn primary" id="nextBtn" type="button" disabled>Next</button><button class="btn ghost" id="stopBtn" type="button">I'm done for now</button></div>
     </div>
   </section>
 
   <section id="v-done" class="view center hidden">
     <div class="card narrow">
-      <h2 id="doneTitle">Great work today!</h2>
+      <h2 id="doneTitle">Nice work!</h2>
       <p class="big-note" id="doneText"></p>
       <ul class="events" id="doneEvents"></ul>
       <div class="row"><button class="btn primary" id="moreBtn" type="button">Keep going</button><button class="btn ghost" id="finishBtn" type="button">I'm done</button></div>
     </div>
   </section>
 </main>
-<script src="engine.js?v=20261206-1"></script>
-<script src="quiz.js?v=20261206-1"></script>
-<script src="store.js?v=20261206-1"></script>
-<script src="app.js?v=20261206-1"></script>
+<script src="engine.js?v=20261206-2"></script>
+<script src="quiz.js?v=20261206-2"></script>
+<script src="store.js?v=20261206-2"></script>
+<script src="app.js?v=20261206-2"></script>
 </body>
 </html>

@@ -63,10 +63,14 @@
   const WRONG = ['Not quite.', 'Almost.', 'Good try.', 'Next time!'];
   const pickFrom = (list, rand) => list[Math.floor(((rand || Math.random)()) * list.length)];
 
-  function planSummaryText(plan) {
-    const n = plan.items.length, mins = Math.max(2, Math.round(n / Engine.RULES.wordsPerMinute));
-    return n ? `${n} questions, about ${mins} minutes` : 'Nothing is due today';
+  /* The line under the Start button: there is no daily plan, so it says what is waiting. */
+  function homeText(o) {
+    if (o.allDone) return 'Everything in your levels is mastered. Keep going to review.';
+    const bits = [];
+    if (o.reviews) bits.push(o.reviews + (o.reviews === 1 ? ' word' : ' words') + ' to review');
+    if (o.hasNew) bits.push('new words waiting');
+    return bits.length ? bits.join(' and ') + '. Go as long as you like.' : 'Go as long as you like.';
   }
 
-  return { build, sameMeaning, wrongChoices, planSummaryText, RIGHT, WRONG, pickFrom };
+  return { build, sameMeaning, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
 });

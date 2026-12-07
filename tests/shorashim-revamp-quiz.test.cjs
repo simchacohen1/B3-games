@@ -53,7 +53,9 @@ test('a word with no look-alikes asked as odd-one-out falls back to a normal que
   assert.equal(Q.build({ bank, words: {}, id: e.id, activity: 'odd_one_out', rand: E.mulberry32(1) }).type, 'meaning_to_heb');
 });
 
-test('"keep going" (noNew) never adds a new word', () => {
-  const p = E.buildPlan({ bank, words: {}, profile: { openLevels: [1] }, day: '2026-12-01', minutes: 8, rand: E.mulberry32(1), noNew: true });
-  assert.equal(p.items.length, 0);
+test('the line under Start says what is waiting; there is no daily plan or limit', () => {
+  assert.match(Q.homeText({ reviews: 3, hasNew: true }), /3 words to review and new words waiting. Go as long as you like/);
+  assert.match(Q.homeText({ reviews: 1, hasNew: false }), /1 word to review/);
+  assert.match(Q.homeText({ allDone: true }), /Everything in your levels is mastered/);
+  assert.ok(!/minutes|questions/.test(Q.homeText({ reviews: 3, hasNew: true })));
 });

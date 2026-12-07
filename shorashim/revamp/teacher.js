@@ -23,7 +23,7 @@
   }
 
   async function main() {
-    const bank = await (await fetch('bank.json?v=20261206-1')).json();
+    const bank = await (await fetch('bank.json?v=20261206-2')).json();
     const ent = new Map(bank.entries.map(e => [e.id, e]));
     if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
     const s = await session();
@@ -55,16 +55,47 @@
     rows.sort((a, b) => a.name.localeCompare(b.name));
 
     const missedTotals = {};
-    $('boysBody').innerHTML = rows.map(r => {
+    const levelOptions = sel => '<option value="">-</option>' + bank.levels.map(l => `<option value="${l.n}"${sel === l.n ? ' selected' : ''}>Level ${l.n}</option>`).join('');
+    const renderBoys = () => {
+      $('boysBody').innerHTML = rows.map(r => {
+        const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
+        const prof = r.data.profile || {}, note = r.data.teacher || {};
+        const sm = E.summary(bank, words, prof);
+        const d = (r.data.daily || {})[day];
+        const last = prof.lastActive;
+        const ago = last ? E.diffDays(day, S.schoolDay(new Date(last))) : null;
+        const lastTxt = ago == null ? 'never' : (ago <= 0 ? 'today' : (ago === 1 ? 'yesterday' : ago + ' days ago'));
+        const start = Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
+        const startNote = !start ? '<small>not tested yet</small>' : `<small>${prof.startBy === 'teacher' ? 'set by you' : 'from the test'}</small>`;
+        const pending = !start && Number(note.startLevel) ? Number(note.startLevel) : 0;
+        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? sm.level : '-'}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
+      }).join('') || '<tr><td colspan="9">No boys in this class yet.</td></tr>';
+    };
+    rows.forEach(r => {
       const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
       Object.keys(words).forEach(id => { const w = words[id]; const wr = Object.values(w.wrong || {}).reduce((t, n) => t + (Number(n) || 0), 0); if (wr) { const o = missedTotals[id] || (missedTotals[id] = { wrong: 0, boys: 0 }); o.wrong += wr; o.boys++; } });
-      const sm = E.summary(bank, words, r.data.profile || {});
-      const d = (r.data.daily || {})[day];
-      const last = (r.data.profile || {}).lastActive;
-      const ago = last ? E.diffDays(day, S.schoolDay(new Date(last))) : null;
-      const lastTxt = ago == null ? 'never' : (ago <= 0 ? 'today' : (ago === 1 ? 'yesterday' : ago + ' days ago'));
-      return `<tr><td>${esc(r.name)}</td><td>${sm.mastered} of ${bank.entries.length}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${sm.level}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td></tr>`;
-    }).join('') || '<tr><td colspan="7">No boys in this class yet.</td></tr>';
+    });
+    renderBoys();
+    // the teacher's note on a boy: his starting level, or a retake of the placement test. Only the teacher writes it; the boy picks it up when he opens the page.
+    const writeNote = async (sid, patch) => {
+      const r = rows.find(x => x.sid === sid); if (!r) return;
+      const old = r.data.teacher || {};
+      const note = Object.assign({}, old, patch);
+      try { await S.writeTeacherNote(db, ws, classId, sid, note); r.data.teacher = note; status('Saved'); }
+      catch (e) { status('Could not save.', true); }
+      renderBoys();
+    };
+    $('boysBody').onchange = ev => {
+      const sel = ev.target.closest('.startsel'); if (!sel || !sel.value) return;
+      const sid = sel.closest('tr').dataset.sid, now = Date.now();
+      const r = rows.find(x => x.sid === sid);
+      if (r) { r.data.profile = Object.assign({}, r.data.profile, { start: Number(sel.value), startBy: 'teacher', placedAt: now }); }
+      writeNote(sid, { startLevel: Number(sel.value), updatedAt: now });
+    };
+    $('boysBody').onclick = ev => {
+      const btn = ev.target.closest('.retake'); if (!btn) return;
+      writeNote(btn.closest('tr').dataset.sid, { retakeAt: Date.now() });
+    };
 
     const top = Object.entries(missedTotals).filter(([, o]) => o.boys >= 2 || rows.length < 2).sort((a, b) => b[1].boys - a[1].boys || b[1].wrong - a[1].wrong).slice(0, 8);
     $('missed').innerHTML = top.map(([id, o]) => `<li><span class="he" dir="rtl" lang="he">${esc(ent.get(id).he)}</span> <span>${esc(ent.get(id).en)}</span> <small>${o.boys} boys, ${o.wrong} misses</small></li>`).join('');

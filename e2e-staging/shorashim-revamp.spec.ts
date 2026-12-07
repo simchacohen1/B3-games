@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
-// Shorashim revamp, Level 1 pilot: the teacher switch, the one-screen student page and the small teacher view.
+// Shorashim revamp, Level 1 pilot: the teacher switch, the placement test, a no-limit session, and the teacher view (start level, retake).
 // Fictional staging accounts and the session's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_SHORASHIM_PREVIEW must be a fun-torah-tools-staging address.');
@@ -38,51 +38,111 @@ async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls:
   await expect(p.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
 
-/* Answers whatever is on screen. `wrongOn` = question numbers to get wrong on purpose. */
-async function playSession(p: Page, bank: any, wrongOn: number[]) {
+/* The page speaks English words with the browser voice: this records what it was asked to say, so the test can answer "listen" questions. */
+const recordSpeech = async (ctx: any) => ctx.addInitScript(() => {
+  const O = (window as any).SpeechSynthesisUtterance;
+  if (O) (window as any).SpeechSynthesisUtterance = function (t: string) { (window as any).__spoken = t; return new O(t); };
+});
+
+/* Reads the question on screen: which word is asked, and which choice is the right one. */
+async function readQuestion(p: Page, bank: any) {
   const byHe = new Map<string, any>(bank.entries.map((e: any) => [e.he, e]));
-  const byEn = new Map<string, any>(bank.entries.map((e: any) => [e.en, e]));
-  let asked = 0, wrongDone = 0, wrongLeft = wrongOn.length;
-  for (let guard = 0; guard < 60; guard++) {
-    if (await p.locator('#v-done:not(.hidden)').count()) break;
-    if (await p.locator('#v-intro:not(.hidden)').count()) { if (asked === 0) await shot(p, 'new-word-intro'); await p.locator('#introGo').click(); continue; }
-    await expect(p.locator('#v-q:not(.hidden)')).toBeVisible();
-    asked++;
-    const matchBoard = p.locator('#matchBoard:not(.hidden)');
-    if (asked === 1) await shot(p, 'first-question');
-    if (await matchBoard.count()) {
-      await noScroll(p, 'match question');
-      const heb = await p.locator('#matchHe .choice').allTextContents();
-      for (const he of heb) {
-        const en = byHe.get(he)!.en;
-        await p.locator('#matchHe .choice:not(.done)').filter({ hasText: exact(he) }).first().click();
-        await p.locator('#matchEn .choice:not(.done)').filter({ hasText: exact(en) }).first().click();
-      }
-      if (asked <= 6) await shot(p, 'match-question-done');
-    } else {
-      await noScroll(p, 'question');
-      const heText = (await p.locator('#qPrompt .he').allTextContents())[0];
-      const enText = (await p.locator('#qPrompt .en').allTextContents())[0];
-      const labels = await p.locator('#choices .choice').allTextContents();
-      let want = labels[0];
-      if (heText) want = byHe.get(heText)?.en;
-      else if (enText) want = byEn.get(enText)?.he;
-      const goWrong = wrongLeft > 0 && asked >= wrongOn[0] && !!(heText || enText); // a listen-only question has no visible answer for the test to avoid
-      const pickLabel = goWrong ? labels.find(l => l !== want)! : want;
-      if (goWrong) { wrongDone++; wrongLeft--; }
-      await p.locator('#choices .choice').filter({ hasText: exact(pickLabel) }).first().click();
-      if (goWrong) { await expect(p.locator('#choices .choice.wrong')).toHaveCount(1); await expect(p.locator('#choices .choice.right')).toHaveCount(1); await shot(p, 'wrong-answer-shows-the-right-one'); }
-      else if (asked === 2) await shot(p, 'right-answer');
-    }
-    await expect(p.locator('#nextBtn')).toBeEnabled();
-    await p.locator('#nextBtn').click();
-  }
-  await expect(p.locator('#v-done:not(.hidden)')).toBeVisible();
-  return { asked, wrongDone };
+  const heText = (await p.locator('#qPrompt .he').allTextContents())[0];
+  const enText = (await p.locator('#qPrompt .en').allTextContents())[0];
+  const labels = await p.locator('#choices .choice').allTextContents();
+  if (heText) { const e = byHe.get(heText); return { entry: e, answer: e?.en as string, kind: 'heb' }; }
+  const meaning = enText || (await p.evaluate(() => (window as any).__spoken));
+  const answer = labels.find(l => byHe.get(l)?.en === meaning) as string;   // wrong choices never share the meaning, so only one fits
+  return { entry: byHe.get(answer), answer, kind: enText ? 'en' : 'listen' };
 }
 
-test('Shorashim Level 1: teacher switch, boy plays a day, teacher sees it, boys cannot read each other', async ({ browser }) => {
-  test.setTimeout(10 * 60 * 1000);
+/* The placement test as a boy who knows every word below `knowsBelow` and taps "Not sure" on the rest. */
+async function takePlacement(p: Page, bank: any, knowsBelow: number, shots: boolean) {
+  await expect(p.locator('#v-pintro')).toBeVisible({ timeout: 45000 });
+  await noScroll(p, 'placement intro');
+  if (shots) await shot(p, 'placement-test-intro');
+  await p.locator('#pstartBtn').click();
+  let asked = 0, sure = 0;
+  for (let guard = 0; guard < 40; guard++) {
+    if (await p.locator('#v-pdone:not(.hidden)').count()) break;
+    const q = p.locator('#v-q:not(.hidden)');
+    if (!(await q.count())) { await p.waitForTimeout(150); continue; }
+    await expect(p.locator('#unsureBtn')).toBeVisible();
+    await expect(p.locator('#unsureBtn')).toBeEnabled();
+    const info = await readQuestion(p, bank);
+    asked++;
+    await noScroll(p, 'placement question');
+    if (shots && asked === 1) await shot(p, 'placement-test-question-with-not-sure');
+    if (info.entry && info.entry.level < knowsBelow) {
+      sure++;
+      await p.locator('#choices .choice').filter({ hasText: exact(info.answer) }).first().click();
+    } else await p.locator('#unsureBtn').click();
+    // the test never shows whether an answer was right
+    await expect(p.locator('#choices .choice.right, #choices .choice.wrong')).toHaveCount(0);
+    await p.waitForTimeout(450);
+  }
+  await expect(p.locator('#v-pdone')).toBeVisible({ timeout: 20000 });
+  await noScroll(p, 'placement result');
+  if (shots) await shot(p, 'placement-test-result');
+  return { asked, sure };
+}
+
+/* A sitting with no limit: answers `count` questions (every one right unless its number is in wrongOn), then taps "I'm done for now". */
+async function playSitting(p: Page, bank: any, count: number, wrongOn: number[], shots: boolean) {
+  const byHe = new Map<string, any>(bank.entries.map((e: any) => [e.he, e]));
+  let wrongLeft = wrongOn.length;
+  const stats = { asked: 0, intros: 0, games: 0, masteredSeen: 0, wrong: 0, introLevels: [] as number[] };
+  let mastShot = false;
+  for (let guard = 0; guard < count * 3 && stats.asked < count; guard++) {
+    if (await p.locator('#v-intro:not(.hidden)').count()) {
+      stats.intros++;
+      const he = await p.locator('#introHe').textContent();
+      stats.introLevels.push(byHe.get(he || '')?.level);
+      if (shots && stats.intros === 1) await shot(p, 'session-new-word-shown-once');
+      await p.locator('#introGo').click(); continue;
+    }
+    await expect(p.locator('#v-q:not(.hidden)')).toBeVisible();
+    stats.asked++;
+    if (await p.locator('#matchBoard:not(.hidden)').count()) {
+      stats.games++;
+      await noScroll(p, 'match game');
+      const heb = await p.locator('#matchHe .choice').allTextContents();
+      if (shots && stats.games === 1) await shot(p, 'session-quick-match-game');
+      for (const he of heb) {
+        await p.locator('#matchHe .choice:not(.done)').filter({ hasText: exact(he) }).first().click();
+        await p.locator('#matchEn .choice:not(.done)').filter({ hasText: exact(byHe.get(he)!.en) }).first().click();
+      }
+    } else {
+      await noScroll(p, 'question');
+      const info = await readQuestion(p, bank);
+      const labels = await p.locator('#choices .choice').allTextContents();
+      const goWrong = wrongLeft > 0 && stats.asked >= wrongOn[0] && info.kind !== 'listen';   // a listen question has no visible answer to avoid
+      if (goWrong) wrongLeft--;
+      const pickLabel = goWrong ? labels.find(l => l !== info.answer)! : info.answer;
+      if (goWrong) stats.wrong++;
+      await p.locator('#choices .choice').filter({ hasText: exact(pickLabel) }).first().click();
+      if (goWrong) { await expect(p.locator('#choices .choice.wrong')).toHaveCount(1); await expect(p.locator('#choices .choice.right')).toHaveCount(1); if (shots) await shot(p, 'session-wrong-answer-shows-the-right-one'); }
+      else if (shots && stats.asked === 4) await shot(p, 'session-question');
+    }
+    await expect(p.locator('#nextBtn')).toBeEnabled();
+    if ((await p.locator('#feedback').textContent())?.includes('Mastered')) { stats.masteredSeen++; if (shots && !mastShot) { mastShot = true; await shot(p, 'session-word-mastered'); } }
+    await p.locator('#nextBtn').click();
+  }
+  // no end by itself: still on a question (or intro) after all of these, until he stops
+  await expect(p.locator('#v-done')).toBeHidden();
+  const stop = (await p.locator('#v-q:not(.hidden)').count()) ? p.locator('#stopBtn') : null;
+  if (stop) await stop.click(); else { await p.locator('#introGo').click(); await p.locator('#stopBtn').click(); }
+  await expect(p.locator('#v-done:not(.hidden)')).toBeVisible();
+  return stats;
+}
+
+const readNode = (p: Page, cls: string, sub: string) => p.evaluate(async ([c, s]) => {
+  const db = (window as any).firebase.database(); const sid = sessionStorage.getItem('b3Games_studentId');
+  return (await db.ref(`shorashimPath/b3-2026/${c}/students/${sid}${s ? '/' + s : ''}`).once('value')).val();
+}, [cls, sub]);
+
+test('Shorashim Level 1: placement test, a no-limit session, teacher sets level and asks for a retake, boys cannot read each other', async ({ browser }) => {
+  test.setTimeout(12 * 60 * 1000);
   const bank = JSON.parse(fs.readFileSync('shorashim/revamp/bank.json', 'utf8'));
   let CLASS = '';
   try { tempClass('delete', 'TEST-SHORASHIM-L1'); } catch (_) { /* nothing left over */ }
@@ -92,6 +152,8 @@ test('Shorashim Level 1: teacher switch, boy plays a day, teacher sees it, boys 
   const sCtx = await browser.newContext({ viewport: view });
   const s2Ctx = await browser.newContext({ viewport: view });
   const ownerCtx = await browser.newContext({ viewport: view });
+  await recordSpeech(sCtx); await recordSpeech(s2Ctx);
+  const nameA = alef[0].name, nameB = alef[1].name;
   try {
     const t = await tCtx.newPage(), s = await sCtx.newPage(), s2 = await s2Ctx.newPage();
     for (const p of [t, s, s2]) p.on('dialog', d => d.accept().catch(() => undefined));
@@ -103,75 +165,130 @@ test('Shorashim Level 1: teacher switch, boy plays a day, teacher sees it, boys 
     await expect(s.locator('#v-blocked')).toBeVisible({ timeout: 45000 });
     await expect(s.locator('#blockedMsg')).toContainText('has not turned on');
     await noScroll(s, 'boy page, switch off');
-    await shot(s, 'boy-sees-teacher-has-not-turned-it-on');
 
     // 2. The teacher turns it on
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#enabledLabel')).toHaveText('Off');
-    await noScroll(t, 'teacher page');
-    await shot(t, 'teacher-view-switch-off');
     await t.locator('.slider').click();
     await expect(t.locator('#enabledLabel')).toHaveText('On');
     await expect(t.locator('#status')).toHaveText('Saved');
-    await shot(t, 'teacher-view-switch-on');
+    // before any boy has taken the test the teacher sees "not tested yet"
+    await expect(t.locator('#boysBody tr', { hasText: nameA })).toContainText('not tested yet');
+    await noScroll(t, 'teacher page before the tests');
 
-    // 3. The boy now sees his home screen and plays a day (one question wrong on purpose)
+    // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he starts at level 1 after 2 questions
     await s.reload({ waitUntil: 'domcontentloaded' });
-    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#tiles .tile')).toHaveCount(10);
-    await noScroll(s, 'boy home');
-    await shot(s, 'boy-home-start-button');
-    await s.locator('#startBtn').click();
-    const result = await playSession(s, bank, [1]);
-    expect(result.wrongDone).toBe(1);
-    await noScroll(s, 'done screen');
-    await shot(s, 'day-finished');
-    await expect(s.locator('#doneText')).toContainText('right');
+    const a = await takePlacement(s, bank, 1, true);
+    expect(a.asked).toBe(2);
+    await expect(s.locator('#pdoneText')).toHaveText('You start at Level 1.');
+    await s.locator('#pgoBtn').click();
+    await expect(s.locator('#v-home')).toBeVisible();
+    await expect(s.locator('#lvlTag')).toHaveText('Level 1');
+    await noScroll(s, 'boy A home after the test');
+    await shot(s, 'boy-A-home-level-1');
 
-    // 4. It was saved: his words are in the new node and the home screen remembers them after a refresh
-    await s.reload({ waitUntil: 'domcontentloaded' });
-    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#tiles .tile.l, #tiles .tile.m, #tiles .tile.n').first()).toBeVisible();
-    await shot(s, 'boy-home-after-refresh-words-remembered');
-    const saved = await s.evaluate(async cls => {
-      const db = (window as any).firebase.database(); const sid = sessionStorage.getItem('b3Games_studentId');
-      const v = (await db.ref(`shorashimPath/b3-2026/${cls}/students/${sid}/words`).once('value')).val() || {};
-      const old = (await db.ref(`posukPractice/shorashimLearning`).once('value').catch(() => ({ val: () => 'unreadable' }))).val();
-      return { words: Object.keys(v).length, oldTouched: false, old: old === null ? 'empty' : typeof old };
-    }, CLASS);
-    expect(saved.words).toBeGreaterThanOrEqual(3);
-
-    // 5. Another boy cannot read this boy's words
+    // 4. Boy B (knows levels 1 to 5) takes the test and starts at level 6, with the words he knew saved as "known, to be confirmed"
     await signInBoy(s2, alef[1], CLASS);
     await s2.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
-    await expect(s2.locator('#v-home')).toBeVisible({ timeout: 45000 });
+    const b = await takePlacement(s2, bank, 6, true);
+    expect(b.asked).toBeLessThanOrEqual(24);
+    expect(b.sure).toBeGreaterThanOrEqual(8);
+    await expect(s2.locator('#pdoneText')).toHaveText('You start at Level 6.');
+    await expect(s2.locator('#pdoneSub')).toContainText('come back once in review');
+    const bWords = await readNode(s2, CLASS, 'words');
+    const placed = Object.values(bWords || {}) as any[];
+    expect(placed.length).toBe(b.sure);
+    expect(placed.every(w => w.src === 'placed' && w.pk === 1 && w.s === 'mastered')).toBe(true);
+    const bProf = await readNode(s2, CLASS, 'profile');
+    expect(bProf.start).toBe(6); expect(bProf.startBy).toBe('test');
+    await s2.locator('#pgoBtn').click();
+    await expect(s2.locator('#lvlTag')).toHaveText('Level 6');
+    await noScroll(s2, 'boy B home after the test');
+    await shot(s2, 'boy-B-home-level-6');
+    // a boy cannot read another boy's node
     const peek = await s2.evaluate(async ([cls, other]) => {
       try { await (window as any).firebase.database().ref(`shorashimPath/b3-2026/${cls}/students/${other}`).once('value'); return 'allowed'; } catch (e: any) { return String(e.code || e.message); }
     }, [CLASS, STUDENTS[0]]);
     expect(peek).toMatch(/permission/i);
-    await shot(s2, 'second-boy-has-his-own-empty-screen');
 
-    // 6. The teacher's view shows the first boy
+    // 5. Boy A plays a long sitting with no daily limit: many new words, a quick game, words mastered, one wrong answer on purpose
+    await s.locator('#startBtn').click();
+    const sitA = await playSitting(s, bank, 70, [9], true);
+    expect(sitA.intros, 'more than the old 3 new words a day').toBeGreaterThanOrEqual(6);
+    expect(sitA.games, 'a quick game now and then').toBeGreaterThanOrEqual(2);
+    expect(sitA.masteredSeen, 'words mastered inside one sitting').toBeGreaterThanOrEqual(2);
+    expect(sitA.wrong).toBe(1);
+    await noScroll(s, 'done screen');
+    await expect(s.locator('#doneText')).toContainText('mastered');
+    await expect(s.locator('#moreBtn')).toBeVisible();
+    await shot(s, 'session-finished-keep-going-offered');
+    // it was saved: after a refresh the words are still his, and he is NOT asked to take the test again
+    await s.reload({ waitUntil: 'domcontentloaded' });
+    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
+    await expect(s.locator('#tiles .tile.m').first()).toBeVisible();
+    await shot(s, 'boy-A-home-after-refresh-words-remembered');
+    const aWords = await readNode(s, CLASS, 'words');
+    expect(Object.keys(aWords).length).toBeGreaterThanOrEqual(8);
+    expect(Object.values(aWords).some((w: any) => w.s === 'mastered' && w.sp >= 4)).toBe(true);
+
+    // 6. Boy B plays: his new words come from his starting level or higher, and his known words are not taught as new
+    await s2.locator('#startBtn').click();
+    const sitB = await playSitting(s2, bank, 30, [], false);
+    expect(sitB.introLevels.every(l => l >= 6)).toBe(true);
+    const bNow = await readNode(s2, CLASS, 'words');
+    for (const id of Object.keys(bWords)) expect(bNow[id].src).toBe('placed');
+
+    // 7. The teacher sees both boys' starting levels, changes one, and asks for a retake of the other
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 });
-    await expect(t.locator('#boysBody')).toContainText('Test Student A1');
-    await expect(t.locator('#boysBody tr', { hasText: 'Test Student A1' })).toContainText('right');
+    const rowA = t.locator('#boysBody tr', { hasText: nameA }), rowB = t.locator('#boysBody tr', { hasText: nameB });
+    await expect(rowA.locator('.startsel')).toHaveValue('1');
+    await expect(rowB.locator('.startsel')).toHaveValue('6');
+    await expect(rowA).toContainText('from the test');
     await noScroll(t, 'teacher page with data');
-    await shot(t, 'teacher-view-with-boys-and-missed-words');
+    await shot(t, 'teacher-view-starting-levels-and-progress');
+    await rowA.locator('.startsel').selectOption('4');
+    await expect(t.locator('#status')).toHaveText('Saved');
+    await expect(rowA).toContainText('set by you');
+    await rowB.locator('.retake').click();
+    await expect(t.locator('#status')).toHaveText('Saved');
+    await expect(rowB).toContainText('retake asked');
+    await noScroll(t, 'teacher page after changes');
+    await shot(t, 'teacher-changed-a-level-and-asked-for-a-retake');
+    await t.reload({ waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#boysBody tr', { hasText: nameA }).locator('.startsel')).toHaveValue('4');
+    await expect(t.locator('#boysBody tr', { hasText: nameB })).toContainText('retake asked');
 
-    // 6b. A smaller laptop window (1280x720): both pages still fit on one screen
-    await s.setViewportSize({ width: 1280, height: 720 });
-    await t.setViewportSize({ width: 1280, height: 720 });
+    // 8. Boy A opens the page: his level is now 4 (no test). Boy B must take the test again.
+    await s.reload({ waitUntil: 'domcontentloaded' });
+    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
+    await expect(s.locator('#lvlTag')).toHaveText('Level 4');
+    await shot(s, 'boy-A-now-on-level-4-set-by-teacher');
+    await s2.reload({ waitUntil: 'domcontentloaded' });
+    const b2 = await takePlacement(s2, bank, 3, false);
+    expect(b2.asked).toBeLessThanOrEqual(20);
+    await expect(s2.locator('#pdoneText')).toHaveText('You start at Level 3.');
+    await s2.reload({ waitUntil: 'domcontentloaded' });
+    await expect(s2.locator('#v-home')).toBeVisible({ timeout: 45000 });   // the retake is done: not asked again
+    await t.reload({ waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#boysBody tr', { hasText: nameB }).locator('.startsel')).toHaveValue('3');
+    await expect(t.locator('#boysBody tr', { hasText: nameB })).not.toContainText('retake asked');
+
+    // 9. A smaller laptop window (1280x720): the pages still fit on one screen
+    for (const p of [s, t]) await p.setViewportSize({ width: 1280, height: 720 });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await noScroll(s, 'boy home at 1280x720');
+    await s.locator('#startBtn').click();
+    await expect(s.locator('#v-intro, #v-q').first()).toBeVisible();
+    await noScroll(s, 'question at 1280x720');
+    await s.locator('#stopBtn').or(s.locator('#introGo')).first().click();
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 });
     await noScroll(t, 'teacher page at 1280x720');
-    await s.setViewportSize({ width: 1366, height: 768 });
 
-    // 7. Switch off again: the boy is stopped on his next open
+    // 10. Switch off again: the boy is stopped on his next open
     await t.locator('.slider').click();
     await expect(t.locator('#enabledLabel')).toHaveText('Off');
     await s.reload({ waitUntil: 'domcontentloaded' });
