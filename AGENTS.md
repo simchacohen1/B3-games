@@ -18,6 +18,16 @@ Applies to all AI sessions working in this repository.
 - Inside school hours, finish the work, test it on staging and have the PR ready, then **wait until school is over and go ahead** (still only with the owner's OK where the rules above require it). Every merge to `main` triggers live deploys, so a merge counts as a live change.
 - Applies to every session and assistant, including scripts and scheduled tasks.
 
+## No heavy local work during school hours
+
+The owner teaches from the same computer the sessions run on, so heavy local work slows his lesson.
+
+- During school hours, New York time (Monday–Thursday 8:45 am – 3:35 pm, Friday 8:45 am – 12:00 pm), sessions on his computer must **not** run heavy local work:
+  no `npm install` / `npm ci`, no full test suites, no builds, no emulators (Firebase emulators included), and no browser (Playwright) runs.
+- Light work is fine in school hours: reading and editing files, `git`, a single small unit test file, `gh`, and lint on the files you changed.
+- Do the heavy work after school (or on Sunday), and have the PR ready and waiting. Check the time with PowerShell `Get-Date` (plain `date` in Git Bash is UTC).
+- Applies to every session and assistant, including scripts and scheduled tasks.
+
 ## Live Cloud Functions: deployed only from main, only by the workflow
 
 - Live Cloud Functions (project `b3-games`) are deployed **only from `main`**, never from a branch, a worktree or a preview.
@@ -136,6 +146,13 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
 - `e2e/no-overlap-every-page.spec.ts` opens every teacher and student page at a laptop, a small laptop and a
   Chromebook size and fails if any visible elements overlap. It must pass before a PR is ready. A deliberate layering
   (rare) is marked `data-overlap-ok="why"` on the element; never silence the check any other way.
+
+## What's new for teachers (one plain-English line per visible change)
+
+- Teachers see a "What's new" page (`whats-new/index.html`, linked from Teacher Home with a dot until it is opened). All of its text lives in one file: `shared/whats-new.json`, grouped by week, newest week first.
+- **Every PR that changes something teachers or boys will notice adds one plain-English line to `shared/whats-new.json`**, under the current week (Sunday–Saturday, New York time), in the group it belongs to (add a new week at the top when the week has changed). Write it for a teacher: short, no technical words (no "Firebase", "API", "deploy", "cache", "bug fix in ...").
+- Internal or tech-only PRs (tests, docs, tooling, refactors, rules nobody sees) add nothing.
+- `tests/whats-new.test.cjs` checks the file's shape, newest-first order and plain wording, so keep the existing format.
 
 ## Avoid page scrolling (design rule)
 
