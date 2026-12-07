@@ -253,8 +253,48 @@
             "updatedAt": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999999999"
             },
+            "listKey": {
+              ".validate": "newData.isString() && newData.val().matches(/^(vocab1|booklet|perek18|perek19|c-[a-z0-9]{3,38})$/)"
+            },
+            "listName": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+            },
             "$other": {
               ".validate": false
+            }
+          },
+          "lists": {
+            ".read": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true || auth.token.b3StudentId != null && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/active').val() == true)",
+            ".write": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
+            "$listId": {
+              ".validate": "$listId.matches(/^c-[a-z0-9]{3,38}$/) && newData.hasChildren(['name', 'words'])",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+              },
+              "updatedAt": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999999999"
+              },
+              "words": {
+                ".validate": "newData.hasChildren()",
+                "$wordId": {
+                  ".validate": "$wordId.matches(/^[a-z0-9-]{3,40}$/) && newData.hasChildren(['he', 'en', 'o'])",
+                  "he": {
+                    ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+                  },
+                  "en": {
+                    ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
+                  },
+                  "o": {
+                    ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 299"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           },
           "students": {

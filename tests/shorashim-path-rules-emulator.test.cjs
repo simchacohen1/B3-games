@@ -197,6 +197,60 @@ for (const [rulesFile, ownerEmail] of SUITES) {
         await assertSucceeds(set(ref(tdb, N), { startLevel: 2, retakeAt: 1790000004000, updatedAt: 1790000007000 })); // teacher changes level again
         await assertSucceeds(set(ref(b, P), prof({ start: 2, startBy: 'teacher', placedAt: 1790000007000 })));
       });
+      await t.test('word lists: the teacher picks the class list and makes his own lists; boys only read; the shapes are checked', async () => {
+        const S = `shorashimPath/${WS}/alpha/settings`, LIST = (id) => `shorashimPath/${WS}/alpha/lists/${id}`;
+        const good = { name: 'Week 3', updatedAt: 1790000000000, words: { 'x-0a1b2c3d': { he: 'הָלַךְ', en: 'walked', o: 0 }, 'cv-l1-001': { he: 'אֵת', en: 'the', o: 1 } } };
+        for (const key of ['vocab1', 'booklet', 'perek18', 'perek19', 'c-abc123def']) await assertSucceeds(update(ref(teacher('t_alpha'), S), { listKey: key, listName: 'A list', updatedAt: 1790000000000 }));
+        for (const bad of ['', 'vocab2', 'c-', 'c-ABC123', 'perek20', 'x'.repeat(50), 7]) await assertFails(update(ref(teacher('t_alpha'), S), { listKey: bad }));
+        await assertFails(update(ref(teacher('t_alpha'), S), { listName: '' }));
+        await assertFails(update(ref(teacher('t_alpha'), S), { listName: 'n'.repeat(61) }));
+        await assertFails(update(ref(student('s_a', 'alpha'), S), { listKey: 'booklet' }));          // a boy cannot choose the list
+        await assertFails(update(ref(teacher('t_beta'), S), { listKey: 'booklet' }));                 // nor a teacher of another class
+        await assertSucceeds(update(ref(owner, S), { listKey: 'vocab1' }));
+        // the teacher's own lists
+        await assertSucceeds(set(ref(teacher('t_alpha'), LIST('c-abc123def')), good));
+        await assertSucceeds(set(ref(owner, LIST('c-owner01')), good));
+        await assertSucceeds(get(ref(student('s_a', 'alpha'), LIST('c-abc123def'))));                 // the boys of the class read it
+        await assertSucceeds(get(ref(teacher('t_alpha'), LIST('c-abc123def'))));
+        await assertFails(get(ref(student('s_b', 'beta'), LIST('c-abc123def'))));                      // another class cannot
+        await assertFails(get(ref(dbOf(null), LIST('c-abc123def'))));
+        await assertFails(set(ref(student('s_a', 'alpha'), LIST('c-abc123def')), good));               // a boy cannot write one
+        await assertFails(set(ref(teacher('t_beta'), LIST('c-abc123def')), good));
+        await assertFails(remove(ref(student('s_a', 'alpha'), LIST('c-abc123def'))));
+        await assertSucceeds(remove(ref(owner, LIST('c-owner01'))));
+        // the shape
+        await assertFails(set(ref(teacher('t_alpha'), LIST('bad')), good));                            // the list id must look like c-...
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-ABC')), good));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { name: 'No words' }));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, name: '' }));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, name: 'n'.repeat(61) }));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, extra: 1 }));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, words: {} }));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, words: { 'X!': { he: 'א', en: 'a', o: 0 } } }));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, words: { 'x-aaa111': { he: 'א', en: 'a' } } }));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, words: { 'x-aaa111': { he: 'א', en: 'a', o: 0, z: 1 } } }));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, words: { 'x-aaa111': { he: 'א'.repeat(61), en: 'a', o: 0 } } }));
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, words: { 'x-aaa111': { he: 'א', en: 'a'.repeat(81), o: 0 } } }));
+        const many = { 'x-aaa111': { he: 'א', en: 'a', o: 300 } };     // an order number past 299
+        await assertFails(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, words: many }));
+        const max = {}; for (let i = 0; i < 300; i++) max['x-w' + String(i).padStart(4, '0')] = { he: 'א', en: 'w' + i, o: i };
+        await assertSucceeds(set(ref(teacher('t_alpha'), LIST('c-shape01')), { ...good, words: max }));
+        await assertSucceeds(remove(ref(teacher('t_alpha'), LIST('c-shape01'))));
+      });
+      await t.test('changing the class list owes every boy a new word check: the retake note lets him save a new start level, once, and he still cannot choose it', async () => {
+        const P = node('alpha', 's_a', 'profile'), N = node('alpha', 's_a', 'teacher'), b = student('s_a', 'alpha'), tc = teacher('t_alpha');
+        await env.withSecurityRulesDisabled(async (ctx) => { await remove(ref(ctx.database(), node('alpha', 's_a'))); });   // a clean boy (the rules themselves never let a boy erase his start level)
+        const prof = (o) => ({ level: 1, openLevels: [1], completed: [], ...o });
+        await assertSucceeds(set(ref(b, P), prof({ start: 4, startBy: 'test', placedAt: 1790000100000 })));       // his first test, on the old list
+        await assertFails(set(ref(b, P), prof({ start: 7, startBy: 'test', placedAt: 1790000200000 })));          // no retake owed: he cannot change it
+        await assertSucceeds(update(ref(tc, `shorashimPath/${WS}/alpha/settings`), { listKey: 'booklet', listName: '3rd grade booklet', updatedAt: 1790000300000 }));
+        await assertSucceeds(set(ref(tc, N), { retakeAt: 1790000300000, updatedAt: 1790000300000 }));
+        await assertFails(set(ref(b, P), prof({ start: 7, startBy: 'test', placedAt: 1790000250000 })));          // a test dated before the list change is not accepted
+        await assertSucceeds(set(ref(b, P), prof({ start: 7, startBy: 'test', placedAt: 1790000400000 })));       // the new test, for the new list
+        await assertFails(set(ref(b, P), prof({ start: 9, startBy: 'test', placedAt: 1790000500000 })));          // used up: he cannot move it again
+        await assertFails(set(ref(b, P), prof({ start: 4, startBy: 'test', placedAt: 1790000500000 })));
+        await assertSucceeds(update(ref(tc, `shorashimPath/${WS}/alpha/settings`), { listKey: 'vocab1', listName: 'Vocab Level 1' }));
+      });
       await t.test('the old Shorashim node is left as it was (this rule is a separate path)', async () => {
         const rules = JSON.parse(fs.readFileSync(rulesFile, 'utf8')).rules;
         assert.ok(rules.posukPractice && rules.posukPractice.shorashimLearning, 'old node still present');
