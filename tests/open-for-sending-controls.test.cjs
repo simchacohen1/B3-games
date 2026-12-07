@@ -43,3 +43,7 @@ test('regression: only teacher mode gets the per-item controls; Posuk and Rashi 
   assert.match(read('rashi-letters/recordings.js'), /controlStyle:'wide'/);
   assert.match(read('rashi-letters/student.html'), /B3OpenForSending\.pageClassId\(\)/);
 });
+
+test('regression: a tap made while a save is running waits its turn instead of being dropped', () => {
+  assert.match(read('shared/open-for-sending-ui.js'), /S\.queue\.then\(\(\) => controlAct\(item, act, true\)\)/);
+});

@@ -424,8 +424,9 @@
       const open = viewFor(item.rule);
       setLeaves([item.rule], !open, open ? 'Locked' : 'Opened');
     }
-    function controlAct(item, act) {
-      if (S.busy) { setMsg('Saving… one moment.'); return; }
+    function controlAct(item, act, again) {
+      // A tap while the last change is still saving waits its turn (it is never dropped).
+      if (S.busy && !again) { setMsg('Saving… one moment.'); S.queue.then(() => controlAct(item, act, true)); return; }
       if (S.who !== 'class') { S.who = 'class'; renderPanel(); }
       if (act === 'upto') {
         const leaves = leavesUpTo(items().map(i => i.rule), item.rule);

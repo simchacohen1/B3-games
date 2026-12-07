@@ -9,18 +9,19 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enoug
 const ROOT = path.resolve(__dirname, '..');
 const COUNT = 8;
 
-async function load(page: Page, mode: 'teacher' | 'student', style: 'compact' | 'wide' = 'compact') {
+async function load(page: Page, mode: 'teacher' | 'student', style: 'compact' | 'wide' = 'compact', delayMs = 0) {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.setContent('<html><body><div id="host"></div><div id="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:8px"></div></body></html>');
   await page.addScriptTag({ path: path.join(ROOT, 'shared/submission-open-core.js') });
   await page.addScriptTag({ path: path.join(ROOT, 'shared/open-for-sending-ui.js') });
-  await page.evaluate(({ mode, style, count }) => {
+  await page.evaluate(({ mode, style, count, delayMs }) => {
     const w = window as any;
     w.serverRules = [] as string[]; w.calls = [] as any[];
     const grid = document.getElementById('grid')!;
     for (let i = 1; i <= count; i++) { const b = document.createElement('button'); b.textContent = String(i); b.dataset.n = String(i); grid.appendChild(b); }
     const call = async (action: string, f: any) => {
       w.calls.push({ action, ...f });
+      if (delayMs) await new Promise(r => setTimeout(r, delayMs));
       if (action === 'submissionOpenRead') return { all: false, rules: w.serverRules.map((r: string) => ({ rule: r })), students: {} };
       if (f.op === 'open' && !w.serverRules.includes(f.rule)) w.serverRules.push(f.rule);
       if (f.op === 'close') w.serverRules = w.serverRules.filter((r: string) => r !== f.rule);
@@ -32,7 +33,7 @@ async function load(page: Page, mode: 'teacher' | 'student', style: 'compact' | 
       ? w.B3OpenForSending.create({ ...base, mode: 'teacher', classId: 'test-class', className: 'TEST-CLASS', call, students: async () => [] })
       : w.B3OpenForSending.create({ ...base, mode: 'student' });
     if (mode === 'student') w.ofs.setStatus({ all: false, rules: [{ rule: 'p:Vayeira_18_2-2' }] });
-  }, { mode, style, count: COUNT });
+  }, { mode, style, count: COUNT, delayMs });
 }
 const lock = (page: Page, n: number) => page.locator(`#grid button[data-n="${n}"] [data-ofs-act="toggle"]`);
 const upTo = (page: Page, n: number) => page.locator(`#grid button[data-n="${n}"] [data-ofs-act="upto"]`);
@@ -86,4 +87,12 @@ test('boys never see the buttons, only which ones are open', async ({ page }) =>
   await expect(page.locator('[data-ofs-act]')).toHaveCount(0);
   expect(await state(page, 2)).toBe('open');
   expect(await state(page, 3)).toBe('locked');
+});
+
+test('teacher: a tap made while the last change is still saving is not lost (lock, then Open up to here at once)', async ({ page }) => {
+  await load(page, 'teacher', 'compact', 400);
+  await lock(page, 2).click();
+  await upTo(page, 4).click();   // straight away, while the first save is still running
+  for (const n of [1, 2, 3, 4]) await expect.poll(() => state(page, n), { timeout: 15000 }).toBe('open');
+  expect(await state(page, 5)).toBe('locked');
 });
