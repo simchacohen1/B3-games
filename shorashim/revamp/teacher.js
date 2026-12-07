@@ -59,7 +59,9 @@
     const renderBoys = () => {
       $('boysBody').innerHTML = rows.map(r => {
         const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
-        const prof = r.data.profile || {}, note = r.data.teacher || {};
+        const note = r.data.teacher || {};
+        // the level the teacher set counts at once, even before the boy has opened the page and picked it up
+        const eff = E.resolvePlacement(r.data.profile || {}, note, bank.levels.length), prof = eff.profile;
         const sm = E.summary(bank, words, prof);
         const d = (r.data.daily || {})[day];
         const last = prof.lastActive;
@@ -68,7 +70,7 @@
         const start = Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
         const startNote = !start ? '<small>not tested yet</small>' : `<small>${prof.startBy === 'teacher' ? 'set by you' : 'from the test'}</small>`;
         const pending = !start && Number(note.startLevel) ? Number(note.startLevel) : 0;
-        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? sm.level : '-'}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
+        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? (eff.changed ? start : sm.level) : '-'}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
       }).join('') || '<tr><td colspan="9">No boys in this class yet.</td></tr>';
     };
     rows.forEach(r => {
