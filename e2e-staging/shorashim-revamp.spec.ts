@@ -44,6 +44,34 @@ const recordSpeech = async (ctx: any) => ctx.addInitScript(() => {
   if (O) (window as any).SpeechSynthesisUtterance = function (t: string) { (window as any).__spoken = t; return new O(t); };
 });
 
+/* Every English word on screen must have its own 🔊 (for boys who cannot read it), and tapping it must ask the browser voice to say exactly that word. */
+async function assertAudio(p: Page, what: string, shotName?: string) {
+  const r = await p.evaluate(() => {
+    const vis = (el: Element) => !!(el as HTMLElement).offsetParent;
+    const bad: string[] = [], words: string[] = [];
+    const sayOf = (el: Element, holder: Element | null) => (holder && holder.querySelector('button.say')) as HTMLElement | null;
+    document.querySelectorAll('#v-q:not(.hidden) #choices .choice:not(.he), #v-q:not(.hidden) #matchEn .choice').forEach(el => {
+      const t = (el.textContent || '').trim(), b = sayOf(el, el.closest('.cw'));
+      if (!b || b.dataset.say !== t || !vis(b)) bad.push('choice ' + t); else words.push(t);
+    });
+    const pe = document.querySelector('#v-q:not(.hidden) #qPrompt .en');
+    if (pe) { const t = (pe.textContent || '').trim(), b = sayOf(pe, pe.parentElement); if (!b || b.dataset.say !== t || !vis(b)) bad.push('prompt ' + t); else words.push(t); }
+    document.querySelectorAll('#v-home:not(.hidden) .tile:not(.new) .en').forEach(el => { const b = el.querySelector('button.say') as HTMLElement | null; if (!b || !(el.textContent || '').includes(b.dataset.say || '#')) bad.push('tile ' + el.textContent); else words.push(b.dataset.say || ''); });
+    const fb = document.querySelector('#v-q:not(.hidden) #feedback'); const learnFb = fb && (fb.textContent || '').trim() && !document.querySelector('#unsureBtn:not(.hidden)');
+    if (learnFb && !fb!.querySelector('button.say')) bad.push('feedback');
+    return { bad, words };
+  });
+  expect(r.bad, what + ': an English word without its 🔊').toEqual([]);
+  if (shotName) await shot(p, shotName);
+  if (r.words.length) {   // tap the last one: it must ask the voice to say exactly that word
+    const last = r.words[r.words.length - 1];
+    await p.evaluate(() => { (window as any).__spoken = ''; });
+    await p.locator(`button.say[data-say="${last.replace(/"/g, '\\"')}"]`).first().click();
+    expect(await p.evaluate(() => (window as any).__spoken), what + ': tapping 🔊 must speak the word').toBe(last);
+  }
+  return r.words.length;
+}
+
 /* Reads the question on screen: which word is asked, and which choice is the right one. */
 async function readQuestion(p: Page, bank: any) {
   const byHe = new Map<string, any>(bank.entries.map((e: any) => [e.he, e]));
@@ -71,6 +99,7 @@ async function takePlacement(p: Page, bank: any, knowsBelow: number, shots: bool
     await expect(p.locator('#unsureBtn')).toBeEnabled();
     const info = await readQuestion(p, bank);
     asked++;
+    await assertAudio(p, 'placement question ' + asked, shots && asked === 1 ? 'AUDIO-placement-test-question-with-speaker-buttons' : undefined);
     await noScroll(p, 'placement question');
     if (shots && asked === 1) await shot(p, 'placement-test-question-with-not-sure');
     if (info.entry && info.entry.level < knowsBelow) {
@@ -91,7 +120,7 @@ async function takePlacement(p: Page, bank: any, knowsBelow: number, shots: bool
 async function playSitting(p: Page, bank: any, count: number, wrongOn: number[], shots: boolean) {
   const byHe = new Map<string, any>(bank.entries.map((e: any) => [e.he, e]));
   let wrongLeft = wrongOn.length;
-  const stats = { asked: 0, intros: 0, games: 0, masteredSeen: 0, wrong: 0, introLevels: [] as number[] };
+  const stats: any = { asked: 0, intros: 0, games: 0, masteredSeen: 0, wrong: 0, introLevels: [] as number[] };
   let mastShot = false;
   for (let guard = 0; guard < count * 3 && stats.asked < count; guard++) {
     if (await p.locator('#v-intro:not(.hidden)').count()) {
@@ -99,6 +128,9 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
       const he = await p.locator('#introHe').textContent();
       stats.introLevels.push(byHe.get(he || '')?.level);
       if (shots && stats.intros === 1) await shot(p, 'session-new-word-shown-once');
+      await expect(p.locator('#introSpeak')).toBeVisible();
+      await p.evaluate(() => { (window as any).__spoken = ''; }); await p.locator('#introSpeak').click();
+      expect(await p.evaluate(() => (window as any).__spoken), 'new-word 🔊 speaks the word').toBe((await p.locator('#introEn').textContent()) || '?');
       await p.locator('#introGo').click(); continue;
     }
     await expect(p.locator('#v-q:not(.hidden)')).toBeVisible();
@@ -106,6 +138,7 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
     if (await p.locator('#matchBoard:not(.hidden)').count()) {
       stats.games++;
       await noScroll(p, 'match game');
+      await assertAudio(p, 'match game', shots && stats.games === 1 ? 'AUDIO-match-game-speaker-buttons' : undefined);
       const heb = await p.locator('#matchHe .choice').allTextContents();
       if (shots && stats.games === 1) await shot(p, 'session-quick-match-game');
       for (const he of heb) {
@@ -114,6 +147,7 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
       }
     } else {
       await noScroll(p, 'question');
+      stats.audioChecked = (stats.audioChecked || 0) + await assertAudio(p, 'session question ' + stats.asked, shots && !stats.shotAudio && (await p.locator('#choices .choice:not(.he)').count()) ? (stats.shotAudio = true, 'AUDIO-session-question-speaker-buttons') : undefined);
       const info = await readQuestion(p, bank);
       const labels = await p.locator('#choices .choice').allTextContents();
       const goWrong = wrongLeft > 0 && stats.asked >= wrongOn[0] && info.kind !== 'listen';   // a listen question has no visible answer to avoid
@@ -125,6 +159,7 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
       else if (shots && stats.asked === 4) await shot(p, 'session-question');
     }
     await expect(p.locator('#nextBtn')).toBeEnabled();
+    if (!(await p.locator('#matchBoard:not(.hidden)').count())) await assertAudio(p, 'feedback after an answer');
     if ((await p.locator('#feedback').textContent())?.includes('Mastered')) { stats.masteredSeen++; if (shots && !mastShot) { mastShot = true; await shot(p, 'session-word-mastered'); } }
     await p.locator('#nextBtn').click();
   }
@@ -256,6 +291,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await expect(s.locator('#tiles .tile.m').first()).toBeVisible();
+    expect(await assertAudio(s, 'home tiles')).toBeGreaterThanOrEqual(1);
     await shot(s, 'boy-A-home-after-refresh-words-remembered');
     const aWords = await readNode(s, CLASS, 'words');
     expect(Object.keys(aWords).length).toBeGreaterThanOrEqual(8);

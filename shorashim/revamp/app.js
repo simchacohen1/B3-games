@@ -19,6 +19,9 @@
       const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = .9; window.speechSynthesis.speak(u);
     } catch (e) { /* no voice: the page still works */ }
   }
+  /* Every English word on the page has its own 🔊 that reads it aloud on tap (for boys who cannot read it yet). */
+  const say = (text, cls) => `<button type="button" class="say${cls ? ' ' + cls : ''}" data-say="${esc(text)}" aria-label="Hear ${esc(text)}">🔊</button>`;
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('.say'); if (b && b.dataset.say) speak(b.dataset.say); });
   const ent = (() => { let m = null; return id => { if (!m) m = new Map(st.bank.entries.map(e => [e.id, e])); return m.get(id); }; })();
 
   /* ---------- home ---------- */
@@ -33,7 +36,7 @@
     $('levelBar').style.width = Math.round(100 * mastered / ids.length) + '%';
     $('tiles').innerHTML = ids.map(id => {
       const e = ent(id), s = stat(id), cls = s === 'mastered' ? 'm' : (s === 'new' ? 'new' : (s === 'needs' ? 'n' : 'l'));
-      return `<div class="tile ${cls}"><span class="he" dir="rtl" lang="he">${esc(e.he)}</span><span class="en">${s === 'new' ? '&nbsp;' : esc(e.en)}</span></div>`;
+      return `<div class="tile ${cls}"><span class="he" dir="rtl" lang="he">${esc(e.he)}</span><span class="en">${s === 'new' ? '&nbsp;' : esc(e.en) + say(e.en, 'tiny')}</span></div>`;
     }).join('');
     const sm = E.summary(st.bank, st.words, st.profile);
     $('counts').innerHTML = `<span class="chip m">${sm.mastered} mastered</span><span class="chip l">${sm.learning} learning</span>` + (sm.needsWork ? `<span class="chip n">${sm.needsWork} need work</span>` : '');
@@ -80,17 +83,17 @@
     const q = Q.build({ bank: st.bank, words: st.mode === 'place' ? {} : st.words, id: item.id, activity: item.activity, rand: Math.random });
     st.q = q; st.item = item; st.locked = false;
     $('qText').textContent = q.type === 'match' ? 'Quick game: match each Hebrew word to its meaning.' : q.text;
-    $('feedback').textContent = ''; $('feedback').className = 'feedback';
+    $('feedback').innerHTML = ''; $('feedback').className = 'feedback';
     $('nextBtn').disabled = true; $('unsureBtn').disabled = false;
     const pr = $('qPrompt'); pr.innerHTML = '';
     $('choices').classList.toggle('hidden', q.type === 'match'); $('matchBoard').classList.toggle('hidden', q.type !== 'match');
     if (q.type === 'match') renderMatch(q);
     else {
       if (q.prompt.he) pr.innerHTML = `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>`;
-      else if (q.prompt.en) pr.innerHTML = `<span class="en">${esc(q.prompt.en)}</span>`;
+      else if (q.prompt.en) pr.innerHTML = `<span class="en">${esc(q.prompt.en)}</span>` + say(q.prompt.en, 'big');
       else { pr.innerHTML = '<button type="button" class="btn ghost speak" id="again">🔊 Hear it</button>'; $('again').onclick = () => speak(q.prompt.speak); speak(q.prompt.speak); }
       const heb = q.type !== 'heb_to_meaning';
-      $('choices').innerHTML = q.choices.map(c => `<button type="button" class="choice${heb ? ' he' : ''}" data-id="${esc(c.id)}" ${heb ? 'dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>`).join('');
+      $('choices').innerHTML = q.choices.map(c => `<div class="cw${heb ? '' : ' hasSay'}"><button type="button" class="choice${heb ? ' he' : ''}" data-id="${esc(c.id)}" ${heb ? 'dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${heb ? '' : say(c.label)}</div>`).join('');
       $('choices').querySelectorAll('.choice').forEach(b => b.onclick = () => choose(b.dataset.id));
     }
     show('v-q');
@@ -112,13 +115,13 @@
   function renderMatch(q) {
     const get = id => q.pairs.find(p => p.id === id);
     $('matchHe').innerHTML = q.hebOrder.map(id => `<button type="button" class="choice he" data-k="${esc(id)}" dir="rtl" lang="he">${esc(get(id).he)}</button>`).join('');
-    $('matchEn').innerHTML = q.enOrder.map(id => `<button type="button" class="choice" data-k="${esc(id)}">${esc(get(id).en)}</button>`).join('');
+    $('matchEn').innerHTML = q.enOrder.map(id => `<div class="cw hasSay"><button type="button" class="choice" data-k="${esc(id)}">${esc(get(id).en)}</button>${say(get(id).en)}</div>`).join('');
     let sel = null, left = q.pairs.length, wrong = false;
     const all = () => $('matchBoard').querySelectorAll('.choice');
     all().forEach(b => b.onclick = () => {
       if (b.classList.contains('done')) return;
-      const isHe = b.parentElement.id === 'matchHe';
-      if (!sel || sel.parentElement === b.parentElement) { if (sel) sel.classList.remove('sel'); sel = b; b.classList.add('sel'); return; }
+      const isHe = b.closest('#matchHe') !== null;
+      if (!sel || sel.closest('.col') === b.closest('.col')) { if (sel) sel.classList.remove('sel'); sel = b; b.classList.add('sel'); return; }
       const a = isHe ? b : sel, e = isHe ? sel : b;
       sel.classList.remove('sel');
       if (a.dataset.k === e.dataset.k) { a.classList.add('done'); e.classList.add('done'); left--; }
@@ -146,7 +149,8 @@
     const nowMastered = E.statusOf(before) !== 'mastered' && w.s === 'mastered';
     if (nowMastered) st.masteredNow++;
     tick();
-    $('feedback').textContent = ok ? (nowMastered ? '⭐ Mastered! ' : '') + Q.pickFrom(Q.RIGHT) : Q.pickFrom(Q.WRONG) + ' It is ' + ent(item.id).en + '.';
+    const fbText = ok ? (nowMastered ? '⭐ Mastered! ' : '') + Q.pickFrom(Q.RIGHT) : Q.pickFrom(Q.WRONG) + ' It is ' + ent(item.id).en + '.';
+    $('feedback').innerHTML = esc(fbText) + (st.mode === 'place' ? '' : ' ' + say(ent(item.id).en, 'tiny'));
     $('feedback').className = 'feedback ' + (ok ? 'right' : 'wrong');
     $('nextBtn').disabled = false; $('nextBtn').focus();
     if (!st.readOnly) st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true));
