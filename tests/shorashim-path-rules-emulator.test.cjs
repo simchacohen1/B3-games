@@ -124,6 +124,28 @@ for (const [rulesFile, ownerEmail] of SUITES) {
         await assertFails(set(ref(db, node('alpha', 's_a', 'summary')), { mastered: 1, level: 1, extra: 1 }));
         await assertFails(set(ref(db, node('alpha', 's_a', 'notes')), { text: 'hi' }));
       });
+      await t.test('class switch (settings): teachers of the class and owner write it, boys of the class and teachers read it, nobody else', async () => {
+        const path = `shorashimPath/${WS}/alpha/settings`;
+        const on = { enabled: true, updatedAt: 1790000000000 };
+        await assertSucceeds(set(ref(teacher('t_alpha'), path), on));
+        await assertSucceeds(set(ref(teacher('p_one'), path), on));
+        await assertSucceeds(set(ref(owner, path), { enabled: false, updatedAt: 1790000000001 }));
+        await assertSucceeds(set(ref(dbOf('admin_one'), path), on));
+        await assertFails(set(ref(teacher('t_beta'), path), on));
+        await assertFails(set(ref(teacher('t_off'), path), on));
+        await assertFails(set(ref(student('s_a', 'alpha'), path), on));
+        await assertFails(set(ref(dbOf(null), path), on));
+        await assertSucceeds(get(ref(student('s_a', 'alpha'), path)));
+        await assertSucceeds(get(ref(teacher('t_alpha'), path)));
+        await assertSucceeds(get(ref(owner, path)));
+        await assertFails(get(ref(student('s_b', 'beta'), path)));
+        await assertFails(get(ref(student('s_off', 'alpha'), path)));
+        await assertFails(get(ref(teacher('t_beta'), path)));
+        await assertFails(get(ref(dbOf(null), path)));
+        await assertFails(set(ref(teacher('t_alpha'), path), { enabled: 'yes' }));
+        await assertFails(set(ref(teacher('t_alpha'), path), { enabled: true, note: 'x' }));
+        await assertFails(set(ref(teacher('t_alpha'), path), { enabled: true, updatedAt: -1 }));
+      });
       await t.test('the old Shorashim node is left as it was (this rule is a separate path)', async () => {
         const rules = JSON.parse(fs.readFileSync(rulesFile, 'utf8')).rules;
         assert.ok(rules.posukPractice && rules.posukPractice.shorashimLearning, 'old node still present');
