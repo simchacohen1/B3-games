@@ -1,5 +1,6 @@
 /* Shorashim revamp: saving and loading (Firebase Realtime Database, compat SDK). Everything lives under its OWN node:
-     shorashimPath/<workspace>/<classId>/settings                       (teacher switch)
+     shorashimPath/<workspace>/<classId>/settings                       (teacher switch + the list the class uses: listKey, listName)
+     shorashimPath/<workspace>/<classId>/lists/<listId>                 (the teacher's own word lists)
      shorashimPath/<workspace>/<classId>/students/<studentId>/...       (profile, words/<id>, daily/<day>, points, summary)
    The old Shorashim node (posukPractice/shorashimLearning) is never read or written here.
    Saves are per field, so two tabs or a quick refresh cannot wipe a boy's progress. */
@@ -18,7 +19,7 @@
   function paths(ws, classId, studentId) {
     if (![ws, classId].every(x => ID_RE.test(String(x || '')))) throw new Error('bad class');
     const cls = `shorashimPath/${ws}/${classId}`;
-    return { settings: cls + '/settings', students: cls + '/students', student: studentId ? `${cls}/students/${studentId}` : null };
+    return { settings: cls + '/settings', lists: cls + '/lists', students: cls + '/students', student: studentId ? `${cls}/students/${studentId}` : null };
   }
 
   /* The class a signed-in boy is in: the one he came from, else B3's own classes, else the first active one. */
@@ -47,8 +48,15 @@
   }
   const readSettings = async (db, ws, classId) => (await db.ref(paths(ws, classId).settings).once('value')).val() || {};
   const writeSettings = (db, ws, classId, s) => db.ref(paths(ws, classId).settings).set(clean(s));
+  const updateSettings = (db, ws, classId, patch) => db.ref(paths(ws, classId).settings).update(clean(patch));   // changes only the named fields
+  const LIST_ID = /^c-[a-z0-9]{3,38}$/;
+  const listRef = (db, ws, classId, id) => { if (!LIST_ID.test(String(id || ''))) throw new Error('bad list'); return db.ref(paths(ws, classId).lists + '/' + id); };
+  const readList = async (db, ws, classId, id) => (await listRef(db, ws, classId, id).once('value')).val();
+  const readAllLists = async (db, ws, classId) => (await db.ref(paths(ws, classId).lists).once('value')).val() || {};
+  const writeList = (db, ws, classId, id, stored) => listRef(db, ws, classId, id).set(clean(stored));
+  const deleteList = (db, ws, classId, id) => listRef(db, ws, classId, id).remove();
   /* The teacher's note on one boy: { startLevel, retakeAt, updatedAt }. Only the teacher writes it; the boy reads it when he opens the page. */
   const writeTeacherNote = (db, ws, classId, studentId, note) => db.ref(paths(ws, classId, studentId).student + '/teacher').set(clean(note));
 
-  root.ShorashimStore = { schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings, writeTeacherNote };
+  root.ShorashimStore = { schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings, updateSettings, readList, readAllLists, writeList, deleteList, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2,7 +2,7 @@
    Reads only shorashimPath/... and the class list (same way as the other teacher tools). Writes only the class switch. */
 (function () {
   'use strict';
-  const E = window.ShorashimEngine, S = window.ShorashimStore;
+  const E = window.ShorashimEngine, S = window.ShorashimStore, L = window.ShorashimLists;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const SAFE = /^[A-Za-z0-9_-]{1,100}$/;
@@ -23,8 +23,8 @@
   }
 
   async function main() {
-    const bank = await (await fetch('bank.json?v=20261206-2')).json();
-    const ent = new Map(bank.entries.map(e => [e.id, e]));
+    const vocab = await (await fetch('bank.json?v=20261206-2')).json();
+    const builtin = ((await (await fetch('lists.json?v=20261207-lists')).json()).lists) || [];
     if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
     const s = await session();
     const db = firebase.database();
@@ -41,6 +41,12 @@
     const cls = (await db.ref('b3Games/workspaces/' + ws + '/classes/' + classId).once('value')).val();
     if (!cls || cls.active === false) throw new Error('This class could not be loaded.');
     $('className').textContent = String(cls.name || classId);
+    // the list this class uses (the words of every game and test), and the teacher's own lists
+    const settings = await S.readSettings(db, ws, classId).catch(() => ({}));
+    const custom = await S.readAllLists(db, ws, classId).catch(() => ({}));
+    const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom: custom[settings.listKey] });
+    const bank = act.bank || vocab;   // a list that cannot be built shows the Vocab bank here; the card says so
+    const ent = new Map(bank.entries.map(e => [e.id, e]));
     const members = Object.entries(cls.members || {}).filter(([id, m]) => SAFE.test(id) && m && m.active !== false);
 
     // the boys: names from their profile, progress from the new node (never the old Shorashim node)
@@ -104,19 +110,20 @@
     $('missedNote').textContent = top.length ? 'Words at least two boys got wrong.' : 'Nothing yet: it fills in as the boys practice.';
 
     // the switch
-    const settings = await S.readSettings(db, ws, classId).catch(() => ({}));
     const box = $('enabled');
     const paint = on => { box.checked = on; $('enabledLabel').textContent = on ? 'On' : 'Off'; $('switchNote').textContent = on ? 'The boys in this class can open Shorashim now.' : 'Boys see "your teacher has not turned this on yet".'; };
     paint(!!settings.enabled);
     box.onchange = async () => {
       const on = box.checked; box.disabled = true;
-      try { await S.writeSettings(db, ws, classId, { enabled: on, updatedAt: Date.now() }); paint(on); status('Saved'); }
+      try { await S.updateSettings(db, ws, classId, { enabled: on, updatedAt: Date.now() }); paint(on); status('Saved'); }
       catch (e) { paint(!on); status('Could not save the switch.', true); }
       box.disabled = false;
     };
     const link = new URL('index.html', location.href); link.search = '';
     $('studentLink').value = link.href;
     $('copyLink').onclick = () => { $('studentLink').select(); try { navigator.clipboard.writeText(link.href); status('Link copied'); } catch (e) { document.execCommand('copy'); } };
+    window.ShorashimTeacherLists.init({ db, ws, classId, uid: s.user.uid, S, L, vocab, builtin, settings, custom, members: members.map(m => m[0]), status, reload: () => setTimeout(() => location.reload(), 600) });
+    if (act.error) $('listNote').textContent = act.error;
     $('t-msg').classList.add('hidden'); $('t-body').classList.remove('hidden');
   }
   main().catch(e => { console.error(e); msg(e && e.message ? e.message : 'Could not load this page.'); });

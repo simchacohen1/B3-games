@@ -123,3 +123,32 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .cw{display:grid;grid-template-columns:1fr;min-height:0}
 .cw.hasSay{grid-template-columns:1fr auto;gap:8px}
 .cw .choice{min-height:0}
+
+/* teacher: the word list card and its two dialogs (open only while choosing or editing a list) */
+.tgrid{grid-template-rows:auto auto minmax(0,1fr)}
+.tstudents{grid-row:1/4}
+.tlist{grid-column:1;display:grid;gap:6px}
+.tmissed{grid-column:1;overflow:auto}
+.tswitch{gap:6px}
+.listname{margin:0;font-size:20px;font-weight:800;overflow-wrap:anywhere}
+.modal{position:fixed;inset:0;background:#0f172a88;display:grid;place-items:center;padding:16px;z-index:50}
+.mbox{background:#fff;border-radius:18px;padding:18px 20px;width:min(760px,100%);max-height:calc(100vh - 32px);display:grid;gap:10px;overflow:hidden;grid-template-rows:auto auto minmax(0,1fr) auto auto}
+.mbox.wide{width:min(1100px,100%);grid-template-rows:auto minmax(0,1fr) auto}
+.mbox h2{margin:0}
+.pickcols{display:grid;grid-template-columns:1fr 1fr;gap:18px;min-height:0}
+.rows{display:grid;gap:6px;align-content:start;max-height:300px}
+.rowitem{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:2px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff}
+.rowitem.on{border-color:var(--primary);background:var(--primary2)}
+.rowitem b{display:block}.rowitem small{color:var(--muted)}
+.row.left{justify-content:flex-start;align-items:center}
+.editgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;min-height:0}
+.editcol{display:grid;gap:8px;align-content:start;min-height:0}
+.editcol .lbl{display:grid;gap:4px;font-weight:700;font-size:14px}
+.editcol input,.editcol select,.editcol textarea{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.srclist{border:1px solid var(--line);border-radius:10px;max-height:190px;overflow:auto;display:grid;align-content:start}
+.srclist.tall{max-height:min(470px,calc(100vh - 230px))}
+.srcrow{display:grid;grid-template-columns:auto 1fr 1fr auto;gap:8px;align-items:center;padding:4px 10px;border-bottom:1px solid var(--line);font-size:15px}
+.srcrow .he{font-size:22px}
+.srcrow button{border:0;background:none;color:var(--red);font-weight:800;font-size:16px}
+.srcrow.in{opacity:.45}
+@media (max-width:900px){.pickcols,.editgrid{grid-template-columns:1fr}.tlist{grid-column:1}.tgrid{grid-template-rows:auto}.tstudents{grid-row:auto}}

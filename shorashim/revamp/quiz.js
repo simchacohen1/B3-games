@@ -72,5 +72,5 @@
     return bits.length ? bits.join(' and ') + '. Go as long as you like.' : 'Go as long as you like.';
   }
 
-  return { build, sameMeaning, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
+  return { build, sameMeaning, hebKey, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
 });

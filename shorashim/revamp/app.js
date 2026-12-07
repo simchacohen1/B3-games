@@ -2,7 +2,7 @@
    Saves per word after every answer, so closing the tab loses nothing. Reads/writes only shorashimPath/... (own node). */
 (function () {
   'use strict';
-  const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore;
+  const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done'];
@@ -28,7 +28,7 @@
   function renderHome() {
     const lvl = st.profile.level, L = st.bank.levels[lvl - 1];
     $('lvlTag').textContent = 'Level ' + lvl;
-    $('levelTitle').textContent = 'Level ' + lvl + ' words';
+    $('levelTitle').textContent = st.list && st.list.name ? st.list.name : 'Level ' + lvl + ' words';
     const ids = L.ids;
     const stat = id => E.statusOf(st.words[id]);
     const mastered = ids.filter(id => stat(id) === 'mastered').length;
@@ -212,7 +212,7 @@
   function placeFinish() {
     const known = E.placementKnown(st.pl), fresh = {};
     known.forEach(id => { if (!st.words[id]) { fresh[id] = E.placedWord(st.day, 'heb_to_meaning'); st.words[id] = fresh[id]; } });
-    st.profile = Object.assign({}, st.profile, { start: st.pl.start, startBy: 'test', placedAt: Math.max(Date.now(), (Number(st.teacher && st.teacher.retakeAt) || 0) + 1) });  // never older than the retake he was asked for (clocks differ)
+    st.profile = Object.assign({}, st.profile, { completed: [], start: st.pl.start, startBy: 'test', placedAt: Math.max(Date.now(), (Number(st.teacher && st.teacher.retakeAt) || 0) + 1) });  // never older than the retake he was asked for (clocks differ)
     st.tot.seconds = Math.min(86400, st.tot.seconds + Math.min(1800, elapsed()));
     if (!st.readOnly && Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
     st.mode = 'learn'; st.startedAt = Date.now();
@@ -235,8 +235,8 @@
     $('pstartBtn').onclick = () => placeBegin();
     $('pgoBtn').onclick = () => renderHome();
     try {
-      const bank = await (await fetch('bank.json?v=20261206-2')).json();
-      st.bank = bank; st.day = S.schoolDay();
+      const vocab = await (await fetch('bank.json?v=20261206-2')).json();
+      st.day = S.schoolDay();
       if (!window.firebase || !window.B3_FIREBASE_CONFIG) throw new Error('Firebase not loaded');
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
       const account = window.B3TeacherAccountReady ? await window.B3TeacherAccountReady : null;
@@ -250,6 +250,13 @@
       if (!info.classId) return block('Ask your teacher to add you to a class.');
       const settings = await S.readSettings(db, info.workspaceId, info.classId);
       if (!settings.enabled) return block('Your teacher has not turned on Shorashim for your class yet.');
+      // the list the teacher chose for this class: every question, the placement test and the games use only its words
+      const key = String(settings.listKey || 'vocab1');
+      const builtin = key === 'vocab1' || /^c-/.test(key) ? [] : ((await (await fetch('lists.json?v=20261207-lists')).json()).lists || []);
+      const custom = /^c-/.test(key) ? await S.readList(db, info.workspaceId, info.classId, key).catch(() => null) : null;
+      const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom });
+      if (act.error) return block(act.error + ' Ask your teacher.');
+      st.list = act; const bank = st.bank = act.bank;
       st.store = S.forStudent(db, info.workspaceId, info.classId, studentId);
       const data = await st.store.load();
       st.words = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n && ent(id)) st.words[id] = n; });

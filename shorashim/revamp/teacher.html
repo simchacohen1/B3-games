@@ -3,9 +3,9 @@
 <head><script src="/domain-redirect.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shorashim Level 1 · Teacher view · SOLS</title>
+<title>Shorashim · Teacher view · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
-<link rel="stylesheet" href="style.css?v=20261206-2">
+<link rel="stylesheet" href="style.css?v=20261207-lists">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -15,7 +15,7 @@
 <body class="teacher">
 <header class="top">
   <a class="back" href="../../teacher-home.html">&larr; Teacher Home</a>
-  <h1>Shorashim Level 1 <span class="lvl" id="className"></span></h1>
+  <h1>Shorashim <span class="lvl" id="className"></span></h1>
   <span class="who">Teacher view</span>
   <span class="status" id="status" role="status" aria-live="polite"></span>
 </header>
@@ -30,6 +30,12 @@
       <input class="linkbox" id="studentLink" readonly aria-label="Link for the boys">
       <button class="btn ghost" id="copyLink" type="button">Copy link</button>
     </div>
+    <div class="card tlist" id="listCard">
+      <p class="eyebrow">Words for this class</p>
+      <p class="listname" id="listName">&hellip;</p>
+      <p class="rule" id="listNote"></p>
+      <button class="btn ghost" id="changeList" type="button">Change the list</button>
+    </div>
     <div class="card tstudents">
       <h2>Boys</h2>
       <div class="scrollbox"><table id="boys"><thead><tr><th>Name</th><th>Starts at</th><th>Mastered</th><th>Learning</th><th>Needs work</th><th>Now on</th><th>Today</th><th>Last on</th><th></th></tr></thead><tbody id="boysBody"></tbody></table></div>
@@ -41,8 +47,47 @@
     </div>
   </section>
 </main>
+<!-- the two dialogs: they take over the screen only while the teacher is choosing or editing a list -->
+<div class="modal hidden" id="pickModal" role="dialog" aria-modal="true" aria-labelledby="pickTitle" data-overlap-ok="dialog: only open while choosing a list">
+  <div class="mbox">
+    <h2 id="pickTitle">Choose the words for this class</h2>
+    <p class="rule">The path, the word check, practice and the games use only the words of this list.</p>
+    <div class="pickcols">
+      <div><p class="eyebrow">Built in</p><div id="builtinRows" class="rows"></div></div>
+      <div><p class="eyebrow">My lists</p><div id="mineRows" class="rows scrollbox"></div><button class="btn ghost" id="newList" type="button">+ Make my own list</button></div>
+    </div>
+    <p class="rule" id="pickWarn"></p>
+    <div class="row"><button class="btn ghost" id="pickCancel" type="button">Cancel</button><button class="btn primary" id="pickUse" type="button" disabled>Use this list</button></div>
+  </div>
+</div>
+<div class="modal hidden" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editTitle" data-overlap-ok="dialog: only open while editing a list">
+  <div class="mbox wide">
+    <h2 id="editTitle">My list</h2>
+    <div class="editgrid">
+      <div class="editcol">
+        <label class="lbl">Name of the list <input id="listTitle" maxlength="60" placeholder="For example: Week 3 words"></label>
+        <p class="eyebrow">Add words from</p>
+        <div class="row left"><select id="srcSel" aria-label="Pick words from"></select><input id="srcFind" placeholder="Search" aria-label="Search the words"></div>
+        <div class="srclist scrollbox" id="srcRows"></div>
+        <div class="row left"><button class="btn ghost small" id="addTicked" type="button">Add ticked words</button><button class="btn ghost small" id="tickAll" type="button">Tick all shown</button></div>
+        <p class="eyebrow">Or paste words, one per line: Hebrew | English</p>
+        <textarea id="pasteBox" rows="3" dir="auto" placeholder="הָלַךְ | walked"></textarea>
+        <div class="row left"><button class="btn ghost small" id="addPasted" type="button">Add pasted words</button><span class="rule" id="pasteNote"></span></div>
+      </div>
+      <div class="editcol">
+        <p class="eyebrow"><span id="inCount">0</span> words in this list</p>
+        <div class="srclist scrollbox tall" id="inRows"></div>
+        <p class="rule warn" id="editWarn"></p>
+      </div>
+    </div>
+    <div class="row"><button class="btn ghost" id="editCancel" type="button">Cancel</button><button class="btn primary" id="editSave" type="button">Save the list</button></div>
+  </div>
+</div>
 <script src="engine.js?v=20261206-2"></script>
+<script src="quiz.js?v=20261207-lists"></script>
+<script src="lists.js?v=20261207-lists"></script>
 <script src="store.js?v=20261206-2"></script>
+<script src="teacher-lists.js?v=20261207-lists"></script>
 <script src="teacher.js?v=20261206-2"></script>
 <script defer src="../../back-nav.js" data-mode="inline" data-href="../../teacher-home.html" data-label="← Teacher Home"></script>
 </body>
