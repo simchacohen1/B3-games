@@ -42,7 +42,7 @@ async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls:
 async function playSession(p: Page, bank: any, wrongOn: number[]) {
   const byHe = new Map<string, any>(bank.entries.map((e: any) => [e.he, e]));
   const byEn = new Map<string, any>(bank.entries.map((e: any) => [e.en, e]));
-  let asked = 0, wrongDone = 0;
+  let asked = 0, wrongDone = 0, wrongLeft = wrongOn.length;
   for (let guard = 0; guard < 60; guard++) {
     if (await p.locator('#v-done:not(.hidden)').count()) break;
     if (await p.locator('#v-intro:not(.hidden)').count()) { if (asked === 0) await shot(p, 'new-word-intro'); await p.locator('#introGo').click(); continue; }
@@ -67,11 +67,11 @@ async function playSession(p: Page, bank: any, wrongOn: number[]) {
       let want = labels[0];
       if (heText) want = byHe.get(heText)?.en;
       else if (enText) want = byEn.get(enText)?.he;
-      const goWrong = wrongOn.includes(asked);
+      const goWrong = wrongLeft > 0 && asked >= wrongOn[0] && !!(heText || enText); // a listen-only question has no visible answer for the test to avoid
       const pickLabel = goWrong ? labels.find(l => l !== want)! : want;
-      if (goWrong) wrongDone++;
+      if (goWrong) { wrongDone++; wrongLeft--; }
       await p.locator('#choices .choice').filter({ hasText: exact(pickLabel) }).first().click();
-      if (goWrong) await shot(p, 'wrong-answer-shows-the-right-one');
+      if (goWrong) { await expect(p.locator('#choices .choice.wrong')).toHaveCount(1); await expect(p.locator('#choices .choice.right')).toHaveCount(1); await shot(p, 'wrong-answer-shows-the-right-one'); }
       else if (asked === 2) await shot(p, 'right-answer');
     }
     await expect(p.locator('#nextBtn')).toBeEnabled();
@@ -123,7 +123,7 @@ test('Shorashim Level 1: teacher switch, boy plays a day, teacher sees it, boys 
     await noScroll(s, 'boy home');
     await shot(s, 'boy-home-start-button');
     await s.locator('#startBtn').click();
-    const result = await playSession(s, bank, [3]);
+    const result = await playSession(s, bank, [1]);
     expect(result.wrongDone).toBe(1);
     await noScroll(s, 'done screen');
     await shot(s, 'day-finished');
@@ -159,6 +159,17 @@ test('Shorashim Level 1: teacher switch, boy plays a day, teacher sees it, boys 
     await expect(t.locator('#boysBody tr', { hasText: 'Test Student A1' })).toContainText('right');
     await noScroll(t, 'teacher page with data');
     await shot(t, 'teacher-view-with-boys-and-missed-words');
+
+    // 6b. A smaller laptop window (1280x720): both pages still fit on one screen
+    await s.setViewportSize({ width: 1280, height: 720 });
+    await t.setViewportSize({ width: 1280, height: 720 });
+    await s.reload({ waitUntil: 'domcontentloaded' });
+    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
+    await noScroll(s, 'boy home at 1280x720');
+    await t.reload({ waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 });
+    await noScroll(t, 'teacher page at 1280x720');
+    await s.setViewportSize({ width: 1366, height: 768 });
 
     // 7. Switch off again: the boy is stopped on his next open
     await t.locator('.slider').click();

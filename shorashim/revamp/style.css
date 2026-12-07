@@ -13,7 +13,8 @@ button{font:inherit;cursor:pointer}
 .who{color:var(--muted);font-weight:600}
 .status{min-width:130px;text-align:right;font-size:13px;color:var(--muted)}
 .status.err{color:var(--red);font-weight:700}
-main{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 20px;display:grid}
+/* the site floats a "Report a bug" pill and a back pill at the bottom corners: they get their own strip, so they never sit on the cards */
+main{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 20px 54px;display:grid}
 .top{flex:none}
 .view{min-height:0}
 .center{display:grid;place-items:center}
@@ -105,5 +106,4 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .linkbox{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:13px}
 .missedlist{margin:0;padding-left:22px;display:grid;gap:4px;font-size:16px}
 .missedlist .he{font-size:22px}.missedlist small{color:var(--muted)}
-body.teacher main{padding-bottom:10px}
 @media (max-width:900px){.tgrid{grid-template-columns:1fr;grid-template-rows:auto}.tstudents{grid-row:auto;grid-column:1}.tmissed{grid-column:1}body.teacher{overflow:auto}}
