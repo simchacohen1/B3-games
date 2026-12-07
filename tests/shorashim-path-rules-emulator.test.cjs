@@ -176,6 +176,7 @@ for (const [rulesFile, ownerEmail] of SUITES) {
       await t.test('a boy cannot set his own start level: only a first test, an owed retake, or the teacher level', async () => {
         const b = student('s_a2', 'alpha'), tdb = teacher('t_alpha'), P = node('alpha', 's_a2', 'profile'), N = node('alpha', 's_a2', 'teacher');
         const prof = (o) => Object.assign({ level: 1, openLevels: [1], completed: [], start: 3, startBy: 'test', placedAt: 1790000001000 }, o || {});
+        await assertFails(set(ref(b, P), { level: 1, start: 12 }));                                       // a start with no source is refused
         await assertSucceeds(set(ref(b, P), prof()));                                                    // first test result
         await assertSucceeds(set(ref(b, P), prof({ level: 2 })));                                        // same start, other fields move on
         await assertFails(set(ref(b, P), prof({ start: 15 })));                                          // raising it himself

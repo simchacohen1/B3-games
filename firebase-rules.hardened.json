@@ -874,7 +874,7 @@
                   ".validate": "newData.isBoolean()"
                 },
                 "start": {
-                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500 && (!data.exists() || data.val() == newData.val() || (data.parent().parent().child('teacher/startLevel').exists() && data.parent().parent().child('teacher/startLevel').val() == newData.val() && newData.parent().child('startBy').val() == 'teacher') || data.parent().parent().child('teacher/retakeAt').exists() && newData.parent().child('placedAt').exists() && newData.parent().child('placedAt').val() >= data.parent().parent().child('teacher/retakeAt').val() && data.parent().parent().child('teacher/retakeAt').val() > data.parent().child('placedAt').val())"
+                  ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500 && newData.parent().child('startBy').exists() && (!data.exists() || data.val() == newData.val() || (data.parent().parent().child('teacher/startLevel').exists() && data.parent().parent().child('teacher/startLevel').val() == newData.val() && newData.parent().child('startBy').val() == 'teacher') || data.parent().parent().child('teacher/retakeAt').exists() && newData.parent().child('placedAt').exists() && newData.parent().child('placedAt').val() >= data.parent().parent().child('teacher/retakeAt').val() && data.parent().parent().child('teacher/retakeAt').val() > data.parent().child('placedAt').val())"
                 },
                 "placedAt": {
                   ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999999999"
