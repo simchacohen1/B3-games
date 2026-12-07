@@ -1,0 +1,90 @@
+/* Shorashim revamp, teacher view: the on/off switch for one class, a small table of the boys, and the words the class misses most.
+   Reads only shorashimPath/... and the class list (same way as the other teacher tools). Writes only the class switch. */
+(function () {
+  'use strict';
+  const E = window.ShorashimEngine, S = window.ShorashimStore;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const SAFE = /^[A-Za-z0-9_-]{1,100}$/;
+  const msg = t => { $('tmsg').textContent = t; $('t-msg').classList.remove('hidden'); $('t-body').classList.add('hidden'); };
+  const status = (t, err) => { const s = $('status'); s.textContent = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) s.textContent = ''; }, 2500); };
+
+  async function session() {
+    const api = window.B3SiteSettings;
+    if (!api || typeof api.onAuthStateChanged !== 'function') throw new Error('Teacher sign-in is unavailable. Open this page from Teacher Home.');
+    return new Promise((resolve, reject) => {
+      let done = false;
+      api.onAuthStateChanged((user, authorized, access) => {
+        if (done) return; done = true;
+        if (!user || !authorized || !access || !access.authorized || ['teacher', 'admin'].indexOf(access.role) < 0) reject(new Error('Sign in to your teacher account in Teacher Center to see your class.'));
+        else resolve({ user, access });
+      });
+    });
+  }
+
+  async function main() {
+    const bank = await (await fetch('bank.json?v=20261206-1')).json();
+    const ent = new Map(bank.entries.map(e => [e.id, e]));
+    if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
+    const s = await session();
+    const db = firebase.database();
+    const ws = (window.B3SiteSettings && window.B3SiteSettings.workspaceId) || 'b3-2026';
+    const requested = (new URLSearchParams(location.search).get('class') || '').trim();
+    if (requested && !SAFE.test(requested)) throw new Error('Invalid class in the link.');
+    let classId = requested;
+    if (!classId) {
+      const ids = ((s.access.classIds) || []).filter(id => SAFE.test(id));
+      classId = ids.includes('wt') ? 'wt' : ids[0];
+    } else if (s.access.role !== 'admin' && !(s.access.classIds || []).includes(classId)) throw new Error('This class is not assigned to your teacher account.');
+    if (!classId) throw new Error('No class selected. Open this page from Teacher Home, or add ?class=CLASS-ID to the link.');
+
+    const cls = (await db.ref('b3Games/workspaces/' + ws + '/classes/' + classId).once('value')).val();
+    if (!cls || cls.active === false) throw new Error('This class could not be loaded.');
+    $('className').textContent = String(cls.name || classId);
+    const members = Object.entries(cls.members || {}).filter(([id, m]) => SAFE.test(id) && m && m.active !== false);
+
+    // the boys: names from their profile, progress from the new node (never the old Shorashim node)
+    const day = S.schoolDay();
+    const rows = await Promise.all(members.map(async ([sid, m]) => {
+      let name = String(m.name || '').trim();
+      try { const p = (await db.ref('b3Games/students/' + sid + '/profile').once('value')).val(); if (p && p.name) name = String(p.name).trim(); } catch (e) { /* the class record's name is used */ }
+      let data = {};
+      try { data = (await db.ref(S.paths(ws, classId, sid).student).once('value')).val() || {}; } catch (e) { data = { _err: true }; }
+      return { sid, name: name || sid, data };
+    }));
+    rows.sort((a, b) => a.name.localeCompare(b.name));
+
+    const missedTotals = {};
+    $('boysBody').innerHTML = rows.map(r => {
+      const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
+      Object.keys(words).forEach(id => { const w = words[id]; const wr = Object.values(w.wrong || {}).reduce((t, n) => t + (Number(n) || 0), 0); if (wr) { const o = missedTotals[id] || (missedTotals[id] = { wrong: 0, boys: 0 }); o.wrong += wr; o.boys++; } });
+      const sm = E.summary(bank, words, r.data.profile || {});
+      const d = (r.data.daily || {})[day];
+      const last = (r.data.profile || {}).lastActive;
+      const ago = last ? E.diffDays(day, S.schoolDay(new Date(last))) : null;
+      const lastTxt = ago == null ? 'never' : (ago <= 0 ? 'today' : (ago === 1 ? 'yesterday' : ago + ' days ago'));
+      return `<tr><td>${esc(r.name)}</td><td>${sm.mastered} of ${bank.entries.length}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${sm.level}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td></tr>`;
+    }).join('') || '<tr><td colspan="7">No boys in this class yet.</td></tr>';
+
+    const top = Object.entries(missedTotals).filter(([, o]) => o.boys >= 2 || rows.length < 2).sort((a, b) => b[1].boys - a[1].boys || b[1].wrong - a[1].wrong).slice(0, 8);
+    $('missed').innerHTML = top.map(([id, o]) => `<li><span class="he" dir="rtl" lang="he">${esc(ent.get(id).he)}</span> <span>${esc(ent.get(id).en)}</span> <small>${o.boys} boys, ${o.wrong} misses</small></li>`).join('');
+    $('missedNote').textContent = top.length ? 'Words at least two boys got wrong.' : 'Nothing yet: it fills in as the boys practice.';
+
+    // the switch
+    const settings = await S.readSettings(db, ws, classId).catch(() => ({}));
+    const box = $('enabled');
+    const paint = on => { box.checked = on; $('enabledLabel').textContent = on ? 'On' : 'Off'; $('switchNote').textContent = on ? 'The boys in this class can open Shorashim now.' : 'Boys see "your teacher has not turned this on yet".'; };
+    paint(!!settings.enabled);
+    box.onchange = async () => {
+      const on = box.checked; box.disabled = true;
+      try { await S.writeSettings(db, ws, classId, { enabled: on, updatedAt: Date.now() }); paint(on); status('Saved'); }
+      catch (e) { paint(!on); status('Could not save the switch.', true); }
+      box.disabled = false;
+    };
+    const link = new URL('index.html', location.href); link.search = '';
+    $('studentLink').value = link.href;
+    $('copyLink').onclick = () => { $('studentLink').select(); try { navigator.clipboard.writeText(link.href); status('Link copied'); } catch (e) { document.execCommand('copy'); } };
+    $('t-msg').classList.add('hidden'); $('t-body').classList.remove('hidden');
+  }
+  main().catch(e => { console.error(e); msg(e && e.message ? e.message : 'Could not load this page.'); });
+})();

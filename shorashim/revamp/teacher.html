@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head><script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shorashim Level 1 · Teacher view · SOLS</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
+<link rel="stylesheet" href="style.css?v=20261206-1">
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../../site-settings.js?v=20261206-keep-class-names"></script>
+</head>
+<body class="teacher">
+<header class="top">
+  <a class="back" href="../../teacher-home.html">&larr; Teacher Home</a>
+  <h1>Shorashim Level 1 <span class="lvl" id="className"></span></h1>
+  <span class="who">Teacher view</span>
+  <span class="status" id="status" role="status" aria-live="polite"></span>
+</header>
+<main id="tmain">
+  <section id="t-msg" class="view center"><p class="big-note" id="tmsg">Loading&hellip;</p></section>
+  <section id="t-body" class="tgrid hidden">
+    <div class="card tswitch">
+      <p class="eyebrow">For this class</p>
+      <label class="switch"><input type="checkbox" id="enabled"><span class="slider" aria-hidden="true"></span><span id="enabledLabel" class="switchtext">Off</span></label>
+      <p class="rule" id="switchNote">Boys can only open Shorashim while this is on.</p>
+      <p class="eyebrow">Link for the boys</p>
+      <input class="linkbox" id="studentLink" readonly aria-label="Link for the boys">
+      <button class="btn ghost" id="copyLink" type="button">Copy link</button>
+    </div>
+    <div class="card tstudents">
+      <h2>Boys</h2>
+      <div class="scrollbox"><table id="boys"><thead><tr><th>Name</th><th>Mastered</th><th>Learning</th><th>Needs work</th><th>Level</th><th>Today</th><th>Last on</th></tr></thead><tbody id="boysBody"></tbody></table></div>
+    </div>
+    <div class="card tmissed">
+      <h2>Words the class keeps missing</h2>
+      <ol id="missed" class="missedlist"></ol>
+      <p class="rule" id="missedNote"></p>
+    </div>
+  </section>
+</main>
+<script src="engine.js?v=20261206-1"></script>
+<script src="store.js?v=20261206-1"></script>
+<script src="teacher.js?v=20261206-1"></script>
+<script defer src="../../back-nav.js" data-mode="inline" data-href="../../teacher-home.html" data-label="← Teacher Home"></script>
+</body>
+</html>

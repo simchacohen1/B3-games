@@ -182,7 +182,7 @@
   function minutesBudget(minutes) { return Math.max(RULES.minMinutes, Math.min(RULES.maxMinutes, Math.round(Number(minutes) || 8))); }
 
   /* Builds today's session when the boy presses Start. He never chooses.
-       { bank, words, profile, day, minutes (his own average), lastActiveDay, rand }
+       { bank, words, profile, day, minutes (his own average), lastActiveDay, rand, noNew ("keep going": review only) }
      returns { items:[{id, activity, reason}], counts:{due,maintenance,fresh}, catchUp, target } */
   function buildPlan(opts) {
     const { bank, profile, day } = opts;
@@ -205,7 +205,7 @@
 
     // New words: only from open levels, only when the due work is under the cap, never during a catch-up.
     const fresh = [];
-    if (!catchUp && owed.length < RULES.dueCap) {
+    if (!catchUp && !opts.noNew && owed.length < RULES.dueCap) {
       const room = Math.min(RULES.newPerDay, target - dueIds.length - maint.length, RULES.dueCap - owed.length);
       const open = (profile && profile.openLevels && profile.openLevels.length ? profile.openLevels : [1]).slice().sort((a, b) => a - b);
       outer: for (const n of open) {
