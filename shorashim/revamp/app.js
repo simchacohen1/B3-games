@@ -169,7 +169,9 @@
     st.events = st.events.concat(up.events);
     if (st.readOnly) return;
     const sm = E.summary(st.bank, st.words, st.profile);
-    st.store.saveProfile(st.profile).catch(() => status('Could not save.', true));
+    // a start level is only ever saved with its source (the test or the teacher); a default one in memory is never written
+    const toSave = Object.assign({}, st.profile); if (toSave.startBy !== 'test' && toSave.startBy !== 'teacher') { delete toSave.start; delete toSave.startBy; delete toSave.placedAt; }
+    st.store.saveProfile(toSave).catch(() => status('Could not save.', true));
     st.store.saveSummary({ mastered: sm.mastered, learning: sm.learning, needsWork: sm.needsWork, level: sm.level, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds }).catch(() => {});
   }
 
@@ -206,7 +208,7 @@
   function placeFinish() {
     const known = E.placementKnown(st.pl), fresh = {};
     known.forEach(id => { if (!st.words[id]) { fresh[id] = E.placedWord(st.day, 'heb_to_meaning'); st.words[id] = fresh[id]; } });
-    st.profile = Object.assign({}, st.profile, { start: st.pl.start, startBy: 'test', placedAt: Date.now() });
+    st.profile = Object.assign({}, st.profile, { start: st.pl.start, startBy: 'test', placedAt: Math.max(Date.now(), (Number(st.teacher && st.teacher.retakeAt) || 0) + 1) });  // never older than the retake he was asked for (clocks differ)
     st.tot.seconds = Math.min(86400, st.tot.seconds + Math.min(1800, elapsed()));
     if (!st.readOnly && Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
     st.mode = 'learn'; st.startedAt = Date.now();

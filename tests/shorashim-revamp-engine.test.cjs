@@ -479,3 +479,26 @@ test('every word, mastered or not, is only ever read through normalizeWord, so a
   const it = E.pickNext({ bank, words: { [id]: half }, profile: { start: 1 }, day: D(0), hist: [], rand: E.mulberry32(1) });
   assert.ok(it);
 });
+
+test('a boy cannot move his own start level: playing, answering and saving never change it, only the test result or the teacher note do', () => {
+  const n = bank.levels.length;
+  let profile = E.updateProfile(bank, {}, { start: 4, startBy: 'test', placedAt: 1000 }).profile;
+  let words = {};
+  const rand = E.mulberry32(5); let hist = [], day = D(0);
+  for (let i = 0; i < 120; i++) {
+    const it = E.pickNext({ bank, words, profile, day, rand, hist, sinceMaint: 0, sinceGame: 0 });
+    if (!it) break;
+    const w = E.normalizeWord(words[it.id]) || E.newWord(day);
+    words[it.id] = E.applyAnswer(w, { activity: it.activity, correct: true, day, gap: E.gapSince(hist, it.id) });
+    hist = hist.concat([{ id: it.id, act: it.activity }]);
+    profile = E.updateProfile(bank, words, profile).profile;
+  }
+  assert.equal(profile.start, 4, 'answers never change the start');
+  assert.equal(profile.startBy, 'test');
+  assert.equal(profile.placedAt, 1000);
+  // and the new boy's start is not invented: nothing is stored until a test or the teacher gives one
+  assert.equal(E.resolvePlacement({}, {}, n).profile.startBy, undefined);
+  assert.equal(E.resolvePlacement({}, {}, n).needTest, true);
+  // an out-of-range teacher level is ignored
+  assert.equal(E.resolvePlacement({}, { startLevel: n + 5, updatedAt: 9 }, n).profile.startBy, undefined);
+});
