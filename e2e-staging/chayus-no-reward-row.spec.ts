@@ -62,7 +62,8 @@ test('a boy with no Student Rewards row still has his Chayus time saved, and the
   try {
     const page = await ctx.newPage();
     await fakeMic(page);
-    await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    page.on('response', async r => { if (/studentRewardsAutoAward/.test(r.url()) && r.request().method() === 'POST') console.log('AUTOAWARD', r.status(), (await r.text().catch(() => '')).slice(0, 300)); });
+    await page.goto(SITE + '/',{ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
     await page.locator('#studentNameInput').fill(account!.name);
     await page.locator('#classPinInput').fill(account!.passcode);
@@ -75,13 +76,12 @@ test('a boy with no Student Rewards row still has his Chayus time saved, and the
     await page.goto(SITE + '/chayus-meter/index.html', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#chayusCircle')).toBeVisible({ timeout: 45000 });
     const warn = page.locator('#chayusSaveWarn');
+    // The page only talks to the server once the meter is on.
+    await page.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
+    await expect(page.locator('#chayusCircle')).toHaveAttribute('data-state', /on|calibrating/, { timeout: 30000 });
     await expect(warn).toContainText('Your Chayus time is saved', { timeout: 45000 });
     await expect(warn).not.toContainText('NOT being saved');
     await page.screenshot({ path: path.join(SHOTS, '1-boy-without-rewards-row-sees-calm-saved-note.png') });
-
-    await page.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
-    await expect(page.locator('#chayusCircle')).toHaveAttribute('data-state', /on|calibrating/, { timeout: 30000 });
-    await expect(warn).not.toContainText('NOT being saved');
     // His counted time reaches the database although he has no Student Rewards row.
     await expect.poll(async () => Number(((await db('GET', `studentRewards/chayusDaily/${STUDENT}/${nyDay()}`)) || {}).countedSeconds) || 0, { timeout: 120000, intervals: [3000] }).toBeGreaterThan(0);
     await expect(warn).not.toContainText('NOT being saved');
