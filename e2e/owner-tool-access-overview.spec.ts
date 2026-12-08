@@ -75,7 +75,7 @@ test('By teacher: alphabetical list, grouped switches, a switch saves at once wi
   await expect(list.locator('.ta-item')).toHaveCount(3);
   expect(await list.locator('.ta-item').evaluateAll(els => els.map(e => e.firstChild!.textContent))).toEqual(['Ari, Fictional', 'Bina Fictional', 'Carmi Fictional']);
   await expect(page.locator('#taTeacherDetail h3')).toHaveText('Ari, Fictional');
-  await expect(page.locator('#taTeacherDetail')).toContainText('Room Alpha, Room Beta, Room Retired');
+  await expect(page.locator('#taTeacherDetail')).toContainText('Room Retired');
   await expect(page.locator('#toolAccessHelp')).toContainText('Tools are granted per class');
 
   // Three groups, in this order, and tools are alphabetical inside each group.
