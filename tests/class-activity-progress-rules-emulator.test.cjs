@@ -9,7 +9,7 @@ const fs = require('node:fs');
 
 const emulatorEnabled = process.env.B3_RUN_RTDB_EMULATOR_TESTS === '1';
 const emulatorPort = Number(process.env.FIREBASE_DATABASE_EMULATOR_PORT || 19100);
-const FILES = ['firebase-rules.json', 'firebase-rules.hardened.json', 'staging/database.rules.json'];
+const FILES = ['firebase-rules.json', 'firebase-rules.hardened.json', 'staging/database.rules.json', 'rules-deploy-class-activity-progress/database.rules.deploy.json'];
 const ACT = 'ad_abcdefgh12345678';
 const node = (cls, sid, act = ACT) => `classActivityProgress/b3-2026/${cls}/${act}/${sid}`;
 const rec = (extra) => ({ state: JSON.stringify({ level: 3 }), size: 13, at: 1790000000000, ...extra });
@@ -89,3 +89,10 @@ for (const rulesFile of FILES) {
     }
   });
 }
+
+test('the deploy file is the live rules (BEFORE) plus ONLY the classActivityProgress node, and the node matches the repo rules files', () => {
+  const { diff, rules, BEFORE, AFTER, ADDED } = require('../scripts/rules-class-activity-progress-check.cjs');
+  const d = diff(rules(BEFORE), rules(AFTER), '', []);
+  assert.deepEqual(d.map(x => x.path), [ADDED]);
+  assert.deepEqual(rules(AFTER).classActivityProgress, JSON.parse(fs.readFileSync('firebase-rules.json', 'utf8')).rules.classActivityProgress);
+});
