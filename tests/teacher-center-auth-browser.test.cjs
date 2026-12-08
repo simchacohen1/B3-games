@@ -68,10 +68,12 @@ test('Teacher Center waits for authorization, scopes synthetic identities, and m
   }
   {
    const currentSettings=fs.readFileSync(path.join(ROOT,'site-settings.js'),'utf8');
-   const baseSettings=currentSettings
-    .replace(/  \/\/ Popup completion and Firebase's auth-state callback can request the same\n  \/\/ authorization check at the same time\. Share only in-flight work for this\n  \/\/ UID; once it settles, the next auth event performs fresh permission reads\.\n  const accessChecksInFlight = new Map\(\);\n\n/, '')
-    .replace('function readUserAccessFromFirebase(user)', 'function readUserAccess(user)')
-    .replace(/  function readUserAccess\(user\) \{\n    const uid = user && String\(user\.uid \|\| ""\);[\s\S]*?\n  \}\n\n  function isAuthorizedUser/, '  function isAuthorizedUser');
+   // The old (pre-dedup) version of site-settings.js, cut out by markers (not exact text) so unrelated edits to the file cannot
+   // silently break this test: drop the in-flight map and the readUserAccess wrapper, keep the plain Firebase read as readUserAccess.
+   const cut=(src,from,to)=>{const i=src.indexOf(from),j=src.indexOf(to,i);if(i<0||j<0)throw Error('site-settings.js changed: cannot find '+(i<0?from:to));return src.slice(0,i)+src.slice(j)};
+   let baseSettings=cut(currentSettings,'  // Popup completion and Firebase','  function isBootstrapAdmin');
+   baseSettings=cut(baseSettings,'  function readUserAccess(user) {','  function isAuthorizedUser').replace('function readUserAccessFromFirebase(user)','function readUserAccess(user)');
+   assert.ok(!/accessChecksInFlight|readUserAccessFromFirebase/.test(baseSettings),'baseline still has the new dedup code');
    const currentRuns=[],baseRuns=[];
    for(let i=0;i<3;i++){currentRuns.push(await signInRun(browser,port,currentSettings));baseRuns.push(await signInRun(browser,port,baseSettings));}
    const median=rows=>rows.map(x=>x.elapsedMs).sort((a,b)=>a-b)[Math.floor(rows.length/2)];
