@@ -43,7 +43,7 @@ function seed() {
   students.eli = { memberships: { testSchool_grade3: { workspaceId: 'testSchool', classId: 'grade3', active: true } } };
   return { b3Games: { workspaces: { testSchool: { classes: { grade3: { active: true, toolGrants: { 'multiplayer-center': true }, members, teacherIds: { teacher1: true } } },
     teachers: { teacher1: { active: true, role: 'teacher', classIds: { grade3: true }, displayName: 'Teacher One' } } } }, students },
-    multiplayerCenter: { workspaces: { testSchool: { classes: { grade3: { gamesDefaultOn: true } } } } } };
+    multiplayerCenter: { workspaces: { testSchool: { classes: { grade3: { itemAccess: { defaultOn: require('./arcade-all-open.cjs') } } } } } } };
 }
 
 function load(database) {

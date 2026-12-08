@@ -7,7 +7,7 @@ const Module = require('node:module');
 const core = require('../student-lock-core.js');
 
 const WS = 'testSchool';
-function seed(locks, arcade = { gamesDefaultOn: true }) {
+function seed(locks, arcade = { itemAccess: { defaultOn: require('./arcade-all-open.cjs') } }) {
   const classes = { grade3: { active: true, toolGrants: { 'multiplayer-center': true }, members: { avi: { name: 'Avi', active: true }, benny: { name: 'Benny', active: true } }, teacherIds: { teacher1: true } } };
   if (locks) classes.grade3.locks = locks;
   return { b3Games: { workspaces: { [WS]: { classes, teachers: { teacher1: { active: true, role: 'teacher', classIds: { grade3: true }, displayName: 'Teacher One' } } } },
@@ -72,9 +72,13 @@ test('closed by default: with no open data the student is refused and the teache
   assert.ok(Array.isArray((await asTeacher(action, { action: 'classmates' })).classmates));
 });
 
-test('a future gamesOpenUntil opens the Arcade; a past one closes it again', async () => {
-  assert.ok((await asStudent(load(seed(null, { gamesOpenUntil: Date.now() + 60000 })), { action: 'classmates' })).classmates);
-  await assert.rejects(asStudent(load(seed(null, { gamesOpenUntil: Date.now() - 1000 })), { action: 'classmates' }), refusal);
+test('a future openUntil for only ONE game opens that game and refuses another game; a past one closes it again', async () => {
+  const open = { itemAccess: { openUntil: { 'tic-tac-toe': Date.now() + 60000 } } };
+  assert.ok((await asStudent(load(seed(null, open)), { action: 'classmates' })).classmates, 'one open game opens the Arcade');
+  await assert.rejects(asStudent(load(seed(null, open)), { action: 'create', gameKey: 'checkers' }), /not opened this game/i);
+  await assert.rejects(asStudent(load(seed(null, open)), { action: 'join', gameKey: 'checkers', roomCode: 'ABCD' }), /not opened this game/i);
+  const past = { itemAccess: { openUntil: { 'tic-tac-toe': Date.now() - 1000 } } };
+  await assert.rejects(asStudent(load(seed(null, past)), { action: 'classmates' }), refusal);
 });
 
 test('both copies of the Arcade function carry the lock check', () => {
