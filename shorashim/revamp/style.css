@@ -308,3 +308,11 @@ body.has-side #stage{grid-template-columns:minmax(0,1fr) 250px;gap:16px}
 .gamebox>*{max-width:100%}
 .gamebox .choices,.gamebox .arena,.gamebox .mgrid,.gamebox .racetrack{width:100%}
 .question{padding-top:12px;padding-bottom:12px;gap:8px}
+/* an answer with its speaker is ONE card */
+.cw.hasSay{border:2px solid var(--line);border-radius:14px;background:#fff;align-items:stretch;gap:0;overflow:hidden}
+.cw.hasSay .choice,.cw.hasSay .say{border:0;border-radius:0;background:transparent;box-shadow:none}
+.cw.hasSay .say{border-left:2px solid var(--line);min-width:56px}
+.cw.hasSay:has(.choice.sel){border-color:var(--primary);background:var(--primary2)}
+.cw.hasSay:has(.choice.right){border-color:#34d399;background:var(--green2)}
+.cw.hasSay:has(.choice.wrong){border-color:#f87171;background:var(--red2)}
+.cw.hasSay:has(.choice.done){border-color:#34d399;background:var(--green2);opacity:.75}
