@@ -126,3 +126,24 @@ Run in the emulator with the paths the pages really write. Everything the pages 
 
 ### Found, not caused by the rules
 "End quiz" on the Weekly Quiz control panel throws after saving the ended quiz (`stopLaunch` reads `liveLaunch` after its own listener cleared it), so the class's active-quiz pointer is not removed. Same on the live-based rules and on main. Separate fix.
+
+## Rebuild 2026-12-08 (on today's live rules)
+
+The first hardened file was a stale copy of the rules and would have rolled back later live changes. It was rebuilt from a fresh read-only download of the live rules (`security/live-rules-2026-12-08.json`) plus the rules additions of the open PRs #1227, #1253, #1255 and #1266 and `teacherAddons`. `/shorashimPath` and `/shorashimPictures` are on the additive-check approved list.
+
+### What changes for people (plain words)
+- Signed-out visitors can read nothing private. Only two public reads remain: site settings and the Student Rewards "website enabled" switch.
+- Owner and admins keep full access, same as live (Student Rewards, usage log, meta, siteSettings, admins, teachers, classes, schools, students).
+- A teacher can read and write only his own classes' data and his own boys' Posuk Practice / Shorashim data.
+- A boy can read and write only his own data.
+- Lost by teachers: the global Posuk Practice switches and the Rashi toggle (except ET/WT teachers keep the practice limit), and anything about other teachers' classes.
+- Student Rewards direct browser writes are server-only (the owner/admin exception stays).
+
+### Delegated admins
+Live has exactly one record under `b3Games/admins`: the owner. Nobody else can lose access.
+
+### Re-sync after another rules PR goes live
+Download the live rules read-only, then `node scripts/hardened-rules-resync.cjs <live-now.json> --write`. It does a 3-way merge (base = the 2026-12-08 live snapshot). Conflicts keep the hardened side and exit 3. Then rerun the rules tests.
+
+### Tools
+`scripts/rules-role-matrix.cjs` compares live and hardened rules role by role in the emulator. `e2e-staging/hardened-rules-write-actions.spec.ts` runs real write probes as boy, teacher, owner and signed-out.
