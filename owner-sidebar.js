@@ -63,6 +63,12 @@
     '#b3OwnerSidebar button.b3-viewas{color:#cbd5e1}' +
     '#b3OwnerSidebar button:focus-visible{outline:3px solid #60a5fa;outline-offset:-3px}' +
     '#b3OwnerSidebar.b3-collapsed button:not(.b3-rs-toggle){padding-left:0;padding-right:0;text-align:center}' +
+    /* One screen at 1366x768: the page never scrolls; the hero is compact and only the class area below it scrolls inside its own box. */
+    '@media(min-width:761px){html:has(body.b3-owner-sidebar){overflow:hidden}' +
+    'body.b3-owner-sidebar{height:100vh;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column}' +
+    'body.b3-owner-sidebar>*{flex:none}body.b3-owner-sidebar>#app{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}' +
+    'body.b3-owner-sidebar>#homeTitle{font-size:34px!important;padding:60px 16px 0!important;line-height:1.1}' +
+    'body.b3-owner-sidebar>.subtitle{padding:0 16px 34px!important;font-size:15px!important}body.b3-owner-sidebar>.subtitle::after{height:22px}}' +
     '@media(min-width:761px){body.b3-owner-sidebar>h1,body.b3-owner-sidebar>.subtitle{margin-left:-12px!important;margin-right:calc(-1*clamp(12px,2vw,30px))!important}' +
     'body.b3-owner-sidebar>.signout-pill{display:none!important}}' +
     '#b3OwnerPane{position:fixed;left:var(--b3-sb-w);right:0;top:0;bottom:0;z-index:99985;background:#fff;display:none;flex-direction:column}' +
@@ -163,13 +169,37 @@
       v.dataset.b3ViewAs = '1';
     }
     const rows = {};
-    items(opts.registry, opts.classId).forEach(item => {
+    // The core owner tools stay in view; the long list of the other admin-only tools folds into "More admin tools",
+    // so the whole sidebar fits one screen at 1366x768 without scrolling.
+    const baseIds = new Set(BASE_ITEMS.map(b => b.id));
+    const more = doc.createElement('div');
+    more.id = 'b3AdminMore';
+    more.hidden = true;
+    let moreBtn = null, moreIc = null, moreLb = null;
+    function setMore(open) {
+      more.hidden = !open;
+      if (moreBtn) { moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); moreLb.textContent = open ? 'Fewer admin tools' : 'More admin tools'; moreIc.textContent = open ? '▴' : '▾'; }
+    }
+    const list = items(opts.registry, opts.classId);
+    list.forEach((item, idx) => {
+      if (idx === BASE_ITEMS.length && !moreBtn && list.slice(idx).some(i => !baseIds.has(i.id))) {
+        moreBtn = add('', () => setMore(more.hidden), scroll, false);
+        moreBtn.id = 'b3AdminMoreBtn';
+        moreBtn.dataset.b3Ic = '1';
+        moreBtn.title = 'More admin tools';
+        moreBtn.setAttribute('aria-controls', 'b3AdminMore');
+        moreIc = doc.createElement('span'); moreIc.className = 'b3-ic'; moreIc.setAttribute('aria-hidden', 'true');
+        moreLb = doc.createElement('span'); moreLb.className = 'b3-lb';
+        moreBtn.append(moreIc, moreLb);
+        scroll.appendChild(more);
+        setMore(false);
+      }
       const row = add(item.icon + ' ' + item.title, btn => {
         if (item.newTab) { root.open(item.href, '_blank', 'noopener'); return; }
         frame.src = item.href;
         pane.classList.add('open');
         select(btn);
-      });
+      }, idx >= BASE_ITEMS.length && moreBtn ? more : scroll);
       // The registry's own icon is the icon part (so every row lines up and the icons-only view shows it), the title is the label.
       row.textContent = '';
       row.dataset.b3Ic = '1';
@@ -190,6 +220,7 @@
     // Only tools that stay inside this page (not new-tab ones) can be opened this way.
     const wanted = opts && opts.openPanel && rows[opts.openPanel] ? items(opts.registry, opts.classId).find(i => i.id === opts.openPanel) : null;
     if (wanted && !wanted.newTab) {
+      if (!baseIds.has(wanted.id)) setMore(true);
       frame.src = wanted.href + (opts.openPanelHash || '');
       pane.classList.add('open');
       select(rows[wanted.id]);

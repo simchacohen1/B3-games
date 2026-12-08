@@ -127,6 +127,12 @@ test('sidebar: "Teacher Home" first, then an "Admin" section that holds View as 
   assert.equal(kids[1].textContent, 'Admin', 'the section is called Admin');
   assert.ok(kids[2].dataset.b3ViewAs, 'View as teacher is the first row of the Admin section');
   assert.ok(kids.slice(3).some(k => /Owner Admin/.test(k.title || '')), 'the owner tools follow');
+  const moreBtn = kids.find(k => k.id === 'b3AdminMoreBtn');
+  const moreBox = kids.find(k => k.id === 'b3AdminMore');
+  assert.ok(moreBtn && moreBox, 'the long list of other admin tools folds into "More admin tools" so the sidebar fits one screen');
+  assert.equal(moreBox.hidden, true, 'folded at first');
+  assert.ok(moreBox.children.length >= 8, 'the registry tools live inside the fold');
+  assert.ok(!kids.some(k => /Daily Points|Game Show/.test(k.title || '')), 'they are not in the main list');
   assert.ok(!made.some(e => /Switch to Teacher view|Set up Teacher view|Owner view/.test(e.textContent || '')), 'no owner/teacher switch');
 });
 
@@ -134,6 +140,9 @@ test('sidebar: ?adminPanel=<id> opens that Admin tool at once (old Owner Admin a
   const { made } = mountOwner({ openPanel: 'tool-access', openPanelHash: '' });
   const frame = made.find(e => e.tag === 'iframe');
   assert.match(frame.src, /^owner-admin\.html\?embedded=1#tool-access-overview\//);
+  const folded = mountOwner({ openPanel: 'quiz-dash' });
+  assert.match(folded.made.find(e => e.tag === 'iframe').src, /quiz/i, 'a tool inside the fold opens too');
+  assert.equal(folded.made.find(e => e.id === 'b3AdminMore').hidden, false, 'and the fold opens so the selected row is visible');
   const none = mountOwner({ openPanel: 'not-a-tool' });
   assert.equal(none.made.find(e => e.tag === 'iframe').src, undefined, 'an unknown id opens nothing');
 });
