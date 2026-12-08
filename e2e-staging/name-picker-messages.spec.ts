@@ -23,16 +23,19 @@ test('Name Picker: empty list and everyone picked both say so, Reset answers', a
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   try {
     const page = await ctx.newPage();
+    page.on('framenavigated', f => { if (f === page.mainFrame()) console.log('NAV', f.url()); });
     await signInAdult(page, teacherAccount, SITE);
     await page.goto(SITE + '/name-picker/index.html', { waitUntil: 'domcontentloaded' });
-    // The page first asks "Which class?" (once per browser). Pick the temporary class and continue.
+    // The page asks "Which class?" (once per browser, and again if the page reloads). Pick the temporary class and continue.
     const gate = page.getByRole('button', { name: 'Open this class' });
-    if (await gate.isVisible({ timeout: 20000 }).catch(() => false)) {
+    const passGate = async (wait: number) => {
+      if (!(await gate.isVisible({ timeout: wait }).catch(() => false))) return;
       const sel = page.locator('select').first();
       await expect.poll(async () => (await sel.locator('option').allTextContents()).length, { timeout: 30000 }).toBeGreaterThan(1);
       await sel.selectOption({ value: CLASS });
       await gate.click();
-    }
+    };
+    await passGate(20000);
     await expect(page.locator('#openDisplayBtn')).toBeVisible({ timeout: 60000 });
     const note = page.locator('#displayFairnessNote');
 
@@ -46,9 +49,12 @@ test('Name Picker: empty list and everyone picked both say so, Reset answers', a
     await shot(page, 'empty-list');
 
     // The class list (two boys): Reset with nothing picked, spin until everyone has had a turn, Reset again.
+    await passGate(3000);
+    await expect(page.locator('#tabSetupBtn')).toBeVisible({ timeout: 30000 });
     await page.locator('#tabSetupBtn').click();
-    await page.locator('#rosterListButtons button[data-list="class_' + CLASS + '"]').click();
+    await page.locator('#rosterListButtons button[data-list="class_' + CLASS + '"]').click({ timeout: 30000 });
     await page.locator('#openDisplayBtn').click();
+    await expect(page.locator('#resetCycleBtn')).toBeVisible({ timeout: 15000 });
     await page.locator('#resetCycleBtn').click();
     await expect(note).toContainText('Nothing to reset yet');
     await shot(page, 'nothing-to-reset');

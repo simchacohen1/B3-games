@@ -64,20 +64,19 @@ test('home: wrong passcode message, closed tile message, no pointless Rashi 403'
     await page.waitForTimeout(6000);
     expect(rashiCalls.length, 'control: a class with a usable Rashi tile still gets its grade check').toBeGreaterThan(0);
     expect(rewardRefusals, 'no refused (403) rewards calls for this class').toEqual([]);
-    // Now the Rashi tile is closed for the boy (same state the page gives a class without Rashi): no Rashi call at all, so no 403.
-    const page2 = await ctx.newPage();
-    const rashiCalls2: string[] = [];
-    page2.on('request', r => { if (/studentRewardsAutoAward/.test(r.url()) && /rashi-student-status/.test(r.postData() || '')) rashiCalls2.push(r.url()); });
-    await page2.addInitScript(() => {
+    // Now the Rashi tile is closed for the boy (same state the page gives a class without Rashi): reload this same signed-in tab with the
+    // tile forced closed from the first paint; no Rashi call may go out, so no 403.
+    rashiCalls.length = 0;
+    await page.addInitScript(() => {
       new MutationObserver(() => document.querySelectorAll('a.game-card[data-game-id="rashi-letters"]').forEach(c => c.classList.add('activity-closed')))
         .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     });
-    await page2.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
-    await expect(page2.locator('#studentBar')).toBeVisible({ timeout: 45000 });
-    await expect(page2.locator('a.game-card[data-game-id="rashi-letters"]')).toHaveClass(/activity-closed/, { timeout: 30000 });
-    await page2.waitForTimeout(8000);
-    expect(rashiCalls2, 'no rashi-student-status call while the Rashi tile is closed').toEqual([]);
-    await shot(page2, 'rashi-closed-no-call');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('a.game-card[data-game-id="rashi-letters"]')).toHaveClass(/activity-closed/, { timeout: 30000 });
+    await page.waitForTimeout(8000);
+    expect(rashiCalls, 'no rashi-student-status call while the Rashi tile is closed').toEqual([]);
+    await shot(page, 'rashi-closed-no-call');
   } finally {
     await ctx.close();
   }
