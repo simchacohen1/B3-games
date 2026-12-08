@@ -152,3 +152,6 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .srcrow button{border:0;background:none;color:var(--red);font-weight:800;font-size:16px}
 .srcrow.in{opacity:.45}
 @media (max-width:900px){.pickcols,.editgrid{grid-template-columns:1fr}.tlist{grid-column:1}.tgrid{grid-template-rows:auto}.tstudents{grid-row:auto}}
+.feedback .fbhe{font-size:30px;color:#111827;margin:0 4px}.feedback .fben{color:#111827}
+.choices .choice.right{border-width:4px;border-color:var(--green)}.choices .choice.right::after{content:"✓ correct";display:block;font-size:14px;font-weight:800;color:var(--green)}
+.choices .choice.wrong::after{content:"✗ not this one";display:block;font-size:14px;font-weight:800;color:var(--red)}

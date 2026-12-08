@@ -12,7 +12,7 @@ test('every place that shows an English word also has its 🔊 button', () => {
   assert.match(show(/matchEn'\)\.innerHTML/)[0], /say\(get\(id\)\.en\)/, 'match game English side');
   assert.match(show(/q\.prompt\.en\)/)[0], /say\(q\.prompt\.en/, 'English prompt (which Hebrew word means this?)');
   assert.match(show(/class="tile /)[0] + show(/s === 'new' \? '&nbsp;'/)[0], /say\(e\.en/, 'meanings on the home tiles');
-  assert.match(app, /say\(ent\(item\.id\)\.en/, 'the "It is ..." line after an answer');
+  assert.ok(app.includes('say(e.en'), 'the line after an answer has its speaker button');
   assert.match(app, /\$\('introSpeak'\)\.onclick = \(\) => speak\(e\.en\)/, 'new word screen');
   assert.match(html, /id="introSpeak"[^>]*>🔊/, 'new word screen button is a 🔊');
   assert.match(app, /'again'[\s\S]{0,200}speak\(q\.prompt\.speak\)/, 'listen question');
@@ -31,4 +31,16 @@ test('the 🔊 is a separate button, so tapping it never answers or selects', ()
   const css = fs.readFileSync('shorashim/revamp/style.css', 'utf8');
   assert.match(css, /\.say\{/);
   assert.doesNotMatch(app.split('\n').filter(l => /class="say/.test(l)).join('\n'), /class="choice/);
+});
+
+test('a wrong answer on a Hebrew-tile question names the right Hebrew (with nekudos) and its meaning, marked without color alone; the test shows nothing', () => {
+  const fs2 = require('node:fs'), path2 = require('node:path');
+  const app = fs2.readFileSync(path2.join(__dirname, '../shorashim/revamp/app.js'), 'utf8');
+  const css = fs2.readFileSync(path2.join(__dirname, '../shorashim/revamp/style.css'), 'utf8');
+  const html = fs2.readFileSync(path2.join(__dirname, '../shorashim/revamp/index.html'), 'utf8');
+  assert.ok(app.includes('class="fbhe"') && app.includes('e.he') && app.includes("' = '") || app.includes('</span> = <span'), 'Hebrew = English in the feedback');
+  assert.ok(/choices \.choice\.right::after\{content:"✓ correct"/.test(css), 'the right tile has a text mark');
+  assert.ok(/choices \.choice\.wrong::after/.test(css));
+  assert.ok(app.includes("if (st.mode === 'place') { if (b.dataset.id === id) b.classList.add('sel'); return; }"), 'the placement test still shows no right/wrong');
+  assert.ok(html.includes('This takes a few minutes.') && !html.includes('About 5 minutes'));
 });

@@ -149,8 +149,10 @@
     const nowMastered = E.statusOf(before) !== 'mastered' && w.s === 'mastered';
     if (nowMastered) st.masteredNow++;
     tick();
-    const fbText = ok ? (nowMastered ? '⭐ Mastered! ' : '') + Q.pickFrom(Q.RIGHT) : Q.pickFrom(Q.WRONG) + ' It is ' + ent(item.id).en + '.';
-    $('feedback').innerHTML = esc(fbText) + (st.mode === 'place' ? '' : ' ' + say(ent(item.id).en, 'tiny'));
+    const e = ent(item.id), hebChoices = (st.q.type || item.activity) !== 'heb_to_meaning' && item.activity !== 'match';
+    // a wrong answer on a question whose tiles are Hebrew shows the Hebrew he should have tapped (with nekudos) and its meaning
+    const fbText = ok ? (nowMastered ? '⭐ Mastered! ' : '') + Q.pickFrom(Q.RIGHT) : Q.pickFrom(Q.WRONG) + (hebChoices ? '' : ' It is ' + e.en + '.');
+    $('feedback').innerHTML = esc(fbText) + (!ok && hebChoices ? ' <span class="fbhe" dir="rtl" lang="he">' + esc(e.he) + '</span> = <span class="fben">' + esc(e.en) + '</span>' : '') + (st.mode === 'place' ? '' : ' ' + say(e.en, 'tiny'));
     $('feedback').className = 'feedback ' + (ok ? 'right' : 'wrong');
     $('nextBtn').disabled = false; $('nextBtn').focus();
     if (!st.readOnly) st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true));
