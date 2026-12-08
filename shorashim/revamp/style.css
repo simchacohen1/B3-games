@@ -155,3 +155,4 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .feedback .fbhe{font-size:30px;color:#111827;margin:0 4px}.feedback .fben{color:#111827}
 .choices .choice.right{border-width:4px;border-color:var(--green)}.choices .choice.right::after{content:"✓ correct";display:block;font-size:14px;font-weight:800;color:var(--green)}
 .choices .choice.wrong::after{content:"✗ not this one";display:block;font-size:14px;font-weight:800;color:var(--red)}
+.prompt:has(.speak){display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 8px}
