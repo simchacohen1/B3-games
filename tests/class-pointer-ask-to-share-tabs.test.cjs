@@ -18,10 +18,9 @@ test('the boy\'s button is offered only when the teacher asked him (or a sharing
   assert.match(share, /const checking=!offered&&!active&&askedToShare&&/, 'the greyed "checking" button also waits for the ask');
 });
 
-test('the ask comes only over his admitted lesson connection, never in the sharing tab, and fades if the teacher stops repeating it', () => {
+test('the ask comes only over his admitted lesson connection, never in the sharing tab, and the ask ends with the lesson connection', () => {
   assert.match(share, /message\.type==='share-ask'\)\{if\(admitted&&!persistentShareWindow\)setAsked\(message\.on===true\)/);
-  assert.match(share, /ASK_FADE_MS/);
-  assert.match(share, /setAsked\(false\);\s*const conn=presenceConn/, 'leaving the lesson withdraws the ask');
+  assert.match(share, /if\(!keepPollVote\)setAsked\(false\)[\s\S]{0,200}?const conn=presenceConn/, 'leaving the lesson withdraws the ask (a short retry keeps it)');
 });
 
 test('the teacher tile has an Ask to share button that repeats the ask to that boy only', () => {
@@ -41,7 +40,7 @@ test('opening Student Screens no longer tells the boys they all see a Share My S
 
 test('boy reports which tab he is looking at; teacher stores it', () => {
   assert.match(share, /type:'tab-state',visible:document\.visibilityState==='visible',focused:/);
-  assert.match(share, /document\.addEventListener\('visibilitychange',\(\)=>sendTabState\(\)\)/);
+  assert.match(share, /document\.addEventListener\?\.\('visibilitychange',\(\)=>sendTabState\(\)\)/);
   assert.match(room, /if\(message\.type==='where'\)[\s\S]{0,400}if\(message\.type==='tab-state'\)\{member\.lookAt=/, 'handled inside the presence block, before its early return');
 });
 

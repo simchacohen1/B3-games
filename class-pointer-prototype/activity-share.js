@@ -218,7 +218,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261208-ask1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261208-ask3',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -235,7 +235,7 @@
     await load(new URL('class-pointer-prototype/poll.js?v=20261203-tap1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261208-ask1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/student-boards.js?v=20261208-ask3',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});
@@ -325,12 +325,10 @@
       }catch{}
     }
     // The Share My Screen button stays hidden until the teacher asks THIS boy to share (Student Screens > Ask to share). Student Screens
-    // already shows his sols.tools page without sharing. The ask is repeated by the teacher's page every 5 s and fades if it stops.
-    let askedToShare=false,askTimer=null;
-    const ASK_FADE_MS=25000;
+    // already shows his sols.tools page without sharing. The teacher's page repeats the ask every 5 s (so a reconnect gets it); it also ends when the lesson connection closes.
+    let askedToShare=false;
     function setAsked(on){
-      on=on===true;cancelLater(askTimer);askTimer=null;
-      if(on)askTimer=later(()=>{askTimer=null;setAsked(false)},ASK_FADE_MS);
+      on=on===true;
       if(askedToShare===on)return;askedToShare=on;
       try{showLinked()}catch{}
     }
@@ -1200,8 +1198,8 @@
       try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus()})}catch{}
     }
     if(!persistentShareWindow){
-      document.addEventListener('visibilitychange',()=>sendTabState());
-      window.addEventListener('focus',()=>sendTabState());window.addEventListener('blur',()=>sendTabState());
+      document.addEventListener?.('visibilitychange',()=>sendTabState());
+      window.addEventListener?.('focus',()=>sendTabState());window.addEventListener?.('blur',()=>sendTabState());
     }
     function stopPresence(keepPollVote){
       if(!keepPollVote)connectingSince=0;
@@ -1209,7 +1207,7 @@
       window.ClassPointerBoards?.reset?.();
       clearLesson();cancelLater(presenceTimer);presenceTimer=null;
       try{window.ClassPointerLiveMirrorStudent?.off()}catch{}
-      setAsked(false);
+      if(!keepPollVote)setAsked(false);   // a short drop (retry) keeps the ask; the teacher's page repeats it and says off if he was un-asked meanwhile
       const conn=presenceConn;presenceConn=null;try{conn?.close()}catch{}
       const old=presencePeer;presencePeer=null;try{old?.destroy()}catch{}
       stopHeartbeat();

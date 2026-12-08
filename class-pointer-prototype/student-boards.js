@@ -2386,7 +2386,7 @@
     for(const p of B.presence().values()){
       if(!p.connection||!p.connection.open)continue;
       const want=askedShare.has(askKey(p));
-      if(!want&&!p.askSent)continue;
+      if(!want&&p.askSent===false)continue;   // a boy never told anything gets one "off" (a boy who reconnected may still hold an old ask)
       if(p.askSent===want&&(!want||now-(p.askSentAt||0)<5000))continue;
       p.askSent=want;p.askSentAt=now;
       try{B.send(p.connection,{type:'share-ask',on:want})}catch(_){}
