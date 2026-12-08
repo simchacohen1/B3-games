@@ -60,9 +60,12 @@ test('By teacher: list, grouped switches, one screen at 1366x768', async () => {
   const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, sh: document.documentElement.scrollHeight, ch: document.documentElement.clientHeight }));
   expect(m.sw).toBeLessThanOrEqual(m.cw);
   expect(m.sh).toBeLessThanOrEqual(m.ch);
-  const inner = await f.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, sh: document.documentElement.scrollHeight, ch: document.documentElement.clientHeight }));
+  // Inside the panel: the card ends inside the window and nothing sticks out sideways. (The staging-only banner above every page
+  // makes the panel's own document a little taller than the window on staging, which live does not have, so the card is measured.)
+  const inner = await f.evaluate(() => { const c = document.getElementById('toolAccessCard')!.getBoundingClientRect(); return { bottom: c.bottom, right: c.right, ih: innerHeight, iw: innerWidth, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+  expect(inner.bottom).toBeLessThanOrEqual(inner.ih);
+  expect(inner.right).toBeLessThanOrEqual(inner.iw);
   expect(inner.sw).toBeLessThanOrEqual(inner.cw);
-  expect(inner.sh).toBeLessThanOrEqual(inner.ch);
 });
 
 test('a switch saves at once to the temporary class, shows Saved with Undo, and Undo puts it back', async () => {
