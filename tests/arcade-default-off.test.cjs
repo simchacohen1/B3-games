@@ -169,10 +169,10 @@ test('student gate: closed unless open, friendly message, homework stays reachab
 
 test('teacher panel: checklist, Open selected, Open all, Close all, timers, last selection, per-item defaults', () => {
   const center = read('multiplayer/center.js');
-  for (const id of ['gameOpenBtn', 'gameChooseBtn', 'gameCloseBtn', 'itemOpenSelectedBtn', 'itemUsePresetBtn', 'itemChooser', 'itemTimerTop', 'itemTimerDlg', 'data-default-item', 'data-item']) assert.ok(center.includes(id), id);
+  for (const id of ['gameOpenBtn', 'gameChooseBtn', 'gameCloseBtn', 'itemOpenSelectedBtn', 'itemUsePresetBtn', 'itemChooser', 'itemTimerTop', 'itemTimerDlg', 'chooserSettingsLink', 'gameSettingsLink', 'data-item']) assert.ok(center.includes(id), id);
   assert.match(center, /\["10", "10 min"\], \["20", "20 min"\], \["30", "30 min"\]/);
   for (const fn of ['openWrites', 'closeWrites', 'openOnlyWrites', 'presetWrites']) assert.ok(center.includes('policy.' + fn), fn);
-  assert.match(center, /itemAccess\/defaultOn\//);
+  assert.match(center, /games-tools-settings\.html/);
   const html = read('multiplayer/index.html');
   assert.ok(html.indexOf('arcade-open-policy.js') > 0 && html.indexOf('arcade-open-policy.js') < html.indexOf('center.js'));
 });
@@ -235,12 +235,10 @@ test('teacher panel and Admin wiring for categories', () => {
   const center = read('multiplayer/center.js');
   assert.ok(center.includes('"gameOpenGroup-"') && center.includes('"chooserOpenGroup-"'));
   assert.match(center, /policy\.GROUPS\.forEach/);
-  assert.match(center, /policy\.idsInGroup\(g\.id, groupMap\)/);
+  assert.match(center, /policy\.idsInGroup\(g\.id, groupMap, /);
   assert.match(center, /"\/gameGroups"/);
   const admin = read('admin.html'), mod = read('admin-game-groups.js');
   assert.ok(admin.includes('admin-game-groups.js') && admin.includes('arcade-open-policy.js') && admin.includes('B3AdminGameGroups.mount'));
   assert.match(admin, /owner&&window\.B3AdminGameGroups/); // owner only
-  assert.match(mod, /gameGroups/);
-  assert.match(mod, /data-game-group/);
-  assert.match(mod, /Reset all to the suggested categories/);
+  assert.match(mod, /games-tools-settings\.html\?scope=school/);
 });

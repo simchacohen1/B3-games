@@ -481,6 +481,9 @@
   // for the class). arcadeState = { gamesLocked, itemAccess } read from the class's multiplayerCenter record.
   var arcadeState = null, arcadeTimer = null, arcadeWatch = { id: "", offs: [], timer: null };
   var ARCADE_LEAVES = ["gamesLocked", "itemAccess"];
+  // Daily minutes: this boy's play time today per game (seconds), counted only while he is really playing (this page open, visible,
+  // and touched within the last minute). Saved in small steps at multiplayerCenter/.../classes/<c>/gameTime/<day>/<studentId>/<game>.
+  var arcadeStudentId = "", arcadeDay = "", arcadeUsage = {}, arcadePending = 0, arcadeClock = null, arcadeLastActive = Date.now(), arcadeLastVerdict = null;
   function arcadeBase(classId) { return databaseUrl() + "/multiplayerCenter/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId); }
   function closeArcadeWatch() {
     arcadeWatch.offs.forEach(function (off) { try { off(); } catch (e) {} });
@@ -504,6 +507,13 @@
         }, function () {});
         arcadeWatch.offs.push(function () { ref.off("value", cb); });
       });
+      var schoolRef = db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/schoolDefaults"), schoolFirst = true;
+      var schoolCb = schoolRef.on("value", function (snap) {
+        if (arcadeState) arcadeState.school = snap.val();
+        if (schoolFirst) { schoolFirst = false; return; }
+        clearTimeout(arcadeWatch.timer); arcadeWatch.timer = setTimeout(checkNow, 150);
+      }, function () {});
+      arcadeWatch.offs.push(function () { schoolRef.off("value", schoolCb); });
     } catch (e) { arcadeWatch.id = ""; }
   }
   // The item this page is about: its gate id, or for the Games pages the game being opened (game.html?game=x), or "" for the
@@ -519,16 +529,47 @@
     return ok.test(p.get("hw") || "") && ok.test(p.get("hwItem") || "");
   }
   // Open right now? Missing, unreadable or unloaded data means closed. A page whose id is not in the catalog is not gated here.
-  function arcadeIsOpen() {
-    if (!window.B3ArcadeOpen) return false;
+  function arcadeVerdict() {
+    if (!window.B3ArcadeOpen) return { open: false, reason: "unloaded" };
     var key = itemKey();
-    if (key && !window.B3ArcadeOpen.isKnown(key)) return true;
-    if (!arcadeState || arcadeState.unreadable) return false;
-    var r = key ? window.B3ArcadeOpen.evaluate(arcadeState, key, Date.now()) : { open: window.B3ArcadeOpen.anyGameOpen(arcadeState, Date.now()), until: 0 };
+    if (key && !window.B3ArcadeOpen.isKnown(key)) return { open: true, reason: "not-gated" };
+    if (!arcadeState || arcadeState.unreadable) return { open: false, reason: "unreadable" };
+    var r = key ? window.B3ArcadeOpen.evaluateFor(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, Date.now()) : { open: window.B3ArcadeOpen.anyGameOpen(arcadeState, Date.now()), until: 0 };
     clearTimeout(arcadeTimer);
     // A timer ends by the clock: look again the moment it runs out.
     if (r.open && r.until > 0) arcadeTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, Math.min(Math.max(r.until - Date.now(), 0) + 300, 2147000000));
-    return r.open;
+    r.key = key;
+    return r;
+  }
+  function arcadeIsOpen() { arcadeLastVerdict = arcadeVerdict(); return arcadeLastVerdict.open; }
+  // The daily-minutes clock for a game page: counts only real play, saves small steps, and closes the game for him when time is up.
+  function startArcadeClock(classId) {
+    if (arcadeClock || isGuestPreview() || !window.B3ArcadeOpen) return;
+    var touch = function () { arcadeLastActive = Date.now(); };
+    ["pointerdown", "pointermove", "keydown", "touchstart", "wheel"].forEach(function (name) { window.addEventListener(name, touch, { passive: true }); });
+    var flush = function () {
+      if (!arcadePending || !arcadeLastVerdict || !arcadeLastVerdict.key) return;
+      var add = arcadePending; arcadePending = 0;
+      try {
+        window.firebase.database().ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/classes/" + classId + "/gameTime/" + arcadeDay + "/" + arcadeStudentId + "/" + arcadeLastVerdict.key)
+          .transaction(function (v) { return Math.min(86400, (Number(v) || 0) + add); }, function () {}, false);
+      } catch (e) { arcadePending += add; }
+    };
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
+    window.addEventListener("pagehide", flush);
+    arcadeClock = setInterval(function () {
+      var today = window.B3ArcadeOpen.dayKey(Date.now());
+      if (arcadeDay && today !== arcadeDay) { flush(); arcadeDay = today; arcadeUsage = {}; if (lastSettings) decide(lastSettings); return; }
+      var key = itemKey();
+      if (!key || !window.B3ArcadeOpen.isGame(key) || !arcadeState || arcadeState.unreadable) return;
+      if (!window.B3ArcadeOpen.limitMinutes(arcadeState, key)) return;
+      var v = arcadeLastVerdict;
+      if (!v || !v.open || document.visibilityState !== "visible" || Date.now() - arcadeLastActive > 60000) return;
+      arcadeUsage[key] = (arcadeUsage[key] || 0) + 5; arcadePending += 5;
+      if (arcadePending >= 15) flush();
+      var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key], Date.now());
+      if (left !== null && left <= 0) { flush(); if (lastSettings) decide(lastSettings); }
+    }, 5000);
   }
   function watchClassLive(classId, classPath) {
     if (typeof EventSource !== "function" || isGuestPreview() || classId === "et" || classId === "wt") return;
@@ -603,10 +644,15 @@
     studentActive=true;
     {
       try{
-        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261208-per-item",rootBase).href);
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261209-minutes",rootBase).href);
+        arcadeStudentId=studentId;
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
+        // The owner's school-wide defaults (open by default, daily minutes) and this boy's play time today (daily minutes).
+        try{arcadeState.school=await fetchJson(databaseUrl()+"/multiplayerCenter/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/schoolDefaults.json");}catch(schoolError){arcadeState.school=null;}
+        try{arcadeDay=window.B3ArcadeOpen.dayKey(Date.now());arcadeUsage=(await fetchJson(arcadeBase(studentClassId)+"/gameTime/"+arcadeDay+"/"+encodeURIComponent(studentId)+".json"))||{};}catch(usageError){arcadeUsage={};}
         watchArcadeLive(studentClassId);
+        startArcadeClock(studentClassId);
       }catch(arcadeError){arcadeState={unreadable:true};}
     }
     // Follow Teacher is an optional, class-scoped navigation listener.
@@ -754,6 +800,11 @@
     // Everything is CLOSED until the teacher opens it (Open selected, Open all, a timer, or that item set to open by default for
     // the class). A temporary unlock from the Locks panel is the teacher opening it too, and so is homework or an activity the
     // teacher is leading right now. Every other lock below still applies.
+    if(!arcadeIsOpen()&&arcadeLastVerdict&&arcadeLastVerdict.reason==="time-used"&&!followActivityOpen&&!homeworkLink()){
+      var usedItem=window.B3ArcadeOpen.ITEMS.filter(function(i){return i.id===arcadeLastVerdict.key;})[0];
+      showClosed("You've used your "+arcadeLastVerdict.limitMinutes+" minutes of "+(usedItem?usedItem.name:"this game")+" today","Your time is up for today. You can play again tomorrow, or ask your teacher for a little more time.",true);
+      return;
+    }
     if(!arcadeIsOpen()&&!teacherOverrideOpen()&&!followActivityOpen&&!homeworkLink()){
       if(gameId==="multiplayer-center"||(window.B3ArcadeOpen&&window.B3ArcadeOpen.isGame(gameId)))showClosed("Games are closed right now","Your teacher can open them. Check back soon!",true);
       else showClosed("Closed right now","Your teacher can open it. Check back soon!",true);

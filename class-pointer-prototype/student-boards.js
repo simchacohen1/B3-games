@@ -1858,7 +1858,10 @@
     // ✕: stop just this boy's screen share (his computer is told to stop, so he does not call back).
     const stopX=button('✕','Stop '+unit.name+'’s sharing',event=>{event.stopPropagation();stopMemberShare(tile.unit.rep)},'board-stop-x');
     stopX.setAttribute('aria-label','Stop '+unit.name+'’s screen sharing');tile.stopX=stopX;
-    node.append(c,v,mirror,note,label,stopX,block);
+    // ⏱ extra game minutes for this one boy, today only (extra-minutes.js).
+    const extra=button("⏱","Give "+unit.name+" extra game minutes today",event=>{event.stopPropagation();window.FTTExtraMinutes?.open(extra,{studentId:tile.unit.rep.studentId||tile.unit.rep.id,name:tile.unit.name})},"board-extra");
+    extra.setAttribute("aria-label","Extra game minutes for "+unit.name);extra.hidden=!window.FTTExtraMinutes||!!unit.group;tile.extra=extra;
+    node.append(c,v,mirror,note,label,stopX,block,extra);
     node.addEventListener('click',()=>setFocus(tile.unit.id));
     node.addEventListener('keydown',event=>{if(event.target===node&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setFocus(tile.unit.id)}});
     return tile;

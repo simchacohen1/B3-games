@@ -84,14 +84,19 @@
         (into || buttons).appendChild(button);
         return button;
       };
+      var settingsUrl = "../games-tools-settings.html?class=" + encodeURIComponent(cid) + "&workspace=" + encodeURIComponent(wid);
       var topTimer = makeTimer("itemTimerTop");
       makeButton("gameOpenBtn", "▶ Open all", "#16803c", function () { send(policy.openWrites(allIds, Date.now(), Number(topTimer.value))); });
       buttons.appendChild(topTimer);
       policy.GROUPS.forEach(function (g) {
-        makeButton("gameOpenGroup-" + g.id, "▶ Open all " + g.name, g.id === "learning" ? "#0f766e" : "#b45309", function () { send(policy.openWrites(policy.idsInGroup(g.id, groupMap), Date.now(), Number(topTimer.value))); });
+        makeButton("gameOpenGroup-" + g.id, "▶ Open all " + g.name, g.id === "learning" ? "#0f766e" : "#b45309", function () { send(policy.openWrites(policy.idsInGroup(g.id, groupMap, (state.itemAccess || {}).group), Date.now(), Number(topTimer.value))); });
       });
       makeButton("gameChooseBtn", "☑ Choose what to open…", "#1d4ed8", function () { openChooser(); });
       makeButton("gameCloseBtn", "⏹ Close all", "#dc2626", function () { send(policy.closeWrites(allIds, Date.now())); });
+      var topSettings = document.createElement("a");
+      topSettings.id = "gameSettingsLink"; topSettings.href = settingsUrl; topSettings.textContent = "⚙ Games & tools settings"; topSettings.className = "btn";
+      topSettings.style.cssText = "font-size:14px;padding:7px 14px;border-radius:18px;background:#0f766e;color:#fff;text-decoration:none";
+      buttons.appendChild(topSettings);
       lockSection.append(lockStatus, buttons);
       var gamesSection = document.querySelector("section[aria-labelledby='gamesHeading']");
       if (gamesSection) gamesSection.insertBefore(lockSection, gamesSection.firstChild);
@@ -110,7 +115,7 @@
         wrap.style.cssText = "overflow:auto;padding:10px 16px;flex:1 1 auto;min-height:0";
         var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt; }) }];
         policy.GROUPS.forEach(function (g) {
-          sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return item.group === "game" && policy.groupOf(item.id, groupMap) === g.id; }) });
+          sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return item.group === "game" && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
         });
         sections.forEach(function (sec) {
           var heading = document.createElement("h3");
@@ -133,12 +138,16 @@
         var title = document.createElement("strong");
         title.textContent = "What can the boys use?"; title.style.cssText = "flex:1;font-size:17px";
         head.appendChild(title);
-        [["open", "Open now"], ["defaults", "Defaults"]].forEach(function (t) {
+        [["open", "Open now"]].forEach(function (t) {
           var b = document.createElement("button"); b.type = "button"; b.id = "chooserTab-" + t[0]; b.textContent = t[1];
           b.className = "btn"; b.style.cssText = "padding:6px 12px;border-radius:16px;font-size:14px;background:" + (tab === t[0] ? "#1d4ed8" : "#64748b") + ";color:#fff";
           b.addEventListener("click", function () { tab = t[0]; drawChooser(); });
           head.appendChild(b);
         });
+        var settingsA = document.createElement("a");
+        settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; settingsA.textContent = "⚙ Games & tools settings"; settingsA.className = "btn";
+        settingsA.style.cssText = "padding:6px 12px;border-radius:16px;font-size:14px;background:#0f766e;color:#fff;text-decoration:none";
+        head.appendChild(settingsA);
         var closeX = document.createElement("button");
         closeX.type = "button"; closeX.textContent = "✕"; closeX.id = "chooserCloseBtn"; closeX.setAttribute("aria-label", "Close");
         closeX.className = "btn"; closeX.style.cssText = "padding:6px 10px;border-radius:16px;font-size:14px;background:#e2e8f0;color:#0f172a";
@@ -187,23 +196,6 @@
             Object.keys(preset).forEach(function (key) { values[key] = preset[key]; });
             send(values, function () { dialog.close(); });
           }, foot);
-        } else {
-          note.textContent = "Choose what starts OPEN every day for your class. Everything else starts closed each morning.";
-          list = groupBlocks(function (item) {
-            var label = document.createElement("label");
-            label.style.cssText = "display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer";
-            var box = document.createElement("input");
-            box.type = "checkbox"; box.setAttribute("data-default-item", item.id);
-            box.checked = !!(state.itemAccess && state.itemAccess.defaultOn && state.itemAccess.defaultOn[item.id] === true);
-            var words = document.createTextNode(item.name + (box.checked ? " · open by default" : " · closed by default"));
-            box.addEventListener("change", function () {
-              var want = box.checked;
-              box.disabled = true;
-              db.ref(classPath + "/itemAccess/defaultOn/" + item.id).set(want ? true : null).catch(function () { box.checked = !want; note.textContent = "Could not save that setting."; }).finally(function () { box.disabled = false; });
-            });
-            label.append(box, words);
-            return label;
-          });
         }
         chooserBody.append(head, note, list, foot);
       };
@@ -234,6 +226,7 @@
       (function () {
         var gref = db.ref("multiplayerCenter/workspaces/" + wid + "/gameGroups");
         gref.on("value", function (snap) { groupMap = snap.val() || {}; if (dialog.open) drawChooser(); }, function () {});
+        db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; applyTeacherLockUI(); if (dialog.open) drawChooser(); }, function () {});
       })();
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
@@ -273,6 +266,11 @@
       ["gamesLocked", "itemAccess"].forEach(function (leaf) {
         db.ref(studentBase + "/" + leaf).on("value", function (snap) { itemState[leaf] = snap.val(); itemStateLoaded = true; redrawForItemState(); }, function () { itemStateLoaded = true; redrawForItemState(); });
       });
+      db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { itemState.school = snap.val() || {}; redrawForItemState(); }, function () {});
+      (function watchUsage() {
+        var day = window.B3ArcadeOpen.dayKey(Date.now());
+        db.ref(studentBase + "/gameTime/" + day + "/" + sessionId).on("value", function (snap) { itemUsage = snap.val() || {}; redrawForItemState(); }, function () {});
+      })();
       setInterval(redrawForItemState, 5000);
     }
   }
@@ -505,8 +503,9 @@
   var disabledGames = {}, switchesRef = null, switchesListener = null;
   var isTeacherView = function () { return !!classInfo && classInfo.role === "teacher"; };
   // Closed items are hidden from the boys (arcade-open-policy.js). Until the state has loaded nothing is shown (unreadable = closed).
-  var itemState = {}, itemStateLoaded = false, lastOpenKeys = "";
-  var itemIsOpen = function (key) { return !!(window.B3ArcadeOpen && itemStateLoaded && window.B3ArcadeOpen.evaluate(itemState, key, Date.now()).open); };
+  // itemUsage = the seconds this boy has played each game today; a game whose daily minutes he has used up is hidden from him too.
+  var itemState = {}, itemUsage = {}, itemStateLoaded = false, lastOpenKeys = "";
+  var itemIsOpen = function (key) { return !!(window.B3ArcadeOpen && itemStateLoaded && window.B3ArcadeOpen.evaluateFor(itemState, key, sessionId, itemUsage[key] || 0, Date.now()).open); };
   var redrawForItemState = function () {
     var keys = GAMES.filter(function (game) { return itemIsOpen(game.key); }).map(function (game) { return game.key; }).join(",");
     if (keys === lastOpenKeys && categoriesEl.childNodes.length) return;
