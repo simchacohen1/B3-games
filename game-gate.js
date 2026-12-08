@@ -270,7 +270,7 @@
     var t = overlay.querySelector("#b3GateTitle");
     var m = overlay.querySelector("#b3GateMessage");
     // The Arcade says one thing whichever lock caused it (site lock, class lock, schedule, game switched off).
-    if (isLock === true && gameId === "multiplayer-center") title = "Games are locked right now";
+    if (isLock === true && gameId === "multiplayer-center" && title !== "Games are closed right now") title = "Games are locked right now";
     if (t) t.textContent = title || "Fun Torah Tools is locked";
     if (m) m.textContent = message || "Your class cannot use this activity right now.";
   }
@@ -477,6 +477,43 @@
   // Live push for the student's own class record (new classes keep their lock in classes/<id>/access and siteEnabled, which
   // need a signed-in read). Re-opened with a fresh sign-in token when Firebase ends the stream (tokens last an hour).
   var classWatch = { id: "", sources: [], timer: null };
+  // Arcade only (arcade-open-policy.js): the games are CLOSED unless the teacher opened them (or set the class to open by default).
+  var arcadeState = null, arcadeTimer = null, arcadeWatch = { id: "", offs: [], timer: null };
+  var ARCADE_LEAVES = ["gamesLocked", "gamesOpenUntil", "gamesClosedUntil", "gamesDefaultOn"];
+  function arcadeBase(classId) { return databaseUrl() + "/multiplayerCenter/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId); }
+  function closeArcadeWatch() {
+    arcadeWatch.offs.forEach(function (off) { try { off(); } catch (e) {} });
+    arcadeWatch.offs = []; arcadeWatch.id = ""; clearTimeout(arcadeWatch.timer);
+  }
+  // Live push through the page's own database connection (no extra browser connections): a teacher's Open / Close reaches the
+  // boys within a moment. The 10 second check above stays as the fallback.
+  function watchArcadeLive(classId) {
+    if (isGuestPreview() || document.visibilityState === "hidden") return;
+    if (arcadeWatch.id === classId && arcadeWatch.offs.length) return;
+    closeArcadeWatch();
+    if (!(window.firebase && window.firebase.apps && window.firebase.apps.length && window.firebase.database)) return;
+    arcadeWatch.id = classId;
+    try {
+      var db = window.firebase.database();
+      ARCADE_LEAVES.forEach(function (leaf) {
+        var ref = db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/classes/" + classId + "/" + leaf), first = true;
+        var cb = ref.on("value", function () {
+          if (first) { first = false; return; }
+          clearTimeout(arcadeWatch.timer); arcadeWatch.timer = setTimeout(checkNow, 150);
+        }, function () {});
+        arcadeWatch.offs.push(function () { ref.off("value", cb); });
+      });
+    } catch (e) { arcadeWatch.id = ""; }
+  }
+  // Open right now? Missing, unreadable or unloaded data means closed.
+  function arcadeIsOpen() {
+    if (!arcadeState || arcadeState.unreadable || !window.B3ArcadeOpen) return false;
+    var r = window.B3ArcadeOpen.evaluate(arcadeState, Date.now());
+    clearTimeout(arcadeTimer);
+    // A timer ends by the clock: look again the moment it runs out.
+    if (r.open && r.until > 0) arcadeTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, Math.min(Math.max(r.until - Date.now(), 0) + 300, 2147000000));
+    return r.open;
+  }
   function watchClassLive(classId, classPath) {
     if (typeof EventSource !== "function" || isGuestPreview() || classId === "et" || classId === "wt") return;
     // A hidden tab's background checks must not reopen the streams it released (they reopen when the tab is visible).
@@ -506,6 +543,7 @@
   // Each open stream holds one of the browser's ~6 connections to the database host. Hidden tabs release theirs, so a
   // student with several tool tabs open cannot starve the access check (and freeze every page) with idle streams.
   function closeClassWatch() {
+    closeArcadeWatch();
     classWatch.sources.forEach(function (s) { try { s.close(); } catch (e) {} });
     classWatch.sources = [];
     classWatch.id = "";
@@ -547,6 +585,14 @@
     assignedClass.members[studentId]=member;
     if(assignedClass.active===false||!member||member.active===false){studentClassId="";return "";}
     studentActive=true;
+    if(gameId==="multiplayer-center"){
+      try{
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261208-default-off",rootBase).href);
+        var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
+        arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
+        watchArcadeLive(studentClassId);
+      }catch(arcadeError){arcadeState={unreadable:true};}
+    }
     // Follow Teacher is an optional, class-scoped navigation listener.
     // It starts only after the shared gate has resolved an active student.
     void startFollowTeacherListener(studentClassId, studentId);
@@ -688,6 +734,11 @@
     }
     if(!window.B3StudentTools || !window.B3StudentTools.allowed(assignedClass,getStoredStudentId(),gameId)){
       showClosed("This activity is turned off for you", "Your teacher can change your tool access.");return;
+    }
+    // Games are CLOSED until the teacher opens them (a one-tap open, a timer, or the class set to open by default). A temporary
+    // unlock from the Locks panel is the teacher opening the games too, so it counts. Every other lock below still applies.
+    if(gameId==="multiplayer-center"&&!arcadeIsOpen()&&!teacherOverrideOpen()){
+      showClosed("Games are closed right now","Your teacher can open them. Check back soon!",true);return;
     }
     if(studentClassId!=="et"&&studentClassId!=="wt"){
       if(lastSettings.siteEnabled===false){

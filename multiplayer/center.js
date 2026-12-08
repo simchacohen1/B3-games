@@ -42,45 +42,77 @@
     var isTeacher = classInfo.role === "teacher";
 
     if (isTeacher) {
-      // Build the teacher toggle button
+      // Games are CLOSED by default every day. One tap opens them (optionally for 10 / 20 / 30 minutes), one tap closes them.
+      // The rule itself lives in arcade-open-policy.js (shared with the student gate and the server).
+      var policy = window.B3ArcadeOpen;
+      var classPath = "multiplayerCenter/workspaces/" + wid + "/classes/" + cid;
+      var state = {};
       var lockSection = document.createElement("div");
       lockSection.id = "gameLockSection";
-      lockSection.style.cssText = "text-align:center;margin:10px 0 18px";
-      var lockBtn = document.createElement("button");
-      lockBtn.id = "gameLockBtn";
-      lockBtn.type = "button";
-      lockBtn.className = "btn";
-      lockBtn.style.cssText = "font-size:15px;padding:8px 22px;border-radius:20px";
-      var lockStatus = document.createElement("span");
+      lockSection.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;margin:4px 0 10px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc";
+      var lockStatus = document.createElement("strong");
       lockStatus.id = "gameLockStatus";
-      lockStatus.style.cssText = "display:block;font-size:13px;color:#64748b;margin-top:6px";
-      lockSection.append(lockBtn, lockStatus);
+      lockStatus.setAttribute("aria-live", "polite");
+      lockStatus.style.cssText = "font-size:15px;margin-right:4px";
+      var buttons = document.createElement("span");
+      buttons.style.cssText = "display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center";
+      function makeButton(id, text, bg, writes) {
+        var button = document.createElement("button");
+        button.id = id; button.type = "button"; button.className = "btn"; button.textContent = text;
+        button.style.cssText = "font-size:14px;padding:7px 14px;border-radius:18px;background:" + bg + ";color:#fff";
+        button.addEventListener("click", function () {
+          var paths = {}, values = writes();
+          Object.keys(values).forEach(function (key) { paths[classPath + "/" + key] = values[key]; });
+          buttons.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+          db.ref().update(paths).catch(function (err) {
+            lockStatus.textContent = "Could not change the games. " + ((err && err.code === "PERMISSION_DENIED") ? "This class is not set up for it yet." : (err && err.message || ""));
+          }).finally(function () { buttons.querySelectorAll("button").forEach(function (b) { b.disabled = false; }); });
+        });
+        buttons.appendChild(button);
+        return button;
+      }
+      makeButton("gameOpenBtn", "▶ Open games", "#16803c", function () { return policy.openWrites(Date.now(), 0); });
+      [10, 20, 30].forEach(function (minutes) {
+        makeButton("gameOpen" + minutes + "Btn", minutes + " min", "#1d4ed8", function () { return policy.openWrites(Date.now(), minutes); });
+      });
+      makeButton("gameCloseBtn", "⏹ Close games", "#dc2626", function () { return policy.closeWrites(Date.now()); });
+      var defaultLabel = document.createElement("label");
+      defaultLabel.style.cssText = "display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#475569;cursor:pointer";
+      var defaultBox = document.createElement("input");
+      defaultBox.type = "checkbox"; defaultBox.id = "gameDefaultOnBox";
+      defaultBox.addEventListener("change", function () {
+        defaultBox.disabled = true;
+        db.ref(classPath + "/gamesDefaultOn").set(defaultBox.checked).catch(function () {
+          defaultBox.checked = !defaultBox.checked;
+          lockStatus.textContent = "Could not save the class setting.";
+        }).finally(function () { defaultBox.disabled = false; });
+      });
+      defaultLabel.append(defaultBox, document.createTextNode("Open by default every day for my class"));
+      lockSection.append(lockStatus, buttons, defaultLabel);
       var gamesSection = document.querySelector("section[aria-labelledby='gamesHeading']");
       if (gamesSection) gamesSection.insertBefore(lockSection, gamesSection.firstChild);
 
-      function applyTeacherLockUI(locked) {
-        lockBtn.textContent = locked ? "🔓 Unlock Games" : "🔒 Lock Games for Students";
-        lockBtn.style.background = locked ? "#dc2626" : "#1d4ed8";
-        lockBtn.style.color = "#fff";
-        lockBtn.style.border = "none";
-        lockStatus.textContent = locked
-          ? "Games are locked. Students see a 'games locked' message."
-          : "Games are open. Students can play freely.";
+      function clock(ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+      function applyTeacherLockUI() {
+        var r = policy.evaluate(state, Date.now());
+        var left = Math.max(0, Math.round((r.until - Date.now()) / 1000));
+        var text = "🔴 Games are closed. Boys see “Games are closed right now”.";
+        if (r.reason === "locked") text = "🔒 Games are locked. Tap Open games to let the boys play.";
+        else if (r.reason === "timer") text = left < 3600 ? "🟢 Games are open · " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " left" : "🟢 Games are open until " + clock(r.until);
+        else if (r.reason === "closed-today") text = "🔴 Games are closed for today.";
+        else if (r.reason === "default-on") text = "🟢 Games are open (your class opens them every day).";
+        lockStatus.textContent = text;
+        lockStatus.style.color = r.open ? "#166534" : "#991b1b";
+        defaultBox.checked = state.gamesDefaultOn === true;
       }
-
-      lockBtn.addEventListener("click", function () {
-        lockBtn.disabled = true;
-        lockRef.once("value").then(function (snap) {
-          var nowLocked = !!snap.val();
-          return lockRef.set(!nowLocked);
-        }).catch(function (err) {
-          lockStatus.textContent = "Could not change lock. " + (err && err.message || "");
-        }).finally(function () { lockBtn.disabled = false; });
+      var leaves = ["gamesLocked", "gamesOpenUntil", "gamesClosedUntil", "gamesDefaultOn"];
+      lockListener = leaves.map(function (leaf) {
+        var ref = db.ref(classPath + "/" + leaf);
+        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); }, function () {});
+        return function () { ref.off("value", cb); };
       });
-
-      lockListener = lockRef.on("value", function (snap) {
-        applyTeacherLockUI(!!snap.val());
-      });
+      setInterval(applyTeacherLockUI, 1000);
+      applyTeacherLockUI();
     } else {
       // Student: watch lock state and show/hide overlay
       var attachLockListener = function () {
@@ -602,7 +634,8 @@
   }
   window.addEventListener("pagehide", function () {
     clearInterval(roomsPollTimer); roomsPollTimer = null; roomsRequest += 1; clearInterval(onlineTimer);
-    if (lockRef && lockListener) { lockRef.off("value", lockListener); lockRef = null; lockListener = null; }
+    if (Array.isArray(lockListener)) { lockListener.forEach(function (off) { off(); }); lockListener = null; lockRef = null; }
+    else if (lockRef && lockListener) { lockRef.off("value", lockListener); lockRef = null; lockListener = null; }
     if (switchesRef && switchesListener) { switchesRef.off("value", switchesListener); switchesRef = null; switchesListener = null; }
   });
   start();
