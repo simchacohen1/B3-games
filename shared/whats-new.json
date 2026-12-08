@@ -2,19 +2,6 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
-      "id": "2026-12-06",
-      "label": "Dec 6–12",
-      "groups": [
-        {
-          "title": "Class Activities",
-          "icon": "🧩",
-          "items": [
-            "Activities can now remember each boy’s place: when he leaves or refreshes, he comes back where he stopped. You can reset one boy or the whole class, and the page shows a short note to give ChatGPT so your activity can do this."
-          ]
-        }
-      ]
-    },
-    {
       "id": "2026-12-01",
       "label": "Dec 1–7",
       "groups": [
@@ -24,7 +11,8 @@
           "items": [
             "Chanukah theme this week.",
             "New “Report a bug” button on every page: one tap, it takes a screenshot, and boys’ reports go to their teacher first.",
-            "One class choice for the whole site."
+            "One class choice for the whole site.",
+            "Class Activities can remember each boy’s place, and you can reset one boy or the whole class."
           ]
         },
         {
