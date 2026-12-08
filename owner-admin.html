@@ -1499,8 +1499,12 @@ function toolAccessKeepScroll(ids,fn){
  for(const [id,top] of saved)q(id).scrollTop=top;
  const el=sel&&document.querySelector(sel);if(el&&el!==document.activeElement)el.focus({preventScroll:true});
 }
+// The card fills the window below whatever sits above it (for example the staging banner), so the page itself never scrolls.
+function fitToolAccessCard(){const c=q("toolAccessCard");if(!c||c.classList.contains("hidden"))return;c.style.height=Math.max(420,window.innerHeight-(c.getBoundingClientRect().top+window.scrollY)-10)+"px"}
+window.addEventListener("resize",fitToolAccessCard);
 function renderToolAccessOverview(){
  if(!isOwner(auth.currentUser))return;
+ fitToolAccessCard();
  const tab=toolAccess.tab;
  q("taTabTeacher").setAttribute("aria-selected",String(tab==="teacher"));q("taTabTool").setAttribute("aria-selected",String(tab==="tool"));
  q("taPaneTeacher").hidden=tab!=="teacher";q("taPaneTool").hidden=tab!=="tool";
