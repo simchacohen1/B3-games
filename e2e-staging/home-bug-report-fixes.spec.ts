@@ -1,35 +1,25 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync, execSync } from 'node:child_process';
 import { loadCredentials } from './staging-common';
 
 // Dec 7-8 bug reports, home page: (2) a wrong name/passcode says so plainly, (5) tapping a closed tile says why,
 // (1) a class without a usable Rashi tile never asks the server for Rashi grades (that call was the 403s in the reports).
-// Own temporary class, fictional staging boy only.   FTT_HOMEFIX_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
+// Runs on the 'Staging browser tests' workflow, which makes and deletes the temporary class (FTT_HOMEFIX_CLASS). Fictional staging boy only.
+//   FTT_HOMEFIX_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
 const SITE = String(process.env.FTT_HOMEFIX_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HOMEFIX_PREVIEW must be a fun-torah-tools-staging address.');
+const CLASS = String(process.env.FTT_HOMEFIX_CLASS || '');
 const SHOTS = process.env.FTT_HOMEFIX_SHOTS || path.join('staging-results', 'home-bug-fixes-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const boy = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
-const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
-test.skip(!SITE || !boy || !teacherAccount, 'NOT VERIFIED: set FTT_HOMEFIX_PREVIEW and the fictional staging credentials');
-const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
-const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
-const token = () => execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
-const rest = async (method: string, p: string, body?: unknown) => {
-  const r = await fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(token())}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
-  if (!r.ok) throw new Error(`${method} ${p} ${r.status}`);
-};
+test.skip(!SITE || !CLASS || !boy, 'NOT VERIFIED: set FTT_HOMEFIX_PREVIEW, FTT_HOMEFIX_CLASS and the fictional staging credentials');
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
 test('home: wrong passcode message, closed tile message, no pointless Rashi 403', async ({ browser }) => {
   test.setTimeout(6 * 60 * 1000);
-  let CLASS = '';
-  try { tempClass('delete', 'TEST-BUG-REPORT-FIXES'); } catch (_) { /* nothing left over */ }
-  CLASS = tempClass('create', '--name', 'bug-report-fixes', '--student', 'test_student_alef', '--teacher', teacherAccount.uid);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   try {
     const page = await ctx.newPage();
@@ -90,6 +80,5 @@ test('home: wrong passcode message, closed tile message, no pointless Rashi 403'
     await shot(page2, 'rashi-closed-no-call');
   } finally {
     await ctx.close();
-    try { tempClass('delete', CLASS); } catch (_) { /* best effort */ }
   }
 });
