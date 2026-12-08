@@ -115,7 +115,7 @@ test('boy: signs in, loads each tool, can still read the nodes and save his own 
 
   // His own saves (these nodes are written by Posuk Practice / Shorashim / Chazara Chart).
   const stamp = Date.now();
-  const mine = [`posukPractice/students/${STUDENT_ID}/authReadsCheck`, `posukPractice/shorashimLearning/${STUDENT_ID}/authReadsCheck`];
+  const mine = [`posukPractice/students/${STUDENT_ID}/authReadsCheck`, `posukPractice/shorashimLearning/${STUDENT_ID}/authReadsCheck`, `posukPractice/chazara/students/${STUDENT_ID}/authReadsCheck`];
   for (const p of mine) {
     const put = await request.put(`${DB}/${p}.json?auth=${encodeURIComponent(token)}`, { data: { at: stamp } });
     expect(put.status(), `boy save to ${p}`).toBe(200);
@@ -146,6 +146,11 @@ test('teacher: signs in, loads each tool page, can still read the nodes', async 
   await page.waitForTimeout(4000);
   const token = await idToken(page);
   for (const p of CLOSED) expect(await restRead(request, p, token), `signed-in teacher read of ${p}`).toBe(200);
+  // A teacher save under posukPractice: write the setting back unchanged (the Posuk Practice daily limit).
+  const limitUrl = `${DB}/posukPractice/settings/practiceLimit.json?auth=${encodeURIComponent(token)}`;
+  const current = await (await request.get(limitUrl)).json();
+  const saved = current === null ? await request.delete(limitUrl) : await request.put(limitUrl, { data: JSON.stringify(current), headers: { 'content-type': 'application/json' } });
+  expect(saved.status(), 'teacher save of posukPractice/settings/practiceLimit').toBe(200);
   await loadPages(page, [
     'teacher-home.html', `weekly-quiz/teacher.html?class=${CLASS}`, 'class-pointer-prototype/dashboard.html', 'chazara/teacher.html',
     'shorashim/teacher.html', 'class-activities/teacher.html', 'record_pesukim/progress.html', 'rashi-letters/teacher.html',
@@ -164,4 +169,59 @@ test('owner: signs in, owner pages load, can still read the nodes', async ({ pag
   await page.goto(SITE + '/owner-admin.html', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(4000);
   await shot(page, '08-owner-admin');
+});
+
+// ---- #1255 arcade closed-by-default rules (gameGroups, schoolDefaults, itemAccess, gameTime), same rules PR ----
+const MC = `${DB}/multiplayerCenter/workspaces/b3-2026`;
+const claimsOf = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+const j = (v: unknown) => ({ data: JSON.stringify(v), headers: { 'content-type': 'application/json' } });
+const withAuth = (u: string, t?: string) => `${u}.json${t ? '?auth=' + encodeURIComponent(t) : ''}`;
+
+test('arcade rules: teacher saves, boy reads / writes only his own time, anonymous is shut out', async ({ browser, request }) => {
+  const tp = await (await browser.newContext()).newPage();
+  await signInAdult(tp, teacherAccount!, SITE);
+  await tp.waitForTimeout(3000);
+  const tt = await idToken(tp);
+  const sp = await (await browser.newContext()).newPage();
+  await sp.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await sp.locator('#studentNameInput').fill(student!.name);
+  await sp.locator('#classPinInput').fill(student!.passcode);
+  await sp.locator('#studentSignInBtn').click();
+  const pick = sp.getByRole('button', { name: new RegExp('Temp Test ' + CLASS.slice(5), 'i') });
+  await pick.or(sp.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
+  if (await pick.isVisible().catch(() => false)) await pick.click();
+  await expect(sp.locator('#studentBar')).toBeVisible({ timeout: 60000 });
+  const st = await idToken(sp);
+  const myClass = claimsOf(st).b3ClassId as string;
+  const day = '2099-01-01';
+  const item = 'authreads-test';
+  const wsPaths = [`${MC}/gameGroups/${item}`, `${MC}/schoolDefaults/defaultOn/${item}`, `${MC}/schoolDefaults/dailyMinutes/${item}`];
+  const vals: unknown[] = ['learning', true, 30];
+  // teacher (adult with a teacher seat) saves school-level settings
+  for (let i = 0; i < wsPaths.length; i++) {
+    const r = await request.put(withAuth(wsPaths[i], tt), j(vals[i]));
+    console.log('teacher save', wsPaths[i].replace(MC, ''), r.status());
+  }
+  // boy can read school settings, cannot write them; anonymous can read nothing
+  console.log('boy read schoolDefaults', (await request.get(withAuth(`${MC}/schoolDefaults`, st))).status(), 'gameGroups', (await request.get(withAuth(`${MC}/gameGroups`, st))).status());
+  expect([401, 403]).toContain((await request.put(withAuth(`${MC}/schoolDefaults/defaultOn/${item}`, st), j(false))).status());
+  for (const p of ['gameGroups', 'schoolDefaults']) expect(await restRead(request, 'multiplayerCenter/workspaces/b3-2026/' + p), `anonymous read of ${p}`).toBe(401);
+  // class-level: teacher saves itemAccess in the temp class; boy cannot
+  const ia = `${MC}/classes/${CLASS}/itemAccess/defaultOn/${item}`;
+  const iaPut = await request.put(withAuth(ia, tt), j(true));
+  console.log('teacher save itemAccess in', CLASS, iaPut.status());
+  expect([401, 403]).toContain((await request.put(withAuth(`${MC}/classes/${myClass}/itemAccess/defaultOn/${item}`, st), j(true))).status());
+  // boy writes his own played seconds (small steps only), teacher cannot be impersonated, a big jump is refused
+  const sid = claimsOf(st).b3StudentId as string;
+  const gt = `${MC}/classes/${myClass}/gameTime/${day}/${sid}/${item}`;
+  const g1 = await request.put(withAuth(gt, st), j(60));
+  console.log('boy gameTime 60 in', myClass, g1.status());
+  expect([401, 403]).toContain((await request.put(withAuth(gt, st), j(5000))).status());
+  expect([401, 403]).toContain((await request.put(withAuth(`${MC}/classes/${myClass}/gameTime/${day}/someone_else/${item}`, st), j(10))).status());
+  // cleanup (teacher token; best effort for the boy's class)
+  for (const p of [...wsPaths, ia]) await request.delete(withAuth(p, tt));
+  await request.delete(withAuth(`${MC}/classes/${myClass}/gameTime/${day}`, tt));
+  expect(iaPut.status(), 'teacher saves itemAccess').toBe(200);
+  expect(g1.status(), 'boy saves his own game time').toBe(200);
+  await shot(sp, '09-boy-arcade-rules');
 });

@@ -4,7 +4,7 @@
 //   node scripts/rules-auth-reads-check.cjs --live [file]   also downloads the LIVE rules now (GET, read only; token from
 //                                                           the firebase CLI login) and proves live == BEFORE. With a file
 //                                                           argument it saves the download there (use this for the backup).
-// Exit 0 = safe to deploy rules-deploy/database.rules.auth-reads.json. Anything else = STOP.
+// Exit 0 = safe to deploy rules-deploy/database.rules.deploy.json. Anything else = STOP.
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -12,11 +12,18 @@ const https = require('node:https');
 
 const DIR = path.join(__dirname, '..', 'rules-deploy');
 const BEFORE = path.join(DIR, 'live-rules-2026-12-08.BEFORE.json');
-const AFTER = path.join(DIR, 'database.rules.auth-reads.json');
+const AFTER = path.join(DIR, 'database.rules.deploy.json');
 const CLOSED = [
   'b3Games/workspaces', 'b3Games/admins', 'b3Games/teachers',
   'posukPractice/students', 'posukPractice/settings', 'posukPractice/allowedStudents', 'posukPractice/translationChunks',
   'posukPractice/generatedQuestions', 'posukPractice/classroomTranslations', 'posukPractice/shorashimLearning', 'posukPractice/chazara',
+];
+// #1255 (arcade closed by default): new nodes only, added under multiplayerCenter/workspaces/$workspaceId.
+const ARCADE_ADDED = [
+  '/multiplayerCenter/workspaces/$workspaceId/gameGroups',
+  '/multiplayerCenter/workspaces/$workspaceId/schoolDefaults',
+  '/multiplayerCenter/workspaces/$workspaceId/classes/$classId/itemAccess',
+  '/multiplayerCenter/workspaces/$workspaceId/classes/$classId/gameTime',
 ];
 
 function diff(a, b, p, out) {
@@ -29,18 +36,18 @@ function diff(a, b, p, out) {
   return out;
 }
 const rules = (f) => JSON.parse(fs.readFileSync(f, 'utf8')).rules;
-module.exports = { CLOSED, diff, rules, BEFORE, AFTER };
+module.exports = { ARCADE_ADDED, CLOSED, diff, rules, BEFORE, AFTER };
 
 function checkOffline() {
   const d = diff(rules(BEFORE), rules(AFTER), '', []);
-  const expected = CLOSED.map((c) => '/' + c + '/.read').sort();
+  const expected = [...CLOSED.map((c) => '/' + c + '/.read'), ...ARCADE_ADDED].sort();
   const got = d.map((x) => x.path).sort();
-  const okShape = d.every((x) => x.before === true && x.after === 'auth != null');
+  const okShape = d.every((x) => ARCADE_ADDED.includes(x.path) ? (x.before === undefined && x.after === 'ADDED') : (x.before === true && x.after === 'auth != null'));
   if (JSON.stringify(got) !== JSON.stringify(expected) || !okShape) {
-    console.error('STOP: AFTER differs from BEFORE in more than the 11 approved reads:\n' + JSON.stringify(d, null, 1));
+    console.error('STOP: AFTER differs from BEFORE in more than the 11 approved reads + 4 approved arcade nodes:\n' + JSON.stringify(d, null, 1));
     process.exit(1);
   }
-  console.log('OK: AFTER differs from BEFORE only in these 11 ".read": true -> "auth != null" lines:\n  ' + got.join('\n  '));
+  console.log('OK: AFTER differs from BEFORE only in the 11 ".read": true -> "auth != null" lines and the 4 new arcade nodes:\n  ' + got.join('\n  '));
 }
 
 function download() {
