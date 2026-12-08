@@ -62,7 +62,7 @@ test('hooks: gate, Class Pointer start and teacher Class Activities all use the 
   assert.match(gate, /usage-log\.js\?v=20261203-usage1/);
   assert.match(gate, /setTimeout\(function \(\) \{\s*Promise\.resolve\(\)/, 'deferred, never on the open path');
   assert.match(read('class-pointer-prototype/dashboard-session.js'), /try\{window\.B3UsageLog\?\.record\(\{tool:'class-pointer'/);
-  assert.match(read('class-pointer-prototype/classroom.html'), /usage-log\.js\?v=20261203-usage1/);
+  assert.match(read('class-pointer-prototype/classroom.html'), /usage-log\.js\?v=20261208-lessonend/);
   const t = read('class-activities/teacher.html');
   assert.match(t, /usage-log\.js/); assert.match(t, /tool: 'class-activities'/);
 });
