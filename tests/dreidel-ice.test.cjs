@@ -158,3 +158,16 @@ test('the game screen is one screen: nothing floats over anything, and only the 
   assert.match(css, /\.ic-game\{[^}]*height:calc\(100vh/);
   for (const id of ['icStatus', 'icList', 'icWatching', 'icPower', 'icSpin', 'icAgain']) assert.ok(html.includes('id="' + id + '"'), id);
 });
+
+test('a boy who joins a round that is going never sees it ended early (players not loaded yet are not "gone"; the result must hold steady)', () => {
+  const js = read('multiplayer/ice.js');
+  // Found on a staging preview: a late boy's screen had no data for his classmates yet, counted them as gone, and ended the round at once.
+  assert.match(js, /if \(!R \|\| R\.over \|\| !playersLoaded\) return;/);
+  assert.match(js, /roomRef\.child\('players'\)\.once\('value'\)\.then\(function \(\) \{ playersLoaded = true;/);
+  assert.match(js, /OVER_HOLD_MS = 800/);
+  assert.match(js, /if \(Date\.now\(\) - R\.overSince < OVER_HOLD_MS\) return;/);
+  // The rules themselves: a classmate with no data at all is out ('left'), which is exactly why the page must wait for the data.
+  const st = RU.roundStatus(['a', 'b', 'c'], id => (id === 'a' ? { present: true, r: 1 } : null), 1, 1000, 0);
+  assert.equal(st.over, true);
+  assert.equal(st.out.every(o => o.why === 'left'), true);
+});

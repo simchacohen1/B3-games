@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   var RU = window.DreidelIceRules, RL = RU.RULES;
-  var GAME_KEY = 'dreidel-ice', NEXT_ROUND_MS = 9000, WRITE_MS = 125;
+  var GAME_KEY = 'dreidel-ice', NEXT_ROUND_MS = 9000, WRITE_MS = 125, OVER_HOLD_MS = 800;
   var COLORS = ['#2f80ed', '#e8423f', '#27ae60', '#f2a900', '#9b51e0', '#00b4d8', '#ef6c9a', '#6d4c41', '#1b9aaa', '#ff7f2a', '#4c5fd5', '#8bc34a'];
   var LETTERS = ['נ', 'ג', 'ה', 'ש'];
 
@@ -23,7 +23,7 @@
   var charge = { on: false, at: 0 };
   var raf = 0, lastT = 0, acc = 0, lastWrite = 0, nextTimer = null, lastStatus = '';
   var canvas = null, ctx = null, cw = 0, ch = 0, dpr = 1, back = null, puffs = [], flakes = [];
-  var duplicateTab = false;
+  var duplicateTab = false, playersLoaded = false;
 
   // ---------- one boy, one tab (the database rules key a boy's node by his student id) ----------
   var TAB = (function () {
@@ -214,7 +214,7 @@
   function listen(ref, ev, fn) { ref.on(ev, fn, function () {}); listeners.push([ref, ev, fn]); }
   function enterRoom(code, isHost) {
     roomCode = code; roomRef = db.ref(base + '/' + GAME_KEY + '/rooms/' + code);
-    P = new Map(); S = ''; M = {}; R = null; L = null; hostId = isHost ? me.id : ''; joinedAt = Date.now();
+    P = new Map(); S = ''; M = {}; R = null; L = null; hostId = isHost ? me.id : ''; joinedAt = Date.now(); playersLoaded = false;
     ownRef = roomRef.child('players/' + me.id);
     ownRef.onDisconnect().remove();
     clearInterval(roomTimer);
@@ -235,6 +235,9 @@
       if (s.key === me.id && ownRef) { try { ownRef.onDisconnect().remove(); ownRef.update(ownState()).catch(function () {}); } catch (e) {} }
       if (R) { drawList(); checkEnd(); } else drawRoom();
     });
+    // Nobody is counted as gone before the players already in the room have all arrived (a boy who joins a round that is going would
+    // otherwise see his classmates as missing and the round as over). The child events above come first, then this one.
+    roomRef.child('players').once('value').then(function () { playersLoaded = true; if (R) { drawList(); checkEnd(); } }).catch(function () { playersLoaded = true; });
     show('icLobby', false); show('icRoom', true); show('icGame', false);
     drawRoom(); publishHub();
   }
@@ -346,10 +349,13 @@
     return p ? { present: active(p), r: p.r, o: p.o, why: p.why, ot: p.ot } : null;
   }
   function checkEnd() {
-    if (!R || R.over) return;
+    if (!R || R.over || !playersLoaded) return;
     var st = RU.roundStatus(R.ids, getPlayer, R.round, now(), R.startedAt);
     R.status = st;
-    if (!st.over) return;
+    // The result must hold steady for a moment before it is final, so one late or out-of-order update can never end a round early.
+    if (!st.over) { R.overSince = 0; return; }
+    if (!R.overSince) { R.overSince = Date.now(); return; }
+    if (Date.now() - R.overSince < OVER_HOLD_MS) return;
     R.over = true; R.winner = st.winner; R.overAt = Date.now();
     drawList(); setStatus();
     // The host starts the next round by himself after a few seconds (or sooner with the button).
