@@ -1,0 +1,3 @@
+{
+  "database": { "rules": "rules-deploy/database.rules.auth-reads.json" }
+}
