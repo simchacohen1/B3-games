@@ -236,7 +236,7 @@ function publish(){
   drawPointers();pointerPermission();
 }
 function roster(){
-  document.dispatchEvent(new CustomEvent('classpointer:roster'));
+  document.dispatchEvent(new CustomEvent('classpointer:roster'));window.ClassPointerTeacherTabs?.pushRoster();
   const list=$('roster');list.replaceChildren();
   if(!members.size){list.textContent=started?'No students yet. Send the join link to one student.':'Start a class to receive join requests.';return}
   for(const member of members.values()){
@@ -379,6 +379,7 @@ function receiveStudent(connection){
       }
       return;
     }
+    if(started&&member&&member.admitted)window.ClassPointerTeacherTabs?.fromStudent(member,message);
     if(member?.presence){
       if(presence.get(member.id)!==member)return;
       if(message.type==='lesson-retry'&&message.id===activityPresentationId&&Date.now()-(member.lastLessonRetry||0)>2000){member.lastLessonRetry=Date.now();sendActivityLesson(member)}
@@ -543,6 +544,9 @@ async function startClass(){
   openingClass=true;
   const startButton=$('startClass');startButton.disabled=true;startButton.hidden=true;
   clearError();status('Opening your classroom automatically…');
+  // Another tab of this teacher already runs the lesson for this class: this tab is a Student Screens window for it
+  // (it must NOT open a second lesson, which would take the first one over and drop the boys). See teacher-tabs.js.
+  if(window.ClassPointerTeacherTabs&&await window.ClassPointerTeacherTabs.probe()){openingClass=false;startButton.hidden=true;window.ClassPointerTeacherTabs.becomeCompanion();return}
   try{
     // Wait for Firebase to delete the old room before creating another one.
     await endPromise;
@@ -705,9 +709,11 @@ async function shareScreen(preferTab=false){
   }
 }
 function endClass(){
+  // A Student Screens window (second tab) owns no lesson: closing it never ends the lesson or tells the boys anything.
+  if(window.ClassPointerTeacherTabs?.isCompanion?.()){window.ClassPointerTeacherTabs.leave();return endPromise}
   window.ClassPointerPoll?.reset();
   if(!isTeacher||closingClass)return endPromise;
-  closingClass=true;
+  closingClass=true;window.ClassPointerTeacherTabs?.ownerEnded();
   window.ClassPointerActivityShares?.closeAll();
   window.ClassPointerBoards?.endClass();
   window.ClassPointerPdf?.close(true);
@@ -965,7 +971,7 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   // What the lesson shows now: 'screen', 'pdf', 'webpage', 'whiteboard' or null (used by classroom-annotate.js).
   lessonKind:()=>state.sharing?'screen':state.pdf===true?(state.documentKind||'pdf'):null,
   ownerName:owner=>owner==='teacher'?'Teacher':state.members.find(m=>m.id===owner)?.name||'Student',
-  sendTeacher:message=>{if(!teacherConnection?.open)return false;send(teacherConnection,message);return teacherConnection?.open===true},started:()=>started,
+  sendTeacher:message=>{if(!teacherConnection?.open)return false;send(teacherConnection,message);return teacherConnection?.open===true},started:()=>started||window.ClassPointerTeacherTabs?.isCompanion?.()===true,
   // Student → teacher screen (Student boards, Screens mode). One-way: the teacher answers without sending video back.
   callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,selectsPieces:()=>!isTeacher&&toolAllowed('select'),submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,
   navigating:()=>navigating,

@@ -2362,7 +2362,9 @@
     const chosen=new Set(admitted().filter(m=>m.presence)),now=Date.now();let any=false;
     for(const p of B.presence().values()){
       if(!p.connection||!p.connection.open)continue;
-      const want=chosen.has(p)?wantedMirror(p):'off';
+      let want=chosen.has(p)?wantedMirror(p):'off';
+      // A second teacher tab (Student Screens window) may be the one watching: its ask must not be switched off by this tab.
+      const cw=window.ClassPointerTeacherTabs?.companionWant?.(p.id);if(cw&&(want==='off'||cw==='full'))want=cw;
       if(want!=='off')any=true;
       if(want==='off'&&!p.mirrorLevel)continue;
       if(p.mirrorLevel===want&&(want==='off'||now-(p.mirrorSentAt||0)<5000))continue;
