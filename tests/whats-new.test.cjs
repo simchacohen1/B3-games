@@ -16,7 +16,7 @@ test('whats-new.json is well formed, newest week first, every line filled in', (
 
 test('whats-new.json is seeded with the Dec 1-7 week and its five groups', () => {
   const w = data.weeks.find(x => x.label === 'Dec 1–7');
-  assert.ok(w, 'the Dec 1–7 week is still there');
+  assert.equal(w.label, 'Dec 1–7');
   assert.deepEqual(w.groups.map(g => g.title), ['For every class', 'Class Pointer & lessons', 'Quiz Center', 'Games', 'Teachers & principals']);
   const all = JSON.stringify(w);
   for (const phrase of ['Report a bug', 'Waiting for your teacher', 'Send marks to Nigri', 'B2–B8', 'Chidon lock', 'Cancel', 'WhatsApp', 'Chayus Meter']) {
@@ -96,9 +96,8 @@ test('the rule is written down for every future session', () => {
 
 test('the Quiz Center rename is announced under the Quiz Center group', () => {
   const data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shared', 'whats-new.json'), 'utf8'));
-  const wk = data.weeks.find(x => x.label === 'Dec 1–7');
-  const g = wk.groups.find(x => x.title === 'Quiz Center');
+  const g = data.weeks.find(x => x.label === 'Dec 1–7').groups.find(x => x.title === 'Quiz Center');
   assert.ok(g, 'a Quiz Center group exists');
   assert.ok(g.items.includes('Weekly Quiz is now called Quiz Center.'));
-  assert.ok(!wk.groups.some(x => x.title === 'Weekly Quiz'));
+  assert.ok(!data.weeks.find(x => x.label === 'Dec 1–7').groups.some(x => x.title === 'Weekly Quiz'));
 });
