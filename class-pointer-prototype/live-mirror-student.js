@@ -30,7 +30,7 @@
   function loadLib(){
     if(window.rrweb&&window.rrweb.record)return Promise.resolve();
     return new Promise((resolve,reject)=>{
-      const s=document.createElement('script');s.src=new URL('vendor/rrweb.umd.min.js',here).href;s.onload=resolve;s.onerror=reject;document.head.appendChild(s);
+      const s=document.createElement('script');s.src=new URL('vendor/rrweb.umd.min.js?v=20261208-tiles1',here).href;s.onload=resolve;s.onerror=reject;document.head.appendChild(s);
     });
   }
   let reserve=null;

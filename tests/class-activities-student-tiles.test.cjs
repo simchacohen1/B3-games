@@ -116,3 +116,11 @@ test('wiring: canvas pages (whiteboards, PDF pages drawn to canvas) are recorded
   assert.match(src,/recordCanvas:true/);assert.match(src,/canvas:CANVAS_FPS\[level\]/);
   assert.match(read('class-pointer-prototype/pdf-mode.js'),/setAttribute\('sandbox','allow-same-origin'\)/,'same-origin frames are recorded by rrweb directly');
 });
+
+test('rrweb keeps the one-condition patch that accepts messages from a sandboxed (origin "null") activity frame',()=>{
+  const lib=read('class-pointer-prototype/vendor/rrweb.umd.min.js');
+  assert.ok(lib.includes('t.data.type!=="rrweb"||t.origin!==t.data.origin&&t.origin!=="null"||!e.source'),'patched origin check is present');
+  assert.ok(!lib.includes('t.origin!==t.data.origin||!e.source'),'the strict original check is gone');
+  assert.ok(fs.existsSync(path.join(root,'class-pointer-prototype/vendor/rrweb-PATCH.md')),'the patch is documented');
+  assert.match(read('class-pointer-prototype/live-mirror-student.js'),/rrweb\.umd\.min\.js\?v=20261208-tiles1/,'a fresh copy is requested');
+});
