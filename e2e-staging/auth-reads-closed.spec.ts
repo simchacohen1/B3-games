@@ -182,6 +182,10 @@ test('arcade rules: teacher saves, boy reads / writes only his own time, anonymo
   await signInAdult(tp, teacherAccount!, SITE);
   await tp.waitForTimeout(3000);
   const tt = await idToken(tp);
+  const op = await (await browser.newContext()).newPage();
+  await signInAdult(op, ownerAccount!, SITE);
+  await op.waitForTimeout(3000);
+  const ot = await idToken(op);
   const sp = await (await browser.newContext()).newPage();
   await sp.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await sp.locator('#studentNameInput').fill(student!.name);
@@ -197,10 +201,12 @@ test('arcade rules: teacher saves, boy reads / writes only his own time, anonymo
   const item = 'authreads-test';
   const wsPaths = [`${MC}/gameGroups/${item}`, `${MC}/schoolDefaults/defaultOn/${item}`, `${MC}/schoolDefaults/dailyMinutes/${item}`];
   const vals: unknown[] = ['learning', true, 30];
-  // teacher (adult with a teacher seat) saves school-level settings
+  // the owner saves school-level settings (owner-only); a plain teacher cannot
+  expect([401, 403]).toContain((await request.put(withAuth(`${MC}/schoolDefaults/defaultOn/${item}`, tt), j(true))).status());
   for (let i = 0; i < wsPaths.length; i++) {
-    const r = await request.put(withAuth(wsPaths[i], tt), j(vals[i]));
-    console.log('teacher save', wsPaths[i].replace(MC, ''), r.status());
+    const r = await request.put(withAuth(wsPaths[i], ot), j(vals[i]));
+    expect(r.status(), 'owner saves ' + wsPaths[i]).toBe(200);
+    console.log('owner save', wsPaths[i].replace(MC, ''), r.status());
   }
   // boy can read school settings, cannot write them; anonymous can read nothing
   console.log('boy read schoolDefaults', (await request.get(withAuth(`${MC}/schoolDefaults`, st))).status(), 'gameGroups', (await request.get(withAuth(`${MC}/gameGroups`, st))).status());
@@ -219,7 +225,8 @@ test('arcade rules: teacher saves, boy reads / writes only his own time, anonymo
   expect([401, 403]).toContain((await request.put(withAuth(gt, st), j(5000))).status());
   expect([401, 403]).toContain((await request.put(withAuth(`${MC}/classes/${myClass}/gameTime/${day}/someone_else/${item}`, st), j(10))).status());
   // cleanup (teacher token; best effort for the boy's class)
-  for (const p of [...wsPaths, ia]) await request.delete(withAuth(p, tt));
+  for (const p of wsPaths) await request.delete(withAuth(p, ot));
+  await request.delete(withAuth(ia, tt));
   await request.delete(withAuth(`${MC}/classes/${myClass}/gameTime/${day}`, tt));
   expect(iaPut.status(), 'teacher saves itemAccess').toBe(200);
   expect(g1.status(), 'boy saves his own game time').toBe(200);

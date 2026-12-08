@@ -25,6 +25,10 @@ const ARCADE_ADDED = [
   '/multiplayerCenter/workspaces/$workspaceId/classes/$classId/itemAccess',
   '/multiplayerCenter/workspaces/$workspaceId/classes/$classId/gameTime',
 ];
+// #1253 (usage log lesson-end record): two rules changed, three optional fields added.
+const USAGE = '/b3UsageLog/$workspaceId/$classId/$eventId';
+const USAGE_CHANGED = [USAGE + '/.write', USAGE + '/.validate'];
+const USAGE_ADDED = [USAGE + '/st', USAGE + '/n', USAGE + '/f'];
 
 function diff(a, b, p, out) {
   if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') { if (a !== b) out.push({ path: p, before: a, after: b }); return out; }
@@ -36,18 +40,18 @@ function diff(a, b, p, out) {
   return out;
 }
 const rules = (f) => JSON.parse(fs.readFileSync(f, 'utf8')).rules;
-module.exports = { ARCADE_ADDED, CLOSED, diff, rules, BEFORE, AFTER };
+module.exports = { USAGE_CHANGED, USAGE_ADDED, ARCADE_ADDED, CLOSED, diff, rules, BEFORE, AFTER };
 
 function checkOffline() {
   const d = diff(rules(BEFORE), rules(AFTER), '', []);
-  const expected = [...CLOSED.map((c) => '/' + c + '/.read'), ...ARCADE_ADDED].sort();
+  const expected = [...CLOSED.map((c) => '/' + c + '/.read'), ...ARCADE_ADDED, ...USAGE_CHANGED, ...USAGE_ADDED].sort();
   const got = d.map((x) => x.path).sort();
-  const okShape = d.every((x) => ARCADE_ADDED.includes(x.path) ? (x.before === undefined && x.after === 'ADDED') : (x.before === true && x.after === 'auth != null'));
+  const okShape = d.every((x) => USAGE_CHANGED.includes(x.path) ? (typeof x.before === 'string' && typeof x.after === 'string') : [...ARCADE_ADDED, ...USAGE_ADDED].includes(x.path) ? (x.before === undefined && x.after === 'ADDED') : (x.before === true && x.after === 'auth != null'));
   if (JSON.stringify(got) !== JSON.stringify(expected) || !okShape) {
-    console.error('STOP: AFTER differs from BEFORE in more than the 11 approved reads + 4 approved arcade nodes:\n' + JSON.stringify(d, null, 1));
+    console.error('STOP: AFTER differs from BEFORE in more than the approved changes (11 reads, 4 arcade nodes, usage-log lesson-end):\n' + JSON.stringify(d, null, 1));
     process.exit(1);
   }
-  console.log('OK: AFTER differs from BEFORE only in the 11 ".read": true -> "auth != null" lines and the 4 new arcade nodes:\n  ' + got.join('\n  '));
+  console.log('OK: AFTER differs from BEFORE only in the 11 ".read": true -> "auth != null" lines the 4 new arcade nodes (#1255) and the usage-log lesson-end change (#1253):\n  ' + got.join('\n  '));
 }
 
 function download() {
