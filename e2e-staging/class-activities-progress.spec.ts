@@ -87,7 +87,12 @@ test.afterAll(async () => {
 });
 
 async function openActivity(page: Page) {
-  await page.goto(SITE + '/class-activities/view.html?id=' + activityId, { waitUntil: 'domcontentloaded' });
+  // The tool gate reads the class record when the page starts; if the fresh grant has not reached it yet, load again (up to 4 times).
+  for (let i = 0; i < 4; i++) {
+    await page.goto(SITE + '/class-activities/view.html?id=' + activityId, { waitUntil: 'domcontentloaded' });
+    if (await page.locator('iframe').first().waitFor({ timeout: 15000 }).then(() => true, () => false)) break;
+    await page.waitForTimeout(3000);
+  }
   const frame = page.frameLocator('iframe');
   await expect(frame.locator('#status')).not.toHaveText('starting', { timeout: 45000 });
   return frame;
