@@ -83,3 +83,24 @@ test('signing out clears the new lists and never touches an element that no long
   const ids = [...html.matchAll(/\bq\("([A-Za-z]+)"\)/g)].map(m => m[1]);
   for (const id of new Set(ids).values()) if (/^(toolAccess|ta[A-Z])/.test(id)) assert.ok(html.includes('id="' + id + '"'), 'q("' + id + '") has no element');
 });
+
+test('By teacher shows his classes, a main switch for all of them and a small switch per class, and says when classes differ', () => {
+  assert.match(html, /class="ta-cls" role="switch"/);
+  assert.match(html, /His classes differ in /);
+  assert.match(html, /All his classes have the same tools\./);
+  assert.match(html, /aria-checked="mixed"|aria-checked","mixed"|\?"mixed":"false"/);
+  assert.match(block, /\{classIds:\[cls\.dataset\.class\]\}/, 'a class switch writes that class only');
+  assert.match(block, /\.filter\(x=>!onlyClasses\|\|onlyClasses\.includes\(x\)\)/);
+  assert.match(html, /sw\.getAttribute\("aria-checked"\)!=="true"/, 'a mixed switch gives the tool to all classes');
+});
+
+test('"Student tool access" is now "Students & passcodes" in the sidebar, the page and the home registry', () => {
+  const root = path.join(__dirname, '..');
+  const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+  assert.match(read('owner-sidebar.js'), /title: 'Students & passcodes', href: 'admin\.html\?tab=students&panel=1'/);
+  assert.match(read('shared/home-tool-registry.js'), /title:"Students & passcodes",teacherTitle:"Manage Class"/);
+  const admin = read('admin.html');
+  assert.match(admin, /students:\["Students & passcodes",/);
+  assert.match(admin, /data-tab="students">👥 Students &amp; passcodes</);
+  for (const f of ['owner-sidebar.js', 'shared/home-tool-registry.js', 'admin.html']) assert.doesNotMatch(read(f), /Student tool access/, f);
+});

@@ -84,7 +84,13 @@ test('By teacher: alphabetical list, grouped switches, a switch saves at once wi
     const names = await group.locator('.ta-sw .nm').evaluateAll(els => els.map(e => e.firstChild!.textContent!));
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   }
-  await expect(page.getByRole('switch', { name: 'Quiz Center for Ari, Fictional' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('switch', { name: 'Quiz Center for Ari, Fictional' })).toHaveAttribute('aria-checked', 'mixed');
+  // His two active classes differ (Quiz Center only in Alpha, Halacha only in Beta): said clearly, retired class listed apart.
+  await expect(page.locator('.ta-diff')).toContainText('His classes differ in 2 tools: Halacha, Quiz Center');
+  await expect(page.locator('.ta-classes')).toContainText('Room Alpha');
+  await expect(page.locator('.ta-classes')).toContainText('Not active: Room Retired');
+  await expect(page.getByRole('switch', { name: 'Quiz Center in Room Alpha for Ari, Fictional' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('switch', { name: 'Quiz Center in Room Beta for Ari, Fictional' })).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByRole('switch', { name: 'Gematria for Ari, Fictional' })).toHaveAttribute('aria-checked', 'false');
 
   // Flip Gematria on: saved at once (no confirm), written to Ari's two ACTIVE classes only, with Saved + Undo.
@@ -115,6 +121,35 @@ test('By teacher: alphabetical list, grouped switches, a switch saves at once wi
   expect(reads.map(path => /\/classes\/[^/]+$/.test(path) ? 'classes/' + path.split('/').pop() : path.split('/').pop()))
     .toEqual(['teacherInvites', 'classes/alpha', 'classes/beta', 'classes/retired', 'classes/gamma', 'schools', 'students']);
   expect(errors).toEqual([]);
+});
+
+test('By teacher: a small per-class switch changes one class only; a mixed main switch gives the tool to all classes', async ({ page }) => {
+  const { writes } = await openAdministration(page, 'owner@example.test', true);
+  await page.getByRole('button', { name: 'Tool access overview' }).click();
+  page.on('dialog', d => { throw new Error('a switch must not ask first: ' + d.message()); });
+  const main = page.getByRole('switch', { name: 'Yiddish for Ari, Fictional', exact: true });
+  await expect(main).toHaveAttribute('aria-checked', 'false');
+
+  await page.getByRole('switch', { name: 'Yiddish in Room Beta for Ari, Fictional' }).click();
+  await expect(page.locator('#toolAccessUndoBar')).toContainText('Room Beta');
+  expect(writes).toEqual([{ [C + 'beta/toolGrants/yiddish']: true }]);
+  await expect(main).toHaveAttribute('aria-checked', 'mixed');
+  await expect(page.getByRole('switch', { name: 'Yiddish in Room Alpha for Ari, Fictional' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.ta-diff')).toContainText('Yiddish');
+
+  // Mixed -> one click gives it to every active class (only Alpha still needs it).
+  await main.click();
+  expect(writes[1]).toEqual({ [C + 'alpha/toolGrants/yiddish']: true });
+  await expect(main).toHaveAttribute('aria-checked', 'true');
+  // On for all -> one click takes it from every class.
+  await main.click();
+  expect(writes[2]).toEqual({ [C + 'alpha/toolGrants/yiddish']: false, [C + 'beta/toolGrants/yiddish']: false });
+  await expect(main).toHaveAttribute('aria-checked', 'false');
+
+  // A teacher with one active class has no per-class switches (the main switch is the class).
+  await page.locator('[data-pick-teacher="bina_example_test"]').click();
+  await expect(page.locator('.ta-cls')).toHaveCount(0);
+  await expect(page.locator('.ta-diff')).toHaveCount(0);
 });
 
 test('By tool: every teacher alphabetical with a switch; Give to all / Remove from all confirm first', async ({ page }) => {
