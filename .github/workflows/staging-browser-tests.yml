@@ -93,6 +93,7 @@ jobs:
           [[ "$PREVIEW_URL" =~ ^https://fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app/?$ ]] || { echo "::error::preview_url must be a fun-torah-tools-staging address"; exit 1; }
           [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::bad branch name"; exit 1; }
           [[ "$SPECS" =~ ^[A-Za-z0-9._/\ ,-]+$ ]] || { echo "::error::bad spec list"; exit 1; }
+          [[ -z "$STUDENTS" || "$STUDENTS" =~ ^[A-Za-z0-9_,-]+$ ]] || { echo "::error::bad student list"; exit 1; }
           [[ "$BROWSERS" =~ ^[a-z,\ ]+$ ]] || { echo "::error::bad browser list"; exit 1; }
 
       - uses: actions/checkout@v4
@@ -115,7 +116,7 @@ jobs:
           FTT_STAGING_CREDENTIALS_JSON: ${{ secrets.FTT_STAGING_CREDENTIALS_JSON }}
         run: |
           set +e
-          node scripts/staging-ci-run.cjs --site "$PREVIEW_URL" --specs "$SPECS" --browsers "$BROWSERS" \
+          node scripts/staging-ci-run.cjs --site "$PREVIEW_URL" --specs "$SPECS" --browsers "$BROWSERS" ${STUDENTS:+--students "$STUDENTS"} \
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}"
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"

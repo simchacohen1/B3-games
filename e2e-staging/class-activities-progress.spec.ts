@@ -20,6 +20,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 // Two boys: the TEST-ALEF boy and the TEST-BEIS boy (the run puts both in the temporary class: students=test_student_alef,test_student_beis).
 const aleph = [credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF'), credentials?.studentAccounts.find(s => s.classId === 'TEST-BEIS')].filter(Boolean) as { name: string; passcode: string; classId: string }[];
+const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const FIXTURE = path.join(__dirname, 'fixtures', 'class-activity-progress.html');
 const TITLE = 'Progress sample activity';
@@ -66,9 +67,13 @@ let ownClassId = '';
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(3 * 60 * 1000);
-test.skip(!SITE || !CLASS || aleph.length < 2 || !teacherAccount, 'NOT VERIFIED: set FTT_ACTIVITIES_PREVIEW, FTT_ACTIVITIES_CLASS and the fictional staging credentials (two students) to run this');
+test.skip(!SITE || !CLASS || aleph.length < 2 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_ACTIVITIES_PREVIEW, FTT_ACTIVITIES_CLASS and the fictional staging credentials (two students) to run this');
 
 test.beforeAll(async ({ browser }) => {
+  // Class Activities needs the Class Access grant for the class. Our own temporary class gets it from the fictional owner account (the rules let the owner write the class).
+  const owner = await newPage(browser);
+  await signInAdult(owner, ownerAccount!, SITE);
+  await owner.evaluate(c => (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + c + '/toolGrants/class-activities').set(true), CLASS);
   boy1 = await newPage(browser); boy2 = await newPage(browser); teacher = await newPage(browser);
   await signInStudent(boy1, aleph[0], CLASS_LABEL);
   await signInStudent(boy2, aleph[1], CLASS_LABEL);
