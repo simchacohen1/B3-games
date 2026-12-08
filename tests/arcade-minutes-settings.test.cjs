@@ -72,7 +72,7 @@ test('school defaults: used when the class has no value; the class value wins; r
 });
 
 test('settings writes: class and school paths, bad values refused', () => {
-  assert.deepEqual(policy.settingWrites('defaultOn', 'chazara', true), { 'itemAccess/defaultOn/chazara': true });
+  assert.deepEqual(policy.settingWrites('defaultOn', 'chazara', true), { 'itemAccess/defaultOn/chazara': true, 'itemAccess/closedUntil/chazara': null });
   assert.deepEqual(policy.settingWrites('defaultOn', 'chazara', false), { 'itemAccess/defaultOn/chazara': false });
   assert.deepEqual(policy.settingWrites('defaultOn', 'chazara', null), { 'itemAccess/defaultOn/chazara': null });
   assert.deepEqual(policy.settingWrites('dailyMinutes', 'tag', 10), { 'itemAccess/dailyMinutes/tag': 10 });
@@ -108,4 +108,19 @@ test('the settings page, Admin, Student Screens, hub and gate are wired for minu
 
 test('What\'s new mentions daily minutes and the settings page', () => {
   assert.match(JSON.stringify(JSON.parse(read('shared/whats-new.json'))), /daily minutes/i);
+});
+
+test('a closed game page keeps the friendly closed screen with a back-to-the-games button and is never silently redirected', () => {
+  const gate = fs.readFileSync(path.join(__dirname, '..', 'game-gate.js'), 'utf8');
+  const game = fs.readFileSync(path.join(__dirname, '..', 'multiplayer', 'game.js'), 'utf8');
+  assert.match(gate, /id="b3GateHub"[^>]*>Back to the games</);
+  const leave = game.slice(game.indexOf('async function leaveBecauseLocked'), game.indexOf('function lockWatch'));
+  assert.doesNotMatch(leave, /backToCenter\(\)/, 'leaving a room because of a lock must not redirect');
+});
+
+test('setting an item open by default clears an earlier Close all of today', () => {
+  const w = policy.settingWrites('defaultOn', 'chazara', true);
+  assert.equal(w['itemAccess/defaultOn/chazara'], true);
+  assert.equal(w['itemAccess/closedUntil/chazara'], null);
+  assert.equal('itemAccess/closedUntil/chazara' in policy.settingWrites('defaultOn', 'chazara', false), false);
 });

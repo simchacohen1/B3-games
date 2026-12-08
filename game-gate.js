@@ -264,6 +264,7 @@
           '<h1 id="b3GateTitle" style="margin:0 0 12px;font-size:32px"></h1>' +
           '<p id="b3GateMessage" style="margin:0 0 24px;font-size:18px;line-height:1.5;color:#4b5563"></p>' +
           '<a href="' + String(backHref).replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#1f2937;color:white;text-decoration:none;font-weight:700">Back to Fun Torah Tools</a>' +
+          '<a id="b3GateHub" style="display:none;margin-left:10px;padding:12px 20px;border-radius:12px;background:#2563eb;color:white;text-decoration:none;font-weight:700">Back to the games</a>' +
         '</div>';
       (document.body || document.documentElement).appendChild(overlay);
     }
@@ -271,6 +272,13 @@
     var m = overlay.querySelector("#b3GateMessage");
     // The Arcade says one thing whichever lock caused it (site lock, class lock, schedule, game switched off).
     if (isLock === true && gameId === "multiplayer-center" && title !== "Games are closed right now") title = "Games are locked right now";
+    // A single game's page (game.html, playground.html): the way back to the games hub stays on the screen, nothing sends him there by itself.
+    var hub = overlay.querySelector("#b3GateHub");
+    if (hub) {
+      var onGamePage = gameId === "multiplayer-center" && !/[/]multiplayer[/](index.html)?$/.test(location.pathname);
+      hub.style.display = onGamePage ? "inline-block" : "none";
+      if (onGamePage) hub.href = "index.html" + location.search.replace(/([?&])(game|b3Multiplayer[A-Za-z]*|b3Computer[A-Za-z]*)=[^&]*&?/g, "$1").replace(/[?&]$/, "");
+    }
     if (t) t.textContent = title || "Fun Torah Tools is locked";
     if (m) m.textContent = message || "Your class cannot use this activity right now.";
   }

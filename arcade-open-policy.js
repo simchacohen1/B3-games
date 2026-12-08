@@ -261,6 +261,8 @@
     if (!KINDS[kind] || !known(id) || BY_ID[id].exempt || !validValue(kind, value)) return w;
     if ((kind === 'dailyMinutes' || kind === 'group') && !isGame(id)) return w;
     w['itemAccess/' + kind + '/' + id] = value;
+    // The teacher's newest choice wins: making an item open by default clears an earlier "Close all" of today.
+    if (kind === 'defaultOn' && value === true) w['itemAccess/closedUntil/' + id] = null;
     return w;
   }
   // School defaults live in schoolDefaults/<kind>/<id>, and the school's categories in gameGroups/<id> (the owner's Admin).

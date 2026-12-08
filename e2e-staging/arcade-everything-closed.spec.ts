@@ -22,7 +22,7 @@ const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-
 
 // The games the hub lists (from the hub's own source), split by the suggested starting categories.
 const hubSource = fs.readFileSync(path.join(__dirname, '..', 'multiplayer', 'center.js'), 'utf8');
-const hubKeys = [...hubSource.matchAll(/key: "([a-z0-9-]+)"[^\n]*url: "game\.html/g)].map(m => m[1]);
+const hubKeys = [...hubSource.matchAll(/\{ key: "([a-z0-9-]+)", name:/g)].map(m => m[1]);
 const learningInHub = policy.idsInGroup('learning').filter((id: string) => hubKeys.includes(id));
 const recessInHub = policy.idsInGroup('recess').filter((id: string) => hubKeys.includes(id));
 let shotNo = 0;
@@ -120,6 +120,8 @@ test('4. Open all Learning Games opens only the learning games', async () => {
   await shot(teacher, 'teacher-after-open-all-learning-10min');
   await s2.goto(`${SITE}/multiplayer/game.html?game=tic-tac-toe&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(closedMsg(s2)).toBeVisible({ timeout: 30000 });
+  await shot(s2, 'boy-closed-game-page-friendly-screen');
+  await expect(s2.getByRole('link', { name: /back to the games|back to the hub/i }).or(s2.getByRole('button', { name: /back to the games|back to the hub/i }))).toBeVisible();
 });
 
 test('5. Open all Recess Games adds recess without closing learning; Close all closes everything', async () => {
