@@ -134,6 +134,15 @@ test('three boys in one room, a round starts, boys charge and spin, and every sc
   for (const p of [s1, s2, s3]) await expect(p.locator('#icList li')).toHaveCount(3);
   await expect(s1.locator('#icListTitle')).toContainText('Still on the ice: 3 of 3');
   await expectOneScreenNoOverlap(s1);
+  // The same screen on a small laptop and a Chromebook-sized window: still one screen, nothing overlapping.
+  for (const [w, h] of [[1280, 650], [1100, 600]]) {
+    await s1.setViewportSize({ width: w, height: h });
+    await s1.waitForTimeout(400);
+    await expectOneScreenNoOverlap(s1);
+    await shot(s1, `game-screen-fits-${w}x${h}`);
+  }
+  await s1.setViewportSize({ width: 1366, height: 768 });
+  await s1.waitForTimeout(400);
 
   // s1 charges a long time (strong spin), s2 a short time (weak spin), s3 does nothing (the game spins him by itself later).
   const c1 = await rink(s1); await s1.mouse.move(c1.x, c1.y); await s1.mouse.down();
