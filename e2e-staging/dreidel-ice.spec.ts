@@ -72,10 +72,14 @@ async function expectOneScreenNoOverlap(page: Page) {
       const a = boxes[i], b = boxes[j];
       if (a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1) hits.push(a.id + ' overlaps ' + b.id);
     }
-    return { scrollH: d.scrollHeight, innerH: window.innerHeight, scrollW: d.scrollWidth, innerW: window.innerWidth, hits };
+    // What reaches below the window (named, so a failure says what makes the page scroll).
+    const low = Array.from(document.body.querySelectorAll('*')).map(e => ({ e, b: e.getBoundingClientRect().bottom + window.scrollY, cs: getComputedStyle(e) }))
+      .filter(x => x.b > window.innerHeight + 1 && x.cs.position !== 'fixed' && x.cs.display !== 'none').sort((a, b) => b.b - a.b).slice(0, 4)
+      .map(x => x.e.tagName.toLowerCase() + '#' + x.e.id + '.' + String(x.e.className).slice(0, 40) + ' bottom=' + Math.round(x.b) + ' pos=' + x.cs.position);
+    return { scrollH: d.scrollHeight, innerH: window.innerHeight, scrollW: d.scrollWidth, innerW: window.innerWidth, hits, low };
   });
   expect(r.hits).toEqual([]);
-  expect(r.scrollH, 'page scrolls vertically').toBeLessThanOrEqual(r.innerH + 1);
+  expect(r.scrollH, 'page scrolls vertically; lowest elements: ' + r.low.join(' | ')).toBeLessThanOrEqual(r.innerH + 1);
   expect(r.scrollW, 'page scrolls sideways').toBeLessThanOrEqual(r.innerW + 1);
 }
 
