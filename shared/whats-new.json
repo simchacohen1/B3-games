@@ -15,6 +15,15 @@
             "Student Screens shows each boy’s sols.tools page without him sharing. His Share My Screen button now appears only when you press “Ask to share” on his tile.",
             "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”."
           ]
+        },
+        {
+          "title": "For every class",
+          "icon": "🕎",
+          "items": [
+            "Home page: a boy who types a wrong name or passcode now sees “Name or passcode is wrong. Ask your teacher.”",
+            "Home page: tapping a tile you have closed now says “Your teacher has closed this for now” instead of doing nothing.",
+            "Add to Gallery: if the connection is weak, the picture is sent again by itself and, if it still fails, tells the boy plainly what to do. His picture stays in the box."
+          ]
         }
       ]
     },
