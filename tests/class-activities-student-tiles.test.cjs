@@ -124,3 +124,25 @@ test('rrweb keeps the one-condition patch that accepts messages from a sandboxed
   assert.ok(fs.existsSync(path.join(root,'class-pointer-prototype/vendor/rrweb-PATCH.md')),'the patch is documented');
   assert.match(read('class-pointer-prototype/live-mirror-student.js'),/rrweb\.umd\.min\.js\?v=20261208-tiles1/,'a fresh copy is requested');
 });
+
+test('teacher: the replay of a Class Activity frame is not sandboxed shut, so the boy\'s activity shows in his tile',async()=>{
+  const seen=[];
+  class Replayer{constructor(events){seen.push(...events)}startLive(){}addEvent(e){seen.push(e)}on(){}}
+  const el=()=>({nodeType:1,style:{},children:[],setAttribute(){},appendChild(c){this.children.push(c);return c},append(){},remove(){},closest(){return null},get clientWidth(){return 200},get clientHeight(){return 112}});
+  const window={rrweb:{Replayer}};
+  const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/live-mirror-teacher.js'},createElement:el,head:el(),hidden:false,dispatchEvent(){}};
+  const ctx={window,document,URL,JSON,Blob,Response,Event:function(){},setTimeout,clearTimeout,console,Promise,Uint8Array,Number,Array,DecompressionStream,CompressionStream,ResizeObserver:class{observe(){}disconnect(){}}};
+  vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/live-mirror-teacher.js'),ctx);
+  const frameNode=()=>({type:2,tagName:'iframe',attributes:{sandbox:'allow-scripts allow-forms allow-modals',title:'Quiz'},childNodes:[],id:9});
+  const full=[{type:4,timestamp:1,data:{href:'x',width:1000,height:600}},{type:2,timestamp:2,data:{node:{type:0,childNodes:[{type:2,tagName:'html',attributes:{},childNodes:[{type:2,tagName:'body',attributes:{},childNodes:[frameNode()]}]}]},initialOffset:{left:0,top:0}}}];
+  const later=[{type:3,timestamp:3,data:{source:0,adds:[{parentId:5,nextId:null,node:frameNode()}],removes:[],texts:[],attributes:[]}}];
+  const m={id:'presence:a',studentId:'arik'};
+  window.ClassPointerLiveMirror.attach(m,Object.assign(el(),{}),false);
+  window.ClassPointerLiveMirror.fromStudent(m,{type:'mirror-data',c:0,d:JSON.stringify(full)});await sleep(500);
+  window.ClassPointerLiveMirror.fromStudent(m,{type:'mirror-data',c:0,d:JSON.stringify(later)});await sleep(500);
+  const text=JSON.stringify(seen);
+  assert.ok(text.includes('"tagName":"iframe"'),'the frames reached the replay');
+  assert.doesNotMatch(text,/allow-scripts|allow-forms|allow-modals/,'the recorded sandbox (no same-origin) is not kept in the replay');
+  assert.equal((text.match(/"sandbox":"allow-same-origin"/g)||[]).length,2,'both the first picture and a later added frame get the one permission a static replay needs');
+  assert.match(text,/"title":"Quiz"/,'nothing else about the frame changed');
+});
