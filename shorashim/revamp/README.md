@@ -13,3 +13,6 @@ Rules (owner, 2026-12-06):
 
 **On hold** (kept whole on branch `claude/shorashim-revamp-stage-1-full`): prefix/suffix forms, Booklet + Perek 18/19 merge
 (`SHORASHIM_BANK_SCOPE=full` still builds the 764-word bank), carry-over of old progress (`migrate.js`), the owner sample doc.
+
+**Rounds and games (owner, 2026-12-08):** a round has 2 or 3 game styles, each played for 3 or 4 questions in a row (`rounds.js` `planRound`), then it switches. The engine is asked for the question types the current style can play (`pickNext` `allowed`); a word that cannot play the style bends to the nearest game. Tracing (Ktav Yad script letters, stroke arrows, each letter checked off, like the live tool) and the flashcard are question types too (`trace`, `flash`) and count toward mastery like the others; mastery still needs 4 spaced right answers in 3+ different types. Hebrew always shows its nekudos (a shoresh shown on its own has none by nature). Play with Friends (`friends.js`) uses the shared `b3-race.js` and the same class rooms as the live tool. The Hebrew font of the flashcard is a device-local choice (no new database path).
+

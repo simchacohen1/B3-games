@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shorashim Level 1 · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
-<link rel="stylesheet" href="style.css?v=20261208-mockup">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&display=swap">
+<link rel="stylesheet" href="style.css?v=20261208-games2">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -55,7 +56,7 @@
       <button class="btn primary huge" id="startBtn" type="button">Play a round</button>
       <p class="plan" id="planText"></p>
       <div class="counts" id="counts"></div>
-      <div class="row"><span class="chip pts" id="homePts"></span><button class="btn ghost" id="rewardsBtn" type="button">🎁 My rewards</button></div>
+      <div class="row"><span class="chip pts" id="homePts"></span><button class="btn ghost" id="rewardsBtn" type="button">🎁 My rewards</button><button class="btn ghost" id="friendsBtn" type="button">👥 Play with Friends</button></div>
       <p class="nextopen" id="nextOpen"></p>
     </div>
     <div class="card levelcard">
@@ -82,6 +83,13 @@
       <div class="match hidden" id="matchBoard"><div class="col" id="matchHe"></div><div class="col" id="matchEn"></div></div>
       <div class="feedback" id="feedback" aria-live="polite"></div>
       <div class="row"><button class="btn ghost" id="unsureBtn" type="button">Not sure</button><button class="btn primary hidden" id="nextBtn" type="button">Next</button><button class="btn ghost" id="stopBtn" type="button">I'm done for now</button></div>
+    </div>
+  </section>
+
+  <section id="v-friends" class="view hidden">
+    <div class="card friends">
+      <div class="rwhead"><h2>👥 Play with Friends</h2><button class="btn ghost" id="friendsBack" type="button">← Back</button></div>
+      <div id="friendsBox" class="friendsbox"></div>
     </div>
   </section>
 
@@ -124,13 +132,18 @@
 </aside>
 </main>
 <script src="../shoresh-bank.js"></script>
-<script src="engine.js?v=20261208-mockup"></script>
-<script src="quiz.js?v=20261208-mockup"></script>
-<script src="store.js?v=20261208-mockup"></script>
-<script src="lists.js?v=20261208-mockup"></script>
-<script src="rounds.js?v=20261208-mockup"></script>
-<script src="rewards.js?v=20261208-mockup"></script>
-<script src="games.js?v=20261208-mockup"></script>
-<script src="app.js?v=20261208-mockup"></script>
+<script src="../trace-strokes.js?v=20261130-script1"></script>
+<script src="../mastery-core.js"></script>
+<script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
+<script src="../../b3-race.js?v=race-lock-20261130"></script>
+<script src="engine.js?v=20261208-games2"></script>
+<script src="quiz.js?v=20261208-games2"></script>
+<script src="store.js?v=20261208-games2"></script>
+<script src="lists.js?v=20261208-games2"></script>
+<script src="rounds.js?v=20261208-games2"></script>
+<script src="rewards.js?v=20261208-games2"></script>
+<script src="games.js?v=20261208-games2"></script>
+<script src="friends.js?v=20261208-games2"></script>
+<script src="app.js?v=20261208-games2"></script>
 </body>
 </html>

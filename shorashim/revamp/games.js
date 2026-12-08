@@ -63,12 +63,12 @@
     box.innerHTML = `${prompt(q, o)}<div class="racetrack"><div class="lane"><span class="racer you" id="rcYou">🏎️</span></div><div class="lane"><span class="racer bot" id="rcBot">🤖</span></div></div>`
       + '<div class="choices rc">' + q.choices.map(c => `<div class="cw${he ? '' : ' hasSay'}"><button type="button" class="choice${he ? ' he' : ''}" data-id="${esc(c.id)}"${he ? ' dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${he ? '' : o.say(c.label)}</div>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
     const bot = box.querySelector('#rcBot'), you = box.querySelector('#rcYou'), msg = box.querySelector('.tfmsg');
-    const frame = () => { if (done) return; const p = Math.min(1, (Date.now() - t0) / LIMIT); bot.style.left = (p * 88) + '%'; if (p < 1) T.raf = requestAnimationFrame(frame); else msg.textContent = 'The robot is at the finish, but you can still answer.'; };
+    const frame = () => { if (done) return; const p = Math.min(1, (Date.now() - t0) / LIMIT); bot.style.left = (1 + p * 86) + '%'; if (p < 1) T.raf = requestAnimationFrame(frame); else msg.textContent = 'The robot is at the finish, but you can still answer.'; };
     frame();
     box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
       if (done) return;
       if (b.dataset.id === q.answer) {
-        done = true; const won = Date.now() - t0 < LIMIT; you.style.left = '88%'; b.classList.add('right');
+        done = true; const won = Date.now() - t0 < LIMIT; you.style.left = '87%'; b.classList.add('right');
         box.querySelectorAll('.choice').forEach(x => { x.disabled = true; });
         msg.textContent = won ? '🏁 You won the race!' : '✓ Right! The robot was faster this time.';
         T.set(() => o.onDone({ ok: mistakes === 0, bonus: won ? 5 : 0 }), 1100);
@@ -168,37 +168,99 @@
     return T.stop;
   }
 
-  /* ----- Tracing: follow the word with a finger or the mouse (nothing is typed) ----- */
+  /* ----- Tracing: the same as the live tool. The word is drawn in Ktav Yad (ksav) script, every letter has orange stroke-order arrows,
+     and each letter is checked off on its own (scribbling is refused). The word is also shown above WITH its nekudos (the gray guide is the letters only). ----- */
+  const TRACE_FONT = '"Gveret Levin","Playpen Sans Hebrew","Ktav Yad CLM","Segoe Script","Comic Sans MS",cursive';
   function trace(box, d, o) {
-    const W = 640, H = 230, T = timers(); let drawing = false, last = null, finished = false;
-    box.innerHTML = `<p class="qsub">Trace every letter with your finger or the mouse.</p><div class="tracewrap"><canvas id="trBase" width="${W}" height="${H}"></canvas><canvas id="trInk" width="${W}" height="${H}"></canvas></div>`
-      + `<div class="row"><span class="en">${esc(d.en)}</span>${o.say(d.en, 'big')}<button type="button" class="btn ghost" id="trClear">Clear</button></div><p class="tfmsg" aria-live="polite">Start on the right and follow the gray letters.</p>`;
-    const base = box.querySelector('#trBase'), ink = box.querySelector('#trInk'), bx = base.getContext('2d'), ix = ink.getContext('2d'), msg = box.querySelector('.tfmsg');
-    const word = String(d.he).replace(NIKUD, '');
-    let size = 150; bx.font = `${size}px "Gveret Levin","Playpen Sans Hebrew","Ktav Yad CLM","Segoe Script","Comic Sans MS",sans-serif`; bx.direction = 'rtl';
-    while (bx.measureText(word).width > W - 60 && size > 50) { size -= 10; bx.font = bx.font.replace(/^\d+px/, size + 'px'); }
-    bx.textAlign = 'center'; bx.textBaseline = 'middle'; bx.fillStyle = '#cbd5e1'; bx.fillText(word, W / 2, H / 2);
-    const guide = bx.getImageData(0, 0, W, H).data; let guideTotal = 0; for (let i = 3; i < guide.length; i += 16) if (guide[i] > 60) guideTotal++;
-    ix.lineCap = 'round'; ix.lineJoin = 'round'; ix.lineWidth = 22; ix.strokeStyle = '#4f46e5';
-    const pos = e => { const r = ink.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
-    const coverage = () => { const d2 = ix.getImageData(0, 0, W, H).data; let hit = 0; for (let i = 3; i < guide.length; i += 16) if (guide[i] > 60 && d2[i] > 60) hit++; return guideTotal ? hit / guideTotal : 1; };
-    ink.onpointerdown = e => { drawing = true; last = pos(e); ink.setPointerCapture && ink.setPointerCapture(e.pointerId); e.preventDefault(); };
-    ink.onpointermove = e => { if (!drawing || finished) return; const p = pos(e); ix.beginPath(); ix.moveTo(last.x, last.y); ix.lineTo(p.x, p.y); ix.stroke(); last = p; };
-    const up = () => { if (!drawing) return; drawing = false; if (!finished && coverage() >= 0.6) { finished = true; msg.textContent = '✓ Nice tracing!'; T.set(() => o.onDone({ effort: true }), 1000); } };
-    ink.onpointerup = up; ink.onpointercancel = up;
-    box.querySelector('#trClear').onclick = () => { if (!finished) ix.clearRect(0, 0, W, H); };
-    box.querySelector('#trBase').dataset.guide = guideTotal;
-    return T.stop;
+    const W = 900, H = 300, SCALE = 0.5, BRUSH = 30, GAP = 0.04, REF = 300, T = timers(), TS = root.ShorashimTraceStrokes, M = root.ShorashimMastery;
+    let dead = false, finished = false;
+    const letters = Array.from(String(d.he).split('/')[0].normalize('NFC').replace(NIKUD, '')).filter(ch => /[א-ת]/.test(ch));
+    box.innerHTML = '<p class="qsub">Trace every letter. Follow the orange arrows (and numbers).</p>'
+      + `<div class="trword he" dir="rtl" lang="he">${esc(d.he)}</div>`
+      + `<div class="tracewrap"><canvas id="trBase" width="${W}" height="${H}"></canvas><canvas id="trInk" width="${W}" height="${H}"></canvas></div>`
+      + `<div class="row"><span class="en">${esc(d.en)}</span>${o.say(d.en, 'big')}<button type="button" class="btn ghost" id="trClear">Clear</button></div><p class="tfmsg" id="trMsg" aria-live="polite">Start on the first letter (right side) and follow the arrows.</p>`;
+    const stop = () => { dead = true; T.stop(); if (root.__shorashimTrace) root.__shorashimTrace = null; };
+    const msg = (t, k) => { const m = box.querySelector('#trMsg'); if (m) { m.textContent = t; m.className = 'tfmsg ' + (k || ''); } };
+    if (!TS || !M || !letters.length) { msg('✓ Nice!'); T.set(() => o.onDone({ effort: true }), 800); return stop; }
+    const setup = () => {
+      if (dead) return;
+      const base = box.querySelector('#trBase'), ink = box.querySelector('#trInk'); if (!base || !ink) return;
+      const bctx = base.getContext('2d'), ictx = ink.getContext('2d');
+      bctx.font = `${REF}px ${TRACE_FONT}`; bctx.textBaseline = 'alphabetic'; bctx.direction = 'ltr';
+      const inkOf = l => { const m = bctx.measureText(l); return { w: m.width, asc: m.actualBoundingBoxAscent != null ? m.actualBoundingBoxAscent : REF * 0.85, desc: m.actualBoundingBoxDescent != null ? m.actualBoundingBoxDescent : REF * 0.25 }; };
+      const refInk = letters.map(inkOf);
+      const refWord = { width: refInk.reduce((a, m) => a + m.w, 0) + (letters.length - 1) * REF * GAP, ascent: Math.max(...refInk.map(m => m.asc)), descent: Math.max(0, ...refInk.map(m => m.desc)) };
+      const fit = TS.fitWord(refWord, REF, W, H, 40, 40), size = fit.size, baseline = fit.baseline, font = `${size}px ${TRACE_FONT}`;
+      bctx.font = font;
+      const widths = letters.map(l => bctx.measureText(l).width), gap = size * GAP, total = widths.reduce((a, b) => a + b, 0) + (letters.length - 1) * gap;
+      let x = (W + total) / 2;   // Hebrew reads right to left: the first letter sits at the right
+      const pos = letters.map((l, i) => {
+        x -= widths[i]; const m = bctx.measureText(l);
+        const p = { l, x, w: widths[i], box: { left: x - (m.actualBoundingBoxLeft || 0), right: x + (m.actualBoundingBoxRight != null ? m.actualBoundingBoxRight : widths[i]), top: baseline - (m.actualBoundingBoxAscent != null ? m.actualBoundingBoxAscent : size * 0.85), bottom: baseline + (m.actualBoundingBoxDescent != null ? m.actualBoundingBoxDescent : size * 0.25) } };
+        x -= gap; return p;
+      });
+      const arrows = pos.map(p => TS.arrowsFor(p.l, p.box, 44));
+      const smallW = Math.round(W * SCALE), smallH = Math.round(H * SCALE), sm = document.createElement('canvas'); sm.width = smallW; sm.height = smallH;
+      const sctx = sm.getContext('2d', { willReadFrequently: true });
+      const maskOf = draw => { sctx.setTransform(SCALE, 0, 0, SCALE, 0, 0); sctx.clearRect(0, 0, W, H); draw(sctx); const px = sctx.getImageData(0, 0, smallW, smallH).data, out = new Uint8Array(smallW * smallH); for (let i = 0; i < out.length; i++) out[i] = px[i * 4 + 3] > 40 ? 1 : 0; return out; };
+      const setFont = c => { c.font = font; c.textBaseline = 'alphabetic'; c.direction = 'ltr'; };
+      const letterMasks = pos.map(p => maskOf(c => { setFont(c); c.fillStyle = '#000'; c.fillText(p.l, p.x, baseline); }));
+      const tolerance = maskOf(c => { setFont(c); c.fillStyle = '#000'; c.strokeStyle = '#000'; c.lineJoin = 'round'; c.lineWidth = BRUSH * 0.9; pos.forEach(p => { c.fillText(p.l, p.x, baseline); c.strokeText(p.l, p.x, baseline); }); });
+      let done = pos.map(() => false);
+      const drawArrows = list => list.forEach(a => {
+        const pth = a.path; if (!pth || pth.length < 2) return;
+        const tip = pth[pth.length - 1], back = pth[Math.max(0, pth.length - 7)], dx = tip.x - back.x, dy = tip.y - back.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        bctx.save(); bctx.strokeStyle = '#ea580c'; bctx.fillStyle = '#ea580c'; bctx.lineWidth = 5; bctx.lineCap = 'round'; bctx.lineJoin = 'round'; bctx.setLineDash([]);
+        bctx.beginPath(); bctx.arc(a.from.x, a.from.y, 5, 0, Math.PI * 2); bctx.fill();
+        bctx.beginPath(); bctx.moveTo(pth[0].x, pth[0].y); pth.forEach(q => bctx.lineTo(q.x, q.y)); bctx.stroke();
+        bctx.beginPath(); bctx.moveTo(tip.x + ux * 10, tip.y + uy * 10); bctx.lineTo(tip.x - uy * 8, tip.y + ux * 8); bctx.lineTo(tip.x + uy * 8, tip.y - ux * 8); bctx.closePath(); bctx.fill();
+        if (a.numbered) { bctx.beginPath(); bctx.arc(a.badge.x, a.badge.y, 13, 0, Math.PI * 2); bctx.fillStyle = '#fff'; bctx.fill(); bctx.lineWidth = 3; bctx.stroke(); bctx.fillStyle = '#c2410c'; bctx.font = 'bold 18px sans-serif'; bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.fillText(String(a.n), a.badge.x, a.badge.y + 1); }
+        bctx.restore();
+      });
+      const paintBase = () => {
+        bctx.clearRect(0, 0, W, H); setFont(bctx); bctx.lineJoin = 'round';
+        pos.forEach((p, i) => { bctx.fillStyle = done[i] ? '#bbf7d0' : '#f8fafc'; bctx.fillText(p.l, p.x, baseline); bctx.lineWidth = 3; bctx.strokeStyle = done[i] ? '#16a34a' : '#64748b'; bctx.setLineDash(done[i] ? [] : [9, 7]); bctx.strokeText(p.l, p.x, baseline); });
+        bctx.setLineDash([]); pos.forEach((p, i) => { if (!done[i]) drawArrows(arrows[i]); });
+      };
+      paintBase();
+      const userMask = () => maskOf(c => c.drawImage(ink, 0, 0));
+      const evaluate = () => {
+        const tp = M.traceProgress(letterMasks, userMask(), tolerance);
+        tp.done.forEach((dn, i) => { if (dn && !tp.scribbled) done[i] = true; });   // a finished letter stays finished
+        paintBase();
+        const n = done.filter(Boolean).length;
+        if (tp.scribbled && n < done.length) { msg('Stay on the letters. Tap Clear and trace slowly.', 'wrong'); return; }
+        if (done.every(Boolean) && !finished) { finished = true; msg('✓ Traced every letter!', 'right'); T.set(() => o.onDone({ ok: true }), 1100); }
+        else if (!finished) msg(`${n} of ${done.length} letters traced.`);
+      };
+      let drawing = false, last = null;
+      const pt = e => { const r = ink.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+      ictx.lineCap = 'round'; ictx.lineJoin = 'round'; ictx.lineWidth = BRUSH; ictx.strokeStyle = 'rgba(37,99,235,.55)';
+      ink.onpointerdown = e => { if (finished) return; e.preventDefault(); drawing = true; last = pt(e); try { ink.setPointerCapture(e.pointerId); } catch (x) { /* synthetic events */ } ictx.beginPath(); ictx.moveTo(last.x, last.y); ictx.lineTo(last.x + 0.01, last.y); ictx.stroke(); };
+      ink.onpointermove = e => { if (!drawing) return; e.preventDefault(); const p = pt(e); ictx.beginPath(); ictx.moveTo(last.x, last.y); ictx.lineTo(p.x, p.y); ictx.stroke(); last = p; };
+      ink.onpointerup = ink.onpointercancel = () => { if (!drawing) return; drawing = false; evaluate(); };
+      box.querySelector('#trClear').onclick = () => { ictx.clearRect(0, 0, W, H); if (!finished) { done = pos.map(() => false); paintBase(); msg('Start on the first letter (right side) and follow the arrows.'); } };
+      root.__shorashimTrace = { size, baseline, boxes: pos.map(p => p.box), arrows, width: W, height: H, scale: SCALE, smallW, letterMasks, letters: pos.map(p => p.l), isDone: () => done.slice(), finished: () => finished };   // for the browser tests
+    };
+    Promise.race([document.fonts && document.fonts.load ? document.fonts.load(`200px ${TRACE_FONT}`, letters.join('')) : Promise.resolve(), new Promise(r => setTimeout(r, 1800))]).catch(() => undefined).then(setup);
+    return stop;
   }
 
   /* ----- Flashcard: the front shows the Hebrew (decorate it, with a picture spot); tap to turn it and see the meaning. Used for a new word and as a quiet game. ----- */
   const COLORS = ['#4f46e5', '#dc2626', '#16a34a', '#f59e0b', '#0ea5e9'], STICKERS = ['⭐', '❤️', '🌈', '🔥', '🎈'];
+  /* the Hebrew fonts of the live tool's card design (installed fonts; the boy's choice is kept on this device) */
+  const FONTS = [{ name: 'Default', css: '' }, { name: 'David', css: 'David,"David CLM","Times New Roman",serif' }, { name: 'Gisha', css: 'Gisha,"Segoe UI",sans-serif' }, { name: 'FrankRuehl', css: 'FrankRuehl,"Frank Ruehl CLM","Times New Roman",serif' }, { name: 'Aharoni', css: 'Aharoni,"Arial Hebrew",sans-serif' }];
   function flash(box, d, o) {
     const W = 560, H = 250; let flipped = false, color = COLORS[0], sticker = '', drawing = false, last = null;
     box.innerHTML = `<div class="fcard" id="fcard"><div class="face front" id="fcFront"><span class="he" dir="rtl" lang="he">${esc(d.he)}</span><div class="picspot hidden" id="fcPic"></div><canvas id="fcInk" width="${W}" height="${H}"></canvas></div>`
       + `<div class="face back hidden" id="fcBack"><span class="en">${esc(d.en)}</span>${o.say(d.en, 'big')}</div></div>`
-      + '<div class="decobar" id="decoBar">' + COLORS.map((c, i) => `<button type="button" class="dot${i === 0 ? ' on' : ''}" data-c="${c}" style="background:${c}" aria-label="Pen colour ${i + 1}"></button>`).join('') + STICKERS.map(s => `<button type="button" class="stk" data-s="${s}" aria-label="Sticker ${s}">${s}</button>`).join('') + '<button type="button" class="btn ghost small" id="decoClear">Clear</button></div>'
+      + '<div class="decobar" id="decoBar">' + COLORS.map((c, i) => `<button type="button" class="dot${i === 0 ? ' on' : ''}" data-c="${c}" style="background:${c}" aria-label="Pen colour ${i + 1}"></button>`).join('') + STICKERS.map(s => `<button type="button" class="stk" data-s="${s}" aria-label="Sticker ${s}">${s}</button>`).join('') + '<select id="fcFont" class="fontsel" aria-label="Hebrew font">' + FONTS.map(f => `<option value="${esc(f.css)}">${esc(f.name)}</option>`).join('') + '</select><button type="button" class="btn ghost small" id="decoClear">Clear</button></div>'
       + '<div class="row"><button type="button" class="btn ghost" id="fcFlip">Turn the card</button>' + (d.buttons || []).map((b, i) => `<button type="button" class="btn ${b.cls || 'primary'}" data-bi="${i}">${esc(b.label)}</button>`).join('') + '</div>';
+    const fsel = box.querySelector('#fcFont'), heEl = box.querySelector('#fcFront .he');
+    try { fsel.value = localStorage.getItem('shorashimCardFont') || ''; } catch (e) { /* no storage */ }
+    if (fsel.value === '' && fsel.selectedIndex < 0) fsel.selectedIndex = 0;
+    heEl.style.fontFamily = fsel.value;
+    fsel.onchange = () => { heEl.style.fontFamily = fsel.value; try { localStorage.setItem('shorashimCardFont', fsel.value); } catch (e) { /* no storage */ } };
     const ink = box.querySelector('#fcInk'), ix = ink.getContext('2d'), front = box.querySelector('#fcFront'), back = box.querySelector('#fcBack');
     ix.lineCap = 'round'; ix.lineJoin = 'round'; ix.lineWidth = 6;
     if (d.deco) { const img = new Image(); img.onload = () => ix.drawImage(img, 0, 0); img.src = d.deco; }

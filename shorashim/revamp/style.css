@@ -178,13 +178,13 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .gamebox{display:grid;align-content:start;gap:10px;min-height:0}
 .gamebox.done .target,.gamebox.done .mc{pointer-events:none}
 .qsub{margin:0;text-align:center;font-weight:700;color:var(--muted);font-size:17px}
-.gprompt{text-align:center;display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;min-height:60px}
-.gprompt.he{font-size:clamp(44px,7vw,72px);line-height:1.2}.gprompt .en{font-size:38px;font-weight:800}
+.gprompt{text-align:center;display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;min-height:60px;flex:none}
+.gprompt.he{font-size:clamp(40px,min(7vw,9.5vh),72px);line-height:1.5;padding:2px 0}.gprompt .en{font-size:38px;font-weight:800}
 .gprompt .speak,.speak{font-size:20px;padding:8px 16px}
 .tfmsg{margin:0;text-align:center;font-weight:800;min-height:1.3em}
 /* race */
-.racetrack{display:grid;gap:6px}.lane{position:relative;height:30px;border-radius:999px;background:#e5e7eb;overflow:hidden}
-.racer{position:absolute;left:0;top:1px;font-size:24px;transition:left .5s}.racer.bot{transition:none}
+.racetrack{display:grid;gap:8px;margin-top:4px;flex:none}.lane{position:relative;height:40px;border-radius:999px;background:#e5e7eb;overflow:hidden}
+.racer{position:absolute;left:4px;top:50%;margin-top:-16px;height:32px;line-height:32px;font-size:26px;transition:left .5s}.racer.bot{transition:none}
 .choices.rc{grid-auto-rows:minmax(52px,1fr)}
 /* shoot / whack / catch arenas */
 .arena{position:relative;border:2px dashed var(--line);border-radius:16px;background:linear-gradient(180deg,#f8fafc,#eef2ff);height:250px;overflow:hidden}
@@ -210,7 +210,8 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .choice small{display:block;font-size:14px;color:var(--muted);font-weight:600}
 .choices.spot .choice.sel{border-color:var(--primary);background:var(--primary2)}
 /* tracing */
-.tracewrap{position:relative;width:min(640px,100%);aspect-ratio:640/230;margin:0 auto;border:2px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+.trword{font-size:clamp(30px,5.5vh,44px);line-height:1.5;text-align:center;flex:none}
+.tracewrap{position:relative;height:clamp(110px,calc(100vh - 560px),200px);aspect-ratio:900/300;max-width:100%;margin:0 auto;flex:none;border:2px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
 .tracewrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .gamebox .row{align-items:center}
 /* flashcard with decorating and the picture spot */
@@ -318,3 +319,14 @@ body.has-side #stage{grid-template-columns:minmax(0,1fr) 250px;gap:16px}
 .cw.hasSay:has(.choice.done){border-color:#34d399;background:var(--green2);opacity:.75}
 
 .done .events{margin:6px 0 10px}.done .events li{font-weight:800;color:#166534}.done .btn.wide+.btn.wide{margin-top:2px}
+
+/* games that bring their own message line leave the (empty) feedback strip no height; short windows (1280x720) get a tighter race */
+.question .feedback:empty{min-height:0}
+@media (max-height:740px){
+  .lane{height:30px}.racer{margin-top:-13px;height:26px;line-height:26px;font-size:22px}.racetrack{gap:5px}
+  .choices.rc{grid-auto-rows:minmax(48px,auto)}.choices.rc .choice.he{font-size:30px}
+  .gprompt .en{font-size:32px}
+}
+/* Play with Friends (the shared race draws itself into #friendsBox) */
+.friends{display:grid;gap:10px;grid-template-rows:auto 1fr;min-height:0;overflow:auto}
+.friendsbox .b3r-big.he{font-size:clamp(40px,8vh,64px);direction:rtl;line-height:1.5}.friendsbox .b3r-choices button{font-size:20px}

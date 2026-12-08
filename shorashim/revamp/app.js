@@ -7,7 +7,7 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends'];
   const SIDE_VIEWS = ['v-home', 'v-intro', 'v-q', 'v-done'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
   const status = (t, err) => { const s = $('status'); s.textContent = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) s.textContent = ''; }, 2500); };
@@ -98,11 +98,13 @@
   }
 
   /* ---------- a round: about 9 questions, each a different game ---------- */
-  const pick = () => E.pickNext({ bank: st.bank, words: st.words, profile: st.profile, day: st.day, rand: Math.random, hist: st.hist, sinceMaint: st.sinceMaint, sinceGame: st.sinceGame });
+  const styleNow = () => { const b = st.round && st.round.plan && Rd.blockAt(st.round.plan, st.round.n + 1); return b ? b.game : ''; };   // the game style this question of the round is played in
+  const pick = () => E.pickNext({ bank: st.bank, words: st.words, profile: st.profile, day: st.day, rand: Math.random, hist: st.hist, sinceMaint: st.sinceMaint, sinceGame: st.sinceGame, allowed: Rd.STYLE_ACTIVITIES[styleNow()] });
 
   function begin() {
     st.mode = 'learn'; st.hist = []; st.sinceMaint = 0; st.sinceGame = 0; st.answered = 0; st.right = 0; st.points = 0; st.masteredNow = 0; st.events = []; st.streak = 0;
-    st.round = { n: 0, size: Rd.ROUND_SIZE, used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0 };
+    const plan = Rd.planRound({ total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), last: st.lastStyle });
+    st.round = { n: 0, plan, size: Rd.planSize(plan), used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0 };
     st.startedAt = Date.now(); st.lastTick = Date.now();
     $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden');
     next();
@@ -124,9 +126,17 @@
   const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: pictureOf(id), onDeco: url => { st.deco[id] = url; }, buttons }; };
   const gameCtx = onDone => ({ say, onDone, B });
 
+  /* turning the flashcard of a new word counts as its first type ('flash'); it is not spaced out, so it never counts as a spaced answer */
+  function introCounted(item) {
+    if (st.words[item.id] || st.mode !== 'learn') return;
+    st.words[item.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day: st.day, gap: 0 });
+    st.hist.push({ id: item.id, ok: true });
+    if (!st.readOnly) st.store.saveWord(item.id, st.words[item.id]).catch(() => status('Could not save. Check your connection.', true));
+  }
+
   function intro(item) {
     st.round.newWords++;
-    show('v-intro'); st.stopGame = G.flash($('introBox'), flashData(item.id, [{ label: 'I got it', cls: 'primary', res: { effort: true } }]), gameCtx(() => { item.shown = true; ask(item); }));
+    show('v-intro'); st.stopGame = G.flash($('introBox'), flashData(item.id, [{ label: 'I got it', cls: 'primary', res: { effort: true } }]), gameCtx(() => { item.shown = true; introCounted(item); ask(item); }));
   }
 
   const hebrewPrompt = q => q.prompt.he ? `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>` : `<span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" id="again" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button>`;
@@ -153,8 +163,8 @@
       $('roundNo').textContent = 'Round ' + (((st.summary && st.summary.sessions) || 0) + 1); $('qCount').textContent = 'Question ' + R0.n + ' of ' + R0.size;
       $('segs').innerHTML = Array.from({ length: R0.size }, (_, i) => '<i class="' + (i < R0.n - 1 ? (R0.marks[i] === false ? 'miss' : 'ok') : (i === R0.n - 1 ? 'cur' : '')) + '"></i>').join('');
     }
-    const total = st.pointsTotal, root = !!ent(item.id).root;
-    let game = place ? (item.activity === 'meaning_to_heb' ? 'mc2' : 'mc') : (Rd.effortGame({ reason: item.reason, position: R0.n, size: R0.size, used: R0.used }) || Rd.chooseGame({ activity: item.activity, used: R0.used, total, hasRoot: root }));
+    const total = st.pointsTotal, root = !!ent(item.id).root, styleNow2 = () => { const b = R0.plan && Rd.blockAt(R0.plan, R0.n); return b ? b.game : ''; };   // R0.n is already this question's number
+    let game = place ? (item.activity === 'meaning_to_heb' ? 'mc2' : 'mc') : Rd.gameFor({ style: styleNow2(), activity: item.activity, total, hasRoot: root });
     const words = place ? {} : st.words, build = a => Q.build({ bank: st.bank, words, id: item.id, activity: a, rand: Math.random });
     let shoresh = null;
     if (game === 'findshoresh' || game === 'spotwords') {
@@ -181,11 +191,11 @@
     } else if (game === 'findshoresh' || game === 'spotwords') {
       st.q = { type: game }; st.act = 'shoresh'; $('qText').textContent = meta.icon + ' ' + meta.name;
       board.classList.remove('hidden'); st.stopGame = G[game](board, shoresh, gameCtx(fin));
-    } else {   // flash, trace: the quiet games (effort points only)
-      st.q = { type: game }; st.act = ''; $('qText').textContent = meta.icon + ' ' + meta.name;
+    } else {   // flash, trace: they count toward mastery like every other type
+      st.q = { type: game }; st.act = game; $('qText').textContent = meta.icon + ' ' + meta.name;
       const e = ent(item.id); board.classList.remove('hidden');
       if (game === 'trace') st.stopGame = G.trace(board, { he: e.he, en: e.en }, gameCtx(fin));
-      else st.stopGame = G.flash(board, flashData(item.id, [{ label: 'I knew it ✓', cls: 'primary', res: { effort: true } }, { label: 'Still learning', cls: 'ghost', res: { effort: true } }]), gameCtx(fin));
+      else st.stopGame = G.flash(board, flashData(item.id, [{ label: 'I knew it ✓', cls: 'primary', res: { ok: true } }, { label: 'Still learning', cls: 'ghost', res: { effort: true } }]), gameCtx(fin));
     }
     $('v-q').dataset.game = game;   // for the browser tests
     show('v-q');
@@ -307,6 +317,7 @@
   function finishRound() {
     endGame();
     const R0 = st.round; tick(); saveProfile();
+    if (R0.plan && R0.plan.length) st.lastStyle = R0.plan[R0.plan.length - 1].game;   // the next round starts on a different style
     if (!st.readOnly) { savePoints(); saveDaily(); }
     st.summary = Object.assign({}, st.summary, { sessions: ((st.summary && st.summary.sessions) || 0) + 1, totalMinutes: ((st.summary && st.summary.totalMinutes) || 0) + elapsed() / 60 });
     const n = Rd.stars(R0.right, R0.asked), gained = st.pointsTotal - R0.startPts;
@@ -371,6 +382,10 @@
     $('pstartBtn').onclick = () => placeBegin();
     $('pgoBtn').onclick = () => renderHome();
     $('rewardsBtn').onclick = () => renderRewards();
+    const openFriends = () => { show('v-friends'); window.ShorashimFriends.open({ box: $('friendsBox'), db: firebase.database(), firebase, bank: st.bank, studentId, studentName: String(sessionStorage.getItem('b3Games_studentName') || ''), onExit: () => { window.ShorashimFriends.leave(); renderHome(); } }); };
+    $('friendsBtn').onclick = openFriends;
+    $('friendsBack').onclick = () => { window.ShorashimFriends.leave(); renderHome(); };
+    st.openFriends = openFriends;
     $('rwBack').onclick = () => renderHome();
     try {
       const vocab = await (await fetch('bank.json?v=20261206-2')).json();
@@ -412,6 +427,7 @@
       if (res.changed) saveProfile();   // the level the teacher set is now his
       if (res.needTest) { show('v-pintro'); return; }
       renderHome();
+      { const q = new URLSearchParams(location.search); if (q.get('b3Multiplayer') === 'start' || q.get('b3Multiplayer') === 'host' || q.get('b3MultiplayerRoom')) st.openFriends(); }   // a link from the Multiplayer Center
     } catch (e) {
       console.error(e);
       block('Could not load your words. Please refresh the page.');

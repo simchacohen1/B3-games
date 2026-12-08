@@ -45,7 +45,40 @@ test('no listening question is ever offered, even for an old record that has hea
 });
 
 /* ---------- rounds ---------- */
-test('a round is 8 to 10 questions', () => { assert.ok(R.ROUND_SIZE >= 8 && R.ROUND_SIZE <= 10); });
+test('a round is 2 or 3 game styles, each 3 or 4 questions in a row, all different', () => {
+  for (let seed = 1; seed < 300; seed++) {
+    const plan = R.planRound({ total: seed % 2 ? 9999 : 0, hasShoresh: seed % 3 !== 0, rand: E.mulberry32(seed) });
+    assert.ok(plan.length >= 2 && plan.length <= 3, 'styles: ' + plan.length);
+    assert.equal(new Set(plan.map(b => b.game)).size, plan.length, 'a style repeats');
+    for (const b of plan) { assert.ok(b.n >= 3 && b.n <= 4, b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
+    assert.ok(plan.filter(b => b.game === 'flash' || b.game === 'trace').length <= 1, 'one quiet style per round');
+    const size = R.planSize(plan); assert.ok(size >= 6 && size <= 12, 'size ' + size);
+    for (let n = 1; n <= size; n++) assert.ok(R.blockAt(plan, n));
+    assert.equal(R.blockAt(plan, size + 1), null);
+    if (seed % 3 === 0) assert.ok(!plan.some(b => /^(findshoresh|spotwords)$/.test(b.game)), 'no shoresh style when no word has a shoresh');
+  }
+});
+test('the next round starts on a different style than the last one ended on', () => {
+  for (let seed = 1; seed < 100; seed++) assert.notEqual(R.planRound({ total: 9999, last: 'race', rand: E.mulberry32(seed) })[0].game, 'race');
+});
+test('a question is played in the block style when it can play that type, else in the nearest game', () => {
+  assert.equal(R.gameFor({ style: 'whack', activity: 'meaning_to_heb', total: 0, hasRoot: true }), 'whack');
+  assert.equal(R.gameFor({ style: 'race', activity: 'heb_to_meaning', total: 0, hasRoot: true }), 'race');
+  assert.equal(R.gameFor({ style: 'trace', activity: 'trace', total: 0, hasRoot: true }), 'trace');
+  assert.notEqual(R.gameFor({ style: 'whack', activity: 'odd_one_out', total: 0, hasRoot: true }), 'whack');
+  assert.ok(!['findshoresh', 'spotwords'].includes(R.gameFor({ style: 'findshoresh', activity: 'shoresh', total: 0, hasRoot: false })));
+  assert.notEqual(R.gameFor({ style: 'truefalse', activity: 'heb_to_meaning', total: 0, hasRoot: true }), 'truefalse', 'locked at 0 points');
+});
+test('inside a block the engine is asked for the types that style plays (so the style really runs several in a row)', () => {
+  const rand = E.mulberry32(5), words = {}; bank.levels[0].ids.slice(0, 5).forEach(id => { words[id] = E.newWord('2026-12-08'); });
+  let hist = [], hits = 0;
+  for (let i = 0; i < 40; i++) {
+    const it = E.pickNext({ bank, words, profile: { start: 1 }, day: '2026-12-08', rand, hist, sinceMaint: 0, sinceGame: 0, allowed: R.STYLE_ACTIVITIES.whack });
+    if (it && it.reason !== 'new') { hits++; assert.equal(it.activity, 'meaning_to_heb'); }
+    if (it) hist.push({ id: it.id, ok: true });
+  }
+  assert.ok(hits > 10);
+});
 test('every engine activity maps to games that exist, and every game maps back to an activity (or is an effort game)', () => {
   for (const [act, gs] of Object.entries(R.GAME_FOR)) for (const g of gs) { assert.ok(R.GAMES[g], g); assert.ok(R.ACTIVITY_OF[g] || g === 'race', g); }
   for (const g of Object.keys(R.GAMES)) if (!R.GAMES[g].effort) assert.ok(Object.values(R.GAME_FOR).some(l => l.includes(g)), 'unused game ' + g);
@@ -77,18 +110,22 @@ test('a shoresh question without a shoresh for that word falls back to a normal 
   const g = R.chooseGame({ activity: 'shoresh', used: [], total: 0, hasRoot: false, rand: E.mulberry32(1) });
   assert.ok(!['findshoresh', 'spotwords'].includes(g));
 });
-test('flashcard and tracing are effort games: at most one each per round, only on a word he is learning, never first or last', () => {
-  let got = 0;
-  for (let s = 1; s < 200; s++) {
-    const r = E.mulberry32(s);
-    assert.equal(R.effortGame({ reason: 'review', position: 3, size: 9, used: [], rand: r }), null);
-    assert.equal(R.effortGame({ reason: 'learn', position: 0, size: 9, used: [], rand: r }), null);
-    assert.equal(R.effortGame({ reason: 'learn', position: 8, size: 9, used: [], rand: r }), null);
-    assert.equal(R.effortGame({ reason: 'learn', position: 3, size: 9, used: ['flash', 'trace'], rand: r }), null);
-    const g = R.effortGame({ reason: 'learn', position: 3, size: 9, used: ['flash'], rand: r });
-    if (g) { got++; assert.equal(g, 'trace'); }
-  }
-  assert.ok(got > 20);
+test('flashcard and tracing count toward mastery like every other type', () => {
+  assert.ok(E.ACTIVITIES.includes('trace') && E.ACTIVITIES.includes('flash'));
+  assert.equal(R.ACTIVITY_OF.trace, 'trace'); assert.equal(R.ACTIVITY_OF.flash, 'flash');
+  let w = E.applyAnswer(null, { activity: 'flash', correct: true, day: '2026-12-01', gap: 0 });
+  w = E.applyAnswer(w, { activity: 'trace', correct: true, day: '2026-12-01', gap: 9 });
+  w = E.applyAnswer(w, { activity: 'heb_to_meaning', correct: true, day: '2026-12-02', gap: 9 });
+  w = E.applyAnswer(w, { activity: 'meaning_to_heb', correct: true, day: '2026-12-03', gap: 9 });
+  assert.notEqual(E.statusOf(w), 'mastered', 'the flashcard right after the intro is not spaced: 3 spaced answers so far');
+  w = E.applyAnswer(w, { activity: 'trace', correct: true, day: '2026-12-04', gap: 9 });
+  assert.equal(E.statusOf(w), 'mastered');
+  assert.deepEqual(Object.keys(w.right).sort(), ['flash', 'heb_to_meaning', 'meaning_to_heb', 'trace']);
+});
+test('mastery still needs 3+ question types over time, never one round of the same style', () => {
+  let w = null;
+  for (let i = 0; i < 12; i++) w = E.applyAnswer(w, { activity: 'trace', correct: true, day: '2026-12-01', gap: 9 });
+  assert.notEqual(E.statusOf(w), 'mastered');
 });
 test('stars and the finish text', () => {
   assert.equal(R.stars(9, 9), 3); assert.equal(R.stars(6, 9), 2); assert.equal(R.stars(3, 9), 1); assert.equal(R.stars(0, 0), 1);
@@ -169,4 +206,15 @@ test('the page has the three tabs, the side panel and no Not sure outside the wo
   for (const id of ['side', 'sideLvl', 'sideStreak', 'sideTotal', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.ok(app.includes("$('unsureBtn').classList.add('hidden')"), 'Not sure hidden when a round starts');
   assert.ok(app.includes("$('unsureBtn').classList.remove('hidden')"), 'and shown only in the placement test');
+});
+
+/* ---------- Play with Friends ---------- */
+test('Play with Friends: 10 questions from the class list, Hebrew with nekudos, 4 English choices each, the right one among them', () => {
+  const F = require('../shorashim/revamp/friends.js'), qs = F.makeQuestions(bank, E.mulberry32(3));
+  assert.equal(qs.length, 10);
+  for (const q of qs) {
+    assert.equal(q.choices.length, 4); assert.ok(q.choices.includes(q.answer)); assert.equal(new Set(q.choices).size, 4);
+    assert.match(q.big, /[ְ-ּׁׂ]/, 'nekudos: ' + q.big); assert.equal(q.bigDir, 'rtl');
+  }
+  assert.equal(F.makeQuestions({ entries: bank.entries.slice(0, 3) }).length, 0, 'fewer than 4 words: no race');
 });

@@ -46,7 +46,7 @@
   });
   const PLACEMENT = Object.freeze({ perLevel: 3, jumpMax: 6, missStreak: 6, maxQuestions: 36 });
 
-  const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh']);   // hear_to_heb: old records only, no listening question is ever asked
+  const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh', 'trace', 'flash']);   // trace + flash (tracing the word, turning its flashcard) count like any other type; hear_to_heb: old records only, no listening question is ever asked
   // easiest first: used for a new word and after a mistake
   const EASE = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'match', 'shoresh', 'spot_base', 'word_family', 'odd_one_out', 'fill_pasuk']);
 
@@ -259,8 +259,9 @@
     });
   }
   /* The type he has used least for this word, never the one he just had; for a new word or after a mistake the easiest one first. */
-  function chooseActivity(entry, word, rand, easy, skip) {
-    const all = availableActivities(entry).filter(a => a !== skip);
+  function chooseActivity(entry, word, rand, easy, skip, only) {
+    let all = availableActivities(entry).filter(a => a !== skip);
+    if (only && only.length && all.some(a => only.includes(a))) all = all.filter(a => only.includes(a));   // the game style the round is on (if the word cannot play it, any type)
     const avail = all.filter(a => !word || a !== word.lastAct);
     const pool = avail.length ? avail : all;
     if (easy) return EASE.find(a => pool.includes(a)) || pool[0];
@@ -276,6 +277,7 @@
        bank, words (his records), profile, day, rand,
        hist   the questions asked in this sitting, oldest first: [{ id, ok }]
        sinceMaint, sinceGame  questions since the last review / quick game
+       allowed  (optional) the question types the round's current game style can play; used when the word can play one of them
      }
      Returns { id, activity, reason: 'new'|'learn'|'review'|'filler', game } or null when everything in his levels is mastered. */
   function pickNext(opts) {
@@ -304,8 +306,8 @@
       const w = words[id], e = E.get(id);
       let activity;
       // the quick match game comes only on its turn (about every gameEvery questions), never as a word's first question, never twice in a row for a word
-      if (reason !== 'new' && game && extra !== 'nogame' && !(w && w.lastAct === 'match') && availableActivities(e).includes('match')) activity = 'match';
-      else activity = chooseActivity(e, w, rand, reason === 'new' || (w && (w.s === 'needs' || recentWrong.has(id))), 'match');
+      if (reason !== 'new' && game && extra !== 'nogame' && (!opts.allowed || opts.allowed.includes('match')) && !(w && w.lastAct === 'match') && availableActivities(e).includes('match')) activity = 'match';
+      else activity = chooseActivity(e, w, rand, reason === 'new' || (w && (w.s === 'needs' || recentWrong.has(id))), (opts.allowed && opts.allowed.includes('match') && reason !== 'new') ? null : 'match', opts.allowed);
       return { id, activity, reason, game: activity === 'match' };
     };
     const pickActive = () => {
