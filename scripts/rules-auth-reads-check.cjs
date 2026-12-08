@@ -29,6 +29,11 @@ const ARCADE_ADDED = [
 const USAGE = '/b3UsageLog/$workspaceId/$classId/$eventId';
 const USAGE_CHANGED = [USAGE + '/.write', USAGE + '/.validate'];
 const USAGE_ADDED = [USAGE + '/st', USAGE + '/n', USAGE + '/f'];
+// Keeps the Shorashim open/closed switch readable before sign-in (the page reads it at load): two single leaves, nothing else under shorashimLearning.
+const SHORASHIM_SWITCH_ADDED = [
+  '/posukPractice/shorashimLearning/settings',
+  '/posukPractice/shorashimLearning/classes',
+];
 
 function diff(a, b, p, out) {
   if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') { if (a !== b) out.push({ path: p, before: a, after: b }); return out; }
@@ -40,13 +45,13 @@ function diff(a, b, p, out) {
   return out;
 }
 const rules = (f) => JSON.parse(fs.readFileSync(f, 'utf8')).rules;
-module.exports = { USAGE_CHANGED, USAGE_ADDED, ARCADE_ADDED, CLOSED, diff, rules, BEFORE, AFTER };
+module.exports = { SHORASHIM_SWITCH_ADDED, USAGE_CHANGED, USAGE_ADDED, ARCADE_ADDED, CLOSED, diff, rules, BEFORE, AFTER };
 
 function checkOffline() {
   const d = diff(rules(BEFORE), rules(AFTER), '', []);
-  const expected = [...CLOSED.map((c) => '/' + c + '/.read'), ...ARCADE_ADDED, ...USAGE_CHANGED, ...USAGE_ADDED].sort();
+  const expected = [...CLOSED.map((c) => '/' + c + '/.read'), ...ARCADE_ADDED, ...USAGE_CHANGED, ...USAGE_ADDED, ...SHORASHIM_SWITCH_ADDED].sort();
   const got = d.map((x) => x.path).sort();
-  const okShape = d.every((x) => USAGE_CHANGED.includes(x.path) ? (typeof x.before === 'string' && typeof x.after === 'string') : [...ARCADE_ADDED, ...USAGE_ADDED].includes(x.path) ? (x.before === undefined && x.after === 'ADDED') : (x.before === true && x.after === 'auth != null'));
+  const okShape = d.every((x) => USAGE_CHANGED.includes(x.path) ? (typeof x.before === 'string' && typeof x.after === 'string') : [...ARCADE_ADDED, ...USAGE_ADDED, ...SHORASHIM_SWITCH_ADDED].includes(x.path) ? (x.before === undefined && x.after === 'ADDED') : (x.before === true && x.after === 'auth != null'));
   if (JSON.stringify(got) !== JSON.stringify(expected) || !okShape) {
     console.error('STOP: AFTER differs from BEFORE in more than the approved changes (11 reads, 4 arcade nodes, usage-log lesson-end):\n' + JSON.stringify(d, null, 1));
     process.exit(1);

@@ -129,24 +129,39 @@
 -        ".read": true,
 +        ".read": "auth != null",
          ".write": false
-@@ -334,3 +414,3 @@
+@@ -334,7 +414,21 @@
        "shorashimLearning": {
 -        ".read": true,
+-        ".write": true
 +        ".read": "auth != null",
-         ".write": true
-@@ -338,3 +418,3 @@
++        ".write": true,
++        "settings": {
++          "studentSiteOpen": {
++            ".read": true
++          }
++        },
++        "classes": {
++          "$classId": {
++            "settings": {
++              "studentSiteOpen": {
++                ".read": true
++              }
++            }
++          }
++        }
+       },
        "chazara": {
 -        ".read": true,
 +        ".read": "auth != null",
          "students": {
-@@ -759,4 +839,4 @@
+@@ -759,4 +853,4 @@
            "$eventId": {
 -            ".write": "auth != null && !data.exists() && newData.exists() && ((auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || (auth.uid == newData.child('by').val() && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true && (newData.child('tool').val() == 'class-pointer' || newData.child('tool').val() == 'class-activities')) || (auth.token.b3StudentId != null && auth.token.b3StudentId == newData.child('by').val() && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId).exists() && (newData.child('tool').val() == 'game' || newData.child('tool').val() == 'class-activities')))",
 -            ".validate": "newData.hasChildren(['tool', 'by', 'at']) && newData.child('tool').isString() && (newData.child('tool').val() == 'class-pointer' || newData.child('tool').val() == 'class-activities' || newData.child('tool').val() == 'game') && newData.child('by').isString() && newData.child('by').val().length > 0 && newData.child('by').val().length <= 128 && newData.child('at').val() == now",
 +            ".write": "auth != null && !data.exists() && newData.exists() && ((auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || (auth.uid == newData.child('by').val() && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true && (newData.child('tool').val() == 'class-pointer' || newData.child('tool').val() == 'class-pointer-end' || newData.child('tool').val() == 'class-activities')) || (auth.token.b3StudentId != null && auth.token.b3StudentId == newData.child('by').val() && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId).exists() && (newData.child('tool').val() == 'game' || newData.child('tool').val() == 'class-activities')))",
 +            ".validate": "newData.hasChildren(['tool', 'by', 'at']) && newData.child('tool').isString() && (newData.child('tool').val() == 'class-pointer' || newData.child('tool').val() == 'class-pointer-end' || newData.child('tool').val() == 'class-activities' || newData.child('tool').val() == 'game') && newData.child('by').isString() && newData.child('by').val().length > 0 && newData.child('by').val().length <= 128 && newData.child('at').val() == now",
              "tool": {
-@@ -776,2 +856,11 @@
+@@ -776,2 +870,11 @@
              },
 +            "st": {
 +              ".validate": "newData.isNumber() && newData.val() > 0"

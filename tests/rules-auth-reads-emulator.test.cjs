@@ -38,6 +38,12 @@ const MC = `multiplayerCenter/workspaces/${WS}`;
       await assertSucceeds(get(ref(teacher, p)));
     }
     await assertSucceeds(get(ref(anon, 'b3Games/siteSettings')));
+    // Shorashim open/closed switch stays readable before sign-in; its siblings do not
+    await assertSucceeds(get(ref(anon, 'posukPractice/shorashimLearning/settings/studentSiteOpen')));
+    await assertSucceeds(get(ref(anon, 'posukPractice/shorashimLearning/classes/et/settings/studentSiteOpen')));
+    await assertFails(get(ref(anon, 'posukPractice/shorashimLearning/settings')));
+    await assertFails(get(ref(anon, 'posukPractice/shorashimLearning/classes/et/settings')));
+    await assertFails(get(ref(anon, 'posukPractice/shorashimLearning/_probe')));
     // arcade (#1255)
     await assertSucceeds(set(ref(teacher, `${MC}/classes/alpha/itemAccess/defaultOn/dreidel`), true));
     await assertFails(set(ref(boy, `${MC}/classes/alpha/itemAccess/defaultOn/dreidel`), true));

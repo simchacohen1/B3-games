@@ -413,7 +413,21 @@
       },
       "shorashimLearning": {
         ".read": "auth != null",
-        ".write": true
+        ".write": true,
+        "settings": {
+          "studentSiteOpen": {
+            ".read": true
+          }
+        },
+        "classes": {
+          "$classId": {
+            "settings": {
+              "studentSiteOpen": {
+                ".read": true
+              }
+            }
+          }
+        }
       },
       "chazara": {
         ".read": "auth != null",
