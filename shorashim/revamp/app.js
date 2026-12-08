@@ -187,6 +187,7 @@
       if (game === 'trace') st.stopGame = G.trace(board, { he: e.he, en: e.en }, gameCtx(fin));
       else st.stopGame = G.flash(board, flashData(item.id, [{ label: 'I knew it ✓', cls: 'primary', res: { effort: true } }, { label: 'Still learning', cls: 'ghost', res: { effort: true } }]), gameCtx(fin));
     }
+    $('v-q').dataset.game = game;   // for the browser tests
     show('v-q');
   }
 
