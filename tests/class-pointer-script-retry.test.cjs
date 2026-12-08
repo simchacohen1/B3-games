@@ -46,3 +46,9 @@ test('teacher keeps only safe script names, and the dashboard and poll list show
   assert.match(fs.readFileSync(__dirname + '/../class-pointer-prototype/teacher-dashboard.js', 'utf8'), /can’t get polls/);
   assert.match(fs.readFileSync(__dirname + '/../class-pointer-prototype/poll.js', 'utf8'), /can’t get polls/);
 });
+
+test('the roster list the dashboard reads carries scriptsFailed (a copy that dropped it hid the warning on staging)', () => {
+  const cls = fs.readFileSync(__dirname + '/../class-pointer-prototype/classroom.js', 'utf8');
+  const list = cls.slice(cls.indexOf('window.ClassPointerRoster={'), cls.indexOf('levelForName(name)'));
+  assert.equal((list.match(/scriptsFailed:/g) || []).length, 2, 'members and presence entries both carry it');
+});

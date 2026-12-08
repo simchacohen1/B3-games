@@ -31,6 +31,10 @@ async function signIn(page: Page, student: { name: string; passcode: string }) {
   await page.locator('#studentNameInput').fill(student.name);
   await page.locator('#classPinInput').fill(student.passcode);
   await page.locator('#studentSignInBtn').click();
+  // These boys are in several classes: pick my own temporary class.
+  const mine = page.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true });
+  await mine.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ state: 'visible', timeout: 45000 });
+  if (await mine.isVisible()) await mine.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
 const connected = (page: Page) => page.waitForFunction(() => (window as any).ClassPointerLinkStatus?.kind === 'ok', null, { timeout: 90000 });
@@ -58,6 +62,7 @@ test('reload keeps the answer on his name; a failed poll script is retried; a bo
     expect(failedOnce).toBeGreaterThanOrEqual(2); // first request failed, a retry went out
 
     // Teacher: the dashboard names boy 2 right away.
+    await expect.poll(() => teacher.evaluate(() => [...(window as any).ClassPointerBridge.members().values(), ...(window as any).ClassPointerBridge.presence().values()].map((m: any) => (m.name + ':' + (m.scriptsFailed || []).join('+') + ':' + (m.presence ? 'p' : 'm')))), { timeout: 20000 }).toEqual(expect.arrayContaining([expect.stringContaining(b2.name + ':poll')]));
     await expect(teacher.locator('.cp-script-fail')).toHaveCount(1, { timeout: 30000 });
     await expect(teacher.locator('.cp-student-name', { hasText: b2.name }).locator('.cp-script-fail')).toContainText('can’t get polls');
     await shot(teacher, 'teacher-dashboard-names-the-boy-who-cannot-get-polls');

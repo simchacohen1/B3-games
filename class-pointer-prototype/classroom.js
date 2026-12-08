@@ -884,8 +884,8 @@ function applyLevel(member,level){
 if(isTeacher)window.ClassPointerRoster={
   levels:LEVELS.slice(),
   everyone:()=>defaultLevel,
-  list:()=>[...Array.from(members.values()).map(m=>({id:m.id,name:m.name,studentId:m.studentId||null,admitted:!!m.admitted,color:m.color,level:levelOf(m),lastPing:m.lastPing||0,rtt:m.rtt||0,weak:m.weak===true})),
-    ...Array.from(presence.values()).filter((p,i,all)=>!Array.from(members.values()).some(m=>m.studentId&&m.studentId===p.studentId)&&all.findIndex(o=>o.studentId===p.studentId)===i).map(p=>({id:p.id,name:p.name,studentId:p.studentId,admitted:true,presence:true,activity:p.activity,level:savedLevel(p.name),lastPing:p.lastPing||0,rtt:p.rtt||0,weak:p.weak===true}))],
+  list:()=>[...Array.from(members.values()).map(m=>({id:m.id,name:m.name,studentId:m.studentId||null,admitted:!!m.admitted,color:m.color,level:levelOf(m),lastPing:m.lastPing||0,rtt:m.rtt||0,weak:m.weak===true,scriptsFailed:m.scriptsFailed||Array.from(presence.values()).find(p=>m.studentId&&p.studentId===m.studentId&&p.scriptsFailed)?.scriptsFailed||null})),
+    ...Array.from(presence.values()).filter((p,i,all)=>!Array.from(members.values()).some(m=>m.studentId&&m.studentId===p.studentId)&&all.findIndex(o=>o.studentId===p.studentId)===i).map(p=>({id:p.id,name:p.name,studentId:p.studentId,admitted:true,presence:true,activity:p.activity,level:savedLevel(p.name),lastPing:p.lastPing||0,rtt:p.rtt||0,weak:p.weak===true,scriptsFailed:p.scriptsFailed||null}))],
   levelForName(name){const key=String(name).toLocaleLowerCase();const m=Array.from(members.values()).find(x=>x.admitted&&x.name.toLocaleLowerCase()===key);return m?levelOf(m):savedLevel(name)},
   setLevelForName(name,level){
     if(!LEVELS.includes(level))return;const key=String(name).toLocaleLowerCase();nameLevels.set(key,level);
