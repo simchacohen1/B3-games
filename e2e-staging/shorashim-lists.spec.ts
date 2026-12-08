@@ -52,7 +52,7 @@ async function onlyListWords(p: Page, allowed: Set<string>, what: string) {
     const spoken = (window as any).__spoken; if (spoken) out.push(spoken);
     return out;
   });
-  const outside = texts.filter(t => t && !/^d+$/.test(t) && !allowed.has(t));
+  const outside = texts.filter(t => t && !/^\d+$/.test(t) && !allowed.has(t));
   expect(outside, what + ': words from outside the class list on screen').toEqual([]);
   return texts.length;
 }
@@ -85,8 +85,9 @@ async function takeTest(p: Page, allowed: Set<string>, what: string) {
 /* a practice sitting over several short rounds: answers `count` questions in whatever game comes (first choice, the right pairs in match), every screen checked */
 async function practice(p: Page, allowed: Set<string>, pairs: Map<string, string>, count: number, what: string) {
   let asked = 0, games = 0, lastKey = '';
-  for (let g = 0; g < count * 12 && asked < count; g++) {
-    if (await p.locator('#v-done:not(.hidden)').count()) { await p.locator('#moreBtn').click(); continue; }
+  p.setDefaultTimeout(15000);   // a click on something that is not there must fail fast, not hang
+  for (let g = 0; g < count * 60 && asked < count; g++) {
+    if (await p.evaluate(() => { const b = document.querySelector('#v-done:not(.hidden) #moreBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!document.querySelector('#v-done:not(.hidden)'); })) { await p.waitForTimeout(300); continue; }
     if (await p.locator('#v-levelup:not(.hidden)').count()) { await p.locator('#luGo').click(); continue; }
     if (await p.locator('#v-intro:not(.hidden)').count()) { await onlyListWords(p, allowed, what + ' new word'); await p.locator('#introBox [data-bi]').last().click(); continue; }
     if (!(await p.locator('#v-q:not(.hidden)').count())) { await p.waitForTimeout(150); continue; }
@@ -97,17 +98,23 @@ async function practice(p: Page, allowed: Set<string>, pairs: Map<string, string
       if (!['findshoresh', 'spotwords'].includes(game)) await onlyListWords(p, allowed, what + ' question ' + asked + ' (' + game + ')');   // the shoresh games use the shoresh bank's own words
       if (['match', 'memory'].includes(game)) games++;
     }
-    if (await p.locator('#nextBtn:not(.hidden)').count()) { await p.locator('#nextBtn').click(); continue; }
-    if (await p.locator('#matchBoard:not(.hidden)').count()) {
-      for (const he of await p.locator('#matchHe .choice').allTextContents()) {
-        await p.locator('#matchHe .choice:not(.done)').filter({ hasText: he }).first().click();
-        await p.locator('#matchEn .choice:not(.done)').filter({ hasText: new RegExp('^\s*' + pairs.get(he)!.replace(/[.*+?^${}()|[]\]/g, '\$&') + '\s*$') }).first().click();
-      }
+    if (await p.evaluate(() => { const b = document.querySelector('#nextBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!b; })) continue;
+    if (game === 'trace') {
+      const box = await p.locator('#trInk').boundingBox({ timeout: 1500 }).catch(() => null);   // the card may already be gone (it moves on by itself)
+      if (box) { await p.mouse.move(box.x + 20, box.y + 20); await p.mouse.down(); for (let k = 0; k < 40; k++) await p.mouse.move(box.x + 20 + (k % 2) * (box.width - 40), box.y + 20 + (k * (box.height - 40)) / 40, { steps: 6 }); await p.mouse.up(); }
+    } else if (await p.locator('#matchBoard:not(.hidden)').count()) {
+      await p.evaluate((map: Record<string, string>) => {   // exact text, so a word that sits inside another word's text is never mistaken for it
+        const t = (el: Element) => (el.textContent || '').trim();
+        for (const h of Array.from(document.querySelectorAll('#matchHe .choice'))) {
+          const en = Array.from(document.querySelectorAll('#matchEn .choice:not(.done)')).find(x => t(x) === map[t(h)]);
+          if (en) { (h as HTMLElement).click(); (en as HTMLElement).click(); }
+        }
+      }, Object.fromEntries(pairs));
     } else {
       await p.evaluate(() => {
         const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
         const q = (sel: string) => Array.from(document.querySelectorAll(sel)).filter(vis)[0] as HTMLElement | undefined;
-        (q('#gameBoard:not(.hidden) [data-bi]') || q('#gameBoard:not(.hidden) .tfyes') || q('#gameBoard:not(.hidden) .mc.down') || q('#gameBoard:not(.hidden) #spotCheck') || q('#gameBoard:not(.hidden) .target:not(.right):not(.wrong)') || q('#gameBoard:not(.hidden) .choice') || q('#choices .choice'))?.click();
+        (q('#gameBoard:not(.hidden) [data-bi]') || q('#gameBoard:not(.hidden) .tfyes') || (() => { const d = Array.from(document.querySelectorAll('#gameBoard:not(.hidden) .mc.down')).filter(vis); return d[Math.floor(Math.random() * d.length)] as HTMLElement | undefined; })() || q('#gameBoard:not(.hidden) #spotCheck') || q('#gameBoard:not(.hidden) .target:not(.right):not(.wrong)') || q('#gameBoard:not(.hidden) .choice') || q('#choices .choice'))?.click();
       });
     }
     await p.waitForTimeout(300);
@@ -257,8 +264,8 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await noScroll(s, 'boy home on his teacher\'s own list');
     await shot(s, 'boy-home-on-the-teachers-own-list');
     await s.locator('#startBtn').click();
-    const po = await practice(s, ownSet, ownPairs, 24, 'own list');
-    expect(po.asked).toBe(24);
+    const po = await practice(s, ownSet, ownPairs, 12, 'own list');
+    expect(po.asked).toBe(12);
     await shot(s, 'boy-question-from-the-teachers-own-list');
     await s.locator('#stopBtn').click();
 

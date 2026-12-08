@@ -61,9 +61,9 @@ async function step(p: Page, wrongOnPurpose: boolean) {
     await p.locator('#introBox [data-bi]').last().click(); return 'intro';
   }
   if (!(await p.locator('#v-q:not(.hidden)').count())) return 'wait';
-  if (await p.locator('#nextBtn:not(.hidden)').count()) { await p.locator('#nextBtn').click(); return 'next'; }
+  if (await p.evaluate(() => { const b = document.querySelector('#nextBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!b; })) return 'next';
   if (game === 'trace') {
-    const box = await p.locator('#trInk').boundingBox();
+    const box = await p.locator('#trInk').boundingBox({ timeout: 1500 }).catch(() => null);   // the card may already be gone (it moves on by itself)
     if (box) { await p.mouse.move(box.x + 20, box.y + 20); await p.mouse.down(); for (let k = 0; k < 40; k++) { await p.mouse.move(box.x + 20 + (k % 2) * (box.width - 40), box.y + 20 + (k * (box.height - 40)) / 40, { steps: 6 }); } await p.mouse.up(); }
     return 'trace';
   }
@@ -74,7 +74,7 @@ async function step(p: Page, wrongOnPurpose: boolean) {
     if (board) {
       if (click(Array.from(board.querySelectorAll('[data-bi]')).filter(vis)[wrong ? 1 : 0] || Array.from(board.querySelectorAll('[data-bi]')).filter(vis)[0])) return;
       if (click(Array.from(board.querySelectorAll('.tfyes, .tfno')).filter(vis)[0])) return;
-      const down = Array.from(board.querySelectorAll('.mc.down')).filter(vis); if (down.length) { click(down[0]); return; }
+      const down = Array.from(board.querySelectorAll('.mc.down')).filter(vis); if (down.length) { click(down[Math.floor(Math.random() * down.length)]); return; }
       const sp = board.querySelector('#spotCheck'); if (sp && vis(sp)) { click(sp); return; }
       const tg = Array.from(board.querySelectorAll('.target:not(.right):not(.wrong)')).filter(vis); if (tg.length) { click(tg[0]); return; }
       const ch = Array.from(board.querySelectorAll('.choice')).filter(vis); if (ch.length) { click(ch[0]); return; }

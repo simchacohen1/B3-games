@@ -96,7 +96,8 @@
     const bits = [];
     if (o.reviews) bits.push(o.reviews + (o.reviews === 1 ? ' word' : ' words') + ' to review');
     if (o.hasNew) bits.push('new words waiting');
-    return bits.length ? bits.join(' and ') + '. Go as long as you like.' : 'Go as long as you like.';
+    const line = bits.join(' and ');
+    return line ? line.charAt(0).toUpperCase() + line.slice(1) + '. Go as long as you like.' : 'Go as long as you like.';
   }
 
   return { build, buildGame, sameMeaning, hebKey, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
