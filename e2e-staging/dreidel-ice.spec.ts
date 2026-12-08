@@ -118,6 +118,18 @@ test('three boys in one room, a round starts, boys charge and spin, and every sc
   for (const p of [s1, s2, s3]) await expect(p.locator('#icGame')).toBeVisible({ timeout: 30000 });
   await expect(status(s2)).toContainText('Get ready', { timeout: 15000 });
   await shot(s2, 'countdown-everyone-ready');
+  // A fourth boy joins while the round is going: he only WATCHES until the next round.
+  const join4 = s4.locator('#icRooms .ic-room button').first();
+  await expect(join4).toBeVisible({ timeout: 30000 });
+  await expect(s4.locator('#icRooms')).toContainText(/round going|watch/i);
+  await join4.click();
+  await expect(s4.locator('#icGame')).toBeVisible({ timeout: 30000 });
+  await expect(status(s4)).toContainText('watching', { timeout: 15000 });
+  await expect(s4.locator('#icList li')).toHaveCount(3);
+  await expect(s4.locator('#icWatching')).toContainText('(you)');
+  await expect(s1.locator('#icWatching')).toContainText('Test Student B1', { timeout: 15000 });
+  await shot(s4, 'late-boy-is-watching-this-round');
+  await expectOneScreenNoOverlap(s4);
   for (const p of [s1, s2, s3]) await expect(status(p)).toContainText('Hold to charge', { timeout: 15000 });
   for (const p of [s1, s2, s3]) await expect(p.locator('#icList li')).toHaveCount(3);
   await expect(s1.locator('#icListTitle')).toContainText('Still on the ice: 3 of 3');
@@ -140,23 +152,9 @@ test('three boys in one room, a round starts, boys charge and spin, and every sc
   expect(spinAfter).toBeLessThan(spinBefore);
   await shot(s1, 'nudging-spin-bar-drops');
   await expectOneScreenNoOverlap(s1);
-});
-
-test('a boy who joins while the round is going only watches until the next round', async () => {
-  const join = s4.locator('#icRooms .ic-room button').first();
-  await expect(join).toBeVisible({ timeout: 30000 });
-  await expect(s4.locator('#icRooms')).toContainText(/watch|jump|round going/i);
-  await join.click();
-  await expect(s4.locator('#icGame')).toBeVisible({ timeout: 30000 });
-  await expect(status(s4)).toContainText('watching', { timeout: 15000 });
-  await expect(s4.locator('#icList li')).toHaveCount(3);
-  await expect(s4.locator('#icWatching')).toContainText('(you)');
-  await expect(s1.locator('#icWatching')).toContainText('Test Student B1', { timeout: 15000 });
-  await shot(s4, 'late-boy-is-watching-this-round');
-  // He cannot charge, spin or nudge while watching (nothing happens on his meters).
+  // While watching he cannot charge, spin or nudge (his meters stay empty).
   await holdAndRelease(s4, 400);
   await expect(s4.locator('#icPower')).toHaveAttribute('style', /width:\s*0%/);
-  await expectOneScreenNoOverlap(s4);
 });
 
 test('the round ends with one winner and every screen agrees', async () => {
