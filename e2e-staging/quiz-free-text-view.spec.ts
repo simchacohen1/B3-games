@@ -207,8 +207,11 @@ test('3. a boy TYPES his free text answer (a text box, no microphone) and sends 
   // the answers arrive without it, so we add that one flag here exactly as the updated function writes it and SAY SO in the log.
   for (let i = 0; i < 2; i++) {
     const sid = await idOf(students[i].name);
-    const saved = await teacherEval(async ({ root, lid, sid }) => (await (window as any).firebase.database().ref(root + '/responses/' + lid + '/' + sid + '/1').once('value')).val(), { root: QROOT, lid: launch.id, sid });
+    const readSaved = () => teacherEval(async ({ root, lid, sid }) => (await (window as any).firebase.database().ref(root + '/responses/' + lid + '/' + sid + '/1').once('value')).val(), { root: QROOT, lid: launch.id, sid });
+    await expect.poll(async () => !!(await readSaved()), { timeout: 20000 }).toBe(true);
+    const saved = await readSaved();
     expect(saved && saved.answer && saved.answer.text).toBeTruthy();
+    if (realStudentFlow) expect(saved.pending, 'the real quiz function saves a typed answer as pending').toBe(true);
     if (saved.pending !== true) {
       console.log('NOTE: the staging quiz function has not been updated yet, so it did not set pending; setting it by hand for', students[i].name);
       await teacherEval(async ({ root, lid, sid }) => { await (window as any).firebase.database().ref(root + '/responses/' + lid + '/' + sid + '/1/pending').set(true); }, { root: QROOT, lid: launch.id, sid });
