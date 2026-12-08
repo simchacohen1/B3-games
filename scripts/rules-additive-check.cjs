@@ -59,6 +59,11 @@ const ALLOWED_NEW = [
   // Usage log (PENDING OWNER REVIEW, HIGH RISK rules): who/when/which class for Class Pointer lessons, Class Activities opens and games.
   // New private top-level node, append only, read by the owner, principals and the class's own teachers. Nothing existing changes.
   ['b3UsageLog'],
+  // 2026-12-08 (PRs #1227, PENDING OWNER REVIEW, HIGH RISK rules): the new Shorashim student data (shorashimPath: a boy's own path,
+  // the class's teachers read it and set the class switch/lists) and the picture review node (shorashimPictures: approved pictures
+  // readable by signed-in users, proposed ones and all writes by the owner/admins/teachers only). Both are brand-new nodes.
+  ['shorashimPath'],
+  ['shorashimPictures'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';
