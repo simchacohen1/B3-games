@@ -41,9 +41,9 @@ test('look-alikes are only used as wrong answers after the word has been right o
   assert.ok(after > before, `look-alikes used ${after} times after, ${before} before`);
 });
 
-test('question text matches the type and the hearing question carries the English to speak', () => {
+test('question text matches the type; an old listening record is asked as a normal question (no listening)', () => {
   const e = bank.entries[0];
-  assert.equal(Q.build({ bank, words: {}, id: e.id, activity: 'hear_to_heb', rand: E.mulberry32(1) }).prompt.speak, e.en);
+  { const h = Q.build({ bank, words: {}, id: e.id, activity: 'hear_to_heb', rand: E.mulberry32(1) }); assert.equal(h.type, 'meaning_to_heb'); assert.equal(h.prompt.speak, undefined); assert.equal(h.prompt.en, e.en); }
   assert.equal(Q.build({ bank, words: {}, id: e.id, activity: 'heb_to_meaning', rand: E.mulberry32(1) }).prompt.he, e.he);
   assert.equal(Q.build({ bank, words: {}, id: e.id, activity: 'meaning_to_heb', rand: E.mulberry32(1) }).prompt.en, e.en);
 });

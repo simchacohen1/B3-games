@@ -36,7 +36,8 @@
     const E = byId(bank), me = E.get(id);
     if (!me) throw new Error('unknown word ' + id);
     if (activity === 'odd_one_out' && !(me.look && me.look.length)) activity = 'meaning_to_heb';
-    if (!['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'odd_one_out', 'match'].includes(activity)) activity = 'heb_to_meaning';
+    if (activity === 'hear_to_heb') activity = 'meaning_to_heb';   // no listening questions any more
+    if (!['heb_to_meaning', 'meaning_to_heb', 'odd_one_out', 'match'].includes(activity)) activity = 'heb_to_meaning';
     const shuffle = a => Engine.shuffle(a, rand);
 
     if (activity === 'match') {
@@ -58,6 +59,32 @@
     };
   }
 
+  /* The extra quick games (tap only, no typing). They use the same words as the questions and give points but never change a word's mastery.
+       memory:    { type, target, pairs: [3 x {id,he,en}], cards: [6 x {n, id, side:'he'|'en'}] }  numbered face-down cards
+       truefalse: { type, target, rounds: [5 x {id, he, en, yes}] }  "does this Hebrew word mean this?" */
+  function buildGame(opts) {
+    const { bank, words: ws, id, rand, game } = opts, E = byId(bank), me = E.get(id), shuffle = a => Engine.shuffle(a, rand);
+    if (!me) throw new Error('unknown word ' + id);
+    const others = wrongChoices(bank, ws, id, 3, rand, e => e.en);
+    if (others.length < 3) return null;
+    const pick = e => ({ id: e.id, he: e.he, en: e.en });
+    if (game === 'memory') {
+      const pairs = [me].concat(others.slice(0, 2)).map(pick);
+      const cards = shuffle(pairs.reduce((t, p) => t.concat([{ id: p.id, side: 'he' }, { id: p.id, side: 'en' }]), [])).map((c, i) => Object.assign({ n: i + 1 }, c));
+      return { type: 'memory', game, target: id, pairs, cards };
+    }
+    if (game === 'truefalse') {
+      const [a, b, c] = others;
+      const rounds = shuffle([
+        { id: me.id, he: me.he, en: me.en, yes: true }, { id: a.id, he: a.he, en: a.en, yes: true },
+        { id: b.id, he: b.he, en: b.en, yes: true },
+        { id: me.id, he: me.he, en: c.en, yes: false }, { id: a.id, he: a.he, en: b.en, yes: false },
+      ]);
+      return { type: 'truefalse', game, target: id, rounds };
+    }
+    return null;
+  }
+
   /* Wrong-answer feedback and right-answer feedback, kind and short. */
   const RIGHT = ['Yes!', 'Right!', 'Great!', 'You got it!', 'Correct!'];
   const WRONG = ['Not quite.', 'Almost.', 'Good try.', 'Next time!'];
@@ -72,5 +99,5 @@
     return bits.length ? bits.join(' and ') + '. Go as long as you like.' : 'Go as long as you like.';
   }
 
-  return { build, sameMeaning, hebKey, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
+  return { build, buildGame, sameMeaning, hebKey, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
 });

@@ -58,5 +58,16 @@
   /* The teacher's note on one boy: { startLevel, retakeAt, updatedAt }. Only the teacher writes it; the boy reads it when he opens the page. */
   const writeTeacherNote = (db, ws, classId, studentId, note) => db.ref(paths(ws, classId, studentId).student + '/teacher').set(clean(note));
 
-  root.ShorashimStore = { schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings, updateSettings, readList, readAllLists, writeList, deleteList, writeTeacherNote };
+  /* Word pictures. Only pictures the OWNER has approved are ever shown to a boy: shorashimPictures/approved/<wordId> = { url, at }.
+     Proposed pictures (shorashimPictures/proposed/<wordId>) are seen and decided only on the owner page. Rules: boys read approved only; only the owner writes. */
+  const PIC_ID = /^[a-z0-9-]{3,40}$/;
+  const picRef = (db, kind, id) => { if (!PIC_ID.test(String(id || '')) || !['approved', 'proposed'].includes(kind)) throw new Error('bad picture'); return db.ref('shorashimPictures/' + kind + '/' + id); };
+  const readPictures = async db => (await db.ref('shorashimPictures/approved').once('value')).val() || {};
+  const readProposed = async db => (await db.ref('shorashimPictures/proposed').once('value')).val() || {};
+  const proposePicture = (db, id, url) => picRef(db, 'proposed', id).set({ url: String(url), at: Date.now() });
+  const approvePicture = async (db, id) => { const p = (await picRef(db, 'proposed', id).once('value')).val(); if (!p || !p.url) throw new Error('nothing to approve'); await picRef(db, 'approved', id).set({ url: p.url, at: Date.now() }); await picRef(db, 'proposed', id).remove(); };
+  const rejectPicture = (db, id) => picRef(db, 'proposed', id).remove();
+  const removeApproved = (db, id) => picRef(db, 'approved', id).remove();
+
+  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings, updateSettings, readList, readAllLists, writeList, deleteList, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);

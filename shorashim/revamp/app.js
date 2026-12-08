@@ -1,16 +1,20 @@
-/* Shorashim revamp, student page (Level 1 pilot). One screen, he never chooses. A placement test the first time, then questions one at a time for as long as he wants (no daily limit).
-   Saves per word after every answer, so closing the tab loses nothing. Reads/writes only shorashimPath/... (own node). */
+/* Shorashim revamp, student page. One screen, he never chooses. A placement test the first time, then SHORT ROUNDS (about 9 questions, each played as a different game),
+   then a finish screen: Play another round or Stop. No daily limits. Saves per word after every answer, so closing the tab loses nothing.
+   Points, streaks and unlocks stay inside Shorashim (never Student Rewards). Reads/writes only shorashimPath/... (own node) and reads the owner-approved pictures.
+   Sound: nothing ever plays by itself. English words have a 🔊 button he presses. */
 (function () {
   'use strict';
-  const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists;
+  const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done'];
-  const show = v => VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v));
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup'];
+  const SIDE_VIEWS = ['v-home', 'v-intro', 'v-q', 'v-done'];
+  const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
   const status = (t, err) => { const s = $('status'); s.textContent = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) s.textContent = ''; }, 2500); };
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
+  const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
 
-  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, startedAt: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, lastTick: 0, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null };
+  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, startedAt: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, lastTick: 0, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '' };
 
   function speak(text) {
     try {
@@ -19,18 +23,46 @@
       const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = .9; window.speechSynthesis.speak(u);
     } catch (e) { /* no voice: the page still works */ }
   }
-  /* Every English word on the page has its own 🔊 that reads it aloud on tap (for boys who cannot read it yet). */
+  /* Every English word on the page has its own 🔊 that reads it aloud, and only when he presses it. */
   const say = (text, cls) => `<button type="button" class="say${cls ? ' ' + cls : ''}" data-say="${esc(text)}" aria-label="Hear ${esc(text)}">🔊</button>`;
-  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('.say'); if (b && b.dataset.say) speak(b.dataset.say); });
-  const ent = (() => { let m = null; return id => { if (!m) m = new Map(st.bank.entries.map(e => [e.id, e])); return m.get(id); }; })();
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-say]'); if (b && b.dataset.say) speak(b.dataset.say); });
+  const ent = (() => { let m = null, bank = null; return id => { if (bank !== st.bank) { bank = st.bank; m = new Map(st.bank.entries.map(e => [e.id, e])); } return m.get(id); }; })();
+
+  /* ---------- points, streak, theme (inside Shorashim only) ---------- */
+  const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
+  const STAR_AT = [1, 10, 25, 50, 100];   // words mastered for 1..5 stars on My journey
+  function renderSide() {
+    const lvl = st.profile.level, ids = st.bank.levels[Math.min(lvl, st.bank.levels.length) - 1].ids;
+    const done = id => E.statusOf(st.words[id]) === 'mastered', m = ids.filter(done).length;
+    $('sideLvl').textContent = m + ' / ' + ids.length; $('sideBar').style.width = Math.round(100 * m / ids.length) + '%';
+    $('sideChips').innerHTML = ids.map((id, i) => done(id) ? '<span class="c10 on" title="mastered">✓</span>' : '<span class="c10">' + (i + 1) + '</span>').join('');
+    $('sideStreak').textContent = st.streak >= 2 ? st.streak + ' in a row!' : (st.streak === 1 ? '1 right!' : 'Start a streak!');
+    $('sideStreakSub').textContent = st.streak >= 2 ? 'Keep it up!' : 'Get answers right in a row.';
+    $('sideFlame').style.opacity = st.streak >= 2 ? '1' : '.35';
+    const total = E.summary(st.bank, st.words, st.profile).mastered, n = STAR_AT.filter(x => total >= x).length;
+    $('sideTotal').textContent = total; $('sideStars').textContent = '★'.repeat(n) + '☆'.repeat(5 - n); $('sideStars').setAttribute('aria-label', n + ' of 5 stars');
+  }
+  const themeOk = key => R.THEMES.some(t => t.key === key && (t.at === 0 || st.pointsTotal >= t.at || st.unlocked[R.keyOf('theme', t.key)]));
+  const applyTheme = key => { document.body.dataset.theme = themeOk(key) ? key : 'classic'; };
+  const rewardState = () => ({ total: st.pointsTotal, mastered: E.summary(st.bank, st.words, st.profile).mastered, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
+  function savePoints() { if (!st.readOnly) st.store.savePoints({ total: st.pointsTotal, unlocked: st.unlocked }).catch(() => {}); }
+  /* items he has just earned: remembered (never taken back) and announced */
+  function checkUnlocks() {
+    const fresh = R.newlyUnlocked(st.unlocked, rewardState());
+    fresh.forEach(it => { st.unlocked[it.id] = Date.now(); });
+    const shown = fresh.filter(it => !(it.kind === 'theme' && it.at === 0));
+    if (st.round) st.round.unlocks = st.round.unlocks.concat(shown);
+    return shown;
+  }
+  const unlockLine = list => list.length ? ' <span class="unlock">🎁 ' + (list.length > 2 ? list.length + ' new rewards!' : list.map(it => 'New ' + it.kind + ': ' + esc(it.name)).join(' · ')) + '</span>' : '';
 
   /* ---------- home ---------- */
   function renderHome() {
-    const lvl = st.profile.level, L = st.bank.levels[lvl - 1];
+    st.mode = 'learn'; clearTimeout(st.autoTimer);
+    const lvl = st.profile.level, LV = st.bank.levels[lvl - 1];
     $('lvlTag').textContent = 'Level ' + lvl;
     $('levelTitle').textContent = st.list && st.list.name ? st.list.name : 'Level ' + lvl + ' words';
-    const ids = L.ids;
-    const stat = id => E.statusOf(st.words[id]);
+    const ids = LV.ids, stat = id => E.statusOf(st.words[id]);
     const mastered = ids.filter(id => stat(id) === 'mastered').length;
     $('levelCount').textContent = mastered + ' of ' + ids.length + ' mastered';
     $('levelBar').style.width = Math.round(100 * mastered / ids.length) + '%';
@@ -40,61 +72,120 @@
     }).join('');
     const sm = E.summary(st.bank, st.words, st.profile);
     $('counts').innerHTML = `<span class="chip m">${sm.mastered} mastered</span><span class="chip l">${sm.learning} learning</span>` + (sm.needsWork ? `<span class="chip n">${sm.needsWork} need work</span>` : '');
-    $('levelRule').textContent = 'You started at Level ' + (st.profile.start || 1) + '. A word is mastered when you get it right several times, spread out.';
+    $('levelRule').textContent = 'Master 8 of 10 to open the next 10 words. Master all 10 to level up.';
+    const reach = E.reachLevel(st.bank, st.words, st.profile);
+    $('nextOpen').textContent = reach > lvl ? '🔓 Level ' + reach + ' words are open too' : '';
+    $('homePts').textContent = '⭐ ' + st.pointsTotal + ' points';
     const next = pick();
     $('planText').textContent = Q.homeText({ reviews: E.reviewsDue(st.words, st.day), hasNew: !!next && next.reason === 'new' || hasFresh(), allDone: !next });
     $('startBtn').disabled = !next;
+    hud(); applyTheme(st.profile.theme);
     show('v-home');
   }
-  const hasFresh = () => { for (let n = st.profile.start || 1; n <= st.bank.levels.length; n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
+  const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.reachLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
 
-  /* ---------- a session: no plan, no limit ---------- */
+  /* ---------- rewards screen: new games, themes and badges ---------- */
+  function renderRewards() {
+    const have = k => R.earned(rewardState()).includes(k) || !!st.unlocked[k];
+    const row = it => { const ok = have(it.id); return `<li class="rw${ok ? ' on' : ''}"><span class="ic">${it.icon}</span><span class="nm">${esc(it.name)}</span><span class="st">${ok ? '✓' : '🔒 ' + (it.at != null ? it.at + ' points' : 'keep going')}</span></li>`; };
+    $('rwPts').textContent = '⭐ ' + st.pointsTotal + ' points';
+    const cat = R.catalog();
+    $('rwGames').innerHTML = cat.filter(c => c.kind === 'game').map(row).join('');
+    $('rwThemes').innerHTML = cat.filter(c => c.kind === 'theme').map(t => { const ok = have(t.id), cur = (st.profile.theme || 'classic') === t.key; return `<li class="rw${ok ? ' on' : ''}"><button type="button" class="themebtn${cur ? ' cur' : ''}" data-theme="${t.key}" ${ok ? '' : 'disabled'}><span class="ic">${t.icon}</span><span class="nm">${esc(t.name)}</span><span class="st">${cur ? '✓ in use' : (ok ? 'Use' : '🔒 ' + t.at + ' points')}</span></button></li>`; }).join('');
+    $('rwBadges').innerHTML = cat.filter(c => c.kind === 'badge').map(row).join('');
+    $('rwThemes').querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { st.profile = Object.assign({}, st.profile, { theme: b.dataset.theme }); applyTheme(b.dataset.theme); saveProfile(); renderRewards(); });
+    show('v-rewards');
+  }
+
+  /* ---------- a round: about 9 questions, each a different game ---------- */
   const pick = () => E.pickNext({ bank: st.bank, words: st.words, profile: st.profile, day: st.day, rand: Math.random, hist: st.hist, sinceMaint: st.sinceMaint, sinceGame: st.sinceGame });
 
   function begin() {
-    st.mode = 'learn'; st.hist = []; st.sinceMaint = 0; st.sinceGame = 0; st.answered = 0; st.right = 0; st.points = 0; st.masteredNow = 0; st.events = [];
+    st.mode = 'learn'; st.hist = []; st.sinceMaint = 0; st.sinceGame = 0; st.answered = 0; st.right = 0; st.points = 0; st.masteredNow = 0; st.events = []; st.streak = 0;
+    st.round = { n: 0, size: Rd.ROUND_SIZE, used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0 };
     st.startedAt = Date.now(); st.lastTick = Date.now();
-    $('nextBtn').classList.remove('hidden'); $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden');
+    $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden');
     next();
   }
+  function endGame() { clearTimeout(st.autoTimer); if (st.stopGame) { try { st.stopGame(); } catch (e) { /* already stopped */ } st.stopGame = null; } }
 
   function next() {
+    endGame();
+    if (st.levelQueue.length) return levelUp(st.levelQueue.shift());
+    if (st.round.n >= st.round.size) return finishRound();
     const item = pick();
-    if (!item) return finish();
+    if (!item) return finishRound();
     st.item = item;
-    const lvl = st.profile.level, ids = st.bank.levels[lvl - 1].ids;
-    const mastered = ids.filter(id => E.statusOf(st.words[id]) === 'mastered').length;
-    $('qBar').style.width = Math.round(100 * mastered / ids.length) + '%';
-    $('qCount').textContent = 'Level ' + lvl + ': ' + mastered + ' of ' + ids.length + ' mastered';
-    if (!st.words[item.id] && item.reason === 'new') return intro(item); // a brand-new word is shown once before it is asked
+    if (!st.words[item.id] && item.reason === 'new' && !item.shown) return intro(item);   // a brand-new word is shown once, as a flashcard he can decorate
     ask(item);
   }
 
+  const pictureOf = id => { const p = st.pictures[id]; return p && /^https:\/\//.test(p.url || '') ? p.url : ''; };
+  const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: pictureOf(id), onDeco: url => { st.deco[id] = url; }, buttons }; };
+  const gameCtx = onDone => ({ say, onDone, B });
+
   function intro(item) {
-    const e = ent(item.id);
-    $('introHe').textContent = e.he; $('introEn').textContent = e.en;
-    $('introSpeak').onclick = () => speak(e.en);
-    $('introGo').onclick = () => { item.shown = true; ask(item); };
-    show('v-intro'); speak(e.en);
+    st.round.newWords++;
+    show('v-intro'); st.stopGame = G.flash($('introBox'), flashData(item.id, [{ label: 'I got it', cls: 'primary', res: { effort: true } }]), gameCtx(() => { item.shown = true; ask(item); }));
   }
 
-  /* One question on screen. item = { id, activity }; in the placement test the same screen has a "Not sure" button and no feedback. */
+  const hebrewPrompt = q => q.prompt.he ? `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>` : `<span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" id="again" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button>`;
+  const choiceHTML = q => { const heb = q.type !== 'heb_to_meaning'; return q.choices.map(c => `<div class="cw${heb ? '' : ' hasSay'}"><button type="button" class="choice${heb ? ' he' : ''}" data-id="${esc(c.id)}" ${heb ? 'dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${heb ? '' : say(c.label)}</div>`).join(''); };
+  function showChoices(q, label) {
+    st.q = q; st.act = q.activity; $('qText').textContent = label + q.text;
+    $('qPrompt').innerHTML = hebrewPrompt(q); $('choices').innerHTML = choiceHTML(q);
+    $('choices').querySelectorAll('.choice').forEach(b => b.onclick = () => choose(b.dataset.id));
+    ['choices', 'qPrompt'].forEach(id => $(id).classList.remove('hidden'));
+  }
+
+  /* One question on screen. item = { id, activity, reason }; in the placement test it is a plain multiple choice with "Not sure" and no feedback. */
   function ask(item) {
-    const q = Q.build({ bank: st.bank, words: st.mode === 'place' ? {} : st.words, id: item.id, activity: item.activity, rand: Math.random });
-    st.q = q; st.item = item; st.locked = false;
-    $('qText').textContent = q.type === 'match' ? 'Quick game: match each Hebrew word to its meaning.' : q.text;
+    endGame();
+    const place = st.mode === 'place', R0 = st.round;
+    st.item = item; st.locked = false; st.act = '';
+    if (!place) R0.n++;
     $('feedback').innerHTML = ''; $('feedback').className = 'feedback';
-    $('nextBtn').disabled = true; $('unsureBtn').disabled = false;
-    const pr = $('qPrompt'); pr.innerHTML = '';
-    $('choices').classList.toggle('hidden', q.type === 'match'); $('matchBoard').classList.toggle('hidden', q.type !== 'match');
-    if (q.type === 'match') renderMatch(q);
-    else {
-      if (q.prompt.he) pr.innerHTML = `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>`;
-      else if (q.prompt.en) pr.innerHTML = `<span class="en">${esc(q.prompt.en)}</span>` + say(q.prompt.en, 'big');
-      else { pr.innerHTML = `<span class="en">${esc(q.prompt.speak)}</span><button type="button" class="btn ghost speak" id="again">🔊 Hear it</button>`; $('again').onclick = () => speak(q.prompt.speak); speak(q.prompt.speak); }   // the English word is shown above the Hebrew choices, with Hear it beside it
-      const heb = q.type !== 'heb_to_meaning';
-      $('choices').innerHTML = q.choices.map(c => `<div class="cw${heb ? '' : ' hasSay'}"><button type="button" class="choice${heb ? ' he' : ''}" data-id="${esc(c.id)}" ${heb ? 'dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${heb ? '' : say(c.label)}</div>`).join('');
-      $('choices').querySelectorAll('.choice').forEach(b => b.onclick = () => choose(b.dataset.id));
+    $('nextBtn').classList.add('hidden'); $('unsureBtn').disabled = false;
+    $('qPrompt').innerHTML = ''; $('gameBoard').innerHTML = ''; $('gameBoard').classList.remove('done');
+    ['choices', 'matchBoard', 'gameBoard', 'qPrompt'].forEach(id => $(id).classList.add('hidden'));
+    if (!place) {
+      $('qBarWrap').classList.add('hidden'); $('segs').classList.remove('hidden'); R0.marks = R0.marks || [];
+      $('roundNo').textContent = 'Round ' + (((st.summary && st.summary.sessions) || 0) + 1); $('qCount').textContent = 'Question ' + R0.n + ' of ' + R0.size;
+      $('segs').innerHTML = Array.from({ length: R0.size }, (_, i) => '<i class="' + (i < R0.n - 1 ? (R0.marks[i] === false ? 'miss' : 'ok') : (i === R0.n - 1 ? 'cur' : '')) + '"></i>').join('');
+    }
+    const total = st.pointsTotal, root = !!ent(item.id).root;
+    let game = place ? (item.activity === 'meaning_to_heb' ? 'mc2' : 'mc') : (Rd.effortGame({ reason: item.reason, position: R0.n, size: R0.size, used: R0.used }) || Rd.chooseGame({ activity: item.activity, used: R0.used, total, hasRoot: root }));
+    const words = place ? {} : st.words, build = a => Q.build({ bank: st.bank, words, id: item.id, activity: a, rand: Math.random });
+    let shoresh = null;
+    if (game === 'findshoresh' || game === 'spotwords') {
+      const r = B && B.rootOfItem({ front: ent(item.id).he, english: ent(item.id).en });
+      shoresh = r ? (game === 'findshoresh' ? B.buildFindQuestion({ learned: [r.id], rand: Math.random }) : B.buildSpotRound({ rootId: r.id, rand: Math.random })) : null;
+      if (!shoresh) game = Rd.chooseGame({ activity: 'heb_to_meaning', used: R0.used, total });
+    }
+    let gq = null;
+    if (game === 'memory' || game === 'truefalse') { gq = Q.buildGame({ bank: st.bank, words, id: item.id, game, rand: Math.random }); if (!gq) game = 'mc'; }
+    if (!place) R0.used.push(game);
+    const meta = Rd.GAMES[game], board = $('gameBoard'), fin = res => result(res), label = place ? '' : meta.icon + ' ' + meta.name + ': ';
+    $('qText').textContent = '';
+    if (game === 'mc' || game === 'mc2' || game === 'odd') showChoices(build(game === 'mc' ? 'heb_to_meaning' : (game === 'mc2' ? 'meaning_to_heb' : 'odd_one_out')), label);
+    else if (game === 'match') {
+      const q = build('match');
+      if (q.type !== 'match') showChoices(q, label);
+      else { st.q = q; st.act = 'match'; $('qText').textContent = meta.icon + ' Match each Hebrew word to its meaning.'; $('matchBoard').classList.remove('hidden'); renderMatch(q); }
+    } else if (game === 'memory' || game === 'truefalse') {
+      st.q = gq; st.act = Rd.ACTIVITY_OF[game]; $('qText').textContent = label + R.GAMES.find(g => g.key === game).how; board.classList.remove('hidden'); st.stopGame = G[game](board, gq, gameCtx(fin));
+    } else if (game === 'race' || game === 'shoot' || game === 'whack' || game === 'catch') {
+      const q = build(game === 'race' ? Rd.raceActivity(item.activity) : 'meaning_to_heb');
+      st.q = q; st.act = q.activity; $('qText').textContent = label + (game === 'race' ? 'answer before the robot finishes.' : 'find the Hebrew word that means this.');
+      board.classList.remove('hidden'); st.stopGame = G[game](board, q, gameCtx(fin));
+    } else if (game === 'findshoresh' || game === 'spotwords') {
+      st.q = { type: game }; st.act = 'shoresh'; $('qText').textContent = meta.icon + ' ' + meta.name;
+      board.classList.remove('hidden'); st.stopGame = G[game](board, shoresh, gameCtx(fin));
+    } else {   // flash, trace: the quiet games (effort points only)
+      st.q = { type: game }; st.act = ''; $('qText').textContent = meta.icon + ' ' + meta.name;
+      const e = ent(item.id); board.classList.remove('hidden');
+      if (game === 'trace') st.stopGame = G.trace(board, { he: e.he, en: e.en }, gameCtx(fin));
+      else st.stopGame = G.flash(board, flashData(item.id, [{ label: 'I knew it ✓', cls: 'primary', res: { effort: true } }, { label: 'Still learning', cls: 'ghost', res: { effort: true } }]), gameCtx(fin));
     }
     show('v-q');
   }
@@ -108,9 +199,9 @@
       if (st.mode === 'place') { if (b.dataset.id === id) b.classList.add('sel'); return; }   // a test does not show the right answer
       if (b.dataset.id === st.q.answer) b.classList.add('right'); else if (b.dataset.id === id) b.classList.add('wrong');
     });
-    answered(ok);
+    result({ ok });
   }
-  function unsure() { if (st.locked) return; st.locked = true; $('unsureBtn').disabled = true; $('choices').querySelectorAll('.choice').forEach(b => { b.disabled = true; }); answered(false); }
+  function unsure() { if (st.locked) return; st.locked = true; $('unsureBtn').disabled = true; $('choices').querySelectorAll('.choice').forEach(b => { b.disabled = true; }); result({ ok: false }); }
 
   function renderMatch(q) {
     const get = id => q.pairs.find(p => p.id === id);
@@ -127,41 +218,62 @@
       if (a.dataset.k === e.dataset.k) { a.classList.add('done'); e.classList.add('done'); left--; }
       else { if (a.dataset.k === q.target || e.dataset.k === q.target) wrong = true; [a, e].forEach(x => x.classList.add('wrong')); setTimeout(() => [a, e].forEach(x => x.classList.remove('wrong')), 500); }
       sel = null;
-      if (!left) { st.locked = true; answered(!wrong); }
+      if (!left) { st.locked = true; result({ ok: !wrong }); }
     });
   }
 
-  const answered = ok => (st.mode === 'place' ? placeAnswered(ok) : record(ok));
-
-  /* One answer in a session: the engine decides, then it is saved right away (per word). */
-  function record(ok) {
-    const item = st.item, before = st.words[item.id];
-    // the first question right after a word is introduced is never "spaced out", so it does not count toward mastery
-    const gap = (!before && item.reason === 'new') ? 0 : E.gapSince(st.hist, item.id);
-    const w = E.applyAnswer(before || null, { activity: item.activity === 'match' ? 'match' : (st.q.type || item.activity), correct: ok, day: st.day, gap });
-    st.words[item.id] = w;
-    st.hist.push({ id: item.id, ok });
-    st.sinceMaint = (item.reason === 'review' || item.reason === 'filler') ? 0 : st.sinceMaint + 1;
-    st.sinceGame = item.game ? 0 : st.sinceGame + 1;
-    const pts = E.questionPoints(ok, 1, item.reason);
-    st.answered++; st.tot.planned++; st.tot.done++; st.points += pts; st.tot.points += pts;
-    if (ok) { st.right++; st.tot.right++; }
-    const nowMastered = E.statusOf(before) !== 'mastered' && w.s === 'mastered';
-    if (nowMastered) st.masteredNow++;
-    tick();
-    const e = ent(item.id), hebChoices = (st.q.type || item.activity) !== 'heb_to_meaning' && item.activity !== 'match';
-    // a wrong answer on a question whose tiles are Hebrew shows the Hebrew he should have tapped (with nekudos) and its meaning
-    const fbText = ok ? (nowMastered ? '⭐ Mastered! ' : '') + Q.pickFrom(Q.RIGHT) : Q.pickFrom(Q.WRONG) + (hebChoices ? '' : ' It is ' + e.en + '.');
-    $('feedback').innerHTML = esc(fbText) + (!ok && hebChoices ? ' <span class="fbhe" dir="rtl" lang="he">' + esc(e.he) + '</span> = <span class="fben">' + esc(e.en) + '</span>' : '') + (st.mode === 'place' ? '' : ' ' + say(e.en, 'tiny'));
-    $('feedback').className = 'feedback ' + (ok ? 'right' : 'wrong');
-    $('nextBtn').disabled = false; $('nextBtn').focus();
-    if (!st.readOnly) st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true));
-    if (!st.readOnly) saveDaily();
-    if (st.answered % 10 === 0) saveProfile();
+  /* every game ends here: placement goes on by itself; a round question is recorded, celebrated and (right) goes on by itself or (wrong) waits for Next */
+  function result(res) {
+    if (st.mode === 'place') return placeAnswered(!!res.ok);
+    if (res.effort) return effortDone();
+    record(!!res.ok, res);
   }
 
-  function elapsed() { return Math.min(86400, Math.round((Date.now() - st.startedAt) / 1000)); }
+  function effortDone() {
+    const item = st.item, pts = 3;
+    st.hist.push({ id: item.id, ok: true }); st.sinceMaint++; st.sinceGame++;
+    st.points += pts; st.pointsTotal += pts; st.tot.points += pts; tick();
+    const fresh = checkUnlocks();
+    $('feedback').innerHTML = 'Nice! <span class="gain">+' + pts + ' ⭐</span>' + unlockLine(fresh);
+    $('feedback').className = 'feedback right celebrate';
+    hud(); savePoints(); saveDaily();
+    st.autoTimer = setTimeout(next, RIGHT_PAUSE);
+  }
+
+  /* One answer in a round: the engine decides, then it is saved right away (per word). */
+  function record(ok, res) {
+    const item = st.item, before = st.words[item.id], R0 = st.round, act = st.act;
+    // the first question right after a word is introduced is never "spaced out", so it does not count toward mastery
+    const gap = (!before && item.reason === 'new') ? 0 : E.gapSince(st.hist, item.id);
+    const w = E.applyAnswer(before || null, { activity: act, correct: ok, day: st.day, gap });
+    st.words[item.id] = w;
+    st.hist.push({ id: item.id, ok });
+    const lastGame = Rd.GAMES[R0.used[R0.used.length - 1]];
+    st.sinceMaint = (item.reason === 'review' || item.reason === 'filler') ? 0 : st.sinceMaint + 1;
+    st.sinceGame = (act === 'match' || (lastGame && lastGame.from === 'new')) ? 0 : st.sinceGame + 1;
+    st.streak = ok ? st.streak + 1 : 0; st.bestStreak = Math.max(st.bestStreak, st.streak); R0.best = Math.max(R0.best, st.streak);
+    const nowMastered = E.statusOf(before) !== 'mastered' && w.s === 'mastered';
+    const ex = R.extras({ ok, streak: st.streak, nowMastered });
+    const pts = E.questionPoints(ok, 1, item.reason) + ex.bonus + ((res && res.bonus) || 0);
+    st.answered++; st.tot.planned++; st.tot.done++; st.points += pts; st.pointsTotal += pts; st.tot.points += pts; R0.asked++;
+    R0.marks = R0.marks || []; R0.marks[R0.n - 1] = !!ok;
+    if (ok) { st.right++; st.tot.right++; R0.right++; }
+    if (nowMastered) { st.masteredNow++; R0.mastered.push(item.id); saveProfile(); }   // a level can be completed right now, so it is checked right now
+    tick();
+    const e = ent(item.id), fresh = checkUnlocks();
+    const head = ok ? esc(Q.pickFrom(Q.RIGHT)) : esc(Q.pickFrom(Q.WRONG)) + ' <span class="fbhe" dir="rtl" lang="he">' + esc(e.he) + '</span> = <span class="fben">' + esc(e.en) + '</span>';
+    $('feedback').innerHTML = head + ' ' + say(e.en, 'tiny') + ' <span class="gain">+' + pts + ' ⭐</span>'
+      + (nowMastered ? ' <span class="mastered">⭐ Mastered! 🎉</span>' : '') + ex.notes.filter(n => !/Mastered/.test(n)).map(n => ' <span class="note">' + esc(n) + '</span>').join('') + unlockLine(fresh);
+    $('feedback').className = 'feedback ' + (ok ? 'right celebrate' : 'wrong');
+    hud();
+    if (!st.readOnly) { st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
+    if (st.answered % 10 === 0) saveProfile();
+    if (ok) st.autoTimer = setTimeout(next, nowMastered || fresh.length || st.levelQueue.length ? BIG_PAUSE : RIGHT_PAUSE);   // no Next button after a right answer
+    else { $('nextBtn').classList.remove('hidden'); $('nextBtn').disabled = false; $('nextBtn').focus(); }   // a wrong answer stays on screen until he presses Next
+  }
+
   /* time counts only between answers shorter than 2 minutes (a boy who walks away does not add hours) */
+  function elapsed() { return Math.min(86400, Math.round((Date.now() - st.startedAt) / 1000)); }
   function tick() { const n = Date.now(), d = Math.min(120, Math.round((n - st.lastTick) / 1000)); st.lastTick = n; st.tot.seconds = Math.min(86400, st.tot.seconds + d); }
 
   function saveDaily() {
@@ -173,6 +285,8 @@
     st.profile = Object.assign({}, up.profile, { lastActive: Date.now(), totalActiveSeconds: Math.min(999999999, (st.profile.totalActiveSeconds || 0) + Math.max(0, st.tot.seconds - st.secSaved)) });
     st.secSaved = st.tot.seconds;
     st.events = st.events.concat(up.events);
+    up.events.forEach(ev => { if (ev.type === 'levelUp') { st.levelQueue.push(ev.level); st.pointsTotal += R.LEVEL_BONUS; st.points += R.LEVEL_BONUS; st.tot.points += R.LEVEL_BONUS; if (st.round) st.round.levelUps.push(ev.level); } });
+    if (up.events.length) { checkUnlocks(); hud(); savePoints(); }
     if (st.readOnly) return;
     const sm = E.summary(st.bank, st.words, st.profile);
     // a start level is only ever saved with its source (the test or the teacher); a default one in memory is never written
@@ -181,28 +295,47 @@
     st.store.saveSummary({ mastered: sm.mastered, learning: sm.learning, needsWork: sm.needsWork, level: sm.level, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds }).catch(() => {});
   }
 
-  function finish() {
-    st.pointsTotal = Math.min(99999999, (st.pointsTotal || 0) + st.points);
-    tick(); saveProfile();
-    if (!st.readOnly) { st.store.savePoints({ total: st.pointsTotal }).catch(() => {}); saveDaily(); }
+  function levelUp(n) {
+    $('luText').textContent = 'Level ' + n + ' complete!';
+    $('luSub').textContent = 'You mastered all 10 words. +' + R.LEVEL_BONUS + ' ⭐';
+    $('luGo').onclick = () => next();
+    show('v-levelup');
+  }
+
+  /* the end of a round: points, stars, new words learned; then Play another round or Stop */
+  function finishRound() {
+    endGame();
+    const R0 = st.round; tick(); saveProfile();
+    if (!st.readOnly) { savePoints(); saveDaily(); }
     st.summary = Object.assign({}, st.summary, { sessions: ((st.summary && st.summary.sessions) || 0) + 1, totalMinutes: ((st.summary && st.summary.totalMinutes) || 0) + elapsed() / 60 });
-    $('qBar').style.width = '100%';
-    $('doneText').textContent = st.answered ? `${st.right} of ${st.answered} right, ${st.masteredNow} ${st.masteredNow === 1 ? 'word' : 'words'} mastered, ${st.points} points.` : 'See you next time!';
-    $('doneEvents').innerHTML = st.events.map(ev => ev.type === 'levelUp' ? `<li>🏅 Level ${ev.level} complete!</li>` : '').join('');
+    const n = Rd.stars(R0.right, R0.asked), gained = st.pointsTotal - R0.startPts;
+    $('doneStars').innerHTML = [1, 2, 3].map(i => '<span class="star' + (i <= n ? ' on' : '') + '">' + (i <= n ? '★' : '☆') + '</span>').join(''); $('doneStars').setAttribute('aria-label', n + ' of 3 stars');
+    $('doneTitle').textContent = !R0.asked ? 'See you next time!' : (n === 3 ? 'Excellent work!' : (n === 2 ? 'Great job!' : 'Good try!'));
+    $('doneText').textContent = R0.asked ? 'You finished another round.' : '';
+    $('stC').textContent = R0.right + '/' + R0.asked; $('stP').textContent = '+' + gained; $('stN').textContent = R0.mastered.length;
+    $('doneEvents').classList.toggle('hidden', !R0.asked);
+    const lines = [];
+    if (R0.newWords) lines.push('<li>🌱 ' + esc(Rd.newWordsText(R0.newWords)) + '</li>');
+        if (R0.best >= 3) lines.push('<li>🔥 Best streak: ' + R0.best + ' in a row</li>');
+    R0.levelUps.forEach(l => lines.push('<li>🏅 Level ' + l + ' complete!</li>'));
+    R0.unlocks.forEach(u => lines.push('<li>🎁 New ' + esc(u.kind) + ': ' + esc(u.name) + '</li>'));
+    $('doneEvents').innerHTML = lines.join('');
     $('moreBtn').classList.toggle('hidden', !pick());
+    st.round = null; hud();
     show('v-done');
   }
 
-  /* ---------- placement test (first time, or when the teacher asks for a retake) ---------- */
+  /* ---------- placement test (first time, or when the teacher asks for a retake): plain questions, no feedback, goes on by itself ---------- */
   function placeBegin() {
-    st.mode = 'place'; st.pl = E.placementStart(st.bank); st.startedAt = Date.now(); st.lastTick = Date.now();
-    $('nextBtn').classList.add('hidden'); $('unsureBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden');
+    st.mode = 'place'; st.pl = E.placementStart(st.bank); st.startedAt = Date.now(); st.lastTick = Date.now(); st.round = null;
+    $('nextBtn').classList.add('hidden'); $('unsureBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden'); hud();
     placeNext();
   }
   function placeNext() {
     const q = E.placementNext(st.pl, st.bank, Math.random);
     if (!q) { st.pl.done = true; return placeFinish(); }
     st.plQ = q;
+    $('qBarWrap').classList.remove('hidden'); $('segs').classList.add('hidden'); $('roundNo').textContent = '';
     $('qBar').style.width = Math.min(95, Math.round(100 * st.pl.asked.length / 24)) + '%';
     $('qCount').textContent = 'Quick word check';
     ask({ id: q.id, activity: q.activity, reason: 'place' });
@@ -230,12 +363,14 @@
     $('who').textContent = String(sessionStorage.getItem('b3Games_studentName') || '');
     $('startBtn').onclick = () => begin();
     $('nextBtn').onclick = () => next();
-    $('stopBtn').onclick = () => finish();
+    $('stopBtn').onclick = () => { endGame(); if (st.round) st.round.n = st.round.size; next(); };
     $('unsureBtn').onclick = () => unsure();
     $('moreBtn').onclick = () => begin();
     $('finishBtn').onclick = () => renderHome();
     $('pstartBtn').onclick = () => placeBegin();
     $('pgoBtn').onclick = () => renderHome();
+    $('rewardsBtn').onclick = () => renderRewards();
+    $('rwBack').onclick = () => renderHome();
     try {
       const vocab = await (await fetch('bank.json?v=20261206-2')).json();
       st.day = S.schoolDay();
@@ -258,17 +393,21 @@
       const custom = /^c-/.test(key) ? await S.readList(db, info.workspaceId, info.classId, key).catch(() => null) : null;
       const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom });
       if (act.error) return block(act.error + ' Ask your teacher.');
-      st.list = act; const bank = st.bank = act.bank;
+      st.list = act; st.listKey = key; const bank = st.bank = act.bank;
+      { const tab = key === 'vocab1' ? 'vocab1' : (key === 'booklet' ? 'booklet' : (/^perek/.test(key) ? 'perek' : '')); document.querySelectorAll('#tabs .tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.setAttribute('aria-disabled', on ? 'false' : 'true'); b.title = on ? '' : 'Your teacher chooses the words for your class'; }); }
+      if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });   // words that have a shoresh in the shoresh bank (Find the shoresh, Spot the words)
       st.store = S.forStudent(db, info.workspaceId, info.classId, studentId);
       const data = await st.store.load();
+      st.pictures = await S.readPictures(db).catch(() => ({}));
       st.words = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n && ent(id)) st.words[id] = n; });
       const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, bank.levels.length);
       st.profile = E.updateProfile(bank, st.words, res.profile).profile;
       st.teacher = data.teacher || {};
-      st.summary = data.summary || {}; st.pointsTotal = (data.points && data.points.total) || 0;
+      st.summary = data.summary || {}; st.pointsTotal = (data.points && data.points.total) || 0; st.unlocked = Object.assign({}, (data.points && data.points.unlocked) || {});
       const td = (data.daily || {})[st.day];
       if (td) st.tot = { planned: td.planned || 0, done: td.done || 0, right: td.right || 0, seconds: td.seconds || 0, points: td.points || 0 };
       st.startedAt = Date.now(); st.lastTick = Date.now(); st.secSaved = st.tot.seconds;
+      applyTheme(st.profile.theme);
       if (res.changed) saveProfile();   // the level the teacher set is now his
       if (res.needTest) { show('v-pintro'); return; }
       renderHome();

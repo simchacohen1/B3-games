@@ -36,6 +36,7 @@
     backTo: 2,               // a mastered word that is missed returns to learning with this many spaced rights kept
     maintenanceGaps: [1, 3, 7, 14, 30, 45],   // days between reviews after mastery, the last gap repeats
     levelSize: 10,
+    openNextAt: 0.8,         // once this share of a level is mastered (8 of 10) the next level's words may start; he levels up only when ALL are mastered
     poolMax: 5,              // words he is learning at the same time
     poolMin: 3,              // below this, a new word comes in as soon as he is doing well
     goodAccuracy: 0.7, accuracyWindow: 8,   // new words keep coming while at least this share of the last answers is right
@@ -45,9 +46,9 @@
   });
   const PLACEMENT = Object.freeze({ perLevel: 3, jumpMax: 6, missStreak: 6, maxQuestions: 36 });
 
-  const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk']);
+  const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh']);   // hear_to_heb: old records only, no listening question is ever asked
   // easiest first: used for a new word and after a mistake
-  const EASE = Object.freeze(['hear_to_heb', 'heb_to_meaning', 'meaning_to_heb', 'match', 'spot_base', 'word_family', 'odd_one_out', 'fill_pasuk']);
+  const EASE = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'match', 'shoresh', 'spot_base', 'word_family', 'odd_one_out', 'fill_pasuk']);
 
   /* ---------- days ---------- */
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -158,6 +159,18 @@
     return { profile: p, events };
   }
 
+  /* The last level whose NEW words may be started: from his start level, every level up to and including the first one that is not yet 80% mastered
+     (a level at 8 of 10 opens the next 10; a completed level counts as fully mastered). He officially levels up (profile.level / completed) only at 10 of 10. */
+  function reachLevel(bank, words, profile) {
+    const start = Math.max(1, Math.min(bank.levels.length, Number(profile && profile.start) || 1)), done = list(profile && profile.completed);
+    let n = start;
+    while (n < bank.levels.length) {
+      const l = bank.levels[n - 1], m = l.ids.filter(id => statusOf((words || {})[id]) === 'mastered').length;
+      if (done.includes(n) || m >= Math.ceil(RULES.openNextAt * l.ids.length)) n++; else break;
+    }
+    return n;
+  }
+
   function summary(bank, words, profile) {
     let mastered = 0, learning = 0, needsWork = 0;
     for (const id of Object.keys(words || {})) { const s = statusOf(words[id]); if (s === 'mastered') mastered++; else if (s === 'needs') needsWork++; else learning++; }
@@ -237,6 +250,8 @@
   function availableActivities(entry) {
     const real = (entry.forms || []).filter(f => !f.base).length;
     return ACTIVITIES.filter(a => {
+      if (a === 'hear_to_heb') return false;   // no listening questions: sound only when he presses Hear it on the English meaning
+      if (a === 'shoresh') return !!entry.root;   // the page marks the words that have a shoresh in the shoresh bank
       if (a === 'word_family' || a === 'spot_base') return real >= 2;
       if (a === 'odd_one_out') return !!((entry.look && entry.look.length) || (entry.same && entry.same.length));
       if (a === 'fill_pasuk') return !!(entry.perek && entry.perek.length);
@@ -278,7 +293,8 @@
     const recentWrong = new Set(hist.slice(-12).filter(h => !h.ok).map(h => h.id));
     const start = Math.max(1, (profile && Number(profile.start)) || 1);
     let fresh = null;
-    for (let n = start; n <= bank.levels.length && !fresh; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
+    const reach = reachLevel(bank, words, profile);
+    for (let n = start; n <= reach && !fresh; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
 
     const good = recentAccuracy(hist.map(h => h.ok)) >= RULES.goodAccuracy;
     const wantNew = fresh && good && (active.length < RULES.poolMin || (active.length < RULES.poolMax && active.every(id => words[id].sp >= 1)));
@@ -322,8 +338,8 @@
   function reviewsDue(words, day) { return Object.values(words || {}).filter(w => statusOf(w) === 'mastered' && w.due <= day).length; }
 
   /* ---------- points (stay inside Shorashim) ---------- */
-  /* A right answer on a word he is learning is worth 10; a right answer on a review or filler word is worth 3 (so repeating old words cannot farm points). */
-  function questionPoints(correct, tries, reason) { return correct ? (reason === 'review' || reason === 'filler' ? 3 : (tries >= 2 ? 5 : 10)) : 0; }
+  /* A right answer on a word he is learning is worth 10 (a wrong one is worth 1, for trying); a right answer on a review or filler word is worth 3 (so repeating old words cannot farm points). */
+  function questionPoints(correct, tries, reason) { return correct ? (reason === 'review' || reason === 'filler' ? 3 : (tries >= 2 ? 5 : 10)) : 1; }   // mostly for right answers, 1 for trying
 
-  return { RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, applyAnswer, levelCounts, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

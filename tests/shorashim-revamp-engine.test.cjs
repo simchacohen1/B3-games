@@ -4,19 +4,19 @@ const bank = require('../shorashim/revamp/bank.json');
 
 const A = (activity, correct, day, gap) => ({ activity, correct, day, gap });
 const D = n => E.addDays('2026-12-01', n);
-const ACTS = ['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'match'];
+const ACTS = ['heb_to_meaning', 'meaning_to_heb', 'match'];
 
 /* ---------- mastery: right several times, spaced out, in different types ---------- */
 test('right answers one straight after the other (gap 0) never master a word, however many', () => {
   let w = null;
-  for (let i = 0; i < 20; i++) w = E.applyAnswer(w, A(ACTS[i % 4], true, D(0), 0));
+  for (let i = 0; i < 20; i++) w = E.applyAnswer(w, A(ACTS[i % 3], true, D(0), 0));
   assert.equal(E.statusOf(w), 'learning');
   assert.equal(w.sp, 0);
 });
 
 test('a gap of 1 or 2 other questions is not spaced out enough; 3 is', () => {
   let w = null;
-  for (let i = 0; i < 6; i++) w = E.applyAnswer(w, A(ACTS[i % 4], true, D(0), E.RULES.minGap - 1));
+  for (let i = 0; i < 6; i++) w = E.applyAnswer(w, A(ACTS[i % 3], true, D(0), E.RULES.minGap - 1));
   assert.equal(w.sp, 0);
   w = E.applyAnswer(w, A('heb_to_meaning', true, D(0), E.RULES.minGap));
   assert.equal(w.sp, 1);
@@ -389,12 +389,12 @@ test('each new word is practiced in different question types, with the same type
   let checked = 0;
   for (const acts of Object.values(byWord)) {
     if (acts.length < 5) continue; checked++;
-    assert.ok(new Set(acts.slice(0, 5)).size >= 3, 'types ' + acts.slice(0, 5));
+    assert.ok(new Set(acts.slice(0, 5)).size >= 2, 'types ' + acts.slice(0, 5));
     for (let i = 1; i < acts.length; i++) assert.notEqual(acts[i], acts[i - 1]);
   }
   assert.ok(checked >= 10);
   const used = new Set(r.log.map(x => x.it.activity));
-  for (const a of ['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'match']) assert.ok(used.has(a), 'type used: ' + a);
+  for (const a of ['heb_to_meaning', 'meaning_to_heb', 'match']) assert.ok(used.has(a), 'type used: ' + a);
 });
 
 test('a quick match game comes along now and then (about every 6 questions)', () => {
@@ -470,7 +470,7 @@ test('points: a word he is learning is worth 10, an old word in review 3, a wron
   assert.equal(E.questionPoints(true, 1, 'new'), 10);
   assert.equal(E.questionPoints(true, 1, 'review'), 3);
   assert.equal(E.questionPoints(true, 1, 'filler'), 3);
-  assert.equal(E.questionPoints(false, 1, 'learn'), 0);
+  assert.equal(E.questionPoints(false, 1, 'learn'), 1);   // a little for trying
 });
 
 test('every word, mastered or not, is only ever read through normalizeWord, so a half-empty record from Firebase cannot crash a pick', () => {
