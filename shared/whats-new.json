@@ -2,19 +2,6 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
-      "id": "2026-12-08",
-      "label": "Dec 8–14",
-      "groups": [
-        {
-          "title": "Davening",
-          "icon": "📖",
-          "items": [
-            "Davening: every boy’s “We are up to” now changes the moment you change the place, and fixes itself after a Wi-Fi drop or when he returns to the tab."
-          ]
-        }
-      ]
-    },
-    {
       "id": "2026-12-01",
       "label": "Dec 1–7",
       "groups": [
@@ -24,7 +11,8 @@
           "items": [
             "Chanukah theme this week.",
             "New “Report a bug” button on every page: one tap, it takes a screenshot, and boys’ reports go to their teacher first.",
-            "One class choice for the whole site."
+            "One class choice for the whole site.",
+            "Davening: every boy’s “We are up to” now changes the moment you change the place, and fixes itself after a Wi-Fi drop or when he returns to the tab."
           ]
         },
         {
