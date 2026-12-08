@@ -48,11 +48,11 @@ async function onlyListWords(p: Page, allowed: Set<string>, what: string) {
   const texts: string[] = await p.evaluate(() => {
     const vis = (el: Element) => !!(el as HTMLElement).offsetParent;
     const out: string[] = [];
-    document.querySelectorAll('#qPrompt .he, #qPrompt .en, #choices .choice, #matchHe .choice, #matchEn .choice, #introHe, #introEn').forEach(el => { if (vis(el)) out.push((el.textContent || '').trim()); });
+    document.querySelectorAll('#qPrompt .he, #qPrompt .en, #choices .choice, #matchHe .choice, #matchEn .choice, #introBox .he, #introBox .en, #gameBoard .gprompt .en, #gameBoard .gprompt.he, #gameBoard .target, #gameBoard .mc, #gameBoard .tfpair .he, #gameBoard .tfpair .en, #gameBoard .rc .choice').forEach(el => { if (vis(el)) out.push((el.textContent || '').trim()); });
     const spoken = (window as any).__spoken; if (spoken) out.push(spoken);
     return out;
   });
-  const outside = texts.filter(t => t && !allowed.has(t));
+  const outside = texts.filter(t => t && !/^d+$/.test(t) && !allowed.has(t));
   expect(outside, what + ': words from outside the class list on screen').toEqual([]);
   return texts.length;
 }
@@ -82,23 +82,35 @@ async function takeTest(p: Page, allowed: Set<string>, what: string) {
   await expect(p.locator('#v-home')).toBeVisible();
 }
 
-/* a practice sitting: answers `count` questions (first choice, or the right pairs in the match game), every screen checked */
+/* a practice sitting over several short rounds: answers `count` questions in whatever game comes (first choice, the right pairs in match), every screen checked */
 async function practice(p: Page, allowed: Set<string>, pairs: Map<string, string>, count: number, what: string) {
-  let asked = 0, games = 0;
-  for (let g = 0; g < count * 3 && asked < count; g++) {
-    if (await p.locator('#v-intro:not(.hidden)').count()) { await onlyListWords(p, allowed, what + ' new word'); await p.locator('#introGo').click(); continue; }
-    await expect(p.locator('#v-q:not(.hidden)')).toBeVisible();
-    asked++;
-    await onlyListWords(p, allowed, what + ' question ' + asked);
+  let asked = 0, games = 0, lastKey = '';
+  for (let g = 0; g < count * 12 && asked < count; g++) {
+    if (await p.locator('#v-done:not(.hidden)').count()) { await p.locator('#moreBtn').click(); continue; }
+    if (await p.locator('#v-levelup:not(.hidden)').count()) { await p.locator('#luGo').click(); continue; }
+    if (await p.locator('#v-intro:not(.hidden)').count()) { await onlyListWords(p, allowed, what + ' new word'); await p.locator('#introBox [data-bi]').last().click(); continue; }
+    if (!(await p.locator('#v-q:not(.hidden)').count())) { await p.waitForTimeout(150); continue; }
+    const key = (await p.locator('#roundNo').textContent() || '') + (await p.locator('#qCount').textContent() || '');
+    const game = await p.locator('#v-q').getAttribute('data-game') || '';
+    if (key !== lastKey) {
+      lastKey = key; asked++;
+      if (!['findshoresh', 'spotwords'].includes(game)) await onlyListWords(p, allowed, what + ' question ' + asked + ' (' + game + ')');   // the shoresh games use the shoresh bank's own words
+      if (['match', 'memory'].includes(game)) games++;
+    }
+    if (await p.locator('#nextBtn:not(.hidden)').count()) { await p.locator('#nextBtn').click(); continue; }
     if (await p.locator('#matchBoard:not(.hidden)').count()) {
-      games++;
       for (const he of await p.locator('#matchHe .choice').allTextContents()) {
         await p.locator('#matchHe .choice:not(.done)').filter({ hasText: he }).first().click();
-        await p.locator('#matchEn .choice:not(.done)').filter({ hasText: new RegExp('^\\s*' + pairs.get(he)!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$') }).first().click();
+        await p.locator('#matchEn .choice:not(.done)').filter({ hasText: new RegExp('^\s*' + pairs.get(he)!.replace(/[.*+?^${}()|[]\]/g, '\$&') + '\s*$') }).first().click();
       }
-    } else await p.locator('#choices .choice').first().click();
-    await expect(p.locator('#nextBtn')).toBeEnabled();
-    await p.locator('#nextBtn').click();
+    } else {
+      await p.evaluate(() => {
+        const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
+        const q = (sel: string) => Array.from(document.querySelectorAll(sel)).filter(vis)[0] as HTMLElement | undefined;
+        (q('#gameBoard:not(.hidden) [data-bi]') || q('#gameBoard:not(.hidden) .tfyes') || q('#gameBoard:not(.hidden) .mc.down') || q('#gameBoard:not(.hidden) #spotCheck') || q('#gameBoard:not(.hidden) .target:not(.right):not(.wrong)') || q('#gameBoard:not(.hidden) .choice') || q('#choices .choice'))?.click();
+      });
+    }
+    await p.waitForTimeout(300);
   }
   await expect(p.locator('#v-done')).toBeHidden();
   return { asked, games };

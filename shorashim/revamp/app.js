@@ -44,7 +44,7 @@
   }
   const themeOk = key => R.THEMES.some(t => t.key === key && (t.at === 0 || st.pointsTotal >= t.at || st.unlocked[R.keyOf('theme', t.key)]));
   const applyTheme = key => { document.body.dataset.theme = themeOk(key) ? key : 'classic'; };
-  const rewardState = () => ({ total: st.pointsTotal, mastered: E.summary(st.bank, st.words, st.profile).mastered, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
+  const rewardState = () => ({ total: st.pointsTotal, mastered: Object.keys(st.words).filter(id => E.statusOf(st.words[id]) === 'mastered' && !st.words[id].pk).length, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
   function savePoints() { if (!st.readOnly) st.store.savePoints({ total: st.pointsTotal, unlocked: st.unlocked }).catch(() => {}); }
   /* items he has just earned: remembered (never taken back) and announced */
   function checkUnlocks() {

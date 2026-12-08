@@ -316,3 +316,5 @@ body.has-side #stage{grid-template-columns:minmax(0,1fr) 250px;gap:16px}
 .cw.hasSay:has(.choice.right){border-color:#34d399;background:var(--green2)}
 .cw.hasSay:has(.choice.wrong){border-color:#f87171;background:var(--red2)}
 .cw.hasSay:has(.choice.done){border-color:#34d399;background:var(--green2);opacity:.75}
+
+.done .events{margin:6px 0 10px}.done .events li{font-weight:800;color:#166534}.done .btn.wide+.btn.wide{margin-top:2px}

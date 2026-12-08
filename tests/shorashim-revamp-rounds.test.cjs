@@ -160,3 +160,13 @@ test('the picture ids and urls the store accepts are checked', () => {
   require('../shorashim/revamp/store.js'); const S = globalThis.ShorashimStore;
   assert.equal(typeof S.approvePicture, 'function'); assert.equal(typeof S.proposePicture, 'function'); assert.equal(typeof S.readPictures, 'function');
 });
+
+test('badges count only words he mastered himself, not ones the word check placed as known (first-word badge was wrongly given after a placement)', () => {
+  assert.match(app, /mastered: Object\.keys\(st\.words\)\.filter\(id => E\.statusOf\(st\.words\[id\]\) === 'mastered' && !st\.words\[id\]\.pk\)\.length/);
+});
+test('the page has the three tabs, the side panel and no Not sure outside the word check', () => {
+  assert.match(html, /data-tab="vocab1"[\s\S]*data-tab="booklet"[\s\S]*data-tab="perek"/);
+  for (const id of ['side', 'sideLvl', 'sideStreak', 'sideTotal', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
+  assert.ok(app.includes("$('unsureBtn').classList.add('hidden')"), 'Not sure hidden when a round starts');
+  assert.ok(app.includes("$('unsureBtn').classList.remove('hidden')"), 'and shown only in the placement test');
+});

@@ -80,7 +80,7 @@ async function step(p: Page, wrongOnPurpose: boolean) {
       const ch = Array.from(board.querySelectorAll('.choice')).filter(vis); if (ch.length) { click(ch[0]); return; }
     }
     const m = document.querySelector('#matchBoard:not(.hidden)');
-    if (m) { const a = Array.from(m.querySelectorAll('#matchHe .choice')).filter(vis); const b = Array.from(m.querySelectorAll('#matchEn .choice')).filter(vis); const w = window as any; w.__mi = (w.__mi || 0) + 1; if (a[0] && b.length) { click(a[0]); click(b[(w.__mi - 1) % b.length]); } return; }
+    if (m) { const a = Array.from(m.querySelectorAll('#matchHe .choice:not(.done)')).filter(vis); const b = Array.from(m.querySelectorAll('#matchEn .choice:not(.done)')).filter(vis); const w = window as any; w.__mi = (w.__mi || 0) + 1; if (a[0] && b.length) { click(a[0]); click(b[(w.__mi - 1) % b.length]); } return; }
     const c = Array.from(document.querySelectorAll('#choices .choice')).filter(vis); if (c.length) click(c[0]);
   }, wrongOnPurpose);
   return 'act';
