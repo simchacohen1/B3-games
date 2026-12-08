@@ -77,7 +77,7 @@
     const at=lastFull(list);
     try{
       if(at>=0){rebuild(s,list.slice(at))}   // a fresh full picture: start the replay over from it (also drops old history)
-      else if(s.replayer){for(const e of list){s.replayer.addEvent(e);s.stat.added++}}
+      else if(s.replayer){{const now=Math.max(Date.now(),s.lastStamp||0);s.lastStamp=now;for(const e of list){e.timestamp=now;s.replayer.addEvent(e);s.stat.added++}}}
       else s.pending=list.slice(-MAX_PENDING);  // no full picture yet
     }catch(err){s.stat.err=String(err&&err.message||err);reset(s)}
   }
@@ -86,10 +86,11 @@
     root.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;background:#fff;visibility:hidden';
     s.host.appendChild(root);
     const replayer=new window.rrweb.Replayer([],{root,liveMode:true,mouseTail:false,showWarning:false,UNSAFE_replayCanvas:true,triggerFocus:false,speed:1});
-    // A baseline far in the future makes every event apply the moment it arrives (no clock difference between the two computers matters).
-    replayer.startLive(Number.MAX_SAFE_INTEGER);
+    // Every event is re-stamped with this computer's own clock when it arrives, so the replayer plays it right away and a
+    // clock difference between the two computers can never delay anything.
+    const base=Date.now();replayer.startLive(base);
     replayer.on('resize',size=>{if(s.replayer===replayer&&size&&size.width&&size.height){s.w=size.width;s.h=size.height;fit(s)}});
-    for(const e of events)replayer.addEvent(e);
+    for(const e of events){e.timestamp=base;replayer.addEvent(e)}
     const old=s.root;
     s.root=root;s.replayer=replayer;
     // Show the new picture, then remove the old one, so the tile never flashes empty.

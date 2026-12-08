@@ -109,7 +109,7 @@ test('teacher: a boy\'s first picture builds a replay in his tile; later changes
   t.api.fromStudent(m,msg(FULL));await sleep(500);
   assert.equal(t.created.length,1,'one replayer for the boy');
   assert.equal(t.created[0].config.liveMode,true);
-  assert.equal(t.created[0].baseline,Number.MAX_SAFE_INTEGER,'clock differences between computers never delay anything');
+  assert.ok(Math.abs(t.created[0].baseline-Date.now())<5000,'live replay starts from this computers own clock, so a clock difference between computers never delays anything');
   t.api.fromStudent(m,msg([{type:3,timestamp:5,data:{source:1}}]));await sleep(500);
   assert.equal(t.created.length,1);
   assert.ok(t.created[0].events.some(e=>e.type===3),'the incremental change reached the replay');
