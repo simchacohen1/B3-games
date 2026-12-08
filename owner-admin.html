@@ -1502,7 +1502,8 @@ function toolAccessTeachers(schoolFilter,search){
 }
 // "on" when at least one active class grants the tool; n of "of" says how many of the active classes do.
 const toolAccessStateOf=(teacher,tool)=>{const n=teacher.active.filter(c=>classData[c].toolGrants?.[tool]===true).length;return {on:n>0,all:n>0&&n===teacher.active.length,mixed:n>0&&n<teacher.active.length,n,of:teacher.active.length}};
-const toolAccessRow=t=>[t.name,t.school,t.classes.join(", "),...PLATFORM_TOOLS.map(([id])=>toolAccessStateOf(t,id).on?"✓":"")];
+// CSV marks: ✓ only when EVERY active class has the tool, "Partial (n of m)" when only some do (Teacher Home reads each class on its own).
+const toolAccessRow=t=>[t.name,t.school,t.classes.join(", "),...PLATFORM_TOOLS.map(([id])=>{const st=toolAccessStateOf(t,id);return !st.on?"":st.all?"✓":"Partial ("+st.n+" of "+st.of+")"})];
 // One tile: the main switch (all of the teacher's active classes) and, when asked, a small switch for each class.
 // aria-checked "mixed" = some of the active classes have the tool and some do not; a click then gives it to all of them.
 function toolAccessSwitch(teacher,toolId,text,label,withClasses){

@@ -104,3 +104,22 @@ test('"Student tool access" is now "Students & passcodes" in the sidebar, the pa
   assert.match(admin, /data-tab="students">👥 Students &amp; passcodes</);
   for (const f of ['owner-sidebar.js', 'shared/home-tool-registry.js', 'admin.html']) assert.doesNotMatch(read(f), /Student tool access/, f);
 });
+
+// Regression: Rabbi Prus showed every tool ticked, yet Teacher Home (which reads each class's own toolGrants) showed different tiles per class.
+test('a main switch is ON only when EVERY active class has the tool; some classes is "mixed" and a click gives the tool to all', () => {
+  assert.doesNotMatch(html, /activeClasses\.some\(cls=>cls\.toolGrants/, 'a single class must not turn on the whole teacher');
+  assert.match(html, /all:n>0&&n===teacher\.active\.length,mixed:n>0&&n<teacher\.active\.length/);
+  assert.match(html, /st\.all\?"✓":"Partial \("\+st\.n\+" of "\+st\.of\+"\)"/, 'CSV: tick only for every class');
+  assert.match(html, /const state=st\.all\?"true":st\.mixed\?"mixed":"false"/);
+  assert.match(block, /sw\.getAttribute\("aria-checked"\)!=="true"/, 'mixed counts as not on, so a click gives');
+  assert.match(block, /if\(now===give\)continue;/);
+});
+
+test('the overview logic gives the same answer Teacher Home would per class (simulated)', () => {
+  const state = (classes, tool) => { const n = classes.filter(c => c.toolGrants?.[tool] === true).length; return !n ? '' : n === classes.length ? '✓' : 'Partial (' + n + ' of ' + classes.length + ')'; };
+  const all = { toolGrants: { 'class-pointer': true } };
+  const none = { toolGrants: {} };
+  assert.equal(state([all, all, all], 'class-pointer'), '✓');
+  assert.equal(state([all, none, none], 'class-pointer'), 'Partial (1 of 3)');
+  assert.equal(state([none, none], 'class-pointer'), '');
+});
