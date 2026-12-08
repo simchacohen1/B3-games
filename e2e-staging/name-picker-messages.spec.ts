@@ -53,8 +53,7 @@ test('Name Picker: empty list and everyone picked both say so, Reset answers', a
     await passGate(3000);
     await expect(page.locator('#tabSetupBtn')).toBeVisible({ timeout: 30000 });
     await page.locator('#tabSetupBtn').click();
-    await page.locator('#rosterEditor').fill('Test Boy One
-Test Boy Two');
+    await page.locator('#rosterEditor').fill(['Test Boy One', 'Test Boy Two'].join('\n'));
     await page.locator('#rosterEditor').blur();
     await page.locator('#openDisplayBtn').click();
     await expect(page.locator('#resetCycleBtn')).toBeVisible({ timeout: 15000 });
