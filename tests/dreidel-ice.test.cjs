@@ -171,3 +171,13 @@ test('a boy who joins a round that is going never sees it ended early (players n
   assert.equal(st.over, true);
   assert.equal(st.out.every(o => o.why === 'left'), true);
 });
+
+test('no rounded-arm menorah emoji in the game: its menorah is a straight-armed drawing', () => {
+  for (const f of ['multiplayer/ice.html', 'multiplayer/ice.js', 'multiplayer/ice.css']) assert.equal(read(f).includes('\u{1F54E}'), false, f + ' must not use the menorah emoji (curved arms)');
+  const html = read('multiplayer/ice.html');
+  const svg = html.match(/<svg class="ic-menorah"[\s\S]*?<\/svg>/);
+  assert.ok(svg, 'the lobby shows the drawn menorah');
+  const d = svg[0].match(/<path d="([^"]+)"/)[1];
+  assert.equal(/[CcSsQqTtAa]/.test(d), false, 'only straight lines (M, L, V, H): no curves');
+  assert.equal((svg[0].match(/<rect /g) || []).length, 9 + 0, 'eight lights plus the shamash');
+});
