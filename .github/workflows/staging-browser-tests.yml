@@ -44,6 +44,10 @@ on:
         required: false
         default: 'chromium'
         type: string
+      students:
+        description: 'Optional: comma-separated staging student ids for the temporary class (default test_student_alef,test_student_alef2)'
+        required: false
+        type: string
       pr_number:
         description: 'PR to comment on (blank: the open PR of the branch, if any)'
         required: false
@@ -69,6 +73,7 @@ jobs:
       SPECS: ${{ inputs.specs }}
       PREVIEW_URL: ${{ inputs.preview_url }}
       BROWSERS: ${{ inputs.browsers || 'chromium' }}
+      STUDENTS: ${{ inputs.students }}
       PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
       GH_TOKEN: ${{ github.token }}
     steps:

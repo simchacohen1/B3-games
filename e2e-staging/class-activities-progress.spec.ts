@@ -18,7 +18,8 @@ const CLASS_LABEL = 'Temp Test ' + CLASS.slice(5);
 const SHOTS = process.env.FTT_ACTIVITIES_SHOTS || path.join('staging-results', 'class-activities-progress-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const aleph = credentials?.studentAccounts.filter(s => s.classId === 'TEST-ALEF') || [];
+// Two boys: the TEST-ALEF boy and the TEST-BEIS boy (the run puts both in the temporary class: students=test_student_alef,test_student_beis).
+const aleph = [credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF'), credentials?.studentAccounts.find(s => s.classId === 'TEST-BEIS')].filter(Boolean) as { name: string; passcode: string; classId: string }[];
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const FIXTURE = path.join(__dirname, 'fixtures', 'class-activity-progress.html');
 const TITLE = 'Progress sample activity';
