@@ -19,6 +19,8 @@ test.describe('student pages: the Live Screens note overlaps nothing', () => {
       const page = await context.newPage();
       await page.goto(BASE + '/' + rel + (LINK[rel] || ''), { waitUntil: 'domcontentloaded' });
       await page.waitForLoadState('load', { timeout: 15_000 }).catch(() => undefined);
+      await page.waitForTimeout(1500);
+      test.skip(new URL(page.url()).pathname !== '/' + rel, 'The page sends a signed-out visitor elsewhere, so it is not a page a mirrored boy stays on');
       await page.evaluate(() => { (window as any).rrweb = { record: () => () => undefined }; });
       await page.addScriptTag({ url: BASE + '/class-pointer-prototype/live-mirror-student.js' });
       await page.evaluate(() => (window as any).ClassPointerLiveMirrorStudent.ask('light', () => undefined));
