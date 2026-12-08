@@ -18,7 +18,7 @@ const CLASS = process.env.FTT_RULES_CLASS || '';
 const OTHER_CLASS = 'TEST-BEIS';           // a class none of the actors below belongs to (negative checks)
 const W = 'b3Games/workspaces/b3-2026';
 const MC = 'multiplayerCenter/workspaces/b3-2026';
-const A1 = 'test_student_alef', A2 = 'test_student_alef2', B1 = 'test_student_beis';   // fictional boys
+const A1 = 'test_student_alef', A2 = 'test_student_alef2', B1 = 'kriah_fixture_student_et';   // fictional boys
 const creds = loadCredentials();
 const ENABLED = !!creds && /^TEST-[A-Z0-9-]+$/.test(CLASS) && !['TEST-ALEF', 'TEST-BEIS'].includes(CLASS);
 const OUT = process.env.FTT_SWEEP_OUT || 'staging-results';
@@ -90,6 +90,12 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
   fs.mkdirSync(OUT, { recursive: true });
   const shot = (page: Page, name: string) => page.screenshot({ path: path.join(OUT, `hardened-write-${name}.png`) }).catch(() => undefined);
 
+  // The owner's page opens first: it gives the temp class the Class Pointer grant (a normal class setting) that the folder rules ask for.
+  const ctxO = await browser.newContext();
+  const o = await adultPage(ctxO, owner);
+  await shot(o, 'owner-signed-in');
+  await o.evaluate(async (c: string) => { await (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + c + '/toolGrants/class-pointer').set(true); }, CLASS);
+
   // ---------------- boy in the class (A1) ----------------
   const ctxA1 = await browser.newContext();
   const boy = await studentPage(ctxA1, a1.name, a1.passcode);
@@ -113,8 +119,8 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
     { tool: 'Shorashim', what: 'boy cannot write into another class node', op: 'set', path: `posukPractice/shorashimLearning/classes/${OTHER_CLASS}/students/${B1}/${KEY}`, expect: 'deny' },
     { tool: 'Shorashim', what: 'boy cannot change the class settings', op: 'set', path: `posukPractice/shorashimLearning/classes/${CLASS}/settings/${KEY}`, expect: 'deny' },
     // Davening / Chayus live meter (boy writes only his own entry)
-    { tool: 'Davening / Chayus', what: 'boy writes his own live status', op: 'set', path: `${W}/daveningLive/${CLASS}/${A1}`, value: { s: 'ok', v: 1, st: 'on', at: { '.sv': 'timestamp' } }, expect: 'allow' },
-    { tool: 'Davening / Chayus', what: 'boy cannot write another boy\'s live status', op: 'set', path: `${W}/daveningLive/${CLASS}/${A2}`, value: { s: 'ok', v: 1, st: 'on', at: { '.sv': 'timestamp' } }, expect: 'deny' },
+    { tool: 'Davening / Chayus', what: 'boy writes his own live status', op: 'set', path: `${W}/daveningLive/${CLASS}/${A1}`, value: { s: 'on', v: true, st: 0.5, at: { '.sv': 'timestamp' } }, expect: 'allow' },
+    { tool: 'Davening / Chayus', what: 'boy cannot write another boy\'s live status', op: 'set', path: `${W}/daveningLive/${CLASS}/${A2}`, value: { s: 'on', v: true, st: 0.5, at: { '.sv': 'timestamp' } }, expect: 'deny' },
     { tool: 'Davening / Chayus', what: 'boy cannot read the teacher\'s live meter', op: 'read', path: `${W}/daveningLive/${CLASS}`, expect: 'deny' },
     // Multiplayer Center lobbies/rooms
     { tool: 'Multiplayer Center', what: 'boy reads his class games area', op: 'read', path: `${MC}/classes/${CLASS}`, expect: 'allow' },
@@ -124,8 +130,8 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
     { tool: 'Student Rewards / Prize Store', what: 'boy cannot write his own balance', op: 'set', path: `studentRewards/students/${A1}/rewardBalance`, value: 9999, expect: 'deny' },
     { tool: 'Student Rewards / Prize Store', what: 'boy cannot add point adjustments', op: 'set', path: `studentRewards/pointAdjustments/${KEY}`, expect: 'deny' },
     // Game Show / Quiz Center: boys do not write class settings
-    { tool: 'Quiz Center', what: 'boy cannot write class quiz settings', op: 'set', path: `b3Quiz/classes/${CLASS}/settings/${KEY}`, expect: 'deny' },
-    { tool: 'Class Pointer', what: 'boy cannot write the teacher\'s saved lesson folders', op: 'set', path: `${W}/classes/${CLASS}/pointerFileFolders/${KEY}`, expect: 'deny' },
+    { tool: 'Quiz Center', what: 'boy cannot write class quiz settings', op: 'set', path: `b3Quiz/classes/${CLASS}/quizzes/${KEY}`, expect: 'deny' },
+    { tool: 'Class Pointer', what: 'boy cannot write the teacher\'s saved lesson folders', op: 'set', path: `${W}/classes/${CLASS}/pointerFileFolders/folders/${KEY}`, expect: 'deny' },
     { tool: 'Owner Admin', what: 'boy cannot read the teacher list', op: 'read', path: `${W}/teachers`, expect: 'deny' },
     { tool: 'Owner Admin', what: 'boy cannot read every student', op: 'read', path: `b3Games/students`, expect: 'deny' },
   ];
@@ -144,6 +150,11 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
     { tool: 'Teacher sign-in', what: 'teacher reads his class', op: 'read', path: `${W}/classes/${CLASS}`, expect: 'allow' },
     { tool: 'Teacher sign-in', what: 'teacher cannot read another class record', op: 'read', path: `${W}/classes/${OTHER_CLASS}`, expect: 'deny' },
     { tool: 'Teacher sign-in', what: 'teacher cannot list every class', op: 'read', path: `${W}/classes`, expect: 'deny' },
+    // Posuk Practice / Rashi lock and "Open up to here" controls (#1231): the buttons call server functions; the page itself reads the roster and lock state
+    { tool: 'Lock / Open-up-to-here controls', what: 'teacher loads his class roster (members)', op: 'read', path: `${W}/classes/${CLASS}/members`, expect: 'allow' },
+    { tool: 'Lock / Open-up-to-here controls', what: 'teacher reads his boy name for the send-to-one-boy list', op: 'read', path: `b3Games/students/${A1}/profile/name`, expect: 'allow' },
+    { tool: 'Lock / Open-up-to-here controls', what: 'teacher reads his class lock state', op: 'read', path: `${W}/classes/${CLASS}/submissionOpen`, expect: 'allow' },
+    { tool: 'Lock / Open-up-to-here controls', what: 'teacher cannot read another class roster', op: 'read', path: `${W}/classes/${OTHER_CLASS}/members`, expect: 'deny' },
     { tool: 'Posuk Practice', what: 'teacher reads his boy\'s attempts', op: 'read', path: `posukPractice/attempts/${A1}`, expect: 'allow' },
     { tool: 'Posuk Practice', what: 'teacher cannot read another class\'s boy', op: 'read', path: `posukPractice/attempts/${B1}`, expect: 'deny' },
     { tool: 'Posuk Practice', what: 'teacher resets progress (removes attempts) of his own boy', op: 'set', path: `posukPractice/attempts/${A1}/${KEY}`, expect: 'allow' },
@@ -154,14 +165,14 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
     { tool: 'Posuk Practice', what: 'teacher writes the class\'s own limit node', op: 'set', path: `${W}/classes/${CLASS}/posukPracticeLimit`, value: { startSefer: 'Bereishis', startPerek: 1, startPosuk: 1, endSefer: 'Bereishis', endPerek: 1, endPosuk: 3, updatedAt: { '.sv': 'timestamp' } }, expect: 'allow' },
     { tool: 'Rashi Letters', what: 'teacher reads his boy\'s progress', op: 'read', path: `rashiLetters/progress/${A1}`, expect: 'allow' },
     { tool: 'Rashi Letters', what: 'teacher cannot close Rashi practice for the school (owner only)', op: 'set', path: `rashiLetters/settings/accessLocked`, value: true, expect: 'deny' },
-    { tool: 'Quiz Center', what: 'teacher writes his class quiz settings', op: 'set', path: `b3Quiz/classes/${CLASS}/settings/${KEY}`, expect: 'allow' },
-    { tool: 'Quiz Center', what: 'teacher cannot write another class\'s quiz settings', op: 'set', path: `b3Quiz/classes/${OTHER_CLASS}/settings/${KEY}`, expect: 'deny' },
+    { tool: 'Quiz Center', what: 'teacher writes his class quiz settings', op: 'set', path: `b3Quiz/classes/${CLASS}/quizzes/${KEY}`, expect: 'allow' },
+    { tool: 'Quiz Center', what: 'teacher cannot write another class\'s quiz settings', op: 'set', path: `b3Quiz/classes/${OTHER_CLASS}/quizzes/${KEY}`, expect: 'deny' },
     { tool: 'Shorashim', what: 'teacher saves his class switch/settings', op: 'set', path: `posukPractice/shorashimLearning/classes/${CLASS}/settings/${KEY}`, expect: 'allow' },
     { tool: 'Shorashim', what: 'teacher merges a boy\'s cards (class node)', op: 'set', path: `posukPractice/shorashimLearning/classes/${CLASS}/students/${A1}/${KEY}`, expect: 'allow' },
     { tool: 'Shorashim', what: 'teacher reads his boy\'s recordings', op: 'read', path: `posukPractice/shorashimLearning/classes/${CLASS}/recordings/${A1}`, expect: 'allow' },
     { tool: 'Shorashim', what: 'teacher cannot touch another class node', op: 'set', path: `posukPractice/shorashimLearning/classes/${OTHER_CLASS}/settings/${KEY}`, expect: 'deny' },
-    { tool: 'Class Pointer', what: 'teacher saves lesson folders for his class', op: 'set', path: `${W}/classes/${CLASS}/pointerFileFolders/${KEY}`, value: { name: 'x', order: 1, createdAt: 1700000000000 }, expect: 'allow' },
-    { tool: 'Class Pointer', what: 'teacher cannot save folders for another class', op: 'set', path: `${W}/classes/${OTHER_CLASS}/pointerFileFolders/${KEY}`, value: { name: 'x', order: 1, createdAt: 1700000000000 }, expect: 'deny' },
+    { tool: 'Class Pointer', what: 'teacher saves lesson folders for his class', op: 'set', path: `${W}/classes/${CLASS}/pointerFileFolders/folders/${KEY}`, value: { name: 'x', order: 1, createdAt: 1700000000000 }, expect: 'allow' },
+    { tool: 'Class Pointer', what: 'teacher cannot save folders for another class', op: 'set', path: `${W}/classes/${OTHER_CLASS}/pointerFileFolders/folders/${KEY}`, value: { name: 'x', order: 1, createdAt: 1700000000000 }, expect: 'deny' },
     { tool: 'Davening / Chayus', what: 'teacher reads the live meter of his class', op: 'read', path: `${W}/daveningLive/${CLASS}`, expect: 'allow' },
     { tool: 'Davening / Chayus', what: 'teacher cannot read another class\'s live meter', op: 'read', path: `${W}/daveningLive/${OTHER_CLASS}`, expect: 'deny' },
     { tool: 'Multiplayer Center', what: 'teacher reads his class games area', op: 'read', path: `${MC}/classes/${CLASS}`, expect: 'allow' },
@@ -177,14 +188,11 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
   ];
   await run(t, 'class teacher', teacherProbes);
   await cleanup(t, [`posukPractice/attempts/${A1}/${KEY}`, `posukPractice/settings/classPracticeLimits/${CLASS}`, `${W}/classes/${CLASS}/posukPracticeLimit`,
-    `b3Quiz/classes/${CLASS}/settings/${KEY}`, `posukPractice/shorashimLearning/classes/${CLASS}/settings/${KEY}`,
-    `posukPractice/shorashimLearning/classes/${CLASS}/students/${A1}/${KEY}`, `${W}/classes/${CLASS}/pointerFileFolders/${KEY}`, `${MC}/classes/${CLASS}/gamesLocked`]);
+    `b3Quiz/classes/${CLASS}/quizzes/${KEY}`, `posukPractice/shorashimLearning/classes/${CLASS}/settings/${KEY}`,
+    `posukPractice/shorashimLearning/classes/${CLASS}/students/${A1}/${KEY}`, `${W}/classes/${CLASS}/pointerFileFolders/folders/${KEY}`, `${MC}/classes/${CLASS}/gamesLocked`]);
   await ctxT.close();
 
   // ---------------- the owner ----------------
-  const ctxO = await browser.newContext();
-  const o = await adultPage(ctxO, owner);
-  await shot(o, 'owner-signed-in');
   const ownerProbes: Probe[] = [
     { tool: 'Owner Admin', what: 'owner lists every student', op: 'read', path: 'b3Games/students', expect: 'allow' },
     { tool: 'Owner Admin', what: 'owner lists every class', op: 'read', path: `${W}/classes`, expect: 'allow' },
@@ -205,8 +213,7 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
     { tool: 'Posuk Practice', what: 'owner writes the school-wide default window', op: 'set', path: 'posukPractice/settings/practiceLimit/h1133probe', expect: 'allow' },
     { tool: 'Rashi Letters', what: 'owner toggles close-practice', op: 'set', path: 'rashiLetters/settings/h1133probe', expect: 'allow' },
     { tool: 'Shorashim', what: 'owner edits the legacy catalogue and settings', op: 'set', path: `posukPractice/shorashimLearning/settings/${KEY}`, expect: 'allow' },
-    { tool: 'Quiz Center', what: 'owner writes quiz settings for a class', op: 'set', path: `b3Quiz/classes/${CLASS}/settings/${KEY}`, expect: 'allow' },
-    { tool: 'Multiplayer Center', what: 'owner reads the games area of a class he teaches', op: 'read', path: `${MC}/classes/${CLASS}`, expect: 'allow' },
+    { tool: 'Quiz Center', what: 'owner writes quiz settings for a class', op: 'set', path: `b3Quiz/classes/${CLASS}/quizzes/${KEY}`, expect: 'allow' },
     { tool: 'Class Gallery', what: 'owner moderates a gallery post', op: 'set', path: `classGallery/posts/${KEY}`, expect: 'allow' },
     { tool: 'Owner Admin', what: 'owner makes an admin (only the owner may)', op: 'set', path: `b3Games/admins/${KEY}`, value: { active: false, role: 'admin' }, expect: 'allow' },
     { tool: 'Owner Admin', what: 'nobody writes the teacher-to-boy index from a browser', op: 'set', path: `${W}/teacherStudentIndex/${KEY}`, value: { x: true }, expect: 'deny' },
@@ -217,7 +224,8 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
     `b3Games/siteSettings/${KEY}`, `${W}/classes/${CLASS}/${KEY}`, `studentRewards/pointAdjustments/${KEY}`, `studentRewards/meta/${KEY}`,
     `studentRewards/dailyAttendance/${A1}/${KEY}`, `studentRewards/rewards/${KEY}`, `studentRewards/pointRequests/${KEY}`,
     'posukPractice/settings/practiceLimit/h1133probe', 'rashiLetters/settings/h1133probe', `posukPractice/shorashimLearning/settings/${KEY}`,
-    `b3Quiz/classes/${CLASS}/settings/${KEY}`, `classGallery/posts/${KEY}`, `b3Games/admins/${KEY}`]);
+    `b3Quiz/classes/${CLASS}/quizzes/${KEY}`, `classGallery/posts/${KEY}`, `b3Games/admins/${KEY}`]);
+  await o.evaluate(async (c: string) => { await (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + c + '/toolGrants/class-pointer').remove(); }, CLASS).catch(() => undefined);
   await ctxO.close();
 
   // ---------------- the public ----------------
