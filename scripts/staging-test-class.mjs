@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Per-session temporary fictional test class on STAGING ONLY.
 //
-//   node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>]... [--teacher <uid>]...
+//   node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>]... [--teacher <uid>]... [--closed]
+//
+// Every tool and game starts CLOSED for a class (arcade-open-policy.js). So existing browser tests keep working, `create`
+// opens everything by default for the temp class (itemAccess/defaultOn). Pass --closed to test the real closed-by-default start.
 //   node scripts/staging-test-class.mjs delete <classId>
 //
 // `create` prints the class id (TEST-<SLUG>, from --name or the current git branch).
@@ -10,6 +13,8 @@
 // every other fixture are refused. Auth: `gcloud auth application-default
 // print-access-token` (or ACCESS_TOKEN). No credentials are stored or printed.
 import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+const policy = createRequire(import.meta.url)('../arcade-open-policy.js');
 
 const PROJECT = 'fun-torah-tools-staging';
 const DB = `https://${PROJECT}-default-rtdb.firebaseio.com`;
@@ -45,11 +50,13 @@ const guard = (id) => {
   if (PROTECTED.has(id.toUpperCase())) fail('refusing: ' + id + ' is a shared fixture class');
 };
 const classPath = (id) => `${BASE}/workspaces/${WS}/classes/${id}`;
+const arcadePath = (id) => `multiplayerCenter/workspaces/${WS}/classes/${id}`;
 
 function parse(argv) {
-  const o = { name: '', students: [], teachers: [], rest: [] };
+  const o = { name: '', students: [], teachers: [], rest: [], closed: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--name') o.name = argv[++i] || '';
+    else if (argv[i] === '--closed') o.closed = true;
     else if (argv[i] === '--student') o.students.push(argv[++i] || '');
     else if (argv[i] === '--teacher') o.teachers.push(argv[++i] || '');
     else o.rest.push(argv[i]);
@@ -91,6 +98,11 @@ async function create(o) {
     tempTestClass: true,
     createdAt: Date.now(),
   };
+  if (!o.closed) {
+    const open = {};
+    for (const item of policy.ITEMS) if (!item.exempt) open[item.id] = true;
+    updates[`${arcadePath(id)}/itemAccess/defaultOn`] = open;
+  }
   await multi(updates);
   console.log(id);
 }
@@ -114,6 +126,7 @@ async function del(o) {
   }
   for (const t of tids) updates[`${BASE}/workspaces/${WS}/teachers/${t}/classIds/${id}`] = null;
   updates[classPath(id)] = null; // class node incl. locks, schedules, classPointerSessions
+  updates[arcadePath(id)] = null; // the Arcade record: itemAccess, gamesLocked, rooms of this temp class
   await multi(updates);
   console.log('deleted ' + id);
 }

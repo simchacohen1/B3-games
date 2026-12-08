@@ -42,11 +42,15 @@
     var isTeacher = classInfo.role === "teacher";
 
     if (isTeacher) {
-      // Games are CLOSED by default every day. One tap opens them (optionally for 10 / 20 / 30 minutes), one tap closes them.
-      // The rule itself lives in arcade-open-policy.js (shared with the student gate and the server).
+      // EVERYTHING is CLOSED by default every day (every student tool and every game). The teacher ticks what he wants, presses
+      // Open selected (optionally for 10 / 20 / 30 minutes), or uses Open all / Close all. The rule lives in arcade-open-policy.js
+      // (shared with the student gate and the server). Per-item "open by default for my class" is on the Defaults tab.
       var policy = window.B3ArcadeOpen;
       var classPath = "multiplayerCenter/workspaces/" + wid + "/classes/" + cid;
       var state = {};
+      var allIds = policy.ITEMS.filter(function (item) { return !item.exempt; }).map(function (item) { return item.id; });
+      var ticked = {};
+      var tab = "open";
       var lockSection = document.createElement("div");
       lockSection.id = "gameLockSection";
       lockSection.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;margin:4px 0 10px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc";
@@ -56,59 +60,157 @@
       lockStatus.style.cssText = "font-size:15px;margin-right:4px";
       var buttons = document.createElement("span");
       buttons.style.cssText = "display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center";
-      function makeButton(id, text, bg, writes) {
+      var timerOptions = [["0", "Rest of today"], ["10", "10 min"], ["20", "20 min"], ["30", "30 min"]];
+      var makeTimer = function (id) {
+        var select = document.createElement("select");
+        select.id = id; select.setAttribute("aria-label", "How long to open for");
+        select.style.cssText = "font-size:14px;padding:6px 8px;border-radius:10px;border:1px solid #94a3b8";
+        timerOptions.forEach(function (o) { var opt = document.createElement("option"); opt.value = o[0]; opt.textContent = o[1]; select.appendChild(opt); });
+        return select;
+      };
+      // One place that writes: every button builds its writes from the shared policy, then sends one atomic update.
+      var send = function (values, done) {
+        var paths = {};
+        Object.keys(values).forEach(function (key) { paths[classPath + "/" + key] = values[key]; });
+        db.ref().update(paths).then(function () { if (done) done(); }).catch(function (err) {
+          lockStatus.textContent = "Could not change what is open. " + ((err && err.code === "PERMISSION_DENIED") ? "This class is not set up for it yet." : (err && err.message || ""));
+        });
+      };
+      var makeButton = function (id, text, bg, onClick, into) {
         var button = document.createElement("button");
         button.id = id; button.type = "button"; button.className = "btn"; button.textContent = text;
         button.style.cssText = "font-size:14px;padding:7px 14px;border-radius:18px;background:" + bg + ";color:#fff";
-        button.addEventListener("click", function () {
-          var paths = {}, values = writes();
-          Object.keys(values).forEach(function (key) { paths[classPath + "/" + key] = values[key]; });
-          buttons.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
-          db.ref().update(paths).catch(function (err) {
-            lockStatus.textContent = "Could not change the games. " + ((err && err.code === "PERMISSION_DENIED") ? "This class is not set up for it yet." : (err && err.message || ""));
-          }).finally(function () { buttons.querySelectorAll("button").forEach(function (b) { b.disabled = false; }); });
-        });
-        buttons.appendChild(button);
+        button.addEventListener("click", onClick);
+        (into || buttons).appendChild(button);
         return button;
-      }
-      makeButton("gameOpenBtn", "▶ Open games", "#16803c", function () { return policy.openWrites(Date.now(), 0); });
-      [10, 20, 30].forEach(function (minutes) {
-        makeButton("gameOpen" + minutes + "Btn", minutes + " min", "#1d4ed8", function () { return policy.openWrites(Date.now(), minutes); });
-      });
-      makeButton("gameCloseBtn", "⏹ Close games", "#dc2626", function () { return policy.closeWrites(Date.now()); });
-      var defaultLabel = document.createElement("label");
-      defaultLabel.style.cssText = "display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#475569;cursor:pointer";
-      var defaultBox = document.createElement("input");
-      defaultBox.type = "checkbox"; defaultBox.id = "gameDefaultOnBox";
-      defaultBox.addEventListener("change", function () {
-        defaultBox.disabled = true;
-        db.ref(classPath + "/gamesDefaultOn").set(defaultBox.checked).catch(function () {
-          defaultBox.checked = !defaultBox.checked;
-          lockStatus.textContent = "Could not save the class setting.";
-        }).finally(function () { defaultBox.disabled = false; });
-      });
-      defaultLabel.append(defaultBox, document.createTextNode("Open by default every day for my class"));
-      lockSection.append(lockStatus, buttons, defaultLabel);
+      };
+      var topTimer = makeTimer("itemTimerTop");
+      makeButton("gameOpenBtn", "▶ Open all", "#16803c", function () { send(policy.openWrites(allIds, Date.now(), Number(topTimer.value))); });
+      buttons.appendChild(topTimer);
+      makeButton("gameChooseBtn", "☑ Choose what to open…", "#1d4ed8", function () { openChooser(); });
+      makeButton("gameCloseBtn", "⏹ Close all", "#dc2626", function () { send(policy.closeWrites(allIds, Date.now())); });
+      lockSection.append(lockStatus, buttons);
       var gamesSection = document.querySelector("section[aria-labelledby='gamesHeading']");
       if (gamesSection) gamesSection.insertBefore(lockSection, gamesSection.firstChild);
 
-      function clock(ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
-      function applyTeacherLockUI() {
-        var r = policy.evaluate(state, Date.now());
-        var left = Math.max(0, Math.round((r.until - Date.now()) / 1000));
-        var text = "🔴 Games are closed. Boys see “Games are closed right now”.";
-        if (r.reason === "locked") text = "🔒 Games are locked. Tap Open games to let the boys play.";
-        else if (r.reason === "timer") text = left < 3600 ? "🟢 Games are open · " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " left" : "🟢 Games are open until " + clock(r.until);
-        else if (r.reason === "closed-today") text = "🔴 Games are closed for today.";
-        else if (r.reason === "default-on") text = "🟢 Games are open (your class opens them every day).";
+      // The chooser: a checklist of every student tool and every game, plus the per-item defaults.
+      var dialog = document.createElement("dialog");
+      dialog.id = "itemChooser";
+      dialog.style.cssText = "width:min(860px,94vw);max-height:92vh;padding:0;border:1px solid #94a3b8;border-radius:16px;overflow:hidden";
+      var chooserBody = document.createElement("div");
+      chooserBody.style.cssText = "display:flex;flex-direction:column;max-height:92vh";
+      dialog.appendChild(chooserBody);
+      document.body.appendChild(dialog);
+      var itemOpen = function (id) { return policy.evaluate(state, id, Date.now()).open; };
+      var groupBlocks = function (render) {
+        var wrap = document.createElement("div");
+        wrap.style.cssText = "overflow:auto;padding:10px 16px;flex:1 1 auto;min-height:0";
+        [["tool", "Student tools"], ["game", "Games"]].forEach(function (g) {
+          var heading = document.createElement("h3");
+          heading.textContent = g[1]; heading.style.cssText = "margin:8px 0 4px;font-size:15px";
+          var grid = document.createElement("div");
+          grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 12px";
+          policy.ITEMS.filter(function (item) { return item.group === g[0] && !item.exempt; }).forEach(function (item) { grid.appendChild(render(item)); });
+          wrap.append(heading, grid);
+        });
+        return wrap;
+      };
+      var drawChooser = function () {
+        chooserBody.replaceChildren();
+        var head = document.createElement("div");
+        head.style.cssText = "display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #e2e8f0";
+        var title = document.createElement("strong");
+        title.textContent = "What can the boys use?"; title.style.cssText = "flex:1;font-size:17px";
+        head.appendChild(title);
+        [["open", "Open now"], ["defaults", "Defaults"]].forEach(function (t) {
+          var b = document.createElement("button"); b.type = "button"; b.id = "chooserTab-" + t[0]; b.textContent = t[1];
+          b.className = "btn"; b.style.cssText = "padding:6px 12px;border-radius:16px;font-size:14px;background:" + (tab === t[0] ? "#1d4ed8" : "#64748b") + ";color:#fff";
+          b.addEventListener("click", function () { tab = t[0]; drawChooser(); });
+          head.appendChild(b);
+        });
+        var closeX = document.createElement("button");
+        closeX.type = "button"; closeX.textContent = "✕"; closeX.id = "chooserCloseBtn"; closeX.setAttribute("aria-label", "Close");
+        closeX.className = "btn"; closeX.style.cssText = "padding:6px 10px;border-radius:16px;font-size:14px;background:#e2e8f0;color:#0f172a";
+        closeX.addEventListener("click", function () { dialog.close(); });
+        head.appendChild(closeX);
+        var note = document.createElement("p");
+        note.id = "chooserNote";
+        note.style.cssText = "margin:0;padding:8px 16px 0;font-size:13px;color:#475569";
+        var list, foot = document.createElement("div");
+        foot.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid #e2e8f0";
+        if (tab === "open") {
+          note.textContent = "Tick what you want open, then press Open selected. Everything you do not tick stays closed. Homework and activities you assign stay reachable.";
+          list = groupBlocks(function (item) {
+            var label = document.createElement("label");
+            label.style.cssText = "display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer";
+            var box = document.createElement("input");
+            box.type = "checkbox"; box.setAttribute("data-item", item.id); box.checked = ticked[item.id] === true;
+            box.addEventListener("change", function () { ticked[item.id] = box.checked; });
+            var dot = document.createElement("span");
+            dot.textContent = itemOpen(item.id) ? "🟢" : "⚪"; dot.setAttribute("aria-label", itemOpen(item.id) ? "open now" : "closed now");
+            label.append(box, dot, document.createTextNode(item.name));
+            return label;
+          });
+          var timer = makeTimer("itemTimerDlg");
+          var setAll = function (on) { allIds.forEach(function (id) { ticked[id] = on; }); drawChooser(); };
+          makeButton("itemUsePresetBtn", "Use my last selection", "#475569", function () {
+            ticked = {};
+            allIds.forEach(function (id) { if (state.itemAccess && state.itemAccess.preset && state.itemAccess.preset[id] === true) ticked[id] = true; });
+            drawChooser();
+          }, foot);
+          makeButton("itemTickAllBtn", "Tick all", "#475569", function () { setAll(true); }, foot);
+          makeButton("itemTickNoneBtn", "Tick none", "#475569", function () { setAll(false); }, foot);
+          foot.appendChild(timer);
+          makeButton("itemOpenSelectedBtn", "▶ Open selected", "#16803c", function () {
+            var ids = allIds.filter(function (id) { return ticked[id] === true; });
+            if (!ids.length) { note.textContent = "Tick at least one item first, or use Close all."; return; }
+            var values = policy.openOnlyWrites(ids, Date.now(), Number(timer.value));
+            var preset = policy.presetWrites(ids);
+            Object.keys(preset).forEach(function (key) { values[key] = preset[key]; });
+            send(values, function () { dialog.close(); });
+          }, foot);
+        } else {
+          note.textContent = "Choose what starts OPEN every day for your class. Everything else starts closed each morning.";
+          list = groupBlocks(function (item) {
+            var label = document.createElement("label");
+            label.style.cssText = "display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer";
+            var box = document.createElement("input");
+            box.type = "checkbox"; box.setAttribute("data-default-item", item.id);
+            box.checked = !!(state.itemAccess && state.itemAccess.defaultOn && state.itemAccess.defaultOn[item.id] === true);
+            var words = document.createTextNode(item.name + (box.checked ? " · open by default" : " · closed by default"));
+            box.addEventListener("change", function () {
+              var want = box.checked;
+              box.disabled = true;
+              db.ref(classPath + "/itemAccess/defaultOn/" + item.id).set(want ? true : null).catch(function () { box.checked = !want; note.textContent = "Could not save that setting."; }).finally(function () { box.disabled = false; });
+            });
+            label.append(box, words);
+            return label;
+          });
+        }
+        chooserBody.append(head, note, list, foot);
+      };
+      var openChooser = function () {
+        ticked = {};
+        allIds.forEach(function (id) { if (itemOpen(id)) ticked[id] = true; });
+        tab = "open"; drawChooser();
+        if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); } else dialog.setAttribute("open", "");
+      };
+
+      var clock = function (ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+      var applyTeacherLockUI = function () {
+        var openIds = allIds.filter(itemOpen), soonest = 0;
+        openIds.forEach(function (id) { var r = policy.evaluate(state, id, Date.now()); if (r.until > 0 && (!soonest || r.until < soonest)) soonest = r.until; });
+        var text = "🔴 Everything is closed. Boys see “closed right now”.";
+        if (openIds.length) {
+          text = "🟢 " + openIds.length + " of " + allIds.length + " open";
+          if (soonest) { var left = Math.max(0, Math.round((soonest - Date.now()) / 1000)); text += left < 3600 ? " · next closes in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : " · until " + clock(soonest); }
+        } else if (state.gamesLocked === true) text = "🔒 Games are locked. Press Open all or Choose what to open.";
         lockStatus.textContent = text;
-        lockStatus.style.color = r.open ? "#166534" : "#991b1b";
-        defaultBox.checked = state.gamesDefaultOn === true;
-      }
-      var leaves = ["gamesLocked", "gamesOpenUntil", "gamesClosedUntil", "gamesDefaultOn"];
-      lockListener = leaves.map(function (leaf) {
+        lockStatus.style.color = openIds.length ? "#166534" : "#991b1b";
+      };
+      lockListener = ["gamesLocked", "itemAccess"].map(function (leaf) {
         var ref = db.ref(classPath + "/" + leaf);
-        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); }, function () {});
+        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); if (dialog.open) drawChooser(); }, function () {});
         return function () { ref.off("value", cb); };
       });
       setInterval(applyTeacherLockUI, 1000);
@@ -144,6 +246,12 @@
         }
       };
       attachLockListener();
+      // Boys see only the games that are open right now. The teacher's Open / Close reaches them live; a timer ends by the clock.
+      var studentBase = "multiplayerCenter/workspaces/" + wid + "/classes/" + cid;
+      ["gamesLocked", "itemAccess"].forEach(function (leaf) {
+        db.ref(studentBase + "/" + leaf).on("value", function (snap) { itemState[leaf] = snap.val(); itemStateLoaded = true; redrawForItemState(); }, function () { itemStateLoaded = true; redrawForItemState(); });
+      });
+      setInterval(redrawForItemState, 5000);
     }
   }
   // ──────────────────────────────────────────────────────────────────────────
@@ -374,7 +482,15 @@
   // The teacher's on/off switches for this class: { gameKey: true } for each game that is off. A boy never sees a game that is off.
   var disabledGames = {}, switchesRef = null, switchesListener = null;
   var isTeacherView = function () { return !!classInfo && classInfo.role === "teacher"; };
-  var gameVisible = function (game) { return isTeacherView() || !disabledGames[game.key]; };
+  // Closed items are hidden from the boys (arcade-open-policy.js). Until the state has loaded nothing is shown (unreadable = closed).
+  var itemState = {}, itemStateLoaded = false, lastOpenKeys = "";
+  var itemIsOpen = function (key) { return !!(window.B3ArcadeOpen && itemStateLoaded && window.B3ArcadeOpen.evaluate(itemState, key, Date.now()).open); };
+  var redrawForItemState = function () {
+    var keys = GAMES.filter(function (game) { return itemIsOpen(game.key); }).map(function (game) { return game.key; }).join(",");
+    if (keys === lastOpenKeys && categoriesEl.childNodes.length) return;
+    lastOpenKeys = keys; drawCategoryHome(); if (window.__lastRooms) renderRooms(window.__lastRooms);
+  };
+  var gameVisible = function (game) { return isTeacherView() || (!disabledGames[game.key] && itemIsOpen(game.key)); };
   // Keep every game visible at its full app-tile size from the first render.
   var readyToPlay = false, gamesAreLocked = false, panelLocked = false;
   function applyLockToButtons() {

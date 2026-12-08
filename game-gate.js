@@ -477,9 +477,10 @@
   // Live push for the student's own class record (new classes keep their lock in classes/<id>/access and siteEnabled, which
   // need a signed-in read). Re-opened with a fresh sign-in token when Firebase ends the stream (tokens last an hour).
   var classWatch = { id: "", sources: [], timer: null };
-  // Arcade only (arcade-open-policy.js): the games are CLOSED unless the teacher opened them (or set the class to open by default).
+  // Every tool and game (arcade-open-policy.js): each item is CLOSED unless the teacher opened it (or set it to open by default
+  // for the class). arcadeState = { gamesLocked, itemAccess } read from the class's multiplayerCenter record.
   var arcadeState = null, arcadeTimer = null, arcadeWatch = { id: "", offs: [], timer: null };
-  var ARCADE_LEAVES = ["gamesLocked", "gamesOpenUntil", "gamesClosedUntil", "gamesDefaultOn"];
+  var ARCADE_LEAVES = ["gamesLocked", "itemAccess"];
   function arcadeBase(classId) { return databaseUrl() + "/multiplayerCenter/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId); }
   function closeArcadeWatch() {
     arcadeWatch.offs.forEach(function (off) { try { off(); } catch (e) {} });
@@ -505,10 +506,25 @@
       });
     } catch (e) { arcadeWatch.id = ""; }
   }
-  // Open right now? Missing, unreadable or unloaded data means closed.
+  // The item this page is about: its gate id, or for the Games pages the game being opened (game.html?game=x), or "" for the
+  // Games hub itself (it is open while at least one game is).
+  function itemKey() {
+    if (gameId !== "multiplayer-center") return gameId;
+    var game = new URLSearchParams(location.search).get("game") || "";
+    return window.B3ArcadeOpen && window.B3ArcadeOpen.isKnown(game) && window.B3ArcadeOpen.isGame(game) ? game : "";
+  }
+  // Homework a teacher gave stays reachable: the Homework Portal opens a tool with ?hw=<assignment>&hwItem=<item>.
+  function homeworkLink() {
+    var p = new URLSearchParams(location.search), ok = /^[A-Za-z0-9_-]{1,100}$/;
+    return ok.test(p.get("hw") || "") && ok.test(p.get("hwItem") || "");
+  }
+  // Open right now? Missing, unreadable or unloaded data means closed. A page whose id is not in the catalog is not gated here.
   function arcadeIsOpen() {
-    if (!arcadeState || arcadeState.unreadable || !window.B3ArcadeOpen) return false;
-    var r = window.B3ArcadeOpen.evaluate(arcadeState, Date.now());
+    if (!window.B3ArcadeOpen) return false;
+    var key = itemKey();
+    if (key && !window.B3ArcadeOpen.isKnown(key)) return true;
+    if (!arcadeState || arcadeState.unreadable) return false;
+    var r = key ? window.B3ArcadeOpen.evaluate(arcadeState, key, Date.now()) : { open: window.B3ArcadeOpen.anyGameOpen(arcadeState, Date.now()), until: 0 };
     clearTimeout(arcadeTimer);
     // A timer ends by the clock: look again the moment it runs out.
     if (r.open && r.until > 0) arcadeTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, Math.min(Math.max(r.until - Date.now(), 0) + 300, 2147000000));
@@ -585,9 +601,9 @@
     assignedClass.members[studentId]=member;
     if(assignedClass.active===false||!member||member.active===false){studentClassId="";return "";}
     studentActive=true;
-    if(gameId==="multiplayer-center"){
+    {
       try{
-        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261208-default-off",rootBase).href);
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261208-per-item",rootBase).href);
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
         watchArcadeLive(studentClassId);
@@ -735,10 +751,13 @@
     if(!window.B3StudentTools || !window.B3StudentTools.allowed(assignedClass,getStoredStudentId(),gameId)){
       showClosed("This activity is turned off for you", "Your teacher can change your tool access.");return;
     }
-    // Games are CLOSED until the teacher opens them (a one-tap open, a timer, or the class set to open by default). A temporary
-    // unlock from the Locks panel is the teacher opening the games too, so it counts. Every other lock below still applies.
-    if(gameId==="multiplayer-center"&&!arcadeIsOpen()&&!teacherOverrideOpen()){
-      showClosed("Games are closed right now","Your teacher can open them. Check back soon!",true);return;
+    // Everything is CLOSED until the teacher opens it (Open selected, Open all, a timer, or that item set to open by default for
+    // the class). A temporary unlock from the Locks panel is the teacher opening it too, and so is homework or an activity the
+    // teacher is leading right now. Every other lock below still applies.
+    if(!arcadeIsOpen()&&!teacherOverrideOpen()&&!followActivityOpen&&!homeworkLink()){
+      if(gameId==="multiplayer-center"||(window.B3ArcadeOpen&&window.B3ArcadeOpen.isGame(gameId)))showClosed("Games are closed right now","Your teacher can open them. Check back soon!",true);
+      else showClosed("Closed right now","Your teacher can open it. Check back soon!",true);
+      return;
     }
     if(studentClassId!=="et"&&studentClassId!=="wt"){
       if(lastSettings.siteEnabled===false){
