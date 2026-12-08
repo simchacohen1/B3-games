@@ -42,6 +42,7 @@ function seed() {
       teachers: { teacher1: { active: true, role: 'teacher', classIds: { grade3: true, grade4: true }, displayName: 'Teacher One' } } } },
       students: Object.fromEntries(STUDENTS.map(([id, c]) => [id, { memberships: { [`${WS}_${c}`]: { workspaceId: WS, classId: c, active: true } } }])) },
     multiplayerCenter: { workspaces: { [WS]: {
+      classes: { grade3: { gamesDefaultOn: true }, grade4: { gamesDefaultOn: true } },
       lobbyOf: { grade3: LOBBY, grade4: LOBBY },
       lobbyLinks: { [LOBBY]: { name: 'Linked', classes: { grade3: true, grade4: true }, teachers: { teacher1: true } } } } } },
   };

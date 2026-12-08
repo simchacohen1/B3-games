@@ -7,11 +7,12 @@ const Module = require('node:module');
 const core = require('../student-lock-core.js');
 
 const WS = 'testSchool';
-function seed(locks) {
+function seed(locks, arcade = { gamesDefaultOn: true }) {
   const classes = { grade3: { active: true, toolGrants: { 'multiplayer-center': true }, members: { avi: { name: 'Avi', active: true }, benny: { name: 'Benny', active: true } }, teacherIds: { teacher1: true } } };
   if (locks) classes.grade3.locks = locks;
   return { b3Games: { workspaces: { [WS]: { classes, teachers: { teacher1: { active: true, role: 'teacher', classIds: { grade3: true }, displayName: 'Teacher One' } } } },
-    students: { avi: { memberships: { [WS + '_grade3']: { workspaceId: WS, classId: 'grade3', active: true } } } } } };
+    students: { avi: { memberships: { [WS + '_grade3']: { workspaceId: WS, classId: 'grade3', active: true } } } } },
+    multiplayerCenter: { workspaces: { [WS]: { classes: { grade3: arcade } } } } };
 }
 function load(data) {
   const parts = p => String(p || '').split('/').filter(Boolean);
@@ -63,6 +64,17 @@ test('a temporary unlock opens the Arcade despite the switch and the schedule; a
   await assert.rejects(asStudent(load(seed(ended)), { action: 'classmates' }), refusal, 'when the time is up the lock is back');
   const lock = { overrides: { '*': { state: 'locked', until: Date.now() + 60000 } } };
   await assert.rejects(asStudent(load(seed(lock)), { action: 'classmates' }), refusal);
+});
+
+test('closed by default: with no open data the student is refused and the teacher is still allowed', async () => {
+  const action = load(seed(null, {}));
+  await assert.rejects(asStudent(action, { action: 'classmates' }), refusal);
+  assert.ok(Array.isArray((await asTeacher(action, { action: 'classmates' })).classmates));
+});
+
+test('a future gamesOpenUntil opens the Arcade; a past one closes it again', async () => {
+  assert.ok((await asStudent(load(seed(null, { gamesOpenUntil: Date.now() + 60000 })), { action: 'classmates' })).classmates);
+  await assert.rejects(asStudent(load(seed(null, { gamesOpenUntil: Date.now() - 1000 })), { action: 'classmates' }), refusal);
 });
 
 test('both copies of the Arcade function carry the lock check', () => {

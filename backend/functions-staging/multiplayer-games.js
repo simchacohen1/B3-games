@@ -10,6 +10,7 @@ const switchesCore = require('./multiplayer-game-switches-core.cjs');
 const gameCenter = require('./game-center-balance-core.cjs'); // game points live in the Game Center balance only, never Student Rewards
 const { allowsMultiplayer } = require('./multiplayer-lock-policy.cjs');
 const { featureLockedForClass } = require('./student-locks-core.cjs');
+const arcadeOpen = require('./arcade-open-policy.cjs');
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -103,13 +104,22 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
   if (!SAFE_ID.test(String(classId || ''))) return true;
   try {
     const store = { get: async path => (await db.ref(path).get()).val() };
-    const [siteSettings, row, flag, lock] = await Promise.all([
+    const arcadeBase = `multiplayerCenter/workspaces/${workspaceId}/classes/${classId}`;
+    const [siteSettings, row, flag, openUntil, closedUntil, defaultOn, lock] = await Promise.all([
       settings !== undefined ? settings : store.get('b3Games/siteSettings'),
       classRow !== undefined ? classRow : store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}`),
-      store.get(`multiplayerCenter/workspaces/${workspaceId}/classes/${classId}/gamesLocked`),
+      store.get(`${arcadeBase}/gamesLocked`),
+      store.get(`${arcadeBase}/gamesOpenUntil`),
+      store.get(`${arcadeBase}/gamesClosedUntil`),
+      store.get(`${arcadeBase}/gamesDefaultOn`),
       featureLockedForClass(store, classId, 'multiplayer-center', Date.now(), workspaceId),
     ]);
-    if (flag === true || lock.locked) return true;
+    // The Arcade is CLOSED by default every day (arcade-open-policy.cjs): the teacher opens it with one tap or a timer, or sets the
+    // class to open by default. The old hard lock and the Locks-panel lock still close it; a temporary unlock from the Locks panel
+    // is the teacher opening it, so it counts as open.
+    const arcade = arcadeOpen.evaluate({ gamesLocked: flag, gamesOpenUntil: openUntil, gamesClosedUntil: closedUntil, gamesDefaultOn: defaultOn }, Date.now());
+    if (arcade.reason === 'locked' || lock.locked) return true;
+    if (!arcade.open && lock.state?.kind !== 'override-open') return true;
     return !allowsMultiplayer({ actorRole: 'student', classId, studentId, settings: siteSettings || {}, classRow: row || {} });
   } catch (error) { return true; }
 }
