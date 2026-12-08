@@ -90,13 +90,14 @@
     }
     for(const r of rows){
       const d=document.createElement('div');d.textContent=r.text||' ';
-      d.style.cssText='height:'+rh+'px;line-height:'+rh+'px;padding:0 '+Math.round(6*f.scale+2)+'px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'+(r.hi?'background:#1a73e8;color:#fff;':'')+(r.dis?'color:#9a9a9a;':'');
+      d.style.cssText='height:'+rh+'px;line-height:'+rh+'px;padding:0 '+Math.round(6*f.scale+2)+'px;white-space:nowrap;'+(r.hi?'background:#1a73e8;color:#fff;':'')+(r.dis?'color:#9a9a9a;':'');
       if(r.swatch)d.style.borderLeft=Math.round(10*f.scale+4)+'px solid '+(/^#[0-9a-f]{3,8}$/i.test(r.swatch)?r.swatch:'#000');
       menu.appendChild(d);
     }
     // Under the field; above it when there is no room below (like the real popup).
     const total=rows.length*rh,hostH=s.host.clientHeight;let top=y+h;if(top+total>hostH&&y-total>=0)top=y-total;
-    menu.style.left=Math.round(x)+'px';menu.style.top=Math.round(top)+'px';menu.style.width=Math.round(w)+'px';menu.style.display='block';
+    menu.style.left=Math.round(x)+'px';menu.style.top=Math.round(top)+'px';// At least as wide as the field, and as wide as its longest option (up to the edge of the tile): no option is cut short.
+    menu.style.minWidth=Math.round(w)+'px';menu.style.width='max-content';menu.style.maxWidth=Math.max(Math.round(w),Math.floor(s.host.clientWidth-x))+'px';menu.style.display='block';
   }
   function cleanMenu(m){
     const out={kind:m.kind==='select'?'select':m.kind==='picker'?'picker':'',open:m.open===true,at:Date.now(),x:num(m.x,-1,2),y:num(m.y,-1,2),w:num(m.w,0,2),h:num(m.h,0,2)};

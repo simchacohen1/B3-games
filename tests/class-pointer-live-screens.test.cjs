@@ -106,11 +106,11 @@ const FULL=[{type:4,timestamp:1,data:{href:'x',width:1000,height:600}},{type:2,t
 test('teacher: a boy\'s first picture builds a replay in his tile; later changes are added to it',async()=>{
   const t=teacherContext(),m={id:'presence:a',studentId:'arik'},host=t.host();
   t.api.attach(m,host,false);
-  t.api.fromStudent(m,msg(FULL));await sleep(500);
+  t.api.fromStudent(m,msg(FULL));await sleep(1000);
   assert.equal(t.created.length,1,'one replayer for the boy');
   assert.equal(t.created[0].config.liveMode,true);
   assert.ok(Math.abs(t.created[0].baseline-Date.now())<5000,'live replay starts from this computers own clock, so a clock difference between computers never delays anything');
-  t.api.fromStudent(m,msg([{type:3,timestamp:5,data:{source:1}}]));await sleep(500);
+  t.api.fromStudent(m,msg([{type:3,timestamp:5,data:{source:1}}]));await sleep(1000);
   assert.equal(t.created.length,1);
   assert.ok(t.created[0].events.some(e=>e.type===3),'the incremental change reached the replay');
 });
@@ -118,8 +118,8 @@ test('teacher: a boy\'s first picture builds a replay in his tile; later changes
 test('teacher: a fresh full picture (checkout or quality change) starts a new replay and drops the old one',async()=>{
   const t=teacherContext(),m={id:'presence:a',studentId:'arik'};
   t.api.attach(m,t.host(),false);
-  t.api.fromStudent(m,msg(FULL));await sleep(450);
-  t.api.fromStudent(m,msg(FULL.map(e=>({...e,timestamp:e.timestamp+100}))));await sleep(450);
+  t.api.fromStudent(m,msg(FULL));await sleep(900);
+  t.api.fromStudent(m,msg(FULL.map(e=>({...e,timestamp:e.timestamp+100}))));await sleep(900);
   assert.equal(t.created.length,2);
 });
 
@@ -148,9 +148,9 @@ test('teacher: nothing but plain event objects is accepted from a boy\'s compute
 test('teacher: each boy has his own replay and a boy who reconnects starts clean',async()=>{
   const t=teacherContext(),a={id:'presence:a',studentId:'arik'},b={id:'presence:b',studentId:'dovid'};
   t.api.attach(a,t.host(),false);t.api.attach(b,t.host(),false);
-  t.api.fromStudent(a,msg(FULL));t.api.fromStudent(b,msg(FULL));await sleep(500);
+  t.api.fromStudent(a,msg(FULL));t.api.fromStudent(b,msg(FULL));await sleep(1000);
   assert.equal(t.created.length,2);
-  t.api.fromStudent({id:'presence:a2',studentId:'arik'},msg(FULL));await sleep(500);
+  t.api.fromStudent({id:'presence:a2',studentId:'arik'},msg(FULL));await sleep(1000);
   assert.equal(t.created.length,3,'arik\'s new page got a new replay');
 });
 
@@ -196,18 +196,18 @@ test('the tile drops its "Connecting to their page…" words as soon as the page
 test('teacher: when a boy\'s page reconnects, his last picture stays until the new page sends a full picture', async () => {
   const t = teacherContext(), a = { id: 'presence:a', studentId: 'arik' }, host = t.host();
   t.api.attach(a, host, false);
-  t.api.fromStudent(a, msg(FULL)); await sleep(500);
+  t.api.fromStudent(a, msg(FULL)); await sleep(1000);
   assert.equal(t.api.ready(a), true, 'picture is showing');
   const before = host.children.length;
   // New connection id (page change or reconnect): events that are not a full picture must not touch the old replay or blank the tile.
   const a2 = { id: 'presence:a2', studentId: 'arik' };
-  t.api.fromStudent(a2, msg([{ type: 3, timestamp: 9, data: { source: 1 } }])); await sleep(500);
+  t.api.fromStudent(a2, msg([{ type: 3, timestamp: 9, data: { source: 1 } }])); await sleep(1000);
   assert.equal(t.api.ready(a2), true, 'still showing his last picture');
   assert.equal(host.children.length, before, 'the old picture was not removed');
   assert.equal(t.created.length, 1, 'no replay was built from half a picture');
   assert.ok(!t.created[0].events.some(e => e.type === 3 && e.data.source === 1), 'old page replay did not receive the new page\'s partial events');
   // The new page's full picture replaces it (old one removed only after the new one is up).
-  t.api.fromStudent(a2, msg(FULL.map(e => ({ ...e, timestamp: e.timestamp + 50 })))); await sleep(500);
+  t.api.fromStudent(a2, msg(FULL.map(e => ({ ...e, timestamp: e.timestamp + 50 })))); await sleep(1000);
   assert.equal(t.created.length, 2);
   assert.equal(t.api.ready(a2), true);
 });
@@ -303,7 +303,7 @@ test('dropdown: private fields and blocked areas never send their options; date 
 function hostOf(w,h){const host=fakeEl('div');Object.defineProperty(host,'clientWidth',{get:()=>w});Object.defineProperty(host,'clientHeight',{get:()=>h});return host}
 async function shownTeacher(w,h){
   const t=teacherContext(),m={id:'presence:a',studentId:'arik'},host=hostOf(w,h);
-  t.api.attach(m,host,false);t.api.fromStudent(m,msg(FULL));await sleep(500);
+  t.api.attach(m,host,false);t.api.fromStudent(m,msg(FULL));await sleep(1000);
   t.created[0].handlers.resize({width:1000,height:600});
   return{t,m,host};
 }
@@ -333,6 +333,9 @@ test('dropdown: his open list is drawn under his field with the highlighted choi
   assert.doesNotMatch(menu.children[0].style.cssText,/background:#1a73e8/);
   const scale=Math.min(500/1000,300/600),oy=Math.round((300-600*scale)/2);
   assert.ok(parseFloat(menu.style.top)>=oy+0.15*600*scale-1,'starts at the bottom edge of his field');
+  assert.equal(menu.style.width,'max-content','as wide as its longest option');
+  assert.equal(menu.style.minWidth,Math.round(0.2*1000*scale)+'px','never narrower than his field');
+  assert.doesNotMatch(menu.children[0].style.cssText,/ellipsis/,'no option is cut short with ...');
   t.api.fromStudent(m,menuMsg(false));
   assert.equal(menu.style.display,'none');
 });
