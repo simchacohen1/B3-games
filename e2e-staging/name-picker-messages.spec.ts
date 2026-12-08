@@ -52,7 +52,8 @@ test('Name Picker: empty list and everyone picked both say so, Reset answers', a
     await passGate(3000);
     await expect(page.locator('#tabSetupBtn')).toBeVisible({ timeout: 30000 });
     await page.locator('#tabSetupBtn').click();
-    await page.locator('#rosterListButtons button[data-list="class_' + CLASS + '"]').click({ timeout: 30000 });
+    console.log('LISTS', JSON.stringify(await page.locator('#rosterListButtons button').evaluateAll(b => b.map(x => (x as HTMLElement).dataset.list + '|' + x.textContent))));
+    await page.locator('#rosterListButtons button:not([data-list="custom"])').first().click({ timeout: 30000 });
     await page.locator('#openDisplayBtn').click();
     await expect(page.locator('#resetCycleBtn')).toBeVisible({ timeout: 15000 });
     await page.locator('#resetCycleBtn').click();

@@ -69,7 +69,7 @@ test('home: wrong passcode message, closed tile message, no pointless Rashi 403'
     rashiCalls.length = 0;
     await page.addInitScript(() => {
       new MutationObserver(() => document.querySelectorAll('a.game-card[data-game-id="rashi-letters"]').forEach(c => c.classList.add('activity-closed')))
-        .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
