@@ -27,13 +27,13 @@ test('rules: the old three leaves are gone and itemAccess is teacher-only (no mu
 
 test('rules: the four children validate item ids and values, and refuse anything else', () => {
   const node = classNode.itemAccess;
-  for (const [leaf, valueCheck] of [['openUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['closedUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['defaultOn', /newData\.val\(\) == true/], ['preset', /newData\.val\(\) == true/]]) {
+  for (const [leaf, valueCheck] of [['openUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['closedUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['defaultOn', /newData\.isBoolean\(\)/], ['preset', /newData\.val\(\) == true/]]) {
     assert.match(node[leaf].$item['.validate'], /\$item\.matches\(\/\^\[a-z0-9-\]\{1,40\}\$\/\)/, leaf + ' item id');
     assert.match(node[leaf].$item['.validate'], valueCheck, leaf + ' value');
     assert.equal(node[leaf].$other, undefined, leaf + ' has no sibling wildcard (Firebase allows one per node)');
   }
   assert.equal(node.$other['.validate'], false);
-  assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.') && !k.startsWith('$')).sort(), ['closedUntil', 'defaultOn', 'openUntil', 'preset']);
+  assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.') && !k.startsWith('$')).sort(), ['closedUntil', 'dailyMinutes', 'defaultOn', 'extraMinutes', 'group', 'openUntil', 'preset']);
 });
 
 test('server copies of the policy are identical, and equal to the page copy when present', () => {
@@ -122,7 +122,7 @@ test('both copies of the Arcade function read gamesLocked and itemAccess, check 
     assert.ok(src.includes('/gamesLocked') && src.includes('/itemAccess'), f);
     for (const old of ['gamesOpenUntil', 'gamesClosedUntil', 'gamesDefaultOn']) assert.ok(!src.includes(old), f + ' no ' + old);
     assert.match(src, /arcadeOpen\.anyGameOpen\(/);
-    assert.match(src, /arcadeOpen\.evaluate\(\{ gamesLocked: flag, itemAccess \}, gameKey, Date\.now\(\)\)/);
+    assert.match(src, /arcadeOpen\.evaluate\(state, gameKey, at\)/);
     assert.match(src, /Your teacher has not opened this game yet\./);
     assert.match(src, /lock\.state\?\.kind !== 'override-open'/);
     assert.match(src, /featureLockedForClass\(store, classId, 'multiplayer-center', Date\.now\(\), workspaceId\)/);
@@ -170,10 +170,106 @@ test('rules: no node in firebase-rules.json has more than one $-wildcard child (
 test('rules: unknown or badly named keys under gameGroups and itemAccess are still rejected by the single wildcard validate', () => {
   const gg = rules.rules.multiplayerCenter.workspaces.$workspaceId.gameGroups;
   assert.ok(gg.$game['.validate'].includes('$game.matches(/^[a-z0-9-]{1,40}$/)'));
-  for (const leaf of ['openUntil', 'closedUntil', 'defaultOn', 'preset']) {
+  for (const leaf of ['openUntil', 'closedUntil', 'defaultOn', 'preset', 'dailyMinutes', 'group']) {
     assert.ok(classNode.itemAccess[leaf].$item['.validate'].includes('$item.matches(/^[a-z0-9-]{1,40}$/)'), leaf);
   }
   assert.equal(classNode.itemAccess.$other['.validate'], false, 'unknown itemAccess children rejected');
   const re = /^[a-z0-9-]{1,40}$/;
   for (const badKey of ['Bad Key', 'UPPER', 'a.b', '', 'x'.repeat(41)]) assert.ok(!re.test(badKey), badKey);
+});
+
+// ---- Daily minutes, extra minutes, game time, school defaults ----
+const ws = rules.rules.multiplayerCenter.workspaces.$workspaceId;
+const ITEM_RE = '$item.matches(/^[a-z0-9-]{1,40}$/)';
+const INT_0_600 = /newData\.isNumber\(\) && newData\.val\(\) % 1 == 0 && newData\.val\(\) >= 0 && newData\.val\(\) <= 600/;
+
+test('rules: defaultOn takes true or false; dailyMinutes is an integer 0..600; group is learning|recess; extraMinutes is day/student/item', () => {
+  const ia = classNode.itemAccess;
+  assert.ok(ia.defaultOn.$item['.validate'].startsWith(ITEM_RE));
+  assert.ok(ia.defaultOn.$item['.validate'].includes('newData.isBoolean()'));
+  assert.ok(!ia.defaultOn.$item['.validate'].includes('== true'), 'false is allowed now');
+  assert.ok(ia.preset.$item['.validate'].includes('== true'), 'preset unchanged');
+  assert.ok(ia.dailyMinutes.$item['.validate'].startsWith(ITEM_RE));
+  assert.match(ia.dailyMinutes.$item['.validate'], INT_0_600);
+  assert.ok(ia.group.$item['.validate'].startsWith(ITEM_RE));
+  assert.ok(ia.group.$item['.validate'].includes("newData.val() == 'learning'") && ia.group.$item['.validate'].includes("newData.val() == 'recess'"));
+  const day = ia.extraMinutes.$day, student = day.$student, item = student.$item;
+  assert.equal(day['.validate'], '$day.matches(/^\\d{4}-\\d{2}-\\d{2}$/)');
+  assert.equal(student['.validate'], '$student.matches(/^[A-Za-z0-9_-]{1,100}$/)');
+  assert.ok(item['.validate'].startsWith(ITEM_RE));
+  assert.match(item['.validate'], INT_0_600);
+  for (const n of [ia.dailyMinutes, ia.group, ia.extraMinutes, day, student]) assert.equal(n.$other, undefined);
+  for (const n of [ia.dailyMinutes, ia.group, ia.extraMinutes, day, student, item]) assert.equal(n['.write'], undefined, 'no own write: they inherit the teacher-only itemAccess write');
+  assert.equal(classNode.itemAccess['.write'].includes('b3StudentId'), false, 'students cannot write any itemAccess child');
+});
+
+test('rules: schoolDefaults is owner-only to write, same read as gameGroups, validates booleans and 0..600 minutes', () => {
+  const node = ws.schoolDefaults;
+  assert.ok(node, 'schoolDefaults exists');
+  assert.equal(node['.write'], ws.gameGroups['.write'], 'same owner-only expression as gameGroups');
+  assert.equal(node['.read'], ws.gameGroups['.read']);
+  assert.ok(node['.write'].includes("'/role').val() == 'owner'") && !node['.write'].includes("== 'teacher'"));
+  assert.ok(!/b3StudentId|b3ClassId|classIds/.test(node['.write']), 'a student or plain teacher can never write it');
+  assert.ok(node.defaultOn.$item['.validate'].startsWith(ITEM_RE) && node.defaultOn.$item['.validate'].includes('newData.isBoolean()'));
+  assert.ok(node.dailyMinutes.$item['.validate'].startsWith(ITEM_RE));
+  assert.match(node.dailyMinutes.$item['.validate'], INT_0_600);
+  assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.')).sort(), ['dailyMinutes', 'defaultOn']);
+  assert.ok(ws.gameGroups, 'gameGroups (the school category map) is unchanged');
+});
+
+test('rules: gameTime is a sibling of itemAccess, readable through the class read, writable by the boy himself (growth-limited) or the class teacher/owner', () => {
+  const gt = classNode.gameTime;
+  assert.ok(gt, 'gameTime exists under the class');
+  assert.equal(gt['.write'], undefined);
+  assert.equal(gt['.read'], undefined, 'inherits the class read (students of the class, class teachers, owner)');
+  const cr = classNode['.read'];
+  assert.ok(cr.includes('auth.token.b3StudentId != null') && cr.includes('auth.token.b3ClassId == $classId'), 'class read: students of this class');
+  assert.ok(cr.includes("'/role').val() == 'teacher'") && cr.includes("'/role').val() == 'owner'"), 'class read: teachers and owner');
+  assert.equal(gt.$day['.validate'], '$day.matches(/^\\d{4}-\\d{2}-\\d{2}$/)');
+  assert.equal(gt.$day.$student['.validate'], '$student.matches(/^[A-Za-z0-9_-]{1,100}$/)');
+  const item = gt.$day.$student.$item;
+  const w = item['.write'];
+  const cut = w.indexOf(') || (auth != null && auth.uid != null');
+  const studentBranch = w.slice(0, cut), teacherBranch = w.slice(cut);
+  assert.ok(cut > 0);
+  assert.ok(studentBranch.includes('auth.token.b3StudentId == $student'), 'only his own record');
+  assert.ok(studentBranch.includes('auth.token.b3ClassId == $classId'), 'only his own class');
+  assert.ok(studentBranch.includes('newData.exists()'), 'a boy cannot delete (reset) his time');
+  assert.ok(studentBranch.includes("'/members/' + $student).exists()") && studentBranch.includes("'/members/' + $student + '/active').val() != false"), 'active member');
+  assert.ok(studentBranch.includes("'/classes/' + $classId + '/active').val() != false"), 'active class');
+  assert.ok(studentBranch.includes('toolGrants/multiplayer-center'), 'same grant conditions as other student rules');
+  const itemAccessTeacher = classNode.itemAccess['.write'];
+  assert.ok(teacherBranch.includes(itemAccessTeacher.slice(1, -1)), 'teacher/owner branch is exactly the itemAccess.write condition');
+  assert.ok(!/b3StudentId/.test(teacherBranch), 'teacher branch has no student claim');
+});
+
+// Light evaluation of a .validate expression (not the Firebase emulator): the expression is plain JS once the rules API is stubbed.
+const evalValidate = (expr, { item = 'checkers', next, prev, studentId = 'avi' }) => {
+  const mk = v => ({ val: () => v, exists: () => v !== undefined && v !== null, isNumber: () => typeof v === 'number', isBoolean: () => typeof v === 'boolean' });
+  const fn = new Function('$item', 'newData', 'data', 'auth', 'return !!(' + expr.replace(/\.matches\(/g, '.match(') + ');');
+  return fn(item, mk(next), mk(prev), { token: { b3StudentId: studentId } });
+};
+
+test('rules logic (evaluated lightly, not emulator-verified): a boy can only grow his game time, by at most 120 per write, up to 86400, as an integer', () => {
+  const v = classNode.gameTime.$day.$student.$item['.validate'];
+  const boy = (prev, next, extra = {}) => evalValidate(v, { next, prev, ...extra });
+  assert.equal(boy(undefined, 30), true, 'first write');
+  assert.equal(boy(undefined, 120), true);
+  assert.equal(boy(undefined, 121), false, 'cannot jump past 120 at once');
+  assert.equal(boy(100, 220), true);
+  assert.equal(boy(100, 221), false);
+  assert.equal(boy(100, 100), true, 'same value is fine');
+  assert.equal(boy(100, 99), false, 'cannot go down');
+  assert.equal(boy(100, 0), false, 'cannot reset');
+  assert.equal(boy(86350, 86400), true);
+  assert.equal(boy(86400, 86401), false, 'daily cap');
+  assert.equal(boy(10, 10.5), false, 'integers only');
+  assert.equal(boy(10, '20'), false, 'numbers only');
+  assert.equal(boy(10, -5), false);
+  assert.equal(boy(undefined, 30, { item: 'Bad Key' }), false, 'item id checked');
+  const teacher = (prev, next) => evalValidate(v, { next, prev, studentId: null });
+  assert.equal(teacher(500, 0), true, 'a teacher can reset a boy to 0');
+  assert.equal(teacher(undefined, 3000), true, 'and set any value');
+  assert.equal(teacher(100, 86401), false, 'but the daily cap and integer rules still apply');
+  assert.equal(teacher(100, 1.5), false);
 });

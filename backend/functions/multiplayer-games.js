@@ -96,6 +96,14 @@ async function lobbyMembers(db, actor) {
   return Object.assign({}, ...rows);
 }
 
+// The school-wide defaults the owner set (multiplayerCenter/workspaces/<w>/schoolDefaults and gameGroups), shaped like the
+// policy's state.school. Missing or unreadable data is simply empty (nothing opened, no limit).
+async function readSchoolDefaults(store, workspaceId) {
+  const base = `multiplayerCenter/workspaces/${workspaceId}`;
+  const [defaults, groups] = await Promise.all([store.get(`${base}/schoolDefaults`).catch(() => null), store.get(`${base}/gameGroups`).catch(() => null)]);
+  return { defaultOn: defaults?.defaultOn || {}, dailyMinutes: defaults?.dailyMinutes || {}, groups: groups || {} };
+}
+
 // Is the Arcade closed for the boys of this class right now? ONE answer for everything a boy can do here: the site lock, the
 // class lock from Class Access (locked, schedule, timed unlock, starred tool), the tool switched off for the class, the
 // teacher's "Lock Games" button in the Arcade, and the older Locks-panel record. Pass `settings` / `classRow` when the caller
@@ -105,17 +113,18 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
   try {
     const store = { get: async path => (await db.ref(path).get()).val() };
     const arcadeBase = `multiplayerCenter/workspaces/${workspaceId}/classes/${classId}`;
-    const [siteSettings, row, flag, itemAccess, lock] = await Promise.all([
+    const [siteSettings, row, flag, itemAccess, school, lock] = await Promise.all([
       settings !== undefined ? settings : store.get('b3Games/siteSettings'),
       classRow !== undefined ? classRow : store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}`),
       store.get(`${arcadeBase}/gamesLocked`),
       store.get(`${arcadeBase}/itemAccess`),
+      readSchoolDefaults(store, workspaceId),
       featureLockedForClass(store, classId, 'multiplayer-center', Date.now(), workspaceId),
     ]);
     // Every game is CLOSED by default every day (arcade-open-policy.cjs); the Arcade is open when the teacher has opened at least one
     // game (one tap, a timer, or a game set to open by default). The old hard lock and the Locks-panel lock still close it; a temporary unlock from the Locks panel
     // is the teacher opening it, so it counts as open.
-    const state = { gamesLocked: flag, itemAccess };
+    const state = { gamesLocked: flag, itemAccess, school };
     if (flag === true || lock.locked) return true;
     if (!arcadeOpen.anyGameOpen(state, Date.now()) && lock.state?.kind !== 'override-open') return true;
     return !allowsMultiplayer({ actorRole: 'student', classId, studentId, settings: siteSettings || {}, classRow: row || {} });
@@ -620,10 +629,23 @@ async function assertGameOn(db, actor, gameKey) {
   if (!arcadeOpen.isKnown(gameKey)) return;
   // Every game is closed by default: this game must be open for the class right now (a Locks-panel temporary unlock counts as open).
   const base = `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
-  const [flag, itemAccess] = await Promise.all([db.ref(`${base}/gamesLocked`).get(), db.ref(`${base}/itemAccess`).get()]).then(r => r.map(x => x.val()));
-  if (arcadeOpen.evaluate({ gamesLocked: flag, itemAccess }, gameKey, Date.now()).open === true) return;
   const store = { get: async path => (await db.ref(path).get()).val() };
-  const lock = await featureLockedForClass(store, actor.classId, 'multiplayer-center', Date.now(), actor.workspaceId).catch(() => ({}));
+  const [flag, itemAccess, school] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`), readSchoolDefaults(store, actor.workspaceId)]);
+  const state = { gamesLocked: flag, itemAccess, school };
+  const at = Date.now();
+  if (arcadeOpen.evaluate(state, gameKey, at).open === true) {
+    // Open for the class: a boy may still have used up his daily minutes for this game (teachers are never limited, see above).
+    const studentId = String(actor.studentId || '');
+    const used = SAFE_ID.test(studentId) && arcadeOpen.limitMinutes(state, gameKey) > 0
+      ? Number(await store.get(`${base}/gameTime/${arcadeOpen.dayKey(at)}/${studentId}/${gameKey}`)) || 0 : 0;
+    const result = arcadeOpen.evaluateFor(state, gameKey, studentId, used, at);
+    if (result.open === true) return;
+    if (result.reason === 'time-used') {
+      const name = arcadeOpen.ITEMS.find(item => item.id === gameKey)?.name || 'this game';
+      throw new HttpsError('permission-denied', `You have used your ${result.limitMinutes} minutes of ${name} today.`);
+    }
+  }
+  const lock = await featureLockedForClass(store, actor.classId, 'multiplayer-center', at, actor.workspaceId).catch(() => ({}));
   if (lock?.state?.kind === 'override-open' && flag !== true) return;
   throw new HttpsError('permission-denied', 'Your teacher has not opened this game yet.');
 }
