@@ -101,6 +101,10 @@ test('wrong answer on a listening question shows the right Hebrew and meaning un
       const n = await s.locator('#choices .choice').count();
       await s.locator('#choices .choice').nth(g % n).click();
       const wrong = await s.locator('#feedback.wrong').count();
+      if (listening) {   // the English word is on screen above the Hebrew choices, with Hear it beside it, before he answers (checked on the next listening question too)
+        expect(await s.locator('#qPrompt .en').textContent()).toBeTruthy();
+        await expect(s.locator('#qPrompt #again')).toBeVisible();
+      }
       if (listening && wrong) {
         proved = true;
         const fb = s.locator('#feedback');
@@ -119,7 +123,6 @@ test('wrong answer on a listening question shows the right Hebrew and meaning un
       await s.locator('#nextBtn').click();
     }
     expect(proved, 'a listening question was answered wrongly').toBe(true);
-    await s.locator('#stopBtn').click();
 
     // teacher view: class list, level and retake controls
     await t.reload({ waitUntil: 'domcontentloaded' });

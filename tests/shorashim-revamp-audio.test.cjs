@@ -44,3 +44,8 @@ test('a wrong answer on a Hebrew-tile question names the right Hebrew (with neku
   assert.ok(app.includes("if (st.mode === 'place') { if (b.dataset.id === id) b.classList.add('sel'); return; }"), 'the placement test still shows no right/wrong');
   assert.ok(html.includes('This takes a few minutes.') && !html.includes('About 5 minutes'));
 });
+
+test('a listening question shows the English word above the Hebrew choices with Hear it beside it', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../shorashim/revamp/app.js'), 'utf8');
+  assert.ok(app.includes('<span class="en">${esc(q.prompt.speak)}</span><button type="button" class="btn ghost speak" id="again">🔊 Hear it</button>'));
+});

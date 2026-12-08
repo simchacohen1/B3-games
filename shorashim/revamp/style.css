@@ -61,7 +61,7 @@ main{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 20px 54px;display:gri
 .prompt{text-align:center;min-height:70px;display:grid;place-items:center}
 .prompt .he{font-size:clamp(48px,8vw,84px);line-height:1.2}
 .prompt .en{font-size:42px;font-weight:800}
-.prompt .speak{font-size:34px;padding:12px 28px}
+.prompt .speak{font-size:22px;padding:8px 18px;margin-left:16px;vertical-align:middle}
 .choices{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(64px,1fr);gap:12px}
 .choice{border:2px solid var(--line);background:#fff;border-radius:14px;font-size:24px;font-weight:700;padding:10px;color:var(--ink)}
 .choice.he{font-size:36px}

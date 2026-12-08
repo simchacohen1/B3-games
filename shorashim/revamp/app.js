@@ -91,7 +91,7 @@
     else {
       if (q.prompt.he) pr.innerHTML = `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>`;
       else if (q.prompt.en) pr.innerHTML = `<span class="en">${esc(q.prompt.en)}</span>` + say(q.prompt.en, 'big');
-      else { pr.innerHTML = '<button type="button" class="btn ghost speak" id="again">🔊 Hear it</button>'; $('again').onclick = () => speak(q.prompt.speak); speak(q.prompt.speak); }
+      else { pr.innerHTML = `<span class="en">${esc(q.prompt.speak)}</span><button type="button" class="btn ghost speak" id="again">🔊 Hear it</button>`; $('again').onclick = () => speak(q.prompt.speak); speak(q.prompt.speak); }   // the English word is shown above the Hebrew choices, with Hear it beside it
       const heb = q.type !== 'heb_to_meaning';
       $('choices').innerHTML = q.choices.map(c => `<div class="cw${heb ? '' : ' hasSay'}"><button type="button" class="choice${heb ? ' he' : ''}" data-id="${esc(c.id)}" ${heb ? 'dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${heb ? '' : say(c.label)}</div>`).join('');
       $('choices').querySelectorAll('.choice').forEach(b => b.onclick = () => choose(b.dataset.id));
