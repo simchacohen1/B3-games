@@ -93,7 +93,7 @@ test.afterAll(async () => { for (const c of contexts) await c.close().catch(() =
 test('boys sign in, find Dreidel on Ice in the Arcade and meet in a lobby', async ({ browser }) => {
   [s1, s2, s3, s4, teacher] = await Promise.all([newPage(browser), newPage(browser), newPage(browser), newPage(browser), newPage(browser)]);
   await Promise.all([signIn(s1, byName('Test Student A1')), signIn(s2, byName('Test Student A2')), signIn(s3, byName('Test Student A3')), signIn(s4, byName('Test Student B1'))]);
-  await signInAdult(teacher, teacherAccount!);
+  await signInAdult(teacher, teacherAccount!, SITE);
   // The Arcade list has the new card in the Dreidel group.
   await s1.goto(`${SITE}/multiplayer/index.html?classId=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
   await expect(s1.locator('.game-dreidel-ice').first()).toBeVisible({ timeout: 60000 });
