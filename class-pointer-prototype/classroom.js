@@ -384,6 +384,7 @@ function receiveStudent(connection){
       if(message.type==='lesson-retry'&&message.id===activityPresentationId&&Date.now()-(member.lastLessonRetry||0)>2000){member.lastLessonRetry=Date.now();sendActivityLesson(member)}
       if(message.type==='where'){member.activity=cleanActivity(message.activity);roster()}
       if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
+      if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
       // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
       if(message.type==='mirror-data'){window.ClassPointerLiveMirror?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
@@ -414,6 +415,7 @@ function receiveStudent(connection){
     }
     if(!member||(member.presence?presence.get(member.id):members.get(member.id))!==member)return;
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
+    if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
     if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
     if(message.type==='edit-highlights'&&member.admitted&&(!member.presence||selected(member)&&memberTools(member)?.highlight||selected(member)&&memberTools(member)?.pen||selected(member)&&memberTools(member)?.select)){
@@ -437,6 +439,12 @@ function receiveStudent(connection){
   });
   connection.on('close',()=>{clearTimeout(handshake);if(member?.presence)dropPresence(member);else if(member)removeMember(member)});
   connection.on('error',()=>{if(member?.presence)dropPresence(member);else if(member)removeMember(member)});
+}
+// A boy's page reports Class Pointer scripts it could not load even after retrying (for example polls). Kept on his entry so the dashboard and poll list can name him.
+function noteScriptFailures(member,message){
+  if(!member?.admitted)return;
+  const list=Array.isArray(message.scripts)?message.scripts.filter(n=>typeof n==='string'&&/^[a-z0-9.-]{1,60}\.js$/.test(n)).slice(0,8):[];
+  member.scriptsFailed=list.length?list:null;roster();
 }
 function cleanActivity(value){return String(typeof value==='string'?value:'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,40)}
 function admitPresence(connection,verified,activity){

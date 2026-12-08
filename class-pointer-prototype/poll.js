@@ -99,9 +99,11 @@
     if(poll.open&&poll.endsAt!=null){const t=el('p');t.className='cp-poll-timer';t.setAttribute('role','timer');const draw=()=>{t.textContent='⏱ Closes automatically in '+mmss(C.remaining(poll)??0)};draw();dialog.append(t);tickTimer=setInterval(()=>{if(!dialog.open||!poll?.open){clearInterval(tickTimer);tickTimer=null;return}draw()},1000)}
     else if(poll.open)dialog.append(el('p','No timer: stays open until you end it.'));
     const people=new Map(roster.map(s=>[s.id,s.name]));connections().forEach(m=>{const id=identity(m);if(!people.has(id))people.set(id,m.name)});   // the roster spelling wins
+    // Boys whose page could not load the poll scripts even after retrying: they will never see this poll, so say so instead of leaving them "waiting".
+    const blocked=new Set(connections().filter(m=>m.scriptsFailed?.some(n=>/^poll/.test(n))).map(identity));
     // An answer whose boy is no longer connected or on the roster still shows, under the name saved with it, so the list always adds up to the counts.
     Object.keys(poll.votes).forEach(id=>{if(!people.has(id))people.set(id,poll.names?.[id]||'Student (disconnected)')});
-    const answered=[],waiting=[];people.forEach((name,id)=>{const choice=poll.votes[id];(choice==null?waiting:answered).push(name+(choice==null?'':' — '+poll.answers[choice]))});
+    const answered=[],waiting=[];people.forEach((name,id)=>{const choice=poll.votes[id];(choice==null?waiting:answered).push(name+(choice==null?(blocked.has(id)?' (can’t get polls)':''):' — '+poll.answers[choice]))});
     dialog.classList.toggle('cp-poll-wide',isThumbs(poll));
     if(isThumbs(poll)){
       const layout=el('div');layout.className='cp-poll-split';
@@ -109,7 +111,7 @@
       const side=el('div');side.className='cp-poll-roster';side.append(el('h3','Students ('+answered.length+' of '+people.size+' answered)'));
       const list=el('ul');
       [...people].sort((a,b)=>String(a[1]).localeCompare(String(b[1]))).forEach(([id,name])=>{
-        const choice=poll.votes[id],li=el('li'),badge=el('span',choice===0?'👍 Yes':choice===1?'👎 No':'⏳ waiting');
+        const choice=poll.votes[id],li=el('li'),badge=el('span',choice===0?'👍 Yes':choice===1?'👎 No':blocked.has(id)?'⚠ can’t get polls':'⏳ waiting');
         badge.className='cp-vote '+(choice===0?'cp-up':choice===1?'cp-down':'cp-wait');
         li.append(el('span',name),badge);list.append(li);
       });
