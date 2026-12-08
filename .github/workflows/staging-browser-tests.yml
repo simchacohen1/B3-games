@@ -122,8 +122,11 @@ jobs:
       - name: Deploy the branch to its own staging preview channel
         if: env.PREVIEW_URL == ''
         run: |
+          set -eo pipefail
           node scripts/deploy-staging-preview-ci.cjs "$BRANCH" | tee deploy.log
-          echo "PREVIEW_URL=$(sed -n 's/^PREVIEW_URL=//p' deploy.log | tail -1)" >> "$GITHUB_ENV"
+          url=$(sed -n 's/^PREVIEW_URL=//p' deploy.log | tail -1)
+          [ -n "$url" ] || { echo "::error::no preview address from the deploy"; exit 1; }
+          echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
 
       - name: Run the specs (own temporary test class, deleted afterwards)
         id: run
