@@ -11,7 +11,7 @@ function fakeEl(tag){
     setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},
     appendChild(c){this.children.push(c);c.parent=this;return c},append(...c){for(const x of c)this.appendChild(x)},
     remove(){this.removed=true;if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this)},
-    closest(){return null},get clientWidth(){return 200},get clientHeight(){return 112}};
+    closest(){return null},replaceChildren(...c){this.children=c},get clientWidth(){return 200},get clientHeight(){return 112}};
   return el;
 }
 function studentContext(){
@@ -164,7 +164,7 @@ test('wiring: the boy\'s page only follows mirror-ctl from his admitted lesson c
   assert.doesNotMatch(share,/rrweb/,'the library loads only from live-mirror-student.js, only when asked');
 });
 test('wiring: the teacher page routes mirror data from admitted presence connections and loads the replay module',()=>{
-  assert.match(read('class-pointer-prototype/classroom.js'),/message\.type==='mirror-data'\)\{window\.ClassPointerLiveMirror\?\.fromStudent\(member,message\)/);
+  assert.match(read('class-pointer-prototype/classroom.js'),/message\.type==='mirror-data'(\|\|message\.type==='mirror-ptr'\|\|message\.type==='mirror-menu')?\)\{window\.ClassPointerLiveMirror\?\.fromStudent\(member,message\)/);
   assert.match(read('class-pointer-prototype/classroom.html'),/live-mirror-teacher\.js\?v=/);
 });
 test('wiring: the teacher grid asks for streaming only while Student Screens is open and showing, and shows a boy sharing video as video',()=>{
@@ -243,4 +243,109 @@ test('behavior: held-tile bookkeeping in syncTiles (simulated)', () => {
   assert.equal(tiles.get('b').heldAt, 0, 'b came back: no longer held');
   sync(['a', 'c'], 6000); sync(['a', 'c'], 6000 + HOLD_MS + 1);
   assert.deepEqual([...tiles.keys()].sort(), ['a', 'c'], 'gone for good after the hold time');
+});
+
+// ---------- pointer position and open dropdowns ----------
+function studentWithEvents(){
+  const listeners={},body=fakeEl('body');
+  const rrweb={record(o){return()=>{}}};
+  const window={rrweb,innerWidth:1000,innerHeight:600,addEventListener(t,f){(listeners[t]=listeners[t]||[]).push(f)},removeEventListener(t,f){listeners[t]=(listeners[t]||[]).filter(x=>x!==f)}};
+  const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/live-mirror-student.js'},body,documentElement:body,createElement:fakeEl};
+  const ctx={window,document,URL,JSON,Blob,Response,CompressionStream,setTimeout,clearTimeout,console,Promise,Uint8Array,Date,Math,Array,Object,String,Number};
+  vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/live-mirror-student.js'),ctx);
+  return{window,listeners,api:window.ClassPointerLiveMirrorStudent};
+}
+const fire=(st,type,ev)=>{for(const f of st.listeners[type]||[])f(ev)};
+const fakeSelect=(extra={})=>({nodeType:1,tagName:'SELECT',multiple:false,size:1,type:'select-one',id:'grade',name:'',
+  options:[{text:'Alef',disabled:false},{text:'Beis',disabled:false},{text:'Gimmel',disabled:false}],selectedIndex:1,
+  getBoundingClientRect(){return{left:100,top:60,width:200,height:30}},closest(){return null},getAttribute(){return null},...extra});
+
+test('pointer: the boy page sends his pointer as a fraction of his own window, so scrolling and banners cannot shift it',async()=>{
+  const st=studentWithEvents(),sent=[];
+  await st.api.ask('full',m=>sent.push(m));
+  fire(st,'pointermove',{clientX:500,clientY:300,target:fakeEl('div')});
+  const p=sent.find(m=>m.type==='mirror-ptr');
+  assert.ok(p,'a pointer message was sent');
+  assert.equal(p.x,0.5);assert.equal(p.y,0.5,'viewport coordinates (clientX/clientY), not page coordinates, so the scroll position does not matter');
+  fire(st,'pointerdown',{clientX:100,clientY:60,target:fakeEl('div')});
+  assert.equal(sent.filter(m=>m.type==='mirror-ptr').pop().d,1,'a press is sent right away (never throttled)');
+  st.api.off();
+  assert.equal((st.listeners.pointermove||[]).length,0,'no listeners once the teacher stops asking');
+});
+
+test('dropdown: opening a select sends its options and the highlighted choice; arrows move it; picking closes it',async()=>{
+  const st=studentWithEvents(),sent=[],sel=fakeSelect();
+  await st.api.ask('full',m=>sent.push(m));
+  fire(st,'pointerdown',{clientX:150,clientY:70,target:sel});
+  let m=sent.filter(x=>x.type==='mirror-menu').pop();
+  assert.equal(m.open,true);assert.equal(m.kind,'select');
+  assert.equal(JSON.stringify(m.options.map(o=>o.t)),'["Alef","Beis","Gimmel"]');
+  assert.equal(m.hi,1,'starts on his current choice');
+  assert.equal(m.x,0.1);assert.equal(m.y,0.1);assert.equal(m.w,0.2);assert.equal(m.h,0.05);
+  fire(st,'keydown',{key:'ArrowDown',target:sel});
+  m=sent.filter(x=>x.type==='mirror-menu').pop();assert.equal(m.hi,2);assert.equal(m.open,true);
+  fire(st,'change',{target:sel});
+  m=sent.filter(x=>x.type==='mirror-menu').pop();assert.equal(m.open,false,'closes when he picks');
+});
+
+test('dropdown: private fields and blocked areas never send their options; date pickers send their value',async()=>{
+  const st=studentWithEvents(),sent=[];
+  await st.api.ask('full',m=>sent.push(m));
+  fire(st,'pointerdown',{clientX:1,clientY:1,target:fakeSelect({id:'passcodeChoice'})});
+  fire(st,'pointerdown',{clientX:1,clientY:1,target:fakeSelect({closest:q=>/rr-block/.test(q)?{}:null})});
+  assert.equal(sent.filter(x=>x.type==='mirror-menu').length,0);
+  const date={nodeType:1,tagName:'INPUT',type:'date',id:'when',value:'2026-12-08',getBoundingClientRect:()=>({left:0,top:0,width:100,height:30}),closest(){return null},getAttribute(){return null}};
+  fire(st,'pointerdown',{clientX:5,clientY:5,target:date});
+  const m=sent.filter(x=>x.type==='mirror-menu').pop();
+  assert.equal(m.kind,'picker');assert.equal(m.ptype,'date');assert.equal(m.value,'2026-12-08');
+});
+
+function hostOf(w,h){const host=fakeEl('div');Object.defineProperty(host,'clientWidth',{get:()=>w});Object.defineProperty(host,'clientHeight',{get:()=>h});return host}
+async function shownTeacher(w,h){
+  const t=teacherContext(),m={id:'presence:a',studentId:'arik'},host=hostOf(w,h);
+  t.api.attach(m,host,false);t.api.fromStudent(m,msg(FULL));await sleep(500);
+  t.created[0].handlers.resize({width:1000,height:600});
+  return{t,m,host};
+}
+const layerOfHost=host=>host.children.find(c=>c.className==='lm-layer');
+const part=(host,cls)=>layerOfHost(host).children.find(c=>c.className===cls);
+
+test('pointer: drawn at exactly the same fraction of his window at every tile size',async()=>{
+  for(const [w,h] of [[200,112],[320,180],[1200,700],[400,400]]){
+    const {t,m,host}=await shownTeacher(w,h);
+    t.api.fromStudent(m,{type:'mirror-ptr',x:0.25,y:0.8,d:0});
+    const dot=part(host,'lm-ptr');
+    const scale=Math.min(w/1000,h/600),ox=Math.round((w-1000*scale)/2),oy=Math.round((h-600*scale)/2);
+    assert.equal(dot.style.display,'block');
+    assert.ok(Math.abs(parseFloat(dot.style.left)-(ox+0.25*1000*scale))<1e-6,'x lines up at '+w+'x'+h);
+    assert.ok(Math.abs(parseFloat(dot.style.top)-(oy+0.8*600*scale))<1e-6,'y lines up at '+w+'x'+h);
+  }
+});
+
+test('dropdown: his open list is drawn under his field with the highlighted choice, and goes away when it closes',async()=>{
+  const {t,m,host}=await shownTeacher(500,300);
+  const menuMsg=open=>({type:'mirror-menu',kind:'select',open,x:0.1,y:0.1,w:0.2,h:0.05,options:[{t:'Alef'},{t:'Beis'},{t:'Gimmel'}],hi:1});
+  t.api.fromStudent(m,menuMsg(true));
+  const menu=part(host,'lm-menu');
+  assert.equal(menu.style.display,'block');
+  assert.equal(JSON.stringify(menu.children.map(c=>c.textContent)),'["Alef","Beis","Gimmel"]');
+  assert.match(menu.children[1].style.cssText,/background:#1a73e8/,'the highlighted choice is marked');
+  assert.doesNotMatch(menu.children[0].style.cssText,/background:#1a73e8/);
+  const scale=Math.min(500/1000,300/600),oy=Math.round((300-600*scale)/2);
+  assert.ok(parseFloat(menu.style.top)>=oy+0.15*600*scale-1,'starts at the bottom edge of his field');
+  t.api.fromStudent(m,menuMsg(false));
+  assert.equal(menu.style.display,'none');
+});
+
+test('overlay: junk from a boy computer is not drawn',async()=>{
+  const {t,m,host}=await shownTeacher(400,240);
+  t.api.fromStudent(m,{type:'mirror-menu',kind:'select',open:true,x:0,y:0,w:.1,h:.1,options:'nope',hi:0});
+  t.api.fromStudent(m,{type:'mirror-menu',kind:'select',open:true,x:0,y:0,w:.1,h:.1,options:new Array(500).fill({t:'x'}),hi:0});
+  assert.notEqual(part(host,'lm-menu').style.display,'block');
+});
+
+test('wiring: pointer and menu messages are routed to the replay module; rrweb cursor is hidden',()=>{
+  assert.match(read('class-pointer-prototype/classroom.js'),/message\.type==='mirror-ptr'\|\|message\.type==='mirror-menu'/);
+  assert.match(read('class-pointer-prototype/live-mirror-teacher.js'),/replayer-mouse[^']*display:none/);
+  assert.doesNotMatch(read('class-pointer-prototype/live-mirror-student.js'),/fetch\(|localStorage|sessionStorage|indexedDB/);
 });
