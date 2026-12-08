@@ -612,7 +612,7 @@ function applyRoleView(){
     const owner=access.role==="admin";
     // One home page: the owner opening this page on its own is sent to Teacher Home, where the same tool opens
     // inside the Admin section. (Inside Teacher Home's own panel, and for every other teacher, nothing changes.)
-    if(owner&&window.self===window.top&&!embedMode&&adminParams.get("panel")!=="1"){
+    if(owner&&window.self===window.top&&!embedMode&&adminParams.get("panel")!=="1"&&adminParams.get("keepStandalone")!=="1"){
       const adminPanelFor={access:"class-access",students:"student-tools",activities:"class-activities",administration:"owner-admin"};
       location.replace("teacher-home.html?adminPanel="+(adminPanelFor[currentTab]||"class-access")+(requestedClassId?"&class="+encodeURIComponent(requestedClassId):""));
       return;
