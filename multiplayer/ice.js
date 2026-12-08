@@ -41,7 +41,19 @@
   function text(tag, cls, value) { var n = document.createElement(tag); if (cls) n.className = cls; if (value != null) n.textContent = value; return n; }
   function notice(msg, bad) { var n = $('icMessage'); n.className = 'notice' + (bad ? ' error' : ''); n.textContent = msg; n.hidden = !msg; }
   function TS() { return firebase.database.ServerValue.TIMESTAMP; }
-  function show(id, on) { var n = $(id); if (n) n.hidden = !on; }
+  function show(id, on) {
+    var n = $(id); if (n) n.hidden = !on;
+    if (id === 'icGame') { document.body.classList.toggle('ic-ingame', !!on); if (on) fitGame(); }
+  }
+  // The game screen is exactly as tall as the room left under whatever sits above it (a banner, the header): the page never scrolls.
+  // 52px stay free at the bottom for the floating "Report a bug" button, so it never covers the meters.
+  function fitGame() {
+    var g = $('icGame'); if (!g || g.hidden) return;
+    var top = g.getBoundingClientRect().top + (window.pageYOffset || 0);
+    g.style.height = Math.max(360, Math.floor(window.innerHeight - top - 54)) + 'px';
+    if (R && canvas) { var rk = $('icRink'); dpr = Math.min(2, window.devicePixelRatio || 1); cw = Math.max(50, rk.clientWidth); ch = Math.max(50, rk.clientHeight); canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); back = null; }
+  }
+  window.addEventListener('resize', function () { fitGame(); });
   function r2(n) { return Math.round(n * 100) / 100; }
   function active(p) { return p && now() - (p.ts || 0) < 20000; }
   function dotEl(color) { var d = text('span', 'ic-dot'); d.style.background = color; return d; }
@@ -320,9 +332,8 @@
       ownRef.update(ident({ r: R.round, x: r2(L.x), y: r2(L.y), vx: 0, vy: 0, w: 0, l: 0, o: null, why: null, ot: null, ts: TS() }));
     }
     P.forEach(function (p) { if (p.id !== me.id) { p.dx = p.x || 0; p.dy = p.y || 0; } });
-    show('icRoom', false); show('icGame', true);
     $('icAgain').hidden = true; $('icAgain').disabled = false;
-    setupCanvas(); startLoop(); drawList(); setStatus();
+    setupCanvas(); show('icRoom', false); show('icGame', true); startLoop(); drawList(); setStatus();
     try { canvas.focus(); } catch (e) {}
     checkEnd();
   }
@@ -471,7 +482,6 @@
       canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); back = null;
     };
     fit();
-    if (!window.__icResize) { window.__icResize = true; window.addEventListener('resize', function () { if (R) { var rink = $('icRink'); dpr = Math.min(2, window.devicePixelRatio || 1); cw = Math.max(50, rink.clientWidth); ch = Math.max(50, rink.clientHeight); canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); back = null; } }); }
   }
   function unit() { return Math.min(cw, ch) / (2 * (RL.RINK_R + 1.3)); }
   function buildBack() {
