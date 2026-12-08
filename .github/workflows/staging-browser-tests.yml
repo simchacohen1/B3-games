@@ -45,7 +45,7 @@ on:
         default: 'chromium'
         type: string
       students:
-        description: 'How many test boys the run gets, 2 (default) to 6. More than 2 makes fresh fictional boys for this run only'
+        description: 'How many test boys the run gets: 2 (default) to 4 (fictional A1, A2, A3, B1)'
         required: false
         default: '2'
         type: string
@@ -96,7 +96,7 @@ jobs:
           [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::bad branch name"; exit 1; }
           [[ "$SPECS" =~ ^[A-Za-z0-9._/\ ,-]+$ ]] || { echo "::error::bad spec list"; exit 1; }
           [[ "$BROWSERS" =~ ^[a-z,\ ]+$ ]] || { echo "::error::bad browser list"; exit 1; }
-          [[ "$STUDENTS" =~ ^[2-6]$ ]] || { echo "::error::students must be a number from 2 to 6"; exit 1; }
+          [[ "$STUDENTS" =~ ^[2-4]$ ]] || { echo "::error::students must be a number from 2 to 4"; exit 1; }
 
       - uses: actions/checkout@v4
         with:
