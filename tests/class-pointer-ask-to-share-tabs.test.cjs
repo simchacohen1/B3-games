@@ -42,7 +42,7 @@ test('opening Student Screens no longer tells the boys they all see a Share My S
 test('boy reports which tab he is looking at; teacher stores it', () => {
   assert.match(share, /type:'tab-state',visible:document\.visibilityState==='visible',focused:/);
   assert.match(share, /document\.addEventListener\('visibilitychange',\(\)=>sendTabState\(\)\)/);
-  assert.match(room, /message\.type==='tab-state'&&member\.presence\)\{member\.lookAt=/);
+  assert.match(room, /if\(message\.type==='where'\)[\s\S]{0,400}if\(message\.type==='tab-state'\)\{member\.lookAt=/, 'handled inside the presence block, before its early return');
 });
 
 test('one tile per boy: the tab he looks at wins, then the newest; "N tabs open" is shown; the tile follows a tab switch', () => {
