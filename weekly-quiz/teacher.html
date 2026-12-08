@@ -12,15 +12,15 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Quiz Teacher · SOLS</title>
+<title>Quiz Center Teacher · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/quiz-teacher.svg">
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/10.12.2/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/10.12.2/firebase-database-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/10.12.2/firebase-auth-compat.js"><\/script>')</script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
 <script src="../site-settings.js"></script>
 <style>
-  /* ===== B3 Weekly Quiz — Teacher (2026-10 redesign) ===== */
+  /* ===== Quiz Center — Teacher (2026-10 redesign) ===== */
   :root{
     --ink:#1b2b3a; --muted:#647487; --line:#dde5ee; --line2:#c9d6e3;
     --bg:#f5f7fa; --card:#ffffff; --soft:#f1f5f9;
@@ -433,7 +433,7 @@
 <div class="lock-overlay" id="lockOverlay">
   <div class="lock-box">
     <div class="brand-mark" style="margin:0 auto 12px;width:48px;height:48px;font-size:18px">B3</div>
-    <h2>Weekly Quiz — Teacher</h2>
+    <h2>Quiz Center — Teacher</h2>
     <div class="small">Sign in with your teacher Google account to continue.</div>
     <button class="primary" id="lockGoogle">Sign in with Google</button>
     <div id="lockError" class="lock-error"></div>
@@ -555,7 +555,7 @@
     <div class="brand">
       <div class="brand-mark">B3</div>
       <div>
-        <h1>Weekly Quiz</h1>
+        <h1>Quiz Center</h1>
         <div class="subtitle">Teacher dashboard</div>
       </div>
     </div>
@@ -1161,16 +1161,19 @@ if (!CLASS_SPACE) {
     // ET/WT) ?class= in the link they get the class chosen in the top class bar, their only
     // class, or a pick-one screen, and the page reopens on that class.
     const teacher = !!(user && authorized && access && access.role !== 'admin' && !acting);
+    // A teacher (or the owner in Teacher view) who teaches B3 ET / B3 WT uses the shared B3 quiz for
+    // that class: the database rules already allow it. Only a teacher WITHOUT that class is sent elsewhere.
+    const b3Teacher = !!(teacher && ['et', 'wt'].includes(WQ_CLASS) && (access.classIds || []).includes(WQ_CLASS));
     if (!owner) {
       lockErrorB3.textContent = !user || acting ? 'Sign in with your teacher Google account.'
         : !authorized ? 'This Google account is not a Fun Torah Tools teacher.' : 'Choose your class…';
     }
-    if (teacher) {
+    if (teacher && !b3Teacher) {
       if (wqTeacherPicking) return;
       wqTeacherPicking = true;
       const get = path => db.ref(path).once('value').then(x => x.val());
       const base = 'b3Games/workspaces/b3-2026/classes/';
-      const ids = (access.classIds || []).filter(id => /^[A-Za-z0-9_-]{1,100}$/.test(id) && !['*', 'et', 'wt'].includes(id));
+      const ids = (access.classIds || []).filter(id => /^[A-Za-z0-9_-]{1,100}$/.test(id) && id !== '*');
       if (!ids.length) { lockErrorB3.textContent = 'No class is assigned to your teacher account. Ask the admin.'; return; }
       Promise.all(ids.map(id => get(base + id + '/name').catch(() => null))).then(list => {
         const names = {}; ids.forEach((id, i) => { names[id] = list[i] || id; });
@@ -1188,7 +1191,7 @@ if (!CLASS_SPACE) {
         .catch(err => { lockErrorB3.textContent = (err && err.message) || 'Could not load classes.'; });
       return;
     }
-    if (owner) {
+    if (owner || b3Teacher) {
       document.getElementById('lockOverlay').style.display = 'none';
       document.getElementById('mainContent').classList.remove('hidden');
       window.weeklyQuizOwnerUnlocked = true;
@@ -1234,7 +1237,7 @@ if(CLASS_SPACE){
     const admin=access&&access.role==='admin';
     if(!admin&&!((access&&access.classIds)||[]).includes(WQ_CLASS)){lockError.textContent='This class is not assigned to your teacher account.';return;}
     const cls=(await db.ref('b3Games/workspaces/b3-2026/classes/'+WQ_CLASS).once('value')).val();
-    if(!cls||cls.active===false||(!admin&&!(cls.toolGrants&&cls.toolGrants['weekly-quiz']===true))){lockError.textContent='Weekly Quiz is not turned on for this class. Ask the admin.';return;}
+    if(!cls||cls.active===false||(!admin&&!(cls.toolGrants&&cls.toolGrants['weekly-quiz']===true))){lockError.textContent='Quiz Center is not turned on for this class. Ask the admin.';return;}
     document.getElementById('lockGoogle').style.display='none';
     document.getElementById('lockOverlay').style.display='none';
     document.getElementById('mainContent').classList.remove('hidden');

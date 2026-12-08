@@ -21,6 +21,8 @@
   if (featureQuiz) { try { var qp = new URLSearchParams(location.search); if (qp.get('mode') === 'quiz' || qp.get('tool') === 'test-me') feature = featureQuiz; } catch (e) { /* practice tile */ } }
   var base = new URL('./', script && script.src || location.href);
   var WS = 'b3-2026', FB = 'https://www.gstatic.com/firebasejs/12.15.0/';
+  // Firebase's own copy first; if gstatic.com cannot be reached (a school filter, a bad connection) our own identical copy.
+  function loadFb(file) { return load(FB + file).catch(function () { return load(new URL('vendor/firebase/12.15.0/' + file, base).href); }); }
   // The cache only covers the moment between two pages (the cover shows at once, before the network answers). It is short on purpose:
   // a locked picture that lives for half an hour keeps the whole site shut after the teacher has unlocked it.
   var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 90 * 1000;
@@ -180,9 +182,9 @@
     for (var i = 0; i < 30 && !(window.firebase && window.firebase.database) && firebaseLoading(); i++) await new Promise(function (r) { setTimeout(r, 200); });
     if (window.B3GameGateAuthReady) { try { await window.B3GameGateAuthReady; } catch (e) { /* carry on */ } }
     var own = false;
-    if (!window.firebase) await load(FB + 'firebase-app-compat.js');
-    if (!window.firebase.database) await load(FB + 'firebase-database-compat.js');
-    if (!window.firebase.auth) { await load(FB + 'firebase-auth-compat.js'); own = true; }
+    if (!window.firebase) await loadFb('firebase-app-compat.js');
+    if (!window.firebase.database) await loadFb('firebase-database-compat.js');
+    if (!window.firebase.auth) { await loadFb('firebase-auth-compat.js'); own = true; }
     if (!window.B3_FIREBASE_CONFIG) await load(new URL('firebase-config.js', base).href);
     if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
     if (own) {
@@ -244,9 +246,11 @@
     evaluate();
     if (wired) return;   // a retry must not stack a second set of timers and listeners
     wired = true;
-    setInterval(refreshLocks, 15000);
+    setInterval(function () { if (document.visibilityState !== 'hidden') refreshLocks(); }, 5000);   // a visible tab reads every 5 s on top of the live stream
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshLocks(); });
     window.addEventListener('focus', refreshLocks);
+    // Back / Forward can show this page again from the browser's back/forward cache exactly as it was left: read the locks again at once.
+    window.addEventListener('pageshow', function (e) { if (e && e.persisted) { refreshLocks(); evaluate(); } });
     window.addEventListener('online', refreshLocks);
   }
   // The check used to give up for good if it failed to start (a sign-in that was slow to come back, a dropped connection while the
