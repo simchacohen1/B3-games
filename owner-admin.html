@@ -152,7 +152,6 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
 <header><div><h1>Fun Torah Tools — Owner Admin</h1><div class="sub">Platform-wide management</div></div><a class="back" href="index.html">← Back to B3</a></header>
 <div id="gate" class="gate"><h2>Owner access</h2><p id="gateMsg">Checking your signed-in Google account…</p><button id="signIn" class="hidden" type="button">Sign in with Google</button></div>
 <div id="ownerArea" class="hidden">
-<div id="teacherViewBar" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 24px 0;padding:14px 18px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px"><span id="teacherViewInfo" style="flex:1 1 320px;font-size:16px"></span><button id="teacherViewGo" type="button" disabled style="border:0;border-radius:10px;padding:12px 18px;background:#2563eb;color:#fff;font-weight:900;font-size:16px;cursor:pointer">&#x1F468;&#x200D;&#x1F3EB; Switch to Teacher view</button></div>
 <div class="oa-layout">
 <div class="oa-sidebar"><nav id="oaNav" aria-label="Owner Admin"></nav></div>
 <div class="oa-main"><main>
@@ -283,7 +282,7 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
 
 <section class="card hidden" data-view="tool-access-overview" aria-labelledby="toolAccessHeading">
 <div class="card-head"><h2 id="toolAccessHeading">Tool access overview</h2></div>
-<p class="hint" id="toolAccessHelp">A checkmark shows that a tool is granted in at least one of the teacher’s active classes. Click a cell, or tick teachers and use the bar above, to give or remove a tool: tools are granted per class, so a change applies to ALL of that teacher’s active classes (and to anyone who shares those classes). You confirm first and can undo right after. Download CSV exports the rows shown here.</p>
+<p class="hint" id="toolAccessHelp">A checkmark shows that a tool is granted in ALL of the teacher’s active classes; “◐ 1/3” means only some classes have it (Teacher Home shows each class separately), so click it to give the tool to all of them. Click a cell, or tick teachers and use the bar above, to give or remove a tool: tools are granted per class, so a change applies to ALL of that teacher’s active classes (and to anyone who shares those classes). You confirm first and can undo right after. Download CSV exports the rows shown here.</p>
 <div class="formrow">
   <input type="search" id="toolAccessSearch" aria-label="Search teachers" placeholder="Search teachers">
   <select id="toolAccessSchool" aria-label="Filter by school"><option value="">All schools</option></select>
@@ -323,6 +322,13 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
 
 <script>
 (function(){
+// One home page: Owner Admin opened on its own goes to Teacher Home, where it opens inside the Admin section.
+// (Inside Teacher Home's panel it is embedded=1 and nothing changes.)
+if(window.self===window.top&&new URLSearchParams(location.search).get('embedded')!=='1'){
+ const h=location.hash.replace(/^#/,''),panel=/^tool-access-overview/.test(h)?'tool-access':'owner-admin';
+ location.replace('teacher-home.html?adminPanel='+panel+(panel==='owner-admin'&&h?'&adminHash='+encodeURIComponent(h):''));
+ return;
+}
 const OWNER="simcha5770@gmail.com",WS=(window.B3_APP_CONTEXT&&window.B3_APP_CONTEXT.workspaceId)||"b3-2026";
 if(new URLSearchParams(location.search).get('embedded')==='1'){
  document.querySelector('header').style.display='none';
@@ -418,18 +424,6 @@ async function load(){
  try{await loadStudentData();}catch(error){console.warn("The student directory is not readable by this account.",error);studentRecords={};rosterData=B3StudentScope.rosterStudents(classData);}
  applyNav();
 }
-// Owner as a teacher (#726): the owner's own classes come from an ordinary teacher
-// invitation for the owner's email. Teacher view only narrows what this browser shows.
-function renderTeacherViewBar(){
- const mine=B3OwnerTeacherView.teachingClassIds(teacherData[key(OWNER)]),names=mine.map(id=>classData[id]?.name||id);
- q("teacherViewInfo").textContent=mine.length
-  ?"You also teach: "+names.join(", ")+". Teacher view shows only these classes. You stay signed in, and can come back here any time."
-  :"Do you teach classes too? Open your school, add your own email ("+OWNER+") as a teacher, and assign your classes. Then you can switch to Teacher view here without signing out.";
- q("teacherViewGo").disabled=!mine.length;q("teacherViewGo").style.opacity=mine.length?"1":".5";
-}
-q("teacherViewGo").onclick=()=>B3OwnerTeacherView.toTeacherView();
-// Being in Owner Admin means owner mode (not when shown inside another page).
-if(window.self===window.top)B3OwnerTeacherView.setMode("owner");
 q("addTeacher").onclick=async()=>{const email=q("teacherEmail").value.trim().toLowerCase(),name=q("teacherName").value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){q("status").textContent="Enter a valid teacher email.";return;}const ref=db.ref("b3Games/workspaces/"+WS+"/teacherInvites/"+key(email)),existing=(await ref.once("value")).val();if(existing){q("status").textContent=schoolData[existing.schoolId]&&existing.schoolId!==nav.school?"That teacher is already in "+schoolData[existing.schoolId].name+".":"Teacher already exists.";return;}const schoolId=nav.school;if(!schoolData[schoolId]){q("status").textContent="Choose the teacher's school.";return;}await ref.set({email:email,name:name||email,role:"teacher",active:false,updatedAt:firebase.database.ServerValue.TIMESTAMP,schoolId:schoolId});q("teacherEmail").value="";q("teacherName").value="";q("status").textContent="Teacher added. They can sign in once you give them a class.";await load()};
 q("addPrincipal").onclick=async()=>{
  const email=q("principalEmail").value.trim().toLowerCase(),name=q("principalName").value.trim();
@@ -1458,7 +1452,8 @@ function renderToolAccessOverview(){
   if(classFilter&&!ids.includes(classFilter))return [];
   if(search&&![name,teacher.email||"",school,...classes].some(value=>String(value).toLowerCase().includes(search)))return [];
   const activeClasses=teacher.active===false?[]:ids.map(id=>classData[id]).filter(cls=>cls.active!==false);
-  const tools=PLATFORM_TOOLS.map(([id])=>activeClasses.some(cls=>cls.toolGrants?.[id]===true)?"✓":"");
+  // ✓ only when EVERY active class has the tool. Some but not all is "Partial (n of m)", because Teacher Home reads each class on its own.
+  const tools=PLATFORM_TOOLS.map(([id])=>{const n=activeClasses.filter(cls=>cls.toolGrants?.[id]===true).length;return !n?"":n===activeClasses.length?"✓":"Partial ("+n+" of "+activeClasses.length+")"});
   return [{id:idOf.get(teacher),row:[name,school,classes.join(", "),...tools]}];
  }).sort((a,b)=>byName(a.row[0],b.row[0])||byName(a.row[1],b.row[1]));
  toolAccessRows=entries.map(e=>e.row);toolAccessIds=entries.map(e=>e.id);
@@ -1467,7 +1462,7 @@ function renderToolAccessOverview(){
  q("toolAccessRows").innerHTML=toolAccessRows.map(([name,school,classes,...tools],i)=>{
   const id=toolAccessIds[i];
   return '<tr'+(toolAccessSelected.has(id)?' class="selected"':'')+'><th scope="row"><label><input type="checkbox" data-pick="'+safe(id)+'" aria-label="Select '+safe(name)+'"'+(toolAccessSelected.has(id)?' checked':'')+'>'+safe(name)+'</label></th><td>'+safe(school)+'</td><td>'+safe(classes||"—")+'</td>'+
-   tools.map((mark,t)=>'<td><button type="button" class="tool-cell" data-teacher="'+safe(id)+'" data-tool="'+safe(PLATFORM_TOOLS[t][0])+'" aria-pressed="'+(mark?"true":"false")+'" aria-label="'+(mark?"Remove ":"Give ")+safe(PLATFORM_TOOLS[t][1])+(mark?" from ":" to ")+safe(name)+'">'+mark+'</button></td>').join("")+'</tr>';
+   tools.map((mark,t)=>'<td><button type="button" class="tool-cell" data-teacher="'+safe(id)+'" data-tool="'+safe(PLATFORM_TOOLS[t][0])+'" aria-pressed="'+(mark==="✓"?"true":mark?"mixed":"false")+'" aria-label="'+(mark==="✓"?"Remove ":"Give ")+safe(PLATFORM_TOOLS[t][1])+(mark==="✓"?" from ":" to ")+safe(name)+(mark&&mark!=="✓"?" ("+safe(mark.toLowerCase())+": click to give it to all their classes)":"")+'"'+(mark&&mark!=="✓"?' title="'+safe(mark)+'"':"")+'>'+(mark==="✓"?mark:mark?"◐ "+safe(mark.replace(/^Partial \((\d+) of (\d+)\)$/,"$1/$2")):"")+'</button></td>').join("")+'</tr>';
  }).join("");
  updateToolAccessBulk();
  const count=toolAccessRows.length;
@@ -1615,7 +1610,6 @@ function render(){
  const view=currentView();
  document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("hidden",el.dataset.view!==view));
  renderNav(view);
- renderTeacherViewBar();
  if(view==="tool-access-overview"){renderToolAccessOverview();return;}
  renderSchools();renderClassSchoolMove();renderOrphanStudents();
  if(!nav.school)return;
