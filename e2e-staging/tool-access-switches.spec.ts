@@ -110,7 +110,7 @@ test('per-class switches: one class can have a tool the other does not, and the 
 test('By tool: every teacher alphabetical; Give to all asks first, then saves (narrowed to the test teacher)', async () => {
   const f = admin();
   await f.getByRole('tab', { name: 'By tool' }).click();
-  await f.locator('#taToolList').getByText('Halacha', { exact: true }).click();
+  await f.locator('[data-pick-tool="halacha"]').click();
   await expect(f.locator('#taToolHead h3')).toHaveText('Halacha');
   const names = await f.locator('#taToolTeachers .ta-sw .nm').evaluateAll(els => els.map(e => e.firstChild!.textContent!));
   expect(names.length).toBeGreaterThan(0);
