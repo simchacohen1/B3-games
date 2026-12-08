@@ -60,6 +60,8 @@ test('sidebar lists only the real admin tools, no Fewer/More fold, no teacher to
 test('teacher tools are tiles on Teacher Home, like for any teacher', async () => {
   const tiles = await page.locator('#classes').innerText();
   expect(tiles).toMatch(/Homework|Name Picker|Chavrusa|Class Activities/);
+  // The admin-only teacher tools the owner used from the sidebar are tiles now (the owner only).
+  for (const t of ['Daily Points', 'Game Show', 'Quiz Center', 'Class Dashboard', 'Halacha', 'Davening Player', 'Gematria', 'Chazara']) expect(tiles, t).toContain(t);
   await page.locator('#classes').scrollIntoViewIfNeeded();
   await shot(page, 'teacher-tools-are-tiles-on-teacher-home');
 });

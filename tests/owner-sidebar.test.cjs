@@ -170,3 +170,19 @@ test('teacher tools stay as tiles on Teacher Home for the same audience every te
   assert.ok(teacherIds.includes('homework') && teacherIds.includes('davening'));
   assert.ok(!read('owner-sidebar.js').includes('teacherTools'), 'the sidebar never reads the teacher tool list');
 });
+
+test('owner Teacher Home tiles: the admin-only teacher tools show as tiles for the owner only, never for other teachers or in a teacher preview', () => {
+  const base = { audience: 'teacher', classId: 'kita_a', isOn: () => true, isOwner: false, preview: false, previewHref: () => '#' };
+  const wanted = ['student-rewards/teacher.html', 'game-show/teacher.html', 'weekly-quiz/teacher.html', 'halacha/teacher.html', 'class-dashboard/index.html', 'chazara/teacher.html', 'davening_student_app_et/index.html', 'davening_student_app_wt/index.html', 'gematria/teacher.html'];
+  const plain = R.renderTeacherTools(base);
+  const owner = R.renderTeacherTools(Object.assign({}, base, { isOwner: true, ownerAdminTools: true }));
+  const previewing = R.renderTeacherTools(Object.assign({}, base, { isOwner: false, ownerAdminTools: true, preview: true }));
+  for (const href of wanted) {
+    assert.ok(owner.includes('href="' + href), 'owner tile: ' + href);
+    assert.ok(!plain.includes('href="' + href), 'a regular teacher has no tile: ' + href);
+    assert.ok(!previewing.includes('href="' + href), 'a teacher preview has no tile: ' + href);
+  }
+  for (const t of R.teacherTools) if (t.audiences.includes('teacher') && t.href) assert.ok(plain.includes('href="' + t.href.split('?')[0]) || t.grant || t.ownerOnly, t.id + ' keeps its teacher tile');
+  const th = read('teacher-home.html');
+  assert.ok(th.includes('ownerAdminTools:!previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user))'));
+});
