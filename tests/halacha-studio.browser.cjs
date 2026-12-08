@@ -1,5 +1,5 @@
 /* Run: HALACHA_TEST_CHROMIUM=/path/to/chromium node --test tests/halacha-studio.browser.cjs
-   Isolated browser: account/gate scripts are stubbed; no real student or cloud writes. */
+   Isolated browser: account/gate scripts are stubbed (the real Word Bank scripts are served: the page needs window.FTTHalachaVocabulary to draw its lessons); no real student or cloud writes. */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(require.resolve('playwright',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES||process.cwd()]}));
 const {blockLiveNetwork}=require('./helpers/block-live-network.cjs');
@@ -8,7 +8,7 @@ test.before(async()=>{browser=await chromium.launch({headless:true,executablePat
 test.after(async()=>browser?.close());
 async function open(query='',legacy=false,student=''){
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[]; await blockLiveNetwork(page);page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/*',route=>{let u=new URL(route.request().url());if(u.origin==='http://studio.test'&&u.pathname.startsWith('/halacha/')&&!u.pathname.endsWith('gallery.js')){const file=path.join(root,u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname);return route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.html')?'text/html':file.endsWith('.css')?'text/css':'application/javascript'});}return route.fulfill({body:'',contentType:'application/javascript'});});
+ await page.route('**/*',route=>{let u=new URL(route.request().url());if(u.origin==='http://studio.test'&&u.pathname.startsWith('/halacha/')&&!u.pathname.endsWith('gallery.js')){const file=path.join(root,u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname);return route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.html')?'text/html':file.endsWith('.css')?'text/css':'application/javascript'});}if(u.origin==='http://studio.test'&&['/word-bank/bank-core.js','/word-bank/halacha-vocabulary.js'].includes(u.pathname))return route.fulfill({body:fs.readFileSync(path.join(root,u.pathname)),contentType:'application/javascript'});return route.fulfill({body:'',contentType:'application/javascript'});});
  if(student)await page.addInitScript(id=>sessionStorage.setItem('b3Games_studentId',id),student);
  if(legacy)await page.addInitScript(()=>{
   const c=document.createElement('canvas');c.width=400;c.height=700;const ctx=c.getContext('2d');ctx.fillStyle='#e53935';ctx.fillRect(30,30,100,100);
