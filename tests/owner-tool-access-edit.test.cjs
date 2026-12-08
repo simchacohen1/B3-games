@@ -1,57 +1,80 @@
 'use strict';
-// Tool access overview, editing (owner only): checkboxes, clickable cells, a bulk bar, a confirm and an Undo.
+// Tool access (owner only): two tabs, a switch per tool, Undo, confirm for "Give to all" / "Remove from all", CSV kept.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'owner-admin.html'), 'utf8');
-const block = html.slice(html.indexOf('// ---- Editing the overview (owner only) ----'), html.indexOf('q("toolAccessSearch").addEventListener("input"'));
+const block = html.slice(html.indexOf('// ---- Editing (owner only) ----'), html.indexOf('for(const id of ["toolAccessSearch"'));
 
-test('each teacher row starts with a checkbox, tool cells are buttons, and the bulk bar and Undo bar exist', () => {
-  assert.match(html, /<th scope="row"><label><input type="checkbox" data-pick=/);
-  assert.match(html, /<button type="button" class="tool-cell" data-teacher=/);
-  for (const id of ['toolAccessSelectAll', 'toolAccessClearSel', 'toolAccessTools', 'toolAccessToolsAll', 'toolAccessToolList', 'toolAccessGive', 'toolAccessRemove', 'toolAccessUndoBar', 'toolAccessUndo'])
+test('the page has the two tabs, a search box on each, a school filter and Download CSV; the old table is gone', () => {
+  for (const id of ['taTabTeacher', 'taTabTool', 'toolAccessSearch', 'toolAccessSchool', 'taToolSearch', 'taToolTeacherSearch', 'toolAccessUndoBar', 'toolAccessUndo', 'toolAccessDownload'])
     assert.ok(html.includes('id="' + id + '"'), id);
-  assert.match(html, /Select all teachers/);
-  assert.match(html, /Give to selected/);
-  assert.match(html, /Remove from selected/);
+  assert.match(html, />By teacher</);
+  assert.match(html, />By tool</);
+  assert.doesNotMatch(html, /Tool access overview<\/h2>|access-overview-table|toolAccessBulk|Give to selected/);
 });
 
-test('a change applies to ALL of the teacher\'s active classes and warns about classes shared with other teachers', () => {
+test('the lists are sorted alphabetically and the switches are grouped Learning tools / Games / Class tools', () => {
+  assert.match(html, /\}\)\.sort\(\(a,b\)=>byName\(a\.name,b\.name\)\|\|byName\(a\.school,b\.school\)\)/, 'teachers by name');
+  assert.match(html, /const toolAccessToolsSorted=\(\)=>.*\.sort\(\(a,b\)=>byName\(a\[1\],b\[1\]\)\)/, 'tools by name');
+  assert.match(html, /\["Learning tools",\[/);
+  assert.match(html, /\["Games",\[/);
+  assert.match(html, /\["Class tools",\[\]\]/);
+  assert.match(html, /\|\|TOOL_ACCESS_GROUPS\[2\]\)\[0\]/, 'an unlisted tool falls into Class tools');
+});
+
+test('every tool in PLATFORM_TOOLS gets a switch (grouped tools exist in the list)', () => {
+  const tools = [...html.slice(html.indexOf('const PLATFORM_TOOLS=['), html.indexOf('const TOOL_GROUPS')).matchAll(/\["([a-z-]+)","/g)].map(m => m[1]);
+  const groups = html.slice(html.indexOf('const TOOL_ACCESS_GROUPS='), html.indexOf('const toolAccessGroupOf'));
+  for (const id of [...groups.matchAll(/"([a-z-]+)"(?=[,\]])/g)].map(m => m[1]).filter(x => !/tools|games/.test(x)))
+    if (!/^[A-Z]/.test(id)) assert.ok(tools.includes(id), 'unknown tool in a group: ' + id);
+});
+
+test('a switch applies to ALL of the teacher\'s active classes and warns about classes shared with other teachers', () => {
   assert.match(block, /const activeClassIds=id=>\{const t=teacherData\[id\];if\(!t\|\|t\.active===false\)return \[\];/);
   assert.match(block, /classData\[c\]\.active!==false/);
   assert.match(block, /Those classes are also used by /);
   assert.match(block, /if\(now===give\)continue;/, 'classes that already have the wanted value are not touched');
 });
 
-test('every change is confirmed first with the number of teachers and classes, and is written in one update', () => {
-  assert.match(block, /This makes "\+p\.items\.length\+" change/);
-  assert.match(block, /if\(!confirm\(message\)\)return;/);
+test('one switch saves at once; only Give to all / Remove from all ask first', () => {
+  assert.match(block, /if\(opts\.confirm&&!confirm\(message\)\)return;/);
+  assert.match(block, /apply\(\[sw\.dataset\.teacher\],\[sw\.dataset\.tool\],sw\.getAttribute\("aria-checked"\)!=="true"\)/, 'a switch does not pass confirm');
+  assert.match(block, /apply\(ids,\[toolAccess\.tool\],all\.id==="taGiveAll",\{confirm:true\}\)/);
+  assert.match(block, /say\("Saved ✓ "/);
   assert.match(block, /await db\.ref\(\)\.update\(updates\)/);
   assert.match(block, /updates\["b3Games\/workspaces\/"\+WS\+"\/classes\/"\+i\.classId\+"\/toolGrants\/"\+i\.tool\]=i\.next/);
+});
+
+test('Give to all / Remove from all use the teachers listed with the current filters', () => {
+  assert.match(block, /toolAccessTeachers\(q\("taToolSchool"\)\.value,q\("taToolTeacherSearch"\)\.value\.trim\(\)\.toLowerCase\(\)\)\.map\(t=>t\.id\)/);
+  assert.match(block, /"all "\+teacherIds\.length\+" teachers listed"/);
 });
 
 test('Undo puts back exactly what was there (removing a value that did not exist before)', () => {
   assert.match(block, /prev:classData\[c\]\.toolGrants&&Object\.hasOwn\(classData\[c\]\.toolGrants,tool\)\?classData\[c\]\.toolGrants\[tool\]:null/);
   assert.match(block, /\]=i\.prev;\s*\/\/ null removes a value that did not exist before/);
-  assert.match(block, /toolAccessLastChange=null;q\("status"\)\.textContent="Undone ✓"/);
+  assert.match(block, /toolAccessLastChange=null;say\("Undone ✓"\)/);
 });
 
 test('only the verified owner can change anything, and a failed save changes nothing on screen', () => {
-  assert.match(block, /if\(!isOwner\(auth\.currentUser\)\)\{q\("status"\)\.textContent="Only the owner can change tool access\.";return\}/);
-  assert.match(block, /catch\(error\)\{console\.error\(error\);q\("status"\)\.textContent="Could not save\. Nothing was changed\.";return\}/);
+  assert.match(block, /if\(!isOwner\(auth\.currentUser\)\)\{say\("Only the owner can change tool access\.",\{error:true\}\);return\}/);
+  assert.match(block, /catch\(error\)\{console\.error\(error\);say\("Could not save\. Nothing was changed\.",\{error:true\}\);return\}/);
   assert.ok(block.indexOf('await db.ref().update(updates)') < block.indexOf('classData[i.classId].toolGrants=Object.assign'), 'the screen changes only after the save worked');
 });
 
-test('the CSV export and the earlier overview features are unchanged by the editing controls', () => {
-  assert.match(html, /const toolAccessHeaders=\["Name","School","Classes",\.\.\.PLATFORM_TOOLS\.map\(\(\[,name\]\)=>name\)\];/);
-  assert.match(html, /downloadFile\("tool-access-overview\.csv",FTTOwnerExport\.toCsv\(\[toolAccessHeaders,\.\.\.rows\]\)\)/);
-  assert.match(html, /\.access-overview-table thead th:first-child,\.access-overview-table tbody th\{position:sticky;left:0;/);
+test('the page says in one short line that tools are granted per class', () => {
+  assert.match(html, /Tools are granted per class, so a switch applies to all of that teacher’s active classes\./);
 });
 
-test('several tools can be ticked (or all at once) and are confirmed with the tool and teacher counts', () => {
-  assert.match(html, /Select all tools/);
-  assert.match(block, /const pickedTools=\(\)=>/);
-  assert.match(block, /apply\(\[\.\.\.toolAccessSelected\],pickedTools\(\),true\)/);
-  assert.match(block, /tools\.length\+" tools"/);
+test('the CSV export is kept (same headers and file name)', () => {
+  assert.match(html, /const toolAccessHeaders=\["Name","School","Classes",\.\.\.PLATFORM_TOOLS\.map\(\(\[,name\]\)=>name\)\];/);
+  assert.match(html, /downloadFile\("tool-access-overview\.csv",FTTOwnerExport\.toCsv\(\[toolAccessHeaders,\.\.\.rows\]\)\)/);
+});
+
+test('one screen at 1366x768: the card is as tall as the window and only the lists scroll', () => {
+  assert.match(html, /#toolAccessCard\{display:flex;flex-direction:column;height:calc\(100vh - 40px\);[^}]*overflow:hidden/);
+  assert.match(html, /\.ta-scroll\{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;/);
+  assert.match(html, /\.ta-msg\{[^}]*min-height:38px/, 'the Saved / Undo message has reserved space, nothing floats over the work area');
 });
