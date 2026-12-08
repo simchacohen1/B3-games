@@ -672,7 +672,8 @@
     ['Fill in the gap', 'Choose the missing word.', 'tent', 'house', 'cave', '', '', '', 'tent', 'Avraham sat at the opening of the ___.', '', '', '', ''],
     ['Fill in the gap', 'Fill in both gaps.', '', '', '', '', '', '', 'tent; heat', 'Avraham sat at the opening of the ___ in the ___ of the day.', '', 'Two words, one for each gap.', '', '2'],
     ['Sorter', 'Put these in the order they happened.', 'Avraham saw three men', 'He ran to greet them', 'He brought them water', 'They ate under the tree', '', '', '', '', '', 'List them in the CORRECT order; students see them mixed up.', '', ''],
-    ['Categorizer', 'Sort each item into the right group.', 'Water', 'Bread', 'Camel', 'Lion', '', '', '1; 1; 2; 2', '', 'Food and drink; Animals', '', '', '']
+    ['Categorizer', 'Sort each item into the right group.', 'Water', 'Bread', 'Camel', 'Lion', '', '', '1; 1; 2; 2', '', 'Food and drink; Animals', '', '', ''],
+    ['Free text', 'Why did Avraham run to greet the guests?', '', '', '', '', '', '', 'He loved doing chesed for guests.', '', '', 'Think about hachnasas orchim.', '', '']
   ];
   function sampleRows() { return SAMPLE_ROWS.map(function (r) { return r.slice(); }); }
   function sampleCSV() { return toCSV(SAMPLE_ROWS); }
