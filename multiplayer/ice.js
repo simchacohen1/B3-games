@@ -51,6 +51,9 @@
     var g = $('icGame'); if (!g || g.hidden) return;
     var top = g.getBoundingClientRect().top + (window.pageYOffset || 0);
     g.style.height = Math.max(360, Math.floor(window.innerHeight - top - 54)) + 'px';
+    // Whatever else the page adds below (margins, the site's own rows) is taken off again, so the page itself never scrolls.
+    var over = document.documentElement.scrollHeight - window.innerHeight;
+    if (over > 0) g.style.height = Math.max(360, g.offsetHeight - over) + 'px';
     if (R && canvas) { var rk = $('icRink'); dpr = Math.min(2, window.devicePixelRatio || 1); cw = Math.max(50, rk.clientWidth); ch = Math.max(50, rk.clientHeight); canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); back = null; }
   }
   window.addEventListener('resize', function () { fitGame(); });
