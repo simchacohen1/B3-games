@@ -46,6 +46,16 @@
               }
             }
           },
+          "gameGroups": {
+            ".read": "auth != null && auth.uid != null && (root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true || (auth.token.b3StudentId != null && auth.token.b3ClassId != null))",
+            ".write": "auth != null && auth.uid != null && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false",
+            "$game": {
+              ".validate": "$game.matches(/^[a-z0-9-]{1,40}$/) && (newData.val() == 'learning' || newData.val() == 'recess')"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
           "lobbyOf": {
             "$classId": {
               ".read": "auth != null && (auth.token.b3ClassId == $classId || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true)"

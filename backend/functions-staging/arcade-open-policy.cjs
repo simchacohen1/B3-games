@@ -64,6 +64,22 @@
   var BY_ID = {};
   ITEMS.forEach(function (item) { BY_ID[item.id] = item; });
 
+  // Game categories for the "Open all Learning Games / Recess Games" buttons. This is the STARTING category of each game;
+  // the owner can change any game in Admin > Activities (saved at multiplayerCenter/workspaces/<w>/gameGroups/<game>).
+  var GROUPS = [{ id: 'learning', name: 'Learning Games' }, { id: 'recess', name: 'Recess Games' }];
+  var SUGGESTED = {
+    'game-show': 'learning', shorashim: 'learning', yiddish: 'learning', gematria: 'learning', 'weekly-quiz': 'learning',
+    'rashi-letters': 'learning', 'math-race': 'learning'
+  };
+  function groupOf(id, overrides) {
+    var own = overrides && typeof overrides === 'object' && Object.prototype.hasOwnProperty.call(overrides, id) ? overrides[id] : null;
+    if (own === 'learning' || own === 'recess') return own;
+    return SUGGESTED[id] === 'learning' ? 'learning' : 'recess';
+  }
+  function idsInGroup(group, overrides) {
+    return ITEMS.filter(function (item) { return item.group === 'game' && groupOf(item.id, overrides) === group; }).map(function (item) { return item.id; });
+  }
+
   function nyParts(ms) {
     var f = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' });
     var p = {};
@@ -175,7 +191,7 @@
   }
 
   var api = {
-    ITEMS: ITEMS, evaluate: evaluate, anyGameOpen: anyGameOpen, isKnown: known, isGame: isGame,
+    ITEMS: ITEMS, GROUPS: GROUPS, SUGGESTED: SUGGESTED, groupOf: groupOf, idsInGroup: idsInGroup, evaluate: evaluate, anyGameOpen: anyGameOpen, isKnown: known, isGame: isGame,
     openWrites: openWrites, closeWrites: closeWrites, openOnlyWrites: openOnlyWrites, defaultWrites: defaultWrites,
     presetWrites: presetWrites, endOfNewYorkDay: endOfNewYorkDay
   };

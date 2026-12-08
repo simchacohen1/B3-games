@@ -128,3 +128,30 @@ test('both copies of the Arcade function read gamesLocked and itemAccess, check 
     assert.match(src, /featureLockedForClass\(store, classId, 'multiplayer-center', Date\.now\(\), workspaceId\)/);
   }
 });
+test('rules: gameGroups is owner-only to write, readable by signed-in teachers and students, validates learning|recess', () => {
+  const node = rules.rules.multiplayerCenter.workspaces.$workspaceId.gameGroups;
+  assert.ok(node, 'gameGroups exists');
+  const write = node['.write'];
+  assert.ok(write.includes("'/role').val() == 'owner'"), 'owner role check');
+  assert.ok(write.includes("'/teachers/' + auth.uid + '/active').val() == true"), 'active teacher record');
+  assert.ok(write.includes("root.child('b3Games/admins/' + auth.uid).exists()"), 'admin record exists');
+  assert.ok(write.includes("root.child('b3Games/admins/' + auth.uid + '/active').val() != false"), 'admin active');
+  assert.ok(!write.includes("== 'teacher'"), 'plain teacher can not write');
+  assert.ok(!/b3StudentId|b3ClassId|classIds/.test(write), 'no student or teacher-class path in write');
+  const read = node['.read'];
+  assert.ok(read.startsWith('auth != null'), 'read requires sign-in');
+  assert.ok(read.includes("'/teachers/' + auth.uid + '/active').val() == true"), 'teacher of this workspace can read');
+  assert.ok(read.includes('auth.token.b3StudentId != null') && read.includes('auth.token.b3ClassId != null'), 'student can read');
+  assert.match(node.$game['.validate'], /\$game\.matches\(\/\^\[a-z0-9-\]\{1,40\}\$\/\)/);
+  assert.ok(node.$game['.validate'].includes("newData.val() == 'learning'") && node.$game['.validate'].includes("newData.val() == 'recess'"));
+  assert.equal(node.$other['.validate'], false);
+  assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.') && !k.startsWith('$')), []);
+});
+
+test('server copies of the policy are byte-equal to the client file of the arcade-games worktree when readable', () => {
+  const src = 'D:/GitHub/B3-games/.claude/worktrees/arcade-games-default-off-332706/arcade-open-policy.js';
+  if (!fs.existsSync(src)) return;
+  const want = fs.readFileSync(src);
+  assert.ok(fs.readFileSync('backend/functions/arcade-open-policy.cjs').equals(want));
+  assert.ok(fs.readFileSync('backend/functions-staging/arcade-open-policy.cjs').equals(want));
+});
