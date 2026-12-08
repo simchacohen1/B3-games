@@ -241,6 +241,29 @@
         }
       }
     },
+    "shorashimPictures": {
+      "approved": {
+        ".read": "auth != null",
+        "$wordId": {
+          ".write": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
+          ".validate": "newData.hasChildren(['url', 'at']) && $wordId.matches(/^[a-z0-9-]{3,40}$/)",
+          "url": { ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/[^ \"']{4,290}$/)" },
+          "at": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999999999" },
+          "$other": { ".validate": false }
+        }
+      },
+      "proposed": {
+        ".read": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
+        "$wordId": {
+          ".write": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
+          ".validate": "newData.hasChildren(['url', 'at']) && $wordId.matches(/^[a-z0-9-]{3,40}$/)",
+          "url": { ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/[^ \"']{4,290}$/)" },
+          "at": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999999999" },
+          "$other": { ".validate": false }
+        }
+      },
+      "$other": { ".validate": false }
+    },
     "shorashimPath": {
       "$workspaceId": {
         "$classId": {
