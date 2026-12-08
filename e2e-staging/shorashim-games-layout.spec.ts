@@ -58,8 +58,9 @@ async function toGame(page: Page, game: string, size: { width: number; height: n
 test('every game fits and nothing overlaps on the staging preview, at 1366x768 and 1280x720', async ({ browser }) => {
   test.setTimeout(40 * 60 * 1000);
   let CLASS = '';
-  try { tempClass('delete', 'TEST-SHORASHIM-GL'); } catch (_) { /* nothing left over */ }
-  CLASS = tempClass('create', '--name', 'shorashim-gl', '--student', STUDENT, '--teacher', teacherAccount.uid);
+  const ownClass = !process.env.FTT_SHORASHIM_CLASS;   // on GitHub the run makes (and deletes) the class and names it here; locally the spec makes its own
+  if (ownClass) { try { tempClass('delete', 'TEST-SHORASHIM-GL'); } catch (_) { /* nothing left over */ } }
+  CLASS = process.env.FTT_SHORASHIM_CLASS || tempClass('create', '--name', 'shorashim-gl', '--student', STUDENT, '--teacher', teacherAccount.uid);
   const tCtx = await browser.newContext({ viewport: SIZES[0] }), sCtx = await browser.newContext({ viewport: SIZES[0] }), oCtx = await browser.newContext({ viewport: SIZES[0] });
   const ownerDb = async (fn: string, args: any) => {
     const o = await oCtx.newPage();
@@ -125,7 +126,7 @@ test('every game fits and nothing overlaps on the staging preview, at 1366x768 a
     expect(failures, 'problems found:\n  ' + failures.join('\n  ')).toEqual([]);
   } finally {
     await ownerDb('clean', { cls: CLASS, id: STUDENT }).catch(e => console.warn('cleanup failed', e));
-    try { tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
+    try { if (ownClass) tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
     await Promise.all([tCtx, sCtx, oCtx].map(c => c.close().catch(() => undefined)));
   }
 });

@@ -129,8 +129,9 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
   const booklet = lists.find((l: any) => l.key === 'booklet').entries as { he: string; en: string }[];
   const perek18 = lists.find((l: any) => l.key === 'perek18').entries as { he: string; en: string }[];
   let CLASS = '';
-  try { tempClass('delete', 'TEST-SHORASHIM-L2'); } catch (_) { /* nothing left over */ }
-  CLASS = tempClass('create', '--name', 'shorashim-l2', ...STUDENTS.flatMap(s => ['--student', s]), '--teacher', teacherAccount.uid);
+  const ownClass = !process.env.FTT_SHORASHIM_CLASS;   // on GitHub the run makes (and deletes) the class and names it here; locally the spec makes its own
+  if (ownClass) { try { tempClass('delete', 'TEST-SHORASHIM-L2'); } catch (_) { /* nothing left over */ } }
+  CLASS = process.env.FTT_SHORASHIM_CLASS || tempClass('create', '--name', 'shorashim-l2', ...STUDENTS.flatMap(s => ['--student', s]), '--teacher', teacherAccount.uid);
   const view = { width: 1366, height: 768 };
   const tCtx = await browser.newContext({ viewport: view }), sCtx = await browser.newContext({ viewport: view }), ownerCtx = await browser.newContext({ viewport: view });
   await recordSpeech(sCtx);
@@ -334,7 +335,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await noScroll(s, 'boy home at 1280x720');
   } finally {
     await cleanData();
-    try { tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
+    try { if (ownClass) tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
     await Promise.all([tCtx, sCtx, ownerCtx].map(c => c.close().catch(() => undefined)));
   }
 });

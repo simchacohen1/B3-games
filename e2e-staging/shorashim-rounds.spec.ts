@@ -86,8 +86,9 @@ async function step(p: Page, wrongOnPurpose: boolean) {
 test('rounds of mixed games, no listening, auto-advance, finish screen, side panel, rewards, pictures, teacher view', async ({ browser }) => {
   test.setTimeout(14 * 60 * 1000);
   let CLASS = '';
-  try { tempClass('delete', 'TEST-SHORASHIM-RD'); } catch (_) { /* nothing left over */ }
-  CLASS = tempClass('create', '--name', 'shorashim-rd', ...STUDENTS.flatMap(s => ['--student', s]), '--teacher', teacherAccount.uid);
+  const ownClass = !process.env.FTT_SHORASHIM_CLASS;   // on GitHub the run makes (and deletes) the class and names it here; locally the spec makes its own
+  if (ownClass) { try { tempClass('delete', 'TEST-SHORASHIM-RD'); } catch (_) { /* nothing left over */ } }
+  CLASS = process.env.FTT_SHORASHIM_CLASS || tempClass('create', '--name', 'shorashim-rd', ...STUDENTS.flatMap(s => ['--student', s]), '--teacher', teacherAccount.uid);
   const view = { width: 1366, height: 768 };
   const tCtx = await browser.newContext({ viewport: view }), sCtx = await browser.newContext({ viewport: view }), ownerCtx = await browser.newContext({ viewport: view });
   const ownerDb = async (fn: string, args: any) => {
@@ -279,7 +280,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await noScroll(t, 'teacher view'); await shot(t, 'teacher-view-list-level-and-retake-controls');
   } finally {
     await clean();
-    try { tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
+    try { if (ownClass) tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
     await Promise.all([tCtx, sCtx, ownerCtx].map(c => c.close().catch(() => undefined)));
   }
 });
