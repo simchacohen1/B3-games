@@ -37,8 +37,8 @@ test('owner: Today, hidden test classes, tab 4 on one screen', async ({ browser 
       await page.locator(`.tabs button[data-t="${t}"]`).click();
       await expect(page.locator(`.tabs button[data-t="${t}"]`)).toHaveAttribute('aria-selected', 'true');
       const text = await page.locator('#panel').innerText();
-      // The staging school itself is called "Test School"; only class and teacher names must be free of test words.
-      const hit = text.replace(/Test School/g, '').match(/.{0,30}(\btest|ygoodman).{0,30}/i);
+      // The staging school itself is called "Test School" and fictional boys "Test Student ..."; only class and teacher names must be free of test words.
+      const hit = text.replace(/Test (School|Student \w+)/g, '').match(/.{0,30}(\btest|ygoodman).{0,30}/i);
       expect(hit && hit[0], `tab ${t} shows no test class`).toBeNull();
     }
     // Tab 4 on a week and a month: fits one screen
