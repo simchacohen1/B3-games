@@ -251,7 +251,7 @@ function studentWithEvents(){
   const rrweb={record(o){return()=>{}}};
   const window={rrweb,innerWidth:1000,innerHeight:600,addEventListener(t,f){(listeners[t]=listeners[t]||[]).push(f)},removeEventListener(t,f){listeners[t]=(listeners[t]||[]).filter(x=>x!==f)}};
   const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/live-mirror-student.js'},body,documentElement:body,createElement:fakeEl};
-  const ctx={window,document,URL,JSON,Blob,Response,CompressionStream,setTimeout,clearTimeout,console,Promise,Uint8Array,Date,Math,Array,Object,String,Number};
+  const ctx={window,document,URL,JSON,Blob,Response,CompressionStream,setTimeout,clearTimeout,setInterval,clearInterval,console,Promise,Uint8Array,Date,Math,Array,Object,String,Number};
   vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/live-mirror-student.js'),ctx);
   return{window,listeners,api:window.ClassPointerLiveMirrorStudent};
 }

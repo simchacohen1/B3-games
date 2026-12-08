@@ -36,10 +36,11 @@ test('the live and staging copies, and the vendor copies, are byte for byte the 
 test('the frame uses exactly the same privacy settings as the boy\'s page',()=>{
   const a=read('class-pointer-prototype/live-mirror-student.js'),b=read('class-pointer-prototype/live-mirror-frame.js');
   for(const name of ['BLOCK','MASK_TEXT','SENSITIVE','MASK_ALL']){
-    const line=src=>(src.match(new RegExp('(?:const|,)\\s*'+name+'=([^\\n]*)'))||[])[1];
+    const line=src=>((src.match(new RegExp('(?:const|,)\\s*'+name+'=([^\\n]*)'))||[])[1]||'').trim();
     assert.ok(line(a),name+' found');assert.equal(line(b),line(a),name+' is the same in both');
   }
-  assert.equal((a.match(/function sensitive\(el\)\{[\s\S]*?\n  \}/)||[])[0],(b.match(/function sensitive\(el\)\{[\s\S]*?\n  \}/)||[])[0],'sensitive() is the same');
+  const fn=src=>((src.match(/function sensitive\(el\)\{[\s\S]*?\n  \}/)||[''])[0]).replace(/\r/g,'');
+  assert.equal(fn(a),fn(b),'sensitive() is the same');
 });
 
 function frameContext(){
