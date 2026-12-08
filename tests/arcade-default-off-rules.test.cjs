@@ -30,7 +30,7 @@ test('rules: the four children validate item ids and values, and refuse anything
   for (const [leaf, valueCheck] of [['openUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['closedUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['defaultOn', /newData\.val\(\) == true/], ['preset', /newData\.val\(\) == true/]]) {
     assert.match(node[leaf].$item['.validate'], /\$item\.matches\(\/\^\[a-z0-9-\]\{1,40\}\$\/\)/, leaf + ' item id');
     assert.match(node[leaf].$item['.validate'], valueCheck, leaf + ' value');
-    assert.equal(node[leaf].$other['.validate'], false, leaf + ' $other');
+    assert.equal(node[leaf].$other, undefined, leaf + ' has no sibling wildcard (Firebase allows one per node)');
   }
   assert.equal(node.$other['.validate'], false);
   assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.') && !k.startsWith('$')).sort(), ['closedUntil', 'defaultOn', 'openUntil', 'preset']);
@@ -144,7 +144,7 @@ test('rules: gameGroups is owner-only to write, readable by signed-in teachers a
   assert.ok(read.includes('auth.token.b3StudentId != null') && read.includes('auth.token.b3ClassId != null'), 'student can read');
   assert.match(node.$game['.validate'], /\$game\.matches\(\/\^\[a-z0-9-\]\{1,40\}\$\/\)/);
   assert.ok(node.$game['.validate'].includes("newData.val() == 'learning'") && node.$game['.validate'].includes("newData.val() == 'recess'"));
-  assert.equal(node.$other['.validate'], false);
+  assert.equal(node.$other, undefined, 'no sibling wildcard');
   assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.') && !k.startsWith('$')), []);
 });
 
@@ -154,4 +154,26 @@ test('server copies of the policy are byte-equal to the client file of the arcad
   const want = fs.readFileSync(src);
   assert.ok(fs.readFileSync('backend/functions/arcade-open-policy.cjs').equals(want));
   assert.ok(fs.readFileSync('backend/functions-staging/arcade-open-policy.cjs').equals(want));
+});
+
+test('rules: no node in firebase-rules.json has more than one $-wildcard child (Firebase rejects the file)', () => {
+  const bad = [];
+  (function walk(o, path) {
+    if (!o || typeof o !== 'object') return;
+    const wild = Object.keys(o).filter(k => k.startsWith('$'));
+    if (wild.length > 1) bad.push(path + ' -> ' + wild.join(', '));
+    for (const k of Object.keys(o)) walk(o[k], path + '/' + k);
+  })(rules, '');
+  assert.deepEqual(bad, []);
+});
+
+test('rules: unknown or badly named keys under gameGroups and itemAccess are still rejected by the single wildcard validate', () => {
+  const gg = rules.rules.multiplayerCenter.workspaces.$workspaceId.gameGroups;
+  assert.ok(gg.$game['.validate'].includes('$game.matches(/^[a-z0-9-]{1,40}$/)'));
+  for (const leaf of ['openUntil', 'closedUntil', 'defaultOn', 'preset']) {
+    assert.ok(classNode.itemAccess[leaf].$item['.validate'].includes('$item.matches(/^[a-z0-9-]{1,40}$/)'), leaf);
+  }
+  assert.equal(classNode.itemAccess.$other['.validate'], false, 'unknown itemAccess children rejected');
+  const re = /^[a-z0-9-]{1,40}$/;
+  for (const badKey of ['Bad Key', 'UPPER', 'a.b', '', 'x'.repeat(41)]) assert.ok(!re.test(badKey), badKey);
 });
