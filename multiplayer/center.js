@@ -47,7 +47,7 @@
       // (shared with the student gate and the server). Per-item "open by default for my class" is on the Defaults tab.
       var policy = window.B3ArcadeOpen;
       var classPath = "multiplayerCenter/workspaces/" + wid + "/classes/" + cid;
-      var state = {};
+      var state = {}, groupMap = {};
       var allIds = policy.ITEMS.filter(function (item) { return !item.exempt; }).map(function (item) { return item.id; });
       var ticked = {};
       var tab = "open";
@@ -87,6 +87,9 @@
       var topTimer = makeTimer("itemTimerTop");
       makeButton("gameOpenBtn", "▶ Open all", "#16803c", function () { send(policy.openWrites(allIds, Date.now(), Number(topTimer.value))); });
       buttons.appendChild(topTimer);
+      policy.GROUPS.forEach(function (g) {
+        makeButton("gameOpenGroup-" + g.id, "▶ Open all " + g.name, g.id === "learning" ? "#0f766e" : "#b45309", function () { send(policy.openWrites(policy.idsInGroup(g.id, groupMap), Date.now(), Number(topTimer.value))); });
+      });
       makeButton("gameChooseBtn", "☑ Choose what to open…", "#1d4ed8", function () { openChooser(); });
       makeButton("gameCloseBtn", "⏹ Close all", "#dc2626", function () { send(policy.closeWrites(allIds, Date.now())); });
       lockSection.append(lockStatus, buttons);
@@ -102,15 +105,23 @@
       dialog.appendChild(chooserBody);
       document.body.appendChild(dialog);
       var itemOpen = function (id) { return policy.evaluate(state, id, Date.now()).open; };
-      var groupBlocks = function (render) {
+      var groupBlocks = function (render, groupButton) {
         var wrap = document.createElement("div");
         wrap.style.cssText = "overflow:auto;padding:10px 16px;flex:1 1 auto;min-height:0";
-        [["tool", "Student tools"], ["game", "Games"]].forEach(function (g) {
+        var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt; }) }];
+        policy.GROUPS.forEach(function (g) {
+          sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return item.group === "game" && policy.groupOf(item.id, groupMap) === g.id; }) });
+        });
+        sections.forEach(function (sec) {
           var heading = document.createElement("h3");
-          heading.textContent = g[1]; heading.style.cssText = "margin:8px 0 4px;font-size:15px";
+          heading.setAttribute("data-section", sec.sid);
+          heading.style.cssText = "margin:8px 0 4px;font-size:15px;display:flex;align-items:center;gap:10px;flex-wrap:wrap";
+          heading.appendChild(document.createTextNode(sec.name + " (" + sec.items.length + ")"));
+          var extra = sec.sid !== "tool" && groupButton ? groupButton(sec) : null;
+          if (extra) heading.appendChild(extra);
           var grid = document.createElement("div");
           grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 12px";
-          policy.ITEMS.filter(function (item) { return item.group === g[0] && !item.exempt; }).forEach(function (item) { grid.appendChild(render(item)); });
+          sec.items.forEach(function (item) { grid.appendChild(render(item)); });
           wrap.append(heading, grid);
         });
         return wrap;
@@ -140,6 +151,7 @@
         foot.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid #e2e8f0";
         if (tab === "open") {
           note.textContent = "Tick what you want open, then press Open selected. Everything you do not tick stays closed. Homework and activities you assign stay reachable.";
+          var timer = makeTimer("itemTimerDlg");
           list = groupBlocks(function (item) {
             var label = document.createElement("label");
             label.style.cssText = "display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer";
@@ -150,8 +162,14 @@
             dot.textContent = itemOpen(item.id) ? "🟢" : "⚪"; dot.setAttribute("aria-label", itemOpen(item.id) ? "open now" : "closed now");
             label.append(box, dot, document.createTextNode(item.name));
             return label;
+          }, function (sec) {
+            var b = document.createElement("button");
+            b.type = "button"; b.id = "chooserOpenGroup-" + sec.sid; b.className = "btn";
+            b.textContent = "▶ Open all " + sec.name;
+            b.style.cssText = "font-size:13px;padding:4px 12px;border-radius:14px;color:#fff;background:" + (sec.sid === "learning" ? "#0f766e" : "#b45309");
+            b.addEventListener("click", function () { send(policy.openWrites(sec.items.map(function (item) { return item.id; }), Date.now(), Number(timer.value)), function () { dialog.close(); }); });
+            return b;
           });
-          var timer = makeTimer("itemTimerDlg");
           var setAll = function (on) { allIds.forEach(function (id) { ticked[id] = on; }); drawChooser(); };
           makeButton("itemUsePresetBtn", "Use my last selection", "#475569", function () {
             ticked = {};
@@ -213,6 +231,10 @@
         var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); if (dialog.open) drawChooser(); }, function () {});
         return function () { ref.off("value", cb); };
       });
+      (function () {
+        var gref = db.ref("multiplayerCenter/workspaces/" + wid + "/gameGroups");
+        gref.on("value", function (snap) { groupMap = snap.val() || {}; if (dialog.open) drawChooser(); }, function () {});
+      })();
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
     } else {

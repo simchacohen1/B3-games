@@ -194,3 +194,53 @@ test('What\'s new tells teachers everything now starts closed', () => {
   const text = JSON.stringify(JSON.parse(read('shared/whats-new.json')));
   assert.match(text, /starts closed/i);
 });
+
+test('game categories: every game is Learning or Recess, with the suggested starting split', () => {
+  assert.deepEqual(policy.GROUPS.map(g => g.id), ['learning', 'recess']);
+  assert.deepEqual(policy.GROUPS.map(g => g.name), ['Learning Games', 'Recess Games']);
+  const learning = policy.idsInGroup('learning'), recess = policy.idsInGroup('recess');
+  assert.deepEqual([...learning, ...recess].sort(), [...gameIds].sort()); // every game exactly once
+  assert.equal(learning.filter(id => recess.includes(id)).length, 0);
+  assert.deepEqual(learning.sort(), ['game-show', 'gematria', 'math-race', 'rashi-letters', 'shorashim', 'weekly-quiz', 'yiddish']);
+  assert.ok(!policy.idsInGroup('learning').includes('chazara')); // tools are never in a game category
+});
+
+test('game categories: the owner can move a game, junk falls back to the suggestion', () => {
+  assert.equal(policy.groupOf('checkers', { checkers: 'learning' }), 'learning');
+  assert.equal(policy.idsInGroup('learning', { checkers: 'learning' }).includes('checkers'), true);
+  assert.equal(policy.idsInGroup('recess', { checkers: 'learning' }).includes('checkers'), false);
+  assert.equal(policy.groupOf('yiddish', { yiddish: 'recess' }), 'recess');
+  assert.equal(policy.groupOf('yiddish', { yiddish: 'banana' }), 'learning');
+  assert.equal(policy.groupOf('yiddish', null), 'learning');
+  assert.equal(policy.groupOf('not-a-game', {}), 'recess');
+});
+
+test('Open all Learning Games opens only the learning games and leaves everything else as it was', () => {
+  const none = {};
+  const writes = policy.openWrites(policy.idsInGroup('learning'), NOON, 20);
+  const after = applyWrites(none, writes);
+  for (const id of policy.idsInGroup('learning')) assert.equal(policy.evaluate(after, id, NOON + MIN).open, true, id);
+  for (const id of policy.idsInGroup('recess')) assert.equal(policy.evaluate(after, id, NOON + MIN).open, false, id);
+  for (const id of toolIds) assert.equal(policy.evaluate(after, id, NOON + MIN).open, false, id);
+  for (const id of policy.idsInGroup('learning')) assert.equal(policy.evaluate(after, id, NOON + 21 * MIN).open, false, id + ' closes after the timer');
+  // then Recess opens on top without closing Learning
+  const both = applyWrites(after, policy.openWrites(policy.idsInGroup('recess'), NOON, 10));
+  assert.equal(policy.evaluate(both, 'shorashim', NOON + MIN).open, true);
+  assert.equal(policy.evaluate(both, 'tag', NOON + MIN).open, true);
+  assert.equal(policy.evaluate(both, 'tag', NOON + 11 * MIN).open, false);
+  assert.equal(policy.evaluate(both, 'shorashim', NOON + 11 * MIN).open, true);
+});
+
+test('teacher panel and Admin wiring for categories', () => {
+  const center = read('multiplayer/center.js');
+  assert.ok(center.includes('"gameOpenGroup-"') && center.includes('"chooserOpenGroup-"'));
+  assert.match(center, /policy\.GROUPS\.forEach/);
+  assert.match(center, /policy\.idsInGroup\(g\.id, groupMap\)/);
+  assert.match(center, /"\/gameGroups"/);
+  const admin = read('admin.html'), mod = read('admin-game-groups.js');
+  assert.ok(admin.includes('admin-game-groups.js') && admin.includes('arcade-open-policy.js') && admin.includes('B3AdminGameGroups.mount'));
+  assert.match(admin, /owner&&window\.B3AdminGameGroups/); // owner only
+  assert.match(mod, /gameGroups/);
+  assert.match(mod, /data-game-group/);
+  assert.match(mod, /Reset all to the suggested categories/);
+});
