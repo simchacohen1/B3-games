@@ -116,7 +116,7 @@ Sessions trigger the workflow **"Staging browser tests"** and wait for its resul
 tests locally. Runs are parallel, so sessions never queue on one machine, and the school-hours rule below does not apply
 to them (GitHub's machines, fictional staging accounts only).
 1. Merge current `origin/main` into your branch and push it (the run refuses a branch that is behind `main`).
-2. `gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="a.spec.ts b.spec.ts" [-f browsers=chromium,firefox,webkit] [-f pr_number=<n>] [-f preview_url=<existing preview address>]`
+2. `gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="a.spec.ts b.spec.ts" [-f browsers=chromium,firefox,webkit] [-f students=2..6] [-f pr_number=<n>] [-f preview_url=<existing preview address>]`
    The run deploys the pushed branch to its own preview channel first (leave `preview_url` blank), then tests it.
 3. `gh run list --workflow staging-browser-tests.yml --branch <branch> --limit 1`, then `gh run watch <id>`.
    The run posts a pass/fail comment with links on the branch's open PR and uploads the screenshots and the
@@ -129,8 +129,11 @@ to them (GitHub's machines, fictional staging accounts only).
   `b3-games`). It only ever deploys a preview channel named after the branch, never the live staging address, and
   never functions or rules. Never reuse that key for anything else.
 - Specs that name their own `FTT_*_PREVIEW`, `*_SITE`, `*_CLASS` or `*_SHOTS` variables
-  get them from the run automatically. A spec that needs other data than the default boys (`test_student_alef`,
-  `test_student_alef2`) or other env settings must set them up itself or be run locally.
+  get them from the run automatically. `students` (2 to 6, default 2) sets how many test boys the run
+  gets: 2 means the fixed `test_student_alef` / `test_student_alef2`; more makes that many fresh fictional boys with
+  their own passcodes for this run only (deleted after). They are added to the credentials the specs read and, for
+  specs with a `*_BOYS` / `*_BOYS_FILE` variable, passed as the boys file. A spec that needs other data or settings
+  must set them up itself or be run locally.
 - Alternative: put the line `staging-specs: a.spec.ts` (and optionally `staging-browsers:`, `staging-preview:`) in your PR description and add the label `staging-browser-tests` (remove and re-add it to run again).
 - Local Playwright is only for quick debugging of one spec, and it still goes through the lock below.
 
