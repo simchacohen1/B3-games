@@ -22,7 +22,9 @@
             "Much more stable: boys reconnect by themselves after a Wi-Fi drop.",
             "If the teacher’s internet drops or the laptop sleeps, boys see “Waiting for your teacher…” instead of being sent out.",
             "Lock and Follow me reach every boy reliably.",
-            "Share My Screen no longer gets stuck."
+            "Share My Screen no longer gets stuck.",
+            "Class poll: every boy who answers now shows next to his own name in the list, even if his page reloaded, so the list always matches the totals.",
+            "If a boy’s page cannot load the poll, it now tries again by itself, and you see “can’t get polls” next to his name if it still cannot."
           ]
         },
         {
@@ -42,6 +44,7 @@
           "icon": "🎮",
           "items": [
             "Dreidel turn timer, up to 12 players in Dreidel Battle, and boys can join late.",
+            "New Arcade game for Chanukah: Dreidel on Ice. Up to 12 boys spin on the ice, nudge to stay on, and the last dreidel spinning wins.",
             "Games no longer freeze when a boy leaves.",
             "The Chidon lock can’t be skipped.",
             "Prize Store: Cancel now gives the points back."
@@ -53,7 +56,8 @@
           "items": [
             "Class Dashboard: send WhatsApp messages to selected parents, with saved templates.",
             "Principal Center: new dashboard, usage report and whole-school export.",
-            "Fairer Chayus Meter counting."
+            "Fairer Chayus Meter counting.",
+            "Chayus Meter: a slow connection no longer shows the scary “not being saved” warning; it quietly tries again and saves."
           ]
         }
       ]
