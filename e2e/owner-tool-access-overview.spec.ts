@@ -122,7 +122,7 @@ test('By tool: every teacher alphabetical with a switch; Give to all / Remove fr
   await page.getByRole('button', { name: 'Tool access overview' }).click();
   await page.getByRole('tab', { name: 'By tool' }).click();
 
-  await page.locator('#taToolList').getByText('Yiddish', { exact: true }).click();
+  await page.locator('[data-pick-tool="yiddish"]').click();
   await expect(page.locator('#taToolHead h3')).toHaveText('Yiddish');
   const names = page.locator('#taToolTeachers .ta-sw .nm');
   expect(await names.evaluateAll(els => els.map(e => e.firstChild!.textContent))).toEqual(['Ari, Fictional', 'Bina Fictional', 'Carmi Fictional']);

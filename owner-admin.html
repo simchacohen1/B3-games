@@ -87,8 +87,10 @@ small.warn{display:block;color:#b45309;margin-top:4px}
 .schoolpick{flex:0 1 260px!important;width:auto!important;padding:8px 10px!important;font-size:15px!important}.entry .rowbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.syncs{display:inline-flex;align-items:center;gap:8px;font-weight:700;cursor:pointer}.card .syncs input{width:22px;height:22px;padding:0;accent-color:#16a34a}.noschool{color:#b45309!important;font-weight:700}.studentrow .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.classtick{display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0;font-weight:600;cursor:pointer}.card .classtick input{width:20px;height:20px;padding:0;accent-color:#16a34a}.studentrow small.warn{display:block;color:#b45309;margin-top:4px}
 main:has([data-view="tool-access-overview"]:not(.hidden)){max-width:1400px}
 /* Tool access: two tabs (By teacher / By tool). One screen: the lists scroll inside their own boxes, the page does not. */
-main:has([data-view="tool-access-overview"]:not(.hidden)) .oa-main{padding-bottom:12px}
-#toolAccessCard{display:flex;flex-direction:column;height:calc(100vh - 40px);min-height:420px;overflow:hidden;padding:14px 18px}
+.oa-main:has([data-view="tool-access-overview"]:not(.hidden)){padding:10px 14px}
+main:has([data-view="tool-access-overview"]:not(.hidden)) .crumbs{display:none}
+#toolAccessCard{margin-bottom:0}
+#toolAccessCard{display:flex;flex-direction:column;height:calc(100vh - 20px);min-height:420px;overflow:hidden;padding:14px 18px}
 #toolAccessCard [hidden]{display:none!important}
 .ta-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ta-top h2{margin:0;font-size:22px}
@@ -120,7 +122,7 @@ main:has([data-view="tool-access-overview"]:not(.hidden)) .oa-main{padding-botto
 .card .ta-bulk .give{background:#166534}.card .ta-bulk .take{background:#b91c1c}
 .ta-group{margin:0 0 6px}
 .ta-group h4{margin:8px 0 6px;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;color:#64748b}
-.ta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.ta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
 .card .ta-sw{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#f8fafc;color:#172033;border:2px solid #e2e8f0;border-radius:14px;padding:10px 12px;font-size:16px;font-weight:800}
 .card .ta-sw:hover{background:#f1f5f9}
 .card .ta-sw[aria-checked="true"]{background:#dcfce7;border-color:#22c55e;color:#14532d}
@@ -1776,9 +1778,7 @@ auth.onAuthStateChanged(async user=>{
  }
  q("ownerArea").classList.add("hidden");
  toolAccessRows=[];
- q("toolAccessRows").replaceChildren();
- q("toolAccessSchool").options.length=1;
- q("toolAccessClass").options.length=1;
+ q("taTeacherList").replaceChildren();q("taTeacherDetail").replaceChildren();q("taToolList").replaceChildren();q("taToolTeachers").replaceChildren();q("taToolHead").replaceChildren();
  q("toolAccessCount").textContent="";
  q("toolAccessDownload").disabled=true;
  q("gate").classList.remove("hidden");

@@ -74,7 +74,12 @@ test('the CSV export is kept (same headers and file name)', () => {
 });
 
 test('one screen at 1366x768: the card is as tall as the window and only the lists scroll', () => {
-  assert.match(html, /#toolAccessCard\{display:flex;flex-direction:column;height:calc\(100vh - 40px\);[^}]*overflow:hidden/);
+  assert.match(html, /#toolAccessCard\{display:flex;flex-direction:column;height:calc\(100vh - 20px\);[^}]*overflow:hidden/);
   assert.match(html, /\.ta-scroll\{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;/);
   assert.match(html, /\.ta-msg\{[^}]*min-height:38px/, 'the Saved / Undo message has reserved space, nothing floats over the work area');
+});
+
+test('signing out clears the new lists and never touches an element that no longer exists', () => {
+  const ids = [...html.matchAll(/\bq\("([A-Za-z]+)"\)/g)].map(m => m[1]);
+  for (const id of new Set(ids).values()) if (/^(toolAccess|ta[A-Z])/.test(id)) assert.ok(html.includes('id="' + id + '"'), 'q("' + id + '") has no element');
 });
