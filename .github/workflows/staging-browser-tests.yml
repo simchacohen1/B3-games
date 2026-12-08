@@ -15,7 +15,16 @@ name: Staging browser tests
 #  - Every run makes its own temporary class TEST-<RUN>, deleted at the end (also on failure), so runs can overlap.
 #  - This workflow never deploys. The session deploys its own preview with scripts/deploy-staging-preview.ps1
 #    (current origin/main merged into the branch) and passes the address in.
+#
+# Label trigger: add the label "staging-browser-tests" to a PR (same repository only). The PR description must hold
+# these lines (the session fills them in after deploying its preview):
+#   staging-preview: https://fun-torah-tools-staging--<channel>-<hash>.web.app
+#   staging-specs: menorah-straight.spec.ts other.spec.ts
+#   staging-browsers: chromium,firefox        (optional)
+# To run again, remove the label and add it again.
 on:
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       branch:
@@ -52,16 +61,27 @@ concurrency:
 jobs:
   browser-tests:
     name: Staging browser tests
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'staging-browser-tests' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      BRANCH: ${{ inputs.branch }}
+      BRANCH: ${{ inputs.branch || github.event.pull_request.head.ref }}
       SPECS: ${{ inputs.specs }}
       PREVIEW_URL: ${{ inputs.preview_url }}
-      BROWSERS: ${{ inputs.browsers }}
-      PR_NUMBER: ${{ inputs.pr_number }}
+      BROWSERS: ${{ inputs.browsers || 'chromium' }}
+      PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Read the request from the PR description (label trigger)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          get() { printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n "s/^[[:space:]]*$1:[[:space:]]*//Ip" | head -1; }
+          echo "SPECS=$(get staging-specs)" >> "$GITHUB_ENV"
+          echo "PREVIEW_URL=$(get staging-preview)" >> "$GITHUB_ENV"
+          b=$(get staging-browsers); echo "BROWSERS=${b:-chromium}" >> "$GITHUB_ENV"
+
       - name: Check the inputs
         run: |
           set -e
@@ -72,7 +92,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.branch }}
+          ref: ${{ env.BRANCH }}
 
       - uses: actions/setup-node@v4
         with:

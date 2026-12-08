@@ -127,6 +127,7 @@ to them (GitHub's machines, fictional staging accounts only).
 - The workflow never deploys. Specs that name their own `FTT_*_PREVIEW`, `*_SITE`, `*_CLASS` or `*_SHOTS` variables
   get them from the run automatically. A spec that needs other data than the default boys (`test_student_alef`,
   `test_student_alef2`) or other env settings must set them up itself or be run locally.
+- Alternative: put the lines `staging-preview: <address>`, `staging-specs: a.spec.ts` (and optionally `staging-browsers:`) in your PR description and add the label `staging-browser-tests` (remove and re-add it to run again).
 - Local Playwright is only for quick debugging of one spec, and it still goes through the lock below.
 
 ### Playwright run rules (every session, every assistant)
