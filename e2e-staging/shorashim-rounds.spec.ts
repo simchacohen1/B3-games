@@ -277,8 +277,8 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#listName')).toContainText('Vocab Level 1');
     await expect(t.locator('table tr').filter({ hasText: 'Test Student A1' })).toHaveCount(1);
-    await expect(t.locator('.startsel')).toBeVisible();
-    await expect(t.locator('.retake').or(t.getByText('retake asked'))).toBeVisible();
+    await expect(t.locator('.startsel').first()).toBeVisible();
+    await expect(t.locator('.retake').or(t.getByText('retake asked')).first()).toBeVisible();
     await noScroll(t, 'teacher view'); await shot(t, 'teacher-view-list-level-and-retake-controls');
   } finally {
     await clean();
