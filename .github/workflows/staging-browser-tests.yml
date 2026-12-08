@@ -44,6 +44,11 @@ on:
         required: false
         default: 'chromium'
         type: string
+      students:
+        description: 'How many test boys the run gets, 2 (default) to 6. More than 2 makes fresh fictional boys for this run only'
+        required: false
+        default: '2'
+        type: string
       pr_number:
         description: 'PR to comment on (blank: the open PR of the branch, if any)'
         required: false
@@ -69,6 +74,7 @@ jobs:
       SPECS: ${{ inputs.specs }}
       PREVIEW_URL: ${{ inputs.preview_url }}
       BROWSERS: ${{ inputs.browsers || 'chromium' }}
+      STUDENTS: ${{ inputs.students || '2' }}
       PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -81,6 +87,7 @@ jobs:
           echo "SPECS=$(get staging-specs)" >> "$GITHUB_ENV"
           echo "PREVIEW_URL=$(get staging-preview)" >> "$GITHUB_ENV"
           b=$(get staging-browsers); echo "BROWSERS=${b:-chromium}" >> "$GITHUB_ENV"
+          n=$(get staging-students); echo "STUDENTS=${n:-2}" >> "$GITHUB_ENV"
 
       - name: Check the inputs
         run: |
@@ -89,6 +96,7 @@ jobs:
           [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::bad branch name"; exit 1; }
           [[ "$SPECS" =~ ^[A-Za-z0-9._/\ ,-]+$ ]] || { echo "::error::bad spec list"; exit 1; }
           [[ "$BROWSERS" =~ ^[a-z,\ ]+$ ]] || { echo "::error::bad browser list"; exit 1; }
+          [[ "$STUDENTS" =~ ^[2-6]$ ]] || { echo "::error::students must be a number from 2 to 6"; exit 1; }
 
       - uses: actions/checkout@v4
         with:
@@ -123,7 +131,7 @@ jobs:
           FTT_STAGING_CREDENTIALS_JSON: ${{ secrets.FTT_STAGING_CREDENTIALS_JSON }}
         run: |
           set +e
-          node scripts/staging-ci-run.cjs --site "$PREVIEW_URL" --specs "$SPECS" --browsers "$BROWSERS" \
+          node scripts/staging-ci-run.cjs --site "$PREVIEW_URL" --specs "$SPECS" --browsers "$BROWSERS" --students "$STUDENTS" \
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}"
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
