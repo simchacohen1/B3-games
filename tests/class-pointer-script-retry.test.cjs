@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const src = fs.readFileSync(__dirname + '/../class-pointer-prototype/activity-share.js', 'utf8');
 const block = src.slice(src.indexOf('// <script-retry>'), src.indexOf('// </script-retry>'));
-const report = src.match(/const reportScriptFailures=.*\n/)[0];
+const report = src.match(/const reportScriptFailures=[^\n]*\n/)[0];
 assert.ok(block.length > 100 && report, 'loader markers present');
 
 function harness(failuresPerUrl) {
@@ -29,7 +29,7 @@ test('a script that never loads is tried 3 times, then reported by name to the t
 });
 
 test('the page reports again on every admission (a reconnect is a new connection to the teacher)', () => {
-  assert.match(src, /message\.type==='present'\)\{noteReached\(room\);admitted=true;reportScriptFailures\(\)/);
+  assert.match(src, /message\.type==='present'\)\{noteReached\(room\);admitted=true;connectingSince=0;reportScriptFailures\(\)/);
   assert.equal((src.match(/await load\(new URL\('class-pointer-prototype\//g) || []).length, 0, 'every Class Pointer script goes through loadRetry');
 });
 
