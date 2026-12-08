@@ -2,6 +2,19 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-08",
+      "label": "Dec 8–14",
+      "groups": [
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Student Screens: a boy’s tile now stays put when he changes page or his connection blips. It keeps his last picture with a small “Reconnecting…” note instead of disappearing."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-01",
       "label": "Dec 1–7",
       "groups": [

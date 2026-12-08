@@ -172,7 +172,7 @@ test('wiring: the teacher grid asks for streaming only while Student Screens is 
   assert.match(sb,/if\(document\.hidden\|\|!on\|\|suspended\|\|view\.hidden\|\|mode!=='screens'\|\|isBlocked\(m\)\|\|excluded\(m,'screens'\)\|\|streamOf\(m\)\)return 'off'/);
   assert.match(sb,/focusId&&\(focusId===m\.id\|\|focusId===unitIdOf\(m\)\)\?'full':'light'/,'only the opened boy is full');
   assert.match(sb,/mirror-ctl/);
-  assert.match(sb,/mirrorOn=screens&&!paused&&!live&&canMirror\(m\)/);
+  assert.match(sb,/mirrorOn=screens&&!paused&&!live&&\(canMirror\(m\)\|\|\(holding&&!!LM&&LM\.ready\(m\)\)\)/);
 });
 test('wiring: the vendor library and its license are in the repo',()=>{
   for(const f of ['vendor/rrweb.umd.min.js','vendor/rrweb.min.css','vendor/rrweb-LICENSE'])assert.ok(fs.existsSync(path.join(root,'class-pointer-prototype',f)),f);
@@ -190,4 +190,57 @@ test('the tile drops its "Connecting to their page…" words as soon as the page
   const teacher = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-pointer-prototype', 'live-mirror-teacher.js'), 'utf8');
   assert.match(teacher, /classpointer:mirror-ready/);
   assert.match(boards, /addEventListener\('classpointer:mirror-ready',\(\)=>\{if\(on\)dirtyAll\(\)\}\)/);
+});
+
+// ---------- tiles must not drop (regression: boys' tiles kept vanishing and coming back during class) ----------
+test('teacher: when a boy\'s page reconnects, his last picture stays until the new page sends a full picture', async () => {
+  const t = teacherContext(), a = { id: 'presence:a', studentId: 'arik' }, host = t.host();
+  t.api.attach(a, host, false);
+  t.api.fromStudent(a, msg(FULL)); await sleep(500);
+  assert.equal(t.api.ready(a), true, 'picture is showing');
+  const before = host.children.length;
+  // New connection id (page change or reconnect): events that are not a full picture must not touch the old replay or blank the tile.
+  const a2 = { id: 'presence:a2', studentId: 'arik' };
+  t.api.fromStudent(a2, msg([{ type: 3, timestamp: 9, data: { source: 1 } }])); await sleep(500);
+  assert.equal(t.api.ready(a2), true, 'still showing his last picture');
+  assert.equal(host.children.length, before, 'the old picture was not removed');
+  assert.equal(t.created.length, 1, 'no replay was built from half a picture');
+  assert.ok(!t.created[0].events.some(e => e.type === 3 && e.data.source === 1), 'old page replay did not receive the new page\'s partial events');
+  // The new page's full picture replaces it (old one removed only after the new one is up).
+  t.api.fromStudent(a2, msg(FULL.map(e => ({ ...e, timestamp: e.timestamp + 50 })))); await sleep(500);
+  assert.equal(t.created.length, 2);
+  assert.equal(t.api.ready(a2), true);
+});
+
+test('wiring: a tile is held with its last picture and a "reconnecting" note instead of being removed', () => {
+  const sb = read('class-pointer-prototype/student-boards.js');
+  assert.match(sb, /const HOLD_MS=\d+/, 'held tiles expire eventually');
+  assert.match(sb, /keep=mode==='screens'&&!!rep&&!tile\.gone&&!excluded\(rep,'screens'\)/, 'syncTiles keeps a tile whose boy disconnected');
+  assert.doesNotMatch(sb, /for\(const \[id,tile\] of tiles\)if\(!ids\.has\(id\)\)\{tile\.video\.srcObject=null;tile\.node\.remove\(\);tiles\.delete\(id\)\}/, 'no unconditional tile removal');
+  assert.match(sb, /old\.heldKey===key/, 'a reconnected boy takes his held tile back');
+  assert.match(sb, /holding&&!!LM&&LM\.ready\(m\)/, 'the mirror stays visible while held');
+  assert.match(sb, /Reconnecting…/);
+  assert.match(sb, /studentLeft\(m,removed\)/, 'a deliberate removal drops the tile at once');
+  assert.match(read('class-pointer-prototype/classroom.js'), /studentLeft\(other,true\)/);
+  assert.match(read('class-pointer-prototype/student-boards.css'), /\.board-held-tag/);
+});
+
+test('behavior: held-tile bookkeeping in syncTiles (simulated)', () => {
+  // Same rules as syncTiles, so a later edit that changes them has to change this test too.
+  const HOLD_MS = 180000, tiles = new Map();
+  const sync = (presentIds, now, gone = new Set()) => {
+    for (const [id, t] of tiles) if (!presentIds.includes(id)) {
+      const keep = !gone.has(id) && (!t.heldAt || now - t.heldAt < HOLD_MS);
+      if (keep) { if (!t.heldAt) t.heldAt = now; continue; }
+      tiles.delete(id);
+    } else t.heldAt = 0;
+    for (const id of presentIds) if (!tiles.has(id)) tiles.set(id, { heldAt: 0 });
+  };
+  sync(['a', 'b', 'c'], 0);
+  sync(['a', 'c'], 1000);
+  assert.deepEqual([...tiles.keys()].sort(), ['a', 'b', 'c'], 'b dropped but his tile stays');
+  sync(['a', 'b', 'c'], 5000);
+  assert.equal(tiles.get('b').heldAt, 0, 'b came back: no longer held');
+  sync(['a', 'c'], 6000); sync(['a', 'c'], 6000 + HOLD_MS + 1);
+  assert.deepEqual([...tiles.keys()].sort(), ['a', 'c'], 'gone for good after the hold time');
 });

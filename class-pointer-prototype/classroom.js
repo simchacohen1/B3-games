@@ -459,8 +459,8 @@ function dropPresence(entry,notice){
 function removeStudentDeliberately(entry){
   // Only this path tells a student he was removed, and it keeps him out until the teacher allows him back.
   if(entry.studentId){removedStudents.add(entry.studentId);saveRemoved();window.ClassPointerActivityShares?.revokeStudents([entry.studentId])}
-  for(const other of Array.from(presence.values()))if(other===entry||(entry.studentId&&other.studentId===entry.studentId)){send(other.connection,{type:'removed'});closeActivityCall(other);presence.delete(other.id);window.ClassPointerBoards?.studentLeft(other);setTimeout(()=>{try{other.connection.close()}catch{}},300)}
-  for(const other of Array.from(members.values()))if(other===entry||(entry.studentId&&other.studentId===entry.studentId)){send(other.connection,{type:'removed'});removeMember(other);setTimeout(()=>{try{other.connection.close()}catch{}},300)}
+  for(const other of Array.from(presence.values()))if(other===entry||(entry.studentId&&other.studentId===entry.studentId)){send(other.connection,{type:'removed'});closeActivityCall(other);presence.delete(other.id);window.ClassPointerBoards?.studentLeft(other,true);setTimeout(()=>{try{other.connection.close()}catch{}},300)}
+  for(const other of Array.from(members.values()))if(other===entry||(entry.studentId&&other.studentId===entry.studentId)){send(other.connection,{type:'removed'});removeMember(other);window.ClassPointerBoards?.studentLeft(other,true);setTimeout(()=>{try{other.connection.close()}catch{}},300)}
   roster();
 }
 function peerError(error){

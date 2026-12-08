@@ -44,7 +44,9 @@
   function fromStudent(m,message){
     if(!message||message.type!=='mirror-data'||!m)return;
     const s=sessionOf(m,true);s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;
-    if(s.connId!==m.id){s.connId=m.id;reset(s)}
+    // A boy's page reconnected or moved to another page: keep his last picture on screen until his new page sends a fresh
+    // full picture (the tile must never go blank or vanish for a blip). Anything older than that picture is thrown away.
+    if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true}
     // Messages are unpacked one after the other, so events can never be applied out of order.
     s.chain=(s.chain||Promise.resolve()).then(async()=>{
       let events;
@@ -64,7 +66,7 @@
   }
   function reset(s){
     if(s.root){s.root.remove()}
-    s.root=null;s.replayer=null;s.pending=[];s.shown=false;
+    s.root=null;s.replayer=null;s.pending=[];s.shown=false;s.awaitFull=false;
   }
   function schedule(s){
     if(s.timer)return;
@@ -75,6 +77,11 @@
     if(!window.rrweb||!window.rrweb.Replayer){loadLib().then(()=>flush(s)).catch(()=>{});return}
     const list=s.pending;s.pending=[];
     const at=lastFull(list);
+    if(s.awaitFull){
+      // New connection: events that belong to the old page's picture are useless; wait for the new page's full picture.
+      if(at<0){s.pending=list.length&&list[list.length-1].type===4?list.slice(-1):[];return}
+      s.awaitFull=false;
+    }
     try{
       if(at>=0){rebuild(s,list.slice(at))}   // a fresh full picture: start the replay over from it (also drops old history)
       else if(s.replayer){{const now=Math.max(Date.now(),s.lastStamp||0);s.lastStamp=now;for(const e of list){e.timestamp=now;s.replayer.addEvent(e);s.stat.added++}}}
