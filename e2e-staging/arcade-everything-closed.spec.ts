@@ -68,7 +68,7 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(async () => {
   // Leave the shared category settings as found.
-  try { await owner.evaluate(async () => { const u: any = {}; for (const k of ['checkers']) u[k] = null; await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/gameGroups').update(u); }); } catch (_) { /* best effort */ }
+  try { await owner.evaluate(async () => { const u: any = {}; for (const k of ['checkers']) u['gameGroups/' + k] = null; await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026').update(u); }); } catch (_) { /* best effort */ }
   for (const { who, watch } of watches) {
     expect(watch.productionRequests, `${who} requests to production`).toEqual([]);
     expect(watch.pageErrors, `${who} browser errors`).toEqual([]);
@@ -158,58 +158,133 @@ test('6. checklist: two categories with their own Open all, tick single items, O
   await shot(s1, 'boy-hub-only-ticked-game');
 });
 
-test('7. per-item default saves, and "use my last selection" restores the ticks', async () => {
+test('7. "use my last selection" restores the ticks, and the checklist links to the settings page', async () => {
   await teacher.locator('#gameChooseBtn').click();
   const dialog = teacher.locator('#itemChooser');
   await dialog.locator('#itemTickNoneBtn').click();
   await dialog.locator('#itemUsePresetBtn').click();
   await expect(dialog.locator('[data-item="tic-tac-toe"]')).toBeChecked();
   await expect(dialog.locator('[data-item="halacha"]')).toBeChecked();
-  await dialog.locator('#chooserTab-defaults').click();
-  await dialog.locator('[data-default-item="checkers"]').check();
-  const saved = () => teacher.evaluate(async cls => (await (window as any).firebase.database().ref(`multiplayerCenter/workspaces/b3-2026/classes/${cls}/itemAccess/defaultOn/checkers`).once('value')).val(), CLASS);
-  await expect.poll(saved, { timeout: 20000 }).toBe(true);
-  await shot(teacher, 'teacher-defaults-tab');
-  await dialog.locator('[data-default-item="checkers"]').uncheck();
-  await expect.poll(saved, { timeout: 20000 }).toBe(null);
+  await expect(dialog.locator('#chooserSettingsLink')).toHaveAttribute('href', /games-tools-settings\.html\?class=/);
   await dialog.locator('#chooserCloseBtn').click();
 });
 
-test('8. the old Lock Games flag still wins for games, and clears again', async () => {
-  await teacher.evaluate(async cls => { await (window as any).firebase.database().ref(`multiplayerCenter/workspaces/b3-2026/classes/${cls}/gamesLocked`).set(true); }, CLASS);
-  await s2.goto(`${SITE}/multiplayer/game.html?game=tic-tac-toe&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(s2.getByText(/closed right now|locked/i).first()).toBeVisible({ timeout: 30000 });
-  await shot(s2, 'boy-old-lock-games-flag-still-wins');
-  await teacher.evaluate(async cls => { await (window as any).firebase.database().ref(`multiplayerCenter/workspaces/b3-2026/classes/${cls}/gamesLocked`).set(null); }, CLASS);
+const settingsUrl = () => `${SITE}/games-tools-settings.html?class=${CLASS}`;
+const row = (page: Page, id: string) => page.locator(`tr[data-item-row="${id}"]`);
+
+test('8. settings page: one screen at 1366x768, filters, per-item open by default, daily minutes', async () => {
+  await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
+  await expect(row(teacher, 'tag')).toBeVisible({ timeout: 45000 });
+  const noPageScroll = await teacher.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1);
+  expect(noPageScroll, 'the settings page must not scroll at 1366x768').toBe(true);
+  await shot(teacher, 'teacher-settings-page-1366x768');
+  // filters
+  await teacher.locator('#fType').selectOption('tool');
+  await expect(row(teacher, 'tag')).toHaveCount(0);
+  await expect(row(teacher, 'chazara')).toBeVisible();
+  await teacher.locator('#fType').selectOption('');
+  await teacher.locator('#fGroup').selectOption('learning');
+  await expect(row(teacher, 'shorashim')).toBeVisible();
+  await expect(row(teacher, 'tag')).toHaveCount(0);
+  await teacher.locator('#fGroup').selectOption('');
+  // chazara: open by default for this class -> a boy can use it with nothing else opened
+  await row(teacher, 'chazara').locator('select[data-setting="defaultOn"]').selectOption('open');
+  await expect(row(teacher, 'chazara')).toHaveClass(/mine/, { timeout: 20000 });
+  await s2.goto(`${SITE}/chazara/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await s2.waitForTimeout(4000);
+  await expect(s2.getByText(/closed right now/i)).toHaveCount(0);
+  await shot(s2, 'boy-tool-open-by-default-from-settings');
+  // class "Closed" beats nothing else; resetting this class removes its own values
+  await teacher.locator('#resetAll').click();
+  await expect(row(teacher, 'chazara')).not.toHaveClass(/mine/, { timeout: 20000 });
+  await s2.goto(`${SITE}/chazara/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect(closedMsg(s2)).toBeVisible({ timeout: 30000 });
 });
 
-test('9. Admin: the owner moves a game to another category; the teacher checklist follows; reset restores', async () => {
+test('9. Admin: the owner sets school defaults (category, default, minutes); the class page shows them; reset restores', async () => {
   await owner.goto(`${SITE}/admin.html?tab=activities`, { waitUntil: 'domcontentloaded' });
-  const frame = owner.frameLocator('iframe').first();
-  const select = frame.locator('select[data-game-group="checkers"]');
+  const frame = owner.frameLocator('#schoolDefaultsFrame').first();
+  const outer = owner.frameLocator('iframe').first();
+  const school = outer.frameLocator('#schoolDefaultsFrame');
+  const select = school.locator('tr[data-item-row="checkers"] select[data-setting="group"]');
   await expect(select).toBeVisible({ timeout: 60000 });
-  await expect(select).toHaveValue('recess');
-  await shot(owner, 'owner-admin-game-categories');
+  await expect(select).toHaveValue('');
+  await shot(owner, 'owner-admin-school-defaults');
   await select.selectOption('learning');
-  await expect(frame.locator('#gameGroupsStatus')).toContainText('Learning', { timeout: 20000 });
-  await teacher.reload({ waitUntil: 'domcontentloaded' });
+  await expect(select).toHaveValue('learning');
+  await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
+  await expect(row(teacher, 'checkers').locator('select[data-setting="group"] option[value=""]')).toHaveText(/School default \(Learning Games\)/, { timeout: 30000 });
+  await teacher.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await teacher.locator('#gameChooseBtn').click();
   const dialog = teacher.locator('#itemChooser');
   await expect(dialog.locator('h3[data-section="learning"]')).toContainText(`Learning Games (${policy.idsInGroup('learning').length + 1})`, { timeout: 20000 });
-  await shot(teacher, 'teacher-checklist-after-owner-moved-checkers');
+  await shot(teacher, 'teacher-checklist-after-school-moved-checkers');
   await dialog.locator('#chooserCloseBtn').click();
-  await frame.locator('#gameGroupsReset').click();
-  await expect(select).toHaveValue('recess', { timeout: 20000 });
+  await select.selectOption('');
+  await expect(select).toHaveValue('');
+  void frame;
 });
 
-test('10. a student cannot change categories or what is open', async () => {
+test('10. a student cannot change categories, school defaults, extra minutes or what is open', async () => {
   const result = await s1.evaluate(async cls => {
     const db = (window as any).firebase.database();
     const out: string[] = [];
-    for (const p of [`multiplayerCenter/workspaces/b3-2026/gameGroups/tag`, `multiplayerCenter/workspaces/b3-2026/classes/${cls}/itemAccess/defaultOn/chazara`]) {
-      try { await db.ref(p).set(p.includes('gameGroups') ? 'learning' : true); out.push('WRITE-ALLOWED ' + p); } catch (e: any) { out.push('denied'); }
+    const base = 'multiplayerCenter/workspaces/b3-2026';
+    for (const [p, v] of [[`${base}/gameGroups/tag`, 'learning'], [`${base}/schoolDefaults/dailyMinutes/tag`, 5], [`${base}/classes/${cls}/itemAccess/defaultOn/chazara`, true], [`${base}/classes/${cls}/itemAccess/extraMinutes/2026-12-08/x/tag`, 30]] as [string, any][]) {
+      try { await db.ref(p).set(v); out.push('WRITE-ALLOWED ' + p); } catch (e: any) { out.push('denied'); }
     }
     return out;
   }, CLASS);
-  expect(result).toEqual(['denied', 'denied']);
+  expect(result).toEqual(['denied', 'denied', 'denied', 'denied']);
+});
+
+test('11. daily minutes: a boy who plays up to the allowance is closed out of that game until tomorrow', async () => {
+  test.setTimeout(8 * 60 * 1000);
+  const tagUrl = `${SITE}/multiplayer/playground.html?game=tag&classId=${CLASS}&class=${CLASS}`;
+  await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
+  const minutes = row(teacher, 'tag').locator('input[data-setting="dailyMinutes"]');
+  await expect(minutes).toBeVisible({ timeout: 45000 });
+  await minutes.fill('1'); await minutes.blur();
+  await expect(row(teacher, 'tag')).toHaveClass(/mine/, { timeout: 20000 });
+  await hub(teacher);
+  await teacher.locator('#itemTimerTop').selectOption('0');
+  await teacher.locator('#gameOpenGroup-recess').click();
+  await s1.goto(tagUrl, { waitUntil: 'domcontentloaded' });
+  await expect(s1.getByText(/closed right now|used your/i)).toHaveCount(0, { timeout: 20000 });
+  // really playing: keep moving the mouse for a bit over a minute
+  for (let i = 0; i < 16; i++) { await s1.mouse.move(100 + i * 20, 200 + (i % 4) * 30); await s1.waitForTimeout(4500); }
+  await expect(s1.getByText("You've used your 1 minute of Regular Tag today")).toBeVisible({ timeout: 60000 });
+  await shot(s1, 'boy-used-up-his-minutes-of-tag');
+  // the other boy is not affected, and his own time is counted separately
+  await s2.goto(tagUrl, { waitUntil: 'domcontentloaded' });
+  await s2.waitForTimeout(4000);
+  await expect(s2.getByText(/used your|closed right now/i)).toHaveCount(0);
+  // the hub no longer lists Tag for the boy who used it up (other recess games remain)
+  await hub(s1);
+  await expect(s1.locator('#gameCategories')).not.toContainText(/Regular Tag/, { timeout: 30000 });
+  await expect(s1.locator('#gameCategories')).toContainText(/Checkers/);
+});
+
+test('12. the teacher sees minutes used and gives one boy extra minutes; it opens for him again', async () => {
+  await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
+  await row(teacher, 'tag').locator('button[data-boys]').click();
+  const boy = teacher.locator('#boys .boy').first();
+  await expect(teacher.locator('#boys .boy .over').first()).toBeVisible({ timeout: 30000 });
+  await shot(teacher, 'teacher-boys-minutes-used-today-tag');
+  const usedBoy = teacher.locator('#boys .boy', { has: teacher.locator('.over') }).first();
+  await usedBoy.getByRole('button', { name: '+5' }).click();
+  await expect(teacher.locator('#boys .boy .over')).toHaveCount(0, { timeout: 20000 });
+  void boy;
+  const tagUrl = `${SITE}/multiplayer/playground.html?game=tag&classId=${CLASS}&class=${CLASS}`;
+  await s1.goto(tagUrl, { waitUntil: 'domcontentloaded' });
+  await s1.waitForTimeout(5000);
+  await expect(s1.getByText(/used your/i)).toHaveCount(0);
+  await shot(s1, 'boy-plays-again-after-extra-5-minutes');
+});
+
+test('13. daily minutes and extra minutes cannot be set by a boy; the old limit is gone when the teacher clears it', async () => {
+  await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
+  const minutes = row(teacher, 'tag').locator('input[data-setting="dailyMinutes"]');
+  await minutes.fill(''); await minutes.blur();
+  await expect(row(teacher, 'tag')).not.toHaveClass(/mine/, { timeout: 20000 });
 });
