@@ -20,11 +20,14 @@ const SPECS = arg('specs').split(/[\s,]+/).filter(Boolean);
 const NAME = arg('name', 'ci');
 const BROWSERS = arg('browsers', 'chromium').split(/[\s,]+/).filter(Boolean);
 const WORKERS = Math.min(2, Math.max(1, Number(arg('workers', '2')) || 2));
-// How many test boys the run's class gets: 2 (default) to 4, the fixed fictional boys A1, A2, A3 and B1 (their
-// passcodes are in the staging credentials secret). Creating fresh boys needs admin write access to the private
-// passcode store, which this CI setup deliberately does not have.
+// How many test boys the run's class gets: 2 (default) to 6.
+//  2 to 4: the fixed fictional boys A1, A2, A3, B1 (their passcodes are in the staging credentials secret).
+//  5 to 6: that many FRESH fictional boys with their own passcodes, made for this run in its temporary class and
+//          deleted afterwards. This needs the CI account's staging-only database access (GOOGLE_APPLICATION_CREDENTIALS).
 const COUNT = Number(arg('students', '2'));
+const MANY = COUNT > 4;
 const STUDENTS = ['test_student_alef', 'test_student_alef2', 'test_student_alef3', 'test_student_beis'].slice(0, COUNT);
+const BOYS_FILE = path.join('staging-results', 'ci-boys.json');
 const TEACHERS = arg('teachers', 'teacher.alef').split(',').filter(Boolean);
 const OUT = 'staging-results';
 const STAGING_PROJECT = 'fun-torah-tools-staging';
@@ -32,7 +35,7 @@ const STAGING_PROJECT = 'fun-torah-tools-staging';
 const fail = (m) => { console.error('::error title=Staging browser tests::' + m); process.exit(2); };
 if (!/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) fail('preview address must be a fun-torah-tools-staging address (never the live b3-games site).');
 if (!SPECS.length) fail('give at least one spec file.');
-if (!Number.isInteger(COUNT) || COUNT < 2 || COUNT > 4) fail('students must be a whole number from 2 to 4 (only 4 fictional boys have passcodes in the staging credentials).');
+if (!Number.isInteger(COUNT) || COUNT < 2 || COUNT > 6) fail('students must be a whole number from 2 to 6.');
 for (const s of SPECS) {
   if (!/^(e2e-staging\/)?[A-Za-z0-9._-]+\.spec\.ts$/.test(s)) fail('bad spec name: ' + s);
   if (!fs.existsSync(path.join('e2e-staging', path.basename(s)))) fail('spec not found in e2e-staging/ on this branch: ' + s + ' (is the branch up to date with main?)');
@@ -49,7 +52,9 @@ fs.mkdirSync(OUT, { recursive: true });
 const SHOTS = path.join(OUT, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const slug = String(NAME).toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50).replace(/-+$/, '');
-const CLASS_ID = 'TEST-' + slug;
+// staging-stability-boys.mjs wants a lowercase 3-20 letter/digit name and makes class TEST-<NAME>-STABILITY.
+const BOYS_NAME = String(NAME).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 20);
+const CLASS_ID = MANY ? `TEST-${BOYS_NAME.toUpperCase()}-STABILITY` : 'TEST-' + slug;
 
 async function api(url, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -67,8 +72,17 @@ async function stagingApiKey() {
 }
 const signIn = (key, a) => api('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(key), { email: a.email, password: a.password, returnSecureToken: true });
 
-function classHelper(cmdArgs, token, script = 'scripts/staging-test-class.mjs') {
-  const r = spawnSync(process.execPath, [script, ...cmdArgs], { env: { ...process.env, FTT_STAGING_ID_TOKEN: token }, encoding: 'utf8' });
+function classHelper(cmdArgs, token) {
+  const r = spawnSync(process.execPath, ['scripts/staging-test-class.mjs', ...cmdArgs], { env: { ...process.env, FTT_STAGING_ID_TOKEN: token }, encoding: 'utf8' });
+  return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') };
+}
+// Fresh boys (staging-stability-boys.mjs) need the staging-only CI account's database access.
+function boysHelper(cmdArgs) {
+  const t = spawnSync(process.execPath, ['scripts/staging-admin-token.cjs'], { env: process.env, encoding: 'utf8' });
+  if (t.status !== 0) return { ok: false, out: 'no staging admin token: ' + (t.stderr || '').trim() };
+  const env = { ...process.env, ACCESS_TOKEN: t.stdout.trim() };
+  delete env.GOOGLE_APPLICATION_CREDENTIALS;
+  const r = spawnSync(process.execPath, ['scripts/staging-stability-boys.mjs', ...cmdArgs], { env, encoding: 'utf8' });
   return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') };
 }
 
@@ -117,7 +131,19 @@ function summarize(code, cleaned) {
     teacherUids.push((await signIn(key, acct)).localId);
   }
 
-  const created = classHelper(['create', '--name', NAME, ...STUDENTS.flatMap(s => ['--student', s]), ...teacherUids.flatMap(t => ['--teacher', t])], ownerAuth.idToken);
+  let created;
+  if (MANY) {
+    // Fresh boys; the teacher is the fictional TEST-ALEF teacher.
+    created = boysHelper(['create', '--count', String(COUNT), '--name', BOYS_NAME, '--out', BOYS_FILE]);
+    if (created.ok) {
+      const made = JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8'));
+      for (const b of made.boys) console.log('::add-mask::' + b.passcode);
+      // Specs reading boys from the credentials see them (as TEST-ALEF boys) next to A1/A2/A3; specs taking a boys file get it.
+      creds.studentAccounts = [...made.boys.map(b => ({ name: b.name, passcode: b.passcode, classId: 'TEST-ALEF' })), ...creds.studentAccounts];
+    }
+  } else {
+    created = classHelper(['create', '--name', NAME, ...STUDENTS.flatMap(s => ['--student', s]), ...teacherUids.flatMap(t => ['--teacher', t])], ownerAuth.idToken);
+  }
   if (!created.ok) fail('could not create the temporary test class: ' + created.out.trim().slice(0, 300));
   console.log('Temporary test class: ' + CLASS_ID + ' (' + COUNT + ' boys)');
 
@@ -128,9 +154,12 @@ function summarize(code, cleaned) {
     const v = m[1];
     if (/_PREVIEW$/.test(v) || (/_SITE$/.test(v) && v !== 'FTT_STAGING_SITE')) env[v] = SITE;
     else if (/_CLASS$/.test(v)) env[v] = CLASS_ID;
+    else if (MANY && /_BOYS(_FILE)?$/.test(v)) env[v] = path.resolve(BOYS_FILE);
     else if (/_SHOTS$/.test(v)) env[v] = path.join(SHOTS, v.replace(/^FTT_|_SHOTS$/g, '').toLowerCase());
   }
   delete env.FTT_PW_LOCK_HELD;
+  // The browser tests never get the CI account's key, only the helpers above do.
+  delete env.GOOGLE_APPLICATION_CREDENTIALS; delete env.GOOGLE_GHA_CREDS_PATH; delete env.CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE;
 
   let code = 1;
   try {
@@ -139,7 +168,8 @@ function summarize(code, cleaned) {
     code = r.status === null ? 1 : r.status;
   } finally {
     // Always clean up, also when the run failed.
-    const del = classHelper(['delete', CLASS_ID], ownerAuth.idToken);
+    const del = MANY ? boysHelper(['delete', CLASS_ID]) : classHelper(['delete', CLASS_ID], ownerAuth.idToken);
+    fs.rmSync(BOYS_FILE, { force: true }); // holds the temporary boys' passcodes: never uploaded
     console.log(del.ok ? 'Temporary test class deleted.' : '::warning title=Temp class not deleted::' + CLASS_ID + ' ' + del.out.trim().slice(0, 200));
     summarize(code, del.ok);
   }

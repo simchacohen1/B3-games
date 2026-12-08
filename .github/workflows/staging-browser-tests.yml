@@ -45,7 +45,7 @@ on:
         default: 'chromium'
         type: string
       students:
-        description: 'How many test boys the run gets: 2 (default) to 4 (fictional A1, A2, A3, B1)'
+        description: 'How many test boys the run gets: 2 (default) to 6. 2-4 = fictional A1, A2, A3, B1. 5-6 = that many fresh fictional boys made for this run and deleted after'
         required: false
         default: '2'
         type: string
@@ -96,7 +96,7 @@ jobs:
           [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::bad branch name"; exit 1; }
           [[ "$SPECS" =~ ^[A-Za-z0-9._/\ ,-]+$ ]] || { echo "::error::bad spec list"; exit 1; }
           [[ "$BROWSERS" =~ ^[a-z,\ ]+$ ]] || { echo "::error::bad browser list"; exit 1; }
-          [[ "$STUDENTS" =~ ^[2-4]$ ]] || { echo "::error::students must be a number from 2 to 4"; exit 1; }
+          [[ "$STUDENTS" =~ ^[2-6]$ ]] || { echo "::error::students must be a number from 2 to 6"; exit 1; }
 
       - uses: actions/checkout@v4
         with:
@@ -113,8 +113,7 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps $(echo "$BROWSERS" | tr ',' ' ')
 
-      - name: Authenticate the staging-only deploy account
-        if: env.PREVIEW_URL == ''
+      - name: Authenticate the staging-only CI account (preview deploy, fresh test boys)
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           credentials_json: ${{ secrets.FTT_STAGING_DEPLOY_SA_KEY }}
