@@ -138,8 +138,9 @@ function summarize(code, cleaned) {
     if (created.ok) {
       const made = JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8'));
       for (const b of made.boys) console.log('::add-mask::' + b.passcode);
-      // Specs reading boys from the credentials see them (as TEST-ALEF boys) next to A1/A2/A3; specs taking a boys file get it.
-      creds.studentAccounts = [...made.boys.map(b => ({ name: b.name, passcode: b.passcode, classId: 'TEST-ALEF' })), ...creds.studentAccounts];
+      // Specs reading boys from the credentials see them AFTER the real A1/A2/A3 (specs hard-wired to the shared
+      // TEST-ALEF class pick their first boys by position, so those must stay the real TEST-ALEF members); specs taking a boys file get it.
+      creds.studentAccounts = [...creds.studentAccounts, ...made.boys.map(b => ({ name: b.name, passcode: b.passcode, classId: 'TEST-ALEF' }))];
     }
   } else {
     created = classHelper(['create', '--name', NAME, ...STUDENTS.flatMap(s => ['--student', s]), ...teacherUids.flatMap(t => ['--teacher', t])], ownerAuth.idToken);
