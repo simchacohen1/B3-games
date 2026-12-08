@@ -143,6 +143,7 @@ test('three boys in one room, a round starts, boys charge and spin, and every sc
 });
 
 test('a boy who joins while the round is going only watches until the next round', async () => {
+  await openIce(s4);   // he opens the game only now, while the round is going
   const join = s4.locator('#icRooms .ic-room button').first();
   await expect(join).toBeVisible({ timeout: 30000 });
   await expect(s4.locator('#icRooms')).toContainText(/watch|jump|round going/i);
