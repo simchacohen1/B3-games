@@ -235,7 +235,7 @@
     await load(new URL('class-pointer-prototype/poll.js?v=20261203-tap1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261207-live1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/student-boards.js?v=20261207-live4',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});

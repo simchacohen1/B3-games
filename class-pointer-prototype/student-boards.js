@@ -2312,6 +2312,8 @@
   document.addEventListener('classpointer:send-to-screens',()=>void sendEveryone('screens'));
   // A boy sharing from Shorashim (or another activity) connected, changed or stopped: refresh the tiles and the large viewer.
   document.addEventListener('classpointer:activity-screens',()=>{if(on){syncTiles();dirtyAll()}syncQuality()});
+  // A boy's page has just appeared in his tile: drop the 'Connecting to their page…' words.
+  document.addEventListener('classpointer:mirror-ready',()=>{if(on)dirtyAll()});
   toggle?.addEventListener('click',()=>setOn(!on));
   // ---------- Light grid: ask each student's computer to send less ----------
   // Student Screens grid: every screen light (about 480p, 3 pictures a second). The screen open large: full quality.

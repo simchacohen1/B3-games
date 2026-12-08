@@ -184,3 +184,10 @@ test('no database rules, functions or storage were touched by Live Screens',()=>
     assert.doesNotMatch(src,/firebase|localStorage|sessionStorage|indexedDB|fetch\(/,f+' stores and fetches nothing');
   }
 });
+
+test('the tile drops its "Connecting to their page…" words as soon as the page appears', () => {
+  const boards = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-pointer-prototype', 'student-boards.js'), 'utf8');
+  const teacher = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-pointer-prototype', 'live-mirror-teacher.js'), 'utf8');
+  assert.match(teacher, /classpointer:mirror-ready/);
+  assert.match(boards, /addEventListener\('classpointer:mirror-ready',\(\)=>\{if\(on\)dirtyAll\(\)\}\)/);
+});

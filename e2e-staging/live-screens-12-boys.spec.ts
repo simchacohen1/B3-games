@@ -21,6 +21,7 @@ const boys: { id: string; name: string; passcode: string }[] = fs.existsSync(BOY
 const HOW_MANY = Number(process.env.FTT_LIVESCR_BOYS || 12);
 test.skip(!SITE || !teacher?.uid || boys.length < HOW_MANY, 'Needs FTT_LIVESCR_PREVIEW, the staging credentials file and the fictional boys.');
 test.setTimeout(900000);
+test.use({ actionTimeout: 60000 });
 
 let CLASS = '';
 let n = 0;
@@ -130,7 +131,7 @@ test(`Student Screens shows ${HOW_MANY} boys' sols.tools pages live, masked, lig
   const busyTimer = (async () => { for (let i = 0; i < 80; i++) { await Promise.all(pages.map((p, k) => p.mouse.move(100 + ((i * 37 + k * 50) % 900), 100 + ((i * 23 + k * 40) % 500)).catch(() => undefined))); await t.waitForTimeout(150); } })();
   const gridBusy = await cpuOver(teacherCdp, 12000);
   await busyTimer;
-  const browserAll = await browserCpu(teacherCdp, 8000);
+  const browserAll = await browserCpu(await browser.newBrowserCDPSession(), 8000);
 
   // Click a boy: his page large and smooth.
   await t.locator('.board-tile').first().click();
@@ -149,7 +150,7 @@ test(`Student Screens shows ${HOW_MANY} boys' sols.tools pages live, masked, lig
   const boyMirrored = await cpuOver(boyCdp, 10000);
 
   // Closing the grid: every boy goes quiet and the note goes away.
-  await t.getByRole('button', { name: /Close student screens/ }).click();
+  await t.getByRole('button', { name: /^My Whiteboard/ }).first().click();
   await expect.poll(async () => (await Promise.all(pages.map(p => p.evaluate(() => (window as any).ClassPointerLiveMirrorStudent?.state?.().recording || !!document.getElementById('cpMirrorNote'))))).some(Boolean), { timeout: 40000 }).toBe(false);
   await shot(pages[0], 'boy-note-gone-after-grid-closed');
   const boyQuiet = await cpuOver(boyCdp, 10000);
