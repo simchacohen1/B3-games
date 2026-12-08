@@ -169,8 +169,10 @@ test('the round ends with one winner and every screen agrees', async () => {
   // already be the next one (four boys), which is fine: the rule is the same.
   const rows = await s2.locator('#icList li').count();
   expect(rows).toBeGreaterThanOrEqual(3);
-  await expect(s2.locator('#icList li[data-state="in"]')).toHaveCount(1);
-  await expect(s2.locator('#icList li[data-state="out"]')).toHaveCount(rows - 1);
+  // One winner row (a trophy). Normally he is the only one still "in"; if the last two went out together, the last one out wins.
+  await expect(s2.locator('#icList li.win')).toHaveCount(1);
+  expect(await s2.locator('#icList li[data-state="in"]').count()).toBeLessThanOrEqual(1);
+  expect(await s2.locator('#icList li[data-state="out"]').count()).toBeGreaterThanOrEqual(rows - 1);
   await expect(s1.locator('#icAgain')).toBeVisible();
   await expect(s2.locator('#icAgain')).toBeHidden();
   await expectOneScreenNoOverlap(s1);

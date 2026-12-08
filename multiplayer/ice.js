@@ -456,7 +456,7 @@
     updateMeters(nowMs); setStatus();
   }
   function simStep(dt) {
-    if (!L || !R || R.over) return;
+    if (!L || !R || R.over || R.overSince) return;   // the moment the round looks decided, the last dreidel stops where it is
     if (L.launched && !L.out) {
       RU.step(L, dt);
       if (L.out) { L.ot = now(); L.fallAt = Date.now(); charge.on = false; writeOwn(true); drawList(); }
