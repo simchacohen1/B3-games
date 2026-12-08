@@ -204,7 +204,9 @@ test('8. settings page: one screen at 1366x768, filters, per-item open by defaul
 });
 
 test('9. Admin: the owner sets school defaults (category, default, minutes); the class page shows them; reset restores', async () => {
-  await owner.goto(`${SITE}/admin.html?tab=activities`, { waitUntil: 'domcontentloaded' });
+  await owner.goto(`${SITE}/admin.html`, { waitUntil: 'domcontentloaded' });
+  // The owner opens the Activities tab the way a person does (the tab button appears once the page knows he is the owner).
+  await owner.locator('#activitiesNav').click({ timeout: 60000 });
   const frame = owner.frameLocator('#schoolDefaultsFrame').first();
   const outer = owner.frameLocator('iframe').first();
   const school = outer.frameLocator('#schoolDefaultsFrame');
@@ -215,7 +217,7 @@ test('9. Admin: the owner sets school defaults (category, default, minutes); the
   await select.selectOption('learning');
   await expect(select).toHaveValue('learning');
   await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
-  await expect(row(teacher, 'checkers').locator('select[data-setting="group"] option[value=""]')).toHaveText(/School default \(Learning Games\)/, { timeout: 30000 });
+  await expect(row(teacher, 'checkers').locator('select[data-setting="group"] option[value=""]')).toHaveText(/School default \(Learning\)/, { timeout: 30000 });
   await teacher.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await teacher.locator('#gameChooseBtn').click();
   const dialog = teacher.locator('#itemChooser');

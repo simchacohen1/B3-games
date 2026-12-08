@@ -96,6 +96,8 @@ test('the settings page, Admin, Student Screens, hub and gate are wired for minu
   assert.match(page, /\.tablebox\{[^}]*overflow:auto/); // only the table scrolls, in its own box
   const gate = read('game-gate.js');
   for (const t of ['evaluateFor', 'startArcadeClock', "You've used your ", '/gameTime/', 'schoolDefaults']) assert.ok(gate.includes(t), t);
+  // the generic "Games are locked right now" title must not replace the specific "You've used your N minutes" one
+  assert.ok(gate.includes('!/^You.ve used your /.test(title)'));
   assert.match(gate, /Date\.now\(\) - arcadeLastActive > 60000/); // counts only while he is really playing
   assert.match(gate, /document\.visibilityState !== "visible"/);
   assert.ok(read('class-pointer-prototype/student-boards.js').includes('FTTExtraMinutes'));
