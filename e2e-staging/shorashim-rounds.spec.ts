@@ -259,6 +259,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await s.route('https://pictures.example.test/**', r => r.fulfill({ status: 200, contentType: 'image/png', body: png }));
     await ownerDb('approve', { word: 'cv-l1-001', url: 'https://pictures.example.test/house.png' });
     await s.reload({ waitUntil: 'domcontentloaded' });
+    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     expect(await s.evaluate(async () => { const db = (window as any).firebase.database(); try { return !!(await db.ref('shorashimPictures/proposed').once('value')); } catch (e) { return 'denied'; } }), 'a boy cannot read proposed pictures').toBe('denied');
     expect(await ownerDb('readProposed', {})).not.toBe('denied');
 
