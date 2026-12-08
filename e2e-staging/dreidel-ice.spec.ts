@@ -98,7 +98,7 @@ test('boys sign in, find Dreidel on Ice in the Arcade and meet in a lobby', asyn
   await s1.goto(`${SITE}/multiplayer/index.html?classId=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
   await expect(s1.locator('.game-dreidel-ice').first()).toBeVisible({ timeout: 60000 });
   await shot(s1, 'arcade-list-has-dreidel-on-ice');
-  await Promise.all([openIce(s1), openIce(s2), openIce(s3)]);
+  await Promise.all([openIce(s1), openIce(s2), openIce(s3), openIce(s4)]);   // the fourth boy waits in the lobby; he joins once a round is going
   await shot(s1, 'lobby-how-to-play');
   expect(await s1.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1), 'lobby fits one screen').toBe(true);
 });
@@ -143,7 +143,6 @@ test('three boys in one room, a round starts, boys charge and spin, and every sc
 });
 
 test('a boy who joins while the round is going only watches until the next round', async () => {
-  await openIce(s4);   // he opens the game only now, while the round is going
   const join = s4.locator('#icRooms .ic-room button').first();
   await expect(join).toBeVisible({ timeout: 30000 });
   await expect(s4.locator('#icRooms')).toContainText(/watch|jump|round going/i);
