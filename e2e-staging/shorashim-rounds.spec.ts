@@ -209,12 +209,12 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await shot(s, 'end-of-round-with-stars');
 
     // sound only when a speaker is tapped
-    await s.locator('#moreBtn').click();
+    await s.locator('#moreBtn').click({ timeout: 8000 });
     for (let g = 0; g < 30 && !(await s.locator('#v-q:not(.hidden) .say, #v-q:not(.hidden) .speak').count()); g++) { await step(s, false); await s.waitForTimeout(300); }
     expect(await s.evaluate(() => (window as any).__spoken)).toEqual([]);
     const sp = s.locator('#v-q:not(.hidden) .say, #v-q:not(.hidden) .speak').first();
-    if (await sp.count()) { await sp.click(); await expect.poll(() => s.evaluate(() => (window as any).__spoken.length)).toBeGreaterThan(0); }
-    await s.locator('#stopBtn').click();
+    if (await sp.count()) { await sp.click({ timeout: 8000 }); await expect.poll(() => s.evaluate(() => (window as any).__spoken.length)).toBeGreaterThan(0); }
+    await s.locator('#stopBtn').click({ timeout: 8000 });
     await expect(s.locator('#v-done')).toBeVisible({ timeout: 10000 });
     await s.locator('#finishBtn').click();
 

@@ -25,12 +25,15 @@ const SIZES = [{ width: 1366, height: 768 }, { width: 1280, height: 720 }];
 const GAMES = ['intro', 'mc', 'mc2', 'odd', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
 const ROOT = path.resolve(__dirname, '..');
 
-function seedIds(): string[] {
+function seedIds(game: string): string[] {
   const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8'));
   const B = require(path.join(ROOT, 'shorashim', 'shoresh-bank.js'));
   const a: any[] = bank.entries;
   const hasRoot = (e: any) => !!B.rootOfItem({ front: e.he, english: e.en });
-  return Array.from(new Set([...bank.levels[0].ids.slice(0, 8), ...a.filter(hasRoot).slice(0, 6).map(e => e.id), ...a.filter(e => (e.look && e.look.length) || (e.same && e.same.length)).slice(0, 6).map(e => e.id)])) as string[];
+  if (game === 'intro') return [];   // a brand-new word: the flashcard intro comes first
+  if (game === 'findshoresh' || game === 'spotwords') return a.filter(hasRoot).slice(0, 6).map(e => e.id);
+  if (game === 'odd') return a.filter(e => (e.look && e.look.length) || (e.same && e.same.length)).slice(0, 6).map(e => e.id);
+  return bank.levels[0].ids.slice(0, 8);
 }
 
 async function toGame(page: Page, game: string, size: { width: number; height: number }) {
@@ -68,7 +71,7 @@ test('every game fits and nothing overlaps on the staging preview, at 1366x768 a
       return await o.evaluate(async ([f, a]: any) => {
         const db = (window as any).firebase.database(), P = (x: string) => db.ref(x);
         if (f === 'clean') { await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}`).remove().catch(() => undefined); await P(`shorashimPath/b3-2026/${a.cls}/settings`).remove().catch(() => undefined); }
-        if (f === 'seed') { await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/words`).update(a.words); await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/profile`).update(a.profile); await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/points`).set({ total: 9999, unlocked: {} }).catch(() => undefined); }
+        if (f === 'seed') { if (a.replace) await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/words`).remove().catch(() => undefined); await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/words`).update(a.words); await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/profile`).update(a.profile); await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/points`).set({ total: 9999, unlocked: {} }).catch(() => undefined); }
         return 'ok';
       }, [fn, args]);
     } finally { await o.close(); }
@@ -84,7 +87,7 @@ test('every game fits and nothing overlaps on the staging preview, at 1366x768 a
     await t.locator('.slider').click();
     await expect(t.locator('#status')).toHaveText('Saved');
     const learning = (_id: string) => ({ s: 'learning', right: {}, wrong: {}, rightDays: [], recheck: 0, sp: 0, due: '2020-01-01', gap: 1, recent: [], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' });
-    const reseed = () => ownerDb('seed', { cls: CLASS, id: STUDENT, words: Object.fromEntries(seedIds().map(i => [i, learning(i)])), profile: { start: 1, startBy: 'test', placedAt: 1 } });   // answers change the words, so every game starts from fresh learning words
+    const reseed = (game = 'mc') => ownerDb('seed', { cls: CLASS, id: STUDENT, replace: true, words: Object.fromEntries(seedIds(game).map(i => [i, learning(i)])), profile: { start: 1, startBy: 'test', placedAt: 1 } });   // answers change the words, so every game starts from fresh learning words
     await reseed();
 
     // sign in the boy
@@ -105,7 +108,7 @@ test('every game fits and nothing overlaps on the staging preview, at 1366x768 a
       if (home.length) failures.push(`home at ${size.width}x${size.height}: ` + home.join(' | '));
       for (const game of GAMES) {
         try {
-          await reseed();
+          await reseed(game);
           await toGame(s, game, size);
           await s.waitForTimeout(game === 'trace' ? 2300 : 800);
           const bad = await problems(s);
