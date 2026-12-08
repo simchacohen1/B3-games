@@ -40,14 +40,16 @@ test.beforeAll(async ({ browser }) => {
     await (window as any).firebase.database().ref(base + cls + '-B').set({ name: 'Temp Test B', active: true, toolGrants: {} });
   }, { invite: INVITE, cls: CLASS, base: CLASSES });
   await page.goto(SITE + '/teacher-home.html?adminPanel=tool-access', { waitUntil: 'domcontentloaded' });
-  // With two classes the site asks "Which class?" once: choose the first temporary class.
-  const open = page.getByRole('button', { name: 'Open this class' });
-  if (await open.isVisible({ timeout: 10000 }).catch(() => false)) {
-    await page.getByRole('combobox').first().selectOption({ value: CLASS });
-    await open.click();
-    await expect(open).toBeHidden({ timeout: 15000 });
-  }
   await expect.poll(() => !!admin(), { timeout: 45000 }).toBe(true);
+  // With two classes the site asks "Which class?" once (in the page and in the admin panel): choose the first temporary class.
+  for (const where of [page, admin()] as const) {
+    const open = where.getByRole('button', { name: 'Open this class' });
+    if (await open.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) {
+      await where.getByRole('combobox').first().selectOption({ value: CLASS });
+      await open.click();
+      await expect(open).toBeHidden({ timeout: 15000 });
+    }
+  }
   await expect(admin().locator('#taTeacherList .ta-item').first()).toBeVisible({ timeout: 45000 });
 });
 test.afterAll(async () => {
