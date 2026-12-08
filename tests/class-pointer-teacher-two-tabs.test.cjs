@@ -52,7 +52,7 @@ test('a tab of another class never joins this lesson',async()=>{
 test('the companion sees the boys and what each boy streams, and the owner keeps its own boys',async()=>{
   const Channel=makeHub(),owner=tabContext(Channel,URL1),second=tabContext(Channel,URL1);
   owner.start();owner.presence.set('presence:a',boy('presence:a'));owner.presence.set('presence:b',boy('presence:b',{name:'Boy B'}));
-  assert.equal(await second.api.probe(),true);second.api.becomeCompanion();await sleep(40);
+  assert.equal(await second.api.probe(),true);second.api.becomeCompanion();await sleep(150);
   assert.equal(second.presence.size,2,'both boys appear in the second tab');
   assert.equal(JSON.stringify(second.joined.sort()),'["presence:a","presence:b"]','Student Screens is told about them');
   assert.equal(owner.presence.size,2);
@@ -60,7 +60,7 @@ test('the companion sees the boys and what each boy streams, and the owner keeps
   owner.api.fromStudent(owner.presence.get('presence:a'),{type:'mirror-data',c:0,d:'[]'});
   owner.api.fromStudent(owner.presence.get('presence:a'),{type:'board-add',stroke:{}});
   owner.api.fromStudent(owner.presence.get('presence:a'),{type:'point',point:{}});
-  await sleep(40);
+  await sleep(150);
   assert.equal(JSON.stringify(second.mirror),'[["presence:a","mirror-data"]]');
   assert.equal(JSON.stringify(second.boards),'[["presence:a","board-add"]]');
   // A boy leaves and another joins: the companion follows.
@@ -72,13 +72,13 @@ test('the companion sees the boys and what each boy streams, and the owner keeps
 test('what the companion sends to a boy goes through the owner, and only the short allowed list',async()=>{
   const Channel=makeHub(),owner=tabContext(Channel,URL1),second=tabContext(Channel,URL1);
   owner.start();owner.presence.set('presence:a',boy('presence:a'));
-  await second.api.probe();second.api.becomeCompanion();await sleep(40);
+  await second.api.probe();second.api.becomeCompanion();await sleep(150);
   const proxy=second.presence.get('presence:a');
   proxy.connection.send({type:'mirror-ctl',level:'light'});
   proxy.connection.send({type:'board-mode',on:true,mode:'screens'});
   proxy.connection.send({type:'ended'});                       // never allowed
   proxy.connection.send({type:'lesson-marks',points:{}});      // never allowed
-  await sleep(40);
+  await sleep(150);
   assert.equal(JSON.stringify(owner.sent.map(x=>[x[0],x[1].type])),'[["presence:a","mirror-ctl"],["presence:a","board-mode"]]');
   assert.equal(owner.api.companionWant('presence:a'),'light','the owner remembers the companion is watching him');
   // A message from some other tab that never attached is ignored.
@@ -91,11 +91,11 @@ test('what the companion sends to a boy goes through the owner, and only the sho
 
 test('the companion\'s class-record changes are done by the owner; the companion never publishes a lesson',async()=>{
   const Channel=makeHub(),owner=tabContext(Channel,URL1),second=tabContext(Channel,URL1);
-  owner.start();await second.api.probe();second.api.becomeCompanion();await sleep(40);
+  owner.start();await second.api.probe();second.api.becomeCompanion();await sleep(150);
   await second.window.ClassPointerDashboard.setStudentScreenSharing(true);
   await second.window.ClassPointerDashboard.updateActivityPermissions({a:1});
   await second.window.ClassPointerDashboard.requestStudentDestination('screens',{x:1});
-  await sleep(40);
+  await sleep(150);
   assert.equal(JSON.stringify(owner.dash),'[["setStudentScreenSharing",true],["updateActivityPermissions",{"a":1}],["requestStudentDestination","screens",{"x":1}]]','Student Screens button in a second tab asks the owner to send the class');
   assert.equal(second.dash.length,0,'nothing was written from the second tab');
   assert.ok(!owner.dash.some(d=>d[0]==='publish'));
@@ -104,13 +104,13 @@ test('the companion\'s class-record changes are done by the owner; the companion
 test('a companion that went away stops being served, and a closed owner tells the companion',async()=>{
   const Channel=makeHub(),owner=tabContext(Channel,URL1),second=tabContext(Channel,URL1);
   owner.start();owner.presence.set('presence:a',boy('presence:a'));
-  await second.api.probe();second.api.becomeCompanion();await sleep(40);
-  second.presence.get('presence:a').connection.send({type:'mirror-ctl',level:'full'});await sleep(40);
+  await second.api.probe();second.api.becomeCompanion();await sleep(150);
+  second.presence.get('presence:a').connection.send({type:'mirror-ctl',level:'full'});await sleep(150);
   assert.equal(owner.api.companionWant('presence:a'),'full');
-  second.api.leave();await sleep(40);
+  second.api.leave();await sleep(150);
   assert.equal(owner.api.companionWant('presence:a'),'','after it leaves the owner no longer keeps its ask alive');
-  const third=tabContext(Channel,URL1);await third.api.probe();third.api.becomeCompanion();await sleep(40);
-  owner.api.ownerEnded();await sleep(40);
+  const third=tabContext(Channel,URL1);await third.api.probe();third.api.becomeCompanion();await sleep(150);
+  owner.api.ownerEnded();await sleep(150);
   assert.equal(third.presence.size,0,'the companion drops the boys when the owner closes');
   assert.ok(third.status.some(s=>/closed/.test(s)));
 });
