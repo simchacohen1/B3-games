@@ -22,3 +22,11 @@ Do NOT deploy the repo's `firebase-rules.json` for this: it is not the live file
 Copy the backup into the repo as `rules-deploy\rollback.json`, then:
 `firebase deploy --only database --project b3-games --config firebase.rules-rollback.json` where that config is
 `{ "database": { "rules": "rules-deploy/rollback.json" } }`.
+
+## Known issue found in the staging re-run (decide before deploying)
+`shorashim/app.js` starts its "is Shorashim open for boys" listener (`posukPractice/shorashimLearning/settings/studentSiteOpen`)
+at page load, before sign-in finishes. With `shorashimLearning` read = `auth != null` that first read is denied (seen on staging,
+also for a signed-in boy). The page then falls back to "open". For class-space classes the listener is re-attached after sign-in
+(root changes), but for the legacy classes `et` / `wt` it is not, so a teacher's "close Shorashim for the boys" switch would stop working for them.
+Fix options: (a) in rules, add `"settings": { ".read": true }` under `posukPractice/shorashimLearning` (one boolean switch stays public);
+(b) in the client, re-attach the watcher once sign-in completes. Neither is in this file yet.
