@@ -404,6 +404,7 @@ async function directStudentQuiz(action,payload={}){
     if(await dbGet(root+'/completions/'+launchId+'/'+sid))throw quizError(409,'This quiz has already been completed.');
     const correct=graded.correct;
     const answer={type:WQTypes.typeOf(question),answer:graded.answer,choiceIndex:graded.answer.choiceIndex!==undefined?graded.answer.choiceIndex:-1,points:graded.points,originalPoints:graded.points,originalCorrect:correct,correct,adjusted:false,name:myName,submittedAt:firebase.database.ServerValue.TIMESTAMP};
+    if(graded.pending===true)answer.pending=true;   // a typed answer waits for the teacher's mark
     const result=await db.ref(root+'/responses/'+launchId+'/'+sid+'/'+qi).transaction(current=>current===null?answer:undefined);
     if(!result.committed)throw quizError(409,'An answer is already saved for this question.');
     return {ok:true};
