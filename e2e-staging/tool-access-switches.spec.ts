@@ -39,6 +39,7 @@ test.beforeAll(async ({ browser }) => {
   await page.evaluate(async ({ invite, cls, base }) => {
     await (window as any).firebase.database().ref(invite).set({ email: 'toolaccess@funtorahtools-staging.test', name: 'Tool Access Test Teacher', role: 'teacher', active: true, classIds: { [cls]: true, [cls + '-B']: true } });
     await (window as any).firebase.database().ref(base + cls + '-B').set({ name: 'Temp Test B', active: true, toolGrants: {} });
+    await (window as any).firebase.database().ref(base + cls + '/toolGrants').remove();   // start from no tools (own temporary class)
   }, { invite: INVITE, cls: CLASS, base: CLASSES });
   await page.goto(SITE + '/teacher-home.html?adminPanel=tool-access', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => !!admin(), { timeout: 45000 }).toBe(true);
