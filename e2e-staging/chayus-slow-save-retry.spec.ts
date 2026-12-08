@@ -83,6 +83,7 @@ test('stuck saves are retried quietly, the warning only shows when it lasts, and
 
     // 1. The first two save attempts hang. A later one goes through: no warning is ever shown and the time is saved.
     mode = 'hangFirstTwo';
+    const micOnAt = Date.now(); // real time starts when the meter is switched on, NOT at the first save
     await page.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
     await expect(page.locator('#chayusCircle')).toHaveAttribute('data-state', /on|calibrating/, { timeout: 30000 });
     await expect.poll(() => hung, { timeout: 60000 }).toBe(2);
@@ -103,10 +104,10 @@ test('stuck saves are retried quietly, the warning only shows when it lasts, and
     await expect.poll(saved, { timeout: 120000, intervals: [3000] }).toBeGreaterThan(afterRetry);
     await page.screenshot({ path: path.join(SHOTS, '3-connection-back-warning-gone-time-keeps-saving.png') });
 
-    // 4. Nothing was counted twice: the saved total never exceeds what real time allows (2x the time the meter ran).
+    // 4. Nothing was counted twice: the saved total is NEVER more than the real time since the meter was switched on.
     const record = await db('GET', `studentRewards/chayusDaily/${STUDENT}/${nyDay()}`);
-    const ranSeconds = (Date.now() - Number(record.firstAt)) / 1000;
-    expect(Number(record.countedSeconds)).toBeLessThanOrEqual(ranSeconds * 2 + 10);
-    console.log('POSTS', posts, 'HUNG', hung, 'SAVED', record.countedSeconds, 'RAN', Math.round(ranSeconds));
+    const realSeconds = (Date.now() - micOnAt) / 1000;
+    expect(Number(record.countedSeconds)).toBeLessThanOrEqual(realSeconds);
+    console.log('POSTS', posts, 'HUNG', hung, 'SAVED', record.countedSeconds, 'REAL', Math.round(realSeconds * 10) / 10);
   } finally { await ctx.close(); }
 });
