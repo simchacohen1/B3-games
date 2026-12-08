@@ -21,7 +21,7 @@ function tabContext(Channel,url){
   const window={B3_APP_CONTEXT:{workspaceId:'ws1'},addEventListener(){},
     ClassPointerBoards:{studentJoined:p=>joined.push(p.id),studentLeft:p=>left.push(p.id),fromStudent:(p,m)=>boards.push([p.id,m.type])},
     ClassPointerLiveMirror:{fromStudent:(p,m)=>mirror.push([p.id,m.type])},
-    ClassPointerDashboard:{setStudentScreenSharing:async v=>{dash.push(['setStudentScreenSharing',v])},requestScreenSharing:async()=>{dash.push(['requestScreenSharing'])},updateActivityPermissions:async p=>{dash.push(['updateActivityPermissions',p])},publish:async()=>{dash.push(['publish'])}}};
+    ClassPointerDashboard:{setStudentScreenSharing:async v=>{dash.push(['setStudentScreenSharing',v])},requestScreenSharing:async()=>{dash.push(['requestScreenSharing'])},requestStudentDestination:async(d,p)=>{dash.push(['requestStudentDestination',d,p])},updateActivityPermissions:async p=>{dash.push(['updateActivityPermissions',p])},publish:async()=>{dash.push(['publish'])}}};
   let started=false;
   window.ClassPointerBridge={started:()=>started||window.ClassPointerTeacherTabs.isCompanion(),status:m=>status.push(m),presence:()=>presence,members:()=>members,send:(conn,msg)=>sent.push([conn.peer,msg])};
   const document={dispatchEvent(){}};
@@ -94,8 +94,9 @@ test('the companion\'s class-record changes are done by the owner; the companion
   owner.start();await second.api.probe();second.api.becomeCompanion();await sleep(40);
   await second.window.ClassPointerDashboard.setStudentScreenSharing(true);
   await second.window.ClassPointerDashboard.updateActivityPermissions({a:1});
+  await second.window.ClassPointerDashboard.requestStudentDestination('screens',{x:1});
   await sleep(40);
-  assert.equal(JSON.stringify(owner.dash),'[["setStudentScreenSharing",true],["updateActivityPermissions",{"a":1}]]');
+  assert.equal(JSON.stringify(owner.dash),'[["setStudentScreenSharing",true],["updateActivityPermissions",{"a":1}],["requestStudentDestination","screens",{"x":1}]]','Student Screens button in a second tab asks the owner to send the class');
   assert.equal(second.dash.length,0,'nothing was written from the second tab');
   assert.ok(!owner.dash.some(d=>d[0]==='publish'));
 });
