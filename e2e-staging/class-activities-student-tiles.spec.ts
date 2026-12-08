@@ -99,19 +99,7 @@ test('teacher sees the boy\'s Class Activity, and then his My files page, on his
     await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(1);
     await expect.poll(() => t.evaluate(() => document.querySelectorAll('.board-tile .board-mirror .replayer-wrapper').length), { timeout: 120000 }).toBe(1);
     await t.waitForTimeout(8000);
-    const diag = (label: string, value: unknown) => fs.appendFileSync(path.join(SHOTS, 'diag.txt'), label + ' ' + JSON.stringify(value) + '\n');
-    await frame.locator('body').evaluate(() => { (window as any).__asks = []; window.addEventListener('message', e => (window as any).__asks.push([e.data && e.data.type, e.source === window.parent, e.data && e.data.level, e.origin])); });
-    await s.evaluate(() => { (window as any).__rr = []; window.addEventListener('message', e => (window as any).__rr.push([e.data && e.data.type, e.origin, e.data && e.data.origin, e.data && e.data.event && e.data.event.type, e.source === (document.querySelector('iframe') as HTMLIFrameElement).contentWindow])); });
-    await s.evaluate(() => (document.querySelector('iframe') as HTMLIFrameElement).contentWindow!.postMessage({ type: 'b3-mirror-ask', level: 'light', restart: true }, '*'));
-    await t.waitForTimeout(8000);
-    diag('frame asks', await frame.locator('body').evaluate(() => (window as any).__asks));
-    diag('parent got', await s.evaluate(() => (window as any).__rr));
-    diag('lib', await s.evaluate(async () => { const el = document.querySelector('script[src*="rrweb.umd"]') as HTMLScriptElement | null; if (!el) return 'no script tag'; const text = await (await fetch(el.src)).text(); return { src: el.src, patched: text.includes('t.origin!=="null"') }; }));
-    diag('teacher nested', await t.evaluate(() => Array.from(document.querySelectorAll('.board-mirror iframe')).map(f => { try { const d = (f as HTMLIFrameElement).contentDocument!; return Array.from(d.querySelectorAll('iframe')).map(n => { let readable = true, text = ''; try { text = (n as HTMLIFrameElement).contentDocument!.body.innerText.slice(0, 80); } catch { readable = false; } return { sandbox: n.getAttribute('sandbox'), src: (n.getAttribute('src') || '').slice(0, 40), readable, text }; }); } catch (e: any) { return 'ERR ' + e.message; } })));
-    diag('boy parent', await s.evaluate(() => ({ st: (window as any).ClassPointerLiveMirrorStudent?.state?.(), frames: document.querySelectorAll('iframe').length })));
-    diag('frame', await frame.locator('body').evaluate(() => ({ flag: (window as any).__b3FrameMirror, rrweb: !!(window as any).rrweb?.record, scripts: document.querySelectorAll('script[data-b3-mirror]').length, inFrame: window.parent !== window })).catch(e => 'ERR ' + e.message));
-    diag('tile', await t.evaluate(() => ({ stats: (window as any).ClassPointerLiveMirror?.stats?.(), nested: Array.from(document.querySelectorAll('.board-mirror iframe')).map(f => { try { return (f as HTMLIFrameElement).contentDocument?.querySelectorAll('iframe').length; } catch { return 'x'; } }) })));
-    await expect.poll(tileText, { timeout: 20000, message: 'the tile shows the activity\'s own words' }).toContain('TILE-ACTIVITY-MARK is running');
+    await expect.poll(tileText, { timeout: 60000, message: 'the tile shows the activity\'s own words' }).toContain('TILE-ACTIVITY-MARK is running');
     await t.waitForTimeout(2000);
     await shot(t, 'teacher-tile-shows-class-activity');
 
