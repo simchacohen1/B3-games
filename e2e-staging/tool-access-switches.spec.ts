@@ -18,6 +18,8 @@ const credentials = loadCredentials();
 const owner = credentials?.adultAccounts.find(a => a.role === 'owner');
 const INVITE = 'b3Games/workspaces/b3-2026/teacherInvites/owner_funtorahtools_staging_test';
 const NAME = 'Test Staging Owner';
+const CLASS_B = CLASS + '-B';   // a second temporary class, made and removed by this spec, so the owner has two classes that can differ
+const CLASSES = 'b3Games/workspaces/b3-2026/classes/';
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
@@ -25,6 +27,7 @@ test.skip(!SITE || !CLASS || !owner, 'Needs FTT_TOOLACCESS_PREVIEW, FTT_TOOLACCE
 test.describe.configure({ mode: 'serial' });
 
 let page: Page;
+const grantsB = () => page.evaluate(async path => (await (window as any).firebase.database().ref(path + '/toolGrants').once('value')).val(), CLASSES + CLASS_B);
 const grants = () => page.evaluate(async cls => (await (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + cls + '/toolGrants').once('value')).val(), CLASS);
 const admin = (): Frame => page.frames().find(f => /owner-admin\.html/.test(f.url()))!;
 
@@ -32,15 +35,16 @@ test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   page = await context.newPage();
   await signInAdult(page, owner!, SITE);
-  await page.evaluate(async ({ invite, cls }) => {
-    await (window as any).firebase.database().ref(invite).set({ email: 'owner@funtorahtools-staging.test', name: 'Test Staging Owner', role: 'teacher', active: true, classIds: { [cls]: true } });
-  }, { invite: INVITE, cls: CLASS });
+  await page.evaluate(async ({ invite, cls, base }) => {
+    await (window as any).firebase.database().ref(invite).set({ email: 'owner@funtorahtools-staging.test', name: 'Test Staging Owner', role: 'teacher', active: true, classIds: { [cls]: true, [cls + '-B']: true } });
+    await (window as any).firebase.database().ref(base + cls + '-B').set({ name: 'Temp Test B', active: true, toolGrants: {} });
+  }, { invite: INVITE, cls: CLASS, base: CLASSES });
   await page.goto(SITE + '/teacher-home.html?adminPanel=tool-access', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => !!admin(), { timeout: 45000 }).toBe(true);
   await expect(admin().locator('#taTeacherList .ta-item').first()).toBeVisible({ timeout: 45000 });
 });
 test.afterAll(async () => {
-  try { await page.evaluate(async invite => { await (window as any).firebase.database().ref(invite).remove(); }, INVITE); } catch (_) {}
+  try { await page.evaluate(async ({ invite, classB }) => { await (window as any).firebase.database().ref(invite).remove(); await (window as any).firebase.database().ref(classB).remove(); }, { invite: INVITE, classB: CLASSES + CLASS_B }); } catch (_) {}
   await page.context().close();
 });
 
@@ -74,6 +78,28 @@ test('a switch saves at once to the temporary class, shows Saved with Undo, and 
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   expect((await grants())?.gematria ?? null).toBeNull();
   await shot(page, 'undo-put-it-back');
+});
+
+test('per-class switches: one class can have a tool the other does not, and the page says so', async () => {
+  const f = admin();
+  await f.locator('#toolAccessSearch').fill(NAME);
+  await expect(f.locator('.ta-diff')).toContainText('All his classes have the same tools');
+  const chip = f.getByRole('switch', { name: 'Yiddish in Temp Test B for ' + NAME });
+  await chip.click();
+  await expect(f.locator('#toolAccessUndoBar')).toContainText('Temp Test B');
+  expect((await grantsB())?.yiddish).toBe(true);
+  expect((await grants())?.yiddish ?? null).toBeNull();
+  const main = f.getByRole('switch', { name: 'Yiddish for ' + NAME, exact: true });
+  await expect(main).toHaveAttribute('aria-checked', 'mixed');
+  await expect(f.locator('.ta-diff')).toContainText('His classes differ in 1 tool: Yiddish');
+  await shot(page, 'classes-differ-one-class-has-yiddish');
+  await main.click();
+  expect((await grants())?.yiddish).toBe(true);
+  await expect(main).toHaveAttribute('aria-checked', 'true');
+  await main.click();
+  expect((await grants())?.yiddish ?? false).toBe(false);
+  expect((await grantsB())?.yiddish ?? false).toBe(false);
+  await shot(page, 'main-switch-off-for-all-classes');
 });
 
 test('By tool: every teacher alphabetical; Give to all asks first, then saves (narrowed to the test teacher)', async () => {
