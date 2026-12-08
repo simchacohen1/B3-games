@@ -1,0 +1,137 @@
+name: Staging browser tests
+
+# Runs chosen e2e-staging Playwright specs against a staging PREVIEW of a branch, on GitHub's machines, so sessions
+# do not queue on the owner's computer. Any session can start one and wait for the result:
+#
+#   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> \
+#     -f specs="menorah-straight.spec.ts" -f preview_url=https://fun-torah-tools-staging--<channel>-<hash>.web.app
+#   gh run watch   (or: gh run list --workflow staging-browser-tests.yml --branch <branch>)
+#
+# Safety:
+#  - Only the fictional staging accounts, from the existing FTT_STAGING_CREDENTIALS_JSON secret. Passcodes are masked
+#    and never printed. No traces or videos (they would record typed passcodes).
+#  - preview_url must be a fun-torah-tools-staging address. The live b3-games project is refused by the runner and
+#    again by the blockLiveNetwork guard in e2e-staging/staging-common.ts.
+#  - Every run makes its own temporary class TEST-<RUN>, deleted at the end (also on failure), so runs can overlap.
+#  - This workflow never deploys. The session deploys its own preview with scripts/deploy-staging-preview.ps1
+#    (current origin/main merged into the branch) and passes the address in.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to test (its e2e-staging specs run; it must already be merged up to date with main)'
+        required: true
+        type: string
+      specs:
+        description: 'Spec file name(s) in e2e-staging/, space separated, e.g. menorah-straight.spec.ts'
+        required: true
+        type: string
+      preview_url:
+        description: 'Staging preview address of the branch (https://fun-torah-tools-staging--<channel>-<hash>.web.app)'
+        required: true
+        type: string
+      browsers:
+        description: 'chromium (default), firefox, webkit, comma separated'
+        required: false
+        default: 'chromium'
+        type: string
+      pr_number:
+        description: 'PR to comment on (blank: the open PR of the branch, if any)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# Runs never queue or cancel each other: each run has its own group and its own temp class.
+concurrency:
+  group: staging-browser-tests-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  browser-tests:
+    name: Staging browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BRANCH: ${{ inputs.branch }}
+      SPECS: ${{ inputs.specs }}
+      PREVIEW_URL: ${{ inputs.preview_url }}
+      BROWSERS: ${{ inputs.browsers }}
+      PR_NUMBER: ${{ inputs.pr_number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the inputs
+        run: |
+          set -e
+          [[ "$PREVIEW_URL" =~ ^https://fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app/?$ ]] || { echo "::error::preview_url must be a fun-torah-tools-staging address"; exit 1; }
+          [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::bad branch name"; exit 1; }
+          [[ "$SPECS" =~ ^[A-Za-z0-9._/\ ,-]+$ ]] || { echo "::error::bad spec list"; exit 1; }
+          [[ "$BROWSERS" =~ ^[a-z,\ ]+$ ]] || { echo "::error::bad browser list"; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Playwright and the browsers asked for
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps $(echo "$BROWSERS" | tr ',' ' ')
+
+      - name: Run the specs (own temporary test class, deleted afterwards)
+        id: run
+        env:
+          FTT_STAGING_CREDENTIALS_JSON: ${{ secrets.FTT_STAGING_CREDENTIALS_JSON }}
+        run: |
+          set +e
+          node scripts/staging-ci-run.cjs --site "$PREVIEW_URL" --specs "$SPECS" --browsers "$BROWSERS" \
+            --name "ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Upload screenshots and the Playwright report
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-browser-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          retention-days: 14
+          # Screenshots, the HTML report and the JSON results only; traces and videos are off.
+          path: |
+            staging-results/shots/**
+            staging-results/report/**
+            staging-results/results.json
+            staging-results/ci-summary.md
+            staging-results/evidence/**/*.png
+
+      - name: Summary and PR comment
+        if: always()
+        run: |
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          ART_URL="${{ steps.upload.outputs.artifact-url }}"
+          SUMMARY=staging-results/ci-summary.md
+          [ -f "$SUMMARY" ] || { mkdir -p staging-results; echo "**Staging browser tests: FAILED before any test ran** (see the run log)" > "$SUMMARY"; echo FAILED > staging-results/ci-verdict.txt; }
+          {
+            cat "$SUMMARY"
+            echo
+            echo "[Run log and summary]($RUN_URL) · [Screenshots and Playwright report (artifact)]($ART_URL)"
+          } > staging-results/comment.md
+          cat staging-results/comment.md >> "$GITHUB_STEP_SUMMARY"
+          PR="$PR_NUMBER"
+          if [ -z "$PR" ]; then PR=$(gh pr list --repo "${{ github.repository }}" --head "$BRANCH" --state open --json number --jq '.[0].number // empty'); fi
+          if [ -n "$PR" ]; then gh pr comment "$PR" --repo "${{ github.repository }}" --body-file staging-results/comment.md || echo "::warning::could not comment on PR $PR"; else echo "No open PR for $BRANCH, no comment posted."; fi
+
+      - name: Result
+        if: always()
+        run: |
+          v=$(cat staging-results/ci-verdict.txt 2>/dev/null || echo FAILED)
+          echo "Verdict: $v"
+          [ "$v" = "PASSED" ] || { echo "::error title=Staging browser tests::$v"; exit 1; }
