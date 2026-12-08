@@ -43,14 +43,14 @@
   }
   function fromStudent(m,message){
     if(!message||message.type!=='mirror-data'||!m)return;
-    const s=sessionOf(m,true);
+    const s=sessionOf(m,true);s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;
     if(s.connId!==m.id){s.connId=m.id;reset(s)}
     // Messages are unpacked one after the other, so events can never be applied out of order.
     s.chain=(s.chain||Promise.resolve()).then(async()=>{
       let events;
       try{events=clean(await unpack(message))}catch{return}
       if(!events.length||sessions.get(s.key)!==s||s.connId!==m.id)return;
-      s.pending.push(...events);
+      s.stat.events+=events.length;s.pending.push(...events);
       if(s.pending.length>MAX_PENDING){
         // Too far behind (tile hidden for a long time): keep only from the newest full picture.
         const at=lastFull(s.pending);s.pending=at>=0?s.pending.slice(at):[];
@@ -77,11 +77,11 @@
     const at=lastFull(list);
     try{
       if(at>=0){rebuild(s,list.slice(at))}   // a fresh full picture: start the replay over from it (also drops old history)
-      else if(s.replayer){for(const e of list)s.replayer.addEvent(e)}
+      else if(s.replayer){for(const e of list){s.replayer.addEvent(e);s.stat.added++}}
       else s.pending=list.slice(-MAX_PENDING);  // no full picture yet
-    }catch{reset(s)}
+    }catch(err){s.stat.err=String(err&&err.message||err);reset(s)}
   }
-  function rebuild(s,events){
+  function rebuild(s,events){s.stat.rebuilds++;
     const root=document.createElement('div');root.className='lm-root';
     root.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;background:#fff;visibility:hidden';
     s.host.appendChild(root);
@@ -126,5 +126,5 @@
   function forgetAll(){for(const s of Array.from(sessions.values())){if(s.ro)s.ro.disconnect();reset(s);clearTimeout(s.timer)}sessions.clear()}
   // Start loading the library as soon as Live Screens is about to be used.
   function preload(){return loadLib().catch(()=>{})}
-  window.ClassPointerLiveMirror={fromStudent,attach,detach,ready,forget,forgetAll,preload,count:()=>sessions.size};
+  window.ClassPointerLiveMirror={fromStudent,attach,detach,ready,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
 })();

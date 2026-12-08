@@ -120,6 +120,9 @@ test(`Student Screens shows ${HOW_MANY} boys' sols.tools pages live, masked, lig
 
   // Live: a boy's page changes and the teacher's tile follows (small tiles update a few times a second).
   await pages[1].evaluate(() => { document.title = 'x'; const d = document.createElement('div'); d.id = 'livescrMark'; d.textContent = 'LIVE-MARK-ONE'; d.style.cssText = 'position:fixed;left:40%;top:40%;font:700 40px sans-serif;background:#ffeb3b;padding:10px;z-index:5'; document.body.appendChild(d); });
+  await t.waitForTimeout(4000);
+  console.log('DIAG teacher', JSON.stringify(await t.evaluate(() => ({ n: document.querySelectorAll('.board-mirror iframe').length, count: (window as any).ClassPointerLiveMirror?.count?.(), stats: (window as any).ClassPointerLiveMirror?.stats?.(), txt: Array.from(document.querySelectorAll('.board-mirror iframe')).slice(0,3).map(f => { try { const d = (f as HTMLIFrameElement).contentDocument; return d ? (d.body?.innerText || '').slice(0,120) : 'NO-DOC'; } catch (e) { return 'ERR ' + e; } }) }))));
+  console.log('DIAG boy1', JSON.stringify(await pages[1].evaluate(() => ({ st: (window as any).ClassPointerLiveMirrorStudent?.state?.(), mark: !!document.getElementById('livescrMark') }))));
   await expect.poll(() => t.evaluate(() => Array.from(document.querySelectorAll('.board-mirror iframe')).some(f => { try { return /LIVE-MARK-ONE/.test((f as HTMLIFrameElement).contentDocument?.body.innerText || ''); } catch { return false; } })), { timeout: 15000 }).toBe(true);
 
   // Teacher CPU: grid open, 12 boys quiet, then 12 boys busy (mouse + scrolling in every page).
