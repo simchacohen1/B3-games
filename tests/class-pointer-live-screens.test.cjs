@@ -19,7 +19,7 @@ function studentContext(){
   const rrweb={record(options){records.push(options);const stop=()=>stops.push(options);return stop}};
   const window={rrweb,addEventListener(){}};
   const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/live-mirror-student.js'},body,documentElement:body,createElement:fakeEl};
-  const ctx={window,document,URL,JSON,Blob,Response,CompressionStream,setTimeout,clearTimeout,console,Promise,Uint8Array};
+  const ctx={window,document,URL,JSON,Blob,Response,CompressionStream,setTimeout,clearTimeout,setInterval,clearInterval,console,Promise,Uint8Array};
   vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/live-mirror-student.js'),ctx);
   return{window,body,records,stops,api:window.ClassPointerLiveMirrorStudent};
 }

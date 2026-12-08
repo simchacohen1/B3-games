@@ -12,7 +12,7 @@
   const BLOCK='.rr-block,[data-private-block],#cpMirrorNote,#loginCard,#loginView,#loginGate,#login,#classPinInput,#passcodeInput,#managedStudentPasscode,#password,#adminPasswordInput';
   const MASK_TEXT='[data-private],.rr-mask,[data-passcode],.student-passcode';
   const SENSITIVE=/pass|secret|ssn|social|card|cvv|e-?mail|phone|address|birth|token|key|(?:^|[^a-z])pin(?:[^a-z]|$)/i,CAMEL_PIN=/[a-z]Pin(?:[^a-z]|$)/;
-  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,note=null,starting=false,bytes=0,connAlive=null,flushing=false;
+  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,note=null,starting=false,bytes=0,connAlive=null,flushing=false,frameTimer=0;
 
   function sensitive(el){
     try{
@@ -75,6 +75,16 @@
     try{bytes+=(event.type===2||(event.type===3&&event.data&&event.data.source===9))?JSON.stringify(event).length:80}catch{}
     schedule();
   }
+  // Class Activity frames (sandboxed, so this page cannot see inside) record themselves when asked and send their changes up here
+  // by postMessage, where rrweb merges them into this stream. The ask carries only the level; '*' because a sandboxed frame has no origin.
+  function askFrames(restart){
+    try{
+      for(const f of Array.from(document.querySelectorAll('iframe'))){
+        try{f.contentWindow&&f.contentWindow.postMessage({type:'b3-mirror-ask',level,restart:!!restart},'*')}catch{}
+      }
+    }catch{}
+  }
+  function onFrameLoad(event){if(level!=='off'&&event&&event.target&&event.target.tagName==='IFRAME')setTimeout(()=>askFrames(true),0)}
   function startRecording(){
     if(stopFn||!window.rrweb||!window.rrweb.record)return;
     buf=[];bytes=0;
@@ -86,11 +96,18 @@
       recordCanvas:true,sampling:{mousemove:100,scroll:120,input:'last',canvas:CANVAS_FPS[level]||2},
       dataURLOptions:{type:'image/webp',quality:0.45},
       slimDOMOptions:{script:true,comment:true,headFavicon:true,headWhitespace:true,headMetaSocial:true,headMetaRobots:true,headMetaHttpEquiv:true,headMetaAuthorship:true,headMetaVerification:true},
-      recordCrossOriginIframes:false
+      recordCrossOriginIframes:window.parent===window  // (top-level page only) a Class Activity frame (sandboxed) sends its own changes up to this page: see live-mirror-frame.js
     })||null;
+    // This page's full picture is already queued, so a frame's picture (sent after this) always lands after it.
+    askFrames(true);
+    clearInterval(frameTimer);frameTimer=setInterval(()=>askFrames(false),5000);
+    try{document.addEventListener('load',onFrameLoad,true)}catch{}
   }
   function stopRecording(){
     try{if(stopFn)stopFn()}catch{}
+    if(stopFn){const was=level;level='off';askFrames(false);level=was}
+    clearInterval(frameTimer);frameTimer=0;
+    try{document.removeEventListener('load',onFrameLoad,true)}catch{}
     stopFn=null;buf=[];bytes=0;clearTimeout(timer);timer=0;
   }
   function restart(){stopRecording();if(level!=='off')startRecording()}
