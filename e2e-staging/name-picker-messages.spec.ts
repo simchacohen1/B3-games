@@ -48,12 +48,14 @@ test('Name Picker: empty list and everyone picked both say so, Reset answers', a
     await expect(page.locator('#spinBtn')).toBeDisabled();
     await shot(page, 'empty-list');
 
-    // The class list (two boys): Reset with nothing picked, spin until everyone has had a turn, Reset again.
+    // A list of two names (the teacher's class list is not offered for the temporary class, so a Quick list stands in): Reset with
+    // nothing picked, spin until everyone has had a turn, Reset again.
     await passGate(3000);
     await expect(page.locator('#tabSetupBtn')).toBeVisible({ timeout: 30000 });
     await page.locator('#tabSetupBtn').click();
-    console.log('LISTS', JSON.stringify(await page.locator('#rosterListButtons button').evaluateAll(b => b.map(x => (x as HTMLElement).dataset.list + '|' + x.textContent))));
-    await page.locator('#rosterListButtons button:not([data-list="custom"])').first().click({ timeout: 30000 });
+    await page.locator('#rosterEditor').fill('Test Boy One
+Test Boy Two');
+    await page.locator('#rosterEditor').blur();
     await page.locator('#openDisplayBtn').click();
     await expect(page.locator('#resetCycleBtn')).toBeVisible({ timeout: 15000 });
     await page.locator('#resetCycleBtn').click();

@@ -68,7 +68,9 @@ test('home: wrong passcode message, closed tile message, no pointless Rashi 403'
     // tile forced closed from the first paint; no Rashi call may go out, so no 403.
     rashiCalls.length = 0;
     await page.addInitScript(() => {
-      new MutationObserver(() => document.querySelectorAll('a.game-card[data-game-id="rashi-letters"]').forEach(c => c.classList.add('activity-closed')))
+      let queued = false;
+      const close = () => { queued = false; document.querySelectorAll('a.game-card[data-game-id="rashi-letters"]:not(.activity-closed)').forEach(c => c.classList.add('activity-closed')); };
+      new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(close); } })
         .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     });
     await page.reload({ waitUntil: 'domcontentloaded' });
