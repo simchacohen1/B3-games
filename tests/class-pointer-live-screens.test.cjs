@@ -273,6 +273,18 @@ test('pointer: the boy page sends his pointer as a fraction of his own window, s
   assert.equal((st.listeners.pointermove||[]).length,0,'no listeners once the teacher stops asking');
 });
 
+test('pointer: a fast move that stops is still sent after the throttle, so the teacher dot ends exactly where the boy pointer rests',async()=>{
+  const st=studentWithEvents(),sent=[];
+  await st.api.ask('full',m=>sent.push(m));
+  fire(st,'pointermove',{clientX:100,clientY:60,target:fakeEl('div')});
+  fire(st,'pointermove',{clientX:800,clientY:480,target:fakeEl('div')});   // inside the throttle window: not sent yet
+  fire(st,'pointermove',{clientX:900,clientY:540,target:fakeEl('div')});   // the pointer stops here
+  await new Promise(r=>setTimeout(r,150));
+  const last=sent.filter(m=>m.type==='mirror-ptr').pop();
+  assert.equal(last.x,0.9);assert.equal(last.y,0.9,'the final resting position was delivered, not an earlier one');
+  st.api.off();
+});
+
 test('dropdown: opening a select sends its options and the highlighted choice; arrows move it; picking closes it',async()=>{
   const st=studentWithEvents(),sent=[],sel=fakeSelect();
   await st.api.ask('full',m=>sent.push(m));

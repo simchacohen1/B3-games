@@ -83,11 +83,19 @@
   let ptrAt=0,menuEl=null,menuHi=-1,menuOpen=false,listening=false;
   const sendNow=m=>{try{if(level!=='off'&&send)send(m)}catch{}};
   const frac=(v,total)=>total>0?Math.round(Math.max(-1,Math.min(2,v/total))*10000)/10000:0;
+  // Moves are throttled, but the LAST move is always sent after a short wait, so the teacher's dot never stops short of where
+  // the boy's pointer really rests.
+  let ptrTrail=0,ptrLast=null;
   function pointer(event,kind){
-    const now=Date.now();
-    if(kind===0&&now-ptrAt<(level==='full'?40:200))return;
-    ptrAt=now;
-    sendNow({type:'mirror-ptr',x:frac(event.clientX,window.innerWidth),y:frac(event.clientY,window.innerHeight),d:kind});
+    const now=Date.now(),gap=level==='full'?40:200;
+    const msg={type:'mirror-ptr',x:frac(event.clientX,window.innerWidth),y:frac(event.clientY,window.innerHeight),d:kind};
+    if(kind===0&&now-ptrAt<gap){
+      ptrLast=msg;
+      if(!ptrTrail)ptrTrail=setTimeout(()=>{ptrTrail=0;if(ptrLast){const m=ptrLast;ptrLast=null;ptrAt=Date.now();sendNow(m)}},gap);
+      return;
+    }
+    ptrLast=null;ptrAt=now;
+    sendNow(msg);
   }
   function rectOf(el){
     const r=el.getBoundingClientRect();
