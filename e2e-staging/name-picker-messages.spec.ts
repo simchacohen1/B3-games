@@ -21,28 +21,44 @@ const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ pat
 test('Name Picker: empty roster and everyone picked both say so', async ({ browser }) => {
   test.setTimeout(5 * 60 * 1000);
   const made: string[] = [];
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  let ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   try {
     for (const name of ['np-empty', 'np-one']) { try { tempClass('delete', 'TEST-' + name.toUpperCase()); } catch (_) { /* none */ } }
     const empty = tempClass('create', '--name', 'np-empty', '--teacher', teacherAccount.uid); made.push(empty);
     const one = tempClass('create', '--name', 'np-one', '--student', 'test_student_alef', '--teacher', teacherAccount.uid); made.push(one);
-    const page = await ctx.newPage();
+    let page = await ctx.newPage();
     await signInAdult(page, teacherAccount, SITE);
-    await page.goto(SITE + '/name-picker/index.html', { waitUntil: 'domcontentloaded' });
-    const list = (id: string) => page.locator(`#rosterListButtons button[data-list="class_${id}"]`);
-    await expect(list(empty).or(list(one)).first()).toBeVisible({ timeout: 60000 });
-    const note = page.locator('#displayFairnessNote');
+    // The page first asks "Which class?" (once per class). Pick one class, then continue.
+    const openClass = async (id: string) => {
+      await page.goto(SITE + '/name-picker/index.html', { waitUntil: 'domcontentloaded' });
+      const gate = page.getByRole('button', { name: 'Open this class' });
+      if (await gate.isVisible({ timeout: 20000 }).catch(() => false)) {
+        const sel = page.locator('select').first();
+        await expect.poll(async () => (await sel.locator('option').allTextContents()).length, { timeout: 30000 }).toBeGreaterThan(1);
+        await sel.selectOption({ value: id });
+        await gate.click();
+      }
+    };
+    await openClass(empty);
+    await expect(page.locator('#openDisplayBtn')).toBeVisible({ timeout: 60000 });
 
     // Empty roster.
-    await list(empty).click();
+    let note = page.locator('#displayFairnessNote');
+    await expect(page.locator('#openDisplayBtn')).toBeVisible({ timeout: 60000 });
     await page.locator('#openDisplayBtn').click();
     await expect(note).toContainText('no names in this list yet');
     await expect(page.locator('#spinBtn')).toBeDisabled();
     await shot(page, 'name-picker-empty-roster');
 
     // One boy: spin once, then everyone has had a turn; Reset answers.
-    await page.locator('#tabSetupBtn').click();
-    await list(one).click();
+    // A fresh browser (the class choice is remembered per browser), signed in again.
+    await ctx.close();
+    ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    page = await ctx.newPage();
+    await signInAdult(page, teacherAccount, SITE);
+    note = page.locator('#displayFairnessNote');
+    await openClass(one);
+    await expect(page.locator('#openDisplayBtn')).toBeVisible({ timeout: 60000 });
     await page.locator('#openDisplayBtn').click();
     await page.locator('#resetCycleBtn').click();   // nothing picked yet
     await expect(note).toContainText('Nothing to reset yet');
