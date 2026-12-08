@@ -1524,6 +1524,7 @@ function toolAccessKeepScroll(ids,fn){
 // The card fills the window below whatever sits above it (for example the staging banner), so the page itself never scrolls.
 function fitToolAccessCard(){const c=q("toolAccessCard");if(!c||c.classList.contains("hidden"))return;c.style.height=Math.max(420,window.innerHeight-(c.getBoundingClientRect().top+window.scrollY)-10)+"px"}
 window.addEventListener("resize",fitToolAccessCard);
+if(window.ResizeObserver)new ResizeObserver(fitToolAccessCard).observe(document.body);   // a banner added above later (staging) moves the card down: fit again
 function renderToolAccessOverview(){
  if(!isOwner(auth.currentUser))return;
  fitToolAccessCard();

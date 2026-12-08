@@ -16,8 +16,9 @@ const SHOTS = process.env.FTT_TOOLACCESS_SHOTS || path.join('staging-results', '
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const owner = credentials?.adultAccounts.find(a => a.role === 'owner');
-const INVITE = 'b3Games/workspaces/b3-2026/teacherInvites/owner_funtorahtools_staging_test';
-const NAME = 'Test Staging Owner';
+// Its OWN teacher (not the owner's invite), so it cannot clash with other specs running at the same time.
+const INVITE = 'b3Games/workspaces/b3-2026/teacherInvites/toolaccess_' + CLASS.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_test';
+const NAME = 'Tool Access Test Teacher';
 const CLASS_B = CLASS + '-B';   // a second temporary class, made and removed by this spec, so the owner has two classes that can differ
 const CLASSES = 'b3Games/workspaces/b3-2026/classes/';
 let n = 0;
@@ -36,20 +37,11 @@ test.beforeAll(async ({ browser }) => {
   page = await context.newPage();
   await signInAdult(page, owner!, SITE);
   await page.evaluate(async ({ invite, cls, base }) => {
-    await (window as any).firebase.database().ref(invite).set({ email: 'owner@funtorahtools-staging.test', name: 'Test Staging Owner', role: 'teacher', active: true, classIds: { [cls]: true, [cls + '-B']: true } });
+    await (window as any).firebase.database().ref(invite).set({ email: 'toolaccess@funtorahtools-staging.test', name: 'Tool Access Test Teacher', role: 'teacher', active: true, classIds: { [cls]: true, [cls + '-B']: true } });
     await (window as any).firebase.database().ref(base + cls + '-B').set({ name: 'Temp Test B', active: true, toolGrants: {} });
   }, { invite: INVITE, cls: CLASS, base: CLASSES });
   await page.goto(SITE + '/teacher-home.html?adminPanel=tool-access', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => !!admin(), { timeout: 45000 }).toBe(true);
-  // With two classes the site asks "Which class?" once (in the page and in the admin panel): choose the first temporary class.
-  for (const where of [page, admin()] as const) {
-    const open = where.getByRole('button', { name: 'Open this class' });
-    if (await open.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) {
-      await where.getByRole('combobox').first().selectOption({ value: CLASS });
-      await open.click();
-      await expect(open).toBeHidden({ timeout: 15000 });
-    }
-  }
   await expect(admin().locator('#taTeacherList .ta-item').first()).toBeVisible({ timeout: 45000 });
 });
 test.afterAll(async () => {
