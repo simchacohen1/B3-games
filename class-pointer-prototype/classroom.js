@@ -413,6 +413,8 @@ function receiveStudent(connection){
       return;
     }
     if(!member||(member.presence?presence.get(member.id):members.get(member.id))!==member)return;
+    // Which sols.tools tab this boy is looking at (Student Screens shows that tab on his tile): visible and focused = looking now.
+    if(message.type==='tab-state'&&member.presence){member.lookAt=message.visible===true?(message.focused===true?Date.now():(member.lookAt||1)):0;return}
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
     if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
