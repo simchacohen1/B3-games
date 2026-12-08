@@ -104,7 +104,7 @@ test('a boy who joins a round that is going is not in its roster, so he only wat
   assert.match(js, /ids\.sort\(\); ids = ids\.slice\(0, RL\.MAX_PLAYERS\);/);
   assert.match(js, /'m\/roster': roster/);
   // A screen only plays when its own id is in the roster; otherwise there is no dreidel (L stays null) and the screen watches.
-  assert.match(js, /if \(idx >= 0 && !locked\) \{ L = RU\.newSim/);
+  assert.match(js, /if \(idx >= 0 && !locked\) \{\s*L = RU\.newSim/);
   assert.match(js, /You are watching this round\. You will play in the next one\./);
   assert.match(js, /Watching: /);
   // Joining a room that is already going is allowed, a full room (12) is not.
