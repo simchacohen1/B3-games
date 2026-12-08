@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { traceIt } from './shorashim-trace';
 
 // Shorashim revamp, Level 1 pilot: the teacher switch, the placement test, a no-limit session, and the teacher view (start level, retake).
 // Fictional staging accounts and the session's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
@@ -146,8 +147,7 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
     }
     if (await p.evaluate(() => { const b = document.querySelector('#nextBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!b; })) { await p.waitForTimeout(200); continue; }
     if (game === 'trace') {
-      const box = await p.locator('#trInk').boundingBox({ timeout: 1500 }).catch(() => null);
-      if (box) { await p.mouse.move(box.x + 20, box.y + 20); await p.mouse.down(); for (let k = 0; k < 40; k++) await p.mouse.move(box.x + 20 + (k % 2) * (box.width - 40), box.y + 20 + (k * (box.height - 40)) / 40, { steps: 6 }); await p.mouse.up(); }
+      await traceIt(p);
     } else if (['mc', 'mc2', 'odd'].includes(game) && (await p.locator('#choices .choice:not(:disabled)').count())) {
       const info = await readQuestion(p, bank);
       const labels = await p.locator('#choices .choice').allTextContents();

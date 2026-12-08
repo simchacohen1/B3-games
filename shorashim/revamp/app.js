@@ -272,6 +272,7 @@
     if (nowMastered) { st.masteredNow++; R0.mastered.push(item.id); saveProfile(); }   // a level can be completed right now, so it is checked right now
     tick();
     const e = ent(item.id), fresh = checkUnlocks();
+    const trMsg = document.getElementById('trMsg'); if (trMsg) trMsg.classList.add('hidden');   // the answer line below says it; both together do not fit a small window
     const head = ok ? esc(Q.pickFrom(Q.RIGHT)) : esc(Q.pickFrom(Q.WRONG)) + ' <span class="fbhe" dir="rtl" lang="he">' + esc(e.he) + '</span> = <span class="fben">' + esc(e.en) + '</span>';
     $('feedback').innerHTML = head + ' ' + say(e.en, 'tiny') + ' <span class="gain">+' + pts + ' ⭐</span>'
       + (nowMastered ? ' <span class="mastered">⭐ Mastered! 🎉</span>' : '') + ex.notes.filter(n => !/Mastered/.test(n)).map(n => ' <span class="note">' + esc(n) + '</span>').join('') + unlockLine(fresh);

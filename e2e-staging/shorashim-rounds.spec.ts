@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { traceIt } from './shorashim-trace';
 
 // Shorashim revamp: short rounds of mixed games, no listening, sound only on tap, auto-advance after a right answer,
 // Next after a wrong one, finish screen, side panel and tabs, rewards, level-up, picture spot, owner approve page, teacher view.
@@ -62,11 +63,7 @@ async function step(p: Page, wrongOnPurpose: boolean) {
   }
   if (!(await p.locator('#v-q:not(.hidden)').count())) return 'wait';
   if (await p.evaluate(() => { const b = document.querySelector('#nextBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!b; })) return 'next';
-  if (game === 'trace') {
-    const box = await p.locator('#trInk').boundingBox({ timeout: 1500 }).catch(() => null);   // the card may already be gone (it moves on by itself)
-    if (box) { await p.mouse.move(box.x + 20, box.y + 20); await p.mouse.down(); for (let k = 0; k < 40; k++) { await p.mouse.move(box.x + 20 + (k % 2) * (box.width - 40), box.y + 20 + (k * (box.height - 40)) / 40, { steps: 6 }); } await p.mouse.up(); }
-    return 'trace';
-  }
+  if (game === 'trace') { await traceIt(p); return 'trace'; }
   await p.evaluate((wrong) => {
     const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
     const board = document.querySelector('#gameBoard:not(.hidden)');
@@ -199,8 +196,9 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
       await s.waitForTimeout(250);
     }
     await expect(s.locator('#v-done')).toBeVisible({ timeout: 10000 });
-    expect(games.length, 'questions in a round (some may be quiet games)').toBeGreaterThanOrEqual(8);
-    expect(new Set(games).size, 'different games in one round: ' + games).toBeGreaterThanOrEqual(5);
+    expect(games.length, 'questions in a round: ' + games).toBeGreaterThanOrEqual(6); expect(games.length).toBeLessThanOrEqual(12);
+    const runs: number[] = []; games.forEach((g, i) => { if (i && games[i - 1] === g) runs[runs.length - 1]++; else runs.push(1); });
+    expect(runs.filter(r => r >= 3).length, 'game styles that run 3+ questions in a row: ' + games).toBeGreaterThanOrEqual(2);
     expect(texts.some(x => /^Listen/i.test(x)), 'no listening question').toBe(false);
     expect(await s.evaluate(() => (window as any).__spoken), 'nothing is spoken by itself').toEqual([]);
     expect(autoAdvanced + nextAfterWrong).toBeGreaterThan(0);

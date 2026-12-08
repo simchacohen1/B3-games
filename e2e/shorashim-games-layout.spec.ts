@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BASE, wire } from './helpers/synthetic-site';
+import { problems } from './helpers/shorashim-layout';
 
 // Shorashim revamp: EVERY game screen must fit and must not overlap, at 1366x768 and 1280x720.
 // Local and synthetic (no Firebase, no network): the real student page runs against an in-memory database, one game at a time
@@ -53,43 +54,6 @@ async function setUp(page: Page, context: any, game = '') {
   }, seeds);
 }
 
-/* every problem on screen right now: overlaps, cut-off things, scrolling. */
-const problems = (page: Page) => page.evaluate(() => {
-  const out: string[] = [];
-  const name = (e: Element) => (e.id ? '#' + e.id : '') + '.' + String((e as HTMLElement).className || e.tagName).split(' ').filter(Boolean).slice(0, 2).join('.');
-  const shown = (e: Element) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.closest('.hidden') && !e.closest('[data-overlap-ok]'); };
-  const sel = 'button, .choice, .say, .target, .tab, .feedback, .progress, .hud, .qsub, .qtext, .gprompt, .prompt, .racetrack, .lane, .racer, .tracewrap, .trword, .arena, .mgrid, .tfpair, .tfmsg, .fcard, .decobar, .picspot, .side, .sidecard, .tiles, .match .col';
-  const els = Array.from(document.querySelectorAll(sel)).filter(shown) as HTMLElement[];
-  for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
-    const a = els[i], b = els[j]; if (a.contains(b) || b.contains(a)) continue;
-    if (a.closest('.arena') && b.closest('.arena')) continue;   // targets move around inside their own arena
-    const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
-    const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
-    if (w > 3 && h > 3) out.push('OVERLAP ' + name(a) + ' / ' + name(b));
-  }
-  const iw = innerWidth, ih = innerHeight;
-  for (const e of els) {
-    const r = e.getBoundingClientRect();
-    if (r.left < -1 || r.top < -1 || r.right > iw + 1 || r.bottom > ih + 1) out.push('OUTSIDE WINDOW ' + name(e) + ` (${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)})`);
-    for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) {
-      const cs = getComputedStyle(p); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
-      const q = p.getBoundingClientRect();
-      if (r.left < q.left - 1 || r.right > q.right + 1 || r.top < q.top - 1 || r.bottom > q.bottom + 1) { out.push('CUT OFF ' + name(e) + ' by ' + name(p)); break; }
-    }
-    if (/^(BUTTON|A)$/.test(e.tagName) || e.classList.contains('tab')) { if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible') out.push('TEXT CLIPPED ' + name(e)); }
-  }
-  // nekudos: every Hebrew word on a game screen carries its nekudos (a shoresh shown on its own, like ר־א־ה, has none by nature)
-  document.querySelectorAll('#v-q .he, #v-intro .he').forEach(e => {
-    if (!shown(e)) return; const t = e.textContent || '', letters = (t.match(/[א-ת]/g) || []).length;
-    if (letters >= 2 && !/[ְ-ּׁׂ]/.test(t) && !/־|\./.test(t)) out.push('NO NEKUDOS ' + t);
-  });
-  const d = document.documentElement, m = document.querySelector('main') as HTMLElement | null;
-  if (d.scrollHeight > ih + 1) out.push('PAGE SCROLLS ' + d.scrollHeight + ' > ' + ih);
-  if (d.scrollWidth > iw + 1) out.push('PAGE SCROLLS SIDEWAYS');
-  if (m && m.scrollHeight > m.clientHeight + 1) out.push('MAIN SCROLLS ' + m.scrollHeight + ' > ' + m.clientHeight);
-  const tabs = document.querySelector('.tabs') as HTMLElement | null; if (tabs && tabs.scrollWidth > tabs.clientWidth + 1) out.push('TABS CUT OFF');
-  return Array.from(new Set(out));
-});
 
 async function toGame(page: Page, game: string, size: { width: number; height: number }) {
   await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
@@ -165,9 +129,9 @@ test('a real round: 2-3 game styles, each 3-4 questions in a row, then the finis
   expect(plan.length, 'styles in the round').toBeGreaterThanOrEqual(2); expect(plan.length).toBeLessThanOrEqual(3);
   plan.forEach(b => { expect(b.n).toBeGreaterThanOrEqual(3); expect(b.n).toBeLessThanOrEqual(4); });
   const want = plan.flatMap(b => Array(b.n).fill(b.game)), size = want.length;
-  expect(seq.filter(Boolean).length, 'questions asked: ' + seq.join(',') + ' for plan ' + JSON.stringify(plan)).toBe(size);
+  expect(seq.length, 'questions asked: ' + seq.join(',') + ' for plan ' + JSON.stringify(plan)).toBe(size);   // the highest question number reached (a quick auto-advance can slip between two polls)
   // a style runs for its whole block (a question bends to another game only when its word cannot play that style)
-  const same = want.filter((g, i) => seq[i] === g).length;
+  const same = want.filter((g, i) => !seq[i] || seq[i] === g).length;
   expect(same, 'played ' + seq.join(',') + ' for plan ' + JSON.stringify(plan)).toBeGreaterThanOrEqual(size - 2);
   await page.screenshot({ path: path.join(SHOTS, 'round-finish.png') });
 });
@@ -187,6 +151,8 @@ test('tracing: the ksav letters are traced one by one and the word counts as don
   expect(arrowsDrawn, 'stroke-order arrows for the letters').toBeGreaterThan(0);
   for (const s of strokes) { if (s.length < 2) continue; await page.mouse.move(s[0].x, s[0].y); await page.mouse.down(); for (const p of s) await page.mouse.move(p.x, p.y, { steps: 2 }); await page.mouse.up(); }
   await page.waitForFunction(() => (window as any).__shorashimTrace && (window as any).__shorashimTrace.finished && (window as any).__shorashimTrace.finished(), null, { timeout: 10_000 }).catch(() => undefined);
+  await page.waitForSelector('#feedback.right', { timeout: 6000 }).catch(() => undefined);   // the answer line appears under the letters: it must still fit and not sit on anything
+  const afterTrace = await problems(page); expect(afterTrace, 'tracing after the word is done:\n  ' + afterTrace.join('\n  ')).toEqual([]);
   await page.screenshot({ path: path.join(SHOTS, 'trace-done.png') });
   expect(await page.evaluate(() => { const t = (window as any).__shorashimTrace; return t ? t.isDone() : 'moved on'; })).not.toContain(false);
   // the word with its nekudos is shown above the letters

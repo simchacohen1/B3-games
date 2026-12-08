@@ -211,7 +211,7 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .choices.spot .choice.sel{border-color:var(--primary);background:var(--primary2)}
 /* tracing */
 .trword{font-size:clamp(30px,5.5vh,44px);line-height:1.5;text-align:center;flex:none}
-.tracewrap{position:relative;height:clamp(110px,calc(100vh - 560px),200px);aspect-ratio:900/300;max-width:100%;margin:0 auto;flex:none;border:2px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+.tracewrap{position:relative;height:clamp(100px,calc(100vh - 595px),180px);aspect-ratio:900/300;max-width:100%;margin:0 auto;flex:none;border:2px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
 .tracewrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .gamebox .row{align-items:center}
 /* flashcard with decorating and the picture spot */

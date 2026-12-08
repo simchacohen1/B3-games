@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { traceIt } from './shorashim-trace';
 
 // Shorashim revamp: the teacher chooses the word list for his class (built in, or his own), and the boys' placement test, practice and games use only that list.
 // Fictional staging accounts and the session's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
@@ -100,8 +101,7 @@ async function practice(p: Page, allowed: Set<string>, pairs: Map<string, string
     }
     if (await p.evaluate(() => { const b = document.querySelector('#nextBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!b; })) continue;
     if (game === 'trace') {
-      const box = await p.locator('#trInk').boundingBox({ timeout: 1500 }).catch(() => null);   // the card may already be gone (it moves on by itself)
-      if (box) { await p.mouse.move(box.x + 20, box.y + 20); await p.mouse.down(); for (let k = 0; k < 40; k++) await p.mouse.move(box.x + 20 + (k % 2) * (box.width - 40), box.y + 20 + (k * (box.height - 40)) / 40, { steps: 6 }); await p.mouse.up(); }
+      await traceIt(p);
     } else if (await p.locator('#matchBoard:not(.hidden)').count()) {
       await p.evaluate((map: Record<string, string>) => {   // exact text, so a word that sits inside another word's text is never mistaken for it
         const t = (el: Element) => (el.textContent || '').trim();
