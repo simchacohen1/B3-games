@@ -233,14 +233,14 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     const vocab = JSON.parse(await (await s.request.get(SITE + '/shorashim/revamp/bank.json')).text());
     const ids: string[] = vocab.levels[0].ids;
     const mastered = (id: string) => ({ s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, wrong: {}, rightDays: ['2026-12-08'], recheck: 0, due: '2099-01-01', gap: 1, recent: [], first: '2026-12-08', last: '2026-12-08', lastAct: 'match', m: 0, src: 'new', masteredOn: '2026-12-08', sp: 4 });
-    await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 8).map(i => [i, mastered(i)])), profile: { level: 1, openLevels: [1], completed: [] } });
+    await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 8).map(i => [i, mastered(i)])), profile: { start: 1, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await expect(s.locator('#sideLvl')).toHaveText('8 / 10');
     await expect(s.locator('#nextOpen')).toContainText('Level 2');
     await expect(s.locator('#sideChips .c10.on')).toHaveCount(8);
     await noScroll(s, 'home at 8 of 10'); await shot(s, 'home-8-of-10-next-level-opens');
-    await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 10).map(i => [i, mastered(i)])), profile: { level: 1, openLevels: [1], completed: [] } });
+    await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 10).map(i => [i, mastered(i)])), profile: { start: 1, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await s.locator('#startBtn').click();
