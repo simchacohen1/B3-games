@@ -400,7 +400,7 @@
         if (!api || !api.controls(game.key)) return;
         var row = make("label", "mc-row"), box = document.createElement("input");
         box.type = "checkbox"; box.checked = on[game.key] === true; box.setAttribute("data-game", game.key);
-        box.addEventListener("change", function () { api.write(window.B3ArcadeOpen.defaultWrites(game.key, box.checked)); });
+        box.addEventListener("change", function () { api.write(window.B3ArcadeOpen.settingWrites("defaultOn", game.key, box.checked ? true : null)); });
         row.append(make("span", "", game.name + " · open by default"), box); optsList.appendChild(row);
       });
     }

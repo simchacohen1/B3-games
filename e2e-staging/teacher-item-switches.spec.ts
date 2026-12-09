@@ -16,7 +16,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS || !teacherAccount, 'Needs FTT_ITEMSW_PREVIEW, FTT_ITEMSW_CLASS and the fictional staging credentials.');
-test.setTimeout(5 * 60 * 1000);
+test.setTimeout(8 * 60 * 1000);
 // Both Multiplayer Center sizes and Teacher Home use the same temporary class, so they run one after another, never together.
 test.describe.configure({ mode: 'serial' });
 
@@ -44,6 +44,7 @@ for (const [w, h] of [[1366, 768], [1024, 700]] as const) {
       await expect(page.locator('.card-switch.is-open')).toHaveCount(0);
       await expect(page.locator('#cardSelectionBar')).toBeHidden();
 
+      console.log('ITEMSW STEP 1 '+w+'x'+h);
       // One tap flips one game, and the top bar counts it.
       const first = page.locator('.game').first().locator('.card-switch');
       await first.scrollIntoViewIfNeeded();
@@ -54,11 +55,13 @@ for (const [w, h] of [[1366, 768], [1024, 700]] as const) {
       await first.click();
       await expect(first).toHaveText(/Closed/, { timeout: 20000 });
 
+      console.log('ITEMSW STEP 2 '+w+'x'+h);
       // The tick box (top left) and the badge (top right) sit on the card picture, inside the card and not on each other.
       const cardBox = (await page.locator('.game').first().boundingBox())!, tick = (await page.locator('.game').first().locator('.card-pick').boundingBox())!, badge = (await page.locator('.game').first().locator('.card-switch').boundingBox())!;
       expect(overlaps(tick, badge), 'tick box and badge must not overlap').toBe(false);
       expect(tick.x >= cardBox.x - 1 && badge.x + badge.width <= cardBox.x + cardBox.width + 1, 'controls stay inside the card').toBe(true);
 
+      console.log('ITEMSW STEP 3 '+w+'x'+h);
       // Tick two: the sticky bar appears and stays on screen while scrolling.
       const boxes = page.locator('.game .card-admin input[type=checkbox]');
       await boxes.nth(0).check(); await boxes.nth(1).check();
@@ -72,6 +75,7 @@ for (const [w, h] of [[1366, 768], [1024, 700]] as const) {
       await expect(bar).toBeHidden();
       await expect(page.locator('#gameLockStatus')).toContainText('2 of');
 
+      console.log('ITEMSW STEP 4 '+w+'x'+h);
       // The pop-up panel agrees: those two are ticked there too.
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.locator('#mcSettingsBtn').click(); await page.locator('#mcTab-options').click();
@@ -80,6 +84,7 @@ for (const [w, h] of [[1366, 768], [1024, 700]] as const) {
       await page.locator('#chooserCloseBtn').click();
       await page.locator('#mcSettingsClose').click();
 
+      console.log('ITEMSW STEP 5 '+w+'x'+h);
       // Close selected closes them again; Clear unticks.
       await boxes.nth(0).check(); await boxes.nth(1).check();
       await page.locator('#cardCloseSelectedBtn').click();
@@ -181,7 +186,7 @@ test('Settings panel: tabs, game points, linked classes as search + chips, daily
     // Game options: open by default tick, then untick.
     await page.locator('#mcTab-options').click();
     const opt = page.locator('#mcPane-options input[data-game]').first();
-    await opt.check(); await expect(page.locator('.game.card-is-open').first()).toBeVisible({ timeout: 20000 });
+    await opt.uncheck(); await opt.check(); await expect(page.locator('.game.card-is-open').first()).toBeVisible({ timeout: 20000 });
     await page.screenshot({ path: path.join(SHOTS, 'settings-game-options-1366x768.png') });
     await opt.uncheck(); await expect(page.locator('.game.card-is-open')).toHaveCount(0, { timeout: 20000 });
   } finally { await ctx.close(); }

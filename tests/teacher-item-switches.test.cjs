@@ -54,7 +54,7 @@ test('teacher page shell: Settings side panel with four tabs, linked classes as 
   for (const id of ['mcSettingsBtn', 'mcSettings', 'mcSettingsClose', 'mcTab-', 'mcPane-', 'mcTimesSave', 'linkedClassSearch', 'linkedClassChips']) assert.ok(center.includes(id), id);
   for (const label of ['Game points', 'Linked classes', 'Daily times', 'Game options']) assert.ok(center.includes('"' + label + '"'), label);
   assert.match(center, /settingWrites\("dailyMinutes"/);
-  assert.match(center, /defaultWrites\(game\.key, box\.checked\)/);
+  assert.match(center, /settingWrites\("defaultOn", game\.key, box\.checked \? true : null\)/);
   assert.match(center, /document\.body\.classList\.add\("mc-teacher"\)/);
 });
 test('boys keep the old page: the teacher look is only under body.mc-teacher, set only for a teacher', () => {
