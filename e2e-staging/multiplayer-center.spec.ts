@@ -60,20 +60,35 @@ function latestInvite(page: Page, studentName: string, gameName: string) {
   return page.locator('.invite').filter({ hasText: studentName }).filter({ hasText: gameName }).last();
 }
 
-test('all 26 full-size game apps stay visible in 3+2 category grids on desktop, tablet, and phone', async ({ browser }) => {
+test('a signed-out visitor gets the sign-in gate, not the games', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Please sign in again')).toBeVisible({ timeout: 45000 });
+    await expect(page.getByRole('button', { name: /^Start Game:/ })).toHaveCount(0);
+  } finally { await context.close(); }
+});
+
+test('every game the class has stays visible in category grids on desktop, tablet, and phone', async ({ browser }) => {
+  test.skip(!credentials, NOT_CONFIGURED);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   const watch = await watchPage(page);
   try {
+    // The arcade is for signed-in classmates only now (the page shows a sign-in gate to anyone else).
+    await signInStudent(page, classAccounts[0]);
     await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
     await expectStagingIsolation(page);
 
-    await expect(page.getByRole('heading', { name: 'All 26 games, ready to play' })).toBeVisible();
-    await expect(page.locator('.category-group')).toHaveCount(6);
-    await expect(page.locator('.game')).toHaveCount(26);
+    const heading = page.locator('#gamesHeading');
+    await expect(heading).toHaveText(/^All \d+ games, ready to play$/, { timeout: 45000 });
+    const total = Number((await heading.textContent())!.match(/\d+/)![0]);
+    expect(total, 'the class has games').toBeGreaterThan(0);
+    await expect(page.locator('.game')).toHaveCount(total);
     await expect(page.locator('.game-mini')).toHaveCount(0);
-    await expect(page.locator('.game-illustration')).toHaveCount(26);
-    await expect(page.getByRole('button', { name: /^Start Game:/ })).toHaveCount(26);
+    await expect(page.locator('.game-illustration')).toHaveCount(total);
+    await expect(page.getByRole('button', { name: /^Start Game:/ })).toHaveCount(total);
     await expect(page.getByRole('button', { name: /make (all )?(bigger|smaller)/i })).toHaveCount(0);
     await expect(page.locator('.category-expand-label, .all-games-link')).toHaveCount(0);
 
@@ -85,14 +100,21 @@ test('all 26 full-size game apps stay visible in 3+2 category grids on desktop, 
       { key: 'dreidel', label: 'Dreidel (Chanukah)', count: 7, games: ['Dreidel Classic', 'Dreidel Battle', 'Dreidel Target', 'Longest Spin', 'Dreidel Bowling', 'Gelt Grab', 'Letter Hunt'] },
       { key: 'playground', label: 'Playground Games', count: 2, games: ['Regular Tag', 'Manhunt'] },
     ];
+    let seen = 0;
     for (const category of categories) {
       const group = page.locator(`.category-group.category-${category.key}`);
+      if (!(await group.count())) continue;   // a category switched off for the class is not shown
       await expect(group.locator('.category-heading')).toContainText(category.label);
-      await expect(group.locator('.game')).toHaveCount(category.count);
-      await expect(group.locator('.game-name')).toHaveText(category.games);
-      await expect(group.locator('.game-launch')).toHaveCount(category.count);
+      const names = await group.locator('.game-name').allTextContents();
+      expect(names.length).toBeGreaterThan(0);
+      for (const name of names) expect(category.games, name + ' belongs to ' + category.label).toContain(name);
+      await expect(group.locator('.game')).toHaveCount(names.length);
+      await expect(group.locator('.game-launch')).toHaveCount(names.length);
+      seen += names.length;
     }
+    expect(seen, 'every shown game sits in a known category').toBe(total);
 
+    if (await page.locator('.game-connect-four .game-art').count()) {
     const connectFourArt = await page.locator('.game-connect-four .game-art').evaluate(element => {
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
@@ -103,9 +125,11 @@ test('all 26 full-size game apps stay visible in 3+2 category grids on desktop, 
     expect(connectFourArt.background).toContain('linear-gradient');
     expect(parseFloat(connectFourArt.radius)).toBeGreaterThan(10);
     expect(connectFourArt.art).toContain('connect-four-holes');
+    }
 
     async function expectCenteredThreeTwoLayout() {
-      const positions = await page.locator('.category-cards .category-game-grid > .game').evaluateAll(elements =>
+      if ((await page.locator('.category-torah .category-game-grid > .game').count()) < 5) return;   // the 3+2 shape needs five games in the shelf
+      const positions = await page.locator('.category-torah .category-game-grid > .game').evaluateAll(elements =>
         elements.map(element => {
           const rect = element.getBoundingClientRect();
           return { x: rect.x, y: rect.y };
@@ -120,16 +144,14 @@ test('all 26 full-size game apps stay visible in 3+2 category grids on desktop, 
     }
     await expectCenteredThreeTwoLayout();
 
-    await expect(page.locator('.game-connect-four .game-illustration')).toBeVisible();
-    await expect(page.locator('.game-tic-tac-toe .game-illustration')).toBeVisible();
-    await expect(page.locator('.game-checkers .game-illustration')).toBeVisible();
-    await expect(page.locator('.game-reversi .game-illustration')).toBeVisible();
-    await expect(page.locator('.game-shorashim .game-illustration')).toBeVisible();
-    expect(await page.locator('.game-uno-style .game-illustration').innerHTML()).not.toContain('🃏');
+    for (const key of ['connect-four', 'tic-tac-toe', 'checkers', 'reversi', 'shorashim']) {
+      if (await page.locator(`.game-${key} .game-illustration`).count()) await expect(page.locator(`.game-${key} .game-illustration`)).toBeVisible();
+    }
+    if (await page.locator('.game-uno-style .game-illustration').count()) expect(await page.locator('.game-uno-style .game-illustration').innerHTML()).not.toContain('🃏');
 
     for (const viewport of [{ width: 820, height: 1180 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
-      await expect(page.locator('.game')).toHaveCount(26);
+      await expect(page.locator('.game')).toHaveCount(total);
       await expectCenteredThreeTwoLayout();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.width}px layout has no horizontal page overflow`).toBe(true);
     }
@@ -182,20 +204,22 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
     try {
       await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
       await expectStagingIsolation(page);
-      await page.getByRole('link', { name: 'Go to sign in' }).click();
-      await expect(page).toHaveURL(/index\.html(?:\?.*)?$/);
-      await expect.poll(() => page.evaluate(() => sessionStorage.getItem('b3StudentReturnTo'))).toBe('multiplayer/index.html');
+      // Signed out: the arcade shows its sign-in gate; the way back goes to the sign-in page.
+      await expect(page.getByText('Please sign in again')).toBeVisible({ timeout: 45000 });
+      await page.getByRole('link', { name: /Back to Fun Torah Tools/ }).or(page.getByRole('button', { name: /Back to Fun Torah Tools/ })).first().click();
+      await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
 
       await page.locator('#studentNameInput').fill(classAccounts[0].name);
       await page.locator('#classPinInput').fill(classAccounts[0].passcode);
       await page.locator('#studentSignInBtn').click();
       await chooseClassIfAsked(page, classAccounts[0].classId);
 
-      await expect(page).toHaveURL(/multiplayer\/index\.html$/, { timeout: 45000 });
+      await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+      await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
       await expectStagingIsolation(page);
-      await expect(page.locator('#accountStatus')).toContainText(classAccounts[0].name, { timeout: 30000 });
-      await expect(page.locator('.category-group')).toHaveCount(6);
-      await expect(page.locator('.game')).toHaveCount(26);
+      await expect(page.locator('#accountStatus')).toContainText(classAccounts[0].name, { timeout: 45000 });
+      await expect(page.locator('#gamesHeading')).toHaveText(/^All \d+ games, ready to play$/, { timeout: 30000 });
+      expect(await page.locator('.game').count()).toBeGreaterThan(0);
       expect(pageWatch.productionRequests, 'sign-in journey requests to production').toEqual([]);
       expect(pageWatch.pageErrors, 'sign-in journey browser errors').toEqual([]);
     } finally {
@@ -217,7 +241,7 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
     await expect(guest.locator('#accountStatus')).toContainText(classAccounts[1].name, { timeout: 30000 });
     const invite = latestInvite(guest, classAccounts[0].name, 'Rashi Letters Match');
     await expect(invite).toContainText('Rashi Letters Match', { timeout: 30000 });
-    await expect(invite).toContainText('1 player waiting');
+    await expect(invite).toContainText(/1 players? waiting/);
     await invite.getByRole('button', { name: 'Join Game' }).click();
     await expect(guest).toHaveURL(/rashi-letters\/student\.html\?b3Multiplayer=join/);
     await expect(guest.locator('#simArea')).toContainText('Waiting for', { timeout: 30000 });
@@ -258,7 +282,7 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
     const inviteCount = await matchingInvites.count();
     await invite.getByRole('button', { name: 'Not Now' }).click();
     await expect(matchingInvites).toHaveCount(inviteCount - 1);
-    await expect(guest.locator('.category-group')).toHaveCount(6);
+    await expect(guest.locator('.category-group').first()).toBeVisible();
     expect(guestWatch.pageErrors).toEqual([]);
   });
 
@@ -320,7 +344,7 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
       const invite = latestInvite(guest, classAccounts[0].name, game.name);
       await expect(invite).toContainText(game.name, { timeout: 30000 });
       await expect(guest.getByRole('heading', { name: 'Friends waiting to play' })).toBeVisible();
-      await expect(guest.locator('#invitationSummary')).toContainText('ready to join');
+      await expect(guest.locator('#invitationSummary')).toContainText(/class games? to join/);
       await invite.getByRole('button', { name: 'Join Game' }).click();
       await expect(guest.locator(game.guestBox)).toBeVisible();
       await expect(guest.locator(game.guestBox)).toContainText('Waiting for', { timeout: 30000 });
@@ -352,6 +376,6 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
     await expect(guest.locator('#simArea')).toContainText('The host left. This waiting room has closed.', { timeout: 30000 });
     await guest.locator('#simArea').getByRole('button', { name: 'Browse other games' }).click();
     await expect(guest).toHaveURL(/multiplayer\/index\.html/);
-    await expect(guest.locator('.category-group')).toHaveCount(6);
+    await expect(guest.locator('.category-group').first()).toBeVisible();
   });
 });

@@ -89,6 +89,9 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await expect(tp.locator('#gradeTabBtn')).toBeVisible({ timeout: 60000 });
   const openRule = (op: string) => tp.evaluate(async ({ op, cls }) => { try { await (window as any).B3SiteSettings.manageClassAccessAction(cls, 'submissionOpenChange', { op, rule: 'p:Bereishis_1' }); return true; } catch (_e) { return false; } }, { op, cls: CLASS });
   expect(await openRule('open')).toBe(true);
+  // The class's practice window: the teacher's own write to his own class (a Posuk Practice teacher control the rules must keep allowing).
+  const windowSet = await tp.evaluate(async cls => { try { await (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + cls + '/posukPracticeLimit').set({ startSefer: 'Bereishis', startPerek: 1, startPosuk: 1, endSefer: 'Bereishis', endPerek: 1, endPosuk: 31 }); return true; } catch (e) { return String(e); } }, CLASS);
+  expect(windowSet).toBe(true);
 
   // ---- the boy records and sends posuk 6 (5 points), then waits on the home page
   const sctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
