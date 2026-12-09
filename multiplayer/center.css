@@ -188,3 +188,8 @@ body.mc-teacher #gameCategories .game-description,body.mc-teacher #gameCategorie
 @media(max-width:1100px){.mc-body{flex-direction:column;align-items:stretch}.mc-settings{flex-basis:auto;width:100%;position:static;max-height:none}body.mc-teacher #gameCategories .category-group.category-dreidel,body.mc-teacher #gameCategories .category-group.category-playground{grid-column:span 12}}
 
 .mc-settings fieldset{border:0;padding:0;margin:0 0 8px}.mc-settings legend{display:none}
+/* Embedded in the teacher quick bar pop-up: only the "What can the boys use?" panel, filling the frame. */
+.boys-panel-embed body>main{display:none}
+.boys-panel-embed body{background:#fff}
+.boys-panel-embed #itemChooser{width:100vw!important;max-width:100vw!important;height:100vh;max-height:100vh!important;border:0!important;border-radius:0!important}
+.boys-panel-embed #itemChooser>div{max-height:100vh!important;height:100vh}
