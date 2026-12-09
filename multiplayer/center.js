@@ -99,8 +99,14 @@
       topSettings.style.cssText = "font-size:14px;padding:7px 14px;border-radius:18px;background:#0f766e;color:#fff;text-decoration:none";
       buttons.appendChild(topSettings);
       lockSection.append(lockStatus, buttons);
-      var gamesSection = document.querySelector("section[aria-labelledby='gamesHeading']");
-      if (gamesSection) gamesSection.insertBefore(lockSection, gamesSection.firstChild);
+      // The open/close bar is the FIRST thing on the page (right under the title strip, above "Turn games on or off") and stays
+      // on the screen while the teacher scrolls (sticky, in the page flow, so it never covers anything).
+      lockSection.style.position = "sticky"; lockSection.style.top = "0"; lockSection.style.zIndex = "50";
+      lockSection.style.margin = "0 0 10px"; lockSection.style.boxShadow = "0 4px 10px rgba(15,23,42,.12)";
+      var pageHeader = document.querySelector("main > header");
+      var pageMain = document.querySelector("main");
+      if (pageHeader && pageHeader.parentNode) pageHeader.parentNode.insertBefore(lockSection, pageHeader.nextSibling);
+      else if (pageMain) pageMain.insertBefore(lockSection, pageMain.firstChild);
 
       // The chooser: a checklist of every student tool and every game, plus the per-item defaults.
       var dialog = document.createElement("dialog");
