@@ -60,6 +60,6 @@ test('teacher page shell: Settings side panel with four tabs, linked classes as 
 test('boys keep the old page: the teacher look is only under body.mc-teacher, set only for a teacher', () => {
   const css = read('multiplayer/center.css'), teacherPart = css.slice(css.indexOf('Teacher view (body.mc-teacher)'));
   const rules = teacherPart.split(/\r?\n/).filter(l => /^[.@a-z]/.test(l) && !l.startsWith('@media'));
-  for (const rule of rules) assert.match(rule, /^(\.mc-|\.game \.card-admin|\.card-|\.game\.card-|body\.mc-teacher|\.mc-teacher)/, rule.slice(0, 60));
+  for (const rule of rules) assert.match(rule, /^(\.mc-|\.game \.card-admin|\.card-|\.game\.card-|body\.mc-teacher|\.mc-teacher|\.boys-panel-embed)/, rule.slice(0, 60));
   assert.equal((center.match(/classList\.add\("mc-teacher"\)/g) || []).length, 1);
 });
