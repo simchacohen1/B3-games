@@ -130,3 +130,23 @@ test('every page that loads the sharing script asks for the same current version
   const t = execSync('git grep -ho "teacher-tabs\.js?v=[A-Za-z0-9_.-]*" -- "*.html" ":!preview-pointer-repair"', { cwd: root, encoding: 'utf8' });
   assert.equal(new Set(t.split(/\r?\n/).filter(Boolean)).size, 1);
 });
+
+// Every boy-facing page (it loads student-lock.js) must also load the sharing script, or a boy on that page never sees
+// the "Your teacher asked you to share your screen" box. Only teacher or backup copies are listed as exceptions.
+test('every page that loads student-lock.js also loads activity-share.js (same version)', () => {
+  const { execSync } = require('node:child_process');
+  const files = execSync('git ls-files "*.html"', { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean)
+    .filter(f => !/^(tests|e2e|e2e-staging|backend|docs|preview-pointer-repair)\//.test(f));
+  const notBoyPages = new Set(['chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html',
+    'shorashim/backup-before-review-categories-20260906-001156/index.html']);
+  const missing = [];
+  const versions = new Set();
+  for (const f of files) {
+    const s = read(f);
+    const m = s.match(/activity-share\.js\?v=([\w-]+)/);
+    if (m) versions.add(m[1]);
+    if (/student-lock\.js/.test(s) && !m && !notBoyPages.has(f)) missing.push(f);
+  }
+  assert.deepEqual(missing, []);
+  assert.equal(versions.size, 1, 'one shared version: ' + [...versions]);
+});
