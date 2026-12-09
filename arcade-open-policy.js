@@ -41,6 +41,14 @@
     { id: 'sefer-hamitzvos', name: 'Sefer HaMitzvos', group: 'tool' },
     { id: 'student-rewards', name: 'Student Rewards', group: 'tool' },
     { id: 'class-activities', name: 'Class Activities', group: 'tool', exempt: true },
+    // The rest of the student pages. arcadeOnly = closed by default like every other item, but the page has no class tool switch of
+    // its own (or the server already checks it), so the gate adds NO extra "tool grant" check: only the teacher's open/closed matters.
+    { id: 'chayus-meter', name: 'Chayus Meter', group: 'tool', arcadeOnly: true },
+    { id: 'davening', name: 'Davening (ET and WT)', group: 'tool', arcadeOnly: true },
+    { id: 'homework', name: 'Homework', group: 'tool', arcadeOnly: true },
+    { id: 'chavrusa', name: 'Chavrusa of the Day', group: 'tool', arcadeOnly: true },
+    { id: 'word-bank', name: 'Word Bank', group: 'tool', arcadeOnly: true },
+    { id: 'work-timer', name: 'Work Timer', group: 'tool', arcadeOnly: true },
     { id: 'game-show', name: 'Game Show', group: 'game' },
     { id: 'shorashim', name: 'Shorashim', group: 'game' },
     { id: 'yiddish', name: 'Yiddish', group: 'game' },
@@ -119,6 +127,7 @@
   function num(value) { value = Number(value); return isFinite(value) ? value : 0; }
   function own(map, id) { return map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, id) ? map[id] : undefined; }
   function known(id) { return Object.prototype.hasOwnProperty.call(BY_ID, id); }
+  function isArcadeOnly(id) { return known(id) && BY_ID[id].arcadeOnly === true; }
   function isGame(id) { return known(id) && BY_ID[id].group === 'game'; }
 
   // state: { gamesLocked, itemAccess: { openUntil:{}, closedUntil:{}, defaultOn:{} } } (any part may be missing)
@@ -296,7 +305,7 @@
   }
 
   var api = {
-    ITEMS: ITEMS, GROUPS: GROUPS, SUGGESTED: SUGGESTED, groupOf: groupOf, idsInGroup: idsInGroup, evaluate: evaluate, anyGameOpen: anyGameOpen, isKnown: known, isGame: isGame,
+    ITEMS: ITEMS, GROUPS: GROUPS, SUGGESTED: SUGGESTED, groupOf: groupOf, idsInGroup: idsInGroup, evaluate: evaluate, anyGameOpen: anyGameOpen, isKnown: known, isGame: isGame, isArcadeOnly: isArcadeOnly,
     openWrites: openWrites, closeWrites: closeWrites, openOnlyWrites: openOnlyWrites, defaultWrites: defaultWrites,
     presetWrites: presetWrites, endOfNewYorkDay: endOfNewYorkDay,
     dayKey: dayKey, limitMinutes: limitMinutes, extraMinutes: extraMinutes, timeLeftSeconds: timeLeftSeconds, evaluateFor: evaluateFor,
