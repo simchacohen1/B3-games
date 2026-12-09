@@ -204,8 +204,8 @@ test('8. settings page: one screen at 1366x768, filters, per-item open by defaul
 });
 
 test('9. Admin: the owner sets school defaults (category, default, minutes); the class page shows them; reset restores', async () => {
-  // Admin opens inside Teacher Home now (one home page): the owner lands in the Activities panel, where the school defaults live.
-  await owner.goto(`${SITE}/teacher-home.html?adminPanel=class-activities`, { waitUntil: 'domcontentloaded' });
+  // Admin opens inside Teacher Home now (one home page): the owner opens the Games & tools defaults panel from the Admin sidebar.
+  await owner.goto(`${SITE}/teacher-home.html?adminPanel=games-defaults`, { waitUntil: 'domcontentloaded' });
   const schoolFrameUrl = (f: any) => f.url().includes('games-tools-settings.html') && f.url().includes('scope=school');
   await expect.poll(() => owner.frames().some(schoolFrameUrl), { timeout: 90000 }).toBe(true);
   const school = owner.frames().find(schoolFrameUrl)!;

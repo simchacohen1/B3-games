@@ -644,11 +644,12 @@
       fetchJson(classPath+"/toolGrants.json"),
       fetchJson(classPath+"/members/"+encodeURIComponent(studentId)+".json")
     ]);
-    watchClassLive(studentClassId, classPath);
+    // The live class streams open AFTER the first decision (below), so the first access check never waits behind them for a browser connection (Safari/WebKit allows ~6 per host).
+    var watchedClassId=studentClassId;
     var member=classFields[4];
     assignedClass={active:classFields[0],siteEnabled:classFields[1],access:classFields[2],toolGrants:classFields[3],members:{}};
     assignedClass.members[studentId]=member;
-    if(assignedClass.active===false||!member||member.active===false){studentClassId="";return "";}
+    if(assignedClass.active===false||!member||member.active===false){watchClassLive(watchedClassId, classPath);studentClassId="";return "";}
     studentActive=true;
     {
       try{
@@ -663,6 +664,7 @@
         startArcadeClock(studentClassId);
       }catch(arcadeError){arcadeState={unreadable:true};}
     }
+    watchClassLive(watchedClassId, classPath);
     // Follow Teacher is an optional, class-scoped navigation listener.
     // It starts only after the shared gate has resolved an active student.
     void startFollowTeacherListener(studentClassId, studentId);

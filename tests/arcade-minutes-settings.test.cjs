@@ -102,6 +102,13 @@ test('the settings page, Admin, Student Screens, hub and gate are wired for minu
   assert.match(gate, /document\.visibilityState !== "visible"/);
   assert.ok(read('class-pointer-prototype/student-boards.js').includes('FTTExtraMinutes'));
   assert.ok(read('class-pointer-prototype/classroom.html').includes('extra-minutes.js'));
+  // The owner reaches the school defaults from the Admin sidebar, and the owner-only tab opens even though the owner role arrives late.
+  assert.ok(read('owner-sidebar.js').includes("id: 'games-defaults'") && read('owner-sidebar.js').includes('admin.html?tab=activities&panel=1'));
+  assert.ok(read('admin.html').includes('currentTab!==wanted)showTab(wanted)'));
+  // Safari/WebKit allows ~6 connections per host: the first access check (including the arcade reads) must finish BEFORE the live class
+  // streams open, or in WebKit those reads queue behind the streams and the boy sees "Still checking access" instead of "Closed right now".
+  assert.ok(gate.indexOf('ARCADE_LEAVES.map(function(leaf){return fetchJson') < gate.lastIndexOf('watchClassLive(watchedClassId, classPath);'));
+  assert.equal((gate.match(/watchClassLive\(studentClassId, classPath\)/g) || []).length, 0);
   assert.match(read('class-pointer-prototype/extra-minutes.js'), /policy\.extraWrites/);
   assert.match(read('multiplayer/center.js'), /itemUsage\[key\]/); // the hub hides a game a boy has used up
   assert.match(read('multiplayer/center.js'), /games-tools-settings\.html/);

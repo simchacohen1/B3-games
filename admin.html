@@ -629,6 +629,8 @@ function applyRoleView(){
     // role becomes available.
     d.body.classList.toggle("b3-owner-view",owner);
     if(owner&&teacherPanel&&teacherPanel.style.display!=="none")showTab(currentTab);
+    // The owner role arrives after the page first picked its tab: an owner-only tab asked for in the address (Activities, Administration) opens now.
+    {const wanted=String(adminParams.get("tab")||"").trim();if(owner&&(wanted==="activities"||wanted==="administration")&&currentTab!==wanted)showTab(wanted);}
     document.querySelector(".brand").textContent="Teacher Tools";
     const accessNav=document.getElementById("classAccessNav");
     if(accessNav){accessNav.style.display="";accessNav.innerHTML='🔐 Class Access<small>'+(owner?'Lock / unlock · schedules · exceptions':'Lock or unlock your assigned class')+'</small>';}
