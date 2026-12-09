@@ -13,7 +13,9 @@
   var base = new URL('./', loader && loader.src || location.href);
   var API = null, bar = null, classBtn = null, classMenu = null, select = null, lock = null, follow = null, pointer = null;
   var homeFollow = null, homePointer = null, modal = null, modalTitle = null, modalClassSelect = null;
-  var accessFrame = null, followFrame = null, activePanel = '';
+  var accessFrame = null, followFrame = null, boysFrame = null, accessSwitch = null, activePanel = '';
+  // "What can the boys use?": the status next to its button ("3 open" / "All closed"), on the quick bar and the owner's home bar.
+  var boysStatus = null, homeBoys = null, homeBoysStatus = null, boysSummary = null, boysStop = null, boysWatched = '';
   var classes = [], selected = '', identity = 0, authorized = false;
   var lastFollowClass = '';
   // The class this page was opened on, and whether a live Class Pointer lesson is holding it there
@@ -95,8 +97,8 @@
     if (!modal.hidden && pending === which) { closePanel(); return; }
     closePanel();
     pending = which;
-    modalTitle.textContent = which === 'access' ? '🔒 Class Access' : which === 'follow' ? '👣 Follow the Teacher' : '👆 Class Pointer';
-    accessFrame.hidden = true; followFrame.hidden = true;
+    modalTitle.textContent = which === 'boys' ? '🔒 What can the boys use?' : which === 'access' ? '🔑 Class Access' : which === 'follow' ? '👣 Follow the Teacher' : '👆 Class Pointer';
+    accessFrame.hidden = true; followFrame.hidden = true; boysFrame.hidden = true; if (accessSwitch) accessSwitch.hidden = true;
     popoutBtn.hidden = true;
     if (modalClassSelect) modalClassSelect.value = '';
     chooser.replaceChildren(el('h2', '', 'Which class?'), el('p', '', 'Choose a class to continue.'));
@@ -296,12 +298,14 @@
   function closePanel() {
     if (!modal) return;
     modal.hidden = true;
+    if (activePanel === 'boys' && boysFrame) boysFrame.removeAttribute('src');   // reopening shows a fresh panel
     activePanel = '';
     pending = '';
     if (chooser) chooser.hidden = true;
     if (follow) follow.setAttribute('aria-expanded', 'false');
     if (homeFollow) homeFollow.setAttribute('aria-expanded', 'false');
     if (lock) lock.setAttribute('aria-expanded', 'false');
+    if (homeBoys) homeBoys.setAttribute('aria-expanded', 'false');
   }
   function updatePanelClass(id) {
     if (!classes.some(function(row) { return row.id === id; })) return;
@@ -331,11 +335,15 @@
     if (chooser) chooser.hidden = true;
     if (popoutBtn) popoutBtn.hidden = false;
     modal.hidden = false;
-    modalTitle.textContent = which === 'access' ? '🔒 Class Access' : '👣 Follow the Teacher';
+    modalTitle.textContent = which === 'boys' ? '🔒 What can the boys use?' : which === 'access' ? '🔑 Class Access' : '👣 Follow the Teacher';
+    if (accessSwitch) accessSwitch.hidden = which !== 'boys';
     if (modalClassSelect) modalClassSelect.value = id;
     accessFrame.hidden = which !== 'access';
     followFrame.hidden = which !== 'follow';
-    if (which === 'access') {
+    boysFrame.hidden = which !== 'boys';
+    if (which === 'boys') {
+      applySource(boysFrame, classUrl('multiplayer/index.html', id, {embed:'boys-panel'}));   // the one open/close panel, same as Multiplayer Center
+    } else if (which === 'access') {
       applySource(accessFrame, classUrl('admin.html', id, {tab:'access',embed:'1'}));   // the one Class Access panel
     } else {
       // Keep an already-running Follow session alive while its panel is closed.
@@ -347,7 +355,35 @@
     }
     if (follow) follow.setAttribute('aria-expanded', String(which === 'follow'));
     if (homeFollow) homeFollow.setAttribute('aria-expanded', String(which === 'follow'));
-    if (lock) lock.setAttribute('aria-expanded', String(which === 'access'));
+    if (lock) lock.setAttribute('aria-expanded', String(which === 'boys'));
+    if (homeBoys) homeBoys.setAttribute('aria-expanded', String(which === 'boys'));
+  }
+  // ---- The status next to the button ----
+  function paintBoysStatus() {
+    var text = boysSummary ? boysSummary.text : '';
+    [boysStatus, homeBoysStatus].forEach(function(node) {
+      if (!node) return;
+      node.textContent = text; node.hidden = !text;
+      node.setAttribute('data-open', boysSummary ? String(boysSummary.open) : '');
+    });
+    var title = 'What can the boys use? Open or close tools and games' + (text ? ' (' + text + ')' : '');
+    [lock, homeBoys].forEach(function(node) { if (node) node.title = title; });
+  }
+  // Follows the selected class: one listener, restarted when the class changes.
+  function syncBoysWatch() {
+    var id = authorized ? currentClass() : '';
+    if (!classIsValid(id)) id = '';
+    if (id === boysWatched) return;
+    if (boysStop) { boysStop(); boysStop = null; }
+    boysWatched = id; boysSummary = null; paintBoysStatus();
+    if (!id) return;
+    if (!window.B3BoysPanelStatus || !window.B3ArcadeOpen || !window.firebase) { boysWatched = ''; return; }   // scripts still loading: try again
+    try {
+      boysStop = window.B3BoysPanelStatus.watch(firebase.database(), window.B3ArcadeOpen, workspace, id, function(summary) {
+        if (id !== boysWatched) return;
+        boysSummary = summary; paintBoysStatus();
+      });
+    } catch (e) { boysWatched = ''; }
   }
   // ---- Where the quick buttons sit ----
   // They never float over a page. On the Class Pointer page they live inside its dark top bar. Everywhere else they sit in
@@ -394,6 +430,9 @@
       '#fttTeacherQuickBar.docked #fttTeacherQuickLock{background:#1f2937;box-shadow:0 0 0 1px #ffffff66}',
       '#fttTeacherQuickBar.docked button[aria-expanded=true],#fttTeacherQuickBar.docked button[aria-current=page]{background:#dbeafe;color:#1e3a8a}',
       '#fttTeacherQuickBar label{font-size:13px;font-weight:800}',
+      '.ftt-boys-status{font:800 12px Arial,sans-serif;white-space:nowrap;padding:3px 8px;border-radius:999px;background:#e2e8f0;color:#334155}.ftt-boys-status[data-open]:not([data-open="0"]):not([data-open=""]){background:#dcfce7;color:#166534}.ftt-boys-status[hidden]{display:none}',
+      '#fttTeacherQuickBar.docked .ftt-boys-status{background:#ffffff26;color:#fff}',
+      '@media(max-width:620px){.ftt-boys-status{display:none}}',
       // The big class tag: its own colour per class (ET blue, WT green, others their own), one tap to switch.
       'body button#fttTeacherClassBtn{width:auto;height:42px;padding:0 16px;display:inline-flex;align-items:center;gap:9px;background:var(--ftt-class-colour,#475569);color:#fff;font:800 22px Arial,sans-serif;white-space:nowrap;border-radius:999px;box-shadow:0 2px 6px #0f172a40}',
       'body button#fttTeacherClassBtn .ftt-class-label{font:800 11px Arial,sans-serif;letter-spacing:.08em;opacity:.9}',
@@ -437,7 +476,8 @@
     bar.setAttribute('aria-label', 'Teacher class, Follow and Class Pointer controls');
     var label = el('label', '', 'Class'); label.htmlFor = 'fttTeacherQuickClass';
     select = el('select'); select.id = 'fttTeacherQuickClass'; select.setAttribute('aria-label','Teaching class');
-    lock = el('button', '', '🔒'); lock.id='fttTeacherQuickLock'; lock.setAttribute('aria-label','Open Class Access'); lock.type = 'button'; lock.title = 'Open Class Access for the selected class'; lock.setAttribute('aria-expanded','false');
+    lock = el('button', '', '🔒'); lock.id='fttTeacherQuickLock'; lock.setAttribute('aria-label','What can the boys use? Open or close tools and games'); lock.type = 'button'; lock.title = 'What can the boys use? Open or close tools and games'; lock.setAttribute('aria-expanded','false');
+    boysStatus = el('span','ftt-boys-status'); boysStatus.id = 'fttBoysStatus'; boysStatus.hidden = true; boysStatus.setAttribute('role','status'); boysStatus.setAttribute('aria-live','polite');
     follow = el('button', '', '👣'); follow.setAttribute('aria-label','Open or close Follow the Teacher'); follow.type = 'button'; follow.title = 'Open or close Follow the Teacher'; follow.setAttribute('aria-expanded','false');
     pointer = el('button', '', '👆'); pointer.id = 'fttTeacherQuickPointer'; pointer.type = 'button';
     pointer.setAttribute('aria-label','Open Class Pointer for the selected class'); pointer.title = 'Open Class Pointer for the selected class';
@@ -450,12 +490,12 @@
     document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
     window.addEventListener('b3-class-changed', onClassChanged);
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
-    bar.append(classBtn, lock, follow, pointer);
+    bar.append(classBtn, lock, boysStatus, follow, pointer);
     document.body.appendChild(classMenu);
     placeInStrip();
-    setInterval(function () { dock(); placeInStrip(); followAfterLesson(); }, 500); dock();
+    setInterval(function () { dock(); placeInStrip(); followAfterLesson(); syncBoysWatch(); }, 500); dock();
     select.addEventListener('change', function () { updatePanelClass(select.value); });
-    lock.addEventListener('click', function(){ act('access'); });
+    lock.addEventListener('click', function(){ act('boys'); });
     follow.addEventListener('click', function(){ act('follow'); });
     pointer.addEventListener('click', function(){ act('pointer'); });
 
@@ -473,16 +513,21 @@
     var popout = popoutBtn = el('button','ftt-quick-popout','↗ Separate window'); popout.type = 'button';
     popout.title = 'Keep Follow running in its own window while you visit other teacher pages';
     var dismiss = el('button','ftt-quick-close','✕ Close'); dismiss.type = 'button';
-    actions.append(popout,dismiss);head.append(modalTitle,actions);
+    accessSwitch = el('button','ftt-quick-popout','🔑 Class Access'); accessSwitch.type = 'button'; accessSwitch.hidden = true;
+    accessSwitch.title = 'Class Access: schedules, locks and who can reach what';
+    accessSwitch.addEventListener('click',function(){ activePanel = ''; openPanel('access'); });
+    actions.append(accessSwitch,popout,dismiss);head.append(modalTitle,actions);
+    window.addEventListener('message',function(e){ if (e.origin===location.origin && e.data && e.data.type==='ftt-boys-panel-closed' && boysFrame && e.source===boysFrame.contentWindow && activePanel==='boys') closePanel(); });
     accessFrame = el('iframe');accessFrame.title = 'Class Access';accessFrame.hidden = true;
     followFrame = el('iframe');followFrame.title = 'Follow the Teacher controls';followFrame.hidden = true;
+    boysFrame = el('iframe');boysFrame.title = 'What can the boys use?';boysFrame.hidden = true;
     chooser = el('div','ftt-quick-choose'); chooser.hidden = true;
-    card.append(head,chooser,accessFrame,followFrame);modal.appendChild(card);document.body.appendChild(modal);
+    card.append(head,chooser,boysFrame,accessFrame,followFrame);modal.appendChild(card);document.body.appendChild(modal);
     dismiss.addEventListener('click',closePanel);
     modal.addEventListener('click',function(e){if(e.target===modal)closePanel();});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!modal.hidden)closePanel();});
     popout.addEventListener('click',function(){
-      var url=activePanel==='follow'?classUrl('follow-teacher/teacher.html',currentClass()):classUrl('admin.html',currentClass(),{tab:'access'});
+      var url=activePanel==='follow'?classUrl('follow-teacher/teacher.html',currentClass()):activePanel==='boys'?classUrl('multiplayer/index.html',currentClass()):classUrl('admin.html',currentClass(),{tab:'access'});
       openWindow(url,'_blank',true);
     });
   }
@@ -512,6 +557,9 @@
       homeFollow = null;
       if (homePointer) homePointer.remove();
       homePointer = null;
+      if (homeBoys) homeBoys.remove();
+      if (homeBoysStatus) homeBoysStatus.remove();
+      homeBoys = null; homeBoysStatus = null;
       bar.hidden = false;
       if (classBtn && classBtn.parentNode !== bar) bar.insertBefore(classBtn, bar.firstChild);
       syncPointerButtons();
@@ -520,6 +568,15 @@
     bar.hidden = true;
     // The owner's home bar already has the lock; the class tag moves in there as its first item (its old Class picker is hidden).
     if (classBtn && classBtn.parentNode !== homeBar) homeBar.insertBefore(classBtn, homeBar.firstChild);
+    if (!homeBoys || !homeBar.contains(homeBoys)) {
+      homeBoys = el('button','ftt-home-follow','🔒');
+      homeBoys.type = 'button'; homeBoys.id = 'fttHomeBoysBtn';
+      homeBoys.setAttribute('aria-label','What can the boys use? Open or close tools and games'); homeBoys.setAttribute('aria-expanded','false');
+      homeBoys.addEventListener('click',function(){act('boys');});
+      homeBoysStatus = el('span','ftt-boys-status'); homeBoysStatus.id = 'fttHomeBoysStatus'; homeBoysStatus.hidden = true; homeBoysStatus.setAttribute('role','status'); homeBoysStatus.setAttribute('aria-live','polite');
+      homeBar.append(homeBoys, homeBoysStatus);
+      paintBoysStatus();
+    }
     if (!homeFollow || !homeBar.contains(homeFollow)) {
       homeFollow = el('button','ftt-home-follow','👣');
       homeFollow.type = 'button';homeFollow.title = 'Open or close Follow the Teacher';
@@ -549,6 +606,10 @@
     closeClassMenu();
     if (homeFollow) {homeFollow.remove();homeFollow=null;}
     if (homePointer) {homePointer.remove();homePointer=null;}
+    if (homeBoys) {homeBoys.remove();homeBoys=null;}
+    if (homeBoysStatus) {homeBoysStatus.remove();homeBoysStatus=null;}
+    if (boysStop) {boysStop();boysStop=null;} boysWatched = ''; boysSummary = null;
+    if (boysFrame) boysFrame.removeAttribute('src');
     if (accessFrame) accessFrame.removeAttribute('src');
     if (followFrame) followFrame.removeAttribute('src');
     lastFollowClass = '';
@@ -631,6 +692,11 @@
       var script=el('script');script.src=new URL('site-settings.js?v=20261020-quickbar',base).href;
       document.head.appendChild(script);
     }
+    // The open/closed rule and the status counter for the "What can the boys use?" button.
+    [['B3ArcadeOpen','arcade-open-policy.js'],['B3BoysPanelStatus','boys-panel-status.js']].forEach(function(pair){
+      if (window[pair[0]] || Array.from(document.scripts).some(function(s){return (s.src||'').indexOf(pair[1])!==-1;})) return;
+      var ls=el('script');ls.src=new URL(pair[1]+'?v=20261209-boys-panel',base).href;document.head.appendChild(ls);
+    });
     // The shared class gate holds the site-wide class; load it where the page has not.
     if (!window.B3ClassGate && !Array.from(document.scripts).some(function(s){return /(?:^|\/)class-confirm-gate\.js(?:\?|$)/.test(s.src||'');})) {
       var gs=el('script');gs.src=new URL('class-confirm-gate.js?v=20261203-siteclass',base).href;
