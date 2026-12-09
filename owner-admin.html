@@ -90,7 +90,7 @@ main:has([data-view="tool-access-overview"]:not(.hidden)){max-width:1400px}
 .oa-main:has([data-view="tool-access-overview"]:not(.hidden)){padding:10px 14px}
 main:has([data-view="tool-access-overview"]:not(.hidden)) .crumbs{display:none}
 #toolAccessCard{margin-bottom:0}
-#toolAccessCard{display:flex;flex-direction:column;height:calc(100vh - 20px);min-height:420px;overflow:hidden;padding:14px 18px}
+#toolAccessCard{display:flex;flex-direction:column;height:calc(100vh - 66px);min-height:420px;overflow:hidden;padding:14px 18px}
 #toolAccessCard [hidden]{display:none!important}
 .ta-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ta-top h2{margin:0;font-size:22px}
@@ -1563,7 +1563,8 @@ function toolAccessKeepScroll(ids,fn){
  const el=sel&&document.querySelector(sel);if(el&&el!==document.activeElement)el.focus({preventScroll:true});
 }
 // The card fills the window below whatever sits above it (for example the staging banner), so the page itself never scrolls.
-function fitToolAccessCard(){const c=q("toolAccessCard");if(!c||c.classList.contains("hidden"))return;c.style.height=Math.max(420,window.innerHeight-(c.getBoundingClientRect().top+window.scrollY)-10)+"px"}
+// 56px stay free at the bottom for the round "Report a bug" pill, so it never sits on the card.
+function fitToolAccessCard(){const c=q("toolAccessCard");if(!c||c.classList.contains("hidden"))return;c.style.height=Math.max(420,window.innerHeight-(c.getBoundingClientRect().top+window.scrollY)-56)+"px"}
 window.addEventListener("resize",fitToolAccessCard);
 if(window.ResizeObserver)new ResizeObserver(fitToolAccessCard).observe(document.body);   // a banner added above later (staging) moves the card down: fit again
 function renderToolAccessOverview(){

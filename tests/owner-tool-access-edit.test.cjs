@@ -74,7 +74,7 @@ test('the CSV export is kept (same headers and file name)', () => {
 });
 
 test('one screen at 1366x768: the card is as tall as the window and only the lists scroll', () => {
-  assert.match(html, /#toolAccessCard\{display:flex;flex-direction:column;height:calc\(100vh - 20px\);[^}]*overflow:hidden/);
+  assert.match(html, /#toolAccessCard\{display:flex;flex-direction:column;height:calc\(100vh - 66px\);[^}]*overflow:hidden/);
   assert.match(html, /\.ta-scroll\{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;/);
   assert.match(html, /\.ta-msg\{[^}]*min-height:38px/, 'the Saved / Undo message has reserved space, nothing floats over the work area');
 });
@@ -148,4 +148,8 @@ test('Bulk applies to all of each teacher\'s active classes through the same pla
   assert.match(block, /activeClassIds\(id\)\.filter\(x=>!onlyClasses\|\|onlyClasses\.includes\(x\)\)/);
   assert.match(html, /\.ta-bulkpane\{grid-template-rows:minmax\(0,1fr\) auto\}/, 'the lists fill the screen, the action bar has its own row');
   assert.match(html, /\.ta-bulkbar\{grid-column:1\/-1;/);
+});
+
+test('the card leaves room at the bottom for the floating "Report a bug" pill', () => {
+  assert.match(html, /-\(c\.getBoundingClientRect\(\)\.top\+window\.scrollY\)-56\)/);
 });
