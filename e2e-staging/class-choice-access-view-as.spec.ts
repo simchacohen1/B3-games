@@ -1,3 +1,4 @@
+// ci:owner-teaches  (the workflow makes the fictional owner a teacher of both temporary classes, so the shared-class test has real classes to pick from)
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -198,8 +198,8 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .th-home:has(.th-ov){overflow:auto}
 .th-ov{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-content:start}
 .th-ov-card{background:#fff;border:1px solid #dbe3ef;border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px #0f172a12;min-width:0}
-.th-ov-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.th-ov-head b{flex:1 1 auto;min-width:0;font-size:16px;color:#0a2650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-ov-head{display:block;margin-bottom:8px}.th-ov-head .th-ov-open{margin-top:6px}
+.th-ov-head b{display:block;font-size:16px;color:#0a2650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th-ov-open,.th-ov-more{flex:none;white-space:nowrap;border:1px solid #bcd0ee;background:#eef4ff;color:#12407f;border-radius:999px;padding:4px 12px;font:700 13px Arial,sans-serif;cursor:pointer}
 .th-ov-chips{display:flex;flex-wrap:wrap;gap:6px}
 .th-ov-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #e1e8f3;border-radius:10px;padding:4px 8px;font:700 13px Arial,sans-serif;color:#1e293b;text-decoration:none;background:#f8fafc;max-width:100%}

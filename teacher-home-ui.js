@@ -299,7 +299,7 @@
       if (!root.innerWidth || root.innerWidth <= 760) { rootEl.style.setProperty('--th-s', '0.95'); return; }
       for (var s = 1.3; s >= 0.45; s -= 0.05) {
         rootEl.style.setProperty('--th-s', s.toFixed(2));
-        if (o.inner.scrollHeight <= o.home.clientHeight + 1) return;
+        if (o.inner.scrollHeight <= o.home.clientHeight + 1 && o.home.scrollHeight <= o.home.clientHeight + 1) return;
       }
     }
     function fitSoon() { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 60); }
