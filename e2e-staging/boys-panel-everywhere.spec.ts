@@ -61,10 +61,21 @@ test.afterAll(async () => {
 });
 
 const lock = (page: Page) => page.locator('#fttTeacherQuickLock');
+// Opens a teacher page; if the "Which class?" screen shows first, picks this test's own temporary class.
+async function go(page: Page, url: string) {
+  await page.goto(`${SITE}${url}${url.includes('?') ? '&' : '?'}class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  const sel = page.getByLabel('Choose a class');
+  const ready = page.locator('#fttTeacherQuickLock, #fttHomeBoysBtn').first();
+  await sel.or(ready).first().waitFor({ timeout: 60000 });
+  if (await sel.isVisible()) {
+    await sel.selectOption(CLASS);
+    await page.getByRole('button', { name: 'Open this class' }).click();
+  }
+}
 
 test('1. the lock button and "All closed" are on the teacher pages, and the page does not move when it opens', async () => {
   for (const [name, url] of [['teacher-home', '/teacher-home.html'], ['tool-page', '/halacha/index.html'], ['multiplayer-center', '/multiplayer/index.html']] as const) {
-    await teacher.goto(`${SITE}${url}?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    await go(teacher, url);
     await expect(lock(teacher)).toBeVisible({ timeout: 45000 });
     await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
     await shot(teacher, name + '-lock-and-status');
@@ -80,7 +91,7 @@ test('1. the lock button and "All closed" are on the teacher pages, and the page
 });
 
 test('2. opening something from the pop-up changes the status, and the pop-up closes', async () => {
-  await teacher.goto(`${SITE}/halacha/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await go(teacher, '/halacha/index.html');
   await lock(teacher).click();
   const f = panel(teacher);
   await f.locator('input[data-item]').first().check({ timeout: 45000 });
@@ -92,7 +103,7 @@ test('2. opening something from the pop-up changes the status, and the pop-up cl
   await panel(teacher).locator('#chooserTab-open').waitFor({ timeout: 45000 });
   await teacher.keyboard.press('Escape');
   // Close it all again from the Multiplayer Center's own (unchanged) panel.
-  await teacher.goto(`${SITE}/multiplayer/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await go(teacher, '/multiplayer/index.html');
   await teacher.locator('#gameCloseBtn').click();
   await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
   await expect(teacher.locator('#gameLockStatus')).toContainText(/closed/i);
@@ -100,7 +111,7 @@ test('2. opening something from the pop-up changes the status, and the pop-up cl
 });
 
 test('3. Class Pointer top bar has the button and status', async () => {
-  await teacher.goto(`${SITE}/class-pointer-prototype/classroom.html?class=${CLASS}&dashboard=teacher`, { waitUntil: 'domcontentloaded' });
+  await go(teacher, '/class-pointer-prototype/classroom.html?dashboard=teacher');
   await expect(teacher.locator('.cp-topbar #fttTeacherQuickLock')).toBeVisible({ timeout: 45000 });
   await expect(teacher.locator('.cp-topbar #fttBoysStatus')).toHaveText(/open|All closed/, { timeout: 30000 });
   await shot(teacher, 'class-pointer-top-bar');
@@ -111,7 +122,7 @@ test('3. Class Pointer top bar has the button and status', async () => {
 });
 
 test('4. Teacher Home (owner) has the button on its top bar, with the status', async () => {
-  await owner.goto(`${SITE}/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await go(owner, '/index.html');
   await expect(owner.locator('#homeClassBar #fttHomeBoysBtn')).toBeVisible({ timeout: 45000 });
   await expect(owner.locator('#fttHomeBoysStatus')).toHaveText(/open|All closed/, { timeout: 30000 });
   await shot(owner, 'owner-home-bar');
