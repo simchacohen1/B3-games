@@ -63,7 +63,8 @@ const settingsUrl = () => `${SITE}/games-tools-settings.html?class=${CLASS}`;
 
 test.beforeAll(async ({ browser }, info) => {
   await getOwnerToken();
-  const slug = 'timeleft-' + info.project.name.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  // A new class name every run: play time a boy used in an earlier run (kept under the class's Multiplayer Center record) must not count here.
+  const slug = 'tl-' + info.project.name.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 4) + '-' + Date.now().toString(36).slice(-5);
   try { tempClass('delete', 'TEST-' + slug.toUpperCase()); } catch (_) { /* nothing left over */ }
   CLASS = tempClass('create', '--name', slug, '--closed', '--student', 'test_student_alef', '--teacher', teacherAccount!.uid!);
   boy = await newPage(browser, 'boy', 1100, 800);
@@ -76,6 +77,8 @@ test.afterAll(async () => {
     const realErrors = watch.pageErrors.filter(e => !/due to access control checks|\.lp\?disconn=t|^\/?[\w.-]*firebaseio\.com\/[^ ]*\.json\?[^ ]*$/.test(e));
     expect(realErrors, `${who} browser errors`).toEqual([]);
   }
+  // Best effort: remove what this run left under the class's Multiplayer Center record (play time, extra minutes, open state).
+  try { await teacher.evaluate(async cls => { await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls).remove(); }, CLASS); } catch (_) { /* not allowed or page gone: the unique class name keeps runs apart anyway */ }
   for (const c of contexts) await c.close();
   if (CLASS) { try { tempClass('delete', CLASS); } catch (_) { console.error('Could not delete the temporary class ' + CLASS); } }
 });
