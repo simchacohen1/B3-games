@@ -247,7 +247,7 @@
           h('button', { type: 'button', class: 'del', 'data-sec-del': s.id, title: 'Delete section (its tiles go to All tools)', 'aria-label': 'Delete ' + s.title, text: '🗑', onclick: function () { apply(function (l) { return L.deleteSection(l, s.id); }); } })
         ]));
       }
-      var grid = h('div', { class: 'th-grid', style: '--per:' + per }, s.tools.map(function (id) { return tileEl(id, s.id); }));
+      var grid = h('div', { class: 'th-grid', style: '--per:' + per + ';--cols:' + Math.min(11, Math.max(4, s.tools.length)) }, s.tools.map(function (id) { return tileEl(id, s.id); }));
       if (st.edit && !s.tools.length) grid.appendChild(h('div', { class: 'th-empty-sec', text: 'Drag tiles here, or add them from All tools.' }));
       var sec = h('section', { class: 'th-sec c-' + s.color, 'data-sec': s.id, style: 'grid-column:span ' + span }, [h('div', { class: 'th-sec-head' }, head), grid]);
       secNode = sec;
