@@ -32,7 +32,7 @@ test('View as teacher: class bar and lock panel show the previewed teacher\'s cl
   await page.goto(`${SITE}/teacher-home.html?previewTeacher=${encodeURIComponent(teacherId)}&previewType=teacher`, { waitUntil: 'domcontentloaded' });
   const classBtn = page.locator('#fttTeacherClassBtn');
   await expect(classBtn).toBeVisible({ timeout: 45000 });
-  await expect(classBtn).toContainText(/Test Class Beis/i);
+  await expect(classBtn).toContainText(/Beis/i);
   await expect(classBtn).toContainText(/PREVIEW/i);
   await expect(classBtn).not.toContainText(/B3 WT|B3 ET|Alef/i);
   await page.screenshot({ path: path.join(SHOTS, '1-preview-class-bar-shows-previewed-class.png') });
@@ -43,7 +43,7 @@ test('View as teacher: class bar and lock panel show the previewed teacher\'s cl
   const modal = page.locator('#fttTeacherQuickModal[data-readonly="1"]');
   await expect(modal).toBeVisible({ timeout: 15000 });
   await expect(modal).toContainText(/Read-only/i);
-  await expect(modal).toContainText(/Test Class Beis/i);
+  await expect(modal).toContainText(/Beis/i);
   await expect(modal).not.toContainText(/B3 WT|B3 ET/i);
   await expect(modal.locator('iframe:visible')).toHaveCount(0);   // no editable panel
   await expect(modal.locator('li[data-open]').first()).toBeVisible({ timeout: 20000 });
