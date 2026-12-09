@@ -686,6 +686,20 @@ body.pp-report #dashboard #mainContent{background:transparent;border:0;padding:0
 .cr-morebtn:hover{background:#dbeafe}
 .cr-more-body{padding:10px 14px;background:#fff;border-top:1px solid #dbe4f0}
 .cr-more-body[hidden]{display:none}
+@media(max-height:820px){
+.pp-top{padding:4px 18px}.pp-brand{font-size:19px}.pp-top h1{font-size:23px}.pp-pick select{font-size:16px;padding:3px 2px}
+#dashboard .tab-bar{padding:4px 16px}#dashboard .tab-btn{font-size:15px;padding:5px 12px}
+#dashboard .who-recorded{padding:4px 16px}
+body.pp-report #dashboard #mainContent{margin:6px 16px 8px}
+.cr{gap:8px}.cr-top{gap:8px}
+.cr-title{padding:4px 12px}.cr-title b{font-size:18px}
+.cr-stat{padding:3px 12px}.cr-stat .cr-ico{font-size:24px}.cr-stat b{font-size:22px}.cr-stat b small{font-size:16px}.cr-stat span{font-size:14px}.cr-stat i{display:none}
+.cr-sec>h2{padding:4px 12px;font-size:17px}.cr-sec>h2 .cr-h-ico{font-size:18px}.cr-find{padding:0 10px}.cr-find input{font-size:14px}
+.cr-mid{min-height:190px;gap:10px}
+.cr-tbl th{padding:4px 8px}.cr-tbl td{padding:2px 8px}.cr-name{font-size:15px}.cr-go{height:26px}
+.cr-need .cr-n-list{max-height:74px;padding:2px 8px}.cr-need td{padding:2px 8px}
+.cr-detail .cr-d-body{gap:6px;padding:8px 10px}.cr-banner{order:-2;padding:4px 10px;font-size:14px}.cr-d-body .cr-btn{order:-1;padding:5px 12px;font-size:15px}.cr-d-body .cr-btn.secondary{padding:3px 10px;font-size:13px}.cr-facts div{padding:2px 0;font-size:14px}
+}
 @media(max-width:1100px){.cr-top{grid-template-columns:repeat(2,minmax(0,1fr))}.cr-title{grid-column:1/-1}.cr-mid{grid-template-columns:minmax(0,1fr);min-height:0;flex:0 0 auto}.cr-mid>.cr-sec{max-height:340px}}
 @media(max-width:1100px){.pp-top{flex-wrap:wrap}.pp-top h1{font-size:22px}}
 @media(max-width:700px){.pp-top h1{font-size:20px}.pp-brand{display:none}}
@@ -1487,10 +1501,6 @@ function crSorted(rows){
     ? (a, b) => a.name.localeCompare(b.name)
     : (a, b) => rank[a.status] - rank[b.status] || (b.days === null ? 1e9 : b.days) - (a.days === null ? 1e9 : a.days) || a.name.localeCompare(b.name));
 }
-function crClassName(){
-  const sel = document.getElementById('classPickSelect'), o = sel && sel.selectedOptions && sel.selectedOptions[0];
-  return o ? o.textContent : '';
-}
 function crPaintStats(rows){
   const recorded = rows.filter(r => r.inPeriod > 0).length, need = rows.filter(r => r.status === 'over').length;
   const grades = [].concat(...rows.map(r => r.grades)), avg = grades.length ? grades.reduce((x, y) => x + y, 0) / grades.length : null;
@@ -1563,7 +1573,7 @@ function renderClassReport(){
   const mainEl = document.getElementById('mainContent');
   mainEl.innerHTML = `<div class="cr">
     <div class="cr-top">
-      <div class="cr-title"><b>Class Overview</b><span>${escapeHtml(crClassName())} ·
+      <div class="cr-title"><b>Class Overview</b><span>
         <select id="crPeriod" aria-label="Period"><option value="week">This week</option><option value="month">This month</option><option value="all">All time</option></select>
         <button type="button" class="cr-btn secondary" id="crRefresh" title="Load the latest recordings">↻</button></span></div>
       <div class="cr-top-stats" id="crStats" style="display:contents"></div>
@@ -1658,7 +1668,6 @@ async function setupClassPicker(){
     const url = new URL(location.href); url.search = ''; url.searchParams.set('class', id);
     location.assign(url.href);
   };
-  if(document.getElementById('mainContent') && currentTeacherTab === 'overview' && crState.subs) renderClassReport();   // the class name in the title
 }
 
 /* ---------- More (under the Class Report) ----------

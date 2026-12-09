@@ -45,7 +45,7 @@ test('opens on the Class Report (nothing waiting), fits one screen, boy details 
   const { ctx, page, problems } = await signedIn(browser);
   await page.goto(`${SITE}/record_pesukim/teacher.html?class=${CLS}`, { waitUntil: 'domcontentloaded' });
   // The page counts the recordings waiting to mark, then opens on Marking when there are some (red number on the tab), else on the Class Report.
-  await expect(page.locator('.tab-bar .tab-btn.active')).toHaveCount(1, { timeout: 90000 });
+  await expect(page.locator('#gradeList, .cr')).toBeVisible({ timeout: 90000 });
   await expect(async () => {
     const waiting = (await page.locator('#gradeTabCount').innerText()).trim();
     await expect(page.locator(waiting ? '#gradeTabBtn' : '#overviewTabBtn')).toHaveClass(/active/, { timeout: 3000 });
@@ -60,7 +60,7 @@ test('opens on the Class Report (nothing waiting), fits one screen, boy details 
   await expect(page.locator('.pp-top h1')).toContainText('Posuk Practice — Teacher');
   await expect(page.locator('#classPickSelect')).toHaveValue(CLS);
   expect(await page.locator('#teacherSeferSelect option').count()).toBe(5);
-  await expect(page.locator('.tab-bar .tab-btn:visible')).toContainText(['Class Report', 'Marking', 'Roster', 'By Posuk', 'Chazara', 'Translations', 'Reports', 'Access']);
+  await expect(page.locator('.tab-bar .tab-btn:visible')).toContainText(['Class Report', 'Marking', 'Roster', 'By Posuk', 'Chazara', 'Translations', 'Reports', /Access|Pesukim & Students/]);
   // Class Report: four stat cards, the Students table with a details panel, Needs Attention, Who recorded chips.
   await expect(page.locator('#crStats .cr-stat')).toHaveCount(4);
   await expect(page.locator('#crStats')).toContainText('Recorded this week');
@@ -102,7 +102,7 @@ test('opens on the Class Report (nothing waiting), fits one screen, boy details 
 test('every tab still opens, nothing overlaps at three window sizes, ?view=marking still opens Marking', async ({ browser }) => {
   const { ctx, page, problems } = await signedIn(browser);
   await page.goto(`${SITE}/record_pesukim/teacher.html?class=${CLS}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.tab-bar .tab-btn.active')).toHaveCount(1, { timeout: 90000 });
+  await expect(page.locator('#gradeList, .cr')).toBeVisible({ timeout: 90000 });
   await page.locator('#overviewTabBtn').click();
   await expect(page.locator('.cr')).toBeVisible({ timeout: 90000 });
   await expect(page.locator('#crTbody tr.cr-row').first()).toBeVisible();
