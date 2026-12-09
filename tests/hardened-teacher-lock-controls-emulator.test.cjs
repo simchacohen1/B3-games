@@ -76,3 +76,24 @@ testEmulator('Rashi: the global "close practice for students" switch stays owner
   await ok(set(ref(owner(), 'rashiLetters/settings/accessLocked'), false));
   await denied(set(ref(tAlpha(), `${W}/classes/alpha/locks/rashi`), true));   // per-feature locks are written by the studentLocks function only
 });
+
+// ---- added with the 2026-12-08 evening re-sync: #1276 Teacher Home saved layouts, #1227 Shorashim skips, live Multiplayer teacher hand ----
+testEmulator('Teacher Home saved layout (#1276): a teacher writes and reads only his OWN layout; the owner too; junk shapes are refused', async () => {
+  const good = { v: 1, updatedAt: 5, sections: [{ id: 's1', title: 'Mine', tools: ['posuk-practice'] }], hidden: ['a'], pinned: ['b'] };
+  await ok(set(ref(tAlpha(), `${W}/teacherHomeLayout/teacher_alpha`), good));
+  await ok(get(ref(tAlpha(), `${W}/teacherHomeLayout/teacher_alpha`)));
+  await denied(set(ref(tBeta(), `${W}/teacherHomeLayout/teacher_alpha`), good));
+  await denied(get(ref(tBeta(), `${W}/teacherHomeLayout/teacher_alpha`)));
+  await denied(get(ref(env.unauthenticatedContext().database(), `${W}/teacherHomeLayout/teacher_alpha`)));
+  await denied(set(ref(tAlpha(), `${W}/teacherHomeLayout/teacher_alpha`), { v: 1, junk: true }));
+  await ok(set(ref(owner(), `${W}/teacherHomeLayout/owner`), good));
+});
+
+testEmulator('Shorashim skips (#1227): a boy writes his own skips counter with a valid shape only', async () => {
+  const sp = 'shorashimPath/b3-2026/alpha/students/boy_a';
+  const boy = () => as('boy-a', { b3StudentId: 'boy_a', b3ClassId: 'alpha', b3StudentRole: 'student' });
+  await ok(set(ref(boy(), `${sp}/skips/lines`), 3));
+  await denied(set(ref(boy(), `${sp}/skips/lines`), 'x'));
+  await denied(set(ref(boy(), `${sp}/skips/BAD KEY`), 1));
+  await denied(set(ref(as('boy-b', { b3StudentId: 'boy_b', b3ClassId: 'beta', b3StudentRole: 'student' }), `${sp}/skips/lines`), 1));
+});

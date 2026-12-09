@@ -15,6 +15,8 @@ const get_ = (tree, p) => p.split('/').reduce((a, k) => a && a[k], tree);
 // ---------- static: nothing live today may be missing (this was the #1133 problem: it was built on an old copy) ----------
 const MUST_EXIST = [
   'b3UsageLog/$workspaceId/$classId/$eventId',            // usage log (+ #1253 lesson end)
+  'b3Games/workspaces/$workspaceId/teacherHomeLayout/$uid',  // #1276
+  'shorashimPath/$workspaceId/$classId/students/$studentId/skips/$style', // #1227 skips
   'studentRewards/meta',                                   // Student Rewards meta node
   'studentRewards/classRewardContributionsByStudent', 'studentRewards/refundRequests', 'studentRewards/pointRequests',
   'multiplayerCenter/workspaces/$workspaceId/classes/$classId/gamesLocked',
@@ -42,7 +44,8 @@ test('the root is closed, and the only public grants left are the two the sign-i
       else if (v && typeof v === 'object') walk(v, p + '/' + k);
     }
   })(rules, '');
-  assert.deepEqual(open.sort(), ['/b3Games/siteSettings/.read', '/studentRewards/settings/studentWebsiteEnabled/.read']);
+  // The two shorashimLearning studentSiteOpen flags are public on live now (they are carried from live: a single open/closed switch, nothing private).
+  assert.deepEqual(open.sort(), ['/b3Games/siteSettings/.read', '/posukPractice/shorashimLearning/classes/$classId/settings/studentSiteOpen/.read', '/posukPractice/shorashimLearning/settings/studentSiteOpen/.read', '/studentRewards/settings/studentWebsiteEnabled/.read']);
 });
 
 // ---------- emulator ----------
