@@ -1,6 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { judgeAdminItem } from './admin-frame-judge.cjs';
 import { loadCredentials, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
 
 // STABILITY CRAWL (report only, never changes data): opens every teacher page, every Admin sidebar item and every student page
@@ -104,11 +105,7 @@ test('owner: every teacher page and every Admin sidebar item', async ({ browser 
   await signInAdult(p, owner!, SITE); await p.waitForTimeout(3000);
   await p.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(6000);
   // Each Admin sidebar item must show ITS OWN page (heading/text it is named for), never Teacher Home inside itself and never a second sidebar.
-  const ADMIN: { title: string; want: RegExp }[] = [
-    { title: 'Owner Admin', want: /owner admin/i }, { title: 'Tool access overview', want: /tool access/i }, { title: 'Class Access', want: /class access/i },
-    { title: 'Students & passcodes', want: /passcode/i }, { title: 'Class Activities', want: /class activities/i }, { title: 'Games & tools defaults', want: /games|defaults|activities/i },
-    { title: 'School usage report', want: /usage/i }, { title: 'Bug reports', want: /bug/i },
-  ];
+  const ADMIN = ['Owner Admin', 'Tool access overview', 'Class Access', 'Students & passcodes', 'Class Activities', 'Games & tools defaults', 'School usage report', 'Bug reports'].map(title => ({ title }));
   const navSel = 'nav[aria-label="Teacher Home and Admin"]';
   const failures: string[] = [];
   const navLabels = await p.locator(`${navSel} button, ${navSel} a`).evaluateAll(els => els.map(e => ((e as HTMLElement).innerText || '').replace(/\s+/g, ' ').trim()));
@@ -135,14 +132,8 @@ test('owner: every teacher page and every Admin sidebar item', async ({ browser 
         const total = (a: any): number => (a.navs || 0) + (a.frames || []).reduce((n: number, f: any) => n + total(f), 0);
         return { sidebarsVisible: total(top), frames };
       }));
-      const f0 = (rec.frames || [])[0]; const deep = JSON.stringify(rec.frames || []);
-      if (!f0) failures.push(`${item.title}: no page opened in the content area`);
-      else {
-        if (!item.want.test(f0.text || '')) failures.push(`${item.title}: its own page is not shown (expected text ${item.want}; got "${(f0.textStart || '').slice(0, 80)}")`);
-        if (f0.nestedTeacherHome || (f0.frames || []).some((x: any) => x.nestedTeacherHome)) failures.push(`${item.title}: Teacher Home is shown inside itself`);
-      }
-      if (rec.sidebarsVisible > 1) failures.push(`${item.title}: ${rec.sidebarsVisible} sidebars visible (must be 1)`);
-      for (const f of rec.frames || []) delete f.text; void deep;
+      failures.push(...judgeAdminItem(item.title, rec.frames || [], rec.sidebarsVisible));
+      const trim = (f: any) => { f.text = String(f.text || '').slice(0, 300); (f.frames || []).forEach(trim); }; (rec.frames || []).forEach(trim);
       await p.screenshot({ path: path.join(SHOTS, `owner-sidebar-${item.title.replace(/[^a-z0-9]+/gi, '_').slice(0, 30)}.png`) });
     } catch (e: any) { rec.errors.push('CLICK FAILED: ' + String(e.message).split('\n')[0].slice(0, 160)); failures.push(`${item.title}: could not click it`); }
     rec.badRequests = bad.slice(0, 10); p.off('pageerror', h); p.off('response', rh);
