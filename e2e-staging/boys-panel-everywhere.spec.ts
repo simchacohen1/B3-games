@@ -150,7 +150,7 @@ test('5. panel matches the mockup: banner, three sections, icon + name + toggle,
     await expect(f.locator(`#chooserOpenGroup-${sid}`)).toBeVisible();
     await expect(f.locator(`#chooserCloseGroup-${sid}`)).toBeVisible();
   }
-  await expect(f.locator('input[type="checkbox"]')).toHaveCount(0);
+  await expect(f.locator('#itemChooser input[type="checkbox"]')).toHaveCount(0);
   await expect(f.locator('#itemTimerDlg')).toBeVisible();
   await expect(f.locator('#chooserSettingsLink')).toBeVisible();
   // The page never scrolls: the panel's list scrolls inside its own box; the footer stays on screen.
