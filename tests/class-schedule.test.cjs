@@ -137,4 +137,5 @@ test('the editor never saves under an empty class id (found on staging: the iden
   const editor = read('class-schedule-editor.js');
   assert.match(editor, /info\.classId \|\| params\.get\('class'\)/);
   assert.match(editor, /\^\[A-Za-z0-9_-\]\{1,100\}\$/);
+  assert.match(editor, /if \(!ready\)/, 'Save refuses until the class is known (a fast click saved under an empty class id)');
 });
