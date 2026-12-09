@@ -162,6 +162,8 @@ test('5. the teacher edits the schedule on the page: one screen at 1366x768, sav
   console.log('schedule page vertical overflow at 1366x768 (px): ' + overflow);
   await shot(teacher, 'teacher-schedule-editor-1366x768');
   await teacher.locator('#save').click();
+  await teacher.waitForTimeout(4000);
+  console.log('DEBUG ' + await teacher.evaluate(() => (window as any).__schedDebug + ' status=' + document.getElementById('status')!.textContent));
   await expect(teacher.locator('#status')).toContainText('Saved', { timeout: 20000 });
   await halacha(s2);
   await meets(s2, /This class meets tomorrow at 1:00 pm/);
