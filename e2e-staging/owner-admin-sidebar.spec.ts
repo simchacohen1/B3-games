@@ -51,8 +51,7 @@ test('every Admin sidebar item opens its real page: no loop, no nested Teacher H
     await expect(inner.locator('body')).toBeVisible({ timeout: 45000 });
     if (item.panel) await expect(inner.locator(item.panel)).toBeVisible({ timeout: 45000 });
     await expect(inner.locator('#b3OwnerSidebar'), `${item.title}: Teacher Home is nested inside the panel`).toHaveCount(0);
-    const text = (await inner.locator('body').innerText()).trim();
-    expect(text.length, `${item.title}: panel is empty`).toBeGreaterThan(40);
+    await expect.poll(async () => (await inner.locator('body').innerText()).trim().length, { message: `${item.title}: panel is empty`, timeout: 45000 }).toBeGreaterThan(40);
     const frame = page.frames().find(f => f !== page.mainFrame() && item.url.test(f.url()));
     expect(frame, `${item.title}: panel page is not the real page`).toBeTruthy();
     expect(frame!.url(), `${item.title}: sent to Teacher Home`).not.toMatch(/teacher-home\.html/);
