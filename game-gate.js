@@ -271,7 +271,7 @@
     var t = overlay.querySelector("#b3GateTitle");
     var m = overlay.querySelector("#b3GateMessage");
     // The Arcade says one thing whichever lock caused it (site lock, class lock, schedule, game switched off).
-    if (isLock === true && gameId === "multiplayer-center" && title !== "Games are closed right now" && !/^You.ve used your /.test(title)) title = "Games are locked right now";
+    if (isLock === true && gameId === "multiplayer-center" && title !== "Games are closed right now" && !/^You.ve used your /.test(title) && !/^This class /.test(title)) title = "Games are locked right now";
     // A single game's page (game.html, playground.html): the way back to the games hub stays on the screen, nothing sends him there by itself.
     var hub = overlay.querySelector("#b3GateHub");
     if (hub) {
@@ -488,7 +488,7 @@
   // Every tool and game (arcade-open-policy.js): each item is CLOSED unless the teacher opened it (or set it to open by default
   // for the class). arcadeState = { gamesLocked, itemAccess } read from the class's multiplayerCenter record.
   var arcadeState = null, arcadeTimer = null, arcadeWatch = { id: "", offs: [], timer: null };
-  var ARCADE_LEAVES = ["gamesLocked", "itemAccess"];
+  var ARCADE_LEAVES = ["gamesLocked", "itemAccess", "schedule"];
   // Daily minutes: this boy's play time today per game (seconds), counted only while he is really playing (this page open, visible,
   // and touched within the last minute). Saved in small steps at multiplayerCenter/.../classes/<c>/gameTime/<day>/<studentId>/<game>.
   var arcadeStudentId = "", arcadeDay = "", arcadeUsage = {}, arcadePending = 0, arcadeClock = null, arcadeLastActive = Date.now(), arcadeLastVerdict = null;
@@ -548,6 +548,12 @@
     if (r.open && r.until > 0) arcadeTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, Math.min(Math.max(r.until - Date.now(), 0) + 300, 2147000000));
     r.key = key;
     return r;
+  }
+  // Is this boy's class outside its meeting times right now? Not loaded or unreadable data is handled by arcadeVerdict (closed).
+  function scheduleVerdict() {
+    if (!window.B3ClassSchedule || !arcadeState || arcadeState.unreadable) return { closed: false };
+    var s = window.B3ClassSchedule.status(arcadeState.schedule, Date.now());
+    return s.restricted && !s.inSession ? { closed: true, title: s.text } : { closed: false };
   }
   function arcadeIsOpen() { arcadeLastVerdict = arcadeVerdict(); return arcadeLastVerdict.open; }
   // The daily-minutes clock for a game page: counts only real play, saves small steps, and closes the game for him when time is up.
@@ -654,6 +660,7 @@
     {
       try{
         if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261209-minutes",rootBase).href);
+        if(!window.B3ClassSchedule)await loadOneScript(new URL("class-schedule.js?v=20261209-schedule1",rootBase).href);
         arcadeStudentId=studentId;
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
@@ -806,6 +813,15 @@
     }
     if(!window.B3StudentTools || !window.B3StudentTools.allowed(assignedClass,getStoredStudentId(),gameId)){
       showClosed("This activity is turned off for you", "Your teacher can change your tool access.");return;
+    }
+    // The class's own meeting times (class-schedule.js): outside them the class is fully closed to its boys, every tool and game,
+    // even ones set open by default or a Locks-panel unlock. Only homework links and an activity the class's own teacher has open
+    // in Class Pointer still open. Inside the meeting the normal rules below apply. No saved schedule = nothing changes.
+    {
+      var sched=scheduleVerdict();
+      if(sched.closed&&!followActivityOpen&&!homeworkLink()){
+        showClosed(sched.title,"Your tools open again when your class meets. You can come back then!",true);return;
+      }
     }
     // Everything is CLOSED until the teacher opens it (Open selected, Open all, a timer, or that item set to open by default for
     // the class). A temporary unlock from the Locks panel is the teacher opening it too, and so is homework or an activity the
