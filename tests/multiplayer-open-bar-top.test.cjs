@@ -10,11 +10,10 @@ test('the bar is placed right after the page title row, not inside the games sec
   assert.doesNotMatch(center, /gamesSection\.insertBefore\(lockSection/);
   assert.match(html, /<main>\s*<header>/);
 });
-test('the bar is sticky at the top, above other page boxes but under the teacher strip', () => {
-  assert.match(center, /lockSection\.style\.position = "sticky"/);
-  assert.match(center, /lockSection\.style\.top = "0"/);
-  const z = Number((center.match(/lockSection\.style\.zIndex = "(\d+)"/) || [])[1]);
-  assert.ok(z >= 10 && z < 99980, 'z-index above page boxes, below the teacher quick strip (99980)');
+test('the bar is sticky at the top (CSS), above other page boxes but under the teacher strip', () => {
+  const css = fs.readFileSync('multiplayer/center.css', 'utf8');
+  assert.match(css, /\.mc-topbar\{position:sticky;top:0;z-index:50;/);
+  assert.match(center, /lockSection\.className = "mc-topbar"/);
 });
 test('the bar still holds every control with the same ids', () => {
   for (const id of ['gameOpenBtn', 'itemTimerTop', 'gameOpenGroup-', 'gameChooseBtn', 'gameCloseBtn', 'gameSettingsLink']) assert.ok(center.includes(id), id);

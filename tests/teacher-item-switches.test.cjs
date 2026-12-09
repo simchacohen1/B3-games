@@ -30,7 +30,7 @@ test('Multiplayer Center: teacher-only card row (tick box + switch), sticky bar 
   assert.match(center, /isTeacherView\(\) && window\.B3TeacherCards/);
   for (const id of ['cardSelectionBar', 'cardOpenSelectedBtn', 'cardCloseSelectedBtn', 'cardClearBtn', 'cardTimer']) assert.ok(center.includes(id), id);
   assert.match(center, /role", "switch"/);
-  assert.match(read('multiplayer/center.css'), /\.card-selection-bar\{position:sticky;bottom:0/);
+  assert.match(read('multiplayer/center.css'), /\.card-selection-bar\{position:sticky;bottom:8px/);
 });
 test('the card writes are the policy writes: open for the timer, close for the day, same as the top bar', () => {
   const now = Date.UTC(2026, 11, 9, 15, 0, 0);
@@ -48,4 +48,18 @@ test('every Learning Island tile id that is an item gets a switch; always-open o
   const known = sandbox.window.B3TeacherItemSwitches._known;
   assert.equal(known('halacha'), true); assert.equal(known('tag'), true);
   assert.equal(known('not-a-tool'), false); assert.equal(known(''), false);
+});
+
+test('teacher page shell: Settings side panel with four tabs, linked classes as search + chips, daily times and game options', () => {
+  for (const id of ['mcSettingsBtn', 'mcSettings', 'mcSettingsClose', 'mcTab-', 'mcPane-', 'mcTimesSave', 'linkedClassSearch', 'linkedClassChips']) assert.ok(center.includes(id), id);
+  for (const label of ['Game points', 'Linked classes', 'Daily times', 'Game options']) assert.ok(center.includes('"' + label + '"'), label);
+  assert.match(center, /settingWrites\("dailyMinutes"/);
+  assert.match(center, /defaultWrites\(game\.key, box\.checked\)/);
+  assert.match(center, /document\.body\.classList\.add\("mc-teacher"\)/);
+});
+test('boys keep the old page: the teacher look is only under body.mc-teacher, set only for a teacher', () => {
+  const css = read('multiplayer/center.css'), teacherPart = css.slice(css.indexOf('Teacher view (body.mc-teacher)'));
+  const rules = teacherPart.split(/\r?\n/).filter(l => /^[.@a-z]/.test(l) && !l.startsWith('@media'));
+  for (const rule of rules) assert.match(rule, /^(\.mc-|\.game \.card-admin|\.card-|\.game\.card-|body\.mc-teacher|\.mc-teacher)/, rule.slice(0, 60));
+  assert.equal((center.match(/classList\.add\("mc-teacher"\)/g) || []).length, 1);
 });

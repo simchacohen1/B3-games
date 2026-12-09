@@ -73,9 +73,11 @@ for (const [w, h] of [[1366, 768], [1024, 700]] as const) {
 
       // The pop-up panel agrees: those two are ticked there too.
       await page.evaluate(() => window.scrollTo(0, 0));
+      await page.locator('#mcSettingsBtn').click(); await page.locator('#mcTab-options').click();
       await page.locator('#gameChooseBtn').click();
       await expect(page.locator('#itemChooser input[type=checkbox]:checked')).toHaveCount(2, { timeout: 15000 });
       await page.locator('#chooserCloseBtn').click();
+      await page.locator('#mcSettingsClose').click();
 
       // Close selected closes them again; Clear unticks.
       await boxes.nth(0).check(); await boxes.nth(1).check();
@@ -128,5 +130,56 @@ test('Teacher Home: every tool and game tile has the same switch and tick box, f
     await expect(page.locator('#itsSelectionBar')).toBeHidden({ timeout: 20000 });
     await expect(rows.nth(0).locator('.its-switch')).toHaveText(/Closed/, { timeout: 20000 });
     expect(item).toBeTruthy();
+  } finally { await ctx.close(); }
+});
+
+test('Settings panel: tabs, game points, linked classes as search + chips, daily times and game options; page fits 1366x768 with nothing overlapping', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  try {
+    await signInAdult(page, teacherAccount!, SITE);
+    await page.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#gameLockSection')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('.game .card-admin').first()).toBeVisible({ timeout: 30000 });
+    await page.screenshot({ path: path.join(SHOTS, 'page-1366x768.png') });
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over, 'no sideways scrolling').toBeLessThanOrEqual(1);
+    // Top bar sits under the title bar, cards under the top bar: no box covers another.
+    const boxes = await page.evaluate(() => ['main > header', '#gameLockSection', '.category-group'].map(sel => { const r = document.querySelector(sel)!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
+    expect(boxes[0].bottom).toBeLessThanOrEqual(boxes[1].top + 12);
+    expect(boxes[1].bottom).toBeLessThanOrEqual(boxes[2].top + 14);
+    await page.locator('#mcSettingsBtn').click();
+    await expect(page.locator('#mcSettings')).toBeVisible();
+    await page.screenshot({ path: path.join(SHOTS, 'settings-game-points-1366x768.png') });
+    const win = page.locator('#gamePointsForm input[name=win]');
+    await expect(win).toBeVisible();
+    // Game points save
+    const keep = await win.inputValue();
+    await win.fill(String(Number(keep || '10') + 1));
+    await page.locator('#gamePointsForm button[type=submit]').click();
+    await expect(page.locator('#gamePointsStatus')).not.toHaveText('', { timeout: 20000 });
+    await win.fill(keep || '10'); await page.locator('#gamePointsForm button[type=submit]').click();
+    // Linked classes: search box + chips; this class is always a chip without an X.
+    await page.locator('#mcTab-linked').click();
+    await expect(page.locator('#linkedClassSearch')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('#linkedClassChips .mc-chip').first()).toBeVisible({ timeout: 20000 });
+    await page.screenshot({ path: path.join(SHOTS, 'settings-linked-classes-1366x768.png') });
+    // Daily times: set 7 minutes for the first game, save, reload, still there; then clear it.
+    await page.locator('#mcTab-times').click();
+    const first = page.locator('#mcPane-times input[data-game]').first();
+    await expect(first).toBeVisible();
+    await first.fill('7'); await page.locator('#mcTimesSave').click();
+    await page.waitForTimeout(1500);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#mcSettingsBtn').click(); await page.locator('#mcTab-times').click();
+    await expect(page.locator('#mcPane-times input[data-game]').first()).toHaveValue('7', { timeout: 30000 });
+    await page.screenshot({ path: path.join(SHOTS, 'settings-daily-times-1366x768.png') });
+    await page.locator('#mcPane-times input[data-game]').first().fill(''); await page.locator('#mcTimesSave').click();
+    // Game options: open by default tick, then untick.
+    await page.locator('#mcTab-options').click();
+    const opt = page.locator('#mcPane-options input[data-game]').first();
+    await opt.check(); await expect(page.locator('.game.card-is-open').first()).toBeVisible({ timeout: 20000 });
+    await page.screenshot({ path: path.join(SHOTS, 'settings-game-options-1366x768.png') });
+    await opt.uncheck(); await expect(page.locator('.game.card-is-open')).toHaveCount(0, { timeout: 20000 });
   } finally { await ctx.close(); }
 });

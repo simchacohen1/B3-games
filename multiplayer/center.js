@@ -54,13 +54,13 @@
       var tab = "open";
       var lockSection = document.createElement("div");
       lockSection.id = "gameLockSection";
-      lockSection.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;margin:4px 0 10px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc";
+      lockSection.className = "mc-topbar";
       var lockStatus = document.createElement("strong");
       lockStatus.id = "gameLockStatus";
       lockStatus.setAttribute("aria-live", "polite");
-      lockStatus.style.cssText = "font-size:15px;margin-right:4px";
+      lockStatus.className = "mc-status";
       var buttons = document.createElement("span");
-      buttons.style.cssText = "display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center";
+      buttons.className = "mc-topbar-buttons";
       var timerOptions = [["0", "Rest of today"], ["10", "10 min"], ["20", "20 min"], ["30", "30 min"]];
       var makeTimer = function (id) {
         var select = document.createElement("select");
@@ -90,7 +90,7 @@
       makeButton("gameOpenBtn", "▶ Open all", "#16803c", function () { send(policy.openWrites(allIds, Date.now(), Number(topTimer.value))); });
       buttons.appendChild(topTimer);
       policy.GROUPS.forEach(function (g) {
-        makeButton("gameOpenGroup-" + g.id, "▶ Open all " + g.name, g.id === "learning" ? "#0f766e" : "#b45309", function () { send(policy.openWrites(policy.idsInGroup(g.id, groupMap, (state.itemAccess || {}).group), Date.now(), Number(topTimer.value))); });
+        makeButton("gameOpenGroup-" + g.id, "▶ Open " + (g.id === "learning" ? "Learning" : g.id === "recess" ? "Recess" : g.name), g.id === "learning" ? "#0f766e" : "#b45309", function () { send(policy.openWrites(policy.idsInGroup(g.id, groupMap, (state.itemAccess || {}).group), Date.now(), Number(topTimer.value))); });
       });
       makeButton("gameChooseBtn", "☑ Choose what to open…", "#1d4ed8", function () { openChooser(); });
       makeButton("gameCloseBtn", "⏹ Close all", "#dc2626", function () { send(policy.closeWrites(allIds, Date.now())); });
@@ -101,8 +101,6 @@
       lockSection.append(lockStatus, buttons);
       // The open/close bar is the FIRST thing on the page (right under the title strip, above "Turn games on or off") and stays
       // on the screen while the teacher scrolls (sticky, in the page flow, so it never covers anything).
-      lockSection.style.position = "sticky"; lockSection.style.top = "0"; lockSection.style.zIndex = "50";
-      lockSection.style.margin = "0 0 10px"; lockSection.style.boxShadow = "0 4px 10px rgba(15,23,42,.12)";
       var pageHeader = document.querySelector("main > header");
       var pageMain = document.querySelector("main");
       if (pageHeader && pageHeader.parentNode) pageHeader.parentNode.insertBefore(lockSection, pageHeader.nextSibling);
@@ -261,7 +259,7 @@
           if (sw) {
             sw.setAttribute("aria-checked", open ? "true" : "false");
             sw.className = "card-switch " + (open ? "is-open" : "is-closed");
-            sw.textContent = open ? "🟢 Open" : "🔒 Closed";
+            sw.textContent = open ? "● Open" : "🔒 Closed";
           }
           if (card) { card.classList.toggle("card-is-open", open); card.classList.toggle("card-is-closed", !open); }
           if (box) { box.checked = cardPicked[id] === true; if (box.checked) n += 1; }
@@ -274,7 +272,11 @@
         isOpen: itemOpen,
         flip: function (id) { if (itemOpen(id)) send(policy.closeWrites([id], Date.now())); else send(policy.openWrites([id], Date.now(), Number(topTimer.value))); },
         pick: function (id, on) { if (on) cardPicked[id] = true; else delete cardPicked[id]; refreshCards(); },
-        refresh: refreshCards
+        refresh: refreshCards,
+        write: send,
+        state: function () { return state; },
+        openChooser: openChooser,
+        settingsUrl: settingsUrl
       };
       drawCategoryHome();
       setInterval(applyTeacherLockUI, 1000);
@@ -325,6 +327,94 @@
   }
   // ──────────────────────────────────────────────────────────────────────────
 
+  // ── Teacher page shell: title bar, Settings side panel (Game points / Linked classes / Daily times / Game options) ──────────────
+  function buildTeacherShell() {
+    document.body.classList.add("mc-teacher");
+    var header = document.querySelector("main > header"), api = window.B3TeacherCards;
+    if (header) {
+      var title = make("span", "mc-title", "🎮 Multiplayer Center"), chip = make("span", "mc-class", classInfo.className || classInfo.classId || "");
+      header.insertBefore(chip, header.children[1] || null); header.insertBefore(title, chip);
+      var settingsBtn = make("button", "mc-settings-btn", "⚙ Settings"); settingsBtn.type = "button"; settingsBtn.id = "mcSettingsBtn";
+      settingsBtn.setAttribute("aria-expanded", "false"); settingsBtn.setAttribute("aria-controls", "mcSettings");
+      header.appendChild(settingsBtn);
+    }
+    var gamesSection = document.querySelector("section[aria-labelledby='gamesHeading']");
+    var body = make("div", "mc-body"); gamesSection.parentNode.insertBefore(body, gamesSection); body.appendChild(gamesSection);
+    var panel = make("aside", "mc-settings"); panel.id = "mcSettings"; panel.hidden = true; panel.setAttribute("aria-label", "Settings");
+    var head = make("div", "mc-settings-head"), closeX = make("button", "mc-settings-close", "✕");
+    closeX.type = "button"; closeX.id = "mcSettingsClose"; closeX.setAttribute("aria-label", "Close settings");
+    head.append(make("h2", "", "⚙ Settings"), closeX);
+    var tabs = make("div", "mc-tabs"), panes = {};
+    tabs.setAttribute("role", "tablist");
+    [["points", "Game points"], ["linked", "Linked classes"], ["times", "Daily times"], ["options", "Game options"]].forEach(function (t) {
+      var b = make("button", "mc-tab", t[1]); b.type = "button"; b.id = "mcTab-" + t[0]; b.setAttribute("role", "tab"); b.setAttribute("data-tab", t[0]);
+      b.addEventListener("click", function () { showTab(t[0]); });
+      tabs.appendChild(b);
+      var pane = make("div", "mc-pane"); pane.id = "mcPane-" + t[0]; pane.setAttribute("role", "tabpanel"); pane.hidden = true; panes[t[0]] = pane;
+    });
+    var showTab = function (name) {
+      Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== name; });
+      Array.prototype.forEach.call(tabs.children, function (b) { var on = b.getAttribute("data-tab") === name; b.classList.toggle("is-selected", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+      if (name === "times") drawTimes();
+      if (name === "options") drawOptions();
+    };
+    panel.append(head, tabs, panes.points, panes.linked, panes.times, panes.options);
+    body.appendChild(panel);
+    var points = document.getElementById("gamePointsSettings"), linked = document.getElementById("linkedClassesSettings");
+    if (points) panes.points.appendChild(points);
+    if (linked) panes.linked.appendChild(linked);
+    // Daily times: the most minutes a boy may play each game per day (blank = no limit). Same setting as the full settings page.
+    var timesList = make("div", "mc-list"), timesStatus = make("p", "mc-note", ""), timesSave = make("button", "btn", "Save daily times");
+    timesSave.type = "button"; timesSave.id = "mcTimesSave"; timesStatus.setAttribute("role", "status");
+    panes.times.append(make("p", "mc-note", "The most minutes each boy may play a game per day. Leave blank for no limit."), timesList, timesSave, timesStatus);
+    function drawTimes() {
+      var st = (api && api.state() || {}).itemAccess || {}, own = st.dailyMinutes || {};
+      timesList.replaceChildren();
+      GAMES.forEach(function (game) {
+        if (!api || !api.controls(game.key)) return;
+        var row = make("label", "mc-row"), input = document.createElement("input");
+        input.type = "number"; input.min = "0"; input.max = "600"; input.step = "1"; input.setAttribute("data-game", game.key);
+        input.value = own[game.key] > 0 ? String(own[game.key]) : ""; input.placeholder = "no limit";
+        row.append(make("span", "", game.name), input); timesList.appendChild(row);
+      });
+    }
+    timesSave.addEventListener("click", function () {
+      var values = {};
+      Array.prototype.forEach.call(timesList.querySelectorAll("input"), function (input) {
+        var n = input.value === "" ? null : Number(input.value);
+        if (n !== null && (!Number.isFinite(n) || n < 0 || n > 600 || Math.round(n) !== n)) return;
+        Object.assign(values, window.B3ArcadeOpen.settingWrites("dailyMinutes", input.getAttribute("data-game"), n === 0 ? null : n));
+      });
+      timesStatus.textContent = "Saving…";
+      api.write(values, function () { timesStatus.textContent = "Saved."; setTimeout(function () { timesStatus.textContent = ""; }, 4000); });
+    });
+    // Game options: which games are open by default for this class, plus the list picker and the full settings page.
+    var optsList = make("div", "mc-list"), optsTools = make("div", "mc-tools");
+    panes.options.append(make("p", "mc-note", "Tick a game to have it open by default every day for this class."), optsTools, optsList);
+    var chooseBtn = document.getElementById("gameChooseBtn"), settingsLink = document.getElementById("gameSettingsLink");
+    [chooseBtn, settingsLink].forEach(function (el) { if (el) { el.classList.add("mc-tool-link"); optsTools.appendChild(el); } });
+    function drawOptions() {
+      var st = (api && api.state() || {}).itemAccess || {}, on = st.defaultOn || {};
+      optsList.replaceChildren();
+      GAMES.forEach(function (game) {
+        if (!api || !api.controls(game.key)) return;
+        var row = make("label", "mc-row"), box = document.createElement("input");
+        box.type = "checkbox"; box.checked = on[game.key] === true; box.setAttribute("data-game", game.key);
+        box.addEventListener("change", function () { api.write(window.B3ArcadeOpen.defaultWrites(game.key, box.checked)); });
+        row.append(make("span", "", game.name + " · open by default"), box); optsList.appendChild(row);
+      });
+    }
+    var openPanel = function (on) {
+      panel.hidden = !on;
+      var b = document.getElementById("mcSettingsBtn"); if (b) b.setAttribute("aria-expanded", on ? "true" : "false");
+      if (on) showTab("points");
+    };
+    var sb = document.getElementById("mcSettingsBtn");
+    if (sb) sb.addEventListener("click", function () { openPanel(panel.hidden); });
+    closeX.addEventListener("click", function () { openPanel(false); });
+    showTab("points");
+  }
+
   function arcadeCall(data) {
     return firebase.app().functions("us-central1").httpsCallable("multiplayerGameAction")(Object.assign({ workspaceId: classInfo.workspaceId, classId: classInfo.classId }, data))
       .then(function (result) { return result.data || {}; });
@@ -360,26 +450,47 @@
     var list = document.getElementById("linkedClassesList"), status = document.getElementById("linkedClassesStatus");
     if (!section || !form) return;
     section.hidden = false;
-    function draw(data) {
-      Array.prototype.slice.call(list.querySelectorAll("label")).forEach(function (n) { n.remove(); });
-      var linked = {}; (data.linked || []).forEach(function (row) { linked[row.id] = true; });
-      (data.classes || []).forEach(function (row) {
-        var label = document.createElement("label"), box = document.createElement("input");
-        box.type = "checkbox"; box.value = row.id; box.checked = !!linked[row.id] || row.id === classInfo.classId;
-        if (row.id === classInfo.classId) box.disabled = true;
-        label.style.cssText = "display:block;margin:6px 0";
-        label.append(box, document.createTextNode(" " + row.name + (row.id === classInfo.classId ? " (this class)" : "")));
-        list.appendChild(label);
+    var chosen = {}, known = [], search = document.createElement("input"), results = document.createElement("div"), chips = document.createElement("div");
+    search.type = "search"; search.id = "linkedClassSearch"; search.placeholder = "Search classes…"; search.setAttribute("aria-label", "Search classes to link");
+    results.className = "mc-results"; chips.className = "mc-chips"; chips.id = "linkedClassChips";
+    list.replaceChildren(); list.className = "linked-classes-list"; list.append(search, results, chips);
+    function drawChips() {
+      chips.replaceChildren();
+      known.filter(function (row) { return chosen[row.id]; }).forEach(function (row) {
+        var chip = document.createElement("span"); chip.className = "mc-chip"; chip.setAttribute("data-class", row.id);
+        chip.appendChild(document.createTextNode(row.name || row.id));
+        if (row.id !== classInfo.classId) {
+          var x = document.createElement("button"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "Remove " + (row.name || row.id));
+          x.addEventListener("click", function () { delete chosen[row.id]; drawChips(); drawResults(); });
+          chip.appendChild(x);
+        }
+        chips.appendChild(chip);
       });
+    }
+    function drawResults() {
+      results.replaceChildren();
+      var q = search.value.trim().toLowerCase();
+      if (!q) return;
+      known.filter(function (row) { return !chosen[row.id] && (row.name || row.id).toLowerCase().indexOf(q) >= 0; }).slice(0, 8).forEach(function (row) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "mc-result"; b.textContent = "+ " + (row.name || row.id);
+        b.addEventListener("click", function () { chosen[row.id] = true; search.value = ""; drawChips(); drawResults(); });
+        results.appendChild(b);
+      });
+    }
+    search.addEventListener("input", drawResults);
+    function draw(data) {
+      known = data.classes || [];
+      chosen = {}; (data.linked || []).forEach(function (row) { chosen[row.id] = true; }); chosen[classInfo.classId] = true;
+      drawChips(); drawResults();
       status.textContent = data.isLinked
         ? "These classes share one game lobby: " + (data.linked || []).map(function (r) { return r.name || r.id; }).join(", ") + "."
-        : (data.classes || []).length > 1 ? "This class has its own lobby. Tick another class to share one lobby." : "You have no other class to link with.";
+        : known.length > 1 ? "This class has its own lobby. Search and add another class to share one lobby." : "You have no other class to link with.";
     }
     arcadeCall({ action: "get-lobby-link" }).then(draw)
       .catch(function () { status.textContent = "Could not load linked classes. Check your teacher access and try again."; });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var ids = Array.prototype.slice.call(list.querySelectorAll("input:checked")).map(function (b) { return b.value; });
+      var ids = Object.keys(chosen);
       var submit = form.querySelector("button[type=submit]");
       submit.disabled = true; status.textContent = "Saving linked classes…";
       arcadeCall({ action: "set-lobby-link", classIds: ids })
@@ -534,10 +645,11 @@
       row.setAttribute("data-item", game.key);
       box.type = "checkbox"; box.setAttribute("aria-label", "Select " + game.name);
       box.addEventListener("change", function () { window.B3TeacherCards.pick(game.key, box.checked); });
-      pick.append(box, make("span", "", "Select"));
+      pick.append(box);
       var sw = make("button", "card-switch is-closed", "🔒 Closed");
       sw.type = "button"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", "false"); sw.setAttribute("aria-label", game.name + " open or closed");
       sw.addEventListener("click", function () { window.B3TeacherCards.flip(game.key); });
+      row.setAttribute("data-overlap-ok", "tick box and Open/Closed badge sit on the card picture");
       row.append(pick, sw);
       card.appendChild(row);
     }
@@ -761,7 +873,7 @@
           window.B3StudentLock.onChange(applyPanelLock); applyPanelLock();
         }
         if (typeof firebase.functions === "function") {
-          if (classInfo.role === "teacher") { setupPointsEditor(); setupLinkEditor(); } else setupOnline();
+          if (classInfo.role === "teacher") { buildTeacherShell(); setupPointsEditor(); setupLinkEditor(); } else setupOnline();
         }
         loadRooms();
         clearInterval(roomsPollTimer);

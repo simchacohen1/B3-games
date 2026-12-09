@@ -17,7 +17,7 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 test.skip(!SITE || !CLASS || !teacherAccount, 'Needs FTT_OPENBAR_PREVIEW, FTT_OPENBAR_CLASS and the fictional staging credentials.');
 test.setTimeout(4 * 60 * 1000);
 
-const CONTROLS = ['#gameOpenBtn', '#itemTimerTop', '#gameOpenGroup-learning', '#gameOpenGroup-recess', '#gameChooseBtn', '#gameCloseBtn', '#gameSettingsLink'];
+const CONTROLS = ['#gameLockStatus', '#gameOpenBtn', '#itemTimerTop', '#gameOpenGroup-learning', '#gameOpenGroup-recess', '#gameCloseBtn', '#mcSettingsBtn'];
 
 async function openHub(page: Page) {
   await signInAdult(page, teacherAccount!, SITE);
@@ -75,11 +75,17 @@ for (const [w, h] of [[1366, 768], [1024, 700], [800, 800]] as const) {
       await expect(page.locator('#gameChooseBtn')).toBeInViewport();
       await page.screenshot({ path: path.join(SHOTS, `bar-sticky-scrolled-${w}x${h}.png`) });
 
-      // 4. It still works from there: Choose what to open opens the checklist, and closing it brings the page back.
+      // 4. The Settings side panel opens beside the games (nothing covered), has its four tabs, and the old list picker is inside it.
+      await page.locator('#mcSettingsBtn').click();
+      await expect(page.locator('#mcSettings')).toBeVisible();
+      for (const tab of ['points', 'linked', 'times', 'options']) await expect(page.locator('#mcTab-' + tab)).toBeVisible();
+      await page.locator('#mcTab-options').click();
       await page.locator('#gameChooseBtn').click();
       await expect(page.locator('#itemChooser')).toBeVisible();
       await page.locator('#chooserCloseBtn').click();
       await expect(page.locator('#itemChooser')).toBeHidden();
+      await page.locator('#mcSettingsClose').click();
+      await expect(page.locator('#mcSettings')).toBeHidden();
     } finally { await ctx.close(); }
   });
 }
