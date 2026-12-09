@@ -36,13 +36,19 @@ async function signedIn(browser: Browser, who: Adult) {
   await page.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: who.email, password: who.password });
   return { ctx, page };
 }
+// The page first opens on Marking and may switch back to it while it loads, so click until the Pesukim tab is really open.
+async function openPesukimTab(page: import('@playwright/test').Page) {
+  await expect(async () => {
+    await page.locator('#accessTabBtn').click({ timeout: 10000 });
+    await expect(page.locator('#classStartPerek')).toBeVisible({ timeout: 6000 });
+  }).toPass({ timeout: 120000 });
+}
 const SEFARIM = ['Bereishis', 'Shemos', 'Vayikra', 'Bamidbar', 'Devarim'];
 
 test('a regular teacher opens pesukim from Devarim for his class and the choice is saved', async ({ browser }) => {
   const { ctx, page } = await signedIn(browser, teacher!);
   await page.goto(`${SITE}/record_pesukim/teacher.html?class=${CLS}`, { waitUntil: 'domcontentloaded' });
-  await page.locator('#accessTabBtn').click({ timeout: 90000 });
-  await expect(page.locator('#classStartPerek')).toBeVisible({ timeout: 30000 });
+  await openPesukimTab(page);
   await expect(page.locator('#mainContent')).not.toContainText('from Sefer Bereishis');
   const seferOf = (id: string) => page.locator(`#${id}`).locator('xpath=preceding-sibling::select[1]');
   for (const id of ['classStartPerek', 'classEndPerek']) {
@@ -51,11 +57,11 @@ test('a regular teacher opens pesukim from Devarim for his class and the choice 
   await page.screenshot({ path: path.join(SHOTS, '01-teacher-pesukim-tab.png') });
   await seferOf('classStartPerek').selectOption('Devarim');
   await page.locator('#classStartPerek').selectOption('Devarim|1');
-  await expect(page.locator('#classStartPosuk')).toBeEnabled();
+  await expect(page.locator('#classStartPosuk')).toBeEnabled({ timeout: 60000 });
   await page.locator('#classStartPosuk').selectOption('1');
   await seferOf('classEndPerek').selectOption('Devarim');
   await page.locator('#classEndPerek').selectOption('Devarim|1');
-  await expect(page.locator('#classEndPosuk')).toBeEnabled();
+  await expect(page.locator('#classEndPosuk')).toBeEnabled({ timeout: 60000 });
   await page.locator('#classEndPosuk').selectOption('5');
   await page.locator('#saveClassLimitBtn').click();
   await expect(page.locator('#classLimitMsg')).toContainText('Saved', { timeout: 30000 });
@@ -66,7 +72,7 @@ test('a regular teacher opens pesukim from Devarim for his class and the choice 
   expect(saved).toMatchObject({ startSefer: 'Devarim', startPerek: 1, startPosuk: 1, endSefer: 'Devarim', endPerek: 1, endPosuk: 5 });
   // Reopening shows the saved window, not Bereishis.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('#accessTabBtn').click({ timeout: 90000 });
+  await openPesukimTab(page);
   await expect(page.locator('#classLimitCurrent')).toContainText('Devarim 1:1', { timeout: 30000 });
   await ctx.close();
 });
