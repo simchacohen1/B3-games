@@ -125,8 +125,9 @@ test('3. Class Pointer top bar has the button and status', async () => {
 });
 
 test('4. Teacher Home (owner) has the button on its top bar, with the status', async () => {
-  await go(owner, '/index.html');
+  await go(owner, '/index.html', '#fttHomeBoysBtn');
   await expect(owner.locator('#homeClassBar #fttHomeBoysBtn')).toBeVisible({ timeout: 45000 });
+  await expect(owner.locator('#homeClassLock'), 'one lock on the home bar, not two').toBeHidden();
   await expect(owner.locator('#fttHomeBoysStatus')).toHaveText(/open|All closed/, { timeout: 30000 });
   await shot(owner, 'owner-home-bar');
   await owner.locator('#fttHomeBoysBtn').click();

@@ -84,3 +84,11 @@ test("Class Pointer's own Lock button opens the boys panel and shows its status"
   assert.match(s, /fttBoysStatus/);
   assert.match(s, /getElementById\('fttTeacherQuickLock'\)\?\.click\(\)/);
 });
+
+test('the pop-up sits above every page bar (Class Pointer bars use huge z-index values)', () => {
+  assert.match(read('teacher-global-controls.js'), /#fttTeacherQuickModal{position:fixed;inset:0;z-index:2147483647;/);
+});
+
+test('the owner home bar shows one lock: the old Class Access lock gives way to the boys panel button', () => {
+  assert.match(read('teacher-global-controls.js'), /#homeClassBar:has\(#fttHomeBoysBtn\) #homeClassLock\{display:none\}/);
+});

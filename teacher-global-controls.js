@@ -439,6 +439,7 @@
       'body button#fttTeacherClassBtn .ftt-class-caret{font-size:15px;opacity:.9}',
       'body #fttTeacherQuickBar.docked #fttTeacherClassBtn{background:var(--ftt-class-colour,#475569);height:34px;font-size:17px;padding:0 12px;box-shadow:0 0 0 2px #ffffffaa}',
       'body #fttTeacherQuickBar.docked #fttTeacherClassBtn .ftt-class-label{display:none}',
+      '#homeClassBar:has(#fttHomeBoysBtn) #homeClassLock{display:none}',
       '#homeClassBar:has(#fttTeacherClassBtn) label[for=homeClassSelect],#homeClassBar:has(#fttTeacherClassBtn) #homeClassSelect{display:none}',
       '#fttTeacherQuickStrip{border-bottom:4px solid var(--ftt-class-colour,transparent)}',
       '@media(max-width:620px){body button#fttTeacherClassBtn{font-size:18px;padding:0 12px}body button#fttTeacherClassBtn .ftt-class-label{display:none}}',
@@ -454,7 +455,7 @@
       '#fttTeacherQuickBar button[hidden],.ftt-home-follow[hidden]{display:none!important}',
       '#fttTeacherQuickBar button[aria-current=page],.ftt-home-follow[aria-current=page]{cursor:default}',
       '.ftt-home-follow{font-size:18px!important;padding:5px 9px!important;border-radius:999px!important}',
-      '#fttTeacherQuickModal{position:fixed;inset:0;z-index:100500;background:#0f172a80;display:flex;align-items:center;justify-content:center;padding:12px;font-family:Arial,sans-serif}',
+      '#fttTeacherQuickModal{position:fixed;inset:0;z-index:2147483647;background:#0f172a80;display:flex;align-items:center;justify-content:center;padding:12px;font-family:Arial,sans-serif}',
       '#fttTeacherQuickModal .ftt-quick-card{background:#fff;color:#1e293b;border-radius:18px;width:min(980px,100%);height:min(88vh,840px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 65px #0005}',
       '#fttTeacherQuickModal .ftt-quick-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;background:#f8fafc;border-bottom:1px solid #cbd5e1;font-weight:900}',
       '#fttTeacherQuickModal .ftt-quick-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}',
@@ -499,7 +500,7 @@
     follow.addEventListener('click', function(){ act('follow'); });
     pointer.addEventListener('click', function(){ act('pointer'); });
 
-    modal = el('div'); modal.id = 'fttTeacherQuickModal'; modal.hidden = true;
+    modal = el('div'); modal.id = 'fttTeacherQuickModal'; modal.hidden = true; modal.setAttribute('data-overlap-ok','dialog: takes over the page on purpose, above every page bar (Class Pointer bars included)');
     modal.setAttribute('role','dialog'); modal.setAttribute('aria-modal','true'); modal.setAttribute('aria-label','Teacher quick controls');
     var card = el('div','ftt-quick-card'), head = el('div','ftt-quick-head');
     modalTitle = el('span', '', 'Teacher controls');
