@@ -91,6 +91,9 @@ test('regular teacher: Teacher Home and quick bar stay still', async ({ browser 
     const r = await watch(page, SITE + '/teacher-home.html');
     await page.screenshot({ path: path.join(SHOTS, '3-teacher-home.png') });
     calm(r, 'teacher /teacher-home.html');
+    // A teacher with several classes picks one once ("Which class?") before the sidebar is shown.
+    const sel = page.getByLabel('Choose a class');
+    if (await sel.isVisible().catch(() => false)) { await sel.selectOption(CLASS); await page.getByRole('button', { name: 'Open this class' }).click(); }
     // Other teachers never get the owner's Sync to Nigri card here.
     await expect(page.locator('#thMoreBtn')).toBeVisible({ timeout: 30000 });
     await page.locator('#thMoreBtn').click();
