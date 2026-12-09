@@ -5,7 +5,10 @@
 html,body{height:100%}
 body.th{margin:0;padding:0;background:#fdf6ee;color:#1f2a44;font-family:'Nunito',system-ui,sans-serif;text-align:left;overflow:hidden}
 .hidden{display:none!important}
-.th-shell{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh}
+body.th{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+/* The staging test-site notice (staging only) takes its own row on top; the shell fills what is left, so nothing scrolls. */
+body.th>.b3-staging-notice{flex:none;margin:4px auto;padding:3px 12px;width:min(1050px,96%)}
+.th-shell{display:grid;grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;min-height:0;width:100%}
 .th-shell.hidden{display:none!important}
 
 /* ---- top bar ---- */
