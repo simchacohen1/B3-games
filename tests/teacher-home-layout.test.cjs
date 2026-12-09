@@ -94,6 +94,8 @@ test('rows fill the width like the mockup: 4 tiles, 7 tiles, then 4 + 2', () => 
   assert.deepEqual(rows.map(r => r.map(c => c.span)), [[12], [12], [8, 4]]);
   for (const r of L.packRows([{ id: 'a', count: 1 }, { id: 'b', count: 20 }, { id: 'c', count: 3 }, { id: 'd', count: 0 }])) assert.equal(r.reduce((a, c) => a + c.span, 0), 12);
   assert.ok(L.packRows([{ id: 'x', count: 7 }])[0][0].perRow >= 7);
+  const mixed = L.packRows([{ id: 'live', count: 4 }, { id: 'learning', count: 11 }, { id: 'class', count: 6 }, { id: 'reports', count: 1 }]);
+  assert.deepEqual(mixed.map(r => r.map(c => c.id)), [['live'], ['learning'], ['class', 'reports']], 'a one-tile section shares a row instead of stretching across the whole width');
 });
 test('titles are trimmed and limited; reset is just the default layout', () => {
   const l = L.renameSection(L.defaultLayout(), 'live', '  ' + 'x'.repeat(80)); assert.equal(l.sections[0].title.length, 40);

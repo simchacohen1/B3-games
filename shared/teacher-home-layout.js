@@ -95,7 +95,7 @@
     }).filter(Boolean).slice(0, MAX_SECTIONS);
     var hidden = uniq(list(raw.hidden).map(function (t) { return str(t, MAX_ID); }).filter(Boolean)).filter(function (t) { return !seenTool[t]; }).slice(0, MAX_TOOLS);
     var pinned = uniq(list(raw.pinned).map(function (t) { return str(t, MAX_ID); }).filter(Boolean)).slice(0, MAX_TOOLS);
-    if (!list(raw.sections).length && !hidden.length && raw.pinned == null) return null;
+    if (raw.v == null && !list(raw.sections).length && !hidden.length && raw.pinned == null) return null; // v marks a saved layout, even a fully emptied one (the database drops empty lists)
     return { v: VERSION, sections: sections, hidden: hidden, pinned: raw.pinned == null ? DEFAULT_PINNED.slice() : pinned };
   }
 
@@ -228,12 +228,12 @@
     return { top: top, more: more };
   }
 
-  // Rows of sections that fill the 12-column width: a section wants 2 columns per tile (3 to 12);
+  // Rows of sections that fill the 12-column width: a section wants 1.5 columns per tile (3 to 12);
   // sections are packed in order, then each row is stretched to exactly 12. Returns [[{id,span,tiles}],...].
   function packRows(sections) {
     var rows = [], row = [], used = 0;
     sections.forEach(function (s) {
-      var want = Math.max(3, Math.min(12, s.count * 2));
+      var want = Math.max(3, Math.min(12, Math.ceil(s.count * 1.5)));
       if (used + want > 12 && row.length) { rows.push(row); row = []; used = 0; }
       row.push({ id: s.id, want: want, count: s.count }); used += want;
     });
@@ -244,7 +244,7 @@
         var span = i === r.length - 1 ? left : Math.max(3, Math.round(c.want * 12 / sum));
         span = Math.min(span, left - 3 * (r.length - 1 - i));
         left -= span;
-        out.push({ id: c.id, span: span, perRow: Math.max(2, Math.floor(span * 7 / 12 + 0.0001)) });
+        out.push({ id: c.id, span: span, perRow: Math.max(2, Math.floor(span * 8 / 12 + 0.0001)) });
       });
       return out;
     });

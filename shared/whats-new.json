@@ -6,6 +6,13 @@
       "label": "Dec 8–14",
       "groups": [
         {
+          "title": "Teacher Home",
+          "icon": "🏠",
+          "items": [
+            "Teacher Home has a fresh new look. Press Edit home to rename sections, add your own, drag tools around, hide ones you do not use, and pick your top menu items. It saves on every device."
+          ]
+        },
+        {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
