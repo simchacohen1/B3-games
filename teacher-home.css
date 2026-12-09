@@ -207,3 +207,18 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .th-ov-chip .th-ic{font-size:18px;flex:none;width:22px;height:22px;overflow:hidden}.th-ov-chip .th-ic.drawn svg,.th-ov-chip .th-ic img,.th-ov-chip svg{width:22px;height:22px;display:block}.th-ov-chip .th-ic.rashi{font-size:16px}
 .th-ov-chip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th-ov-none{color:#64748b;font:13px Arial,sans-serif}
+
+/* ---- Mockup feel: big colourful icons, equal soft-gradient tiles, bold section headers, slim strip ---- */
+.th-grid{grid-template-columns:repeat(auto-fill,calc(var(--th-s)*118px));justify-content:start;gap:calc(var(--th-s)*10px)}
+.th-sec .th-tile{width:calc(var(--th-s)*118px);min-height:calc(var(--th-s)*112px);gap:calc(var(--th-s)*3px);background:linear-gradient(180deg,#fff 0%,color-mix(in srgb,var(--bg2) 55%,#fff) 100%);border:1px solid rgba(255,255,255,.9);border-radius:calc(var(--th-s)*20px);box-shadow:0 4px 10px rgba(30,60,110,.15),inset 0 -2px 0 rgba(30,60,110,.05)}
+.th-sec .th-ic.drawn svg{width:calc(var(--th-s)*52px);height:calc(var(--th-s)*52px);filter:drop-shadow(0 2px 1px rgba(30,40,80,.22))}
+.th-sec .th-name{font:800 calc(var(--th-s)*17px)/1.05 'Nunito',sans-serif;letter-spacing:.1px}
+.th-sec-title{font:700 calc(var(--th-s)*30px)/1.05 'Fredoka',sans-serif}
+.th-sec-ic.drawn{width:calc(var(--th-s)*36px);height:calc(var(--th-s)*36px)}
+.th-sec-head{min-height:calc(var(--th-s)*38px)}
+.th-strip{padding:2px 12px;gap:10px;min-height:0}
+.th-strip b{font:700 18px 'Fredoka',sans-serif}
+.th-strip .th-strip-ic svg{width:24px;height:24px}
+.th-strip button{padding:4px 12px;font-size:14px}
+.th-strip .th-open{font-size:15px;padding:4px 14px}
+.th-strip .quiet{padding:4px 4px}
