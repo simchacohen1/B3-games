@@ -282,6 +282,12 @@ test('every button and card on the boy home and game screens does something; Ski
 
     // ---- the skips were saved per game style (numbers only), and nothing was spoken by itself
     const skipsSaved = JSON.parse(await ownerDb('read', { cls: CLASS, id: STUDENTS[0], node: 'skips' }) as string);
+    if (!Object.keys(skipsSaved).length) {   // say WHY nothing was saved: does the staging database accept the boy's write to skips/<style>?
+      const probe = await s.evaluate(async (cls: string) => {
+        try { const db = (window as any).firebase.database(); const id = sessionStorage.getItem('b3Games_studentId'); await db.ref(`shorashimPath/b3-2026/${cls}/students/${id}/skips/mc`).transaction((n: any) => (Number(n) || 0) + 1); return 'write ok'; } catch (e: any) { return 'write refused: ' + String(e && e.message || e).slice(0, 160); }
+      }, CLASS);
+      expect(probe, 'nothing was saved for the skips; a direct write by the boy says').toBe('write ok');
+    }
     expect(Object.values(skipsSaved).every(v => typeof v === 'number' && (v as number) >= 1)).toBe(true);
     expect(Object.values(skipsSaved).reduce((a: number, b: any) => a + b, 0), 'two skips saved: ' + JSON.stringify(skipsSaved)).toBeGreaterThanOrEqual(2);
     for (const g of skippedFrom) expect(Object.keys(skipsSaved), 'the style he skipped is counted').toContain(g);
