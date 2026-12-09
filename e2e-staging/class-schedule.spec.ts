@@ -120,11 +120,22 @@ test('1. outside its meeting the class is closed on the home page, a tool and th
   await shot(s2, 'boy-home-closed-outside-class-time');
 });
 
-test('2. a homework link still opens while the class is closed by its schedule', async () => {
+test('2. homework links: assigned homework opens while the class is closed by its schedule; a link to unassigned homework stays closed', async () => {
+  // Never-assigned homework (the Homework Portal says so): the schedule still closes the class.
   await halacha(s1, '&hw=hw1&hwItem=halacha');
-  await s1.waitForTimeout(5000);
+  await expect(s1.getByText(/This class meets/)).toHaveCount(1, { timeout: 30000 });
+  await shot(s1, 'boy-unassigned-homework-link-closed-by-schedule');
+  // Assigned homework: the Homework Portal answers (stubbed here, the gate asks it) that Posuk practice is assigned to this boy.
+  await s1.addInitScript(() => { if (!sessionStorage.getItem('b3Games_classPin')) sessionStorage.setItem('b3Games_classPin', 'fixture-pin'); });
+  await s1.route('**/homeworkPortal', async route => {
+    const result = { ok: true, name: 'Test', assignments: [{ id: 'hw1', status: 'assigned', items: [{ id: 'posuk1', type: 'posuk' }] }], openCount: 1, general: { messages: [] } };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
+  });
+  await s1.goto(${SITE}/record_pesukim/student.html?class=&hw=hw1&hwItem=posuk1, { waitUntil: 'domcontentloaded' });
+  await s1.waitForTimeout(6000);
   await expect(s1.getByText(/This class meets/)).toHaveCount(0);
-  await shot(s1, 'boy-homework-link-open-outside-class-time');
+  await shot(s1, 'boy-assigned-homework-link-open-outside-class-time');
+  await s1.unroute('**/homeworkPortal');
 });
 
 test('3. during the meeting the normal rules apply: the same tool opens', async () => {
