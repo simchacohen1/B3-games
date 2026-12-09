@@ -150,6 +150,7 @@ test('owner: sidebar has Teacher Home then Admin, tools open inside the page, ed
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
     // The owner account may have no class of its own on staging: the Admin side is what matters here, and the class tiles when there is one.
     await expect(page.locator('[data-admin]').first()).toBeVisible({ timeout: 60000 });
+    await page.locator('#homeClassPick option[value="' + CLASS + '"]').first().waitFor({ state: 'attached', timeout: 25000 }).catch(() => undefined);
     const hasClass = await page.locator('#homeClassPick option[value="' + CLASS + '"]').count();
     if (hasClass) await page.locator('#homeClassPick').selectOption(CLASS);
     const admin = await page.$$eval('[data-admin]', els => els.map(e => (e as HTMLElement).dataset.admin));
