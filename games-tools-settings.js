@@ -40,7 +40,7 @@
     var q = $('fSearch').value.trim().toLowerCase();
     if (q && item.name.toLowerCase().indexOf(q) < 0 && item.id.indexOf(q) < 0) return false;
     var t = $('fType').value; if (t && item.group !== t) return false;
-    var g = $('fGroup').value; if (g && (item.group !== 'game' || policy.groupOf(item.id, groups, SCHOOL ? null : access.group) !== g)) return false;
+    var g = $('fGroup').value; if (g && ((item.group !== 'game' && !item.category) || policy.groupOf(item.id, groups, SCHOOL ? null : access.group) !== g)) return false;
     var d = $('fDefault').value;
     if (d) { var open = SCHOOL ? own(school.defaultOn, item.id) === true : effectiveOpen(item.id); if ((d === 'open') !== open) return false; }
     if ($('fLimit').checked && !policy.limitMinutes(policyState(), item.id) && !(SCHOOL && wholeSchoolLimit(item.id))) return false;
@@ -82,7 +82,7 @@
         }, 'Category for ' + item.name);
         cs.setAttribute('data-setting', 'group');
         catTd.appendChild(cs);
-      } else catTd.appendChild(el('span', '–', 'pill'));
+      } else catTd.appendChild(el('span', item.category === 'learning' ? 'Learning' : '–', 'pill'));
       tr.appendChild(catTd);
 
       var defTd = el('td'), schoolOn = own(school.defaultOn, id) === true;
