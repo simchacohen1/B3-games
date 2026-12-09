@@ -309,7 +309,7 @@
     root.addEventListener('resize', fitSoon);
     /* Something above the tiles can appear or disappear later (the weekly-marks strip, a staging notice): refit when the room changes. */
     var ro = null, lastH = -1;
-    if (root.ResizeObserver) { ro = new root.ResizeObserver(function () { var hh = o.home.clientHeight; if (hh !== lastH) { lastH = hh; fitSoon(); } }); ro.observe(o.home); }
+    if (root.ResizeObserver) { ro = new root.ResizeObserver(function () { var hh = o.home.clientHeight + "/" + o.inner.scrollHeight; if (hh !== lastH) { lastH = hh; fitSoon(); } }); ro.observe(o.home); ro.observe(o.inner); }
     return {
       setOverview: function (cards) { st.overview = cards; st.edit = false; st.drawer = false; closePane(); draw(); },
       setClass: function (c) {
