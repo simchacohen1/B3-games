@@ -164,3 +164,6 @@ footer{color:#526279;font-size:13px;margin:30px 0 8px}[hidden]{display:none!impo
 .boys-panel-page .bp-cols .bp-item .bp-sw{min-width:60px;font-size:12px;padding:3px 8px}
 .boys-panel-page .bp-foot{padding:6px 16px}
 @media(max-width:1000px){.boys-panel-page .bp-cols{grid-template-columns:1fr}}
+
+/* A boy's game card: how much of today's allowance is left (only when the game has a daily limit) */
+.game-time-left{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:13px;font-weight:800;line-height:1.3}
