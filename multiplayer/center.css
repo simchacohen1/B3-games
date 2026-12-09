@@ -134,21 +134,21 @@ body.mc-teacher{padding:0 0 70px;background:linear-gradient(180deg,#4f9cf0 0,#a9
 /* Page body: game sections, with the Settings panel beside them when it is open. */
 .mc-body{display:flex;gap:14px;align-items:flex-start}
 .mc-body>section{flex:1 1 auto;min-width:0}
-.mc-teacher .category-shelf{grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;margin:0}
-.mc-teacher .category-group{grid-column:span 12;padding:8px 10px 12px;border:0;border-radius:20px;background:color-mix(in srgb,var(--tile-a) 13%,#fff);box-shadow:0 3px 10px #173c6a1c}
-.mc-teacher .category-group.category-dreidel,.mc-teacher .category-group.category-playground{grid-column:span 6}
-.mc-teacher .category-heading{min-height:38px;padding:2px 6px;background:none;color:#1e2a4a;gap:8px}
-.mc-teacher .category-mark{flex-basis:32px;width:32px;height:32px;font-size:21px;background:#ffffffa0}
-.mc-teacher .category-count{background:#0000000f;color:#1e2a4a}
-.mc-teacher .category-game-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin-top:6px}
-.mc-teacher .category-game-grid>.game,.mc-teacher .category-game-grid>.game:nth-child(4):nth-last-child(2){grid-column:auto!important}
+body.mc-teacher #gameCategories.category-shelf{grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;margin:0}
+body.mc-teacher #gameCategories .category-group{grid-column:span 12;padding:8px 10px 12px;border:0;border-radius:20px;background:color-mix(in srgb,var(--tile-a) 13%,#fff);box-shadow:0 3px 10px #173c6a1c}
+body.mc-teacher #gameCategories .category-group.category-dreidel,body.mc-teacher #gameCategories .category-group.category-playground{grid-column:span 6}
+body.mc-teacher #gameCategories .category-heading{min-height:38px;padding:2px 6px;background:none;color:#1e2a4a;gap:8px}
+body.mc-teacher #gameCategories .category-mark{flex-basis:32px;width:32px;height:32px;font-size:21px;background:#ffffffa0}
+body.mc-teacher #gameCategories .category-count{background:#0000000f;color:#1e2a4a}
+body.mc-teacher #gameCategories .category-game-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin-top:6px}
+body.mc-teacher #gameCategories .category-game-grid>.game,body.mc-teacher #gameCategories .category-game-grid>.game:nth-child(4):nth-last-child(2){grid-column:auto!important}
 /* A game card: the big picture, the name, and the teacher's tick box and Open/Closed badge in the two top corners. */
-.mc-teacher .game{position:relative;border-radius:16px;border-width:2px}
-.mc-teacher .game:hover{transform:none}
-.mc-teacher .game-art{height:96px}
-.mc-teacher .game-details{min-height:0;padding:8px 8px 10px;gap:0}
-.mc-teacher .game-name{font-size:15px;text-align:center;-webkit-line-clamp:2}
-.mc-teacher .game-description,.mc-teacher .game-launch-footer{display:none}
+body.mc-teacher #gameCategories .game{position:relative;border-radius:16px;border-width:2px}
+body.mc-teacher #gameCategories .game:hover{transform:none}
+body.mc-teacher #gameCategories .game-art{height:96px}
+body.mc-teacher #gameCategories .game-details{min-height:0;padding:8px 8px 10px;gap:0}
+body.mc-teacher #gameCategories .game-name{font-size:15px;text-align:center;-webkit-line-clamp:2}
+body.mc-teacher #gameCategories .game-description,body.mc-teacher #gameCategories .game .game-launch-footer{display:none}
 .game .card-admin{position:absolute;top:0;left:0;right:0;height:96px;display:flex;align-items:flex-start;justify-content:space-between;padding:6px;pointer-events:none}
 .game .card-admin>*{pointer-events:auto}
 .card-pick{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:#fff;box-shadow:0 1px 4px #0003;cursor:pointer}
@@ -185,4 +185,6 @@ body.mc-teacher{padding:0 0 70px;background:linear-gradient(180deg,#4f9cf0 0,#a9
 .mc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .mc-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#dbeafe;color:#1e3a8a;font-weight:800;font-size:14px}
 .mc-chip button{border:0;background:none;color:#1e3a8a;font-size:14px;cursor:pointer;padding:0 2px}
-@media(max-width:1100px){.mc-body{flex-direction:column}.mc-settings{flex-basis:auto;width:100%;position:static;max-height:none}.mc-teacher .category-group.category-dreidel,.mc-teacher .category-group.category-playground{grid-column:span 12}}
+@media(max-width:1100px){.mc-body{flex-direction:column}.mc-settings{flex-basis:auto;width:100%;position:static;max-height:none}body.mc-teacher #gameCategories .category-group.category-dreidel,body.mc-teacher #gameCategories .category-group.category-playground{grid-column:span 12}}
+
+.mc-settings fieldset{border:0;padding:0;margin:0 0 8px}.mc-settings legend{display:none}
