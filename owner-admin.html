@@ -152,6 +152,24 @@ main:has([data-view="tool-access-overview"]:not(.hidden)) .crumbs{display:none}
 .ta-diff.differs{background:#fffbeb;color:#92400e;border-color:#f59e0b}
 .ta-sw:focus-visible,.ta-item:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
 .ta-pad{padding:8px 12px 12px}
+.ta-bulkpane{grid-template-rows:minmax(0,1fr) auto}
+.ta-bulkcol{min-height:0}
+.ta-coltitle{margin:0 0 6px;font-size:16px}
+.ta-selbar{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;font-weight:700;color:#64748b}
+.card .ta-selbar button{padding:5px 12px;font-size:14px;background:#fff;color:#172033;border:1px solid #94a3b8}
+.ta-selbar span{margin-left:auto}
+.ta-check{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #e2e8f0;cursor:pointer;font-weight:800;font-size:16px;line-height:1.2}
+.ta-check:hover{background:#f1f5f9}
+.ta-check.sel{background:#dbeafe}
+.card .ta-check input{width:22px;height:22px;padding:0;margin:0;flex:none;accent-color:#2563eb;cursor:pointer}
+.ta-check small{display:block;font-weight:600;color:#64748b;font-size:13px}
+.ta-bulkpane .ta-group h4{margin-top:6px}
+.ta-bulkpane .ta-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0}
+.ta-bulkpane .ta-grid .ta-check{border:0;border-bottom:1px solid #e2e8f0}
+.ta-bulkbar{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc}
+.ta-bulkbar span{flex:1 1 auto;min-width:0;font-weight:800;color:#334155}
+.card .ta-bulkbar button{padding:10px 22px;font-size:17px}
+.card .ta-bulkbar .give{background:#166534}.card .ta-bulkbar .take{background:#b91c1c}
 .ta-empty{padding:18px;color:#64748b;font-weight:700}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
@@ -323,6 +341,7 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
   <div class="ta-tabs" role="tablist" aria-label="View tool access">
     <button type="button" role="tab" id="taTabTeacher" aria-selected="true" aria-controls="taPaneTeacher">By teacher</button>
     <button type="button" role="tab" id="taTabTool" aria-selected="false" aria-controls="taPaneTool">By tool</button>
+    <button type="button" role="tab" id="taTabBulk" aria-selected="false" aria-controls="taPaneBulk">Bulk</button>
   </div>
   <div class="ta-msg" id="toolAccessUndoBar" role="status" aria-live="polite"><span id="toolAccessUndoText"></span><button type="button" id="toolAccessUndo" hidden>Undo</button></div>
   <button id="toolAccessDownload" class="ta-csv" type="button" disabled>Download CSV</button>
@@ -351,6 +370,28 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
       <select id="taToolSchool" aria-label="Filter teachers by school"><option value="">All schools</option></select>
     </div>
     <div class="ta-scroll ta-pad" id="taToolTeachers"></div>
+  </div>
+</div>
+<div class="ta-pane ta-bulkpane" id="taPaneBulk" role="tabpanel" aria-labelledby="taTabBulk" hidden>
+  <div class="ta-side ta-bulkcol">
+    <h3 class="ta-coltitle">1. Teachers</h3>
+    <div class="ta-filters">
+      <input type="search" id="taBulkSearch" aria-label="Search teachers to change" placeholder="Search teachers">
+      <select id="taBulkSchool" aria-label="Filter teachers to change by school"><option value="">All schools</option></select>
+    </div>
+    <div class="ta-selbar"><button type="button" id="taBulkTeachersAll">Select all</button><button type="button" id="taBulkTeachersNone">Clear</button><span id="taBulkTeacherCount" role="status"></span></div>
+    <div class="ta-scroll" id="taBulkTeachers"></div>
+  </div>
+  <div class="ta-main ta-bulkcol">
+    <h3 class="ta-coltitle">2. Tools</h3>
+    <div class="ta-filters"><input type="search" id="taBulkToolSearch" aria-label="Search tools to change" placeholder="Search tools"></div>
+    <div class="ta-selbar"><button type="button" id="taBulkToolsAll">Select all</button><button type="button" id="taBulkToolsNone">Clear</button><span id="taBulkToolCount" role="status"></span></div>
+    <div class="ta-scroll ta-pad" id="taBulkTools"></div>
+  </div>
+  <div class="ta-bulkbar">
+    <span id="taBulkSummary" role="status"></span>
+    <button type="button" class="give" id="taBulkOn" disabled>Turn on</button>
+    <button type="button" class="take" id="taBulkOff" disabled>Turn off</button>
   </div>
 </div>
 </section>
@@ -1471,7 +1512,7 @@ async function pasteApply(){
 const TOOL_ACCESS_PATH="tool-access-overview/";
 const toolAccessHeaders=["Name","School","Classes",...PLATFORM_TOOLS.map(([,name])=>name)];
 let toolAccessRows=[];                 // the rows the CSV exports (the teachers listed on the open tab)
-const toolAccess={tab:"teacher",teacher:"",tool:""};
+const toolAccess={tab:"teacher",teacher:"",tool:"",bulkTeachers:new Set(),bulkTools:new Set()};
 let toolAccessLastChange=null;         // {items:[{classId,tool,prev}]} for Undo
 let toolAccessMsgTimer=0;
 // Three plain groups for the switches. A tool that is not listed here falls into Class tools, so a new tool always shows up.
@@ -1516,7 +1557,7 @@ function toolAccessSwitch(teacher,toolId,text,label,withClasses){
 // Redrawing must not jump the lists back to the top or drop the keyboard focus.
 function toolAccessKeepScroll(ids,fn){
  const saved=ids.map(id=>[id,q(id).scrollTop]),a=document.activeElement,d=a&&a.dataset?a.dataset:{};
- const sel=d.teacher&&d.tool?'[data-teacher="'+CSS.escape(d.teacher)+'"][data-tool="'+CSS.escape(d.tool)+'"]'+(d.class?'[data-class="'+CSS.escape(d.class)+'"]':':not([data-class])'):d.pickTeacher?'[data-pick-teacher="'+CSS.escape(d.pickTeacher)+'"]':d.pickTool?'[data-pick-tool="'+CSS.escape(d.pickTool)+'"]':"";
+ const sel=d.bulkTeacher?'[data-bulk-teacher="'+CSS.escape(d.bulkTeacher)+'"]':d.bulkTool?'[data-bulk-tool="'+CSS.escape(d.bulkTool)+'"]':d.teacher&&d.tool?'[data-teacher="'+CSS.escape(d.teacher)+'"][data-tool="'+CSS.escape(d.tool)+'"]'+(d.class?'[data-class="'+CSS.escape(d.class)+'"]':':not([data-class])'):d.pickTeacher?'[data-pick-teacher="'+CSS.escape(d.pickTeacher)+'"]':d.pickTool?'[data-pick-tool="'+CSS.escape(d.pickTool)+'"]':"";
  fn();
  for(const [id,top] of saved)q(id).scrollTop=top;
  const el=sel&&document.querySelector(sel);if(el&&el!==document.activeElement)el.focus({preventScroll:true});
@@ -1529,12 +1570,13 @@ function renderToolAccessOverview(){
  if(!isOwner(auth.currentUser))return;
  fitToolAccessCard();
  const tab=toolAccess.tab;
- q("taTabTeacher").setAttribute("aria-selected",String(tab==="teacher"));q("taTabTool").setAttribute("aria-selected",String(tab==="tool"));
- q("taPaneTeacher").hidden=tab!=="teacher";q("taPaneTool").hidden=tab!=="tool";
+ q("taTabTeacher").setAttribute("aria-selected",String(tab==="teacher"));q("taTabTool").setAttribute("aria-selected",String(tab==="tool"));q("taTabBulk").setAttribute("aria-selected",String(tab==="bulk"));
+ q("taPaneTeacher").hidden=tab!=="teacher";q("taPaneTool").hidden=tab!=="tool";q("taPaneBulk").hidden=tab!=="bulk";
  const schools=Object.entries(schoolData).map(([id,school])=>[id,school.name]);
  setOverviewOptions(q("toolAccessSchool"),"All schools",schools.slice());
  setOverviewOptions(q("taToolSchool"),"All schools",schools.slice());
- toolAccessKeepScroll(["taTeacherList","taTeacherDetail","taToolList","taToolTeachers"],()=>{tab==="teacher"?renderToolAccessByTeacher():renderToolAccessByTool()});
+ setOverviewOptions(q("taBulkSchool"),"All schools",schools.slice());
+ toolAccessKeepScroll(["taTeacherList","taTeacherDetail","taToolList","taToolTeachers","taBulkTeachers","taBulkTools"],()=>{tab==="teacher"?renderToolAccessByTeacher():tab==="tool"?renderToolAccessByTool():renderToolAccessBulk()});
  q("toolAccessDownload").disabled=!toolAccessRows.length;
 }
 function renderToolAccessByTeacher(){
@@ -1554,6 +1596,25 @@ function renderToolAccessByTeacher(){
    const items=all.filter(([id])=>toolAccessGroupOf(id)===title);if(!items.length)return "";
    return '<div class="ta-group"><h4>'+safe(title)+'</h4><div class="ta-grid">'+items.map(([id,name])=>toolAccessSwitch(t,id,name,name+" for "+t.name,true)).join("")+'</div></div>';
   }).join("");
+}
+function renderToolAccessBulk(){
+ const teachers=toolAccessTeachers(q("taBulkSchool").value,q("taBulkSearch").value.trim().toLowerCase());
+ toolAccessRows=teachers.map(toolAccessRow);
+ // Ticks stay when the lists are filtered; a teacher or tool that no longer exists is dropped.
+ const everyone=new Set(toolAccessTeachers("","").map(t=>t.id));
+ for(const id of [...toolAccess.bulkTeachers])if(!everyone.has(id))toolAccess.bulkTeachers.delete(id);
+ q("taBulkTeachers").innerHTML=teachers.map(t=>'<label class="ta-check'+(toolAccess.bulkTeachers.has(t.id)?' sel':'')+'"><input type="checkbox" data-bulk-teacher="'+safe(t.id)+'"'+(toolAccess.bulkTeachers.has(t.id)?' checked':'')+' aria-label="'+safe(t.name)+'"><span>'+safe(t.name)+'<small>'+safe(t.school)+' · '+(t.active.length===1?"1 class":t.active.length?t.active.length+" classes":"no active classes")+'</small></span></label>').join("")||'<div class="ta-empty">No teachers match.</div>';
+ const search=q("taBulkToolSearch").value.trim().toLowerCase();
+ const all=toolAccessToolsSorted().filter(([,name])=>!search||name.toLowerCase().includes(search));
+ q("taBulkTools").innerHTML=TOOL_ACCESS_GROUPS.map(([title])=>{
+  const items=all.filter(([id])=>toolAccessGroupOf(id)===title);if(!items.length)return "";
+  return '<div class="ta-group"><h4>'+safe(title)+'</h4><div class="ta-grid">'+items.map(([id,name])=>'<label class="ta-check'+(toolAccess.bulkTools.has(id)?' sel':'')+'"><input type="checkbox" data-bulk-tool="'+safe(id)+'"'+(toolAccess.bulkTools.has(id)?' checked':'')+' aria-label="'+safe(name)+'"><span>'+safe(name)+'</span></label>').join("")+'</div></div>';
+ }).join("")||'<div class="ta-empty">No tools match.</div>';
+ const nt=toolAccess.bulkTeachers.size,nl=toolAccess.bulkTools.size;
+ q("taBulkTeacherCount").textContent=nt+(nt===1?" teacher":" teachers")+" ticked";
+ q("taBulkToolCount").textContent=nl+(nl===1?" tool":" tools")+" ticked";
+ q("taBulkSummary").textContent=nt&&nl?nl+(nl===1?" tool":" tools")+" for "+nt+(nt===1?" teacher":" teachers"):"Tick teachers and tools, then press Turn on or Turn off.";
+ q("taBulkOn").disabled=q("taBulkOff").disabled=!(nt&&nl);
 }
 function renderToolAccessByTool(){
  const search=q("taToolSearch").value.trim().toLowerCase();
@@ -1596,10 +1657,10 @@ function renderToolAccessByTool(){
   }
   return {items,sharedWith:[...sharedWith],teachersChanged:[...teachersChanged]};
  }
- function describe(p,tool,give,teacherIds){
+ function describe(p,tool,give,teacherIds,bulk){
   const word=give?"Give":"Remove",prep=give?"to":"from",tools=[].concat(tool);
   if(!p.items.length)return null;
-  const who=teacherIds.length===1?teacherName(teacherIds[0]):"all "+teacherIds.length+" teachers listed";
+  const who=bulk?teacherIds.length+(teacherIds.length===1?" teacher":" teachers"):teacherIds.length===1?teacherName(teacherIds[0]):"all "+teacherIds.length+" teachers listed";
   const what=tools.length===1?toolName(tools[0]):tools.length+" tools";
   const classNames=[...new Set(p.items.map(i=>bulkClassName(i.classId)))],shown=classNames.slice(0,6).join(", ")+(classNames.length>6?" and "+(classNames.length-6)+" more":"");
   let text=word+" "+what+" "+prep+" "+who+"?\n\nThis makes "+p.items.length+" change"+(p.items.length===1?"":"s")+" in "+classNames.length+" class"+(classNames.length===1?"":"es")+": "+shown+".";
@@ -1612,7 +1673,7 @@ function renderToolAccessByTool(){
   const tools=[].concat(tool);if(!tools.length||!teacherIds.length)return;
   const parts=tools.map(t=>plan(teacherIds,t,give,opts.classIds));
   const p={items:parts.flatMap(x=>x.items),sharedWith:[...new Set(parts.flatMap(x=>x.sharedWith))],teachersChanged:[...new Set(parts.flatMap(x=>x.teachersChanged))]};
-  const message=describe(p,tools,give,teacherIds);
+  const message=describe(p,tools,give,teacherIds,opts.bulk);
   if(!message){say((tools.length===1?toolName(tools[0]):"These tools")+" "+(tools.length===1?"is":"are")+" already "+(give?"given":"removed")+".");return}
   if(opts.confirm&&!confirm(message))return;
   const updates={};
@@ -1635,6 +1696,23 @@ function renderToolAccessByTool(){
  q("toolAccessUndo").onclick=undo;
  q("taTabTeacher").onclick=()=>{toolAccess.tab="teacher";renderToolAccessOverview()};
  q("taTabTool").onclick=()=>{toolAccess.tab="tool";renderToolAccessOverview()};
+ q("taTabBulk").onclick=()=>{toolAccess.tab="bulk";renderToolAccessOverview()};
+ const bulkVisibleTeachers=()=>toolAccessTeachers(q("taBulkSchool").value,q("taBulkSearch").value.trim().toLowerCase()).map(t=>t.id);
+ const bulkVisibleTools=()=>{const sr=q("taBulkToolSearch").value.trim().toLowerCase();return toolAccessToolsSorted().filter(([,n])=>!sr||n.toLowerCase().includes(sr)).map(x=>x[0])};
+ q("taBulkTeachersAll").onclick=()=>{bulkVisibleTeachers().forEach(id=>toolAccess.bulkTeachers.add(id));renderToolAccessOverview()};
+ q("taBulkTeachersNone").onclick=()=>{toolAccess.bulkTeachers.clear();renderToolAccessOverview()};
+ q("taBulkToolsAll").onclick=()=>{bulkVisibleTools().forEach(id=>toolAccess.bulkTools.add(id));renderToolAccessOverview()};
+ q("taBulkToolsNone").onclick=()=>{toolAccess.bulkTools.clear();renderToolAccessOverview()};
+ q("taPaneBulk").addEventListener("change",e=>{
+  const t=e.target.closest("[data-bulk-teacher]"),l=e.target.closest("[data-bulk-tool]");
+  if(t)(t.checked?toolAccess.bulkTeachers.add(t.dataset.bulkTeacher):toolAccess.bulkTeachers.delete(t.dataset.bulkTeacher));
+  if(l)(l.checked?toolAccess.bulkTools.add(l.dataset.bulkTool):toolAccess.bulkTools.delete(l.dataset.bulkTool));
+  if(t||l)renderToolAccessOverview();
+ });
+ // Turn on / Turn off: always confirmed first ("Give 3 tools to 5 teachers?"), then one save with Saved + Undo.
+ const bulkApply=give=>apply([...toolAccess.bulkTeachers],[...toolAccess.bulkTools],give,{confirm:true,bulk:true});
+ q("taBulkOn").onclick=()=>bulkApply(true);
+ q("taBulkOff").onclick=()=>bulkApply(false);
  q("taPaneTeacher").addEventListener("click",e=>{
   const pick=e.target.closest("[data-pick-teacher]");if(pick){toolAccess.teacher=pick.dataset.pickTeacher;renderToolAccessOverview();return}
   const cls=e.target.closest(".ta-cls");if(cls){apply([cls.dataset.teacher],[cls.dataset.tool],cls.getAttribute("aria-checked")!=="true",{classIds:[cls.dataset.class]});return}
@@ -1647,8 +1725,8 @@ function renderToolAccessByTool(){
   if(all&&toolAccess.tool){const ids=toolAccessTeachers(q("taToolSchool").value,q("taToolTeacherSearch").value.trim().toLowerCase()).map(t=>t.id);apply(ids,[toolAccess.tool],all.id==="taGiveAll",{confirm:true})}
  });
 })();
-for(const id of ["toolAccessSearch","taToolSearch","taToolTeacherSearch"])q(id).addEventListener("input",renderToolAccessOverview);
-for(const id of ["toolAccessSchool","taToolSchool"])q(id).addEventListener("change",renderToolAccessOverview);
+for(const id of ["toolAccessSearch","taToolSearch","taToolTeacherSearch","taBulkSearch","taBulkToolSearch"])q(id).addEventListener("input",renderToolAccessOverview);
+for(const id of ["toolAccessSchool","taToolSchool","taBulkSchool"])q(id).addEventListener("change",renderToolAccessOverview);
 q("toolAccessDownload").onclick=()=>{
  if(!isOwner(auth.currentUser)||!toolAccessRows.length)return;
  // Keep spreadsheet apps from evaluating a roster value as a formula.
@@ -1809,7 +1887,7 @@ auth.onAuthStateChanged(async user=>{
  }
  q("ownerArea").classList.add("hidden");
  toolAccessRows=[];
- q("taTeacherList").replaceChildren();q("taTeacherDetail").replaceChildren();q("taToolList").replaceChildren();q("taToolTeachers").replaceChildren();q("taToolHead").replaceChildren();
+ q("taTeacherList").replaceChildren();q("taTeacherDetail").replaceChildren();q("taToolList").replaceChildren();q("taToolTeachers").replaceChildren();q("taToolHead").replaceChildren();q("taBulkTeachers").replaceChildren();q("taBulkTools").replaceChildren();toolAccess.bulkTeachers.clear();toolAccess.bulkTools.clear();
  q("toolAccessCount").textContent="";
  q("toolAccessDownload").disabled=true;
  q("gate").classList.remove("hidden");

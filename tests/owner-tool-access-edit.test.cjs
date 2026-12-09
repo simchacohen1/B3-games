@@ -123,3 +123,29 @@ test('the overview logic gives the same answer Teacher Home would per class (sim
   assert.equal(state([all, none, none], 'class-pointer'), 'Partial (1 of 3)');
   assert.equal(state([none, none], 'class-pointer'), '');
 });
+
+test('Bulk tab: tick teachers and tools (search, school filter, Select all), Turn on / Turn off, always confirmed first', () => {
+  for (const id of ['taTabBulk', 'taPaneBulk', 'taBulkSearch', 'taBulkSchool', 'taBulkTeachersAll', 'taBulkTeachersNone', 'taBulkToolSearch', 'taBulkToolsAll', 'taBulkToolsNone', 'taBulkOn', 'taBulkOff', 'taBulkTeachers', 'taBulkTools'])
+    assert.ok(html.includes('id="' + id + '"'), id);
+  assert.match(html, />Bulk<\/button>/);
+  assert.match(html, />Turn on<\/button>/);
+  assert.match(html, />Turn off<\/button>/);
+  assert.match(block, /apply\(\[\.\.\.toolAccess\.bulkTeachers\],\[\.\.\.toolAccess\.bulkTools\],give,\{confirm:true,bulk:true\}\)/, 'bulk always confirms');
+  // "Give 3 tools to 5 teachers?"
+  assert.match(block, /teacherIds\.length\+\(teacherIds\.length===1\?" teacher":" teachers"\)/);
+  assert.match(block, /tools\.length\+" tools"/);
+  assert.match(block, /Saved ✓ /);
+});
+
+test('Bulk: Turn on / Turn off stay disabled until at least one teacher and one tool are ticked; Select all takes what is listed', () => {
+  assert.match(html, /q\("taBulkOn"\)\.disabled=q\("taBulkOff"\)\.disabled=!\(nt&&nl\)/);
+  assert.match(block, /bulkVisibleTeachers\(\)\.forEach\(id=>toolAccess\.bulkTeachers\.add\(id\)\)/);
+  assert.match(block, /bulkVisibleTools\(\)\.forEach\(id=>toolAccess\.bulkTools\.add\(id\)\)/);
+});
+
+test('Bulk applies to all of each teacher\'s active classes through the same plan as the other tabs (Undo included)', () => {
+  assert.match(block, /async function apply\(teacherIds,tool,give,opts\)/);
+  assert.match(block, /activeClassIds\(id\)\.filter\(x=>!onlyClasses\|\|onlyClasses\.includes\(x\)\)/);
+  assert.match(html, /\.ta-bulkpane\{grid-template-rows:minmax\(0,1fr\) auto\}/, 'the lists fill the screen, the action bar has its own row');
+  assert.match(html, /\.ta-bulkbar\{grid-column:1\/-1;/);
+});

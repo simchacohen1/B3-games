@@ -107,6 +107,43 @@ test('per-class switches: one class can have a tool the other does not, and the 
   await shot(page, 'main-switch-off-for-all-classes');
 });
 
+test('Bulk: tick teachers and tools, confirm "Give 3 tools to 1 teacher?", Turn on, Saved with Undo, then Turn off', async () => {
+  const f = admin();
+  await f.getByRole('tab', { name: 'Bulk' }).click();
+  await shot(page, 'bulk-tab-teachers-and-tools-lists');
+  await f.getByRole('searchbox', { name: 'Search teachers to change' }).fill(NAME);
+  await expect(f.locator('#taBulkTeachers .ta-check')).toHaveCount(1);
+  await f.getByRole('button', { name: 'Select all' }).first().click();   // only the one listed teacher (my own test teacher)
+  for (const [search, tool] of [['gemat', 'Gematria'], ['halac', 'Halacha'], ['yidd', 'Yiddish']]) {
+    await f.getByRole('searchbox', { name: 'Search tools to change' }).fill(search);
+    await f.getByRole('checkbox', { name: tool }).check();
+  }
+  await f.getByRole('searchbox', { name: 'Search tools to change' }).clear();
+  await expect(f.locator('#taBulkSummary')).toHaveText('3 tools for 1 teacher');
+  await shot(page, 'bulk-three-tools-one-teacher-ticked');
+  let asked = '';
+  page.once('dialog', d => { asked = d.message(); void d.accept(); });
+  await f.getByRole('button', { name: 'Turn on' }).click();
+  await expect(f.locator('#toolAccessUndoBar')).toContainText('Saved');
+  expect(asked).toContain('Give 3 tools to 1 teacher?');
+  for (const g of [await grants(), await grantsB()]) { expect(g?.gematria).toBe(true); expect(g?.halacha).toBe(true); expect(g?.yiddish).toBe(true); }
+  await shot(page, 'bulk-turned-on-saved-with-undo');
+  await f.getByRole('button', { name: 'Undo' }).click();
+  await expect(f.locator('#toolAccessUndoBar')).toContainText('Undone');
+  expect((await grants())?.gematria ?? null).toBeNull();
+  page.once('dialog', d => { void d.accept(); });
+  await f.getByRole('button', { name: 'Turn on' }).click();   // give again so there is something to turn off
+  await expect(f.locator('#toolAccessUndoBar')).toContainText('Saved');
+  page.once('dialog', d => { expect(d.message()).toContain('Remove 3 tools from 1 teacher?'); void d.accept(); });
+  await f.getByRole('button', { name: 'Turn off' }).click();
+  await expect(f.locator('#toolAccessUndoBar')).toContainText('Saved');
+  for (const g of [await grants(), await grantsB()]) { expect(g?.gematria ?? false).toBe(false); expect(g?.halacha ?? false).toBe(false); expect(g?.yiddish ?? false).toBe(false); }
+  await shot(page, 'bulk-turned-off');
+});
+  await f.getByRole('button', { name: 'Turn on' }).click();   // give again so there is something to remove
+  await expect(f.locator('#toolAccessUndoBar')).toContainText('Saved');
+});
+
 test('By tool: every teacher alphabetical; Give to all asks first, then saves (narrowed to the test teacher)', async () => {
   const f = admin();
   await f.getByRole('tab', { name: 'By tool' }).click();

@@ -186,6 +186,59 @@ test('By tool: every teacher alphabetical with a switch; Give to all / Remove fr
   expect(errors).toEqual([]);
 });
 
+test('Bulk: tick teachers and tools, confirm, Turn on / Turn off, Saved with Undo', async ({ page }) => {
+  const { writes, errors } = await openAdministration(page, 'owner@example.test', true);
+  await page.getByRole('button', { name: 'Tool access overview' }).click();
+  await page.getByRole('tab', { name: 'Bulk' }).click();
+  const on = page.getByRole('button', { name: 'Turn on' }), off = page.getByRole('button', { name: 'Turn off' });
+  await expect(on).toBeDisabled();
+  await expect(off).toBeDisabled();
+
+  // Teachers alphabetical; search + school filter; Select all takes the listed ones.
+  expect(await page.locator('#taBulkTeachers .ta-check span').evaluateAll(els => els.map(e => e.firstChild!.textContent))).toEqual(['Ari, Fictional', 'Bina Fictional', 'Carmi Fictional']);
+  await page.getByRole('searchbox', { name: 'Search teachers to change' }).fill('bina');
+  await expect(page.locator('#taBulkTeachers .ta-check')).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Search teachers to change' }).clear();
+  await page.getByRole('button', { name: 'Select all' }).first().click();
+  await expect(page.locator('#taBulkTeacherCount')).toHaveText('3 teachers ticked');
+  // Tools grouped; search narrows; tick two.
+  expect(await page.locator('#taBulkTools .ta-group h4').allTextContents()).toEqual(['Learning tools', 'Games', 'Class tools']);
+  await page.getByRole('searchbox', { name: 'Search tools to change' }).fill('yidd');
+  await page.getByRole('checkbox', { name: 'Yiddish' }).check();
+  await page.getByRole('searchbox', { name: 'Search tools to change' }).fill('gemat');
+  await page.getByRole('checkbox', { name: 'Gematria' }).check();
+  await page.getByRole('searchbox', { name: 'Search tools to change' }).clear();
+  await expect(page.locator('#taBulkToolCount')).toHaveText('2 tools ticked');
+  await expect(page.locator('#taBulkSummary')).toHaveText('2 tools for 3 teachers');
+  await expect(on).toBeEnabled();
+
+  // Cancel: nothing is written.
+  page.once('dialog', d => { expect(d.message()).toContain('Give 2 tools to 3 teachers?'); void d.dismiss(); });
+  await on.click();
+  expect(writes).toEqual([]);
+  // Confirm: one save for all their ACTIVE classes (the retired class is skipped, classes that already have it are untouched).
+  page.once('dialog', d => { void d.accept(); });
+  await on.click();
+  await expect(page.locator('#toolAccessUndoBar')).toContainText('Saved');
+  expect(writes).toEqual([{
+    [C + 'alpha/toolGrants/gematria']: true, [C + 'beta/toolGrants/gematria']: true, [C + 'gamma/toolGrants/gematria']: true,
+    [C + 'alpha/toolGrants/yiddish']: true, [C + 'beta/toolGrants/yiddish']: true
+  }]);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#toolAccessUndoBar')).toContainText('Undone');
+  expect(writes[1]).toEqual({
+    [C + 'alpha/toolGrants/gematria']: null, [C + 'beta/toolGrants/gematria']: null, [C + 'gamma/toolGrants/gematria']: null,
+    [C + 'alpha/toolGrants/yiddish']: false, [C + 'beta/toolGrants/yiddish']: null
+  });
+
+  // Turn off asks too, and the ticks stay for the next action.
+  page.once('dialog', d => { expect(d.message()).toContain('Remove 2 tools from 3 teachers?'); void d.dismiss(); });
+  await off.click();
+  await page.getByRole('button', { name: 'Clear' }).first().click();
+  await expect(on).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
 test('Download CSV is kept', async ({ page }) => {
   await openAdministration(page, 'owner@example.test', true);
   await page.getByRole('button', { name: 'Tool access overview' }).click();
@@ -204,7 +257,7 @@ for (const [width, height] of [[1366, 768], [1280, 720], [1024, 700]] as const) 
     await page.setViewportSize({ width, height });
     await openAdministration(page, 'owner@example.test', true);
     await page.getByRole('button', { name: 'Tool access overview' }).click();
-    for (const tab of ['By teacher', 'By tool']) {
+    for (const tab of ['By teacher', 'By tool', 'Bulk']) {
       await page.getByRole('tab', { name: tab }).click();
       const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, sh: document.documentElement.scrollHeight, ch: document.documentElement.clientHeight }));
       expect(m.sw).toBeLessThanOrEqual(m.cw);
