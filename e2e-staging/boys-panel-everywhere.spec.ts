@@ -62,10 +62,10 @@ test.afterAll(async () => {
 
 const lock = (page: Page) => page.locator('#fttTeacherQuickLock');
 // Opens a teacher page; if the "Which class?" screen shows first, picks this test's own temporary class.
-async function go(page: Page, url: string) {
+async function go(page: Page, url: string, readySelector = '#fttTeacherQuickLock, #fttHomeBoysBtn') {
   await page.goto(`${SITE}${url}${url.includes('?') ? '&' : '?'}class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   const sel = page.getByLabel('Choose a class');
-  const ready = page.locator('#fttTeacherQuickLock, #fttHomeBoysBtn').first();
+  const ready = page.locator(readySelector).first();
   await sel.or(ready).first().waitFor({ timeout: 60000 });
   if (await sel.isVisible()) {
     await sel.selectOption(CLASS);
@@ -111,11 +111,13 @@ test('2. opening something from the pop-up changes the status, and the pop-up cl
 });
 
 test('3. Class Pointer top bar has the button and status', async () => {
-  await go(teacher, '/class-pointer-prototype/classroom.html?dashboard=teacher');
-  await expect(teacher.locator('.cp-topbar #fttTeacherQuickLock')).toBeVisible({ timeout: 45000 });
-  await expect(teacher.locator('.cp-topbar #fttBoysStatus')).toHaveText(/open|All closed/, { timeout: 30000 });
+  await go(teacher, '/class-pointer-prototype/classroom.html?dashboard=teacher', '.cp-topbar [data-top="lock"]');
+  // Class Pointer has its own labeled top bar; its Lock button opens the same pop-up and carries the status (badge + hover text).
+  const ptrLock = teacher.locator('.cp-topbar [data-top="lock"]');
+  await expect(ptrLock).toBeVisible({ timeout: 45000 });
+  await expect(ptrLock).toHaveAttribute('title', /All closed|\d+ open/, { timeout: 30000 });
   await shot(teacher, 'class-pointer-top-bar');
-  await teacher.locator('#fttTeacherQuickLock').click();
+  await ptrLock.click();
   await expect(panel(teacher).getByText('What can the boys use?')).toBeVisible({ timeout: 45000 });
   await expect(teacher).toHaveURL(/class-pointer-prototype\/classroom\.html/);
   await shot(teacher, 'class-pointer-popup');

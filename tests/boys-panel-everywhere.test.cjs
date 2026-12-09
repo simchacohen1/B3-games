@@ -77,3 +77,10 @@ test('the bar sits on the Class Pointer top bar and every teacher page through t
   assert.match(g, /ftt-boys-status/);
   assert.match(g, /@media\(max-width:620px\)\{\.ftt-boys-status\{display:none\}\}/, 'the status never crowds the small-window bar');
 });
+
+test("Class Pointer's own Lock button opens the boys panel and shows its status", () => {
+  const s = read('class-pointer-prototype/classroom-annotate.js');
+  assert.match(s, /id:'lock',icon:'🔒',label:'Lock',title:'What can the boys use\?/);
+  assert.match(s, /fttBoysStatus/);
+  assert.match(s, /getElementById\('fttTeacherQuickLock'\)\?\.click\(\)/);
+});
