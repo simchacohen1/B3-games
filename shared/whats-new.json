@@ -15,6 +15,13 @@
             "Student Screens shows each boy’s sols.tools page without him sharing. His Share My Screen button now appears only when you press “Ask to share” on his tile.",
             "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”."
           ]
+        },
+        {
+          "title": "For every class",
+          "icon": "🏫",
+          "items": [
+            "Your class now stays put: opening a page, Davening or an old link no longer switches you to another class. Only you switching classes changes it."
+          ]
         }
       ]
     },
@@ -30,6 +37,7 @@
             "Every menorah now has straight diagonal branches, like the Rambam’s drawing.",
             "New “Report a bug” button on every page: one tap, it takes a screenshot, and boys’ reports go to their teacher first.",
             "One class choice for the whole site.",
+            "Class Activities can remember each boy’s place, and you can reset one boy or the whole class.",
             "Davening: every boy’s “We are up to” now changes the moment you change the place, and fixes itself after a Wi-Fi drop or when he returns to the tab."
           ]
         },
@@ -38,6 +46,7 @@
           "icon": "👆",
           "items": [
             "Much more stable: boys reconnect by themselves after a Wi-Fi drop.",
+            "Student Screens now shows what a boy is doing in a Class Activity, and in My files.",
             "If the teacher’s internet drops or the laptop sleeps, boys see “Waiting for your teacher…” instead of being sent out.",
             "Lock and Follow me reach every boy reliably.",
             "Share My Screen no longer gets stuck.",
