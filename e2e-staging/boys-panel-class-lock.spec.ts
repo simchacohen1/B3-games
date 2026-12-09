@@ -44,7 +44,7 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
       await api.updateClassMode(cls, 'auto');
     }, CLASS);
     await expect(page.locator('#classLockState')).toContainText('Locked by the schedule until', { timeout: 45000 });
-    await expect(page.locator('#gameChooseBtn, #chooserTab-open').first()).toBeVisible();   // the items part is still there
+    await expect(page.locator('#chooserTab-open')).toBeVisible();   // the items part is still there
     await shot(page, 'panel-top-scheduled-lock-with-end-time');
 
     await page.locator('#classLockMinutes').selectOption('30');
