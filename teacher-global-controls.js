@@ -494,7 +494,7 @@
     bar.append(classBtn, lock, boysStatus, follow, pointer);
     document.body.appendChild(classMenu);
     placeInStrip();
-    setInterval(function () { dock(); placeInStrip(); followAfterLesson(); syncBoysWatch(); }, 500); dock();
+    setInterval(function () { dock(); placeInStrip(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);
     select.addEventListener('change', function () { updatePanelClass(select.value); });
     lock.addEventListener('click', function(){ act('boys'); });
     follow.addEventListener('click', function(){ act('follow'); });
