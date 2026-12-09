@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><script src="/domain-redirect.js"></script>
-<script src="guest-mode.js?v=20261011-guest" data-guest="block"></script><script>window.__fttGlobalTeacherControls=true;/* Teacher Home has its own top bar (class switcher, Lock, Student Screens), so the floating quick strip must not also load */</script>
+<script src="guest-mode.js?v=20261011-guest" data-guest="block"></script>
 <meta charset="utf-8">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -29,7 +29,7 @@
    <svg viewBox="0 0 64 58" aria-hidden="true"><g stroke="#f5b800" stroke-width="3" stroke-linecap="round"><path d="M32 4v8M12 14l5 5M52 14l-5 5M4 30h8M60 30h-8"/></g><circle cx="32" cy="30" r="12" fill="#ffd54a"/><path d="M6 34c10-3 20-2 26 4 6-6 16-7 26-4v18c-10-3-20-2-26 4-6-6-16-7-26-4z" fill="#fff"/><path d="M32 38v18" stroke="#c9a227" stroke-width="2"/><path d="M6 34v18M58 34v18" stroke="#2f6bd0" stroke-width="3"/></svg>
    <span><b>SOLS Tools</b><small>Shluchim Online School</small></span>
   </a>
-  <div class="th-mid"><label class="th-classpick" for="homeClassPick"><span aria-hidden="true">👥</span><select id="homeClassPick" aria-label="Choose class"></select></label></div>
+  <div class="th-mid"><label class="th-classpick" for="homeClassPick"><span aria-hidden="true">👥</span><select id="homeClassPick" aria-label="Choose class"></select></label><div id="fttQuickHost" class="th-quick" aria-label="Quick class controls"></div></div>
   <div class="th-actions" id="thActions">
    <a class="th-btn" id="whatsNewLink" href="whats-new/index.html"><span aria-hidden="true">✨</span> What&#39;s new<span id="whatsNewDot" class="wn-dot hidden" role="img" aria-label="Something new you have not seen"></span></a>
    <a class="th-btn" id="thLock" href="admin.html?tab=access"><span aria-hidden="true">🔒</span> Lock</a>
@@ -125,11 +125,13 @@ function setupTopBar(ids,snaps,user,siteSettings,onClass){
  const pick=q('homeClassPick'),rows=ids.map((id,i)=>({id,row:snaps[i].val()||{},ok:snaps[i].exists()&&(snaps[i].val()||{}).active!==false})).filter(x=>x.ok);
  const G=window.B3ClassGate,lab=x=>G?G.label(x.id,x.row.name):(x.row.name||x.id);
  window.__b3ClassLive=!previewActive;
- pick.innerHTML=rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(lab(x))+'</option>').join('');
- const current=()=>rows.find(x=>x.id===pick.value)||rows[0];
+ pick.innerHTML=(rows.length>1?'<option value="all">All classes</option>':'')+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(lab(x))+'</option>').join('');
+ const current=()=>pick.value==='all'?null:(rows.find(x=>x.id===pick.value)||rows[0]);
  homeState={current,rows};
- const show=id=>{pick.value=rows.some(x=>x.id===id)?id:(rows[0]&&rows[0].id)||'';onClass(current(),true);};
- pick.onchange=()=>{if(G&&!previewActive)G.setSite(pick.value);onClass(current(),false);};
+ const show=id=>{pick.value=(id==='all'&&rows.length>1)?'all':rows.some(x=>x.id===id)?id:(rows[0]&&rows[0].id)||'';onClass(current(),true);};
+ const openOne=id=>{pick.value=id;pick.onchange();};
+ homeState.openOne=openOne;
+ pick.onchange=()=>{if(pick.value==='all'){onClass(null,false);return;}if(G&&!previewActive)G.setSite(pick.value);onClass(current(),false);};
  if(!rows.length){onClass(null,true);return;}
  if(!previewActive&&G){
   if(!window.__b3HomeClassWatch){window.__b3HomeClassWatch=true;window.addEventListener('b3-class-changed',e=>{const id=e.detail&&e.detail.id;if(id&&pick.value!==id&&homeState.rows.some(x=>x.id===id))show(id);});}
@@ -224,7 +226,7 @@ async function render(user,access){
  q("gate").classList.add("hidden");q("thShell").classList.remove("hidden");
  q("signOut").classList.toggle("hidden",previewActive);
  q("who").textContent=user?.email||"Teacher";
- q('thLock').classList.toggle('hidden',previewActive||principalHome);q('thScreens').classList.toggle('hidden',previewActive||principalHome);
+ q('fttQuickHost').classList.toggle('hidden',previewActive||principalHome);q('thLock').classList.toggle('hidden',previewActive||principalHome);q('thScreens').classList.toggle('hidden',previewActive||principalHome);
  q('app').classList.toggle('hidden',!principal&&!access.claimPending);
  if(access.claimPending&&!principal){q('principalSummary').innerHTML='<p>Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.</p>';}
  else if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}
@@ -247,7 +249,15 @@ async function render(user,access){
  if(generation!==renderGeneration)return;
  const dl=new URLSearchParams(location.search),deepLink={panel:dl.get('adminPanel')||'',hash:(dl.get('adminHash')||'').replace(/[^A-Za-z0-9_/-]/g,'').replace(/^(.)/,'#$1')};
  let first=true;
+ const G0={label:(id,n)=>(window.B3ClassGate?window.B3ClassGate.label(id,n):(n||id))};
  const onClass=(cur,initial)=>{
+  if(!cur&&homeState&&homeState.rows.length>1&&q('homeClassPick').value==='all'){
+   // "All classes": one card per class, each opening that class. The sidebar keeps only the Admin side (owner) until a class is opened.
+   home.setClass({tiles:{},sideItems:{},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
+   home.setOverview(homeState.rows.map(x=>{const cat=classCatalog(x.id,x.row,siteSettings,user);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
+   q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher';
+   return;
+  }
   const row=cur?cur.row:{},id=cur?cur.id:'';
   const cat=cur?classCatalog(id,row,siteSettings,user):{tiles:{},side:{}};
   home.setClass({tiles:cat.tiles,sideItems:cat.side,layout:first?layout:undefined,canEdit,admin:adminCfg,deepLink:first&&ownerHome?deepLink:null});

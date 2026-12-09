@@ -41,7 +41,7 @@
   }
 
   function create(o) {
-    var L = o.layoutLib, st = { raw: null, edit: false, drawer: false, more: false, tiles: {}, side: {}, canEdit: false, admin: null, drag: null, armed: false, saveText: '' };
+    var L = o.layoutLib, st = { raw: null, edit: false, drawer: false, more: false, tiles: {}, side: {}, overview: null, canEdit: false, admin: null, drag: null, armed: false, saveText: '' };
     var saveTimer = null, fitTimer = null, adminBtns = [], homeBtn = null;
 
     function resolved() { return L.resolve(st.raw, Object.keys(st.tiles)); }
@@ -263,7 +263,24 @@
       }
       return sec;
     }
+    /* "All classes": one card per class with that class's tools, each opening that class. */
+    function drawOverview() {
+      o.inner.replaceChildren();
+      var cards = st.overview || [];
+      if (!cards.length) { o.inner.appendChild(h('div', { class: 'th-empty', text: 'No classes yet.' })); return; }
+      o.inner.appendChild(h('div', { class: 'th-ov', 'data-all-classes': '1' }, cards.map(function (c) {
+        var shown = c.tools.slice(0, 8);
+        var chips = shown.map(function (t) { return h('a', { class: 'th-ov-chip', href: t.href, 'data-tool': t.id, title: t.title }, [iconNode(t, t.id), h('span', { text: t.title })]); });
+        if (c.tools.length > shown.length) chips.push(h('button', { type: 'button', class: 'th-ov-more', text: '+' + (c.tools.length - shown.length) + ' more', onclick: function () { c.open(); } }));
+        if (!c.tools.length) chips.push(h('span', { class: 'th-ov-none', text: 'No tools enabled yet.' }));
+        return h('section', { class: 'th-ov-card', 'data-class': c.id }, [
+          h('div', { class: 'th-ov-head' }, [h('b', { text: c.name }), h('button', { type: 'button', class: 'th-ov-open', 'data-open-class': c.id, text: 'Open class', onclick: function () { c.open(); } })]),
+          h('div', { class: 'th-ov-chips' }, chips)
+        ]);
+      })));
+    }
     function drawHome() {
+      if (st.overview) { drawOverview(); return; }
       var r = resolved();
       var secs = r.sections.filter(function (s) { return st.edit || s.tools.length; });
       o.inner.replaceChildren();
@@ -278,6 +295,7 @@
     /* Tiles shrink a little when there are many, so the page fits one screen without scrolling. */
     function fit() {
       var rootEl = doc.documentElement;
+      if (st.overview) { rootEl.style.setProperty('--th-s', '1'); return; }
       if (!root.innerWidth || root.innerWidth <= 760) { rootEl.style.setProperty('--th-s', '0.95'); return; }
       for (var s = 1.3; s >= 0.45; s -= 0.05) {
         rootEl.style.setProperty('--th-s', s.toFixed(2));
@@ -293,7 +311,9 @@
     var ro = null, lastH = -1;
     if (root.ResizeObserver) { ro = new root.ResizeObserver(function () { var hh = o.home.clientHeight; if (hh !== lastH) { lastH = hh; fitSoon(); } }); ro.observe(o.home); }
     return {
+      setOverview: function (cards) { st.overview = cards; st.edit = false; st.drawer = false; closePane(); draw(); },
       setClass: function (c) {
+        st.overview = null;
         st.tiles = c.tiles || {}; st.side = c.sideItems || {}; st.canEdit = !!c.canEdit; st.admin = c.admin || null;
         if (c.layout !== undefined) st.raw = c.layout;
         if (!st.canEdit) { st.edit = false; st.drawer = false; }

@@ -187,3 +187,23 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .th-chip .th-ic.drawn svg{width:30px;height:30px}
 .th-sec-ic.drawn{display:block;width:calc(var(--th-s)*30px);height:calc(var(--th-s)*30px);flex:none}.th-sec-ic.drawn svg{width:100%;height:100%;display:block}
 .th-strip .th-strip-ic svg{width:30px;height:30px;display:block}
+
+/* Quick class controls (Lock panel, Follow the Teacher, Class Pointer): they live in the top bar, in their own space. */
+.th-mid{align-items:center;gap:10px}
+.th-quick{display:flex;align-items:center;flex:none}
+.th-quick.hidden{display:none}
+.th-top:has(#fttTeacherQuickLock:not([hidden])) #thLock{display:none}
+
+/* "All classes": one card per class; the card list scrolls inside the home box if there are many classes. */
+.th-home:has(.th-ov){overflow:auto}
+.th-ov{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-content:start}
+.th-ov-card{background:#fff;border:1px solid #dbe3ef;border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px #0f172a12;min-width:0}
+.th-ov-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.th-ov-head b{font-size:16px;color:#0a2650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-ov-open,.th-ov-more{border:1px solid #bcd0ee;background:#eef4ff;color:#12407f;border-radius:999px;padding:4px 12px;font:700 13px Arial,sans-serif;cursor:pointer}
+.th-ov-chips{display:flex;flex-wrap:wrap;gap:6px}
+.th-ov-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #e1e8f3;border-radius:10px;padding:4px 8px;font:700 13px Arial,sans-serif;color:#1e293b;text-decoration:none;background:#f8fafc;max-width:100%}
+.th-ov-chip:hover,.th-ov-chip:focus-visible{background:#eaf2ff;border-color:#9db9e6;outline:none}
+.th-ov-chip .drawn,.th-ov-chip svg{width:22px;height:22px;flex:none}
+.th-ov-chip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-ov-none{color:#64748b;font:13px Arial,sans-serif}

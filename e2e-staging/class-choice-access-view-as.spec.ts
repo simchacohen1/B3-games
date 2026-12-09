@@ -1,5 +1,4 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
@@ -7,30 +6,28 @@ import { loadCredentials } from './staging-common';
 // Class Pointer follows the shared class, Class Access page layout and banner, and "View as teacher" Posuk Practice.
 // Runs on a staging preview of the branch with the session's OWN temporary fictional classes and fictional staging accounts.
 //   FTT_CCA_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
+//   FTT_CCA_CLASS / FTT_CCA_CLASS2 = two temporary classes of the fictional Alef teacher. The GitHub workflow makes both
+//   (no gcloud needed) and deletes them afterwards.
 //   FTT_STAGING_CREDENTIALS_FILE=<the ignored staging/test-credentials.local.json>
 const SITE = String(process.env.FTT_CCA_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_CCA_PREVIEW must be a fun-torah-tools-staging address.');
+const CLS_A = String(process.env.FTT_CCA_CLASS || '');
+const CLS_B = String(process.env.FTT_CCA_CLASS2 || '');
+for (const c of [CLS_A, CLS_B]) if (c && (!/^TEST-[A-Z0-9-]+$/.test(c) || ['TEST-ALEF', 'TEST-BEIS'].includes(c))) throw new Error('Use your own temporary classes.');
 const SHOTS = process.env.FTT_CCA_SHOTS || path.join('staging-results', 'class-choice-access-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 type Adult = { role: string; email: string; password: string; uid?: string; classId?: string };
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as Adult | undefined;
 const owner = credentials?.adultAccounts.find(a => a.role === 'owner') as Adult | undefined;
-test.skip(!SITE || !teacher?.uid || !owner, 'Needs FTT_CCA_PREVIEW and the fictional staging credentials file.');
+test.skip(!SITE || !CLS_A || !CLS_B || !teacher?.uid || !owner, 'Needs FTT_CCA_PREVIEW, FTT_CCA_CLASS, FTT_CCA_CLASS2 and the fictional staging credentials file.');
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(420000);
 
-let CLS_A = '', CLS_B = '';
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
-const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
-const make = (name: string) => helper('create', '--name', name, '--student', 'test_student_alef', '--teacher', teacher!.uid!).split(/\s+/).pop()!;
 const contexts: BrowserContext[] = [];
-test.beforeAll(() => { CLS_A = make('cca-a'); CLS_B = make('cca-b'); });
-test.afterAll(async () => {
-  for (const c of contexts) await c.close().catch(() => undefined);
-  for (const id of [CLS_A, CLS_B]) if (id) { try { helper('delete', id); } catch { console.error('Could not delete the temporary class ' + id); } }
-});
+test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
 
 const NAME = (id: string) => 'Temp Test ' + id.slice(5);
 

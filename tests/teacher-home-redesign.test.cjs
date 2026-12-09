@@ -56,9 +56,18 @@ test('redesign: the Learning Island teacher bar and Teacher Tools button only li
   assert.ok(/isAuthorizedAdmin\?"teacher-home\.html":"admin\.html"|"teacher-home\.html"/.test(index));
 });
 
-test('the floating teacher quick strip is switched off on Teacher Home (it has its own top bar)', () => {
+test('the teacher quick buttons (Lock panel, Follow the Teacher, Class Pointer) live in the Teacher Home top bar, not in a floating strip', () => {
+  const read = n => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', n), 'utf8');
+  const html = read('teacher-home.html'), ctl = read('teacher-global-controls.js'), css = read('teacher-home.css');
+  assert.ok(!html.includes('window.__fttGlobalTeacherControls=true'), 'the quick buttons are not switched off any more');
+  const head = html.slice(html.indexOf('<header class="th-top">'), html.indexOf('</header>'));
+  assert.ok(head.includes('id="fttQuickHost"'), 'a reserved spot for them in the top bar');
+  assert.ok(ctl.includes("getElementById('fttQuickHost')") && ctl.includes('host.appendChild(bar)'), 'the controls move into that spot instead of a strip');
+  assert.ok(css.includes('#thLock') && css.includes('fttTeacherQuickLock'), 'the page Lock link steps aside when the quick Lock is there');
+});
+
+test('Teacher Home keeps an "All classes" choice in the class picker', () => {
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'teacher-home.html'), 'utf8');
-  const flag = html.indexOf('window.__fttGlobalTeacherControls=true');
-  assert.ok(flag > 0, 'flag is set');
-  assert.ok(flag < html.indexOf('firebase-config.js'), 'flag is set before the quick strip can load');
+  assert.ok(html.includes('<option value="all">All classes</option>'), 'the option is added when the teacher has more than one class');
+  assert.ok(html.includes('home.setOverview'), 'choosing it draws one card per class');
 });

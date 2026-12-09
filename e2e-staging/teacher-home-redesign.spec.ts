@@ -7,6 +7,7 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 // Teacher Home redesign: owner view, regular teacher view and edit mode, on a staging preview with fictional accounts
 // and the session's OWN temporary class (never the shared TEST-ALEF / TEST-BEIS).
 //   FTT_THOME_PREVIEW, FTT_THOME_CLASS, FTT_THOME_SHOTS, FTT_STAGING_CREDENTIALS_FILE.
+// ci:owner-teaches  (the GitHub workflow makes the fictional owner a teacher of the temporary class, so the owner shots show class tiles)
 const SITE = String(process.env.FTT_THOME_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_THOME_PREVIEW must be a fun-torah-tools-staging address.');
 const CLASS = String(process.env.FTT_THOME_CLASS || '');
@@ -65,12 +66,37 @@ test('teacher: sections, tiles each once, top menu, fits one screen, nothing ove
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.waitForTimeout(500);   // tiles refit after the window changes
     expect((await noPageScroll(page)).home, 'tiles fit at 1366x768').toBeFalsy();
+    // The quick buttons (Lock panel, Follow the Teacher, Class Pointer) sit in the top bar, in their own space.
+    await expect(page.locator('#fttQuickHost #fttTeacherQuickLock')).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('#fttQuickHost [aria-label="Open or close Follow the Teacher"]')).toBeVisible();
+    expect(await page.locator('#fttTeacherQuickStrip').count(), 'no floating strip above the page').toBe(0);
     await shot(page, '01-teacher-home-1366x768');
     const overlaps = await overlapsAtEverySize(page);
     expect(overlaps, overlaps.join(' | ')).toEqual([]);
     await page.click('#thMoreBtn');
     await shot(page, '02-teacher-sidebar-more');
     await page.click('#thMoreBtn');
+  } finally { await ctx.close(); }
+});
+
+test('teacher: the class picker has an "All classes" view with one card per class, each opening its class', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  try {
+    await openHome(page, teacherAccount!);
+    const pick = page.locator('#homeClassPick');
+    await expect(pick.locator('option[value="all"]')).toHaveCount(1);
+    await pick.selectOption('all');
+    await expect(page.locator('[data-all-classes] .th-ov-card').first()).toBeVisible();
+    expect(await page.locator('[data-all-classes] .th-ov-card').count()).toBeGreaterThan(1);
+    await page.waitForTimeout(400);
+    expect((await noPageScroll(page)).doc, 'the page itself does not scroll').toBeFalsy();
+    await shot(page, '09-all-classes');
+    const overlaps = await overlapsAtEverySize(page);
+    expect(overlaps, overlaps.join(' | ')).toEqual([]);
+    await page.locator('[data-open-class="' + CLASS + '"]').click();
+    await expect(page.locator('.th-sec').first()).toBeVisible();
+    await expect(pick).toHaveValue(CLASS);
   } finally { await ctx.close(); }
 });
 
