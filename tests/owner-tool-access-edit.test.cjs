@@ -153,3 +153,9 @@ test('Bulk applies to all of each teacher\'s active classes through the same pla
 test('the card leaves room at the bottom for the floating "Report a bug" pill', () => {
   assert.match(html, /-\(c\.getBoundingClientRect\(\)\.top\+window\.scrollY\)-56\)/);
 });
+
+test('the Students tab keeps the word "Roster" in its sub-label (e2e/teacher-center-layout.spec.ts finds the button by /Students.*Roster/)', () => {
+  const admin = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  assert.match(admin, /data-tab="students">👥 Students &amp; passcodes<small>Roster · passcodes/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'e2e', 'teacher-center-layout.spec.ts'), 'utf8'), /Students\.\*Roster/);
+});
