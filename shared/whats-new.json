@@ -18,7 +18,7 @@
         },
         {
           "title": "For every class",
-          "icon": "🕎",
+          "icon": "🏫",
           "items": [
             "Home page: a boy who types a wrong name or passcode now sees “Name or passcode is wrong. Ask your teacher.”",
             "Home page: tapping a tile you have closed now says “Your teacher has closed this for now” instead of doing nothing.",
