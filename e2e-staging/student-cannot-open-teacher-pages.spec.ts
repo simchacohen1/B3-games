@@ -6,12 +6,12 @@ import { loadCredentials, signInStudent, signInAdult } from './staging-common';
 // Security regression (2026-12-09): a signed-in STUDENT who typed ?dashboard=teacher into Class Pointer got the teacher
 // dashboard. Teacher pages must check the server-verified teacher record and send students home; a real teacher still gets in.
 // Fictional staging accounts only. Read-only: nothing is written and no lesson is started.
-const SITE = String(process.env.FTT_TEACHERGUARD_PREVIEW || '').replace(//$/, '');
-if (SITE && !/^https://fun-torah-tools-staging(--[a-z0-9-]+)?.web.app$/.test(SITE)) throw new Error('FTT_TEACHERGUARD_PREVIEW must be a fun-torah-tools-staging address.');
+const SITE = String(process.env.FTT_TEACHERGUARD_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_TEACHERGUARD_PREVIEW must be a fun-torah-tools-staging address.');
 const credentials = loadCredentials();
 const student = credentials?.studentAccounts[0];
 const teacher = credentials?.adultAccounts.find(a => a.role === 'owner') || credentials?.adultAccounts.find(a => a.role === 'teacher');
-const SHOTS = process.env.FTT_SHOTS || path.join('staging-results', 'student-cannot-open-teacher-pages');
+const SHOTS = process.env.FTT_TEACHERGUARD_SHOTS || path.join('staging-results', 'student-cannot-open-teacher-pages');
 fs.mkdirSync(SHOTS, { recursive: true });
 
 test.skip(!SITE || !student || !teacher, 'NOT VERIFIED: needs the fictional staging credentials');
