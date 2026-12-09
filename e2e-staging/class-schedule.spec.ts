@@ -131,7 +131,7 @@ test('2. homework links: assigned homework opens while the class is closed by it
     const result = { ok: true, name: 'Test', assignments: [{ id: 'hw1', status: 'assigned', items: [{ id: 'posuk1', type: 'posuk' }] }], openCount: 1, general: { messages: [] } };
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
   });
-  await s1.goto(${SITE}/record_pesukim/student.html?class=&hw=hw1&hwItem=posuk1, { waitUntil: 'domcontentloaded' });
+  await s1.goto(`${SITE}/record_pesukim/student.html?class=${CLASS}&hw=hw1&hwItem=posuk1`, { waitUntil: 'domcontentloaded' });
   await s1.waitForTimeout(6000);
   await expect(s1.getByText(/This class meets/)).toHaveCount(0);
   await shot(s1, 'boy-assigned-homework-link-open-outside-class-time');
