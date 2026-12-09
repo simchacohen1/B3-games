@@ -610,8 +610,6 @@ function applyRoleView(){
     const w=frame.contentWindow,d=frame.contentDocument;
     const access=w?.B3SiteSettings?.getCurrentAccess?.()||{};
     const owner=access.role==="admin";
-    // Owner as a teacher (#726): offer the switch into Teacher view here too. Owner email only.
-    if(owner&&window.B3OwnerTeacherView)B3OwnerTeacherView.mountSwitch(w.firebase.database(),w.B3SiteSettings.workspaceId||"b3-2026",w.firebase.auth().currentUser);
     if(owner&&window.B3AdminGameGroups)B3AdminGameGroups.mount(d,w.firebase.database(),w.B3SiteSettings.workspaceId||"b3-2026");
     // One home page: the owner opening this page on its own is sent to Teacher Home, where the same tool opens
     // inside the Admin section. (Inside Teacher Home's own panel, and for every other teacher, nothing changes.)

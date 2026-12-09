@@ -563,7 +563,7 @@
           .transaction(function (v) { return Math.min(86400, (Number(v) || 0) + add); }, function () {}, false);
       } catch (e) { arcadePending += add; }
     };
-    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
     window.addEventListener("pagehide", flush);
     arcadeClock = setInterval(function () {
       var today = window.B3ArcadeOpen.dayKey(Date.now());

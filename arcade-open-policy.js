@@ -69,7 +69,8 @@
     { id: 'dreidel-gelt', name: 'Gelt Grab', group: 'game' },
     { id: 'dreidel-letter', name: 'Letter Hunt', group: 'game' },
     { id: 'dreidel-distance', name: 'Dreidel Distance', group: 'game' },
-    { id: 'dreidel-championship', name: 'Dreidel Championship', group: 'game' }
+    { id: 'dreidel-championship', name: 'Dreidel Championship', group: 'game' },
+    { id: 'dreidel-ice', name: 'Dreidel on Ice', group: 'game' }
   ];
   var BY_ID = {};
   ITEMS.forEach(function (item) { BY_ID[item.id] = item; });
