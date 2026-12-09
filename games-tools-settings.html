@@ -20,11 +20,11 @@
   html,body{height:100%;margin:0}
   body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
   header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 16px;background:#fff;border-bottom:1px solid var(--line)}
-  header h1{font-size:26px;margin:0;flex:0 1 auto;color:#0f1f4a}
+  header h1{font-size:20px;margin:0;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0f1f4a}
   header #back{font-size:14px;padding:5px 12px;border-radius:16px;background:#64748b;color:#fff;text-decoration:none}
-  .search{flex:1 1 260px;max-width:420px;margin-left:auto;display:flex;align-items:center;gap:8px;border:2px solid #cbd5e1;border-radius:22px;padding:6px 14px;background:#fff}
+  .search{flex:0 1 260px;display:flex;align-items:center;gap:8px;border:2px solid #cbd5e1;border-radius:22px;padding:6px 14px;background:#fff}
   .search input{border:0;outline:0;font:inherit;font-size:16px;flex:1;min-width:0;background:transparent}
-  #resetAll{font:inherit;font-size:16px;font-weight:700;border:0;background:transparent;color:var(--blue);text-decoration:underline;cursor:pointer;padding:4px 6px}
+  #resetAll{white-space:nowrap;font:inherit;font-size:15px;font-weight:700;border:0;background:transparent;color:var(--blue);text-decoration:underline;cursor:pointer;padding:4px 6px}
   #status{font-size:13px;color:var(--mut);padding:2px 16px;min-height:18px}
   main{flex:1 1 auto;min-height:0;display:flex;gap:12px;padding:0 16px 12px}
   .secs{flex:1 1 auto;min-width:0;overflow:auto;padding-right:2px}
@@ -42,7 +42,7 @@
   .seg button[aria-pressed="true"][data-val="open"]{background:#16a34a}
   .seg button[aria-pressed="true"][data-val="closed"]{background:#64748b}
   .limit input{width:58px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid #94a3b8;border-radius:8px;text-align:center}
-  .card select{font:inherit;font-size:12px;padding:2px 4px;border:1px solid #94a3b8;border-radius:8px;background:#fff;max-width:150px}
+  .card select{font:inherit;font-size:12px;padding:2px 4px;border:1px solid #94a3b8;border-radius:8px;background:#fff;max-width:120px}
   .boysbtn{font:inherit;font-size:12px;font-weight:800;padding:4px 10px;border-radius:12px;border:2px solid #93c5fd;background:#eff6ff;color:#1d4ed8;cursor:pointer;margin-left:auto}
   .boysbtn.on{background:#1d4ed8;color:#fff}
   .side{flex:0 0 300px;display:flex;flex-direction:column;background:#fff;border:1px solid #dbe4f0;border-radius:16px;min-height:0;overflow:hidden}
@@ -51,8 +51,8 @@
   .picked .ic img{display:block}
   .side .list{overflow:auto;flex:1 1 auto;min-height:0;padding:2px 8px}
   .boy{display:flex;align-items:center;gap:6px;padding:6px 8px;margin-bottom:6px;border:1px solid #dbe4f0;border-radius:12px;background:#f8fafd;font-size:14px}
-  .boy .n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-size:16px}
-  .boy button{font:inherit;font-size:12px;font-weight:800;padding:3px 8px;border-radius:12px;border:2px solid #93c5fd;background:#eff6ff;color:#1d4ed8;cursor:pointer}
+  .boy .n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-size:15px}.boy span:nth-child(2){white-space:nowrap;font-size:13px}
+  .boy button{white-space:nowrap;font:inherit;font-size:12px;font-weight:800;padding:3px 8px;border-radius:12px;border:2px solid #93c5fd;background:#eff6ff;color:#1d4ed8;cursor:pointer}
   .boy button:disabled{opacity:.45;cursor:default}
   .boy button.grey{background:#e2e8f0;border-color:#cbd5e1;color:#334155}
   .over{color:#b91c1c;font-weight:800}
