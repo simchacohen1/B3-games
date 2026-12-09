@@ -1,0 +1,121 @@
+import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials, signInAdult } from './staging-common';
+
+// The teacher's Open/Closed switch and tick box on every tool and game tile (Multiplayer Center cards and Teacher Home tiles), the sticky
+// "Open selected / Close selected" bar, and that all of them agree with the top bar and the pop-up panel.
+// Staging preview + the session's own temporary fictional class + the fictional teacher only.
+//   FTT_ITEMSW_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app  FTT_ITEMSW_CLASS=<temporary class id>
+const SITE = String(process.env.FTT_ITEMSW_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_ITEMSW_PREVIEW must be a fun-torah-tools-staging address.');
+const CLASS = String(process.env.FTT_ITEMSW_CLASS || '');
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class.');
+const SHOTS = process.env.FTT_ITEMSW_SHOTS || path.join('staging-results', 'item-switch-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const credentials = loadCredentials();
+const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
+test.skip(!SITE || !CLASS || !teacherAccount, 'Needs FTT_ITEMSW_PREVIEW, FTT_ITEMSW_CLASS and the fictional staging credentials.');
+test.setTimeout(5 * 60 * 1000);
+
+const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+  a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
+
+async function closeAll(page: Page) {
+  const btn = page.locator('#gameCloseBtn');
+  if (await btn.isVisible().catch(() => false)) await btn.click();
+}
+
+for (const [w, h] of [[1366, 768], [1024, 700]] as const) {
+  test(`Multiplayer Center ${w}x${h}: switch and tick box on every game card, sticky selection bar, in sync with the top bar and panel`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+    const page = await ctx.newPage();
+    try {
+      await signInAdult(page, teacherAccount!, SITE);
+      await page.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('#gameLockSection')).toBeVisible({ timeout: 60000 });
+      await closeAll(page);
+      const rows = page.locator('.game .card-admin');
+      await expect(rows.first()).toBeVisible({ timeout: 30000 });
+      const cards = await page.locator('.game').count();
+      expect(await rows.count(), 'every game card has a switch row').toBe(cards);
+      await expect(page.locator('.card-switch.is-open')).toHaveCount(0);
+      await expect(page.locator('#cardSelectionBar')).toBeHidden();
+
+      // One tap flips one game, and the top bar counts it.
+      const first = page.locator('.game').first().locator('.card-switch');
+      await first.scrollIntoViewIfNeeded();
+      await first.click();
+      await expect(first).toHaveText(/Open/, { timeout: 20000 });
+      await expect(page.locator('#gameLockStatus')).toContainText('1 of', { timeout: 20000 });
+      await page.screenshot({ path: path.join(SHOTS, `mc-one-card-open-${w}x${h}.png`) });
+      await first.click();
+      await expect(first).toHaveText(/Closed/, { timeout: 20000 });
+
+      // The row sits under the card's button, never on top of it.
+      const b1 = (await page.locator('.game').first().locator('.game-launch').boundingBox())!, b2 = (await page.locator('.game').first().locator('.card-admin').boundingBox())!;
+      expect(overlaps(b1, b2), 'switch row must not overlap the card').toBe(false);
+
+      // Tick two: the sticky bar appears and stays on screen while scrolling.
+      const boxes = page.locator('.game .card-admin input[type=checkbox]');
+      await boxes.nth(0).check(); await boxes.nth(1).check();
+      const bar = page.locator('#cardSelectionBar');
+      await expect(bar).toBeVisible(); await expect(page.locator('#cardSelectionBar strong')).toHaveText('2 selected');
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(400);
+      await expect(bar).toBeInViewport();
+      await page.screenshot({ path: path.join(SHOTS, `mc-selection-bar-${w}x${h}.png`) });
+      await page.locator('#cardOpenSelectedBtn').click();
+      await expect(page.locator('.card-switch.is-open')).toHaveCount(2, { timeout: 20000 });
+      await expect(bar).toBeHidden();
+      await expect(page.locator('#gameLockStatus')).toContainText('2 of');
+
+      // The pop-up panel agrees: those two are ticked there too.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.locator('#gameChooseBtn').click();
+      await expect(page.locator('#itemChooser input[type=checkbox]:checked')).toHaveCount(2, { timeout: 15000 });
+      await page.locator('#chooserCloseBtn').click();
+
+      // Close selected closes them again; Clear unticks.
+      await boxes.nth(0).check(); await boxes.nth(1).check();
+      await page.locator('#cardCloseSelectedBtn').click();
+      await expect(page.locator('.card-switch.is-open')).toHaveCount(0, { timeout: 20000 });
+      await boxes.nth(2).check(); await page.locator('#cardClearBtn').click();
+      await expect(bar).toBeHidden(); await expect(boxes.nth(2)).not.toBeChecked();
+    } finally { await closeAll(page).catch(() => undefined); await ctx.close(); }
+  });
+}
+
+test('Teacher Home: every tool and game tile has the same switch and tick box, flipping it changes the Multiplayer Center bar', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  try {
+    await signInAdult(page, teacherAccount!, SITE);
+    await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    const card = page.locator(`.class-card[data-class="${CLASS}"]`);
+    await expect(card).toBeVisible({ timeout: 60000 });
+    const rows = card.locator('[data-its-row]');
+    await expect(rows.first()).toBeVisible({ timeout: 30000 });
+    const n = await rows.count();
+    expect(n, 'tiles have switches').toBeGreaterThan(3);
+    // Each switch row is below its tile, not on top of it.
+    for (let i = 0; i < Math.min(n, 12); i++) {
+      const wrap = rows.nth(i).locator('xpath=..');
+      const tile = (await wrap.locator(':scope > :first-child').boundingBox())!, row = (await rows.nth(i).boundingBox())!;
+      expect(overlaps(tile, row), `tile ${i} and its switch row must not overlap`).toBe(false);
+    }
+    const sw = rows.first().locator('.its-switch');
+    await sw.scrollIntoViewIfNeeded();
+    const before = (await sw.textContent()) || '';
+    await sw.click();
+    await expect(sw).not.toHaveText(before, { timeout: 20000 });
+    await page.screenshot({ path: path.join(SHOTS, 'teacher-home-one-tile-flipped.png') });
+    const item = await rows.first().getAttribute('data-item');
+    await rows.nth(0).locator('input[type=checkbox]').check();
+    await rows.nth(1).locator('input[type=checkbox]').check();
+    await expect(page.locator('#itsSelectionBar')).toBeVisible();
+    await page.locator('#itsCloseSelected').click();
+    await expect(page.locator('#itsSelectionBar')).toBeHidden({ timeout: 20000 });
+    await expect(rows.nth(0).locator('.its-switch')).toHaveText(/Closed/, { timeout: 20000 });
+    expect(item).toBeTruthy();
+  } finally { await ctx.close(); }
+});

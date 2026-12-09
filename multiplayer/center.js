@@ -213,6 +213,7 @@
         if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); } else dialog.setAttribute("open", "");
       };
 
+      var refreshCardsSafe = function () { if (window.B3TeacherCards) window.B3TeacherCards.refresh(); };
       var clock = function (ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
       var applyTeacherLockUI = function () {
         var openIds = allIds.filter(itemOpen), soonest = 0;
@@ -224,10 +225,11 @@
         } else if (state.gamesLocked === true) text = "🔒 Games are locked. Press Open all or Choose what to open.";
         lockStatus.textContent = text;
         lockStatus.style.color = openIds.length ? "#166534" : "#991b1b";
+        refreshCardsSafe();
       };
       lockListener = ["gamesLocked", "itemAccess"].map(function (leaf) {
         var ref = db.ref(classPath + "/" + leaf);
-        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); if (dialog.open) drawChooser(); }, function () {});
+        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); refreshCardsSafe(); if (dialog.open) drawChooser(); }, function () {});
         return function () { ref.off("value", cb); };
       });
       (function () {
@@ -235,6 +237,46 @@
         gref.on("value", function (snap) { groupMap = snap.val() || {}; if (dialog.open) drawChooser(); }, function () {});
         db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; applyTeacherLockUI(); if (dialog.open) drawChooser(); }, function () {});
       })();
+      // ── Per-card Open/Closed switch and tick box (teacher only). Same writes and same state as the top bar and the pop-up panel,
+      // so all three always agree. A tap on a card's switch opens that one item (for the top bar's timer) or closes it for the day.
+      var cardPicked = {};
+      var cardBar = document.createElement("div");
+      cardBar.id = "cardSelectionBar"; cardBar.className = "card-selection-bar"; cardBar.hidden = true;
+      cardBar.setAttribute("role", "region"); cardBar.setAttribute("aria-label", "Selected games");
+      var cardCount = document.createElement("strong"); cardCount.id = "cardSelectionCount";
+      var cardTimer = makeTimer("cardTimer");
+      var pickedIds = function () { return allIds.filter(function (id) { return cardPicked[id] === true; }); };
+      var cardSend = function (values) { send(values, function () { cardPicked = {}; refreshCards(); }); };
+      var openPicked = makeButton("cardOpenSelectedBtn", "▶ Open selected", "#16803c", function () { var ids = pickedIds(); if (ids.length) cardSend(policy.openWrites(ids, Date.now(), Number(cardTimer.value))); }, cardBar);
+      var closePicked = makeButton("cardCloseSelectedBtn", "⏹ Close selected", "#dc2626", function () { var ids = pickedIds(); if (ids.length) cardSend(policy.closeWrites(ids, Date.now())); }, cardBar);
+      var clearPicked = makeButton("cardClearBtn", "Clear", "#475569", function () { cardPicked = {}; refreshCards(); }, cardBar);
+      cardBar.insertBefore(cardCount, cardBar.firstChild);
+      cardBar.insertBefore(cardTimer, openPicked);
+      (document.querySelector("main") || document.body).appendChild(cardBar);
+      function refreshCards() {
+        var n = 0;
+        Array.prototype.forEach.call(document.querySelectorAll(".card-admin[data-item]"), function (row) {
+          var id = row.getAttribute("data-item"), open = itemOpen(id);
+          var sw = row.querySelector(".card-switch"), box = row.querySelector("input[type=checkbox]"), card = row.closest(".game");
+          if (sw) {
+            sw.setAttribute("aria-checked", open ? "true" : "false");
+            sw.className = "card-switch " + (open ? "is-open" : "is-closed");
+            sw.textContent = open ? "🟢 Open" : "🔒 Closed";
+          }
+          if (card) { card.classList.toggle("card-is-open", open); card.classList.toggle("card-is-closed", !open); }
+          if (box) { box.checked = cardPicked[id] === true; if (box.checked) n += 1; }
+        });
+        cardBar.hidden = pickedIds().length === 0;
+        cardCount.textContent = pickedIds().length + " selected";
+      }
+      window.B3TeacherCards = {
+        controls: function (id) { return allIds.indexOf(id) >= 0; },
+        isOpen: itemOpen,
+        flip: function (id) { if (itemOpen(id)) send(policy.closeWrites([id], Date.now())); else send(policy.openWrites([id], Date.now(), Number(topTimer.value))); },
+        pick: function (id, on) { if (on) cardPicked[id] = true; else delete cardPicked[id]; refreshCards(); },
+        refresh: refreshCards
+      };
+      drawCategoryHome();
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
     } else {
@@ -486,6 +528,19 @@
     button.setAttribute("aria-label", "Start Game: " + game.name);
     button.addEventListener("click", function () { route(game, game.mode); });
     card.appendChild(button);
+    // Teacher only: a tick box and a one-tap Open/Closed switch under the card. Boys never get these controls.
+    if (isTeacherView() && window.B3TeacherCards && window.B3TeacherCards.controls(game.key)) {
+      var row = make("div", "card-admin"), pick = make("label", "card-pick"), box = document.createElement("input");
+      row.setAttribute("data-item", game.key);
+      box.type = "checkbox"; box.setAttribute("aria-label", "Select " + game.name);
+      box.addEventListener("change", function () { window.B3TeacherCards.pick(game.key, box.checked); });
+      pick.append(box, make("span", "", "Select"));
+      var sw = make("button", "card-switch is-closed", "🔒 Closed");
+      sw.type = "button"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", "false"); sw.setAttribute("aria-label", game.name + " open or closed");
+      sw.addEventListener("click", function () { window.B3TeacherCards.flip(game.key); });
+      row.append(pick, sw);
+      card.appendChild(row);
+    }
     return card;
   }
   function drawCategoryHome() {
@@ -515,6 +570,7 @@
       : "Your teacher has turned the games off for now. They will come back when your teacher turns them on.";
     if (!shown.length) categoriesEl.appendChild(make("p", "notice", "🎛️ Your teacher has turned the games off for now. They will show up here again when your teacher turns them on."));
     applyLockToButtons();
+    if (window.B3TeacherCards) window.B3TeacherCards.refresh();
   }
   function declinedRooms() {
     try { return new Set(JSON.parse(sessionStorage.getItem("fttMultiplayerDeclined:" + scopeKey) || "[]")); }
