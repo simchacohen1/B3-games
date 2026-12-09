@@ -70,6 +70,7 @@ const ALLOWED_NEW = [
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'gameGroups'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'schoolDefaults'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'itemAccess'],
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'schedule'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'gameTime'],
   ['posukPractice', 'shorashimLearning', 'settings'],
   ['posukPractice', 'shorashimLearning', 'classes'],
