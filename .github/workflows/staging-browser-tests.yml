@@ -103,6 +103,21 @@ jobs:
           ref: ${{ env.BRANCH }}
           fetch-depth: 0
 
+      # Staging is always main plus the branch. The run merges the latest main into its own copy of the branch
+      # (the pushed branch is not touched), so sessions never fail just because main moved.
+      - name: Merge the latest main into the tested copy
+        run: |
+          git config user.name "staging-browser-tests"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch --quiet origin main
+          echo "BRANCH_SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          if ! git merge --no-edit origin/main; then
+            git merge --abort
+            echo "::error title=Conflict with main::The branch conflicts with the latest main. Merge origin/main into the branch yourself (keep both sides), push, and run again."
+            exit 1
+          fi
+          echo "MAIN_SHA=$(git rev-parse --short origin/main)" >> "$GITHUB_ENV"
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -164,6 +179,7 @@ jobs:
           [ -f "$SUMMARY" ] || { mkdir -p staging-results; echo "**Staging browser tests: FAILED before any test ran** (see the run log)" > "$SUMMARY"; echo FAILED > staging-results/ci-verdict.txt; }
           {
             cat "$SUMMARY"
+            [ -z "$MAIN_SHA" ] || echo "Tested: branch \`$BRANCH\` at \`$BRANCH_SHA\` merged with the latest main \`$MAIN_SHA\`"
             echo
             echo "[Run log and summary]($RUN_URL) · [Screenshots and Playwright report (artifact)]($ART_URL)"
           } > staging-results/comment.md
