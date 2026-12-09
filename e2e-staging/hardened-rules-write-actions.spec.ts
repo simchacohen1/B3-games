@@ -23,7 +23,7 @@ const creds = loadCredentials();
 const ENABLED = !!creds && /^TEST-[A-Z0-9-]+$/.test(CLASS) && !['TEST-ALEF', 'TEST-BEIS'].includes(CLASS);
 const OUT = process.env.FTT_SWEEP_OUT || 'staging-results';
 
-type Probe = { tool: string; what: string; op: 'set' | 'remove' | 'read' | 'update'; path: string; value?: any; expect: 'allow' | 'deny' };
+type Probe = { tool: string; what: string; op: 'set' | 'remove' | 'read' | 'update' | 'query'; path: string; value?: any; expect: 'allow' | 'deny' };
 type Result = Probe & { actor: string; got: 'allow' | 'deny' | 'error'; ok: boolean; note?: string };
 const results: Result[] = [];
 const KEY = 'h1133probe';
@@ -37,6 +37,7 @@ async function run(page: Page, actor: string, probes: Probe[]) {
       try {
         const r = db.ref(p.path);
         if (p.op === 'read') await r.once('value');
+        else if (p.op === 'query') await r.orderByChild('studentId').equalTo(p.value).once('value');
         else if (p.op === 'set') await r.set(p.value ?? { at: Date.now() });
         else if (p.op === 'update') await r.update(p.value ?? { at: Date.now() });
         else if (p.op === 'remove') await r.remove();
@@ -101,6 +102,10 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
   const boy = await studentPage(ctxA1, a1.name, a1.passcode);
   await shot(boy, 'boy-signed-in');
   const boyProbes: Probe[] = [
+    { tool: 'Arcade', what: 'boy reads his class lock without the multiplayer-center grant', op: 'read', path: `${MC}/classes/${CLASS}/gamesLocked`, expect: 'allow' },
+    { tool: 'Arcade', what: 'boy reads his class schedule', op: 'read', path: `${MC}/classes/${CLASS}/schedule`, expect: 'allow' },
+    { tool: 'Arcade', what: 'boy cannot read another class lock', op: 'read', path: `${MC}/classes/${OTHER_CLASS}/gamesLocked`, expect: 'deny' },
+    { tool: 'Arcade', what: 'boy cannot write the class schedule', op: 'set', path: `${MC}/classes/${CLASS}/schedule`, value: { enabled: true, days: { mon: { a: { start: '09:00', end: '10:00' } } } }, expect: 'deny' },
     // Posuk Practice + Rashi saves
     { tool: 'Posuk Practice', what: 'boy saves his own recording attempt', op: 'set', path: `posukPractice/attempts/${A1}/${KEY}`, expect: 'allow' },
     { tool: 'Posuk Practice', what: 'boy saves his own practice profile', op: 'set', path: `posukPractice/students/${A1}/${KEY}`, expect: 'allow' },
@@ -146,6 +151,13 @@ async function adultPage(context: BrowserContext, adult: { email: string; passwo
   const t = await adultPage(ctxT, teacher);
   await shot(t, 'teacher-signed-in');
   const teacherProbes: Probe[] = [
+    { tool: 'Chazara', what: 'teacher queries point requests of his own boy', op: 'query', path: 'studentRewards/pointRequests', value: A1, expect: 'allow' },
+    { tool: 'Chazara', what: 'teacher cannot query another class boy', op: 'query', path: 'studentRewards/pointRequests', value: B1, expect: 'deny' },
+    { tool: 'Chazara', what: 'teacher cannot read the whole point request list', op: 'read', path: 'studentRewards/pointRequests', expect: 'deny' },
+    { tool: 'Class schedule', what: 'teacher saves his class schedule', op: 'set', path: `${MC}/classes/${CLASS}/schedule`, value: { enabled: true, days: { mon: { a: { start: '09:00', end: '10:00' } } } }, expect: 'allow' },
+    { tool: 'Class schedule', what: 'teacher clears his class schedule', op: 'remove', path: `${MC}/classes/${CLASS}/schedule`, expect: 'allow' },
+    { tool: 'Class schedule', what: 'teacher cannot save a bad schedule', op: 'set', path: `${MC}/classes/${CLASS}/schedule`, value: { enabled: true, days: { mon: { a: { start: '99:00', end: '10:00' } } } }, expect: 'deny' },
+    { tool: 'Class schedule', what: 'teacher cannot write another class schedule', op: 'set', path: `${MC}/classes/${OTHER_CLASS}/schedule`, value: { enabled: true, days: { mon: { a: { start: '09:00', end: '10:00' } } } }, expect: 'deny' },
     { tool: 'Teacher sign-in', what: 'teacher reads his own teacher record', op: 'read', path: `${W}/teachers/${await t.evaluate(() => (window as any).firebase.auth().currentUser.uid)}`, expect: 'allow' },
     { tool: 'Teacher sign-in', what: 'teacher reads his class', op: 'read', path: `${W}/classes/${CLASS}`, expect: 'allow' },
     { tool: 'Teacher sign-in', what: 'teacher cannot read another class record', op: 'read', path: `${W}/classes/${OTHER_CLASS}`, expect: 'deny' },
