@@ -36,13 +36,18 @@ on:
         required: true
         type: string
       preview_url:
-        description: 'Staging preview address of the branch (https://fun-torah-tools-staging--<channel>-<hash>.web.app)'
-        required: true
+        description: 'Existing staging preview address. Leave blank: this run deploys the branch to its own preview channel first'
+        required: false
         type: string
       browsers:
         description: 'chromium (default), firefox, webkit, comma separated'
         required: false
         default: 'chromium'
+        type: string
+      students:
+        description: 'How many test boys the run gets: 2 (default) to 6. 2-4 = fictional A1, A2, A3, B1. 5-6 = that many fresh fictional boys made for this run and deleted after'
+        required: false
+        default: '2'
         type: string
       pr_number:
         description: 'PR to comment on (blank: the open PR of the branch, if any)'
@@ -69,6 +74,7 @@ jobs:
       SPECS: ${{ inputs.specs }}
       PREVIEW_URL: ${{ inputs.preview_url }}
       BROWSERS: ${{ inputs.browsers || 'chromium' }}
+      STUDENTS: ${{ inputs.students || '2' }}
       PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -81,18 +87,21 @@ jobs:
           echo "SPECS=$(get staging-specs)" >> "$GITHUB_ENV"
           echo "PREVIEW_URL=$(get staging-preview)" >> "$GITHUB_ENV"
           b=$(get staging-browsers); echo "BROWSERS=${b:-chromium}" >> "$GITHUB_ENV"
+          n=$(get staging-students); echo "STUDENTS=${n:-2}" >> "$GITHUB_ENV"
 
       - name: Check the inputs
         run: |
           set -e
-          [[ "$PREVIEW_URL" =~ ^https://fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app/?$ ]] || { echo "::error::preview_url must be a fun-torah-tools-staging address"; exit 1; }
+          [ -z "$PREVIEW_URL" ] || [[ "$PREVIEW_URL" =~ ^https://fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app/?$ ]] || { echo "::error::preview_url must be a fun-torah-tools-staging address"; exit 1; }
           [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::bad branch name"; exit 1; }
           [[ "$SPECS" =~ ^[A-Za-z0-9._/\ ,-]+$ ]] || { echo "::error::bad spec list"; exit 1; }
           [[ "$BROWSERS" =~ ^[a-z,\ ]+$ ]] || { echo "::error::bad browser list"; exit 1; }
+          [[ "$STUDENTS" =~ ^[2-6]$ ]] || { echo "::error::students must be a number from 2 to 6"; exit 1; }
 
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.BRANCH }}
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -104,13 +113,27 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps $(echo "$BROWSERS" | tr ',' ' ')
 
+      - name: Authenticate the staging-only CI account (preview deploy, fresh test boys)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          credentials_json: ${{ secrets.FTT_STAGING_DEPLOY_SA_KEY }}
+
+      - name: Deploy the branch to its own staging preview channel
+        if: env.PREVIEW_URL == ''
+        run: |
+          set -eo pipefail
+          node scripts/deploy-staging-preview-ci.cjs "$BRANCH" | tee deploy.log
+          url=$(sed -n 's/^PREVIEW_URL=//p' deploy.log | tail -1)
+          [ -n "$url" ] || { echo "::error::no preview address from the deploy"; exit 1; }
+          echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
+
       - name: Run the specs (own temporary test class, deleted afterwards)
         id: run
         env:
           FTT_STAGING_CREDENTIALS_JSON: ${{ secrets.FTT_STAGING_CREDENTIALS_JSON }}
         run: |
           set +e
-          node scripts/staging-ci-run.cjs --site "$PREVIEW_URL" --specs "$SPECS" --browsers "$BROWSERS" \
+          node scripts/staging-ci-run.cjs --site "$PREVIEW_URL" --specs "$SPECS" --browsers "$BROWSERS" --students "$STUDENTS" \
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}"
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
