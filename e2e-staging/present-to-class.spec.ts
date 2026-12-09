@@ -15,7 +15,7 @@ const SHOTS = process.env.FTT_PRESENT_SHOTS || path.join('staging-results', 'pre
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacher = (credentials?.adultAccounts.find(a => a.role === 'owner') || credentials?.adultAccounts.find(a => a.role === 'teacher')) as any;
-const boys = (credentials?.studentAccounts || []).slice(0, 3);
+const boys = (credentials?.studentAccounts || []).filter(b => b.classId === 'TEST-ALEF').slice(0, 3);   // the runner enrols the fictional boys A1, A2, A3 in the temporary class
 test.skip(!SITE || !CLASS || !teacher || boys.length < 3, 'NOT VERIFIED: needs FTT_PRESENT_PREVIEW, FTT_PRESENT_CLASS, the fictional credentials and 3 fictional boys.');
 test.setTimeout(900000);
 test.use({ actionTimeout: 60000 });
@@ -54,7 +54,8 @@ test('the teacher shows one boy to the class: request, decline, approve, big vie
   };
   const [A, B, C] = [await mk(), await mk(), await mk()];
   await signIn(A, boys[0]); await signIn(B, boys[1]); await signIn(C, boys[2]);
-  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 180000 }).toBeGreaterThanOrEqual(3);
+  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 180000, message: 'all 3 boys connect to the lesson' }).toBeGreaterThanOrEqual(3);
+  console.log('DIAG presence', JSON.stringify(await t.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).map((p: any) => ({ name: p.name, admitted: p.admitted, act: p.activity, open: p.connection?.open })))));
 
   // Every boy has the "I want to show" button, and nothing is shown yet.
   for (const p of [A, B, C]) await expect(p.locator('#fttPresentAsk')).toHaveText(/I want to show/, { timeout: 60000 });
