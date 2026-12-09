@@ -92,3 +92,7 @@ test('the pop-up sits above every page bar (Class Pointer bars use huge z-index 
 test('the owner home bar shows one lock: the old Class Access lock gives way to the boys panel button', () => {
   assert.match(read('teacher-global-controls.js'), /#homeClassBar:has\(#fttHomeBoysBtn\) #homeClassLock\{display:none\}/);
 });
+
+test('the Class Pointer status pill leaves the top bar alone on laptop-size windows (the bar must never overflow)', () => {
+  assert.match(read('class-pointer-prototype/teacher-dashboard.css'), /@media\(max-width:1499px\)\{\.cp-topbar \.cp-boys-pill\{display:none\}\}/);
+});

@@ -439,4 +439,4 @@ html[data-b3-held="1"] body.teacher-view .cp-topbar .pointer-class-picker select
 /* The status beside the Lock button ("3 open" / "All closed"). Hidden when the bar is tight so it never crowds the other buttons. */
 .cp-topbar .cp-boys-pill{margin-left:6px;padding:1px 7px;border-radius:999px;background:#ffffff26;font:800 11px Arial,sans-serif;white-space:nowrap}
 .cp-topbar .cp-boys-pill[hidden]{display:none}
-@media(max-width:1279px){.cp-topbar .cp-boys-pill{display:none}}
+@media(max-width:1499px){.cp-topbar .cp-boys-pill{display:none}}
