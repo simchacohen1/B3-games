@@ -42,7 +42,8 @@ test('a signed-in student is sent home from every teacher page and never sees te
 test('a real teacher still opens the Class Pointer teacher page', async ({ page }) => {
   await signInAdult(page, teacher!, SITE);
   await page.goto(SITE + `/class-pointer-prototype/classroom.html?class=${teacher!.classId || student!.classId}&dashboard=teacher`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#startClass, #endClass').first()).toBeVisible({ timeout: 45000 });
+  await expect(page.getByText('What are you teaching from?')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#pointerClassChoice')).toBeVisible();
   expect(new URL(page.url()).pathname).toContain('classroom.html');
   await page.screenshot({ path: path.join(SHOTS, '2-teacher-still-gets-class-pointer.png') });
 });
