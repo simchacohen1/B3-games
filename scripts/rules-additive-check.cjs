@@ -26,6 +26,9 @@ const ALLOWED_NEW = [
   // Issue #611 (PENDING OWNER REVIEW): per-teacher Shorashim libraries. New, private node only:
   // each teacher reads/writes only their own uid; owner and active admins may read/write any.
   ['shorashimLibraries'],
+  // Teacher Home saved layouts (PENDING OWNER REVIEW, HIGH RISK, not deployed): each active teacher, admin or the owner reads and
+  // writes only their own uid's layout (sections, tile ids, pins). Shape validated; no listing; students refused.
+  ['b3Games', 'workspaces', '$workspaceId', 'teacherHomeLayout'],
   // 2026-11-29 (owner approved): Shorashim lists teachers choose to share. Active teachers, admins and the owner read; only the
   // sharing teacher writes their own uid. Students have no access.
   ['shorashimSharedLists'],
