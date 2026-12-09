@@ -81,7 +81,8 @@ for (const [w, h] of [[1366, 768], [1024, 700]] as const) {
       await boxes.nth(0).check(); await boxes.nth(1).check();
       await page.locator('#cardCloseSelectedBtn').click();
       await expect(page.locator('.card-switch.is-open')).toHaveCount(0, { timeout: 20000 });
-      await boxes.nth(2).check(); await page.locator('#cardClearBtn').click();
+      await expect(async () => { await boxes.nth(2).check(); }).toPass({ timeout: 20000 });
+      await page.locator('#cardClearBtn').click();
       await expect(bar).toBeHidden(); await expect(boxes.nth(2)).not.toBeChecked();
     } finally { await closeAll(page).catch(() => undefined); await ctx.close(); }
   });
@@ -91,11 +92,13 @@ test('Teacher Home: every tool and game tile has the same switch and tick box, f
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   try {
+    const failed: string[] = []; page.on('requestfailed', r => failed.push(r.url().replace(SITE, '').slice(0, 90)));
     const errors: string[] = []; page.on('pageerror', e => errors.push(String(e).slice(0, 200))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
     await signInAdult(page, teacherAccount!, SITE);
     await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
     const ask = page.getByLabel('Choose a class');
-    await ask.or(page.locator('.class-card').first()).first().waitFor({ state: 'attached', timeout: 60000 }).catch(async e => { console.log('TEACHER-HOME DIAG url=' + page.url() + ' text=' + JSON.stringify(((await page.locator('body').innerText().catch(() => '')) || '').slice(0, 500)) + ' errors=' + JSON.stringify(errors.slice(0, 5))); throw e; });
+    await ask.or(page.locator('.class-card').first()).first().waitFor({ state: 'attached', timeout: 60000 }).catch(async e => { console.log('TEACHER-HOME DIAG kids=' + JSON.stringify(await page.evaluate(() => Array.from(document.body.children).slice(0, 25).map(e => e.tagName + '#' + e.id + '.' + String(e.className).slice(0, 30) + (getComputedStyle(e).display === 'none' ? '[hidden]' : ''))).catch(() => [])) + ' failed=' + JSON.stringify(failed.slice(0, 6)));
+      console.log('TEACHER-HOME DIAG url=' + page.url() + ' text=' + JSON.stringify(((await page.locator('body').innerText().catch(() => '')) || '').slice(0, 500)) + ' errors=' + JSON.stringify(errors.slice(0, 5))); throw e; });
     if (await ask.isVisible()) { await ask.selectOption(CLASS); await page.getByRole('button', { name: 'Open this class' }).click(); }
     const pick = page.locator('#homeClassPick');
     if (await pick.isVisible().catch(() => false)) await pick.selectOption(CLASS).catch(() => undefined);
