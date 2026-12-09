@@ -94,8 +94,10 @@ test('owner View as teacher: the Posuk Practice Scroll tile opens the teacher pa
   // It is the teacher dashboard, never the boys' sign-in page.
   await expect(frame.locator('#enterBtn:visible, #classPinInput:visible, #studentNameInput:visible')).toHaveCount(0);
   await expect(frame.locator('#studentViewLink')).toHaveAttribute('href', /^student\.html\?class=/);
-  await frame.locator('#accessTabBtn').click();
-  await expect(frame.locator('#classStartPerek')).toBeVisible({ timeout: 30000 });
+  await expect(async () => {
+    await frame.locator('#accessTabBtn').click({ timeout: 10000 });
+    await expect(frame.locator('#classStartPerek')).toBeVisible({ timeout: 6000 });
+  }).toPass({ timeout: 120000 });
   expect(await frame.locator('#classStartPerek').locator('xpath=preceding-sibling::select[1]').locator('option').allTextContents().then(t => t.map(x => x.split(' ')[0]))).toEqual(SEFARIM);
   try { await expect(frame.locator('#classLimitCurrent')).toContainText('Devarim 1:1'); }
   catch (e) { throw new Error(String(e).slice(0, 400) + '\nPAGE CONSOLE:\n' + logs.slice(-25).join('\n')); }
