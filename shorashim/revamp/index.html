@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shorashim Level 1 · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&display=swap">
-<link rel="stylesheet" href="style.css?v=20261209-speed1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
+<link rel="stylesheet" href="style.css?v=20261209-look1">
+<link rel="stylesheet" href="look.css?v=20261209-look1">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -14,18 +15,57 @@
 <script src="../../student-class.js?v=20261007-tab-login"></script>
 <script src="../../teacher-account.js?v=20261008"></script>
 </head>
-<body>
+<body class="boy">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <!-- friendly boy (our own drawing): dark kippah, brown hair, big smile -->
+  <symbol id="s-boy" viewBox="0 0 120 130">
+    <path d="M18 130c0-26 18-38 42-38s42 12 42 38z" fill="#ffffff" stroke="#9ecbff" stroke-width="3"/>
+    <path d="M48 92l12 14 12-14" fill="#e8f2ff" stroke="#9ecbff" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="60" cy="56" r="34" fill="#ffd2a8" stroke="#e5a874" stroke-width="3"/>
+    <path d="M27 54c-2-8 2-14 6-16l2 22z M93 54c2-8-2-14-6-16l-2 22z" fill="#8b5a2b"/>
+    <path d="M26 46c4-24 20-34 34-34s30 10 34 34c-10-10-22-14-34-14s-24 4-34 14z" fill="#1d3f9e" stroke="#142c70" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M33 40c-3 1-6 6-6 14 4-2 6-8 6-14zM87 40c3 1 6 6 6 14-4-2-6-8-6-14z" fill="#8b5a2b"/>
+    <ellipse cx="47" cy="58" rx="5.5" ry="7" fill="#2b1a0e"/><ellipse cx="73" cy="58" rx="5.5" ry="7" fill="#2b1a0e"/>
+    <circle cx="49" cy="55.5" r="2.2" fill="#fff"/><circle cx="75" cy="55.5" r="2.2" fill="#fff"/>
+    <circle cx="38" cy="70" r="5" fill="#ff9d8a" opacity=".6"/><circle cx="82" cy="70" r="5" fill="#ff9d8a" opacity=".6"/>
+    <path d="M45 72c4 12 26 12 30 0z" fill="#8c2f2f" stroke="#6b1f1f" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M51 77c3 3 15 3 18 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <!-- friendly sprout: two leaves and a smile -->
+  <symbol id="s-sprout" viewBox="0 0 64 64">
+    <path d="M32 60V34" stroke="#2e9a3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M32 36C16 38 8 28 8 14c16-2 26 6 24 22z" fill="#5fd855" stroke="#2e9a3a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M32 30C34 14 46 6 58 8c2 14-8 24-26 22z" fill="#8cec5c" stroke="#2e9a3a" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="26" cy="46" r="2.4" fill="#1b4d1f"/><circle cx="38" cy="46" r="2.4" fill="#1b4d1f"/>
+    <path d="M27 52c3 4 7 4 10 0" fill="none" stroke="#1b4d1f" stroke-width="2.4" stroke-linecap="round"/>
+  </symbol>
+  <!-- menorah with straight branches: a flat base, one straight stem, a straight bar and seven straight uprights -->
+  <symbol id="s-menorah" viewBox="0 0 80 64">
+    <rect x="26" y="56" width="28" height="6" rx="2" fill="#e0a21a"/>
+    <rect x="37" y="22" width="6" height="36" fill="#e0a21a"/>
+    <rect x="8" y="42" width="64" height="5" rx="1.5" fill="#e0a21a"/>
+    <rect x="7" y="20" width="5" height="24" fill="#e0a21a"/><rect x="19.5" y="20" width="5" height="24" fill="#e0a21a"/><rect x="28" y="20" width="5" height="24" fill="#e0a21a"/>
+    <rect x="37.5" y="14" width="5" height="30" fill="#e0a21a"/>
+    <rect x="47" y="20" width="5" height="24" fill="#e0a21a"/><rect x="55.5" y="20" width="5" height="24" fill="#e0a21a"/><rect x="68" y="20" width="5" height="24" fill="#e0a21a"/>
+    <g fill="#ffd23a" stroke="#f08a00" stroke-width="1.2">
+      <ellipse cx="9.5" cy="14" rx="3" ry="5"/><ellipse cx="22" cy="14" rx="3" ry="5"/><ellipse cx="30.5" cy="14" rx="3" ry="5"/>
+      <ellipse cx="40" cy="8" rx="3" ry="5"/>
+      <ellipse cx="49.5" cy="14" rx="3" ry="5"/><ellipse cx="58" cy="14" rx="3" ry="5"/><ellipse cx="70.5" cy="14" rx="3" ry="5"/>
+    </g>
+  </symbol>
+</defs></svg>
 <header class="top">
   <a class="back" href="../../index.html">&larr; Back to SOLS Tools</a>
-  <h1>Shorashim <span class="lvl" id="lvlTag"></span></h1>
+  <h1><svg class="logo" aria-hidden="true"><use href="#s-sprout"/></svg>Shorashim <span class="lvl" id="lvlTag"></span></h1>
   <span class="who" id="who"></span>
+  <span class="topstat pts" id="topPts" title="My points">&#11088; 0</span><span class="topstat fire" id="topStreak" title="Answers right in a row">&#128293; 0</span>
   <span class="status" id="status" role="status" aria-live="polite"></span>
 </header>
 <nav class="tabs" id="tabs" aria-label="Word lists">
   <button type="button" class="tab" data-tab="vocab1">My Path</button>
   <button type="button" class="tab" data-tab="booklet">&#9636; Booklet</button>
   <button type="button" class="tab" data-tab="perek">&#9635; Perek</button>
-  <a class="tabhome" href="../../index.html">&#8962; Home</a>
+  <svg class="menorah" aria-hidden="true"><use href="#s-menorah"/></svg><a class="tabhome" href="../../index.html">&#8962; Home</a>
 </nav>
 <main id="stage"><div id="viewcol">
   <section id="v-load" class="view center"><p class="big-note" id="loadMsg">Loading your words&hellip;</p></section>
@@ -52,6 +92,7 @@
 
   <section id="v-home" class="view home hidden">
     <div class="card start">
+      <div class="scrollrow"><svg class="mascot" aria-hidden="true"><use href="#s-boy"/></svg><div class="scrolltitle"><span class="he" dir="rtl" lang="he">שׁוֹרָשׁיִם</span><span class="learn">Learn &middot; Review &middot; Master</span></div></div>
       <p class="eyebrow">Today</p>
       <button class="btn primary huge" id="startBtn" type="button">Play a round</button>
       <p class="plan" id="planText"></p>
@@ -89,6 +130,7 @@
 
   <section id="v-speedpick" class="view center hidden">
     <div class="card narrow">
+      <svg class="mascot sm" aria-hidden="true"><use href="#s-boy"/></svg>
       <p class="eyebrow">Speed run</p>
       <h2>How many words?</h2>
       <p class="big-note">Tap the English as fast as you can. No breaks.</p>
@@ -108,6 +150,7 @@
 
   <section id="v-speeddone" class="view center hidden">
     <div class="card narrow done">
+      <svg class="mascot sm" aria-hidden="true"><use href="#s-boy"/></svg>
       <p class="eyebrow">Speed run finished</p>
       <h2 id="speedTitle"></h2>
       <div class="stats3"><div><b id="spK"></b><span>Knew it</span></div><div><b id="spP"></b><span>Points</span></div><div><b id="spM"></b><span>New words mastered</span></div></div>
@@ -135,6 +178,7 @@
 
   <section id="v-done" class="view center hidden">
     <div class="card narrow done">
+      <svg class="mascot sm" aria-hidden="true"><use href="#s-boy"/></svg>
       <div class="stars" id="doneStars" role="img"></div>
       <h2 id="doneTitle">Excellent work!</h2>
       <p class="big-note" id="doneText">You finished another round.</p>
@@ -158,6 +202,7 @@
 
   <section id="v-levelup" class="view center hidden">
     <div class="card narrow levelup">
+      <svg class="mascot sm" aria-hidden="true"><use href="#s-boy"/></svg>
       <div class="bigmedal" aria-hidden="true">🏅</div>
       <h2 id="luText">Level complete!</h2>
       <p class="big-note" id="luSub"></p>
@@ -176,15 +221,15 @@
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../../b3-race.js?v=race-lock-20261130"></script>
-<script src="engine.js?v=20261209-speed1"></script>
-<script src="quiz.js?v=20261209-speed1"></script>
-<script src="store.js?v=20261209-speed1"></script>
-<script src="lists.js?v=20261209-speed1"></script>
-<script src="rounds.js?v=20261209-speed1"></script>
-<script src="rewards.js?v=20261209-speed1"></script>
-<script src="games.js?v=20261209-speed1"></script>
-<script src="friends.js?v=20261209-speed1"></script>
-<script src="app.js?v=20261209-speed1"></script>
+<script src="engine.js?v=20261209-look1"></script>
+<script src="quiz.js?v=20261209-look1"></script>
+<script src="store.js?v=20261209-look1"></script>
+<script src="lists.js?v=20261209-look1"></script>
+<script src="rounds.js?v=20261209-look1"></script>
+<script src="rewards.js?v=20261209-look1"></script>
+<script src="games.js?v=20261209-look1"></script>
+<script src="friends.js?v=20261209-look1"></script>
+<script src="app.js?v=20261209-look1"></script>
 <script defer src="../../student-lock.js?v=20261207-backlock1" data-feature="shorashim"></script>
 </body>
 </html>

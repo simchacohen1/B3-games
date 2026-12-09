@@ -24,6 +24,8 @@ const shot = async (p: Page, name: string) => {
   const r = await p.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, ih: innerHeight, iw: innerWidth }));
   expect(r.h, `${name}: the page must not scroll down (${r.h} > ${r.ih})`).toBeLessThanOrEqual(r.ih + 1);
   expect(r.w, `${name}: the page must not scroll sideways`).toBeLessThanOrEqual(r.iw + 1);
+  const m = await p.evaluate(() => { const e = document.querySelector('main') as HTMLElement; return { sh: e.scrollHeight, ch: e.clientHeight }; });
+  expect(m.sh, `${name}: the work area must not scroll either (${m.sh} > ${m.ch})`).toBeLessThanOrEqual(m.ch + 1);
   n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') });
 };
 async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls: string) {

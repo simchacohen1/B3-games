@@ -46,7 +46,7 @@
   }
 
   /* ---------- points, streak, theme (inside Shorashim only) ---------- */
-  const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
+  const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
   const STAR_AT = [1, 10, 25, 50, 100];   // words mastered for 1..5 stars on My journey
   function renderSide() {
     const lvl = st.profile.level, ids = st.bank.levels[Math.min(lvl, st.bank.levels.length) - 1].ids;
