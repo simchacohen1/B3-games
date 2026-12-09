@@ -1,0 +1,41 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {decide}=require('../teacher-page-guard.js');
+const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+
+test('guard: only a signed-in teacher or admin is let in; signed-in anyone else is denied',()=>{
+  assert.equal(decide({uid:'t'},true,{role:'teacher'}),'allow');
+  assert.equal(decide({uid:'a'},true,{role:'admin'}),'allow');
+  assert.equal(decide(null,false,{}),'signin');
+  assert.equal(decide({uid:'s'},false,{authorized:false,role:'',classIds:[]}),'deny');          // student
+  assert.equal(decide({uid:'s'},true,{role:''}),'deny');
+  assert.equal(decide({uid:'t'},false,{actingAsStudent:'x'}),'deny');                           // teacher viewing as a student
+  assert.equal(decide({uid:'t'},true,{role:'student'}),'deny');
+  assert.equal(decide({uid:'t'},'true',{role:'teacher'}),'deny');                               // must be exactly true
+  assert.equal(decide({uid:'t'},true,null),'deny');
+});
+
+test('every teacher page with the ?dashboard=teacher / ?teacher=1 hole carries the guard',()=>{
+  const classroom=read('class-pointer-prototype/classroom.html');
+  assert.match(classroom,/teacher-page-guard\.js[^>]*data-when="dashboard=teacher"/);
+  assert.ok(classroom.indexOf('teacher-page-guard.js')<classroom.indexOf('classroom-gate.js'),'guard loads first');
+  assert.match(read('class-pointer-prototype/dashboard.html'),/teacher-page-guard\.js[^>]*data-when="teacher=1"/);
+  for(const p of ['class-activities','follow-teacher','yiddish','mishnayos','shorashim','word-bank'])
+    assert.match(read(p+'/teacher.html'),/teacher-page-guard\.js/,p);
+});
+
+test('the lesson host refuses to open without a server-checked teacher session',()=>{
+  const js=read('class-pointer-prototype/classroom.js');
+  assert.match(js,/!window\.ClassPointerDashboard\|\|window\.B3TeacherGuard\?\.state==='denied'\)throw/);
+  assert.doesNotMatch(js,/if\(window\.ClassPointerDashboard\)await window\.ClassPointerDashboard\.ready/);
+});
+
+test('the guard fails closed and is never silently skipped for a teacher page',()=>{
+  const g=read('teacher-page-guard.js');
+  assert.match(g,/visibility:hidden/);
+  assert.match(g,/finish\('deny'\)/);
+  assert.match(g,/location\.replace/);
+});
