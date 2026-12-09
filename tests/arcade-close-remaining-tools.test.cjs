@@ -124,3 +124,30 @@ test('a teacher opening the tool still opens it with no homework link', async ()
   const r = await homeworkCase({ reply: undefined, search: '', itemAccess: { openUntil: { 'posuk-practice-scroll': nowPlus(60000) } } });
   assert.equal(r.open, true);
 });
+
+// Class Pointer opens by itself while the teacher has a live lesson for the class, closes when it ends; everything else stays closed.
+async function pointerCase(sessions, tool = 'class-pointer') {
+  const data = world(null);
+  data[WS + '.json'].toolGrants['class-pointer'] = true;
+  data[WS + '.json'].toolGrants['chavrusa'] = true;
+  if (sessions !== undefined) data[WS + '/classPointerSessions.json'] = sessions;
+  const g = gate({ tool, data });
+  await g.resolveStudentClass(); g.decide({});
+  return g.overlay() === null;
+}
+const lesson = (over = {}) => ({ room1: { roomId: 'room1', teacherUid: 't', createdAt: Date.now() - 60000, lastSeenAt: Date.now() - 5000, ...over } });
+test('Class Pointer is closed with no lesson, and opens by itself while a lesson is live', async () => {
+  assert.equal(await pointerCase(undefined), false, 'no lesson');
+  assert.equal(await pointerCase({}), false, 'empty');
+  assert.equal(await pointerCase(lesson()), true, 'live lesson');
+});
+test('Class Pointer closes when the lesson has ended, died or is not a real lesson row', async () => {
+  assert.equal(await pointerCase(lesson({ lastSeenAt: Date.now() - 200000 })), false, 'no heartbeat for 3+ minutes');
+  assert.equal(await pointerCase(lesson({ teacherOfflineAt: Date.now() - 130000 })), false, 'teacher offline 2+ minutes');
+  assert.equal(await pointerCase(lesson({ createdAt: Date.now() - 15000000 })), false, 'older than 4 hours');
+  assert.equal(await pointerCase(lesson({ roomId: 'other' })), false, 'row not matching its key');
+});
+test('a live Class Pointer lesson opens nothing else', async () => {
+  assert.equal(await pointerCase(lesson(), 'chavrusa'), false);
+  assert.equal(await pointerCase(lesson(), 'word-bank'), false);
+});

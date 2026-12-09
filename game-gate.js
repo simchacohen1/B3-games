@@ -492,6 +492,22 @@
   // Daily minutes: this boy's play time today per game (seconds), counted only while he is really playing (this page open, visible,
   // and touched within the last minute). Saved in small steps at multiplayerCenter/.../classes/<c>/gameTime/<day>/<studentId>/<game>.
   var arcadeStudentId = "", arcadeDay = "", arcadeUsage = {}, arcadePending = 0, arcadeClock = null, arcadeLastActive = Date.now(), arcadeLastVerdict = null;
+  // Class Pointer opens by itself while the teacher has a live lesson for the class, and closes when it ends (same "live" test as the
+  // lesson page: not older than 4 hours, heartbeat within 3 minutes, teacher not offline for 2+ minutes).
+  var lessonRows = null, lessonTimer = null;
+  function lessonIsLive() {
+    if (!lessonRows || typeof lessonRows !== "object") return false;
+    var now = Date.now();
+    return Object.keys(lessonRows).some(function (key) {
+      var row = lessonRows[key];
+      if (!row || typeof row !== "object" || row.roomId !== key || !isFinite(row.createdAt)) return false;
+      if (now - row.createdAt >= 14400000) return false;
+      if (isFinite(row.teacherOfflineAt) && now - row.teacherOfflineAt >= 120000) return false;
+      if (isFinite(row.lastSeenAt) && now - row.lastSeenAt >= 180000) return false;
+      return true;
+    });
+  }
+  function lessonPath(classId) { return "b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId) + "/classPointerSessions"; }
   function arcadeBase(classId) { return databaseUrl() + "/multiplayerCenter/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId); }
   function closeArcadeWatch() {
     arcadeWatch.offs.forEach(function (off) { try { off(); } catch (e) {} });
@@ -515,6 +531,16 @@
         }, function () {});
         arcadeWatch.offs.push(function () { ref.off("value", cb); });
       });
+      if (gameId === "class-pointer") {
+        var lessonRef = db.ref(lessonPath(classId)), lessonFirst = true;
+        var lessonCb = lessonRef.on("value", function (snap) {
+          var was = lessonIsLive(); lessonRows = snap.val();
+          if (lessonFirst) { lessonFirst = false; if (was === lessonIsLive()) return; }
+          if (was === lessonIsLive()) return;
+          clearTimeout(arcadeWatch.timer); arcadeWatch.timer = setTimeout(checkNow, 150);
+        }, function () {});
+        arcadeWatch.offs.push(function () { lessonRef.off("value", lessonCb); });
+      }
       var schoolRef = db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/schoolDefaults"), schoolFirst = true;
       var schoolCb = schoolRef.on("value", function (snap) {
         if (arcadeState) arcadeState.school = snap.val();
@@ -566,6 +592,7 @@
     if (!window.B3ArcadeOpen) return { open: false, reason: "unloaded" };
     var key = itemKey();
     if (key && !window.B3ArcadeOpen.isKnown(key)) return { open: true, reason: "not-gated" };
+    if (key === "class-pointer" && lessonIsLive()) { clearTimeout(lessonTimer); lessonTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, 30000); return { open: true, until: 0, reason: "lesson-live", key: key }; }
     if (!arcadeState || arcadeState.unreadable) return { open: false, reason: "unreadable" };
     var r = key ? window.B3ArcadeOpen.evaluateFor(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, Date.now()) : { open: window.B3ArcadeOpen.anyGameOpen(arcadeState, Date.now()), until: 0 };
     clearTimeout(arcadeTimer);
@@ -687,6 +714,7 @@
         // The owner's school-wide defaults (open by default, daily minutes) and this boy's play time today (daily minutes).
         try{arcadeState.school=await fetchJson(databaseUrl()+"/multiplayerCenter/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/schoolDefaults.json");}catch(schoolError){arcadeState.school=null;}
         try{arcadeDay=window.B3ArcadeOpen.dayKey(Date.now());arcadeUsage=(await fetchJson(arcadeBase(studentClassId)+"/gameTime/"+arcadeDay+"/"+encodeURIComponent(studentId)+".json"))||{};}catch(usageError){arcadeUsage={};}
+        if(gameId==="class-pointer"){try{lessonRows=await fetchJson(databaseUrl()+"/"+lessonPath(studentClassId)+".json");}catch(lessonError){lessonRows=null;}}
         watchArcadeLive(studentClassId);
         startArcadeClock(studentClassId);
       }catch(arcadeError){arcadeState={unreadable:true};}
