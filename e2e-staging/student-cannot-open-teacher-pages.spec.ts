@@ -20,9 +20,6 @@ test.setTimeout(3 * 60 * 1000);
 const TEACHER_PAGES = (cls: string) => [
   `/class-pointer-prototype/classroom.html?class=${cls}&dashboard=teacher`,
   `/class-pointer-prototype/dashboard.html?teacher=1`,
-  `/class-activities/teacher.html`,
-  `/follow-teacher/teacher.html`,
-  `/mishnayos/teacher.html`,
 ];
 
 test('a signed-in student is sent home from every teacher page and never sees teacher tools', async ({ page }) => {

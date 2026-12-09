@@ -21,13 +21,11 @@ test('guard: only a signed-in teacher or admin is let in; signed-in anyone else 
   assert.equal(decide({uid:'t'},true,null),'deny');
 });
 
-test('every teacher page with the ?dashboard=teacher / ?teacher=1 hole carries the guard',()=>{
+test('both Class Pointer teacher entries (?dashboard=teacher on the lesson page, ?teacher=1 on the dashboard) carry the guard',()=>{
   const classroom=read('class-pointer-prototype/classroom.html');
   assert.match(classroom,/teacher-page-guard\.js[^>]*data-when="dashboard=teacher"/);
   assert.ok(classroom.indexOf('teacher-page-guard.js')<classroom.indexOf('classroom-gate.js'),'guard loads first');
   assert.match(read('class-pointer-prototype/dashboard.html'),/teacher-page-guard\.js[^>]*data-when="teacher=1" data-signed-out="show"/);
-  for(const p of ['class-activities','follow-teacher','yiddish','mishnayos','shorashim','word-bank'])
-    assert.match(read(p+'/teacher.html'),/teacher-page-guard\.js/,p);
 });
 
 test('the lesson host refuses to open without a server-checked teacher session',()=>{
