@@ -110,6 +110,8 @@ test('Share My Screen is hidden until asked; one tile per boy follows his focuse
   const mark = (p: Page, text: string, color: string) => p.evaluate(({ text, color }) => { const d = document.createElement('div'); d.id = 'tabMark'; d.textContent = text; d.style.cssText = 'position:fixed;left:30%;top:40%;font:700 40px sans-serif;background:' + color + ';padding:10px;z-index:5'; document.body.appendChild(d); }, { text, color });
   await mark(a2, 'TAB-TWO-GALLERY', '#c8f7c5');
   await mark(a1, 'TAB-ONE-HOME', '#ffeb3b');
+  // A canvas game on tab 1 (drawn before the teacher's tile starts): its picture must reach the tile, not a black box.
+  await a1.evaluate(() => { const c = document.createElement('canvas'); c.id = 'gameCanvas'; c.width = 300; c.height = 200; c.style.cssText = 'position:fixed;right:20px;top:120px;width:300px;height:200px;z-index:4'; document.body.appendChild(c); const x = c.getContext('2d'); let n = 0; setInterval(() => { n++; x.fillStyle = n % 2 ? '#d32f2f' : '#1976d2'; x.fillRect(0, 0, 300, 200); x.fillStyle = '#fff'; x.fillRect(20 + (n % 10) * 20, 80, 40, 12); }, 200); });
   const marks = () => t.evaluate(() => Array.from(document.querySelectorAll('.board-tile .board-mirror iframe')).map(f => { try { return (f as HTMLIFrameElement).contentDocument?.body.innerText || ''; } catch { return ''; } }).join('|'));
   const tabsLabel = () => t.locator('.board-tile .board-name').allTextContents();
 
@@ -122,6 +124,7 @@ test('Share My Screen is hidden until asked; one tile per boy follows his focuse
   console.log('A1', await a1.evaluate(() => [document.visibilityState, document.hasFocus(), JSON.stringify((window as any).ClassPointerLiveMirrorStudent?.state?.())].join(' ')), 'A2', await a2.evaluate(() => [document.visibilityState, document.hasFocus(), JSON.stringify((window as any).ClassPointerLiveMirrorStudent?.state?.())].join(' ')));
   await expect.poll(marks, { timeout: 40000 }).toMatch(/TAB-ONE-HOME/);
   expect(await marks()).not.toMatch(/TAB-TWO-GALLERY/);
+  await expect.poll(() => t.evaluate(() => Array.from(document.querySelectorAll('.board-tile .board-mirror iframe')).some(f => { try { return Array.from((f as HTMLIFrameElement).contentDocument!.querySelectorAll('canvas')).some(c => /data:image/.test((c as HTMLElement).style.backgroundImage)); } catch { return false; } })), { timeout: 40000, message: 'the canvas game shows on his tile' }).toBe(true);
   await shot(t, 'two-tabs-tile-shows-tab-he-is-looking-at-TAB-ONE');
 
   // He switches to tab 2 (gallery): the same tile switches to tab 2.
