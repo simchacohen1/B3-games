@@ -168,6 +168,8 @@ test('5. the teacher edits the schedule on the page: one screen at 1366x768, sav
     return out;
   }, CLASS);
   console.log('DEBUG editor page: ' + JSON.stringify(dbg));
+  await teacher.waitForTimeout(3000);
+  console.log('DEBUG editor record: ' + await teacher.evaluate(() => (window as any).__schedDebug));
   await expect(teacher.locator('#status')).toContainText('Saved', { timeout: 20000 });
   await halacha(s2);
   await meets(s2, /This class meets tomorrow at 1:00 pm/);
