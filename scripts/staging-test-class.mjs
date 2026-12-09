@@ -103,7 +103,7 @@ async function create(o) {
   };
   // The arcade rules only let a class's teachers write itemAccess, and they check the class record as it is BEFORE the write: so the class
   // is created first, then (when not --closed) itemAccess is written in a second step, by a signed-in owner who is listed on the class.
-  if (process.env.FTT_STAGING_ID_TOKEN && !o.closed) {
+  if (process.env.FTT_STAGING_ID_TOKEN) {
     let tokenUid = '';
     try { tokenUid = JSON.parse(Buffer.from(process.env.FTT_STAGING_ID_TOKEN.split('.')[1], 'base64url').toString()).user_id || ''; } catch (_) { /* not a JWT */ }
     if (tokenUid) { teacherIds[tokenUid] = true; updates[classPath(id)].teacherIds = teacherIds; }
@@ -147,7 +147,12 @@ async function del(o) {
     for (const k of Object.keys(arcadeKids)) updates[`${arcadePath(id)}/${k}`] = null;
     if (!Object.keys(arcadeKids).length) updates[arcadePath(id)] = null;
   }
-  await multi(updates);
+  // Arcade children first, on their own and best effort: if the signed-in owner is not on this class's teacher list the rules refuse them,
+  // and in one combined write that refusal would block everything (the class would then stay and break the next run).
+  const arcadeUpd = {}, rest = {};
+  for (const [k, v] of Object.entries(updates)) (k.startsWith(arcadePath(id)) ? arcadeUpd : rest)[k] = v;
+  if (Object.keys(arcadeUpd).length) { try { await multi(arcadeUpd); } catch (e) { console.error('note: Arcade record not cleared (' + String(e.message).slice(0, 60) + ')'); } }
+  await multi(rest);
   console.log('deleted ' + id);
 }
 
