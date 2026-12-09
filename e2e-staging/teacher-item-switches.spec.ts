@@ -17,6 +17,8 @@ const credentials = loadCredentials();
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS || !teacherAccount, 'Needs FTT_ITEMSW_PREVIEW, FTT_ITEMSW_CLASS and the fictional staging credentials.');
 test.setTimeout(5 * 60 * 1000);
+// Both Multiplayer Center sizes and Teacher Home use the same temporary class, so they run one after another, never together.
+test.describe.configure({ mode: 'serial' });
 
 const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
   a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
@@ -91,6 +93,11 @@ test('Teacher Home: every tool and game tile has the same switch and tick box, f
   try {
     await signInAdult(page, teacherAccount!, SITE);
     await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    const ask = page.getByLabel('Choose a class');
+    await ask.or(page.locator('.class-card, #homeClassPick').first()).first().waitFor({ timeout: 45000 });
+    if (await ask.isVisible()) { await ask.selectOption(CLASS); await page.getByRole('button', { name: 'Open this class' }).click(); }
+    const pick = page.locator('#homeClassPick');
+    if (await pick.count()) await pick.selectOption(CLASS).catch(() => undefined);
     const card = page.locator(`.class-card[data-class="${CLASS}"]`);
     await expect(card).toBeVisible({ timeout: 60000 });
     const rows = card.locator('[data-its-row]');
