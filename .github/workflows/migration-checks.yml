@@ -58,12 +58,19 @@ jobs:
           mapfile -t node_tests < <(find tests -maxdepth 1 -name '*.test.cjs' ! -name 'auth-check.test.cjs' ! -name 'firebase-bandwidth.test.cjs' -print)
           node --test --test-timeout=180000 --test-force-exit "${node_tests[@]}"
       - name: Run synthetic multi-teacher and Weekly Quiz multi-assignment browser journeys with local emulators
-        timeout-minutes: 8
+        timeout-minutes: 12
         env:
           B3_RUN_RTDB_EMULATOR_TESTS: '1'
           FIREBASE_DATABASE_EMULATOR_PORT: '19100'
           JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=2 -Xmx2g'
         run: npx firebase emulators:exec --project demo-ftt-readiness --config firebase.security-test.json --only auth,database,storage,functions "npx playwright test e2e/firebase-auth-emulator.spec.ts e2e/synthetic-multiteacher-classroom.spec.ts e2e/weekly-quiz-multi-assignments.spec.ts --project=chromium --workers=1"
+      - name: Run closed-by-default tools browser journey with local emulators (runs after the others, it shares their database)
+        timeout-minutes: 6
+        env:
+          B3_RUN_RTDB_EMULATOR_TESTS: '1'
+          FIREBASE_DATABASE_EMULATOR_PORT: '19100'
+          JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=2 -Xmx2g'
+        run: npx firebase emulators:exec --project demo-ftt-readiness --config firebase.security-test.json --only auth,database,storage,functions "npx playwright test e2e/arcade-closed-all-tools.spec.ts --project=chromium --workers=1"
       - name: Test Classroom Pointer whiteboards and screen sharing
         timeout-minutes: 5
         run: npx playwright test e2e/class-pointer-teacher-workspace.spec.ts --project=chromium
