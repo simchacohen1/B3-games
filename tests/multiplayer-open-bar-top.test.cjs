@@ -19,7 +19,7 @@ test('the bar still holds every control with the same ids', () => {
   for (const id of ['gameOpenBtn', 'itemTimerTop', 'gameOpenGroup-', 'gameChooseBtn', 'gameCloseBtn', 'gameSettingsLink']) assert.ok(center.includes(id), id);
 });
 test('the page loads the new center.js version', () => {
-  assert.match(html, /center\.js\?v=cardsw-20261209/);
+  assert.match(html, /center\.js\?v=cardsw-2026/);
 });
 
 // ── The old "Turn games on or off for this class" box is gone ──

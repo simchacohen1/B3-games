@@ -72,7 +72,7 @@ for (const [w, h] of [[1366, 768], [1024, 700], [800, 800]] as const) {
       expect(sticky.top, 'the bar sticks to the top').toBeLessThanOrEqual(8);
       expect(sticky.covered, 'nothing may sit on top of the bar').toBe(false);
       expect(sticky.tooTall, 'the bar must not take over the screen').toBe(false);
-      await expect(page.locator('#gameChooseBtn')).toBeInViewport();
+      await expect(page.locator('#gameCloseBtn')).toBeInViewport();
       await page.screenshot({ path: path.join(SHOTS, `bar-sticky-scrolled-${w}x${h}.png`) });
 
       // 4. The Settings side panel opens beside the games (nothing covered), has its four tabs, and the old list picker is inside it.
