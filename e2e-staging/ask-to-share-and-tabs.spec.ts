@@ -127,6 +127,20 @@ test('Share My Screen is hidden until asked; one tile per boy follows his focuse
   expect(await t.locator('.board-tile').count(), 'still one tile per boy after the switch').toBe(2);
   expect((await tabsLabel()).some(x => /2 tabs open/.test(x))).toBe(true);
   await shot(t, 'he-switched-tabs-tile-now-shows-TAB-TWO');
+  // 2026-12-09 regressions: no second "Reconnecting" tile for the tab he left, the picture is not blank, and the tile buttons never overlap.
+  await t.waitForTimeout(4000);
+  expect(await t.locator('.board-tile').count(), 'no extra tile for the tab he left').toBe(2);
+  expect(await t.locator('.board-tile .board-held-tag:visible').count(), 'no "Reconnecting" tile').toBe(0);
+  expect(await marks(), 'his tile is not blank').toMatch(/TAB-TWO-GALLERY/);
+  const overlaps = await t.evaluate(() => Array.from(document.querySelectorAll('.board-tile')).map(tile => {
+    const boxes = ['.board-ask', '.board-extra', '.board-block', '.board-stop-x'].map(sel => tile.querySelector(sel) as HTMLElement | null).filter(el => el && !el.hidden && el.getClientRects().length).map(el => el!.getBoundingClientRect());
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const x = boxes[i], y = boxes[j];
+      if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom) return true;
+    }
+    return false;
+  }));
+  expect(overlaps.some(Boolean), 'Ask to share and the other tile buttons do not overlap').toBe(false);
 
   // Closing tab 2 drops the note and keeps one tile each.
   await a2.close();
