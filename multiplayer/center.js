@@ -244,9 +244,9 @@
       var cardCount = document.createElement("strong"); cardCount.id = "cardSelectionCount";
       var cardTimer = makeTimer("cardTimer");
       var pickedIds = function () { return allIds.filter(function (id) { return cardPicked[id] === true; }); };
-      var cardSend = function (values) { send(values, function () { cardPicked = {}; refreshCards(); }); };
-      var openPicked = makeButton("cardOpenSelectedBtn", "▶ Open selected", "#16803c", function () { var ids = pickedIds(); if (ids.length) cardSend(policy.openWrites(ids, Date.now(), Number(cardTimer.value))); }, cardBar);
-      var closePicked = makeButton("cardCloseSelectedBtn", "⏹ Close selected", "#dc2626", function () { var ids = pickedIds(); if (ids.length) cardSend(policy.closeWrites(ids, Date.now())); }, cardBar);
+      var cardSend = function (ids, values) { send(values, function () { ids.forEach(function (id) { delete cardPicked[id]; }); refreshCards(); }); };
+      var openPicked = makeButton("cardOpenSelectedBtn", "▶ Open selected", "#16803c", function () { var ids = pickedIds(); if (ids.length) cardSend(ids, policy.openWrites(ids, Date.now(), Number(cardTimer.value))); }, cardBar);
+      var closePicked = makeButton("cardCloseSelectedBtn", "⏹ Close selected", "#dc2626", function () { var ids = pickedIds(); if (ids.length) cardSend(ids, policy.closeWrites(ids, Date.now())); }, cardBar);
       var clearPicked = makeButton("cardClearBtn", "Clear", "#475569", function () { cardPicked = {}; refreshCards(); }, cardBar);
       cardBar.insertBefore(cardCount, cardBar.firstChild);
       cardBar.insertBefore(cardTimer, openPicked);
