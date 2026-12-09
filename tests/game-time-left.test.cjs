@@ -37,7 +37,7 @@ test('in the game: a corner countdown and a 1-minute warning, in their own reser
   assert.match(gate, /aria-label", "Close"/, 'and has a ✕');
   assert.match(gate, /data-overlap-ok/);
   // shown when the game is open, hidden when the closed screen shows, refreshed with every counting step
-  assert.match(gate, /recordUsage\(\);\s*updateTimeTag\(\);/);
+  assert.match(gate, /updateTimeTag\(\);\s*recordUsage\(\);/);
   assert.match(gate, /function showClosed\(title, message, isLock\) \{\s*lastClosed = [^;]*;\s*removeTimeTag\(\);/);
   assert.match(gate, /arcadeCountedAt = Date\.now\(\);\s*updateTimeTag\(\);/);
 });
