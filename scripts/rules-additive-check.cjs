@@ -15,6 +15,16 @@ const ALLOWED_NEW = [
   ['b3Private'],
   // Issue #460: isolated class-scoped rooms and invitation summaries; no broad grants at this root.
   ['multiplayerCenter'],
+  // Arcade "everything closed by default" nodes (#1255), live since 2026-12-08 evening. Listed so the check still passes against an
+  // older saved live file: per-class item access and game time, school-wide game groups and defaults (teachers/admins/owner only).
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'gameGroups'],
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'schoolDefaults'],
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'itemAccess'],
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'gameTime'],
+  // Class Activities progress (#1266), live since 2026-12-08 evening: one small progress record per boy and activity.
+  ['classActivityProgress'],
+  // Teacher Home saved layouts (#1276, HIGH RISK, not deployed): each teacher reads/writes only his own uid; owner/admins too.
+  ['b3Games', 'workspaces', '$workspaceId', 'teacherHomeLayout'],
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'classPointerSessions'],
   // Issue #770 (owner approved 2026-11-29 for staging; production after staging passes): Class Pointer saved-work
   // class folders. Same .write expression as classPointerSessions plus shape checks. No .read on the live file

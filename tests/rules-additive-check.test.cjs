@@ -64,3 +64,13 @@ test('the approved Chazara write lock (#889) must match exactly; a weaker write 
   assert.ok(compare(live(), c).some(p => p.startsWith('ADDED') && p.includes('/posukPractice/chazara/events')));
   assert.ok(compare(live(), c).some(p => p.startsWith('REMOVED') && p.includes('/posukPractice/chazara/$section')));
 });
+
+test('the arcade closed-by-default nodes, classActivityProgress and teacherHomeLayout are approved additions against an older live file', () => {
+  const full = parse(fs.readFileSync('firebase-rules.hardened.json', 'utf8'));
+  const older = JSON.parse(JSON.stringify(full));
+  const mw = older.rules.multiplayerCenter.workspaces.$workspaceId;
+  delete mw.gameGroups; delete mw.schoolDefaults; delete mw.classes.$classId.itemAccess; delete mw.classes.$classId.gameTime;
+  delete older.rules.classActivityProgress; delete older.rules.b3Games.workspaces.$workspaceId.teacherHomeLayout;
+  const added = compare(older, full).filter(p => p.startsWith('ADDED'));
+  assert.deepEqual(added, []);
+});

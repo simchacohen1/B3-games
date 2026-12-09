@@ -159,6 +159,9 @@ function summarize(code, cleaned) {
     else if (/_SHOTS$/.test(v)) env[v] = path.join(SHOTS, v.replace(/^FTT_|_SHOTS$/g, '').toLowerCase());
   }
   delete env.FTT_PW_LOCK_HELD;
+  // The fictional staging owner's ID token, for specs that need a second temporary class or a direct staging database write (no gcloud in CI).
+  console.log('::add-mask::' + ownerAuth.idToken);
+  env.FTT_STAGING_ID_TOKEN = ownerAuth.idToken;
   // The browser tests never get the CI account's key, only the helpers above do.
   delete env.GOOGLE_APPLICATION_CREDENTIALS; delete env.GOOGLE_GHA_CREDS_PATH; delete env.CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE;
 
