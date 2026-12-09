@@ -139,7 +139,7 @@ function setupTopBar(ids,snaps,user,siteSettings,onClass){
   show(G.getSite());
   // First time (no saved class): ask once. A single class is simply used.
   G.choose({ids:rows.map(x=>x.id),names,requested:'-',allowAll:rows.length>1}).then(id=>show(id)).catch(()=>{});
- }else show(rows.length===1?rows[0].id:'');
+ }else{const want=previewActive?previewParams.get('class'):'';show(want&&rows.some(x=>x.id===want)?want:rows.length===1?rows[0].id:'');}
 }
 // Weekly marks reminder (New York time): from Sunday, last week's marks are ready to send, and the reminder stays until all three
 // (Posuk Practice, Chidon, Rashi) are sent. "Not now" hides it for today; "Done for this week" hides it for that week. It is only a
