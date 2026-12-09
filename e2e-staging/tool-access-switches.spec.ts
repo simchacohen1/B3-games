@@ -140,9 +140,6 @@ test('Bulk: tick teachers and tools, confirm "Give 3 tools to 1 teacher?", Turn 
   for (const g of [await grants(), await grantsB()]) { expect(g?.gematria ?? false).toBe(false); expect(g?.halacha ?? false).toBe(false); expect(g?.yiddish ?? false).toBe(false); }
   await shot(page, 'bulk-turned-off');
 });
-  await f.getByRole('button', { name: 'Turn on' }).click();   // give again so there is something to remove
-  await expect(f.locator('#toolAccessUndoBar')).toContainText('Saved');
-});
 
 test('By tool: every teacher alphabetical; Give to all asks first, then saves (narrowed to the test teacher)', async () => {
   const f = admin();
