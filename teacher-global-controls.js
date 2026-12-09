@@ -336,7 +336,7 @@
     accessFrame.hidden = which !== 'access';
     followFrame.hidden = which !== 'follow';
     if (which === 'access') {
-      applySource(accessFrame, classUrl('admin.html', id, {tab:'access',embed:'1'}));   // the one Class Access panel
+      applySource(accessFrame, (id === 'et' || id === 'wt') ? classUrl('class-lock-panel.html', id) : classUrl('admin.html', id, {tab:'access',embed:'1'}));   // the simple lock panel (B3 ET/WT); other classes keep Class Access
     } else {
       // Keep an already-running Follow session alive while its panel is closed.
       // Changing class is intentional: its original controller stops on unload.

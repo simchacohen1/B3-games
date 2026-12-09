@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><script src="teacher-page-guard.js?v=20261209-guard2" data-signed-out="show" data-home="index.html"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class Lock</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Arial;color:#18263d;background:#f3f8fc}
+*{box-sizing:border-box}body{margin:0;padding:12px 14px}
+h2{margin:0 0 6px;font-size:15px;color:#334155}
+.state{border-radius:14px;padding:12px 14px;font-weight:800;font-size:20px}
+.state small{display:block;font-weight:600;font-size:13px;margin-top:4px;color:#334155}
+.state.locked{background:#fee2e2;color:#7f1d1d}.state.open{background:#dcfce7;color:#14532d}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{border:0;border-radius:10px;font-size:15px;font-weight:750;cursor:pointer;padding:10px 14px;background:#175bd1;color:#fff}
+button.alt{background:#e2e8f0;color:#1e293b}button.danger{background:#b91c1c}button:disabled{opacity:.5;cursor:wait}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;max-height:210px;overflow:auto;padding:2px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #d8e1ec;background:#fff;border-radius:10px;padding:6px 8px;font-weight:700;font-size:14px}
+.item.on{border-color:#16a34a;background:#f0fdf4}.item small{display:block;font-weight:600;color:#166534;font-size:12px}
+.item button{padding:6px 10px;font-size:13px}
+#msg{min-height:20px;font-weight:700;color:#475569;font-size:13px}
+.sched{font-size:13px;color:#475569}.hidden{display:none!important}
+.signin{text-align:center;padding:30px 10px}
+</style></head><body>
+<div id="signin" class="signin hidden"><p>Sign in to lock or unlock your class.</p><button id="signinBtn" type="button">Sign in with Google</button></div>
+<div id="app" class="hidden">
+  <div id="state" class="state" aria-live="polite">Loading…</div>
+  <div class="row" id="mainButtons">
+    <button type="button" data-act="unlock" data-min="15" id="unlock15">🔓 Unlock now · 15 min</button>
+    <button type="button" data-act="unlock" data-min="30" class="alt">30 min</button>
+    <button type="button" data-act="unlock" data-min="45" class="alt">45 min</button>
+    <button type="button" data-act="mode" data-mode="open" class="alt" id="keepOpen">Keep open</button>
+    <button type="button" data-act="mode" data-mode="locked" class="danger" id="lockNow">🔒 Lock now</button>
+    <button type="button" data-act="mode" data-mode="auto" class="alt" id="followSchedule">Follow the schedule</button>
+  </div>
+  <div class="sched" id="sched"></div>
+  <h2 style="margin-top:12px">Open just one item <span style="font-weight:500;color:#64748b">(works even while the class is locked)</span></h2>
+  <div class="items" id="items"></div>
+  <div id="msg" role="status"></div>
+  <div class="sched"><a id="fullLink" href="admin.html?tab=access" target="_blank" rel="noopener">Change the weekly schedule and other settings →</a></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="firebase-config.js"></script>
+<script src="site-settings.js?v=20261206-keep-class-names"></script>
+<script src="class-lock-panel-core.js?v=20261209-lockpanel"></script>
+<script src="class-lock-panel.js?v=20261209-lockpanel"></script>
+</body></html>

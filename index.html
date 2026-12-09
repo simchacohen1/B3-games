@@ -2769,7 +2769,7 @@ document.addEventListener("DOMContentLoaded",function(){
   // The class is the one shared by every teacher page (saved for this account); the old home-only memory is just the fallback.
   const siteClassNow=()=>{try{return(window.B3ClassGate&&window.B3ClassGate.current&&window.B3ClassGate.current())||""}catch(e){return ""}};
   let homeClassId=siteClassNow()||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
-  function homeClassAccessUrl(){return "admin.html?tab=access&embed=1&class="+encodeURIComponent(homeClassId);}
+  function homeClassAccessUrl(){return (homeClassId==="et"||homeClassId==="wt"?"class-lock-panel.html?class=":"admin.html?tab=access&embed=1&class=")+encodeURIComponent(homeClassId);}
   function syncHomeClassAccess(){
     el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[homeClassId]||homeClassId);
     const frame=el("homeAccessFrame");
