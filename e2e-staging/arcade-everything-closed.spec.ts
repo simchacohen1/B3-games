@@ -100,7 +100,7 @@ test.afterAll(async () => {
   for (const { who, watch } of watches) {
     expect(watch.productionRequests, `${who} requests to production`).toEqual([]);
     // Safari reports fetches and long-poll connections that were cut off when a page closed as page errors; they are not page bugs.
-    const realErrors = watch.pageErrors.filter(e => !/due to access control checks|.lp?disconn=t/.test(e));
+    const realErrors = watch.pageErrors.filter(e => !/due to access control checks|\.lp\?disconn=t|^\/?[\w.-]*firebaseio\.com\/[^ ]*\.json\?[^ ]*$/.test(e));
     expect(realErrors, `${who} browser errors`).toEqual([]);
   }
   for (const c of contexts) await c.close();

@@ -152,3 +152,14 @@ test('temp-class cleanup works when the Arcade node is unreadable (live rules), 
   const spec = fs.readFileSync(path.join(__dirname, '..', 'e2e-staging', 'arcade-everything-closed.spec.ts'), 'utf8');
   assert.match(spec, /due to access control checks/);
 });
+
+test('temp class never leaves or inherits stale arcade open items (a closed game must stay closed on every browser)', () => {
+  const helper = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'staging-test-class.mjs'), 'utf8');
+  // delete clears each Arcade child on its own, so one refused child (gamesLocked) cannot leave itemAccess behind
+  assert.match(helper, /try \{ await multi\(\{ \[k\]: v \}\); \} catch/);
+  // create clears any stale record first, and always lists the signed-in owner on the class
+  assert.match(helper, /for \(const k of \['itemAccess', 'gamesLocked'\]\)/);
+  assert.match(helper, /if \(process\.env\.FTT_STAGING_ID_TOKEN\) \{/);
+  const spec = fs.readFileSync(path.join(__dirname, '..', 'e2e-staging', 'arcade-everything-closed.spec.ts'), 'utf8');
+  assert.match(spec, /firebaseio\\.com/, 'bare cut-off database fetch URLs are Safari noise');
+});

@@ -109,6 +109,10 @@ async function create(o) {
     if (tokenUid) { teacherIds[tokenUid] = true; updates[classPath(id)].teacherIds = teacherIds; }
   }
   await multi(updates);
+  // A new temp class must start with no arcade record: stale itemAccess left by an earlier class of the same name would open closed games.
+  for (const k of ['itemAccess', 'gamesLocked']) {
+    try { await multi({ [`${arcadePath(id)}/${k}`]: null }); } catch (e) { console.error('note: could not clear stale ' + k + ' (' + String(e.message).slice(0, 40).replace(/\s+/g, ' ') + ')'); }
+  }
   if (!o.closed) {
     const open = {};
     for (const item of policy.ITEMS) if (!item.exempt) open[item.id] = true;
@@ -147,11 +151,14 @@ async function del(o) {
     for (const k of Object.keys(arcadeKids)) updates[`${arcadePath(id)}/${k}`] = null;
     if (!Object.keys(arcadeKids).length) updates[arcadePath(id)] = null;
   }
-  // Arcade children first, on their own and best effort: if the signed-in owner is not on this class's teacher list the rules refuse them,
-  // and in one combined write that refusal would block everything (the class would then stay and break the next run).
-  const arcadeUpd = {}, rest = {};
-  for (const [k, v] of Object.entries(updates)) (k.startsWith(arcadePath(id)) ? arcadeUpd : rest)[k] = v;
-  if (Object.keys(arcadeUpd).length) { try { await multi(arcadeUpd); } catch (e) { console.error('note: Arcade record not cleared (' + String(e.message).slice(0, 60) + ')'); } }
+  // Arcade children first, each on its own and best effort: if the rules refuse one (for example gamesLocked, which also needs the
+  // class's multiplayer-center grant) a combined write would refuse them all and leave itemAccess behind, and the next temp class with
+  // the same name would start with those stale open items (a game that should be closed would open).
+  const rest = {};
+  for (const [k, v] of Object.entries(updates)) {
+    if (!k.startsWith(arcadePath(id))) { rest[k] = v; continue; }
+    try { await multi({ [k]: v }); } catch (e) { console.error('note: ' + k.split('/').slice(-1)[0] + ' not cleared (' + String(e.message).slice(0, 40).replace(/\s+/g, ' ') + ')'); }
+  }
   await multi(rest);
   console.log('deleted ' + id);
 }
