@@ -1,0 +1,40 @@
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
+const c = fs.readFileSync('multiplayer/center.js', 'utf8'), b = fs.readFileSync('class-lock-bar.js', 'utf8');
+
+test('every item is an icon + name + Open/Closed toggle (green / gray) that flips and saves at once; no checkboxes', () => {
+  assert.match(c, /setAttribute\("data-switch", item\.id\)/);
+  assert.match(c, /setAttribute\("role", "switch"\)/);
+  assert.match(c, /isOpen \? "Open" : "Closed"/);
+  assert.match(c, /if \(isOpen\) send\(policy\.closeWrites\(\[item\.id\]/);
+  assert.match(c, /else send\(policy\.openWrites\(\[item\.id\]/);
+  assert.doesNotMatch(c, /"Tick all"|"Open selected"|"Close selected"/); assert.doesNotMatch(c, /className = "bp-item"[\s\S]{0,300}checkbox/);
+});
+test('three coloured sections, each with its own Open all / Close all', () => {
+  assert.match(c, /sectionColors = \{ tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447" \}/);
+  assert.match(c, /"chooserOpenGroup-" \+ sec\.sid/); assert.match(c, /"chooserCloseGroup-" \+ sec\.sid/);
+  assert.match(c, /"Open all"/); assert.match(c, /"Close all"/);
+  assert.match(c, /sid: "tool", name: "Student tools"/);
+});
+test('the sections scroll inside the panel, the banner and the footer stay put', () => {
+  assert.match(c, /overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0/);
+  assert.match(c, /top\.concat\(lockBar \? \[lockBar\] : \[\], \[note, list, foot\]\)/);
+});
+test('footer: "Opened tools stay open" with the timer, and a small Games & tools settings link', () => {
+  assert.match(c, /Opened tools stay open: /); assert.match(c, /Games & tools settings/);
+  assert.match(c, /\["0", "Rest of today"\]/);
+});
+test('one header only: the window title is the only one in the pop-up, one ✕ in the panel', () => {
+  assert.match(c, /boys-panel-embed"\)/); assert.match(c, /if \(embedded\) \{ title\.textContent = ""/);
+  assert.equal((c.match(/id = "chooserCloseBtn"/g) || []).length, 1);   // built once, and only when not embedded
+  assert.match(c, /var top = embedded \? \[\] : \[head\]/);
+});
+test('real item icons: each exists as a small WebP in the repo; other games keep an emoji', () => {
+  const ids = (c.match(/var IMG = \[(.*?)\]/)[1].match(/"([^"]+)"/g) || []).map(x => x.replace(/"/g, ''));
+  assert.ok(ids.length >= 12);
+  for (const id of ids) { const f = 'assets/item-icons/' + id + '.webp'; assert.ok(fs.existsSync(f), f); assert.ok(fs.statSync(f).size < 20000, f + ' is small'); }
+});
+test('banner: red locked / green open, Unlock class for [minutes], Lock class now, Follow the schedule', () => {
+  for (const t of ['Unlock class for ', 'Lock class now', 'Follow the schedule', "Class is locked — boys can't use anything right now", '(schedule until ', '#fee2e2', '#dcfce7']) assert.ok(b.includes(t), t);
+  for (const id of ['classLockState', 'classLockUnlock', 'classLockMinutes', 'classLockNow', 'classLockFollow']) assert.ok(b.includes(id), id);
+});
+test('Multiplayer Center page keeps its own title text', () => { assert.match(c, /title\.textContent = "What can the boys use\?"/); });

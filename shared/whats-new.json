@@ -6,9 +6,19 @@
       "label": "Dec 8–14",
       "groups": [
         {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "Posuk Practice teacher page has a new look: a Class Report shows who recorded this week, total recordings, average grade and who needs attention.",
+            "Posuk Practice: pick a boy in the Students table to see his last recording and grade. The page opens on Marking when recordings are waiting, otherwise on the Class Report."
+          ]
+        },
+        {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "Class Pointer now opens by itself for your class whenever you start a lesson, and closes when the lesson ends, so the boys can always follow you without you opening anything first.",
+            "Class Activities, Chayus Meter, Davening, Homework, Chavrusa, Word Bank and Work Timer now start each day closed. Tick them in your open list to open them.",
             "Student Screens: a boy’s tile now stays put when he changes page or his connection blips. It keeps his last picture with a small “Reconnecting…” note instead of disappearing.",
             "Student Screens large view: a boy’s open dropdown menu now shows, and his mouse pointer and clicks line up exactly with where he is clicking.",
             "You can now open Class Pointer in a second tab: one tab teaches and shares, the other watches Student Screens. Opening the second tab no longer ends the first or drops the boys.",
@@ -24,7 +34,12 @@
           "title": "For every class",
           "icon": "🏫",
           "items": [
+            "The 🔒 button on every teacher page now opens “What can the boys use?” as a pop-up, with “3 open” or “All closed” beside it.",
             "Posuk Practice, Pesukim & Students tab: the page now says you can choose any sefer, Bereishis through Devarim, when you open pesukim for your class.",
+            "The 🔒 panel now starts with the class lock: see when the lock ends, unlock now for 15 to 60 minutes, lock now, or follow the schedule.",
+            "The 🔒 panel can now close things too: every tool and game has an Open / Closed switch that saves when you tap it, plus Close all, Close selected, and Close all Learning / Recess.",
+            "Games & tools settings has a new look: colored sections, an icon and Open / Closed button for each item, a daily limit box, and a Boys today panel with +5 min.",
+            "The 🔒 panel has a new look: a big lock banner on top, colored sections for tools, learning and recess games, and an icon with an Open / Closed button for each item.",
             "Your class now stays put: opening a page, Davening or an old link no longer switches you to another class. Only you switching classes changes it.",
             "Home page: a boy who types a wrong name or passcode now sees “Name or passcode is wrong. Ask your teacher.”",
             "Home page: tapping a tile you have closed now says “Your teacher has closed this for now” instead of doing nothing.",
@@ -47,7 +62,8 @@
             "New “Report a bug” button on every page: one tap, it takes a screenshot, and boys’ reports go to their teacher first.",
             "One class choice for the whole site.",
             "Class Activities can remember each boy’s place, and you can reset one boy or the whole class.",
-            "Davening: every boy’s “We are up to” now changes the moment you change the place, and fixes itself after a Wi-Fi drop or when he returns to the tab."
+            "Davening: every boy’s “We are up to” now changes the moment you change the place, and fixes itself after a Wi-Fi drop or when he returns to the tab.",
+            "Davening: sharing with your class now starts the moment you open the page, and a clear red message appears if it ever cannot share."
           ]
         },
         {

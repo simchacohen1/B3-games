@@ -35,10 +35,16 @@ test('everything is closed by default: every tool and every game, with no record
   assert.equal(policy.evaluate({}, 'not-a-real-tool', NOON).open, false);
 });
 
-test('there are tools and games in the list; the class activity the teacher leads is the only exempt item', () => {
+test('there are tools and games in the list; Class Activities is a closed-by-default tool in the Learning category', () => {
   assert.ok(toolIds.length >= 8 && gameIds.length >= 25);
-  assert.deepEqual(policy.ITEMS.filter(i => i.exempt).map(i => i.id), ['class-activities']);
-  assert.equal(policy.evaluate({}, 'class-activities', NOON).open, true);
+  assert.deepEqual(policy.ITEMS.filter(i => i.exempt).map(i => i.id), [], 'nothing is exempt: everything starts closed');
+  const item = policy.ITEMS.find(i => i.id === 'class-activities');
+  assert.ok(item && item.group === 'tool' && item.category === 'learning' && policy.isArcadeOnly('class-activities'));
+  assert.equal(policy.evaluate({}, 'class-activities', NOON).open, false);
+  assert.equal(policy.groupOf('class-activities', {}, { 'class-activities': 'recess' }), 'learning', 'its category is fixed');
+  assert.ok(policy.idsInGroup('learning', {}, {}).includes('class-activities'));
+  assert.ok(!policy.idsInGroup('recess', {}, {}).includes('class-activities'));
+  assert.equal(policy.isGame('class-activities'), false, 'it is a tool: the games lock and daily minutes do not apply');
 });
 
 test('a timer opens ONE item and ends by itself; the others stay closed', () => {
@@ -109,11 +115,11 @@ test('defaultWrites: only real, non-exempt items; off removes the default', () =
   assert.deepEqual(policy.defaultWrites('chazara', true), { 'itemAccess/defaultOn/chazara': true });
   assert.deepEqual(policy.defaultWrites('chazara', false), { 'itemAccess/defaultOn/chazara': null });
   assert.deepEqual(policy.defaultWrites('made-up', true), {});
-  assert.deepEqual(policy.defaultWrites('class-activities', true), {});
+  assert.deepEqual(policy.defaultWrites('class-activities', true), { 'itemAccess/defaultOn/class-activities': true });
 });
 
 test('junk ids never reach the database', () => {
-  assert.deepEqual(policy.openWrites(['../x', 'made-up', 'class-activities', 'chazara', 'chazara'], NOON, 10), { 'itemAccess/openUntil/chazara': NOON + 10 * MIN, 'itemAccess/closedUntil/chazara': null });
+  assert.deepEqual(policy.openWrites(['../x', 'made-up', 'chazara', 'chazara'], NOON, 10), { 'itemAccess/openUntil/chazara': NOON + 10 * MIN, 'itemAccess/closedUntil/chazara': null });
 });
 
 test('the games hub is open when at least one game is open', () => {
@@ -167,11 +173,11 @@ test('student gate: closed unless open, friendly message, homework stays reachab
   assert.match(gate, /"hwItem"/);
 });
 
-test('teacher panel: checklist, Open selected, Open all, Close all, timers, last selection, per-item defaults', () => {
+test('teacher panel: Open/Closed switches, Open all, Close all, timers, per-item defaults', () => {
   const center = read('multiplayer/center.js');
-  for (const id of ['gameOpenBtn', 'gameChooseBtn', 'gameCloseBtn', 'itemOpenSelectedBtn', 'itemUsePresetBtn', 'itemChooser', 'itemTimerTop', 'itemTimerDlg', 'chooserSettingsLink', 'gameSettingsLink', 'data-item']) assert.ok(center.includes(id), id);
+  for (const id of ['whatBoysBtn', 'data-switch', 'itemChooser', 'itemTimerDlg', 'chooserSettingsLink', 'data-item']) assert.ok(center.includes(id), id);
   assert.match(center, /\["10", "10 min"\], \["20", "20 min"\], \["30", "30 min"\]/);
-  for (const fn of ['openWrites', 'closeWrites', 'openOnlyWrites', 'presetWrites']) assert.ok(center.includes('policy.' + fn), fn);
+  for (const fn of ['openWrites', 'closeWrites']) assert.ok(center.includes('policy.' + fn), fn);
   assert.match(center, /games-tools-settings\.html/);
   const html = read('multiplayer/index.html');
   assert.ok(html.indexOf('arcade-open-policy.js') > 0 && html.indexOf('arcade-open-policy.js') < html.indexOf('center.js'));
@@ -179,7 +185,7 @@ test('teacher panel: checklist, Open selected, Open all, Close all, timers, last
 
 test('boys only see games that are open in the hub', () => {
   const center = read('multiplayer/center.js');
-  assert.match(center, /gameVisible = function \(game\) \{ return isTeacherView\(\) \|\| \(!disabledGames\[game\.key\] && itemIsOpen\(game\.key\)\); \}/);
+  assert.match(center, /gameVisible = function \(game\) \{ return isTeacherView\(\) \|\| itemIsOpen\(game\.key\); \}/);
 });
 
 test('the older Locks-panel unlock and the Multiplayer Center lock paths are still wired (both sides kept)', () => {
@@ -199,9 +205,9 @@ test('game categories: every game is Learning or Recess, with the suggested star
   assert.deepEqual(policy.GROUPS.map(g => g.id), ['learning', 'recess']);
   assert.deepEqual(policy.GROUPS.map(g => g.name), ['Learning Games', 'Recess Games']);
   const learning = policy.idsInGroup('learning'), recess = policy.idsInGroup('recess');
-  assert.deepEqual([...learning, ...recess].sort(), [...gameIds].sort()); // every game exactly once
+  assert.deepEqual([...learning, ...recess].sort(), [...gameIds, 'class-activities'].sort()); // every game exactly once, plus the one tool with a fixed Learning category
   assert.equal(learning.filter(id => recess.includes(id)).length, 0);
-  assert.deepEqual(learning.sort(), ['game-show', 'gematria', 'math-race', 'rashi-letters', 'shorashim', 'weekly-quiz', 'yiddish']);
+  assert.deepEqual(learning.sort(), ['class-activities', 'game-show', 'gematria', 'math-race', 'rashi-letters', 'shorashim', 'weekly-quiz', 'yiddish']);
   assert.ok(!policy.idsInGroup('learning').includes('chazara')); // tools are never in a game category
 });
 
@@ -221,7 +227,7 @@ test('Open all Learning Games opens only the learning games and leaves everythin
   const after = applyWrites(none, writes);
   for (const id of policy.idsInGroup('learning')) assert.equal(policy.evaluate(after, id, NOON + MIN).open, true, id);
   for (const id of policy.idsInGroup('recess')) assert.equal(policy.evaluate(after, id, NOON + MIN).open, false, id);
-  for (const id of toolIds) assert.equal(policy.evaluate(after, id, NOON + MIN).open, false, id);
+  for (const id of toolIds.filter(id => id !== 'class-activities')) assert.equal(policy.evaluate(after, id, NOON + MIN).open, false, id);
   for (const id of policy.idsInGroup('learning')) assert.equal(policy.evaluate(after, id, NOON + 21 * MIN).open, false, id + ' closes after the timer');
   // then Recess opens on top without closing Learning
   const both = applyWrites(after, policy.openWrites(policy.idsInGroup('recess'), NOON, 10));
@@ -233,9 +239,9 @@ test('Open all Learning Games opens only the learning games and leaves everythin
 
 test('teacher panel and Admin wiring for categories', () => {
   const center = read('multiplayer/center.js');
-  assert.ok(center.includes('"gameOpenGroup-"') && center.includes('"chooserOpenGroup-"'));
+  assert.ok(center.includes('"chooserOpenGroup-"'));
   assert.match(center, /policy\.GROUPS\.forEach/);
-  assert.match(center, /policy\.idsInGroup\(g\.id, groupMap, /);
+  assert.match(center, /policy\.groupOf\(item\.id, groupMap, /);
   assert.match(center, /"\/gameGroups"/);
   const admin = read('admin.html'), mod = read('admin-game-groups.js');
   assert.ok(admin.includes('admin-game-groups.js') && admin.includes('arcade-open-policy.js') && admin.includes('B3AdminGameGroups.mount'));
