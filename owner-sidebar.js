@@ -25,7 +25,7 @@
     { id: 'owner-admin', icon: '🛠️', title: 'Owner Admin', href: 'owner-admin.html?embedded=1' },
     { id: 'tool-access', icon: '🧮', title: 'Tool access overview', href: 'owner-admin.html?embedded=1#tool-access-overview/' },
     { id: 'class-access', icon: '🔐', title: 'Class Access', href: 'admin.html?tab=access&panel=1' },
-    { id: 'student-tools', icon: '🎛️', title: 'Student tool access', href: 'admin.html?tab=students&panel=1' },
+    { id: 'student-tools', icon: '🎛️', title: 'Students & passcodes', href: 'admin.html?tab=students&panel=1' },
     { id: 'class-activities', icon: '🧩', title: 'Class Activities', href: 'class-activities/teacher.html' },
     // The school-wide games & tools defaults (starts open or closed, daily minutes, Learning/Recess category). Owner only.
     { id: 'games-defaults', icon: '🎮', title: 'Games & tools defaults', href: 'admin.html?tab=activities&panel=1' },
