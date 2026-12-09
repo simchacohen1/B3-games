@@ -17,7 +17,7 @@ test('three coloured sections, each with its own Open all / Close all', () => {
 });
 test('the sections scroll inside the panel, the banner and the footer stay put', () => {
   assert.match(c, /overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0/);
-  assert.match(c, /chooserBody\.append\(head, lockBar, note, list, foot\)/);
+  assert.match(c, /top\.concat\(lockBar \? \[lockBar\] : \[\], \[note, list, foot\]\)/);
 });
 test('footer: "Opened tools stay open" with the timer, and a small Games & tools settings link', () => {
   assert.match(c, /Opened tools stay open: /); assert.match(c, /Games & tools settings/);
@@ -25,7 +25,8 @@ test('footer: "Opened tools stay open" with the timer, and a small Games & tools
 });
 test('one header only: the window title is the only one in the pop-up, one ✕ in the panel', () => {
   assert.match(c, /boys-panel-embed"\)/); assert.match(c, /if \(embedded\) \{ title\.textContent = ""/);
-  assert.equal((c.match(/id = "chooserCloseBtn"/g) || []).length, 1);
+  assert.equal((c.match(/id = "chooserCloseBtn"/g) || []).length, 1);   // built once, and only when not embedded
+  assert.match(c, /var top = embedded \? \[\] : \[head\]/);
 });
 test('real item icons: each exists as a small WebP in the repo; other games keep an emoji', () => {
   const ids = (c.match(/var IMG = \[(.*?)\]/)[1].match(/"([^"]+)"/g) || []).map(x => x.replace(/"/g, ''));

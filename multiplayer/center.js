@@ -213,7 +213,9 @@
         settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; if (embedded) settingsA.target = "_top"; settingsA.textContent = "Games & tools settings";
         settingsA.style.cssText = "margin-left:auto;color:#1d4ed8;font-size:17px";
         foot.appendChild(settingsA);
-        if (lockBar) chooserBody.append(head, lockBar, note, list, foot); else chooserBody.append(head, note, list, foot);
+        // In the teacher bar's pop-up the window already has the title and the one close button: no second header row.
+        var top = embedded ? [] : [head];
+        chooserBody.append.apply(chooserBody, top.concat(lockBar ? [lockBar] : [], [note, list, foot]));
       };
       var openChooser = function () {
         drawChooser();

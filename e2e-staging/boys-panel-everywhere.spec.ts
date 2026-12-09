@@ -85,7 +85,7 @@ test('1. the lock button and "All closed" are on the teacher pages, and the page
     await expect(panel(teacher).locator('[data-switch]').first()).toBeVisible({ timeout: 45000 });
     await shot(teacher, name + '-popup-open');
     expect(teacher.url(), 'the page did not navigate').toBe(before);
-    await panel(teacher).locator('#chooserCloseBtn').click();
+    await teacher.locator('#fttTeacherQuickModal .ftt-quick-close').click();
     await expect(teacher.locator('#fttTeacherQuickModal')).toBeHidden();
   }
 });
@@ -97,7 +97,7 @@ test('2. switching something on in the pop-up changes the status at once; the po
   await f.locator('[data-switch]').first().click({ timeout: 45000 });
   await expect(teacher.locator('#fttBoysStatus')).toHaveText('1 open', { timeout: 30000 });
   await shot(teacher, 'status-one-open');
-  await f.locator('#chooserCloseBtn').click();
+  await teacher.locator('#fttTeacherQuickModal .ftt-quick-close').click();
   await expect(teacher.locator('#fttTeacherQuickModal')).toBeHidden({ timeout: 30000 });
   await lock(teacher).click();
   await panel(teacher).locator('[data-switch]').first().waitFor({ timeout: 45000 });
@@ -143,7 +143,8 @@ test('5. panel matches the mockup: banner, three sections, icon + name + toggle,
   // One header: the window's own title, nothing repeated inside the panel; one close button inside.
   await expect(teacher.locator('#fttTeacherQuickModal')).toContainText('What can the boys use?');
   await expect(f.getByText('What can the boys use?', { exact: true })).toHaveCount(0);
-  await expect(f.locator('#chooserCloseBtn')).toHaveCount(1);
+  await expect(f.locator('#chooserCloseBtn')).toHaveCount(0);
+  await expect(teacher.locator('#fttTeacherQuickModal .ftt-quick-close')).toBeVisible();
   // Three coloured sections with their own Open all / Close all; footer timer and settings link; no checkboxes.
   for (const sid of ['tool', 'learning', 'recess']) {
     await expect(f.locator(`h3[data-section="${sid}"]`)).toBeVisible();
@@ -156,7 +157,7 @@ test('5. panel matches the mockup: banner, three sections, icon + name + toggle,
   // The page never scrolls: the panel's list scrolls inside its own box; the footer stays on screen.
   const footBox = await f.locator('.bp-foot').boundingBox();
   expect(footBox && footBox.y + footBox.height <= 768).toBeTruthy();
-  expect(await teacher.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBeTruthy();
+  expect(await f.locator('body').evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBeTruthy();   // the panel itself never scrolls; its lists do
   await shot(teacher, 'panel-mockup-layout');
   const sw = (id: string) => f.locator(`[data-switch="${id}"]`);
   const first = (await f.locator('[data-switch]').first().getAttribute('data-switch'))!;
