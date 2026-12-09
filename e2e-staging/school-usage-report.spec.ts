@@ -33,15 +33,25 @@ async function patch(values: Record<string, unknown>) {
   const r = await fetch(`${DB}/.json?access_token=${encodeURIComponent(token)}`, { method: 'PATCH', body: JSON.stringify(values) });
   if (!r.ok) throw new Error('seed failed ' + r.status);
 }
+const INVITE_ROOT = INVITE.replace(/\/classIds\/.*$/, '');
+let madeInvite = false;
+async function read(p: string) {
+  const token = process.env.ACCESS_TOKEN || execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
+  const r = await fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(token)}`);
+  return r.ok ? r.json() : null;
+}
 test.beforeAll(async () => {
+  // The report lists teachers from their invitation records; if the fictional Alef teacher has none here, make a minimal one (removed again at the end).
+  const inv: any = await read(INVITE_ROOT);
   const v: Record<string, unknown> = { [INVITE]: true };
+  if (!inv || !inv.name) { madeInvite = true; v[INVITE_ROOT + '/name'] = 'Test Teacher Alef'; v[INVITE_ROOT + '/schoolId'] = 'test_school'; }
   keys.forEach((k, i) => {
     const when = Date.now() - (i % 3) * 86400000 - Math.floor(i / 3) * 3600000;
     v[attemptPath(k)] = { timestamp: when, hebrewScore: 70 + i * 3, translationScore: 80, comprehensionScore: 60 + i * 4 };
   });
   await patch(v);
 });
-test.afterAll(async () => { await patch(Object.fromEntries([[INVITE, null], ...keys.map(k => [attemptPath(k), null])])); });
+test.afterAll(async () => { await patch(Object.fromEntries([[madeInvite ? INVITE_ROOT : INVITE, null], ...keys.map(k => [attemptPath(k), null])])); });
 
 const open = async (page: Page, url: string) => { await page.goto(url, { waitUntil: 'domcontentloaded' }); };
 
