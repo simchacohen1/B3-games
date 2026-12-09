@@ -63,6 +63,8 @@ test('teacher: sections, tiles each once, top menu, fits one screen, nothing ove
       expect(m.doc || m.home, `no page scroll at ${w}x${h}`).toBeFalsy();
     }
     await page.setViewportSize({ width: 1366, height: 768 });
+    await page.waitForTimeout(500);   // tiles refit after the window changes
+    expect((await noPageScroll(page)).home, 'tiles fit at 1366x768').toBeFalsy();
     await shot(page, '01-teacher-home-1366x768');
     const overlaps = await overlapsAtEverySize(page);
     expect(overlaps, overlaps.join(' | ')).toEqual([]);
