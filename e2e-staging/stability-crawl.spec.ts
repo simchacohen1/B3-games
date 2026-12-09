@@ -1,4 +1,4 @@
-import { test, type Page, type BrowserContext } from '@playwright/test';
+import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
@@ -103,26 +103,56 @@ test('owner: every teacher page and every Admin sidebar item', async ({ browser 
   const ctx = await newCtx(browser); const p = await ctx.newPage();
   await signInAdult(p, owner!, SITE); await p.waitForTimeout(3000);
   await p.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(6000);
-  await p.screenshot({ path: path.join(SHOTS, 'owner-teacher-home.png') });
-  const nav = p.locator('nav[aria-label="Teacher Home and Admin"] button, nav[aria-label="Teacher Home and Admin"] a');
-  const n = await nav.count(); out.notes.push('owner sidebar controls found: ' + n);
-  for (let i = 0; i < n; i++) {
-    const el = nav.nth(i); const label = ((await el.innerText().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
-    const rec: any = { index: i, label, errors: [] as string[] };
+  // Each Admin sidebar item must show ITS OWN page (heading/text it is named for), never Teacher Home inside itself and never a second sidebar.
+  const ADMIN: { title: string; want: RegExp }[] = [
+    { title: 'Owner Admin', want: /owner admin/i }, { title: 'Tool access overview', want: /tool access/i }, { title: 'Class Access', want: /class access/i },
+    { title: 'Students & passcodes', want: /passcode/i }, { title: 'Class Activities', want: /class activities/i }, { title: 'Games & tools defaults', want: /games|defaults|activities/i },
+    { title: 'School usage report', want: /usage/i }, { title: 'Bug reports', want: /bug/i },
+  ];
+  const navSel = 'nav[aria-label="Teacher Home and Admin"]';
+  const failures: string[] = [];
+  const navLabels = await p.locator(`${navSel} button, ${navSel} a`).evaluateAll(els => els.map(e => ((e as HTMLElement).innerText || '').replace(/\s+/g, ' ').trim()));
+  out.notes.push('owner sidebar controls: ' + navLabels.join(' | '));
+  const seen: Record<string, number> = {}; navLabels.forEach(l => { seen[l] = (seen[l] || 0) + 1; });
+  const dupNav = Object.entries(seen).filter(([, c]) => c > 1).map(([l, c]) => `${l} x${c}`);
+  if (dupNav.length) out.notes.push('DUPLICATE sidebar entries: ' + dupNav.join(', '));
+  for (const item of ADMIN) {
+    const rec: any = { label: item.title, errors: [] as string[] };
+    await p.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(5000);
     const h = (e: Error) => rec.errors.push(String(e.message).slice(0, 160)); p.on('pageerror', h);
     const bad: string[] = []; const rh = (r: any) => { if (r.status() >= 400 && !/google|gstatic|favicon/i.test(r.url())) bad.push(`${r.status()} ${r.url().split('?')[0].replace(SITE, '')}`); }; p.on('response', rh);
     try {
-      await el.click({ timeout: 8000 }); await p.waitForTimeout(4500);
-      rec.frames = await p.evaluate(() => [...document.querySelectorAll('iframe')].filter(f => (f as HTMLElement).offsetWidth > 50).map(f => { let t = ''; try { t = (f.contentDocument?.body?.innerText || '').replace(/\s+/g, ' ').trim(); } catch (_) { t = '(cross-origin)'; } return { src: (f.getAttribute('src') || '').slice(0, 90), textLength: t.length, textStart: t.slice(0, 140) }; }));
-      rec.pageScrollPx = await p.evaluate(() => Math.max(0, document.documentElement.scrollHeight - window.innerHeight));
-      await p.screenshot({ path: path.join(SHOTS, `owner-sidebar-${i}-${label.replace(/[^a-z0-9]+/gi, '_').slice(0, 30)}.png`) });
-    } catch (e: any) { rec.errors.push('CLICK FAILED: ' + String(e.message).split('\n')[0].slice(0, 160)); }
+      await p.locator(`${navSel} button, ${navSel} a`).filter({ hasText: item.title }).first().click({ timeout: 10000 }); await p.waitForTimeout(5000);
+      Object.assign(rec, await p.evaluate(() => {
+        const look = (doc: Document, depth: number): any => {
+          const text = (doc.body?.innerText || '').replace(/\s+/g, ' ').trim();
+          const heads = [...doc.querySelectorAll('h1,h2,h3,[role=heading]')].filter(e => (e as HTMLElement).offsetWidth > 0).map(e => (e as HTMLElement).innerText.trim()).filter(Boolean).slice(0, 6);
+          const navs = [...doc.querySelectorAll('nav[aria-label="Teacher Home and Admin"]')].filter(e => (e as HTMLElement).offsetWidth > 0).length;
+          const frames = depth < 3 ? [...doc.querySelectorAll('iframe')].filter(f => (f as HTMLElement).offsetWidth > 50).map(f => { try { return { src: (f.getAttribute('src') || '').slice(0, 90), ...look(f.contentDocument!, depth + 1) }; } catch (_) { return { src: 'cross-origin' }; } }) : [];
+          return { path: doc.location.pathname, textStart: text.slice(0, 200), text, heads, navs, nestedTeacherHome: /Choose a class or open one of the tools/i.test(text) || /teacher-home\.html$/.test(doc.location.pathname), frames };
+        };
+        const top = look(document, 0); const frames = top.frames as any[];
+        const total = (a: any): number => (a.navs || 0) + (a.frames || []).reduce((n: number, f: any) => n + total(f), 0);
+        return { sidebarsVisible: total(top), frames };
+      }));
+      const f0 = (rec.frames || [])[0]; const deep = JSON.stringify(rec.frames || []);
+      if (!f0) failures.push(`${item.title}: no page opened in the content area`);
+      else {
+        if (!item.want.test(f0.text || '')) failures.push(`${item.title}: its own page is not shown (expected text ${item.want}; got "${(f0.textStart || '').slice(0, 80)}")`);
+        if (f0.nestedTeacherHome || (f0.frames || []).some((x: any) => x.nestedTeacherHome)) failures.push(`${item.title}: Teacher Home is shown inside itself`);
+      }
+      if (rec.sidebarsVisible > 1) failures.push(`${item.title}: ${rec.sidebarsVisible} sidebars visible (must be 1)`);
+      for (const f of rec.frames || []) delete f.text; void deep;
+      await p.screenshot({ path: path.join(SHOTS, `owner-sidebar-${item.title.replace(/[^a-z0-9]+/gi, '_').slice(0, 30)}.png`) });
+    } catch (e: any) { rec.errors.push('CLICK FAILED: ' + String(e.message).split('\n')[0].slice(0, 160)); failures.push(`${item.title}: could not click it`); }
     rec.badRequests = bad.slice(0, 10); p.off('pageerror', h); p.off('response', rh);
     out.sidebar.push(rec); save();
   }
+  out.notes.push('ADMIN SIDEBAR FAILURES: ' + (failures.length ? failures.join(' || ') : 'none')); save();
   await p.close();
   for (const rel of TEACHER_PAGES) await visit(ctx, 'owner', rel.startsWith('teacher-home') ? rel : q(rel));
   await ctx.close();
+  expect(failures, 'Admin sidebar items must each show their own page').toEqual([]);
 });
 
 test('boy: every student page', async ({ browser }) => {
