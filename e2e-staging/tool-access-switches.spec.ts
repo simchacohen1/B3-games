@@ -157,11 +157,11 @@ test('By tool: every teacher alphabetical; Give to all asks first, then saves (n
   await f.getByRole('button', { name: 'Give to all' }).click();
   await expect(f.locator('#toolAccessUndoBar')).toContainText('Saved');
   expect(asked).toContain('Give Halacha to ' + NAME + '?');
-  expect((await grants())?.halacha).toBe(true);
+  await expect.poll(async () => (await grants())?.halacha).toBe(true);
   await shot(page, 'give-to-all-confirmed-and-saved');
   page.once('dialog', d => { void d.accept(); });
   await f.getByRole('button', { name: 'Remove from all' }).click();
   await expect(f.getByRole('switch', { name: 'Halacha for ' + NAME })).toHaveAttribute('aria-checked', 'false');
-  expect((await grants())?.halacha ?? false).toBe(false);
+  await expect.poll(async () => (await grants())?.halacha ?? false).toBe(false);
   await shot(page, 'remove-from-all-confirmed');
 });
