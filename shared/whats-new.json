@@ -16,7 +16,8 @@
             "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”.",
             "Student Screens: a boy with two tabs now always has just one tile, and his tile no longer stays blank. The “Ask to share” button no longer covers the extra-minutes button.",
             "Pages boys leave open all day now check for a new version every 2 minutes, so everyone ends up on the same page.",
-            "Student Screens: when a boy opens a new page or reconnects, his tile now switches to it within seconds instead of staying on the old page. Canvas games (like Brick Breaker) now show their picture on the tile instead of a black box."
+            "Student Screens: a boy's tile now switches to the page he just opened within seconds, and canvas games show their picture instead of a black box.",
+            "When you press Ask to share, the boy now sees a clear box on whatever page he is on, with a Share my screen button. It also works from a Student Screens window."
           ]
         },
         {

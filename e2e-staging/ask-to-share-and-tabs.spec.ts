@@ -97,11 +97,27 @@ test('Share My Screen is hidden until asked; one tile per boy follows his focuse
   await shot(asked, 'asked-boy-sees-Share-My-Screen');
   await shot(other, 'other-boy-still-no-button');
 
+  // A clear prompt, not just a small corner button: "Your teacher asked you to share your screen" with a Share button, within seconds.
+  const dialog = (p: Page) => p.locator('#fttAskShareDialog:visible');
+  await expect(dialog(asked), 'the asked boy sees a clear prompt').toContainText('Your teacher asked you to share your screen', { timeout: 20000 });
+  await expect(dialog(asked).getByRole('button', { name: /Share my screen/i }), 'the prompt has a Share button').toBeVisible();
+  expect(await dialog(other).count(), 'the other boy is not prompted').toBe(0);
+  await shot(asked, 'asked-boy-sees-clear-prompt-with-Share-button');
+  // He reloads the page (a reconnect): the teacher's page repeats the ask, so the prompt comes back by itself.
+  await asked.reload();
+  await expect(dialog(asked), 'after a reload the prompt comes back').toContainText('Your teacher asked you to share your screen', { timeout: 40000 });
+  await shot(asked, 'after-reload-prompt-is-back');
+  // "Not now" closes it; the small corner button stays.
+  await dialog(asked).getByRole('button', { name: /Not now/i }).click();
+  await expect(dialog(asked)).toHaveCount(0);
+  expect(await shareBtnShown(asked), 'the corner Share button is still there after Not now').toBe(true);
+
   // Stop asking: the button goes away again.
   await askBtn.click();
   await expect(askBtn).toHaveText(/Ask to share/);
   await expect.poll(() => shareBtnShown(asked), { timeout: 40000 }).toBe(false);
   await shot(asked, 'after-Stop-asking-button-hidden-again');
+  expect(await dialog(asked).count(), 'the prompt is gone after Stop asking').toBe(0);
 
   // Two tabs: boy A opens a second sols.tools tab on a different page.
   const a2 = await newPage(ctxA);

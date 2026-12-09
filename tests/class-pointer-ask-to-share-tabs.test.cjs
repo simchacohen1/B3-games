@@ -29,8 +29,8 @@ test('the teacher tile has an Ask to share button that repeats the ask to that b
   assert.match(boards, /type:'share-ask',on:want/);
   assert.match(boards, /const want=askedShare\.has\(askKey\(p\)\)/, 'per boy, not per class');
   assert.match(boards, /function syncQuality\(\)\{\s*syncAsks\(\);/);
-  assert.match(css, /\.board-ask\{position:absolute;right:6px;bottom:6px/);
-  assert.match(css, /\.board-tile\.screen \.board-name\{max-width:calc\(100% - 146px\)\}/, 'name leaves room for the button: no overlap');
+  assert.match(css, /\.board-ask\{position:absolute;right:42px;bottom:6px/, 'clear of the 30px round button at right:6px');
+  assert.match(css, /\.board-tile\.screen \.board-name\{max-width:calc\(100% - 182px\)\}/, 'name leaves room for the button: no overlap');
 });
 
 test('opening Student Screens no longer tells the boys they all see a Share My Screen button', () => {
@@ -45,7 +45,7 @@ test('boy reports which tab he is looking at; teacher stores it', () => {
 });
 
 test('one tile per boy: the tab he looks at wins, then the newest; "N tabs open" is shown; the tile follows a tab switch', () => {
-  assert.match(boards, /\(b\.lookAt\|\|0\)-\(a\.lookAt\|\|0\)\|\|b\.connectedAt-a\.connectedAt/);
+  assert.match(boards, /lookScore\(b\)-lookScore\(a\)\|\|\(b\.connectedAt\|\|0\)-\(a\.connectedAt\|\|0\)/);
   assert.match(boards, /const key=m\.studentId\|\|m\.name\.toLocaleLowerCase\(\);if\(!seen\.has\(key\)\)/, 'one entry per boy');
   assert.match(boards, /' tabs open'/);
   assert.match(boards, /function followTabs\(\)/);
@@ -65,4 +65,68 @@ test('behaviour: two tabs of one boy give one entry, the focused one', () => {
   assert.deepEqual(pick([older, newer]).map(m => m.id), ['a']);
   newer.lookAt = 900; // he switched to the newer tab
   assert.deepEqual(pick([older, newer]).map(m => m.id), ['b']);
+});
+
+// ---- The ask must always reach the boy and be impossible to miss (live bug: teacher pressed Ask to share, the boy saw nothing) ----
+const tabs = read('class-pointer-prototype/teacher-tabs.js');
+
+test('an ask pressed in a Student Screens window (companion tab) is passed on by the owner tab to the boy', () => {
+  const m = tabs.match(/const SEND_OK=type=>([^\n]*);/);
+  assert.ok(m, 'SEND_OK found');
+  const SEND_OK = new Function('type', 'return ' + m[1]);
+  assert.equal(SEND_OK('share-ask'), true, 'share-ask was dropped here before, so the boy never heard the ask');
+  assert.equal(SEND_OK('mirror-ctl'), true);
+  assert.equal(SEND_OK('lesson-tools'), false, 'other message types stay blocked');
+});
+
+test('the boy gets a clear prompt with a Share button whenever he is asked, on any page with the sharing script', () => {
+  assert.match(share, /Your teacher asked you to share your screen/);
+  assert.match(share, /function renderAskPrompt\(\)/);
+  assert.match(share, /function showLinked\(\)\{\s*if\(persistentShareWindow\)return;\s*try\{renderAskPrompt\(\)\}catch\{\}/, 'drawn on every state change');
+  assert.match(share, /askBtn\.addEventListener\('click',\(\)=>\{if\(askBtn\.disabled\)return;askBox\.style\.display='none';btn\.click\(\)\}\)/, 'the Share button starts the normal sharing');
+  assert.match(share, /Getting ready… one moment\./, 'never an empty or missing prompt while permission is being checked');
+  assert.match(share, /if\(on&&!permissionReady&&latestSession\)\{try\{void watchPermission\(latestSession,true\)\}catch\{\}\}/, 'a not-yet-confirmed permission is checked again at once');
+  assert.match(share, /if\(!on\)askDismissed=false/, 'a new ask shows the prompt again after Not now');
+  assert.match(share, /data-overlap-ok/, 'deliberate dialog is marked for the no-overlap test');
+});
+
+test('behaviour: the prompt is shown for an ask, disabled with a reason until ready, hidden when sharing', () => {
+  // Run the real renderAskPrompt in a tiny fake DOM.
+  const start = share.indexOf('let askDismissed=false');
+  const end = share.indexOf('function setAsked(on)');
+  assert.ok(start > 0 && end > start);
+  const code = share.slice(start, end);
+  const made = [];
+  const el = () => { const e = { style: {}, children: [], listeners: {}, setAttribute() {}, append(...c) { this.children.push(...c) }, appendChild(c) { this.children.push(c) }, addEventListener(t, f) { this.listeners[t] = f }, textContent: '' }; made.push(e); return e; };
+  const document = { createElement: el, body: el() };
+  const f = new Function('document', 'state', `
+    const persistentShareWindow=false;
+    let {askedToShare,holderState,stream,lessonOnAir,boardShown,active,permissionReady,permission}=state;
+    const btn={click(){state.clicked=(state.clicked||0)+1}};
+    ${code}
+    state.render=()=>{askedToShare=state.askedToShare;holderState=state.holderState;stream=state.stream;lessonOnAir=state.lessonOnAir;boardShown=state.boardShown;active=state.active;permissionReady=state.permissionReady;permission=state.permission;renderAskPrompt()};
+    state.box=()=>askBox;state.btn=()=>askBtn;state.note=()=>askNote;
+  `);
+  const state = { askedToShare: false, holderState: null, stream: null, lessonOnAir: false, boardShown: false, active: null, permissionReady: false, permission: {} };
+  f(document, state);
+  state.render(); assert.equal(state.box(), null, 'not asked: nothing drawn');
+  state.askedToShare = true; state.render();
+  assert.equal(state.box().style.display, 'flex', 'asked: prompt shown even before permission is confirmed');
+  assert.equal(state.btn().disabled, true); assert.match(state.note().textContent, /Getting ready/);
+  state.active = {}; state.permissionReady = true; state.render();
+  assert.equal(state.btn().disabled, false); assert.match(state.note().textContent, /Click Share/);
+  state.btn().listeners.click(); assert.equal(state.clicked, 1, 'Share starts sharing');
+  state.render(); state.lessonOnAir = true; state.render();
+  assert.equal(state.btn().disabled, true); assert.match(state.note().textContent, /showing the lesson/);
+  state.lessonOnAir = false; state.stream = {}; state.render();
+  assert.equal(state.box().style.display, 'none', 'sharing already: prompt gone');
+});
+
+test('every page that loads the sharing script asks for the same current version, so no page keeps an old cached copy', () => {
+  const { execSync } = require('node:child_process');
+  const out = execSync('git grep -ho "activity-share\.js?v=[A-Za-z0-9_.-]*" -- "*.html" "*.js" ":!preview-pointer-repair" ":!tests" ":!e2e"', { cwd: root, encoding: 'utf8' });
+  const versions = new Set(out.split(/\r?\n/).filter(Boolean));
+  assert.equal(versions.size, 1, 'found: ' + [...versions].join(', '));
+  const t = execSync('git grep -ho "teacher-tabs\.js?v=[A-Za-z0-9_.-]*" -- "*.html" ":!preview-pointer-repair"', { cwd: root, encoding: 'utf8' });
+  assert.equal(new Set(t.split(/\r?\n/).filter(Boolean)).size, 1);
 });
