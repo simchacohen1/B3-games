@@ -1689,11 +1689,20 @@
 
   // Include students verified by the background activity connection without
   // sending them to a separate Pointer page. Choose one tab per student.
+  // Which of a boy's connections his tile follows. A connection that stopped pinging (the page he left; it lingers up to a minute) comes last,
+  // and a tab that is visible counts from the moment it connected at the latest, so a page he just opened beats the one he left
+  // even if the new one has not reported focus yet. Otherwise his tile would stay on the old page ("Reconnecting", sign-in page).
+  const STALE_PING_MS=12000;
+  const lookScore=m=>m.lookAt>0?Math.max(m.lookAt,m.connectedAt||0):0;
+  function repOrder(a,b){
+    const now=Date.now(),stale=m=>m.lastPing&&now-m.lastPing>STALE_PING_MS?1:0;
+    return Number(a.activity==='Screen sharing window')-Number(b.activity==='Screen sharing window')||stale(a)-stale(b)||lookScore(b)-lookScore(a)||(b.connectedAt||0)-(a.connectedAt||0);
+  }
   const admitted=()=>{
     const joined=Array.from(B.members().values()).filter(m=>m.admitted);
     const seen=new Set(joined.map(m=>m.studentId||m.name.toLocaleLowerCase()));
     const remote=Array.from(B.presence?.().values()||[]).filter(m=>m.admitted&&m.connection?.open)
-      .sort((a,b)=>Number(a.activity==='Screen sharing window')-Number(b.activity==='Screen sharing window')||(b.lookAt||0)-(a.lookAt||0)||b.connectedAt-a.connectedAt);
+      .sort(repOrder);
     for(const m of remote){const key=m.studentId||m.name.toLocaleLowerCase();if(!seen.has(key)){seen.add(key);joined.push(m)}}
     return joined;
   };
