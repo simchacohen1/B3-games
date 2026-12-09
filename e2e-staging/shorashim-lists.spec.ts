@@ -206,7 +206,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await shot(s, 'boy-home-on-the-booklet-list');
     await s.locator('#startBtn').click();
     const pb = await practice(s, bookletSet, bookletPairs, 22, 'booklet');
-    expect(pb.games, 'a quick match game now and then, with booklet words only').toBeGreaterThanOrEqual(1);
+    expect(pb.asked, 'a round of booklet questions, every one from booklet words only').toBeGreaterThanOrEqual(6);   // which games a round uses is random now; each question is checked against the list as it is asked
     await shot(s, 'boy-question-from-the-booklet');
     await s.locator('#stopBtn').click();
     await expect(s.locator('#v-done')).toBeVisible();
