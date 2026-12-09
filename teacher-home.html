@@ -131,14 +131,14 @@ function setupTopBar(ids,snaps,user,siteSettings,onClass){
  const show=id=>{pick.value=(id==='all'&&rows.length>1)?'all':rows.some(x=>x.id===id)?id:(rows[0]&&rows[0].id)||'';onClass(current(),true);};
  const openOne=id=>{pick.value=id;pick.onchange();};
  homeState.openOne=openOne;
- pick.onchange=()=>{if(pick.value==='all'){onClass(null,false);return;}if(G&&!previewActive)G.setSite(pick.value);onClass(current(),false);};
+ pick.onchange=()=>{if(G&&!previewActive)G.setSite(pick.value);onClass(current(),false);};
  if(!rows.length){onClass(null,true);return;}
  if(!previewActive&&G){
-  if(!window.__b3HomeClassWatch){window.__b3HomeClassWatch=true;window.addEventListener('b3-class-changed',e=>{const id=e.detail&&e.detail.id;if(id&&pick.value!==id&&homeState.rows.some(x=>x.id===id))show(id);});}
+  if(!window.__b3HomeClassWatch){window.__b3HomeClassWatch=true;window.addEventListener('b3-class-changed',e=>{const id=e.detail&&e.detail.id;if(id&&pick.value!==id&&((id==='all'&&homeState.rows.length>1)||homeState.rows.some(x=>x.id===id)))show(id);});}
   const names={};rows.forEach(x=>{names[x.id]=x.row.name});
   show(G.getSite());
   // First time (no saved class): ask once. A single class is simply used.
-  G.choose({ids:rows.map(x=>x.id),names,requested:'-',allowAll:false}).then(id=>show(id)).catch(()=>{});
+  G.choose({ids:rows.map(x=>x.id),names,requested:'-',allowAll:rows.length>1}).then(id=>show(id)).catch(()=>{});
  }else show(rows.length===1?rows[0].id:'');
 }
 // Weekly marks reminder (New York time): from Sunday, last week's marks are ready to send, and the reminder stays until all three
