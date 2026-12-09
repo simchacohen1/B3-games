@@ -158,6 +158,7 @@ test('owner: sidebar has Teacher Home then Admin, tools open inside the page, ed
     await shot(page, '06-owner-home-1366x768');
     const m = await noPageScroll(page);
     expect(m.doc || m.home, 'no page scroll for the owner').toBeFalsy();
+    await page.waitForTimeout(1500); // the shared Report a bug button finds its free spot a moment after the layout settles
     const overlaps = await overlapsAtEverySize(page);
     expect(overlaps, overlaps.join(' | ')).toEqual([]);
     await page.locator('[data-admin]').first().click();
