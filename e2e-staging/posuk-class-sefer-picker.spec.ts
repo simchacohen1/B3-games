@@ -20,10 +20,12 @@ test.skip(!SITE || !teacher?.uid || !owner, 'Needs FTT_PSP_PREVIEW and the ficti
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(300000);
 
-let CLS = '';
+// In CI the run supplies its own temporary class (FTT_PSP_CLASS); locally the class helper makes one.
+const PROVIDED = String(process.env.FTT_PSP_CLASS || '');
+let CLS = PROVIDED;
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
-test.beforeAll(() => { CLS = helper('create', '--name', 'psp', '--student', 'test_student_alef', '--teacher', teacher!.uid!).split(/\s+/).pop()!; });
-test.afterAll(() => { if (CLS) { try { helper('delete', CLS); } catch { console.error('Could not delete the temporary class ' + CLS); } } });
+test.beforeAll(() => { if (!PROVIDED) CLS = helper('create', '--name', 'psp', '--student', 'test_student_alef', '--teacher', teacher!.uid!).split(/\s+/).pop()!; });
+test.afterAll(() => { if (CLS && !PROVIDED) { try { helper('delete', CLS); } catch { console.error('Could not delete the temporary class ' + CLS); } } });
 
 async function signedIn(browser: Browser, who: Adult) {
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 850 } });
