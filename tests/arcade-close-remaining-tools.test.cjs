@@ -64,6 +64,7 @@ test('no student page skips the gate: every student page loads game-gate.js with
   const missing = [];
   for (const page of Object.keys(manifest.STUDENT_PAGES)) {
     if (page === 'index.html') continue; // the sign-in home page: it only holds the tiles
+    if (page === 'class-pointer-prototype/student-share-window.html') continue; // the share pop-up exists only inside a live lesson (which already opens Class Pointer) and must show only its Resume button
     const html = fs.readFileSync(page, 'utf8');
     const id = (html.match(/game-gate\.js[^>]*data-game-id=["']([^"']+)/) || [])[1];
     if (!id || (id !== 'multiplayer-center' && !policy.ITEMS.some(i => i.id === id))) missing.push(page + ' -> ' + (id || 'no gate'));
@@ -71,7 +72,7 @@ test('no student page skips the gate: every student page loads game-gate.js with
   assert.deepEqual(missing, []);
 });
 test('each newly covered page names its own item and loads the gate before the lock', () => {
-  const want = { 'chayus-meter/index.html': 'chayus-meter', 'davening_student_app_et/index.html': 'davening', 'davening_student_app_wt/index.html': 'davening', 'assignment-center/index.html': 'homework', 'assignment-center/student.html': 'homework', 'chavrusa/index.html': 'chavrusa', 'word-bank/index.html': 'word-bank', 'work-timer/index.html': 'work-timer', 'work_timer_v4/index.html': 'work-timer', 'yiddish/story.html': 'yiddish', 'yiddish/story2/index.html': 'yiddish', 'chossid-lamdan.html': 'weekly-quiz', 'weekly-quiz/chossid-lamdan.html': 'weekly-quiz', 'class-pointer-prototype/classroom.html': 'class-pointer', 'class-pointer-prototype/index.html': 'class-pointer', 'class-pointer-prototype/my-files.html': 'class-pointer', 'class-pointer-prototype/student-share-window.html': 'class-pointer' };
+  const want = { 'chayus-meter/index.html': 'chayus-meter', 'davening_student_app_et/index.html': 'davening', 'davening_student_app_wt/index.html': 'davening', 'assignment-center/index.html': 'homework', 'assignment-center/student.html': 'homework', 'chavrusa/index.html': 'chavrusa', 'word-bank/index.html': 'word-bank', 'work-timer/index.html': 'work-timer', 'work_timer_v4/index.html': 'work-timer', 'yiddish/story.html': 'yiddish', 'yiddish/story2/index.html': 'yiddish', 'chossid-lamdan.html': 'weekly-quiz', 'weekly-quiz/chossid-lamdan.html': 'weekly-quiz', 'class-pointer-prototype/classroom.html': 'class-pointer', 'class-pointer-prototype/index.html': 'class-pointer', 'class-pointer-prototype/my-files.html': 'class-pointer' };
   for (const [page, id] of Object.entries(want)) {
     const html = fs.readFileSync(page, 'utf8');
     assert.ok(new RegExp('game-gate\\.js[^>]*data-game-id="' + id + '"').test(html), page);
