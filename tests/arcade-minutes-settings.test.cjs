@@ -109,6 +109,10 @@ test('the settings page, Admin, Student Screens, hub and gate are wired for minu
   // streams open, or in WebKit those reads queue behind the streams and the boy sees "Still checking access" instead of "Closed right now".
   assert.ok(gate.indexOf('ARCADE_LEAVES.map(function(leaf){return fetchJson') < gate.lastIndexOf('watchClassLive(watchedClassId, classPath);'));
   assert.equal((gate.match(/watchClassLive\(studentClassId, classPath\)/g) || []).length, 0);
+  // The temp-class helper must work with a signed-in owner's token (GitHub's machines), under the real rules: itemAccess is written after
+  // the class exists, and the Arcade record is cleared child by child (the rules give write access to the children, not to the class node).
+  const helper = read('scripts/staging-test-class.mjs');
+  assert.ok(helper.includes('arcadeKids') && helper.includes("await multi({ [`${arcadePath(id)}/itemAccess/defaultOn`]: open })"));
   assert.match(read('class-pointer-prototype/extra-minutes.js'), /policy\.extraWrites/);
   assert.match(read('multiplayer/center.js'), /itemUsage\[key\]/); // the hub hides a game a boy has used up
   assert.match(read('multiplayer/center.js'), /games-tools-settings\.html/);

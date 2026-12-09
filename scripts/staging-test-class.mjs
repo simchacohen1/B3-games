@@ -101,12 +101,19 @@ async function create(o) {
     tempTestClass: true,
     createdAt: Date.now(),
   };
+  // The arcade rules only let a class's teachers write itemAccess, and they check the class record as it is BEFORE the write: so the class
+  // is created first, then (when not --closed) itemAccess is written in a second step, by a signed-in owner who is listed on the class.
+  if (process.env.FTT_STAGING_ID_TOKEN && !o.closed) {
+    let tokenUid = '';
+    try { tokenUid = JSON.parse(Buffer.from(process.env.FTT_STAGING_ID_TOKEN.split('.')[1], 'base64url').toString()).user_id || ''; } catch (_) { /* not a JWT */ }
+    if (tokenUid) { teacherIds[tokenUid] = true; updates[classPath(id)].teacherIds = teacherIds; }
+  }
+  await multi(updates);
   if (!o.closed) {
     const open = {};
     for (const item of policy.ITEMS) if (!item.exempt) open[item.id] = true;
-    updates[`${arcadePath(id)}/itemAccess/defaultOn`] = open;
+    await multi({ [`${arcadePath(id)}/itemAccess/defaultOn`]: open });
   }
-  await multi(updates);
   console.log(id);
 }
 
@@ -129,7 +136,11 @@ async function del(o) {
   }
   for (const t of tids) updates[`${BASE}/workspaces/${WS}/teachers/${t}/classIds/${id}`] = null;
   updates[classPath(id)] = null; // class node incl. locks, schedules, classPointerSessions
-  updates[arcadePath(id)] = null; // the Arcade record: itemAccess, gamesLocked, rooms of this temp class
+  // The Arcade record: itemAccess, gamesLocked, rooms of this temp class. The rules give write access to each child, not to the class
+  // node itself, so a signed-in owner must clear the children one by one (an admin token may clear the node in one go).
+  const arcadeKids = (await read(arcadePath(id), '&shallow=true')) || {};
+  for (const k of Object.keys(arcadeKids)) updates[`${arcadePath(id)}/${k}`] = null;
+  if (!Object.keys(arcadeKids).length) updates[arcadePath(id)] = null;
   await multi(updates);
   console.log('deleted ' + id);
 }

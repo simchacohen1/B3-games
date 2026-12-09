@@ -18,7 +18,17 @@ const alef = credentials?.studentAccounts.filter(s => s.classId === 'TEST-ALEF')
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 let CLASS = '';
-const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
+// The temporary class is made and removed as the fictional staging OWNER (his sign-in token), the same way on a laptop and on GitHub's machines.
+let ownerToken = '';
+async function getOwnerToken() {
+  if (ownerToken) return ownerToken;
+  const cfg = await (await fetch('https://fun-torah-tools-staging.web.app/staging/firebase-config.generated.js')).text();
+  const key = JSON.parse(/Object\.freeze\((\{.*?\})\)/.exec(cfg)![1]).apiKey;
+  const r: any = await (await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: (ownerAccount as any).email, password: (ownerAccount as any).password, returnSecureToken: true }) })).json();
+  if (!r.idToken) throw new Error('could not sign in the staging owner to make the temporary class');
+  ownerToken = r.idToken; return ownerToken;
+}
+const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8', env: { ...process.env, FTT_STAGING_ID_TOKEN: ownerToken } }).trim().split(/\s+/).pop()!;
 
 // The games the hub lists (from the hub's own source), split by the suggested starting categories.
 const hubSource = fs.readFileSync(path.join(__dirname, '..', 'multiplayer', 'center.js'), 'utf8');
@@ -60,6 +70,7 @@ const closedMsg = (page: Page) => page.getByText(/closed right now/i).first();
 
 let s1: Page, s2: Page, teacher: Page, owner: Page;
 test.beforeAll(async ({ browser }) => {
+  await getOwnerToken();
   try { tempClass('delete', 'TEST-ARCADE-CLOSED'); } catch (_) { /* nothing left over */ }
   CLASS = tempClass('create', '--name', 'arcade-closed', '--closed', '--student', 'test_student_alef', '--student', 'test_student_alef2', '--teacher', teacherAccount!.uid!);
   s1 = await newPage(browser, 'boy1'); s2 = await newPage(browser, 'boy2');
