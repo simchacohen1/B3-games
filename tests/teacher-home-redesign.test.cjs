@@ -55,3 +55,10 @@ test('redesign: the Learning Island teacher bar and Teacher Tools button only li
   assert.ok(!/id="teacherToolsContainer"/.test(index.replace(/<!--[\s\S]*?-->/g, '')) || /teacher-home\.html/.test(index), 'index.html links to Teacher Home');
   assert.ok(/isAuthorizedAdmin\?"teacher-home\.html":"admin\.html"|"teacher-home\.html"/.test(index));
 });
+
+test('the floating teacher quick strip is switched off on Teacher Home (it has its own top bar)', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'teacher-home.html'), 'utf8');
+  const flag = html.indexOf('window.__fttGlobalTeacherControls=true');
+  assert.ok(flag > 0, 'flag is set');
+  assert.ok(flag < html.indexOf('firebase-config.js'), 'flag is set before the quick strip can load');
+});
