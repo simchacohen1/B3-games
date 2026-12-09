@@ -82,7 +82,8 @@ test('Teacher Center waits for authorization, scopes synthetic identities, and m
   assert.deepEqual(results.teacher_wt.classes,['B3 WT']);
   assert.deepEqual(results.teacher_new.classes,['New Room']);
   assert.deepEqual(results.teacher_return.classes,['New Room']);
-  assert.deepEqual(results.principal.classes,['B3 ET','New Room']);
+  // Principal Home is the school dashboard: it has no class picker (the classes are one click away with 'Open a class teacher tools').
+  assert.deepEqual(results.principal.classes,[]);
   // The class switcher lists the classes the owner teaches first, with an "All school classes" choice that reveals the rest.
   assert.ok(['B3 ET','B3 WT'].every(n=>results.owner.classes.includes(n)),'owner switcher lists the owners own classes');
   assert.deepEqual(results.teacher_signin.classes,['New Room']);
