@@ -180,3 +180,10 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
  .th-drawer{border-left:0;border-top:3px solid #7db4f5}
  .th-pane{height:80vh}
 }
+
+/* Illustrated icons (shared/teacher-home-icons.js) */
+.th-ic.drawn svg{width:calc(var(--th-s)*50px);height:calc(var(--th-s)*50px);display:block}
+.th-nav .th-ni.drawn{width:30px;height:30px;flex:none;display:block}.th-nav .th-ni.drawn svg{width:30px;height:30px;display:block}
+.th-chip .th-ic.drawn svg{width:30px;height:30px}
+.th-sec-ic.drawn{display:block;width:calc(var(--th-s)*30px);height:calc(var(--th-s)*30px);flex:none}.th-sec-ic.drawn svg{width:100%;height:100%;display:block}
+.th-strip .th-strip-ic svg{width:30px;height:30px;display:block}

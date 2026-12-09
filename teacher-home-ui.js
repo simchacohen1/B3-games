@@ -11,6 +11,7 @@
 (function (root) {
   'use strict';
   var doc = root.document;
+  var SEC_DRAWN = { live: 'sec-live', learning: 'sec-learning', 'class': 'sec-class', reports: 'sec-reports' };
   var SEC_ICON = { live: '📡', learning: '📖', 'class': '👥', reports: '📊' };
 
   function h(tag, attrs, kids) {
@@ -26,7 +27,14 @@
     (kids || []).forEach(function (c) { if (c) el.appendChild(typeof c === 'string' ? doc.createTextNode(c) : c); });
     return el;
   }
-  function iconNode(t) {
+  var ICONS = root.B3TeacherHomeIcons || null;
+  function drawn(id, cls, fallback) {
+    var g = ICONS && id ? ICONS.svg(id, doc) : null;
+    if (!g) return fallback;
+    var span = h('span', { class: cls + ' drawn', 'aria-hidden': 'true' }); span.appendChild(g); return span;
+  }
+  function iconNode(t, id) {
+    var d = drawn(id, 'th-ic', null); if (d) return d;
     if (t.iconKind === 'img') { var s = h('span', { class: 'th-ic', 'aria-hidden': 'true' }); s.appendChild(h('img', { src: t.icon, alt: '', loading: 'lazy' })); return s; }
     if (t.iconKind === 'rashi') return h('span', { class: 'th-ic rashi', lang: 'he', 'aria-hidden': 'true', text: t.icon });
     return h('span', { class: 'th-ic', 'aria-hidden': 'true', text: t.icon });
@@ -67,7 +75,7 @@
       if (homeBtn) homeBtn.classList.add('off');
     }
     function navRow(id, item, pinnable) {
-      var inner = [h('span', { class: 'th-ni', 'aria-hidden': 'true', text: item.icon }), h('span', { text: item.title })];
+      var inner = [drawn(id, 'th-ni', h('span', { class: 'th-ni', 'aria-hidden': 'true', text: item.icon })), h('span', { text: item.title })];
       var el = item.href
         ? h('a', Object.assign({ class: 'th-nav', href: item.href, target: item.newTab ? '_blank' : null, rel: item.newTab ? 'noopener' : null, 'data-side': id }, item.attrs || {}), inner)
         : h('button', Object.assign({ class: 'th-nav', type: 'button', 'data-side': id, onclick: function () { item.action && item.action(); } }, item.attrs || {}), inner);
@@ -91,11 +99,11 @@
       if (st.admin) {
         scroll.appendChild(h('div', { class: 'th-nav-h', id: 'thAdminHeading', text: 'Admin' }));
         if (st.admin.listTeachers) {
-          var v = h('button', { class: 'th-nav', type: 'button', 'data-b3-view-as': '1', onclick: openViewAs }, [h('span', { class: 'th-ni', 'aria-hidden': 'true', text: '👀' }), h('span', { text: 'View as teacher' })]);
+          var v = h('button', { class: 'th-nav', type: 'button', 'data-b3-view-as': '1', onclick: openViewAs }, [drawn('view-as', 'th-ni', h('span', { class: 'th-ni', 'aria-hidden': 'true', text: '👀' })), h('span', { text: 'View as teacher' })]);
           scroll.appendChild(h('div', { class: 'th-nav-row' }, [v]));
         }
         st.admin.items.forEach(function (item) {
-          var b = h('button', { class: 'th-nav', type: 'button', 'data-admin': item.id }, [h('span', { class: 'th-ni', 'aria-hidden': 'true', text: item.icon }), h('span', { text: item.title })]);
+          var b = h('button', { class: 'th-nav', type: 'button', 'data-admin': item.id }, [drawn(item.id, 'th-ni', h('span', { class: 'th-ni', 'aria-hidden': 'true', text: item.icon })), h('span', { text: item.title })]);
           b.addEventListener('click', function () { openPane(item, b); });
           item.__btn = b; adminBtns.push(b); if (st.paneId === item.id) { b.classList.add('on'); }
           scroll.appendChild(h('div', { class: 'th-nav-row' }, [b]));
@@ -173,7 +181,7 @@
       var list = h('div', { class: 'th-drawer-list', id: 'thDrawerList' });
       r.drawer.forEach(function (id) {
         var t = st.tiles[id]; if (!t) return;
-        var chip = h('div', { class: 'th-chip', draggable: 'true', 'data-chip': id }, [iconNode(t), h('span', { class: 'nm', text: t.title }),
+        var chip = h('div', { class: 'th-chip', draggable: 'true', 'data-chip': id }, [iconNode(t, id), h('span', { class: 'nm', text: t.title }),
           h('button', { type: 'button', 'data-add': id, 'aria-label': 'Add ' + t.title + ' to my home', onclick: function () { apply(function (l) { return L.showTool(l, id); }); }, text: 'Add' })]);
         chip.addEventListener('dragstart', function (e) { st.drag = { type: 'tool', id: id }; try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} });
         chip.addEventListener('dragend', function () { st.drag = null; });
@@ -189,7 +197,7 @@
     /* ---------------- sections and tiles ---------------- */
     function tileEl(id, secId) {
       var t = st.tiles[id];
-      var kids = [iconNode(t), h('span', { class: 'th-name', text: t.title })];
+      var kids = [iconNode(t, id), h('span', { class: 'th-name', text: t.title })];
       if (!st.edit) return h('a', { class: 'th-tile', href: t.href, 'data-tool': id, target: t.newTab ? '_blank' : null, rel: t.newTab ? 'noopener' : null }, kids);
       var vis = Object.keys(st.tiles);
       kids.push(h('div', { class: 'th-tile-tools' }, [
@@ -220,7 +228,7 @@
     }
     function sectionEl(s, span, perRow, index, total) {
       var per = Math.max(1, Math.min(perRow, s.tools.length || 1));
-      var head = [h('span', { class: 'th-sec-ic', 'aria-hidden': 'true', text: SEC_ICON[s.id] || '🗂️' })];
+      var head = [drawn(SEC_DRAWN[s.id] || 'sec-other', 'th-sec-ic', h('span', { class: 'th-sec-ic', 'aria-hidden': 'true', text: SEC_ICON[s.id] || '🗂️' }))];
       if (!st.edit) head.push(h('h2', { class: 'th-sec-title', text: s.title }));
       else {
         var inp = h('input', { class: 'th-sec-title-in', type: 'text', maxlength: '40', value: s.title, 'aria-label': 'Section name', 'data-rename': s.id });

@@ -14,7 +14,7 @@
 <script src="school-scope.js?v=20261107"></script>
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261206-pd8"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261203-activities-link"></script>
-<script src="shared/teacher-home-layout.js?v=20261208-redesign"></script>
+<script src="shared/teacher-home-icons.js?v=20261208-icons"></script><script src="shared/teacher-home-layout.js?v=20261208-redesign"></script>
 <script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
 <script src="teacher-home-ui.js?v=20261208-redesign"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
@@ -159,7 +159,7 @@ async function weeklyMarksReminder(user,ids,snaps){
  let sent=0;
  try{const v=(await db.ref('b3Quiz/weeklyPracticeNigri/'+chosen+'/'+week).once('value')).val()||{};sent=Object.values(v).filter(r=>r&&r.state==='sent').length;}catch(e){}
  if(token!==weeklyToken||sent>=3)return;
- box.innerHTML='<span class="th-strip-ic" aria-hidden="true">📣</span><b>Weekly marks ready to send</b><span class="th-strip-sub">'+(sent?'Last week&#39;s marks: '+sent+' of 3 sent.':'Posuk Practice, Chidon and Rashi.')+'</span><button type="button" class="th-open" id="weeklyMarksOpen">Open →</button><button type="button" class="quiet" id="weeklyMarksLater">Not now</button><button type="button" class="quiet" id="weeklyMarksDone">Done for this week</button>';
+ box.innerHTML='<span class="th-strip-ic" aria-hidden="true">'+((window.B3TeacherHomeIcons&&B3TeacherHomeIcons.markup('strip-marks'))||'📣')+'</span><b>Weekly marks ready to send</b><span class="th-strip-sub">'+(sent?'Last week&#39;s marks: '+sent+' of 3 sent.':'Posuk Practice, Chidon and Rashi.')+'</span><button type="button" class="th-open" id="weeklyMarksOpen">Open →</button><button type="button" class="quiet" id="weeklyMarksLater">Not now</button><button type="button" class="quiet" id="weeklyMarksDone">Done for this week</button>';
  box.classList.remove('hidden');ui&&ui.fit();
  q('weeklyMarksOpen').onclick=()=>{location.href='sync-to-nigri/weekly-marks.html?class='+encodeURIComponent(chosen)+'&weeklyMarks=last';};
  const hide=key=>{try{localStorage.setItem(key,'1');}catch(e){}box.classList.add('hidden');ui&&ui.fit();};
