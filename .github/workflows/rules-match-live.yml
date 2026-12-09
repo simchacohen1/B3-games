@@ -1,0 +1,63 @@
+name: Rules match live
+
+# Fails if main's firebase-rules.json is not what is live in the b3-games Realtime Database. Read-only: it only downloads the
+# live rules. It cannot run on pull requests (it needs the read-only identity, which never goes to PR code); it runs when main's
+# rules or this check change, every day, and on demand.
+# One-time setup by the owner (a read-only identity): docs/LIVE-RULES-MATCH.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'firebase-rules.json'
+      - 'scripts/rules-live-match-check.cjs'
+      - '.github/workflows/rules-match-live.yml'
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: rules-match-live
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: main rules equal live rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check the one-time setup exists (a missing setup is NOT VERIFIED, never a pass)
+        env:
+          WIF: ${{ vars.LIVE_RULES_READ_WIF_PROVIDER }}
+          SA: ${{ vars.LIVE_RULES_READ_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$WIF" ] || [ -z "$SA" ]; then
+            echo "::error::NOT VERIFIED. LIVE_RULES_READ_WIF_PROVIDER and LIVE_RULES_READ_SERVICE_ACCOUNT are not set, so main's rules could not be compared with live. The owner must do the one-time setup in docs/LIVE-RULES-MATCH.md."
+            exit 1
+          fi
+
+      - name: Sign in with the read-only identity (GitHub OIDC, short-lived token)
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: b3-games
+          workload_identity_provider: ${{ vars.LIVE_RULES_READ_WIF_PROVIDER }}
+          service_account: ${{ vars.LIVE_RULES_READ_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: 'https://www.googleapis.com/auth/firebase.database,https://www.googleapis.com/auth/userinfo.email'
+
+      - name: Compare main's firebase-rules.json with the live rules
+        env:
+          RULES_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          echo "::add-mask::$RULES_ACCESS_TOKEN"
+          node scripts/rules-live-match-check.cjs
