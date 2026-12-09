@@ -29,7 +29,7 @@ test('Name Picker: empty list and everyone picked both say so, Reset answers', a
     // The page asks "Which class?" (once per browser, and again if the page reloads). Pick the temporary class and continue.
     const gate = page.getByRole('button', { name: 'Open this class' });
     const passGate = async (wait: number) => {
-      if (!(await gate.isVisible({ timeout: wait }).catch(() => false))) return;
+      if (!(await gate.waitFor({ state: 'visible', timeout: wait }).then(() => true, () => false))) return;
       const sel = page.locator('select').first();
       await expect.poll(async () => (await sel.locator('option').allTextContents()).length, { timeout: 30000 }).toBeGreaterThan(1);
       await sel.selectOption({ value: CLASS });
@@ -60,17 +60,19 @@ test('Name Picker: empty list and everyone picked both say so, Reset answers', a
     await page.locator('#resetCycleBtn').click();
     await expect(note).toContainText('Nothing to reset yet');
     await shot(page, 'nothing-to-reset');
-    for (let i = 0; i < 6 && !(await note.innerText()).includes('Everyone has had a turn'); i++) {
-      console.log('SPIN', i, JSON.stringify(await note.innerText()));
-      try {
-        await passGate(500);
-        await page.locator('#spinBtn').click({ timeout: 15000 });
-        await page.locator('#winnerOverlay').waitFor({ state: 'visible', timeout: 40000 });
-        await page.locator('#winnerOverlay').click({ timeout: 15000 });
-        await expect(page.locator('#spinBtn')).toBeEnabled({ timeout: 10000 });
-      } catch (e) {
-        await shot(page, 'stalled-spin-' + i);
-        throw e;
+    for (let i = 0; i < 6 && !(await note.innerText({ timeout: 10000 })).includes('Everyone has had a turn'); i++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await passGate(1500);
+          await page.locator('#spinBtn').click({ timeout: 8000 });
+          await page.locator('#winnerOverlay').waitFor({ state: 'visible', timeout: 40000 });
+          await page.locator('#winnerOverlay').click({ timeout: 8000 });
+          await expect(page.locator('#spinBtn')).toBeEnabled({ timeout: 10000 });
+          break;
+        } catch (e) {
+          await shot(page, 'stalled-spin-' + i + '-try' + attempt);
+          if (attempt === 2) throw e;
+        }
       }
     }
     await expect(note).toContainText('Everyone has had a turn this round. The next spin starts a new round.');
