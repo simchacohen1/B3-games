@@ -13,7 +13,7 @@
   var base = new URL('./', loader && loader.src || location.href);
   var API = null, bar = null, classBtn = null, classMenu = null, select = null, lock = null, follow = null, pointer = null;
   var homeFollow = null, homePointer = null, modal = null, modalTitle = null, modalClassSelect = null;
-  var accessFrame = null, followFrame = null, boysFrame = null, accessSwitch = null, activePanel = '';
+  var accessFrame = null, followFrame = null, boysFrame = null, activePanel = '';
   // "What can the boys use?": the status next to its button ("3 open" / "All closed"), on the quick bar and the owner's home bar.
   var boysStatus = null, homeBoys = null, homeBoysStatus = null, boysSummary = null, boysStop = null, boysWatched = '';
   var classes = [], selected = '', identity = 0, authorized = false;
@@ -98,7 +98,7 @@
     closePanel();
     pending = which;
     modalTitle.textContent = which === 'boys' ? '🔒 What can the boys use?' : which === 'access' ? '🔑 Class Access' : which === 'follow' ? '👣 Follow the Teacher' : '👆 Class Pointer';
-    accessFrame.hidden = true; followFrame.hidden = true; boysFrame.hidden = true; if (accessSwitch) accessSwitch.hidden = true;
+    accessFrame.hidden = true; followFrame.hidden = true; boysFrame.hidden = true;
     popoutBtn.hidden = true;
     if (modalClassSelect) modalClassSelect.value = '';
     chooser.replaceChildren(el('h2', '', 'Which class?'), el('p', '', 'Choose a class to continue.'));
@@ -336,7 +336,6 @@
     if (popoutBtn) popoutBtn.hidden = false;
     modal.hidden = false;
     modalTitle.textContent = which === 'boys' ? '🔒 What can the boys use?' : which === 'access' ? '🔑 Class Access' : '👣 Follow the Teacher';
-    if (accessSwitch) accessSwitch.hidden = which !== 'boys';
     if (modalClassSelect) modalClassSelect.value = id;
     accessFrame.hidden = which !== 'access';
     followFrame.hidden = which !== 'follow';
@@ -514,10 +513,7 @@
     var popout = popoutBtn = el('button','ftt-quick-popout','↗ Separate window'); popout.type = 'button';
     popout.title = 'Keep Follow running in its own window while you visit other teacher pages';
     var dismiss = el('button','ftt-quick-close','✕ Close'); dismiss.type = 'button';
-    accessSwitch = el('button','ftt-quick-popout','🔑 Class Access'); accessSwitch.type = 'button'; accessSwitch.hidden = true;
-    accessSwitch.title = 'Class Access: schedules, locks and who can reach what';
-    accessSwitch.addEventListener('click',function(){ activePanel = ''; openPanel('access'); });
-    actions.append(accessSwitch,popout,dismiss);head.append(modalTitle,actions);
+    actions.append(popout,dismiss);head.append(modalTitle,actions);
     window.addEventListener('message',function(e){ if (e.origin===location.origin && e.data && e.data.type==='ftt-boys-panel-closed' && boysFrame && e.source===boysFrame.contentWindow && activePanel==='boys') closePanel(); });
     accessFrame = el('iframe');accessFrame.title = 'Class Access';accessFrame.hidden = true;
     followFrame = el('iframe');followFrame.title = 'Follow the Teacher controls';followFrame.hidden = true;

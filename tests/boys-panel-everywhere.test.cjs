@@ -50,7 +50,8 @@ test('Teacher Home (owner home bar) gets its own button and status; Class Access
   assert.match(s, /id = 'fttHomeBoysBtn'/);
   assert.match(s, /id = 'fttHomeBoysStatus'/);
   assert.match(s, /homeBoys\.addEventListener\('click',function\(\)\{act\('boys'\);\}\)/);
-  assert.match(s, /accessSwitch/);
+  assert.doesNotMatch(s, /accessSwitch/);   // the pop-up is the boys panel only; Class Access lives in the Admin sidebar
+  assert.match(read('owner-sidebar.js'), /id: 'class-access'.*admin\.html\?tab=access/);
   assert.match(s, /classUrl\('admin\.html', id, \{tab:'access',embed:'1'\}\)/);
 });
 
