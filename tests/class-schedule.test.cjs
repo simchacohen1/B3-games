@@ -132,3 +132,9 @@ test('the home page shows the friendly screen and the editors are linked', () =>
   assert.match(read('games-tools-settings.html'), /class-schedule\.html/);
   assert.match(read('class-schedule-editor.js'), /\/schedule'/);
 });
+
+test('the editor never saves under an empty class id (found on staging: the identity helper gave no classId)', () => {
+  const editor = read('class-schedule-editor.js');
+  assert.match(editor, /info\.classId \|\| params\.get\('class'\)/);
+  assert.match(editor, /\^\[A-Za-z0-9_-\]\{1,100\}\$/);
+});

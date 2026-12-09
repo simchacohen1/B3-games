@@ -59,7 +59,7 @@
     $('save').disabled = true; say('Saving…');
     var op = record ? db.ref(path()).set(record) : db.ref(path()).remove();
     op.then(function () { dirty = false; say('Saved. Boys see it within a few seconds.'); })
-      .catch(function (e) { window.__schedDebug = 'cidlen=' + String(cid).length + ' wid=' + wid + ' path=' + path().split('').join(' ') + ' err=' + String(e && (e.code + ' ' + e.message)); $('save').disabled = false; say('Could not save. ' + (e && e.code === 'PERMISSION_DENIED' ? 'You do not have permission to change this class.' : 'Try again.'), true); });
+      .catch(function (e) { $('save').disabled = false; say('Could not save. ' + (e && e.code === 'PERMISSION_DENIED' ? 'You do not have permission to change this class.' : 'Try again.'), true); });
   });
 
   function start(user) {
@@ -67,7 +67,8 @@
     try { sessionId = String(sessionStorage.getItem('b3Games_studentId') || '').trim(); } catch (e) {}
     window.B3MultiplayerIdentity.resolve(db, user, params.get('class') || params.get('classId') || '', sessionId).then(function (info) {
       if (info.role !== 'teacher') { say('Only teachers can change a class schedule.', true); return; }
-      wid = info.workspaceId; cid = info.classId; className = info.className || '';
+      wid = info.workspaceId || wid; cid = String(info.classId || params.get('class') || params.get('classId') || ''); className = info.className || '';
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(cid)) { say('Could not tell which class this is. Open this page from your teacher home.', true); return; }
       $('title').textContent = 'Class schedule · ' + (className || cid);
       $('back').href = 'multiplayer/index.html?classId=' + encodeURIComponent(cid);
       db.ref(path()).on('value', function (snap) {

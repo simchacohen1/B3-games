@@ -162,14 +162,6 @@ test('5. the teacher edits the schedule on the page: one screen at 1366x768, sav
   console.log('schedule page vertical overflow at 1366x768 (px): ' + overflow);
   await shot(teacher, 'teacher-schedule-editor-1366x768');
   await teacher.locator('#save').click();
-  const dbg = await teacher.evaluate(async (cls) => {
-    const fb = (window as any).firebase, out: any = { uid: fb.auth().currentUser && fb.auth().currentUser.uid, host: fb.app().options.databaseURL };
-    for (const w of ['b3-2026']) { try { await fb.database().ref('multiplayerCenter/workspaces/' + w + '/classes/' + cls + '/schedule').set({ enabled: true, days: { mon: { a: { start: '13:00', end: '14:00' } } } }); out.direct = 'ok'; } catch (e: any) { out.direct = String(e.code || e); } }
-    return out;
-  }, CLASS);
-  console.log('DEBUG editor page: ' + JSON.stringify(dbg));
-  await teacher.waitForTimeout(3000);
-  console.log('DEBUG editor record: ' + await teacher.evaluate(() => (window as any).__schedDebug));
   await expect(teacher.locator('#status')).toContainText('Saved', { timeout: 20000 });
   await halacha(s2);
   await meets(s2, /This class meets tomorrow at 1:00 pm/);
