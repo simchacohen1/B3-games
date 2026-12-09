@@ -8,7 +8,7 @@ const test = require('node:test');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
-const { get, ref, set, remove } = require('firebase/database');
+const { get, ref, set, remove, query, orderByChild, equalTo } = require('firebase/database');
 const emulatorEnabled = process.env.B3_RUN_RTDB_EMULATOR_TESTS === '1';
 const testEmulator = emulatorEnabled ? test : test.skip;
 const rulesText = fs.readFileSync('firebase-rules.hardened.json', 'utf8');
@@ -41,6 +41,8 @@ test.before(async () => {
       [`${W}/teachers/teacher_et`]: { active: true, role: 'teacher', classIds: { et: true } },
       [`${W}/teacherStudentIndex/teacher_alpha/boy_a`]: true,
       [`${W}/teacherStudentIndex/teacher_beta/boy_b`]: true,
+      'studentRewards/pointRequests/req_a': { studentId: 'boy_a', classId: 'alpha', status: 'pending', amount: 3, eventId: 'ev1' },
+      'studentRewards/pointRequests/req_b': { studentId: 'boy_b', classId: 'beta', status: 'pending', amount: 3, eventId: 'ev2' },
     };
     for (const [p, v] of Object.entries(data)) await set(ref(db, p), v);
   });
@@ -96,4 +98,19 @@ testEmulator('Shorashim skips (#1227): a boy writes his own skips counter with a
   await denied(set(ref(boy(), `${sp}/skips/lines`), 'x'));
   await denied(set(ref(boy(), `${sp}/skips/BAD KEY`), 1));
   await denied(set(ref(as('boy-b', { b3StudentId: 'boy_b', b3ClassId: 'beta', b3StudentRole: 'student' }), `${sp}/skips/lines`), 1));
+});
+
+testEmulator('Posuk Practice Chazara tab: a teacher reads point requests for HIS OWN boys only (per-boy query), never the whole list or another class', async () => {
+  const q = (db, id) => get(query(ref(db, 'studentRewards/pointRequests'), orderByChild('studentId'), equalTo(id)));
+  const mine = await q(tAlpha(), 'boy_a'); assert.ok(mine.val().req_a);
+  await denied(q(tAlpha(), 'boy_b'));
+  await denied(q(tBeta(), 'boy_a'));
+  await denied(get(ref(tAlpha(), 'studentRewards/pointRequests')));
+  await denied(get(query(ref(tAlpha(), 'studentRewards/pointRequests'), orderByChild('classId'), equalTo('alpha'))));
+  await denied(get(ref(tAlpha(), 'studentRewards/pointRequests/req_b')));
+  await ok(get(ref(tAlpha(), 'studentRewards/pointRequests/req_a')));
+  await denied(set(ref(tAlpha(), 'studentRewards/pointRequests/req_a/status'), 'approved'));
+  await ok(q(owner(), 'boy_b'));
+  await ok(get(ref(owner(), 'studentRewards/pointRequests')));
+  await denied(q(as('anon', {}), 'boy_a'));
 });
