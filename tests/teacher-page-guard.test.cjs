@@ -66,7 +66,7 @@ test('Firebase-direct mode: owner, active admin or active teacher in; students, 
 // Every teacher page. 'settings' pages wait for B3SiteSettings; 'firebase' pages (no B3SiteSettings) check their own token and records.
 const GUARDED={
   settings:['admin.html','teacher-home.html','teacher-preview-tool.html','teacher-student-split.html','chayus-meter/teacher.html','chazara/teacher.html','class-activities/teacher.html','daily-checklist/teacher.html','follow-teacher/teacher.html','game-show/teacher.html','gematria/teacher.html','halacha/teacher.html','mishnayos/teacher.html','rashi-letters/teacher.html','record-mishnayos/teacher.html','record_pesukim/teacher.html','shorashim/teacher.html','weekly-quiz/teacher.html','word-bank/teacher.html','yiddish/teacher.html'],
-  firebase:['student-rewards/teacher.html','class-dashboard/index.html','assignment-center/teacher.html','owner-admin.html'],
+  firebase:['student-rewards/teacher.html','class-dashboard/index.html','assignment-center/teacher.html'],
 };
 test('every teacher page carries the guard, first in <head>, in the right mode',()=>{
   for(const [mode,pages] of Object.entries(GUARDED))for(const p of pages){
@@ -86,4 +86,11 @@ test('no teacher page is left without a guard or a server-checked gate (new teac
     const rel=dir?dir+'/'+e.name:e.name;
     if(e.isDirectory())walk(rel);else if(/(^|\/)teacher[^/]*\.html$/.test(rel))found.push(rel);}})('');
   for(const f of found)assert.ok(listed.has(f)||known.has(f),f+' is a teacher page without the teacher guard');
+});
+
+test('owner-admin.html is owner-only: it shows its area only to the verified owner (own check, no guard)',()=>{
+  const html=read('owner-admin.html');
+  const flat=html.replace(/\s+/g,' ');
+  assert.ok(flat.includes('if(isOwner(user)){ q("gate").classList.add("hidden"); q("ownerArea").classList.remove("hidden")'));
+  assert.doesNotMatch(html,/teacher-page-guard/);
 });
