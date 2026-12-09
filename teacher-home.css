@@ -226,3 +226,11 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 /* Edit-mode buttons stay inside their own tile (never touch the next tile's buttons) */
 .th-tile-tools{width:100%;max-width:100%;gap:2px;box-sizing:border-box}
 .th-tile-tools button{flex:1 1 0;min-width:0;padding:0;height:calc(var(--th-s)*24px);min-height:16px;font-size:calc(var(--th-s)*13px)}
+
+/* Owner's illustrated icon set (assets/teacher-icons/*.webp), big on the tiles */
+.th-grid{grid-template-columns:repeat(auto-fill,minmax(calc(var(--th-s)*118px),1fr))}
+.th-tile .th-ic.photo{width:calc(var(--th-s)*72px);height:calc(var(--th-s)*72px);display:block;flex:none}
+.th-tile .th-ic.photo img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 2px rgba(30,40,80,.22))}
+.th-chip .th-ic.photo{width:32px;height:32px}.th-chip .th-ic.photo img{width:100%;height:100%;object-fit:contain}
+.th-ov-chip .th-ic.photo{width:22px;height:22px}.th-ov-chip .th-ic.photo img{width:22px;height:22px;object-fit:contain}
+.th-sec .th-tile{width:auto;min-height:calc(var(--th-s)*128px)}
