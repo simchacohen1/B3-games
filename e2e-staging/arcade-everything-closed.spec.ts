@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { loadCredentials, signInAdult, watchPage, type PageWatch } from './staging-common';
 
@@ -69,10 +70,26 @@ const cards = (page: Page) => page.locator('#gameCategories article.game');
 const closedMsg = (page: Page) => page.getByText(/closed right now/i).first();
 
 let s1: Page, s2: Page, teacher: Page, owner: Page;
-test.beforeAll(async ({ browser }) => {
+// The browsers (Chromium, Firefox, WebKit) must not run this spec at the same time: it changes workspace-level
+// settings (school defaults, categories) and one class. Each browser takes this lock (a folder, made atomically) in turn.
+const LOCK = path.join(os.tmpdir(), 'arcade-everything-closed.lock');
+let haveLock = false;
+const takeLock = async () => {
+  for (let i = 0; i < 900; i++) {
+    try { fs.mkdirSync(LOCK); haveLock = true; return; } catch (_) {
+      try { if (Date.now() - fs.statSync(LOCK).mtimeMs > 20 * 60 * 1000) fs.rmdirSync(LOCK); } catch (__) { /* gone already */ }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  }
+  throw new Error('Another browser is still running this spec');
+};
+test.beforeAll(async ({ browser }, info) => {
+  test.setTimeout(30 * 60 * 1000);
+  await takeLock();
   await getOwnerToken();
-  try { tempClass('delete', 'TEST-ARCADE-CLOSED'); } catch (_) { /* nothing left over */ }
-  CLASS = tempClass('create', '--name', 'arcade-closed', '--closed', '--student', 'test_student_alef', '--student', 'test_student_alef2', '--teacher', teacherAccount!.uid!);
+  const slug = 'arcade-closed-' + info.project.name.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  try { tempClass('delete', 'TEST-' + slug.toUpperCase()); } catch (_) { /* nothing left over */ }
+  CLASS = tempClass('create', '--name', slug, '--closed', '--student', 'test_student_alef', '--student', 'test_student_alef2', '--teacher', teacherAccount!.uid!);
   s1 = await newPage(browser, 'boy1'); s2 = await newPage(browser, 'boy2');
   teacher = await newPage(browser, 'teacher', 1366, 768); owner = await newPage(browser, 'owner', 1366, 768);
   await Promise.all([studentSignIn(s1, alef[0]), studentSignIn(s2, alef[1]), signInAdult(teacher, teacherAccount!, SITE), signInAdult(owner, ownerAccount!, SITE)]);
@@ -86,6 +103,7 @@ test.afterAll(async () => {
   }
   for (const c of contexts) await c.close();
   if (CLASS) { try { tempClass('delete', CLASS); } catch (_) { console.error('Could not delete the temporary class ' + CLASS); } }
+  if (haveLock) { try { fs.rmdirSync(LOCK); } catch (_) { /* already gone */ } haveLock = false; }
 });
 
 test('1. everything is closed by default: hub empty, game and tool pages show "closed right now"', async () => {

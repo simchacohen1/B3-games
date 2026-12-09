@@ -137,3 +137,10 @@ test('setting an item open by default clears an earlier Close all of today', () 
   assert.equal(w['itemAccess/closedUntil/chazara'], null);
   assert.equal('itemAccess/closedUntil/chazara' in policy.settingWrites('defaultOn', 'chazara', false), false);
 });
+
+test('the browser spec takes turns across Chromium, Firefox and WebKit and uses its own class per browser', () => {
+  const spec = fs.readFileSync(path.join(__dirname, '..', 'e2e-staging', 'arcade-everything-closed.spec.ts'), 'utf8');
+  assert.match(spec, /arcade-everything-closed\.lock/, 'browsers must not run the spec at the same time (shared workspace settings)');
+  assert.match(spec, /info\.project\.name/, 'each browser needs its own temp class');
+  assert.doesNotMatch(spec, /'TEST-ARCADE-CLOSED'/, 'no fixed class name shared by all browsers');
+});
