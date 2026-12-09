@@ -17,6 +17,8 @@ const credentials = loadCredentials();
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS || !teacherAccount, 'Needs FTT_ITEMSW_PREVIEW, FTT_ITEMSW_CLASS and the fictional staging credentials.');
 test.setTimeout(8 * 60 * 1000);
+// A click that cannot happen fails fast with its line number instead of waiting out the whole test.
+test.use({ actionTimeout: 25000 });
 // Both Multiplayer Center sizes and Teacher Home use the same temporary class, so they run one after another, never together.
 test.describe.configure({ mode: 'serial' });
 
