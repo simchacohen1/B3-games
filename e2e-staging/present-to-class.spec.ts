@@ -74,7 +74,7 @@ test('the teacher shows one boy to the class: request, decline, approve, big vie
   const row = t.locator('.present-row.ask');
   await expect(row).toContainText(new RegExp(boys[1].name, 'i'), { timeout: 30000 });
   await shot(t, 'teacher-sees-request-Approve-or-Not-now');
-  await row.getByRole('button', { name: /Not now/ }).click();
+  await row.locator('button', { hasText: /Not now/ }).click();
   await expect(B.locator('#fttPresentAsk')).toHaveText(/not now/i, { timeout: 30000 });
   expect(await A.locator('#fttPresentOverlay').count(), 'a declined request shows nothing').toBe(0);
   await shot(B, 'boy-B-told-not-now');
@@ -82,7 +82,7 @@ test('the teacher shows one boy to the class: request, decline, approve, big vie
   await B.waitForTimeout(15500);
   await B.locator('#fttPresentAsk').click();
   await expect(t.locator('.present-row.ask')).toContainText(new RegExp(boys[1].name, 'i'), { timeout: 30000 });
-  await t.locator('.present-row.ask').getByRole('button', { name: /Approve/ }).click();
+  await t.locator('.present-row.ask').locator('button', { hasText: /Approve/ }).click();
   await expect(t.locator('.present-row.on')).toContainText(new RegExp(boys[1].name, 'i'));
 
   // B draws something unmistakable on his own page; the other boys see his page large, with his name on top.
