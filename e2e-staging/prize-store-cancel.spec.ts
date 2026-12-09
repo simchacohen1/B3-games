@@ -99,7 +99,9 @@ test('a teacher approves a prize and marks it Given (it used to fail as already 
   const tpage = await tctx.newPage();
   tpage.on('dialog', d => d.accept().catch(() => undefined));
   await signInAdult(tpage, teacherAccount!, SITE);
-  await tpage.goto(SITE + '/student-rewards/teacher.html', { waitUntil: 'domcontentloaded' });
+  // Teacher pages ask 'Which class?' unless the link names one: name the fixture class.
+  await tpage.goto(SITE + '/student-rewards/teacher.html?class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
+  await tpage.addStyleTag({ content: hide });
   await tpage.getByText(/prize requests? waiting/i).first().click({ timeout: 60000 });
   const approve = tpage.locator('[data-approve-prize]').first();
   await expect(approve).toBeVisible({ timeout: 90000 });
