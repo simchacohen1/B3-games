@@ -175,7 +175,7 @@ test('fictional teacher publishes homework for a fictional student @auth @homewo
     await teacherPage.screenshot({ path: testInfo.outputPath('homework-teacher.png'), fullPage: true });
     await expect(teacherPage.getByRole('button', { name: /Create Assignment/ })).toBeVisible();
     await expect(teacherPage.getByRole('button', { name: /Check Assignments/ })).toBeVisible();
-    await expect(teacherPage.getByRole('button', { name: /^Reports/ })).toBeVisible();
+    await expect(teacherPage.getByRole('button', { name: /^Assignments\b/ })).toBeVisible();
     await teacherPage.getByRole('button', { name: /Preview Student View/ }).click();
     await expect(teacherPage.locator('#screenPreview')).toContainText('Fictional sample');
     await expect(teacherPage.locator('#fakeStudent button')).toHaveCount(2);
@@ -327,7 +327,7 @@ test('fictional teacher publishes homework for a fictional student @auth @homewo
     await expect(studentCard).toContainText('Finished');
 
     await teacherPage.locator('#screenCheck .backHome').first().click();
-    await teacherPage.getByRole('button', { name: /^Reports/ }).click();
+    await teacherPage.getByRole('button', { name: /^Assignments\b/ }).click();
     await teacherPage.locator('#list .report-row').filter({ hasText: title }).click();
     teacherCard = teacherPage.locator('#oneAssignment > .card').first();
     teacherPage.once('dialog', dialog => dialog.accept());
@@ -339,7 +339,7 @@ test('fictional teacher publishes homework for a fictional student @auth @homewo
       try {
         if (!teacherCard) teacherCard = teacherPage.locator('#list .card').filter({ hasText: title });
         await teacherPage.reload({ waitUntil: 'domcontentloaded' });
-        await teacherPage.getByRole('button', { name: /^Reports/ }).click();
+        await teacherPage.getByRole('button', { name: /^Assignments\b/ }).click();
         await teacherPage.locator('#list .report-row').filter({ hasText: title }).click({ timeout: 5000 });
         teacherCard = teacherPage.locator('#oneAssignment > .card').first();
         teacherPage.once('dialog', dialog => dialog.accept());
