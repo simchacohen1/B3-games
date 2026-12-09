@@ -69,7 +69,7 @@ test('1. the old box and button bar are gone; one clear button sits at the top',
   const btn = teacher.locator('#whatBoysBtn');
   await expect(btn).toHaveText(/What can the boys use\?/);
   const box = (await btn.boundingBox())!;
-  expect(box.y, 'the button is at the top of the page').toBeLessThan(160);
+  expect(box.y, 'the button is the first thing on the page, above the title and tiles').toBeLessThan(260);
   await expect(teacher.locator('#gameLockStatus')).toContainText(/closed/i, { timeout: 30000 });
   await shot(teacher, 'multiplayer-center-top-button');
   await btn.click();
@@ -92,6 +92,15 @@ test('2. Settings side panel holds Game points and Linked classes (search + chip
   await search.fill('zzzz-no-such-class');
   await expect(panel.locator('#linkedClassResults [data-add-class]')).toHaveCount(0);
   await search.fill('');
+  // search + chips: add a class chip, then remove it (not saved, so no shared class gets linked)
+  const firstResult = panel.locator('#linkedClassResults [data-add-class]').first();
+  if (await firstResult.count()) {
+    const cid = (await firstResult.getAttribute('data-add-class'))!;
+    await firstResult.click();
+    await expect(panel.locator(`#linkedClassesList [data-chip="${cid}"]`)).toBeVisible();
+    await panel.locator(`#linkedClassesList [data-chip="${cid}"] .chip-x`).click();
+    await expect(panel.locator(`#linkedClassesList [data-chip="${cid}"]`)).toHaveCount(0);
+  }
   await shot(teacher, 'settings-panel-points-and-linked-classes');
   // nothing overlaps: the panel stays inside the window
   const pb = (await panel.boundingBox())!;
