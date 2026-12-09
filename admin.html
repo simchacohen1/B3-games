@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script src="shared/chumash-parshiyos.js?v=20261124"></script>
+<head><script src="teacher-page-guard.js?v=20261209-guard3" data-signed-out="show" data-home="index.html" data-frame="adminFrame"></script><script src="shared/chumash-parshiyos.js?v=20261124"></script>
 <script src="/domain-redirect.js"></script><script src="guest-mode.js?v=20261011-guest" data-guest="block"></script>
 
 <meta charset="utf-8">
@@ -107,7 +107,7 @@ html.panelmode .workspace{height:100vh!important}
   <div class="brand-sub b3-hide-collapsed">Your classes, students, and activities.</div>
   <nav>
     <button class="nav-btn active" data-tab="access" id="classAccessNav">🔐 Class Access<small>Lock / unlock · schedules · exceptions</small></button>
-    <button class="nav-btn" data-tab="students">👥 Students<small>Roster · passcodes · each student's tools</small></button>
+    <button class="nav-btn" data-tab="students">👥 Students &amp; passcodes<small>Roster · passcodes · each student's access</small></button>
     <button class="nav-btn" data-tab="activities" id="activitiesNav" style="display:none">🎮 Activities<small>Show / hide games for everyone</small></button>
     <button class="nav-btn" data-tab="administration" id="administrationNav" style="display:none">⚙️ Administration<small>Teachers · classes · permitted tools</small></button>
   </nav>
@@ -130,7 +130,7 @@ html.panelmode .workspace{height:100vh!important}
 <script>
 const tabs={
   access:["Class Access","Lock or unlock classes and games, set schedules, and manage access exceptions."],
-  students:["Students","Manage your class roster, passcodes, and each student's tools."],
+  students:["Students & passcodes","Manage your class roster, passcodes, and each student's access."],
   activities:["Activities","Show or hide activities for all students. Drag between Active and Inactive."],
   administration:["Administration","Add teachers and classes, assign teachers, and set their permitted tools and content."]
 };
@@ -251,8 +251,8 @@ async function cpLoadTaught(db,ws,w,tries){
  }catch(e){}
 }
 // When this page is shown inside the owner home bar, tell it which class is showing (it names it in its title).
-function cpTellHost(){
-  try{if(window.parent!==window)window.parent.postMessage({type:"b3-class-access-class",classId:cpClass,className:(CP_CLASSES.find(c=>c.id===cpClass)||{}).name||cpClass},location.origin)}catch(e){}
+function cpTellHost(userPicked){
+  try{if(window.parent!==window)window.parent.postMessage({type:"b3-class-access-class",user:userPicked===true,classId:cpClass,className:(CP_CLASSES.find(c=>c.id===cpClass)||{}).name||cpClass},location.origin)}catch(e){}
 }
 function cpBindClassTabs(panel){
  panel.querySelectorAll("[data-cp-school]").forEach(b=>b.onclick=()=>{
@@ -262,7 +262,7 @@ function cpBindClassTabs(panel){
  panel.querySelectorAll("[data-cp-class]").forEach(b=>b.onclick=()=>{
    cpClass=b.dataset.cpClass;cpMsg="";
    try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}try{if(window.self===window.top&&window.B3ClassGate)window.B3ClassGate.setSite(cpClass)}catch(e){}
-   cpTellHost();
+   cpTellHost(true);
    renderOwnerControl();
  });
 }
@@ -610,6 +610,7 @@ function applyRoleView(){
     const w=frame.contentWindow,d=frame.contentDocument;
     const access=w?.B3SiteSettings?.getCurrentAccess?.()||{};
     const owner=access.role==="admin";
+    if(owner&&window.B3AdminGameGroups)B3AdminGameGroups.mount(d,w.firebase.database(),w.B3SiteSettings.workspaceId||"b3-2026");
     // One home page: the owner opening this page on its own is sent to Teacher Home, where the same tool opens
     // inside the Admin section. (Inside Teacher Home's own panel, and for every other teacher, nothing changes.)
     if(owner&&window.self===window.top&&!embedMode&&adminParams.get("panel")!=="1"&&adminParams.get("keepStandalone")!=="1"){
@@ -628,6 +629,8 @@ function applyRoleView(){
     // role becomes available.
     d.body.classList.toggle("b3-owner-view",owner);
     if(owner&&teacherPanel&&teacherPanel.style.display!=="none")showTab(currentTab);
+    // The owner role arrives after the page first picked its tab: an owner-only tab asked for in the address (Activities, Administration) opens now.
+    {const wanted=String(adminParams.get("tab")||"").trim();if(owner&&(wanted==="activities"||wanted==="administration")&&currentTab!==wanted)showTab(wanted);}
     document.querySelector(".brand").textContent="Teacher Tools";
     const accessNav=document.getElementById("classAccessNav");
     if(accessNav){accessNav.style.display="";accessNav.innerHTML='🔐 Class Access<small>'+(owner?'Lock / unlock · schedules · exceptions':'Lock or unlock your assigned class')+'</small>';}
@@ -744,6 +747,7 @@ frame.addEventListener("load",()=>{
 #teacherPreviewPicker{width:min(520px,92vw);border:1px solid #d7deeb;border-radius:18px;padding:24px;color:#202b42;box-shadow:0 20px 60px #17203340}#teacherPreviewPicker::backdrop{background:#17203380}#teacherPreviewPicker h2{font-size:24px;margin:0}#teacherPreviewPicker p{color:#58677e;line-height:1.5}.teacher-preview-choice{display:flex;flex-direction:column;gap:5px;width:100%;padding:16px;margin:10px 0;border:1px solid #cbd5e1;border-radius:12px;background:#f4f6fc;color:#263e78;text-align:left;cursor:pointer;font:inherit}.teacher-preview-choice:hover{background:#e8edfb}.teacher-preview-choice span{font-size:14px;color:#58677e}
 </style>
 <dialog id="teacherPreviewPicker" aria-labelledby="teacherPreviewPickerTitle"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="teacherPreviewPickerTitle">View as teacher</h2><button id="closeTeacherPreviewPicker" type="button">Close</button></div><p>Preview a teacher’s classes and tools. You stay signed in as the owner; this preview is read-only.</p><div id="teacherPreviewList"></div></dialog>
+<script src="arcade-open-policy.js?v=20261209-allitems"></script><script src="admin-game-groups.js?v=20261209-groups"></script>
 <script src="owner-teacher-view.js?v=20261110-switch"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="admin-teacher-preview.js?v=20261206-school3"></script>

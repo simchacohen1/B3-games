@@ -110,7 +110,38 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
 - Run Playwright only from the shared install at `D:\GitHub\_pwtools` (the browsers and `@playwright/test` live there). If it is missing, install it there once. Never link to, copy, or borrow another worktree's `node_modules`, and do not run `npm install` in a worktree just for Playwright.
 - Only ask me to test what needs a teacher's judgment (how it looks, teaching content, stroke order).
 
+### Browser tests run on GitHub Actions, not on the owner's computer
+
+Sessions trigger the workflow **"Staging browser tests"** and wait for its result, instead of running staging browser
+tests locally. Runs are parallel, so sessions never queue on one machine, and the school-hours rule below does not apply
+to them (GitHub's machines, fictional staging accounts only).
+1. Push your branch. You do not need to merge `main` first: the run tests (and deploys the preview from) a copy of
+   your branch merged with the latest `main`, and says which main commit it used. If your branch conflicts with
+   `main` the run stops with a clear message: merge `origin/main` into the branch yourself, keeping both sides.
+2. `gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="a.spec.ts b.spec.ts" [-f browsers=chromium,firefox,webkit] [-f students=2..6] [-f pr_number=<n>] [-f preview_url=<existing preview address>]`
+   The run deploys the pushed branch to its own preview channel first (leave `preview_url` blank), then tests it.
+3. `gh run list --workflow staging-browser-tests.yml --branch <branch> --limit 1`, then `gh run watch <id>`.
+   The run posts a pass/fail comment with links on the branch's open PR and uploads the screenshots and the
+   Playwright report as artifacts (`gh run download <id>`; send the key screenshots to the owner).
+- It uses only the existing `FTT_STAGING_CREDENTIALS_JSON` secret (never printed), refuses anything but a
+  `fun-torah-tools-staging` address, and creates and deletes its own temporary class `TEST-CI-<run>` for each run,
+  so many runs can overlap. A spec that skips (no data, no address) counts as NOT VERIFIED, not passed.
+- The preview deploy uses a staging-only service account (`ftt-ci-preview-deploy@fun-torah-tools-staging`, secret
+  `FTT_STAGING_DEPLOY_SA_KEY`, custom role `fttCiPreviewDeploy` (Hosting sites get/list/update) plus `roles/firebasedatabase.admin`, both on
+  `fun-torah-tools-staging` only; verified denied (403/401) on `b3-games` hosting, database, IAM and functions). Its key
+  is never given to the browser tests, only to the deploy step and the test-data helpers. It only ever deploys a preview channel named after the branch, never the live staging address, and
+  never functions or rules. Never reuse that key for anything else.
+- Specs that name their own `FTT_*_PREVIEW`, `*_SITE`, `*_CLASS` or `*_SHOTS` variables
+  get them from the run automatically. `students` (2 to 6, default 2) sets how many test boys the run
+  gets. 2 to 4: the fixed fictional boys A1, A2, A3, B1 (in that order). 5 to 6: that many fresh fictional boys with
+  their own passcodes, made for this run in its own class `TEST-CI...-STABILITY` and deleted after (they are added to
+  the credentials the specs read, as TEST-ALEF boys, and passed as the boys file to specs with a `*_BOYS` variable).
+  A spec that needs other data or settings must set them up itself or be run locally.
+- Alternative: put the line `staging-specs: a.spec.ts` (and optionally `staging-browsers:`, `staging-preview:`) in your PR description and add the label `staging-browser-tests` (remove and re-add it to run again).
+- Local Playwright is only for quick debugging of one spec, and it still goes through the lock below.
+
 ### Playwright run rules (every session, every assistant)
+- These rules apply to local Playwright runs (quick debugging).
 - Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
   8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
 - Check the time with PowerShell `Get-Date` (or `TZ=America/New_York date` in Git Bash). Git Bash's plain `date` shows UTC, not
