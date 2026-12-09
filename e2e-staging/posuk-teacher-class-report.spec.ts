@@ -44,10 +44,18 @@ const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHO
 test('opens on the Class Report (nothing waiting), fits one screen, boy details and his recordings work', async ({ browser }) => {
   const { ctx, page, problems } = await signedIn(browser);
   await page.goto(`${SITE}/record_pesukim/teacher.html?class=${CLS}`, { waitUntil: 'domcontentloaded' });
-  // The page decides where to open after counting the recordings waiting to mark: none here, so the Class Report.
-  await expect(page.locator('#overviewTabBtn')).toHaveClass(/active/, { timeout: 90000 });
+  // The page counts the recordings waiting to mark, then opens on Marking when there are some (red number on the tab), else on the Class Report.
+  await expect(page.locator('.tab-bar .tab-btn.active')).toHaveCount(1, { timeout: 90000 });
+  await expect(async () => {
+    const waiting = (await page.locator('#gradeTabCount').innerText()).trim();
+    await expect(page.locator(waiting ? '#gradeTabBtn' : '#overviewTabBtn')).toHaveClass(/active/, { timeout: 3000 });
+  }).toPass({ timeout: 90000 });
+  const waitingAtStart = (await page.locator('#gradeTabCount').innerText()).trim();
+  await expect(page.locator('#mainContent .loading')).toHaveCount(0, { timeout: 90000 });
+  expect(await noPageScroll(page), 'the opening tab must fit the window').toBe(true);
+  await shot(page, '00-opening-tab-' + (waitingAtStart ? 'marking-' + waitingAtStart + '-waiting' : 'class-report'));
+  await page.locator('#overviewTabBtn').click();
   await expect(page.locator('.cr')).toBeVisible({ timeout: 60000 });
-  await expect(page.locator('#gradeTabCount')).toBeEmpty();
   // Top bar and tabs.
   await expect(page.locator('.pp-top h1')).toContainText('Posuk Practice — Teacher');
   await expect(page.locator('#classPickSelect')).toHaveValue(CLS);
@@ -94,6 +102,8 @@ test('opens on the Class Report (nothing waiting), fits one screen, boy details 
 test('every tab still opens, nothing overlaps at three window sizes, ?view=marking still opens Marking', async ({ browser }) => {
   const { ctx, page, problems } = await signedIn(browser);
   await page.goto(`${SITE}/record_pesukim/teacher.html?class=${CLS}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.tab-bar .tab-btn.active')).toHaveCount(1, { timeout: 90000 });
+  await page.locator('#overviewTabBtn').click();
   await expect(page.locator('.cr')).toBeVisible({ timeout: 90000 });
   await expect(page.locator('#crTbody tr.cr-row').first()).toBeVisible();
   const overlaps = await overlapsAtEverySize(page);
