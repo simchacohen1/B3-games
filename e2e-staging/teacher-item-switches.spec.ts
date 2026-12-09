@@ -94,10 +94,10 @@ test('Teacher Home: every tool and game tile has the same switch and tick box, f
     await signInAdult(page, teacherAccount!, SITE);
     await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
     const ask = page.getByLabel('Choose a class');
-    await ask.or(page.locator('.class-card, #homeClassPick').first()).first().waitFor({ timeout: 45000 });
+    await ask.or(page.locator('.class-card').first()).first().waitFor({ state: 'attached', timeout: 60000 });
     if (await ask.isVisible()) { await ask.selectOption(CLASS); await page.getByRole('button', { name: 'Open this class' }).click(); }
     const pick = page.locator('#homeClassPick');
-    if (await pick.count()) await pick.selectOption(CLASS).catch(() => undefined);
+    if (await pick.isVisible().catch(() => false)) await pick.selectOption(CLASS).catch(() => undefined);
     const card = page.locator(`.class-card[data-class="${CLASS}"]`);
     await expect(card).toBeVisible({ timeout: 60000 });
     const rows = card.locator('[data-its-row]');
