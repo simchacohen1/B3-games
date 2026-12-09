@@ -1,7 +1,7 @@
 import { test, type Page, type BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInStudent, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
+import { loadCredentials, signInAdult, FORBIDDEN_HOSTS } from './staging-common';
 
 // STABILITY CRAWL (report only, never changes data): opens every teacher page, every Admin sidebar item and every student page
 // on a staging preview as the fictional owner, teacher and boy, and writes what it saw to stability-crawl.json:
@@ -22,7 +22,8 @@ test.setTimeout(60 * 60 * 1000);
 const SHOTS = process.env.FTT_CRAWL_SHOTS || path.join('staging-results', 'crawl');
 fs.mkdirSync(SHOTS, { recursive: true });
 const out: any = { site: SITE, generated: new Date().toISOString(), pages: [] as any[], sidebar: [] as any[], notes: [] as string[] };
-const save = () => fs.writeFileSync(path.join(SHOTS, 'stability-crawl.json'), JSON.stringify(out, null, 1));
+const RUN_ID = Date.now();
+const save = () => { if (out.pages.length || out.sidebar.length) fs.writeFileSync(path.join(SHOTS, `stability-crawl-${RUN_ID}.json`), JSON.stringify(out, null, 1)); };
 test.afterAll(() => save());
 
 const q = (p: string) => p + (p.includes('?') ? '&' : '?') + 'class=' + CLASS;
@@ -126,7 +127,12 @@ test('owner: every teacher page and every Admin sidebar item', async ({ browser 
 
 test('boy: every student page', async ({ browser }) => {
   const ctx = await newCtx(browser); const p = await ctx.newPage();
-  await signInStudent(p, boy!, SITE); await p.waitForTimeout(3000);
+  await p.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await p.locator('#studentNameInput').fill(boy!.name); await p.locator('#classPinInput').fill(boy!.passcode); await p.locator('#studentSignInBtn').click();
+  // A boy who is in several classes (leftover temporary test classes on staging) is asked which class: pick Test Class Alef.
+  await p.getByRole('button', { name: /Test Class Alef/i }).click({ timeout: 15000 }).catch(() => undefined);
+  await p.locator('#studentBar').waitFor({ state: 'visible', timeout: 60000 });
+  await p.waitForTimeout(3000);
   await p.screenshot({ path: path.join(SHOTS, 'boy-home.png') }); await p.close();
   for (const rel of STUDENT_PAGES) await visit(ctx, 'boy', rel);
   await ctx.close();
