@@ -61,10 +61,17 @@ test('Name Picker: empty list and everyone picked both say so, Reset answers', a
     await expect(note).toContainText('Nothing to reset yet');
     await shot(page, 'nothing-to-reset');
     for (let i = 0; i < 6 && !(await note.innerText()).includes('Everyone has had a turn'); i++) {
-      await page.locator('#spinBtn').click();
-      await page.locator('#winnerOverlay').waitFor({ state: 'visible', timeout: 30000 });
-      await page.locator('#winnerOverlay').click();
-      await expect(page.locator('#spinBtn')).toBeEnabled({ timeout: 10000 });
+      console.log('SPIN', i, JSON.stringify(await note.innerText()));
+      try {
+        await passGate(500);
+        await page.locator('#spinBtn').click({ timeout: 15000 });
+        await page.locator('#winnerOverlay').waitFor({ state: 'visible', timeout: 40000 });
+        await page.locator('#winnerOverlay').click({ timeout: 15000 });
+        await expect(page.locator('#spinBtn')).toBeEnabled({ timeout: 10000 });
+      } catch (e) {
+        await shot(page, 'stalled-spin-' + i);
+        throw e;
+      }
     }
     await expect(note).toContainText('Everyone has had a turn this round. The next spin starts a new round.');
     await shot(page, 'everyone-picked');
