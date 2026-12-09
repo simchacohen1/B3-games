@@ -91,10 +91,11 @@ test('Teacher Home: every tool and game tile has the same switch and tick box, f
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   try {
+    const errors: string[] = []; page.on('pageerror', e => errors.push(String(e).slice(0, 200))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
     await signInAdult(page, teacherAccount!, SITE);
     await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
     const ask = page.getByLabel('Choose a class');
-    await ask.or(page.locator('.class-card').first()).first().waitFor({ state: 'attached', timeout: 60000 });
+    await ask.or(page.locator('.class-card').first()).first().waitFor({ state: 'attached', timeout: 60000 }).catch(async e => { console.log('TEACHER-HOME DIAG url=' + page.url() + ' text=' + JSON.stringify(((await page.locator('body').innerText().catch(() => '')) || '').slice(0, 500)) + ' errors=' + JSON.stringify(errors.slice(0, 5))); throw e; });
     if (await ask.isVisible()) { await ask.selectOption(CLASS); await page.getByRole('button', { name: 'Open this class' }).click(); }
     const pick = page.locator('#homeClassPick');
     if (await pick.isVisible().catch(() => false)) await pick.selectOption(CLASS).catch(() => undefined);
