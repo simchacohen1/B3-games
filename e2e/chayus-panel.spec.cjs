@@ -32,6 +32,8 @@ test.afterAll(() => server && server.close());
 // Replace getUserMedia with a tone we control. Records every call and every track stop.
 async function fakeMic(page, mode) {
   await page.addInitScript(mode => {
+    // These pages now sit behind the closed-by-default gate; guest preview is how a test with no student looks at the real page.
+    try { sessionStorage.setItem('b3Games_guest', '1'); } catch (e) {}
     window.__mic = { calls: 0, stopped: 0, level: 0.1 };
     navigator.mediaDevices.getUserMedia = async () => {
       window.__mic.calls++;
