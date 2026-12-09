@@ -59,7 +59,7 @@
     $('save').disabled = true; say('Saving…');
     var op = record ? db.ref(path()).set(record) : db.ref(path()).remove();
     op.then(function () { dirty = false; say('Saved. Boys see it within a few seconds.'); })
-      .catch(function (e) { window.__schedDebug = path() + ' ' + JSON.stringify(record); $('save').disabled = false; say('Could not save. ' + (e && e.code === 'PERMISSION_DENIED' ? 'You do not have permission to change this class.' : 'Try again.'), true); });
+      .catch(function (e) { window.__schedDebug = 'cidlen=' + String(cid).length + ' wid=' + wid + ' path=' + path().split('').join(' ') + ' err=' + String(e && (e.code + ' ' + e.message)); $('save').disabled = false; say('Could not save. ' + (e && e.code === 'PERMISSION_DENIED' ? 'You do not have permission to change this class.' : 'Try again.'), true); });
   });
 
   function start(user) {
