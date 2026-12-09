@@ -179,7 +179,7 @@ test('teacher panel: checklist, Open selected, Open all, Close all, timers, last
 
 test('boys only see games that are open in the hub', () => {
   const center = read('multiplayer/center.js');
-  assert.match(center, /gameVisible = function \(game\) \{ return isTeacherView\(\) \|\| \(!disabledGames\[game\.key\] && itemIsOpen\(game\.key\)\); \}/);
+  assert.match(center, /gameVisible = function \(game\) \{ return isTeacherView\(\) \|\| itemIsOpen\(game\.key\); \}/);
 });
 
 test('the older Locks-panel unlock and the Multiplayer Center lock paths are still wired (both sides kept)', () => {

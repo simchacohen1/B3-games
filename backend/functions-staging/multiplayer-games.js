@@ -6,7 +6,6 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const core = require('./multiplayer-games-core.cjs');
 const matchmaking = require('./multiplayer-matchmaking-core.cjs');
 const pointsCore = require('./multiplayer-game-points-core.cjs');
-const switchesCore = require('./multiplayer-game-switches-core.cjs');
 const gameCenter = require('./game-center-balance-core.cjs'); // game points live in the Game Center balance only, never Student Rewards
 const { allowsMultiplayer } = require('./multiplayer-lock-policy.cjs');
 const { featureLockedForClass } = require('./student-locks-core.cjs');
@@ -488,13 +487,12 @@ async function cancelQuickPlay(db, actor, gameKey) {
 const RACE_GAME_KEYS = new Set(['shorashim', 'yiddish', 'gematria', 'weekly-quiz', 'rashi-letters']);
 // Which class opened a room: the class written on it, else the class of its host (a boy of the lobby).
 const hostClassOf = (room, members) => room.hostClassId || members[room.host]?.classId || '';
-// A game follows the lock and the game switches of EACH class that takes part: a class that is locked, or has the game
-// switched off, has no games in anybody's lobby, and a game opened in such a class is not offered to the other classes either.
+// A game follows the lock of EACH class that takes part: a class that is locked has no games in anybody's lobby, and a game opened
+// in such a class is not offered to the other classes either. (Whether a game is open for a boy's OWN class is checked in assertGameOn.)
 async function hostClassOpenFor(db, actor, gameKey, hostClassId, lockedClasses) {
   if (!hostClassId || hostClassId === actor.classId) return true;
   if (lockedClasses.has(hostClassId)) return false;
-  const off = switchesCore.normalize((await db.ref(SWITCHES_PATH({ workspaceId: actor.workspaceId, classId: hostClassId })).get()).val());
-  return !switchesCore.isDisabled(off, gameKey);
+  return true;
 }
 async function assertHostClassOpen(db, actor, gameKey, roomCode) {
   if (actor.actorRole === 'teacher' || !SAFE_ID.test(roomCode) || !core.gameConfig(gameKey)) return;
@@ -506,14 +504,13 @@ async function assertHostClassOpen(db, actor, gameKey, roomCode) {
 async function listPublicRooms(db, actor) {
   const path = `multiplayerCenter/workspaces/${actor.workspaceId}/${scopeOf(actor)}/rooms`;
   const rooms = (await db.ref(path).get()).val() || {};
-  const off = actor.actorRole === 'teacher' ? {} : await readGameSwitches(db, actor);
   const student = actor.actorRole !== 'teacher';
   const [members, lockedClasses] = student ? await Promise.all([lobbyMembers(db, actor), lockedLobbyClassIds(db, actor)]) : [{}, new Set()];
   const at = now();
   const open = {};   // per host class and game: does that class let this game be seen
   const recent = [];
   for (const [key, room] of Object.entries(rooms)) {
-    if (!room || switchesCore.isDisabled(off, room.gameKey) || !SAFE_ID.test(String(room.roomCode || '')) ||
+    if (!room || !SAFE_ID.test(String(room.roomCode || '')) ||
         !(key.startsWith('arcade-') && core.gameConfig(room.gameKey) || RACE_GAME_KEYS.has(room.gameKey) && key === `${room.gameKey}-${room.roomCode}`)) continue;
     if (key.startsWith('arcade-') && staleRoom(room, at)) continue;   // finished, closed or idle: it is on its way out
     if (student) {
@@ -610,21 +607,11 @@ async function setLobbyLink(db, actor, requested) {
   return { isLinked: true, lobbyId, linked: wanted.map(id => ({ id })) };
 }
 
-// ── Teacher switches: which games are on for this class ────────────────────────────────────────────────────────
-// Stored beside the class's other Arcade settings, where the class's boys can read it (the lists hide a game that is off).
-const SWITCHES_PATH = actor => `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}/disabledGames`;
-async function readGameSwitches(db, actor) { return switchesCore.normalize((await db.ref(SWITCHES_PATH(actor)).get()).val()); }
-async function setGameSwitches(db, actor, data) {
-  if (actor.actorRole !== 'teacher') throw new HttpsError('permission-denied', 'Only this class’s teacher can turn games on or off.');
-  let disabled;
-  try { disabled = switchesCore.fromRequest(data); } catch (error) { throw new HttpsError('invalid-argument', error.message); }
-  await db.ref(SWITCHES_PATH(actor)).set(Object.keys(disabled).length ? disabled : null);
-  return { disabled, keys: switchesCore.ALL_GAME_KEYS };
-}
-// A boy cannot open, join or be invited to a game his teacher turned off (a game already under way is left alone).
+// A boy cannot open, join or be invited to a game his teacher has not opened (a game already under way is left alone).
+// The old per-game "Turn games on or off" switches (disabledGames) are gone: nothing reads that saved data any more, and a game a
+// teacher once turned off simply starts closed like every other game and is opened with the open/close bar.
 async function assertGameOn(db, actor, gameKey) {
   if (actor.actorRole === 'teacher' || !gameKey) return;
-  if (switchesCore.isDisabled(await readGameSwitches(db, actor), gameKey)) throw new HttpsError('permission-denied', 'Your teacher turned this game off for now.');
   // A key that is not a game at all is left for the normal 'Choose a game' check below; it can never be opened anyway.
   if (!arcadeOpen.isKnown(gameKey)) return;
   // Every game is closed by default: this game must be open for the class right now (a Locks-panel temporary unlock counts as open).
@@ -1186,8 +1173,6 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
         throw new HttpsError('permission-denied', 'Multiplayer Arcade is locked by your teacher.');
       }
     }
-    if (data.action === 'get-game-switches') return { disabled: await readGameSwitches(db, actor), keys: switchesCore.ALL_GAME_KEYS };
-    if (data.action === 'set-game-switches') return await setGameSwitches(db, actor, data);
     if (['create', 'join', 'spectate', 'quick-play', 'send-invite'].includes(data.action)) await assertGameOn(db, actor, String(data.gameKey || ''));
     if (data.action === 'get-lobby-link') return await getLobbyLink(db, actor);
     if (data.action === 'set-lobby-link') return await setLobbyLink(db, actor, data.classIds);

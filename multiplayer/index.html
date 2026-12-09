@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#f0f5ff">
 <title>Arcade · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/arcade.svg">
-<link rel="stylesheet" href="center.css?v=dreidel-20261202-1">
+<link rel="stylesheet" href="center.css?v=openbar-top-20261209">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -43,13 +43,6 @@
     <p id="onlineStatus" role="status" aria-live="polite">Looking for classmates…</p>
     <label class="online-game-pick">Game to play <select id="onlineGame"></select></label>
     <ul id="onlineRows" class="online-rows"></ul>
-  </section>
-  <section id="gameSwitchesSettings" class="class-leaderboard game-coin-settings game-switches" aria-labelledby="gameSwitchesHeading" hidden>
-    <h2 id="gameSwitchesHeading">🎛️ Turn games on or off for this class</h2>
-    <p>A game that is off disappears from your boys' game list (you still see it here). A game already under way is left alone. Each change is saved right away.</p>
-    <div class="switch-actions"><button class="btn" type="button" id="switchAllOn">All on</button><button class="btn" type="button" id="switchAllOff">All off</button></div>
-    <div id="gameSwitchesList"></div>
-    <p id="gameSwitchesStatus" role="status" aria-live="polite"></p>
   </section>
   <section id="gamePointsSettings" class="class-leaderboard game-coin-settings" aria-labelledby="gamePointsSettingsHeading" hidden>
     <h2 id="gamePointsSettingsHeading">⚙️ Game points for this class</h2>

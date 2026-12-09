@@ -2,7 +2,7 @@
 
 // Arcade server rules added for the Dec 3 classroom bugs (fictional data only):
 //  - every lock (Class Access, the Arcade's own "Lock Games" button) closes the Arcade for a class: no games, no classmates, no invites;
-//  - a game follows the lock and the game switches of the class that opened it (a teacher's test in a locked class is not shown to other grades);
+//  - a game follows the lock of the class that opened it (a teacher's test in a locked class is not shown to other grades);
 //  - one open game per boy (a new game, or joining a classmate's, closes the old one);
 //  - a room leaves everyone's lobby when its host leaves, when it ends, when everyone has left and after a short idle time;
 //  - "Play again" restarts the same room for the boys still in it.
@@ -106,10 +106,9 @@ test('a game follows each class\'s own lock and switches: a teacher test in a lo
   await assert.rejects(api.student('dovi', 'grade4', { action: 'join', gameKey: 'dreidel-battle', roomCode: test.roomCode }), /not open/i);
   unlockClassAccess(db, 'grade3');
   assert.deepEqual(await listed(api, 'dovi', 'grade4'), [test.roomCode], 'visible once grade 3 is open');
-  // A class that switched the game off does not offer it either.
+  // The old "Turn games on or off" data is no longer read: a game once switched off there is just a normal game now.
   db.write(`${MP}/classes/grade3/disabledGames`, { 'dreidel-battle': true });
-  assert.deepEqual(await listed(api, 'dovi', 'grade4'), []);
-  await assert.rejects(api.student('dovi', 'grade4', { action: 'join', gameKey: 'dreidel-battle', roomCode: test.roomCode }), /not open/i);
+  assert.deepEqual(await listed(api, 'dovi', 'grade4'), [test.roomCode]);
 });
 
 test('one open game per boy: a new game, or joining a classmate\'s, closes the one he opened', async () => {

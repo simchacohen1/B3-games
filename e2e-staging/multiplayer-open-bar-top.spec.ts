@@ -32,6 +32,9 @@ for (const [w, h] of [[1366, 768], [1024, 700], [800, 800]] as const) {
     try {
       await openHub(page);
       const bar = page.locator('#gameLockSection');
+      // The old "Turn games on or off" box (All on / All off) no longer exists.
+      await expect(page.locator('#gameSwitchesSettings')).toHaveCount(0);
+      await expect(page.locator('#switchAllOn')).toHaveCount(0);
 
       // 1. It comes before everything else in the page body, and above the switches box (even when that box is hidden).
       const order = await page.evaluate(() => {

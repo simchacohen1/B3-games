@@ -77,20 +77,12 @@ test('owner view-as: every tool Teacher Home links to opens, Multiplayer shows t
   await first.close();
 });
 
-test('regular teacher: turns single arcade games on or off for the class, and it sticks', async ({ browser }) => {
+test('regular teacher: the old "Turn games on or off" box is gone and the open/close bar is at the top', async ({ browser }) => {
   const { ctx, page: first } = await signedIn(browser, teacher!);
   await first.goto(`${SITE}/multiplayer/index.html?class=${CLS}`, { waitUntil: 'domcontentloaded' });
-  const panel = first.locator('#gameSwitchesSettings');
-  await expect(panel).toBeVisible({ timeout: 90000 });
-  await expect(first.locator('#gameLockBtn')).toBeVisible();
-  const box = panel.locator('input[data-game="tic-tac-toe"]');
-  await expect(box).toBeChecked();
-  await box.uncheck();
-  await expect(panel.locator('#gameSwitchesStatus')).toContainText('1 game(s) are off', { timeout: 30000 });
-  await shot(first, 'teacher-switches-one-game-off');
-  await first.reload({ waitUntil: 'domcontentloaded' });
-  await expect(panel.locator('input[data-game="tic-tac-toe"]')).not.toBeChecked({ timeout: 90000 });
-  await panel.locator('#switchAllOn').click();
-  await expect(panel.locator('#gameSwitchesStatus')).toContainText('All games are on', { timeout: 30000 });
+  await expect(first.locator('#gameLockBtn, #gameOpenBtn').first()).toBeVisible({ timeout: 90000 });
+  await expect(first.locator('#gameSwitchesSettings')).toHaveCount(0);
+  await expect(first.locator('#switchAllOn')).toHaveCount(0);
+  await shot(first, 'teacher-switches-box-gone');
   await ctx.close();
 });

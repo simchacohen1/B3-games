@@ -112,13 +112,3 @@ footer{color:#526279;font-size:13px;margin:30px 0 8px}[hidden]{display:none!impo
 /* Dreidel (Chanukah) games and the teacher's on/off panel */
 .game-dreidel{--a:#1e3a8a;--b:#60a5fa}.game-dreidel-classic{--a:#1d4ed8;--b:#93c5fd}.game-dreidel-battle{--a:#7c2d12;--b:#fb923c}.game-dreidel-target{--a:#9f1239;--b:#fda4af}.game-dreidel-longest{--a:#4338ca;--b:#a5b4fc}.game-dreidel-bowling{--a:#0f766e;--b:#5eead4}.game-dreidel-gelt{--a:#a16207;--b:#fde047}.game-dreidel-letter{--a:#6d28d9;--b:#d8b4fe}.game-dreidel-distance{--a:#075985;--b:#7dd3fc}.game-dreidel-championship{--a:#92400e;--b:#fcd34d}
 .category-dreidel{--tile-a:#1d4ed8;--tile-b:#60a5fa}
-.game.game-off{outline:3px dashed #94a3b8;outline-offset:-3px}.game.game-off .game-launch{opacity:.6}
-.game-off-badge{position:absolute;top:8px;left:8px;z-index:3;background:#334155;color:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
-.game-switches{max-width:980px}
-.game-switches .switch-actions{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
-.game-switches .switch-group{margin:12px 0}
-.game-switches .switch-group h3{margin:0 0 6px;font-size:16px}
-.game-switches .switch-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}
-.game-switches label.switch{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;cursor:pointer;min-height:44px}
-.game-switches label.switch.off{background:#f1f5f9;color:#64748b}
-.game-switches input[type=checkbox]{width:20px;height:20px;flex:none}

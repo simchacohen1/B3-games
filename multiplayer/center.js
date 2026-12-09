@@ -312,61 +312,6 @@
     });
   }
 
-  // ── Teacher: turn each game on or off for the class ─────────────────────────────────────────────────────
-  function setupSwitchesEditor() {
-    var section = document.getElementById("gameSwitchesSettings"), list = document.getElementById("gameSwitchesList"), status = document.getElementById("gameSwitchesStatus");
-    if (!section || !list) return;
-    section.hidden = false;
-    function draw() {
-      list.replaceChildren();
-      CATEGORIES.filter(function (c) { return c.key !== "all"; }).forEach(function (category) {
-        var games = GAMES.filter(function (game) { return GAME_CATEGORIES[game.key] === category.key; });
-        var group = make("div", "switch-group"), grid = make("div", "switch-list");
-        group.appendChild(make("h3", "", category.icon + " " + category.label));
-        games.forEach(function (game) {
-          var label = make("label", "switch" + (disabledGames[game.key] ? " off" : "")), box = document.createElement("input");
-          box.type = "checkbox"; box.checked = !disabledGames[game.key]; box.setAttribute("data-game", game.key);
-          box.setAttribute("aria-label", game.name + " is " + (box.checked ? "on" : "off"));
-          box.addEventListener("change", function () { save(game.key, box.checked); });
-          label.append(box, make("span", "", game.icon + " " + game.name + (box.checked ? "" : " (off)")));
-          grid.appendChild(label);
-        });
-        group.appendChild(grid); list.appendChild(group);
-      });
-    }
-    function save(key, on) {
-      var next = Object.assign({}, disabledGames);
-      if (on) delete next[key]; else next[key] = true;
-      send({ disabled: next });
-    }
-    function send(payload) {
-      status.textContent = "Saving…";
-      Array.prototype.forEach.call(section.querySelectorAll("input,button"), function (n) { n.disabled = true; });
-      arcadeCall(Object.assign({ action: "set-game-switches" }, payload))
-        .then(function (data) { disabledGames = data.disabled || {}; status.textContent = Object.keys(disabledGames).length ? Object.keys(disabledGames).length + " game(s) are off for your boys." : "All games are on."; })
-        .catch(function (error) { status.textContent = "Could not save. " + (error && error.message || "Try again."); })
-        .finally(function () { Array.prototype.forEach.call(section.querySelectorAll("input,button"), function (n) { n.disabled = false; }); draw(); drawCategoryHome(); });
-    }
-    document.getElementById("switchAllOn").addEventListener("click", function () { send({ mode: "all-on" }); });
-    document.getElementById("switchAllOff").addEventListener("click", function () { send({ mode: "all-off" }); });
-    redrawSwitches = draw; draw();
-  }
-  var redrawSwitches = function () {};
-  // Everyone reads the class's switches live, so a game a teacher turns off disappears from the boys' list at once.
-  function watchSwitches() {
-    var path = "multiplayerCenter/workspaces/" + classInfo.workspaceId + "/classes/" + classInfo.classId + "/disabledGames";
-    switchesRef = db.ref(path);
-    switchesListener = switchesRef.on("value", function (snap) {
-      var raw = snap.val() || {}, next = {};
-      Object.keys(raw).forEach(function (key) { if (raw[key] === true && gameFor(key)) next[key] = true; });
-      var same = JSON.stringify(next) === JSON.stringify(disabledGames);
-      disabledGames = next;
-      if (same && categoriesEl.childNodes.length) return;
-      drawCategoryHome(); redrawSwitches(); fillOnlineGames();
-      if (window.__lastRooms) renderRooms(window.__lastRooms);
-    }, function () {});
-  }
-
   // ── Teacher: link classes so their boys share one game lobby ───────────────
   function setupLinkEditor() {
     var section = document.getElementById("linkedClassesSettings"), form = document.getElementById("linkedClassesForm");
@@ -506,8 +451,6 @@
     "dreidel-bowling": "dreidel", "dreidel-gelt": "dreidel", "dreidel-letter": "dreidel", "dreidel-distance": "dreidel", "dreidel-championship": "dreidel"
   };
   var gameIllustration = window.FTT_GAME_ART.illustration;
-  // The teacher's on/off switches for this class: { gameKey: true } for each game that is off. A boy never sees a game that is off.
-  var disabledGames = {}, switchesRef = null, switchesListener = null;
   var isTeacherView = function () { return !!classInfo && classInfo.role === "teacher"; };
   // Closed items are hidden from the boys (arcade-open-policy.js). Until the state has loaded nothing is shown (unreadable = closed).
   // itemUsage = the seconds this boy has played each game today; a game whose daily minutes he has used up is hidden from him too.
@@ -518,7 +461,7 @@
     if (keys === lastOpenKeys && categoriesEl.childNodes.length) return;
     lastOpenKeys = keys; drawCategoryHome(); if (window.__lastRooms) renderRooms(window.__lastRooms);
   };
-  var gameVisible = function (game) { return isTeacherView() || (!disabledGames[game.key] && itemIsOpen(game.key)); };
+  var gameVisible = function (game) { return isTeacherView() || itemIsOpen(game.key); };
   // Keep every game visible at its full app-tile size from the first render.
   var readyToPlay = false, gamesAreLocked = false, panelLocked = false;
   function applyLockToButtons() {
@@ -528,8 +471,7 @@
   var gameResultsSummary = document.getElementById("gameResultsSummary");
   function drawGameCard(game) {
     var category = GAME_CATEGORIES[game.key];
-    var card = make("article", "game game-" + category + " game-" + game.key + (disabledGames[game.key] ? " game-off" : ""));
-    if (disabledGames[game.key]) card.appendChild(make("span", "game-off-badge", "Off for students"));
+    var card = make("article", "game game-" + category + " game-" + game.key);
     var button = make("button", "game-launch");
     var picture = make("span", "game-art");
     picture.setAttribute("aria-hidden", "true");
@@ -753,7 +695,6 @@
         readyToPlay = true;
         drawCategoryHome();
         setupGameLock();
-        watchSwitches();
         // The teacher's Locks panel (Arcade switch, schedules, temporary locks) and the site lock: also grey out the games.
         if (window.B3StudentLock && classInfo.role !== "teacher") {
           var applyPanelLock = function () {
@@ -764,7 +705,7 @@
           window.B3StudentLock.onChange(applyPanelLock); applyPanelLock();
         }
         if (typeof firebase.functions === "function") {
-          if (classInfo.role === "teacher") { setupSwitchesEditor(); setupPointsEditor(); setupLinkEditor(); } else setupOnline();
+          if (classInfo.role === "teacher") { setupPointsEditor(); setupLinkEditor(); } else setupOnline();
         }
         loadRooms();
         clearInterval(roomsPollTimer);
@@ -780,7 +721,6 @@
     clearInterval(roomsPollTimer); roomsPollTimer = null; roomsRequest += 1; clearInterval(onlineTimer);
     if (Array.isArray(lockListener)) { lockListener.forEach(function (off) { off(); }); lockListener = null; lockRef = null; }
     else if (lockRef && lockListener) { lockRef.off("value", lockListener); lockRef = null; lockListener = null; }
-    if (switchesRef && switchesListener) { switchesRef.off("value", switchesListener); switchesRef = null; switchesListener = null; }
   });
   start();
 })();

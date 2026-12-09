@@ -22,3 +22,17 @@ test('the bar still holds every control with the same ids', () => {
 test('the page loads the new center.js version', () => {
   assert.match(html, /center\.js\?v=openbar-top-20261209/);
 });
+
+// ── The old "Turn games on or off for this class" box is gone ──
+test('the old on/off box, its code and its server actions are removed', () => {
+  assert.doesNotMatch(html, /gameSwitchesSettings|switchAllOn|switchAllOff|Turn games on or off/);
+  assert.doesNotMatch(center, /disabledGames|setupSwitchesEditor|watchSwitches|set-game-switches/);
+  const server = fs.readFileSync('backend/functions/multiplayer-games.js', 'utf8');
+  assert.doesNotMatch(server, /readGameSwitches|setGameSwitches|set-game-switches|get-game-switches/);
+  assert.equal(fs.readFileSync('backend/functions-staging/multiplayer-games.js', 'utf8'), server, 'staging copy matches');
+});
+test('a game a teacher once turned off in the old box is treated as closed like every game: only the new open/close decides', () => {
+  assert.match(center, /gameVisible = function \(game\) \{ return isTeacherView\(\) \|\| itemIsOpen\(game\.key\); \}/);
+  const server = fs.readFileSync('backend/functions/multiplayer-games.js', 'utf8');
+  assert.match(server, /Your teacher has not opened this game yet/);
+});

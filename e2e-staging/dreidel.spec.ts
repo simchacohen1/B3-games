@@ -94,7 +94,7 @@ test.beforeAll(async ({ browser }) => {
   }
 });
 test.afterAll(async () => {
-  try { await teacher.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await callArcade(teacher, { action: 'set-game-switches', mode: 'all-on' }); } catch (_) { /* best effort */ }
+  try { await teacher.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' }); } catch (_) { /* best effort */ }
   try { await setClassLock(false); } catch (_) { /* best effort: leave the fictional class open */ }
   for (const { who, watch } of watches) {
     expect(watch.productionRequests, `${who} requests to production`).toEqual([]);
@@ -222,63 +222,14 @@ async function joinFromInvite(page: Page, hostName: string, title: string, butto
   await invite.getByRole('button', { name: buttonName }).click();
 }
 
-// ── 1. The teacher's on/off panel ──────────────────────────────────────────────────────────────────────────
-test('teacher turns games on and off; a game that is off disappears for the boys at once', async () => {
-  await openCenter(s1, alef[0].name); await openCenter(s2, alef[1].name);
+// ── 1. The old "Turn games on or off" panel is gone: the open/close bar is the only control ────────────────
+test('the old on/off panel is gone from the teacher view; the open/close bar is there', async () => {
   await center(teacher);
-  await expect(teacher.locator('#gameSwitchesSettings')).toBeVisible({ timeout: 45000 });
-  await expect(teacher.locator('#b3-gate-overlay')).toHaveCount(0, { timeout: 30000 });
-  await expect(teacher.locator('#gameSwitchesList input[type=checkbox]')).toHaveCount(28);
-  await expect(s1.locator('.game')).toHaveCount(28);
-  await shot(teacher, 'switches-1-teacher-panel-all-on');
-  await shot(s1, 'switches-2-boy-sees-all-28');
-
-  // All off: the boys' list empties (no reload), the teacher still sees every game.
-  await teacher.locator('#switchAllOff').click();
-  await expect(teacher.locator('#gameSwitchesStatus')).toContainText('off', { timeout: 20000 });
-  await expect(s1.locator('.game')).toHaveCount(0, { timeout: 30000 });
-  await expect(s2.locator('.game')).toHaveCount(0, { timeout: 30000 });
-  await expect(s1.locator('#gameCategories')).toContainText('turned the games off');
-  await expect(teacher.locator('.game')).toHaveCount(28);
-  await expect(teacher.locator('#gameSwitchesList input[type=checkbox]:checked')).toHaveCount(0);
-  await shot(s1, 'switches-3-boy-sees-nothing-all-off');
-  await shot(teacher, 'switches-4-teacher-all-off');
-  // The server refuses a boy who goes straight to a game that is off.
-  const refused = await callArcade(s1, { action: 'create', classId: CLASS, gameKey: 'dreidel-classic' });
-  expect(refused.ok).toBe(false); expect(refused.message).toMatch(/turned this game off/i);
-
-  // All on again.
-  await teacher.locator('#switchAllOn').click();
-  await expect(s1.locator('.game')).toHaveCount(28, { timeout: 30000 });
-  await expect(s2.locator('.game-dreidel-battle')).toHaveCount(1);
-
-  // The new games are in the panel, and switching the Championship off hides it and makes the server refuse it.
-  await expect(teacher.locator('input[data-game="dreidel-championship"]')).toBeVisible();
-  await expect(teacher.locator('input[data-game="dreidel-distance"]')).toBeVisible();
-  await teacher.locator('input[data-game="dreidel-championship"]').uncheck();
-  await expect(s1.locator('.game-dreidel-championship')).toHaveCount(0, { timeout: 30000 });
-  await expect(s1.locator('.game-dreidel-distance')).toHaveCount(1);
-  const refusedChamp = await callArcade(s1, { action: 'create', classId: CLASS, gameKey: 'dreidel-championship' });
-  expect(refusedChamp.ok).toBe(false); expect(refusedChamp.message).toMatch(/turned this game off/i);
-  await shot(s1, 'switches-4b-championship-off-boy-no-longer-sees-it');
-  await teacher.locator('#switchAllOn').click();
-  await expect(s1.locator('.game')).toHaveCount(28, { timeout: 30000 });
-
-  // Just Dreidel Battle and Tag off.
-  await teacher.locator('input[data-game="dreidel-battle"]').uncheck();
-  await expect(teacher.locator('#gameSwitchesStatus')).toContainText('1 game', { timeout: 20000 });
-  await teacher.locator('input[data-game="tag"]').uncheck();
-  await expect(s1.locator('.game')).toHaveCount(26, { timeout: 30000 });
-  await expect(s1.locator('.game-dreidel-battle')).toHaveCount(0);
-  await expect(s1.locator('.game-tag')).toHaveCount(0);
-  await expect(s1.locator('.game-dreidel-classic')).toHaveCount(1);
-  await expect(s1.locator('#onlineGame option[value="dreidel-battle"]')).toHaveCount(0);
-  await expect(teacher.locator('.game-dreidel-battle .game-off-badge')).toBeVisible();
-  await shot(s1, 'switches-5-boy-battle-and-tag-hidden-26-left');
-  await shot(teacher, 'switches-6-teacher-battle-and-tag-off');
-
-  await teacher.locator('#switchAllOn').click();
-  await expect(s1.locator('.game')).toHaveCount(28, { timeout: 30000 });
+  await expect(teacher.locator('#gameLockSection')).toBeVisible({ timeout: 45000 });
+  await expect(teacher.locator('#gameSwitchesSettings')).toHaveCount(0);
+  await expect(teacher.locator('#switchAllOn')).toHaveCount(0);
+  await expect(teacher.locator('#switchAllOff')).toHaveCount(0);
+  await shot(teacher, 'switches-gone-teacher-bar-only');
 });
 
 // ── 2. Every mode: three boys in one room, and one boy alone against the computer ─────────────────────────────
