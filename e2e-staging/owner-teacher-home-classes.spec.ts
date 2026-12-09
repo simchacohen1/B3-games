@@ -23,10 +23,11 @@ test('owner Teacher Home lists the classes the owner teaches', async ({ browser 
   try {
     await signInAdult(page, owner!, SITE);
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#classes .class-card, #classes .gate', { timeout: 45000 });
-    await expect(page.locator('#classes')).not.toContainText('no classes of your own');
-    await expect(page.locator('#classes .class-card')).toHaveCount(1);
-    await expect(page.locator('#classes')).toContainText(CLASS.slice(5), { ignoreCase: true });
+    await page.waitForSelector('#homeClassPick option, .th-sec, #thHomeInner .th-empty', { state: 'attached', timeout: 45000 });
+    await expect(page.locator('body')).not.toContainText('no classes of your own');
+    await expect(page.locator('#homeClassPick option')).toHaveCount(1);
+    await expect(page.locator('#homeClassPick')).toContainText(CLASS.slice(5), { ignoreCase: true });
+    await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 30000 });
     await page.screenshot({ path: path.join(SHOTS, '1-owner-teacher-home-my-class.png') });
   } finally {
     await ctx.close();

@@ -52,12 +52,12 @@ test('owner: school picker, three tabs, charts, flags and CSV downloads', async 
   page.on('pageerror', e => errors.push(String(e)));
   try {
     await signInAdult(page, owner!, SITE);
-    // Reached from the owner sidebar on Teacher Home.
+    // Reached from the Admin section of the owner's sidebar on Teacher Home.
     await open(page, `${SITE}/teacher-home.html`);
-    const link = page.locator('#b3OwnerSidebar button', { hasText: 'School usage report' });
+    const link = page.locator('#thSide [data-admin="school-usage-report"]');
     await expect(link).toBeVisible({ timeout: 60000 });
     await link.click();
-    const frame = page.frameLocator('#b3OwnerPane iframe');
+    const frame = page.frameLocator('#thPaneFrame');
     await expect(frame.locator('#app')).toBeVisible({ timeout: 90000 });
     await expect(frame.locator('#fSchool option')).not.toHaveCount(0);
     await expect(frame.locator('#panel .card').first()).toBeVisible({ timeout: 120000 });
@@ -111,7 +111,7 @@ test('principal sees only his own school; teacher is refused', async ({ browser 
   try {
     await signInAdult(page, principal!, SITE);
     await open(page, `${SITE}/teacher-home.html`);
-    await expect(page.locator('a.school-usage-btn')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('#phUsage')).toBeVisible({ timeout: 60000 });   // Principal Home tile
     await page.screenshot({ path: path.join(SHOTS, '5-principal-home-has-link.png') });
     await open(page, `${SITE}/school-usage-report/index.html`);
     await expect(page.locator('#app')).toBeVisible({ timeout: 90000 });

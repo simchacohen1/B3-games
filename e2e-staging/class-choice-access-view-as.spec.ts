@@ -99,7 +99,8 @@ test('Class Pointer opens on the shared class (not its last class) when no lesso
   const other = await open(ctx, `/weekly-quiz/teacher.html?class=${CLS_B}`);
   await expect(tag(other)).toHaveText(NAME(CLS_B), { timeout: 45000 });
   const home = await open(ctx, '/teacher-home.html');
-  await expect(tag(home)).toHaveText(NAME(CLS_B), { timeout: 45000 });
+  // Teacher Home has its own class switcher in the top bar (no floating class tag any more).
+  await expect(home.locator('#homeClassPick')).toHaveValue(CLS_B, { timeout: 45000 });
 
   // Class Pointer used on B (its lesson opens by itself), then closed.
   const pointer1 = await open(ctx, `/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLS_B}`);
@@ -110,10 +111,10 @@ test('Class Pointer opens on the shared class (not its last class) when no lesso
   // Home is switched to A. Reopening Class Pointer from the home page (its Class Pointer button, then the tool tile) lands on A.
   await switchTo(other, CLS_A);
   await expect(tag(other)).toHaveText(NAME(CLS_A), { timeout: 45000 });
-  await expect(tag(home)).toHaveText(NAME(CLS_A), { timeout: 45000 });
-  const popupP = ctx.waitForEvent('page', { timeout: 30000 });
-  await home.locator('button[aria-label="Open Class Pointer for the selected class"]:visible').first().click();
-  const viaButton = await popupP;
+  await expect(home.locator('#homeClassPick')).toHaveValue(CLS_A, { timeout: 45000 });
+  // The Class Pointer tile on Teacher Home opens it in the same tab (there is no Class Pointer quick button on Teacher Home any more).
+  await home.locator('a.th-tile[data-tool="class-pointer"]').click();
+  const viaButton = home;
   await viaButton.waitForURL(/class-pointer-prototype\//, { timeout: 60000 });
   await expect(viaButton.locator('#pointerClassChoice option:checked')).toHaveText(NAME(CLS_A), { timeout: 60000 });
   expect(classOf(viaButton)).toBe(CLS_A);
