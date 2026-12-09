@@ -116,6 +116,7 @@ test('3. Class Pointer top bar has the button and status', async () => {
   const ptrLock = teacher.locator('.cp-topbar [data-top="lock"]');
   await expect(ptrLock).toBeVisible({ timeout: 45000 });
   await expect(ptrLock).toHaveAttribute('title', /All closed|\d+ open/, { timeout: 30000 });
+  await expect(ptrLock.locator('.cp-boys-pill')).toHaveText(/All closed|\d+ open/);
   await shot(teacher, 'class-pointer-top-bar');
   await ptrLock.click();
   await expect(panel(teacher).getByText('What can the boys use?')).toBeVisible({ timeout: 45000 });
