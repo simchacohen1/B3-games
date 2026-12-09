@@ -222,3 +222,7 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .th-strip button{padding:4px 12px;font-size:14px}
 .th-strip .th-open{font-size:15px;padding:4px 14px}
 .th-strip .quiet{padding:4px 4px}
+
+/* Edit-mode buttons stay inside their own tile (never touch the next tile's buttons) */
+.th-tile-tools{width:100%;max-width:100%;gap:2px;box-sizing:border-box}
+.th-tile-tools button{flex:1 1 0;min-width:0;padding:0;height:calc(var(--th-s)*24px);min-height:16px;font-size:calc(var(--th-s)*13px)}
