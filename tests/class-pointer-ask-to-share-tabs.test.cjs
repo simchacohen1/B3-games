@@ -137,7 +137,7 @@ test('every page that loads student-lock.js also loads activity-share.js (same v
   const { execSync } = require('node:child_process');
   const files = execSync('git ls-files "*.html"', { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean)
     .filter(f => !/^(tests|e2e|e2e-staging|backend|docs|preview-pointer-repair)\//.test(f));
-  const notBoyPages = new Set(['chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html',
+  const notBoyPages = new Set(['chayus-meter/index.html', /* deliberately has no Class Pointer pieces */ 'chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html',
     'shorashim/backup-before-review-categories-20260906-001156/index.html']);
   const missing = [];
   const versions = new Set();
