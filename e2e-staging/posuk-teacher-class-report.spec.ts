@@ -30,13 +30,14 @@ test.afterAll(() => { if (CLS && !PROVIDED) { try { helper('delete', CLS); } cat
 async function signedIn(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
-  const problems: string[] = [];
+  const problems: string[] = [], consoleErrors: string[] = [];
   page.on('pageerror', e => problems.push('pageerror: ' + String(e).slice(0, 300)));
+  page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
   page.on('dialog', d => d.accept().catch(() => undefined));
   await page.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
   await page.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacher!.email, password: teacher!.password });
-  return { ctx, page, problems };
+  return { ctx, page, problems, consoleErrors };
 }
 const noPageScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.body.scrollHeight <= innerHeight + 1);
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
@@ -100,7 +101,7 @@ test('opens on the Class Report (nothing waiting), fits one screen, boy details 
 });
 
 test('every tab still opens, nothing overlaps at three window sizes, ?view=marking still opens Marking', async ({ browser }) => {
-  const { ctx, page, problems } = await signedIn(browser);
+  const { ctx, page, problems, consoleErrors } = await signedIn(browser);
   await page.goto(`${SITE}/record_pesukim/teacher.html?class=${CLS}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#gradeList, .cr')).toBeVisible({ timeout: 90000 });
   await page.locator('#overviewTabBtn').click();
@@ -116,7 +117,11 @@ test('every tab still opens, nothing overlaps at three window sizes, ?view=marki
     await expect(page.locator(btn)).toHaveClass(/active/);
     await expect(page.locator(area)).toBeVisible({ timeout: 60000 });
     await expect(page.locator('#mainContent .loading')).toHaveCount(0, { timeout: 90000 });
-    await expect(page.locator('#mainContent')).not.toContainText(/Could not load/);
+    try { await expect(page.locator('#mainContent')).not.toContainText(/Could not load/, { timeout: 3000 }); }
+    catch (e) { throw new Error(btn + ': ' + (await page.locator('#mainContent').innerText()).slice(0, 120) + '
+PAGE CONSOLE ERRORS:
+' + consoleErrors.slice(-8).join('
+')); }
     expect(await noPageScroll(page), btn + ' must not scroll the page').toBe(true);
     if (['#gradeTabBtn', '#rosterTabBtn', '#summaryTabBtn'].includes(btn)) await shot(page, '0' + n++ + '-tab-' + btn.slice(1, -6));
   }
