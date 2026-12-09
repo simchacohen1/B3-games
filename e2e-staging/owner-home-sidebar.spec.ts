@@ -49,7 +49,7 @@ test('owner signs in on the home page and lands on Teacher Home with the sidebar
   await shot(ownerPage, 'owner-lands-on-teacher-home-with-sidebar');
   const items = await ownerPage.locator('#thSide .th-nav, #thSide .th-nav-home').allInnerTexts();
   expect(items.some(t => /Owner Admin/.test(t))).toBe(true);
-  expect(items.some(t => /Student tool access/.test(t))).toBe(true);
+  expect(items.some(t => /Students & passcodes/.test(t))).toBe(true);
   expect(items.some(t => /Teacher Home/.test(t))).toBe(true);
 });
 
@@ -90,7 +90,7 @@ test('no owner/teacher switch anywhere: no Switch to Teacher view button, no ban
 });
 
 test('old Owner Admin and Admin addresses land on Teacher Home with the tool open in the Admin section', async () => {
-  for (const [url, label] of [['/owner-admin.html', 'Owner Admin'], ['/owner-admin.html#tool-access-overview/', 'Tool access overview'], ['/admin.html?tab=access', 'Class Access'], ['/admin.html?tab=students', 'Student tool access']] as const) {
+  for (const [url, label] of [['/owner-admin.html', 'Owner Admin'], ['/owner-admin.html#tool-access-overview/', 'Tool access overview'], ['/admin.html?tab=access', 'Class Access'], ['/admin.html?tab=students', 'Students & passcodes']] as const) {
     await ownerPage.goto(SITE + url, { waitUntil: 'domcontentloaded' });
     await ownerPage.waitForURL(/teacher-home.html/, { timeout: 45000 });
     await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
@@ -132,7 +132,7 @@ test('one screen: Teacher Home fits 1366x768 with no page scrolling, and the Adm
 test('sidebar tools open in a panel on the same page and Teacher Home closes it', async () => {
   await ownerPage.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
-  for (const [id, label] of [['owner-admin', 'Owner Admin'], ['student-tools', 'Student tool access'], ['class-access', 'Class Access']]) {
+  for (const [id, label] of [['owner-admin', 'Owner Admin'], ['student-tools', 'Students & passcodes'], ['class-access', 'Class Access']]) {
     await ownerPage.locator('#thSide [data-admin="' + id + '"]').click();
     await expect(ownerPage.locator('#thBody')).toHaveClass(/pane-open/);
     await expect(ownerPage.locator('#thMain')).toBeHidden();

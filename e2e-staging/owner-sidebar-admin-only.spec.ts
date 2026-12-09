@@ -23,7 +23,7 @@ test.skip(!SITE || !CLASS || !owner, 'Needs FTT_OWNERSB_PREVIEW, FTT_OWNERSB_CLA
 test.describe.configure({ mode: 'serial' });
 
 // Class Activities is a tile only (never an Admin item).
-const ADMIN_TOOLS = ['Owner Admin', 'Tool access overview', 'Class Access', 'Student tool access', 'School usage report', 'Bug reports'];
+const ADMIN_TOOLS = ['Owner Admin', 'Tool access overview', 'Class Access', 'Students & passcodes', 'School usage report', 'Bug reports'];
 const TEACHER_TOOLS = /Daily Points|Game Show|Teacher Dashboard|Quiz Center|Halacha|Class Dashboard|Davening|Fewer admin tools|More admin tools/;
 
 let page: Page;
