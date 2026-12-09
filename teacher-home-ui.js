@@ -281,6 +281,9 @@
     function draw() { doc.body.classList.toggle('editing', st.edit); drawSide(); drawEditBar(); drawHome(); drawDrawer(); fit(); }
 
     root.addEventListener('resize', fitSoon);
+    /* Something above the tiles can appear or disappear later (the weekly-marks strip, a staging notice): refit when the room changes. */
+    var ro = null, lastH = -1;
+    if (root.ResizeObserver) { ro = new root.ResizeObserver(function () { var hh = o.home.clientHeight; if (hh !== lastH) { lastH = hh; fitSoon(); } }); ro.observe(o.home); }
     return {
       setClass: function (c) {
         st.tiles = c.tiles || {}; st.side = c.sideItems || {}; st.canEdit = !!c.canEdit; st.admin = c.admin || null;
@@ -291,7 +294,7 @@
       },
       setLayout: function (raw) { st.raw = raw; draw(); },
       openAdmin: function (id) { var it = st.admin && st.admin.items.filter(function (i) { return i.id === id; })[0]; if (it && it.__btn) openPane(it, it.__btn); return !!it; },
-      destroy: function () { root.removeEventListener('resize', fitSoon); clearTimeout(saveTimer); clearTimeout(fitTimer); },
+      destroy: function () { root.removeEventListener('resize', fitSoon); if (ro) ro.disconnect(); clearTimeout(saveTimer); clearTimeout(fitTimer); },
       fit: fit,
       _state: st
     };
