@@ -16,20 +16,24 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const BOYS_FILE = path.join('staging-results', 'askshare-boys.local.json');
-const boys: { id: string; name: string; passcode: string }[] = fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')).boys : [];
+// On GitHub Actions the run makes the boys and their temporary class (FTT_ASKSHARE_BOYS); locally they come from staging-test-boys.mjs.
+const CI_BOYS = process.env.FTT_ASKSHARE_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_ASKSHARE_BOYS, 'utf8')) : null;
+const boys: { id: string; name: string; passcode: string }[] = CI_BOYS ? CI_BOYS.boys : fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')).boys : [];
 test.skip(!SITE || !teacher?.uid || boys.length < 2, 'Needs FTT_ASKSHARE_PREVIEW, the staging credentials file and 2 fictional boys.');
 test.setTimeout(600000);
 test.use({ actionTimeout: 60000 });
 
-let CLASS = '';
+let CLASS = CI_BOYS?.classId || '';
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use the temporary class only.');
+const OWN_CLASS = !CI_BOYS;
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
-test.beforeAll(() => { CLASS = helper('create', '--name', 'ask-share', '--teacher', teacher.uid, ...boys.slice(0, 2).flatMap(b => ['--student', b.id])).split(/\s+/).pop()!; });
+test.beforeAll(() => { if (!OWN_CLASS) return; CLASS = helper('create', '--name', 'ask-share', '--teacher', teacher.uid, ...boys.slice(0, 2).flatMap(b => ['--student', b.id])).split(/\s+/).pop()!; });
 test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
-  if (CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
+  if (CLASS && OWN_CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
 });
 
 const shareBtnShown = (p: Page) => p.evaluate(() => { const h = document.getElementById('fttActivityScreenShare'); return !!h && getComputedStyle(h).display !== 'none' && h.getBoundingClientRect().width > 0; });
