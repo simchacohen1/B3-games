@@ -60,7 +60,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { freshPag
   setTimeout(check, 1500);
   setInterval(check, EVERY_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-  window.addEventListener('pageshow', () => check());
-  window.addEventListener('online', () => check());
-  window.addEventListener('focus', () => check());
+  if (window.addEventListener) window.addEventListener('pageshow', () => check());
+  if (window.addEventListener) window.addEventListener('online', () => check());
+  if (window.addEventListener) window.addEventListener('focus', () => check());
 })();
