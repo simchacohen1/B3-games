@@ -6,6 +6,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 // The owner's Teacher Home lists the classes the owner teaches (teacher record and/or teacher invitation).
 //   FTT_OWNERHOME_PREVIEW = the branch's staging preview address
 //   FTT_OWNERHOME_CLASS   = temp class id (TEST-...) made with: node scripts/staging-test-class.mjs create --teacher <owner uid>
+// ci:owner-teaches  (the GitHub workflow makes the fictional owner a teacher of its temporary class)
 const SITE = String(process.env.FTT_OWNERHOME_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_OWNERHOME_PREVIEW must be a fun-torah-tools-staging address.');
 const CLASS = String(process.env.FTT_OWNERHOME_CLASS || '');
