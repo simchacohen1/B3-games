@@ -188,7 +188,7 @@ const OWN_BUTTONS = new Set(['class-pointer-prototype/classroom.html']);
 const OWN_TOP_BAR = new Set(['teacher-home.html']);
 const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et&dashboard=teacher' };
 
-test.describe('teacher: Class Access, Follow and Class Pointer buttons work on every page that shows them', () => {
+test.describe('teacher: What can the boys use?, Follow and Class Pointer buttons work on every page that shows them', () => {
   test.describe.configure({ mode: 'parallel' });
   for (const rel of pages()) {
     test(rel, async ({ context }) => {
@@ -213,7 +213,7 @@ test.describe('teacher: Class Access, Follow and Class Pointer buttons work on e
         }).catch(() => 'not shown');
       } else {
         row.bar = gate ? 'shown (after the page\'s own class screen)' : 'shown';
-        row.lock = await tryPanel(page, BUTTONS.lock, 'Class Access', 'admin.html');
+        row.lock = await tryPanel(page, BUTTONS.lock, 'What can the boys use?', 'multiplayer/index.html');
         row.follow = await tryPanel(page, BUTTONS.follow, 'Follow the Teacher controls', 'follow-teacher/teacher.html');
         row.pointer = await tryPointer(page, BUTTONS.pointer);
       }

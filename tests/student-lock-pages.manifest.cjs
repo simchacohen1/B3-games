@@ -55,6 +55,7 @@ const EXEMPT_PAGES = {
   "addon-view.html": "add-on viewer prototype (step 2, staging only, not linked from any tile); Class Activities uses class-activities/view.html with the lock",
   "404.html": "error page",
   "admin.html": "teacher/admin",
+  "games-tools-settings.html": "teacher/owner settings page (teacher or owner sign-in only, no student data)",
   "all-pages.html": "index of every page (links only)",
   "davening_student_app/index.html": "old Davening address: only forwards to the home page",
   "assignment-center/prototype.html": "design prototype",
@@ -103,5 +104,5 @@ const QUIZ_FEATURES = {
   "record_pesukim/student.html": "chumash-quiz",
   "record-mishnayos/student.html": "record-mishnayos-quiz"
 };
-const GATE_IS_TOOL_GRANT = { "record-mishnayos/student.html": "posuk-practice-scroll" };
+const GATE_IS_TOOL_GRANT = { "record-mishnayos/student.html": "posuk-practice-scroll", "davening_student_app_et/index.html": "davening", "davening_student_app_wt/index.html": "davening" };
 module.exports = { STUDENT_PAGES, EXEMPT_PAGES, IGNORED_DIRS, QUIZ_FEATURES, GATE_IS_TOOL_GRANT };
