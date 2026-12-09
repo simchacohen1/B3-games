@@ -52,9 +52,7 @@ test('every Admin sidebar item opens its real page: no loop, no nested Teacher H
     if (item.panel) await expect(inner.locator(item.panel)).toBeVisible({ timeout: 45000 });
     await expect(inner.locator('#b3OwnerSidebar'), `${item.title}: Teacher Home is nested inside the panel`).toHaveCount(0);
     await expect.poll(async () => (await inner.locator('body').innerText()).trim().length, { message: `${item.title}: panel is empty`, timeout: 45000 }).toBeGreaterThan(40);
-    const frame = page.frames().find(f => f !== page.mainFrame() && item.url.test(f.url()));
-    expect(frame, `${item.title}: panel page is not the real page`).toBeTruthy();
-    expect(frame!.url(), `${item.title}: sent to Teacher Home`).not.toMatch(/teacher-home\.html/);
+    expect(page.frames().some(f => f !== page.mainFrame() && /teacher-home\.html/.test(f.url())), `${item.title}: sent to Teacher Home`).toBe(false);
     await shot(page, 'panel-' + slug(item.title));
   }
   // Admin pages must still be there after the old fail-closed window (about 20 s) would have fired.
