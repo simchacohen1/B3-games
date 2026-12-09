@@ -90,13 +90,15 @@ test('1. the lock button and "All closed" are on the teacher pages, and the page
   }
 });
 
-test('2. opening something from the pop-up changes the status, and the pop-up closes', async () => {
+test('2. switching something on in the pop-up changes the status at once; the pop-up closes with its X', async () => {
   await go(teacher, '/halacha/index.html');
   await lock(teacher).click();
   const f = panel(teacher);
   await f.locator('[data-switch]').first().click({ timeout: 45000 });
   await expect(teacher.locator('#fttBoysStatus')).toHaveText('1 open', { timeout: 30000 });
   await shot(teacher, 'status-one-open');
+  await f.locator('#chooserCloseBtn').click();
+  await expect(teacher.locator('#fttTeacherQuickModal')).toBeHidden({ timeout: 30000 });
   await lock(teacher).click();
   await panel(teacher).locator('[data-switch]').first().waitFor({ timeout: 45000 });
   await teacher.keyboard.press('Escape');

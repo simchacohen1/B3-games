@@ -254,7 +254,7 @@ test('9. Admin: the owner sets school defaults (category, default, minutes); the
   await teacher.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await teacher.locator('#gameChooseBtn').click();
   const dialog = teacher.locator('#itemChooser');
-  await expect(dialog.locator('h3[data-section="learning"]')).toContainText(`Learning Games (${policy.idsInGroup('learning').length + 1})`, { timeout: 20000 });
+  await expect(dialog.locator('section.bp-sec:has(h3[data-section="learning"]) [data-item="checkers"]')).toHaveCount(1, { timeout: 20000 });
   await shot(teacher, 'teacher-checklist-after-school-moved-checkers');
   await dialog.locator('#chooserCloseBtn').click();
   await select.selectOption('');
