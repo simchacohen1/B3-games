@@ -25,7 +25,7 @@ test('Name Picker: empty list and everyone picked both say so, Reset answers', a
     const page = await ctx.newPage();
     page.on('framenavigated', f => { if (f === page.mainFrame()) console.log('NAV', f.url()); });
     await signInAdult(page, teacherAccount, SITE);
-    await page.goto(SITE + '/name-picker/index.html', { waitUntil: 'domcontentloaded' });
+    await page.goto(SITE + '/name-picker/index.html?class=' + encodeURIComponent(CLASS), { waitUntil: 'domcontentloaded' });
     // The page asks "Which class?" (once per browser, and again if the page reloads). Pick the temporary class and continue.
     const gate = page.getByRole('button', { name: 'Open this class' });
     const passGate = async (wait: number) => {
