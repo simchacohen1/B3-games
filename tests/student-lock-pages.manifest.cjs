@@ -56,6 +56,7 @@ const EXEMPT_PAGES = {
   "404.html": "error page",
   "admin.html": "teacher/admin",
   "games-tools-settings.html": "teacher/owner settings page (teacher or owner sign-in only, no student data)",
+  "class-schedule.html": "teacher/owner class schedule editor (teacher or owner sign-in only, no student data)",
   "all-pages.html": "index of every page (links only)",
   "davening_student_app/index.html": "old Davening address: only forwards to the home page",
   "assignment-center/prototype.html": "design prototype",
