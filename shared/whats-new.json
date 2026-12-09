@@ -23,7 +23,8 @@
             "Home page: a boy who types a wrong name or passcode now sees “Name or passcode is wrong. Ask your teacher.”",
             "Home page: tapping a tile you have closed now says “Your teacher has closed this for now” instead of doing nothing.",
             "Add to Gallery: if the connection is weak, the picture is sent again by itself and, if it still fails, tells the boy plainly what to do. His picture stays in the box.",
-            "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did."
+            "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did.",
+            "Your class now stays put: opening a page, Davening or an old link no longer switches you to another class. Only you switching classes changes it."
           ]
         }
       ]
@@ -39,7 +40,9 @@
             "Chanukah theme this week.",
             "Every menorah now has straight diagonal branches, like the Rambam’s drawing.",
             "New “Report a bug” button on every page: one tap, it takes a screenshot, and boys’ reports go to their teacher first.",
-            "One class choice for the whole site."
+            "One class choice for the whole site.",
+            "Class Activities can remember each boy’s place, and you can reset one boy or the whole class.",
+            "Davening: every boy’s “We are up to” now changes the moment you change the place, and fixes itself after a Wi-Fi drop or when he returns to the tab."
           ]
         },
         {
@@ -47,6 +50,7 @@
           "icon": "👆",
           "items": [
             "Much more stable: boys reconnect by themselves after a Wi-Fi drop.",
+            "Student Screens now shows what a boy is doing in a Class Activity, and in My files.",
             "If the teacher’s internet drops or the laptop sleeps, boys see “Waiting for your teacher…” instead of being sent out.",
             "Lock and Follow me reach every boy reliably.",
             "Share My Screen no longer gets stuck.",

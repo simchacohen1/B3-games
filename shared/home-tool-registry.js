@@ -46,7 +46,7 @@
   // the owner's read-only teacher preview. elId/cls/newTab are rendering details.
   var teacherTools=[
     {id:"act-as-student",special:true,icon:"👀",title:"Sign in as a Student",audiences:["admin","teacher"],noPreview:true},
-    {id:"manage-class",icon:"🎛️",title:"Student tool access",teacherTitle:"Manage Class",href:"admin.html?tab=students",audiences:["admin","teacher"],previewTool:"manage-class"},
+    {id:"manage-class",icon:"🎛️",title:"Students & passcodes",teacherTitle:"Manage Class",href:"admin.html?tab=students",audiences:["admin","teacher"],previewTool:"manage-class"},
     {id:"homework",elId:"homeworkCenterCard",icon:"📚",title:"Homework & Assignments",href:"assignment-center/teacher.html",grant:"homework",audiences:["admin","teacher"]},
     {id:"daily-points-dashboard",icon:"✓",title:"Daily Points",href:"student-rewards/teacher.html",audiences:["admin"]},
     {id:"class-activities",icon:"🧩",title:"Class Activities",href:"class-activities/teacher.html",audiences:["admin","teacher"],noPreview:true},
@@ -107,7 +107,9 @@
   function renderTeacherTools(opts){
     var teacher=opts.audience==="teacher";
     return teacherTools.filter(function(t){
-      if(t.audiences.indexOf(opts.audience)<0)return false;
+      // The verified owner also gets the admin-only tools (dashboards, Game Show, Quiz Center ...) as tiles on Teacher Home.
+      var ownerExtra=teacher&&opts.ownerAdminTools&&!opts.preview&&t.audiences.indexOf("admin")>=0&&!t.special;
+      if(t.audiences.indexOf(opts.audience)<0&&!ownerExtra)return false;
       if(teacher){
         if(t.grant&&!opts.isOn(t.grant))return false;
         if(t.ownerOnly&&!opts.isOwner)return false; // owner-only tools stay in the owner's Teacher view, never for other teachers
