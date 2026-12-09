@@ -79,6 +79,9 @@ test('a regular teacher opens pesukim from Devarim for his class and the choice 
 
 test('owner View as teacher: the Posuk Practice Scroll tile opens the teacher page with the sefer menus, read-only', async ({ browser }) => {
   const { ctx, page } = await signedIn(browser, owner!);
+  const logs: string[] = [];
+  page.on('console', m => { if (['error', 'warning'].includes(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 300)); });
+  page.on('pageerror', e => logs.push('pageerror: ' + String(e).slice(0, 300)));
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   await page.locator('#b3OwnerSidebar button:has-text("View as teacher")').first().click({ timeout: 60000 });
   await page.locator('#b3ViewAsList button', { hasText: /Test Teacher Alef/ }).first().click({ timeout: 60000 });
@@ -94,7 +97,11 @@ test('owner View as teacher: the Posuk Practice Scroll tile opens the teacher pa
   await frame.locator('#accessTabBtn').click();
   await expect(frame.locator('#classStartPerek')).toBeVisible({ timeout: 30000 });
   expect(await frame.locator('#classStartPerek').locator('xpath=preceding-sibling::select[1]').locator('option').allTextContents().then(t => t.map(x => x.split(' ')[0]))).toEqual(SEFARIM);
-  await expect(frame.locator('#classLimitCurrent')).toContainText('Devarim 1:1');
+  try { await expect(frame.locator('#classLimitCurrent')).toContainText('Devarim 1:1'); }
+  catch (e) { throw new Error(String(e).slice(0, 400) + '
+PAGE CONSOLE:
+' + logs.slice(-25).join('
+')); }
   await page.screenshot({ path: path.join(SHOTS, '03-owner-view-as-posuk-tile.png') });
   await ctx.close();
 });
