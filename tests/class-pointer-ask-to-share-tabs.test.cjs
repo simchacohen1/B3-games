@@ -122,21 +122,35 @@ test('behaviour: the prompt is shown for an ask, disabled with a reason until re
   assert.equal(state.box().style.display, 'none', 'sharing already: prompt gone');
 });
 
+// Plain file walk (CI has no usable git here). Skips copies and tooling folders.
+function htmlPages() {
+  const skip = new Set(['node_modules', '.git', '.claude', 'tests', 'e2e', 'e2e-staging', 'backend', 'docs', 'preview-pointer-repair', 'vendor']);
+  const out = [];
+  (function walk(dir) {
+    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const rel = dir ? dir + '/' + e.name : e.name;
+      if (e.isDirectory()) { if (!skip.has(e.name)) walk(rel); }
+      else if (/\.html$/.test(e.name)) out.push(rel);
+    }
+  })('');
+  return out;
+}
+
 test('every page that loads the sharing script asks for the same current version, so no page keeps an old cached copy', () => {
-  const { execSync } = require('node:child_process');
-  const out = execSync('git grep -ho "activity-share\.js?v=[A-Za-z0-9_.-]*" -- "*.html" "*.js" ":!preview-pointer-repair" ":!tests" ":!e2e"', { cwd: root, encoding: 'utf8' });
-  const versions = new Set(out.split(/\r?\n/).filter(Boolean));
-  assert.equal(versions.size, 1, 'found: ' + [...versions].join(', '));
-  const t = execSync('git grep -ho "teacher-tabs\.js?v=[A-Za-z0-9_.-]*" -- "*.html" ":!preview-pointer-repair"', { cwd: root, encoding: 'utf8' });
-  assert.equal(new Set(t.split(/\r?\n/).filter(Boolean)).size, 1);
+  const sv = new Set(), tv = new Set();
+  for (const f of htmlPages()) {
+    const t = read(f);
+    for (const m of t.matchAll(/activity-share\.js\?v=([\w.-]+)/g)) sv.add(m[1]);
+    for (const m of t.matchAll(/teacher-tabs\.js\?v=([\w.-]+)/g)) tv.add(m[1]);
+  }
+  assert.equal(sv.size, 1, 'found: ' + [...sv].join(', '));
+  assert.equal(tv.size, 1, 'found: ' + [...tv].join(', '));
 });
 
 // Every boy-facing page (it loads student-lock.js) must also load the sharing script, or a boy on that page never sees
 // the "Your teacher asked you to share your screen" box. Only teacher or backup copies are listed as exceptions.
 test('every page that loads student-lock.js also loads activity-share.js (same version)', () => {
-  const { execSync } = require('node:child_process');
-  const files = execSync('git ls-files "*.html"', { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean)
-    .filter(f => !/^(tests|e2e|e2e-staging|backend|docs|preview-pointer-repair)\//.test(f));
+  const files = htmlPages();
   const notBoyPages = new Set(['chayus-meter/index.html', /* deliberately has no Class Pointer pieces */ 'chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html',
     'shorashim/backup-before-review-categories-20260906-001156/index.html']);
   const missing = [];
