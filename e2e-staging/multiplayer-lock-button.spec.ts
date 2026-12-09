@@ -133,10 +133,11 @@ test('3. "Separate window" opens the full-page panel: sections side by side, no 
   expect(xs[0] < xs[1] && xs[1] < xs[2], 'left to right').toBe(true);
   // everything shows with no scrolling at 1366x768
   const fit = await full.evaluate(() => ({ docH: document.documentElement.scrollHeight, winH: window.innerHeight, docW: document.documentElement.scrollWidth, winW: window.innerWidth, bottom: Math.max(...Array.from(document.querySelectorAll('#panelPage .bp-item, #panelPage .bp-foot')).map(n => n.getBoundingClientRect().bottom)) }));
+  console.log('FULLPAGE fit ' + JSON.stringify(fit));
+  await shot(full, 'full-page-panel-1366x768-all-closed');
   expect(fit.docH, 'no vertical scroll').toBeLessThanOrEqual(fit.winH + 1);
   expect(fit.docW, 'no sideways scroll').toBeLessThanOrEqual(fit.winW + 1);
   expect(fit.bottom, 'last row and footer are on screen').toBeLessThanOrEqual(fit.winH + 1);
-  await shot(full, 'full-page-panel-1366x768-all-closed');
   // in sync with the pop-up (both directions)
   const id = (await full.locator('[data-switch]').first().getAttribute('data-switch'))!;
   await full.locator(`[data-switch="${id}"]`).click();
