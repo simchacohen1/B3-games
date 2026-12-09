@@ -145,11 +145,11 @@ body.mc-teacher #gameCategories .category-game-grid>.game,body.mc-teacher #gameC
 /* A game card: the big picture, the name, and the teacher's tick box and Open/Closed badge in the two top corners. */
 body.mc-teacher #gameCategories .game{position:relative;border-radius:16px;border-width:2px}
 body.mc-teacher #gameCategories .game:hover{transform:none}
-body.mc-teacher #gameCategories .game-art{height:96px}
+body.mc-teacher #gameCategories .game-launch{--app-icon-size:96px;min-height:0;padding:40px 8px 8px}
 body.mc-teacher #gameCategories .game-details{min-height:0;padding:8px 8px 10px;gap:0}
 body.mc-teacher #gameCategories .game-name{font-size:15px;text-align:center;-webkit-line-clamp:2}
 body.mc-teacher #gameCategories .game-description,body.mc-teacher #gameCategories .game .game-launch-footer{display:none}
-.game .card-admin{position:absolute;top:0;left:0;right:0;height:96px;display:flex;align-items:flex-start;justify-content:space-between;padding:6px;pointer-events:none}
+.game .card-admin{position:absolute;top:0;left:0;right:0;height:40px;display:flex;align-items:flex-start;justify-content:space-between;padding:6px;pointer-events:none}
 .game .card-admin>*{pointer-events:auto}
 .card-pick{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:#fff;box-shadow:0 1px 4px #0003;cursor:pointer}
 .card-pick input{width:20px;height:20px;margin:0;cursor:pointer}
@@ -185,6 +185,6 @@ body.mc-teacher #gameCategories .game-description,body.mc-teacher #gameCategorie
 .mc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .mc-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#dbeafe;color:#1e3a8a;font-weight:800;font-size:14px}
 .mc-chip button{border:0;background:none;color:#1e3a8a;font-size:14px;cursor:pointer;padding:0 2px}
-@media(max-width:1100px){.mc-body{flex-direction:column}.mc-settings{flex-basis:auto;width:100%;position:static;max-height:none}body.mc-teacher #gameCategories .category-group.category-dreidel,body.mc-teacher #gameCategories .category-group.category-playground{grid-column:span 12}}
+@media(max-width:1100px){.mc-body{flex-direction:column;align-items:stretch}.mc-settings{flex-basis:auto;width:100%;position:static;max-height:none}body.mc-teacher #gameCategories .category-group.category-dreidel,body.mc-teacher #gameCategories .category-group.category-playground{grid-column:span 12}}
 
 .mc-settings fieldset{border:0;padding:0;margin:0 0 8px}.mc-settings legend{display:none}
