@@ -2,7 +2,7 @@
    Reads only shorashimPath/... and the class list (same way as the other teacher tools). Writes only the class switch. */
 (function () {
   'use strict';
-  const E = window.ShorashimEngine, S = window.ShorashimStore, L = window.ShorashimLists;
+  const E = window.ShorashimEngine, S = window.ShorashimStore, L = window.ShorashimLists, Rd = window.ShorashimRounds;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const SAFE = /^[A-Za-z0-9_-]{1,100}$/;
@@ -108,6 +108,13 @@
     const top = Object.entries(missedTotals).filter(([, o]) => o.boys >= 2 || rows.length < 2).sort((a, b) => b[1].boys - a[1].boys || b[1].wrong - a[1].wrong).slice(0, 8);
     $('missed').innerHTML = top.map(([id, o]) => `<li><span class="he" dir="rtl" lang="he">${esc(ent.get(id).he)}</span> <span>${esc(ent.get(id).en)}</span> <small>${o.boys} boys, ${o.wrong} misses</small></li>`).join('');
     $('missedNote').textContent = top.length ? 'Words at least two boys got wrong.' : 'Nothing yet: it fills in as the boys practice.';
+
+    // "Skip this activity": how often the boys skipped each game style (a count per style, saved by the boy's page)
+    const skipTotals = {};
+    rows.forEach(r => Object.keys(r.data.skips || {}).forEach(style => { const n = Number(r.data.skips[style]); if (Rd.GAMES[style] && n > 0) { const o = skipTotals[style] || (skipTotals[style] = { n: 0, boys: 0 }); o.n += n; o.boys++; } }));
+    const skipTop = Object.entries(skipTotals).sort((a, b) => b[1].n - a[1].n || b[1].boys - a[1].boys).slice(0, 5);
+    $('skipped').innerHTML = skipTop.map(([style, o]) => `<li>${esc(Rd.GAMES[style].icon)} <span>${esc(Rd.GAMES[style].name)}</span> <small>${o.n} ${o.n === 1 ? 'skip' : 'skips'}, ${o.boys} ${o.boys === 1 ? 'boy' : 'boys'}</small></li>`).join('');
+    $('skippedNote').textContent = skipTop.length ? 'Counted each time a boy pressed "Skip this activity".' : 'Nobody has skipped a game yet.';
 
     // the switch
     const box = $('enabled');

@@ -83,6 +83,28 @@
   const planSize = plan => plan.reduce((t, b) => t + b.n, 0);
   /* the block question number n (1-based) belongs to, or null past the end */
   function blockAt(plan, n) { let end = 0; for (const b of plan) { end += b.n; if (n <= end) return b; } return null; }
+  /* "Skip this activity" on question n (1-based): the style it is in ends there. Questions already played in that block stay as they were;
+     the rest of it (the skipped question included, so the round keeps its length) becomes a block of a DIFFERENT style.
+     o = { total, hasShoresh, avoid: [styles skipped earlier this round], rand }. Returns a new plan; the old one is not changed. */
+  function skipBlock(plan, n, o) {
+    o = o || {};
+    const rand = o.rand || Math.random, total = o.total || 0, avoid = o.avoid || [];
+    let start = 0, idx = -1;
+    for (let i = 0; i < plan.length; i++) { if (n <= start + plan[i].n) { idx = i; break; } start += plan[i].n; }
+    if (idx < 0) return plan.map(b => Object.assign({}, b));
+    const cur = plan[idx], done = Math.max(0, n - 1 - start), rest = cur.n - done;
+    const quiet = g => g === 'flash' || g === 'trace';
+    const inPlan = new Set(plan.map(b => b.game));
+    const ok = (g, strict) => available(g, total) && g !== cur.game && !quiet(g) && !(o.hasShoresh === false && /^(findshoresh|spotwords)$/.test(g)) && (!strict || (!inPlan.has(g) && !avoid.includes(g)));
+    const all = Object.keys(GAMES);
+    const fresh = all.filter(g => ok(g, true)), pool = fresh.length ? fresh : all.filter(g => ok(g, false));
+    const other = pool.filter(g => STYLE_ACTIVITIES[g][0] !== STYLE_ACTIVITIES[cur.game][0]), from = other.length ? other : pool;
+    const game = from[Math.floor(rand() * from.length)];
+    const out = plan.slice(0, idx).map(b => Object.assign({}, b));
+    if (done > 0) out.push({ game: cur.game, n: done });
+    out.push({ game, n: rest });
+    return out.concat(plan.slice(idx + 1).map(b => Object.assign({}, b)));
+  }
   /* The game for a question: the block's style when it can play the question's type, else the nearest game that can. */
   function gameFor(o) {
     if (o.style && STYLE_ACTIVITIES[o.style] && available(o.style, o.total || 0) && STYLE_ACTIVITIES[o.style].includes(o.activity) && !(/^(findshoresh|spotwords)$/.test(o.style) && !o.hasRoot)) return o.style;
@@ -94,5 +116,5 @@
   const starText = n => '⭐'.repeat(n) + '☆'.repeat(3 - n);
   const newWordsText = n => (n ? n + ' new ' + (n === 1 ? 'word' : 'words') + ' learned!' : '');
 
-  return { ROUND_SIZE, BLOCKS, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, planSize, blockAt, gameFor, stars, starText, newWordsText };
+  return { ROUND_SIZE, BLOCKS, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, planSize, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
 });

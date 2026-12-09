@@ -10,11 +10,11 @@
   const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends'];
   const SIDE_VIEWS = ['v-home', 'v-intro', 'v-q', 'v-done'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
-  const status = (t, err) => { const s = $('status'); s.textContent = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) s.textContent = ''; }, 2500); };
+  const status = (t, err, ms) => { const s = $('status'); s.textContent = t || ''; s.title = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) { s.textContent = ''; s.title = ''; } }, ms || 2500); };
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
   const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
 
-  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, startedAt: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, lastTick: 0, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '' };
+  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, startedAt: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, lastTick: 0, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false };
 
   function speak(text) {
     try {
@@ -28,6 +28,22 @@
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-say]'); if (b && b.dataset.say) speak(b.dataset.say); });
   const ent = (() => { let m = null, bank = null; return id => { if (bank !== st.bank) { bank = st.bank; m = new Map(st.bank.entries.map(e => [e.id, e])); } return m.get(id); }; })();
 
+  /* What a word card or level square says when he taps it: the word, what it means, how he is doing with it. */
+  function wordHint(id) {
+    const e = id && ent(id); if (!e) return;
+    const s = E.statusOf(st.words[id]);
+    if (s === 'new') return status('🌱 A new word. You will meet it in a round.', false, 4000);
+    status(e.he + ' = ' + e.en + (s === 'mastered' ? ' ✓ mastered' : (s === 'needs' ? ' (needs practice)' : ' (still learning)')), false, 4000);   // sound only from a 🔊 button
+  }
+  const TAB_NAME = { vocab1: 'My Path', booklet: 'Booklet', perek: 'Perek' };
+  function tabClick(b) {
+    const name = TAB_NAME[b.dataset.tab] || 'This tab';
+    if (!b.classList.contains('on')) return status('🚧 ' + name + ': coming soon! Your teacher picks the words for now.', false, 4000);
+    if (st.mode === 'place' || st.round) return status('You are playing. Finish, or press "I\'m done for now".', false, 4000);
+    if (!$('v-home').classList.contains('hidden')) return status('📍 You are on ' + name + '. Your words are below.', false, 4000);
+    renderHome();
+  }
+
   /* ---------- points, streak, theme (inside Shorashim only) ---------- */
   const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
   const STAR_AT = [1, 10, 25, 50, 100];   // words mastered for 1..5 stars on My journey
@@ -35,7 +51,7 @@
     const lvl = st.profile.level, ids = st.bank.levels[Math.min(lvl, st.bank.levels.length) - 1].ids;
     const done = id => E.statusOf(st.words[id]) === 'mastered', m = ids.filter(done).length;
     $('sideLvl').textContent = m + ' / ' + ids.length; $('sideBar').style.width = Math.round(100 * m / ids.length) + '%';
-    $('sideChips').innerHTML = ids.map((id, i) => done(id) ? '<span class="c10 on" title="mastered">✓</span>' : '<span class="c10">' + (i + 1) + '</span>').join('');
+    $('sideChips').innerHTML = ids.map((id, i) => done(id) ? '<button type="button" class="c10 on" data-id="' + esc(id) + '" title="mastered" aria-label="Word ' + (i + 1) + ', mastered">✓</button>' : '<button type="button" class="c10" data-id="' + esc(id) + '" aria-label="Word ' + (i + 1) + '">' + (i + 1) + '</button>').join('');
     $('sideStreak').textContent = st.streak >= 2 ? st.streak + ' in a row!' : (st.streak === 1 ? '1 right!' : 'Start a streak!');
     $('sideStreakSub').textContent = st.streak >= 2 ? 'Keep it up!' : 'Get answers right in a row.';
     $('sideFlame').style.opacity = st.streak >= 2 ? '1' : '.35';
@@ -68,7 +84,7 @@
     $('levelBar').style.width = Math.round(100 * mastered / ids.length) + '%';
     $('tiles').innerHTML = ids.map(id => {
       const e = ent(id), s = stat(id), cls = s === 'mastered' ? 'm' : (s === 'new' ? 'new' : (s === 'needs' ? 'n' : 'l'));
-      return `<div class="tile ${cls}"><span class="he" dir="rtl" lang="he">${esc(e.he)}</span><span class="en">${s === 'new' ? '&nbsp;' : esc(e.en) + say(e.en, 'tiny')}</span></div>`;
+      return `<div class="tile ${cls}" data-id="${esc(id)}" tabindex="0"><span class="he" dir="rtl" lang="he">${esc(e.he)}</span><span class="en">${s === 'new' ? '&nbsp;' : esc(e.en) + say(e.en, 'tiny')}</span></div>`;
     }).join('');
     const sm = E.summary(st.bank, st.words, st.profile);
     $('counts').innerHTML = `<span class="chip m">${sm.mastered} mastered</span><span class="chip l">${sm.learning} learning</span>` + (sm.needsWork ? `<span class="chip n">${sm.needsWork} need work</span>` : '');
@@ -99,14 +115,14 @@
 
   /* ---------- a round: about 9 questions, each a different game ---------- */
   const styleNow = () => { const b = st.round && st.round.plan && Rd.blockAt(st.round.plan, st.round.n + 1); return b ? b.game : ''; };   // the game style this question of the round is played in
-  const pick = () => E.pickNext({ bank: st.bank, words: st.words, profile: st.profile, day: st.day, rand: Math.random, hist: st.hist, sinceMaint: st.sinceMaint, sinceGame: st.sinceGame, allowed: Rd.STYLE_ACTIVITIES[styleNow()] });
+  const pick = () => E.pickNext({ bank: st.bank, words: st.words, profile: st.profile, day: st.day, rand: Math.random, hist: st.hist, sinceMaint: st.sinceMaint, sinceGame: st.sinceGame, allowed: Rd.STYLE_ACTIVITIES[styleNow()], skipIds: st.round ? st.round.skipIds : [] });
 
   function begin() {
     st.mode = 'learn'; st.hist = []; st.sinceMaint = 0; st.sinceGame = 0; st.answered = 0; st.right = 0; st.points = 0; st.masteredNow = 0; st.events = []; st.streak = 0;
     const plan = Rd.planRound({ total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), last: st.lastStyle });
-    st.round = { n: 0, plan, size: Rd.planSize(plan), used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0 };
+    st.round = { n: 0, plan, size: Rd.planSize(plan), used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0, skipIds: [], skipped: [], skips: 0 };
     st.startedAt = Date.now(); st.lastTick = Date.now();
-    $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden');
+    $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden'); $('skipBtn').classList.remove('hidden');
     next();
   }
   function endGame() { clearTimeout(st.autoTimer); if (st.stopGame) { try { st.stopGame(); } catch (e) { /* already stopped */ } st.stopGame = null; } }
@@ -152,7 +168,7 @@
   function ask(item) {
     endGame();
     const place = st.mode === 'place', R0 = st.round;
-    st.item = item; st.locked = false; st.act = '';
+    st.item = item; st.locked = false; st.act = ''; st.resolved = false; $('skipBtn').disabled = false;
     if (!place) R0.n++;
     $('feedback').innerHTML = ''; $('feedback').className = 'feedback';
     $('nextBtn').classList.add('hidden'); $('unsureBtn').disabled = false;
@@ -240,8 +256,24 @@
     record(!!res.ok, res);
   }
 
+  /* "Skip this activity": ends this game style and goes on in a DIFFERENT style, in the same round. The question counts as neither right nor wrong (no answer,
+     no points, no streak change, no mastery), so the word is simply asked again later, in another game. Only the count per style is kept, for the teacher. */
+  function skip() {
+    const R0 = st.round, item = st.item;
+    if (st.mode !== 'learn' || !R0 || !item || st.resolved) return;
+    st.resolved = true; $('skipBtn').disabled = true;
+    const style = $('v-q').dataset.game || '';
+    endGame();
+    R0.skipIds.push(item.id); R0.skipped.push(style); R0.skips++;
+    R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), avoid: R0.skipped });
+    R0.n--;   // the skipped slot is played again with another word and style, so the round keeps its length
+    if (!st.readOnly && Rd.GAMES[style]) st.store.addSkip(style).catch(() => {});
+    status('⏭ Skipped. Let\'s try something different.', false, 2500);
+    next();
+  }
+
   function effortDone() {
-    const item = st.item, pts = 3;
+    const item = st.item, pts = 3; st.resolved = true; $('skipBtn').disabled = true;
     st.hist.push({ id: item.id, ok: true }); st.sinceMaint++; st.sinceGame++;
     st.points += pts; st.pointsTotal += pts; st.tot.points += pts; tick();
     const fresh = checkUnlocks();
@@ -253,7 +285,7 @@
 
   /* One answer in a round: the engine decides, then it is saved right away (per word). */
   function record(ok, res) {
-    const item = st.item, before = st.words[item.id], R0 = st.round, act = st.act;
+    const item = st.item, before = st.words[item.id], R0 = st.round, act = st.act; st.resolved = true; $('skipBtn').disabled = true;
     // the first question right after a word is introduced is never "spaced out", so it does not count toward mastery
     const gap = (!before && item.reason === 'new') ? 0 : E.gapSince(st.hist, item.id);
     const w = E.applyAnswer(before || null, { activity: act, correct: ok, day: st.day, gap });
@@ -341,7 +373,7 @@
   /* ---------- placement test (first time, or when the teacher asks for a retake): plain questions, no feedback, goes on by itself ---------- */
   function placeBegin() {
     st.mode = 'place'; st.pl = E.placementStart(st.bank); st.startedAt = Date.now(); st.lastTick = Date.now(); st.round = null;
-    $('nextBtn').classList.add('hidden'); $('unsureBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden'); hud();
+    $('nextBtn').classList.add('hidden'); $('unsureBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden'); $('skipBtn').classList.add('hidden'); hud();
     placeNext();
   }
   function placeNext() {
@@ -378,6 +410,12 @@
     $('nextBtn').onclick = () => next();
     $('stopBtn').onclick = () => { endGame(); if (st.round) st.round.n = st.round.size; next(); };
     $('unsureBtn').onclick = () => unsure();
+    $('skipBtn').onclick = () => skip();
+    document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); });
+    $('tiles').onclick = ev => { if (ev.target.closest('[data-say]')) return; const t = ev.target.closest('.tile[data-id]'); if (t) wordHint(t.dataset.id); };
+    $('tiles').onkeydown = ev => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const t = ev.target.closest('.tile[data-id]'); if (t) { ev.preventDefault(); wordHint(t.dataset.id); } };
+    $('sideChips').onclick = ev => { const c = ev.target.closest('.c10[data-id]'); if (c) wordHint(c.dataset.id); };
+    document.querySelectorAll('[data-hint]').forEach(el => { el.onclick = () => status(el.dataset.hint, false, 4000); el.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); status(el.dataset.hint, false, 4000); } }; });
     $('moreBtn').onclick = () => begin();
     $('finishBtn').onclick = () => renderHome();
     $('pstartBtn').onclick = () => placeBegin();

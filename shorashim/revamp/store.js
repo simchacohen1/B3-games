@@ -44,6 +44,8 @@
       saveSummary: s => ref('summary').set(clean(s)),
       saveDaily: (day, d) => ref('daily/' + day).set(clean(d)),
       savePoints: p => ref('points').set(clean(p)),
+      /* one more "Skip this activity" for a game style: skips/<style> is a plain count, added to atomically (two tabs cannot lose one) */
+      addSkip: style => { if (!/^[a-z0-9]{2,12}$/.test(String(style))) return Promise.resolve(); return ref('skips/' + style).transaction(n => Math.min(100000, (Number(n) || 0) + 1)); },
     };
   }
   const readSettings = async (db, ws, classId) => (await db.ref(paths(ws, classId).settings).once('value')).val() || {};

@@ -288,6 +288,7 @@
     for (const id of Object.keys(opts.words || {})) { const n = normalizeWord(opts.words[id]); if (n && E.has(id)) words[id] = n; }
     const ids = Object.keys(words);
     const recentIds = new Set(hist.slice(-RULES.minGap).map(h => h.id));
+    (opts.skipIds || []).forEach(id => recentIds.add(id));   // a word he skipped waits for a later round (the skip is not an answer, so it is not in hist)
     const active = ids.filter(id => statusOf(words[id]) !== 'mastered');
     const eligible = active.filter(id => !recentIds.has(id));
     const maint = ids.filter(id => statusOf(words[id]) === 'mastered' && words[id].due <= day && !recentIds.has(id))

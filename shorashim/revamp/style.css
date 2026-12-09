@@ -330,3 +330,11 @@ body.has-side #stage{grid-template-columns:minmax(0,1fr) 250px;gap:16px}
 /* Play with Friends (the shared race draws itself into #friendsBox) */
 .friends{display:grid;gap:10px;grid-template-rows:auto 1fr;min-height:0;overflow:auto}
 .friendsbox .b3r-big.he{font-size:clamp(40px,8vh,64px);direction:rtl;line-height:1.5}.friendsbox .b3r-choices button{font-size:20px}
+
+/* skip button, teacher skip list, clickable cards */
+.h2b{margin:14px 0 6px;font-size:18px}
+.tile[data-id],.sidecard[data-hint],.hud>span[data-hint]{cursor:pointer}
+button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.tile:focus-visible,.sidecard:focus-visible,.c10:focus-visible,.tab:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.tab[aria-disabled=true]:not(.on){cursor:pointer}
+.status{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

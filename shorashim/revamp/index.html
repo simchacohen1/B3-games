@@ -6,7 +6,7 @@
 <title>Shorashim Level 1 · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&display=swap">
-<link rel="stylesheet" href="style.css?v=20261208-games2">
+<link rel="stylesheet" href="style.css?v=20261208-skip">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -74,7 +74,7 @@
   </section>
 
   <section id="v-q" class="view qview hidden">
-    <div class="progress"><span class="roundno" id="roundNo"></span><span class="count" id="qCount"></span><div class="segs" id="segs" aria-hidden="true"></div><span class="bar hidden" id="qBarWrap" aria-hidden="true"><i id="qBar"></i></span><span class="hud" id="hud"><span class="streak" id="hudStreak"></span><span class="ptsbadge" id="hudPts"></span></span></div>
+    <div class="progress"><span class="roundno" id="roundNo"></span><span class="count" id="qCount"></span><div class="segs" id="segs" aria-hidden="true"></div><span class="bar hidden" id="qBarWrap" aria-hidden="true"><i id="qBar"></i></span><span class="hud" id="hud"><span class="streak" id="hudStreak" data-hint="🔥 Streak: answers right in a row." tabindex="0"></span><span class="ptsbadge" id="hudPts" data-hint="⭐ Points you earned. Right answers give more." tabindex="0"></span></span></div>
     <div class="card question">
       <p class="qtext" id="qText"></p>
       <div class="prompt" id="qPrompt"></div>
@@ -82,7 +82,7 @@
       <div class="gamebox hidden" id="gameBoard"></div>
       <div class="match hidden" id="matchBoard"><div class="col" id="matchHe"></div><div class="col" id="matchEn"></div></div>
       <div class="feedback" id="feedback" aria-live="polite"></div>
-      <div class="row"><button class="btn ghost" id="unsureBtn" type="button">Not sure</button><button class="btn primary hidden" id="nextBtn" type="button">Next</button><button class="btn ghost" id="stopBtn" type="button">I'm done for now</button></div>
+      <div class="row"><button class="btn ghost" id="unsureBtn" type="button">Not sure</button><button class="btn primary hidden" id="nextBtn" type="button">Next</button><button class="btn ghost" id="skipBtn" type="button" title="Try a different kind of game. This question does not count right or wrong.">Skip this activity</button><button class="btn ghost" id="stopBtn" type="button">I'm done for now</button></div>
     </div>
   </section>
 
@@ -126,9 +126,9 @@
   </section>
 </div>
 <aside id="side" class="hidden" aria-label="My progress">
-  <div class="card sidecard"><p class="sidehead">My level</p><p class="sidebig" id="sideLvl"></p><p class="sidesub">Words mastered</p><span class="bar" aria-hidden="true"><i id="sideBar"></i></span><div class="chips10" id="sideChips"></div></div>
-  <div class="card sidecard"><p class="sideflame" id="sideFlame" aria-hidden="true">&#128293;</p><p class="sidebig small" id="sideStreak"></p><p class="sidesub" id="sideStreakSub"></p></div>
-  <div class="card sidecard"><p class="sidehead">My journey</p><p class="sidebig" id="sideTotal"></p><p class="sidesub">Words mastered</p><p class="sidestars" id="sideStars" role="img"></p></div>
+  <div class="card sidecard" data-hint="📈 My level: how many of these 10 words you have mastered." tabindex="0"><p class="sidehead">My level</p><p class="sidebig" id="sideLvl"></p><p class="sidesub">Words mastered</p><span class="bar" aria-hidden="true"><i id="sideBar"></i></span><div class="chips10" id="sideChips"></div></div>
+  <div class="card sidecard" data-hint="🔥 Your streak: answers right in a row." tabindex="0"><p class="sideflame" id="sideFlame" aria-hidden="true">&#128293;</p><p class="sidebig small" id="sideStreak"></p><p class="sidesub" id="sideStreakSub"></p></div>
+  <div class="card sidecard" data-hint="🗺️ My journey: all the words you have mastered. More stars as you go." tabindex="0"><p class="sidehead">My journey</p><p class="sidebig" id="sideTotal"></p><p class="sidesub">Words mastered</p><p class="sidestars" id="sideStars" role="img"></p></div>
 </aside>
 </main>
 <script src="../shoresh-bank.js"></script>
@@ -136,15 +136,15 @@
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../../b3-race.js?v=race-lock-20261130"></script>
-<script src="engine.js?v=20261208-games2"></script>
-<script src="quiz.js?v=20261208-games2"></script>
-<script src="store.js?v=20261208-games2"></script>
-<script src="lists.js?v=20261208-games2"></script>
-<script src="rounds.js?v=20261208-games2"></script>
-<script src="rewards.js?v=20261208-games2"></script>
-<script src="games.js?v=20261208-games2"></script>
-<script src="friends.js?v=20261208-games2"></script>
-<script src="app.js?v=20261208-games2"></script>
+<script src="engine.js?v=20261208-skip"></script>
+<script src="quiz.js?v=20261208-skip"></script>
+<script src="store.js?v=20261208-skip"></script>
+<script src="lists.js?v=20261208-skip"></script>
+<script src="rounds.js?v=20261208-skip"></script>
+<script src="rewards.js?v=20261208-skip"></script>
+<script src="games.js?v=20261208-skip"></script>
+<script src="friends.js?v=20261208-skip"></script>
+<script src="app.js?v=20261208-skip"></script>
 <script defer src="../../student-lock.js?v=20261207-backlock1" data-feature="shorashim"></script>
 </body>
 </html>

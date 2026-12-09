@@ -218,3 +218,58 @@ test('Play with Friends: 10 questions from the class list, Hebrew with nekudos, 
   }
   assert.equal(F.makeQuestions({ entries: bank.entries.slice(0, 3) }).length, 0, 'fewer than 4 words: no race');
 });
+
+/* ---------- "Skip this activity" and every button doing something ---------- */
+const teacherJs = fs.readFileSync('shorashim/revamp/teacher.js', 'utf8');
+test('skipBlock: the style of that question ends, the rest of the block becomes a different style, the round keeps its length', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const rand = E.mulberry32(seed), plan = R.planRound({ total: 500, hasShoresh: true, rand });
+    const size = R.planSize(plan);
+    for (let n = 1; n <= size; n++) {
+      const before = JSON.stringify(plan), cur = R.blockAt(plan, n).game;
+      const out = R.skipBlock(plan, n, { total: 500, hasShoresh: true, rand: E.mulberry32(seed + n) });
+      assert.equal(JSON.stringify(plan), before, 'the old plan is not changed');
+      assert.equal(R.planSize(out), size, 'same number of questions');
+      const now = R.blockAt(out, n).game;
+      assert.notEqual(now, cur, 'question ' + n + ' moves to a different style than ' + cur);
+      for (let k = 1; k < n; k++) assert.equal(R.blockAt(out, k).game, R.blockAt(plan, k).game, 'questions already played keep their style');
+      for (let k = n; k <= size; k++) if (R.blockAt(plan, k).game !== cur) assert.equal(R.blockAt(out, k).game, R.blockAt(plan, k).game, 'later blocks stay');
+    }
+  }
+});
+test('skipBlock: never a locked game, never the quiet styles, never the shoresh games when the list has none', () => {
+  for (let seed = 1; seed <= 80; seed++) {
+    const out = R.skipBlock([{ game: 'mc', n: 4 }, { game: 'match', n: 3 }], 2, { total: 0, hasShoresh: false, rand: E.mulberry32(seed) });
+    const g = R.blockAt(out, 2).game;
+    assert.ok(R.available(g, 0), g + ' must be unlocked');
+    assert.ok(!['flash', 'trace', 'findshoresh', 'spotwords'].includes(g), g);
+  }
+});
+test('skipBlock: skipping the first question of a block replaces the whole block, a later one keeps what was played', () => {
+  const out = R.skipBlock([{ game: 'mc', n: 3 }, { game: 'match', n: 3 }], 1, { total: 0, rand: E.mulberry32(5) });
+  assert.equal(out.length, 2); assert.equal(out[0].n, 3); assert.notEqual(out[0].game, 'mc');
+  const mid = R.skipBlock([{ game: 'mc', n: 4 }, { game: 'match', n: 3 }], 3, { total: 0, rand: E.mulberry32(5) });
+  assert.deepEqual(mid.slice(0, 1), [{ game: 'mc', n: 2 }]); assert.equal(mid[1].n, 2); assert.equal(mid[2].game, 'match');
+});
+test('pickNext: a word he skipped this round is not asked again this round (unless nothing else is left)', () => {
+  const words = {}; bank.levels[0].ids.slice(0, 6).forEach(id => { words[id] = E.newWord('2026-12-01'); });
+  const ids = Object.keys(words);
+  const it = E.pickNext({ bank, words, profile: { start: 1 }, day: '2026-12-02', hist: [], skipIds: [ids[0], ids[1]], rand: E.mulberry32(2) });
+  assert.ok(it && ![ids[0], ids[1]].includes(it.id));
+});
+test('skip: no answer is recorded (no mastery, points or streak), only a per-style count is saved, and the button is on every round screen but not the placement test', () => {
+  assert.ok(html.includes('id="skipBtn"') && html.includes('Skip this activity'));
+  const body = app.slice(app.indexOf('function skip()'), app.indexOf('function effortDone()'));
+  assert.ok(!/applyAnswer|pointsTotal \+=|st\.streak\s*=|st\.hist\.push|R0\.asked|R0\.marks/.test(body), 'a skip is neither right nor wrong');
+  assert.ok(body.includes('Rd.skipBlock') && body.includes('addSkip(style)') && body.includes('R0.n--'));
+  assert.ok(app.includes("$('skipBtn').classList.add('hidden'); hud();"), 'hidden in the placement test');
+  assert.match(store, /addSkip: style => .*skips\/' \+ style\).transaction/);
+  assert.match(teacherJs, /skips/); assert.ok(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').includes('id="skipped"'));
+});
+test('every button does something: tabs (Coming soon), word cards, level squares, cards and badges all have a handler', () => {
+  assert.ok(app.includes('coming soon!') && app.includes('function tabClick'));
+  assert.ok(app.includes("document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); })"));
+  assert.ok(app.includes("$('tiles').onclick") && app.includes("$('sideChips').onclick") && app.includes("querySelectorAll('[data-hint]')"));
+  assert.ok(app.includes('class="tile ${cls}" data-id'), 'cards carry their word');
+  assert.ok(app.includes('<button type="button" class="c10'), 'level squares are real buttons');
+});
