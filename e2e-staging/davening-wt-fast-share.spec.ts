@@ -12,22 +12,19 @@ const SITE = String(process.env.FTT_FASTSHARE_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_FASTSHARE_PREVIEW must be a fun-torah-tools-staging address.');
 const SHOTS = process.env.FTT_FASTSHARE_SHOTS || path.join('staging-results', 'davening-fastshare-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
+const CLASS = String(process.env.FTT_FASTSHARE_CLASS || '');
 const credentials = loadCredentials();
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as ({ email: string; password: string; uid?: string } | undefined);
 const students = credentials?.studentAccounts.filter(a => a.classId === 'TEST-ALEF' && (a.name === 'Test Student A1' || a.name === 'Test Student A2')) || [];
-test.skip(!SITE || !teacherAccount?.uid || students.length < 2, 'Needs FTT_FASTSHARE_PREVIEW and the fictional staging credentials file.');
+test.skip(!SITE || !teacherAccount?.uid || students.length < 2 || !CLASS, 'NOT VERIFIED: needs FTT_FASTSHARE_CLASS and FTT_FASTSHARE_PREVIEW and the fictional staging credentials file.');
 test.setTimeout(300000);
 
 const PAGE = '/davening_student_app_wt/index.html';
-let CLASS = '';
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
-const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
-test.beforeAll(() => { CLASS = helper('create', '--name', 'fast-share', '--student', 'test_student_alef', '--student', 'test_student_alef2', '--teacher', teacherAccount!.uid!).split(/\s+/).pop()!; });
 test.afterAll(async () => {
   for (const c of contexts.splice(0)) await c.close().catch(() => undefined);
-  if (CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
 });
 
 async function newPage(browser: Browser, width = 1100, height = 800) {
