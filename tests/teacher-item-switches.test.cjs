@@ -46,6 +46,6 @@ test('every Learning Island tile id that is an item gets a switch; always-open o
   const sandbox = { window: { B3ArcadeOpen: policy }, document: { getElementById() {}, head: {}, body: {} } };
   vm.runInNewContext(mod, sandbox);
   const known = sandbox.window.B3TeacherItemSwitches._known;
-  assert.equal(known('chayus-meter'), true); assert.equal(known('tag'), true);
+  assert.equal(known('halacha'), true); assert.equal(known('tag'), true);
   assert.equal(known('not-a-tool'), false); assert.equal(known(''), false);
 });
