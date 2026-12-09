@@ -95,6 +95,7 @@ test('1. the teacher gives Regular Tag a 2-minute daily limit and opens it; the 
   const card = boy.locator('#gameCategories article.game-tag');
   await expect(card).toBeVisible({ timeout: 30000 });
   await expect(card.locator('.game-time-left')).toHaveText('⏱ 2 min left today', { timeout: 30000 });
+  await card.scrollIntoViewIfNeeded();
   await shot(boy, 'boy-card-2-min-left-today');
 });
 
@@ -113,6 +114,15 @@ test('2. inside the game: a small countdown in the corner, then a friendly warni
   // the corner box does not sit on top of the page's own controls (it has its own reserved corner)
   const box = (await boy.locator('#b3-time-corner').boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(1100 + 1); expect(box.y + box.height).toBeLessThanOrEqual(800 + 1);
+  const corner = (await boy.locator('#b3-time-corner').boundingBox())!;
+  for (const sel of ['#fttActivityScreenShare', '#fttTeacherQuickLock']) {
+    const other = boy.locator(sel);
+    if (await other.count() && await other.first().isVisible()) {
+      const o = (await other.first().boundingBox())!;
+      const overlap = !(corner.x + corner.width <= o.x || o.x + o.width <= corner.x || corner.y + corner.height <= o.y || o.y + o.height <= corner.y);
+      expect(overlap, sel + ' does not overlap the time tag').toBe(false);
+    }
+  }
   // the warning closes by itself
   await expect(warning).toBeHidden({ timeout: 20000 });
 });
@@ -130,6 +140,7 @@ test('3. the teacher gives +5 minutes: the boy\'s countdown goes up by itself (n
   await shot(boy, 'boy-in-game-after-extra-5-minutes');
   await hub(boy);
   await expect(boy.locator('#gameCategories article.game-tag .game-time-left')).toHaveText(/⏱ [5-6] min left today/, { timeout: 30000 });
+  await boy.locator('#gameCategories article.game-tag').scrollIntoViewIfNeeded();
   await shot(boy, 'boy-card-after-extra-5-minutes');
 });
 

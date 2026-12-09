@@ -243,11 +243,12 @@
   // ── Time left today: a small countdown in the corner of a game with a daily limit, and a friendly warning at 1 minute left.
   // It reads the same state the gate already keeps live (the teacher's +5 minutes reaches it within a moment). The corner box has
   // its own reserved spot (bottom right) and the warning closes by itself after a few seconds, or with its ✕.
-  var timeCorner = null, timeTagEl = null, timeWarnEl = null, timeTagTimer = null, timeWarned = false, timeWarnTimer = null, arcadeCountedAt = 0;
+  var timeCorner = null, timeRoom = null, timeTagEl = null, timeWarnEl = null, timeTagTimer = null, timeWarned = false, timeWarnTimer = null, arcadeCountedAt = 0;
   function removeTimeTag() {
     clearInterval(timeTagTimer); timeTagTimer = null; clearTimeout(timeWarnTimer);
     if (timeCorner && timeCorner.parentNode) timeCorner.parentNode.removeChild(timeCorner);
-    timeCorner = timeTagEl = timeWarnEl = null;
+    if (timeRoom && timeRoom.parentNode) timeRoom.parentNode.removeChild(timeRoom);
+    timeCorner = timeRoom = timeTagEl = timeWarnEl = null;
   }
   function timeLeftText(left) {
     if (left >= 300) return Math.ceil(left / 60) + " min left today";
@@ -267,7 +268,12 @@
       timeCorner = document.createElement("div");
       timeCorner.id = "b3-time-corner";
       timeCorner.setAttribute("data-overlap-ok", "small corner time tag with its own reserved spot");
-      timeCorner.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483000;display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-family:Arial,sans-serif;pointer-events:none;max-width:min(320px,calc(100vw - 24px))";
+      // A strip along the bottom edge, left of the "Share My Screen" pill (bottom right) and right of the back button (bottom left), with a
+      // spacer under the page so the page's own content stays clear of it.
+      timeCorner.style.cssText = "position:fixed;right:190px;bottom:6px;z-index:2147483000;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;font-family:Arial,sans-serif;pointer-events:none;max-width:max(220px,calc(100vw - 400px))";
+      timeRoom = document.createElement("div");
+      timeRoom.id = "b3-time-room"; timeRoom.setAttribute("aria-hidden", "true"); timeRoom.style.cssText = "height:48px;pointer-events:none";
+      (document.body || document.documentElement).appendChild(timeRoom);
       timeTagEl = document.createElement("div");
       timeTagEl.id = "b3-time-left";
       timeTagEl.setAttribute("role", "status");

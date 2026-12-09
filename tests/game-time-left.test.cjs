@@ -28,7 +28,7 @@ test('the game card shows "X min left today" for a boy only when the game has a 
   assert.match(css, /\.game-time-left\{/);
 });
 
-test('in the game: a corner countdown and a 1-minute warning, in their own corner box, closing by themselves', () => {
+test('in the game: a corner countdown and a 1-minute warning, in their own reserved strip, closing by themselves', () => {
   assert.match(gate, /function updateTimeTag\(\)/);
   assert.match(gate, /id = "b3-time-corner"/); assert.match(gate, /id = "b3-time-left"/); assert.match(gate, /id = "b3-time-warning"/);
   assert.match(gate, /"1 minute left of " \+ \(item \? item\.name : "this game"\) \+ " today"/);
