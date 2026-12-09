@@ -543,6 +543,11 @@
                   ".validate": false
                 }
               },
+              "skips": {
+                "$style": {
+                  ".validate": "$style.matches(/^[a-z0-9]{2,12}$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+                }
+              },
               "$other": {
                 ".validate": false
               }

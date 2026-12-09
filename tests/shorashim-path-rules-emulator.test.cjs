@@ -124,6 +124,20 @@ for (const [rulesFile, ownerEmail] of SUITES) {
         await assertFails(set(ref(db, node('alpha', 's_a', 'summary')), { mastered: 1, level: 1, extra: 1 }));
         await assertFails(set(ref(db, node('alpha', 's_a', 'notes')), { text: 'hi' }));
       });
+      await t.test('skips: a boy saves how often he skipped each game style (a count 0 to 100000), only for himself', async () => {
+        const db = student('s_a', 'alpha');
+        await assertSucceeds(set(ref(db, node('alpha', 's_a', 'skips/race')), 1));
+        await assertSucceeds(set(ref(db, node('alpha', 's_a', 'skips/findshoresh')), 100000));
+        await assertSucceeds(update(ref(db, node('alpha', 's_a')), { 'skips/mc2': 3 }));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'skips/race')), -1));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'skips/race')), 100001));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'skips/race')), 'many'));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'skips/Bad Style!')), 1));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'skips/race/extra')), 1));
+        await assertFails(set(ref(db, node('alpha', 's_a2', 'skips/race')), 1), 'not another boy');
+        await assertSucceeds(get(ref(teacher('t_alpha'), node('alpha', 's_a', 'skips'))));
+        await assertFails(set(ref(teacher('t_alpha'), node('alpha', 's_a', 'skips/race')), 5));
+      });
       await t.test('class switch (settings): teachers of the class and owner write it, boys of the class and teachers read it, nobody else', async () => {
         const path = `shorashimPath/${WS}/alpha/settings`;
         const on = { enabled: true, updatedAt: 1790000000000 };
