@@ -364,3 +364,50 @@ test('wiring: pointer and menu messages are routed to the replay module; rrweb c
   assert.match(read('class-pointer-prototype/live-mirror-teacher.js'),/replayer-mouse[^']*display:none/);
   assert.doesNotMatch(read('class-pointer-prototype/live-mirror-student.js'),/fetch\(|localStorage|sessionStorage|indexedDB/);
 });
+
+// ---------- 2026-12-09 class bugs: one tile per boy, no blank tile, buttons never overlap ----------
+test('teacher: a boy with two tabs - only the tab his tile follows feeds the replay (the other tab cannot wipe the picture)', async () => {
+  const t = teacherContext(), tab1 = { id: 'presence:t1', studentId: 'arik', connection: { open: true } }, tab2 = { id: 'presence:t2', studentId: 'arik', connection: { open: true } }, host = t.host();
+  t.api.setRep(tab1); t.api.attach(tab1, host, false);
+  t.api.fromStudent(tab1, msg(FULL)); await sleep(1000);
+  assert.equal(t.api.ready(tab1), true);
+  // A late message from his other tab arrives: it must be ignored, not flip the session to that tab and wait for a full picture.
+  t.api.fromStudent(tab2, msg([{ type: 3, timestamp: 9, data: { source: 1 } }])); await sleep(600);
+  t.api.fromStudent(tab1, msg([{ type: 3, timestamp: 10, data: { source: 2 } }])); await sleep(1000);
+  assert.equal(t.created.length, 1, 'no new replay was started');
+  assert.ok(t.created[0].events.some(e => e.type === 3 && e.data.source === 2), 'tab 1 changes still reach his tile');
+  assert.ok(!t.created[0].events.some(e => e.data && e.data.source === 1), 'tab 2 events were not mixed in');
+  // His tile now follows tab 2: tab 2 is heard (after its full picture), tab 1 is not.
+  t.api.setRep(tab2);
+  t.api.fromStudent(tab2, msg(FULL.map(e => ({ ...e, timestamp: e.timestamp + 20 })))); await sleep(1000);
+  assert.equal(t.created.length, 2, 'the tab he moved to builds the picture');
+  assert.equal(t.api.ready(tab2), true);
+});
+
+test('teacher: a tab that reconnected (old connection closed) is heard at once even before the tile follows it', async () => {
+  const t = teacherContext(), old = { id: 'presence:o', studentId: 'arik', connection: { open: true } }, host = t.host();
+  t.api.setRep(old); t.api.attach(old, host, false);
+  t.api.fromStudent(old, msg(FULL)); await sleep(1000);
+  old.connection.open = false;
+  const fresh = { id: 'presence:n', studentId: 'arik', connection: { open: true } };
+  t.api.fromStudent(fresh, msg(FULL.map(e => ({ ...e, timestamp: e.timestamp + 30 })))); await sleep(1000);
+  assert.equal(t.created.length, 2, 'the new connection\'s first full picture was not thrown away');
+});
+
+test('wiring: one tile per boy - his tile moves to the tab he looks at, and a held tile is never kept next to his live one', () => {
+  const sb = read('class-pointer-prototype/student-boards.js');
+  assert.match(sb, /if\(!ids\.has\(oldId\)&&old\.heldKey===key&&!old\.gone\)\{/, 'takeover does not wait for the old tile to be held first');
+  assert.doesNotMatch(sb, /old\.heldAt&&!ids\.has\(oldId\)&&old\.heldKey===key/, 'the held-only takeover (which left a blank second tile) is gone');
+  assert.match(sb, /liveKeys=new Set\(list\.map\(u=>heldKeyOf\(u\.rep\)\)\)/, 'live boys are known before tiles are held');
+  assert.match(sb, /!liveKeys\.has\(tile\.heldKey\)/, 'a boy with a live tile never also keeps a held "Reconnecting" tile');
+  assert.match(sb, /ClassPointerLiveMirror\.setRep\(unit\.rep\)/, 'the mirror only listens to the tab the tile follows');
+});
+
+test('layout: Ask to share sits left of the round extra-minutes button, never over it', () => {
+  const css = read('class-pointer-prototype/student-boards.css');
+  const px = (sel, prop) => { const rule = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').find(r => r.trim().startsWith(sel + '{')) || ''; return Number((rule.match(new RegExp(prop + ':([0-9]+)px')) || [])[1]); };
+  const extraRight = px('.board-extra', 'right'), extraWidth = px('.board-extra', 'width'), askRight = px('.board-ask', 'right');
+  assert.ok(askRight >= extraRight + extraWidth + 4, 'the Ask button\'s right edge is clear of the ⏱ button (' + askRight + ' vs ' + (extraRight + extraWidth) + ')');
+  const nameMax = Number(/\.board-tile\.screen \.board-name\{max-width:calc\(100% - (\d+)px\)\}/.exec(css)[1]);
+  assert.ok(nameMax >= 182, 'the name leaves room for both buttons');
+});

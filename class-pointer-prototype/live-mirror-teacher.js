@@ -123,8 +123,13 @@
     }else{out.ptype=String(m.ptype||'').slice(0,20);out.value=String(m.value||'').slice(0,40)}
     return out;
   }
+  // A boy with two sols.tools tabs: only the tab his tile follows is asked to stream, so only its messages are used. A late message
+  // from his other tab would otherwise flip this session back and forth and throw away the picture (a blank tile that never fills).
+  function setRep(m){sessionOf(m,true).rep=m}
+  // (only while that tab's connection is still open: a tab that reconnected has a new id and must be heard at once)
+  const foreign=(s,m)=>!!s.rep&&s.rep.id!==m.id&&!!s.rep.connection&&s.rep.connection.open===true;
   function overlayFromStudent(m,message){
-    const s=sessionOf(m,true);
+    const s=sessionOf(m,true);if(foreign(s,m))return;
     if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true;s.ptr=null;s.menuState=null}
     if(message.type==='mirror-ptr'){
       const down=message.d===1?true:message.d===2?false:!!(s.ptr&&s.ptr.down);
@@ -135,7 +140,7 @@
   function fromStudent(m,message){
     if(message&&(message.type==='mirror-ptr'||message.type==='mirror-menu')&&m){overlayFromStudent(m,message);return}
     if(!message||message.type!=='mirror-data'||!m)return;
-    const s=sessionOf(m,true);s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;
+    const s=sessionOf(m,true);if(foreign(s,m))return;s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;
     // A boy's page reconnected or moved to another page: keep his last picture on screen until his new page sends a fresh
     // full picture (the tile must never go blank or vanish for a blip). Anything older than that picture is thrown away.
     if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true}
@@ -229,5 +234,5 @@
   function forgetAll(){for(const s of Array.from(sessions.values())){if(s.ro)s.ro.disconnect();reset(s);clearTimeout(s.timer)}sessions.clear()}
   // Start loading the library as soon as Live Screens is about to be used.
   function preload(){return loadLib().catch(()=>{})}
-  window.ClassPointerLiveMirror={fromStudent,attach,detach,ready,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
+  window.ClassPointerLiveMirror={fromStudent,setRep,attach,detach,ready,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
 })();

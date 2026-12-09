@@ -1939,18 +1939,22 @@
     const list=unitsOf(people);
     const ids=new Set(list.map(u=>u.id)),now=Date.now();
     // A boy who reconnected (his connection id changed) takes over the tile that was held for him, with its last picture.
+    // This also covers a boy with two tabs who switches to the other one: his tile moves to the tab he is looking at at once
+    // (it is not first held as "Reconnecting" while a second, blank tile is made). One tile per boy, always.
     if(mode==='screens')for(const unit of list){
       if(tiles.has(unit.id))continue;
       const key=heldKeyOf(unit.rep);
-      for(const [oldId,old] of tiles)if(old.heldAt&&!ids.has(oldId)&&old.heldKey===key){
+      for(const [oldId,old] of tiles)if(!ids.has(oldId)&&old.heldKey===key&&!old.gone){
         tiles.delete(oldId);tiles.set(unit.id,old);old.heldAt=0;if(focusId===oldId)focusId=unit.id;dirty(unit.id);break;
       }
     }
+    // Live Screens: each boy's mirror is taken only from the tab his tile follows (see live-mirror-teacher.js, setRep).
+    if(mode==='screens'&&window.ClassPointerLiveMirror?.setRep)for(const unit of list)if(unit.rep.presence===true)window.ClassPointerLiveMirror.setRep(unit.rep);
     // A tile is never removed just because a boy's connection dropped (page change, wifi blip, heartbeat timeout): it keeps
     // his last picture, labelled "reconnecting", for HOLD_MS. A boy the teacher removed, or who is not selected, loses his tile at once.
-    const held=new Set();
+    const held=new Set(),liveKeys=new Set(list.map(u=>heldKeyOf(u.rep)));   // a boy who has a live tile never also keeps a held one
     for(const [id,tile] of tiles)if(!ids.has(id)){
-      const rep=tile.unit&&tile.unit.rep,keep=mode==='screens'&&!!rep&&!tile.gone&&!excluded(rep,'screens')&&(!tile.heldAt||now-tile.heldAt<HOLD_MS);
+      const rep=tile.unit&&tile.unit.rep,keep=mode==='screens'&&!!rep&&!tile.gone&&!excluded(rep,'screens')&&!liveKeys.has(tile.heldKey)&&(!tile.heldAt||now-tile.heldAt<HOLD_MS);
       if(keep){if(!tile.heldAt){tile.heldAt=now;dirty(id)}held.add(id);continue}
       tile.video.srcObject=null;tile.node.remove();tiles.delete(id);
     }
