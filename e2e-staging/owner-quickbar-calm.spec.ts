@@ -61,6 +61,9 @@ test('owner view: home page and quick bar stay still', async ({ browser }) => {
     }
     // The owner's Teacher Home (sidebar, under More) includes Sync to Nigri.
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-admin]', { timeout: 45000 });
+    // The class part of the sidebar (and its More list) exists only when the owner teaches a class; the CI owner may have none.
+    if (await page.locator('#homeClassPick option').count() === 0) return;
     await expect(page.locator('#thMoreBtn')).toBeVisible({ timeout: 30000 });
     await page.locator('#thMoreBtn').click();
     await expect(page.locator('#thSide a[data-side="nigri-sync"][href*="sync-to-nigri/"]')).toBeVisible({ timeout: 30000 });
