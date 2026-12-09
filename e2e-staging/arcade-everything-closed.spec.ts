@@ -99,7 +99,9 @@ test.afterAll(async () => {
   try { await owner.evaluate(async () => { const u: any = {}; for (const k of ['checkers']) u['gameGroups/' + k] = null; await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026').update(u); }); } catch (_) { /* best effort */ }
   for (const { who, watch } of watches) {
     expect(watch.productionRequests, `${who} requests to production`).toEqual([]);
-    expect(watch.pageErrors, `${who} browser errors`).toEqual([]);
+    // Safari reports fetches and long-poll connections that were cut off when a page closed as page errors; they are not page bugs.
+    const realErrors = watch.pageErrors.filter(e => !/due to access control checks|.lp?disconn=t/.test(e));
+    expect(realErrors, `${who} browser errors`).toEqual([]);
   }
   for (const c of contexts) await c.close();
   if (CLASS) { try { tempClass('delete', CLASS); } catch (_) { console.error('Could not delete the temporary class ' + CLASS); } }

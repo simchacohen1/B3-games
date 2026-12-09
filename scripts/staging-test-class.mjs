@@ -138,9 +138,15 @@ async function del(o) {
   updates[classPath(id)] = null; // class node incl. locks, schedules, classPointerSessions
   // The Arcade record: itemAccess, gamesLocked, rooms of this temp class. The rules give write access to each child, not to the class
   // node itself, so a signed-in owner must clear the children one by one (an admin token may clear the node in one go).
-  const arcadeKids = (await read(arcadePath(id), '&shallow=true')) || {};
-  for (const k of Object.keys(arcadeKids)) updates[`${arcadePath(id)}/${k}`] = null;
-  if (!Object.keys(arcadeKids).length) updates[arcadePath(id)] = null;
+  // The Arcade node is not readable under the live rules (a signed-in owner gets 401), so when listing is refused the two children
+  // the owner may clear are named directly. An admin token can list and clear the whole node.
+  let arcadeKids = null;
+  try { arcadeKids = (await read(arcadePath(id), '&shallow=true')) || {}; } catch (_) { /* not readable: use the fixed list */ }
+  if (arcadeKids === null) { updates[`${arcadePath(id)}/itemAccess`] = null; updates[`${arcadePath(id)}/gamesLocked`] = null; }
+  else {
+    for (const k of Object.keys(arcadeKids)) updates[`${arcadePath(id)}/${k}`] = null;
+    if (!Object.keys(arcadeKids).length) updates[arcadePath(id)] = null;
+  }
   await multi(updates);
   console.log('deleted ' + id);
 }

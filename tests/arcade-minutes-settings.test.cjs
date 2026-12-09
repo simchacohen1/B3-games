@@ -144,3 +144,11 @@ test('the browser spec takes turns across Chromium, Firefox and WebKit and uses 
   assert.match(spec, /info\.project\.name/, 'each browser needs its own temp class');
   assert.doesNotMatch(spec, /'TEST-ARCADE-CLOSED'/, 'no fixed class name shared by all browsers');
 });
+
+test('temp-class cleanup works when the Arcade node is unreadable (live rules), and the spec ignores Safari cut-off fetch noise', () => {
+  const helper = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'staging-test-class.mjs'), 'utf8');
+  assert.match(helper, /try \{ arcadeKids = /, 'a refused listing of the Arcade node must not stop the cleanup');
+  assert.match(helper, /arcadePath\(id\)\}\/itemAccess`\] = null/);
+  const spec = fs.readFileSync(path.join(__dirname, '..', 'e2e-staging', 'arcade-everything-closed.spec.ts'), 'utf8');
+  assert.match(spec, /due to access control checks/);
+});
