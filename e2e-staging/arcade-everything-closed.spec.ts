@@ -204,12 +204,11 @@ test('8. settings page: one screen at 1366x768, filters, per-item open by defaul
 });
 
 test('9. Admin: the owner sets school defaults (category, default, minutes); the class page shows them; reset restores', async () => {
-  await owner.goto(`${SITE}/admin.html`, { waitUntil: 'domcontentloaded' });
-  // The owner opens the Activities tab the way a person does (the tab button appears once the page knows he is the owner).
-  await owner.locator('#activitiesNav').click({ timeout: 60000 });
-  const frame = owner.frameLocator('#schoolDefaultsFrame').first();
-  const outer = owner.frameLocator('iframe').first();
-  const school = outer.frameLocator('#schoolDefaultsFrame');
+  // Admin opens inside Teacher Home now (one home page): the owner lands in the Activities panel, where the school defaults live.
+  await owner.goto(`${SITE}/teacher-home.html?adminPanel=class-activities`, { waitUntil: 'domcontentloaded' });
+  const schoolFrameUrl = (f: any) => f.url().includes('games-tools-settings.html') && f.url().includes('scope=school');
+  await expect.poll(() => owner.frames().some(schoolFrameUrl), { timeout: 90000 }).toBe(true);
+  const school = owner.frames().find(schoolFrameUrl)!;
   const select = school.locator('tr[data-item-row="checkers"] select[data-setting="group"]');
   await expect(select).toBeVisible({ timeout: 60000 });
   await expect(select).toHaveValue('');
@@ -226,7 +225,6 @@ test('9. Admin: the owner sets school defaults (category, default, minutes); the
   await dialog.locator('#chooserCloseBtn').click();
   await select.selectOption('');
   await expect(select).toHaveValue('');
-  void frame;
 });
 
 test('10. a student cannot change categories, school defaults, extra minutes or what is open', async () => {
