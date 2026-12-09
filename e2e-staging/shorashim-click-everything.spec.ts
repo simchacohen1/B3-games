@@ -295,6 +295,7 @@ test('every button and card on the boy home and game screens does something; Ski
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#skipped li').first()).toBeVisible();
+    await expect(t.locator('.skiprow'), 'the skip list is fully on screen, not hidden in a scrolling box').toBeInViewport({ ratio: 1 });
     await expect(t.locator('#skipped')).toContainText(/skip/);
     await noScroll(t, 'teacher view'); expect(await overlaps(t), 'teacher overlaps').toEqual([]);
     await shot(t, 'teacher-sees-games-skipped-most');

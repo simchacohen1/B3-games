@@ -265,6 +265,7 @@ test('skip: no answer is recorded (no mastery, points or streak), only a per-sty
   assert.ok(app.includes("$('skipBtn').classList.add('hidden'); hud();"), 'hidden in the placement test');
   assert.match(store, /addSkip: style => .*skips\/' \+ style\).transaction/);
   assert.match(teacherJs, /skips/); assert.ok(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').includes('id="skipped"'));
+  assert.ok(!/id="skipped"[^]*?<\/section>/.test(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').split('tmissed')[1] || ''), 'the skip list is not inside the small scrolling missed-words card');
 });
 test('every button does something: tabs (Coming soon), word cards, level squares, cards and badges all have a handler', () => {
   assert.ok(app.includes('coming soon!') && app.includes('function tabClick'));

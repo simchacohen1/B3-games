@@ -332,7 +332,12 @@ body.has-side #stage{grid-template-columns:minmax(0,1fr) 250px;gap:16px}
 .friendsbox .b3r-big.he{font-size:clamp(40px,8vh,64px);direction:rtl;line-height:1.5}.friendsbox .b3r-choices button{font-size:20px}
 
 /* skip button, teacher skip list, clickable cards */
-.h2b{margin:14px 0 6px;font-size:18px}
+.tstudents{grid-template-rows:auto minmax(0,1fr) auto}
+.skiprow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.skiprow h3{margin:0;font-size:16px}
+.skiprow ol{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.skiprow li{background:var(--primary2);border-radius:999px;padding:3px 12px;font-weight:700}
+.skiprow li small{color:var(--muted);font-weight:600;margin-left:4px}
 .tile[data-id],.sidecard[data-hint],.hud>span[data-hint]{cursor:pointer}
 button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .tile:focus-visible,.sidecard:focus-visible,.c10:focus-visible,.tab:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
