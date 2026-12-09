@@ -118,10 +118,7 @@ test('every tab still opens, nothing overlaps at three window sizes, ?view=marki
     await expect(page.locator(area)).toBeVisible({ timeout: 60000 });
     await expect(page.locator('#mainContent .loading')).toHaveCount(0, { timeout: 90000 });
     try { await expect(page.locator('#mainContent')).not.toContainText(/Could not load/, { timeout: 3000 }); }
-    catch (e) { throw new Error(btn + ': ' + (await page.locator('#mainContent').innerText()).slice(0, 120) + '
-PAGE CONSOLE ERRORS:
-' + consoleErrors.slice(-8).join('
-')); }
+    catch (e) { throw new Error(btn + ': ' + (await page.locator('#mainContent').innerText()).slice(0, 120) + ' | PAGE CONSOLE ERRORS: ' + consoleErrors.slice(-8).join(' || ')); }
     expect(await noPageScroll(page), btn + ' must not scroll the page').toBe(true);
     if (['#gradeTabBtn', '#rosterTabBtn', '#summaryTabBtn'].includes(btn)) await shot(page, '0' + n++ + '-tab-' + btn.slice(1, -6));
   }
