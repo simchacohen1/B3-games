@@ -98,10 +98,7 @@ test('owner View as teacher: the Posuk Practice Scroll tile opens the teacher pa
   await expect(frame.locator('#classStartPerek')).toBeVisible({ timeout: 30000 });
   expect(await frame.locator('#classStartPerek').locator('xpath=preceding-sibling::select[1]').locator('option').allTextContents().then(t => t.map(x => x.split(' ')[0]))).toEqual(SEFARIM);
   try { await expect(frame.locator('#classLimitCurrent')).toContainText('Devarim 1:1'); }
-  catch (e) { throw new Error(String(e).slice(0, 400) + '
-PAGE CONSOLE:
-' + logs.slice(-25).join('
-')); }
+  catch (e) { throw new Error(String(e).slice(0, 400) + '\nPAGE CONSOLE:\n' + logs.slice(-25).join('\n')); }
   await page.screenshot({ path: path.join(SHOTS, '03-owner-view-as-posuk-tile.png') });
   await ctx.close();
 });
