@@ -236,3 +236,4 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .th-sec .th-tile{width:auto;min-height:calc(var(--th-s)*128px)}
 /* one row per section, tiles stretch to fill it (min 4 columns so a small section is not huge) */
 .th-grid{grid-template-columns:repeat(var(--cols,4),minmax(0,1fr))}
+.th-tile .th-name{hyphens:none;overflow-wrap:normal;word-break:normal}
