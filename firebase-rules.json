@@ -319,10 +319,10 @@
             "at": { ".validate": true },
             "game": { ".validate": "newData.isString() && newData.val().length <= 40" },
             "s": { ".validate": "newData.isString() && newData.val().length <= 24" },
-            "$other": { ".validate": false },
             "st": { ".validate": "newData.isNumber() && newData.val() > 0" },
             "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" },
-            "f": { ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[a-z,]*$/)" }
+            "f": { ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[a-z,]*$/)" },
+            "$other": { ".validate": false }
           }
         }
       }
