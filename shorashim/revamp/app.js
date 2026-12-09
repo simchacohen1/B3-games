@@ -7,7 +7,7 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall'];
   const SIDE_VIEWS = ['v-home', 'v-intro', 'v-q', 'v-done'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
   const status = (t, err, ms) => { const s = $('status'); s.textContent = t || ''; s.title = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) { s.textContent = ''; s.title = ''; } }, ms || 2500); };
@@ -39,6 +39,7 @@
   function tabClick(b) {
     const name = TAB_NAME[b.dataset.tab] || 'This tab';
     if (!b.classList.contains('on')) return status('🚧 ' + name + ': coming soon! Your teacher picks the words for now.', false, 4000);
+    if (st.mode === 'speed') return status('You are on a speed run. Finish, or press Stop.', false, 4000);
     if (st.mode === 'place' || st.round) return status('You are playing. Finish, or press "I\'m done for now".', false, 4000);
     if (!$('v-home').classList.contains('hidden')) return status('📍 You are on ' + name + '. Your words are below.', false, 4000);
     renderHome();
@@ -99,6 +100,87 @@
     show('v-home');
   }
   const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.reachLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
+
+  /* ---------- Speed run: he picks 10, 25 or 50 of HIS OWN words (needs practice and learning first, then reviews) and taps the English, fast.
+     The next word comes at once, there are no round breaks, and every answer is saved and counts toward mastery like any other. One finish screen at the end. ---------- */
+  function speedPick() {
+    st.mode = 'learn'; clearTimeout(st.autoTimer);
+    const pool = E.speedPool(st.bank, st.words, st.day).length;
+    document.querySelectorAll('.speedn').forEach(b => { b.disabled = !pool; });
+    $('speedNote').textContent = pool ? 'You have ' + pool + ' ' + (pool === 1 ? 'word' : 'words') + ' to practice. Words that need practice come first.' : 'Play a round first, so you have words to practice.';
+    hud(); show('v-speedpick');
+  }
+  function speedBegin(count) {
+    const ids = E.speedQueue({ bank: st.bank, words: st.words, day: st.day, count, rand: Math.random });
+    if (!ids.length) return speedPick();
+    st.mode = 'speed'; st.hist = []; st.round = null; st.startedAt = Date.now(); st.lastTick = Date.now();
+    st.speed = { ids, i: 0, right: 0, answered: 0, mastered: 0, missed: [], startPts: st.pointsTotal, locked: false, unlocks: [] };
+    speedNext();
+  }
+  function speedNext() {
+    clearTimeout(st.autoTimer);
+    const sp = st.speed; if (!sp) return;
+    if (sp.i >= sp.ids.length) return speedDone();
+    const id = sp.ids[sp.i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random });
+    sp.cur = { id, q }; sp.locked = false;
+    $('speedCount').textContent = 'Word ' + (sp.i + 1) + ' of ' + sp.ids.length;
+    $('speedBar').style.width = Math.round(100 * sp.i / sp.ids.length) + '%';
+    $('speedPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>';
+    $('speedChoices').innerHTML = q.choices.map(c => '<div class="cw hasSay"><button type="button" class="choice" data-id="' + esc(c.id) + '">' + esc(c.label) + '</button>' + say(c.label) + '</div>').join('');
+    $('speedChoices').querySelectorAll('.choice').forEach(b => { b.onclick = () => speedAnswer(b.dataset.id); });
+    $('v-speed').dataset.game = 'speed';
+    show('v-speed');
+  }
+  function speedAnswer(pickId) {
+    const sp = st.speed; if (!sp || sp.locked) return; sp.locked = true;
+    const { id, q } = sp.cur, ok = pickId === q.answer, before = st.words[id];
+    $('speedChoices').querySelectorAll('.choice').forEach(b => { b.disabled = true; if (b.dataset.id === q.answer) b.classList.add('right'); else if (b.dataset.id === pickId) b.classList.add('wrong'); });
+    const w = E.applyAnswer(before || null, { activity: 'heb_to_meaning', correct: ok, day: st.day, gap: E.gapSince(st.hist, id) });
+    st.words[id] = w; st.hist.push({ id, ok });
+    const nowMastered = E.statusOf(before) !== 'mastered' && w.s === 'mastered';
+    const pts = E.questionPoints(ok, 1, E.statusOf(before) === 'mastered' ? 'review' : 'learn');
+    st.answered++; st.tot.planned++; st.tot.done++; st.points += pts; st.pointsTotal += pts; st.tot.points += pts;
+    sp.answered++; if (ok) { sp.right++; st.right++; st.tot.right++; } else sp.missed.push(id);
+    if (nowMastered) { sp.mastered++; saveProfile(); }
+    tick(); sp.unlocks = sp.unlocks.concat(checkUnlocks()); hud();
+    if (!st.readOnly) { st.store.saveWord(id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
+    sp.i++;
+    st.autoTimer = setTimeout(speedNext, ok ? 250 : 900);   // a right answer goes on at once; a wrong one shows the right answer for a moment
+  }
+  function speedDone() {
+    clearTimeout(st.autoTimer);
+    const sp = st.speed; st.speed = null; st.mode = 'learn';
+    if (!sp || !sp.answered) return renderHome();
+    tick(); saveProfile(); if (!st.readOnly) { savePoints(); saveDaily(); }
+    const lines = [];
+    st.levelQueue.splice(0).forEach(l => lines.push('<li>🏅 Level ' + l + ' complete!</li>'));
+    sp.unlocks.forEach(u => lines.push('<li>🎁 New ' + esc(u.kind) + ': ' + esc(u.name) + '</li>'));
+    $('speedTitle').textContent = 'You knew ' + sp.right + ' of ' + sp.answered + '!';
+    $('spK').textContent = sp.right + '/' + sp.answered; $('spP').textContent = '+' + (st.pointsTotal - sp.startPts); $('spM').textContent = sp.mastered;
+    $('speedEvents').innerHTML = lines.join('');
+    $('speedMiss').innerHTML = sp.missed.map(id => '<span dir="auto">' + esc(ent(id).he) + ' = ' + esc(ent(id).en) + '</span>').join('');
+    $('speedMiss').classList.toggle('hidden', !sp.missed.length);
+    hud(); show('v-speeddone');
+  }
+
+  /* ---------- My Words Wall: every word he has mastered right now, newest first, a tile that flips; words that slipped back to learning leave it ---------- */
+  function renderWall() {
+    st.mode = 'learn'; clearTimeout(st.autoTimer);
+    const all = E.wallWords(st.bank, st.words), levels = Array.from(new Set(all.map(x => x.level))).sort((a, b) => a - b);
+    if (!levels.includes(st.wallLevel)) st.wallLevel = 0;
+    $('wallCount').textContent = all.length + (all.length === 1 ? ' word' : ' words') + ' mastered!';
+    $('wallFilter').innerHTML = levels.length > 1 ? ['<button type="button" data-lv="0" class="' + (st.wallLevel === 0 ? 'on' : '') + '">All</button>'].concat(levels.map(n => '<button type="button" data-lv="' + n + '" class="' + (st.wallLevel === n ? 'on' : '') + '">Level ' + n + '</button>')).join('') : '';
+    $('wallFilter').classList.toggle('hidden', levels.length < 2);
+    const list = st.wallLevel ? all.filter(x => x.level === st.wallLevel) : all;
+    $('wallBox').innerHTML = list.length ? list.map(x => {
+      const e = ent(x.id), pic = pictureOf(x.id);
+      return '<div class="wtile" data-id="' + esc(x.id) + '" style="--h:' + ((x.level * 57) % 360) + '" tabindex="0" role="button" aria-pressed="false" aria-label="' + esc(String(e.en)) + ', tap to flip">'
+        + '<div class="wface wfront"><div class="wpic">' + (pic ? `<img alt="" src="${esc(pic)}">` : '🖼️') + '</div><span class="he" dir="rtl" lang="he">' + esc(e.he) + '</span></div>'
+        + '<div class="wface wback"><span class="en">' + esc(e.en) + '</span>' + say(e.en) + '</div></div>';
+    }).join('') : '<p class="wallempty">' + (all.length ? 'No words in this level yet.' : 'No words mastered yet. Play a round and your first word lands here!') + '</p>';
+    hud(); show('v-wall');
+  }
+  function flipTile(t) { const on = t.classList.toggle('flip'); t.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 
   /* ---------- rewards screen: new games, themes and badges ---------- */
   function renderRewards() {
@@ -421,6 +503,17 @@
     $('pstartBtn').onclick = () => placeBegin();
     $('pgoBtn').onclick = () => renderHome();
     $('rewardsBtn').onclick = () => renderRewards();
+    $('speedBtn').onclick = () => speedPick();
+    $('wallBtn').onclick = () => renderWall();
+    document.querySelectorAll('.speedn').forEach(b => { b.onclick = () => speedBegin(Number(b.dataset.n)); });
+    $('speedPickBack').onclick = () => renderHome();
+    $('speedStop').onclick = () => speedDone();
+    $('speedAgain').onclick = () => speedPick();
+    $('speedHome').onclick = () => renderHome();
+    $('wallBack').onclick = () => renderHome();
+    $('wallFilter').onclick = ev => { const b = ev.target.closest('[data-lv]'); if (b) { st.wallLevel = Number(b.dataset.lv) || 0; renderWall(); } };
+    $('wallBox').onclick = ev => { if (ev.target.closest('[data-say]')) return; const t = ev.target.closest('.wtile'); if (t) flipTile(t); };
+    $('wallBox').onkeydown = ev => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const t = ev.target.closest('.wtile'); if (t) { ev.preventDefault(); flipTile(t); } };
     const openFriends = () => { show('v-friends'); window.ShorashimFriends.open({ box: $('friendsBox'), db: firebase.database(), firebase, bank: st.bank, studentId, studentName: String(sessionStorage.getItem('b3Games_studentName') || ''), onExit: () => { window.ShorashimFriends.leave(); renderHome(); } }); };
     $('friendsBtn').onclick = openFriends;
     $('friendsBack').onclick = () => { window.ShorashimFriends.leave(); renderHome(); };

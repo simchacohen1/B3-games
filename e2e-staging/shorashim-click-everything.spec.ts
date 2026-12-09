@@ -181,7 +181,7 @@ test('every button and card on the boy home and game screens does something; Ski
     const left = await s.evaluate(() => Array.from(document.querySelectorAll('#stage button, #stage a[href], #stage [tabindex], header a[href], #tabs a[href], #tabs button')).filter((e: any) => {
       const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && !e.closest('.hidden') && !e.disabled && !e.dataset.e2eClicked;
     }).map((e: any) => e.id || e.className || e.tagName));
-    expect(left.sort(), 'buttons the screen has that this test has not clicked yet (the rest are clicked below)').toEqual(['back', 'friendsBtn', 'rewardsBtn', 'startBtn', 'tabhome']);
+    expect(left.sort(), 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['back', 'friendsBtn', 'rewardsBtn', 'speedBtn', 'startBtn', 'tabhome', 'wallBtn']);
 
     // ---- rewards, friends and the two links
     await s.locator('#rewardsBtn').click();

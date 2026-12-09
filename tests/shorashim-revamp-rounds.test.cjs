@@ -278,3 +278,53 @@ test('the Booklet and Perek tabs are real, clickable buttons (not aria-disabled)
   assert.ok(!/aria-disabled/.test(html), 'no aria-disabled tabs in the page');
   assert.ok(!/setAttribute\('aria-disabled'/.test(app));
 });
+
+/* ---------- Speed run and My Words Wall ---------- */
+const wordIn = (state, extra) => Object.assign(E.newWord('2026-12-01'), { s: state }, extra || {});
+test('speedQueue: his own words only, needs practice and learning first, then due reviews, then the other mastered; 10, 25 or 50', () => {
+  const ids = bank.levels[0].ids.concat(bank.levels[1].ids, bank.levels[2].ids), words = {};
+  ids.slice(0, 5).forEach(id => { words[id] = masteredWord(); });                    // mastered, not due
+  ids.slice(5, 8).forEach(id => { words[id] = wordIn('mastered', { due: '2026-12-02', masteredOn: '2026-12-01' }); });   // mastered and due
+  ids.slice(8, 12).forEach(id => { words[id] = wordIn('learning'); });
+  ids.slice(12, 14).forEach(id => { words[id] = wordIn('needs'); });
+  const q = E.speedQueue({ bank, words, day: '2026-12-05', count: 10, rand: E.mulberry32(3) });
+  assert.equal(q.length, 10);
+  assert.deepEqual(q.slice(0, 2).sort(), ids.slice(12, 14).sort(), 'needs practice first');
+  assert.deepEqual(q.slice(2, 6).sort(), ids.slice(8, 12).sort(), 'then learning');
+  assert.deepEqual(q.slice(6, 9).sort(), ids.slice(5, 8).sort(), 'then reviews that are due');
+  assert.ok(!q.includes(ids[20]), 'a word he never met is not in a speed run');
+  assert.equal(new Set(q).size, q.length, 'each word once');
+  assert.equal(E.speedQueue({ bank, words, day: '2026-12-05', count: 25 }).length, 14, 'capped at the words he has');
+  assert.equal(E.speedQueue({ bank, words, day: '2026-12-05', count: 7 }).length, 10, 'only 10, 25 or 50 are allowed');
+  assert.deepEqual(E.SPEED_SIZES, [10, 25, 50]);
+  assert.equal(E.speedQueue({ bank, words: {}, day: '2026-12-05', count: 10 }).length, 0);
+});
+test('wallWords: only mastered words, newest first, with their level; a word that slipped back to learning leaves the wall', () => {
+  const a = bank.levels[0].ids[0], b = bank.levels[0].ids[1], c = bank.levels[1].ids[0], d = bank.levels[1].ids[1];
+  const words = { [a]: masteredWord(), [b]: wordIn('mastered', { masteredOn: '2026-12-04' }), [c]: wordIn('mastered', { masteredOn: '2026-12-07' }), [d]: wordIn('learning') };
+  words[a].masteredOn = '2026-12-02';
+  let wall = E.wallWords(bank, words);
+  assert.deepEqual(wall.map(x => x.id), [c, b, a], 'newest first');
+  assert.deepEqual(wall.map(x => x.level), [2, 1, 1]);
+  words[c] = E.applyAnswer(words[c], { activity: 'heb_to_meaning', correct: false, day: '2026-12-08', gap: 5 });
+  assert.notEqual(E.statusOf(words[c]), 'mastered');
+  wall = E.wallWords(bank, words);
+  assert.ok(!wall.some(x => x.id === c), 'slipped back: off the wall');
+  words[c] = wordIn('mastered', { masteredOn: '2026-12-09' });
+  assert.equal(E.wallWords(bank, words)[0].id, c, 'back on the wall, as the newest, once mastered again');
+  assert.deepEqual(E.wallWords(bank, {}), []);
+});
+test('speed run and words wall are wired: buttons, views, answers saved like any other, no sound by itself, no round breaks', () => {
+  ['speedBtn', 'wallBtn', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'wallFilter', 'wallBox', 'wallCount'].forEach(id => assert.ok(html.includes('id="' + id + '"'), id));
+  assert.equal((html.match(/class="btn primary huge speedn"/g) || []).length, 3);
+  assert.ok(/data-n="10"/.test(html) && /data-n="25"/.test(html) && /data-n="50"/.test(html));
+  const sp = app.slice(app.indexOf('function speedAnswer'), app.indexOf('function speedDone'));
+  assert.ok(sp.includes('E.applyAnswer') && sp.includes('st.store.saveWord(id, w)') && sp.includes('saveProfile()'), 'counts toward mastery and is saved per word');
+  assert.ok(!/speak\(/.test(sp), 'no sound by itself');
+  assert.ok(sp.includes('? 250 : 900'), 'auto-advance right away');
+  assert.ok(!/R0|finishRound|intro\(/.test(app.slice(app.indexOf('function speedBegin'), app.indexOf('function speedDone'))), 'no round breaks');
+  assert.ok(app.includes("if (st.mode === 'speed') return status("), 'a tab click mid speed run says so');
+  assert.ok(app.includes('<div class="wface wback"><span class="en">') && app.includes('data-say') && app.includes('function flipTile'), 'a tile flips to the English with its 🔊');
+  assert.ok(app.includes("ev.target.closest('[data-say]')) return; const t = ev.target.closest('.wtile')"), 'the 🔊 does not flip the tile');
+  assert.ok(app.includes("'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall'"));
+});

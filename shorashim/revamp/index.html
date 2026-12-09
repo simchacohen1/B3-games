@@ -6,7 +6,7 @@
 <title>Shorashim Level 1 · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&display=swap">
-<link rel="stylesheet" href="style.css?v=20261208-skip2">
+<link rel="stylesheet" href="style.css?v=20261209-speed1">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -57,6 +57,7 @@
       <p class="plan" id="planText"></p>
       <div class="counts" id="counts"></div>
       <div class="row"><span class="chip pts" id="homePts"></span><button class="btn ghost" id="rewardsBtn" type="button">🎁 My rewards</button><button class="btn ghost" id="friendsBtn" type="button">👥 Play with Friends</button></div>
+      <div class="row"><button class="btn ghost" id="speedBtn" type="button">⚡ Speed run</button><button class="btn ghost" id="wallBtn" type="button">🏆 My Words Wall</button></div>
       <p class="nextopen" id="nextOpen"></p>
     </div>
     <div class="card levelcard">
@@ -83,6 +84,45 @@
       <div class="match hidden" id="matchBoard"><div class="col" id="matchHe"></div><div class="col" id="matchEn"></div></div>
       <div class="feedback" id="feedback" aria-live="polite"></div>
       <div class="row"><button class="btn ghost" id="unsureBtn" type="button">Not sure</button><button class="btn primary hidden" id="nextBtn" type="button">Next</button><button class="btn ghost" id="skipBtn" type="button" title="Try a different kind of game. This question does not count right or wrong.">Skip this activity</button><button class="btn ghost" id="stopBtn" type="button">I'm done for now</button></div>
+    </div>
+  </section>
+
+  <section id="v-speedpick" class="view center hidden">
+    <div class="card narrow">
+      <p class="eyebrow">Speed run</p>
+      <h2>How many words?</h2>
+      <p class="big-note">Tap the English as fast as you can. No breaks.</p>
+      <div class="row"><button class="btn primary huge speedn" type="button" data-n="10">10</button><button class="btn primary huge speedn" type="button" data-n="25">25</button><button class="btn primary huge speedn" type="button" data-n="50">50</button></div>
+      <p class="rule" id="speedNote"></p>
+      <div class="row"><button class="btn ghost" id="speedPickBack" type="button">← Back</button></div>
+    </div>
+  </section>
+
+  <section id="v-speed" class="view qview hidden">
+    <div class="card question speedq">
+      <div class="speedtop"><span class="count" id="speedCount"></span><span class="bar" aria-hidden="true"><i id="speedBar"></i></span><button class="btn ghost" id="speedStop" type="button">Stop</button></div>
+      <div class="prompt" id="speedPrompt"></div>
+      <div class="choices" id="speedChoices"></div>
+    </div>
+  </section>
+
+  <section id="v-speeddone" class="view center hidden">
+    <div class="card narrow done">
+      <p class="eyebrow">Speed run finished</p>
+      <h2 id="speedTitle"></h2>
+      <div class="stats3"><div><b id="spK"></b><span>Knew it</span></div><div><b id="spP"></b><span>Points</span></div><div><b id="spM"></b><span>New words mastered</span></div></div>
+      <ul class="events" id="speedEvents"></ul>
+      <div class="speedmiss" id="speedMiss"></div>
+      <button class="btn primary wide" id="speedAgain" type="button">⚡ Speed run again</button>
+      <button class="btn ghost wide" id="speedHome" type="button">Back home</button>
+    </div>
+  </section>
+
+  <section id="v-wall" class="view hidden">
+    <div class="card wallcard">
+      <div class="rwhead"><h2>🏆 My Words Wall</h2><span class="wallcount" id="wallCount"></span><button class="btn ghost" id="wallBack" type="button">← Back</button></div>
+      <div class="wallfilter" id="wallFilter" aria-label="Show level"></div>
+      <div class="wallbox" id="wallBox"></div>
     </div>
   </section>
 
@@ -136,15 +176,15 @@
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../../b3-race.js?v=race-lock-20261130"></script>
-<script src="engine.js?v=20261208-skip2"></script>
-<script src="quiz.js?v=20261208-skip2"></script>
-<script src="store.js?v=20261208-skip2"></script>
-<script src="lists.js?v=20261208-skip2"></script>
-<script src="rounds.js?v=20261208-skip2"></script>
-<script src="rewards.js?v=20261208-skip2"></script>
-<script src="games.js?v=20261208-skip2"></script>
-<script src="friends.js?v=20261208-skip2"></script>
-<script src="app.js?v=20261208-skip2"></script>
+<script src="engine.js?v=20261209-speed1"></script>
+<script src="quiz.js?v=20261209-speed1"></script>
+<script src="store.js?v=20261209-speed1"></script>
+<script src="lists.js?v=20261209-speed1"></script>
+<script src="rounds.js?v=20261209-speed1"></script>
+<script src="rewards.js?v=20261209-speed1"></script>
+<script src="games.js?v=20261209-speed1"></script>
+<script src="friends.js?v=20261209-speed1"></script>
+<script src="app.js?v=20261209-speed1"></script>
 <script defer src="../../student-lock.js?v=20261207-backlock1" data-feature="shorashim"></script>
 </body>
 </html>

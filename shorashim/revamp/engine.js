@@ -344,5 +344,31 @@
   /* A right answer on a word he is learning is worth 10 (a wrong one is worth 1, for trying); a right answer on a review or filler word is worth 3 (so repeating old words cannot farm points). */
   function questionPoints(correct, tries, reason) { return correct ? (reason === 'review' || reason === 'filler' ? 3 : (tries >= 2 ? 5 : 10)) : 1; }   // mostly for right answers, 1 for trying
 
-  return { RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+
+  /* ---------- Speed run and My Words Wall (pure, so they can be tested) ---------- */
+  const SPEED_SIZES = Object.freeze([10, 25, 50]);
+  const levelOfMap = bank => { const m = new Map(); bank.levels.forEach((l, i) => l.ids.forEach(id => { if (!m.has(id)) m.set(id, i + 1); })); return m; };
+  /* His own words in the order a speed run asks them: needs practice and still-learning first, then review words that are due, then the other mastered ones.
+     Words he has never met are not in it (a speed run is for words he has already seen). */
+  function speedPool(bank, words, day, rand) {
+    const have = entryMap(bank), r = rand || Math.random, ids = Object.keys(words || {}).filter(id => have.has(id) && normalizeWord(words[id]));
+    const w = id => normalizeWord(words[id]), st = id => statusOf(w(id));
+    const byDue = (a, b) => (w(a).due < w(b).due ? -1 : w(a).due > w(b).due ? 1 : (a < b ? -1 : 1));
+    const needs = shuffle(ids.filter(id => st(id) === 'needs'), r), learning = shuffle(ids.filter(id => st(id) === 'learning'), r);
+    const mastered = ids.filter(id => st(id) === 'mastered'), due = mastered.filter(id => w(id).due <= day).sort(byDue), later = mastered.filter(id => w(id).due > day).sort(byDue);
+    return needs.concat(learning, due, later);
+  }
+  function speedQueue(opts) {
+    const n = SPEED_SIZES.includes(Number(opts.count)) ? Number(opts.count) : SPEED_SIZES[0];
+    return speedPool(opts.bank, opts.words, opts.day, opts.rand).slice(0, n);
+  }
+  /* The Words Wall: every word that is mastered right now (a word that slipped back to learning is not on it), newest first, with its level. */
+  function wallWords(bank, words) {
+    const lv = levelOfMap(bank), order = new Map(bank.entries.map((e, i) => [e.id, i]));
+    return Object.keys(words || {}).filter(id => order.has(id) && statusOf(normalizeWord(words[id])) === 'mastered')
+      .map(id => { const w = normalizeWord(words[id]); return { id, level: lv.get(id) || 1, on: String(w.masteredOn || w.first || '') }; })
+      .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
+  }
+
+  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });
