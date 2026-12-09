@@ -449,7 +449,7 @@
       const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom });
       if (act.error) return block(act.error + ' Ask your teacher.');
       st.list = act; st.listKey = key; const bank = st.bank = act.bank;
-      { const tab = key === 'vocab1' ? 'vocab1' : (key === 'booklet' ? 'booklet' : (/^perek/.test(key) ? 'perek' : '')); document.querySelectorAll('#tabs .tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.setAttribute('aria-disabled', on ? 'false' : 'true'); b.title = on ? '' : 'Your teacher chooses the words for your class'; }); }
+      { const tab = key === 'vocab1' ? 'vocab1' : (key === 'booklet' ? 'booklet' : (/^perek/.test(key) ? 'perek' : '')); document.querySelectorAll('#tabs .tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.removeAttribute('aria-disabled'); b.title = on ? '' : 'Coming soon. Your teacher chooses the words for your class.'; }); }
       if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });   // words that have a shoresh in the shoresh bank (Find the shoresh, Spot the words)
       st.store = S.forStudent(db, info.workspaceId, info.classId, studentId);
       const data = await st.store.load();

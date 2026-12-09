@@ -262,7 +262,7 @@ body[data-theme=forest]{--primary:#15803d;--primary2:#dcfce7;background:linear-g
 .tabs{flex:none;display:flex;gap:10px;align-items:center;padding:10px 20px 0}
 .tab{border:2px solid var(--line);background:#fff;border-radius:12px;padding:7px 18px;font-size:16px;font-weight:800;color:var(--ink);cursor:default}
 .tab.on{background:var(--primary);border-color:var(--primary);color:#fff}
-.tab[aria-disabled=true]:not(.on){opacity:.6}
+.tab:not(.on){opacity:.6}
 .tabhome{margin-left:auto;font-weight:700;color:var(--muted);text-decoration:none}
 #viewcol{display:grid;min-height:0}
 #viewcol>.view{min-height:0}
@@ -336,5 +336,5 @@ body.has-side #stage{grid-template-columns:minmax(0,1fr) 250px;gap:16px}
 .tile[data-id],.sidecard[data-hint],.hud>span[data-hint]{cursor:pointer}
 button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .tile:focus-visible,.sidecard:focus-visible,.c10:focus-visible,.tab:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
-.tab[aria-disabled=true]:not(.on){cursor:pointer}
+.tab:not(.on){cursor:pointer}
 .status{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

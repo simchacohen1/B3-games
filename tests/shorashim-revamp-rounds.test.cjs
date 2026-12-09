@@ -273,3 +273,7 @@ test('every button does something: tabs (Coming soon), word cards, level squares
   assert.ok(app.includes('class="tile ${cls}" data-id'), 'cards carry their word');
   assert.ok(app.includes('<button type="button" class="c10'), 'level squares are real buttons');
 });
+test('the Booklet and Perek tabs are real, clickable buttons (not aria-disabled), so a click can say "coming soon"', () => {
+  assert.ok(!/aria-disabled/.test(html), 'no aria-disabled tabs in the page');
+  assert.ok(!/setAttribute\('aria-disabled'/.test(app));
+});
