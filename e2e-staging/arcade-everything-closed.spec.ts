@@ -131,17 +131,19 @@ test('2. homework link stays reachable while everything is closed', async () => 
 test('3. teacher panel: everything closed, category buttons, one screen at 1366x768', async () => {
   await hub(teacher);
   await expect(teacher.locator('#gameLockStatus')).toContainText('Everything is closed', { timeout: 30000 });
-  for (const id of ['gameOpenBtn', 'gameChooseBtn', 'gameCloseBtn', 'gameOpenGroup-learning', 'gameOpenGroup-recess']) await expect(teacher.locator('#' + id)).toBeVisible();
-  await expect(teacher.locator('#gameOpenGroup-learning')).toHaveText(/Open all Learning Games/);
-  await expect(teacher.locator('#gameOpenGroup-recess')).toHaveText(/Open all Recess Games/);
+  // One button at the top is the only open/close control; the old button bar and on/off box are gone.
+  await expect(teacher.locator('#whatBoysBtn')).toBeVisible();
+  for (const id of ['gameOpenBtn', 'gameChooseBtn', 'gameCloseBtn', 'gameSwitchesSettings']) await expect(teacher.locator('#' + id)).toHaveCount(0);
   const overflow = await teacher.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   console.log('teacher page vertical overflow at 1366x768 (px): ' + overflow);
   await shot(teacher, 'teacher-panel-1366x768-everything-closed');
 });
 
 test('4. Open all Learning Games opens only the learning games', async () => {
-  await teacher.locator('#itemTimerTop').selectOption('10');
-  await teacher.locator('#gameOpenGroup-learning').click();
+  await teacher.locator('#whatBoysBtn').click();
+  await teacher.locator('#itemTimerDlg').selectOption('10');
+  await teacher.locator('#chooserOpenGroup-learning').click();
+  await teacher.locator('#chooserCloseBtn').click();
   await expect(teacher.locator('#gameLockStatus')).toContainText('open', { timeout: 30000 });
   await hub(s1);
   await expect(cards(s1)).toHaveCount(learningInHub.length, { timeout: 30000 });
@@ -156,29 +158,37 @@ test('4. Open all Learning Games opens only the learning games', async () => {
 });
 
 test('5. Open all Recess Games adds recess without closing learning; Close all closes everything', async () => {
-  await teacher.locator('#itemTimerTop').selectOption('0');
-  await teacher.locator('#gameOpenGroup-recess').click();
+  await teacher.locator('#whatBoysBtn').click();
+  await teacher.locator('#itemTimerDlg').selectOption('0');
+  await teacher.locator('#chooserOpenGroup-recess').click();
+  await teacher.locator('#chooserCloseBtn').click();
   await hub(s1);
   await expect(cards(s1)).toHaveCount(learningInHub.length + recessInHub.length, { timeout: 30000 });
   await shot(s1, 'boy-hub-learning-and-recess');
-  await teacher.locator('#gameCloseBtn').click();
+  await teacher.locator('#whatBoysBtn').click();
+  for (const sid of ['tool', 'learning', 'recess']) await teacher.locator('#chooserCloseGroup-' + sid).click();
+  await teacher.locator('#chooserCloseBtn').click();
   await expect(teacher.locator('#gameLockStatus')).toContainText('Everything is closed', { timeout: 30000 });
   await expect(cards(s1)).toHaveCount(0, { timeout: 30000 });
 });
 
-test('6. checklist: two categories with their own Open all, tick single items, Open selected', async () => {
-  await teacher.locator('#gameChooseBtn').click();
+test('6. panel: three sections with their own Open all, switch single items on', async () => {
+  await teacher.locator('#whatBoysBtn').click();
   const dialog = teacher.locator('#itemChooser');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('h3[data-section="learning"]')).toContainText(`Learning Games (${policy.idsInGroup('learning').length})`);
-  await expect(dialog.locator('h3[data-section="recess"]')).toContainText(`Recess Games (${policy.idsInGroup('recess').length})`);
+  await expect(dialog.locator('h3[data-section="learning"]')).toContainText('Learning Games');
+  await expect(dialog.locator('h3[data-section="recess"]')).toContainText('Recess Games');
   await expect(dialog.locator('#chooserOpenGroup-learning')).toBeVisible();
   await expect(dialog.locator('#chooserOpenGroup-recess')).toBeVisible();
-  await dialog.locator('[data-item="tic-tac-toe"]').check();
-  await dialog.locator('[data-item="halacha"]').check();
-  await shot(teacher, 'teacher-checklist-categories-ticked');
+  await expect(dialog.locator('#chooserCloseGroup-learning')).toBeVisible();
+  await expect(dialog.locator('#chooserCloseGroup-recess')).toBeVisible();
   await dialog.locator('#itemTimerDlg').selectOption('20');
-  await dialog.locator('#itemOpenSelectedBtn').click();
+  await dialog.locator('[data-switch="tic-tac-toe"]').click();
+  await expect(dialog.locator('[data-switch="tic-tac-toe"]')).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
+  await dialog.locator('[data-switch="halacha"]').click();
+  await expect(dialog.locator('[data-switch="halacha"]')).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
+  await shot(teacher, 'teacher-panel-two-switches-open');
+  await dialog.locator('#chooserCloseBtn').click();
   await expect(dialog).toBeHidden({ timeout: 30000 });
   await hub(s1);
   await expect(cards(s1)).toHaveCount(1, { timeout: 30000 });
@@ -188,22 +198,21 @@ test('6. checklist: two categories with their own Open all, tick single items, O
   await expect(s2.getByText(/closed right now/i)).toHaveCount(0);
   await s2.goto(`${SITE}/chazara/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(closedMsg(s2)).toBeVisible({ timeout: 30000 });
-  await shot(s1, 'boy-hub-only-ticked-game');
+  await shot(s1, 'boy-hub-only-switched-game');
 });
 
-test('7. "use my last selection" restores the ticks, and the checklist links to the settings page', async () => {
-  await teacher.locator('#gameChooseBtn').click();
+test('7. the panel shows the real state of each item and links to the settings page', async () => {
+  await teacher.locator('#whatBoysBtn').click();
   const dialog = teacher.locator('#itemChooser');
-  await dialog.locator('#itemTickNoneBtn').click();
-  await dialog.locator('#itemUsePresetBtn').click();
-  await expect(dialog.locator('[data-item="tic-tac-toe"]')).toBeChecked();
-  await expect(dialog.locator('[data-item="halacha"]')).toBeChecked();
+  await expect(dialog.locator('[data-switch="tic-tac-toe"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.locator('[data-switch="halacha"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.locator('[data-switch="chazara"]')).toHaveAttribute('aria-checked', 'false');
   await expect(dialog.locator('#chooserSettingsLink')).toHaveAttribute('href', /games-tools-settings\.html\?class=/);
   await dialog.locator('#chooserCloseBtn').click();
 });
 
 const settingsUrl = () => `${SITE}/games-tools-settings.html?class=${CLASS}`;
-const row = (page: Page, id: string) => page.locator(`tr[data-item-row="${id}"]`);
+const row = (page: Page, id: string) => page.locator(`[data-item-row="${id}"]`);
 
 test('8. settings page: one screen at 1366x768, filters, per-item open by default, daily minutes', async () => {
   await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
@@ -211,17 +220,19 @@ test('8. settings page: one screen at 1366x768, filters, per-item open by defaul
   const noPageScroll = await teacher.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1);
   expect(noPageScroll, 'the settings page must not scroll at 1366x768').toBe(true);
   await shot(teacher, 'teacher-settings-page-1366x768');
-  // filters
-  await teacher.locator('#fType').selectOption('tool');
-  await expect(row(teacher, 'tag')).toHaveCount(0);
-  await expect(row(teacher, 'chazara')).toBeVisible();
-  await teacher.locator('#fType').selectOption('');
-  await teacher.locator('#fGroup').selectOption('learning');
+  await teacher.locator('.sec').first().waitFor();
+  // the three coloured sections and the search box
+  await expect(teacher.locator('.sec > h2')).toHaveText(['Student tools', 'Learning games', 'Recess games']);
+  await expect(teacher.locator('.sec:has(h2:text-is("Student tools")) [data-item-row="chazara"]')).toBeVisible();
+  await expect(teacher.locator('.sec:has(h2:text-is("Learning games")) [data-item-row="shorashim"]')).toBeVisible();
+  await expect(teacher.locator('.sec:has(h2:text-is("Recess games")) [data-item-row="tag"]')).toBeVisible();
+  await teacher.locator('#fSearch').fill('shorashim');
   await expect(row(teacher, 'shorashim')).toBeVisible();
   await expect(row(teacher, 'tag')).toHaveCount(0);
-  await teacher.locator('#fGroup').selectOption('');
+  await teacher.locator('#fSearch').fill('');
+  await expect(row(teacher, 'tag')).toBeVisible();
   // chazara: open by default for this class -> a boy can use it with nothing else opened
-  await row(teacher, 'chazara').locator('select[data-setting="defaultOn"]').selectOption('open');
+  await row(teacher, 'chazara').locator('[data-setting="defaultOn"] button[data-val="open"]').click();
   await expect(row(teacher, 'chazara')).toHaveClass(/mine/, { timeout: 20000 });
   await s2.goto(`${SITE}/chazara/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await s2.waitForTimeout(4000);
@@ -240,7 +251,7 @@ test('9. Admin: the owner sets school defaults (category, default, minutes); the
   const schoolFrameUrl = (f: any) => f.url().includes('games-tools-settings.html') && f.url().includes('scope=school');
   await expect.poll(() => owner.frames().some(schoolFrameUrl), { timeout: 90000 }).toBe(true);
   const school = owner.frames().find(schoolFrameUrl)!;
-  const select = school.locator('tr[data-item-row="checkers"] select[data-setting="group"]');
+  const select = school.locator('[data-item-row="checkers"] select[data-setting="group"]');
   await expect(select).toBeVisible({ timeout: 60000 });
   await expect(select).toHaveValue('');
   await shot(owner, 'owner-admin-school-defaults');
@@ -249,9 +260,9 @@ test('9. Admin: the owner sets school defaults (category, default, minutes); the
   await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
   await expect(row(teacher, 'checkers').locator('select[data-setting="group"] option[value=""]')).toHaveText(/School default \(Learning\)/, { timeout: 30000 });
   await teacher.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await teacher.locator('#gameChooseBtn').click();
+  await teacher.locator('#whatBoysBtn').click();
   const dialog = teacher.locator('#itemChooser');
-  await expect(dialog.locator('h3[data-section="learning"]')).toContainText(`Learning Games (${policy.idsInGroup('learning').length + 1})`, { timeout: 20000 });
+  await expect(dialog.locator('section.bp-sec:has(h3[data-section="learning"]) [data-item="checkers"]')).toHaveCount(1, { timeout: 20000 });
   await shot(teacher, 'teacher-checklist-after-school-moved-checkers');
   await dialog.locator('#chooserCloseBtn').click();
   await select.selectOption('');
@@ -280,8 +291,10 @@ test('11. daily minutes: a boy who plays up to the allowance is closed out of th
   await minutes.fill('1'); await minutes.blur();
   await expect(row(teacher, 'tag')).toHaveClass(/mine/, { timeout: 20000 });
   await hub(teacher);
-  await teacher.locator('#itemTimerTop').selectOption('0');
-  await teacher.locator('#gameOpenGroup-recess').click();
+  await teacher.locator('#whatBoysBtn').click();
+  await teacher.locator('#itemTimerDlg').selectOption('0');
+  await teacher.locator('#chooserOpenGroup-recess').click();
+  await teacher.locator('#chooserCloseBtn').click();
   await s1.goto(tagUrl, { waitUntil: 'domcontentloaded' });
   await expect(s1.getByText(/closed right now|used your/i)).toHaveCount(0, { timeout: 20000 });
   // really playing: keep moving the mouse for a bit over a minute
@@ -305,7 +318,7 @@ test('12. the teacher sees minutes used and gives one boy extra minutes; it open
   await expect(teacher.locator('#boys .boy .over').first()).toBeVisible({ timeout: 30000 });
   await shot(teacher, 'teacher-boys-minutes-used-today-tag');
   const usedBoy = teacher.locator('#boys .boy', { has: teacher.locator('.over') }).first();
-  await usedBoy.getByRole('button', { name: '+5' }).click();
+  await usedBoy.getByRole('button', { name: '+5 min' }).click();
   await expect(teacher.locator('#boys .boy .over')).toHaveCount(0, { timeout: 20000 });
   void boy;
   const tagUrl = `${SITE}/multiplayer/playground.html?game=tag&classId=${CLASS}&class=${CLASS}`;
