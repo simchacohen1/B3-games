@@ -84,7 +84,7 @@ async function setClassLock(locked: boolean) {
 }
 
 test('teacher uploads an HTML file for the class', async () => {
-  await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+  await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
   await openUpload(teacher);
   await teacher.locator('#title').fill('Test crossword');
@@ -102,7 +102,7 @@ test('teacher uploads an HTML file for the class', async () => {
 });
 
 test('a teacher cannot upload something that is not an HTML page, or is too big', async () => {
-  await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+  await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
   await openUpload(teacher);
   await teacher.locator('#title').fill('Not html');
@@ -168,7 +168,7 @@ test('a student of another class cannot see or open it', async () => {
 });
 
 test('hide, show and rename reach the student', async () => {
-  await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+  await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   const row = () => teacher.locator('#list .row', { hasText: 'Test crossword' });
   await expect(row()).toBeVisible({ timeout: 45000 });
   await row().getByRole('button', { name: 'Hide from students' }).click();
@@ -208,7 +208,7 @@ test('a class lock stops the students; opening the class again lets them in', as
 test('a 20 MB activity (a coloring page with pictures) uploads through the page and opens for a student', async () => {
   const sample = fs.readFileSync(FIXTURE, 'utf8');
   const big = sample.replace('</body>', '<!-- ' + 'p'.repeat(20 * 1024 * 1024) + ' --></body>');
-  await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+  await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
   await openUpload(teacher);
   await teacher.locator('#title').fill('Big coloring page');
@@ -233,7 +233,7 @@ test('a 20 MB activity (a coloring page with pictures) uploads through the page 
 test('delete removes it for the students', async () => {
   const before = await call(student, { action: 'open', id: activityId });
   const oldUrl = new URL(before.data.url);
-  await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+  await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   const row = teacher.locator('#list .row', { hasText: 'Parsha crossword (renamed)' });
   await expect(row).toBeVisible({ timeout: 45000 });
   await menuAction(teacher, row, 'Delete');

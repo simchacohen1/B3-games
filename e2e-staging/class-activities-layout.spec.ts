@@ -54,7 +54,7 @@ test('teacher and student pages fit phone and half-screen widths', async ({ brow
       await t.setViewportSize({ width: size.width, height: size.height });
       await s.setViewportSize({ width: size.width, height: size.height });
 
-      await t.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+      await t.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
       await expect(t.locator('#list .row').first()).toBeVisible({ timeout: 45000 });
       await noSideScroll(t, 'teacher page at ' + size.name);
       await t.screenshot({ path: path.join(SHOTS, `teacher-${size.name}.png`), fullPage: true });

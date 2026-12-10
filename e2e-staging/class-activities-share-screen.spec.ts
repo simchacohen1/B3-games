@@ -96,11 +96,11 @@ test('Share My Screen stays available in Class Activities (list and open activit
   try {
     await signInAdult(teacher, teacherAccount!, SITE);
     // Teacher uploads one activity for the class (shown to students).
-    await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+    await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
     await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
     const mine = await call(teacher, { action: 'mine' });
     for (const a of mine.data.activities || []) if (a.name === 'Share test activity') await call(teacher, { action: 'delete', id: a.id });
-    await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+    await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
     await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
     await openUpload(teacher);
     await teacher.locator('#title').fill('Share test activity');

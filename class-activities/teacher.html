@@ -213,7 +213,12 @@ Write a restore(state) function that puts the student back where they were, and 
       pick.textContent = '';
       pick.appendChild(el('option', { value: '' }, 'All my classes'));
       classes.forEach(function (c) { pick.appendChild(el('option', { value: c.id }, c.name)); });
-      if (keep === '' && load.first && window.B3SiteClass && classes.some(function (c) { return c.id === B3SiteClass.get(); })) keep = B3SiteClass.get();
+      if (keep === '' && load.first) {
+        // The page opens on the class named in the address (?class=...) or else the site's chosen class, if it is one of this teacher's.
+        var want = ''; try { want = new URLSearchParams(location.search).get('class') || ''; } catch (e) { /* no address parameter */ }
+        if (!classes.some(function (c) { return c.id === want; })) want = (window.B3SiteClass && B3SiteClass.get()) || '';
+        if (classes.some(function (c) { return c.id === want; })) keep = want;
+      }
       load.first = false;
       view.cls = classes.some(function (c) { return c.id === keep; }) ? keep : '';
       pick.value = view.cls;

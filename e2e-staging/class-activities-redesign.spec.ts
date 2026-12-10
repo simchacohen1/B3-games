@@ -44,10 +44,9 @@ test('folders, pictures, switch, search, archive and menu on the redesigned page
   try {
     await signInAdult(t, teacherAccount!, SITE);
     await cleanup(t);
-    await t.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+    await t.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
-    await t.locator('#classPick').selectOption(CLASS);
-    const row = (title: string) => t.locator('#list .row', { hasText: title });
+        const row = (title: string) => t.locator('#list .row', { hasText: title });
     const folder = () => t.locator('.fbtn', { hasText: P + 'Chanukah' });
 
     // Upload two activities through the pop-up; each gets a picture made by the teacher's browser.

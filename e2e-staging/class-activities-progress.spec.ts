@@ -104,7 +104,7 @@ async function clickTimes(page: Page, times: number) {
 }
 const teacherRow = () => teacher.locator('#list .row', { hasText: TITLE });
 async function teacherPage() {
-  await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+  await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
 }
 
