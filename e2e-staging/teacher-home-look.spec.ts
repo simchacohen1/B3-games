@@ -135,11 +135,11 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
     // The 🔒 panel follows the same look
     await page.goto(SITE + '/admin.html?tab=access', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('data-th-colors', 'dark');
-    await expect(page.locator('.ta-card, .cp-wrap').first()).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('.ta-panel .ta-card:visible').first()).toBeVisible({ timeout: 45000 });
     const lockBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(lockBg, 'lock panel page is dark').toBe('rgb(14, 20, 34)');
     const cardOk = await page.evaluate(() => {
-      const c = document.querySelector('.ta-card, .cp-games') as HTMLElement; const cs = getComputedStyle(c);
+      const c = Array.from(document.querySelectorAll('.ta-panel .ta-card')).find(e => (e as HTMLElement).offsetParent !== null) as HTMLElement; const cs = getComputedStyle(c);
       const p = (s: string) => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
       const l = (a: number[]) => { const f = (v: number) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(a[0]) + .7152 * f(a[1]) + .0722 * f(a[2]); };
       const x = l(p(cs.color)), y = l(p(cs.backgroundColor)); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
