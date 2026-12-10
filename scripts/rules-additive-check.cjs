@@ -63,6 +63,9 @@ const ALLOWED_NEW = [
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'gameGroups'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'schoolDefaults'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'itemAccess'],
+  // Class schedules (PENDING OWNER REVIEW, HIGH RISK, not deployed): the days and times a class meets. Same writers as itemAccess (the class's
+  // own teachers and the owner); boys read it with the class record. Shape validated.
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'schedule'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'gameTime'],
   ['posukPractice', 'shorashimLearning', 'settings'],
   ['posukPractice', 'shorashimLearning', 'classes'],
