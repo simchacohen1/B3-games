@@ -31,6 +31,7 @@ const pickLook = async (page: Page, colors: string, icons: string) => {
   await page.click(`#thLookPop [data-look-icons="${icons}"]`);
   await page.keyboard.press('Escape');
   await expect(page.locator('#thLookPop')).toBeHidden();
+  await page.mouse.move(2, 2);   // park the pointer: a hovered tile lifts 2px and would look like a layout change
   await page.waitForTimeout(300);
 };
 const geometry = (page: Page) => page.evaluate(() => {
@@ -86,6 +87,8 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
     await page.waitForTimeout(2500);   // tiles refit once fonts and icons settle; measure only after that
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.th-sec img[data-th-icon]')).every(i => (i as HTMLImageElement).complete));
     await page.waitForTimeout(800);
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(300);
     const base = await geometry(page);
     expect(base.tiles.length).toBeGreaterThan(3);
     expect(await page.locator('#thLook').evaluate(e => { const b = e.getBoundingClientRect(); return b.right <= innerWidth && b.left >= 0; }), 'Look button is inside the top bar').toBe(true);
