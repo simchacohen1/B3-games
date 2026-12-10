@@ -237,7 +237,7 @@ test('delete removes it for the students', async () => {
   const row = teacher.locator('#list .row', { hasText: 'Parsha crossword (renamed)' });
   await expect(row).toBeVisible({ timeout: 45000 });
   await menuAction(teacher, row, 'Delete');
-  await expect(teacher.locator('#none')).toBeVisible({ timeout: 30000 });
+  await expect(row).toHaveCount(0, { timeout: 30000 }); // other test activities of the same teacher may remain in the list, so check this one is gone
   await shot(teacher, 'teacher-after-delete');
   await studentList();
   await expect(student.locator('#msg')).toContainText('has not added any activities', { timeout: 30000 });
