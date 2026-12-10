@@ -66,7 +66,7 @@ const readability = (page: Page) => page.evaluate(() => {
   const top = document.querySelector('.th-top .th-btn');
   if (top) { const topBg = [20, 28, 50, 1]; worst.push({ what: 'top bar button', ratio: ratio(parse(getComputedStyle(top).color)!, topBg) }); }
   worst.sort((a, b) => a.ratio - b.ratio);
-  return worst.slice(0, 3);
+  return worst.slice(0, 40);
 });
 
 test('Look picker: every colour x icon combination keeps the layout, fits 1366x768, stays readable and persists', async ({ browser }) => {
@@ -112,7 +112,8 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
       const overlaps = await overlapsAtEverySize(page);
       expect(overlaps, `${name}: ` + overlaps.join(' | ')).toEqual([]);
       const worst = await readability(page);
-      for (const w of worst) expect(w.ratio, `${name}: ${w.what} contrast ${w.ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+      // WCAG AA: 4.5 for normal text, 3 for large text (the 25px+ bold section titles)
+      for (const w of worst) expect(w.ratio, `${name}: ${w.what} contrast ${w.ratio.toFixed(2)}`).toBeGreaterThanOrEqual(w.what.startsWith('section title') ? 3 : 4.5);
       if (name === 'calm-clean' || name === 'dark-clean') await shot(page, name);
       if (name === 'soft-playful' || name === 'dark-playful') await shot(page, name);
     }
