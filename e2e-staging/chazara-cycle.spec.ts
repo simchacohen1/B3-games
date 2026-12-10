@@ -203,13 +203,15 @@ test('boy 2: his own cycle; at the end of the cycle it starts again', async () =
 test('teacher report: each boy\'s cycle size, place, minutes and points this week', async ({ browser }) => {
   const teacher = await newPage(browser);
   await signInAdult(teacher, teacherAccount!, SITE);
-  await teacher.goto(SITE + '/chazara-cycle/teacher.html', { waitUntil: 'domcontentloaded' });
+  await teacher.goto(SITE + '/chazara-cycle/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   // "Which class?" (class-confirm-gate): pick our temporary class and open it.
-  const open = teacher.getByRole('button', { name: 'Open this class' });
-  await open.or(teacher.locator('#classTabs button')).first().waitFor({ timeout: 45000 });
-  if (await open.isVisible()) {
-    await teacher.locator('select').filter({ has: teacher.locator('option[value="' + CLASS + '"]') }).first().selectOption(CLASS);
-    await open.click();
+  const sel = teacher.getByLabel('Choose a class');
+  await sel.or(teacher.locator('#classTabs button')).first().waitFor({ timeout: 45000 });
+  if (await sel.isVisible()) {
+    const options = await sel.locator('option').evaluateAll(os => os.map(o => (o as HTMLOptionElement).value + '=' + o.textContent));
+    console.log('Which class? options:', options.join(' | '));
+    await sel.selectOption(CLASS, { timeout: 15000 });
+    await teacher.getByRole('button', { name: 'Open this class' }).click();
   }
   await expect(teacher.locator('#classTabs button.on')).toHaveAttribute('data-c', CLASS, { timeout: 45000 });
   await shot(teacher, 'teacher-report-class-chosen');
