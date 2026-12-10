@@ -255,3 +255,31 @@ test('closed by default: without the class grant the page is closed', async () =
   }
   await openPage(boy1);
 });
+
+test('signed out: the normal student sign-in comes first, then he is back on Chazara (new and old page)', async ({ browser }) => {
+  // Owner, 2026-12-10: a signed-out visitor must not see "Closed right now" / "Please sign in again" before signing in.
+  const visitor = await newPage(browser);
+  await visitor.goto(SITE + '/chazara-cycle/', { waitUntil: 'domcontentloaded' });
+  await expect(visitor).toHaveURL(/\/index\.html$/, { timeout: 45000 });
+  await expect(visitor.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
+  await expect(visitor.getByText(/Closed right now|Please sign in again/)).toHaveCount(0);
+  await shot(visitor, 'signed-out-new-chazara-goes-to-sign-in');
+  // He signs in on the normal form and comes straight back to the new Chazara, which is open for his class.
+  await visitor.locator('#studentNameInput').fill(boys[1].name);
+  await visitor.locator('#classPinInput').fill(boys[1].passcode);
+  await visitor.locator('#studentSignInBtn').click();
+  const pick = visitor.getByRole('button', { name: CLASS_LABEL });
+  await pick.or(visitor.locator('#start')).first().waitFor({ timeout: 45000 });
+  if (await pick.isVisible()) await pick.click();
+  await expect(visitor).toHaveURL(/\/chazara-cycle\/index\.html/, { timeout: 45000 });
+  await expect(visitor.locator('#startBtn')).toBeVisible({ timeout: 45000 });
+  await expect(visitor.getByText(/Closed right now|Please sign in again/)).toHaveCount(0);
+  await shot(visitor, 'signed-out-new-chazara-back-after-sign-in');
+  // The old Chazara page shares the gate: signed out it also goes to the sign-in first.
+  const visitor2 = await newPage(browser);
+  await visitor2.goto(SITE + '/chazara/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(visitor2).toHaveURL(/\/index\.html$/, { timeout: 45000 });
+  expect(new URL(visitor2.url()).pathname).toBe('/index.html');
+  await expect(visitor2.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
+  await shot(visitor2, 'signed-out-old-chazara-goes-to-sign-in');
+});
