@@ -121,6 +121,7 @@ function openApprovals(){
 q('approvalsClose').onclick=()=>q('approvalsModal').classList.add('hidden');
 q('approvalsModal').onclick=e=>{if(e.target===q('approvalsModal'))q('approvalsModal').classList.add('hidden');};
 function setupTopBar(ids,snaps,user,siteSettings,onClass){
+ if(window.__thPrincipalHome){q('homeClassPick').replaceChildren();return}
  const pick=q('homeClassPick'),rows=ids.map((id,i)=>({id,row:snaps[i].val()||{},ok:snaps[i].exists()&&(snaps[i].val()||{}).active!==false})).filter(x=>x.ok);
  const G=window.B3ClassGate,lab=x=>G?G.label(x.id,x.row.name):(x.row.name||x.id);
  window.__b3ClassLive=!previewActive;
@@ -216,6 +217,7 @@ async function render(user,access){
  }
  const principal=access.accountType==="principal";
  const supervised=principal?Object.values(access.supervisedTeachers||{}):[];
+ window.__thPrincipalHome=principal&&previewParams.get('classes')!=='1';
  const showClasses=previewParams.get('classes')==='1',principalHome=principal&&!showClasses,pvq=previewActive?'?'+new URLSearchParams({previewTeacher:previewTeacherId,previewType:previewParams.get('previewType')||'teacher'}).toString():'';
  const firstClass=(access.classIds||[])[0]||'';
  const tiles=principalHome?'<div class="ph-tiles" id="principalTiles">'
