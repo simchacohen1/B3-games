@@ -3,7 +3,7 @@
    html[data-th-icons]  = playful | clean  (the icon files switch in shared/teacher-home-look.js) */
 
 /* ---- the 🎨 Look popover (all looks) ---- */
-.th-look-pop{position:fixed;top:60px;right:14px;z-index:9000;width:min(300px,94vw);background:#fff;color:#1f2a44;border:1px solid #cbd5e1;border-radius:16px;box-shadow:0 14px 40px rgba(10,20,50,.35);padding:12px 14px 14px;font:700 14px 'Nunito',system-ui,sans-serif}
+.th-look-pop{position:fixed;top:60px;right:14px;z-index:9000;width:min(330px,94vw);background:#fff;color:#1f2a44;border:1px solid #cbd5e1;border-radius:16px;box-shadow:0 14px 40px rgba(10,20,50,.35);padding:12px 14px 14px;font:700 14px 'Nunito',system-ui,sans-serif}
 .th-look-pop[hidden]{display:none}
 .th-look-grp+.th-look-grp{margin-top:10px}
 .th-look-h{font:800 12px 'Nunito',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#475569;margin-bottom:6px}
@@ -19,6 +19,9 @@
 .th-look-colors-dark .th-look-sw{background:linear-gradient(135deg,#161d2e 0 60%,#8ec1ff 60%)}
 .th-look-icons-playful .th-look-sw{background:#fde68a;border-radius:50%}
 .th-look-icons-clean .th-look-sw{background:#fff;border:3px solid #1f4f7a;border-radius:6px}
+.th-look-icons-bold .th-look-sw{background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:7px}
+[aria-label=Icons].th-look-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+[aria-label=Icons] .th-look-opt{padding:7px 6px;gap:6px;font-size:13px}[aria-label=Icons] .th-look-sw{width:16px;height:16px}
 
 /* ---- SOFT: pastel ---- */
 html[data-th-colors=soft] body.th{background:#fbf8f4}

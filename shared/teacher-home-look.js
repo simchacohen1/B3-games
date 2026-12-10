@@ -5,9 +5,9 @@
   'use strict';
   var KEY = 'b3.teacherHome.look.v1';
   var COLORS = ['bright', 'soft', 'calm', 'dark'];
-  var ICONS = ['playful', 'clean'];
+  var ICONS = ['playful', 'clean', 'bold'];
   var COLOR_LABELS = { bright: 'Bright', soft: 'Soft', calm: 'Calm', dark: 'Dark' };
-  var ICON_LABELS = { playful: 'Playful', clean: 'Clean' };
+  var ICON_LABELS = { playful: 'Playful', clean: 'Clean', bold: 'Bold' };
   var DEFAULT = { colors: 'bright', icons: 'playful' };
   var listeners = [];
 
@@ -20,7 +20,8 @@
   }
   var look = read();
 
-  function iconSrc(id) { return 'assets/teacher-icons' + (look.icons === 'clean' ? '-clean' : '') + '/' + id + '.webp'; }
+  var ICON_DIRS = { playful: 'assets/teacher-icons/', clean: 'assets/teacher-icons-clean/', bold: 'assets/teacher-icons-bold/' };
+  function iconSrc(id) { return ICON_DIRS[look.icons] + id + '.webp'; }
   function refreshIcons() {
     var imgs = root.document.querySelectorAll('img[data-th-icon]');
     for (var i = 0; i < imgs.length; i++) { var want = iconSrc(imgs[i].getAttribute('data-th-icon')); if (imgs[i].getAttribute('src') !== want) imgs[i].setAttribute('src', want); }

@@ -17,11 +17,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS || !teacherAccount, 'NOT VERIFIED: set FTT_LOOK_PREVIEW, FTT_LOOK_CLASS and the fictional credentials');
-test.setTimeout(6 * 60 * 1000);
+test.setTimeout(12 * 60 * 1000);
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
 
 const COLORS = ['bright', 'soft', 'calm', 'dark'] as const;
-const ICONS = ['playful', 'clean'] as const;
+const ICONS = ['playful', 'clean', 'bold'] as const;
 const label = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 const pickLook = async (page: Page, colors: string, icons: string) => {
@@ -102,7 +102,7 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
       // icons really switch set (every tile icon, including Class Gallery)
       const srcs = await page.$$eval('.th-sec img[data-th-icon]', els => els.map(e => (e as HTMLImageElement).getAttribute('src')));
       expect(srcs.length).toBeGreaterThan(3);
-      srcs.forEach(s => expect(s, name).toContain(icons === 'clean' ? 'assets/teacher-icons-clean/' : 'assets/teacher-icons/'));
+      srcs.forEach(s => expect(s, name).toContain(icons === 'clean' ? 'assets/teacher-icons-clean/' : icons === 'bold' ? 'assets/teacher-icons-bold/' : 'assets/teacher-icons/'));
       await page.waitForFunction(() => Array.from(document.querySelectorAll('.th-sec img[data-th-icon]')).every(i => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0));
       await page.waitForTimeout(800);
       // layout identical to Bright + Playful
@@ -116,7 +116,7 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
       const worst = await readability(page);
       // WCAG AA: 4.5 for normal text, 3 for large text (the 25px+ bold section titles)
       for (const w of worst) expect(w.ratio, `${name}: ${w.what} contrast ${w.ratio.toFixed(2)}`).toBeGreaterThanOrEqual(w.what.startsWith('section title') ? 3 : 4.5);
-      if (name === 'calm-clean' || name === 'dark-clean') await shot(page, name);
+      if (name === 'calm-clean' || name === 'dark-clean' || name === 'bright-bold' || name === 'dark-bold') await shot(page, name);
       if (name === 'soft-playful' || name === 'dark-playful') await shot(page, name);
     }
 
@@ -135,13 +135,13 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
     // The 🔒 panel follows the same look
     await page.goto(SITE + '/admin.html?tab=access', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('data-th-colors', 'dark');
-    await expect(page.locator('.ta-panel .ta-card:visible').first()).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('.ta-panel:visible .cp-status, .ta-panel:visible .ta-card').first()).toBeVisible({ timeout: 45000 });
     await expect(page.getByText('Loading class settings…')).toBeHidden({ timeout: 60000 });   // let the panel finish before looking at it
     await page.waitForTimeout(2500);
     const lockBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(lockBg, 'lock panel page is dark').toBe('rgb(14, 20, 34)');
     const cardOk = await page.evaluate(() => {
-      const c = Array.from(document.querySelectorAll('.ta-panel .ta-card')).find(e => (e as HTMLElement).offsetParent !== null) as HTMLElement; const cs = getComputedStyle(c);
+      const c = Array.from(document.querySelectorAll('.ta-panel .cp-status, .ta-panel .ta-card')).find(e => (e as HTMLElement).offsetParent !== null) as HTMLElement; const cs = getComputedStyle(c);
       const p = (s: string) => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
       const l = (a: number[]) => { const f = (v: number) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(a[0]) + .7152 * f(a[1]) + .0722 * f(a[2]); };
       const x = l(p(cs.color)), y = l(p(cs.backgroundColor)); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);

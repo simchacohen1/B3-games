@@ -29,15 +29,21 @@ test('the choice is saved in this browser and restored, bad values fall back', (
   const c = load({ 'b3.teacherHome.look.v1': '{"colors":"neon","icons":7}' }); assert.strictEqual(JSON.stringify(c.L.get()), JSON.stringify({ colors: 'bright', icons: 'playful' }));
   const d = load({ 'b3.teacherHome.look.v1': 'not json' }); assert.strictEqual(JSON.stringify(d.L.get()), JSON.stringify({ colors: 'bright', icons: 'playful' }));
 });
+test('Bold is a third icon set, and unknown sets fall back to Playful', () => {
+  const { L } = load(); L.set({ icons: 'bold' });
+  assert.strictEqual(L.iconSrc('davening'), 'assets/teacher-icons-bold/davening.webp');
+  assert.strictEqual(JSON.stringify(L.ICONS), JSON.stringify(['playful', 'clean', 'bold']));
+  const c = load({ 'b3.teacherHome.look.v1': '{"colors":"calm","icons":"huge"}' }); assert.strictEqual(JSON.stringify(c.L.get()), JSON.stringify({ colors: 'calm', icons: 'playful' }));
+});
 test('changing one choice keeps the other, and listeners hear about changes', () => {
   const { L } = load(); let seen = null; L.onChange(l => { seen = l; });
   L.set({ icons: 'clean' }); assert.strictEqual(JSON.stringify(seen), JSON.stringify({ colors: 'bright', icons: 'clean' }));
   L.set({ colors: 'calm' }); assert.strictEqual(JSON.stringify(L.get()), JSON.stringify({ colors: 'calm', icons: 'clean' }));
 });
-test('every tile id has an icon file in BOTH sets (Class Gallery included)', () => {
+test('every tile id has an icon file in all THREE sets (Class Gallery included)', () => {
   const ids = /PHOTO_IDS = \[([^\]]+)\]/.exec(read('teacher-home-ui.js'))[1].match(/'[^']+'/g).map(s => s.slice(1, -1));
   assert.strictEqual(ids.length, 23);
-  ['teacher-icons', 'teacher-icons-clean'].forEach(dir => ids.forEach(id => {
+  ['teacher-icons', 'teacher-icons-clean', 'teacher-icons-bold'].forEach(dir => ids.forEach(id => {
     const b = fs.readFileSync(path.join(root, 'assets', dir, id + '.webp'));
     assert.strictEqual(b.slice(0, 4).toString(), 'RIFF', dir + '/' + id); assert.strictEqual(b.slice(8, 12).toString(), 'WEBP');
   }));
