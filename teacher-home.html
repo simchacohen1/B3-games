@@ -235,7 +235,7 @@ async function render(user,access){
  else if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}
  const pdEl=q("principalDashboard");
  if(pdEl&&!principalHome&&pdEl.__pd){pdEl.__pd.destroy();pdEl.__pd=null;pdEl.replaceChildren();pdEl.dataset.key=""}
- const adminCfg=ownerHome?{items:(window.B3OwnerSidebar?B3OwnerSidebar.items():[]).filter(i=>i.id!=='class-activities').map(i=>({...i})),viewAsHref:t=>B3OwnerSidebar.viewAsHref(t),listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)}:null;
+ const adminCfg=ownerHome?{items:(window.B3OwnerSidebar?B3OwnerSidebar.items():[]).map(i=>({...i})),viewAsHref:t=>B3OwnerSidebar.viewAsHref(t),listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)}:null;
  if(principalHome){
   if(pdEl&&window.B3PrincipalDashboard){const pdSum=q("principalSummary"),pdLinks=[pdSum.querySelector("#principalTiles"),pdSum.querySelector("#phClassTools")],pdKey=[user?.uid||user?.email||"",previewTeacherId||"",(access.classIds||[]).join(",")].join("|");if(pdEl.dataset.key!==pdKey||!pdEl.__pd){pdEl.dataset.key=pdKey;try{window.B3PrincipalDashboard.mount({el:pdEl,db,WS,user,access,readOnly:previewActive,preview:previewActive?pvq:"",links:pdLinks})}catch(e){console.error(e)}}else if(pdEl.__pd.setLinks)pdEl.__pd.setLinks(pdLinks)}
   q("who").parentElement.querySelector(".sub").textContent="Your school: student reports, usage and exports in one place.";
