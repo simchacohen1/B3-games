@@ -119,7 +119,7 @@ test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
-test('boy 1: My pesukim in any order, kept in Torah order, place starts at the first pasuk', async () => {
+test('boy 1: My pesukim in any order, kept in Torah order, place starts at the first pasuk (0 of 3 reviewed)', async () => {
   await boy1.reload(); await expect(boy1.locator('#start')).toBeVisible({ timeout: 45000 });
   await expect(boy1.locator('#startPlace')).toHaveText('My cycle is empty');
   await shot(boy1, 'boy1-start-empty-cycle');
@@ -127,12 +127,12 @@ test('boy 1: My pesukim in any order, kept in Torah order, place starts at the f
   await expect(boy1.locator('#cycleCount')).toHaveText('📘 3 pesukim in my cycle');
   await shot(boy1, 'boy1-my-pesukim-added-3');
   await boy1.locator('#pesukimDone').click();
-  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 1 of 3');
+  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 0 of 3');
   await expect(boy1.locator('#startNext')).toHaveText('Next: Perek 1 · Pasuk 1');
   const saved = await readCycle(boy1);
   expect(Object.keys(saved.items).sort()).toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3']);
   // Saved in his database place, and it survives a reload.
-  await boy1.reload(); await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 1 of 3', { timeout: 45000 });
+  await boy1.reload(); await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 0 of 3', { timeout: 45000 });
 });
 
 test('boy 1: mic check, live session with the next pasuk large, points by the server', async () => {
@@ -167,10 +167,10 @@ test('boy 1: ticking the next pasuk moves his place; another pasuk is extra prac
   await shot(boy1, 'boy1-which-pesukim-ticked-1-and-3');
   await boy1.locator('#saveReviewed').click();
   await expect(boy1.locator('#start')).toBeVisible();
-  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 3');
+  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 1 of 3');
   await expect(boy1.locator('#startNext')).toHaveText('Next: Perek 1 · Pasuk 2');
   await expect(boy1.locator('#notice')).toContainText('moved forward 1 pasuk');
-  await shot(boy1, 'boy1-start-place-moved-2-of-3');
+  await shot(boy1, 'boy1-start-place-moved-1-of-3');
   const saved = await readCycle(boy1);
   expect(saved.next).toBe('Bereishis_1_2');
   expect(saved.started).toBe(true);
@@ -181,7 +181,7 @@ test('boy 2: his own cycle; at the end of the cycle it starts again', async () =
   await expect(boy2.locator('#startPlace')).toHaveText('My cycle is empty');
   await addPesukim(boy2, [5]);
   await boy2.locator('#pesukimDone').click();
-  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 1 of 1');
+  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
   await boy2.locator('#micBtn').click();
   await expect(boy2.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
   await boy2.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
@@ -194,10 +194,10 @@ test('boy 2: his own cycle; at the end of the cycle it starts again', async () =
   await boy2.locator('#reviewList .row').nth(0).click();
   await boy2.locator('#saveReviewed').click();
   await expect(boy2.locator('#notice')).toContainText(/start|again|round/i);
-  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 1 of 1');
+  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
   await shot(boy2, 'boy2-cycle-finished-starts-again');
   // Boy 1's cycle was not touched by boy 2.
-  await boy1.reload(); await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 3', { timeout: 45000 });
+  await boy1.reload(); await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 1 of 3', { timeout: 45000 });
 });
 
 test('teacher report: each boy\'s cycle size, place, minutes and points this week', async ({ browser }) => {
@@ -215,8 +215,8 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   const row1 = teacher.locator('#rows tr', { hasText: boys[0].name });
   await expect(row1).toBeVisible({ timeout: 45000 });
   await expect(row1).toContainText('3');
-  await expect(row1).toContainText('2 of 3');
-  await expect(teacher.locator('#rows tr', { hasText: boys[1].name })).toContainText('1 of 1');
+  await expect(row1).toContainText('1 of 3');
+  await expect(teacher.locator('#rows tr', { hasText: boys[1].name })).toContainText('0 of 1');
   await shot(teacher, 'teacher-report-two-boys');
 });
 
