@@ -102,7 +102,6 @@ function classCatalog(id,row,siteSettings,user){
  side['approvals']={title:'Teacher Approvals',icon:'✅',action:openApprovals,attrs:{'data-prize-badge-host':''}};
  if(!previewActive)side['follow-teacher']={title:'Follow the Teacher',icon:'🖥️',href:R.withClass('follow-teacher/teacher.html',id),newTab:true};
  side['student-report']={title:'Student Report',icon:'📊',href:previewActive?previewHref('student-report',id):R.withClass('student-report/index.html',id)};
- side['vocab-progress']={title:'Vocabulary Progress',icon:'📖',href:R.withClass('word-bank/teacher.html',id)};
  if(!previewActive)side['bug-reports']={title:'Bug Reports',icon:'🐞',href:'bug-reports/index.html'};
  if(owner)side['nigri-sync']={title:'Sync to Nigri',icon:'🔄',href:R.withClass('sync-to-nigri/index.html',id)};
  return {tiles,side};

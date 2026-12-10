@@ -32,3 +32,9 @@ test('changed Class Pointer scripts and styles are loaded with a fresh version t
     assert.ok(!/ask4/.test(s), f + ' still loads the old version');
   }
 });
+
+test('the sidebar no longer links Vocabulary Progress (the Word Bank page and its saved words are untouched)', () => {
+  assert.doesNotMatch(read('teacher-home.html'), /Vocabulary Progress|side\['vocab-progress'\]/);
+  assert.ok(!/vocab-progress/.test(read('shared/teacher-home-layout.js')));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'word-bank', 'teacher.html')), 'the page itself stays');
+});
