@@ -52,6 +52,10 @@ test('every tile and sidebar link opens a real page, and Davening Player opens t
     await davening.click();
     await page.waitForURL(/davening_student_app_(et|wt)\//, { timeout: 30000 });
     await expect(page.locator('body')).toContainText(/Davening (ET|WT)/, { timeout: 30000 });
+    // The teacher must get the page itself, not the "Please sign in again" / "not enabled" gate.
+    await page.waitForTimeout(6000);
+    const gate = await page.locator('#b3-gate-overlay').count() ? await page.locator('#b3-gate-overlay').innerText() : '';
+    expect(gate, 'no gate over the Davening page').toBe('');
     await page.screenshot({ path: path.join(SHOTS, '01-davening-player-opened.png') });
   } finally { await ctx.close(); }
 });
