@@ -19,7 +19,7 @@ test('hardened candidate has no public writes or student-data read grants',()=>{
   assert.deepEqual(grants.filter(x=>x.permission==='.write'),[]);
   assert.ok(!grants.some(x=>['/b3Games','/b3Games/students','/posukPractice','/posukPractice/attempts','/posukPractice/chazara','/studentRewards'].includes(x.path)&&x.permission==='.read'));
   assert.deepEqual(grants.filter(x=>x.permission==='.read').map(x=>x.path).sort(),[
-    '/b3Games/siteSettings','/studentRewards/settings/studentWebsiteEnabled'
+    '/b3Games/siteSettings','/posukPractice/shorashimLearning/classes/$classId/settings/studentSiteOpen','/posukPractice/shorashimLearning/settings/studentSiteOpen','/studentRewards/settings/studentWebsiteEnabled'
   ]);
 });
 // Production still runs firebase-rules.json. An ordinary deploy must not switch

@@ -30,8 +30,8 @@ test.before(async () => {
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.database();
     const data = {
-      [`${W}/classes/alpha`]: { name: 'Alpha', active: true, teacherIds: { teacher_alpha: true, owner: true }, members: { boy_a: { active: true } } },   // NO multiplayer-center grant
-      [`${W}/classes/beta`]: { name: 'Beta', active: true, teacherIds: { teacher_beta: true }, members: { boy_b: { active: true } } },
+      [`${W}/classes/alpha`]: { name: 'Alpha', active: true, toolGrants: { 'class-pointer': true }, teacherIds: { teacher_alpha: true, owner: true }, members: { boy_a: { active: true } } },   // NO multiplayer-center grant
+      [`${W}/classes/beta`]: { name: 'Beta', active: true, toolGrants: { 'class-pointer': true }, teacherIds: { teacher_beta: true }, members: { boy_b: { active: true } } },
       [`${W}/teachers/teacher_alpha`]: { active: true, role: 'teacher', classIds: { alpha: true } },
       [`${W}/teachers/teacher_beta`]: { active: true, role: 'teacher', classIds: { beta: true } },
       [`${W}/teachers/owner`]: { active: true, role: 'owner' },
@@ -72,4 +72,14 @@ testEmulator('class schedule (#1282): the class\'s own teacher and the owner wri
   await denied(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: true, days: { mon: { d: { start: '09:00', end: '10:00' } } } }));
   await denied(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: 'yes' }));
   await denied(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: true, extra: 1 }));
+});
+
+testEmulator('Class Pointer lessons: a teacher stamps his own uid; the owner can write a lesson for another teacher (as live allows); another teacher cannot', async () => {
+  const row = uid => ({ roomId: 'room1', teacherUid: uid, createdAt: 1 });
+  const P = `${W}/classes/alpha/classPointerSessions/room1`;
+  await ok(set(ref(tAlpha(), P), row('teacher_alpha')));
+  await ok(set(ref(owner(), P), row('teacher_alpha')));      // owner plants/edits a lesson that carries another teacher's uid
+  await ok(set(ref(owner(), P), row('someone_else')));
+  await denied(set(ref(tAlpha(), P), row('a_third_uid')));  // a teacher cannot claim a lesson for another uid
+  await denied(set(ref(tBeta(), P), row('teacher_beta')));    // not his class
 });
