@@ -6,6 +6,20 @@
       "label": "Dec 8–14",
       "groups": [
         {
+          "title": "Teacher Home",
+          "icon": "🏠",
+          "items": [
+            "Teacher Home has a fresh new look, with big picture tiles for every tool. Customizing it (rename sections, drag tools around, hide ones you do not use) is coming soon."
+          ]
+        },
+        {
+          "title": "Class Activities",
+          "icon": "🧩",
+          "items": [
+            "Class Activities has a new look: folders on the left, a picture on each activity, a Shown/Hidden switch and a ⋯ menu. Archive hides without deleting."
+          ]
+        },
+        {
           "title": "Posuk Practice",
           "icon": "📖",
           "items": [
@@ -17,13 +31,19 @@
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "Pages no longer flash an old or wrong screen first. You see one small spinner until the page is ready.",
+            "Tidier pages: Word Bank and Chazara teacher pages show one Back button instead of two or three, and Class Pointer's menu no longer repeats Class Activities (it is in Teacher Tools).",
             "Class Pointer now opens by itself for your class whenever you start a lesson, and closes when the lesson ends, so the boys can always follow you without you opening anything first.",
             "Class Activities, Chayus Meter, Davening, Homework, Chavrusa, Word Bank and Work Timer now start each day closed. Tick them in your open list to open them.",
             "Student Screens: a boy’s tile now stays put when he changes page or his connection blips. It keeps his last picture with a small “Reconnecting…” note instead of disappearing.",
             "Student Screens large view: a boy’s open dropdown menu now shows, and his mouse pointer and clicks line up exactly with where he is clicking.",
             "You can now open Class Pointer in a second tab: one tab teaches and shares, the other watches Student Screens. Opening the second tab no longer ends the first or drops the boys.",
             "Student Screens shows each boy’s sols.tools page without him sharing. His Share My Screen button now appears only when you press “Ask to share” on his tile.",
-            "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”."
+            "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”.",
+            "Student Screens: a boy with two tabs now always has just one tile, and his tile no longer stays blank. The “Ask to share” button no longer covers the extra-minutes button.",
+            "Pages boys leave open all day now check for a new version every 2 minutes, so everyone ends up on the same page.",
+            "Student Screens: a boy's tile now switches to the page he just opened within seconds, and canvas games show their picture instead of a black box.",
+            "When you press Ask to share, the boy now sees a clear box on whatever page he is on, with a Share my screen button. It also works from a Student Screens window."
           ]
         },
         {
@@ -34,6 +54,8 @@
             "Posuk Practice, Pesukim & Students tab: the page now says you can choose any sefer, Bereishis through Devarim, when you open pesukim for your class.",
             "The 🔒 panel now starts with the class lock: see when the lock ends, unlock now for 15 to 60 minutes, lock now, or follow the schedule.",
             "The 🔒 panel can now close things too: every tool and game has an Open / Closed switch that saves when you tap it, plus Close all, Close selected, and Close all Learning / Recess.",
+            "The 🔒 pop-up now opens straight to the panel, with no flash of the old arcade page.",
+            "The 🔒 panel has real icons for more tools, Class Activities moved to Student tools, and View as teacher shows the same panel (read-only).",
             "Games & tools settings has a new look: colored sections, an icon and Open / Closed button for each item, a daily limit box, and a Boys today panel with +5 min.",
             "The 🔒 panel has a new look: a big lock banner on top, colored sections for tools, learning and recess games, and an icon with an Open / Closed button for each item.",
             "Your class now stays put: opening a page, Davening or an old link no longer switches you to another class. Only you switching classes changes it.",
