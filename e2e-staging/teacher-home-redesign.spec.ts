@@ -155,7 +155,7 @@ test('owner: sidebar has Teacher Home then Admin, tools open inside the page, ed
     if (hasClass) await page.locator('#homeClassPick').selectOption(CLASS);
     const admin = await page.$$eval('[data-admin]', els => els.map(e => (e as HTMLElement).dataset.admin));
     expect(admin.length).toBeGreaterThan(2);
-    expect(admin).not.toContain('class-activities');
+    expect(admin).toContain('class-activities'); // main lists Class Activities in the Admin section (#1302); it is also a class tile
     await shot(page, '06-owner-home-1366x768');
     const m = await noPageScroll(page);
     expect(m.doc || m.home, 'no page scroll for the owner').toBeFalsy();

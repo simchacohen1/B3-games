@@ -61,7 +61,7 @@ test('teacher tools are tiles on Teacher Home, like for any teacher', async () =
   const tiles = await page.locator('#thHomeInner').innerText();
   expect(tiles).toMatch(/Homework|Name Picker|Chavrusa|Class Activities/);
   // The admin-only teacher tools the owner used from the sidebar are tiles now (the owner only).
-  for (const t of ['Daily Points', 'Game Show', 'Quiz Center', 'Class Dashboard', 'Halacha', 'Davening Player', 'Gematria', 'Chazara']) expect(tiles, t).toContain(t);
+  for (const t of ['Student Rewards', 'Game Show', 'Quiz Center', 'Class Dashboard', 'Halacha', 'Davening Player', 'Gematria', 'Chazara']) expect(tiles, t).toContain(t);
   await page.waitForTimeout(800);
   await shot(page, 'teacher-tools-are-tiles-on-teacher-home');
 });
