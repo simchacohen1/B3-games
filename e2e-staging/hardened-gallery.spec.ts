@@ -75,7 +75,7 @@ const readGallery = (page: Page, classId: string) => page.evaluate(async ({ url 
   try {
     t = await adultPage(await ctx(), teacher);
     const boy = await studentPage(await ctx(), a1.name, a1.passcode);
-    const hardened = !(await dbOp(boy, 'get', 'b3Games/students')).ok;
+    const hardened = (await fetch('https://fun-torah-tools-staging-default-rtdb.firebaseio.com/questionSets.json?shallow=true')).status !== 200;   // open to everyone under the current rules only
     test.info().annotations.push({ type: 'staging-rules', description: hardened ? 'hardened rules on staging' : 'current staging rules (denials not asserted)' });
 
     // boy adds his post (pending, his own id, his own class): the write the gallery page makes

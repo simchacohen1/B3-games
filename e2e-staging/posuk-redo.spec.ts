@@ -121,7 +121,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await tp.locator('#gradeStartBtn').click();
   const card = tp.locator('#gradeCard_mark');
   await expect(card).toBeVisible({ timeout: 30000 });
-  await expect(tp.locator('.gm-mark-keys')).toContainText('R = also ask for a redo');
+  await expect(tp.locator('.gm-mark-keys')).toContainText('R = redo (press R, then a grade');
   await tp.keyboard.press('r');
   await expect(card.locator('[data-redo]')).toHaveClass(/on/);
   await shot(tp, 'redo-2-teacher-pressed-R-redo-on-before-the-grade');

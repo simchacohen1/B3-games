@@ -139,7 +139,7 @@ test('every game the class has stays visible in category grids on desktop, table
     expect(connectFourArt.width).toBeCloseTo(connectFourArt.height, 0);
     expect(connectFourArt.background).toContain('linear-gradient');
     expect(parseFloat(connectFourArt.radius)).toBeGreaterThan(10);
-    expect(connectFourArt.art).toContain('connect-four-holes');
+    expect(connectFourArt.art).toMatch(/connect-four-holes|id="c4-/);   // the tile art (CARD_ART in multiplayer/art.js) or the older board art
     }
 
     async function expectCenteredThreeTwoLayout() {
@@ -218,20 +218,27 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
     const page = await context.newPage();
     const pageWatch = await watchPage(page);
     try {
-      await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
+      const t0 = Date.now(); const mark = (m: string) => console.log('SIGNIN-RETURN +' + Math.round((Date.now() - t0) / 1000) + 's ' + m + ' @ ' + page.url());
+      await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded', timeout: 45000 });
       await expectStagingIsolation(page);
+      mark('arcade loaded signed out');
       // Signed out: the arcade shows its sign-in gate; the way back goes to the sign-in page.
       await expect(page.getByText('Please sign in again')).toBeVisible({ timeout: 45000 });
-      await page.getByRole('link', { name: /Back to Fun Torah Tools/ }).or(page.getByRole('button', { name: /Back to Fun Torah Tools/ })).first().click();
+      await page.getByRole('link', { name: /Back to Fun Torah Tools/ }).or(page.getByRole('button', { name: /Back to Fun Torah Tools/ })).first().click({ timeout: 30000 });
+      mark('clicked the way back');
       await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
 
       await page.locator('#studentNameInput').fill(classAccounts[0].name);
       await page.locator('#classPinInput').fill(classAccounts[0].passcode);
-      await page.locator('#studentSignInBtn').click();
+      await page.locator('#studentSignInBtn').click({ timeout: 30000 });
+      mark('sign-in sent');
       await chooseClassIfAsked(page, classAccounts[0].classId);
+      mark('class chosen');
 
       await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
-      await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
+      mark('signed in on Home');
+      await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      mark('arcade loaded signed in');
       await expectStagingIsolation(page);
       await expect(page.locator('#accountStatus')).toContainText(classAccounts[0].name, { timeout: 45000 });
       await expect(page.locator('#gamesHeading')).toHaveText(/^All \d+ games, ready to play$/, { timeout: 30000 });

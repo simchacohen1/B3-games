@@ -83,7 +83,8 @@ const callFn = (page: Page, name: string, method: 'GET' | 'POST', body?: any) =>
 
     // ---- boy A1 ----
     const boy = await studentPage(await ctx(), a1.name, a1.passcode);
-    const hardened = !(await dbOp(boy, 'get', 'b3Games/students')).ok;     // boys cannot list every student only under the hardened rules
+    // questionSets is open to everyone under the current rules and closed to signed-out visitors under the hardened ones.
+    const hardened = (await fetch('https://fun-torah-tools-staging-default-rtdb.firebaseio.com/questionSets.json?shallow=true')).status !== 200;
     test.info().annotations.push({ type: 'staging-rules', description: hardened ? 'hardened rules on staging' : 'current staging rules (denials not asserted)' });
     expect((await dbOp(boy, 'get', LIVE)).ok, 'boy reads his own class live game').toBe(true);
     if (hardened) {

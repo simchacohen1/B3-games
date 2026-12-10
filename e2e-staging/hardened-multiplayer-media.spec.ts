@@ -134,6 +134,9 @@ async function openGame(page: Page, key: string, groupKey: string, gameName: str
     openRooms.push({ page: s1, gameKey: 'dominoes', roomCode: room });
     const j2 = await arcade(s2, { action: 'join', gameKey: 'dominoes', roomCode: room });
     expect(j2.ok, 'second boy joins: ' + j2.message).toBe(true);
+    // The teacher plays from the Multiplayer page, which loads the Functions library (the Home page does not); his sign-in carries over.
+    await teacher.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
+    await teacher.waitForFunction(() => typeof (window as any).firebase?.functions === 'function' && !!(window as any).firebase.auth().currentUser, null, { timeout: 45000 });
     const jt = await arcade(teacher, { action: 'join', gameKey: 'dominoes', roomCode: room, classId: CLASS });
     expect(jt.ok, 'the class teacher joins as a player: ' + jt.message).toBe(true);
     openRooms.push({ page: teacher, gameKey: 'dominoes', roomCode: room });
