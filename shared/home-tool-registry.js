@@ -129,7 +129,7 @@
         ?'<button type="button" class="teacher-tool-card act-as-student" data-act-as-student><span class="card-icon" aria-hidden="true">'+t.icon+'</span><span class="card-title">'+title+'</span></button>'
         :'<button type="button" id="actAsStudentCard" class="teacher-tool-card" style="cursor:pointer;font:inherit;border:1px solid #bbf7d0;background:#f0fdf4"><span class="card-icon">'+t.icon+'</span><span class="card-title" style="color:#166534">'+title+'</span></button>';
       var href=t.href;
-      if(teacher)href=opts.preview&&t.previewTool?opts.previewHref(t.previewTool):withClass(href,opts.classId);
+      if(teacher)href=opts.preview&&t.previewTool?opts.previewHref(t.previewTool):teacherTileHref(t,opts.classId,opts.className);
       return '<a class="teacher-tool-card'+(t.cls||"")+'"'+(t.elId&&!t.idLast?' id="'+t.elId+'"':'')+' href="'+esc(href)+'"'+(t.elId&&t.idLast?' id="'+t.elId+'"':'')+(t.newTab?' target="_blank" rel="noopener"':'')+'>'+iconHtml(t,"tool")+'<span class="card-title">'+title+'</span></a>';
     }).join("\n");
   }
