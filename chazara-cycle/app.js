@@ -256,10 +256,11 @@
     const warm = state.mic && state.mic.warm; if (state.mic) state.mic.warm = null;
     const live = state.live = {
       sessionId: newSessionId(), minutes, elapsedMs: 0, lastTick: t0, paused: false, pausedBy: '',
-      keys: viewKeys(), index: 0, viewed: new Set(), meter: CC.sessionMeter(METER, warm, t0),
+      keys: viewKeys(), index: 0, viewed: new Set(), meter: CC.sessionMeter(METER, warm, t0), speak: CC.speakCounter(),
       points: 0, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
       capped: false, heardEver: false, reportBusy: false, reportAgain: false, lastReportAt: 0, reportedMinute: 0, finished: false
     };
+    live.speak.mark(t0);
     $('live').dataset.paused = '0';
     $('timerOf').textContent = 'of ' + CC.clock(minutes * 60);
     $('pauseBtn').textContent = '⏸ Pause';
@@ -300,15 +301,17 @@
     mic.analyser.getFloatTimeDomainData(mic.samples);
     let features = null;
     try { mic.analyser.getFloatFrequencyData(mic.spectrum); features = METER.spectralFeatures(mic.spectrum, mic.context.sampleRate, mic.analyser.fftSize); } catch (_) { features = null; }
-    live.meter.sample(METER.rmsFromFloatSamples(mic.samples), performance.now(), null, features);
+    const at = performance.now();
+    live.meter.sample(METER.rmsFromFloatSamples(mic.samples), at, null, features);
     const view = live.meter.live();
+    live.speak.sample(at, view.voiceHeard);
     if (view.voiceHeard) live.heardEver = true;
     $('listen').dataset.state = view.voiceHeard ? 'heard' : 'quiet';
     $('listenText').textContent = view.calibrating ? 'Listening · getting ready…' : view.voiceHeard ? 'Listening · sound detected' : view.micHealth === 'silent' ? 'The mic hears nothing. Is it muted?' : 'Listening · say it aloud';
-    const minute = Math.floor(view.countedSeconds / 60);
+    const minute = Math.floor(live.speak.seconds() / 60);
     if (minute > live.reportedMinute) report();
   }
-  function counted() { return state.live ? state.live.meter.live().countedSeconds : 0; }
+  function counted() { return state.live ? state.live.speak.seconds() : 0; }
   function tickLive() {
     const live = state.live; if (!live || live.finished) return;
     const now = performance.now();
@@ -367,7 +370,7 @@
     const live = state.live; if (!live || !live.paused) return;
     if (!(await micOn())) { notice('The mic must be on to continue.', true); return; }
     live.paused = false; live.lastTick = performance.now();
-    live.meter.start(performance.now());
+    live.meter.start(live.lastTick); live.speak.mark(live.lastTick);
     $('live').dataset.paused = '0';
     $('pauseBtn').textContent = '⏸ Pause';
     $('listenText').textContent = 'Listening · say it aloud'; $('listen').dataset.state = 'quiet';

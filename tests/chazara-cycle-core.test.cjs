@@ -177,3 +177,36 @@ test('the live page warms the meter before Start, takes a last sample at the end
   assert.match(app, /live\.ending = true;[\s\S]{0,200}sampleLive\(\);/);
   assert.match(app, /!live\.ending\) finishLive\('time'\)/);
 });
+
+// Owner check 2026-12-10 (second part): the staging fake voice goes quiet for 0.1 s every 0.5 s, like breaths between
+// words. Counting only the instants a voice was heard gave 95 to 118 s for 2:00 of reading. Short pauses count.
+test('reading with short pauses for 2:00 counts the full 2 minutes, whatever the reading timing', () => {
+  for (const phase of [0, 37, 100, 163]) {
+    const c = CC.speakCounter(); c.mark(0);
+    for (let t = 200; t <= 120000; t += 200) c.sample(t, ((t + phase) % 500) < 400);
+    c.sample(120000, true); // the last reading at the end
+    assert.equal(Math.floor(c.seconds() / 60), 2, 'phase ' + phase + ': ' + c.seconds());
+  }
+});
+test('a long silence, a pause he never comes back from, and paused time count nothing', () => {
+  const c = CC.speakCounter(); c.mark(0);
+  let t = 0;
+  const run = (ms, heard) => { for (const end = t + ms; t < end;) { t += 200; c.sample(t, heard); } };
+  run(10000, true);                    // 10 s reading
+  run(5000, false);                    // 5 s silence: longer than the bridge
+  run(10000, true);                    // 10 s reading
+  assert.ok(Math.abs(c.seconds() - 20) < 0.3, String(c.seconds()));
+  c.mark(t + 60000); t += 60000;       // paused for a minute
+  run(1000, false);                    // then quiet to the end
+  assert.ok(Math.abs(c.seconds() - 20) < 0.3, String(c.seconds()));
+  const quiet = CC.speakCounter(); quiet.mark(0);
+  for (let s = 200; s <= 60000; s += 200) quiet.sample(s, false);
+  assert.equal(quiet.seconds(), 0, 'silence alone never counts');
+});
+test('the live page counts points from the pause-tolerant counter and restarts its clock after a pause', () => {
+  const app = read('chazara-cycle/app.js');
+  assert.match(app, /live\.speak\.sample\(at, view\.voiceHeard\)/);
+  assert.match(app, /function counted\(\) \{ return state\.live \? state\.live\.speak\.seconds\(\) : 0; \}/);
+  assert.match(app, /live\.speak\.mark\(t0\)/);
+  assert.match(app, /live\.speak\.mark\(live\.lastTick\)/);
+});

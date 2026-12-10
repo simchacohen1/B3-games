@@ -168,5 +168,25 @@
   }
   const METER_CALIBRATION_MS = 1500;
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS };
+  // Speaking time for points. The Chayus Meter says, reading by reading, whether a voice is heard now. A boy reading
+  // aloud breathes and pauses between words; those short pauses count as speaking once his voice comes back within
+  // PAUSE_BRIDGE_MS. A longer silence counts nothing, and a pause he never comes back from counts nothing.
+  const PAUSE_BRIDGE_MS = 2000;
+  const MAX_READING_GAP_MS = 600;
+  function speakCounter() {
+    let counted = 0, pending = 0, last = null, heardOnce = false;
+    return {
+      // A new time base (session start, resume after a pause): the time in between never counts.
+      mark(now) { last = now; pending = 0; },
+      sample(now, heard) {
+        if (last === null || !Number.isFinite(now) || now < last) { last = now; return; }
+        const dt = Math.min(MAX_READING_GAP_MS, now - last); last = now;
+        if (heard) { if (heardOnce && pending <= PAUSE_BRIDGE_MS) counted += pending; pending = 0; counted += dt; heardOnce = true; }
+        else if (heardOnce) { pending += dt; }
+      },
+      seconds() { return Math.round(counted) / 1000; }
+    };
+  }
+
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });
