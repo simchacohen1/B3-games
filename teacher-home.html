@@ -239,7 +239,7 @@ async function render(user,access){
  if(principalHome){
   if(pdEl&&window.B3PrincipalDashboard){const pdSum=q("principalSummary"),pdLinks=[pdSum.querySelector("#principalTiles"),pdSum.querySelector("#phClassTools")],pdKey=[user?.uid||user?.email||"",previewTeacherId||"",(access.classIds||[]).join(",")].join("|");if(pdEl.dataset.key!==pdKey||!pdEl.__pd){pdEl.dataset.key=pdKey;try{window.B3PrincipalDashboard.mount({el:pdEl,db,WS,user,access,readOnly:previewActive,preview:previewActive?pvq:"",links:pdLinks})}catch(e){console.error(e)}}else if(pdEl.__pd.setLinks)pdEl.__pd.setLinks(pdLinks)}
   q("who").parentElement.querySelector(".sub").textContent="Your school: student reports, usage and exports in one place.";
-  q('thHomeBox').classList.add('hidden');q('thSide').classList.add('hidden');q('thBody').style.gridTemplateColumns='minmax(0,1fr)';
+  q('homeClassPick').replaceChildren();  q('thHomeBox').classList.add('hidden');q('thSide').classList.add('hidden');q('thBody').style.gridTemplateColumns='minmax(0,1fr)';
   document.querySelector('.th-mid').classList.add('hidden');q('weeklyMarksNote').classList.add('hidden');
   finishPreview(user);return;
  }
