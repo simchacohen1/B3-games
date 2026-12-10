@@ -23,4 +23,6 @@ test('Translations: one recording for all the teacher\'s classes, a class can be
   for (const role of ['record', 'stop', 'play', 'rerecord', 'delete', 'classes']) assert.match(html, new RegExp("'" + role + "'"), 'button ' + role);
   assert.match(html, /✓ Recorded/);
   assert.match(html, /\.tr-text\{[^}]*font-size:2rem/, 'the posuk is as large as the boys see it');
+  assert.match(html, /\.tr-line\{display:flex;flex-wrap:nowrap/, 'the buttons never drop to a new line away from a long posuk');
+  assert.match(html, /<div class="tr-line"><span class="tr-num">/);
 });

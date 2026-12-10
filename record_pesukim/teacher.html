@@ -704,17 +704,18 @@ body.pp-report #dashboard #mainContent{margin:6px 16px 8px}
 .tr-head h2{margin:0;font-size:20px;color:#0f1f4a}
 .tr-perek{font:inherit;font-weight:800;padding:6px 10px;border-radius:10px;border:2px solid #cbd5e1;background:#fff}
 .tr-note{font-size:13px;font-weight:600;color:#475569}
-.tr-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;direction:rtl;background:#fff;border:1px solid #dbe4f0;border-radius:12px;padding:6px 12px;margin-bottom:6px}
+.tr-line{display:flex;flex-wrap:nowrap;align-items:center;gap:14px;direction:rtl}   /* never wraps: the buttons stay right beside the posuk */
+.tr-row{background:#fff;border:1px solid #dbe4f0;border-radius:12px;padding:6px 12px;margin-bottom:6px}
 .tr-num{flex:0 0 auto;min-width:26px;text-align:center;font-weight:800;color:#64748b;direction:ltr}
 .tr-text{flex:0 1 auto;min-width:0;font-family:"Noto Serif Hebrew",serif;font-size:2rem;font-weight:700;line-height:1.6;color:#0f172a}
-.tr-controls{flex:0 0 auto;direction:ltr;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tr-controls{flex:0 0 auto;max-width:330px;direction:ltr;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tr-controls .btn.small{padding:5px 12px;font-size:.85rem}
 .tr-done{font-weight:800;color:#15803d;white-space:nowrap}
 .tr-live{font-weight:700;color:#b00020}
 .tr-msg{font-size:.85rem;color:#475569}
 .tr-msg:empty{display:none}
 .tr-controls .tr-which{background:#fff;color:#1d4ed8;border:1px solid #cbd5e1;box-shadow:none;font-size:.78rem}
-.tr-classes{flex:1 1 100%;direction:ltr;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:14px;font-weight:700;color:#0f172a;background:#f8fafd;border:1px solid #dbe4f0;border-radius:10px;padding:6px 10px}
+.tr-classes{margin-top:6px;direction:ltr;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:14px;font-weight:700;color:#0f172a;background:#f8fafd;border:1px solid #dbe4f0;border-radius:10px;padding:6px 10px}
 .tr-classes-h{color:#475569}
 .tr-classes label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 @media(max-width:700px){.tr-text{font-size:1.7rem}}
@@ -3625,8 +3626,8 @@ async function renderTranslationList(classId, perekValue){
     const row = document.createElement('div');
     row.className = 'tr-row';
     row.dataset.posuk = String(n);
-    row.innerHTML = '<span class="tr-num">' + n + '</span><span class="tr-text" dir="rtl" lang="he">' + escapeHtml(heb[n - 1] || '') + '</span>' +
-      '<div class="tr-controls"></div><audio data-role="audio" preload="none" hidden></audio>';
+    row.innerHTML = '<div class="tr-line"><span class="tr-num">' + n + '</span><span class="tr-text" dir="rtl" lang="he">' + escapeHtml(heb[n - 1] || '') + '</span>' +
+      '<div class="tr-controls"></div></div><audio data-role="audio" preload="none" hidden></audio>';
     listEl.appendChild(row);
     renderTranslationControls(row, key, have[key], null);
   }
@@ -4001,6 +4002,7 @@ function fillChumashPerekOptions(perekSel){
   // only that sefer's perakim. Option values look like "Shemos|3".
   const seferSel = document.createElement('select');
   seferSel.style.cssText = perekSel.style.cssText;
+  seferSel.className = perekSel.className;   // looks like its Perek menu
   seferSel.setAttribute('aria-label', 'Sefer');
   SEFER_ORDER.forEach(sefer => {
     const o = document.createElement('option');
