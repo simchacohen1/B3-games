@@ -93,7 +93,9 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
 .pick button[aria-current=true]{border-color:var(--blue);background:#dcecfb}
 @media (max-width:860px){
   body{height:auto;overflow:auto}
-  #app{display:flex;flex-direction:column}
+  #app{display:flex;flex-direction:column;min-width:0}
+  .side,.mainc{min-width:0;width:100%}
+  .banner{flex-wrap:wrap}.banner h2{max-width:100%}#status{max-width:100%}
   .side{flex:none}.flist{flex-direction:row;overflow-x:auto;overflow-y:hidden}.fbtn{width:auto;flex:none}
   #list{overflow:visible;flex:none}
 }
