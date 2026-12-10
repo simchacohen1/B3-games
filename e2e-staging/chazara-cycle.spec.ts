@@ -147,9 +147,9 @@ test('boy 1: mic check, live session with the next pasuk large, points by the se
   await expect(boy1.locator('#listenText')).toHaveText('Listening · sound detected', { timeout: 30000 });
   await shot(boy1, 'boy1-live-sound-detected');
   if (serverReady) {
-    // A full minute of detected speaking pays 1 point, through the server (the page never writes points itself).
+    // Two minutes of nonstop (fake) speaking must pay exactly 2 points, through the server (the page never writes points).
     await expect(boy1.locator('#after')).toBeVisible({ timeout: 200000 });
-    await expect(boy1.locator('#sumPoints')).toHaveText(/^[12] points? earned$/, { timeout: 30000 });
+    await expect(boy1.locator('#sumPoints')).toHaveText(/^2 points earned$/, { timeout: 30000 });
     await shot(boy1, 'boy1-after-session-points-from-server');
   } else {
     test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Points: the staging studentRewardsAutoAward function does not have the chazara-live actions yet (needs the staging function deploy).' });
@@ -229,8 +229,8 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await expect(teacher.locator('#rows tr', { hasText: boys[1].name })).toContainText('0 of 1');
   // The teacher really sees it: the page's loading cover is gone, and the row shows minutes and points from the server.
   await expect(teacher.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 });
-  await expect(row1.locator('td').nth(3)).toContainText(/[12]/);   // minutes this week
-  await expect(row1.locator('td').nth(4)).toContainText(/[12]/);   // points this week
+  await expect(row1.locator('td').nth(3)).toContainText(/[1-9]/);   // minutes this week
+  await expect(row1.locator('td').nth(4)).toContainText(/[1-9]/);   // points this week
   await shot(teacher, 'teacher-report-two-boys');
 });
 

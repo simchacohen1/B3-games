@@ -172,9 +172,15 @@
       const mic = state.mic = { on: true, stream, context, analyser, samples, spectrum, levelTimer: 0 };
       stream.getAudioTracks().forEach(t => t.addEventListener('ended', micLost));
       mic.levelTimer = setInterval(() => {
-        if (!mic.on || $('start').hidden) return;
+        if (!mic.on || state.live) return;
         analyser.getFloatTimeDomainData(samples);
-        $('micLevel').style.width = Math.min(100, Math.round(METER.rmsFromFloatSamples(samples) * 1400)) + '%';
+        const rms = METER.rmsFromFloatSamples(samples);
+        // Warm the next session's meter: it learns the room sound now, so the session counts from its first second.
+        if (!mic.warm) { mic.warm = METER.createMeter({ calibrationMs: CC.METER_CALIBRATION_MS, feedbackEveryMs: 3600000 }); mic.warm.start(performance.now()); }
+        let features = null;
+        try { analyser.getFloatFrequencyData(spectrum); features = METER.spectralFeatures(spectrum, context.sampleRate, analyser.fftSize); } catch (_) { features = null; }
+        mic.warm.sample(rms, performance.now(), null, features);
+        if (!$('start').hidden) $('micLevel').style.width = Math.min(100, Math.round(rms * 1400)) + '%';
       }, 150);
       paintMic('on', 'Mic is on ✓', 'Short pauses are okay.');
       return true;
@@ -246,13 +252,14 @@
     if (!(await micOn())) return;
     const minutes = CC.validMinutes(state.minutes);
     if (!minutes || !CC.position(state.cycle).size) return;
+    const t0 = performance.now();
+    const warm = state.mic && state.mic.warm; if (state.mic) state.mic.warm = null;
     const live = state.live = {
-      sessionId: newSessionId(), minutes, elapsedMs: 0, lastTick: performance.now(), paused: false, pausedBy: '',
-      keys: viewKeys(), index: 0, viewed: new Set(), meter: METER.createMeter({ calibrationMs: 1500, feedbackEveryMs: 3600000 }),
+      sessionId: newSessionId(), minutes, elapsedMs: 0, lastTick: t0, paused: false, pausedBy: '',
+      keys: viewKeys(), index: 0, viewed: new Set(), meter: CC.sessionMeter(METER, warm, t0),
       points: 0, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
       capped: false, heardEver: false, reportBusy: false, reportAgain: false, lastReportAt: 0, reportedMinute: 0, finished: false
     };
-    live.meter.start(performance.now());
     $('live').dataset.paused = '0';
     $('timerOf').textContent = 'of ' + CC.clock(minutes * 60);
     $('pauseBtn').textContent = '⏸ Pause';
@@ -313,7 +320,7 @@
     $('livePoints').textContent = plural(pts, 'point', 'points');
     $('nextPoint').textContent = live.capped ? "Today's points limit reached" : 'Next point at ' + CC.clock(CC.nextPointAt(elapsed, counted()));
     if (!live.paused && Date.now() - live.lastReportAt > REPORT_EVERY_MS) report();
-    if (elapsed >= live.minutes * 60) finishLive('time');
+    if (elapsed >= live.minutes * 60 && !live.ending) finishLive('time');
   }
   function paintLiveFoot() {
     const live = state.live; if (!live) return;
@@ -369,8 +376,10 @@
   $('finishBtn').onclick = () => finishLive('button');
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.live && !state.live.finished) pauseLive('hidden'); });
   async function finishLive(why) {
-    const live = state.live; if (!live || live.finished) return;
+    const live = state.live; if (!live || live.finished || live.ending) return;
+    live.ending = true; // tickLive below must not call finishLive again
     tickLive();
+    sampleLive(); // Count right up to the end, not only to the last 200 ms sample.
     live.finished = true;
     clearInterval(live.sampler); clearInterval(live.ticker);
     live.meter.pause(performance.now());

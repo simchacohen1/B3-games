@@ -144,3 +144,36 @@ test('the old Chazara page is untouched by this work (it stays live until the ow
   const old = read('chazara/index.html');
   assert.doesNotMatch(old, /chazara-cycle/);
 });
+
+// Owner check 2026-12-10: a 2-minute session of nonstop speaking gave 1 point, not 2. The meter's first 1.5 s learn the
+// room sound and count nothing, so a meter made at Start could never reach 120 counted seconds in 2:00.
+const METER = require('../chayus-meter/core.js');
+function speakFor(meter, from, seconds, stepMs = 200) {
+  let t = from;
+  for (let i = 0; t < from + seconds * 1000; i++) { t += stepMs; meter.sample(i % 2 ? 0.2 : 0.17, t); }
+  return t;
+}
+test('nonstop speaking for a whole 2-minute session counts 2 full minutes (warm meter from the mic check)', () => {
+  const warm = METER.createMeter({ calibrationMs: CC.METER_CALIBRATION_MS, feedbackEveryMs: 3600000 });
+  warm.start(0);
+  for (let t = 150; t <= 3000; t += 150) warm.sample(0.004, t); // quiet room before Start
+  assert.equal(warm.live().calibrating, false);
+  const meter = CC.sessionMeter(METER, warm, 10000);
+  assert.equal(meter, warm, 'the warmed meter is used');
+  assert.equal(meter.live().countedSeconds, 0, 'nothing from before Start is counted');
+  speakFor(meter, 10000, 120);
+  assert.ok(meter.live().countedSeconds >= 120, 'counted ' + meter.live().countedSeconds);
+  assert.equal(Math.floor(meter.live().countedSeconds / 60), 2);
+});
+test('without a warmed meter the old way loses the learning time (why the warm meter exists)', () => {
+  const meter = CC.sessionMeter(METER, null, 0);
+  speakFor(meter, 0, 120);
+  assert.ok(meter.live().countedSeconds < 120);
+});
+test('the live page warms the meter before Start, takes a last sample at the end, and cannot re-enter finishing', () => {
+  const app = read('chazara-cycle/app.js');
+  assert.match(app, /CC\.sessionMeter\(METER, warm, t0\)/);
+  assert.match(app, /mic\.warm\.sample\(/);
+  assert.match(app, /live\.ending = true;[\s\S]{0,200}sampleLive\(\);/);
+  assert.match(app, /!live\.ending\) finishLive\('time'\)/);
+});

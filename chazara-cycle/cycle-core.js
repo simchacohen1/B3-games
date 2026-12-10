@@ -155,5 +155,18 @@
     return Math.ceil((Number(elapsedSeconds) || 0) + toGo);
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, validMinutes, clock, nextPointAt };
+  // The meter for a live session. The Chayus Meter spends its first moments learning the room sound and counts none of
+  // them, so a meter made at Start would lose those seconds from the session: a boy speaking for all of 2:00 would be
+  // counted about 1:58 and get 1 point, not 2. The page warms a meter while the mic is on before Start; once it has
+  // learned the room, the session takes it over from zero, so every second of the session can count.
+  function sessionMeter(METER, warm, now) {
+    let meter = warm && !warm.live().calibrating ? warm : null;
+    if (meter) meter.resetDay();
+    else meter = METER.createMeter({ calibrationMs: METER_CALIBRATION_MS, feedbackEveryMs: 3600000 });
+    meter.start(now);
+    return meter;
+  }
+  const METER_CALIBRATION_MS = 1500;
+
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS };
 });
