@@ -116,7 +116,7 @@
       } else document.body.appendChild(dialog);
       var itemOpen = function (id) { return policy.evaluate(state, id, Date.now()).open; };
       var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "game-show": "🎤", "shorashim": "🌱", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
-      var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery"];
+      var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery","chayus-meter","davening","homework","chavrusa","word-bank","work-timer","class-activities"];
       var itemIcon = function (item) { return ICONS[item.id] || (item.id.indexOf("dreidel") === 0 ? "🪀" : "🎮"); };
       var sectionColors = { tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447" };
       var styleEl = document.createElement("style");
@@ -264,6 +264,8 @@
         document.documentElement.classList.add("boys-panel-embed");
         dialog.addEventListener("close", function () { try { parent.postMessage({ type: "ftt-boys-panel-closed" }, location.origin); } catch (e) {} });
         openChooser();
+        // Tell the pop-up this panel is drawn, so it can drop its spinner (no flash of the old arcade page).
+        requestAnimationFrame(function () { try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {} });
       } else if (pageMode) openChooser();
     } else {
       // Student: watch lock state and show/hide overlay
@@ -507,8 +509,15 @@
   // itemUsage = the seconds this boy has played each game today; a game whose daily minutes he has used up is hidden from him too.
   var itemState = {}, itemUsage = {}, itemStateLoaded = false, lastOpenKeys = "";
   var itemIsOpen = function (key) { return !!(window.B3ArcadeOpen && itemStateLoaded && window.B3ArcadeOpen.evaluateFor(itemState, key, sessionId, itemUsage[key] || 0, Date.now()).open); };
+  // "⏱ 12 min left today": shown on a boy's game card when the game has a daily limit (the teacher's +5 minutes counts too).
+  var timeLeftLabel = function (game) {
+    if (isTeacherView() || !window.B3ArcadeOpen || !itemStateLoaded) return "";
+    var left = window.B3ArcadeOpen.timeLeftSeconds(itemState, game.key, sessionId, itemUsage[game.key] || 0, Date.now());
+    if (left === null || left <= 0) return "";
+    return "⏱ " + Math.max(1, Math.ceil(left / 60)) + " min left today";
+  };
   var redrawForItemState = function () {
-    var keys = GAMES.filter(function (game) { return itemIsOpen(game.key); }).map(function (game) { return game.key; }).join(",");
+    var keys = GAMES.filter(function (game) { return itemIsOpen(game.key); }).map(function (game) { return game.key + "|" + timeLeftLabel(game); }).join(",");
     if (keys === lastOpenKeys && categoriesEl.childNodes.length) return;
     lastOpenKeys = keys; drawCategoryHome(); if (window.__lastRooms) renderRooms(window.__lastRooms);
   };
@@ -530,6 +539,8 @@
     picture.appendChild(gameIllustration(game));
     var details = make("span", "game-details");
     details.append(make("span", "game-name", game.name), make("span", "game-description", game.description));
+    var timeLeft = timeLeftLabel(game);
+    if (timeLeft) details.appendChild(make("span", "game-time-left", timeLeft));
     var footer = make("span", "game-launch-footer");
     footer.append(make("span", "game-type", CATEGORIES.find(function (c) { return c.key === category; }).label), make("span", "game-play-label", "Play  ›"));
     button.append(picture, details, footer);

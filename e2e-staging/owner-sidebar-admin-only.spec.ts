@@ -22,8 +22,12 @@ const shot = async (page: Page, name: string) => { n += 1; await page.screenshot
 test.skip(!SITE || !CLASS || !owner, 'Needs FTT_OWNERSB_PREVIEW, FTT_OWNERSB_CLASS and the staging credentials file.');
 test.describe.configure({ mode: 'serial' });
 
+<<<<<<< HEAD
 // Class Activities is a tile only (never an Admin item).
 const ADMIN_TOOLS = ['Owner Admin', 'Tool access overview', 'Class Access', 'Students & passcodes', 'School usage report', 'Bug reports'];
+=======
+const ADMIN_TOOLS = ['Owner Admin', 'Class Access', 'Students & passcodes', 'Class Activities', 'Games & tools defaults', 'School usage report', 'Bug reports'];
+>>>>>>> origin/main
 const TEACHER_TOOLS = /Daily Points|Game Show|Teacher Dashboard|Quiz Center|Halacha|Class Dashboard|Davening|Fewer admin tools|More admin tools/;
 
 let page: Page;
