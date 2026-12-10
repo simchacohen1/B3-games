@@ -85,18 +85,19 @@ test('owner View as teacher: the Posuk Practice Scroll tile opens the teacher pa
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   // The redesigned Teacher Home has its own owner sidebar, so open View as teacher the way its button does: the preview link for that teacher.
   await page.waitForFunction(() => !!(window as any).B3TeacherPreview && !!(window as any).B3SiteSettings, null, { timeout: 60000 });
-  let previewId = '';
+  let preview = { id: '', type: 'teacher' };
   await expect(async () => {
-    previewId = await page.evaluate(async () => {
+    preview = await page.evaluate(async (cls) => {
       const api = (window as any).B3SiteSettings; const db = (window as any).firebase.database();
       const access = (await api.getAccess?.()) ?? { authorized: true, role: 'admin' };
       const list = await (window as any).B3TeacherPreview.list(db, api.workspaceId || 'b3-2026', access.authorized ? access : { authorized: true, role: 'admin' }, (window as any).firebase.auth().currentUser?.uid);
-      const t = list.find((x: any) => /Test Teacher Alef/i.test(x.name || '') || /alef/i.test(x.email || ''));
-      return t ? t.id : '';
-    });
-    expect(previewId, 'the fictional Alef teacher must be listed for the owner').not.toBe('');
+      // The teacher who has this run's temporary class (an invite or a teacher entry, as the View as teacher list shows it).
+      const t = list.find((x: any) => (x.classIds || []).includes(cls)) || list.find((x: any) => /Test Teacher Alef/i.test(x.name || ''));
+      return t ? { id: String(t.id), type: String(t.type || 'teacher') } : { id: '', type: 'teacher' };
+    }, CLS);
+    expect(preview.id, 'the fictional Alef teacher must be listed for the owner').not.toBe('');
   }).toPass({ timeout: 60000 });
-  await page.goto(SITE + '/teacher-home.html?previewTeacher=' + encodeURIComponent(previewId) + '&previewType=teacher', { waitUntil: 'domcontentloaded' });
+  await page.goto(SITE + '/teacher-home.html?previewTeacher=' + encodeURIComponent(preview.id) + '&previewType=' + encodeURIComponent(preview.type), { waitUntil: 'domcontentloaded' });
   const tile = page.locator(`a[href*="class=${CLS}"][href*="tool=posuk-practice-scroll"]`).first();
   await expect(tile).toBeVisible({ timeout: 60000 });
   await tile.click();
