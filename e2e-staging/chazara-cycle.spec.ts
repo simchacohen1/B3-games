@@ -215,8 +215,8 @@ test('boy 2: his own cycle; at the end of the cycle it starts again', async () =
   await expect(boy2.locator('#notice')).toContainText(/start|again|round/i);
   await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
   await shot(boy2, 'boy2-cycle-finished-starts-again');
-  // Boy 1's cycle was not touched by boy 2.
-  await boy1.reload(); await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 1 of 3', { timeout: 45000 });
+  // Boy 1's cycle was not touched by boy 2 (still where he chose to start: 2 of 3).
+  await boy1.reload(); await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 3', { timeout: 45000 });
 });
 
 test('teacher report: each boy\'s cycle size, place, minutes and points this week', async ({ browser }) => {
