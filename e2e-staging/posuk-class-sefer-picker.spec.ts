@@ -97,7 +97,7 @@ test('owner View as teacher: the Posuk Practice Scroll tile opens the teacher pa
     }, CLS);
     expect(preview.id, 'the fictional Alef teacher must be listed for the owner').not.toBe('');
   }).toPass({ timeout: 60000 });
-  await page.goto(SITE + '/teacher-home.html?previewTeacher=' + encodeURIComponent(preview.id) + '&previewType=' + encodeURIComponent(preview.type), { waitUntil: 'domcontentloaded' });
+  await page.goto(SITE + '/teacher-home.html?previewTeacher=' + encodeURIComponent(preview.id) + '&previewType=' + encodeURIComponent(preview.type) + '&class=' + encodeURIComponent(CLS), { waitUntil: 'domcontentloaded' });
   const tile = page.locator(`a[href*="class=${CLS}"][href*="tool=posuk-practice-scroll"]`).first();
   await expect(tile).toBeVisible({ timeout: 60000 });
   await tile.click();
