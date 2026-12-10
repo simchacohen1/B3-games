@@ -24,13 +24,35 @@
   function show(id) {
     SCREENS.forEach(s => { const el = $(s); if (el) el.hidden = s !== id; });
     window.scrollTo(0, 0);
+    fitScreen();
+    // Bars added by the site a moment later (the teacher's bar) change the room left: fit again.
+    setTimeout(fitScreen, 400); setTimeout(fitScreen, 1500);
   }
+  // One screen, no page scrolling: tall cards and the review list take exactly the room left below them (a teacher's
+  // bar or a notice above can change it), and only their own list scrolls.
+  function fitScreen() {
+    // Room left = window height - where the box starts - everything the page keeps below it (its own padding and the
+    // space the site reserves for its floating buttons). Measured with the box small, so the page's natural height shows.
+    const fit = (el, min, prop) => {
+      if (!el || el.offsetParent === null) return;
+      el.style[prop] = min + 'px';
+      if (prop === 'maxHeight') el.style.height = min + 'px';
+      const r = el.getBoundingClientRect(), top = r.top + window.scrollY, below = document.body.offsetHeight - (r.bottom + window.scrollY);
+      const room = Math.max(min, Math.floor(window.innerHeight - top - below - 2));
+      el.style.height = prop === 'maxHeight' ? '' : room + 'px';
+      el.style[prop] = room + 'px';
+    };
+    document.querySelectorAll('.card.tall').forEach(card => fit(card, 380, 'height'));
+    fit($('reviewList'), 110, 'maxHeight');
+  }
+  window.addEventListener('resize', () => fitScreen());
   let noticeTimer = 0;
   function notice(text, bad) {
     const el = $('notice');
-    el.textContent = text; el.classList.toggle('bad', !!bad); el.hidden = false;
+    el.textContent = text; el.title = text; el.classList.toggle('bad', !!bad); el.hidden = false;
+    fitScreen();
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => { el.hidden = true; }, bad ? 7000 : 4500);
+    noticeTimer = setTimeout(() => { el.hidden = true; fitScreen(); }, bad ? 7000 : 4500);
   }
   function confirmBox(text) {
     return new Promise(resolve => {
@@ -228,7 +250,7 @@
       sessionId: newSessionId(), minutes, elapsedMs: 0, lastTick: performance.now(), paused: false, pausedBy: '',
       keys: viewKeys(), index: 0, viewed: new Set(), meter: METER.createMeter({ calibrationMs: 1500, feedbackEveryMs: 3600000 }),
       points: 0, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
-      capped: false, reportBusy: false, reportAgain: false, lastReportAt: 0, reportedMinute: 0, finished: false
+      capped: false, heardEver: false, reportBusy: false, reportAgain: false, lastReportAt: 0, reportedMinute: 0, finished: false
     };
     live.meter.start(performance.now());
     $('live').dataset.paused = '0';
@@ -273,6 +295,7 @@
     try { mic.analyser.getFloatFrequencyData(mic.spectrum); features = METER.spectralFeatures(mic.spectrum, mic.context.sampleRate, mic.analyser.fftSize); } catch (_) { features = null; }
     live.meter.sample(METER.rmsFromFloatSamples(mic.samples), performance.now(), null, features);
     const view = live.meter.live();
+    if (view.voiceHeard) live.heardEver = true;
     $('listen').dataset.state = view.voiceHeard ? 'heard' : 'quiet';
     $('listenText').textContent = view.calibrating ? 'Listening · getting ready…' : view.voiceHeard ? 'Listening · sound detected' : view.micHealth === 'silent' ? 'The mic hears nothing. Is it muted?' : 'Listening · say it aloud';
     const minute = Math.floor(view.countedSeconds / 60);
@@ -361,7 +384,7 @@
       await report();
     }
     $('finishBtn').disabled = false;
-    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, message: live.serverMessage, viewed: [...live.viewed], timeUp: why === 'time' };
+    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, viewed: [...live.viewed], timeUp: why === 'time' };
     state.live = null;
     openAfter();
   }
@@ -374,7 +397,7 @@
     $('afterBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
     $('afterNext').textContent = 'Next: ' + (pos.next ? refFor(pos.next) : '—');
     $('sumTime').textContent = CC.clock(s.elapsed);
-    const heard = s.counted >= 5;
+    const heard = s.heard;
     $('sumSound').classList.toggle('none', !heard);
     $('sumSoundText').textContent = heard ? 'Sound detected' : 'No sound detected';
     $('sumPoints').textContent = plural(s.points, 'point', 'points') + ' earned';
@@ -529,7 +552,8 @@
     const acting = window.B3SiteSettings && window.B3SiteSettings.getActingStudent && window.B3SiteSettings.getActingStudent();
     if (account.guest || (account.user && account.authorized && !acting)) {
       state.preview = true; state.sid = ''; state.cycle = previewCycle();
-      state.name = account.guest ? 'Guest preview · nothing is saved' : 'Teacher preview · nothing is saved';
+      state.name = account.guest ? 'Guest preview' : 'Teacher preview';
+      $('studentName').title = 'Sample cycle. Nothing is saved and no points are given.';
       if (!account.guest) {
         const a = document.createElement('a'); a.className = 'back'; a.href = 'teacher.html'; a.textContent = '📊 Class report';
         document.querySelector('.who').insertBefore(a, document.querySelector('.who .back'));

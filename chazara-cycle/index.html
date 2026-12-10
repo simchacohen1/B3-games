@@ -22,9 +22,9 @@
 <body>
 <header class="topbar">
   <div class="brand"><span aria-hidden="true">📖</span> SOLS Tools · Chazara</div>
+  <div id="notice" class="notice" role="status" hidden></div>
   <div class="who"><span id="studentName" class="who-name"></span><a class="back" href="../index.html">← Back to SOLS Tools</a></div>
 </header>
-<div id="notice" class="notice" role="status" hidden></div>
 
 <main id="loading" class="screen"><p class="loading-note">Loading…</p></main>
 
@@ -63,18 +63,15 @@
 
 <!-- 2. Live -->
 <main id="live" class="screen" hidden>
-  <div class="live-head">
-    <div class="live-pill"><span class="dot" aria-hidden="true"></span> LIVE Chazara</div>
-  </div>
   <section class="strip">
+    <div class="live-pill"><span class="dot" aria-hidden="true"></span> LIVE Chazara</div>
     <div class="strip-left"><b id="livePlace">My cycle</b><div class="bar green"><i id="liveBar"></i></div></div>
     <div class="strip-next" id="liveNext"></div>
   </section>
   <section class="card live-card">
     <div class="timer-label">Review time</div>
     <div class="timer"><span id="timer">00:00</span><small id="timerOf"></small></div>
-    <div class="listen" id="listen" data-state="quiet">🎤 <span id="listenText">Listening · say it aloud</span></div>
-    <div class="muted center">Short pauses are okay.</div>
+    <div class="listen-row"><div class="listen" id="listen" data-state="quiet">🎤 <span id="listenText">Listening · say it aloud</span></div><span class="muted">Short pauses are okay.</span></div>
     <div class="points"><span>⭐ <b id="livePoints">0 points</b> earned so far</span><span class="sep"></span><span id="nextPoint">Next point at 01:00</span></div>
     <div class="pasuk-card">
       <div class="pasuk-head">
