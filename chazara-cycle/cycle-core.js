@@ -137,6 +137,28 @@
     if (!p) return '';
     return (withSefer ? p.sefer + ' · ' : '') + 'Perek ' + p.perek + ' · Pasuk ' + p.pasuk;
   }
+  // Hebrew letters for a number, like a chumash: 1 = א׳, 15 = ט״ו, 16 = ט״ז, 22 = כ״ב, 119 = קי״ט.
+  function hebNum(value) {
+    const n = Math.floor(Number(value));
+    if (!(n > 0 && n < 1000)) return String(value);
+    const H = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק'], T = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'], O = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+    const r = n % 100;
+    const s = H[Math.floor(n / 100)] + (r === 15 ? 'טו' : r === 16 ? 'טז' : T[Math.floor(r / 10)] + O[r % 10]);
+    return s.length === 1 ? s + '׳' : s.slice(0, -1) + '״' + s.slice(-1);
+  }
+  // "פרק כ״ב פסוק א׳" (with the sefer's Hebrew name first when asked).
+  function hebRef(key, withSefer = false) {
+    const p = parseKey(key);
+    if (!p) return '';
+    return (withSefer ? seferInfo(p.sefer).hebrew + ' ' : '') + 'פרק ' + hebNum(p.perek) + ' פסוק ' + hebNum(p.pasuk);
+  }
+  // He chooses where to start: his place moves to this pasuk of his cycle (nothing else changes).
+  function setPlace(cycle, key, nowMs = Date.now()) {
+    const c = normalize(cycle);
+    if (!c.items[key]) return c;
+    c.next = key; c.started = true; c.updatedAt = nowMs;
+    return c;
+  }
   // Minutes a boy may choose. Custom is 1 to MAX_MINUTES whole minutes.
   const PRESET_MINUTES = Object.freeze([1, 2, 5, 10]);
   const MAX_MINUTES = 20;
@@ -189,5 +211,5 @@
     };
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });

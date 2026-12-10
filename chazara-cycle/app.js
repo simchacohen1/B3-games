@@ -88,25 +88,44 @@
     pasukText(key).then(t => { el.textContent = t || '(This pasuk could not be loaded.)'; })
       .catch(() => { el.textContent = '(The pesukim could not be loaded. Check the internet and try again.)'; });
   }
-  const refFor = key => {
+  // More than one sefer in his cycle: the sefer's name is shown with each pasuk.
+  const manySeforim = key => {
     const p = CC.parseKey(key), seforim = new Set(CC.sortedKeys(state.cycle).map(k => CC.parseKey(k).sefer));
     if (p && !seforim.has(p.sefer)) seforim.add(p.sefer);
-    return CC.refLabel(key, seforim.size > 1);
+    return seforim.size > 1;
   };
+  // "פרק כ״ב פסוק א׳", isolated so it reads right inside an English sentence.
+  const refFor = key => '\u2068' + CC.hebRef(key, manySeforim(key)) + '\u2069';
+  // The chumash-style number column on the right of a pasuk: the pasuk letter big, its perek (and sefer) small above.
+  function numColumn(key, extraTag) {
+    const p = CC.parseKey(key), col = document.createElement('span');
+    col.className = 'pnum'; col.lang = 'he'; col.dir = 'rtl';
+    const small = document.createElement('small');
+    small.textContent = (manySeforim(key) ? CC.seferInfo(p.sefer).hebrew + ' ' : '') + 'פרק ' + CC.hebNum(p.perek);
+    const big = document.createElement('b'); big.textContent = CC.hebNum(p.pasuk);
+    col.append(small, big);
+    if (extraTag) { const t = document.createElement('span'); t.className = 'tag'; t.lang = 'en'; t.dir = 'ltr'; t.textContent = 'extra practice'; col.append(t); }
+    return col;
+  }
 
   // ---------- Start screen ----------
   function paintCycleBox() {
     const pos = CC.position(state.cycle);
     if (!pos.size) {
       $('startPlace').textContent = 'My cycle is empty';
-      $('startNext').textContent = 'Add the pesukim you know in My pesukim.';
+      $('startAt').hidden = true;
       $('startFrac').textContent = '0/0'; $('startBar').style.width = '0';
     } else {
       $('startPlace').textContent = 'My cycle · ' + pos.done + ' of ' + pos.size;
-      $('startNext').textContent = 'Next: ' + refFor(pos.next);
+      // Where he will begin, big and clear (the extra-practice pasuk when he chose one).
+      $('startAt').hidden = false;
+      $('startAtRef').textContent = CC.hebRef(state.extraKey || pos.next, manySeforim(state.extraKey || pos.next));
+      $('startAtNote').textContent = state.extraKey ? '(extra practice · your place stays)' : '';
       $('startFrac').textContent = pos.done + '/' + pos.size;
       $('startBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
     }
+    // An empty cycle cannot start a session: the Start button gives way to "add pesukim first".
+    $('startBtn').hidden = !pos.size; $('emptyStart').hidden = !!pos.size;
     $('extraTag').hidden = !state.extraKey;
     if (state.extraKey) $('extraText').textContent = 'Extra practice: ' + refFor(state.extraKey) + ' (your place stays)';
     paintStartButton();
@@ -144,6 +163,8 @@
   };
   $('extraClear').onclick = () => { state.extraKey = null; paintCycleBox(); };
   $('myPesukimBtn').onclick = () => openPesukim();
+  $('emptyToPesukim').onclick = () => openPesukim();
+  $('changeStart').onclick = () => openChoose('place');
   $('extraBtn').onclick = () => openChoose();
 
   // ---------- Microphone ----------
@@ -182,7 +203,7 @@
         mic.warm.sample(rms, performance.now(), null, features);
         if (!$('start').hidden) $('micLevel').style.width = Math.min(100, Math.round(rms * 1400)) + '%';
       }, 150);
-      paintMic('on', 'Mic is on ✓', 'Short pauses are okay.');
+      paintMic('on', 'Mic is on ✓', 'Ready. Your voice stays on this computer.');
       return true;
     } catch (error) {
       if (stream) stream.getTracks().forEach(t => t.stop());
@@ -396,7 +417,7 @@
       await report();
     }
     $('finishBtn').disabled = false;
-    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, viewed: [...live.viewed], timeUp: why === 'time' };
+    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, viewed: [...live.viewed], keys: live.keys.slice(), timeUp: why === 'time' };
     state.live = null;
     openAfter();
   }
@@ -415,18 +436,23 @@
     $('sumPoints').textContent = plural(s.points, 'point', 'points') + ' earned';
     $('sumNote').textContent = state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(one point per completed minute)' : (s.message || 'Points could not be saved this time.');
     const list = $('reviewList'); list.innerHTML = '';
-    const keys = viewKeys();
+    // The pesukim he had in front of him during the session (still listed if his cycle changed on another computer meanwhile).
+    const keys = (s.keys && s.keys.length ? s.keys : viewKeys()).filter(k => CC.parseKey(k));
+    if (!keys.length) {
+      // Never a blank box: say why there is nothing to tick.
+      list.innerHTML = '<div class="empty">There are no pesukim to tick: your cycle is empty right now (it may have been changed on another computer). Your time is still saved. Add pesukim in My pesukim, then start again.</div>';
+    }
     keys.forEach(key => {
       const row = document.createElement('button');
       row.type = 'button'; row.className = 'row'; row.dataset.key = key; row.setAttribute('aria-pressed', 'false');
-      const p = CC.parseKey(key);
-      row.innerHTML = '<span class="check" aria-hidden="true">✓</span><span class="where"></span><span class="hebrew" lang="he" dir="rtl"></span>';
-      row.querySelector('.where').innerHTML = (refFor(key).includes(' · Perek') ? '<span>' + p.sefer + '</span><br>' : '') + 'Perek ' + p.perek + '<br>Pasuk ' + p.pasuk + (key === state.extraKey ? '<br><span class="tag">extra practice</span>' : '');
+      row.innerHTML = '<span class="check" aria-hidden="true">✓</span><span class="hebrew" lang="he" dir="rtl"></span>';
+      row.append(numColumn(key, key === state.extraKey));
       fillHebrew(row.querySelector('.hebrew'), key);
       row.onclick = () => { const on = !row.classList.contains('on'); row.classList.toggle('on', on); row.setAttribute('aria-pressed', on ? 'true' : 'false'); };
       list.appendChild(row);
     });
     $('saveReviewed').disabled = false;
+    $('saveReviewed').textContent = keys.length ? 'Save reviewed pesukim ›' : 'Back to Start ›';
     show('after');
     if (s.timeUp) notice('⏰ Time is up. Great Chazara!');
   }
@@ -457,11 +483,11 @@
   }
   function fillPickers(pick) {
     const sp = $('seferPick'), pp = $('perekPick');
-    if (!sp.options.length) CC.SEFORIM.forEach(s => sp.add(new Option(s.id, s.id)));
+    if (!sp.options.length) CC.SEFORIM.forEach(s => sp.add(new Option(s.hebrew, s.id)));
     sp.value = pick.sefer;
     const n = CC.seferInfo(pick.sefer).perakim;
     pp.innerHTML = '';
-    for (let i = 1; i <= n; i++) pp.add(new Option(String(i), String(i)));
+    for (let i = 1; i <= n; i++) pp.add(new Option(CC.hebNum(i), String(i)));
     pp.value = String(Math.min(n, Math.max(1, pick.perek)));
   }
   function openPesukim() { fillPickers(savedPick()); show('pesukim'); loadPesukimList(); }
@@ -482,12 +508,12 @@
     pesukim.forEach((text, i) => {
       const key = CC.keyOf(sefer, perek, i + 1);
       const row = document.createElement('div'); row.className = 'prow'; row.dataset.key = key;
-      const left = document.createElement('div');
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'know';
-      const num = document.createElement('div'); num.className = 'num'; num.textContent = 'Pasuk ' + (i + 1);
-      left.append(btn, num);
       const heb = document.createElement('p'); heb.className = 'hebrew'; heb.lang = 'he'; heb.dir = 'rtl'; heb.textContent = text;
-      row.append(left, heb);
+      // Like a chumash: the pasuk's number in Hebrew letters, big, on the right just before the pasuk.
+      const num = document.createElement('span'); num.className = 'pnum'; num.lang = 'he'; num.dir = 'rtl';
+      const big = document.createElement('b'); big.textContent = CC.hebNum(i + 1); num.append(big);
+      row.append(btn, heb, num);
       btn.onclick = () => toggleKnow(key, btn);
       list.appendChild(row);
     });
@@ -515,17 +541,26 @@
   }
 
   // ---------- Choose a pasuk (extra practice) ----------
-  function openChoose() {
+  // mode 'extra': any pasuk of his cycle as extra practice (his place stays). mode 'place': where he starts (his place moves there).
+  function openChoose(mode = 'extra') {
     const list = $('chooseList'); list.innerHTML = '';
-    const keys = CC.sortedKeys(state.cycle);
+    const place = mode === 'place';
+    $('chooseTitle').textContent = place ? 'Where do you want to start?' : 'Choose a pasuk';
+    $('chooseHint').textContent = place ? 'Tap the pasuk you want to start from. Your place in the cycle moves there.' : 'Extra practice: pick any pasuk from your cycle. Your place in the cycle stays where it is.';
+    const keys = CC.sortedKeys(state.cycle), next = CC.position(state.cycle).next;
     if (!keys.length) list.innerHTML = '<div class="empty">Your cycle is empty. Add pesukim in My pesukim first.</div>';
     keys.forEach(key => {
-      const row = document.createElement('button'); row.type = 'button'; row.className = 'row';
-      const p = CC.parseKey(key);
-      row.innerHTML = '<span class="check" aria-hidden="true">›</span><span class="where"></span><span class="hebrew" lang="he" dir="rtl"></span>';
-      row.querySelector('.where').innerHTML = (refFor(key).includes(' · Perek') ? p.sefer + '<br>' : '') + 'Perek ' + p.perek + '<br>Pasuk ' + p.pasuk;
+      const row = document.createElement('button'); row.type = 'button'; row.className = 'row' + (place && key === next ? ' on' : '');
+      row.innerHTML = '<span class="check" aria-hidden="true">›</span><span class="hebrew" lang="he" dir="rtl"></span>';
+      row.append(numColumn(key, false));
       fillHebrew(row.querySelector('.hebrew'), key);
-      row.onclick = () => { state.extraKey = key; paintAll(); show('start'); };
+      row.onclick = async () => {
+        if (!place) { state.extraKey = key; paintAll(); show('start'); return; }
+        state.extraKey = null;
+        try { await changeCycle(cur => CC.setPlace(cur, key, Date.now())); notice('✔ You will start at ' + refFor(key) + '.'); }
+        catch (e) { console.error(e); notice(e.message || 'Could not save. Please try again.', true); }
+        paintAll(); show('start');
+      };
       list.appendChild(row);
     });
     show('choose');

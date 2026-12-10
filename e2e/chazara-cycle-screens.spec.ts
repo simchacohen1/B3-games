@@ -62,7 +62,9 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await page.goto(BASE + '/chazara-cycle/index.html', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#start')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 2 of 8');
-  await expect(page.locator('#startNext')).toHaveText('Next: Perek 1 · Pasuk 3');
+  // Where he will begin, big and in Hebrew, with a way to change it.
+  await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ג׳');
+  await expect(page.locator('#changeStart')).toBeVisible();
   await expect(page.locator('#startBtn')).toBeDisabled();
   await check(page, '01-start-mic-off');
 
@@ -77,6 +79,12 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await page.locator('#myPesukimBtn').click();
   await expect(page.locator('#pesukimList .prow')).toHaveCount(10);
   await expect(page.locator('#pesukimList .prow').first().locator('.hebrew')).toHaveText(SAMPLE[0]);
+  // Pickers in Hebrew; each pasuk's number in Hebrew letters on the right, just before the pasuk.
+  await expect(page.locator('#seferPick option:checked')).toHaveText('בראשית');
+  await expect(page.locator('#perekPick option:checked')).toHaveText('א׳');
+  await expect(page.locator('#pesukimList .prow').nth(2).locator('.pnum')).toHaveText('ג׳');
+  const sides = await page.locator('#pesukimList .prow').first().evaluate(row => ({ num: row.querySelector('.pnum')!.getBoundingClientRect().left, text: row.querySelector('.hebrew')!.getBoundingClientRect().right }));
+  expect(sides.num, 'number sits on the right of the pasuk').toBeGreaterThanOrEqual(sides.text - 1);
   await expect(page.locator('#pesukimList .know.in')).toHaveCount(8);
   await page.locator('#pesukimList .prow').nth(9).locator('.know').click();
   await expect(page.locator('#cycleCount')).toHaveText('📘 9 pesukim in my cycle');
@@ -93,20 +101,34 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#chooseList .row')).toHaveCount(8);
   await check(page, '04-choose-pasuk');
   await page.locator('#chooseList .row').nth(5).click();
-  await expect(page.locator('#extraText')).toContainText('Perek 1 · Pasuk 6');
-  await expect(page.locator('#startNext')).toHaveText('Next: Perek 1 · Pasuk 3');
+  await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ו׳');
+  await expect(page.locator('#startAtNote')).toContainText('extra practice');
+  await expect(page.locator('#startPlace')).toHaveText('My cycle · 2 of 8');
   await page.locator('#extraClear').click();
+  await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ג׳');
+
+  // Change where he starts: his place moves to the pasuk he taps.
+  await page.locator('#changeStart').click();
+  await expect(page.locator('#chooseTitle')).toHaveText('Where do you want to start?');
+  await check(page, '04b-change-start');
+  await page.locator('#chooseList .row').nth(1).click();
+  await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ב׳');
+  await expect(page.locator('#startPlace')).toHaveText('My cycle · 1 of 8');
+  await page.locator('#changeStart').click();
+  await page.locator('#chooseList .row').nth(2).click();
+  await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ג׳');
 
   // Live: timer, next pasuk large, sound detected, points.
   await page.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
   await page.locator('#startBtn').click();
   await expect(page.locator('#live')).toBeVisible();
-  await expect(page.locator('#liveRef')).toHaveText('Perek 1 · Pasuk 3');
+  await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ג׳');
+  await expect(page.getByText('Short pauses are okay')).toHaveCount(0);
   await expect(page.locator('#liveHebrew')).toHaveText(SAMPLE[2]);
   await expect(page.locator('#listenText')).toHaveText('Listening · sound detected', { timeout: 15_000 });
   await check(page, '05-live');
   await page.locator('#nextPasuk').click();
-  await expect(page.locator('#liveRef')).toHaveText('Perek 1 · Pasuk 4');
+  await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ד׳');
   await page.locator('#pauseBtn').click();
   await expect(page.locator('#listenText')).toHaveText('Paused');
   const t1 = await page.locator('#timer').textContent();
@@ -119,7 +141,7 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#after')).toBeVisible();
   await expect(page.locator('#sumSoundText')).toHaveText('Sound detected');
   await expect(page.locator('#reviewList .row')).toHaveCount(8);
-  await expect(page.locator('#reviewList .row').first().locator('.where')).toContainText('Pasuk 3');
+  await expect(page.locator('#reviewList .row').first().locator('.pnum b')).toHaveText('ג׳');
   await page.locator('#reviewList .row').nth(0).click();
   await page.locator('#reviewList .row').nth(1).click();
   await page.locator('#reviewList .row').nth(4).click();
@@ -128,7 +150,7 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#start')).toBeVisible();
   // Pasuk 3 and 4 moved him on; Pasuk 7 was extra practice.
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 4 of 8');
-  await expect(page.locator('#startNext')).toHaveText('Next: Perek 1 · Pasuk 5');
+  await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ה׳');
   await expect(page.locator('#notice')).toContainText('moved forward 2 pesukim');
   await check(page, '07-start-after-save');
 });

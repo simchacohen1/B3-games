@@ -163,3 +163,29 @@ body{font-family:'Nunito',Arial,sans-serif;color:var(--navy);background:linear-g
 #sumTime{font-size:28px}
 #reviewList .row{padding:5px 14px}
 #reviewList .hebrew{font-size:22px}
+/* Start: where he will begin, big and clear, with a way to change it. */
+.cycle-text{flex:0 0 260px;gap:6px}
+.cycle-text .cycle-bar{width:100%}
+.cycle-text .cycle-bar b{font-size:20px}
+.start-at{flex:1;display:flex;align-items:center;gap:14px;min-width:0;justify-content:center;flex-wrap:wrap}
+.start-at-label{font-family:'Fredoka',sans-serif;font-weight:600;font-size:22px;color:#2f5aa0;display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.start-at-label small{font-family:'Nunito',Arial,sans-serif;font-size:13px;font-weight:800;color:#9a4a10}
+.start-at-ref{font-family:'Noto Serif Hebrew','Times New Roman',serif;font-size:36px;font-weight:700;color:#0f2a5c;white-space:nowrap;unicode-bidi:isolate}
+/* Empty cycle: no Start, a clear way to My pesukim instead. */
+.empty-start{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;margin:12px auto 0;width:min(640px,100%);background:#fff7e6;border:2px solid #f5c26b;border-radius:20px;padding:12px 18px}
+.empty-start b{font-family:'Fredoka',sans-serif;font-weight:600;font-size:24px;color:#7a4a00}
+.empty-start[hidden],.start-at[hidden],#startBtn[hidden]{display:none}
+/* Chumash-style pasuk numbers: Hebrew letters, big, on the right just before the pasuk. */
+.pnum{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:64px;padding-left:12px;border-left:2px solid #dbe6f4;line-height:1.05;font-family:'Noto Serif Hebrew','Times New Roman',serif;color:#0f2a5c;white-space:nowrap}
+.pnum b{font-size:32px;font-weight:700}
+.pnum small{font-size:14px;font-weight:700;color:#4b5b73}
+.pnum .tag{font-family:'Nunito',Arial,sans-serif;font-size:12px;font-weight:800;color:#9a4a10}
+.row{grid-template-columns:auto 1fr auto}
+.prow{grid-template-columns:170px 1fr auto}
+.prow .hebrew{border-left:0;padding-left:0}
+.pick select{font-family:'Noto Serif Hebrew','Times New Roman',serif;font-size:22px}
+@media (max-width:760px){.prow{grid-template-columns:1fr auto}.prow .know{grid-column:1 / -1;justify-self:start}.cycle-text{flex:0 0 auto}}
+@media (max-height:720px){.start-at-ref{font-size:30px}.start-at-label{font-size:19px}.pnum b{font-size:28px}}
+/* Hebrew places inside English labels ("Next: פרק א׳ פסוק ג׳") use a clear Hebrew font at the label's size. */
+body,.btn,.notice,.pill-blue,.strip-next,.ref{font-family:'Nunito','Noto Sans Hebrew','Noto Serif Hebrew',Arial,sans-serif}
+#liveRef{font-family:'Noto Serif Hebrew','Times New Roman',serif;font-size:22px;font-weight:700;padding:2px 16px}

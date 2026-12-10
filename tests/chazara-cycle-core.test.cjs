@@ -239,3 +239,38 @@ test('a silent start longer than 5 s does not count, and a session he never spea
   for (let t = 100; t <= 4000; t += 100) quiet.sample(t, false);
   assert.equal(quiet.seconds(), 0);
 });
+
+// ---- Owner's corrections, 2026-12-10 ----
+test('pasuk and perek numbers in Hebrew letters like a chumash', () => {
+  const cases = { 1: 'א׳', 5: 'ה׳', 10: 'י׳', 11: 'י״א', 15: 'ט״ו', 16: 'ט״ז', 22: 'כ״ב', 30: 'ל׳', 50: 'נ׳', 100: 'ק׳', 119: 'קי״ט', 176: 'קע״ו' };
+  for (const [n, h] of Object.entries(cases)) assert.equal(CC.hebNum(Number(n)), h, n);
+  assert.equal(CC.hebRef('Bereishis_22_1'), 'פרק כ״ב פסוק א׳');
+  assert.equal(CC.hebRef('Shemos_3_15', true), 'שמות פרק ג׳ פסוק ט״ו');
+});
+test('he can change where he starts: his place moves to that pasuk of his cycle, nothing else changes', () => {
+  let c = CC.normalize(null);
+  for (const v of [1, 2, 3, 4]) c = CC.add(c, CC.keyOf('Bereishis', 1, v), 1);
+  const moved = CC.setPlace(c, 'Bereishis_1_3', 5);
+  assert.equal(CC.position(moved).next, 'Bereishis_1_3');
+  assert.equal(CC.position(moved).done, 2);
+  assert.equal(Object.keys(moved.items).length, 4);
+  // It stays there when he adds another pasuk (it does not jump back to the first).
+  assert.equal(CC.position(CC.add(moved, 'Bereishis_1_9', 6)).next, 'Bereishis_1_3');
+  // A pasuk that is not in his cycle changes nothing.
+  assert.equal(CC.position(CC.setPlace(c, 'Bereishis_2_1', 5)).next, 'Bereishis_1_1');
+});
+test('the page: Hebrew pickers and numbers, empty cycle cannot start, review list never blank, no pauses text', () => {
+  const app = fs.readFileSync('chazara-cycle/app.js', 'utf8'), html = fs.readFileSync('chazara-cycle/index.html', 'utf8');
+  assert.match(html, /ספר: <select id="seferPick"/);
+  assert.match(html, /פרק: <select id="perekPick"/);
+  assert.match(app, /new Option\(s\.hebrew, s\.id\)/);
+  assert.match(app, /new Option\(CC\.hebNum\(i\), String\(i\)\)/);
+  assert.match(app, /row\.append\(btn, heb, num\)/, 'number column after the pasuk = on the right');
+  assert.match(html, /You'll start at/);
+  assert.match(html, /id="changeStart"/);
+  assert.match(html, /Add pesukim to your cycle first/);
+  assert.match(app, /\$\('startBtn'\)\.hidden = !pos\.size; \$\('emptyStart'\)\.hidden = !!pos\.size;/);
+  assert.match(app, /There are no pesukim to tick/);
+  assert.match(app, /keys: live\.keys\.slice\(\)/, 'the review list uses the pesukim shown during the session');
+  assert.doesNotMatch(html + app, /Short pauses are okay/i);
+});

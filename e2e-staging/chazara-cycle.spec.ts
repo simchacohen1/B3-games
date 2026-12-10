@@ -18,7 +18,8 @@ const CLASS_LABEL = 'Temp Test ' + CLASS.slice(5);
 const SHOTS = process.env.FTT_CHAZARA_CYCLE_SHOTS || path.join('staging-results', 'chazara-cycle-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const boys = ['Test Student A1', 'Test Student A2'].map(name => credentials?.studentAccounts.find(s => s.name === name)).filter(Boolean) as { name: string; passcode: string }[];
+// Test Student A1 is left for the owner's own tries (the test clears its boys' cycles).
+const boys = ['Test Student A3', 'Test Student A2'].map(name => credentials?.studentAccounts.find(s => s.name === name)).filter(Boolean) as { name: string; passcode: string }[];
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const PAGE = '/chazara-cycle/index.html';
@@ -122,13 +123,22 @@ test.afterAll(async () => {
 test('boy 1: My pesukim in any order, kept in Torah order, place starts at the first pasuk (0 of 3 reviewed)', async () => {
   await boy1.reload(); await expect(boy1.locator('#start')).toBeVisible({ timeout: 45000 });
   await expect(boy1.locator('#startPlace')).toHaveText('My cycle is empty');
+  // An empty cycle cannot start: no Start button, "Add pesukim to your cycle first" and a way to My pesukim.
+  await expect(boy1.locator('#startBtn')).toBeHidden();
+  await expect(boy1.locator('#emptyStart')).toContainText('Add pesukim to your cycle first');
+  await expect(boy1.locator('#emptyToPesukim')).toBeVisible();
   await shot(boy1, 'boy1-start-empty-cycle');
   await addPesukim(boy1, [3, 1, 2]);
   await expect(boy1.locator('#cycleCount')).toHaveText('📘 3 pesukim in my cycle');
+  // Hebrew pickers, and the pasuk numbers in Hebrew letters on the right of each pasuk.
+  await expect(boy1.locator('#seferPick option:checked')).toHaveText('בראשית');
+  await expect(boy1.locator('#perekPick option:checked')).toHaveText('א׳');
+  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.pnum')).toHaveText('ג׳');
   await shot(boy1, 'boy1-my-pesukim-added-3');
   await boy1.locator('#pesukimDone').click();
   await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 0 of 3');
-  await expect(boy1.locator('#startNext')).toHaveText('Next: Perek 1 · Pasuk 1');
+  await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק א׳');
+  await expect(boy1.locator('#startBtn')).toBeVisible();
   const saved = await readCycle(boy1);
   expect(Object.keys(saved.items).sort()).toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3']);
   // Saved in his database place, and it survives a reload.
@@ -143,7 +153,7 @@ test('boy 1: mic check, live session with the next pasuk large, points by the se
   await shot(boy1, 'boy1-start-mic-on-2-minutes');
   await boy1.locator('#startBtn').click();
   await expect(boy1.locator('#live')).toBeVisible();
-  await expect(boy1.locator('#liveRef')).toHaveText('Perek 1 · Pasuk 1');
+  await expect(boy1.locator('#liveRef')).toContainText('פרק א׳ פסוק א׳');
   await expect(boy1.locator('#listenText')).toHaveText('Listening · sound detected', { timeout: 30000 });
   await shot(boy1, 'boy1-live-sound-detected');
   if (serverReady) {
@@ -162,19 +172,27 @@ test('boy 1: mic check, live session with the next pasuk large, points by the se
 
 test('boy 1: ticking the next pasuk moves his place; another pasuk is extra practice', async () => {
   await expect(boy1.locator('#reviewList .row')).toHaveCount(3);
-  await expect(boy1.locator('#reviewList .row').first().locator('.where')).toContainText('Pasuk 1');
+  await expect(boy1.locator('#reviewList .row').first().locator('.pnum b')).toHaveText('א׳');
   await boy1.locator('#reviewList .row').nth(0).click();
   await boy1.locator('#reviewList .row').nth(2).click();
   await shot(boy1, 'boy1-which-pesukim-ticked-1-and-3');
   await boy1.locator('#saveReviewed').click();
   await expect(boy1.locator('#start')).toBeVisible();
   await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 1 of 3');
-  await expect(boy1.locator('#startNext')).toHaveText('Next: Perek 1 · Pasuk 2');
+  await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ב׳');
   await expect(boy1.locator('#notice')).toContainText('moved forward 1 pasuk');
   await shot(boy1, 'boy1-start-place-moved-1-of-3');
   const saved = await readCycle(boy1);
   expect(saved.next).toBe('Bereishis_1_2');
   expect(saved.started).toBe(true);
+  // He can change where he starts: Change, tap Pasuk ג, and his saved place moves there.
+  await boy1.locator('#changeStart').click();
+  await expect(boy1.locator('#chooseTitle')).toHaveText('Where do you want to start?');
+  await boy1.locator('#chooseList .row').nth(2).click();
+  await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ג׳');
+  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 3');
+  await shot(boy1, 'boy1-start-changed-to-pasuk-3');
+  expect((await readCycle(boy1)).next).toBe('Bereishis_1_3');
 });
 
 test('boy 2: his own cycle; at the end of the cycle it starts again', async () => {
@@ -187,7 +205,7 @@ test('boy 2: his own cycle; at the end of the cycle it starts again', async () =
   await expect(boy2.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
   await boy2.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
   await boy2.locator('#startBtn').click();
-  await expect(boy2.locator('#liveRef')).toHaveText('Perek 1 · Pasuk 5');
+  await expect(boy2.locator('#liveRef')).toContainText('פרק א׳ פסוק ה׳');
   await expect(boy2.locator('#listenText')).toHaveText('Listening · sound detected', { timeout: 30000 });
   await boy2.waitForTimeout(3000);
   await boy2.locator('#finishBtn').click();
