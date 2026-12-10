@@ -54,7 +54,7 @@ test('Student Screens opens Class Pointer on the Student Screens view; Send ever
     await expect(top).toContainText('Send everyone to share screen');
     await expect(page.locator('.cp-workspace-tab[data-workspace="screens"]')).toHaveAttribute('aria-selected', 'true');
     const box = await top.boundingBox();
-    const bar = await page.locator('#boardsView .boards-bar').boundingBox();
+    const bar = await page.locator('#boardsView .send-share-row').boundingBox();
     expect(box && bar && box.y >= bar.y - 1 && box.y <= bar.y + 20, 'button sits at the top of the view').toBeTruthy();
     await shot(page, '2-student-screens-view-send-button');
     await top.click();

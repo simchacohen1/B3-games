@@ -1322,6 +1322,8 @@
   });
   const gridPermissions=createPermissionsPanel();gridPermissions.hidden=true;
   const sendTop=button('📣 Send everyone to share screen','Ask every signed-in student to share their screen; each student must approve',()=>void sendEveryone('screens'),'send-share-top');sendTop.id='sendEveryoneShareTop';
+  // Its own row above the bar: the simple teacher view hides the first .boards-bar, and this button must stay visible.
+  const sendRow=el('div','send-share-row');sendRow.append(sendTop);
   const clearAll=button('🗑 Clear all boards','Erase every student whiteboard',()=>{
     if(!confirm('Erase every student whiteboard? This cannot be undone.'))return;
     boards.clear();for(const m of admitted())sendMode(m);dirtyAll();
@@ -1332,7 +1334,7 @@
   groupsBtn.hidden=!Groups;saveGroupsBtn.hidden=true;
   const groupsDialog=el('div','boards-groups-dialog');groupsDialog.hidden=true;groupsDialog.setAttribute('role','dialog');groupsDialog.setAttribute('aria-label','Groups');
   groupsDialog.style.cssText='position:fixed;inset:0;z-index:2147483500;background:#0b1837a8;display:none;align-items:center;justify-content:center;padding:18px';
-  gridBar.append(sendTop,el('strong','boards-title','🧑‍🎨 Students'),count,modes,chooseParticipants,el('span','boards-hint','Click a tile to open it large · 🚫 pauses a student'),el('span','boards-spacer'),clearAll,
+  gridBar.append(el('strong','boards-title','🧑‍🎨 Students'),count,modes,chooseParticipants,el('span','boards-hint','Click a tile to open it large · 🚫 pauses a student'),el('span','boards-spacer'),clearAll,
     button('✕ Close boards','Return everyone to the lesson. Whiteboards are kept until the class ends.',()=>setOn(false)));
 
   // Teacher sends an identical, non-erasable activity background to all boys.
@@ -1686,7 +1688,7 @@
   const grid=el('div','boards-grid'),empty=el('p','boards-empty','No students have joined yet. Their tiles appear here as they join.');
   // Screens mode: who is in the class but has not started sharing yet (live; see renderWaiting).
   const waiting=el('div','boards-waiting');waiting.hidden=true;waiting.setAttribute('role','status');waiting.setAttribute('aria-live','polite');
-  view.append(gridBar,gridPermissions,waiting,activityBar,focusBar,focusPages.panel,grid,empty,focus);stage.appendChild(view);shield(view);
+  view.append(sendRow,gridBar,gridPermissions,waiting,activityBar,focusBar,focusPages.panel,grid,empty,focus);stage.appendChild(view);shield(view);
 
   // Include students verified by the background activity connection without
   // sending them to a separate Pointer page. Choose one tab per student.
@@ -2000,7 +2002,7 @@
   }
   function controls(){
     modeBoards.setAttribute('aria-pressed',String(mode==='boards'));modeScreens.setAttribute('aria-pressed',String(mode==='screens'));
-    sendTop.hidden=mode!=='screens';clearAll.hidden=mode!=='boards';activityBar.hidden=mode!=='boards'||!!focusId;
+    sendRow.hidden=mode!=='screens'||!!focusId;clearAll.hidden=mode!=='boards';activityBar.hidden=mode!=='boards'||!!focusId;
     groupsBtn.hidden=!Groups||mode!=='boards';saveGroupsBtn.hidden=!groupsOn()||mode!=='boards';
     updateActivityLabel();
   }
@@ -2215,7 +2217,7 @@
   }
   function setFocus(id){
     drawer?.cancel();focusId=id&&repOf(id)?id:null;const m=focusMember();
-    focusBar.hidden=!m;gridBar.hidden=!!m;activityBar.hidden=!!m||mode!=='boards';focus.hidden=!m;focusWord.root.hidden=!m||mode!=='boards'||activity?.kind!=='word';if(m)who.textContent=mode==='boards'&&groupIdOf(m)?groupNameOf(groupIdOf(m))+' · '+groupMemberNames(groupIdOf(m)):m.name+(mode==='screens'?'’s screen':'’s board');
+    focusBar.hidden=!m;gridBar.hidden=!!m;sendRow.hidden=!!m||mode!=='screens';activityBar.hidden=!!m||mode!=='boards';focus.hidden=!m;focusWord.root.hidden=!m||mode!=='boards'||activity?.kind!=='word';if(m)who.textContent=mode==='boards'&&groupIdOf(m)?groupNameOf(groupIdOf(m))+' · '+groupMemberNames(groupIdOf(m)):m.name+(mode==='screens'?'’s screen':'’s board');
     if(!m)setVideo(screenVideo,null);
     screenInk?.refresh();
     controls();gridSize='';syncTiles();if(m)dirty(focusId);else dirtyAll();
