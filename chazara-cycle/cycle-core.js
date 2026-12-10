@@ -8,7 +8,9 @@
  *
  * Saved at posukPractice/chazara/students/<student>/cycle:
  *   { items: { "<Sefer>_<perek>_<pasuk>": { sefer, perek, pasuk, addedAt, reviews?, lastReviewedAt? } },
- *     next: "<key>" | null, round: 1, reviewedThisRound: n, updatedAt }
+ *     next: "<key>" | null, round: 1, started: true|absent, updatedAt }
+ * Until he saves his first review (started), his place is simply the first pasuk of the cycle in Torah order, so
+ * adding pesukim in any order sets him up at the beginning. After that, adding a pasuk never moves his place.
  */
 (function (root, factory) {
   const api = factory();
@@ -56,7 +58,9 @@
     const keys = Object.keys(items).sort(compareKeys);
     let next = typeof src.next === 'string' && items[src.next] ? src.next : (keys[0] || null);
     const round = Math.max(1, Math.floor(Number(src.round) || 1));
-    return { items, next, round, updatedAt: Number(src.updatedAt) || 0 };
+    const started = src.started === true;
+    if (!started) next = keys[0] || null;
+    return { items, next, round, started, updatedAt: Number(src.updatedAt) || 0 };
   }
   function sortedKeys(cycle) { return Object.keys(normalize(cycle).items).sort(compareKeys); }
 
@@ -79,7 +83,7 @@
     if (c.items[p.key]) return c;
     if (Object.keys(c.items).length >= MAX_ITEMS) throw new Error('Your cycle is full (' + MAX_ITEMS + ' pesukim).');
     c.items[p.key] = { sefer: p.sefer, perek: p.perek, pasuk: p.pasuk, addedAt: nowMs };
-    if (!c.next) c.next = p.key;
+    if (!c.next || !c.started) c.next = Object.keys(c.items).sort(compareKeys)[0];
     c.updatedAt = nowMs;
     return c;
   }
@@ -94,6 +98,7 @@
       if (rest.length && !keys.slice(i + 1).length) c.round += 1;
     }
     delete c.items[key];
+    if (!c.started) c.next = Object.keys(c.items).sort(compareKeys)[0] || null;
     c.updatedAt = nowMs;
     return c;
   }
@@ -122,7 +127,7 @@
       c.items[key].reviews = (c.items[key].reviews || 0) + 1;
       c.items[key].lastReviewedAt = nowMs;
     }
-    if (set.size) c.updatedAt = nowMs;
+    if (set.size) { c.updatedAt = nowMs; c.started = true; }
     return { cycle: c, moved, extra, newRound };
   }
 

@@ -13,15 +13,27 @@ const k = (p, v, s = 'Bereishis') => CC.keyOf(s, p, v);
 function cycleOf(keys, next) {
   let c = CC.normalize(null);
   keys.forEach((key, i) => { c = CC.add(c, key, i + 1); });
-  if (next) c.next = next;
+  if (next) { c.next = next; c.started = true; }
   return c;
 }
 
 test('the cycle is kept in Torah order whatever order the pesukim were added in', () => {
   const c = cycleOf([k(22, 2), k(1, 3), CC.keyOf('Shemos', 1, 1), k(1, 1), k(22, 1)]);
   assert.deepEqual(CC.sortedKeys(c), [k(1, 1), k(1, 3), k(22, 1), k(22, 2), CC.keyOf('Shemos', 1, 1)]);
-  // Adding never jumps his place: the first pasuk he added stays next until he reviews it.
-  assert.equal(CC.position(c).next, k(22, 2));
+  // Before his first review his place is the first pasuk in Torah order, whatever he tapped first.
+  assert.equal(CC.position(c).next, k(1, 1));
+});
+
+test('after he has started, adding or removing other pesukim never moves his place', () => {
+  let c = CC.applyReviewed(cycleOf([k(1, 2), k(1, 3), k(1, 4)]), [k(1, 2)]).cycle;
+  assert.equal(c.started, true); assert.equal(c.next, k(1, 3));
+  c = CC.add(c, k(1, 1));
+  assert.equal(CC.position(c).next, k(1, 3)); assert.equal(CC.position(c).done, 2);
+  c = CC.remove(c, k(1, 4));
+  assert.equal(CC.position(c).next, k(1, 3));
+  // Saved and read back, the started flag and place survive.
+  const back = CC.normalize(JSON.parse(JSON.stringify(c)));
+  assert.equal(back.next, k(1, 3)); assert.equal(back.started, true);
 });
 
 test('his place reads "2 of 8" with the next pasuk', () => {

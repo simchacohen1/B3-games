@@ -540,7 +540,7 @@
   function previewCycle() {
     let c = CC.normalize(null);
     for (let v = 1; v <= 8; v++) c = CC.add(c, CC.keyOf('Bereishis', 1, v), 1);
-    c.next = CC.keyOf('Bereishis', 1, 3);
+    c.next = CC.keyOf('Bereishis', 1, 3); c.started = true;
     return c;
   }
   async function boot() {
