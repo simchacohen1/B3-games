@@ -1,0 +1,555 @@
+/*
+ * Chazara cycle page (new Chazara, built beside the old one; the old page is unchanged).
+ * Screens: Start, Live, "Which pesukim did you review?", My pesukim, Choose a pasuk.
+ *
+ * Saved data:
+ *   posukPractice/chazara/students/<student>/cycle   his cycle (see cycle-core.js). Written by the boy's own page,
+ *                                                     under the rule that already lets him write his own Chazara record.
+ *   Points: never written here. The page reports one number per session (counted speaking seconds) to the Student
+ *   Rewards server ("chazara-live-start" / "chazara-live-report"), which decides and pays 1 point per completed minute.
+ * Sound never leaves the computer: the microphone feeds only the Chayus Meter's local sound detection.
+ */
+(function () {
+  'use strict';
+  const CC = window.ChazaraCycle, TXT = window.ChazaraPesukimText, METER = window.ChayusMeter;
+  const $ = id => document.getElementById(id);
+  const SCREENS = ['loading', 'signedOut', 'start', 'live', 'after', 'pesukim', 'choose'];
+  const REPORT_EVERY_MS = 15000;
+  const state = {
+    sid: '', name: '', preview: false, db: null, cycle: CC.normalize(null), minutes: 5, extraKey: null,
+    mic: null, live: null, lastSession: null
+  };
+
+  // ---------- small helpers ----------
+  function show(id) {
+    SCREENS.forEach(s => { const el = $(s); if (el) el.hidden = s !== id; });
+    window.scrollTo(0, 0);
+  }
+  let noticeTimer = 0;
+  function notice(text, bad) {
+    const el = $('notice');
+    el.textContent = text; el.classList.toggle('bad', !!bad); el.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { el.hidden = true; }, bad ? 7000 : 4500);
+  }
+  function confirmBox(text) {
+    return new Promise(resolve => {
+      $('confirmText').textContent = text; $('confirm').hidden = false;
+      const done = v => { $('confirm').hidden = true; $('confirmYes').onclick = $('confirmNo').onclick = null; resolve(v); };
+      $('confirmYes').onclick = () => done(true); $('confirmNo').onclick = () => done(false);
+      $('confirmYes').focus();
+    });
+  }
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const cycleRef = () => state.db.ref('posukPractice/chazara/students/' + state.sid + '/cycle');
+
+  // Changes the cycle with one transaction (two tabs never overwrite each other). fn(cur) returns the new cycle.
+  async function changeCycle(fn) {
+    if (state.preview) { state.cycle = fn(state.cycle); paintAll(); return state.cycle; }
+    let out = null;
+    const result = await cycleRef().transaction(cur => { out = fn(cur); return out; });
+    if (!result.committed) throw new Error('Could not save. Please try again.');
+    state.cycle = CC.normalize(result.snapshot.val());
+    paintAll();
+    return state.cycle;
+  }
+
+  // ---------- Hebrew text ----------
+  async function pasukText(key) {
+    const p = CC.parseKey(key);
+    if (!p) return '';
+    const list = await TXT.loadPerek(p.sefer, p.perek);
+    return list[p.pasuk - 1] || '';
+  }
+  function fillHebrew(el, key) {
+    el.textContent = '…';
+    pasukText(key).then(t => { el.textContent = t || '(This pasuk could not be loaded.)'; })
+      .catch(() => { el.textContent = '(The pesukim could not be loaded. Check the internet and try again.)'; });
+  }
+  const refFor = key => {
+    const p = CC.parseKey(key), seforim = new Set(CC.sortedKeys(state.cycle).map(k => CC.parseKey(k).sefer));
+    if (p && !seforim.has(p.sefer)) seforim.add(p.sefer);
+    return CC.refLabel(key, seforim.size > 1);
+  };
+
+  // ---------- Start screen ----------
+  function paintCycleBox() {
+    const pos = CC.position(state.cycle);
+    if (!pos.size) {
+      $('startPlace').textContent = 'My cycle is empty';
+      $('startNext').textContent = 'Add the pesukim you know in My pesukim.';
+      $('startFrac').textContent = '0/0'; $('startBar').style.width = '0';
+    } else {
+      $('startPlace').textContent = 'My cycle · ' + pos.done + ' of ' + pos.size;
+      $('startNext').textContent = 'Next: ' + refFor(pos.next);
+      $('startFrac').textContent = pos.done + '/' + pos.size;
+      $('startBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
+    }
+    $('extraTag').hidden = !state.extraKey;
+    if (state.extraKey) $('extraText').textContent = 'Extra practice: ' + refFor(state.extraKey) + ' (your place stays)';
+    paintStartButton();
+  }
+  function paintMinutes() {
+    const box = $('minuteButtons');
+    if (!box.children.length) {
+      CC.PRESET_MINUTES.forEach(m => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip'; b.dataset.min = m; b.textContent = plural(m, 'minute', 'minutes');
+        b.onclick = () => { state.minutes = m; $('customWrap').hidden = true; paintMinutes(); };
+        box.appendChild(b);
+      });
+    }
+    const custom = !CC.PRESET_MINUTES.includes(state.minutes) || !$('customWrap').hidden;
+    box.querySelectorAll('.chip').forEach(b => {
+      const on = !custom && Number(b.dataset.min) === state.minutes;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $('customBtn').classList.toggle('on', custom);
+    paintStartButton();
+  }
+  function paintStartButton() {
+    const ready = state.mic && state.mic.on && CC.position(state.cycle).size > 0 && CC.validMinutes(state.minutes);
+    $('startBtn').disabled = !ready;
+    $('startBtn').title = !CC.position(state.cycle).size ? 'Add pesukim in My pesukim first' : !(state.mic && state.mic.on) ? 'Turn on the mic first' : '';
+  }
+  $('customBtn').onclick = () => {
+    $('customWrap').hidden = false; $('customMinutes').value = state.minutes; $('customMinutes').focus(); paintMinutes();
+  };
+  $('customMinutes').oninput = () => {
+    const m = CC.validMinutes($('customMinutes').value);
+    if (m) state.minutes = m; else state.minutes = 0;
+    paintStartButton();
+  };
+  $('extraClear').onclick = () => { state.extraKey = null; paintCycleBox(); };
+  $('myPesukimBtn').onclick = () => openPesukim();
+  $('extraBtn').onclick = () => openChoose();
+
+  // ---------- Microphone ----------
+  function paintMic(stateName, title, sub) {
+    $('micBox').dataset.state = stateName;
+    $('micTitle').textContent = title; $('micSub').textContent = sub;
+    $('micBtn').hidden = stateName === 'on';
+    paintStartButton();
+  }
+  async function micOn() {
+    if (state.mic && state.mic.on) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      paintMic('blocked', 'This computer has no mic access', 'Ask your teacher for help with the microphone.');
+      return false;
+    }
+    let stream = null, context = null;
+    try {
+      paintMic('off', 'Turning on the mic…', 'Allow the microphone if the browser asks.');
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }, video: false });
+      context = new AC();
+      if (context.state === 'suspended') await context.resume().catch(() => {});
+      const analyser = context.createAnalyser(); analyser.fftSize = 2048;
+      context.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Float32Array(analyser.fftSize), spectrum = new Float32Array(analyser.frequencyBinCount);
+      const mic = state.mic = { on: true, stream, context, analyser, samples, spectrum, levelTimer: 0 };
+      stream.getAudioTracks().forEach(t => t.addEventListener('ended', micLost));
+      mic.levelTimer = setInterval(() => {
+        if (!mic.on || $('start').hidden) return;
+        analyser.getFloatTimeDomainData(samples);
+        $('micLevel').style.width = Math.min(100, Math.round(METER.rmsFromFloatSamples(samples) * 1400)) + '%';
+      }, 150);
+      paintMic('on', 'Mic is on ✓', 'Short pauses are okay.');
+      return true;
+    } catch (error) {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      if (context) context.close().catch(() => {});
+      const denied = error && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError');
+      paintMic('blocked', denied ? 'The mic is blocked' : 'The mic could not start',
+        denied ? 'Click the mic icon in the address bar and allow it, then press Turn on mic.' : 'Check that a microphone is plugged in, then try again.');
+      return false;
+    }
+  }
+  function micLost() {
+    if (!state.mic) return;
+    state.mic.on = false;
+    clearInterval(state.mic.levelTimer);
+    try { state.mic.context.close(); } catch (_) {}
+    state.mic = null;
+    paintMic('off', 'Turn on the mic', 'The mic turned off. The mic must be on to start.');
+    if (state.live && !state.live.paused) pauseLive('nomic');
+  }
+  $('micBtn').onclick = () => micOn();
+
+  // ---------- Server (points) ----------
+  function endpoint() {
+    const app = firebase.apps && firebase.apps[0];
+    const projectId = (app && app.options && app.options.projectId) || (window.B3_FIREBASE_CONFIG && window.B3_FIREBASE_CONFIG.projectId);
+    return 'https://us-central1-' + projectId + '.cloudfunctions.net/studentRewardsAutoAward';
+  }
+  async function currentUser() {
+    const auth = firebase.auth();
+    if (auth.currentUser) return auth.currentUser;
+    return new Promise(resolve => {
+      let done = false;
+      const finish = u => { if (!done) { done = true; resolve(u || null); } };
+      const off = auth.onAuthStateChanged(u => { off(); finish(u); });
+      setTimeout(() => finish(auth.currentUser), 4000);
+    });
+  }
+  async function server(body, tries = 3) {
+    let last = { ok: false, error: 'The connection to the server is slow right now.' };
+    for (let attempt = 1; attempt <= tries; attempt++) {
+      const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
+      try {
+        const user = await currentUser();
+        if (!user) return { ok: false, error: 'Sign in again from the SOLS Tools home page to earn points.' };
+        const token = await user.getIdToken();
+        const res = await fetch(endpoint(), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body), signal: controller.signal });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) return data;
+        last = { ok: false, status: res.status, error: data.error || ('Error ' + res.status) };
+        if (res.status < 500 && res.status !== 429 && res.status !== 408) return last;
+      } catch (_) { /* dropped connection: try again */ } finally { clearTimeout(timer); }
+      if (attempt < tries) await new Promise(r => setTimeout(r, attempt * 1500));
+    }
+    return last;
+  }
+
+  // ---------- Live ----------
+  function newSessionId() {
+    const a = new Uint8Array(12); crypto.getRandomValues(a);
+    return 's' + Array.from(a, b => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
+  }
+  function viewKeys() {
+    const keys = CC.fromPlace(state.cycle);
+    return state.extraKey ? [state.extraKey].concat(keys.filter(k => k !== state.extraKey)) : keys;
+  }
+  async function startLive() {
+    if (!(await micOn())) return;
+    const minutes = CC.validMinutes(state.minutes);
+    if (!minutes || !CC.position(state.cycle).size) return;
+    const live = state.live = {
+      sessionId: newSessionId(), minutes, elapsedMs: 0, lastTick: performance.now(), paused: false, pausedBy: '',
+      keys: viewKeys(), index: 0, viewed: new Set(), meter: METER.createMeter({ calibrationMs: 1500, feedbackEveryMs: 3600000 }),
+      points: 0, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
+      capped: false, reportBusy: false, reportAgain: false, lastReportAt: 0, reportedMinute: 0, finished: false
+    };
+    live.meter.start(performance.now());
+    $('live').dataset.paused = '0';
+    $('timerOf').textContent = 'of ' + CC.clock(minutes * 60);
+    $('pauseBtn').textContent = '⏸ Pause';
+    paintLiveCycle(); showPasuk(0);
+    show('live');
+    live.sampler = setInterval(sampleLive, 200);
+    live.ticker = setInterval(tickLive, 250);
+    tickLive();
+    if (!state.preview) {
+      const r = await server({ action: 'chazara-live-start', sessionId: live.sessionId });
+      if (state.live !== live) return;
+      if (!r || r.ok === false || r.error) { live.serverOk = false; live.serverMessage = 'Points are not being saved: ' + ((r && r.error) || 'no answer from the server') + '.'; }
+      else if (r.paused) { live.serverOk = false; live.serverMessage = 'Chazara points are switched off right now.'; }
+      paintLiveFoot();
+    } else paintLiveFoot();
+  }
+  function paintLiveCycle() {
+    const pos = CC.position(state.cycle);
+    $('livePlace').textContent = 'My cycle · ' + pos.done + ' of ' + pos.size + ' reviewed this round';
+    $('liveBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
+    $('liveNext').textContent = 'Next in cycle: ' + (pos.next ? refFor(pos.next) : '—');
+  }
+  function showPasuk(i) {
+    const live = state.live; if (!live || !live.keys.length) return;
+    live.index = Math.max(0, Math.min(live.keys.length - 1, i));
+    const key = live.keys[live.index];
+    live.viewed.add(key);
+    $('liveRef').textContent = refFor(key) + (key === state.extraKey ? ' · extra practice' : '');
+    fillHebrew($('liveHebrew'), key);
+    $('prevPasuk').disabled = live.index === 0;
+    $('nextPasuk').disabled = live.index >= live.keys.length - 1;
+  }
+  $('prevPasuk').onclick = () => state.live && showPasuk(state.live.index - 1);
+  $('nextPasuk').onclick = () => state.live && showPasuk(state.live.index + 1);
+  function sampleLive() {
+    const live = state.live, mic = state.mic;
+    if (!live || live.paused || !mic || !mic.on) return;
+    mic.analyser.getFloatTimeDomainData(mic.samples);
+    let features = null;
+    try { mic.analyser.getFloatFrequencyData(mic.spectrum); features = METER.spectralFeatures(mic.spectrum, mic.context.sampleRate, mic.analyser.fftSize); } catch (_) { features = null; }
+    live.meter.sample(METER.rmsFromFloatSamples(mic.samples), performance.now(), null, features);
+    const view = live.meter.live();
+    $('listen').dataset.state = view.voiceHeard ? 'heard' : 'quiet';
+    $('listenText').textContent = view.calibrating ? 'Listening · getting ready…' : view.voiceHeard ? 'Listening · sound detected' : view.micHealth === 'silent' ? 'The mic hears nothing. Is it muted?' : 'Listening · say it aloud';
+    const minute = Math.floor(view.countedSeconds / 60);
+    if (minute > live.reportedMinute) report();
+  }
+  function counted() { return state.live ? state.live.meter.live().countedSeconds : 0; }
+  function tickLive() {
+    const live = state.live; if (!live || live.finished) return;
+    const now = performance.now();
+    if (!live.paused) live.elapsedMs += now - live.lastTick;
+    live.lastTick = now;
+    const elapsed = live.elapsedMs / 1000;
+    $('timer').textContent = CC.clock(elapsed);
+    const pts = live.serverOk ? live.points : Math.floor(counted() / 60);
+    $('livePoints').textContent = plural(pts, 'point', 'points');
+    $('nextPoint').textContent = live.capped ? "Today's points limit reached" : 'Next point at ' + CC.clock(CC.nextPointAt(elapsed, counted()));
+    if (!live.paused && Date.now() - live.lastReportAt > REPORT_EVERY_MS) report();
+    if (elapsed >= live.minutes * 60) finishLive('time');
+  }
+  function paintLiveFoot() {
+    const live = state.live; if (!live) return;
+    $('liveFoot').textContent = live.serverMessage || "You'll choose the pesukim you reviewed after you finish.";
+  }
+  async function report() {
+    const live = state.live;
+    if (!live || !live.serverOk) return null;
+    if (live.reportBusy) { live.reportAgain = true; return live.reportPromise; }
+    live.reportBusy = true; live.lastReportAt = Date.now();
+    const seconds = counted();
+    live.reportPromise = (async () => {
+      const r = await server({ action: 'chazara-live-report', sessionId: live.sessionId, countedSeconds: Math.round(seconds * 10) / 10 });
+      if (r && r.ok) {
+        const before = live.points;
+        live.points = Math.max(live.points, Number(r.sessionPoints) || 0);
+        live.reportedMinute = Math.max(live.reportedMinute, Math.floor(seconds / 60));
+        live.capped = !!r.capped;
+        if (r.pointsNotSetUp) live.serverMessage = 'Your time is saved. Your points will be added once your teacher sets up your points.';
+        if (live.points > before && !live.finished) notice('⭐ ' + plural(live.points, 'point', 'points') + ' so far. Keep going!');
+      } else if (r && r.status && r.status < 500) {
+        live.serverOk = false; live.serverMessage = 'Points are not being saved: ' + r.error;
+      }
+      paintLiveFoot();
+      return r;
+    })();
+    try { return await live.reportPromise; }
+    finally {
+      live.reportBusy = false;
+      if (live.reportAgain && !live.finished) { live.reportAgain = false; report(); }
+    }
+  }
+  function pauseLive(why) {
+    const live = state.live; if (!live || live.paused) return;
+    live.paused = true; live.pausedBy = why || 'button';
+    live.meter.pause(performance.now());
+    $('live').dataset.paused = '1';
+    $('pauseBtn').textContent = '▶ Resume';
+    $('listen').dataset.state = why === 'nomic' ? 'nomic' : 'paused';
+    $('listenText').textContent = why === 'nomic' ? 'The mic turned off · press Resume to turn it on' : why === 'hidden' ? 'Paused while you were away' : 'Paused';
+    report();
+  }
+  async function resumeLive() {
+    const live = state.live; if (!live || !live.paused) return;
+    if (!(await micOn())) { notice('The mic must be on to continue.', true); return; }
+    live.paused = false; live.lastTick = performance.now();
+    live.meter.start(performance.now());
+    $('live').dataset.paused = '0';
+    $('pauseBtn').textContent = '⏸ Pause';
+    $('listenText').textContent = 'Listening · say it aloud'; $('listen').dataset.state = 'quiet';
+  }
+  $('pauseBtn').onclick = () => state.live && (state.live.paused ? resumeLive() : pauseLive('button'));
+  $('finishBtn').onclick = () => finishLive('button');
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state.live && !state.live.finished) pauseLive('hidden'); });
+  async function finishLive(why) {
+    const live = state.live; if (!live || live.finished) return;
+    tickLive();
+    live.finished = true;
+    clearInterval(live.sampler); clearInterval(live.ticker);
+    live.meter.pause(performance.now());
+    $('finishBtn').disabled = true;
+    const seconds = counted();
+    if (live.serverOk) {
+      $('liveFoot').textContent = 'Saving your time…';
+      // Wait for a report already on its way, then send the final total.
+      if (live.reportBusy) await live.reportPromise.catch(() => {});
+      live.reportBusy = false; live.reportAgain = false;
+      await report();
+    }
+    $('finishBtn').disabled = false;
+    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, message: live.serverMessage, viewed: [...live.viewed], timeUp: why === 'time' };
+    state.live = null;
+    openAfter();
+  }
+
+  // ---------- After: which pesukim did you review? ----------
+  function openAfter() {
+    const s = state.lastSession;
+    const pos = CC.position(state.cycle);
+    $('afterPlace').textContent = pos.done + ' of ' + plural(pos.size, 'pasuk', 'pesukim') + ' reviewed this round';
+    $('afterBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
+    $('afterNext').textContent = 'Next: ' + (pos.next ? refFor(pos.next) : '—');
+    $('sumTime').textContent = CC.clock(s.elapsed);
+    const heard = s.counted >= 5;
+    $('sumSound').classList.toggle('none', !heard);
+    $('sumSoundText').textContent = heard ? 'Sound detected' : 'No sound detected';
+    $('sumPoints').textContent = plural(s.points, 'point', 'points') + ' earned';
+    $('sumNote').textContent = state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(one point per completed minute)' : (s.message || 'Points could not be saved this time.');
+    const list = $('reviewList'); list.innerHTML = '';
+    const keys = viewKeys();
+    keys.forEach(key => {
+      const row = document.createElement('button');
+      row.type = 'button'; row.className = 'row'; row.dataset.key = key; row.setAttribute('aria-pressed', 'false');
+      const p = CC.parseKey(key);
+      row.innerHTML = '<span class="check" aria-hidden="true">✓</span><span class="where"></span><span class="hebrew" lang="he" dir="rtl"></span>';
+      row.querySelector('.where').innerHTML = (refFor(key).includes(' · Perek') ? '<span>' + p.sefer + '</span><br>' : '') + 'Perek ' + p.perek + '<br>Pasuk ' + p.pasuk + (key === state.extraKey ? '<br><span class="tag">extra practice</span>' : '');
+      fillHebrew(row.querySelector('.hebrew'), key);
+      row.onclick = () => { const on = !row.classList.contains('on'); row.classList.toggle('on', on); row.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+      list.appendChild(row);
+    });
+    $('saveReviewed').disabled = false;
+    show('after');
+    if (s.timeUp) notice('⏰ Time is up. Great Chazara!');
+  }
+  $('saveReviewed').onclick = async () => {
+    const ticked = [...$('reviewList').querySelectorAll('.row.on')].map(r => r.dataset.key);
+    if (!ticked.length && !(await confirmBox("You didn't tick any pasuk. Go back without saving?"))) return;
+    $('saveReviewed').disabled = true;
+    try {
+      let result = null;
+      if (ticked.length) await changeCycle(cur => { result = CC.applyReviewed(cur, ticked, Date.now()); return result.cycle; });
+      state.extraKey = null;
+      const pos = CC.position(state.cycle);
+      if (result && result.newRound) notice('🎉 You finished your whole cycle! It starts again. Next: ' + refFor(pos.next));
+      else if (result && result.moved.length) notice('✔ Your place moved forward ' + plural(result.moved.length, 'pasuk', 'pesukim') + '. Next: ' + refFor(pos.next));
+      else if (result && result.extra.length) notice('✔ Saved as extra practice. Your place stays at ' + refFor(pos.next) + '.');
+      paintAll(); show('start');
+    } catch (e) {
+      console.error(e); notice(e.message || 'Could not save. Please try again.', true);
+      $('saveReviewed').disabled = false;
+    }
+  };
+
+  // ---------- My pesukim ----------
+  function savedPick() {
+    try { const v = JSON.parse(localStorage.getItem('chazaraCycle_pick') || 'null'); if (v && CC.seferInfo(v.sefer)) return v; } catch (_) {}
+    const next = CC.position(state.cycle).nextRef;
+    return next ? { sefer: next.sefer, perek: next.perek } : { sefer: 'Bereishis', perek: 1 };
+  }
+  function fillPickers(pick) {
+    const sp = $('seferPick'), pp = $('perekPick');
+    if (!sp.options.length) CC.SEFORIM.forEach(s => sp.add(new Option(s.id, s.id)));
+    sp.value = pick.sefer;
+    const n = CC.seferInfo(pick.sefer).perakim;
+    pp.innerHTML = '';
+    for (let i = 1; i <= n; i++) pp.add(new Option(String(i), String(i)));
+    pp.value = String(Math.min(n, Math.max(1, pick.perek)));
+  }
+  function openPesukim() { fillPickers(savedPick()); show('pesukim'); loadPesukimList(); }
+  $('seferPick').onchange = () => { fillPickers({ sefer: $('seferPick').value, perek: 1 }); loadPesukimList(); };
+  $('perekPick').onchange = () => loadPesukimList();
+  $('pesukimDone').onclick = () => { paintAll(); show('start'); };
+  let listToken = 0;
+  async function loadPesukimList() {
+    const sefer = $('seferPick').value, perek = Number($('perekPick').value), token = ++listToken;
+    try { localStorage.setItem('chazaraCycle_pick', JSON.stringify({ sefer, perek })); } catch (_) {}
+    const list = $('pesukimList');
+    list.innerHTML = '<div class="empty">Loading the pesukim…</div>';
+    let pesukim;
+    try { pesukim = await TXT.loadPerek(sefer, perek); }
+    catch (e) { if (token === listToken) list.innerHTML = '<div class="empty">The pesukim could not be loaded. Check the internet and try again.</div>'; return; }
+    if (token !== listToken) return;
+    list.innerHTML = '';
+    pesukim.forEach((text, i) => {
+      const key = CC.keyOf(sefer, perek, i + 1);
+      const row = document.createElement('div'); row.className = 'prow'; row.dataset.key = key;
+      const left = document.createElement('div');
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'know';
+      const num = document.createElement('div'); num.className = 'num'; num.textContent = 'Pasuk ' + (i + 1);
+      left.append(btn, num);
+      const heb = document.createElement('p'); heb.className = 'hebrew'; heb.lang = 'he'; heb.dir = 'rtl'; heb.textContent = text;
+      row.append(left, heb);
+      btn.onclick = () => toggleKnow(key, btn);
+      list.appendChild(row);
+    });
+    paintKnowButtons();
+  }
+  function paintKnowButtons() {
+    const items = CC.normalize(state.cycle).items;
+    $('pesukimList').querySelectorAll('.prow').forEach(row => {
+      const btn = row.querySelector('.know'), inCycle = !!items[row.dataset.key];
+      btn.classList.toggle('in', inCycle);
+      btn.innerHTML = inCycle ? 'In my cycle ✓' : '<span class="knob" aria-hidden="true"></span>I know this';
+      btn.setAttribute('aria-pressed', inCycle ? 'true' : 'false');
+      btn.title = inCycle ? 'Tap to take it out of your cycle' : 'Add this pasuk to your cycle';
+    });
+    const size = CC.position(state.cycle).size;
+    $('cycleCount').textContent = '📘 ' + plural(size, 'pasuk', 'pesukim') + ' in my cycle';
+  }
+  async function toggleKnow(key, btn) {
+    const inCycle = !!CC.normalize(state.cycle).items[key];
+    if (inCycle && !(await confirmBox('Take ' + refFor(key) + ' out of your cycle?'))) return;
+    btn.disabled = true;
+    try { await changeCycle(cur => inCycle ? CC.remove(cur, key, Date.now()) : CC.add(cur, key, Date.now())); }
+    catch (e) { console.error(e); notice(e.message || 'Could not save. Please try again.', true); }
+    finally { btn.disabled = false; paintKnowButtons(); }
+  }
+
+  // ---------- Choose a pasuk (extra practice) ----------
+  function openChoose() {
+    const list = $('chooseList'); list.innerHTML = '';
+    const keys = CC.sortedKeys(state.cycle);
+    if (!keys.length) list.innerHTML = '<div class="empty">Your cycle is empty. Add pesukim in My pesukim first.</div>';
+    keys.forEach(key => {
+      const row = document.createElement('button'); row.type = 'button'; row.className = 'row';
+      const p = CC.parseKey(key);
+      row.innerHTML = '<span class="check" aria-hidden="true">›</span><span class="where"></span><span class="hebrew" lang="he" dir="rtl"></span>';
+      row.querySelector('.where').innerHTML = (refFor(key).includes(' · Perek') ? p.sefer + '<br>' : '') + 'Perek ' + p.perek + '<br>Pasuk ' + p.pasuk;
+      fillHebrew(row.querySelector('.hebrew'), key);
+      row.onclick = () => { state.extraKey = key; paintAll(); show('start'); };
+      list.appendChild(row);
+    });
+    show('choose');
+  }
+  $('chooseBack').onclick = () => show('start');
+
+  $('startBtn').onclick = () => startLive();
+
+  function paintAll() { paintCycleBox(); paintMinutes(); if (!$('pesukim').hidden) paintKnowButtons(); }
+
+  // ---------- Who is here ----------
+  function waitForAccount() {
+    if (window.B3Guest && window.B3Guest.isGuest && window.B3Guest.isGuest()) return Promise.resolve({ guest: true });
+    return new Promise(resolve => {
+      const deadline = Date.now() + 10000;
+      const wait = () => {
+        if (window.B3SiteSettings && window.B3SiteSettings.onAuthStateChanged) window.B3SiteSettings.onAuthStateChanged((user, authorized) => resolve({ user, authorized }));
+        else if (Date.now() < deadline) setTimeout(wait, 100);
+        else resolve({ authorized: false });
+      };
+      wait(); setTimeout(() => resolve({ authorized: false }), 10000);
+    });
+  }
+  function previewCycle() {
+    let c = CC.normalize(null);
+    for (let v = 1; v <= 8; v++) c = CC.add(c, CC.keyOf('Bereishis', 1, v), 1);
+    c.next = CC.keyOf('Bereishis', 1, 3);
+    return c;
+  }
+  async function boot() {
+    if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
+    state.db = firebase.database();
+    state.sid = sessionStorage.getItem('b3Games_studentId') || sessionStorage.getItem('posukPractice_studentId') || '';
+    state.name = sessionStorage.getItem('b3Games_studentName') || sessionStorage.getItem('posukPractice_studentName') || '';
+    const account = await waitForAccount();
+    const acting = window.B3SiteSettings && window.B3SiteSettings.getActingStudent && window.B3SiteSettings.getActingStudent();
+    if (account.guest || (account.user && account.authorized && !acting)) {
+      state.preview = true; state.sid = ''; state.cycle = previewCycle();
+      state.name = account.guest ? 'Guest preview · nothing is saved' : 'Teacher preview · nothing is saved';
+      if (!account.guest) {
+        const a = document.createElement('a'); a.className = 'back'; a.href = 'teacher.html'; a.textContent = '📊 Class report';
+        document.querySelector('.who').insertBefore(a, document.querySelector('.who .back'));
+      }
+    }
+    $('studentName').textContent = state.name;
+    if (!state.preview && !state.sid) { show('signedOut'); return; }
+    paintAll();
+    if (!state.preview) {
+      try {
+        const snap = await cycleRef().once('value');
+        state.cycle = CC.normalize(snap.val());
+        // Another tab (or the teacher's device) may change the cycle: keep this screen up to date.
+        cycleRef().on('value', s => { state.cycle = CC.normalize(s.val()); if (!state.live) paintAll(); }, () => {});
+      } catch (e) {
+        console.error(e); notice('Your cycle could not be loaded. Please refresh the page.', true);
+      }
+    }
+    paintAll();
+    show('start');
+  }
+  boot().catch(e => { console.error(e); show('start'); notice('Something went wrong loading Chazara. Please refresh.', true); });
+})();

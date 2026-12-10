@@ -1,0 +1,134 @@
+'use strict';
+// New Chazara (chazara-cycle/): the cycle rules, the Hebrew text cleaning, and the page's safety promises.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const CC = require('../chazara-cycle/cycle-core.js');
+const TXT = require('../chazara-cycle/pesukim-text.js');
+const ROOT = path.join(__dirname, '..');
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const k = (p, v, s = 'Bereishis') => CC.keyOf(s, p, v);
+
+function cycleOf(keys, next) {
+  let c = CC.normalize(null);
+  keys.forEach((key, i) => { c = CC.add(c, key, i + 1); });
+  if (next) c.next = next;
+  return c;
+}
+
+test('the cycle is kept in Torah order whatever order the pesukim were added in', () => {
+  const c = cycleOf([k(22, 2), k(1, 3), CC.keyOf('Shemos', 1, 1), k(1, 1), k(22, 1)]);
+  assert.deepEqual(CC.sortedKeys(c), [k(1, 1), k(1, 3), k(22, 1), k(22, 2), CC.keyOf('Shemos', 1, 1)]);
+  // Adding never jumps his place: the first pasuk he added stays next until he reviews it.
+  assert.equal(CC.position(c).next, k(22, 2));
+});
+
+test('his place reads "2 of 8" with the next pasuk', () => {
+  const keys = []; for (let v = 1; v <= 8; v++) keys.push(k(1, v));
+  const pos = CC.position(cycleOf(keys, k(1, 3)));
+  assert.equal(pos.done, 2); assert.equal(pos.size, 8); assert.equal(pos.next, k(1, 3));
+  assert.equal(CC.refLabel(pos.next), 'Perek 1 · Pasuk 3');
+});
+
+test('ticking his next pasuk moves him forward; extra practice does not move his place', () => {
+  const keys = [k(1, 1), k(1, 2), k(1, 3), k(1, 4), k(1, 5)];
+  let r = CC.applyReviewed(cycleOf(keys, k(1, 3)), [k(1, 3)]);
+  assert.equal(r.cycle.next, k(1, 4)); assert.deepEqual(r.moved, [k(1, 3)]); assert.deepEqual(r.extra, []);
+  // Next plus the one after it: he moves on through both.
+  r = CC.applyReviewed(cycleOf(keys, k(1, 3)), [k(1, 4), k(1, 3)]);
+  assert.equal(r.cycle.next, k(1, 5)); assert.deepEqual(r.moved, [k(1, 3), k(1, 4)]);
+  // Not his next pasuk: extra practice only, his place stays.
+  r = CC.applyReviewed(cycleOf(keys, k(1, 3)), [k(1, 1), k(1, 5)]);
+  assert.equal(r.cycle.next, k(1, 3)); assert.deepEqual(r.moved, []); assert.deepEqual(r.extra, [k(1, 1), k(1, 5)]);
+  // A gap stops the move: next ticked, the one after not, a later one ticked = extra.
+  r = CC.applyReviewed(cycleOf(keys, k(1, 3)), [k(1, 3), k(1, 5)]);
+  assert.equal(r.cycle.next, k(1, 4)); assert.deepEqual(r.extra, [k(1, 5)]);
+  // Reviews are counted on every ticked pasuk in the cycle.
+  assert.equal(r.cycle.items[k(1, 5)].reviews, 1);
+});
+
+test('at the end of the cycle it starts again (new round)', () => {
+  const keys = [k(1, 1), k(1, 2), k(1, 3)];
+  const r = CC.applyReviewed(cycleOf(keys, k(1, 3)), [k(1, 3)]);
+  assert.equal(r.newRound, true); assert.equal(r.cycle.next, k(1, 1)); assert.equal(r.cycle.round, 2);
+  assert.equal(CC.position(r.cycle).done, 0);
+  // Ticking everything once never loops more than once round.
+  const all = CC.applyReviewed(cycleOf(keys, k(1, 2)), keys);
+  assert.deepEqual(all.moved, [k(1, 2), k(1, 3), k(1, 1)]); assert.equal(all.cycle.next, k(1, 2));
+});
+
+test('taking out his next pasuk moves his place to the one after it', () => {
+  const keys = [k(1, 1), k(1, 2), k(1, 3)];
+  let c = CC.remove(cycleOf(keys, k(1, 2)), k(1, 2));
+  assert.equal(c.next, k(1, 3)); assert.equal(CC.position(c).size, 2);
+  c = CC.remove(cycleOf(keys, k(1, 3)), k(1, 3));
+  assert.equal(c.next, k(1, 1));
+  c = CC.remove(cycleOf([k(1, 1)]), k(1, 1));
+  assert.equal(c.next, null); assert.equal(CC.position(c).size, 0);
+});
+
+test('bad keys and bad saved data are ignored, never crash', () => {
+  assert.equal(CC.parseKey('Genesis_1_1'), null);
+  assert.equal(CC.parseKey('Bereishis_51_1'), null);
+  assert.equal(CC.parseKey('Bereishis_1_0'), null);
+  const c = CC.normalize({ items: { junk: 1, 'Bereishis_1_2': { addedAt: 5 } }, next: 'Bereishis_9_9', round: -4 });
+  assert.deepEqual(Object.keys(c.items), ['Bereishis_1_2']); assert.equal(c.next, 'Bereishis_1_2'); assert.equal(c.round, 1);
+  assert.throws(() => CC.add(c, 'nope'));
+});
+
+test('minutes: 1, 2, 5, 10 or custom 1 to 20; the next point is at the next whole spoken minute', () => {
+  assert.deepEqual([...CC.PRESET_MINUTES], [1, 2, 5, 10]);
+  assert.equal(CC.validMinutes(0), null); assert.equal(CC.validMinutes(21), null); assert.equal(CC.validMinutes('7'), 7);
+  assert.equal(CC.clock(134), '02:14');
+  assert.equal(CC.nextPointAt(134, 120), 194);
+});
+
+test('Hebrew: nekudos stay, trop goes, the Name is shown as ה׳, the Bereishis 18:1 vowel fix applies', () => {
+  const withTrop = 'בְּרֵאשִׁ֖ית בָּרָ֣א אֱלֹהִ֑ים';
+  assert.equal(TXT.cleanPasuk(withTrop, 'Bereishis', 1, 1), 'בְּרֵאשִׁית בָּרָא אֱלֹהִים');
+  assert.equal(TXT.cleanPasuk('וַיֵּרָ֤א אֵלָיו֙ יְהוָ֔ה', 'Bereishis', 18, 1).includes('ה׳'), true);
+  assert.equal(TXT.cleanPasuk('<b>פֶּ֣תַח</b> {ס}', 'Bereishis', 18, 1), 'פֶּתַח');
+  assert.equal(TXT.cleanPasuk('פָּתַח', 'Bereishis', 18, 1), 'פֶּתַח');
+});
+
+test('the vowel-fix table matches Posuk Practice (record_pesukim/student.html)', () => {
+  const html = read('record_pesukim/student.html');
+  const block = /const MANUAL_CORRECTIONS = (\{[\s\S]*?\n\});/.exec(html);
+  assert.ok(block, 'MANUAL_CORRECTIONS table found in Posuk Practice');
+  // eslint-disable-next-line no-new-func
+  const theirs = Function('return ' + block[1])();
+  assert.deepEqual(TXT.MANUAL_CORRECTIONS, theirs);
+});
+
+test('the perek loader uses the cache and cleans what Sefaria sends', async () => {
+  const store = new Map();
+  const storage = { getItem: x => store.get(x) || null, setItem: (x, v) => store.set(x, v) };
+  let calls = 0;
+  const fetchImpl = async url => { calls++; assert.match(url, /Genesis\.3\?/); return { ok: true, json: async () => ({ he: ['אַ֣ף', 'בְּ'] }) }; };
+  const a = await TXT.loadPerek('Bereishis', 3, { fetchImpl, storage, sefariaName: 'Genesis' });
+  assert.deepEqual(a, ['אַף', 'בְּ']);
+  await TXT.loadPerek('Bereishis', 3, { fetchImpl, storage, sefariaName: 'Genesis' });
+  assert.equal(calls, 1);
+});
+
+test('the new page is closed by default like Chazara and never writes points itself', () => {
+  const html = read('chazara-cycle/index.html');
+  assert.match(html, /game-gate\.js[^>]*data-game-id="chazara"/);
+  assert.match(html, /student-lock\.js[^>]*data-feature="chazara"/);
+  const app = read('chazara-cycle/app.js');
+  assert.doesNotMatch(app, /studentRewards\//, 'no client writes to Student Rewards');
+  assert.doesNotMatch(app, /rewardBalance|pointRequests/);
+  assert.doesNotMatch(app, /MediaRecorder|storage\(\)/, 'nothing is recorded or uploaded');
+  assert.match(app, /chazara-live-start/); assert.match(app, /chazara-live-report/);
+  // The only database path it writes is the boy's own cycle under his own Chazara record.
+  const refs = [...app.matchAll(/\.ref\(([^)]*)\)/g)].map(m => m[1]);
+  assert.deepEqual(refs, ["'posukPractice/chazara/students/' + state.sid + '/cycle'"]);
+  // The teacher report is a teacher page (guarded).
+  assert.match(read('chazara-cycle/teacher.html'), /teacher-page-guard\.js/);
+});
+
+test('the old Chazara page is untouched by this work (it stays live until the owner switches)', () => {
+  const old = read('chazara/index.html');
+  assert.doesNotMatch(old, /chazara-cycle/);
+});

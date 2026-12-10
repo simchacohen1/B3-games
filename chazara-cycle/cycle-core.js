@@ -1,0 +1,154 @@
+/*
+ * Chazara cycle: the pure rules (no Firebase, no screen), unit tested in tests/chazara-cycle-core.test.cjs.
+ *
+ * A boy's cycle is the pesukim he said "I know this" for. It is always kept in Torah order (sefer, perek, pasuk),
+ * whatever order he added them in. His place is the NEXT pasuk to review. After a session he ticks the pesukim he
+ * reviewed: ticking his next pasuk moves his place forward (and on through any following pesukim he also ticked);
+ * anything else he ticked is extra practice and does not move his place. Past the last pasuk the cycle starts again.
+ *
+ * Saved at posukPractice/chazara/students/<student>/cycle:
+ *   { items: { "<Sefer>_<perek>_<pasuk>": { sefer, perek, pasuk, addedAt, reviews?, lastReviewedAt? } },
+ *     next: "<key>" | null, round: 1, reviewedThisRound: n, updatedAt }
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.ChazaraCycle = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  // Sefer, its Sefaria name, Hebrew name and number of perakim.
+  const SEFORIM = Object.freeze([
+    { id: 'Bereishis', sefaria: 'Genesis', hebrew: 'בראשית', perakim: 50 },
+    { id: 'Shemos', sefaria: 'Exodus', hebrew: 'שמות', perakim: 40 },
+    { id: 'Vayikra', sefaria: 'Leviticus', hebrew: 'ויקרא', perakim: 27 },
+    { id: 'Bamidbar', sefaria: 'Numbers', hebrew: 'במדבר', perakim: 36 },
+    { id: 'Devarim', sefaria: 'Deuteronomy', hebrew: 'דברים', perakim: 34 }
+  ]);
+  const SEFER_INDEX = Object.fromEntries(SEFORIM.map((s, i) => [s.id, i]));
+  const MAX_ITEMS = 400;
+
+  const seferInfo = id => SEFORIM[SEFER_INDEX[id]] || null;
+  function keyOf(sefer, perek, pasuk) { return `${sefer}_${Number(perek)}_${Number(pasuk)}`; }
+  function parseKey(key) {
+    const m = /^([A-Za-z]+)_(\d{1,3})_(\d{1,3})$/.exec(String(key || ''));
+    if (!m || !(m[1] in SEFER_INDEX)) return null;
+    const perek = Number(m[2]), pasuk = Number(m[3]);
+    if (perek < 1 || pasuk < 1 || perek > seferInfo(m[1]).perakim) return null;
+    return { sefer: m[1], perek, pasuk, key: keyOf(m[1], perek, pasuk) };
+  }
+  function torahPosition(key) {
+    const p = parseKey(key);
+    return p ? SEFER_INDEX[p.sefer] * 1000000 + p.perek * 1000 + p.pasuk : Infinity;
+  }
+  const compareKeys = (a, b) => torahPosition(a) - torahPosition(b);
+
+  function normalize(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const items = {};
+    for (const [key, value] of Object.entries(src.items || {})) {
+      const p = parseKey(key);
+      if (!p || p.key !== key) continue;
+      const v = value && typeof value === 'object' ? value : {};
+      items[key] = { sefer: p.sefer, perek: p.perek, pasuk: p.pasuk, addedAt: Number(v.addedAt) || 0 };
+      if (Number(v.reviews) > 0) items[key].reviews = Math.floor(Number(v.reviews));
+      if (Number(v.lastReviewedAt) > 0) items[key].lastReviewedAt = Number(v.lastReviewedAt);
+    }
+    const keys = Object.keys(items).sort(compareKeys);
+    let next = typeof src.next === 'string' && items[src.next] ? src.next : (keys[0] || null);
+    const round = Math.max(1, Math.floor(Number(src.round) || 1));
+    return { items, next, round, updatedAt: Number(src.updatedAt) || 0 };
+  }
+  function sortedKeys(cycle) { return Object.keys(normalize(cycle).items).sort(compareKeys); }
+
+  // Where the boy stands: "2 of 8" means two pesukim of this round are behind him and the next one is the third.
+  function position(cycle) {
+    const c = normalize(cycle), keys = Object.keys(c.items).sort(compareKeys);
+    const index = c.next ? keys.indexOf(c.next) : -1;
+    return { size: keys.length, done: Math.max(0, index), next: c.next, nextRef: c.next ? parseKey(c.next) : null, round: c.round, keys };
+  }
+  // The cycle's pesukim starting from his place, wrapping around once (his next pasuk first).
+  function fromPlace(cycle) {
+    const { keys, next } = position(cycle);
+    const i = Math.max(0, keys.indexOf(next));
+    return keys.slice(i).concat(keys.slice(0, i));
+  }
+
+  function add(cycle, key, nowMs = Date.now()) {
+    const c = normalize(cycle), p = parseKey(key);
+    if (!p) throw new Error('Not a pasuk: ' + key);
+    if (c.items[p.key]) return c;
+    if (Object.keys(c.items).length >= MAX_ITEMS) throw new Error('Your cycle is full (' + MAX_ITEMS + ' pesukim).');
+    c.items[p.key] = { sefer: p.sefer, perek: p.perek, pasuk: p.pasuk, addedAt: nowMs };
+    if (!c.next) c.next = p.key;
+    c.updatedAt = nowMs;
+    return c;
+  }
+  function remove(cycle, key, nowMs = Date.now()) {
+    const c = normalize(cycle);
+    if (!c.items[key]) return c;
+    const keys = Object.keys(c.items).sort(compareKeys);
+    if (c.next === key) {
+      // His place moves on to the pasuk after the one taken out (back to the start past the end).
+      const i = keys.indexOf(key), rest = keys.filter(k => k !== key);
+      c.next = rest.length ? (keys.slice(i + 1)[0] || rest[0]) : null;
+      if (rest.length && !keys.slice(i + 1).length) c.round += 1;
+    }
+    delete c.items[key];
+    c.updatedAt = nowMs;
+    return c;
+  }
+
+  // After a session. ticked: the keys he ticked (in any order, may include pesukim not in his cycle).
+  // Returns { cycle, moved, extra, newRound } where moved = cycle pesukim his place passed, extra = the rest.
+  function applyReviewed(cycle, ticked, nowMs = Date.now()) {
+    const c = normalize(cycle);
+    const set = new Set((Array.isArray(ticked) ? ticked : []).map(k => parseKey(k)?.key).filter(Boolean));
+    const keys = Object.keys(c.items).sort(compareKeys);
+    const moved = [];
+    let newRound = false;
+    if (c.next && keys.length) {
+      let i = keys.indexOf(c.next);
+      // Walk forward from his place through every pasuk he ticked, at most once round the cycle.
+      while (moved.length < keys.length && set.has(keys[i])) {
+        moved.push(keys[i]);
+        i += 1;
+        if (i >= keys.length) { i = 0; c.round += 1; newRound = true; }
+      }
+      c.next = keys[i];
+    }
+    const extra = [...set].filter(k => !moved.includes(k)).sort(compareKeys);
+    for (const key of set) {
+      if (!c.items[key]) continue;
+      c.items[key].reviews = (c.items[key].reviews || 0) + 1;
+      c.items[key].lastReviewedAt = nowMs;
+    }
+    if (set.size) c.updatedAt = nowMs;
+    return { cycle: c, moved, extra, newRound };
+  }
+
+  // "Perek 1 · Pasuk 3" (with the sefer when asked).
+  function refLabel(key, withSefer = false) {
+    const p = parseKey(key);
+    if (!p) return '';
+    return (withSefer ? p.sefer + ' · ' : '') + 'Perek ' + p.perek + ' · Pasuk ' + p.pasuk;
+  }
+  // Minutes a boy may choose. Custom is 1 to MAX_MINUTES whole minutes.
+  const PRESET_MINUTES = Object.freeze([1, 2, 5, 10]);
+  const MAX_MINUTES = 20;
+  function validMinutes(value) {
+    const n = Math.floor(Number(value));
+    return Number.isFinite(n) && n >= 1 && n <= MAX_MINUTES ? n : null;
+  }
+  function clock(seconds) {
+    const s = Math.max(0, Math.floor(Number(seconds) || 0));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  // The elapsed time at which the next point is expected, if he keeps speaking from now on.
+  function nextPointAt(elapsedSeconds, countedSeconds) {
+    const counted = Math.max(0, Number(countedSeconds) || 0);
+    const toGo = 60 - (counted % 60);
+    return Math.ceil((Number(elapsedSeconds) || 0) + toGo);
+  }
+
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, validMinutes, clock, nextPointAt };
+});
