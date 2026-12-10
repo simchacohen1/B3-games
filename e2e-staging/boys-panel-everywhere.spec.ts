@@ -191,7 +191,7 @@ test('6. the pop-up never flashes the old arcade page: while the panel loads it 
     (window as any).__flash = [];
     const t = setInterval(() => {
       const fr = document.querySelector('iframe[title="What can the boys use?"]') as HTMLIFrameElement | null;
-      if (!fr || fr.hidden || getComputedStyle(fr).visibility === 'hidden') return;
+      if (!fr || fr.hidden || getComputedStyle(fr).opacity === '0') return;
       let txt = '', drawn = false;
       try { const d = fr.contentDocument!; txt = d.body ? d.body.innerText : ''; drawn = !!d.querySelector('.bp-sec'); } catch (e) { return; }
       if (!drawn || /Checking your sign-in|No games are on right now/i.test(txt)) (window as any).__flash.push(txt.slice(0, 80) || '(blank)');

@@ -305,7 +305,7 @@
   function setBoysLoading(on) {
     clearTimeout(boysSpinTimer);
     if (boysSpin) boysSpin.hidden = !on;
-    if (boysFrame) boysFrame.style.visibility = on ? 'hidden' : '';
+    if (boysFrame) boysFrame.style.opacity = on ? '0' : '';
     if (on) boysSpinTimer = setTimeout(function() { setBoysLoading(false); }, 12000);   // never stuck on the spinner
   }
   function applySource(frame, src) {
