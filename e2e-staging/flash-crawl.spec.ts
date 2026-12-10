@@ -7,13 +7,13 @@ import { judgeFlash } from './flash-judge.cjs';
 // FLASH CRAWL (never changes data): opens every teacher, admin and student page as the fictional owner, teacher and boy and
 // records, frame by frame, what is on screen during the first 4 seconds (including every frame inside the page). A page "flashes"
 // when it shows a wrong or old screen ("Checking your sign-in…", "No games are on right now", the old arcade, a default
-// layout) before the real one. The judge lives in flash-judge.cjs (also unit tested). With FTT_FLASH_STRICT=1 the test fails on
-// any flash; without it, it only reports, so the first run can list what is broken.
+// layout) before the real one. The judge lives in flash-judge.cjs (also unit tested). The test FAILS on any flash (set
+// FTT_FLASH_REPORT_ONLY=1 to only list them) and on a loading spinner that stays too long.
 const SITE = String(process.env.FTT_FLASH_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_FLASH_PREVIEW must be a fun-torah-tools-staging address.');
 const CLASS = String(process.env.FTT_FLASH_CLASS || 'TEST-ALEF');
 if (/^TEST-(BEIS)$/.test(CLASS)) throw new Error('not the shared BEIS class');
-const STRICT = process.env.FTT_FLASH_STRICT === '1';
+const STRICT = process.env.FTT_FLASH_REPORT_ONLY !== '1';   // fails on any flash; FTT_FLASH_REPORT_ONLY=1 only lists them
 const creds = loadCredentials();
 const owner = creds?.adultAccounts.find(a => a.role === 'owner');
 const teacher = creds?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
@@ -59,9 +59,10 @@ const RECORDER = `(() => {
     const b = document.body; if (!b) return;
     const vis = (b.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 220);
     const fr = [...document.querySelectorAll('iframe')].filter(f => f.offsetWidth > 30 && f.offsetHeight > 30).length;
-    const sig = vis + '|' + fr;
+    const cover = document.documentElement.classList.contains('b3-loading');
+    const sig = vis + '|' + fr + '|' + cover;
     const last = states[states.length - 1];
-    if (!last || last.sig !== sig) states.push({ t: Math.round(performance.now() - t0), sig, text: vis, frames: fr });
+    if (!last || last.sig !== sig) states.push({ t: Math.round(performance.now() - t0), sig, text: vis, frames: fr, cover });
   };
   const loop = () => { snap(); if (performance.now() - t0 < 4500) requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
