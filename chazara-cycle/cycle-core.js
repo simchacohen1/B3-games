@@ -174,15 +174,16 @@
   const PAUSE_BRIDGE_MS = 5000; // owner, 2026-12-10: a pause up to 5 seconds counts as speaking
   const MAX_READING_GAP_MS = 600;
   function speakCounter() {
-    let counted = 0, pending = 0, last = null, heardOnce = false;
+    let counted = 0, pending = 0, last = null; // pending: quiet time since Start or since his voice was last heard
     return {
       // A new time base (session start, resume after a pause): the time in between never counts.
       mark(now) { last = now; pending = 0; },
       sample(now, heard) {
         if (last === null || !Number.isFinite(now) || now < last) { last = now; return; }
         const dt = Math.min(MAX_READING_GAP_MS, now - last); last = now;
-        if (heard) { if (heardOnce && pending <= PAUSE_BRIDGE_MS) counted += pending; pending = 0; counted += dt; heardOnce = true; }
-        else if (heardOnce) { pending += dt; }
+        // Getting ready at Start counts like any short pause: only once his voice is heard, and only up to 5 seconds.
+        if (heard) { if (pending <= PAUSE_BRIDGE_MS) counted += pending; pending = 0; counted += dt; }
+        else { pending += dt; }
       },
       seconds() { return Math.round(counted) / 1000; }
     };

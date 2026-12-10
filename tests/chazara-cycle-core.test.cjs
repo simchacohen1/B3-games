@@ -224,3 +224,18 @@ test('the short-pause limit is 5 seconds: a 5-second pause counts as speaking, 5
   assert.ok(Math.abs(counted(3000) - 23) < 0.3, 'a 3 s pause counts: ' + counted(3000));
   assert.ok(Math.abs(counted(5200) - 20) < 0.3, 'a 5.2 s pause counts nothing: ' + counted(5200));
 });
+
+test('getting ready at Start (meter still learning the room) counts once he reads within 5 s: 2:00 pays 2 points', () => {
+  const sc = CC.speakCounter(); sc.mark(0);
+  for (let t = 100; t <= 120000; t += 100) sc.sample(t, t > 1600);
+  assert.ok(sc.seconds() >= 120, String(sc.seconds()));
+  assert.equal(Math.floor(sc.seconds() / 60), 2);
+});
+test('a silent start longer than 5 s does not count, and a session he never speaks in counts 0', () => {
+  const sc = CC.speakCounter(); sc.mark(0);
+  for (let t = 100; t <= 20000; t += 100) sc.sample(t, t > 6000);
+  assert.equal(sc.seconds(), 14);
+  const quiet = CC.speakCounter(); quiet.mark(0);
+  for (let t = 100; t <= 4000; t += 100) quiet.sample(t, false);
+  assert.equal(quiet.seconds(), 0);
+});
