@@ -120,16 +120,16 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
       if (name === 'soft-playful' || name === 'dark-playful') await shot(page, name);
     }
 
-    // The choice is saved in this browser: reload keeps Dark + Clean with no flash of the default
+    // The choice is saved in this browser: reload keeps Dark + Bold with no flash of the default
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('data-th-colors', 'dark');
-    await expect(page.locator('html')).toHaveAttribute('data-th-icons', 'clean');
+    await expect(page.locator('html')).toHaveAttribute('data-th-icons', 'bold');
     await expect(ready).toBeVisible({ timeout: 45000 });
     await page.click('#thLook');
     await expect(page.locator('#thLookPop [data-look-colors="dark"]')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('#thLookPop [data-look-icons="clean"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#thLookPop [data-look-icons="bold"]')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#thLookPop [data-look-colors="bright"]')).toHaveAttribute('aria-checked', 'false');
-    await shot(page, 'picker-open-dark-clean');
+    await shot(page, 'picker-open-dark-bold');
     await page.keyboard.press('Escape');
 
     // The 🔒 panel follows the same look
