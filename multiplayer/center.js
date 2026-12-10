@@ -258,7 +258,11 @@
       };
       var panelAnswer = function (leaf) {
         if (panelAnswered[leaf]) return; panelAnswered[leaf] = true;
-        if (panelDataReady()) { applyTeacherLockUI(); if (panelShown()) drawChooser(); if (window.B3Loading) B3Loading.release("panel"); }
+        if (panelDataReady()) {
+          applyTeacherLockUI(); if (panelShown()) drawChooser(); if (window.B3Loading) B3Loading.release("panel");
+          // Tell the pop-up this panel is drawn, so it can drop its spinner (no flash of the old arcade page).
+          if (document.documentElement.classList.contains("boys-panel-embed")) requestAnimationFrame(function () { try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {} });
+        }
       };
       lockListener = ["gamesLocked", "itemAccess"].map(function (leaf) {
         var ref = db.ref(classPath + "/" + leaf);
@@ -278,8 +282,7 @@
         document.documentElement.classList.add("boys-panel-embed");
         dialog.addEventListener("close", function () { try { parent.postMessage({ type: "ftt-boys-panel-closed" }, location.origin); } catch (e) {} });
         openChooser();
-        // Tell the pop-up this panel is drawn, so it can drop its spinner (no flash of the old arcade page).
-        requestAnimationFrame(function () { try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {} });
+        // The "ready" message to the pop-up (so it drops its spinner) is sent from panelAnswer() once the real panel is drawn.
       } else if (pageMode) openChooser();
     } else {
       // Student: watch lock state and show/hide overlay

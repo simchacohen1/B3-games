@@ -33,8 +33,8 @@ test('b3-loading: the cover is a plain screen with a spinner and no words', () =
 
 test('b3-loading: knows the "still deciding" wording and not real content', () => {
   for (const t of ['Checking your sign-in…', 'Checking your teacher account…', 'Checking your account…', 'Checking teacher access…', 'Checking your signed-in Google account…',
-    'Loading…', 'Loading class…', 'Loading your classes…', 'Loading student Halacha books…', 'Opening Fun Torah Tools…']) assert.ok(loading.isDeciding(t), t);
-  for (const t of ['All 12 games, ready to play', 'No games are on right now', 'Choose a class', 'Teacher Home', '46 open', 'Sign in with Google']) assert.ok(!loading.isDeciding(t), t);
+    'Loading class…', 'Loading your classes…', 'Opening Fun Torah Tools…']) assert.ok(loading.isDeciding(t), t);
+  for (const t of ['All 12 games, ready to play', 'No games are on right now', 'Choose a class', 'Teacher Home', '46 open', 'Sign in with Google', 'Loading…', 'Loading weather…', 'Loading student Halacha books…']) assert.ok(!loading.isDeciding(t), t);
 });
 
 test('flash judge: catches a wrong screen that was really shown before the real one', () => {

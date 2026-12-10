@@ -36,7 +36,7 @@
   // is not ready: the cover stays. (Unit tested.)
   var DECIDING = [
     /checking (your )?(teacher account|account|sign-?in|teacher access|signed-in google account)/i,
-    /\bloading[^.\n]{0,40}(…|\.\.\.)/i,
+    /\bloading (your )?(classes|class|teacher sign-?in)\b[^.\n]{0,10}(…|\.\.\.)/i,   // not small widgets such as "Loading weather…"
     /opening fun torah tools/i,
     /waiting for (your )?(sign-?in|account)/i
   ];
