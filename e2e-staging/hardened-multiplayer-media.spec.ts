@@ -43,6 +43,15 @@ async function adultPage(ctx: BrowserContext, adult: { email: string; password: 
 // The arcade server action the Multiplayer pages call (same payload shape as the pages).
 const arcade = (page: Page, data: Record<string, unknown>) => page.evaluate(async d => {
   try {
+    // The Home page (where the teacher and owner sign in here) does not load the Functions library the Multiplayer pages use: load the same copy.
+    if (typeof (window as any).firebase.functions !== 'function') {
+      await new Promise<void>((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = '/vendor/firebase/12.15.0/firebase-functions-compat.js';
+        el.onload = () => resolve(); el.onerror = () => reject(new Error('could not load the Functions library'));
+        document.head.appendChild(el);
+      });
+    }
     const r = await (window as any).firebase.app().functions('us-central1').httpsCallable('multiplayerGameAction')({ workspaceId: 'b3-2026', ...d });
     return { ok: true, message: '', data: r.data as any };
   } catch (e: any) { return { ok: false, message: String(e?.message || e), data: null as any }; }

@@ -96,7 +96,17 @@ const callFn = (page: Page, name: string, method: 'GET' | 'POST', body?: any) =>
     expect(q.json.questions.length).toBe(2);
     expect(JSON.stringify(q.json), 'the boy never gets the answers').not.toContain('SECRET');
     // opening the questions joined him to the scoreboard (the server writes his score of 0)
-    await expect.poll(async () => Object.keys(((await dbOp(t, 'get', LIVE + '/scores')) as any).val || {}).join(','), { timeout: 20000 }).toContain('Test Student A1');
+    const scoreKeys = async () => Object.keys(((await dbOp(t, 'get', LIVE + '/scores')) as any).val || {}).join(',');
+    try {
+      await expect.poll(scoreKeys, { timeout: 20000 }).toContain('Test Student A1');
+    } catch (e) {
+      // Say where the join went, so a failure is diagnosable: the boy's own sign-in claims and what the owner sees under every class's live game.
+      const claims = await boy.evaluate(async () => { const r = await (window as any).firebase.auth().currentUser.getIdTokenResult(true); return { cls: r.claims.b3ClassId, sid: r.claims.b3StudentId, name: r.claims.b3StudentName, role: r.claims.b3StudentRole }; });
+      const all = await dbOp(o!, 'get', 'questionSets/classes');
+      const where = Object.entries((all as any).val || {}).filter(([, v]: any) => v && v.live && v.live.scores).map(([k, v]: any) => k + ': ' + Object.keys(v.live.scores).join('|'));
+      console.log('GAMESHOW JOIN DIAGNOSTIC', JSON.stringify({ expectedClass: CLASS, claims, teacherRead: await dbOp(t, 'get', LIVE), classesWithScores: where }));
+      throw e;
+    }
 
     // The real player page loads for him
     await boy.goto(`${SITE}/game-show/player.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });

@@ -47,8 +47,9 @@ async function boySignIn(page: Page) {
   await page.locator('#studentNameInput').fill(boy!.name);
   await page.locator('#classPinInput').fill(boy!.passcode);
   await page.locator('#studentSignInBtn').click();
-  // He is in the fixture class AND the temporary class: pick the fixture class (his Student Rewards account lives there) if asked.
-  const pick = page.getByRole('button', { name: 'Test Class Alef', exact: true });
+  // He is in the fixture class AND the temporary class: pick the TEMPORARY class (the fixture class is closed by default, so its
+  // Rewards page shows "Closed right now"; the temporary class opens everything and is where the teacher adds his points).
+  const pick = page.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true });
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible().catch(() => false)) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });

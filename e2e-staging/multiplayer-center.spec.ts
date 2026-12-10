@@ -66,7 +66,22 @@ test('a signed-out visitor gets the sign-in gate, not the games', async ({ brows
   try {
     await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Please sign in again')).toBeVisible({ timeout: 45000 });
-    await expect(page.getByRole('button', { name: /^Start Game:/ })).toHaveCount(0);
+    // The games are drawn behind the gate but cannot be reached: the gate covers the whole page, so a click on any Start Game button
+    // lands on the gate, and none of them is above it.
+    const reach = await page.evaluate(() => {
+      const gate = document.getElementById('b3-gate-overlay');
+      const rect = gate ? gate.getBoundingClientRect() : null;
+      const buttons = Array.from(document.querySelectorAll('button')).filter(b => /^Start Game:/.test(b.getAttribute('aria-label') || b.textContent || ''));
+      const reachable = buttons.filter(b => {
+        const r = b.getBoundingClientRect();
+        if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return false;
+        const hit = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));
+        return !!hit && !gate!.contains(hit);
+      }).length;
+      return { covers: !!rect && rect.width >= innerWidth - 1 && rect.height >= innerHeight - 1, reachable };
+    });
+    expect(reach.covers, 'the sign-in gate covers the whole page').toBe(true);
+    expect(reach.reachable, 'no Start Game button is reachable behind the gate').toBe(0);
   } finally { await context.close(); }
 });
 
@@ -97,7 +112,7 @@ test('every game the class has stays visible in category grids on desktop, table
       { key: 'strategy', label: 'Board & Strategy', count: 5, games: ['Connect 4', 'Tic Tac Toe', 'Checkers', 'Othello', 'Ludo'] },
       { key: 'cards', label: 'Cards & Matching', count: 5, games: ['Memory Match', 'Set', 'Dominoes', 'Go Fish', 'Uno-style Cards'] },
       { key: 'challenges', label: 'Quick Challenges', count: 2, games: ['Bingo', 'Math Race'] },
-      { key: 'dreidel', label: 'Dreidel (Chanukah)', count: 7, games: ['Dreidel Classic', 'Dreidel Battle', 'Dreidel Target', 'Longest Spin', 'Dreidel Bowling', 'Gelt Grab', 'Letter Hunt'] },
+      { key: 'dreidel', label: 'Dreidel (Chanukah)', count: 10, games: ['Dreidel on Ice', 'Dreidel Classic', 'Dreidel Battle', 'Dreidel Target', 'Longest Spin', 'Dreidel Bowling', 'Gelt Grab', 'Letter Hunt', 'Dreidel Distance', 'Dreidel Championship'] },
       { key: 'playground', label: 'Playground Games', count: 2, games: ['Regular Tag', 'Manhunt'] },
     ];
     let seen = 0;
@@ -198,6 +213,7 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
   });
 
   test('signing in from the arcade returns the student to the games', async ({ browser }) => {
+    test.setTimeout(240000);   // the sign-in server can take 15 s to wake and the journey has several 45 s waits
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     const pageWatch = await watchPage(page);

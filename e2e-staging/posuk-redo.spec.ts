@@ -47,14 +47,21 @@ async function shot(page: Page, name: string) {
 async function recordAndSend(page: Page, posuk: number) {
   await page.goto(SITE + '/record_pesukim/student.html?sefer=Bereishis&perek=1&posuk=' + posuk, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(6000);
-  // A recording of his that is still waiting for a teacher (left by an earlier run, saved under the boy not the class): delete it first.
-  const del = page.getByRole('button', { name: /Delete/ });
-  if (await del.count()) {
-    page.once('dialog', d => d.accept());
-    const gone = page.waitForResponse(r => /posuk-student-delete/.test(r.request().postData() || ''), { timeout: 30000 }).catch(() => null);
-    await del.first().click();
-    const r = await gone; console.log('STUDENTDELETE', r && r.status(), r && (await r.text().catch(() => '')).slice(0, 300));
-    await page.waitForTimeout(4000);
+  // A recording of his that is still waiting for a teacher (left by an earlier run, saved under the boy not the class) blocks a new one.
+  // The page's own Delete button posts to an empty address on the staging site (Posuk scoring is switched off there), so ask the staging
+  // function directly, as the page does, with the boy's own sign-in: one call per waiting recording, then reload the page.
+  const waiting = await page.locator('[data-delete-sub]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.deleteSub));
+  if (waiting.length) {
+    for (const id of waiting) {
+      const out = await page.evaluate(async ({ fn, id }) => {
+        const token = await (window as any).firebase.auth().currentUser.getIdToken();
+        const r = await fetch(fn + '/studentRewardsAutoAward', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'posuk-student-delete', submissionId: id }) });
+        return r.status + ' ' + (await r.text()).slice(0, 200);
+      }, { fn: STAGING_FN, id });
+      console.log('STUDENTDELETE', id, out);
+    }
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(6000);
   }
   await expect(page.locator('#combinedRecordBtn')).toBeVisible({ timeout: 60000 });
   await expect(page.locator('#combinedRecordBtn')).toBeEnabled({ timeout: 30000 });
