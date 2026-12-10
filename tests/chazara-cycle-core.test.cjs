@@ -281,3 +281,6 @@ test('time reports wait for the session start: a report that arrives first was r
   const report = app.slice(app.indexOf('  async function report() {'), app.indexOf('  function pauseLive('));
   assert.ok(report.indexOf('await live.startPromise;') > 0 && report.indexOf('await live.startPromise;') < report.indexOf("action: 'chazara-live-report'"), 'report sends only after the start finished');
 });
+test('the page has its own way home, so the gate\'s extra "Fun Torah Tools" pill stays hidden (it landed on "Report a bug")', () => {
+  assert.match(fs.readFileSync('chazara-cycle/index.html', 'utf8'), /<a class="back" href="\.\.\/index\.html" data-b3-home>/);
+});
