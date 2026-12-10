@@ -233,7 +233,16 @@ test('closed by default: without the class grant the page is closed', async () =
   try {
     await boy1.goto(SITE + PAGE, { waitUntil: 'domcontentloaded' });
     await expect(boy1.getByText(/This activity is turned off|Closed right now/).first()).toBeVisible({ timeout: 45000 });
-    await expect(boy1.locator('#start')).toBeHidden();
+    // The closed cover sits over the whole page: the Start and My pesukim buttons cannot be reached.
+    for (const id of ['startBtn', 'myPesukimBtn', 'extraBtn']) {
+      const reachable = await boy1.evaluate(i => {
+        const el = document.getElementById(i); if (!el) return false;
+        const r = el.getBoundingClientRect(); if (!r.width) return false;
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !!top && !!top.closest('#start');
+      }, id);
+      expect(reachable, id + ' must be covered by the closed message').toBe(false);
+    }
     await shot(boy1, 'boy1-closed-without-grant');
   } finally {
     await owner.evaluate(p => (window as any).firebase.database().ref(p).set(true), GRANT(CLASS));
