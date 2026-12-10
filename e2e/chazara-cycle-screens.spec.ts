@@ -84,7 +84,7 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#perekPick option:checked')).toHaveText('א׳');
   const pickers = await page.evaluate(() => ({ sefer: document.getElementById('seferPick')!.getBoundingClientRect().left, perek: document.getElementById('perekPick')!.getBoundingClientRect().left }));
   expect(pickers.sefer, 'ספר on the right, פרק on the left').toBeGreaterThan(pickers.perek);
-  await expect(page.locator('#pesukimList .prow').nth(2).locator('.pnum')).toHaveText('ג׳');
+  await expect(page.locator('#pesukimList .prow').nth(2).locator('.pnum b')).toHaveText('ג׳');
   const sides = await page.locator('#pesukimList .prow').first().evaluate(row => ({ num: row.querySelector('.pnum')!.getBoundingClientRect().left, text: row.querySelector('.hebrew')!.getBoundingClientRect().right }));
   expect(sides.num, 'number sits on the right of the pasuk').toBeGreaterThanOrEqual(sides.text - 1);
   await expect(page.locator('#pesukimList .know.in')).toHaveCount(8);
@@ -155,5 +155,6 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 4 of 8');
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ה׳');
   await expect(page.locator('#notice')).toContainText('moved forward 2 pesukim');
+  await expect(page.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 3 this week · 3 all-time');
   await check(page, '07-start-after-save');
 });

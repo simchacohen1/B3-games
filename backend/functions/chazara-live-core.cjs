@@ -170,11 +170,21 @@ async function classWeek({ get, students, nowMs = Date.now() }) {
     }
     const items = (cycle && cycle.items) || {};
     const keys = Object.keys(items).sort((a, b) => order(a) - order(b));
+    // Pesukim reviewed (ticked after his sessions: cycle and extra practice), from his own cycle record's log.
+    const log = (cycle && cycle.log && typeof cycle.log === 'object') ? cycle.log : {};
+    const count = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
+    const counts = {};
+    for (const [key, n] of Object.entries(log.counts || {})) if (Number.isFinite(order(key)) && count(n)) counts[key] = count(n);
+    for (const key of keys) if (count(items[key] && items[key].reviews) > (counts[key] || 0)) counts[key] = count(items[key].reviews);
+    const countKeys = Object.keys(counts).sort((a, b) => order(a) - order(b)).slice(0, 600);
+    const reviewsWeek = days.reduce((sum, d) => sum + count(log.days && log.days[d]), 0);
+    const reviewsTotal = Math.max(count(log.total), Object.values(counts).reduce((a, b) => a + b, 0));
     const next = cycle && typeof cycle.next === 'string' && items[cycle.next] ? cycle.next : (keys[0] || null);
     out[id] = {
       name: String((students[id] && students[id].name) || id),
       cycleSize: keys.length, place: next ? keys.indexOf(next) : 0, next, round: Math.max(1, Math.floor(Number(cycle && cycle.round) || 1)),
-      weekMinutes: Math.round(seconds / 6) / 10, weekPoints: points, weekSessions: sessions, days: byDay
+      weekMinutes: Math.round(seconds / 6) / 10, weekPoints: points, weekSessions: sessions, days: byDay,
+      reviewsWeek, reviewsTotal, reviewCounts: Object.fromEntries(countKeys.map(k => [k, counts[k]]))
     };
   }));
   return { days, maxPointsPerDay: MAX_POINTS_PER_DAY, students: out };

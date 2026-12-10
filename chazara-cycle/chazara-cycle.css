@@ -189,3 +189,7 @@ body{font-family:'Nunito',Arial,sans-serif;color:var(--navy);background:linear-g
 /* Hebrew places inside English labels ("Next: פרק א׳ פסוק ג׳") use a clear Hebrew font at the label's size. */
 body,.btn,.notice,.pill-blue,.strip-next,.ref{font-family:'Nunito','Noto Sans Hebrew','Noto Serif Hebrew',Arial,sans-serif}
 #liveRef{font-family:'Noto Serif Hebrew','Times New Roman',serif;font-size:22px;font-weight:700;padding:2px 16px}
+/* Pesukim reviewed (top of the page) and how many times each pasuk was reviewed ("×7"). */
+.review-stats{display:block;margin-top:4px;color:#1f6f3f;font-weight:800;font-size:14px;white-space:nowrap}
+.pnum .times{font-family:'Nunito',Arial,sans-serif;font-size:12px;font-weight:800;color:#1f6f3f;background:#dcfce7;border-radius:999px;padding:0 7px;margin-top:2px}
+.pnum .times[hidden]{display:none}

@@ -534,7 +534,9 @@
       const heb = document.createElement('p'); heb.className = 'hebrew'; heb.lang = 'he'; heb.dir = 'rtl'; heb.textContent = text;
       // Like a chumash: the pasuk's number in Hebrew letters, big, on the right just before the pasuk.
       const num = document.createElement('span'); num.className = 'pnum'; num.lang = 'he'; num.dir = 'rtl';
-      const big = document.createElement('b'); big.textContent = CC.hebNum(i + 1); num.append(big);
+      const big = document.createElement('b'); big.textContent = CC.hebNum(i + 1);
+      const times = document.createElement('span'); times.className = 'times'; times.lang = 'en'; times.dir = 'ltr'; times.hidden = true;
+      num.append(big, times);
       row.append(btn, heb, num);
       btn.onclick = () => toggleKnow(key, btn);
       list.appendChild(row);
@@ -545,6 +547,10 @@
     const items = CC.normalize(state.cycle).items;
     $('pesukimList').querySelectorAll('.prow').forEach(row => {
       const btn = row.querySelector('.know'), inCycle = !!items[row.dataset.key];
+      // How many times he reviewed this pasuk ("×7"), also after it left his cycle.
+      const times = CC.reviewCount(state.cycle, row.dataset.key), badge = row.querySelector('.times');
+      badge.hidden = !times; badge.textContent = times ? '×' + times : '';
+      badge.title = 'Reviewed ' + times + (times === 1 ? ' time' : ' times');
       btn.classList.toggle('in', inCycle);
       btn.innerHTML = inCycle ? 'In my cycle ✓' : '<span class="knob" aria-hidden="true"></span>I know this';
       btn.setAttribute('aria-pressed', inCycle ? 'true' : 'false');
@@ -591,7 +597,12 @@
 
   $('startBtn').onclick = () => startLive();
 
-  function paintAll() { paintCycleBox(); paintMinutes(); if (!$('pesukim').hidden) paintKnowButtons(); }
+  // His totals at the top of the page: pesukim reviewed this week and all-time.
+  function paintStats() {
+    const t = CC.reviewTotals(state.cycle, Date.now());
+    $('reviewStats').textContent = '📖 Pesukim reviewed: ' + t.week + ' this week · ' + t.total + ' all-time';
+  }
+  function paintAll() { paintStats(); paintCycleBox(); paintMinutes(); if (!$('pesukim').hidden) paintKnowButtons(); }
 
   // ---------- Who is here ----------
   function waitForAccount() {

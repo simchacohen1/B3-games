@@ -163,3 +163,24 @@ test('live and staging server copies are the same and route the new actions', ()
     assert.match(src, /chazaraLivePointsEnabled/, f);
   }
 });
+
+test('teacher report: pesukim reviewed this week and all-time, and how many times each pasuk (from the boy\'s cycle log)', async () => {
+  const T = Date.UTC(2026, 11, 10, 18); // Thursday 10 Dec 2026, New York afternoon
+  const db = {
+    'posukPractice/chazara/students/boy1/cycle': {
+      items: { Bereishis_1_1: { reviews: 2 }, Bereishis_1_2: {} },
+      log: { counts: { Bereishis_1_1: 5, Bereishis_1_3: 2, bad_key: 9 }, days: { '2026-12-07': 3, '2026-12-10': 4, '2026-12-01': 6 }, total: 13 }
+    },
+    // Before the log existed: counts saved only on the pasuk.
+    'posukPractice/chazara/students/boy2/cycle': { items: { Bereishis_2_1: { reviews: 3 } } }
+  };
+  const out = await core.classWeek({ get: async p => db[p] || null, students: { boy1: { name: 'A' }, boy2: { name: 'B' }, boy3: { name: 'C' } }, nowMs: T });
+  const a = out.students.boy1;
+  assert.equal(a.reviewsWeek, 7, 'Sun 6 Dec to Sat 12 Dec only');
+  assert.equal(a.reviewsTotal, 13);
+  assert.deepEqual(a.reviewCounts, { Bereishis_1_1: 5, Bereishis_1_3: 2 }, 'kept after a pasuk left his cycle; bad keys dropped');
+  assert.deepEqual(out.students.boy2.reviewCounts, { Bereishis_2_1: 3 });
+  assert.equal(out.students.boy2.reviewsTotal, 3);
+  assert.equal(out.students.boy3.reviewsTotal, 0);
+  assert.equal(out.students.boy3.reviewsWeek, 0);
+});

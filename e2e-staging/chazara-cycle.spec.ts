@@ -133,7 +133,7 @@ test('boy 1: My pesukim in any order, kept in Torah order, place starts at the f
   // Hebrew pickers, and the pasuk numbers in Hebrew letters on the right of each pasuk.
   await expect(boy1.locator('#seferPick option:checked')).toHaveText('בראשית');
   await expect(boy1.locator('#perekPick option:checked')).toHaveText('א׳');
-  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.pnum')).toHaveText('ג׳');
+  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.pnum b')).toHaveText('ג׳');
   await shot(boy1, 'boy1-my-pesukim-added-3');
   await boy1.locator('#pesukimDone').click();
   await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 0 of 3');
@@ -181,6 +181,8 @@ test('boy 1: ticking the next pasuk moves his place; another pasuk is extra prac
   await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 1 of 3');
   await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ב׳');
   await expect(boy1.locator('#notice')).toContainText('moved forward 1 pasuk');
+  // Both ticked pesukim count as reviewed (cycle and extra practice): his totals at the top of the page.
+  await expect(boy1.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 2 this week · 2 all-time');
   await shot(boy1, 'boy1-start-place-moved-1-of-3');
   const saved = await readCycle(boy1);
   expect(saved.next).toBe('Bereishis_1_2');
@@ -247,8 +249,21 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await expect(teacher.locator('#rows tr', { hasText: boys[1].name })).toContainText('0 of 1');
   // The teacher really sees it: the page's loading cover is gone, and the row shows minutes and points from the server.
   await expect(teacher.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 });
-  await expect(row1.locator('td').nth(3)).toContainText(/[1-9]/);   // minutes this week
-  await expect(row1.locator('td').nth(4)).toContainText(/[1-9]/);   // points this week
+  await expect(row1.locator('td').nth(4)).toContainText(/[1-9]/);   // minutes this week
+  await expect(row1.locator('td').nth(5)).toContainText(/[1-9]/);   // points this week
+  if ((await row1.locator('td').nth(3).innerText()).trim() === '—') {
+    test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Teacher report review counts: the staging function does not send them yet (needs the updated studentRewardsAutoAward on staging).' });
+  } else {
+  await expect(row1.locator('td').nth(3)).toHaveText('2 · 2');      // pesukim reviewed: this week · all-time
+  // Tap the boy: how many times he reviewed each pasuk.
+  await row1.click();
+  const detail = teacher.locator('#rows tr.detail');
+  await expect(detail).toContainText('פרק א׳ פסוק א׳');
+  await expect(detail).toContainText('פרק א׳ פסוק ג׳');
+  await expect(detail.locator('.chip')).toHaveCount(2);
+  await expect(detail.locator('.chip i').first()).toHaveText('×1');
+  await shot(teacher, 'teacher-report-review-counts');
+  }
   await shot(teacher, 'teacher-report-two-boys');
 
   // The teacher chooses which perakim this class's boys can add from: בראשית א׳–ב׳.
@@ -267,6 +282,10 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await expect(boy1.locator('#seferPick option')).toHaveText(['בראשית']);
   await expect(boy1.locator('#perekPick option')).toHaveText(['א׳', 'ב׳']);
   await expect(boy1.locator('#teacherChoice')).toContainText('בראשית א׳–ב׳');
+  // "×1" on the two pesukim he reviewed, nothing on the one he did not.
+  await expect(boy1.locator('#pesukimList .prow').nth(0).locator('.times')).toHaveText('×1');
+  await expect(boy1.locator('#pesukimList .prow').nth(1).locator('.times')).toBeHidden();
+  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.times')).toHaveText('×1');
   const seferBox = await boy1.locator('#seferPick').boundingBox(), perekBox = await boy1.locator('#perekPick').boundingBox();
   expect(seferBox!.x, 'ספר is to the right of פרק').toBeGreaterThan(perekBox!.x);
   await shot(boy1, 'boy1-my-pesukim-teacher-perakim');

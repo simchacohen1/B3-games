@@ -315,3 +315,33 @@ test('pickers right to left; teacher choice read from the class access record an
   // The choice only filters what he can add: nothing in the page removes cycle pesukim because of it.
   assert.doesNotMatch(app, /choice[^\n]*CC\.remove\(/);
 });
+test('review counts: every ticked pasuk counts (cycle and extra practice), per pasuk, per day, all-time; kept after removal', () => {
+  const T = Date.UTC(2026, 11, 10, 18);
+  let c = CC.normalize(null);
+  for (const v of [1, 2, 3]) c = CC.add(c, CC.keyOf('Bereishis', 1, v), 1);
+  c = CC.applyReviewed(c, ['Bereishis_1_1', 'Bereishis_1_3'], T).cycle;          // next + an extra-practice pasuk
+  c = CC.applyReviewed(c, ['Bereishis_1_3'], T).cycle;                           // extra practice again
+  c = CC.applyReviewed(c, ['Bereishis_1_2', 'Bereishis_1_3'], T + 7 * 86400000).cycle; // next week
+  assert.equal(CC.reviewCount(c, 'Bereishis_1_3'), 3);
+  assert.equal(CC.reviewCount(c, 'Bereishis_1_1'), 1);
+  assert.deepEqual(CC.reviewTotals(c, T), { total: 5, week: 3 });
+  assert.deepEqual(CC.reviewTotals(c, T + 7 * 86400000), { total: 5, week: 2 });
+  // Taking a pasuk out of his cycle keeps its count; adding it back shows it again.
+  c = CC.remove(c, 'Bereishis_1_3', T);
+  assert.equal(CC.reviewCount(c, 'Bereishis_1_3'), 3);
+  assert.equal(CC.reviewTotals(c, T).total, 5);
+  // Survives a save/load (normalize) and older records that only had reviews on the pasuk.
+  assert.equal(CC.reviewCount(CC.normalize(JSON.parse(JSON.stringify(c))), 'Bereishis_1_3'), 3);
+  assert.equal(CC.reviewCount({ items: { Bereishis_1_1: { reviews: 4 } } }, 'Bereishis_1_1'), 4);
+  // Only the last 70 days are kept for the weekly count.
+  let big = CC.normalize(null);
+  for (let d = 0; d < 90; d++) big = CC.applyReviewed(big, ['Bereishis_1_1'], T - d * 86400000).cycle;
+  assert.equal(Object.keys(big.log.days).length, CC.LOG_DAYS);
+  assert.equal(big.log.total, 90);
+});
+test('the boy sees his totals at the top and a ×N badge on each pasuk he reviewed', () => {
+  const app = fs.readFileSync('chazara-cycle/app.js', 'utf8'), html = fs.readFileSync('chazara-cycle/index.html', 'utf8');
+  assert.match(html, /id="reviewStats"/);
+  assert.match(app, /'📖 Pesukim reviewed: ' \+ t\.week \+ ' this week · ' \+ t\.total \+ ' all-time'/);
+  assert.match(app, /badge\.textContent = times \? '×' \+ times : ''/);
+});

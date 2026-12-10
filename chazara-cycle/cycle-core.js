@@ -60,8 +60,41 @@
     const round = Math.max(1, Math.floor(Number(src.round) || 1));
     const started = src.started === true;
     if (!started) next = keys[0] || null;
-    return { items, next, round, started, updatedAt: Number(src.updatedAt) || 0 };
+    return { items, next, round, started, updatedAt: Number(src.updatedAt) || 0, log: normalizeLog(src.log, items) };
   }
+  // ---- How many times he reviewed each pasuk (cycle review and extra practice alike) ----
+  // log.counts: per pasuk, kept even if the pasuk later leaves his cycle. log.days: pesukim ticked per New York day
+  // (the last LOG_DAYS days, for "this week"). log.total: all-time.
+  const LOG_DAYS = 70;
+  const whole = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
+  function normalizeLog(raw, items) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const counts = {}, days = {};
+    for (const [key, n] of Object.entries(src.counts || {})) { const p = parseKey(key); if (p && p.key === key && whole(n)) counts[key] = whole(n); }
+    // Counts saved on the pasuk itself before the log existed.
+    for (const [key, item] of Object.entries(items || {})) if (whole(item.reviews) > (counts[key] || 0)) counts[key] = whole(item.reviews);
+    for (const [day, n] of Object.entries(src.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(day) && whole(n)) days[day] = whole(n);
+    const keep = Object.keys(days).sort().slice(-LOG_DAYS), trimmed = {};
+    keep.forEach(d => { trimmed[d] = days[d]; });
+    const counted = Object.values(counts).reduce((a, b) => a + b, 0);
+    return { counts, days: trimmed, total: Math.max(whole(src.total), counted) };
+  }
+  // The New York calendar day (YYYY-MM-DD) and its week, Sunday to Saturday (the same week as the teacher report).
+  function nyDay(ms) {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms));
+    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+    return p.year + '-' + p.month + '-' + p.day;
+  }
+  function weekDays(ms) {
+    const [y, m, d] = nyDay(ms).split('-').map(Number), base = Date.UTC(y, m - 1, d), dow = new Date(base).getUTCDay();
+    return Array.from({ length: 7 }, (_, i) => new Date(base + (i - dow) * 86400000).toISOString().slice(0, 10));
+  }
+  // { total, week } pesukim reviewed, and the count for one pasuk.
+  function reviewTotals(cycle, nowMs = Date.now()) {
+    const log = normalize(cycle).log;
+    return { total: log.total, week: weekDays(nowMs).reduce((sum, d) => sum + (log.days[d] || 0), 0) };
+  }
+  function reviewCount(cycle, key) { return normalize(cycle).log.counts[key] || 0; }
   function sortedKeys(cycle) { return Object.keys(normalize(cycle).items).sort(compareKeys); }
 
   // Where the boy stands: "2 of 8" means two pesukim of this round are behind him and the next one is the third.
@@ -123,9 +156,16 @@
     }
     const extra = [...set].filter(k => !moved.includes(k)).sort(compareKeys);
     for (const key of set) {
+      c.log.counts[key] = (c.log.counts[key] || 0) + 1;
       if (!c.items[key]) continue;
-      c.items[key].reviews = (c.items[key].reviews || 0) + 1;
+      c.items[key].reviews = c.log.counts[key];
       c.items[key].lastReviewedAt = nowMs;
+    }
+    if (set.size) {
+      const day = nyDay(nowMs);
+      c.log.days[day] = (c.log.days[day] || 0) + set.size;
+      c.log.total += set.size;
+      c.log = normalizeLog(c.log, c.items);
     }
     if (set.size) { c.updatedAt = nowMs; c.started = true; }
     return { cycle: c, moved, extra, newRound };
@@ -241,5 +281,5 @@
     };
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });
