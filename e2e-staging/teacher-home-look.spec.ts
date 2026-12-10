@@ -83,6 +83,9 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
     // The default look is Bright + Playful
     await expect(page.locator('html')).toHaveAttribute('data-th-colors', 'bright');
     await expect(page.locator('html')).toHaveAttribute('data-th-icons', 'playful');
+    await page.waitForTimeout(2500);   // tiles refit once fonts and icons settle; measure only after that
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('.th-sec img[data-th-icon]')).every(i => (i as HTMLImageElement).complete));
+    await page.waitForTimeout(800);
     const base = await geometry(page);
     expect(base.tiles.length).toBeGreaterThan(3);
     expect(await page.locator('#thLook').evaluate(e => { const b = e.getBoundingClientRect(); return b.right <= innerWidth && b.left >= 0; }), 'Look button is inside the top bar').toBe(true);
@@ -98,6 +101,7 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
       expect(srcs.length).toBeGreaterThan(3);
       srcs.forEach(s => expect(s, name).toContain(icons === 'clean' ? 'assets/teacher-icons-clean/' : 'assets/teacher-icons/'));
       await page.waitForFunction(() => Array.from(document.querySelectorAll('.th-sec img[data-th-icon]')).every(i => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0));
+      await page.waitForTimeout(800);
       // layout identical to Bright + Playful
       expect(await geometry(page), `layout unchanged in ${name}`).toEqual(base);
       const noScroll = await page.evaluate(() => { const box = document.getElementById('thHomeBox'); return document.documentElement.scrollHeight <= innerHeight + 1 && (!box || box.scrollHeight <= box.clientHeight + 1); });
