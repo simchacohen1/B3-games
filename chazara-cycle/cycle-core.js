@@ -159,6 +159,36 @@
     c.next = key; c.started = true; c.updatedAt = nowMs;
     return c;
   }
+  // ---- The teacher's choice of perakim for a class (access/chazaraPerakim on the class record) ----
+  // Saved as { sefer: 'Bereishis', perakim: { p21: true, p22: true }, updatedAt }. The "p" keeps the database from turning
+  // the perakim into an array. No choice (or nothing ticked) = the boys see every perek.
+  function perakimChoice(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const info = seferInfo(raw.sefer);
+    if (!info || !raw.perakim || typeof raw.perakim !== 'object') return null;
+    const list = [...new Set(Object.keys(raw.perakim).filter(k => raw.perakim[k] === true)
+      .map(k => Number(String(k).replace(/^p/, ''))).filter(n => Number.isInteger(n) && n >= 1 && n <= info.perakim))].sort((a, b) => a - b);
+    return list.length ? { sefer: info.id, perakim: list } : null;
+  }
+  function perakimRecord(sefer, perakim, nowMs = Date.now()) {
+    const choice = perakimChoice({ sefer, perakim: Object.fromEntries((perakim || []).map(n => ['p' + Number(n), true])) });
+    if (!choice) return null;
+    return { sefer: choice.sefer, perakim: Object.fromEntries(choice.perakim.map(n => ['p' + n, true])), updatedAt: nowMs };
+  }
+  // "בראשית כ״א–כ״ג" (runs of perakim joined with a dash, the rest with commas).
+  function perakimLabel(choice) {
+    if (!choice) return '';
+    const runs = [];
+    for (const n of choice.perakim) {
+      const last = runs[runs.length - 1];
+      if (last && n === last[1] + 1) last[1] = n; else runs.push([n, n]);
+    }
+    return seferInfo(choice.sefer).hebrew + ' ' + runs.map(([a, b]) => a === b ? hebNum(a) : hebNum(a) + '–' + hebNum(b)).join(', ');
+  }
+  // Is this sefer + perek open to add from? (no choice = everything is open)
+  function perekAllowed(choice, sefer, perek) {
+    return !choice || (choice.sefer === sefer && choice.perakim.includes(Number(perek)));
+  }
   // Minutes a boy may choose. Custom is 1 to MAX_MINUTES whole minutes.
   const PRESET_MINUTES = Object.freeze([1, 2, 5, 10]);
   const MAX_MINUTES = 20;
@@ -211,5 +241,5 @@
     };
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });

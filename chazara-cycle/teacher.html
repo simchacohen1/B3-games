@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/chazara-teacher.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Noto+Serif+Hebrew:wght@500;700&display=swap">
 <style>
 *{box-sizing:border-box}body{font-family:'Nunito',Arial,sans-serif;margin:0;background:linear-gradient(180deg,#cfe6fb,#eef6fd);color:#12306b;min-height:100vh}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:linear-gradient(180deg,#3f8ff0,#2b78e4);color:#fff;padding:10px 22px}
@@ -34,10 +34,27 @@ tr.none td{color:#8aa0bf}
 .wd b{display:block;font-size:13px}
 .wd.has{background:#dcfce7;color:#14532d}
 @media(max-width:800px){.summary{grid-template-columns:repeat(2,1fr)}}
+/* Which perakim the boys may add to their cycle (per class). */
+.choice{display:flex;align-items:center;gap:8px;margin-left:auto;background:#fffaf0;border-radius:999px;padding:4px 6px 4px 14px;font-weight:800;font-size:14px}
+.choice b{font-family:'Noto Serif Hebrew','Times New Roman',serif;font-size:17px;color:#0f2a5c}
+.toolbar .choice button{padding:6px 12px}
+.pdlg{position:fixed;inset:0;background:#0f2a5c66;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.pdlg[hidden]{display:none}
+.pcard{background:#fff;border-radius:20px;padding:18px 22px;width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 18px 45px #0003}
+.pcard h2{margin:0 0 4px;font-family:'Fredoka',sans-serif;font-weight:600;font-size:22px}
+.pcard .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.pcard select{font:700 18px 'Noto Serif Hebrew','Times New Roman',serif;border:2px solid #1f6fe5;border-radius:12px;padding:4px 10px;color:#12306b}
+.pgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;direction:rtl;margin:8px 0}
+.pgrid button{border:2px solid #c9dcf3;background:#fff;border-radius:10px;padding:5px 0;font:700 17px 'Noto Serif Hebrew','Times New Roman',serif;color:#12306b;cursor:pointer}
+.pgrid button.on{background:#1f6fe5;border-color:#1f6fe5;color:#fff}
+.pactions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+.pactions button{border:0;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;font-family:inherit;background:#e6f0fc;color:#12306b}
+.pactions button.go{background:#1f6fe5;color:#fff}
+.pmsg{min-height:18px;font-weight:800;font-size:13px;color:#8a3a3a}
 </style>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script><script src="../site-settings.js?v=20261206-keep-class-names"></script>
-<script src="cycle-core.js?v=20261210-heb1"></script>
+<script src="cycle-core.js?v=20261210-perakim1"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script>
 </head>
 <body>
@@ -46,7 +63,16 @@ tr.none td{color:#8aa0bf}
 <main>
  <div id="status" class="status">Checking teacher access…</div>
  <div id="classTabs" class="classTabs"></div>
- <div class="toolbar"><button type="button" id="refresh">↻ Refresh</button><span class="muted" id="weekLabel"></span><span class="muted" id="updated"></span></div>
+ <div class="toolbar"><button type="button" id="refresh">↻ Refresh</button><span class="muted" id="weekLabel"></span><span class="muted" id="updated"></span>
+  <span class="choice" id="choiceBar" hidden>📖 Boys can add from: <b id="choiceLabel">All perakim</b><button type="button" id="choiceBtn">Choose perakim</button></span></div>
+ <div class="pdlg" id="choiceDlg" hidden role="dialog" aria-modal="true" aria-labelledby="choiceTitle"><div class="pcard">
+  <h2 id="choiceTitle">Which perakim can the boys add from?</h2>
+  <div class="muted">Boys see only these perakim in "My pesukim". Choose none to show every perek. Pesukim already in a boy's cycle stay in his cycle.</div>
+  <div class="row"><label for="choiceSefer"><b>Sefer</b></label><select id="choiceSefer"></select><span class="muted">Tap each perek to open or close it.</span></div>
+  <div class="pgrid" id="choiceGrid"></div>
+  <div class="pmsg" id="choiceMsg"></div>
+  <div class="pactions"><button type="button" id="choiceAll">Show every perek</button><button type="button" id="choiceCancel">Cancel</button><button type="button" id="choiceSave" class="go">Save</button></div>
+ </div></div>
  <div id="summary" class="summary"></div>
  <div class="tableWrap"><table><thead><tr>
   <th data-sort="name">Student</th><th data-sort="size">Pesukim in cycle</th><th data-sort="place">Place in cycle</th><th data-sort="minutes">Minutes this week</th><th data-sort="points">Points this week</th><th class="nosort">Sun – Sat (minutes)</th>
@@ -93,8 +119,37 @@ function summary(){
   '<div class="stat"><div class="v">'+minutes+'</div><div class="l">Minutes this week (whole class)</div></div>'+
   '<div class="stat"><div class="v">⭐ '+points+'</div><div class="l">Points this week (whole class)</div></div>';
 }
+// ---- Which perakim this class's boys may add from (access/chazaraPerakim; none = every perek) ----
+let choice=null,draft=null;
+const choicePath=id=>"b3Games/workspaces/"+ws+"/classes/"+id+"/access/chazaraPerakim";
+async function loadChoice(){
+ $("choiceBar").hidden=false;$("choiceLabel").textContent="…";
+ try{choice=CC.perakimChoice((await db.ref(choicePath(current)).once("value")).val())}catch(e){console.error(e);choice=null}
+ $("choiceLabel").textContent=choice?CC.perakimLabel(choice):"All perakim";
+}
+function drawGrid(){
+ const n=CC.seferInfo(draft.sefer).perakim;
+ $("choiceGrid").innerHTML=Array.from({length:n},(_,i)=>'<button type="button" data-p="'+(i+1)+'" aria-pressed="'+(draft.perakim.has(i+1))+'" class="'+(draft.perakim.has(i+1)?"on":"")+'">'+CC.hebNum(i+1)+'</button>').join("");
+ $("choiceGrid").querySelectorAll("button").forEach(b=>b.onclick=()=>{const p=+b.dataset.p;draft.perakim.has(p)?draft.perakim.delete(p):draft.perakim.add(p);drawGrid()});
+}
+$("choiceSefer").innerHTML=CC.SEFORIM.map(s=>'<option value="'+s.id+'">'+esc(s.hebrew)+'</option>').join("");
+$("choiceSefer").onchange=()=>{draft={sefer:$("choiceSefer").value,perakim:new Set()};drawGrid()};
+$("choiceBtn").onclick=()=>{
+ draft={sefer:choice?choice.sefer:"Bereishis",perakim:new Set(choice?choice.perakim:[])};
+ $("choiceSefer").value=draft.sefer;$("choiceMsg").textContent="";drawGrid();$("choiceDlg").hidden=false;$("choiceSave").focus();
+};
+$("choiceCancel").onclick=()=>{$("choiceDlg").hidden=true};
+async function saveChoice(record){
+ $("choiceMsg").textContent="Saving…";
+ try{await (record?db.ref(choicePath(current)).set(record):db.ref(choicePath(current)).remove())}
+ catch(e){console.error(e);$("choiceMsg").textContent="Could not save. Please try again.";return}
+ $("choiceDlg").hidden=true;await loadChoice();
+}
+$("choiceSave").onclick=()=>saveChoice(CC.perakimRecord(draft.sefer,[...draft.perakim],Date.now()));
+$("choiceAll").onclick=()=>saveChoice(null);
 async function loadClass(){
  const c=classes.find(x=>x.id===current);if(!c)return;
+ loadChoice();
  $("status").textContent="Loading "+c.name+"…";
  try{
   const token=await teacherUser.getIdToken(),projectId=firebase.app().options.projectId;

@@ -17,7 +17,7 @@
   const REPORT_EVERY_MS = 15000;
   const state = {
     sid: '', name: '', preview: false, db: null, cycle: CC.normalize(null), minutes: 5, extraKey: null,
-    mic: null, live: null, lastSession: null
+    mic: null, live: null, lastSession: null, choice: null
   };
 
   // ---------- small helpers ----------
@@ -481,19 +481,36 @@
   };
 
   // ---------- My pesukim ----------
+  // The perakim his teacher opened for the class (null = all). Pesukim already in his cycle stay either way.
+  function allowedPick(pick) {
+    const c = state.choice;
+    if (!c || CC.perekAllowed(c, pick.sefer, pick.perek)) return pick;
+    return { sefer: c.sefer, perek: c.perakim[0] };
+  }
   function savedPick() {
-    try { const v = JSON.parse(localStorage.getItem('chazaraCycle_pick') || 'null'); if (v && CC.seferInfo(v.sefer)) return v; } catch (_) {}
+    try { const v = JSON.parse(localStorage.getItem('chazaraCycle_pick') || 'null'); if (v && CC.seferInfo(v.sefer)) return allowedPick(v); } catch (_) {}
     const next = CC.position(state.cycle).nextRef;
-    return next ? { sefer: next.sefer, perek: next.perek } : { sefer: 'Bereishis', perek: 1 };
+    return allowedPick(next ? { sefer: next.sefer, perek: next.perek } : { sefer: 'Bereishis', perek: 1 });
   }
   function fillPickers(pick) {
-    const sp = $('seferPick'), pp = $('perekPick');
-    if (!sp.options.length) CC.SEFORIM.forEach(s => sp.add(new Option(s.hebrew, s.id)));
+    const sp = $('seferPick'), pp = $('perekPick'), c = state.choice;
+    pick = allowedPick(pick);
+    sp.innerHTML = '';
+    CC.SEFORIM.filter(s => !c || s.id === c.sefer).forEach(s => sp.add(new Option(s.hebrew, s.id)));
     sp.value = pick.sefer;
-    const n = CC.seferInfo(pick.sefer).perakim;
+    const perakim = c ? c.perakim : Array.from({ length: CC.seferInfo(pick.sefer).perakim }, (_, i) => i + 1);
     pp.innerHTML = '';
-    for (let i = 1; i <= n; i++) pp.add(new Option(CC.hebNum(i), String(i)));
-    pp.value = String(Math.min(n, Math.max(1, pick.perek)));
+    perakim.forEach(i => pp.add(new Option(CC.hebNum(i), String(i))));
+    pp.value = String(perakim.includes(Number(pick.perek)) ? pick.perek : perakim[0]);
+    $('teacherChoice').hidden = !c;
+    $('teacherChoice').textContent = c ? ' · Your teacher chose ' + '\u2068' + CC.perakimLabel(c) + '\u2069' : '';
+  }
+  // Teacher changed the choice while My pesukim is open: show the new perakim right away.
+  function choiceChanged() {
+    if ($('pesukim').hidden) return;
+    const before = $('seferPick').value + '_' + $('perekPick').value;
+    fillPickers({ sefer: $('seferPick').value, perek: Number($('perekPick').value) });
+    if ($('seferPick').value + '_' + $('perekPick').value !== before) loadPesukimList();
   }
   function openPesukim() { fillPickers(savedPick()); show('pesukim'); loadPesukimList(); }
   $('seferPick').onchange = () => { fillPickers({ sefer: $('seferPick').value, perek: 1 }); loadPesukimList(); };
@@ -615,6 +632,14 @@
     if (!state.preview && !state.sid) { show('signedOut'); return; }
     paintAll();
     if (!state.preview) {
+      // The perakim his teacher chose for his class (none chosen = every perek).
+      const classId = sessionStorage.getItem('b3Games_studentClass') || '';
+      if (/^[A-Za-z0-9_-]{1,100}$/.test(classId)) {
+        const ws = (window.B3SiteSettings && window.B3SiteSettings.workspaceId) || 'b3-2026';
+        const ref = state.db.ref('b3Games/workspaces/' + ws + '/classes/' + classId + '/access/chazaraPerakim');
+        try { state.choice = CC.perakimChoice((await ref.once('value')).val()); } catch (e) { console.warn('Teacher choice of perakim could not be read', e); }
+        ref.on('value', s => { state.choice = CC.perakimChoice(s.val()); choiceChanged(); }, () => {});
+      }
       try {
         const snap = await cycleRef().once('value');
         state.cycle = CC.normalize(snap.val());

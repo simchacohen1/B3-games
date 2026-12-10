@@ -133,9 +133,12 @@ test('the new page is closed by default like Chazara and never writes points its
   assert.doesNotMatch(app, /rewardBalance|pointRequests/);
   assert.doesNotMatch(app, /MediaRecorder|storage\(\)/, 'nothing is recorded or uploaded');
   assert.match(app, /chazara-live-start/); assert.match(app, /chazara-live-report/);
-  // The only database path it writes is the boy's own cycle under his own Chazara record.
+  // The only database path it writes is the boy's own cycle under his own Chazara record. It also READS his class's
+  // perakim choice (the teacher's), and never writes it.
   const refs = [...app.matchAll(/\.ref\(([^)]*)\)/g)].map(m => m[1]);
-  assert.deepEqual(refs, ["'posukPractice/chazara/students/' + state.sid + '/cycle'"]);
+  assert.deepEqual(refs, ["'posukPractice/chazara/students/' + state.sid + '/cycle'", "'b3Games/workspaces/' + ws + '/classes/' + classId + '/access/chazaraPerakim'"]);
+  const choiceBlock = app.slice(app.indexOf("/access/chazaraPerakim'"), app.indexOf("/access/chazaraPerakim'") + 400);
+  assert.doesNotMatch(choiceBlock, /ref\.(set|update|remove|transaction|push)\(/, 'the boys\' page only reads the teacher choice');
   // The teacher report is a teacher page (guarded).
   assert.match(read('chazara-cycle/teacher.html'), /teacher-page-guard\.js/);
 });
@@ -283,4 +286,32 @@ test('time reports wait for the session start: a report that arrives first was r
 });
 test('the page has its own way home, so the gate\'s extra "Fun Torah Tools" pill stays hidden (it landed on "Report a bug")', () => {
   assert.match(fs.readFileSync('chazara-cycle/index.html', 'utf8'), /<a class="back" href="\.\.\/index\.html" data-b3-home>/);
+});
+test('teacher choice of perakim: saved per class, shown as בראשית כ״א–כ״ג, none chosen = every perek', () => {
+  const rec = CC.perakimRecord('Bereishis', [23, 21, 22, 25], 7);
+  assert.deepEqual(rec, { sefer: 'Bereishis', perakim: { p21: true, p22: true, p23: true, p25: true }, updatedAt: 7 });
+  const c = CC.perakimChoice(rec);
+  assert.deepEqual(c, { sefer: 'Bereishis', perakim: [21, 22, 23, 25] });
+  assert.equal(CC.perakimLabel(c), 'בראשית כ״א–כ״ג, כ״ה');
+  assert.equal(CC.perakimLabel(CC.perakimChoice(CC.perakimRecord('Bereishis', [21, 22, 23]))), 'בראשית כ״א–כ״ג');
+  assert.ok(CC.perekAllowed(c, 'Bereishis', 22));
+  assert.ok(!CC.perekAllowed(c, 'Bereishis', 24));
+  assert.ok(!CC.perekAllowed(c, 'Shemos', 22));
+  // Nothing chosen: everything is open.
+  assert.equal(CC.perakimRecord('Bereishis', []), null);
+  assert.equal(CC.perakimChoice(null), null);
+  assert.equal(CC.perakimChoice({ sefer: 'Bereishis', perakim: {} }), null);
+  assert.ok(CC.perekAllowed(null, 'Devarim', 34));
+  // Bad data is ignored, never trusted.
+  assert.deepEqual(CC.perakimChoice({ sefer: 'Bereishis', perakim: { p0: true, p51: true, p2: true, x: true, p3: false } }), { sefer: 'Bereishis', perakim: [2] });
+  assert.equal(CC.perakimChoice({ sefer: 'Nope', perakim: { p1: true } }), null);
+});
+test('pickers right to left; teacher choice read from the class access record and kept live; cycle untouched', () => {
+  const app = fs.readFileSync('chazara-cycle/app.js', 'utf8'), html = fs.readFileSync('chazara-cycle/index.html', 'utf8'), teacher = fs.readFileSync('chazara-cycle/teacher.html', 'utf8');
+  assert.match(html, /<div class="pickers" dir="rtl">\s*<label class="pick"[^>]*>ספר:/, 'ספר first in a right-to-left row = on the right');
+  assert.match(app, /\/access\/chazaraPerakim'\)/);
+  assert.match(app, /ref\.on\('value', s => \{ state\.choice = CC\.perakimChoice\(s\.val\(\)\); choiceChanged\(\); \}/);
+  assert.match(teacher, /\/access\/chazaraPerakim"/);
+  // The choice only filters what he can add: nothing in the page removes cycle pesukim because of it.
+  assert.doesNotMatch(app, /choice[^\n]*CC\.remove\(/);
 });

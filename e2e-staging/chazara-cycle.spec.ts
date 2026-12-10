@@ -250,6 +250,41 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await expect(row1.locator('td').nth(3)).toContainText(/[1-9]/);   // minutes this week
   await expect(row1.locator('td').nth(4)).toContainText(/[1-9]/);   // points this week
   await shot(teacher, 'teacher-report-two-boys');
+
+  // The teacher chooses which perakim this class's boys can add from: בראשית א׳–ב׳.
+  await teacher.locator('#choiceBtn').click();
+  await expect(teacher.locator('#choiceDlg')).toBeVisible();
+  await teacher.locator('#choiceSefer').selectOption('Bereishis');
+  await teacher.locator('#choiceGrid button', { hasText: /^א׳$/ }).click();
+  await teacher.locator('#choiceGrid button', { hasText: /^ב׳$/ }).click();
+  await shot(teacher, 'teacher-choose-perakim');
+  await teacher.locator('#choiceSave').click();
+  await expect(teacher.locator('#choiceDlg')).toBeHidden();
+  await expect(teacher.locator('#choiceLabel')).toHaveText('בראשית א׳–ב׳');
+  await shot(teacher, 'teacher-perakim-chosen');
+  // Boy 1's My pesukim shows only those perakim; ספר on the right, פרק on the left.
+  await openPage(boy1); await boy1.locator('#myPesukimBtn').click();
+  await expect(boy1.locator('#seferPick option')).toHaveText(['בראשית']);
+  await expect(boy1.locator('#perekPick option')).toHaveText(['א׳', 'ב׳']);
+  await expect(boy1.locator('#teacherChoice')).toContainText('בראשית א׳–ב׳');
+  const seferBox = await boy1.locator('#seferPick').boundingBox(), perekBox = await boy1.locator('#perekPick').boundingBox();
+  expect(seferBox!.x, 'ספר is to the right of פרק').toBeGreaterThan(perekBox!.x);
+  await shot(boy1, 'boy1-my-pesukim-teacher-perakim');
+  // The teacher closes perek א: his pesukim from perek א stay in his cycle, and his page updates by itself.
+  await teacher.locator('#choiceBtn').click();
+  await teacher.locator('#choiceGrid button', { hasText: /^א׳$/ }).click();
+  await teacher.locator('#choiceSave').click();
+  await expect(teacher.locator('#choiceLabel')).toHaveText('בראשית ב׳');
+  await expect(boy1.locator('#perekPick option')).toHaveText(['ב׳'], { timeout: 20000 });
+  expect(Object.keys((await readCycle(boy1)).items).sort()).toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3']);
+  await shot(boy1, 'boy1-perek-closed-cycle-kept');
+  // "Show every perek": no choice, every perek again.
+  await teacher.locator('#choiceBtn').click();
+  await teacher.locator('#choiceAll').click();
+  await expect(teacher.locator('#choiceLabel')).toHaveText('All perakim');
+  await expect(boy1.locator('#perekPick option')).toHaveCount(50, { timeout: 20000 });
+  await expect(boy1.locator('#seferPick option')).toHaveCount(5);
+  await boy1.locator('#pesukimDone').click();
 });
 
 test('closed by default: without the class grant the page is closed', async () => {
