@@ -136,6 +136,8 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
     await page.goto(SITE + '/admin.html?tab=access', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('data-th-colors', 'dark');
     await expect(page.locator('.ta-panel .ta-card:visible').first()).toBeVisible({ timeout: 45000 });
+    await expect(page.getByText('Loading class settings…')).toBeHidden({ timeout: 60000 });   // let the panel finish before looking at it
+    await page.waitForTimeout(2500);
     const lockBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(lockBg, 'lock panel page is dark').toBe('rgb(14, 20, 34)');
     const cardOk = await page.evaluate(() => {
