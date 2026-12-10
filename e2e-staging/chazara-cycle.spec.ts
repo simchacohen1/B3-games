@@ -215,6 +215,7 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
     await teacher.getByRole('button', { name: 'Open this class' }).click();
   }
   await expect(teacher.locator('#classTabs button.on')).toHaveAttribute('data-c', CLASS, { timeout: 45000 });
+  await expect(teacher.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 });
   await shot(teacher, 'teacher-report-class-chosen');
   if (!serverReady) {
     test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Teacher report: the staging function does not have the chazara-live-class-week action yet.' });
@@ -226,6 +227,10 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await expect(row1).toContainText('3');
   await expect(row1).toContainText('1 of 3');
   await expect(teacher.locator('#rows tr', { hasText: boys[1].name })).toContainText('0 of 1');
+  // The teacher really sees it: the page's loading cover is gone, and the row shows minutes and points from the server.
+  await expect(teacher.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 });
+  await expect(row1.locator('td').nth(3)).toContainText(/[12]/);   // minutes this week
+  await expect(row1.locator('td').nth(4)).toContainText(/[12]/);   // points this week
   await shot(teacher, 'teacher-report-two-boys');
 });
 
