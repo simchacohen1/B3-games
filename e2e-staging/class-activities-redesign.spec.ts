@@ -60,7 +60,7 @@ test('folders, pictures, switch, search, archive and menu on the redesigned page
       await expect(t.locator('#uploadErr')).toContainText('Uploaded', { timeout: 45000 });
       await expect(row(title)).toBeVisible({ timeout: 30000 });
       await expect(row(title).locator('.pv img')).toBeVisible({ timeout: 45000 }); // automatic preview picture
-      await t.locator('#closeUpload').click();
+      await expect(t.locator('#uploadDlg')).toBeHidden({ timeout: 15000 }); // it closes by itself after the Uploaded message
     }
     await shot(t, 'cards-with-pictures');
     await expect(t.locator('.fbtn', { hasText: 'All activities' })).toContainText('(2)');
