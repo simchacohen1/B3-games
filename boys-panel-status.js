@@ -22,10 +22,10 @@
   }
   // Listens to the class's lock state (the same three places the Multiplayer Center panel reads) and calls cb(summary).
   // Returns a function that stops listening. A failed read leaves the last status in place.
-  // Nothing is reported until ALL THREE places have answered once (a failed read counts as answered), so a half-loaded state
+  // Nothing is reported until ALL the places have answered once (a failed read counts as answered), so a half-loaded state
   // can never flash "All closed" before the real count (no-flash rule).
   function watch(db, policy, workspace, classId, cb) {
-    var state = {}, refs = [], timer = 0, any = false, waiting = 3;
+    var state = {}, refs = [], timer = 0, any = false, waiting = 4;   // one per listen() below
     var classPath = 'multiplayerCenter/workspaces/' + workspace + '/classes/' + classId;
     function emit() { if (any) cb(summarize(policy, state, Date.now()), describe(policy, state, Date.now())); }
     function listen(path, apply) {
