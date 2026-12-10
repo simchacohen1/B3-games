@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { menuAction, openUpload } from './class-activities-ui';
 
 // Class Activities at phone width and half-screen width: nothing may overflow sideways, buttons stay reachable.
 // Same environment variables as class-activities.spec.ts. Uses the session's own temporary class.
@@ -57,7 +58,10 @@ test('teacher and student pages fit phone and half-screen widths', async ({ brow
       await expect(t.locator('#list .row').first()).toBeVisible({ timeout: 45000 });
       await noSideScroll(t, 'teacher page at ' + size.name);
       await t.screenshot({ path: path.join(SHOTS, `teacher-${size.name}.png`), fullPage: true });
-      for (const label of ['Open', 'Hide from students', 'Rename', 'Replace file', 'Delete']) await expect(t.getByRole('button', { name: label }).first()).toBeVisible();
+      for (const label of ['Open', 'Hide from students', 'More actions']) await expect(t.getByRole('button', { name: label }).first()).toBeVisible();
+      await t.getByRole('button', { name: 'More actions' }).first().click();
+      for (const label of ['Rename', 'Replace file', 'Move to folder', 'Which classes', 'Saved progress', 'Reset progress', 'Archive', 'Delete']) await expect(t.getByRole('menuitem', { name: label })).toBeVisible();
+      await t.keyboard.press('Escape');
 
       await s.goto(SITE + '/class-activities/index.html', { waitUntil: 'domcontentloaded' });
       await expect(s.locator('#cards .card').first()).toBeVisible({ timeout: 45000 });

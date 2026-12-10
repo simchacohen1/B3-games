@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { menuAction, openUpload } from './class-activities-ui';
 
 // A boy who is inside Class Activities (the list, or an open activity) still has "Share My Screen":
 // the small pill is there on both pages, covers nothing, and sharing starts from it.
@@ -101,6 +102,7 @@ test('Share My Screen stays available in Class Activities (list and open activit
     for (const a of mine.data.activities || []) if (a.name === 'Share test activity') await call(teacher, { action: 'delete', id: a.id });
     await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
     await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
+    await openUpload(teacher);
     await teacher.locator('#title').fill('Share test activity');
     await teacher.locator('#file').setInputFiles(FIXTURE);
     await teacher.locator('#classes label', { hasText: CLASS_LABEL }).locator('input').check();
