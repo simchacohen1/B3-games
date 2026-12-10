@@ -76,6 +76,15 @@ for (const [rulesFile, ownerEmail] of SUITES) {
         await assertFails(push(ref(db, log('alpha')), ev({ tool: 'game', by: 's_a', game: 'x'.repeat(41) })));
         await assertFails(push(ref(db, log('alpha')), { tool: 'game', by: 's_a', game: 'x' }));
       });
+      await t.test('lesson end record: only the class teacher may save it, with a number of boys and feature codes only', async () => {
+        const end = (extra) => ev(Object.assign({ tool: 'class-pointer-end', by: 't_alpha', s: 'room1', st: 1700000000000, n: 12, f: 'wb,po' }, extra));
+        await assertSucceeds(push(ref(teacher('t_alpha'), log('alpha')), end({})));
+        await assertFails(push(ref(teacher('t_alpha'), log('beta')), end({})), 'another class');
+        await assertFails(push(ref(student('s_a', 'alpha'), log('alpha')), end({ by: 's_a' })), 'a boy cannot');
+        await assertFails(push(ref(teacher('t_alpha'), log('alpha')), end({ n: 1000 })));
+        await assertFails(push(ref(teacher('t_alpha'), log('alpha')), end({ f: 'Moshe Cohen' })), 'codes only, no names');
+        await assertFails(push(ref(teacher('t_alpha'), log('alpha')), end({ name: 'Moshe' })));
+      });
       let key;
       await t.test('append only: nobody can change or delete a record, not even the class teacher', async () => {
         const r = push(ref(teacher('t_alpha'), log('alpha')), ev({ tool: 'class-pointer', by: 't_alpha' }));
