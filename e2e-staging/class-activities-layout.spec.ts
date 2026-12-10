@@ -23,8 +23,12 @@ test.skip(!SITE || !CLASS || !student || !teacherAccount, 'NOT VERIFIED: set FTT
 test.setTimeout(4 * 60 * 1000);
 
 const noSideScroll = async (page: Page, what: string) => {
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(over, what + ' must not scroll sideways').toBeLessThanOrEqual(1);
+  const info = await page.evaluate(() => ({
+    over: document.documentElement.scrollWidth - window.innerWidth,
+    // Which elements reach past the right edge (so a failure names the culprit).
+    wide: Array.from(document.querySelectorAll('body *')).filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > window.innerWidth + 1; }).slice(0, 6).map(e => e.tagName + '#' + e.id + '.' + String(e.className).slice(0, 40) + ' right=' + Math.round(e.getBoundingClientRect().right) + ' pos=' + getComputedStyle(e).position),
+  }));
+  expect(info.over, what + ' must not scroll sideways: ' + JSON.stringify(info.wide)).toBeLessThanOrEqual(1);
 };
 const call = (page: Page, body: Record<string, unknown>) => page.evaluate(async b => {
   const token = await (window as any).firebase.auth().currentUser.getIdToken();
