@@ -204,9 +204,15 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   const teacher = await newPage(browser);
   await signInAdult(teacher, teacherAccount!, SITE);
   await teacher.goto(SITE + '/chazara-cycle/teacher.html', { waitUntil: 'domcontentloaded' });
-  const pick = teacher.getByRole('button', { name: CLASS_LABEL }).first();
-  await pick.waitFor({ timeout: 45000 });
-  await pick.click();
+  // "Which class?" (class-confirm-gate): pick our temporary class and open it.
+  const open = teacher.getByRole('button', { name: 'Open this class' });
+  await open.or(teacher.locator('#classTabs button')).first().waitFor({ timeout: 45000 });
+  if (await open.isVisible()) {
+    await teacher.locator('select').filter({ has: teacher.locator('option[value="' + CLASS + '"]') }).first().selectOption(CLASS);
+    await open.click();
+  }
+  await expect(teacher.locator('#classTabs button.on')).toHaveAttribute('data-c', CLASS, { timeout: 45000 });
+  await shot(teacher, 'teacher-report-class-chosen');
   if (!serverReady) {
     test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Teacher report: the staging function does not have the chazara-live-class-week action yet.' });
     await shot(teacher, 'teacher-report-server-not-deployed');
