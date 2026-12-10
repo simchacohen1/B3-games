@@ -592,9 +592,10 @@ async function startClass(){
   if(window.ClassPointerJoinGate?.required)window.ClassPointerJoinGate.watch(()=>Array.from(members.values()).concat(Array.from(presence.values())),m=>{send(m.connection,{type:'removed'});if(m.presence){closeActivityCall(m);presence.delete(m.id)}else removeMember(m);roster();try{m.connection.close()}catch{}});peer.on('call',call=>{if(call.metadata?.kind==='activity-screen'){if(window.ClassPointerActivityShares)void window.ClassPointerActivityShares.incomingCall(call);else call.close();return}if(!window.ClassPointerBoards?.incomingCall(call))call.close()});
 }
 function openStudentScreensTab(tries=0){
+  // The Student Screens button turns on a moment after the lesson starts, so keep trying until the tab is really selected.
   const tab=document.querySelector('.cp-workspace-tab[data-workspace="screens"]');
-  if(tab&&started){tab.click();return}
-  if(tries<40)setTimeout(()=>openStudentScreensTab(tries+1),250);
+  if(tab&&started){tab.click();if(tab.getAttribute('aria-selected')==='true')return}
+  if(tries<120)setTimeout(()=>openStudentScreensTab(tries+1),250);
 }
 async function requestEveryoneToShare(){
   if(!isTeacher||!started)return;

@@ -38,3 +38,10 @@ test('the sidebar no longer links Vocabulary Progress (the Word Bank page and it
   assert.ok(!/vocab-progress/.test(read('shared/teacher-home-layout.js')));
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'word-bank', 'teacher.html')), 'the page itself stays');
 });
+
+test('opening the Student Screens view keeps retrying until the tab is really selected', () => {
+  const fs = require('fs'), path = require('path');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'class-pointer-prototype', 'classroom.js'), 'utf8');
+  const fn = js.slice(js.indexOf('function openStudentScreensTab'), js.indexOf('async function requestEveryoneToShare'));
+  assert.ok(/aria-selected/.test(fn), 'must check the tab became selected (the button is disabled just after the lesson starts)');
+});
