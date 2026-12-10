@@ -243,7 +243,7 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   const row1 = teacher.locator('#rows tr', { hasText: boys[0].name });
   await expect(row1).toBeVisible({ timeout: 45000 });
   await expect(row1).toContainText('3');
-  await expect(row1).toContainText('1 of 3');
+  await expect(row1).toContainText('2 of 3');
   await expect(teacher.locator('#rows tr', { hasText: boys[1].name })).toContainText('0 of 1');
   // The teacher really sees it: the page's loading cover is gone, and the row shows minutes and points from the server.
   await expect(teacher.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 });

@@ -279,7 +279,8 @@
       sessionId: newSessionId(), minutes, elapsedMs: 0, lastTick: t0, paused: false, pausedBy: '',
       keys: viewKeys(), index: 0, viewed: new Set(), meter: CC.sessionMeter(METER, warm, t0), speak: CC.speakCounter(),
       points: 0, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
-      capped: false, heardEver: false, reportBusy: false, reportAgain: false, lastReportAt: 0, reportedMinute: 0, finished: false
+      capped: false, heardEver: false, reportBusy: false, reportAgain: false, lastReportAt: Date.now(), reportedMinute: 0, finished: false,
+      startPromise: Promise.resolve()
     };
     live.speak.mark(t0);
     $('live').dataset.paused = '0';
@@ -291,7 +292,9 @@
     live.ticker = setInterval(tickLive, 250);
     tickLive();
     if (!state.preview) {
-      const r = await server({ action: 'chazara-live-start', sessionId: live.sessionId });
+      // Every report waits for this: a report that reaches the server before the session is started is refused.
+      live.startPromise = server({ action: 'chazara-live-start', sessionId: live.sessionId }).catch(e => ({ ok: false, error: e && e.message }));
+      const r = await live.startPromise;
       if (state.live !== live) return;
       if (!r || r.ok === false || r.error) { live.serverOk = false; live.serverMessage = 'Points are not being saved: ' + ((r && r.error) || 'no answer from the server') + '.'; }
       else if (r.paused) { live.serverOk = false; live.serverMessage = 'Chazara points are switched off right now.'; }
@@ -357,6 +360,8 @@
     live.reportBusy = true; live.lastReportAt = Date.now();
     const seconds = counted();
     live.reportPromise = (async () => {
+      await live.startPromise;
+      if (!live.serverOk) return null;
       const r = await server({ action: 'chazara-live-report', sessionId: live.sessionId, countedSeconds: Math.round(seconds * 10) / 10 });
       if (r && r.ok) {
         const before = live.points;

@@ -274,3 +274,10 @@ test('the page: Hebrew pickers and numbers, empty cycle cannot start, review lis
   assert.match(app, /keys: live\.keys\.slice\(\)/, 'the review list uses the pesukim shown during the session');
   assert.doesNotMatch(html + app, /Short pauses are okay/i);
 });
+test('time reports wait for the session start: a report that arrives first was refused and lost the points (staging run 15)', () => {
+  const app = fs.readFileSync('chazara-cycle/app.js', 'utf8');
+  assert.match(app, /lastReportAt: Date\.now\(\)/, 'no report fires at the very first tick');
+  assert.match(app, /live\.startPromise = server\(\{ action: 'chazara-live-start'/);
+  const report = app.slice(app.indexOf('  async function report() {'), app.indexOf('  function pauseLive('));
+  assert.ok(report.indexOf('await live.startPromise;') > 0 && report.indexOf('await live.startPromise;') < report.indexOf("action: 'chazara-live-report'"), 'report sends only after the start finished');
+});
