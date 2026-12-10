@@ -111,6 +111,8 @@ test('Look picker: every colour x icon combination keeps the layout, fits 1366x7
       expect(noScroll, `fits one screen in ${name}`).toBe(true);
       const overlaps = await overlapsAtEverySize(page);
       expect(overlaps, `${name}: ` + overlaps.join(' | ')).toEqual([]);
+      await page.setViewportSize({ width: 1366, height: 768 });   // the overlap check resizes the window: back to 1366x768 for the next look
+      await page.waitForTimeout(800);
       const worst = await readability(page);
       // WCAG AA: 4.5 for normal text, 3 for large text (the 25px+ bold section titles)
       for (const w of worst) expect(w.ratio, `${name}: ${w.what} contrast ${w.ratio.toFixed(2)}`).toBeGreaterThanOrEqual(w.what.startsWith('section title') ? 3 : 4.5);
