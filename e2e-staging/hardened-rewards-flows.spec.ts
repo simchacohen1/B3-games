@@ -127,11 +127,14 @@ test('boy: sees the prize as Given, asks for a refund, takes it back, asks again
   await boyRewards(boyPage);
   const ask = boyPage.locator('[data-refund-request]').first();
   await expect(ask).toBeVisible({ timeout: 60000 });
+  // The staging test boy may still have a pending refund left by an earlier run, so count relative to now.
+  const withdrawBefore = await boyPage.locator('[data-refund-withdraw]').count();
   await ask.click();
+  await expect(boyPage.locator('[data-refund-withdraw]')).toHaveCount(withdrawBefore + 1, { timeout: 30000 });
   await expect(boyPage.getByText('Refund requested').first()).toBeVisible({ timeout: 30000 });
   await shot(boyPage, 'boy-3-refund-requested');
   await boyPage.locator('[data-refund-withdraw]').first().click();
-  await expect(boyPage.locator('[data-refund-withdraw]')).toHaveCount(0, { timeout: 30000 });
+  await expect(boyPage.locator('[data-refund-withdraw]')).toHaveCount(withdrawBefore, { timeout: 30000 });
   await expect(boyPage.locator('[data-refund-request]').first()).toBeVisible({ timeout: 30000 });
   await shot(boyPage, 'boy-4-refund-taken-back');
   await boyPage.locator('[data-refund-request]').first().click();
@@ -145,8 +148,9 @@ test('owner: approves the refund (direct database writes) and the boy gets the p
   const approve = ownerPage.locator('[data-refund-approve]').first();
   await expect(approve).toBeVisible({ timeout: 90000 });
   await shot(ownerPage, 'owner-1-refund-request-waiting');
+  const approveBefore = await ownerPage.locator('[data-refund-approve]').count();
   await approve.click();
-  await expect(ownerPage.locator('[data-refund-approve]')).toHaveCount(0, { timeout: 45000 });
+  await expect(ownerPage.locator('[data-refund-approve]')).toHaveCount(approveBefore - 1, { timeout: 45000 });
   await shot(ownerPage, 'owner-2-refund-approved');
   await boyRewards(boyPage);
   await expect.poll(() => balanceOf(boyPage), { timeout: 60000 }).toBe(before + cost);
