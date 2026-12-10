@@ -10,7 +10,7 @@
    and when the page knows what to show:   B3Loading.release('page');
    or let the page tell us itself:         B3Loading.watch('page', ['#gate', '#app'], function () { return !document.querySelector('#gate .b3-spinner'); });
    Inside a block that loads data later, put  B3Loading.spinnerHTML()  (a ready-made <span class="b3-spinner">).
-   Safety: a hold never lasts longer than maxMs (default 10 s), so a failed request shows the page's own error instead of
+   The cover never blocks clicks (pointer-events:none): it only hides what is not ready. Safety: a hold never lasts longer than maxMs (default 10 s), so a failed request shows the page's own error instead of
    a spinner for ever. Several holds can be open at once; the cover stays until the last one is released. */
 (function (root) {
   var CLASS = 'b3-loading';
@@ -18,8 +18,8 @@
   var CSS =
     '.b3-spinner{display:inline-block;width:26px;height:26px;border:3px solid #cbd5e1;border-top-color:#475569;border-radius:50%;animation:b3-spin .8s linear infinite;vertical-align:middle}' +
     '@keyframes b3-spin{to{transform:rotate(360deg)}}' +
-    'html.' + CLASS + '::before{content:"";position:fixed;left:0;top:0;right:0;bottom:0;background:#f4f7fb;z-index:2147483000}' +
-    'html.' + CLASS + '::after{content:"";position:fixed;left:50%;top:42%;width:26px;height:26px;margin:-16px 0 0 -16px;border:3px solid #cbd5e1;border-top-color:#475569;border-radius:50%;animation:b3-spin .8s linear infinite;z-index:2147483001}' +
+    'html.' + CLASS + '::before{content:"";position:fixed;left:0;top:0;right:0;bottom:0;background:#f4f7fb;z-index:2147483000;pointer-events:none}' +
+    'html.' + CLASS + '::after{content:"";position:fixed;left:50%;top:42%;width:26px;height:26px;margin:-16px 0 0 -16px;border:3px solid #cbd5e1;border-top-color:#475569;border-radius:50%;animation:b3-spin .8s linear infinite;z-index:2147483001;pointer-events:none}' +
     '@media (prefers-reduced-motion:reduce){.b3-spinner,html.' + CLASS + '::after{animation-duration:2.4s}}';
 
   // The pure part (unit tested): a set of open holds. count() > 0 means "keep the cover on".
