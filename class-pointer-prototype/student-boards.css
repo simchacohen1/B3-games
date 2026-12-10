@@ -7,6 +7,9 @@
 .boards-bar button{min-height:36px;padding:6px 11px;border-radius:10px;font-size:14px;box-shadow:none}
 .boards-bar button[aria-pressed="true"]{background:#3268e8;color:#fff;border-color:#3268e8}
 .boards-bar button.danger{color:#b4232f}
+.boards-bar button.send-share-top{background:#1f9d55;color:#fff;border-color:#1f9d55;font-weight:700;font-size:15px;min-height:40px;padding:6px 14px}
+.boards-bar button.send-share-top:hover:enabled{background:#17824a}
+.boards-bar button.send-share-top:disabled{opacity:.6}
 .boards-bar button.danger:hover:enabled{background:#fdecee}
 .boards-title{font-size:15px;color:#234ea8;margin-right:4px;white-space:nowrap}
 .boards-count{padding:3px 9px;border-radius:999px;background:#eef3fd;color:#3d4d68;font-size:13px;font-weight:700}

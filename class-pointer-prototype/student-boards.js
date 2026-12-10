@@ -1321,6 +1321,7 @@
     gridPermissions.hidden=!gridPermissions.hidden;
   });
   const gridPermissions=createPermissionsPanel();gridPermissions.hidden=true;
+  const sendTop=button('📣 Send everyone to share screen','Ask every signed-in student to share their screen; each student must approve',()=>void sendEveryone('screens'),'send-share-top');sendTop.id='sendEveryoneShareTop';
   const clearAll=button('🗑 Clear all boards','Erase every student whiteboard',()=>{
     if(!confirm('Erase every student whiteboard? This cannot be undone.'))return;
     boards.clear();for(const m of admitted())sendMode(m);dirtyAll();
@@ -1331,7 +1332,7 @@
   groupsBtn.hidden=!Groups;saveGroupsBtn.hidden=true;
   const groupsDialog=el('div','boards-groups-dialog');groupsDialog.hidden=true;groupsDialog.setAttribute('role','dialog');groupsDialog.setAttribute('aria-label','Groups');
   groupsDialog.style.cssText='position:fixed;inset:0;z-index:2147483500;background:#0b1837a8;display:none;align-items:center;justify-content:center;padding:18px';
-  gridBar.append(el('strong','boards-title','🧑‍🎨 Students'),count,modes,chooseParticipants,el('span','boards-hint','Click a tile to open it large · 🚫 pauses a student'),el('span','boards-spacer'),clearAll,
+  gridBar.append(sendTop,el('strong','boards-title','🧑‍🎨 Students'),count,modes,chooseParticipants,el('span','boards-hint','Click a tile to open it large · 🚫 pauses a student'),el('span','boards-spacer'),clearAll,
     button('✕ Close boards','Return everyone to the lesson. Whiteboards are kept until the class ends.',()=>setOn(false)));
 
   // Teacher sends an identical, non-erasable activity background to all boys.
@@ -1999,7 +2000,7 @@
   }
   function controls(){
     modeBoards.setAttribute('aria-pressed',String(mode==='boards'));modeScreens.setAttribute('aria-pressed',String(mode==='screens'));
-    clearAll.hidden=mode!=='boards';activityBar.hidden=mode!=='boards'||!!focusId;
+    sendTop.hidden=mode!=='screens';clearAll.hidden=mode!=='boards';activityBar.hidden=mode!=='boards'||!!focusId;
     groupsBtn.hidden=!Groups||mode!=='boards';saveGroupsBtn.hidden=!groupsOn()||mode!=='boards';
     updateActivityLabel();
   }
@@ -2268,7 +2269,7 @@
   async function sendEveryone(destination){
     if(!B.started()){B.fail('Wait for your classroom to finish opening, then try again.');return}
     const revision=++workspaceRevision;
-    const buttons=[sendScreens,sendBoards,dockScreens,dockBoards];
+    const buttons=[sendScreens,sendBoards,dockScreens,dockBoards,sendTop];
     buttons.forEach(b=>b.disabled=true);
     try{
       // Publish the right mode without navigating students out of their activities.
