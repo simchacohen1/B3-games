@@ -60,3 +60,30 @@ test('Shorashim legacy teacher reads follow the backend-kept teacher-to-student 
   }
   assert.ok(shorashim.leaderboards.match.$pairCount.$studentId['.read']);
 });
+
+// In Realtime Database rules 'a/' + null is an error, and an error refuses the WHOLE rule: later || branches never run.
+// A teacher has no b3 claims, so a branch that builds a path from auth.token.b3StudentId / b3ClassId before proving the claim
+// refuses every teacher who reaches it, even when a later teacher branch would allow him (Game Show live read, staging run 48611323389).
+// Allowed below only where that branch comes LAST, so the error can refuse nobody who would otherwise be allowed.
+test('no rule builds a path from a missing sign-in claim before a later branch can allow a teacher',()=>{
+  const {unprovenClaimPaths}=require('./rules-null-claim-check.cjs');
+  const lastBranchOnly={
+    'b3Games/classGalleryPresenceSettings/.write':'the b3ClassId teacher branch is the last one',
+    'posukPractice/settings/practiceLimit/.write':'the b3ClassId teacher branch is the last one',
+    'posukPractice/mishnayos/settings/practiceLimit/.write':'the b3ClassId teacher branch is the last one (same as live)',
+  };
+  assert.deepEqual(unprovenClaimPaths(rules).filter(p=>!lastBranchOnly[p]),[]);
+  assert.match(rules.questionSets.classes.$classId.live['.read'],/auth\.token\.b3ClassId == \$classId && auth\.token\.b3StudentId != null && root\.child/);
+});
+
+// The owner's Prize Store page reads every collection in OWNER_ROOT_PATHS at once; one refused read and the page does not load
+// (staging run 48611323389: dailyAwardLog had no rule and the top of studentRewards is closed). Each one needs an owner/admin read.
+test('every Student Rewards collection the owner page reads has an owner/admin read rule',()=>{
+  const src=fs.readFileSync('student-rewards/teacher.js','utf8');
+  const paths=JSON.parse(src.match(/const OWNER_ROOT_PATHS=(\[[^\]]*\])/)[1]).concat(['nigriNameMatches']);
+  const sr=rules.studentRewards;
+  const ownerReads=r=>typeof r==='string'&&(r.trim()==='auth != null'||/simcha5770@gmail\.com' && auth\.token\.email_verified == true/.test(r));
+  const missing=paths.filter(p=>!(sr[p]&&ownerReads(sr[p]['.read'])));
+  assert.deepEqual(missing,[]);
+  assert.equal(sr['.read'],false);   // the top stays closed: privateAuth is server-only
+});
