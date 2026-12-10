@@ -135,7 +135,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await expect(sp.locator('#b3RedoToast')).toBeVisible({ timeout: 40000 });
   await expect(sp.locator('#b3RedoToast')).toContainText('Your teacher asked you to record');
   await shot(sp, 'redo-4-boy-online-notice-and-red-redo-badge');
-  await expect(tile.locator('.b3-grade-badge')).toHaveText('redo', { timeout: 40000 });
+  await expect(tile.locator('.b3-grade-badge')).toHaveText(/^redo( \d+)?$/, { timeout: 40000 });   // the badge counts his open redos ("redo 3")
 
   // ---- Messages: the redo message is in his thread with the teacher
   const thread = await tp.evaluate(async ({ fn, cls }) => {
@@ -148,14 +148,16 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   // ---- the teacher closes sending: the redo must still open the posuk for him (even though 10/10 would be locked a month)
   expect(await openRule('close')).toBe(true);
   await sp.goto(SITE + '/record_pesukim/student.html?sefer=Bereishis&perek=1&posuk=' + POSUK, { waitUntil: 'domcontentloaded' });
-  await expect(sp.locator('#redoList .b3-redo-row').first()).toBeVisible({ timeout: 60000 });
-  await expect(sp.locator('#redoList .b3-redo-row .tag').first()).toHaveText('Redo');
+  // Only this posuk's row: the fixture boy can carry open redos from earlier runs. The "Your grades are in!" box may hide the row while it is up, so check it is in the list.
+  const thisRedo = sp.locator('#redoList .b3-redo-row').filter({ hasText: new RegExp('Posuk ' + POSUK + '(?!\\d)') });
+  await expect(thisRedo.first()).toBeAttached({ timeout: 60000 });
+  await expect(thisRedo.first().locator('.tag')).toHaveText('Redo');
   await expect(sp.locator('#combinedStateBox')).toContainText('asked you to record this again', { timeout: 30000 });
   await expect(sp.locator('#combinedRecordBtn')).toBeEnabled();
   await shot(sp, 'redo-5-boy-posuk-page-redo-at-top-and-posuk-open');
   const again = await recordAndSend(sp, POSUK);   // normal 5-point fee
   expect(again.submission.redoFrom).toBeTruthy();
-  await expect(sp.locator('#redoList .b3-redo-row')).toHaveCount(0, { timeout: 30000 });
+  await expect(thisRedo).toHaveCount(0, { timeout: 30000 });
   await shot(sp, 'redo-6-boy-resent-redo-cleared');
 
   // ---- teacher: "Redo requested" is gone; the new recording waits to be graded

@@ -142,20 +142,25 @@ test('every game the class has stays visible in category grids on desktop, table
     expect(connectFourArt.art).toMatch(/connect-four-holes|id="c4-/);   // the tile art (CARD_ART in multiplayer/art.js) or the older board art
     }
 
+    // The shelf is a tidy grid (center.css lays the Torah shelf out two per row on the Arcade page): every tile the same width, side by side in rows, none overlapping another, none off the page.
     async function expectCenteredThreeTwoLayout() {
-      if ((await page.locator('.category-torah .category-game-grid > .game').count()) < 5) return;   // the 3+2 shape needs five games in the shelf
-      const positions = await page.locator('.category-torah .category-game-grid > .game').evaluateAll(elements =>
-        elements.map(element => {
-          const rect = element.getBoundingClientRect();
-          return { x: rect.x, y: rect.y };
-        }),
+      const boxes = await page.locator('.category-torah .category-game-grid > .game').evaluateAll(elements =>
+        elements.map(element => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }),
       );
-      expect(positions[0].y).toBe(positions[1].y);
-      expect(positions[1].y).toBe(positions[2].y);
-      expect(positions[3].y).toBe(positions[4].y);
-      expect(positions[3].y).toBeGreaterThan(positions[2].y);
-      expect(positions[3].x).toBeGreaterThan(positions[0].x);
-      expect(positions[4].x).toBeLessThan(positions[2].x);
+      if (boxes.length < 2) return;
+      const vw = await page.evaluate(() => window.innerWidth);
+      for (const b of boxes) {
+        expect(Math.abs(b.w - boxes[0].w), 'every tile in the shelf has the same width').toBeLessThan(2);
+        expect(b.x, 'tile starts on the page').toBeGreaterThanOrEqual(0);
+        expect(b.x + b.w, 'tile ends on the page').toBeLessThanOrEqual(vw + 1);
+      }
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const p = boxes[i], q = boxes[j];
+        const overlap = p.x < q.x + q.w - 1 && q.x < p.x + p.w - 1 && p.y < q.y + q.h - 1 && q.y < p.y + p.h - 1;
+        expect(overlap, 'shelf tiles ' + i + ' and ' + j + ' do not overlap').toBe(false);
+      }
+      const rows = new Set(boxes.map(b => Math.round(b.y)));
+      expect(rows.size, 'the tiles sit in rows, not one long column, on a wide window').toBeLessThanOrEqual(vw >= 700 ? Math.ceil(boxes.length / 2) : boxes.length);
     }
     await expectCenteredThreeTwoLayout();
 
@@ -224,7 +229,10 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
       mark('arcade loaded signed out');
       // Signed out: the arcade shows its sign-in gate; the way back goes to the sign-in page.
       await expect(page.getByText('Please sign in again')).toBeVisible({ timeout: 45000 });
-      await page.getByRole('link', { name: /Back to Fun Torah Tools/ }).or(page.getByRole('button', { name: /Back to Fun Torah Tools/ })).first().click({ timeout: 30000 });
+      // The game gate (game-gate.js) covers the page with its own way back when it is up; use the one that is on top.
+      const gateBack = page.locator('#b3-gate-overlay a', { hasText: 'Back to Fun Torah Tools' });
+      if (await gateBack.isVisible().catch(() => false)) await gateBack.click({ timeout: 30000 });
+      else await page.getByRole('link', { name: /Back to Fun Torah Tools/ }).or(page.getByRole('button', { name: /Back to Fun Torah Tools/ })).first().click({ timeout: 30000 });
       mark('clicked the way back');
       await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
 
