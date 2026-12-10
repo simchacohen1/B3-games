@@ -1137,7 +1137,7 @@
       "expression": "auth != null && root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/classIds/' + $classId).val() == true"
     },
     {
-      "path": "/posukPractice/shorashimLearning/classes/$classId/leaderboards/$leaderboard/$studentId",
+      "path": "/posukPractice/shorashimLearning/classes/$classId/leaderboards/$leaderboard/$pairCount/$studentId",
       "permission": ".write",
       "expression": "auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId"
     },

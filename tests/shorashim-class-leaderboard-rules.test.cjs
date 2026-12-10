@@ -25,7 +25,9 @@ test('a new best is saved to the class path as well as the old shared path (teac
 test('hardened rules: classmates read their class leaderboard and write only their own row; other classes cannot', () => {
   const lb = hardened.posukPractice.shorashimLearning.classes.$classId.leaderboards;
   assert.match(lb['.read'], /auth\.token\.b3ClassId == \$classId/);
-  assert.match(lb.$leaderboard.$studentId['.write'], /b3StudentId == \$studentId && auth\.token\.b3ClassId == \$classId/);
+  // The page writes leaderboards/match/<pair count>/<boy>: three levels (one fewer refused every save after the 2026-12-10 switch).
+  assert.equal(lb.$leaderboard.$studentId, undefined);
+  assert.match(lb.$leaderboard.$pairCount.$studentId['.write'], /b3StudentId == \$studentId && auth\.token\.b3ClassId == \$classId/);
   const shared = hardened.posukPractice.shorashimLearning.leaderboards.match.$pairCount;
   assert.equal(shared['.read'], undefined, 'the whole shared pair node stays closed to students');
 });
