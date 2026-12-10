@@ -180,6 +180,7 @@ Write a restore(state) function that puts the student back where they were, and 
   var api = window.ClassActivitiesApi, el = api.el;
   var $ = function (id) { return document.getElementById(id); };
   var classes = [], activities = [], folders = [], maxBytes = 25 * 1024 * 1024, replacing = '';
+  function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
   var view = { folder: 'all', q: '', state: 'all', cls: '' };
 
   function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }
@@ -321,7 +322,7 @@ Write a restore(state) function that puts the student back where they were, and 
       row.appendChild(pv);
       var body = el('div', { 'class': 'cb' });
       body.appendChild(el('div', { 'class': 'nm', title: a.name }, a.name));
-      body.appendChild(el('div', { 'class': 'meta' }, (a.classIds || []).map(className).join(' · ') + ' · version ' + (a.version || 1)));
+      body.appendChild(el('div', { 'class': 'meta' }, (a.classIds || []).map(className).join(' · ') + ' · ' + mb(a.size || 0) + ' · version ' + (a.version || 1)));
       if (a.disabled) body.appendChild(el('div', { 'class': 'off' }, 'Switched off by an administrator'));
       var acts = el('div', { 'class': 'acts' });
       var sw = el('button', { 'class': 'sw' + (a.hidden ? ' hid' : ''), type: 'button', 'aria-label': a.hidden ? 'Show to students' : 'Hide from students', 'aria-pressed': a.hidden ? 'false' : 'true' }, a.hidden ? 'Hidden' : 'Shown');
