@@ -93,7 +93,8 @@ test('owner View as teacher: the Posuk Practice Scroll tile opens the teacher pa
   await expect(frame.locator('body')).toContainText('Posuk Practice — Teacher', { timeout: 60000 });
   // It is the teacher dashboard, never the boys' sign-in page.
   await expect(frame.locator('#enterBtn:visible, #classPinInput:visible, #studentNameInput:visible')).toHaveCount(0);
-  await expect(frame.locator('#studentViewLink')).toHaveAttribute('href', /^student\.html\?class=/);
+  // The blue bar has no Student view button any more (the shared Teacher version / Student version bar does that job).
+  await expect(frame.locator('#studentViewLink')).toHaveCount(0);
   await expect(async () => {
     await frame.locator('#accessTabBtn').click({ timeout: 10000 });
     await expect(frame.locator('#classStartPerek')).toBeVisible({ timeout: 6000 });
