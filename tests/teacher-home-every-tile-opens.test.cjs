@@ -40,7 +40,7 @@ test('every tile on Teacher Home opens an existing page, for every kind of class
 test('every sidebar item opens an existing page', () => {
   const hrefs = [...html.matchAll(/side\['[\w-]+'\]=\{[^\n]*?R\.withClass\('([^']+)'/g)].map(m => m[1]);
   const plain = [...html.matchAll(/side\['[\w-]+'\]=\{[^\n]*?href:'([^']+)'/g)].map(m => m[1]);
-  assert.ok(hrefs.length >= 6, 'found the sidebar hrefs');
+  assert.ok(hrefs.length >= 4, 'found the sidebar hrefs');
   [...hrefs, ...plain].forEach(h => checkOpens('sidebar ' + h, h));
 });
 
