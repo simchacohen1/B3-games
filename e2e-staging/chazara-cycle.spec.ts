@@ -139,8 +139,8 @@ test('boy 1: mic check, live session with the next pasuk large, points by the se
   await expect(boy1.locator('#startBtn')).toBeDisabled();
   await boy1.locator('#micBtn').click();
   await expect(boy1.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
-  await boy1.locator('#minuteButtons .chip', { hasText: '1 minute' }).click();
-  await shot(boy1, 'boy1-start-mic-on-1-minute');
+  await boy1.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
+  await shot(boy1, 'boy1-start-mic-on-2-minutes');
   await boy1.locator('#startBtn').click();
   await expect(boy1.locator('#live')).toBeVisible();
   await expect(boy1.locator('#liveRef')).toHaveText('Perek 1 · Pasuk 1');
@@ -148,8 +148,9 @@ test('boy 1: mic check, live session with the next pasuk large, points by the se
   await shot(boy1, 'boy1-live-sound-detected');
   if (serverReady) {
     // A full minute of detected speaking pays 1 point, through the server (the page never writes points itself).
-    await expect(boy1.locator('#after')).toBeVisible({ timeout: 120000 });
-    await expect(boy1.locator('#sumPoints')).toContainText('1', { timeout: 30000 });
+    await expect(boy1.locator('#after')).toBeVisible({ timeout: 200000 });
+    await expect(boy1.locator('#sumPoints')).toHaveText(/^[12] points? earned$/, { timeout: 30000 });
+    await shot(boy1, 'boy1-after-session-points-from-server');
   } else {
     test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Points: the staging studentRewardsAutoAward function does not have the chazara-live actions yet (needs the staging function deploy).' });
     await boy1.waitForTimeout(5000);
