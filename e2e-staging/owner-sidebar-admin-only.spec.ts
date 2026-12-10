@@ -86,17 +86,17 @@ test('one screen at 1366x768: no page scroll, sidebar needs no scrolling, nothin
 test('each admin tool still opens in the panel', async () => {
   for (const t of ['Class Access', 'Class Activities', 'School usage report', 'Bug reports', 'Owner Admin']) {
     await page.locator('#thSide [data-admin]', { hasText: t }).first().click();
-    await expect(page.locator('body')).toHaveClass(/pane-open/);
+    await expect(page.locator('#thBody')).toHaveClass(/pane-open/);
     await expect(page.locator('#thSide [data-admin].on')).toContainText(t);
     await page.waitForTimeout(3000);
     await shot(page, 'opens-' + t.toLowerCase().replace(/[^a-z]+/g, '-'));
   }
   await page.locator('#thHomeBtn').click();
-  await expect(page.locator('body')).not.toHaveClass(/pane-open/);
+  await expect(page.locator('#thBody')).not.toHaveClass(/pane-open/);
 });
 
 test('a removed teacher-tool panel id opens nothing', async () => {
   await page.goto(SITE + '/teacher-home.html?adminPanel=quiz-dash', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#thSide')).toBeVisible({ timeout: 30000 });
-  await expect(page.locator('body')).not.toHaveClass(/pane-open/);
+  await expect(page.locator('#thBody')).not.toHaveClass(/pane-open/);
 });
