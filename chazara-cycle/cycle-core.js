@@ -171,7 +171,7 @@
   // Speaking time for points. The Chayus Meter says, reading by reading, whether a voice is heard now. A boy reading
   // aloud breathes and pauses between words; those short pauses count as speaking once his voice comes back within
   // PAUSE_BRIDGE_MS. A longer silence counts nothing, and a pause he never comes back from counts nothing.
-  const PAUSE_BRIDGE_MS = 2000;
+  const PAUSE_BRIDGE_MS = 5000; // owner, 2026-12-10: a pause up to 5 seconds counts as speaking
   const MAX_READING_GAP_MS = 600;
   function speakCounter() {
     let counted = 0, pending = 0, last = null, heardOnce = false;

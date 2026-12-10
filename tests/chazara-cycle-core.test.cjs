@@ -193,11 +193,11 @@ test('a long silence, a pause he never comes back from, and paused time count no
   let t = 0;
   const run = (ms, heard) => { for (const end = t + ms; t < end;) { t += 200; c.sample(t, heard); } };
   run(10000, true);                    // 10 s reading
-  run(5000, false);                    // 5 s silence: longer than the bridge
+  run(6000, false);                    // 6 s silence: longer than 5 s, counts nothing
   run(10000, true);                    // 10 s reading
   assert.ok(Math.abs(c.seconds() - 20) < 0.3, String(c.seconds()));
   c.mark(t + 60000); t += 60000;       // paused for a minute
-  run(1000, false);                    // then quiet to the end
+  run(4000, false);                    // then quiet to the end: a pause he never comes back from
   assert.ok(Math.abs(c.seconds() - 20) < 0.3, String(c.seconds()));
   const quiet = CC.speakCounter(); quiet.mark(0);
   for (let s = 200; s <= 60000; s += 200) quiet.sample(s, false);
@@ -209,4 +209,18 @@ test('the live page counts points from the pause-tolerant counter and restarts i
   assert.match(app, /function counted\(\) \{ return state\.live \? state\.live\.speak\.seconds\(\) : 0; \}/);
   assert.match(app, /live\.speak\.mark\(t0\)/);
   assert.match(app, /live\.speak\.mark\(live\.lastTick\)/);
+});
+
+test('the short-pause limit is 5 seconds: a 5-second pause counts as speaking, 5.2 seconds counts nothing', () => {
+  assert.equal(CC.PAUSE_BRIDGE_MS, 5000);
+  const counted = pauseMs => {
+    const c = CC.speakCounter(); c.mark(0);
+    let t = 0;
+    const run = (ms, heard) => { for (const end = t + ms; t < end;) { t += 200; c.sample(t, heard); } };
+    run(10000, true); run(pauseMs, false); run(10000, true);
+    return c.seconds();
+  };
+  assert.ok(Math.abs(counted(5000) - 25) < 0.3, 'a 5 s pause counts: ' + counted(5000));
+  assert.ok(Math.abs(counted(3000) - 23) < 0.3, 'a 3 s pause counts: ' + counted(3000));
+  assert.ok(Math.abs(counted(5200) - 20) < 0.3, 'a 5.2 s pause counts nothing: ' + counted(5200));
 });
