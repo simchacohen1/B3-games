@@ -257,6 +257,9 @@
       },
       "workspaces": {
         "$workspaceId": {
+          "contentGrants": {
+            ".write": "(auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true) || (auth != null && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)"
+          },
           "teachers": {
             "$uid": {
               ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
@@ -1256,6 +1259,10 @@
         ".write": false
       },
       "privateClassDashboard": {
+        ".read": "auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true",
+        ".write": "auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true"
+      },
+      "privateClassDashboardTemplates": {
         ".read": "auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true",
         ".write": "auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true"
       },

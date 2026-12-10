@@ -6,7 +6,9 @@ const { compare, parse, stripComments } = require('../scripts/rules-additive-che
 
 // Snapshot of the rules on main (the live baseline) before the Pointer release.
 const live = () => parse(fs.readFileSync('tests/fixtures/firebase-rules.main-20261017.json', 'utf8'));
-const candidate = () => JSON.parse(fs.readFileSync('firebase-rules.json', 'utf8'));
+// The additive steps ended when the hardened rules went live on 2026-12-10 (#1133); firebase-rules.json is the hardened file now.
+// These tests keep checking the additive tool on the saved copy of the live rules from just before that switch.
+const candidate = () => JSON.parse(fs.readFileSync('security/live-rules-2026-12-08.json', 'utf8'));
 // b3Quiz was tightened in its own reviewed step (see tests/b3-quiz-rules-emulator.test.cjs); the Pointer additive check ignores it.
 const additiveView = () => { const c = candidate(); c.rules.b3Quiz = live().rules.b3Quiz; return c; };
 
