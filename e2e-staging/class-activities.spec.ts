@@ -236,7 +236,7 @@ test('delete removes it for the students', async () => {
   await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
   const row = teacher.locator('#list .row', { hasText: 'Parsha crossword (renamed)' });
   await expect(row).toBeVisible({ timeout: 45000 });
-  await row.getByRole('button', { name: 'Delete' }).click();
+  await menuAction(teacher, row, 'Delete');
   await expect(teacher.locator('#none')).toBeVisible({ timeout: 30000 });
   await shot(teacher, 'teacher-after-delete');
   await studentList();
