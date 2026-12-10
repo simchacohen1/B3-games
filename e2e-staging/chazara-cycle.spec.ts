@@ -260,7 +260,7 @@ test('signed out: the normal student sign-in comes first, then he is back on Cha
   // Owner, 2026-12-10: a signed-out visitor must not see "Closed right now" / "Please sign in again" before signing in.
   const visitor = await newPage(browser);
   await visitor.goto(SITE + '/chazara-cycle/', { waitUntil: 'domcontentloaded' });
-  await expect(visitor).toHaveURL(/\/index\.html$/, { timeout: 45000 });
+  await expect(visitor).toHaveURL(u => u.pathname === '/index.html', { timeout: 45000 });
   await expect(visitor.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
   await expect(visitor.getByText(/Closed right now|Please sign in again/)).toHaveCount(0);
   await shot(visitor, 'signed-out-new-chazara-goes-to-sign-in');
@@ -278,8 +278,9 @@ test('signed out: the normal student sign-in comes first, then he is back on Cha
   // The old Chazara page shares the gate: signed out it also goes to the sign-in first.
   const visitor2 = await newPage(browser);
   await visitor2.goto(SITE + '/chazara/index.html', { waitUntil: 'domcontentloaded' });
-  await expect(visitor2).toHaveURL(/\/index\.html$/, { timeout: 45000 });
-  expect(new URL(visitor2.url()).pathname).toBe('/index.html');
+  // Wait for the home page itself ("/chazara/index.html" also ends in /index.html), then check it comes back to the old Chazara.
+  await expect(visitor2).toHaveURL(u => u.pathname === '/index.html', { timeout: 45000 });
+  expect(await visitor2.evaluate(() => sessionStorage.getItem('b3StudentReturnTo'))).toBe('chazara/index.html');
   await expect(visitor2.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
   await shot(visitor2, 'signed-out-old-chazara-goes-to-sign-in');
 });
