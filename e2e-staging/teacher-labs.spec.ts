@@ -199,13 +199,13 @@ test('7. two boys use the tool; each saves and gets back only his own work', asy
     await expect(tile).not.toHaveClass(/activity-closed/);
     if (label === 'boy1') { await tile.scrollIntoViewIfNeeded(); await shot(boy, 'boy-home-lab-tile-open'); }
     await tile.click();
-    const frameEl = boy.locator('iframe');
+    const frameEl = boy.locator('iframe[sandbox]');
     await expect(frameEl).toBeVisible({ timeout: 45000 });
     const sandbox = (await frameEl.getAttribute('sandbox')) || '';
     expect(sandbox).toContain('allow-scripts');
     expect(sandbox).not.toMatch(/allow-same-origin|allow-top-navigation|allow-popups/);
     expect(await frameEl.getAttribute('src')).toMatch(/^https:\/\/fun-torah-tools-staging-apps\.web\.app\/a\/lb_[a-z0-9]{16}\/\?t=/);
-    const frame = boy.frameLocator('iframe');
+    const frame = boy.frameLocator('iframe[sandbox]');
     await expect(frame.locator('#who')).toHaveAttribute('data-role', 'student', { timeout: 30000 });
     await expect(frame.locator('#count')).toHaveAttribute('data-ready', '1', { timeout: 30000 });
     await expect(frame.locator('#count')).toHaveText('Count: 0');
@@ -217,7 +217,7 @@ test('7. two boys use the tool; each saves and gets back only his own work', asy
   }
   // Reopen: boy 1 gets his own 2 back, not boy 2's 1.
   await boy1.reload({ waitUntil: 'domcontentloaded' });
-  const frame = boy1.frameLocator('iframe');
+  const frame = boy1.frameLocator('iframe[sandbox]');
   await expect(frame.locator('#count')).toHaveAttribute('data-ready', '1', { timeout: 45000 });
   await expect(frame.locator('#count')).toHaveText('Count: 2');
   await shot(boy1, 'boy-reopened-own-work-back');
@@ -244,7 +244,7 @@ test('8. a boy cannot reach another boy\'s work or the lab records directly', as
 
 test('9. the teacher sees both boys\' work in his tool', async () => {
   await teacher.goto(`${SITE}/labs/view.html?id=${toolId}&lab=${LAB}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  const frame = teacher.frameLocator('iframe');
+  const frame = teacher.frameLocator('iframe[sandbox]');
   await expect(frame.locator('#who')).toHaveAttribute('data-role', 'teacher', { timeout: 45000 });
   await expect(frame.locator('#work')).toHaveAttribute('data-ready', '1', { timeout: 30000 });
   const text = (await frame.locator('#work').textContent()) || '';
@@ -289,7 +289,7 @@ test('12. he replaces the tool; the boys get the new version', async () => {
   await expect(row).toContainText('version 2');
   await shot(teacher, 'tool-replaced-version-2');
   await boy2.goto(`${SITE}/labs/view.html?id=${toolId}&lab=${LAB}`, { waitUntil: 'domcontentloaded' });
-  await expect(boy2.frameLocator('iframe').locator('#title')).toHaveText('Counting practice v2', { timeout: 45000 });
+  await expect(boy2.frameLocator('iframe[sandbox]').locator('#title')).toHaveText('Counting practice v2', { timeout: 45000 });
 });
 
 test('13. he deletes the tool; it is gone for the boys', async () => {
