@@ -8,7 +8,10 @@
 //   2. charge    the price comes off the balance together with a marker (pendingCharges/<purchaseId>, kind 'my-island'),
 //                in ONE atomic write. If the balance is too low nothing changes: the balance can never go below zero;
 //   3. apply     the island change and its log entry (islands/<id>/log/<purchaseId>) are ONE atomic write;
-//   4. confirm   the marker is cleared. The full ledger (myIsland/purchases/<id>/<purchaseId>) is written too.
+//   4. history   the spend goes into the boy's Student Rewards point history
+//                (studentRewards/myIslandSpendsByStudent/<id>/<purchaseId>, e.g. "My Island: Bakery" -150), the same
+//                way Prize Store purchases and class contributions do, so boys and teachers see where points went;
+//   5. confirm   the marker is cleared.
 // A crash at any step is repaired on the boy's next visit: marker + log entry -> the purchase stands (marker cleared);
 // marker without a log entry -> the points go back (refund and marker removal are one atomic write, so only once).
 // Placing and moving things is free, but also only through here: nobody can change an island from the browser.
@@ -33,6 +36,7 @@ const key = s => typeof s === 'string' && ID.test(s);
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const err = (code, message, extra) => Object.assign(new Error(message), { code }, extra || {});
 const studentPath = id => `${SR}/students/${id}`;
+const historyPath = (id, pid) => `${SR}/myIslandSpendsByStudent/${id}/${pid}`;
 const islandPath = id => `${ROOT}/islands/${id}`;
 const CATEGORY_IDS = layout.CATEGORIES.map(c => c.id);
 
@@ -105,14 +109,14 @@ function quote(catalog, islandRaw, req) {
     if (!land || land.hidden) return { ok: false, error: 'Land is not for sale right now.' };
     const steps = Math.min(land.levels.length, layout.LAND_STEPS.length);
     if (island.land >= steps) return { ok: false, error: 'Your island is as big as it can get for now.', maxed: true };
-    return { ok: true, kind, itemId: 'land', cost: land.levels[island.land].price, toLevel: island.land + 1, fromLevel: island.land };
+    return { ok: true, kind, itemId: 'land', itemName: land.name, cost: land.levels[island.land].price, toLevel: island.land + 1, fromLevel: island.land };
   }
   if (kind === 'buy') {
     const item = catalog[String(req.itemId || '')];
     if (!item || item.hidden || item.category === 'land') return { ok: false, error: 'That item is not in the shop.' };
     if (!item.multi && Object.values(island.items).some(it => it.itemId === item.id)) return { ok: false, error: 'You already own this. Upgrade it instead.', owned: true };
     if (Object.keys(island.items).length >= 60) return { ok: false, error: 'Your island is full of things already.' };
-    return { ok: true, kind, itemId: item.id, cost: item.levels[0].price, toLevel: 1, fromLevel: 0 };
+    return { ok: true, kind, itemId: item.id, itemName: item.name, cost: item.levels[0].price, toLevel: 1, fromLevel: 0 };
   }
   if (kind === 'upgrade') {
     const iid = String(req.instanceId || '');
@@ -121,7 +125,7 @@ function quote(catalog, islandRaw, req) {
     const item = catalog[it.itemId];
     if (!item) return { ok: false, error: 'That item cannot be upgraded right now.' };
     if (it.level >= item.levels.length) return { ok: false, error: 'This is already the biggest level.', maxed: true };
-    return { ok: true, kind, itemId: item.id, instanceId: iid, cost: item.levels[it.level].price, toLevel: it.level + 1, fromLevel: it.level };
+    return { ok: true, kind, itemId: item.id, itemName: item.name, instanceId: iid, cost: item.levels[it.level].price, toLevel: it.level + 1, fromLevel: it.level };
   }
   return { ok: false, error: 'Unknown action.' };
 }
@@ -141,13 +145,31 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
     next.items[q.instanceId] = { ...cur.items[q.instanceId], level: q.toLevel };
   } else return null;
   const log = { ...(cur.log && typeof cur.log === 'object' ? cur.log : {}),
-    [purchaseId]: { kind: q.kind, itemId: q.itemId, toLevel: q.toLevel, cost: q.cost, at: nowMs } };
+    [purchaseId]: { kind: q.kind, itemId: q.itemId, itemName: q.itemName || '', toLevel: q.toLevel, cost: q.cost, at: nowMs } };
   const ids = Object.keys(log);
   if (ids.length > LOG_KEEP) { ids.sort((a, b) => num(log[a].at) - num(log[b].at)); for (const id of ids.slice(0, ids.length - LOG_KEEP)) delete log[id]; }
   next.log = log;
   if (next.pending) { const p = { ...next.pending }; delete p[purchaseId]; next.pending = Object.keys(p).length ? p : null; }
   next.updatedAt = nowMs;
   return next;
+}
+
+// ---------- point history ----------
+// The line the boy and his teacher see in the Student Rewards point history.
+function historyReason(e) {
+  const name = String(e.itemName || e.itemId || 'item');
+  if (e.kind === 'land') return `My Island: more land (step ${e.toLevel})`;
+  if (e.kind === 'upgrade') return `My Island: ${name} → level ${e.toLevel}`;
+  return `My Island: ${name}`;
+}
+function historyEntry(studentId, purchaseId, e, extra) {
+  const cost = Math.abs(Math.floor(num(e.cost)));
+  return { id: purchaseId, studentId, source: KIND, kind: e.kind, itemId: e.itemId, itemName: String(e.itemName || ''),
+    toLevel: e.toLevel, amount: -cost, cost, reason: historyReason(e), createdAt: num(e.at), ...(extra || {}) };
+}
+async function writeHistory(store, studentId, purchaseId, entry) {
+  try { await store.set(historyPath(studentId, purchaseId), entry); return true; }
+  catch (e) { console.warn('my-island history', e); return false; }
 }
 
 // ---------- points ----------
@@ -190,8 +212,12 @@ async function repair(store, studentId, nowMs = Date.now()) {
   let cleared = 0, refunded = 0;
   for (const [pid, m] of Object.entries(pending)) {
     if (!key(pid) || !m || m.kind !== KIND || nowMs - num(m.at) < STALE_MS) continue;
-    const logged = await store.get(`${islandPath(studentId)}/log/${pid}`) || await store.get(`${ROOT}/purchases/${studentId}/${pid}`);
-    if (logged) { await confirm(store, studentId, pid); cleared++; continue; }
+    const logged = await store.get(`${islandPath(studentId)}/log/${pid}`);
+    if (logged) {
+      // The purchase stands. Make sure it is in his point history (an interrupted save may have missed it), then confirm.
+      if (!(await store.get(historyPath(studentId, pid)))) await writeHistory(store, studentId, pid, historyEntry(studentId, pid, logged, { rebuilt: true }));
+      await confirm(store, studentId, pid); cleared++; continue;
+    }
     const r = await refund(store, studentId, pid);
     if (r.removed) { refunded += r.refunded; cleared++; }
     await releasePending(store, studentId, pid);
@@ -255,11 +281,11 @@ async function spend(store, ctx, req) {
     throw err(409, 'Could not save that. Your points were given back.');
   }
 
-  // 4. ledger + confirm
-  await store.set(`${ROOT}/purchases/${studentId}/${purchaseId}`, { id: purchaseId, studentId, b3StudentId: String(ctx.b3StudentId || ''),
-    kind: q.kind, itemId: q.itemId, instanceId: q.kind === 'buy' ? purchaseId : (q.instanceId || null), toLevel: q.toLevel,
-    cost: q.cost, balanceAfter: c.balance, at: nowMs }).catch(e => console.warn('my-island ledger', e));
-  await confirm(store, studentId, purchaseId);
+  // 4. point history. If this write fails the marker stays, and repair() writes the history line from the island log later.
+  const saved = await writeHistory(store, studentId, purchaseId, historyEntry(studentId, purchaseId, { ...q, at: nowMs },
+    { b3StudentId: String(ctx.b3StudentId || ''), instanceId: q.kind === 'buy' ? purchaseId : (q.instanceId || null), balanceAfter: c.balance }));
+  // 5. confirm
+  if (saved) await confirm(store, studentId, purchaseId);
   return { ok: true, kind: q.kind, itemId: q.itemId, instanceId: q.kind === 'buy' ? purchaseId : q.instanceId, toLevel: q.toLevel,
     cost: q.cost, balance: c.balance, island: publicIsland(applied) };
 }
@@ -309,5 +335,5 @@ async function saveItem(store, actor, raw, nowMs = Date.now()) {
   return { ok: true, item };
 }
 
-module.exports = { KIND, STALE_MS, cleanItem, mergeCatalog, readCatalog, cleanIsland, publicIsland, quote, applyPurchase,
+module.exports = { KIND, STALE_MS, historyReason, historyEntry, cleanItem, mergeCatalog, readCatalog, cleanIsland, publicIsland, quote, applyPurchase,
   charge, refund, repair, spend, place, load, ownerCatalog, saveItem };

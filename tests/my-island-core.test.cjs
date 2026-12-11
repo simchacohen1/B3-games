@@ -71,8 +71,12 @@ test('buying a building takes its price from the Student Rewards balance and put
   assert.equal(s.data.myIsland.islands.s1.items.p1.level, 1);
   assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined, 'marker cleared');
   assert.equal(s.data.myIsland.islands.s1.pending, undefined, 'reservation cleared');
-  assert.equal(s.data.myIsland.purchases.s1.p1.cost, 120);
-  assert.equal(s.data.myIsland.purchases.s1.p1.balanceAfter, 80);
+  const h = s.data.studentRewards.myIslandSpendsByStudent.s1.p1;
+  assert.equal(h.cost, 120);
+  assert.equal(h.amount, -120);
+  assert.equal(h.source, 'my-island');
+  assert.equal(h.reason, 'My Island: Bakery');
+  assert.equal(h.balanceAfter, 80);
 });
 
 test('never below zero: too few points changes nothing and says how many more he needs', async () => {
@@ -197,4 +201,58 @@ test('a broken catalog record is left out, never shown half-made', () => {
   const c = core.mergeCatalog({ junk: { name: 'x' }, house: { name: '' } });
   assert.equal(c.junk, undefined);
   assert.equal(c.house.name, 'House');
+});
+
+test('every spend shows in his Student Rewards point history with a plain line', async () => {
+  const s = world(1000);
+  await core.spend(s, ctx('l1'), { kind: 'land' });
+  await core.spend(s, ctx('b'), { kind: 'buy', itemId: 'bakery' });
+  await core.spend(s, ctx('u'), { kind: 'upgrade', instanceId: 'b' });
+  const h = s.data.studentRewards.myIslandSpendsByStudent.s1;
+  assert.deepEqual([h.l1.reason, h.b.reason, h.u.reason], ['My Island: more land (step 1)', 'My Island: Bakery', 'My Island: Bakery → level 2']);
+  assert.deepEqual([h.l1.amount, h.b.amount, h.u.amount], [-60, -120, -180]);
+  const spent = Object.values(h).reduce((a, r) => a + r.cost, 0);
+  assert.equal(balance(s) + spent, 1000, 'history adds up to what left the balance');
+});
+
+test('a refused or failed purchase leaves no history line', async () => {
+  const s = world(10);
+  await assert.rejects(core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'house' }));
+  const f = world(300); f.failApply = true;
+  await assert.rejects(core.spend(f, ctx('p2'), { kind: 'buy', itemId: 'house' }));
+  assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined);
+  assert.equal(f.data.studentRewards.myIslandSpendsByStudent, undefined);
+});
+
+test('if the history line could not be saved, repair writes it later from the island log', async () => {
+  const s = world(100, { land: 1, log: { k: { kind: 'land', itemId: 'land', itemName: 'More land', toLevel: 1, cost: 60, at: NOW - 600000 } } });
+  s.data.studentRewards.students.s1.pendingCharges = { k: { kind: 'my-island', cost: 60, at: NOW - 600000 } };
+  await core.repair(s, 's1', NOW);
+  const h = s.data.studentRewards.myIslandSpendsByStudent.s1.k;
+  assert.equal(h.reason, 'My Island: more land (step 1)');
+  assert.equal(h.amount, -60);
+  assert.equal(balance(s), 100, 'kept, not refunded');
+  assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
+});
+
+test('boys and teachers see My Island lines: server history, boy page, teacher page and teacher load all read them', () => {
+  for (const f of ['backend/functions/student-rewards-auto-award.js', 'backend/functions-staging/student-rewards-auto-award.js']) {
+    const src = read(f);
+    assert.match(src, /myIslandSpendsByStudent\/\$\{studentId\}/, f);
+    assert.match(src, /source:"my-island"/, f);
+  }
+  for (const f of ['backend/functions/rewards-teacher-core.cjs', 'backend/functions-staging/rewards-teacher-core.cjs'])
+    assert.match(read(f), /'classRewardContributionsByStudent','myIslandSpendsByStudent'/, f);
+  const boy = read('student-rewards/student.js');
+  assert.match(boy, /'my-island':'Spent on My Island'/);
+  assert.match(boy, /src==='my-island'/);
+  const teacher = read('student-rewards/teacher.js');
+  assert.match(teacher, /OWNER_OPTIONAL_PATHS=\["myIslandSpendsByStudent"\]/);
+  assert.match(teacher, /source:"my-island"/);
+  assert.match(teacher, /kind:"My Island"/);
+});
+
+test('teacher load includes each boy\'s My Island spends', async () => {
+  const src = read('backend/functions/rewards-teacher-core.cjs');
+  assert.match(src, /myIslandSpendsByStudent:\{\}/);
 });
