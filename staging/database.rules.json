@@ -871,12 +871,6 @@
           ".read": "auth != null && auth.token.studentRewardsStudentId == $studentId",
           ".write": false
         }
-      },
-      "purchases": {
-        "$studentId": {
-          ".read": "auth != null && auth.token.studentRewardsStudentId == $studentId",
-          ".write": false
-        }
       }
     },
     "studentRewards": {
@@ -969,6 +963,13 @@
         "$studentId": {
           ".read": "auth != null && (auth.token.studentRewardsStudentId == $studentId || auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
         }
+      },
+      "myIslandSpendsByStudent": {
+        ".read": "auth != null && (auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
+        "$studentId": {
+          ".read": "auth != null && (auth.token.studentRewardsStudentId == $studentId || auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
+        },
+        ".write": false
       },
       "classRewardContributionsByStudent": {
         ".read": "auth != null && (auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
