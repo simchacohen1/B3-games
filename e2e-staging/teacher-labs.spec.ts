@@ -7,7 +7,8 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   owner makes the TEST-ALEF teacher a builder -> he uploads a tool (several files) on his upload page -> it is closed for the boys
 //   -> he opens it in 🔒 -> two boys of his class see the tile and use it (saves through the helper, each boy only his own)
 //   -> he sees both boys' work in the tool -> a boy of another class sees nothing and cannot open it -> the tool cannot reach
-//   the database, cookies, storage or the page around it -> he replaces it, then deletes it.
+//   the database, cookies, storage or the page around it -> he replaces it, then deletes it. The owner can remove any lab tool;
+//   another builder teacher cannot touch his.
 // FTT_LABS_PREVIEW = the preview address, FTT_LABS_CLASS = the temporary class (TEST-...), credentials from the usual secret/file.
 const SITE = String(process.env.FTT_LABS_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_LABS_PREVIEW must be a fun-torah-tools-staging address.');
@@ -143,8 +144,8 @@ test('3. the builder uploads a tool made of several files on his upload page', a
 test('4. a builder can only upload for his own classes, and cannot touch another teacher\'s tool', async () => {
   const r = await call(teacher, { action: 'upload', name: 'Bad', classIds: ['TEST-BEIS'], html: '<!DOCTYPE html><p>x</p>' });
   expect(r.status).toBeGreaterThanOrEqual(400);
-  // Another builder teacher (TEST-BEIS) cannot replace, change or delete this tool. (The office, owner and admins, may remove
-  // any tool on purpose; that is tested in the unit tests, not here.)
+  // Another builder teacher (TEST-BEIS) cannot replace, change or delete this tool. The owner CAN remove any lab tool (intended):
+  // shown on a second, throwaway tool so the main one stays for the next steps.
   expect((await call(owner, { action: 'setBuilder', uid: otherTeacherUid, on: true, lab: 'ci-beis' })).status).toBe(200);
   const rep = await call(otherTeacher, { action: 'upload', id: toolId, name: 'Hijack', classIds: ['TEST-BEIS'], html: '<!DOCTYPE html><p>x</p>' });
   expect(rep.status).toBeGreaterThanOrEqual(400);
@@ -155,6 +156,13 @@ test('4. a builder can only upload for his own classes, and cannot touch another
   const still = await call(teacher, { action: 'mine' });
   expect((still.data.tools || []).find((t: any) => t.id === toolId)?.name).toBe('Counting practice');
   await call(owner, { action: 'setBuilder', uid: otherTeacherUid, on: false });
+  const spare = await call(teacher, { action: 'upload', name: 'Spare tool', classIds: [CLASS], html: '<!DOCTYPE html><p>spare</p>' });
+  expect(spare.status, JSON.stringify(spare.data)).toBe(200);
+  const ownerDel = await call(owner, { action: 'delete', id: spare.data.id });
+  expect(ownerDel.status, JSON.stringify(ownerDel.data)).toBe(200);
+  const after = await call(teacher, { action: 'mine' });
+  expect((after.data.tools || []).map((t: any) => t.id)).not.toContain(spare.data.id);
+  expect((after.data.tools || []).map((t: any) => t.id)).toContain(toolId);
 });
 
 test('5. the boys see it on their home page, closed until he opens it', async () => {
