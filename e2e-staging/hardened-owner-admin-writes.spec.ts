@@ -84,7 +84,7 @@ test('a teacher is refused all three owner writes and the owner saved messages',
 
 test('owner: adds a new empty class with Owner Admin\'s Add class box', async () => {
   const page = ownerPage;
-  await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/roster`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${SITE}/owner-admin.html?embedded=1#${encodeURIComponent(school)}/roster`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#rosterNewClass')).toBeVisible({ timeout: 90000 });
   await page.locator('#rosterNewClass').fill(NEWCLASS);
   await page.locator('#rosterAddClass').click();
@@ -123,7 +123,7 @@ test('owner: Yiddish story given and taken away on the class page', async () => 
   const logs: string[] = [];
   page.on('console', m => { if (/error|warn/i.test(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 300)); });
   page.on('pageerror', e => logs.push('pageerror: ' + String(e).slice(0, 300)));
-  await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/classes/${encodeURIComponent(throwaway)}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${SITE}/owner-admin.html?embedded=1#${encodeURIComponent(school)}/classes/${encodeURIComponent(throwaway)}`, { waitUntil: 'domcontentloaded' });
   const btn = page.locator('#toggleStory');
   try { await expect(btn).toBeVisible({ timeout: 90000 }); }
   catch (e) {
@@ -150,7 +150,7 @@ test('owner: Yiddish story given and taken away on the class page', async () => 
 
 test('owner: deletes that class from Classes & Students (the class and its content grant in one update)', async () => {
   const page = ownerPage;
-  await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/roster`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${SITE}/owner-admin.html?embedded=1#${encodeURIComponent(school)}/roster`, { waitUntil: 'domcontentloaded' });
   const del = page.locator(`[data-delete-class="${throwaway}"]`);
   await expect(del).toBeVisible({ timeout: 90000 });
   await del.scrollIntoViewIfNeeded();
