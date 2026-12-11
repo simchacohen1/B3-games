@@ -35,6 +35,8 @@ test('labWork is in all three rules files: boy writes his own, class teacher rea
     assert.match(key.v['.validate'], /<= 102400/);
     assert.equal(key.$other['.validate'], false);
     assert.equal(rules.teacherLabs, undefined, file + ': teacherLabs records stay server-only (no browser rule at all)');
+    const text = JSON.stringify(rules.labWork);
+    if (file.startsWith('staging/')) assert.ok(!/simcha5770|b3-games/.test(text) && text.includes('owner@funtorahtools-staging.test'), file + ': staging uses the fictional owner, never the real one');
   }
 });
 
