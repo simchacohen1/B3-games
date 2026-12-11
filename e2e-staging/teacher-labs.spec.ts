@@ -100,13 +100,15 @@ test('2. the owner makes him a builder in Owner Admin; only the owner may', asyn
   const r = await call(owner, { action: 'setBuilder', uid: teacherUid, on: true, lab: LAB });
   expect(r.status, JSON.stringify(r.data)).toBe(200);
   await owner.goto(SITE + '/owner-admin.html', { waitUntil: 'domcontentloaded' });
+  // Owner Admin may show inside the teacher frame: work in whichever frame holds the Owner Admin page.
+  let admin = owner.mainFrame();
+  await expect.poll(() => { const f = owner.frames().find(x => /owner-admin\.html/.test(x.url()) && x !== owner.mainFrame()); if (f) admin = f; return admin.locator('#schools button.linkbtn').count(); }, { timeout: 60000 }).toBeGreaterThan(0);
   // Teachers are listed inside their school: open the school the fictional teachers belong to.
-  const school = owner.getByRole('link', { name: 'Test School', exact: true }).or(owner.getByRole('button', { name: 'Test School', exact: true })).first();
-  await expect(school).toBeVisible({ timeout: 60000 });
-  await school.click();
-  await expect(owner.locator('#teachers [data-lab-slot]').first()).toBeVisible({ timeout: 60000 });
-  await expect(owner.locator('[data-lab-slot]', { hasText: 'labs/' + LAB }).first()).toBeVisible({ timeout: 60000 });
-  await owner.locator('[data-lab-slot]', { hasText: 'labs/' + LAB }).first().scrollIntoViewIfNeeded();
+  await admin.locator('#schools button.linkbtn', { hasText: /^Test School$/ }).click();
+  await expect(admin.locator('#teachers [data-lab-slot]').first()).toBeVisible({ timeout: 60000 });
+  const badge = admin.locator('[data-lab-slot]', { hasText: 'labs/' + LAB }).first();
+  await expect(badge).toBeVisible({ timeout: 60000 });
+  await badge.scrollIntoViewIfNeeded();
   await shot(owner, 'owner-admin-teacher-is-builder');
 });
 
