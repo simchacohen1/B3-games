@@ -198,15 +198,20 @@ test('every My Island spend shows in the Student Rewards point history, for the 
   // Boy
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
+  // Student Rewards is closed by default for a new class too: the teacher opens it (the same record the 🔒 panel writes).
+  await db('PUT', `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn/student-rewards`, true);
   await signInBoy(page);
   await page.goto(SITE + '/student-rewards/student.html', { waitUntil: 'domcontentloaded' });
   await page.addStyleTag({ content: HIDE });
   const panel = page.locator('.points-history-panel');
+  await expect(page.getByText('Closed right now')).toHaveCount(0, { timeout: 30000 });
   await expect(panel).toBeVisible({ timeout: 60000 });
   for (const l of lines) await expect(panel).toContainText(l, { timeout: 60000 });
   await expect(panel).toContainText('-120');
   await expect(panel).toContainText('-180');
+  await expect(panel).toBeInViewport({ ratio: 0.1 });
   await panel.getByText(/My Island: Bakery → level 2/).first().scrollIntoViewIfNeeded();
+  await expect(page.getByText('Closed right now')).toHaveCount(0);
   await shot(page, 'boy-point-history-shows-my-island-spends');
   await ctx.close();
 
