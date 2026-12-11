@@ -1,6 +1,6 @@
 'use strict';
 const APP_BUILD='2026-10-12-word-blaster';
-window.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.textContent='build: '+APP_BUILD;b.style.cssText='text-align:right;font:11px monospace;color:#94a3a0;padding:2px 8px 40px';document.body.appendChild(b)});
+window.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.className='app-build';b.textContent='build: '+APP_BUILD;b.style.cssText='text-align:right;font:11px monospace;color:#94a3a0;padding:2px 8px 40px';document.body.appendChild(b)});
 // Two stories, one at a time: Story 1 (the Wine Merchant), then Story 2 (Living Dream) once Story 1 is finished.
 // C, config and progress always belong to the story the boy is on now (`story`).
 const C1=window.YIDDISH_CONTENT,S2RAW=window.YIDDISH_STORY_2||{},C2=Object.assign({words:[],steps:[],known:[],sections:[]},window.YIDDISH_STORY_2_CONTENT||{},{paras:S2RAW.paras||[]}),$=id=>document.getElementById(id),API=YiddishAPI;

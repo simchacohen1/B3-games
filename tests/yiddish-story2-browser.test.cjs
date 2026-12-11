@@ -39,7 +39,7 @@ async function openPage(browser,svc,which,{width=1366,height=768}={}){
  const ctx=await browser.newContext({viewport:{width,height}});const page=await ctx.newPage();await blockLiveNetwork(page);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.exposeFunction('__service',async(action,data)=>{try{return {ok:true,body:await svc.service({...data,action})}}catch(e){return {ok:false,status:e.code||500,error:e.message,details:e.details}}});
- await page.route('http://yiddish.test/**',route=>{
+ await page.route('https://yiddish.test/**',route=>{
   const u=new URL(route.request().url());
   if(u.pathname==='/yiddish/index.html')return route.fulfill({contentType:'text/html',body:studentHtml()});
   if(u.pathname==='/yiddish/teacher.html')return route.fulfill({contentType:'text/html',body:teacherHtml()});
@@ -52,10 +52,10 @@ async function openPage(browser,svc,which,{width=1366,height=768}={}){
  if(which==='student'){
   const {token}=await svc.service({action:'login',studentId:'s1',classId:'alpha',pin:'1234'});
   await page.addInitScript(t=>{sessionStorage.setItem('yiddishSession',t);sessionStorage.setItem('yiddishSessionClass','alpha');sessionStorage.setItem('b3Games_studentClass','alpha')},token);
-  await page.goto('http://yiddish.test/yiddish/index.html');
+  await page.goto('https://yiddish.test/yiddish/index.html');
   await page.waitForFunction(()=>!document.getElementById('lesson').hidden&&document.querySelector('#storyPath .story-chip'));
  }else{
-  await page.goto('http://yiddish.test/yiddish/teacher.html');
+  await page.goto('https://yiddish.test/yiddish/teacher.html');
   await page.waitForFunction(()=>document.getElementById('notice').textContent==='Progress loaded.');
  }
  return {page,ctx,errors};
@@ -114,16 +114,16 @@ test('finished Story 1: Story 2 opens as his story, with new words and “you kn
 });
 
 test('Study Desk practice on Story 2 saves Story 2 progress and leaves Story 1 alone; All my words shows them',async()=>{
- const svc=backend({finished:true,story2Steps:1});const before=structuredClone(svc.data['yiddishPrivate/classes/b3-2026/alpha/students/s1']);
+ const tooTall=[];const svc=backend({finished:true,story2Steps:1});const before=structuredClone(svc.data['yiddishPrivate/classes/b3-2026/alpha/students/s1']);
  const {page,ctx,errors}=await openPage(browser,svc,'student');
  await page.click('#start');
  for(let i=0;i<8;i++){
   await page.waitForSelector('#answers button');
-  const round=svc.data['yiddishPrivate/classes/b3-2026/alpha/story2/students/s1'].round,q=round.items[round.index];
-  await page.click(`#answers button[data-answer="${q.wordId}"]`);
-  await page.waitForFunction(n=>!document.querySelector('#answers')||document.querySelector('.practice-progress')?.textContent!=='Word '+n+' of 8',i+1);
+  const id=await page.evaluate(()=>round.question.wordId);
+  await page.click(`#answers button[data-answer="${id}"]`);
+  await page.waitForFunction(n=>document.querySelector('.round-check')||(document.querySelector('.practice-progress')?.textContent==='Word '+n+' of 8'&&!document.querySelector('#answers button:disabled')),i+2,{timeout:8000}).catch(async e=>{throw new Error('practice stuck at word '+(i+1)+': '+await page.textContent('#practice'))});
  }
- await page.waitForSelector('text=Round complete!');await shot(page,'3-story2-practice-complete');
+ await page.waitForSelector('text=Round complete!');await shot(page,'3-story2-practice-complete');{const over=await pageScrolls(page);if(over>0)tooTall.push('Practice over by '+over)}
  const p2=svc.data['yiddishPrivate/classes/b3-2026/alpha/story2/students/s1'].words;
  story2.sections[0].words.slice(0,4).forEach(id=>assert.equal(p2[id].credits,1));
  assert.deepEqual(svc.data['yiddishPrivate/classes/b3-2026/alpha/students/s1'],before,'Story 1 progress unchanged');
@@ -133,39 +133,40 @@ test('Study Desk practice on Story 2 saves Story 2 progress and leaves Story 1 a
  const story2Cards=await page.$$eval('#words .words-divider ~ .word',a=>a.length);assert.equal(story2Cards,4);
  await shot(page,'4-all-my-words');
  assert.ok(await pageScrolls(page)<=0,'All my words scrolls inside its shelf, not the page');
- assert.deepEqual(errors,[]);await ctx.close();
+ assert.deepEqual(tooTall,[],'every screen fits 1366x768');assert.deepEqual(errors,[]);await ctx.close();
 });
 
 test('every Game Shelf game uses Story 2 words with Story 1 words mixed in',async()=>{
- const svc=backend({finished:true,story2Steps:8});const {page,ctx,errors}=await openPage(browser,svc,'student');
+ const tooTall=[];const svc=backend({finished:true,story2Steps:8});const {page,ctx,errors}=await openPage(browser,svc,'student');
  const s2=new Set(story2.words.map(w=>w.yi)),s1=new Set(words1.map(w=>w.yi)),plain=t=>t.replace(/[\u0591-\u05C7]/g,'').trim();
  // Word Blaster
  await page.click('#blastStart');await page.waitForSelector('.blast-rock');
  const rocks=await page.$$eval('.blast-rock .yi',a=>a.map(x=>x.textContent));assert.ok(rocks.every(t=>s2.has(t)||s1.has(t)));
  const blastIds=await page.evaluate(()=>blast.ids);assert.ok(blastIds.some(id=>id.startsWith('yi2_')));
- await shot(page,'5-word-blaster');assert.ok(await pageScrolls(page)<=0,'Word Blaster fits');
+ await shot(page,'5-word-blaster');{const over=await pageScrolls(page);if(over>0)tooTall.push('Word Blaster over by '+over)}
  await page.click('.sentence-exit');
  // Missing Word
  await page.click('#sentenceStart');await page.waitForSelector('.sentence-word');
  const bank=await page.$$eval('.sentence-word',a=>a.map(x=>x.textContent));
  assert.ok(bank.filter(t=>s2.has(t)).length>=4,'this step’s Story 2 words are in the bank');assert.ok(bank.every(t=>s2.has(t)||s1.has(t)));
  assert.equal(await page.$$eval('.sentence-line',a=>a.filter(x=>x.textContent.includes('________')).length),await page.$$eval('.sentence-card',a=>a.length));
- await shot(page,'6-missing-word');await page.click('.sentence-exit');
+ await shot(page,'6-missing-word');{const over=await pageScrolls(page);if(over>0)tooTall.push('Missing Word over by '+over)}await page.click('.sentence-exit');
  // Sound Builder
  await page.click('#soundStart');await page.waitForSelector('.sound-word');
  const built=plain(await page.textContent('.sound-word'));assert.ok(s2.has(built)||s1.has(built));
  assert.ok((await page.evaluate(()=>soundGame.ids)).some(id=>id.startsWith('yi2_')),'Story 2 words are built');
- await shot(page,'7-sound-builder');await page.click('.sound-exit');
+ await shot(page,'7-sound-builder');{const over=await pageScrolls(page);if(over>0)tooTall.push('Sound Builder over by '+over)}await page.click('.sound-exit');
  // Story Detective
  await page.click('#storyQuizStart');await page.waitForSelector('.story-para');
  const para=await page.textContent('.story-para');assert.ok(story2.words.length&&para.length>20);
  const summaries=await page.$$eval('.story-answer',a=>a.map(x=>x.textContent));assert.equal(summaries.length,4);
  assert.ok(await page.evaluate(t=>Object.values(window.YIDDISH_STORY_2_ACTIVITIES.summaries).includes(t),summaries[0]));
- await shot(page,'8-story-detective');await page.click('.story-exit');
+ await shot(page,'8-story-detective');{const over=await pageScrolls(page);if(over>0)tooTall.push('Story Detective over by '+over)}
+ await page.click('.story-answer');await page.waitForTimeout(400);await shot(page,'8b-story-detective-answered');{const over=await pageScrolls(page);if(over>0)tooTall.push('Story Detective after an answer over by '+over+' '+await page.evaluate(()=>[...document.querySelectorAll('body *')].map(e=>[e.tagName+'#'+e.id+'.'+e.className,Math.round(e.getBoundingClientRect().bottom+scrollY)]).sort((a,b)=>b[1]-a[1]).slice(0,6).join(' | ')))}await page.click('.story-exit');
  // Play with Friends: questions come from Story 2, with Story 1 review.
  const qs=await page.evaluate(()=>{const out=[];for(let i=0;i<5;i++)out.push(...window.yiddishFriendsQuestions());return out.map(q=>q.big)});
  assert.ok(qs.some(t=>s2.has(t)));assert.ok(qs.some(t=>s1.has(t)));
- assert.deepEqual(errors,[]);await ctx.close();
+ assert.deepEqual(tooTall,[],'every screen fits 1366x768');assert.deepEqual(errors,[]);await ctx.close();
 });
 
 test('teacher page: open Story 2 steps per class and see who has finished Story 1',async()=>{
