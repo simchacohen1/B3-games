@@ -366,3 +366,22 @@ test('memory flip never counts toward mastery: only points, even with many wrong
   assert.equal('ok' in results[0], false, 'a memory game never reports right or wrong');
   assert.ok(results[0].points > 0);
 });
+
+/* ---------- speed and timing are never a miss: only tapping a wrong word is ---------- */
+test('catch the falling word: a word that lands stays and can still be tapped; being slow is never a miss', () => {
+  const body = games.slice(games.indexOf('function catchGame('), games.indexOf('function findshoresh('));
+  assert.ok(!/onDone\(\{ ok: false \}\)/.test(body), 'landing never ends the game as wrong');
+  assert.match(body, /They landed\. You can still tap the right one\./);
+  assert.match(body, /o\.onDone\(\{ ok: mistakes === 0 \}\)/, 'only wrong taps make it wrong');
+});
+test('whack-a-word: a tap right as the words jump to new holes is ignored, not a miss', () => {
+  require('../shorashim/revamp/games.js');
+  const G = globalThis.ShorashimGames;
+  assert.ok(G.WHACK_GRACE >= 300 && G.WHACK_GRACE <= 600);
+  assert.equal(G.tapTooSoon(1000, 1000 + 100), true);
+  assert.equal(G.tapTooSoon(1000, 1000 + G.WHACK_GRACE), false);
+  assert.equal(G.tapTooSoon(0, 5000), false, 'before the first jump every tap counts');
+  const body = games.slice(games.indexOf('function hebTargets('), games.indexOf('function shoot('));
+  assert.ok(body.indexOf('tapTooSoon(') < body.indexOf('mistakes++'), 'the check comes before a miss is counted');
+  assert.match(games, /arena\.dataset\.movedAt = String\(Date\.now\(\)\); T\.set\(place, 2200\)/);
+});

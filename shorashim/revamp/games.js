@@ -78,6 +78,10 @@
     return () => { done = true; T.stop(); };
   }
 
+  /* Whack-a-word: a tap this soon after the words jump to new holes is ignored (neither right nor wrong): his finger was aiming at the old spot */
+  const WHACK_GRACE = 450;
+  const tapTooSoon = (movedAt, now) => !!movedAt && now - movedAt >= 0 && now - movedAt < WHACK_GRACE;
+
   /* moving or popping Hebrew words (English meaning shown above with Hear it): shared answer handling */
   function hebTargets(box, q, o, cls, layout) {
     const T = timers(); let mistakes = 0, done = false;
@@ -85,6 +89,7 @@
     const arena = box.querySelector('#arena'), msg = box.querySelector('.tfmsg'), items = Array.from(arena.querySelectorAll('.target'));
     items.forEach(b => b.onclick = () => {
       if (done || b.disabled) return;
+      if (tapTooSoon(Number(arena.dataset.movedAt) || 0, Date.now())) return;   // the words just jumped: this tap was meant for the old spot
       if (b.dataset.id === q.answer) { done = true; b.classList.add('right'); items.forEach(x => { x.disabled = true; }); msg.textContent = '✓ Got it!'; T.set(() => o.onDone({ ok: mistakes === 0 }), 900); }
       else { mistakes++; b.classList.add('wrong'); b.disabled = true; msg.textContent = '✗ Not that one. Try another.'; }
     });
@@ -109,12 +114,13 @@
   /* ----- Whack-a-word: the words pop up in different holes, tap the right one ----- */
   function whack(box, q, o) {
     return hebTargets(box, q, o, 'whack', (arena, items, T, isDone) => {
-      const cells = 6, place = () => { if (isDone()) return; const spots = shuffle([0, 1, 2, 3, 4, 5]); items.forEach((b, i) => { b.style.gridColumn = (spots[i] % 3) + 1; b.style.gridRow = Math.floor(spots[i] / 3) + 1; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }); T.set(place, 2200); };
+      const cells = 6, place = () => { if (isDone()) return; const spots = shuffle([0, 1, 2, 3, 4, 5]); items.forEach((b, i) => { b.style.gridColumn = (spots[i] % 3) + 1; b.style.gridRow = Math.floor(spots[i] / 3) + 1; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }); arena.dataset.movedAt = String(Date.now()); T.set(place, 2200); };
       arena.style.setProperty('--cells', cells); place();
     });
   }
 
-  /* ----- Catch the falling word: three Hebrew words fall; tap the right one before it lands ----- */
+  /* ----- Catch the falling word: three Hebrew words fall; tap the right one. A word that lands stays on the ground and can still be tapped:
+     being slow is not a miss, only tapping a wrong word is. ----- */
   function catchGame(box, q, o) {
     const T = timers(); let mistakes = 0, done = false; const t0 = Date.now();
     box.innerHTML = `${prompt(q, o)}<div class="arena fall" id="arena">` + q.choices.slice(0, 3).map((c, i) => `<button type="button" class="target he" data-id="${esc(c.id)}" dir="rtl" lang="he" style="left:${4 + i * 33}%">${esc(c.label)}</button>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
@@ -123,9 +129,9 @@
     if (!items.some(b => b.dataset.id === q.answer)) { const c = q.choices.find(x => x.id === q.answer); items[0].dataset.id = c.id; items[0].textContent = c.label; }
     const dur = items.map((_, i) => 8000 + i * 1600 + Math.random() * 800);
     const frame = () => {
-      if (done) return; const H = arena.clientHeight; let landed = null;
-      items.forEach((b, i) => { if (b.disabled) return; const p = Math.min(1, (Date.now() - t0) / dur[i]); b.style.transform = `translateY(${p * (H - b.offsetHeight - 6)}px)`; if (p >= 1 && b.dataset.id === q.answer) landed = b; });
-      if (landed) { done = true; landed.classList.add('right'); items.forEach(x => { x.disabled = true; }); msg.textContent = '✗ It landed. That one was right.'; T.set(() => o.onDone({ ok: false }), 1300); return; }
+      if (done) return; const H = arena.clientHeight; let falling = 0;
+      items.forEach((b, i) => { if (b.disabled) return; const p = Math.min(1, (Date.now() - t0) / dur[i]); b.style.transform = `translateY(${p * (H - b.offsetHeight - 6)}px)`; if (p < 1) falling++; else b.classList.add('landed'); });
+      if (!falling) { if (!msg.textContent) msg.textContent = 'They landed. You can still tap the right one.'; return; }   // nothing moves any more: wait for his tap
       T.raf = requestAnimationFrame(frame);
     };
     frame();
@@ -279,5 +285,5 @@
     return () => {};
   }
 
-  root.ShorashimGames = { memory, truefalse, race, shoot, whack, catch: catchGame, findshoresh, spotwords, trace, flash };
+  root.ShorashimGames = { WHACK_GRACE, tapTooSoon, memory, truefalse, race, shoot, whack, catch: catchGame, findshoresh, spotwords, trace, flash };
 })(typeof window !== 'undefined' ? window : globalThis);
