@@ -166,7 +166,9 @@ test('something he cannot afford is refused by the page and by the server, and h
   page.on('request', r => { if (/\/myIslandAction/.test(r.url())) apiUrl = r.url(); });
   await signInBoy(page);
   await openIsland(page);
-  const have = await islandPoints(page);
+  // His points load live from Student Rewards: wait for them (400 given - 360 spent in the test before).
+  const have = startBalance - 360;
+  await expect.poll(() => islandPoints(page), { timeout: 30000 }).toBe(have);
   expect(have).toBeLessThan(180);
   await page.locator('#tabs [data-tab="buildings"]').click();
   await page.locator('[data-pick-shop="beis-chabad"]').click();
