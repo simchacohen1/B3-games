@@ -82,18 +82,22 @@ async function openMyFiles(page: Page) {
   await expect(files(page).locator('.tf-status[role=status]')).toHaveText('', { timeout: 90000 });
 }
 async function expectPrivateAndShowCycle(teacher: Page, studentPage: Page, what: string, closeLabel: RegExp) {
-  await expect(teacher.locator('#cpBoardShare')).toContainText('Private — only you can see this', { timeout: 60000 });
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
+  // The one share switch in the top bar: "🔒 Private · Show to students" / "🟢 Live · Stop sharing".
+  const share = teacher.locator('#cpBoardShare');
+  await expect(share).toContainText('Private', { timeout: 60000 });
+  await expect(share).toHaveAttribute('aria-pressed', 'false');
   await expect(teacher.locator('#cpStopBtn')).toContainText(closeLabel);
   await teacher.waitForTimeout(5000);
   expect(await lessonShownToStudent(studentPage), what + ': the student sees nothing while it is private').toEqual({ shown: false, hasVideo: false });
   await shot(studentPage, what + '-student-sees-nothing');
   await shot(teacher, what + '-teacher-private');
-  await teacher.locator('#cpBoardShareBtn').click();
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Stop sharing');
+  await share.click();
+  await expect(share).toContainText('Stop sharing');
+  await expect(share).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await lessonShownToStudent(studentPage)).shown, { timeout: 60000 }).toBe(true);
   await shot(studentPage, what + '-student-sees-it-after-show-to-students');
-  await teacher.locator('#cpBoardShareBtn').click();
+  await share.click();
+  await expect(share).toContainText('Private');
   await expect.poll(async () => (await lessonShownToStudent(studentPage)).shown, { timeout: 60000 }).toBe(false);
   await teacher.locator('#cpStopBtn').click();
   await expect(teacher.locator('#cpSourcePicker')).toBeVisible({ timeout: 30000 });

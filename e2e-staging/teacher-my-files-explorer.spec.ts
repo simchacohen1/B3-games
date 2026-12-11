@@ -70,9 +70,13 @@ const confirmBox = (page: Page) => page.locator('dialog[aria-label="Please confi
 
 // ---------- Seeding and cleaning (in the page, as the fictional teacher) ----------
 async function seed(page: Page) {
-  return page.evaluate(async ({ pdfCount, boardCount, tag }) => {
+  return page.evaluate(async ({ pdfCount, boardWanted, tag }) => {
     const w = window as any, fb = w.firebase;
     await w.ClassPointerDashboard.ready;
+    // A teacher may keep at most 200 saved whiteboards, and the shared fictional account holds others' boards too, so seed
+    // only what fits, keeping room for the boards the later tests (and other specs running at the same time) save.
+    const existing = (await w.FTTSavedWork.store.list()).filter((f: any) => f.kind === 'whiteboard').length;
+    const boardCount = Math.max(0, Math.min(boardWanted, 200 - existing - 15));
     const uid = fb.auth().currentUser.uid;
     const topics = ['Chumash', 'Mishnayos', 'Gemara', 'Navi', 'Halacha', 'Dikduk'];
     const parshas = ['Bereishis', 'Noach', 'Lech Lecha', 'Vayera', 'Chayei Sarah', 'Toldos', 'Vayetzei', 'Vayishlach'];
@@ -106,8 +110,8 @@ async function seed(page: Page) {
     let done = 0, failed = 0; const errors: string[] = [];
     const lanes = Array.from({ length: 8 }, async () => { while (jobs.length) { const job = jobs.shift()!; try { await job(); done += 1; } catch (e) { failed += 1; if (errors.length < 3) errors.push(String((e as any)?.message || e)); } } });
     await Promise.all(lanes);
-    return { done, failed, errors };
-  }, { pdfCount: PDF_COUNT, boardCount: BOARD_COUNT, tag: TAG });
+    return { done, failed, errors, boardCount, existing };
+  }, { pdfCount: PDF_COUNT, boardWanted: BOARD_COUNT, tag: TAG });
 }
 async function cleanup(page: Page) {
   return page.evaluate(async tag => {
@@ -140,8 +144,10 @@ test('seed a few hundred files for the fictional teacher', async ({ browser }) =
   console.log('cleaned earlier leftovers:', await cleanup(page));
   const result = await seed(page);
   console.log('seeded', JSON.stringify(result));
+  // The tests below look for boards up to number 004, so at least a few must fit.
+  expect(result.boardCount, 'the fictional teacher has ' + result.existing + ' saved whiteboards; too full to seed boards').toBeGreaterThanOrEqual(8);
   expect(result.failed).toBe(0);
-  expect(result.done).toBe(PDF_COUNT + BOARD_COUNT);
+  expect(result.done).toBe(PDF_COUNT + result.boardCount);
 });
 
 test('start screen: six cards, the sixth is My files, and a Recent row shows the last 6 files as pictures', async ({ browser }) => {
@@ -166,7 +172,7 @@ test('My files: folders on the left, thumbnails (first page of each PDF), counts
   const dialog = files(page);
   await expect(dialog.locator('.tf-nav-item[data-view=all] .tf-nav-count')).toHaveText(/^\d+$/);
   const total = Number(await dialog.locator('.tf-nav-item[data-view=all] .tf-nav-count').innerText());
-  expect(total).toBeGreaterThanOrEqual(PDF_COUNT + BOARD_COUNT);
+  expect(total).toBeGreaterThanOrEqual(PDF_COUNT + 8);
   for (const view of ['recent', 'starred', 'whiteboard', 'pdf', 'worksheet', 'templates', 'sent']) await expect(nav(page, view)).toBeVisible();
   await expect(dialog.getByRole('button', { name: /New folder/ })).toBeVisible();
   await expect(page.locator('dialog#pointerPdfLibraryDialog')).toHaveCount(0);
