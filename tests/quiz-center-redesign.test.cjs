@@ -177,3 +177,8 @@ test('Home fits the window at laptop size: only the quiz list scrolls inside its
   assert.match(css, /#stepLibrary \.home-quizzes #quizList\{[^}]*overflow:auto/);
   assert.match(read('weekly-quiz/teacher-simple.js'), /--qc-top/);
 });
+
+test('Firebase is started only once (site-settings.js can start it first; a second start stopped the whole page on staging)', () => {
+  assert.match(html, /if\(!firebase\.apps\.length\)firebase\.initializeApp\(window\.B3_FIREBASE_CONFIG\|\|firebaseConfig\);const db=firebase\.database\(\);/);
+  assert.ok(!/\nfirebase\.initializeApp\(firebaseConfig\)/.test(html));
+});

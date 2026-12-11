@@ -1070,7 +1070,8 @@ const firebaseConfig={
   messagingSenderId:"568530046190",
   appId:"1:568530046190:web:fd765fdd27e55a3c73f7ff"
 };
-firebase.initializeApp(firebaseConfig);const db=firebase.database();
+// site-settings.js may already have started Firebase (it races this script): start it only once, or the whole page stops.
+if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG||firebaseConfig);const db=firebase.database();
 
 const CLASS_ROSTERS={
   et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},

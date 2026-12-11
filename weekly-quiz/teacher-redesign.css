@@ -136,7 +136,7 @@ body:has(#stepAssign:not(.hidden)) #currentQuizBar{display:none}
 /* ---------- Live quiz control (07) ---------- */
 .wq-card{border-radius:16px}
 .wq-setup{display:flex;align-items:center}
-.wq-setup .wq-setrow{flex:1 1 auto}
+.wq-setup .wq-setrow{flex:1 1 auto;min-width:0}
 .wq-qname{padding-left:52px;position:relative;min-height:40px;display:flex;flex-direction:column;justify-content:center}
 .wq-qname::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:42px;height:42px;background:url("../assets/item-icons/weekly-quiz.webp") center/contain no-repeat}
 .wq-qname .quiz-name{color:var(--qc-navy);font-size:20px;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
@@ -182,7 +182,7 @@ body:has(#stepAssign:not(.hidden)) #currentQuizBar{display:none}
 /* ---------- fit the window at laptop size (1366x768 and bigger): only lists scroll inside their box ---------- */
 @media(min-width:1101px) and (min-height:620px){
   body:has(#panelSetup.active #stepLibrary:not(.hidden)) .wrap{margin-bottom:0}
-  #stepLibrary .home-grid{height:calc(100vh - var(--qc-top,150px) - 14px);min-height:480px;align-items:stretch}
+  #stepLibrary .home-grid{height:calc(100vh - var(--qc-top,150px) - 14px);min-height:360px;align-items:stretch}
   #stepLibrary .home-create{overflow:auto}
   #stepLibrary .home-quizzes{min-height:0}
   #stepLibrary .home-quizzes #quizList{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 4px 4px 2px;margin:0 -4px 0 -2px}
@@ -195,3 +195,6 @@ body:has(#stepAssign:not(.hidden)) #currentQuizBar{display:none}
 body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 .some-students .student-checklist{max-height:86px}
 .home-quizzes #quizList>.quiz-item{margin-bottom:10px}
+/* the quiz name and its details shrink (with …) so a long class name never pushes More off the screen */
+.wq-qname{min-width:0;overflow:hidden}
+.wq-qname>*{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
