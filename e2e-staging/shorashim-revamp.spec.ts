@@ -314,7 +314,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     // it was saved: after a refresh the words are still his, and he is NOT asked to take the test again
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#tiles .tile.m').first()).toBeVisible();
+    await expect(s.locator('#tiles .tile.m, #tiles .tile.l').first()).toBeVisible();   // his words are still his (mastered or learning: only meaning games count now, so mastery in one sitting is not guaranteed)
     expect(await assertAudio(s, 'home tiles')).toBeGreaterThanOrEqual(1);
     await shot(s, 'boy-A-home-after-refresh-words-remembered');
     const aWords = await readNode(s, CLASS, 'words');
