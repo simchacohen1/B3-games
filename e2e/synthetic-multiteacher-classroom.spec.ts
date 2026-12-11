@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import http from 'node:http';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { ref, set, get } from 'firebase/database';
+import { ref, set, get, update } from 'firebase/database';
+import * as teacherStudentIndex from '../backend/functions/teacher-student-index-core.cjs';
 import { PROJECT, WORKSPACE, CLASS_ID, DB_PORT, fictionalOwnerRules, serveSyntheticSite, closeSyntheticSite, configureBrowser } from './helpers/synthetic-firebase';
 
 // The ordinary cross-browser workflow does not run emulators. The migration
@@ -98,16 +99,16 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await page.goto(`${origin}/teacher-home.html?signin=1`);
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha']);
+  await expect(page.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/]);
 
   const teacherUid=await page.evaluate(()=>window.firebase.auth().currentUser.uid);
   const claimedTeacher=await readFixture(`b3Games/workspaces/${WORKSPACE}/teachers/${teacherUid}`);
   expect(claimedTeacher?.classIds).toEqual({ [CLASS_ID]: true });
   expect(teacherClassReads.some(url => url.includes('/classes/et/') || url.includes('/classes/wt/'))).toBe(false);
-  await expect(page.locator('#classes .class-card h2')).not.toContainText('Synthetic ET preservation check');
-  await expect(page.locator('#classes .class-card h2')).not.toContainText('Synthetic WT preservation check');
+  await expect(page.locator('#homeClassPick')).not.toContainText('Synthetic ET preservation check');
+  await expect(page.locator('#homeClassPick')).not.toContainText('Synthetic WT preservation check');
 
-  await page.getByRole('link', { name: 'Manage Class' }).click();
+  await page.locator('#thSide a[data-side="manage-class"]').click();
   const adminFrame = page.frameLocator('#adminFrame');
   await expect(adminFrame.locator('#manageClassSelect')).toBeVisible();
   await adminFrame.locator('#showAddStudentButton').click();
@@ -123,6 +124,16 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   }
   const enrolled=await readFixture(`b3Games/workspaces/${WORKSPACE}/classes/${CLASS_ID}/members`);
   expect(Object.values(enrolled || {}).map((row: any) => row.name).sort()).toEqual(syntheticStudents.map(row => row[0]).sort());
+  // On live, the teacherStudentIndexOn* Cloud Functions keep teacherStudentIndex/<teacher>/<boy> in step with class members; the hardened
+  // rules let a teacher read a boy's Posuk recordings only through it. This emulator runs no database triggers, so apply the same plan here.
+  await env.withSecurityRulesDisabled(async c => {
+    const db = c.database();
+    const store = { get: async (p: string) => (await get(ref(db, p))).val(), update: async (u: Record<string, unknown>) => update(ref(db), u) };
+    const { updates } = await (teacherStudentIndex as any).planFullIndex(store, WORKSPACE);
+    if (Object.keys(updates).length) await update(ref(db), updates);
+  });
+  const indexed = await readFixture(`b3Games/workspaces/${WORKSPACE}/teacherStudentIndex/${teacherUid}`);
+  expect(Object.keys(indexed || {}).sort(), 'the teacher is linked to every boy he enrolled').toEqual(Object.keys(enrolled || {}).sort());
 
   // Keep student authentication in a separate tab/profile, with no remembered teacher.
   const studentContext=await browser.newContext();
@@ -320,7 +331,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await configureBrowser(posukTeacherPage,pageErrors,failedFirebase);
   await posukTeacherPage.goto(`${origin}/teacher-home.html?signin=1`);
   await posukTeacherPage.getByRole('button',{name:'Sign in with Google'}).click();
-  await expect(posukTeacherPage.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha']);
+  await expect(posukTeacherPage.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/]);
   const posukTeacherReads:string[]=[];
   posukTeacherPage.on('request',request=>{ if(request.url().startsWith(`http://127.0.0.1:${DB_PORT}/`))posukTeacherReads.push(request.url()); });
   await posukTeacherPage.goto(`${origin}/record_pesukim/teacher.html?class=${CLASS_ID}`);
@@ -435,7 +446,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await configureBrowser(chazaraTeacherPage,pageErrors,failedFirebase);
   await chazaraTeacherPage.goto(`${origin}/teacher-home.html?signin=1`);
   await chazaraTeacherPage.getByRole('button',{name:'Sign in with Google'}).click();
-  await expect(chazaraTeacherPage.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha']);
+  await expect(chazaraTeacherPage.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/]);
   const chazaraTeacherReads:string[]=[];
   chazaraTeacherPage.on('request',request=>{
     if(request.url().startsWith(`http://127.0.0.1:${DB_PORT}/`))chazaraTeacherReads.push(request.url());

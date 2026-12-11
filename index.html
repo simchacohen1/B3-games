@@ -4,6 +4,7 @@
 
 <script>document.documentElement.classList.add("b3-home-auth-pending");</script>
 
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home · SOLS</title>
@@ -449,11 +450,11 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
 <script defer src="student-lock.js?v=20261209-lesson1" data-feature="home"></script>
-</head>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
   <h1>Fun Torah Tools</h1>
   <div class="subtitle">Learning games and practice tools</div>
-  <div id="homeAuthLoading" role="status" aria-live="polite">⏳ Checking your sign-in…</div>
+  <div id="homeAuthLoading" role="status" aria-live="polite" aria-label="Loading"><span class="b3-spinner"></span></div>
 
   <div id="studentBar" class="student-bar hidden">
     <div><strong id="studentNameLabel"></strong><br><span id="studentClassLabel"></span><br><a id="studentSavedFilesLink" class="student-saved-files hidden" href="class-pointer-prototype/my-files.html" aria-label="Open your saved whiteboards and PDFs">📂 My files</a></div>
@@ -498,6 +499,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div id="teacherToolsSection" class="teacher-tools-section hidden">
     <h2>👨‍🏫 Teacher Tools</h2>
     <p class="teacher-tools-subtitle">Always available to you, regardless of student toggle state.</p>
+    <div id="teacherHomeLinkBox" class="hidden" style="text-align:center"><p class="teacher-tools-subtitle">Everything for teaching is now on Teacher Home.</p><a id="teacherHomeLink" href="teacher-home.html" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#1d6fd6;color:#fff;font:700 17px Fredoka,Arial,sans-serif;text-decoration:none">Open Teacher Home →</a></div>
     <div class="teacher-tools-container" id="teacherToolsContainer"></div>
     <script>document.getElementById("teacherToolsContainer").innerHTML=B3HomeToolRegistry.renderTeacherTools({audience:"admin"});</script>
   </div>
@@ -1366,10 +1368,10 @@ document.addEventListener("DOMContentLoaded",function(){
   function slugify(name){return String(name||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");}
   function setLoginMsg(t){el("loginMsg").textContent=t||"";}
 
-  function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("Checking your sign-in. This can take a few seconds.");}
+  function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("");}
   function showLogin(){
     if(isAuthorizedTeacher){renderStudentAccess();return;}
-    el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";if(el("loginMsg").textContent.startsWith("Checking your sign-in"))setLoginMsg("");
+    el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";
     document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
     el("loginCard").classList.remove("hidden");
     el("studentBar").classList.add("hidden");
@@ -1613,7 +1615,9 @@ document.addEventListener("DOMContentLoaded",function(){
     // Teacher Tools: shown as a preview only. Anything with student data or
     // student/passcode management is hidden completely.
     el("teacherToolsSection").classList.remove("hidden");
+    el("teacherHomeLinkBox").classList.add("hidden");el("teacherToolsContainer").classList.remove("hidden");
     const sub=document.querySelector("#teacherToolsSection .teacher-tools-subtitle");
+    sub.classList.remove("hidden");
     if(sub)sub.textContent="Preview only: these tools are for signed-in teachers.";
     document.querySelectorAll("#teacherToolsSection .teacher-tool-card").forEach(card=>{
       const base=(card.getAttribute("href")||"").split("?")[0];
@@ -1679,7 +1683,11 @@ document.addEventListener("DOMContentLoaded",function(){
       el("lockedCard").classList.add("hidden");
       el("gamesArea").classList.remove("hidden");
       el("specialAccessNote")?.classList.add("hidden");
+      // A signed-in teacher no longer gets a second copy of the Teacher Tools here: one link to Teacher Home instead.
       el("teacherToolsSection").classList.remove("hidden");
+      el("teacherHomeLinkBox").classList.remove("hidden");
+      el("teacherToolsContainer").classList.add("hidden");
+      document.querySelector("#teacherToolsSection .teacher-tools-subtitle").classList.add("hidden");
       gameDefinitions.forEach(game=>{
         game.element.classList.remove("hidden","activity-closed");
         game.element.querySelector(".activity-closed-badge")?.remove();
@@ -2605,7 +2613,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   el("switchStudentBtn").addEventListener("click",switchStudent);
   el("adminAccessButton").addEventListener("click",()=>{
-    window.location.href=isAuthorizedTeacher?(isAuthorizedAdmin?"teacher-home.html":"admin.html"):"teacher-home.html?signin=1";
+    window.location.href=isAuthorizedTeacher?"teacher-home.html":"teacher-home.html?signin=1";
   });
 
   // Teacher Sign In card: Google sign-in right on the front page, then straight to teacher home
@@ -2887,7 +2895,7 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 },{once:true});
 </script>
-<script defer src="class-pointer-prototype/activity-share.js?v=20261208-ask4tabs1"></script>
+<script defer src="class-pointer-prototype/activity-share.js?v=20261209-askdlg1"></script>
 <script src="owner-weekly-reminder.js?v=20261130-owner" defer></script>
 </body>
 </html>
