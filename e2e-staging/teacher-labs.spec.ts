@@ -105,6 +105,7 @@ test('2. the owner makes him a builder in Owner Admin; only the owner may', asyn
   await expect.poll(() => { const f = owner.frames().find(x => /owner-admin\.html/.test(x.url()) && x !== owner.mainFrame()); if (f) admin = f; return admin.locator('#schools button.linkbtn').count(); }, { timeout: 60000 }).toBeGreaterThan(0);
   // Teachers are listed inside their school: open the school the fictional teachers belong to.
   await admin.locator('#schools button.linkbtn', { hasText: /^Test School$/ }).click();
+  await admin.getByText('Teachers', { exact: true }).filter({ visible: true }).first().click();
   await expect(admin.locator('#teachers [data-lab-slot]').first()).toBeVisible({ timeout: 60000 });
   const badge = admin.locator('[data-lab-slot]', { hasText: 'labs/' + LAB }).first();
   await expect(badge).toBeVisible({ timeout: 60000 });
