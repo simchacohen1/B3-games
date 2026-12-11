@@ -132,6 +132,14 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(card).toBeVisible();
   await expect(card).toContainText('Interactive');
   expect(await pageScrolls(t), 'teacher start screen fits at 1366x768').toBe(false);
+  // All seven choices on one row, and the start card itself does not need scrolling (its title stays in view).
+  const pick = await t.evaluate(() => {
+    const card = document.getElementById('cpSourcePicker')!, tops = Array.from(card.querySelectorAll('.cp-source-tile')).map(b => Math.round(b.getBoundingClientRect().top));
+    return { tiles: tops.length, rows: new Set(tops).size, overflow: card.scrollHeight - card.clientHeight };
+  });
+  expect(pick.tiles).toBe(7);
+  expect(pick.rows, 'the seven choices fit on one row').toBe(1);
+  expect(pick.overflow, 'the start card needs no scrolling').toBeLessThanOrEqual(2);
   await shot(t, 'teacher-start-screen-with-Interactive-card');
 
   // 2. Open the activity (HTML file).
