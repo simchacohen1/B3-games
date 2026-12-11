@@ -8,7 +8,7 @@ import { loadCredentials } from './staging-common';
 //           away the Yiddish "Wine Merchant" story for the run's temporary class (contentGrants/<class>/yiddishWineMerchant).
 //   teacher (the run's class teacher): the same three writes, sent straight to the database from his signed-in page, are refused,
 //           and he cannot read or write the owner's Class Dashboard saved messages (studentRewards/privateClassDashboardTemplates).
-// Class Dashboard saved messages as the owner are proven by class-dashboard-sync-messaging.spec.ts (same run).
+//   owner : saves a Class Dashboard saved message with the page's own save code (studentRewards/privateClassDashboardTemplates).
 // Fictional staging accounts only; the throwaway class is made by the owner here and is gone at the end (deleted by the test,
 // or removed in afterAll if the test failed before that).
 const SITE = String(process.env.FTT_OWNERFIX_PREVIEW || '').replace(/\/$/, '');
@@ -88,25 +88,6 @@ test('a teacher is refused all three owner writes and the owner saved messages',
   expect(((await dbCall(ownerPage, 'get', `${WS}/contentGrants/${THROWAWAY}/yiddishWineMerchant`)) as any).value).toBe(true);
 });
 
-test('owner: Yiddish story given and taken away on the class page', async () => {
-  const page = ownerPage;
-  await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/classes/${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
-  const btn = page.locator('#toggleStory');
-  await expect(btn).toBeVisible({ timeout: 90000 });
-  // Start from "not given".
-  if (/Take the story away/.test(await btn.innerText())) { await btn.click(); await expect(page.locator('#toggleStoryMsg')).toHaveText('Removed ✓', { timeout: 30000 }); }
-  await expect(btn).toHaveText(/Give this class the Wine Merchant story/, { timeout: 30000 });
-  await page.locator('#toggleStory').click();
-  await expect(page.locator('#toggleStoryMsg')).toContainText('Given ✓', { timeout: 30000 });
-  await shot(page, 'owner-yiddish-story-given');
-  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${CLASS}/yiddishWineMerchant`)) as any).value).toBe(true);
-  await page.locator('#toggleStory').click();
-  await expect(page.locator('#toggleStoryMsg')).toHaveText('Removed ✓', { timeout: 30000 });
-  await shot(page, 'owner-yiddish-story-taken-away');
-  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${CLASS}/yiddishWineMerchant`)) as any).value).toBe(null);
-  await expect(page.locator('#status')).not.toContainText('Could not save');
-});
-
 test('owner: deletes the empty throwaway class from Classes & Students', async () => {
   const page = ownerPage;
   await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/roster`, { waitUntil: 'domcontentloaded' });
@@ -120,4 +101,55 @@ test('owner: deletes the empty throwaway class from Classes & Students', async (
   await shot(page, 'owner-throwaway-class-deleted');
   expect(((await dbCall(page, 'get', `${WS}/classes/${THROWAWAY}`)) as any).value).toBe(null);
   expect(((await dbCall(page, 'get', `${WS}/contentGrants/${THROWAWAY}`)) as any).value, 'its content grant went with it').toBe(null);
+});
+
+test("owner: Class Dashboard saves a saved message (the page's own save code)", async () => {
+  const page = ownerPage;
+  await page.goto(SITE + '/class-dashboard/index.html', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => { try { return typeof saveCurrentTemplate === 'function' && !!(window as any).firebase?.auth?.().currentUser; } catch (_) { return false; } }, null, { timeout: 60000 });
+  const uid = await page.evaluate(() => (window as any).firebase.auth().currentUser.uid);
+  const at = 'studentRewards/privateClassDashboardTemplates/' + uid;
+  const before = await dbCall(page, 'get', at);
+  expect(before.ok, 'the owner reads his saved messages: ' + JSON.stringify(before)).toBe(true);
+  try {
+    const note = await page.evaluate(async () => {
+      TEMPLATES = [];
+      (document.getElementById('msgText') as HTMLTextAreaElement).value = "didn't finish his work today";
+      (document.getElementById('tplName') as HTMLInputElement).value = 'Owner fix check';
+      await saveCurrentTemplate();
+      return document.getElementById('tplNote')?.textContent || '';
+    });
+    expect(note).toContain('Saved "Owner fix check"');
+    const after = await dbCall(page, 'get', at);
+    expect(JSON.stringify((after as any).value)).toContain('Owner fix check');
+  } finally {
+    await dbCall(page, 'set', at, (before as any).value ?? null);
+  }
+});
+
+test('owner: Yiddish story given and taken away on the class page', async () => {
+  const page = ownerPage;
+  const logs: string[] = [];
+  page.on('console', m => { if (/error|warn/i.test(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 300)); });
+  page.on('pageerror', e => logs.push('pageerror: ' + String(e).slice(0, 300)));
+  await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/classes/${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+  const btn = page.locator('#toggleStory');
+  try { await expect(btn).toBeVisible({ timeout: 90000 }); }
+  catch (e) {
+    const diag = await page.evaluate(() => ({ status: document.getElementById('status')?.textContent, tools: (document.getElementById('toolList')?.innerHTML || '').length, res: (document.getElementById('resourceList')?.innerHTML || '').slice(0, 300), hash: location.hash }));
+    await shot(page, 'owner-class-page-no-story-button');
+    throw new Error('No Yiddish story button. Page: ' + JSON.stringify(diag) + ' Console: ' + JSON.stringify(logs.slice(-12)));
+  }
+  // Start from "not given".
+  if (/Take the story away/.test(await btn.innerText())) { await btn.click(); await expect(page.locator('#toggleStoryMsg')).toHaveText('Removed ✓', { timeout: 30000 }); }
+  await expect(btn).toHaveText(/Give this class the Wine Merchant story/, { timeout: 30000 });
+  await page.locator('#toggleStory').click();
+  await expect(page.locator('#toggleStoryMsg')).toContainText('Given ✓', { timeout: 30000 });
+  await shot(page, 'owner-yiddish-story-given');
+  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${CLASS}/yiddishWineMerchant`)) as any).value).toBe(true);
+  await page.locator('#toggleStory').click();
+  await expect(page.locator('#toggleStoryMsg')).toHaveText('Removed ✓', { timeout: 30000 });
+  await shot(page, 'owner-yiddish-story-taken-away');
+  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${CLASS}/yiddishWineMerchant`)) as any).value).toBe(null);
+  await expect(page.locator('#status')).not.toContainText('Could not save');
 });
