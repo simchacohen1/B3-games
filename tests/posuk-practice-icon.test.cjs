@@ -1,6 +1,7 @@
 'use strict';
 // Regression test: Posuk Practice uses the owner's Sefer Torah picture (Dec 2026) in the default (Playful)
-// Teacher Home icon set and on the boys' home, while the Clean and Bold sets keep their own pictures.
+// Teacher Home icon set and in the small tool-list icons (assets/item-icons: What can the boys use?, Games & tools,
+// Multiplayer Center), while the Clean and Bold sets keep their own pictures.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,7 +10,7 @@ const crypto = require('node:crypto');
 const root = path.join(__dirname, '..');
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, f))).digest('hex');
 
-test('Posuk Practice icon is the Sefer Torah picture on Teacher Home (Playful) and the boys\u2019 home', () => {
+test('Posuk Practice icon is the Sefer Torah picture on Teacher Home (Playful) and the tool lists', () => {
   assert.equal(sha('assets/teacher-icons/posuk-practice-scroll.webp'), 'd11a37b74acc4aadd290b609d2cd35896223d088948ff8476e0c5e6e660278f6');
   assert.equal(sha('assets/item-icons/posuk-practice-scroll.webp'), 'e9a2ca60adb1e3d8dee9319fd045e2dcc08a80c147593be397fa71d5af668d3d');
 });
