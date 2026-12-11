@@ -151,13 +151,13 @@ test('owner: Yiddish story given and taken away on the class page', async () => 
 test('owner: deletes that class from Classes & Students (the class and its content grant in one update)', async () => {
   const page = ownerPage;
   await page.goto(`${SITE}/owner-admin.html?embedded=1#${encodeURIComponent(school)}/roster`, { waitUntil: 'domcontentloaded' });
-  const del = page.locator(`[data-delete-class="${throwaway}"]`);
+  const del = page.locator(`#rosterCards [data-delete-class="${throwaway}"]`);
   await expect(del).toBeVisible({ timeout: 90000 });
   await del.scrollIntoViewIfNeeded();
   await shot(page, 'owner-new-class-before-delete');
   await del.click();
   await expect(page.locator('#status')).toContainText('Class deleted.', { timeout: 30000 });
-  await expect(page.locator(`[data-rcard="${throwaway}"]`)).toHaveCount(0, { timeout: 30000 });
+  await expect(page.locator(`#rosterCards [data-rcard="${throwaway}"]`)).toHaveCount(0, { timeout: 30000 });
   await shot(page, 'owner-new-class-deleted');
   expect(((await dbCall(page, 'get', `${WS}/classes/${throwaway}`)) as any).value).toBe(null);
   expect(((await dbCall(page, 'get', `${WS}/contentGrants/${throwaway}`)) as any).value, 'its content grant went with it').toBe(null);
