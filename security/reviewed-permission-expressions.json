@@ -722,11 +722,6 @@
       "expression": "auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() == true && newData.exists()"
     },
     {
-      "path": "/labWork/$workspaceId/$classId/$toolId/$studentId/$key",
-      "permission": ".write",
-      "expression": "auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() == true && root.child('teacherLabs/byClass/' + $classId + '/' + $toolId).val() == true && newData.exists()"
-    },
-    {
       "path": "/labWork/$workspaceId/$classId/$toolId/$studentId",
       "permission": ".read",
       "expression": "auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() == true"
