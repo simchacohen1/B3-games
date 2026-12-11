@@ -49,7 +49,15 @@
       })||null;
       picLast=[];clearTimeout(picTimer);picTimer=setTimeout(picsOnce,300);
     }catch(_){stopFn=null}
+    hideHelperFrames();
   }
+  // The recorder borrows small blank frames of its own; the activity's policy blocks frames, so they can stay behind as empty
+  // boxes at the bottom of the page. Hide them (they are not removed: the recorder may still use them). An activity's own
+  // frames always have a src or srcdoc.
+  function hideHelperFrames(){
+    try{for(const f of Array.from(document.querySelectorAll('iframe:not([src]):not([srcdoc])')))if(f.style.display!=='none')f.style.setProperty('display','none','important')}catch(_){}
+  }
+  try{new MutationObserver(hideHelperFrames).observe(document.documentElement,{childList:true,subtree:true})}catch(_){}
   // A new full picture for a boy who just joined (it goes to everyone; the stream starts over from it).
   function fresh(){
     try{
@@ -95,7 +103,7 @@
     try{
       const n=document.createElement('div');n.setAttribute('role','status');
       n.textContent=String(text==null?'':text).slice(0,300);
-      n.style.cssText='position:fixed;left:50%;top:18px;transform:translateX(-50%);max-width:80vw;padding:14px 22px;border-radius:14px;background:#14324f;color:#fff;font:700 22px system-ui,sans-serif;text-align:center;box-shadow:0 6px 24px #0006;z-index:2147483646';
+      n.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:80vw;padding:14px 22px;border-radius:14px;background:#14324f;color:#fff;font:700 22px system-ui,sans-serif;text-align:center;box-shadow:0 6px 24px #0006;z-index:2147483646';
       (document.body||document.documentElement).appendChild(n);
       setTimeout(()=>n.remove(),2600);
     }catch(_){}

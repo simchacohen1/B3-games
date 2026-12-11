@@ -120,7 +120,7 @@
   async function code(){
     if(!libText||!agentText){
       const get=async path=>{const r=await fetch(new URL(path,here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');return r.text()};
-      [libText,agentText]=await Promise.all([get('vendor/rrweb.umd.min.js?v=20261208-tiles1'),get('interactive-agent.js?v=20261210-ia1')]);
+      [libText,agentText]=await Promise.all([get('vendor/rrweb.umd.min.js?v=20261208-tiles1'),get('interactive-agent.js?v=20261210-ia2')]);
     }
   }
   // Whatever is on show now (whiteboard, PDF, webpage, shared screen) is put away first: the red Stop above the lesson does that

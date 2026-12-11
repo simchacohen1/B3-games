@@ -79,7 +79,8 @@
   function frameBox(v){
     const hw=v.host.clientWidth,hh=v.host.clientHeight;if(!hw||!hh||!v.w||!v.h)return null;
     const scale=Math.min(hw/v.w,hh/v.h);
-    return {scale,ox:(hw-v.w*scale)/2,oy:(hh-v.h*scale)/2,w:v.w*scale,h:v.h*scale};
+    // Centred left to right, at the top (right under the banner).
+    return {scale,ox:(hw-v.w*scale)/2,oy:0,w:v.w*scale,h:v.h*scale};
   }
   function fit(v){
     const f=frameBox(v),wrapper=v.replayer&&v.replayer.wrapper;if(!f||!wrapper)return;

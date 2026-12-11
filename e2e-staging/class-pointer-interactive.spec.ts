@@ -83,6 +83,18 @@ const barOverlaps = (p: Page) => p.evaluate(() => {
   }
   return out;
 });
+// The staging file bucket allows downloads only from the main staging address (CORS), not from a preview channel. Opening a
+// saved file from My files downloads it, so for the preview the test relays those downloads from Node (same as other specs).
+async function relayStorageDownloads(page: Page) {
+  const origin = new URL(SITE).origin;
+  await page.route(/firebasestorage\.googleapis\.com\/v0\/b\/fun-torah-tools-staging[^/]*\/o\/[^?]+\?alt=media/, async route => {
+    const req = route.request();
+    const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization', 'access-control-allow-methods': 'GET, OPTIONS', vary: 'Origin' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const res = await route.fetch({ headers: { ...req.headers(), origin: 'https://fun-torah-tools-staging.web.app' } });
+    await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
+  });
+}
 const pageScrolls = (p: Page) => p.evaluate(() => document.scrollingElement!.scrollHeight > innerHeight + 2);
 
 test('Interactive: boys see it live, only the chosen boy can tap, Take back and Stop end it, kept in My files', async ({ browser }) => {
@@ -90,6 +102,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   const newPage = async (ctx: BrowserContext) => { const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
 
   const t = await newPage(await mkCtx());
+  await relayStorageDownloads(t);
   await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await t.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
   await t.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacher.email, password: teacher.password });
@@ -111,8 +124,9 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   };
   const a = await newPage(await mkCtx()), b = await newPage(await mkCtx());
   await signIn(a, boys[0]); await signIn(b, boys[1]);
-  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 180000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 300000 }).toBeGreaterThanOrEqual(2);
 
+  // (Boys connecting can take a few minutes on a busy staging server.)
   // 1. The new Interactive card is on the start screen, and the page still fits without scrolling.
   const card = t.locator('[data-source="openInteractive"]');
   await expect(card).toBeVisible();
@@ -138,6 +152,8 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(frame.locator('#sec')).toContainText('storage blocked');
   await expect(frame.locator('#sec')).toContainText('parent blocked');
   await expect(frame.locator('#sec')).not.toContainText('OPEN');
+  // Nothing of ours shows inside the activity (no empty boxes left by the recorder).
+  expect(await frame.locator('iframe:visible').count(), 'no stray empty frames inside the activity').toBe(0);
   expect(await barOverlaps(t), 'nothing in the bar overlaps').toEqual([]);
   expect(await pageScrolls(t), 'teacher page fits at 1366x768 with Interactive open').toBe(false);
   await expect(t.locator('#cpStopBtn')).toContainText('Stop interactive');
