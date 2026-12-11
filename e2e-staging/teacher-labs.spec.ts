@@ -10,9 +10,14 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   the database, cookies, storage or the page around it -> he replaces it, then deletes it. The owner can remove any lab tool;
 //   another builder teacher cannot touch his.
 // FTT_LABS_PREVIEW = the preview address, FTT_LABS_CLASS = the temporary class (TEST-...), credentials from the usual secret/file.
+// Run it with FRESH boys (workflow input students=5, which sets FTT_LABS_BOYS): boys who are only in this run's class. The fixed
+// boys A1/A2 are also in every other session's temporary class, and a boy in several classes is moved by the home page into the
+// class that has a live lesson; another session's live Class Pointer lesson then pulled A1 out of this run's class (and its
+// class was deleted a moment later: "You are not in this class"). Fresh boys cannot be pulled away.
 const SITE = String(process.env.FTT_LABS_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_LABS_PREVIEW must be a fun-torah-tools-staging address.');
-const CLASS = String(process.env.FTT_LABS_CLASS || '');
+const FRESH = process.env.FTT_LABS_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_LABS_BOYS, 'utf8')) as { classId: string; className: string; boys: { name: string; passcode: string }[] } : null;
+const CLASS = String(FRESH?.classId || process.env.FTT_LABS_CLASS || '');
 if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class (TEST-<NAME>), never a shared one.');
 const CLASS_LABEL = 'Temp Test ' + CLASS.slice(5);
 const FN = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/teacherLabs';
@@ -22,7 +27,10 @@ const SHOTS = process.env.FTT_LABS_SHOTS || path.join('staging-results', 'teache
 fs.mkdirSync(SHOTS, { recursive: true });
 const FIX = path.join(__dirname, 'fixtures', 'lab-tool');
 const credentials = loadCredentials();
-const alef = credentials?.studentAccounts.filter(s => s.classId === 'TEST-ALEF') || [];
+// The boys of this run's class: fresh ones (only in this class, so no other class's lesson can take them), else the fixed A1/A2.
+const alef = FRESH ? FRESH.boys.slice(0, 2) : (credentials?.studentAccounts.filter(s => s.classId === 'TEST-ALEF') || []);
+// A fresh boy is in one class only, so he gets no class picker at sign-in.
+const BOY_LABEL: string | null = FRESH ? null : CLASS_LABEL;
 const beis = credentials?.studentAccounts.find(s => s.classId === 'TEST-BEIS');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
@@ -65,6 +73,7 @@ let item = '';
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(4 * 60 * 1000);
+test.skip(!!process.env.CI && !FRESH, 'NOT VERIFIED: on GitHub run this spec with students=5 (fresh boys), see the note at the top');
 test.skip(!SITE || !CLASS || alef.length < 2 || !beis || !teacherAccount || !ownerAccount || !otherTeacherAccount, 'NOT VERIFIED: set FTT_LABS_PREVIEW, FTT_LABS_CLASS and the fictional staging credentials to run this');
 
 test.beforeAll(async ({ browser }) => {
@@ -166,8 +175,8 @@ test('4. a builder can only upload for his own classes, and cannot touch another
 });
 
 test('5. the boys see it on their home page, closed until he opens it', async () => {
-  await signInStudent(boy1, alef[0], CLASS_LABEL);
-  await signInStudent(boy2, alef[1], CLASS_LABEL);
+  await signInStudent(boy1, alef[0], BOY_LABEL);
+  await signInStudent(boy2, alef[1], BOY_LABEL);
   const tile = boy1.locator(`#labToolsGroup [data-lab-tool="${toolId}"]`);
   await expect(tile).toBeVisible({ timeout: 60000 });
   await expect(tile).toHaveClass(/activity-closed/);
