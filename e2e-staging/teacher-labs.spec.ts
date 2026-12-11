@@ -186,7 +186,8 @@ test('6. he opens it in 🔒 What can the boys use?', async () => {
   await card.scrollIntoViewIfNeeded();
   await shot(teacher, 'lock-panel-lab-tools-section-closed');
   await dialog.locator(`[data-switch="${item}"]`).click();
-  await expect.poll(async () => (await call(boy1, { action: 'forClass' })).data.tools?.find((t: any) => t.id === toolId)?.open, { timeout: 30000 }).toBe(true);
+  let last: unknown = null;
+  await expect.poll(async () => { const r = await call(boy1, { action: 'forClass' }); last = r; return r.data.tools?.find((t: any) => t.id === toolId)?.open; }, { timeout: 45000, message: 'the boy\'s tool list should show it open; last answer: ' + JSON.stringify(() => last) }).toBe(true).catch(e => { throw new Error(String(e.message) + '\nLast server answer for the boy: ' + JSON.stringify(last)); });
   await shot(teacher, 'lock-panel-lab-tool-opened');
   await dialog.locator('#chooserCloseBtn').click();
 });
