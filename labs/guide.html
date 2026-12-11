@@ -9,7 +9,8 @@
 <style>
 .panel p,.panel li{font-size:15px;line-height:1.45}
 .panel ol,.panel ul{margin:6px 0;padding-left:22px}
-pre{white-space:pre-wrap;background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;max-height:38vh;overflow:auto;margin:6px 0}
+.promptbox{background:#f8fafc;border:1px solid var(--line);border-radius:10px;max-height:38vh;overflow:auto;margin:6px 0}
+pre{white-space:pre-wrap;padding:10px;font-size:13px;margin:0}
 code{background:#f1f5f9;border-radius:6px;padding:1px 5px}
 </style>
 </head>
@@ -38,7 +39,7 @@ code{background:#f1f5f9;border-radius:6px;padding:1px 5px}
     <section class="panel">
       <h2>Who is signed in, your class list, saving a boy's work</h2>
       <p>Your tool can use a small SOLS helper. Copy this text and give it to ChatGPT together with your tool:</p>
-<pre id="prompt">Change my HTML tool so it uses the SOLS Lab helper.
+<div class="promptbox"><pre id="prompt">Change my HTML tool so it uses the SOLS Lab helper.
 Put this line in the page before my own script: &lt;script src="sols-lab.js"&gt;&lt;/script&gt;
 The tool runs in a locked box with no internet and no localStorage, so use ONLY these functions (each returns a Promise):
 
@@ -49,7 +50,7 @@ SolsLab.classList()      -> teachers only: [{ id, name, students: [{ id, name }]
 SolsLab.allWork()        -> teachers only: [{ classId, className, studentId, name, key, value, at }] every boy's saved work for this tool.
 
 When the page loads: call SolsLab.me(). If role is "student", call SolsLab.load(...) and put the boy back where he was; save with SolsLab.save(...) when his work changes (not more than a few times a minute). If role is "teacher", show a teacher view that uses SolsLab.allWork() to list each boy's work.
-Do not load anything from the internet (no CDN scripts, no web fonts, no fetch). Keep everything in my files.</pre>
+Do not load anything from the internet (no CDN scripts, no web fonts, no fetch). Keep everything in my files.</pre></div>
       <div class="row"><button class="b" id="copy" type="button">Copy this text</button><span id="copied" class="ok"></span></div>
       <p>To try it on your own computer first, keep <code>sols-lab.js</code> next to your page (<a href="sols-lab.js" download>download it</a>). Opened on your computer it pretends you are a teacher and saves only in that browser.</p>
     </section>
