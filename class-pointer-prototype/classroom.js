@@ -391,6 +391,8 @@ function receiveStudent(connection){
       // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
       if(message.type==='present-request'||message.type==='present-cancel'||message.type==='present-need'){window.ClassPointerPresent?.fromStudent(member,message);return}
       if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){try{window.ClassPointerPresent?.relay(member,message)}catch{}window.ClassPointerLiveMirror?.fromStudent(member,message);return}
+      // Interactive: a tap from the boy holding control (interactive-mode.js checks that it is his turn), or a request to resend the picture.
+      if(message.type==='ia-tap'||message.type==='ia-resync'){window.ClassPointerInteractive?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
       // The same authenticated, permission-checked drawing pipeline serves embedded students.
       if(!['point','pointer-hide','highlight','edit-highlights'].includes(message.type))return;
@@ -419,6 +421,7 @@ function receiveStudent(connection){
     }
     if(!member||(member.presence?presence.get(member.id):members.get(member.id))!==member)return;
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
+    if((message.type==='ia-tap'||message.type==='ia-resync')&&member.admitted){window.ClassPointerInteractive?.fromStudent(member,message);return}
     if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
     if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
@@ -585,10 +588,18 @@ async function startClass(){
     // This uses the existing classroom document viewer, not the student-board broadcast.
     if(new URL(location.href).searchParams.get('followTeacherWhiteboard')==='1')openFollowWhiteboard();
     if(new URL(location.href).searchParams.get('sendEveryoneShare')==='1')void requestEveryoneToShare();
+    // Teacher Home's Student Screens button: open straight on the Student Screens tab (the same as clicking it).
+    if(new URL(location.href).searchParams.get('view')==='screens')openStudentScreensTab();
     if(new URL(location.href).searchParams.get('sendEveryoneBoards')==='1')document.dispatchEvent(new Event('classpointer:send-to-whiteboards'));
   });
   peer.on('connection',receiveStudent);
   if(window.ClassPointerJoinGate?.required)window.ClassPointerJoinGate.watch(()=>Array.from(members.values()).concat(Array.from(presence.values())),m=>{send(m.connection,{type:'removed'});if(m.presence){closeActivityCall(m);presence.delete(m.id)}else removeMember(m);roster();try{m.connection.close()}catch{}});peer.on('call',call=>{if(call.metadata?.kind==='activity-screen'){if(window.ClassPointerActivityShares)void window.ClassPointerActivityShares.incomingCall(call);else call.close();return}if(!window.ClassPointerBoards?.incomingCall(call))call.close()});
+}
+function openStudentScreensTab(tries=0){
+  // The Student Screens button turns on a moment after the lesson starts, so keep trying until the tab is really selected.
+  const tab=document.querySelector('.cp-workspace-tab[data-workspace="screens"]');
+  if(tab&&started){tab.click();if(tab.getAttribute('aria-selected')==='true')return}
+  if(tries<120)setTimeout(()=>openStudentScreensTab(tries+1),250);
 }
 async function requestEveryoneToShare(){
   if(!isTeacher||!started)return;
@@ -759,7 +770,7 @@ function endClass(){
 }
 function clearStudentVideo(){const oldCall=mediaCall;mediaCall=null;oldCall?.close();$('lesson').srcObject=null;$('placeholder').hidden=false;drawPointers()}
 function leaveClass(){
-  window.ClassPointerPoll?.reset();window.ClassPointerBoards?.reset();window.ClassPointerPdf?.reset();cancelHover();highlighter?.cancel();highlighter?.receive([]);clearTimeout(joinTimer);joining=false;admitted=false;clearStudentVideo();const oldConnection=teacherConnection;teacherConnection=null;oldConnection?.close();const oldPeer=peer;peer=null;oldPeer?.destroy();
+  window.ClassPointerPoll?.reset();window.ClassPointerInteractiveView?.reset();window.ClassPointerBoards?.reset();window.ClassPointerPdf?.reset();cancelHover();highlighter?.cancel();highlighter?.receive([]);clearTimeout(joinTimer);joining=false;admitted=false;clearStudentVideo();const oldConnection=teacherConnection;teacherConnection=null;oldConnection?.close();const oldPeer=peer;peer=null;oldPeer?.destroy();
   state={sharing:false,mode:'selected',tools:{pointer:false,highlight:false,pen:false,select:false},members:[],points:{}};$('joinForm').hidden=autoJoin;$('joinClass').disabled=false;$('leaveClass').hidden=true;$('pointerLayer').replaceChildren();$('permissionText').textContent=autoJoin?'Connecting to your class.':'Enter your name to join your class.';status(autoJoin?'Connecting to your class…':'Not connected.');
 }
 function joinSucceeded(){
@@ -815,6 +826,8 @@ function joinClass(event){
     connection.on('data',message=>{
       if(teacherConnection!==connection||!message)return;
       if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
+      // Interactive: the teacher's live activity (ia-start / ia-data / ia-control / ia-alive / ia-stop).
+      if(typeof message.type==='string'&&message.type.startsWith('ia-')){if(admitted)window.ClassPointerInteractiveView?.fromTeacher(message);return}
       if(window.ClassPointerBoards?.fromTeacher(message))return;
       if(message.type==='lesson-zones'){window.ClassPointerPdf?.setStudentZones?.(message);return}
       if(message.type==='lesson-zone-denied'){status('That part of the board is locked for you. Write inside your own box.');return}

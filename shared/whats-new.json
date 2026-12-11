@@ -6,17 +6,59 @@
       "label": "Dec 8–14",
       "groups": [
         {
+          "title": "Teacher Home",
+          "icon": "🏠",
+          "items": [
+            "Teacher Home has a fresh new look, with big picture tiles for every tool. Customizing it (rename sections, drag tools around, hide ones you do not use) is coming soon.",
+            "Student Screens in the top bar now opens Class Pointer right on your students’ screens, with a green Send everyone to share screen button at the top.",
+            "Vocabulary Progress is no longer in the Teacher Home menu (the Word Bank page and the saved words are untouched).",
+            "The Davening Player tile on Teacher Home now opens the Davening page for your class (Eastern or Western time).",
+            "New 🎨 Look button in the top bar: pick Bright, Soft, Calm or Dark colors, and Playful, Clean or Bold icons. It remembers your choice on this computer.",
+            "The Approvals button now includes Rashi recordings, shows how many are waiting next to each item (for example Posuk recordings · 3), and greys out the ones with nothing waiting.",
+            "Posuk Practice has a new Sefer Torah picture on Teacher Home when the Bold icons are picked in 🎨 Look."
+          ]
+        },
+        {
+          "title": "Teacher Labs",
+          "icon": "🧪",
+          "items": [
+            "New 🧪 My lab for builder teachers: upload your own tools for your own classes. Boys see them on their home page once you open them in 🔒."
+          ]
+        },
+        {
+          "title": "Quiz Center",
+          "icon": "📝",
+          "items": [
+            "Quiz Center has a new look: a picture on every quiz, one-screen Give quiz page, and Quiz control shows 10 questions at a time. Tick Select questions to open, lock or reveal several questions at once."
+          ]
+        },
+        {
+          "title": "Class Activities",
+          "icon": "🧩",
+          "items": [
+            "Class Activities has a new look: folders on the left, a picture on each activity, a Shown/Hidden switch and a ⋯ menu. Archive hides without deleting."
+          ]
+        },
+        {
           "title": "Posuk Practice",
           "icon": "📖",
           "items": [
             "Posuk Practice teacher page has a new look: a Class Report shows who recorded this week, total recordings, average grade and who needs attention.",
-            "Posuk Practice: pick a boy in the Students table to see his last recording and grade. The page opens on Marking when recordings are waiting, otherwise on the Class Report."
+            "Posuk Practice: pick a boy in the Students table to see his last recording and grade. The page opens on Marking when recordings are waiting, otherwise on the Class Report.",
+            "Posuk Practice teacher page is tidier: one class picker (the class bar at the top), and Marking shows Waiting to mark and Earlier recordings side by side as cards.",
+            "Posuk Practice, By Posuk: small tiles so a whole perek fits, greener the more boys recorded a pasuk, and tapping a tile shows the pasuk, each boy's grade and ▶ to hear him, in a side panel.",
+            "Posuk Practice Translations: record your translation once and it is used in all your classes. ✓ Recorded shows with ▶ to listen, and Which classes lets you turn it off for a class.",
+            "Fixed: in Rashi Letters (and Posuk and Mishnayos Practice), quick taps on the lock buttons no longer close the wrong items. Locking Rashi 3 now leaves Rashi 4 open.",
+            "The Chazara tab in Posuk Practice now works for every teacher, showing your own boys’ recordings."
           ]
         },
         {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "New in Class Pointer: Interactive. Open an HTML activity and every boy sees it live. Tap a boy’s name to give him a turn: everyone sees what he taps.",
+            "Pages no longer flash an old or wrong screen first. You see one small spinner until the page is ready.",
+            "Tidier pages: Word Bank and Chazara teacher pages show one Back button instead of two or three, and Class Pointer's menu no longer repeats Class Activities (it is in Teacher Tools).",
             "Class Pointer now opens by itself for your class whenever you start a lesson, and closes when the lesson ends, so the boys can always follow you without you opening anything first.",
             "Class Activities, Chayus Meter, Davening, Homework, Chavrusa, Word Bank and Work Timer now start each day closed. Tick them in your open list to open them.",
             "Student Screens: a boy’s tile now stays put when he changes page or his connection blips. It keeps his last picture with a small “Reconnecting…” note instead of disappearing.",
@@ -24,24 +66,41 @@
             "You can now open Class Pointer in a second tab: one tab teaches and shares, the other watches Student Screens. Opening the second tab no longer ends the first or drops the boys.",
             "Student Screens shows each boy’s sols.tools page without him sharing. His Share My Screen button now appears only when you press “Ask to share” on his tile.",
             "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”.",
-            "Show to class: press “📺 Show” on a boy’s tile (Student Screens or Student Whiteboards) and his page is shown large on every boy’s screen, with his name on top, until you press Stop. A boy can press “I want to show” to ask; you approve or decline. Only one boy at a time."
+            "Student Screens: a boy with two tabs now always has just one tile, and his tile no longer stays blank. The “Ask to share” button no longer covers the extra-minutes button.",
+            "Pages boys leave open all day now check for a new version every 2 minutes, so everyone ends up on the same page.",
+            "Student Screens: a boy's tile now switches to the page he just opened within seconds, and canvas games show their picture instead of a black box.",
+            "When you press Ask to share, the boy now sees a clear box on whatever page he is on, with a Share my screen button. It also works from a Student Screens window.",
+            "Class Pointer My files: click anywhere on a file to open it (no more Open button), with bigger pictures. Tick boxes let you pick several files to delete, move to a folder or send to the class at once.",
+            "Show to class: press “📺 Show” on a boy’s tile and his page shows large on every boy’s screen, with his name, until you press Stop. A boy can press “I want to show” to ask; you say yes or no."
           ]
         },
         {
           "title": "For every class",
           "icon": "🏫",
           "items": [
+            "Sefer HaMitzvos has new coloring pictures for Monday and Tuesday of Vayigash (December 14–15).",
             "The 🔒 button on every teacher page now opens “What can the boys use?” as a pop-up, with “3 open” or “All closed” beside it.",
             "Posuk Practice, Pesukim & Students tab: the page now says you can choose any sefer, Bereishis through Devarim, when you open pesukim for your class.",
             "The 🔒 panel now starts with the class lock: see when the lock ends, unlock now for 15 to 60 minutes, lock now, or follow the schedule.",
             "The 🔒 panel can now close things too: every tool and game has an Open / Closed switch that saves when you tap it, plus Close all, Close selected, and Close all Learning / Recess.",
+            "The 🔒 pop-up now opens straight to the panel, with no flash of the old arcade page.",
+            "The 🔒 panel has real icons for more tools, Class Activities moved to Student tools, and View as teacher shows the same panel (read-only).",
             "Games & tools settings has a new look: colored sections, an icon and Open / Closed button for each item, a daily limit box, and a Boys today panel with +5 min.",
             "The 🔒 panel has a new look: a big lock banner on top, colored sections for tools, learning and recess games, and an icon with an Open / Closed button for each item.",
             "Your class now stays put: opening a page, Davening or an old link no longer switches you to another class. Only you switching classes changes it.",
             "Home page: a boy who types a wrong name or passcode now sees “Name or passcode is wrong. Ask your teacher.”",
             "Home page: tapping a tile you have closed now says “Your teacher has closed this for now” instead of doing nothing.",
             "Add to Gallery: if the connection is weak, the picture is sent again by itself and, if it still fails, tells the boy plainly what to do. His picture stays in the box.",
-            "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did."
+            "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did.",
+            "Student information is more private: each teacher now sees only his own classes and boys, and boys see only their own work."
+          ]
+        },
+        {
+          "title": "School usage report",
+          "icon": "📊",
+          "items": [
+            "School usage report has a new look: big numbers on top, a green, yellow or red card per class, top tools on the right. Click a class for its day-by-day activity.",
+            "School usage report and Principal Center: B3 ET and B3 WT now show Rabbi Simcha Cohen and Rabbi Akiva Hall as teachers, instead of “Me”."
           ]
         }
       ]

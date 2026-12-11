@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Admin · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/admin.svg">
+<link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937}
 /* The two-column layout lives on .shell, never on <body>: the teacher quick-controls strip is inserted as the first child of
@@ -98,7 +99,7 @@ html.panelmode .workspace{height:100vh!important}
 </style>
 <script defer src="teacher-global-bootstrap.js?v=20261020"></script>
 <script src="student-lock-core.js?v=20261130-openwin"></script>
-</head>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
 <div class="shell">
 <aside>
@@ -108,8 +109,7 @@ html.panelmode .workspace{height:100vh!important}
   <nav>
     <button class="nav-btn active" data-tab="access" id="classAccessNav">🔐 Class Access<small>Lock / unlock · schedules · exceptions</small></button>
     <button class="nav-btn" data-tab="students">👥 Students &amp; passcodes<small>Roster · passcodes · each student's access</small></button>
-    <button class="nav-btn" data-tab="activities" id="activitiesNav" style="display:none">🎮 Activities<small>Show / hide games for everyone</small></button>
-    <button class="nav-btn" data-tab="administration" id="administrationNav" style="display:none">⚙️ Administration<small>Teachers · classes · permitted tools</small></button>
+    <!-- One entry per page: the owner-only pages (Games & tools defaults, Owner Admin) are rows of the owner sidebar on Teacher Home, not tabs here. -->
   </nav>
   <button id="viewAsTeacher" class="nav-btn" type="button" style="display:none;margin-top:18px">👀 View as Teacher<small>Preview another teacher's account</small></button>
   <button id="teacherCenterSignOut" class="nav-btn" type="button" style="display:none">Sign out</button>
@@ -191,13 +191,13 @@ function watchTeacherAuth(w){
 async function renderTeacherAccess(msg){
   const panel=document.getElementById("teacherAccessPanel");
   const w=frame.contentWindow,db=w?.firebase?.database?.(),access=w?.B3SiteSettings?.getCurrentAccess?.()||{},ws=w?.B3SiteSettings?.workspaceId||"b3-2026";
-  if(!db||!w?.B3SiteSettings){panel.innerHTML='<div class="ta-wrap"><div class="ta-card">Loading teacher sign-in…</div></div>';setTimeout(()=>{if(currentTab==="access"&&!isOwnerNow())renderTeacherAccess()},900);return}
+  if(!db||!w?.B3SiteSettings){panel.innerHTML='<div class="ta-wrap"><div class="ta-card">'+(typeof B3Loading!=='undefined'?B3Loading.spinnerHTML():'')+'</div></div>';setTimeout(()=>{if(currentTab==="access"&&!isOwnerNow())renderTeacherAccess()},900);return}
   if(!access.authorized){
     const auth=typeof w.firebase?.auth==="function"?w.firebase.auth():null;
     // Do not offer Google sign-in yet. This tab's own login may be empty while the
     // remembered teacher login is still being restored; B3SiteSettings reports back
     // only once that restore has either worked or failed (or the wait times out).
-    panel.innerHTML='<div class="ta-wrap"><div class="ta-card">Checking your sign-in…</div></div>';
+    panel.innerHTML='<div class="ta-wrap"><div class="ta-card">'+(typeof B3Loading!=='undefined'?B3Loading.spinnerHTML():'')+'</div></div>';
     if(auth?.authStateReady)await auth.authStateReady();
     await waitForTeacherAuth(w);
     watchTeacherAuth(w);
@@ -358,7 +358,7 @@ function startOwnerControl(){
 function renderOwnerControl(){
   if(cpClass!==cpHostedClass){cpHostedClass=cpClass;cpTellHost();}
   const panel=document.getElementById("ownerControlPanel"),api=cpApi();
-  if(!cpSettings||!api){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">Loading your classes…</div></div>';return}
+  if(!cpSettings||!api){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">'+(typeof B3Loading!=='undefined'?B3Loading.spinnerHTML():'')+'</div></div>';return}
   if(!CP_CLASSES.length){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">No active classes yet. Add one in Administration.</div></div>';return}
   if(!["et","wt"].includes(cpClass))return renderOwnerPlatformClass(panel);
   const s=cpSettings,cls=cpClass,info=api.describeClassAccess(s,cls),access=s.classAccess?.[cls]||{mode:"auto"};
@@ -614,13 +614,11 @@ function applyRoleView(){
     // One home page: the owner opening this page on its own is sent to Teacher Home, where the same tool opens
     // inside the Admin section. (Inside Teacher Home's own panel, and for every other teacher, nothing changes.)
     if(owner&&window.self===window.top&&!embedMode&&adminParams.get("panel")!=="1"&&adminParams.get("keepStandalone")!=="1"){
-      const adminPanelFor={access:"class-access",students:"student-tools",activities:"class-activities",administration:"owner-admin"};
+      const adminPanelFor={access:"class-access",students:"student-tools",activities:"games-defaults",administration:"owner-admin"};
       location.replace("teacher-home.html?adminPanel="+(adminPanelFor[currentTab]||"class-access")+(requestedClassId?"&class="+encodeURIComponent(requestedClassId):""));
       return;
     }
     document.getElementById('viewAsTeacher').style.display=owner?'':'none';
-    document.getElementById('activitiesNav').style.display=owner?'':'none';
-    document.getElementById('administrationNav').style.display=owner?'':'none';
     document.getElementById('teacherCenterSignOut').style.display=access.authorized?'':'none';
     const teacherPanel=document.getElementById("teacherAccessPanel");
     // Auth resolves asynchronously inside the embedded page. If this page was

@@ -1,7 +1,8 @@
 'use strict';
 /* Teacher "My files": ONE File Explorer style place for every whiteboard, PDF and fill-in worksheet the teacher keeps.
-   Folders and views on the left, thumbnails (first page for a PDF), search, sort, grid/list. Each file shows one button, Open;
-   Rename, Move, Add answer boxes, Send to class, Delete live in its ⋯ menu (also right-click). "Sent to this class" is a folder
+   Folders and views on the left, thumbnails (first page for a PDF), search, sort, grid/list. Clicking a file (anywhere on its card or row)
+   opens it; Rename, Move, Add answer boxes, Send to class, Delete live in the small ⋯ button in its corner (also right-click).
+   Tick boxes (Shift-click for a range, Select all / Clear) pick several files for Delete, Move to folder and Send to class. "Sent to this class" is a folder
    of what was sent, with Stop sharing in its menu. Opening a file never sends it anywhere; only "Send to class" does.
    Needs saved-work-core.js, saved-work.js, pdf-library.js and teacher-files-core.js first. Teacher classroom only. */
 (function(){
@@ -15,7 +16,8 @@
   const remember=(key,value)=>{try{store?.setItem('fttTeacherFiles:'+key,String(value))}catch(_){}};
   const recall=(key,fallback)=>{try{return store?.getItem('fttTeacherFiles:'+key)??fallback}catch(_){return fallback}};
   const errorText=error=>{try{return LIB()?.errorText&&(error?.code==='storage/unauthorized'||/Private PDF|reach this saved/.test(error?.message||''))?LIB().errorText(error):SWC.errorText(error,true)}catch(_){return error?.message||'Something went wrong. Try again.'}};
-  const ICON={whiteboard:'📝',pdf:'📄',worksheet:'📋',sent:'📤'};
+  const ICON={whiteboard:'📝',pdf:'📄',worksheet:'📋',interactive:'👆',sent:'📤'};
+  const IA=()=>window.ClassPointerInteractive;
 
   const style=h('style',null,`
 .tf-dialog{padding:0;border:1px solid #c9d4e4;border-radius:16px;box-shadow:0 15px 60px #10223a66;color:#172d49;background:#fff;font:16px system-ui,sans-serif;width:min(1280px,97vw);height:min(880px,94vh);max-width:none;max-height:none;overflow:hidden}
@@ -51,30 +53,38 @@
 .tf-status{margin:0;padding:6px 16px;min-height:22px;font-weight:700;color:#234ea8;font-size:14px}
 .tf-warn{margin:0;padding:6px 16px;font-weight:700;font-size:14px;color:#8a1c1c}.tf-warn[hidden]{display:none}
 .tf-hint{margin:0 16px 6px;padding:8px 12px;border-radius:10px;background:#fff7dc;border:1px solid #f1d27a;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tf-hint[hidden]{display:none}
 .tf-scroll{flex:1;min-height:0;overflow:auto;padding:4px 16px 16px;position:relative}
 .tf-scroll.drop::after{content:'Drop PDFs here to add them to My files';position:absolute;inset:6px;display:flex;align-items:center;justify-content:center;border:3px dashed #234ea8;border-radius:14px;background:#e8f0ffdd;font:800 22px system-ui,sans-serif;color:#234ea8;pointer-events:none}
 .tf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tf-tile,200px),1fr));gap:12px}
-.tf-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #d3dcea;border-radius:12px;background:#fff}
+.tf-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #d3dcea;border-radius:12px;background:#fff;cursor:pointer}
 .tf-card:hover{border-color:#9db7ee;box-shadow:0 2px 10px #10223a1f}
-.tf-card.dragging{opacity:.5}.tf-card.picked{outline:3px solid #1d5cb2}
+.tf-card:focus-visible{outline:3px solid #1d5cb2;outline-offset:2px}
+.tf-card.dragging{opacity:.5}.tf-card.picked{outline:3px solid #1d5cb2;background:#eef4ff}
+.tf-check{position:absolute;top:12px;left:12px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:#ffffffee;box-shadow:0 1px 4px #10223a40;cursor:pointer;opacity:0;transition:opacity .12s}
+.tf-check input{width:20px;height:20px;margin:0;cursor:pointer;accent-color:#1d5cb2}
+.tf-dialog button.tf-more{position:absolute;top:12px;right:12px;min-height:30px;width:34px;height:30px;padding:0;border-radius:8px;background:#ffffffee;box-shadow:0 1px 4px #10223a40;font-size:18px;line-height:1;opacity:0;transition:opacity .12s}
+.tf-card:hover .tf-check,.tf-card:focus-within .tf-check,.tf-card:hover .tf-more,.tf-card:focus-within .tf-more,.tf-selecting .tf-check,.tf-card.picked .tf-check{opacity:1}
+@media (hover:none),(pointer:coarse){.tf-check,.tf-dialog button.tf-more{opacity:1}}
+.tf-bar>.tf-barset{display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:1;min-width:0}
+.tf-bar>.tf-barset[hidden]{display:none}
+.tf-selbar strong{font-size:17px;color:#143a73;margin-right:4px}
 .tf-thumb{display:flex;align-items:center;justify-content:center;width:100%;height:var(--tf-thumb,125px);background:#f4f7fc;border:1px solid #e1e8f3;border-radius:8px;overflow:hidden;font-size:38px;color:#51627a}
 .tf-thumb img{width:100%;height:100%;object-fit:cover;object-position:top center;background:#fff}
 .tf-card{container-type:inline-size}
 .tf-name{font-size:clamp(11px,7.2cqw,16px);font-weight:700;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tf-meta{display:flex;align-items:center;gap:6px;font-size:clamp(10px,5.6cqw,13px);color:#51627a;min-height:17px;white-space:nowrap}
 .tf-kind{font-size:1.25em;line-height:1}
-.tf-row{display:flex;gap:6px;align-items:center;margin-top:auto}
-.tf-row .tf-open{flex:1}
-.tf-star{position:absolute;top:10px;right:12px;font-size:18px;color:#e0a100;text-shadow:0 0 3px #fff}
+.tf-star{font-size:1.15em;line-height:1;color:#e0a100}
 .tf-list{display:flex;flex-direction:column;gap:6px}
 .tf-list .tf-card{flex-direction:row;align-items:center;padding:6px 8px}
+.tf-list .tf-check{position:static;flex:none;opacity:1;box-shadow:none;background:transparent}
+.tf-dialog .tf-list button.tf-more{position:static;flex:none;opacity:1;box-shadow:none;background:#f4f7fc}
 .tf-list .tf-thumb{flex:none;width:72px;height:48px;font-size:22px}
 .tf-list .tf-card{container-type:normal}
 .tf-list .tf-text{flex:1;min-width:0;flex-direction:row;align-items:center;gap:14px}
 .tf-list .tf-name{flex:1 1 auto;min-width:0;display:block;font-size:16px;-webkit-line-clamp:unset;overflow:visible}
 .tf-list .tf-meta{flex:none;width:150px;font-size:13px}
-.tf-list .tf-row{margin:0;flex:none}
-.tf-list .tf-star{position:static}
 .tf-text{display:flex;flex-direction:column;gap:2px;min-width:0}
 .tf-more-wrap{display:flex;justify-content:center;padding:14px}
 .tf-empty{margin:30px auto;max-width:560px;text-align:center;color:#3d4f68;line-height:1.5}
@@ -94,7 +104,7 @@
 .tf-sub button{cursor:pointer;min-height:38px;padding:5px 12px;border-radius:10px;border:1px solid #b8c6dc;background:#f4f7fc;color:#172d49;font:600 15px system-ui,sans-serif}
 .tf-sub button.main{background:#1d5cb2;border-color:#1d5cb2;color:#fff}.tf-sub button.danger{color:#b4232f}
 #fttTeacherFilesZoom{display:none}
-.tf-z0{--tf-tile:120px;--tf-thumb:70px}.tf-z1{--tf-tile:160px;--tf-thumb:96px}.tf-z2{--tf-tile:200px;--tf-thumb:125px}.tf-z3{--tf-tile:260px;--tf-thumb:170px}.tf-z4{--tf-tile:340px;--tf-thumb:235px}
+.tf-z0{--tf-tile:120px;--tf-thumb:100px}.tf-z1{--tf-tile:160px;--tf-thumb:134px}.tf-z2{--tf-tile:200px;--tf-thumb:170px}.tf-z3{--tf-tile:260px;--tf-thumb:222px}.tf-z4{--tf-tile:340px;--tf-thumb:290px}
 @media (max-width:760px){.tf-body{grid-template-columns:1fr;grid-template-rows:auto 1fr}.tf-nav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #e1e8f3;max-height:140px}.tf-nav-title{width:100%}.tf-nav-item{width:auto}}
 `);
   document.head.append(style);
@@ -114,9 +124,11 @@
     if(prefsR.status==='rejected')warnings.push('Your folders could not be loaded, so every file shows outside folders for now.');
     prefs=Core.cleanPrefs(prefsR.status==='fulfilled'?prefsR.value:null);
     const boards=boardsR.status==='fulfilled'?boardsR.value.filter(file=>file.kind==='whiteboard'):[];
+    // Interactive HTML activities live in the same private folder as the whiteboards.
+    const interactives=boardsR.status==='fulfilled'?boardsR.value.filter(file=>file.kind==='interactive'):[];
     const pdfs=pdfsR.status==='fulfilled'?pdfsR.value:[];
     const sent=sentR.status==='fulfilled'?sentR.value:[];
-    data={boards,pdfs,sent,prefsOk:prefsR.status==='fulfilled'};
+    data={boards,pdfs,sent,interactives,prefsOk:prefsR.status==='fulfilled'};
     loadedAt=Date.now();
     setTimeout(()=>void renameOldBoards(),0);
     return data;
@@ -184,14 +196,15 @@
       let ok=false;
       if(item.source==='board'||item.source==='starter')ok=await SW().openBoardFile(item.file,sayUi);
       else if(item.source==='pdf')ok=await LIB().openById(item.id);
+      else if(item.source==='interactive'){if(!IA())throw Error('Interactive is not ready yet. Refresh the page and try again.');ok=await IA().openSaved(item.file)}
       else if(item.source==='sent'){
         const blob=await SW().worksheets.read(item.id);
         ok=!!await window.ClassPointerPdf.openFile(new File([blob],item.name+'.pdf',{type:'application/pdf'}));
       }
       if(ok){
         // The "Live: …" label on the lesson screen follows what was opened (a whiteboard names itself through its own button).
-        if(item.source!=='board'&&item.source!=='starter')document.dispatchEvent(new CustomEvent('pointer-file-opened',{detail:{kind:'pdf'}}));
-        if(item.source==='board'||item.source==='pdf'){prefs=Core.markOpened(prefs,item.key);void savePrefs()}
+        if(item.source!=='board'&&item.source!=='starter'&&item.source!=='interactive')document.dispatchEvent(new CustomEvent('pointer-file-opened',{detail:{kind:'pdf'}}));
+        if(item.source==='board'||item.source==='pdf'||item.source==='interactive'){prefs=Core.markOpened(prefs,item.key);void savePrefs()}
         say('');return true;
       }
       if(item.source==='board'||item.source==='starter'){if(!failed)say('')}
@@ -205,7 +218,7 @@
     const name=SWC.cleanName(next,100);
     if(!name||name===item.name)return;
     try{
-      if(item.source==='board')await SW().store.rename(item.file,name);else await LIB().rename(item.id,name);
+      if(item.source==='board'||item.source==='interactive')await SW().store.rename(item.file,name);else await LIB().rename(item.id,name);
       await refresh(true);
     }catch(error){ui.fail(error)}
   }
@@ -213,7 +226,7 @@
     const sure=await SW().ask('Delete "'+item.name+'" from My files? You cannot get it back.','Delete',true);
     if(!sure)return;
     try{
-      if(item.source==='board'){await SW().store.remove(item.file);try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'delete'}}))}catch(_){}}
+      if(item.source==='board'||item.source==='interactive'){await SW().store.remove(item.file);try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'delete'}}))}catch(_){}}
       else await LIB().remove(item.id);
       await refresh(true);setStatus('Deleted "'+item.name+'".');
     }catch(error){ui.fail(error)}
@@ -234,7 +247,7 @@
   }
   function toastFail(error){try{const node=h('div',null,errorText(error));node.setAttribute('role','status');node.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483600;max-width:min(92vw,520px);padding:10px 16px;border-radius:12px;background:#143a73;color:#fff;font:600 15px system-ui,sans-serif';document.body.append(node);setTimeout(()=>node.remove(),5000)}catch(_){}}
   async function moveItem(item){
-    const result=await chooseFolder(item.name,item.folder);
+    const result=await chooseFolder('Move "'+item.name+'" to…',item.folder);
     if(result===undefined)return;
     let folderId=result;
     if(result&&result.newName){
@@ -251,7 +264,8 @@
     out.push({text:'Rename',fn:()=>renameItem(item)});
     out.push({text:'Move to folder…',fn:()=>moveItem(item)});
     if(item.source==='pdf')out.push({text:item.boxes?'Edit answer boxes…':'Add answer boxes…',fn:()=>editBoxes(item)});
-    out.push({text:'Send to class…',fn:()=>sendItem(item)});
+    // An Interactive is never sent: boys see it live while it is open, and tap it only when the teacher gives them a turn.
+    if(item.source!=='interactive')out.push({text:'Send to class…',fn:()=>sendItem(item)});
     out.push({text:item.starred?'Remove star':'Add star',fn:()=>{if(changePrefs(Core.setStar(prefs,item.key,!item.starred)))draw()}});
     if(item.source==='board')out.push({text:item.template?'Not a template':'Make template',fn:async()=>{try{await SW().store.setTemplate(item.file,!item.template);await refresh(true)}catch(error){ui.fail(error)}}});
     out.push({sep:true});
@@ -279,17 +293,17 @@
     });
   }
   // Resolves undefined (cancel), '' (no folder), a folder id, or {newName}.
-  function chooseFolder(name,current){
+  function chooseFolder(title,current){
     return new Promise(resolve=>{
       const box=subDialog('Move to folder');let answer;
       const pick=h('div','tf-pick');
-      pick.append(btn('No folder (My files)',()=>{answer='';box.close()},current?'':'main'));
+      pick.append(btn('No folder (My files)',()=>{answer='';box.close()},current===''?'main':''));
       for(const folder of prefs.folders)pick.append(btn('📁 '+folder.name,()=>{answer=folder.id;box.close()},folder.id===current?'main':''));
       const input=h('input');input.type='text';input.placeholder='Or make a new folder…';input.maxLength=60;input.setAttribute('aria-label','New folder name');
       const make=btn('Make folder and move',()=>{if(input.value.trim()){answer={newName:input.value};box.close()}},'main');
       input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();make.click()}});
       const actions=h('div','tf-actions');actions.append(make,btn('Cancel',()=>box.close()));
-      box.append(h('h3',null,'Move "'+name+'" to…'),pick,input,actions);
+      box.append(h('h3',null,title),pick,input,actions);
       box.addEventListener('close',()=>resolve(answer));
       (dlg||document.body).append(box);box.showModal();
     });
@@ -364,7 +378,7 @@
   }
 
   // ---------- The window ----------
-  let dlg=null,state={view:{type:'all'},sort:recall('sort','date-desc'),mode:recall('mode','grid'),zoom:Number(recall('zoom','2')),query:'',pages:1,hint:'',worksheetStart:false};
+  let dlg=null,state={view:{type:'all'},sort:recall('sort','date-desc'),mode:recall('mode','grid'),zoom:Number(recall('zoom','2')),query:'',pages:1,hint:'',worksheetStart:false,selected:new Set(),anchor:null};
   if(!(state.zoom>=0&&state.zoom<=4))state.zoom=2;
   let els={},menu=null;
   const dialogOpen=()=>!!dlg&&dlg.open;
@@ -373,7 +387,7 @@
 
   function viewTitle(){
     const v=state.view;
-    const names={all:'All files',recent:'Recent',starred:'Starred',whiteboard:'Whiteboards',pdf:'PDFs',worksheet:'Fill-in worksheets',templates:'Templates',sent:'Sent to this class'};
+    const names={all:'All files',recent:'Recent',starred:'Starred',whiteboard:'Whiteboards',pdf:'PDFs',worksheet:'Fill-in worksheets',interactive:'Interactive',templates:'Templates',sent:'Sent to this class'};
     if(v.type==='folder')return '📁 '+(prefs.folders.find(folder=>folder.id===v.id)?.name||'Folder');
     return names[v.type]||'All files';
   }
@@ -385,7 +399,7 @@
   }
   function navItem(type,text,count,id){
     const active=state.view.type===type&&(type!=='folder'||state.view.id===id);
-    const node=btn('',()=>{state.view=type==='folder'?{type,id}:{type};state.pages=1;state.query='';els.search.value='';draw()},'tf-nav-item'+(active?' active':''));
+    const node=btn('',()=>{state.view=type==='folder'?{type,id}:{type};state.pages=1;state.selected.clear();state.anchor=null;state.query='';els.search.value='';draw()},'tf-nav-item'+(active?' active':''));
     node.append(h('span','tf-nav-label',text));if(count!=null)node.append(h('span','tf-nav-count',String(count)));
     if(active)node.setAttribute('aria-current','true');
     node.dataset.view=type;if(id)node.dataset.folder=id;
@@ -396,7 +410,7 @@
     els.nav.replaceChildren();
     els.nav.append(navItem('all','📂 All files',counts.all),navItem('recent','🕘 Recent',counts.recent),navItem('starred','⭐ Starred',counts.starred));
     els.nav.append(h('div','tf-nav-title','Types'));
-    els.nav.append(navItem('whiteboard','📝 Whiteboards',counts.whiteboard),navItem('pdf','📄 PDFs',counts.pdf),navItem('worksheet','📋 Fill-in worksheets',counts.worksheet),navItem('templates','▦ Templates',counts.templates));
+    els.nav.append(navItem('whiteboard','📝 Whiteboards',counts.whiteboard),navItem('pdf','📄 PDFs',counts.pdf),navItem('worksheet','📋 Fill-in worksheets',counts.worksheet),navItem('interactive','👆 Interactive',counts.interactive),navItem('templates','▦ Templates',counts.templates));
     const head=h('div','tf-nav-title','My folders');els.nav.append(head);
     for(const folder of prefs.folders){
       const row=navItem('folder','📁 '+folder.name,counts.folders[folder.id]||0,folder.id);
@@ -448,24 +462,136 @@
     if(item.pages>1)parts.push(item.pages+' pages');
     if(item.time)parts.push(shortDay(item.time));
     const meta=h('div','tf-meta');meta.dataset.kind=item.kind;meta.append(kind,h('span','tf-meta-text',parts.join(' · ')));
-    const open=btn(item.template||item.source==='starter'?'Use':'Open',()=>void openAndClose(item),'main tf-open');
-    open.setAttribute('aria-label',(item.template?'Use ':'Open ')+item.name);
-    const row=h('div','tf-row');row.append(open);
+    if(item.starred){const star=h('span','tf-star','★');star.title='Starred';star.setAttribute('role','img');star.setAttribute('aria-label','Starred');meta.append(star)}
+    // The whole card opens the file (one click, or Enter / Space when it has the keyboard). There is no Open button.
+    const verb=item.template||item.source==='starter'?'Use ':'Open ';
+    node.tabIndex=0;node.setAttribute('aria-label',verb+item.name);
+    const text=h('div','tf-text');text.append(name,meta);
+    // A small tick box in the top-left corner (shows on hover; always once something is ticked) picks files for
+    // Delete, Move to folder and Send to class together. Shift-click picks every file between this one and the last one picked.
+    let check=null;
+    if(selectable(item)){
+      check=h('label','tf-check');check.dataset.overlapOk='corner tick box on the picture';check.title='Pick this file';
+      const box=h('input');box.type='checkbox';box.checked=state.selected.has(item.key);box.setAttribute('aria-label','Pick '+item.name);
+      box.addEventListener('click',event=>{event.stopPropagation();pick(item.key,box.checked,event.shiftKey)});
+      check.addEventListener('click',event=>event.stopPropagation());
+      check.append(box);
+    }
+    node.append(...(check?[check]:[]),thumb,text);
+    // The ⋯ menu is a small button in the top-right corner (shows on hover; always on a touch screen).
     const items=menuFor(item);
     if(items.length){
       const more=btn('⋯',event=>{event.stopPropagation();const rect=event.currentTarget.getBoundingClientRect();showMenu(rect.right,rect.bottom,items)},'tf-more');
-      more.setAttribute('aria-label','More actions for '+item.name);more.setAttribute('aria-haspopup','menu');row.append(more);
+      more.setAttribute('aria-label','More actions for '+item.name);more.setAttribute('aria-haspopup','menu');more.title='More actions';more.dataset.overlapOk='corner menu button on the picture';
+      node.append(more);
       node.addEventListener('contextmenu',event=>{event.preventDefault();showMenu(event.clientX,event.clientY,items)});
     }
-    const text=h('div','tf-text');text.append(name,meta);
-    node.append(thumb,text,row);
-    if(item.starred)node.append(Object.assign(h('span','tf-star','★'),{title:'Starred'}));
-    node.addEventListener('dblclick',event=>{if(!event.target.closest('button'))void openAndClose(item)});
+    if(state.selected.has(item.key))node.classList.add('picked');
+    node.addEventListener('click',event=>{
+      if(event.target.closest('.tf-check,.tf-more'))return;
+      // Shift-click or Ctrl-click a card picks it (Shift: everything in between too) instead of opening it.
+      if(selectable(item)&&(event.shiftKey||event.ctrlKey||event.metaKey)){event.preventDefault();pick(item.key,!state.selected.has(item.key),event.shiftKey);return}
+      void openAndClose(item);
+    });
+    node.addEventListener('keydown',event=>{
+      if(event.target!==node)return;
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();void openAndClose(item)}
+    });
     return node;
   }
+  // One open at a time, so a double click never opens the file twice.
+  let opening=false;
   async function openAndClose(item){
-    const ok=await openItem(item);
-    if(ok&&dialogOpen())close();
+    if(opening)return;
+    opening=true;
+    try{
+      const ok=await openItem(item);
+      if(ok&&dialogOpen())close();
+    }finally{opening=false}
+  }
+
+  // ---------- Picking several files ----------
+  const selectable=item=>item.source==='board'||item.source==='pdf';
+  const pickable=()=>visible().filter(selectable);
+  const pickedItems=()=>pickable().filter(item=>state.selected.has(item.key));
+  function pick(key,on,range){
+    const order=pickable().map(item=>item.key);
+    const from=range&&state.anchor?order.indexOf(state.anchor):-1,to=order.indexOf(key);
+    const keys=from>=0&&to>=0?order.slice(Math.min(from,to),Math.max(from,to)+1):[key];
+    for(const each of keys){if(on)state.selected.add(each);else state.selected.delete(each)}
+    state.anchor=key;
+    syncPicked();
+  }
+  function clearPicked(){state.selected.clear();state.anchor=null;syncPicked()}
+  function pickAll(){for(const item of pickable())state.selected.add(item.key);syncPicked()}
+  // Shows the ticks and the "N selected" bar without drawing the cards again (so nothing jumps or loses focus).
+  function syncPicked(){
+    if(!dlg)return;
+    const keys=new Set(pickable().map(item=>item.key));
+    for(const key of [...state.selected])if(!keys.has(key))state.selected.delete(key);
+    const count=state.selected.size;
+    for(const node of els.list.querySelectorAll('.tf-card')){
+      const on=state.selected.has(node.dataset.key);
+      node.classList.toggle('picked',on);
+      const box=node.querySelector('.tf-check input');if(box)box.checked=on;
+    }
+    els.list.classList.toggle('tf-selecting',count>0);
+    els.barMain.hidden=count>0;els.selBar.hidden=!count;
+    els.selCount.textContent=count+' selected';
+    els.selAll.textContent='Select all ('+keys.size+')';els.selAll.disabled=count>=keys.size;
+    els.pickAll.hidden=!keys.size;
+  }
+  async function deletePicked(){
+    const list=pickedItems();
+    if(!list.length)return;
+    const words=list.length===1?'"'+list[0].name+'"':list.length+' files';
+    const sure=await SW().ask('Delete '+words+' from My files? You cannot get '+(list.length===1?'it':'them')+' back.','Delete '+(list.length===1?'it':list.length+' files'),true);
+    if(!sure)return;
+    let done=0,failed=0,boards=0,lastError=null;
+    for(const item of list){
+      setStatus('Deleting '+(done+failed+1)+' of '+list.length+'…');
+      try{
+        if(item.source==='board'){await SW().store.remove(item.file);boards+=1}else await LIB().remove(item.id);
+        done+=1;
+      }catch(error){failed+=1;lastError=error}
+    }
+    if(boards){try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'delete'}}))}catch(_){}}
+    state.selected.clear();state.anchor=null;
+    await refresh(true);
+    setStatus((done?'Deleted '+done+' file'+(done===1?'':'s')+'.':'')+(failed?' '+failed+' could not be deleted: '+errorText(lastError):''));
+  }
+  async function movePicked(){
+    const list=pickedItems();
+    if(!list.length)return;
+    const folders=new Set(list.map(item=>item.folder||''));
+    const result=await chooseFolder(list.length===1?'Move "'+list[0].name+'" to…':'Move '+list.length+' files to…',folders.size===1?[...folders][0]:null);
+    if(result===undefined)return;
+    let folderId=result;
+    if(result&&result.newName){
+      const made=Core.addFolder(prefs,result.newName);
+      if(made.error){setStatus(made.error);return}
+      prefs=made.prefs;folderId=made.id;
+    }
+    if(changePrefs(Core.moveItems(prefs,list.map(item=>item.key),folderId||''))){
+      state.selected.clear();state.anchor=null;draw();
+      setStatus('Moved '+list.length+' file'+(list.length===1?'':'s')+'.');
+    }
+  }
+  // PDFs and worksheets go to the class together, with one question for all of them. A whiteboard goes up on every
+  // student's board, so only one whiteboard can be sent at a time.
+  async function sendPicked(){
+    const list=pickedItems();
+    if(!list.length)return;
+    if(list.length===1){const only=list[0];clearPicked();return sendItem(only)}
+    const pdfs=list.filter(item=>item.source==='pdf'),boards=list.length-pdfs.length;
+    if(!pdfs.length){setStatus('Whiteboards are sent one at a time: pick one whiteboard, then Send to class.');return}
+    try{
+      const sent=await LIB().sendMany(pdfs.map(item=>({id:item.id,name:item.name})));
+      if(!sent)return;
+      state.selected.clear();state.anchor=null;
+      await refresh(true);
+      setStatus('Sent '+sent+' file'+(sent===1?'':'s')+' to the class.'+(sent<pdfs.length?' '+(pdfs.length-sent)+' could not be sent.':'')+(boards?' '+boards+' whiteboard'+(boards===1?' was':'s were')+' not sent: send whiteboards one at a time.':''));
+    }catch(error){ui.fail(error)}
   }
 
   function draw(){
@@ -495,6 +621,7 @@
     els.warn.textContent=warnings.join(' ');els.warn.hidden=!warnings.length;
     els.gridBtn.setAttribute('aria-pressed',String(state.mode==='grid'));els.listBtn.setAttribute('aria-pressed',String(state.mode==='list'));
     els.sort.value=state.sort;
+    syncPicked();
   }
   async function refresh(force){
     setStatus('Loading…');
@@ -523,8 +650,11 @@
   let uploading=false;
   async function addFiles(files,folderId){
     const pdfs=[...files].filter(file=>/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name));
-    const skipped=files.length-pdfs.length;
-    if(!pdfs.length){setStatus('Only PDF files can be added here.');return}
+    // HTML activities become Interactive files.
+    const htmls=[...files].filter(file=>window.ClassPointerInteractiveCore?.isHtmlFile(file)&&!pdfs.includes(file));
+    const skipped=files.length-pdfs.length-htmls.length;
+    if(!pdfs.length&&!htmls.length){setStatus('Only PDF or HTML (webpage) files can be added here.');return}
+    if(!pdfs.length){await addInteractives(htmls,folderId,skipped);return}
     if(uploading){setStatus('Please wait: another upload is still going.');return}
     uploading=true;els.upload.disabled=true;
     const placed=[];let failed=0;
@@ -539,6 +669,27 @@
       await refresh(true);
       setStatus((placed.length?'Added '+placed.length+' PDF'+(placed.length===1?'':'s')+' to My files.':'')+(failed?' '+failed+' could not be added.':'')+(skipped?' '+skipped+' file'+(skipped===1?' was':'s were')+' not a PDF.':''));
     }finally{uploading=false;els.upload.disabled=false}
+    if(htmls.length)await addInteractives(htmls,folderId,0);
+  }
+  async function addInteractives(files,folderId,skipped){
+    if(uploading){setStatus('Please wait: another upload is still going.');return}
+    if(!IA()?.keep){setStatus('Interactive is not ready yet. Refresh the page and try again.');return}
+    uploading=true;els.upload.disabled=true;
+    const placed=[];let failed=0;
+    try{
+      for(const file of files){
+        setStatus('Adding '+file.name+'…');
+        try{
+          const html=await file.text(),problem=window.ClassPointerInteractiveCore.sizeProblem(html);
+          if(problem)throw Error(problem);
+          const id=await IA().keep(window.ClassPointerInteractiveCore.nameFromFile(file.name),html,{strict:true});
+          if(id)placed.push(id);else failed+=1;
+        }catch(error){failed+=1;setStatus(file.name+': '+(error&&error.message||'could not be added'))}
+      }
+      if(folderId&&placed.length)changePrefs(Core.moveItems(prefs,placed.map(id=>'i-'+id),folderId));
+      await refresh(true);
+      setStatus((placed.length?'Added '+placed.length+' Interactive activit'+(placed.length===1?'y':'ies')+' to My files.':'')+(failed?' '+failed+' could not be added.':'')+(skipped?' '+skipped+' file'+(skipped===1?' was':'s were')+' not a PDF or HTML file.':''));
+    }finally{uploading=false;els.upload.disabled=false}
   }
   function dropOn(event,folderId){
     const key=event.dataTransfer?.getData('text/x-ftt-key');
@@ -550,9 +701,9 @@
     dlg=h('dialog','tf-dialog');dlg.id='fttTeacherFiles';dlg.setAttribute('aria-label','My files');
     const head=h('div','tf-head');
     els.search=h('input','tf-search');els.search.type='search';els.search.placeholder='Search all my files';els.search.setAttribute('aria-label','Search my files');
-    els.search.addEventListener('input',()=>{state.query=els.search.value;state.pages=1;if(state.query.trim()&&state.view.type!=='all'&&state.view.type!=='sent'){/* search inside the folder you are in */}draw()});
+    els.search.addEventListener('input',()=>{state.query=els.search.value;state.pages=1;state.selected.clear();state.anchor=null;if(state.query.trim()&&state.view.type!=='all'&&state.view.type!=='sent'){/* search inside the folder you are in */}draw()});
     els.upload=btn('⬆ Upload PDF',()=>els.picker.click(),'main');
-    els.picker=h('input');els.picker.type='file';els.picker.accept='application/pdf,.pdf';els.picker.multiple=true;els.picker.hidden=true;
+    els.picker=h('input');els.picker.type='file';els.picker.accept='application/pdf,.pdf,.html,.htm,text/html';els.picker.multiple=true;els.picker.hidden=true;
     els.picker.addEventListener('change',()=>{const files=[...els.picker.files];els.picker.value='';if(files.length)void addFiles(files,state.view.type==='folder'?state.view.id:'')});
     const closeBtn=btn('✕',()=>close());closeBtn.setAttribute('aria-label','Close My files');
     head.append(h('h2',null,'📂 My files'),els.search,els.upload,els.picker,h('span','tf-spacer'),closeBtn);
@@ -570,7 +721,15 @@
     const zoom=h('div','tf-seg');zoom.setAttribute('role','group');zoom.setAttribute('aria-label','Size');
     const smaller=btn('−',()=>{state.zoom=Math.max(0,state.zoom-1);remember('zoom',state.zoom);draw()}),bigger=btn('＋',()=>{state.zoom=Math.min(4,state.zoom+1);remember('zoom',state.zoom);draw()});
     smaller.setAttribute('aria-label','Smaller thumbnails: see more files');bigger.setAttribute('aria-label','Bigger thumbnails');zoom.append(smaller,bigger);
-    bar.append(els.title,h('span','tf-spacer'),sortLabel,seg,zoom);
+    els.pickAll=btn('☑ Select all',()=>pickAll());els.pickAll.setAttribute('aria-label','Select all files here');els.pickAll.hidden=true;
+    els.barMain=h('div','tf-barset');els.barMain.append(els.title,h('span','tf-spacer'),els.pickAll,sortLabel,seg,zoom);
+    // While files are picked, the same row shows what can be done with them (so nothing moves down and nothing is covered).
+    els.selBar=h('div','tf-barset tf-selbar');els.selBar.hidden=true;els.selBar.setAttribute('role','toolbar');els.selBar.setAttribute('aria-label','Picked files');
+    els.selCount=h('strong',null,'');els.selCount.setAttribute('aria-live','polite');
+    els.selAll=btn('Select all',()=>pickAll());
+    const selClear=btn('Clear',()=>clearPicked());selClear.setAttribute('aria-label','Clear the picked files');
+    els.selBar.append(els.selCount,els.selAll,selClear,h('span','tf-spacer'),btn('Move to folder…',()=>void movePicked()),btn('Send to class…',()=>void sendPicked()),btn('Delete',()=>void deletePicked(),'danger'));
+    bar.append(els.barMain,els.selBar);
     els.status=h('p','tf-status');els.status.setAttribute('role','status');els.status.setAttribute('aria-live','polite');
     els.warn=h('p','tf-warn');els.warn.hidden=true;
     els.hint=h('div','tf-hint');els.hintText=h('span');
@@ -594,7 +753,7 @@
     menu=h('div','tf-menu');menu.setAttribute('role','menu');menu.hidden=true;
     dlg.append(head,body,menu);
     for(const type of ['keydown','keyup','paste'])dlg.addEventListener(type,event=>event.stopPropagation());
-    dlg.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu&&!menu.hidden){event.preventDefault();hideMenu()}});
+    dlg.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(menu&&!menu.hidden){event.preventDefault();hideMenu()}else if(state.selected.size){event.preventDefault();clearPicked()}});
     // Dropping a file anywhere else in the window must not make the browser open it.
     dlg.addEventListener('dragover',event=>event.preventDefault());dlg.addEventListener('drop',event=>event.preventDefault());
     dlg.addEventListener('click',event=>{if(event.target===dlg)close()});
@@ -606,7 +765,7 @@
     if(!dlg)build();
     const known=['all','recent','starred','whiteboard','pdf','worksheet','templates','sent'];
     state.view=known.includes(opts.view)?{type:opts.view}:state.view.type==='folder'&&prefs.folders.some(folder=>folder.id===state.view.id)?state.view:{type:'all'};
-    state.hint=opts.hint||'';state.worksheetStart=!!opts.worksheetStart;state.query='';els.search.value='';state.pages=1;
+    state.hint=opts.hint||'';state.worksheetStart=!!opts.worksheetStart;state.query='';state.selected.clear();state.anchor=null;els.search.value='';state.pages=1;
     if(!dlg.open)dlg.showModal();
     els.search.focus();
     draw();

@@ -15,6 +15,8 @@ const ALLOWED_NEW = [
   ['b3Private'],
   // Issue #460: isolated class-scoped rooms and invitation summaries; no broad grants at this root.
   ['multiplayerCenter'],
+  // Teacher Home saved layouts (#1276, HIGH RISK, not deployed): each teacher reads/writes only his own uid; owner/admins too.
+  ['b3Games', 'workspaces', '$workspaceId', 'teacherHomeLayout'],
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'classPointerSessions'],
   // Issue #770 (owner approved 2026-11-29 for staging; production after staging passes): Class Pointer saved-work
   // class folders. Same .write expression as classPointerSessions plus shape checks. No .read on the live file
@@ -59,10 +61,16 @@ const ALLOWED_NEW = [
   // Usage log (PENDING OWNER REVIEW, HIGH RISK rules): who/when/which class for Class Pointer lessons, Class Activities opens and games.
   // New private top-level node, append only, read by the owner, principals and the class's own teachers. Nothing existing changes.
   ['b3UsageLog'],
+  // 2026-12-08 (PRs #1227, PENDING OWNER REVIEW, HIGH RISK rules): the new Shorashim student data (shorashimPath: a boy's own path,
+  // the class's teachers read it and set the class switch/lists) and the picture review node (shorashimPictures: approved pictures
+  // readable by signed-in users, proposed ones and all writes by the owner/admins/teachers only). Both are brand-new nodes.
+  ['shorashimPath'],
+  ['shorashimPictures'],
   // 2026-12-08 (owner deployed, rules #1264 + #1255 + #1253 + Class Activities progress): these nodes are LIVE now. Listed so this check keeps passing against main's file.
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'gameGroups'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'schoolDefaults'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'itemAccess'],
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'schedule'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'gameTime'],
   ['posukPractice', 'shorashimLearning', 'settings'],
   ['posukPractice', 'shorashimLearning', 'classes'],
@@ -72,6 +80,10 @@ const ALLOWED_NEW = [
   // Class Activities saved progress (PENDING OWNER REVIEW, HIGH RISK rules): one record per boy per activity (classActivityProgress/<ws>/<class>/<activity>/<student>).
   // A boy reads and writes only his own record while an active member of that class (no deletes, 100 KB cap, fixed fields). Teachers and admins have no browser access; the server clears it.
   ['classActivityProgress'],
+  // Teacher Labs saved work (PENDING OWNER REVIEW, HIGH RISK rules): labWork/<ws>/<class>/<tool>/<boy>/<key>. A boy reads and writes only his own
+  // records while an active member of the class, and only for a lab tool given to his class (teacherLabs/byClass); no deletes, 100 KB cap,
+  // fixed fields. A teacher of the class (and the owner / admins) reads the class's lab work; nobody else.
+  ['labWork'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';
