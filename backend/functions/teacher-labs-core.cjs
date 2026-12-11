@@ -261,7 +261,8 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     if(student){const {classId}=await authorizeStudent(get,identity);return{role:'student',classId}}
     const teacher=await activeTeacher(ctx);
     const staff=await isStaff(ctx);
-    if(!teacher&&!staff)throw fail('Teacher sign-in required.');
+    // "Am I a builder?" is asked by every Teacher Home visit: anyone else simply gets "no" (not an error), and nothing more.
+    if(!teacher&&!staff)return{role:null,staff:false,builder:null};
     const b=await builderOf(get,identity.uid);
     return{role:'teacher',staff,builder:b?{lab:b.lab}:null};
   }

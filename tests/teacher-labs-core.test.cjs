@@ -281,3 +281,10 @@ test('the page sends saves to the server and shows a gentle paused note; no brow
   assert.match(view,/id="paused"[^>]*role="status"[^>]*hidden>Saving paused, try again soon</);
   assert.match(read('labs/manage.html'),/Saving was paused/);
 });
+
+test('"am I a builder?" answers a plain no (not an error) to someone who is not an active teacher, and tells nothing more', async()=>{
+  const {c}=await withBuilder();
+  assert.deepEqual(await run(c,{uid:'stranger',firebase:{sign_in_provider:'google.com'}},{action:'me'}),{role:null,staff:false,builder:null});
+  assert.deepEqual(await run(c,{uid:'t1',firebase:{sign_in_provider:'password'}},{action:'me'}),{role:null,staff:false,builder:null},'a builder signed in the wrong way is not told his lab');
+  await assert.rejects(run(c,{uid:'stranger',firebase:{sign_in_provider:'google.com'}},{action:'mine'}));
+});
