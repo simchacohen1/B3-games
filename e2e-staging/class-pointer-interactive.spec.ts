@@ -19,14 +19,17 @@ const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const BOYS_FILE = path.join('staging-results', 'ia-boys.local.json');
 const CI_BOYS = process.env.FTT_IA_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_IA_BOYS, 'utf8')) : null;
-const boys: { id: string; name: string; passcode: string }[] = CI_BOYS ? CI_BOYS.boys : fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')).boys : [];
+// With 2 to 4 boys the run makes a temporary class (FTT_IA_CLASS) holding the fixed fictional boys A1 and A2.
+const RUN_CLASS = String(process.env.FTT_IA_CLASS || '');
+const fixedBoys = (credentials?.studentAccounts || []).filter((s: any) => s.classId === 'TEST-ALEF' && /^Test Student A[12]$/.test(s.name)).sort((x: any, y: any) => x.name.localeCompare(y.name)).map((s: any) => ({ id: '', name: s.name, passcode: s.passcode }));
+const boys: { id: string; name: string; passcode: string }[] = CI_BOYS ? CI_BOYS.boys : RUN_CLASS ? fixedBoys : fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')).boys : [];
 test.skip(!SITE || !teacher?.uid || boys.length < 2, 'Needs FTT_IA_PREVIEW, the staging credentials file and 2 fictional boys.');
 test.setTimeout(600000);
 test.use({ actionTimeout: 60000 });
 
-let CLASS = CI_BOYS?.classId || '';
+let CLASS = CI_BOYS?.classId || RUN_CLASS || '';
 if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use the temporary class only.');
-const OWN_CLASS = !CI_BOYS;
+const OWN_CLASS = !CI_BOYS && !RUN_CLASS;
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
