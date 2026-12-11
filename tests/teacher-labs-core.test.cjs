@@ -1,0 +1,155 @@
+'use strict';
+// Teacher Labs server logic (backend/functions/teacher-labs-core.cjs): builders, upload/replace/delete of own tools only,
+// only his classes see them, closed by default (🔒 panel item "lab-<id>"), single-use frame links, owner off switch.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const labs=require('../backend/functions/teacher-labs-core.cjs');
+const arcade=require('../arcade-open-policy.js');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+
+function makeDb(seed){
+  const data=JSON.parse(JSON.stringify(seed));
+  const walk=(p,create)=>{const parts=p.split('/').filter(Boolean);let node=data;for(const k of parts.slice(0,-1)){if(node[k]==null||typeof node[k]!=='object'){if(!create)return[null,null];node[k]={}}node=node[k]}return[node,parts[parts.length-1]]};
+  const get=async p=>{const [n,k]=walk(p,false);if(!n)return null;const v=n[k];return v===undefined?null:JSON.parse(JSON.stringify(v))};
+  const set=async(p,v)=>{const [n,k]=walk(p,true);if(v===null)delete n[k];else n[k]=JSON.parse(JSON.stringify(v))};
+  return{data,store:{get,set,take:async p=>{const [n,k]=walk(p,false);if(!n||n[k]===undefined)return null;const v=JSON.parse(JSON.stringify(n[k]));delete n[k];return v},update:async u=>{for(const [p,v] of Object.entries(u))await set(p,v)},remove:p=>set(p,null),
+    oldKeys:async(p,cutoff,limit)=>{const [n,k]=walk(p,false);const obj=n&&n[k]||{};return Object.keys(obj).filter(x=>x<=cutoff+'').slice(0,limit)}}};
+}
+function makeBucket(){const files=new Map();return{files,file:name=>({save:async b=>{files.set(name,Buffer.from(b))},download:async()=>{if(!files.has(name))throw new Error('nf');return[files.get(name)]},delete:async()=>{files.delete(name)}})}}
+const NOW=1_800_000_000_000;
+const seed=()=>({b3Games:{admins:{boss:{active:true}},workspaces:{'b3-2026':{
+  teachers:{t1:{active:true,name:'Rabbi Levi',classIds:{c1:true,c2:true}},t2:{active:true,name:'Rabbi Cohen',classIds:{c3:true}},t3:{active:true,name:'Rabbi Katz',classIds:{c1:true}}},
+  classes:{c1:{name:'Alef',active:true,members:{s1:{active:true},s2:{active:true}}},c2:{name:'Beis',active:true,members:{s3:{active:true}}},c3:{name:'Gimel',active:true,members:{s4:{active:true}}}}}},
+  students:{s1:{profile:{name:'Moshe Gold'}},s2:{profile:{name:'Dovid Stein'}},s3:{profile:{name:'Yossi K'}},s4:{profile:{name:'Eli R'}}},siteSettings:{}}});
+const teacher=uid=>({uid,name:'T',firebase:{sign_in_provider:'google.com'}});
+const student=(id,cls)=>({uid:'u_'+id,b3StudentRole:'student',b3StudentId:id,b3ClassId:cls});
+const HTML='<!doctype html><html><body><h1>Lab</h1><script>1</script></body></html>';
+const ctx=(db,bucket)=>({store:db.store,bucket,host:'https://apps.test',ownerEmail:'',stagingPassword:false,now:()=>NOW,random:n=>{const b=Buffer.alloc(n);for(let i=0;i<n;i++)b[i]=Math.floor(Math.random()*256);return b}});
+const run=(c,identity,body)=>labs.handle({...c,identity,body});
+const openFor=(db,classId,item)=>{const ia=((((db.data.multiplayerCenter||={}).workspaces||={})['b3-2026']||={}).classes||={});(ia[classId]||={}).itemAccess=Object.assign(ia[classId].itemAccess||{},{openUntil:{[item]:NOW+60000}})};
+async function withBuilder(){
+  const db=makeDb(seed()),bucket=makeBucket(),c=ctx(db,bucket);
+  await run(c,teacher('boss'),{action:'setBuilder',uid:'t1',lab:'B5',on:true});
+  return{db,bucket,c};
+}
+
+test('only the owner / an admin turns a teacher into a builder, and lab names are unique',async()=>{
+  const db=makeDb(seed()),c=ctx(db,makeBucket());
+  await assert.rejects(run(c,teacher('t1'),{action:'setBuilder',uid:'t1',lab:'b5',on:true}),/Only the office/);
+  await assert.rejects(run(c,student('s1','c1'),{action:'setBuilder',uid:'t1',lab:'b5',on:true}),/Only the office/);
+  await assert.rejects(run(c,teacher('boss'),{action:'setBuilder',uid:'t1',lab:'manage',on:true}),/lab name/);
+  await assert.rejects(run(c,teacher('boss'),{action:'setBuilder',uid:'t1',lab:'b 5',on:true}),/lab name/);
+  assert.deepEqual(await run(c,teacher('boss'),{action:'setBuilder',uid:'t1',lab:'B5',on:true}),{on:true,lab:'b5'});
+  assert.equal(db.data.teacherLabs.slugs.b5,'t1');
+  await assert.rejects(run(c,teacher('boss'),{action:'setBuilder',uid:'t2',lab:'b5',on:true}),/already has/);
+  assert.deepEqual((await run(c,teacher('boss'),{action:'builders'})).builders,{t1:{lab:'b5',name:'Rabbi Levi'}});
+  assert.equal((await run(c,teacher('t1'),{action:'me'})).builder.lab,'b5');
+  assert.equal((await run(c,teacher('t2'),{action:'me'})).builder,null);
+});
+
+test('a builder uploads, replaces and deletes only his own tools, only for his classes',async()=>{
+  const {db,bucket,c}=await withBuilder();
+  await run(c,teacher('boss'),{action:'setBuilder',uid:'t2',lab:'g7',on:true});
+  await assert.rejects(run(c,teacher('t3'),{action:'upload',name:'x',classIds:['c1'],html:HTML}),/not set up as a lab builder/);
+  await assert.rejects(run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c3'],html:HTML}),/not assigned/);
+  const up=await run(c,teacher('t1'),{action:'upload',name:'Word <b>match',icon:'🔤',classIds:['c1'],html:HTML});
+  assert.match(up.id,/^lb_[a-z0-9]{16}$/);assert.equal(up.item,'lab-'+up.id.slice(3));
+  assert.ok(arcade.isLabItem(up.item));
+  assert.ok(bucket.files.has(`teacherLabs/${up.id}.html`));
+  assert.equal(db.data.teacherLabs.tools[up.id].name,'Word b match');
+  assert.equal(db.data.teacherLabs.tools[up.id].lab,'b5');
+  for(const body of [{action:'update',id:up.id,name:'hack'},{action:'delete',id:up.id},{action:'upload',id:up.id,name:'x',classIds:['c3'],html:HTML}])
+    await assert.rejects(run(c,teacher('t2'),body),/own|assigned/i);
+  await assert.rejects(run(c,teacher('t3'),{action:'delete',id:up.id}),/own/);
+  const again=await run(c,teacher('t1'),{action:'upload',id:up.id,name:'Word match 2',classIds:['c2'],html:HTML.replace('Lab','Lab 2')});
+  assert.equal(again.version,2);assert.equal(again.replaced,true);
+  assert.equal((db.data.teacherLabs.byClass.c1||{})[up.id],undefined,'moved off the old class');assert.equal(db.data.teacherLabs.byClass.c2[up.id],true);
+  const mine=await run(c,teacher('t1'),{action:'mine'});
+  assert.equal(mine.lab,'b5');assert.equal(mine.tools.length,1);assert.deepEqual(mine.classes.map(x=>x.id),['c1','c2']);
+  await run(c,teacher('t1'),{action:'delete',id:up.id});
+  assert.equal(bucket.files.size,0);assert.deepEqual(db.data.teacherLabs.tools,{});
+  await assert.rejects(run(c,student('s1','c1'),{action:'upload',name:'x',classIds:['c1'],html:HTML}),/Only a teacher/);
+});
+
+test('only his classes see his tools, and each tool is closed until the teacher opens it',async()=>{
+  const {db,c}=await withBuilder();
+  const up=await run(c,teacher('t1'),{action:'upload',name:'Quiz',classIds:['c1'],html:HTML});
+  const s1=await run(c,student('s1','c1'),{action:'forClass'});
+  assert.equal(s1.tools.length,1);assert.equal(s1.tools[0].open,false,'closed by default');
+  assert.equal((await run(c,student('s3','c2'),{action:'forClass'})).tools.length,0,'another class of his sees nothing');
+  assert.equal((await run(c,student('s4','c3'),{action:'forClass'})).tools.length,0,'another teacher\'s class sees nothing');
+  await assert.rejects(run(c,student('s4','c3'),{action:'lab',lab:'b5'}),/no tools for your class/);
+  await assert.rejects(run(c,student('s4','c3'),{action:'open',id:up.id}),/not available/);
+  await assert.rejects(run(c,student('s1','c1'),{action:'open',id:up.id}),/not opened this tool/);
+  assert.equal((await run(c,student('s1','c1'),{action:'check',id:up.id})).open,false);
+  openFor(db,'c1',up.item);
+  const lab=await run(c,student('s1','c1'),{action:'lab',lab:'b5'});
+  assert.equal(lab.tools[0].open,true);assert.equal(lab.teacher,'Rabbi Levi');
+  const o=await run(c,student('s1','c1'),{action:'open',id:up.id});
+  assert.match(o.url,new RegExp('^https://apps\\.test/a/'+up.id+'/\\?t=[0-9a-z]{9}[A-Za-z0-9_-]{20,64}$'));
+  assert.deepEqual(o.me,{role:'student',firstName:'Moshe',classId:'c1',className:'Alef'});
+  // a class teacher who is not the builder sees it in his class's panel list, and can preview it
+  assert.equal((await run(c,teacher('t3'),{action:'forClass',classId:'c1'})).tools.length,1);
+  assert.equal((await run(c,teacher('t3'),{action:'open',id:up.id,classId:'c1'})).me.role,'teacher');
+  await assert.rejects(run(c,teacher('t2'),{action:'open',id:up.id,classId:'c3'}),/not available/);
+  await assert.rejects(run(c,teacher('t2'),{action:'forClass',classId:'c1'}),/not assigned/);
+  // the site lock closes it again
+  db.data.b3Games.siteSettings.siteEnabled=false;
+  assert.equal((await run(c,student('s1','c1'),{action:'check',id:up.id})).open,false);
+});
+
+test('the frame link works once, only in a frame, and is checked again when served',async()=>{
+  const {db,c}=await withBuilder();
+  const up=await run(c,teacher('t1'),{action:'upload',name:'Quiz',classIds:['c1'],html:HTML});
+  openFor(db,'c1',up.item);
+  const tokenOf=url=>new URL(url).searchParams.get('t');
+  const serve=(t,dest='iframe')=>labs.serve({id:up.id,token:t,store:db.store,bucket:c.bucket,now:()=>NOW,fetchDest:dest});
+  let t=tokenOf((await run(c,student('s1','c1'),{action:'open',id:up.id})).url);
+  assert.equal((await serve(t,'document')).status,404,'typed into the address bar');
+  const ok=await serve(t);assert.equal(ok.status,200);assert.match(ok.html,/<h1>Lab<\/h1>/);
+  assert.equal((await serve(t)).status,404,'single use');
+  t=tokenOf((await run(c,student('s1','c1'),{action:'open',id:up.id})).url);
+  db.data.multiplayerCenter.workspaces['b3-2026'].classes.c1.itemAccess={};
+  assert.equal((await serve(t)).status,404,'closed in the meantime');
+  // the owner's off switch and switching the builder off both close it
+  openFor(db,'c1',up.item);
+  t=tokenOf((await run(c,student('s1','c1'),{action:'open',id:up.id})).url);
+  await assert.rejects(run(c,teacher('t1'),{action:'switchOff',id:up.id,off:true}),/Only the office/);
+  await run(c,teacher('boss'),{action:'switchOff',id:up.id,off:true});
+  assert.equal((await serve(t)).status,404);
+  assert.equal((await run(c,student('s1','c1'),{action:'forClass'})).tools.length,0);
+  await run(c,teacher('boss'),{action:'switchOff',id:up.id,off:false});
+  assert.equal((await run(c,student('s1','c1'),{action:'forClass'})).tools.length,1);
+  await run(c,teacher('boss'),{action:'setBuilder',uid:'t1',on:false});
+  assert.equal((await run(c,student('s1','c1'),{action:'forClass'})).tools.length,0);
+  await assert.rejects(run(c,student('s1','c1'),{action:'lab',lab:'b5'}),/not open/);
+  await assert.rejects(run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:HTML}),/not set up/);
+});
+
+test('class list for the tool helper: only the teacher\'s own classes and boys',async()=>{
+  const {c}=await withBuilder();
+  const list=await run(c,teacher('t1'),{action:'classList'});
+  assert.deepEqual(list.classes.map(x=>x.id),['c1','c2']);
+  assert.deepEqual(list.classes[0].students.map(s=>s.name),['Dovid Stein','Moshe Gold']);
+  assert.ok(!JSON.stringify(list).includes('Eli R'),'never another teacher\'s boys');
+  await assert.rejects(run(c,student('s1','c1'),{action:'classList'}),/Only a teacher/);
+});
+
+test('size limit and unknown actions',async()=>{
+  const {c}=await withBuilder();
+  await assert.rejects(run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:'<html>'+'a'.repeat(5*1024*1024)}),/bigger than 5 MB/);
+  await assert.rejects(run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:'not a page'}),/does not look like/);
+  await assert.rejects(run(c,teacher('t1'),{action:'drop'}),/Unknown/);
+});
+
+test('live and staging copies of the core are the same, and the apps host serves lab ids',()=>{
+  assert.equal(read('backend/functions/teacher-labs-core.cjs'),read('backend/functions-staging/teacher-labs-core.cjs'));
+  for(const d of ['functions','functions-staging']){
+    const w=read(`backend/${d}/class-activities.js`);
+    assert.match(w,/ad_\[a-z0-9\]\{8,40\}\|lb_\[a-z0-9\]\{16\}/);
+    assert.match(w,/startsWith\('lb_'\)\?labs\.serve:core\.serve/);
+    assert.match(read(`backend/${d}/index.js`),/teacherLabs\s*=\s*require\('\.\/teacher-labs'\)\.teacherLabs/);
+  }
+});
