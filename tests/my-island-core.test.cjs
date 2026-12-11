@@ -256,3 +256,12 @@ test('teacher load includes each boy\'s My Island spends', async () => {
   const src = read('backend/functions/rewards-teacher-core.cjs');
   assert.match(src, /myIslandSpendsByStudent:\{\}/);
 });
+
+test('My Island fits one screen under anything above it (staging banner, teacher bar): column layout, island and shop take the rest', () => {
+  const css = read('my-island/island.css');
+  assert.match(css, /body\{display:flex;flex-direction:column\}/);
+  assert.match(css, /\.top\{height:var\(--top\);flex:none;/);
+  assert.match(css, /\.layout\{display:flex;flex:1;min-height:0\}/, 'no fixed 100vh height that pushes the bottom off the screen');
+  assert.doesNotMatch(css, /calc\(100vh - var\(--top\)\)/);
+  assert.match(read('my-island/island.js'), /new ResizeObserver\(/, 'the island redraws when its area changes size');
+});

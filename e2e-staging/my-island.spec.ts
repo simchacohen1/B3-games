@@ -124,6 +124,9 @@ test('teacher gives points; the boy grows his island (land, Bakery, place, upgra
   const scroll = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, vh: innerHeight, vw: innerWidth }));
   expect(scroll.h, 'no page scrolling at 1366x768').toBeLessThanOrEqual(scroll.vh + 1);
   expect(scroll.w).toBeLessThanOrEqual(scroll.vw + 1);
+  // The page hides overflow, so also check nothing is cut off at the bottom (the staging banner sits above the page here).
+  const bottoms = await page.evaluate(() => ['hint', 'detail', 'island'].map(id => Math.round(document.getElementById(id)!.getBoundingClientRect().bottom)));
+  for (const b of bottoms) expect(b, 'the hint bar, the shop panel and the island fit on the screen').toBeLessThanOrEqual(scroll.vh + 1);
   await shot(page, 'boy-starter-island-1366x768');
   const tilesBefore = await page.locator('#island .tile[data-c]').count();
 

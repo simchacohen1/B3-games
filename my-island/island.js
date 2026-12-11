@@ -319,6 +319,8 @@
     $('hintCancel').addEventListener('click', function () { state.placing = null; render(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.placing) { state.placing = null; render(); } });
     window.addEventListener('resize', function () { renderIsland(); });
+    // The island's area can also change size without a window resize (a banner or bar added above the page).
+    if (window.ResizeObserver) { var lastH = 0; new ResizeObserver(function (e) { var h = Math.round(e[0].contentRect.height); if (h !== lastH) { lastH = h; renderIsland(); } }).observe($('island')); }
     try {
       var signedIn = await signIn();
       if (signedIn) {
