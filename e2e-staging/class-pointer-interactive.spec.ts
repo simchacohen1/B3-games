@@ -236,7 +236,8 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   const fileCard = dlg.locator('.tf-card', { hasText: STAMP });
   await expect(fileCard).toBeVisible({ timeout: 30000 });
   await shot(t, 'my-files-Interactive-filter');
-  await fileCard.locator('.tf-open').click();
+  // My files opens a file by clicking its card (PR 1320 removed the Open buttons).
+  await fileCard.locator('.tf-name').click();
   await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 30000 });
   await expect(t.frameLocator('#cpInteractive iframe').locator('h1')).toContainText('which letter is Beis');
   await expect(a.locator('#cpIaView')).toBeVisible({ timeout: 60000 });
