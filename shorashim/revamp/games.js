@@ -1,6 +1,6 @@
 /* Shorashim revamp: the games, drawn into a box. Tap or drag only, no typing.
    Every game gets (box, data, o) and returns a stop() function. o = { say(text, cls), onDone(result), B (the shoresh bank, for the shoresh games) }.
-   result = { ok } for a scored game (ok = no mistakes), or { effort: true, points? } for the ones that never count toward mastery (flashcard "Still learning", memory flip).
+   result = { ok } for a scored game (ok = no mistakes), or { effort: true, points? } for the ones that never count toward mastery (flashcard, tracing, memory flip).
    Sound: no game plays a sound by itself; English words only have a 🔊 button he presses. Hebrew words never need one. */
 (function (root) {
   'use strict';
@@ -231,7 +231,7 @@
         paintBase();
         const n = done.filter(Boolean).length;
         if (tp.scribbled && n < done.length) { msg('Stay on the letters. Tap Clear and trace slowly.', 'wrong'); return; }
-        if (done.every(Boolean) && !finished) { finished = true; msg('✓ Traced every letter!', 'right'); T.set(() => o.onDone({ ok: true }), 1100); }
+        if (done.every(Boolean) && !finished) { finished = true; msg('✓ Traced every letter!', 'right'); T.set(() => o.onDone({ effort: true, points: 5 }), 1100); }   // practice: points, never mastery
         else if (!finished) msg(`${n} of ${done.length} letters traced.`);
       };
       let drawing = false, last = null;

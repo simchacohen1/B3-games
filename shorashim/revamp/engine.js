@@ -46,7 +46,10 @@
   });
   const PLACEMENT = Object.freeze({ perLevel: 3, jumpMax: 6, missStreak: 6, maxQuestions: 36 });
 
-  const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh', 'trace', 'flash']);   // trace + flash (tracing the word, turning its flashcard) count like any other type; hear_to_heb: old records only, no listening question is ever asked
+  const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh', 'trace', 'flash']);   // hear_to_heb: old records only, no listening question is ever asked
+  // practice only: tracing the word and turning its flashcard do not test the meaning, so they never count toward mastery (right, wrong or spaced)
+  const PRACTICE_ONLY = Object.freeze(['trace', 'flash']);
+  const meaningKinds = o => Object.keys(o || {}).filter(k => !PRACTICE_ONLY.includes(k) && Number((o || {})[k]) > 0).length;
   // easiest first: used for a new word and after a mistake
   const EASE = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'match', 'shoresh', 'spot_base', 'word_family', 'odd_one_out', 'fill_pasuk']);
 
@@ -83,7 +86,7 @@
 
   /* Is the word mastered right now? Spaced right answers in several question types: never on a lucky streak of the same word in a row. */
   function meetsMastery(w) {
-    return !!w && w.sp >= RULES.needSpaced && kinds(w.right) >= RULES.needActivities;
+    return !!w && w.sp >= RULES.needSpaced && meaningKinds(w.right) >= RULES.needActivities;   // an old record's trace/flash rights are not counted
   }
 
   /* A word he already knew in the placement test: counts as mastered, but is reviewed once (tomorrow) to confirm. */
@@ -100,6 +103,7 @@
   function applyAnswer(word, answer) {
     const { activity, correct, day } = answer;
     if (!ACTIVITIES.includes(activity) && !/^legacy:/.test(activity)) throw new Error('unknown activity: ' + activity);
+    if (PRACTICE_ONLY.includes(activity)) return word ? normalizeWord(word) : newWord(day);   // practice: the word's record does not change
     const w = word ? normalizeWord(word) : newWord(day);
     const spaced = answer.gap === undefined || answer.gap === null || answer.gap >= RULES.minGap;
     w.last = day; w.lastAct = activity;
@@ -260,7 +264,7 @@
   }
   /* The type he has used least for this word, never the one he just had; for a new word or after a mistake the easiest one first. */
   function chooseActivity(entry, word, rand, easy, skip, only) {
-    let all = availableActivities(entry).filter(a => a !== skip);
+    let all = availableActivities(entry).filter(a => a !== skip && (!PRACTICE_ONLY.includes(a) || (only && only.includes(a))));   // practice styles only when the round is on one
     if (only && only.length && all.some(a => only.includes(a))) all = all.filter(a => only.includes(a));   // the game style the round is on (if the word cannot play it, any type)
     const avail = all.filter(a => !word || a !== word.lastAct);
     const pool = avail.length ? avail : all;
@@ -370,5 +374,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

@@ -289,11 +289,11 @@
     } else if (game === 'findshoresh' || game === 'spotwords') {
       st.q = { type: game }; st.act = 'shoresh'; $('qText').textContent = meta.icon + ' ' + meta.name;
       board.classList.remove('hidden'); st.stopGame = G[game](board, shoresh, gameCtx(fin));
-    } else {   // flash, trace: they count toward mastery like every other type
+    } else {   // flash, trace: practice for points only, never toward mastery
       st.q = { type: game }; st.act = game; $('qText').textContent = meta.icon + ' ' + meta.name;
       const e = ent(item.id); board.classList.remove('hidden');
       if (game === 'trace') st.stopGame = G.trace(board, { he: e.he, en: e.en }, gameCtx(fin));
-      else st.stopGame = G.flash(board, flashData(item.id, [{ label: 'I knew it ✓', cls: 'primary', res: { ok: true } }, { label: 'Still learning', cls: 'ghost', res: { effort: true } }]), gameCtx(fin));
+      else st.stopGame = G.flash(board, flashData(item.id, [{ label: 'I knew it ✓', cls: 'primary', res: { effort: true, points: 3 } }, { label: 'Still learning', cls: 'ghost', res: { effort: true, points: 3 } }]), gameCtx(fin));
     }
     $('v-q').dataset.game = game;   // for the browser tests
     show('v-q');
@@ -334,7 +334,7 @@
   /* every game ends here: placement goes on by itself; a round question is recorded, celebrated and (right) goes on by itself or (wrong) waits for Next */
   function result(res) {
     if (st.mode === 'place') return placeAnswered(!!res.ok);
-    // a points-only game (memory flip) never counts toward mastery, whatever it reports
+    // a points-only game (memory flip, tracing, flashcard) never counts toward mastery, whatever it reports
     if (res.effort || !Rd.countsTowardMastery($('v-q').dataset.game)) return effortDone(res);
     record(!!res.ok, res);
   }

@@ -110,21 +110,29 @@ test('a shoresh question without a shoresh for that word falls back to a normal 
   const g = R.chooseGame({ activity: 'shoresh', used: [], total: 0, hasRoot: false, rand: E.mulberry32(1) });
   assert.ok(!['findshoresh', 'spotwords'].includes(g));
 });
-test('flashcard and tracing count toward mastery like every other type', () => {
-  assert.ok(E.ACTIVITIES.includes('trace') && E.ACTIVITIES.includes('flash'));
-  assert.equal(R.ACTIVITY_OF.trace, 'trace'); assert.equal(R.ACTIVITY_OF.flash, 'flash');
-  let w = E.applyAnswer(null, { activity: 'flash', correct: true, day: '2026-12-01', gap: 0 });
-  w = E.applyAnswer(w, { activity: 'trace', correct: true, day: '2026-12-01', gap: 9 });
-  w = E.applyAnswer(w, { activity: 'heb_to_meaning', correct: true, day: '2026-12-02', gap: 9 });
-  w = E.applyAnswer(w, { activity: 'meaning_to_heb', correct: true, day: '2026-12-03', gap: 9 });
-  assert.notEqual(E.statusOf(w), 'mastered', 'the flashcard right after the intro is not spaced: 3 spaced answers so far');
-  w = E.applyAnswer(w, { activity: 'trace', correct: true, day: '2026-12-04', gap: 9 });
-  assert.equal(E.statusOf(w), 'mastered');
-  assert.deepEqual(Object.keys(w.right).sort(), ['flash', 'heb_to_meaning', 'meaning_to_heb', 'trace']);
+test('flashcard and tracing are practice only: they never count toward mastery, only games that test the meaning do', () => {
+  assert.deepEqual([...E.PRACTICE_ONLY].sort(), ['flash', 'trace']);
+  for (const g of ['memory', 'trace', 'flash']) assert.equal(R.countsTowardMastery(g), false, g);
+  // a trace or a flashcard leaves the word's record as it was: no right, no wrong, no spaced step
+  const start = E.applyAnswer(null, { activity: 'heb_to_meaning', correct: true, day: '2026-12-01', gap: 9 });
+  for (const a of ['trace', 'flash']) { const w = E.applyAnswer(start, { activity: a, correct: true, day: '2026-12-02', gap: 9 }); assert.equal(w.sp, start.sp); assert.deepEqual(w.right, start.right); assert.deepEqual(w.wrong, start.wrong); }
+  // an old record with trace/flash rights still needs 3 MEANING types
+  const old = Object.assign(E.newWord('2026-12-01'), { sp: 6, right: { trace: 3, flash: 2, heb_to_meaning: 2 } });
+  assert.equal(E.meetsMastery(old), false);
+  old.right.meaning_to_heb = 1; assert.equal(E.meetsMastery(old), false);
+  old.right.match = 1; assert.equal(E.meetsMastery(old), true);
+  // the engine asks a practice type only when the round is on that style, so a word is never stuck on tracing
+  const e = bank.entries[0];
+  for (let s = 1; s < 60; s++) assert.ok(!['trace', 'flash'].includes(E.chooseActivity(e, null, E.mulberry32(s), false)), 'no practice type outside its own style');
+  assert.equal(E.chooseActivity(e, null, E.mulberry32(1), false, null, ['trace']), 'trace');
+  // the page: the tracing game and both flashcard buttons end as points only
+  assert.match(games, /Traced every letter!'.*o\.onDone\(\{ effort: true, points: 5 \}\)/);
+  assert.ok(app.includes("label: 'I knew it ✓', cls: 'primary', res: { effort: true, points: 3 }"));
+  assert.ok(!/res: \{ ok: true \}/.test(app), 'no button reports a right answer by itself');
 });
 test('mastery still needs 3+ question types over time, never one round of the same style', () => {
   let w = null;
-  for (let i = 0; i < 12; i++) w = E.applyAnswer(w, { activity: 'trace', correct: true, day: '2026-12-01', gap: 9 });
+  for (let i = 0; i < 12; i++) w = E.applyAnswer(w, { activity: 'match', correct: true, day: '2026-12-01', gap: 9 });
   assert.notEqual(E.statusOf(w), 'mastered');
 });
 test('stars and the finish text', () => {
