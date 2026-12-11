@@ -100,6 +100,11 @@ test('2. the owner makes him a builder in Owner Admin; only the owner may', asyn
   const r = await call(owner, { action: 'setBuilder', uid: teacherUid, on: true, lab: LAB });
   expect(r.status, JSON.stringify(r.data)).toBe(200);
   await owner.goto(SITE + '/owner-admin.html', { waitUntil: 'domcontentloaded' });
+  // Teachers are listed inside their school: open the school the fictional teachers belong to.
+  const school = owner.getByRole('link', { name: 'Test School', exact: true }).or(owner.getByRole('button', { name: 'Test School', exact: true })).first();
+  await expect(school).toBeVisible({ timeout: 60000 });
+  await school.click();
+  await expect(owner.locator('#teachers [data-lab-slot]').first()).toBeVisible({ timeout: 60000 });
   await expect(owner.locator('[data-lab-slot]', { hasText: 'labs/' + LAB }).first()).toBeVisible({ timeout: 60000 });
   await owner.locator('[data-lab-slot]', { hasText: 'labs/' + LAB }).first().scrollIntoViewIfNeeded();
   await shot(owner, 'owner-admin-teacher-is-builder');
