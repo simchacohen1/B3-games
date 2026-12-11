@@ -126,14 +126,14 @@ test('files opened from My files and from Recent stay private until Show to stud
   const pdfCard = files(teacher).locator('.tf-card', { hasText: 'Private PDF test' });
   await expect(pdfCard).toHaveCount(1);
   await shot(teacher, 'my-files-before-opening-pdf');
-  await pdfCard.getByRole('button', { name: /^Open/ }).click();
+  await pdfCard.locator('.tf-thumb').click();
   await expect(files(teacher)).toBeHidden({ timeout: 60000 });
   await expectPrivateAndShowCycle(teacher, studentPage, 'pdf-from-my-files', /Close PDF/);
 
   // 2. Open the whiteboard from My files: private.
   await openMyFiles(teacher);
   await files(teacher).getByPlaceholder('Search all my files').fill('Private board test');
-  await files(teacher).locator('.tf-card', { hasText: 'Private board test' }).getByRole('button', { name: /^Open/ }).click();
+  await files(teacher).locator('.tf-card', { hasText: 'Private board test' }).locator('.tf-thumb').click();
   await expect(files(teacher)).toBeHidden({ timeout: 60000 });
   await expectPrivateAndShowCycle(teacher, studentPage, 'whiteboard-from-my-files', /Close whiteboard/);
 
