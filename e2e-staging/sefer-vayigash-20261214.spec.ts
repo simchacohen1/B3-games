@@ -1,0 +1,166 @@
+import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials, signInAdult } from './staging-common';
+
+// Vayigash coloring pictures, Monday Dec 14 (cards 547-551) and Tuesday Dec 15 (cards 552-554), on a staging PREVIEW.
+//  - teacher: browses to both days, every new picture loads (960x720, new cache version);
+//  - boy: with the browser clock set to that morning, the page picks the day by itself, a tap fills one section only
+//    (no black lines painted), the fill is saved to his staging account, and it comes back after a reload with the
+//    device copy removed.
+// Run with FRESH boys (workflow input students=5, sets FTT_SEFER_BOYS): fixed boys A1/A2 can be pulled into another
+// session's live lesson. Fictional staging accounts only, the run's own temporary class only, never live.
+const SITE = String(process.env.FTT_SEFER_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_SEFER_PREVIEW must be a fun-torah-tools-staging address.');
+const FRESH = process.env.FTT_SEFER_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_SEFER_BOYS, 'utf8')) as { classId: string; boys: { name: string; passcode: string }[] } : null;
+const CLASS = String(FRESH?.classId || process.env.FTT_SEFER_CLASS || '');
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class (TEST-<NAME>), never a shared one.');
+const SHOTS = process.env.FTT_SEFER_SHOTS || path.join('staging-results', 'sefer-vayigash-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const credentials = loadCredentials();
+const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
+const boy = FRESH?.boys[0];
+test.describe.configure({ mode: 'serial' });
+test.setTimeout(6 * 60 * 1000);
+test.skip(!SITE || !CLASS || !boy || !teacherAccount, 'NOT VERIFIED: needs FTT_SEFER_PREVIEW, fresh boys (students=5, FTT_SEFER_BOYS) and the fictional credentials');
+
+const DAYS = [
+  { date: '2026-12-14', name: 'monday', morning: '2026-12-14T15:00:00Z', cards: [547, 548, 549, 550, 551] },
+  { date: '2026-12-15', name: 'tuesday', morning: '2026-12-15T15:00:00Z', cards: [552, 553, 554] },
+];
+const VERSION = '20261214-vayigash';
+let n = 0;
+const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+const contexts: BrowserContext[] = [];
+let teacher: Page, student: Page, studentCtx: BrowserContext;
+async function newPage(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  contexts.push(ctx);
+  const page = await ctx.newPage();
+  page.on('dialog', d => d.accept().catch(() => undefined));
+  return { ctx, page };
+}
+test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
+
+const ready = (page: Page, card: number) => page.waitForFunction(card => {
+  const w = window as any;
+  return !!w.eval('regionMask') && !w.eval('paintLoading') && w.eval('num') === card && (document.getElementById('outline') as HTMLImageElement).complete;
+}, card, { timeout: 30000 });
+const picture = (page: Page) => page.evaluate(() => {
+  const img = document.getElementById('outline') as HTMLImageElement;
+  return { src: img.getAttribute('src') || '', w: img.naturalWidth, h: img.naturalHeight };
+});
+const dayCards = (page: Page) => page.locator('#dayCards button').evaluateAll(b => b.map(x => Number((x as HTMLElement).dataset.card)));
+
+// Tap the middle of a big white section with the real mouse; check that section (and only it) got the color, no ink covered.
+async function tapFill(page: Page, color: string) {
+  const seed = await page.evaluate(() => {
+    const w = window as any, mask = w.eval('regionMask'), cv = w.eval('cv');
+    const counts = new Map<number, number>(), sumX = new Map<number, number>(), first = new Map<number, number>();
+    for (let i = 0; i < mask.labels.length; i++) { const id = mask.labels[i]; if (!id) continue; counts.set(id, (counts.get(id) || 0) + 1); if (!first.has(id)) first.set(id, i); sumX.set(id, (sumX.get(id) || 0) + i % cv.width); }
+    const [id] = [...counts].filter(([, s]) => s >= 400 && s <= 60000).sort((a, b) => b[1] - a[1])[0];
+    // A pixel of that section near its middle column.
+    const midX = Math.round(sumX.get(id)! / counts.get(id)!);
+    let best = first.get(id)!;
+    for (let i = 0; i < mask.labels.length; i++) if (mask.labels[i] === id && Math.abs(i % cv.width - midX) < Math.abs(best % cv.width - midX)) best = i;
+    return { id, x: best % cv.width, y: Math.floor(best / cv.width), size: counts.get(id)! };
+  });
+  await page.evaluate(c => { const w = window as any; w.eval('setTool')('fill'); w.eval(`selectedColor=${JSON.stringify(c)}`); }, color);
+  const box = (await page.locator('#paint').boundingBox())!;
+  const dims = await page.evaluate(() => { const cv = (window as any).eval('cv'); return [cv.width, cv.height]; });
+  await page.mouse.click(box.x + (seed.x + 0.5) * box.width / dims[0], box.y + (seed.y + 0.5) * box.height / dims[1]);
+  await expect(page.locator('#notice')).toContainText('Section filled', { timeout: 10000 });
+  const check = await page.evaluate(seed => {
+    const w = window as any, cv = w.eval('cv'), mask = w.eval('regionMask'), src = w.eval('sourcePixels');
+    const data = w.eval('fillCtx').getImageData(0, 0, cv.width, cv.height).data;
+    let inSection = 0, otherSections = 0, ink = 0;
+    for (let i = 0; i < mask.labels.length; i++) {
+      if (!data[i * 4 + 3]) continue;
+      if (mask.labels[i] === seed.id) inSection++; else if (mask.labels[i]) otherSections++;
+      if (src.data[i * 4] < 232 || src.data[i * 4 + 1] < 232 || src.data[i * 4 + 2] < 232) ink++;
+    }
+    const i = seed.y * cv.width + seed.x;
+    return { inSection, otherSections, ink, at: Array.from(data.slice(i * 4, i * 4 + 4)) };
+  }, seed);
+  expect(check.inSection, 'the whole section is colored').toBe(seed.size);
+  expect(check.otherSections, 'no other section colored').toBe(0);
+  expect(check.ink, 'no black line painted over').toBe(0);
+  const hex = (v: number[]) => '#' + v.slice(0, 3).map(x => x.toString(16).padStart(2, '0')).join('');
+  expect(hex(check.at)).toBe(color);
+}
+
+test('1. teacher browses to Monday Dec 14 and Tuesday Dec 15: every new picture loads', async ({ browser }) => {
+  ({ page: teacher } = await newPage(browser));
+  await signInAdult(teacher, teacherAccount!, SITE);
+  // The run's fresh-boys class starts with every tool closed: the teacher opens Sefer HaMitzvos for his class (by default,
+  // so it does not depend on the boy's clock below). The class is deleted with everything it holds at the end of the run.
+  await teacher.evaluate(async cls => {
+    await (window as any).firebase.database().ref(`multiplayerCenter/workspaces/b3-2026/classes/${cls}/itemAccess/defaultOn/sefer-hamitzvos`).set(true);
+  }, CLASS);
+  await teacher.goto(`${SITE}/sefer-hamitzvos/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect(teacher.locator('#teacherBrowse')).toBeVisible({ timeout: 45000 });
+  for (const day of DAYS) {
+    // Teacher browsing with the Next day button.
+    for (let i = 0; i < 10 && await teacher.evaluate(() => (window as any).eval('selectedDate')) < day.date; i++) await teacher.locator('#tomorrow').click();
+    expect(await teacher.evaluate(() => (window as any).eval('selectedDate'))).toBe(day.date);
+    await expect(teacher.locator('#civilDate')).toContainText(day.date === '2026-12-14' ? 'Monday, December 14, 2026' : 'Tuesday, December 15, 2026');
+    expect(await dayCards(teacher)).toEqual(day.cards);
+    for (const card of day.cards) {
+      await teacher.locator(`#dayCards button[data-card="${card}"]`).click();
+      await ready(teacher, card);
+      const pic = await picture(teacher);
+      expect(pic.src).toBe(`coloring-v2/${card}.png?v=${VERSION}`);
+      expect([pic.w, pic.h]).toEqual([960, 720]);
+      await shot(teacher, `teacher-${day.name}-card-${card}`);
+    }
+  }
+});
+
+for (const day of DAYS) {
+  test(`2. boy on ${day.name} morning: page picks ${day.date}, fill, save to his account, reload brings it back`, async ({ browser }) => {
+    if (!student) {
+      ({ ctx: studentCtx, page: student } = await newPage(browser));
+      await student.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+      await expect(student.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
+      await student.locator('#studentNameInput').fill(boy!.name);
+      await student.locator('#classPinInput').fill(boy!.passcode);
+      await student.locator('#studentSignInBtn').click();
+      await expect(student.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+    }
+    // The boy's own clock says that morning (10 am New York). He cannot browse dates: the page has to pick the day itself.
+    await studentCtx.clock.setFixedTime(new Date(day.morning));
+    await student.goto(`${SITE}/sefer-hamitzvos/index.html`, { waitUntil: 'domcontentloaded' });
+    await ready(student, day.cards[0]);
+    expect(await student.evaluate(() => (window as any).eval('canBrowseDates'))).toBe(false);
+    expect(await student.evaluate(() => (window as any).eval('selectedDate'))).toBe(day.date);
+    expect(await dayCards(student)).toEqual(day.cards);
+    await expect(student.locator('#tomorrow')).toBeDisabled();
+    expect((await picture(student)).src).toBe(`coloring-v2/${day.cards[0]}.png?v=${VERSION}`);
+    await shot(student, `boy-${day.name}-page-picks-${day.date}`);
+
+    const card = day.cards[0];
+    await tapFill(student, '#e53935');
+    await shot(student, `boy-${day.name}-card-${card}-filled`);
+    // Saved to his staging account (not only this device).
+    await student.waitForFunction(() => { const w = window as any; return !w.eval('cardSaveTimers').size && !w.eval('cardWriteChains').size; }, null, { timeout: 30000 });
+    const saved = await student.evaluate(async card => {
+      const w = window as any; const snap = await w.firebase.database().ref(w.eval('studentCardPath')(card)).once('value');
+      return snap.val();
+    }, card);
+    expect(saved, 'the fill is in his account').toBeTruthy();
+    const before = await student.evaluate(() => (window as any).eval('fillCv').toDataURL());
+    // Remove the device copy, reload: the picture must come back from his account.
+    await student.evaluate(card => { const k = (window as any).eval('key')(card); localStorage.removeItem(k); localStorage.removeItem(k + ':savedAt'); }, card);
+    await student.reload({ waitUntil: 'domcontentloaded' });
+    await ready(student, card);
+    await student.waitForFunction(b => (window as any).eval('fillCv').toDataURL() === b, before, { timeout: 30000 });
+    await shot(student, `boy-${day.name}-card-${card}-after-reload`);
+
+    // A second picture of the same day loads and fills too.
+    const second = day.cards[day.cards.length - 1];
+    await student.locator(`#dayCards button[data-card="${second}"]`).click();
+    await ready(student, second);
+    await tapFill(student, '#1976d2');
+    await shot(student, `boy-${day.name}-card-${second}-filled`);
+  });
+}
