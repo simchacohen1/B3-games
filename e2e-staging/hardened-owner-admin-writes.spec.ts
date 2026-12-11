@@ -3,14 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
-// Hardened rules (PR #1133), owner fixes found right after the 2026-12-10 live switch. Real Owner Admin page, real writes:
-//   owner : deletes a throwaway class from Classes & Students (one update: the class AND its contentGrants), and gives then takes
-//           away the Yiddish "Wine Merchant" story for the run's temporary class (contentGrants/<class>/yiddishWineMerchant).
-//   teacher (the run's class teacher): the same three writes, sent straight to the database from his signed-in page, are refused,
-//           and he cannot read or write the owner's Class Dashboard saved messages (studentRewards/privateClassDashboardTemplates).
-//   owner : saves a Class Dashboard saved message with the page's own save code (studentRewards/privateClassDashboardTemplates).
-// Fictional staging accounts only; the throwaway class is made by the owner here and is gone at the end (deleted by the test,
-// or removed in afterAll if the test failed before that).
+// Hardened rules (PR #1133), owner fixes found right after the 2026-12-10 live switch. Real Owner Admin and Class Dashboard pages:
+//   teacher (TEST-ALEF teacher): the owner's writes (Yiddish story grant, the delete-class update, a content grant) and the owner's
+//           Class Dashboard saved messages are refused when sent straight to the database from his signed-in page.
+//   owner : adds an empty class with Owner Admin's Add class box, gives / takes away / gives the Yiddish story on its class page
+//           (contentGrants/<class>/yiddishWineMerchant), saves a Class Dashboard saved message with the page's own save code
+//           (studentRewards/privateClassDashboardTemplates), then deletes the class from Classes & Students (one update that clears
+//           the class and its content grant). Fictional staging accounts only; the class is removed in afterAll if a step failed.
 const SITE = String(process.env.FTT_OWNERFIX_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_OWNERFIX_PREVIEW must be a fun-torah-tools-staging address.');
 const CLASS = process.env.FTT_OWNERFIX_CLASS || '';
@@ -24,7 +23,9 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(300000);
 
 const WS = 'b3Games/workspaces/b3-2026';
-const THROWAWAY = 'TEST-OWNERFIX-' + Date.now().toString(36);
+const NEWCLASS = 'Owner fix test ' + Date.now().toString(36);   // made with Owner Admin's own Add class box
+const NONE = 'TEST-OWNERFIX-none';                             // the teacher's refused delete targets this id
+let throwaway = '';                                              // the id Owner Admin gave the new class
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
@@ -58,16 +59,11 @@ test.beforeAll(async ({ browser }) => {
   expect(cls.ok, 'the owner reads the run class').toBe(true);
   school = String((cls as any).value?.schoolId || '');
   expect(school, 'the run class belongs to a school').not.toBe('');
-  // The throwaway class: same school, no students (Owner Admin offers Delete only for an empty class), plus a story grant,
-  // so deleting it really clears contentGrants too.
-  expect((await dbCall(ownerPage, 'set', `${WS}/classes/${THROWAWAY}`, { name: 'Owner fix delete test', active: true, schoolId: school, createdAt: Date.now() })).ok).toBe(true);
-  expect((await dbCall(ownerPage, 'set', `${WS}/contentGrants/${THROWAWAY}/yiddishWineMerchant`, true)).ok, 'owner writes a content grant').toBe(true);
 });
 
 test.afterAll(async () => {
   if (ownerPage) {
-    await dbCall(ownerPage, 'update', WS, { [`classes/${THROWAWAY}`]: null, [`contentGrants/${THROWAWAY}`]: null }).catch(() => undefined);
-    await dbCall(ownerPage, 'set', `${WS}/contentGrants/${CLASS}`, null).catch(() => undefined);
+    if (throwaway) await dbCall(ownerPage, 'update', WS, { [`classes/${throwaway}`]: null, [`contentGrants/${throwaway}`]: null }).catch(() => undefined);
   }
   await octx?.close().catch(() => undefined);
   await tctx?.close().catch(() => undefined);
@@ -77,30 +73,25 @@ test('a teacher is refused all three owner writes and the owner saved messages',
   const story = `${WS}/contentGrants/${CLASS}/yiddishWineMerchant`;
   const denied = (r: any) => expect(r.ok === false && /permission/i.test(r.code), JSON.stringify(r)).toBe(true);
   denied(await dbCall(teacherPage, 'set', story, true));
-  denied(await dbCall(teacherPage, 'update', WS, { [`classes/${THROWAWAY}`]: null, [`contentGrants/${THROWAWAY}`]: null }));
-  denied(await dbCall(teacherPage, 'set', `${WS}/contentGrants/${THROWAWAY}`, null));
+  denied(await dbCall(teacherPage, 'update', WS, { [`classes/${NONE}`]: null, [`contentGrants/${NONE}`]: null }));
+  denied(await dbCall(teacherPage, 'set', `${WS}/contentGrants/${NONE}`, null));
   const tuid = await teacherPage.evaluate(() => (window as any).firebase.auth().currentUser.uid);
   const ouid = await ownerPage.evaluate(() => (window as any).firebase.auth().currentUser.uid);
   denied(await dbCall(teacherPage, 'set', `studentRewards/privateClassDashboardTemplates/${tuid}`, { t1: { name: 'x', text: 'y', updatedAt: Date.now() } }));
   denied(await dbCall(teacherPage, 'get', `studentRewards/privateClassDashboardTemplates/${ouid}`));
-  // Nothing changed: the throwaway class and its grant are still there.
-  expect(((await dbCall(ownerPage, 'get', `${WS}/classes/${THROWAWAY}/name`)) as any).value).toBe('Owner fix delete test');
-  expect(((await dbCall(ownerPage, 'get', `${WS}/contentGrants/${THROWAWAY}/yiddishWineMerchant`)) as any).value).toBe(true);
+  expect(((await dbCall(ownerPage, 'get', `${WS}/contentGrants/${CLASS}/yiddishWineMerchant`)) as any).value, 'the refused write left nothing').toBe(null);
 });
 
-test('owner: deletes the empty throwaway class from Classes & Students', async () => {
+test('owner: adds a new empty class with Owner Admin\'s Add class box', async () => {
   const page = ownerPage;
   await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/roster`, { waitUntil: 'domcontentloaded' });
-  const del = page.locator(`[data-delete-class="${THROWAWAY}"]`);
-  await expect(del).toBeVisible({ timeout: 90000 });
-  await del.scrollIntoViewIfNeeded();
-  await shot(page, 'owner-throwaway-class-before-delete');
-  await del.click();
-  await expect(page.locator('#status')).toContainText('Class deleted.', { timeout: 30000 });
-  await expect(page.locator(`[data-rcard="${THROWAWAY}"]`)).toHaveCount(0, { timeout: 30000 });
-  await shot(page, 'owner-throwaway-class-deleted');
-  expect(((await dbCall(page, 'get', `${WS}/classes/${THROWAWAY}`)) as any).value).toBe(null);
-  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${THROWAWAY}`)) as any).value, 'its content grant went with it').toBe(null);
+  await expect(page.locator('#rosterNewClass')).toBeVisible({ timeout: 90000 });
+  await page.locator('#rosterNewClass').fill(NEWCLASS);
+  await page.locator('#rosterAddClass').click();
+  const card = page.locator('.rcard', { hasText: NEWCLASS });
+  await expect(card).toHaveCount(1, { timeout: 60000 });
+  throwaway = String(await card.getAttribute('data-rcard'));
+  expect(throwaway).not.toBe('');
 });
 
 test("owner: Class Dashboard saves a saved message (the page's own save code)", async () => {
@@ -132,7 +123,7 @@ test('owner: Yiddish story given and taken away on the class page', async () => 
   const logs: string[] = [];
   page.on('console', m => { if (/error|warn/i.test(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 300)); });
   page.on('pageerror', e => logs.push('pageerror: ' + String(e).slice(0, 300)));
-  await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/classes/${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/classes/${encodeURIComponent(throwaway)}`, { waitUntil: 'domcontentloaded' });
   const btn = page.locator('#toggleStory');
   try { await expect(btn).toBeVisible({ timeout: 90000 }); }
   catch (e) {
@@ -146,10 +137,29 @@ test('owner: Yiddish story given and taken away on the class page', async () => 
   await page.locator('#toggleStory').click();
   await expect(page.locator('#toggleStoryMsg')).toContainText('Given ✓', { timeout: 30000 });
   await shot(page, 'owner-yiddish-story-given');
-  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${CLASS}/yiddishWineMerchant`)) as any).value).toBe(true);
+  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${throwaway}/yiddishWineMerchant`)) as any).value).toBe(true);
   await page.locator('#toggleStory').click();
   await expect(page.locator('#toggleStoryMsg')).toHaveText('Removed ✓', { timeout: 30000 });
   await shot(page, 'owner-yiddish-story-taken-away');
-  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${CLASS}/yiddishWineMerchant`)) as any).value).toBe(null);
+  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${throwaway}/yiddishWineMerchant`)) as any).value).toBe(null);
+  // Give it again, so deleting the class below has a content grant to clear.
+  await page.locator('#toggleStory').click();
+  await expect(page.locator('#toggleStoryMsg')).toContainText('Given ✓', { timeout: 30000 });
   await expect(page.locator('#status')).not.toContainText('Could not save');
+});
+
+test('owner: deletes that class from Classes & Students (the class and its content grant in one update)', async () => {
+  const page = ownerPage;
+  await page.goto(`${SITE}/owner-admin.html#${encodeURIComponent(school)}/roster`, { waitUntil: 'domcontentloaded' });
+  const del = page.locator(`[data-delete-class="${throwaway}"]`);
+  await expect(del).toBeVisible({ timeout: 90000 });
+  await del.scrollIntoViewIfNeeded();
+  await shot(page, 'owner-new-class-before-delete');
+  await del.click();
+  await expect(page.locator('#status')).toContainText('Class deleted.', { timeout: 30000 });
+  await expect(page.locator(`[data-rcard="${throwaway}"]`)).toHaveCount(0, { timeout: 30000 });
+  await shot(page, 'owner-new-class-deleted');
+  expect(((await dbCall(page, 'get', `${WS}/classes/${throwaway}`)) as any).value).toBe(null);
+  expect(((await dbCall(page, 'get', `${WS}/contentGrants/${throwaway}`)) as any).value, 'its content grant went with it').toBe(null);
+  throwaway = '';
 });
