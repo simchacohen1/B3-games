@@ -49,6 +49,7 @@
     { id: 'chavrusa', name: 'Chavrusa of the Day', group: 'tool', arcadeOnly: true },
     { id: 'word-bank', name: 'Word Bank', group: 'tool', arcadeOnly: true },
     { id: 'work-timer', name: 'Work Timer', group: 'tool', arcadeOnly: true },
+    { id: 'my-island', name: 'My Island', group: 'tool', arcadeOnly: true },
     { id: 'game-show', name: 'Game Show', group: 'game' },
     { id: 'shorashim', name: 'Shorashim', group: 'game' },
     { id: 'yiddish', name: 'Yiddish', group: 'game' },
