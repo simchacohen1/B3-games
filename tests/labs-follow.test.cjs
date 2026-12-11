@@ -277,3 +277,13 @@ test('the viewer loads the Follow me code and the guide tells ChatGPT about the 
   assert.match(guide, /SolsLab\.onGoToPage\(/);
   assert.match(guide, /SolsLab\.onLock\(/);
 });
+
+test('the sample tool is built in pages and uses all three Follow me functions', () => {
+  const html = read('labs/samples/follow-me-sample.html');
+  assert.match(html, /<script src="sols-lab\.js"><\/script>/);
+  assert.match(html, /SolsLab\.page\(page, TOTAL\)/);
+  assert.match(html, /SolsLab\.onGoToPage\(/);
+  assert.match(html, /SolsLab\.onLock\(/);
+  assert.doesNotMatch(html, /https?:\/\//, 'nothing from the internet');
+  assert.match(read('labs/guide.html'), /samples\/follow-me-sample\.html/);
+});
