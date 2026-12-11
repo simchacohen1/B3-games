@@ -334,7 +334,8 @@
   /* every game ends here: placement goes on by itself; a round question is recorded, celebrated and (right) goes on by itself or (wrong) waits for Next */
   function result(res) {
     if (st.mode === 'place') return placeAnswered(!!res.ok);
-    if (res.effort) return effortDone();
+    // a points-only game (memory flip) never counts toward mastery, whatever it reports
+    if (res.effort || !Rd.countsTowardMastery($('v-q').dataset.game)) return effortDone(res);
     record(!!res.ok, res);
   }
 
@@ -354,9 +355,9 @@
     next();
   }
 
-  function effortDone() {
-    const item = st.item, pts = 3; st.resolved = true; $('skipBtn').disabled = true;
-    st.hist.push({ id: item.id, ok: true }); st.sinceMaint++; st.sinceGame++;
+  function effortDone(res) {
+    const item = st.item, pts = Math.max(1, Math.min(10, Math.round(Number(res && res.points) || 3))), g = Rd.GAMES[$('v-q').dataset.game]; st.resolved = true; $('skipBtn').disabled = true;
+    st.hist.push({ id: item.id, ok: true }); st.sinceMaint++; st.sinceGame = (g && g.from === 'new') ? 0 : st.sinceGame + 1;   // a fun game resets the "quick game" count, as a scored one does
     st.points += pts; st.pointsTotal += pts; st.tot.points += pts; tick();
     const fresh = checkUnlocks();
     $('feedback').innerHTML = 'Nice! <span class="gain">+' + pts + ' ⭐</span>' + unlockLine(fresh);

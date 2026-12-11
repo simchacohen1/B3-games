@@ -6,7 +6,8 @@
      odd_one_out     look-alike words, pick the right one      odd one out
      match           pairs of words                            match, memory flip
      shoresh         the root inside a real word               find the shoresh, spot the words
-   Flashcards (flip the card, decorate it) and tracing are games too, and count toward mastery like every other type. */
+   Flashcards (flip the card, decorate it) and tracing are games too, and count toward mastery like every other type.
+   Memory flip is for fun only: a wrong flip means he forgot where a card was, not that he does not know the word, so it gives points but never counts right or wrong toward mastery. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -47,6 +48,9 @@
   const ACTIVITY_OF = Object.freeze({ mc: 'heb_to_meaning', truefalse: 'heb_to_meaning', mc2: 'meaning_to_heb', shoot: 'meaning_to_heb', whack: 'meaning_to_heb', catch: 'meaning_to_heb', odd: 'odd_one_out', match: 'match', memory: 'match', findshoresh: 'shoresh', spotwords: 'shoresh', trace: 'trace', flash: 'flash' });
   /* the question types each game style can play (a race goes either way) */
   const STYLE_ACTIVITIES = Object.freeze({ mc: ['heb_to_meaning'], mc2: ['meaning_to_heb'], race: ['heb_to_meaning', 'meaning_to_heb'], truefalse: ['heb_to_meaning'], shoot: ['meaning_to_heb'], whack: ['meaning_to_heb'], catch: ['meaning_to_heb'], odd: ['odd_one_out'], match: ['match'], memory: ['match'], findshoresh: ['shoresh'], spotwords: ['shoresh'], trace: ['trace'], flash: ['flash'] });
+  /* games played for points only: they never count right or wrong toward a word's mastery (a memory flip tests where the card was, not what the word means) */
+  const POINTS_ONLY = Object.freeze(['memory']);
+  const countsTowardMastery = game => !POINTS_ONLY.includes(game);
   /* race is played in either direction */
   const raceActivity = activity => (activity === 'meaning_to_heb' ? 'meaning_to_heb' : 'heb_to_meaning');
 
@@ -116,5 +120,5 @@
   const starText = n => '⭐'.repeat(n) + '☆'.repeat(3 - n);
   const newWordsText = n => (n ? n + ' new ' + (n === 1 ? 'word' : 'words') + ' learned!' : '');
 
-  return { ROUND_SIZE, BLOCKS, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, planSize, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
+  return { ROUND_SIZE, BLOCKS, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, planSize, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
 });

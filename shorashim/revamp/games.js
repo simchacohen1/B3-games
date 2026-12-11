@@ -1,6 +1,6 @@
 /* Shorashim revamp: the games, drawn into a box. Tap or drag only, no typing.
    Every game gets (box, data, o) and returns a stop() function. o = { say(text, cls), onDone(result), B (the shoresh bank, for the shoresh games) }.
-   result = { ok } for a scored game (ok = no mistakes), or { effort: true } for the quiet ones (flashcard, tracing).
+   result = { ok } for a scored game (ok = no mistakes), or { effort: true, points? } for the ones that never count toward mastery (flashcard "Still learning", memory flip).
    Sound: no game plays a sound by itself; English words only have a 🔊 button he presses. Hebrew words never need one. */
 (function (root) {
   'use strict';
@@ -10,7 +10,8 @@
   const timers = () => { const t = { ids: [], raf: 0, on: true }; t.set = (f, ms) => { const id = setTimeout(() => { if (t.on) f(); }, ms); t.ids.push(id); return id; }; t.stop = () => { t.on = false; t.ids.forEach(clearTimeout); cancelAnimationFrame(t.raf); }; return t; };
   const prompt = (q, o) => q.prompt.he ? `<div class="gprompt he" dir="rtl" lang="he">${esc(q.prompt.he)}</div>` : `<div class="gprompt"><span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button></div>`;
 
-  /* ----- Memory flip: 6 numbered cards face down ----- */
+  /* ----- Memory flip: 6 numbered cards face down. For fun only: a wrong flip means he forgot where the card was, not the word,
+     so it ends with points (more for fewer wrong flips) and never a right or wrong toward mastery. ----- */
   function memory(box, q, o) {
     let open = [], matched = new Set(), busy = false, mistakes = 0, done = false; const T = timers();
     const paint = () => {
@@ -29,7 +30,7 @@
       const [a, b] = open.map(k => q.cards.find(c => c.n === k));
       if (a.id === b.id && a.side !== b.side) {
         open.forEach(k => matched.add(k)); open = []; paint();
-        if (matched.size === q.cards.length) { done = true; T.set(() => o.onDone({ ok: mistakes <= 1 }), 700); }
+        if (matched.size === q.cards.length) { done = true; T.set(() => o.onDone({ effort: true, points: mistakes <= 2 ? 6 : 4 }), 700); }
       } else { mistakes++; busy = true; T.set(() => { open = []; busy = false; paint(); }, 1100); }
     };
     paint();

@@ -259,7 +259,7 @@ test('pickNext: a word he skipped this round is not asked again this round (unle
 });
 test('skip: no answer is recorded (no mastery, points or streak), only a per-style count is saved, and the button is on every round screen but not the placement test', () => {
   assert.ok(html.includes('id="skipBtn"') && html.includes('Skip this activity'));
-  const body = app.slice(app.indexOf('function skip()'), app.indexOf('function effortDone()'));
+  const body = app.slice(app.indexOf('function skip()'), app.indexOf('function effortDone('));
   assert.ok(!/applyAnswer|pointsTotal \+=|st\.streak\s*=|st\.hist\.push|R0\.asked|R0\.marks/.test(body), 'a skip is neither right nor wrong');
   assert.ok(body.includes('Rd.skipBlock') && body.includes('addSkip(style)') && body.includes('R0.n--'));
   assert.ok(app.includes("$('skipBtn').classList.add('hidden'); hud();"), 'hidden in the placement test');
@@ -327,4 +327,34 @@ test('speed run and words wall are wired: buttons, views, answers saved like any
   assert.ok(app.includes('<div class="wface wback"><span class="en">') && app.includes('data-say') && app.includes('function flipTile'), 'a tile flips to the English with its 🔊');
   assert.ok(app.includes("ev.target.closest('[data-say]')) return; const t = ev.target.closest('.wtile')"), 'the 🔊 does not flip the tile');
   assert.ok(app.includes("'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall'"));
+});
+
+/* ---------- memory flip is for fun only: a wrong flip means he forgot where a card was, not the word ---------- */
+test('memory flip never counts toward mastery: only points, even with many wrong flips', async () => {
+  assert.equal(R.countsTowardMastery('memory'), false);
+  for (const g of ['mc', 'mc2', 'odd', 'match', 'truefalse', 'race', 'shoot', 'whack', 'catch', 'findshoresh', 'spotwords']) assert.equal(R.countsTowardMastery(g), true, g);
+  // the app sends a points-only game to the no-mastery path whatever the game reports
+  assert.match(app, /res\.effort \|\| !Rd\.countsTowardMastery\(\$\('v-q'\)\.dataset\.game\)\) return effortDone\(res\)/);
+  // play the real game: a tiny fake board, every pair missed twice before it is found
+  global.cancelAnimationFrame = () => {};
+  require('../shorashim/revamp/games.js');
+  const G = globalThis.ShorashimGames;
+  const q = Q.buildGame({ bank, words: {}, id: bank.entries[3].id, rand: E.mulberry32(3), game: 'memory' });
+  let html = '', handlers = {};
+  const box = { set innerHTML(v) { html = v; handlers = {}; }, get innerHTML() { return html; },
+    querySelectorAll: () => Array.from(html.matchAll(/class="mc down" data-n="(\d+)"/g)).map(m => { const b = { dataset: { n: m[1] } }; Object.defineProperty(b, 'onclick', { set(f) { handlers[m[1]] = f; } }); return b; }) };
+  const results = [];
+  G.memory(box, q, { say: () => '', onDone: r => results.push(r) });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const tap = n => handlers[n] && handlers[n]();
+  for (const p of q.pairs) {
+    const [a, b] = q.cards.filter(c => c.id === p.id).map(c => c.n), other = (q.cards.find(c => c.id !== p.id && handlers[c.n]) || {}).n;
+    for (let k = 0; other && k < 2; k++) { tap(a); tap(other); await wait(1200); }   // forgot where it was
+    tap(a); tap(b);
+  }
+  await wait(900);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].effort, true);
+  assert.equal('ok' in results[0], false, 'a memory game never reports right or wrong');
+  assert.ok(results[0].points > 0);
 });
