@@ -112,6 +112,53 @@
   var raf = 0, lastT = 0, canvas = null, ctx = null, ground = null, camX = 0, camY = 0, scale = 30, dpr = 1, cw = 0, ch = 0;
   var lastWrite = 0, lastHeartbeat = 0, lastFix = 0, lastResultDraw = 0, resultKey = '';
 
+  // ---------- test measurements (only with ?pgdebug=1 in the address; boys never see or use this) ----------
+  // pglag=<ms> makes this screen act like a boy on slow internet: every update he receives and every write he sends waits that long.
+  // NET keeps what the staging test reads: how old each update is when it arrives, where this boy really was, where he drew the
+  // others, and every "visible touch" (on the catcher's screen the catcher touches a boy who can be tagged) and whether it tagged him.
+  var DEBUG = params.get('pgdebug') === '1';
+  var SIM_LAG = DEBUG ? Math.max(0, Math.min(1500, Number(params.get('pglag')) || 0)) : 0;
+  var NET = { delays: [], own: [], drawn: [], touches: [], sends: 0, claimsSent: 0, claimsOk: 0, claimsNo: 0, lastSample: 0, open: {} };
+  function capPush(a, v, max) { a.push(v); if (a.length > max) a.splice(0, a.length - max); }
+  // Every write of his own node goes through here, so the pretend slow connection (test only) also slows what he sends.
+  function put(obj) {
+    if (!ownRef) return Promise.resolve();
+    var ref = ownRef;
+    if (!SIM_LAG) return ref.update(obj);
+    return new Promise(function (res, rej) { setTimeout(function () { ref.update(obj).then(res, rej); }, SIM_LAG); });
+  }
+  function debugSample(t) {
+    if (!DEBUG || !L || !L.round || t - NET.lastSample < 90) return;
+    NET.lastSample = t;
+    capPush(NET.own, [Math.round(t), r2(L.x), r2(L.y)], 4000);
+    P.forEach(function (p) { if (inRound(p)) capPush(NET.drawn, [Math.round(t), p.id, r2(p.rx), r2(p.ry)], 40000); });
+    // Visible touches, judged on the catcher's own screen: Regular Tag (he is IT) and Manhunt (he is a seeker).
+    var chasing = L.phase === 'play' && !L.over && (L.mode === 'tag' ? L.it && t - L.ia >= HANDOFF.tag.safeMs : L.mode === 'manhunt' && L.tm === 's' && t >= L.stun);
+    P.forEach(function (p) {
+      var ep = NET.open[p.id];
+      var caught = L.mode === 'tag' ? p.it : p.tm === 's';
+      if (ep) {
+        if (caught) { ep.ok = true; ep.ms = Math.round(t - ep.t0); delete NET.open[p.id]; return; }
+        if (t - ep.t0 > 1500) { ep.ok = false; ep.ms = 1500; ep.closed = true; }
+        if (ep.closed && dist(L.x, L.y, p.rx, p.ry) > TAG_DIST + 0.3) delete NET.open[p.id];   // a new touch needs a new contact
+        return;
+      }
+      if (!chasing || !inRound(p) || caught) return;
+      if (L.mode === 'tag' && t - (p.lostAt || 0) < HANDOFF.tag.backMs) return;
+      if (dist(L.x, L.y, p.rx, p.ry) < TAG_DIST) { ep = { id: p.id, t0: Math.round(t), ok: null, ms: 0, mode: L.mode }; NET.open[p.id] = ep; NET.touches.push(ep); }
+    });
+  }
+  if (DEBUG) {
+    window.__pgDebug = {
+      net: NET,
+      state: function () {
+        if (!L) return { inRound: false, room: !!roomRef, me: me.id };
+        var o = []; P.forEach(function (p) { if (inRound(p)) o.push({ id: p.id, n: p.n, x: r2(p.rx), y: r2(p.ry), it: !!p.it, tm: p.tm, ia: p.ia }); });
+        return { inRound: true, me: me.id, mode: L.mode, phase: L.phase, over: L.over, it: L.it, ia: L.ia, tm: L.tm, stun: L.stun, x: r2(L.x), y: r2(L.y), t: Math.round(now()), others: o };
+      }
+    };
+  }
+
   // ---------- one boy, one tab ----------
   // The database rules key a boy's node by his student id, so two tabs of the same boy share one node. Every write carries this tab's
   // id (`tab`), a second tab refuses to start while another tab of his is live, and a tab only ever removes a node that is still its own.
@@ -325,7 +372,11 @@
       onState();
     });
     listen(roomRef.child('m'), 'value', function (s) { M = s.val() || {}; onState(); });
-    var upsert = function (s) { var p = s.val(); if (!p) return; ingest(s.key, p); };
+    var upsert = function (s) {
+      var p = s.val(); if (!p) return;
+      if (SIM_LAG) { var room = roomRef; setTimeout(function () { if (roomRef === room) ingest(s.key, p); }, SIM_LAG); }
+      else ingest(s.key, p);
+    };
     listen(roomRef.child('players'), 'child_added', upsert);
     listen(roomRef.child('players'), 'child_changed', upsert);
     listen(roomRef.child('players'), 'child_removed', function (s) {
@@ -344,6 +395,8 @@
     p.n = v.n || 'Player'; p.a = v.a || 'sprout'; p.ts = v.ts || p.ts || 0;
     if (id === me.id) { drawRoom(); return; }
     var wasIt = p.it;
+    if (DEBUG && v.st && v.r && L && v.r === L.round) capPush(NET.delays, Math.round(now() - v.st), 5000);
+    if (wasIt && !v.it) p.lostAt = now();
     p.r = v.r || 0; p.x = Number(v.x) || 0; p.y = Number(v.y) || 0; p.d = Number(v.d) || 0; p.v = v.v ? 1 : 0;
     p.it = !!v.it; p.ia = v.ia || 0; p.from = v.from || ''; p.ms = v.ms || 0; p.tm = v.tm || ''; p.cg = v.cg || 0; p.by = v.by || ''; p.fin = !!v.fin; p.pt = v.pt || 0;
     if (L && p.r === L.round && L.round) {
@@ -566,10 +619,11 @@
     // network
     var changed = moving || L.v !== L.wv;
     if ((changed && t - lastWrite > 140) || (!moving && L.wv && t - lastWrite > 140)) {
-      lastWrite = t; L.wv = L.v;
-      ownRef.update(ident({ x: r2(L.x), y: r2(L.y), d: r2(L.d), v: L.v }));
+      lastWrite = t; L.wv = L.v; NET.sends++;
+      put(ident({ x: r2(L.x), y: r2(L.y), d: r2(L.d), v: L.v, st: Math.round(t) })).catch(function () {});
     }
-    if (t - lastHeartbeat > 4000) { lastHeartbeat = t; ownRef.update(ident({ ts: TS(), ms: Math.round(L.ms) })); }
+    if (t - lastHeartbeat > 4000) { lastHeartbeat = t; put(ident({ ts: TS(), ms: Math.round(L.ms) })).catch(function () {}); }
+    debugSample(t);
   }
   function isHost() { return !!roomRef && hostId === me.id; }
 
@@ -580,7 +634,7 @@
     L.it = true; L.ia = t;
     var from = fromId && P.get(fromId);
     toast(fromId ? (L.mode === 'reverse' ? 'You grabbed IT from ' + (from ? from.n : 'IT') + '! You are safe for a moment.' : 'You were tagged by ' + (from ? from.n : 'IT') + ' — you are IT!') : 'You are IT!');
-    ownRef.update({ it: 1, ia: t, from: fromId || null, ms: Math.round(L.ms) });
+    put({ it: 1, ia: t, from: fromId || null, ms: Math.round(L.ms) }).catch(function () {});
   }
   function tagRules(t, dt) {
     var h = HANDOFF[L.mode];
@@ -589,7 +643,7 @@
       P.forEach(function (p) {
         if (!inRound(p) || !p.it) return;
         if (p.ia > L.ia || (p.ia === L.ia && p.id < me.id)) {
-          L.it = false; L.lastRelease = t; ownRef.update({ it: 0, ms: Math.round(L.ms), from: null });
+          L.it = false; L.lastRelease = t; put({ it: 0, ms: Math.round(L.ms), from: null }).catch(function () {});
           if (L.mode === 'reverse') toast(p.n + ' took IT from you!');
         }
       });
@@ -620,7 +674,7 @@
       if (dist(L.x, L.y, p.rx, p.ry) < TAG_DIST) {
         L.tm = 's'; L.stun = t + 1800; L.by = p.id;
         toast(p.n + ' found you! You are a seeker now.');
-        ownRef.update({ tm: 's', cg: t, by: p.id });
+        put({ tm: 's', cg: t, by: p.id }).catch(function () {});
       }
     });
   }
