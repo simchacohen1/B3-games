@@ -19,7 +19,7 @@ const SHOTS = process.env.FTT_SEFER_SHOTS || path.join('staging-results', 'sefer
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
-const boy = FRESH?.boys[0];
+const boy = FRESH?.boys[1];
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(6 * 60 * 1000);
 test.skip(!SITE || !CLASS || !boy || !teacherAccount, 'NOT VERIFIED: needs FTT_SEFER_PREVIEW, fresh boys (students=5, FTT_SEFER_BOYS) and the fictional credentials');
@@ -32,7 +32,7 @@ const VERSION = '20261214-vayigash';
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
-let teacher: Page, student: Page, studentCtx: BrowserContext;
+let teacher: Page, student: Page, clockBoy: Page, clockCtx: BrowserContext;
 async function newPage(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   contexts.push(ctx);
@@ -66,9 +66,12 @@ async function tapFill(page: Page, color: string) {
     return { id, x: best % cv.width, y: Math.floor(best / cv.width), size: counts.get(id)! };
   });
   await page.evaluate(c => { const w = window as any; w.eval('setTool')('fill'); w.eval(`selectedColor=${JSON.stringify(c)}`); }, color);
-  const box = (await page.locator('#paint').boundingBox())!;
+  // A real click on the picture (scrolled into view first), at that pixel.
+  const paint = page.locator('#paint');
+  await paint.scrollIntoViewIfNeeded();
+  const box = (await paint.boundingBox())!;
   const dims = await page.evaluate(() => { const cv = (window as any).eval('cv'); return [cv.width, cv.height]; });
-  await page.mouse.click(box.x + (seed.x + 0.5) * box.width / dims[0], box.y + (seed.y + 0.5) * box.height / dims[1]);
+  await paint.click({ position: { x: (seed.x + 0.5) * box.width / dims[0], y: (seed.y + 0.5) * box.height / dims[1] } });
   await expect(page.locator('#notice')).toContainText('Section filled', { timeout: 10000 });
   const check = await page.evaluate(seed => {
     const w = window as any, cv = w.eval('cv'), mask = w.eval('regionMask'), src = w.eval('sourcePixels');
@@ -116,27 +119,44 @@ test('1. teacher browses to Monday Dec 14 and Tuesday Dec 15: every new picture 
   }
 });
 
+async function signInBoy(page: Page, b: { name: string; passcode: string }) {
+  await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
+  await page.locator('#studentNameInput').fill(b.name);
+  await page.locator('#classPinInput').fill(b.passcode);
+  await page.locator('#studentSignInBtn').click();
+  await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+}
+const settled = (page: Page) => page.waitForFunction(() => !document.documentElement.classList.contains('b3-loading'), null, { timeout: 20000 }).catch(() => undefined);
+
 for (const day of DAYS) {
-  test(`2. boy on ${day.name} morning: page picks ${day.date}, fill, save to his account, reload brings it back`, async ({ browser }) => {
-    if (!student) {
-      ({ ctx: studentCtx, page: student } = await newPage(browser));
-      await student.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
-      await expect(student.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
-      await student.locator('#studentNameInput').fill(boy!.name);
-      await student.locator('#classPinInput').fill(boy!.passcode);
-      await student.locator('#studentSignInBtn').click();
-      await expect(student.locator('#studentBar')).toBeVisible({ timeout: 45000 });
-    }
-    // The boy's own clock says that morning (10 am New York). He cannot browse dates: the page has to pick the day itself.
-    await studentCtx.clock.setFixedTime(new Date(day.morning));
+  test(`2. boy whose clock says ${day.name} morning: the page picks ${day.date} by itself`, async ({ browser }) => {
+    // A frozen clock only for this check (the rest of the page, sign-in timers etc., needs the real clock): fresh boy 1.
+    if (!clockBoy) { ({ ctx: clockCtx, page: clockBoy } = await newPage(browser)); await signInBoy(clockBoy, FRESH!.boys[0]); }
+    await clockCtx.clock.setFixedTime(new Date(day.morning)); // 10 am New York
+    await clockBoy.goto(`${SITE}/sefer-hamitzvos/index.html`, { waitUntil: 'domcontentloaded' });
+    await ready(clockBoy, day.cards[0]);
+    expect(await clockBoy.evaluate(() => (window as any).eval('canBrowseDates'))).toBe(false);
+    expect(await clockBoy.evaluate(() => (window as any).eval('selectedDate'))).toBe(day.date);
+    expect(await dayCards(clockBoy)).toEqual(day.cards);
+    await expect(clockBoy.locator('#tomorrow')).toBeDisabled();
+    expect((await picture(clockBoy)).src).toBe(`coloring-v2/${day.cards[0]}.png?v=${VERSION}`);
+    await settled(clockBoy);
+    await shot(clockBoy, `boy-clock-${day.name}-page-picks-${day.date}`);
+  });
+
+  test(`3. boy on ${day.name}'s pictures: fill, saved to his account, reload brings it back`, async ({ browser }) => {
+    // Fresh boy 2, real clock. Boys cannot open a future day, so the test opens that day in the page itself.
+    if (!student) { ({ page: student } = await newPage(browser)); await signInBoy(student, FRESH!.boys[1]); }
+    const open = async () => {
+      await settled(student);
+      await student.waitForTimeout(1500); // let the page apply the boy's role first (it resets the day once)
+      await student.evaluate(d => { const w = window as any; w.eval('canBrowseDates=true;followingToday=false'); w.eval('showDate')(d); }, day.date);
+    };
     await student.goto(`${SITE}/sefer-hamitzvos/index.html`, { waitUntil: 'domcontentloaded' });
+    await open();
     await ready(student, day.cards[0]);
-    expect(await student.evaluate(() => (window as any).eval('canBrowseDates'))).toBe(false);
-    expect(await student.evaluate(() => (window as any).eval('selectedDate'))).toBe(day.date);
     expect(await dayCards(student)).toEqual(day.cards);
-    await expect(student.locator('#tomorrow')).toBeDisabled();
-    expect((await picture(student)).src).toBe(`coloring-v2/${day.cards[0]}.png?v=${VERSION}`);
-    await shot(student, `boy-${day.name}-page-picks-${day.date}`);
 
     const card = day.cards[0];
     await tapFill(student, '#e53935');
@@ -152,6 +172,7 @@ for (const day of DAYS) {
     // Remove the device copy, reload: the picture must come back from his account.
     await student.evaluate(card => { const k = (window as any).eval('key')(card); localStorage.removeItem(k); localStorage.removeItem(k + ':savedAt'); }, card);
     await student.reload({ waitUntil: 'domcontentloaded' });
+    await open();
     await ready(student, card);
     await student.waitForFunction(b => (window as any).eval('fillCv').toDataURL() === b, before, { timeout: 30000 });
     await shot(student, `boy-${day.name}-card-${card}-after-reload`);
