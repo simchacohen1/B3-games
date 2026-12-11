@@ -15,7 +15,8 @@
     if(window.rrweb&&window.rrweb.Replayer)return Promise.resolve();
     if(libPromise)return libPromise;
     libPromise=new Promise((resolve,reject)=>{
-      const css=document.createElement('style');css.textContent='#cpIaView .replayer-mouse,#cpIaView .replayer-mouse-tail{display:none!important}';document.head.appendChild(css);
+      const css=document.createElement('style');css.textContent='#cpIaView .replayer-mouse,#cpIaView .replayer-mouse-tail{display:none!important}#cpIaView iframe{border:0!important;display:block}';document.head.appendChild(css);
+      const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('vendor/rrweb.min.css',here).href;document.head.appendChild(link);
       const s=document.createElement('script');s.src=new URL('vendor/rrweb.umd.min.js?v=20261208-tiles1',here).href;s.onload=resolve;s.onerror=()=>{libPromise=null;reject(new Error('rrweb'))};document.head.appendChild(s);
     });
     return libPromise;
@@ -173,5 +174,5 @@
     }
     return true;
   }
-  window.ClassPointerInteractiveView={fromTeacher,reset:close,active:()=>!!view,control:()=>!!view&&view.control};
+  window.ClassPointerInteractiveView={fromTeacher,reset:close,active:()=>!!view,control:()=>!!view&&view.control,id:()=>view?view.id:''};
 })();
