@@ -226,6 +226,7 @@ test('5. Select questions + Lock selected / Open selected / Reveal answer reach 
   await teacher.locator('#openBtn').click();
   await expect(heads().nth(0)).toHaveAttribute('data-open', '1', { timeout: 15000 });
   await expect(nav(boys[1], 11)).toBeEnabled({ timeout: 20000 });
+  await expect(nav(boys[0], 11)).toBeEnabled({ timeout: 20000 });
   await teacher.locator('#revealBtn').click();
   await expect.poll(() => teacher.evaluate('[10,11].map(i => !!(liveLaunch.questionStates[i] && liveLaunch.questionStates[i].reveal))'), { timeout: 15000 }).toEqual([true, true]);
   await expect(teacher.locator('#revealBtn')).toHaveText('Hide answer');
@@ -238,7 +239,7 @@ test('5. Select questions + Lock selected / Open selected / Reveal answer reach 
   await expect(heads().nth(1)).toHaveAttribute('data-open', '0', { timeout: 15000 });
   await expect(heads().nth(0)).toHaveAttribute('data-open', '1');
   await expect(nav(boys[0], 12)).toBeDisabled({ timeout: 20000 });
-  await expect(nav(boys[0], 11)).toBeEnabled();
+  await expect(nav(boys[0], 11)).toBeEnabled({ timeout: 20000 });
   // Select questions off: the buttons act on the current question again (Q11)
   await teacher.locator('#gridSelectBox').uncheck();
   await expect(teacher.locator('#liveGrid thead input.qsel')).toHaveCount(0);
