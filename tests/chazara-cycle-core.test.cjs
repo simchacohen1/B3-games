@@ -366,7 +366,10 @@ test('staging runner clears only the test boys\' Chazara day counter, on staging
   const block = runner.slice(runner.indexOf('ci:reset-chazara-today'), runner.indexOf('ci:reset-chazara-today') + 1400);
   assert.match(block, /STAGING_PROJECT \+ '-default-rtdb\.firebaseio\.com'/);
   assert.match(block, /'\/studentRewards\/chazaraLive\/' \+ id \+ '\/' \+ day \+ '\.json/);
-  assert.match(block, /for \(const id of STUDENTS\)/);
+  assert.match(block, /for \(const id of resetIds\)/);
+  assert.match(runner, /split\(','\)\.filter\(id => STUDENTS\.includes\(id\)\)/);
+  // Test Student A1 is the owner's: never reset by this test.
+  assert.match(fs.readFileSync('e2e-staging/chazara-cycle.spec.ts', 'utf8'), /ci:reset-chazara-today=test_student_alef3,test_student_alef2 /);
   assert.match(runner, /const STAGING_PROJECT = 'fun-torah-tools-staging';/);
   assert.match(fs.readFileSync('e2e-staging/chazara-cycle.spec.ts', 'utf8'), /ci:reset-chazara-today/);
   assert.equal(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.UTC(2026, 11, 11, 3))), '2026-12-10');

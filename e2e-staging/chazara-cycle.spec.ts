@@ -10,7 +10,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   FTT_CHAZARA_CYCLE_PREVIEW = the preview address, FTT_CHAZARA_CYCLE_CLASS = the temporary class (TEST-...).
 // Points and the teacher report need the staging studentRewardsAutoAward function with the chazara-live actions; until it has
 // them those parts are reported NOT VERIFIED (annotation) instead of failing or passing.
-// ci:reset-chazara-today  (the CI runner clears the test boys' Chazara daily-points counter, so the 2-point check never meets the daily limit)
+// ci:reset-chazara-today=test_student_alef3,test_student_alef2  (the CI runner clears the test boys' Chazara daily-points counter, so the 2-point check never meets the daily limit)
 const SITE = String(process.env.FTT_CHAZARA_CYCLE_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_CHAZARA_CYCLE_PREVIEW must be a fun-torah-tools-staging address.');
 const CLASS = String(process.env.FTT_CHAZARA_CYCLE_CLASS || '');
