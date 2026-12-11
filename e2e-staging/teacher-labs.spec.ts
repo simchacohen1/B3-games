@@ -187,7 +187,8 @@ test('6. he opens it in 🔒 What can the boys use?', async () => {
   await shot(teacher, 'lock-panel-lab-tools-section-closed');
   await dialog.locator(`[data-switch="${item}"]`).click();
   let last: unknown = null;
-  await expect.poll(async () => { const r = await call(boy1, { action: 'forClass' }); last = r; return r.data.tools?.find((t: any) => t.id === toolId)?.open; }, { timeout: 45000, message: 'the boy\'s tool list should show it open; last answer: ' + JSON.stringify(() => last) }).toBe(true).catch(e => { throw new Error(String(e.message) + '\nLast server answer for the boy: ' + JSON.stringify(last)); });
+  await expect.poll(async () => { const r = await call(boy1, { action: 'forClass' }); last = r; return r.data.tools?.find((t: any) => t.id === toolId)?.open; }, { timeout: 45000, message: 'the boy\'s tool list should show it open; last answer: ' + JSON.stringify(() => last) }).toBe(true).catch(e => { const claims = await boy1.evaluate(async () => { const u = (window as any).firebase.auth().currentUser; const a = await u.getIdTokenResult(); const b = await u.getIdTokenResult(true); return { cached: a.claims.b3ClassId, fresh: b.claims.b3ClassId, shown: (document.querySelector('#studentBar') as HTMLElement | null)?.innerText.slice(0, 80) }; });
+    throw new Error(String(e.message) + '\nLast server answer for the boy: ' + JSON.stringify(last) + '\nBoy class on his sign-in: ' + JSON.stringify(claims) + ' (run class ' + CLASS + ')'); });
   await shot(teacher, 'lock-panel-lab-tool-opened');
   await dialog.locator('#chooserCloseBtn').click();
 });
