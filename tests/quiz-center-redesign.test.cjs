@@ -125,7 +125,7 @@ test('Show on Zoom keeps working on the question it shows (setCurrentOpen / togg
 test('the strip: Select questions, page buttons, Open selected, Lock selected, Reveal answer (ids kept)', () => {
   const live = html.slice(html.indexOf('<section id="panelLive"'), html.indexOf('<!-- make-up dialog -->'));
   const strip = between(live, 'class="card wq-card wq-qstrip"', 'class="card wq-card wq-responses"');
-  for (const x of ['id="gridSelectBox"', 'setGridSelect(this.checked)', 'Select questions', 'id="questionStrip"', 'id="gridPageLabel"',
+  for (const x of ['id="gridSelectBox"', 'setGridSelect(this.checked)', 'setGridSelect(this.checked)"> Select</label>', 'id="questionStrip"', 'id="gridPageLabel"',
     'id="openBtn" onclick="setSelectedOpen(true)"', 'id="lockBtn" onclick="setSelectedOpen(false)"', 'id="revealBtn" onclick="revealSelected()"', 'prevQuestion()', 'nextQuestion()']) assert.ok(strip.includes(x), x);
 });
 
