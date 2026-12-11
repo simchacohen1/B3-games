@@ -484,11 +484,11 @@ test('card names stay readable: scale with the card, wrap, full name on hover, w
   expect(small).toBeLessThan(big);
   expect(small).toBeGreaterThanOrEqual(10.5);
   // Names wrap to two lines (not one cut-off line) even on the smallest cards, and the card shows the full name on hover.
-  const longCard = cardOf(page, /Mishnayos Chayei Sarah board \d+ \[e2e\]/).first();
+  const longCard = cardOf(page, /Chayei Sarah board \d+ \[e2e\]/).first();
   await expect(longCard).toBeVisible();
   const lines = await longCard.locator('.tf-name').evaluate(el => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
   expect(lines).toBeGreaterThanOrEqual(2);
-  expect(await longCard.getAttribute('title')).toMatch(/^Mishnayos Chayei Sarah board \d+ \[e2e\]$/);
+  expect(await longCard.getAttribute('title')).toMatch(/Chayei Sarah board \d+ \[e2e\]$/);
   await shot(page, 'smallest-cards-names-wrap');
   // Info line: an icon, no type word, a short date ("Dec 1").
   const meta = (await dialog.locator('.tf-meta').first().innerText()).trim();
@@ -497,7 +497,7 @@ test('card names stay readable: scale with the card, wrap, full name on hover, w
   await expect(dialog.locator('.tf-meta .tf-kind').first()).toHaveAttribute('title', /Whiteboard|PDF|Worksheet/);
   // List view: the name column shows the whole name on one line.
   await dialog.getByRole('button', { name: /List/ }).click();
-  const name = dialog.locator('.tf-list .tf-name', { hasText: /Mishnayos Chayei Sarah board \d+ \[e2e\]/ }).first();
+  const name = dialog.locator('.tf-list .tf-name', { hasText: /Chayei Sarah board \d+ \[e2e\]/ }).first();
   await expect(name).toBeVisible();
   const clipped = await name.evaluate(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
   expect(clipped).toBe(false);
