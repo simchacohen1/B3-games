@@ -182,3 +182,9 @@ test('Firebase is started only once (site-settings.js can start it first; a seco
   assert.match(html, /if\(!firebase\.apps\.length\)firebase\.initializeApp\(window\.B3_FIREBASE_CONFIG\|\|firebaseConfig\);const db=firebase\.database\(\);/);
   assert.ok(!/\nfirebase\.initializeApp\(firebaseConfig\)/.test(html));
 });
+
+test('"mark changed since sending" is never clipped inside the name cell (it must stay clickable; staging caught it covered)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'weekly-quiz', 'teacher-redesign.css'), 'utf8');
+  assert.match(css, /td\.stname:has\(\.nigri-changed\)\{white-space:normal;overflow:visible/);
+  assert.match(css, /td\.stname \.chip\.nigri-changed\{display:inline-block;white-space:normal/);
+});

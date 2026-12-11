@@ -223,3 +223,6 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 /* Select mode keeps Open/Lock selected and Reveal on the same row at 1366 */
 .wq-qstrip{column-gap:8px!important}
 .wq-qact button{padding-left:10px;padding-right:10px}
+/* "mark changed since sending" gets its own line in the name cell, never clipped or covered (it must stay clickable) */
+.wq-grid td.stname:has(.nigri-changed){white-space:normal;overflow:visible;text-overflow:clip}
+.wq-grid td.stname .chip.nigri-changed{display:inline-block;white-space:normal;text-align:left;max-width:240px;margin-top:2px;line-height:1.25}
