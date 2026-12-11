@@ -87,13 +87,17 @@ test.afterAll(async () => {
   if (CLASS) { try { tempClass('delete', CLASS); } catch (_) { console.error('Could not delete the temporary class ' + CLASS); } }
 });
 
-async function open(page: Page, game: string, lag: number) {
-  await page.goto(`${SITE}/multiplayer/playground.html?game=${game}&classId=${CLASS}&pgdebug=1${lag ? '&pglag=' + lag : ''}`, { waitUntil: 'domcontentloaded' });
+type Net = number | { lag: number; jitter: number };
+const lagOf = (n: Net | undefined) => typeof n === 'object' ? n.lag : n || 0;
+const jitterOf = (n: Net | undefined) => typeof n === 'object' ? n.jitter : 0;
+async function open(page: Page, game: string, net: Net) {
+  const q = (lagOf(net) ? '&pglag=' + lagOf(net) : '') + (jitterOf(net) ? '&pgjitter=' + jitterOf(net) : '');
+  await page.goto(`${SITE}/multiplayer/playground.html?game=${game}&classId=${CLASS}&pgdebug=1${q}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#pgLobby')).toBeVisible({ timeout: 60000 });
 }
-async function startRoom(game: string, lags: number[]) {
-  for (let i = 0; i < boys.length; i++) await open(boys[i], game, lags[i] || 0);
-  const [host, ...others] = boys;
+async function startRoom(game: string, lags: Net[], playing: Page[]) {
+  for (let i = 0; i < playing.length; i++) await open(playing[i], game, lags[i] || 0);
+  const [host, ...others] = playing;
   await host.locator('#pgCreate').click();
   await expect(host.locator('#pgRoom')).toBeVisible({ timeout: 30000 });
   for (const o of others) {
@@ -102,9 +106,9 @@ async function startRoom(game: string, lags: number[]) {
     await join.click();
     await expect(o.locator('#pgRoom')).toBeVisible({ timeout: 30000 });
   }
-  await expect(host.locator('#pgStart')).toContainText(`${boys.length} players`, { timeout: 30000 });
+  await expect(host.locator('#pgStart')).toContainText(`${playing.length} players`, { timeout: 30000 });
   await host.locator('#pgStart').click();
-  for (const b of boys) await expect(b.locator('#pgGame')).toBeVisible({ timeout: 30000 });
+  for (const b of playing) await expect(b.locator('#pgGame')).toBeVisible({ timeout: 30000 });
 }
 async function leaveAll() { for (const b of [...boys].reverse()) await b.goto('about:blank'); await boys[0].waitForTimeout(1500); }
 
@@ -149,7 +153,21 @@ function posAt(track: number[][], t: number) {
   const a = track[lo], b = track[hi], k = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]);
   return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
-function summarize(name: string, nets: { id: string; lag: number; net: any }[]) {
+// Smoothness: how fast each other boy moves ON THIS SCREEN between two samples (~90 ms apart). A real boy never goes faster
+// than about 6.5 units a second, so a step faster than 12 units/s is a visible jump (a snap or a hard rubber-band back).
+function smoothness(drawn: any[]) {
+  const last = new Map<string, number[]>(), first = new Map<string, number>(), speeds: number[] = [];
+  for (const [t, id, x, y] of drawn) {
+    const p = last.get(id);
+    if (!first.has(id)) first.set(id, t);
+    // the first seconds of a round (countdown, everyone placed at the start) are left out
+    if (p && t - first.get(id)! > 5000 && t - p[0] > 40 && t - p[0] < 400) speeds.push(Math.hypot(x - p[1], y - p[2]) / ((t - p[0]) / 1000));
+    last.set(id, [t, x, y]);
+  }
+  const jumps = speeds.filter(v => v > 12).length, minutes = drawn.length ? (drawn[drawn.length - 1][0] - drawn[0][0]) / 60000 : 0;
+  return { samples: speeds.length, visibleJumps: jumps, jumpsPerMinute: minutes ? Math.round(jumps / minutes * 10) / 10 : null, p99DrawnSpeed: pct(speeds, 0.99) && Math.round(pct(speeds, 0.99)! * 10) / 10 };
+}
+function summarize(name: string, nets: { id: string; lag: Net; net: any }[]) {
   const own = new Map(nets.map(n => [n.id, n.net.own as number[][]]));
   const perBoy = nets.map(n => {
     const errs: number[] = [];
@@ -162,7 +180,7 @@ function summarize(name: string, nets: { id: string; lag: number; net: any }[]) 
     for (const [t, id, x, y] of n.net.drawn) { const p = posAt(own.get(id) || [], t); if (p) errs.push(Math.hypot(p[0] - x, p[1] - y)); }
     const playS = n.net.own.length ? (n.net.own[n.net.own.length - 1][0] - n.net.own[0][0]) / 1000 : 0;
     return {
-      boy: n.id.slice(0, 4) + '…', slowInternetMs: n.lag,
+      boy: n.id.slice(0, 4) + '…', slowInternetMs: lagOf(n.lag), jitterMs: jitterOf(n.lag), othersLookSmooth: smoothness(n.net.drawn),
       updateDelayMs: { median: pct(n.net.delays, 0.5), p90: pct(n.net.delays, 0.9), samples: n.net.delays.length },
       othersDrawnOffBy: { meanUnits: mean(errs), p90Units: pct(errs, 0.9) && Math.round(pct(errs, 0.9)! * 100) / 100, looksBehindMs: best.lagMs },
       positionWritesPerSecond: playS ? Math.round(n.net.sends / playS * 10) / 10 : null,
@@ -179,18 +197,19 @@ function summarize(name: string, nets: { id: string; lag: number; net: any }[]) 
     touches: touches.map(t => ({ ok: t.ok, ms: t.ms, by: String(t.by).slice(0, 4) + '…' })),
   };
 }
-async function play(name: string, game: string, lags: number[], checkLayout = false) {
-  await startRoom(game, lags);
+async function play(name: string, game: string, lags: Net[], checkLayout = false, count = 3) {
+  const playing = boys.slice(0, count);
+  await startRoom(game, lags, playing);
   // wait for the countdown (and Manhunt's hiding time) to pass
   await boys[0].waitForFunction(() => { const s = (window as any).__pgDebug?.state(); return s && s.inRound && s.phase === 'play'; }, null, { timeout: 40000 });
   const until = Date.now() + PLAY_MS;
-  await Promise.all(boys.map((b, i) => drive(b, 1000 + i * 77, until)));
+  await Promise.all(playing.map((b, i) => drive(b, 1000 + i * 77, until)));
   const nets = [];
-  for (let i = 0; i < boys.length; i++) {
-    const r: any = await boys[i].evaluate(() => { const d = (window as any).__pgDebug; return { id: d.state().me, net: JSON.parse(JSON.stringify(d.net)) }; });
+  for (let i = 0; i < playing.length; i++) {
+    const r: any = await playing[i].evaluate(() => { const d = (window as any).__pgDebug; return { id: d.state().me, net: JSON.parse(JSON.stringify(d.net)) }; });
     nets.push({ id: r.id, lag: lags[i] || 0, net: r.net });
   }
-  for (let i = 0; i < boys.length; i++) await boys[i].screenshot({ path: path.join(OUT, `${LABEL}-${name}-boy${i + 1}${lags[i] ? '-slow-internet' : ''}.png`) });
+  for (let i = 0; i < playing.length; i++) await playing[i].screenshot({ path: path.join(OUT, `${LABEL}-${name}-boy${i + 1}${lagOf(lags[i]) ? '-slow-internet' : ''}.png`) });
   // The game's top bar (with the new Internet dot) must not sit on anything, at the laptop, small laptop and Chromebook sizes.
   const layout = checkLayout ? await overlapsAtEverySize(boys[2]) : null;
   if (checkLayout) await boys[2].setViewportSize({ width: 1100, height: 800 });
@@ -210,6 +229,10 @@ test('Manhunt, everyone on normal internet', async () => {
 });
 test('Manhunt, one boy on slow internet (+200 ms each way)', async () => {
   results.push(await play('manhunt-one-slow', 'manhunt', [0, 0, 200]));
+});
+// Like real boys at home: one on a slow, uneven connection (300 ms each way plus up to 150 ms of jitter), one on normal internet.
+test('Regular Tag at home: one boy on slow jittery internet, one on normal internet', async () => {
+  results.push(await play('tag-home-jitter', 'tag', [0, { lag: 300, jitter: 150 }], false, 2));
 });
 test('Reverse Tag, one boy on slow internet: IT still changes hands, and the top bar fits at every size', async () => {
   const r = await play('reverse-one-slow', 'reverse', [0, 0, 200], true);

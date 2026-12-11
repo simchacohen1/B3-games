@@ -128,6 +128,14 @@
   // others, and every "visible touch" (on the catcher's screen the catcher touches a boy who can be tagged) and whether it tagged him.
   var DEBUG = params.get('pgdebug') === '1';
   var SIM_LAG = DEBUG ? Math.max(0, Math.min(1500, Number(params.get('pglag')) || 0)) : 0;
+  // pgjitter=<ms> adds a random 0..ms on top, message by message, but keeps their order (like a real connection, where a late
+  // message holds up the ones behind it).
+  var SIM_JIT = DEBUG ? Math.max(0, Math.min(1500, Number(params.get('pgjitter')) || 0)) : 0;
+  var simAt = { inn: 0, out: 0 };
+  function simDelay(way) {
+    var t = performance.now(), d = Math.max(t + SIM_LAG + Math.random() * SIM_JIT, simAt[way]);
+    simAt[way] = d; return d - t;
+  }
   var NET = { delays: [], own: [], drawn: [], touches: [], sends: 0, claimsSent: 0, claimsOk: 0, claimsNo: 0, lastSample: 0, open: {} };
   // His connection: rtt = how long the database takes to confirm his writes (smoothed); pending = writes not confirmed yet.
   var NQ = { seq: 0, rtt: 0, pending: {}, connected: true, q: '', badSince: 0, warnedRound: 0 };
@@ -139,7 +147,7 @@
     var ref = ownRef, id = ++NQ.seq, t0 = performance.now();
     NQ.pending[id] = t0;
     var done = function () { delete NQ.pending[id]; };
-    var p = !SIM_LAG ? ref.update(obj) : new Promise(function (res, rej) { setTimeout(function () { ref.update(obj).then(res, rej); }, SIM_LAG); });
+    var p = !SIM_LAG && !SIM_JIT ? ref.update(obj) : new Promise(function (res, rej) { setTimeout(function () { ref.update(obj).then(res, rej); }, simDelay('out')); });
     return p.then(function (v) { done(); var ms = performance.now() - t0; NQ.rtt = NQ.rtt ? NQ.rtt * 0.8 + ms * 0.2 : ms; return v; }, function (e) { done(); throw e; });
   }
   function debugSample(t) {
@@ -408,7 +416,7 @@
     listen(roomRef.child('m'), 'value', function (s) { M = s.val() || {}; onState(); });
     var upsert = function (s) {
       var p = s.val(); if (!p) return;
-      if (SIM_LAG) { var room = roomRef; setTimeout(function () { if (roomRef === room) ingest(s.key, p); }, SIM_LAG); }
+      if (SIM_LAG || SIM_JIT) { var room = roomRef; setTimeout(function () { if (roomRef === room) ingest(s.key, p); }, simDelay('inn')); }
       else ingest(s.key, p);
     };
     listen(roomRef.child('players'), 'child_added', upsert);
