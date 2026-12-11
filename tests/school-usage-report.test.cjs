@@ -266,3 +266,7 @@ test('B3 ET / B3 WT teacher: the report shows the owner\'s name, not "Me", in bo
   assert.match(html, /name:teacherName\(x\.id,x\.rec\.name\|\|x\.rec\.email\)/, 'owner view');
   assert.match(html, /name:teacherName\(id,access\.supervisedTeachers\[id\]\.name\)/, 'principal view');
 });
+test('a school with no classes does not stay on "Loading classes…"', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /No classes found for this school\.<\/div>';\$\('status'\)\.textContent='0 classes, 0 students'/);
+});

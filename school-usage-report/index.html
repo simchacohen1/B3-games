@@ -456,7 +456,7 @@ function pointerView(){
  return h;
 }
 function draw(){
- if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';return}
+ if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';$('status').textContent='0 classes, 0 students'+(loaded.notes.length?' · '+loaded.notes.join(' '):'');$('status').title=$('status').textContent;return}
  $('panel').innerHTML=tab==='usage'?usageView():tab==='progress'?progressView():tab==='pointer'?pointerView():studentsView();
  if(tab==='usage'){
   drawSide();
