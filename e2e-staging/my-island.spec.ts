@@ -46,7 +46,8 @@ let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
 test.skip(!SITE || !CLASS || !student || !teacherAccount || !ownerAccount || !TOKEN, 'NOT VERIFIED: needs the workflow with students=5 (preview, fresh boys, fictional staging accounts)');
-test.describe.configure({ mode: 'serial' });
+// Steps build on each other (points, then spends, then history): no retries, a retry would start from a changed island.
+test.describe.configure({ mode: 'serial', retries: 0 });
 
 async function signInBoy(page: Page) {
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
@@ -106,15 +107,17 @@ test('teacher gives points; the boy grows his island (land, Bakery, place, upgra
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept().catch(() => undefined));
+  page.on('response', async r => { if (/\/studentRewardsLogin/.test(r.url()) && r.ok()) { const j = await r.json().catch(() => ({})); if (j.studentId) rewardId = String(j.studentId); } });
   await signInBoy(page);
+  const access = `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn/my-island`;
+  expect(await db('GET', access), 'a new class starts with My Island closed').toBeNull();
   await page.goto(SITE + '/my-island/index.html', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('body')).toContainText(/Closed right now/i, { timeout: 60000 });
   await shot(page, 'my-island-closed-by-default');
   // The teacher opens it for the class (the record the 🔒 panel writes).
-  await db('PUT', `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn/my-island`, true);
+  await db('PUT', access, true);
   await openIsland(page);
-  rewardId = await page.evaluate(async () => String((await (window as any).firebase.app('MyIslandStudent').auth().currentUser.getIdTokenResult()).claims.studentRewardsStudentId || ''));
-  expect(rewardId).not.toBe('');
+  await expect.poll(() => rewardId, { timeout: 30000 }).not.toBe('');
   await expect.poll(() => islandPoints(page), { timeout: 30000 }).toBe(startBalance);
   const scroll = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, vh: innerHeight, vw: innerWidth }));
   expect(scroll.h, 'no page scrolling at 1366x768').toBeLessThanOrEqual(scroll.vh + 1);
