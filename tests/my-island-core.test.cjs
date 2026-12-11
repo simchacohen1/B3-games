@@ -265,3 +265,8 @@ test('My Island fits one screen under anything above it (staging banner, teacher
   assert.doesNotMatch(css, /calc\(100vh - var\(--top\)\)/);
   assert.match(read('my-island/island.js'), /new ResizeObserver\(/, 'the island redraws when its area changes size');
 });
+
+test('myIslandAction caps its instances (cost safety, like teacherLabs), live and staging copies', () => {
+  for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js'])
+    assert.match(read(f), /onRequest\(\{ region: 'us-central1', maxInstances: 10,/, f);
+});

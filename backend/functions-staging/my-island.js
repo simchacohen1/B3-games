@@ -77,7 +77,7 @@ async function savePicture(dataUrl) {
   return `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket.name)}/o/${encodeURIComponent(path)}?alt=media&token=${encodeURIComponent(token)}`;
 }
 
-exports.myIslandAction = onRequest({ region: 'us-central1', memory: '256MiB', timeoutSeconds: 60 }, async (req, res) => {
+exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, memory: '256MiB', timeoutSeconds: 60 }, async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST' });
   try {
