@@ -361,3 +361,13 @@ test('owner changes: big clickable mic bar, one steady voice bar with no changin
   assert.match(css, /\.timer\{gap:8px;background:#eef3fa;color:#35507a;[^}]*font-size:20px/);
   assert.equal(CC.PAUSE_BRIDGE_MS, 5000, 'pauses up to 5 seconds still count; longer silence does not');
 });
+test('staging runner clears only the test boys\' Chazara day counter, on staging, for specs that ask', () => {
+  const runner = fs.readFileSync('scripts/staging-ci-run.cjs', 'utf8');
+  const block = runner.slice(runner.indexOf('ci:reset-chazara-today'), runner.indexOf('ci:reset-chazara-today') + 1400);
+  assert.match(block, /STAGING_PROJECT \+ '-default-rtdb\.firebaseio\.com'/);
+  assert.match(block, /'\/studentRewards\/chazaraLive\/' \+ id \+ '\/' \+ day \+ '\.json/);
+  assert.match(block, /for \(const id of STUDENTS\)/);
+  assert.match(runner, /const STAGING_PROJECT = 'fun-torah-tools-staging';/);
+  assert.match(fs.readFileSync('e2e-staging/chazara-cycle.spec.ts', 'utf8'), /ci:reset-chazara-today/);
+  assert.equal(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.UTC(2026, 11, 11, 3))), '2026-12-10');
+});
