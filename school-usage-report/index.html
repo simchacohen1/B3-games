@@ -184,7 +184,7 @@ h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
 <script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261206-keep-class-names"></script>
-<script src="../school-scope.js?v=20261203-usage"></script>
+<script src="../school-scope.js?v=20261211-ownername"></script>
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../weekly-quiz/question-types.js?v=20261207-freetext"></script>
@@ -214,20 +214,22 @@ let loaded={key:'',classes:[],students:[],rows:[],teachers:[],notes:[]};
 let period='week',tab='usage',cache={};
 
 /* ---------- Who is this, and which school ---------- */
+/* "Me" in Owner Admin is the owner himself: show his name (B3 ET / B3 WT showed "Rabbi Akiva Hall, Me"). */
+const teacherName=(id,name)=>B3SchoolScope.teacherDisplayName(id,name);
 async function schoolsForPerson(){
  if(isOwner){
   const [sRaw,inv]=await Promise.all([get(WSP+'/schools'),get(WSP+'/teacherInvites')]);
   schools=B3SchoolScope.normalizeSchools(sRaw||{});
   const invites=obj(inv);
   teacherCatalog=Object.keys(invites).map(id=>({id,rec:invites[id]})).filter(x=>x.rec&&typeof x.rec==='object'&&x.rec.active!==false&&!(x.rec.accountType==='principal'||x.rec.role==='principal'))
-   .map(x=>({id:x.id,name:String(x.rec.name||x.rec.email||x.id),schoolId:typeof x.rec.schoolId==='string'?x.rec.schoolId:'',classIds:Object.keys(obj(x.rec.classIds)).filter(c=>c!=='*'&&x.rec.classIds[c]===true)}));
+   .map(x=>({id:x.id,name:teacherName(x.id,x.rec.name||x.rec.email),schoolId:typeof x.rec.schoolId==='string'?x.rec.schoolId:'',classIds:Object.keys(obj(x.rec.classIds)).filter(c=>c!=='*'&&x.rec.classIds[c]===true)}));
   return Object.keys(schools).sort((a,b)=>schools[a].name.localeCompare(schools[b].name)).map(id=>({id,name:schools[id].name})).concat(teacherCatalog.some(t=>!t.schoolId)?[{id:'_none',name:'No school set'}]:[]);
  }
  /* A principal (or the owner viewing as one) sees exactly one school: the principal's own. */
  const chk=preview?{schoolId:preview.schoolId,schoolName:preview.schoolId?String(obj(await get(WSP+'/schools/'+preview.schoolId)).name||''):''}:await B3SchoolScope.checkNigri({db,user,workspaceId:WS});
  if(!chk.schoolId)return [];
  schools[chk.schoolId]={name:chk.schoolName||'My school'};
- teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:String(access.supervisedTeachers[id].name||id),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
+ teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:teacherName(id,access.supervisedTeachers[id].name),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
  return [{id:chk.schoolId,name:chk.schoolName||'My school'}];
 }
 async function classRecords(){

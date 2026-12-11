@@ -260,3 +260,9 @@ test('the Usage tab page: top cards, class cards, tools list and the class side 
   assert.ok(side.length > 100);
   assert.ok(!/students|\.name\b(?!\))|s\.name/.test(side.replace(/c\.name/g, '')), 'the class panel never reads boy names');
 });
+test('B3 ET / B3 WT teacher: the report shows the owner\'s name, not "Me", in both the owner and the principal view', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /const teacherName=\(id,name\)=>B3SchoolScope\.teacherDisplayName\(id,name\)/);
+  assert.match(html, /name:teacherName\(x\.id,x\.rec\.name\|\|x\.rec\.email\)/, 'owner view');
+  assert.match(html, /name:teacherName\(id,access\.supervisedTeachers\[id\]\.name\)/, 'principal view');
+});
