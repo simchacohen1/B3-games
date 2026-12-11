@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { loadCredentials } from './staging-common';
+import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Playground Tag / Manhunt: how far behind the other boys look, and how often a touch the catcher SEES fails to tag.
 // Three fictional boys in this session's OWN temporary class (never TEST-ALEF / TEST-BEIS, never live) play real rounds:
@@ -119,15 +120,16 @@ async function drive(page: Page, seed: number, until: number) {
   while (Date.now() < until) {
     const s: any = await page.evaluate(() => (window as any).__pgDebug && (window as any).__pgDebug.state()).catch(() => null);
     if (!s || !s.inRound || s.over || s.phase === 'count') { await setKeys([]); await page.waitForTimeout(150); continue; }
-    const chaser = s.mode === 'tag' ? s.it : s.mode === 'manhunt' ? s.tm === 's' : false;
+    // Reverse Tag turns it around: everyone chases the boy who is IT, and IT runs.
+    const chaser = s.mode === 'tag' ? s.it : s.mode === 'manhunt' ? s.tm === 's' : !s.it;
     let dx = 0, dy = 0;
-    const targets = s.others.filter((o: any) => s.mode === 'tag' ? !o.it : o.tm === 'h');
-    if (chaser && targets.length && !(s.mode === 'tag' && s.phase === 'hide')) {
+    const targets = s.others.filter((o: any) => s.mode === 'tag' ? !o.it : s.mode === 'manhunt' ? o.tm === 'h' : o.it && s.t - (o.ia || 0) > 3000);
+    if (chaser && targets.length && s.phase !== 'hide') {
       const tgt = targets.sort((a: any, b: any) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
       dx = tgt.x - s.x; dy = tgt.y - s.y; const d = Math.hypot(dx, dy);
       if (Date.now() - lastCheck > 1500) { if (d > lastD - 0.4 && d > 1.5) nudge = Date.now() + 700; lastD = d; lastCheck = Date.now(); }
       if (Date.now() < nudge) { const t = dx; dx = -dy; dy = t; }   // stuck behind something: go around
-    } else if (!chaser) {
+    } else if (!chaser || s.mode === 'reverse') {
       if (Date.now() > wander.until) { const a = random() * Math.PI * 2; wander = { dx: Math.cos(a), dy: Math.sin(a), until: Date.now() + 700 + random() * 900 }; }
       dx = wander.dx; dy = wander.dy;
     }
@@ -170,14 +172,14 @@ function summarize(name: string, nets: { id: string; lag: number; net: any }[]) 
   const touches = nets.flatMap(n => (n.net.touches as any[]).filter(t => t.ok !== null).map(t => ({ ...t, by: n.id })));
   const failed = touches.filter(t => !t.ok);
   return {
-    scenario: name, boys: perBoy,
+    scenario: name, boys: perBoy, itHandoffs: nets.reduce((a, n) => a + (n.net.handoffs || 0), 0),
     visibleTouches: touches.length, tagged: touches.length - failed.length, failed: failed.length,
     failRate: touches.length ? Math.round(failed.length / touches.length * 1000) / 10 + '%' : 'n/a',
     msFromTouchToTag: { median: pct(touches.filter(t => t.ok).map(t => t.ms), 0.5), p90: pct(touches.filter(t => t.ok).map(t => t.ms), 0.9) },
     touches: touches.map(t => ({ ok: t.ok, ms: t.ms, by: String(t.by).slice(0, 4) + '…' })),
   };
 }
-async function play(name: string, game: string, lags: number[]) {
+async function play(name: string, game: string, lags: number[], checkLayout = false) {
   await startRoom(game, lags);
   // wait for the countdown (and Manhunt's hiding time) to pass
   await boys[0].waitForFunction(() => { const s = (window as any).__pgDebug?.state(); return s && s.inRound && s.phase === 'play'; }, null, { timeout: 40000 });
@@ -188,9 +190,12 @@ async function play(name: string, game: string, lags: number[]) {
     const r: any = await boys[i].evaluate(() => { const d = (window as any).__pgDebug; return { id: d.state().me, net: JSON.parse(JSON.stringify(d.net)) }; });
     nets.push({ id: r.id, lag: lags[i] || 0, net: r.net });
   }
-  await boys[0].screenshot({ path: path.join(OUT, `${LABEL}-${name}.png`) });
+  for (let i = 0; i < boys.length; i++) await boys[i].screenshot({ path: path.join(OUT, `${LABEL}-${name}-boy${i + 1}${lags[i] ? '-slow-internet' : ''}.png`) });
+  // The game's top bar (with the new Internet dot) must not sit on anything, at the laptop, small laptop and Chromebook sizes.
+  const layout = checkLayout ? await overlapsAtEverySize(boys[2]) : null;
+  if (checkLayout) await boys[2].setViewportSize({ width: 1100, height: 800 });
   await leaveAll();
-  return summarize(name, nets);
+  return { ...summarize(name, nets), layoutProblems: layout };
 }
 
 const results: any[] = [];
@@ -205,6 +210,12 @@ test('Manhunt, everyone on normal internet', async () => {
 });
 test('Manhunt, one boy on slow internet (+200 ms each way)', async () => {
   results.push(await play('manhunt-one-slow', 'manhunt', [0, 0, 200]));
+});
+test('Reverse Tag, one boy on slow internet: IT still changes hands, and the top bar fits at every size', async () => {
+  const r = await play('reverse-one-slow', 'reverse', [0, 0, 200], true);
+  results.push(r);
+  expect(r.itHandoffs).toBeGreaterThan(0);
+  expect(r.layoutProblems).toEqual([]);
 });
 test('write the numbers', async () => {
   const file = path.join(OUT, `${LABEL}.json`);

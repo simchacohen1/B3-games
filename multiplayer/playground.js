@@ -686,6 +686,7 @@
   // keeps it and the other gives it up the instant he sees that, so it always settles back to a single IT within a fraction of a second.
   function becomeIt(t, fromId) {
     L.it = true; L.ia = t;
+    if (fromId) NET.handoffs = (NET.handoffs || 0) + 1;
     var from = fromId && P.get(fromId);
     toast(fromId ? (L.mode === 'reverse' ? 'You grabbed IT from ' + (from ? from.n : 'IT') + '! You are safe for a moment.' : 'You were tagged by ' + (from ? from.n : 'IT') + ' — you are IT!') : 'You are IT!');
     put({ it: 1, ia: t, from: fromId || null, ms: Math.round(L.ms) }).catch(function () {});
