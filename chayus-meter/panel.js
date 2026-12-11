@@ -58,6 +58,7 @@
 .chayus-level-next{margin:0;font-size:14px;font-weight:750;color:#516686}
 .chayus-save-warn{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#fff1f0;border:2px solid #d93025;color:#9a1c12;font-size:14px;font-weight:800}
 .chayus-save-warn[hidden]{display:none}
+.chayus-save-warn.chayus-save-note{background:#eef7ee;border-color:#2e7d32;color:#1b5e20;font-weight:700}
 .chayus-signin-btn{display:block;margin-top:8px;padding:10px 16px;border:0;border-radius:10px;background:#d93025;color:#fff;font-size:15px;font-weight:900;cursor:pointer}
 .chayus-signin-btn:disabled{opacity:.6;cursor:default}
 .chayus-celebrate{position:relative;margin:12px 0 0;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#fff3c4,#ffe0a3);color:#5c3b00;font-size:21px;font-weight:950;text-align:center;overflow:hidden;animation:chayusCelebrate .6s ease}
@@ -178,11 +179,24 @@
   // without a warning a boy would believe his teacher can see his davening when nothing was stored.
   window.__chayusMicOn = () => Boolean(stream); // lets the page updater wait while a microphone is on
   const saveWarn = $('chayusSaveWarn');
+  // A slow or dropped connection is retried quietly (points.js tries 3 times, and this page tries again every few
+  // seconds): the warning only appears when saving has failed for a whole minute, never for one slow answer.
+  let failedSaves = 0, retryTimer = 0, dirty = false;
+  const WARN_AFTER_FAILURES = 2;
   function showSaveProblem(result) {
+    const slow = Boolean(result && result.transient);
+    failedSaves += 1;
+    if (slow && failedSaves < WARN_AFTER_FAILURES) { scheduleRetry(); return; }
     const why = result && result.error ? String(result.error) : 'The server did not answer.';
     saveWarn.textContent = '⚠️ Your Chayus time is NOT being saved, so your teacher cannot see it yet. (' + why + ') '
       + 'The meter will keep trying. Please tell your teacher.';
     saveWarn.hidden = false;
+    if (slow) scheduleRetry();
+  }
+  // After a failed save, try again in a few seconds instead of waiting for the next 30 second tick.
+  function scheduleRetry() {
+    if (retryTimer) return;
+    retryTimer = setTimeout(() => { retryTimer = 0; reportNow(true); }, 8000);
   }
   // A refused or missing login gets its own plain message and a button straight to sign-in.
   function showSignInProblem() {
@@ -195,9 +209,17 @@
     saveWarn.append(text, go);
     saveWarn.hidden = false;
   }
-  function clearSaveProblem() { saveWarn.hidden = true; saveWarn.replaceChildren(); }
+  // The time is saved, but this boy has no Student Rewards row yet, so his points cannot be added. Calm note, not a warning.
+  function showPointsNote() {
+    saveWarn.classList.add('chayus-save-note');
+    saveWarn.textContent = '✅ Your Chayus time is saved and your teacher can see it. Your points are not set up yet, so ask your teacher.';
+    saveWarn.hidden = false;
+  }
+  function clearSaveProblem() { failedSaves = 0; saveWarn.hidden = true; saveWarn.classList.remove('chayus-save-note'); saveWarn.replaceChildren(); }
   async function reportNow(force) {
-    if (!points || reporting || !meter) return;
+    if (!points || !meter) return;
+    // A save is already on its way: send the newest total as soon as it finishes, so a stop or pause is never dropped.
+    if (reporting) { dirty = true; return; }
     const seconds = meter.live().countedSeconds;
     // A page that started signed out may get its sign-in a moment later, so it tries again instead of giving up.
     if (!force && !signedOut && seconds === lastReported) return;
@@ -209,13 +231,20 @@
         lastReported = seconds; server = result;
         if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
         if (result.awardError) showSaveProblem({ error: result.awardError });
+        else if (result.pointsNotSetUp) showPointsNote();
       } else if (result && (result.signedOut || result.needsSignIn)) {
         signedOut = true; showSignInProblem();
       } else {
         showSaveProblem(result);
       }
-    } finally { reporting = false; paintLevel(); }
+    } finally {
+      reporting = false; paintLevel();
+      if (dirty) { dirty = false; reportNow(true); }
+    }
   }
+  // The connection came back or the tab was woken up: save at once.
+  window.addEventListener('online', () => reportNow(true));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reportNow(false); });
   async function loadSavedDay() {
     if (!points) return;
     const result = await points.status();
@@ -223,6 +252,7 @@
       signedOut = false; clearSaveProblem();
       server = result;
       if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
+      if (result.pointsNotSetUp) showPointsNote();
     } else if (result && (result.signedOut || result.needsSignIn)) { signedOut = true; showSignInProblem(); }
     else showSaveProblem(result);
     paintLevel();

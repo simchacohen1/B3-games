@@ -25,6 +25,7 @@ const STUDENT_PAGES = {
   "index.html": "home",
   "mishnayos/student.html": "mishnayos-practice",
   "multiplayer/game.html": "multiplayer-center",
+  "multiplayer/ice.html": "multiplayer-center",
   "multiplayer/index.html": "multiplayer-center",
   "multiplayer/playground.html": "multiplayer-center",
   "rashi-letters/student.html": "rashi-letters",
@@ -54,6 +55,7 @@ const EXEMPT_PAGES = {
   "addon-view.html": "add-on viewer prototype (step 2, staging only, not linked from any tile); Class Activities uses class-activities/view.html with the lock",
   "404.html": "error page",
   "admin.html": "teacher/admin",
+  "games-tools-settings.html": "teacher/owner settings page (teacher or owner sign-in only, no student data)",
   "all-pages.html": "index of every page (links only)",
   "davening_student_app/index.html": "old Davening address: only forwards to the home page",
   "assignment-center/prototype.html": "design prototype",
@@ -81,6 +83,8 @@ const EXEMPT_PAGES = {
   "shorashim/teacher.html": "teacher",
   "activity-history/index.html": "teacher activity history (teacher sign-in)",
   "school-usage-report/index.html": "school usage report (owner and principal sign-in)",
+  "bug-reports/index.html": "bug report inbox (teacher and owner sign-in)",
+  "whats-new/index.html": "what's new for teachers (teacher, principal and owner sign-in)",
   "student-report/index.html": "teacher report (teacher sign-in)",
   "student-rewards/teacher.html": "teacher",
   "teacher-home.html": "teacher home",
@@ -100,5 +104,5 @@ const QUIZ_FEATURES = {
   "record_pesukim/student.html": "chumash-quiz",
   "record-mishnayos/student.html": "record-mishnayos-quiz"
 };
-const GATE_IS_TOOL_GRANT = { "record-mishnayos/student.html": "posuk-practice-scroll" };
+const GATE_IS_TOOL_GRANT = { "record-mishnayos/student.html": "posuk-practice-scroll", "davening_student_app_et/index.html": "davening", "davening_student_app_wt/index.html": "davening" };
 module.exports = { STUDENT_PAGES, EXEMPT_PAGES, IGNORED_DIRS, QUIZ_FEATURES, GATE_IS_TOOL_GRANT };

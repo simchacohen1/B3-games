@@ -62,6 +62,25 @@
     return Number.isInteger(n) && n >= 0 && n < tracks.length ? n : -1;
   }
 
+  // The place ("We are up to") a student's page shows. It follows the teacher's last published track even when the
+  // teacher is paused or briefly offline (the old code kept the previous place then, so boys disagreed). -1 = no place yet.
+  function placeToShow(state, tracks) { return resolveTrack(state, tracks); }
+
+  // Which class a teacher page starts sharing with before the class list has loaded: the class shared by every teacher page
+  // when this account may use it, else this page's own class, else the first of the teacher's classes. mine = null for an admin.
+  function startClassId(shared, kind, mine) {
+    const ok = id => SAFE_ID.test(String(id || '')) && (!mine || mine.includes(id));
+    if (ok(shared)) return shared;
+    const own = cleanKind(kind);
+    if (ok(own)) return own;
+    return mine && mine.length ? mine[0] : own;
+  }
+
+  // Re-read the teacher's player straight from the server on any of these: tab back in view, page restored from the
+  // back/forward cache, network back, window focus, the database connection (re)opening, and a steady 10 s safety net.
+  const RESYNC_EVENTS = ['visibilitychange', 'pageshow', 'online', 'focus'];
+  const RESYNC_EVERY_MS = 10 * 1000;
+
   // Decide what a student's page should do next. Pure: returns actions, the page performs them.
   function planFollow(state, ctx) {
     const c = ctx || {};
@@ -142,7 +161,7 @@
     return { state: st, note };
   }
 
-  const pure = { micWatch, cleanKind, playerPath, livePath, makePlayerState, expectedPosition, isStale, resolveTrack, planFollow, makeLiveStatus, describeLive, shareNotice,
+  const pure = { startClassId, micWatch, cleanKind, playerPath, livePath, makePlayerState, expectedPosition, isStale, resolveTrack, planFollow, placeToShow, RESYNC_EVENTS, RESYNC_EVERY_MS, makeLiveStatus, describeLive, shareNotice,
     STALE_PLAYER_MS, STALE_LIVE_MS, HEARTBEAT_MS };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; }
   if (typeof document === 'undefined') return;
@@ -265,8 +284,10 @@
 
     function follow() {
       silence();
-      const t = page.getIndex();
-      const plan = planFollow(state, { serverNow: now(), tracks, currentTrack: t, currentTime: 0, duration: 0 });
+      // The place always follows the teacher's last published track, even while he is paused or offline.
+      const place = placeToShow(state, tracks);
+      if (place >= 0 && place !== page.getIndex()) { page.load(place, false); silence(); }
+      const plan = planFollow(state, { serverNow: now(), tracks, currentTrack: page.getIndex(), currentTime: 0, duration: 0 });
       if (plan.idle) {
         say(state ? 'Your teacher is not connected right now.' : 'Waiting for your teacher to start davening…');
         return;
@@ -277,9 +298,30 @@
       say(plan.playing ? 'Your teacher is davening ' + tracks[plan.track].name + ' (listen on Zoom)' : 'Paused by your teacher · ' + tracks[plan.track].name);
     }
 
+    // Live listener that never stays dead: if the database cancels it (sign-in token expired, permission dropped) it is attached again.
     const ref = db.ref(playerPath(who.classId, page.kind));
-    ref.on('value', snap => { state = snap.val(); follow(); }, () => say('Cannot reach your teacher’s player right now.'));
+    let listening = false, retryTimer = null;
+    const onValue = snap => { state = snap.val(); follow(); };
+    function refreshToken() { try { const u = root.firebase.auth().currentUser; return u ? u.getIdToken(true) : Promise.resolve(); } catch (_) { return Promise.resolve(); } }
+    function attach() {
+      if (listening) return;
+      listening = true;
+      ref.on('value', onValue, () => {
+        listening = false; say('Cannot reach your teacher’s player right now. Trying again…');
+        clearTimeout(retryTimer); retryTimer = setTimeout(() => { refreshToken().then(attach, attach); }, 3000);
+      });
+    }
+    // Ask the server for the current place right now (not a cached one) and apply it.
+    function resync() {
+      try { db.goOnline(); } catch (_) { /* optional */ }
+      attach();
+      ref.once('value').then(snap => { state = snap.val(); follow(); }, () => {});
+    }
+    attach();
+    try { db.ref('.info/connected').on('value', s => { if (s.val() === true) resync(); }); } catch (_) { /* optional */ }
+    RESYNC_EVENTS.forEach(ev => (ev === 'visibilitychange' ? document : root).addEventListener(ev, () => { if (!document.hidden) resync(); }));
     setInterval(follow, 2000);
+    setInterval(() => { if (!document.hidden) resync(); }, RESYNC_EVERY_MS);
     // A student can never drive the player: block the keys and the position slider even if a control is revealed.
     document.addEventListener('keydown', e => { if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault(); }, true);
     const seek = $('seek'); if (seek) seek.disabled = true;
@@ -340,25 +382,37 @@
     if (!panel) return;
     const sel = $('syncClass'), share = $('syncShare'), note = $('syncNote'), grid = $('liveGrid'), count = $('liveCount');
     const base = 'b3Games/workspaces/' + WS + '/classes';
-    // The classes this account may teach: an admin sees all, a teacher only the assigned ones.
-    let classes = [];
-    try {
-      if (who.access.role === 'admin') {
-        const all = (await db.ref(base).once('value')).val() || {};
-        classes = Object.keys(all).filter(id => SAFE_ID.test(id) && all[id] && all[id].active !== false).map(id => ({ id, name: String(all[id].name || id.toUpperCase()) }));
-      } else {
-        const ids = [...new Set(who.access.classIds || [])].filter(id => SAFE_ID.test(id));
-        const rows = await Promise.all(ids.map(async id => { try { return [id, (await db.ref(base + '/' + id).once('value')).val()]; } catch (_) { return [id, null]; } }));
-        classes = rows.filter(([, v]) => v && v.active !== false).map(([id, v]) => ({ id, name: String(v.name || id.toUpperCase()) }));
-      }
-    } catch (_) { /* shown below */ }
-    if (!classes.length) { note.textContent = 'No classes are assigned to this teacher, so nothing is shared.'; return; }
-    classes.sort((a, b) => a.name.localeCompare(b.name));
-    sel.replaceChildren(...classes.map(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; return o; }));
-    const preferred = classes.find(c => c.id === page.kind) || classes[0];
-    // The class shared by every teacher page (never this page's own memory).
+    // Start sharing at once, from what is already known (the shared class, else this page's own class). The full class list
+    // is loaded in the background: for the owner it is the whole classes tree (about 1 MB), and sharing must never wait for it.
     let shared = ''; try { shared = (window.B3ClassGate && window.B3ClassGate.current && window.B3ClassGate.current()) || localStorage.getItem('b3TeacherClass:*') || localStorage.getItem('b3ControlClass') || ''; if (shared === 'all') shared = localStorage.getItem('b3TeacherClassLast:*') || ''; } catch (_) { /* optional */ }
-    sel.value = classes.some(c => c.id === shared) ? shared : preferred.id;
+    const isAdmin = who.access.role === 'admin';
+    const myIds = [...new Set(who.access.classIds || [])].filter(id => SAFE_ID.test(id));
+    if (!isAdmin && !myIds.length) { note.textContent = 'No classes are assigned to this teacher, so nothing is shared.'; return; }
+    const startId = startClassId(shared, page.kind, isAdmin ? null : myIds);
+    let classes = [{ id: startId, name: startId.toUpperCase() }];
+    const paintOptions = () => {
+      const keep = sel.value || startId;
+      sel.replaceChildren(...classes.map(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; return o; }));
+      sel.value = classes.some(c => c.id === keep) ? keep : classes[0].id;
+    };
+    paintOptions();
+    async function loadClassList() {
+      let list = [];
+      if (isAdmin) {
+        const all = (await db.ref(base).once('value')).val() || {};
+        list = Object.keys(all).filter(id => SAFE_ID.test(id) && all[id] && all[id].active !== false).map(id => ({ id, name: String(all[id].name || id.toUpperCase()) }));
+      } else {
+        const rows = await Promise.all(myIds.map(async id => { try { return [id, (await db.ref(base + '/' + id).once('value')).val()]; } catch (_) { return [id, null]; } }));
+        list = rows.filter(([, v]) => v && v.active !== false).map(([id, v]) => ({ id, name: String(v.name || id.toUpperCase()) }));
+      }
+      if (!list.length) return;
+      list.sort((a, b) => a.name.localeCompare(b.name));
+      classes = list;
+      const before = sel.value;
+      paintOptions();
+      if (sel.value !== before) select(sel.value);
+    }
+    const retryList = () => loadClassList().catch(() => { setTimeout(retryList, 10000); });
 
     let pubRef = null, seq = 0, timer = null, liveOff = null, roster = {};
 
@@ -372,14 +426,19 @@
       if (!pubRef || !share.checked) return;
       seq += 1;
       pubRef.set(Object.assign(snapshot(), { seq, updatedAt: root.firebase.database.ServerValue.TIMESTAMP }))
-        .then(() => { note.textContent = 'Sharing with ' + classLabel() + ': students see and hear this player.'; })
-        .catch(() => { note.textContent = 'Could not share with the class right now. Check your connection.'; });
+        .then(() => { note.style.color = ''; note.textContent = 'Sharing with ' + classLabel() + ': students see and hear this player.'; })
+        .catch(err => {
+          note.style.color = '#b00020';
+          note.textContent = '⚠️ NOT sharing with ' + classLabel() + ' (' + String((err && (err.code || err.message)) || 'error').slice(0, 60) + '). Trying again…';
+          clearTimeout(timer); timer = setTimeout(publishNow, 3000);
+        });
     }
     function schedule() { clearTimeout(timer); timer = setTimeout(publishNow, 250); }
     function classLabel() { const c = classes.find(x => x.id === sel.value); return c ? c.name : sel.value; }
 
     ['play', 'pause', 'seeked', 'ratechange', 'loadedmetadata', 'ended', 'emptied'].forEach(ev => audio.addEventListener(ev, schedule));
-    setInterval(() => { if (share.checked && !audio.paused) publishNow(); }, HEARTBEAT_MS);
+    // Heartbeat also while paused: boys must still see the place (and that the teacher is connected) after a long pause.
+    setInterval(() => { if (share.checked) publishNow(); }, HEARTBEAT_MS);
 
     async function loadRoster(classId) {
       roster = {};
@@ -415,8 +474,9 @@
       count.textContent = ids.length ? on + ' of ' + ids.length + ' have their meter on and listening' : 'No students in this class yet';
     }
 
-    async function select(classId) {
-      try { if (window.B3ClassGate && window.B3ClassGate.getSite() !== classId) window.B3ClassGate.setSite(classId); } catch (_) { /* optional */ }
+    async function select(classId, fromUser) {
+      // Only the teacher picking a class here changes the shared class; opening the page never does.
+      if (fromUser) { try { if (window.B3ClassGate && window.B3ClassGate.getSite() !== classId) window.B3ClassGate.setSite(classId); } catch (_) { /* optional */ } }
       if (pubRef) { try { await pubRef.onDisconnect().cancel(); await pubRef.remove(); } catch (_) { /* ignore */ } }
       if (liveOff) { liveOff(); liveOff = null; }
       pubRef = db.ref(playerPath(classId, page.kind));
@@ -427,7 +487,7 @@
       liveOff = () => lref.off('value', cb);
       publishNow();
     }
-    sel.onchange = () => select(sel.value);
+    sel.onchange = () => select(sel.value, true);
     share.onchange = () => {
       if (share.checked) { publishNow(); }
       else if (pubRef) { pubRef.remove().catch(() => {}); note.textContent = 'Not sharing: students see "waiting for your teacher".'; }
@@ -435,6 +495,7 @@
     setInterval(paintLive, 5000); // so a meter that stopped reporting fades to "off"
     root.addEventListener('pagehide', () => { if (pubRef) { try { pubRef.remove(); } catch (_) { /* onDisconnect covers it */ } } });
     await select(sel.value);
+    retryList();
   }
 
   // ---------- start ----------

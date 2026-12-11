@@ -4,6 +4,7 @@
 
 <script>document.documentElement.classList.add("b3-home-auth-pending");</script>
 
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home · SOLS</title>
@@ -71,6 +72,7 @@
   details{margin-top:8px}summary{cursor:pointer;font-weight:800;color:#334155}.schedule-grid{margin-top:9px}.schedule-help{font-size:12px;color:#475569;margin:7px 0 10px;line-height:1.45;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px}.schedule-day{border-top:1px solid #e5e7eb;padding:10px 0}.schedule-day:first-child{border-top:0}.schedule-day-name{font-weight:900;font-size:13px;margin-bottom:6px}.lock-range{display:grid;grid-template-columns:24px 64px minmax(220px,1fr);align-items:center;gap:7px;margin:7px 0;font-size:11px}.lock-range.is-unused .time-span{display:none}.lock-range.is-unused .closed-label{color:#94a3b8}.closed-label{font-weight:800;color:#334155}.time-span{display:flex;align-items:center;gap:6px;min-width:0}.friendly-time{display:flex;align-items:center;gap:3px;border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:3px 4px;white-space:nowrap}.friendly-time select{border:0;background:transparent;padding:4px 2px;font-size:12px;font-weight:700;color:#1f2937;outline:none;cursor:pointer}.friendly-time select[data-time-hour]{width:40px}.friendly-time select[data-time-minute]{width:45px}.friendly-time select[data-time-ampm]{width:48px}.friendly-time.disabled{background:#f1f5f9;opacity:.6}.friendly-time select:disabled{cursor:not-allowed}.time-colon{font-weight:900;color:#64748b}.lock-range .to{text-align:center;color:#64748b;font-weight:700}.schedule-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}.schedule-save,.schedule-reset{border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:900;cursor:pointer}.schedule-save{background:#2563eb;color:#fff;border-color:#2563eb}.schedule-save:disabled{opacity:.45;cursor:default}.schedule-reset:hover{background:#f1f5f9}.schedule-save-status{font-size:12px;font-weight:800;color:#64748b}.schedule-save-status.dirty{color:#b45309}.schedule-save-status.saved{color:#15803d}.activity-manager{display:grid;gap:12px}.activity-zone{border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc;padding:10px}.activity-zone.drag-over{border-color:#2563eb;background:#eff6ff}.activity-zone-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.activity-zone-title{font-size:14px;font-weight:900;color:#334155}.activity-zone-count{font-size:11px;font-weight:900;color:#64748b;background:#e2e8f0;border-radius:999px;padding:3px 8px}.activity-list{display:grid;gap:7px;min-height:42px}.activity-manage-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:11px;padding:9px 10px;cursor:grab}.activity-manage-row:active{cursor:grabbing}.activity-manage-row.dragging{opacity:.45}.activity-manage-name{font-size:13px;font-weight:800;color:#1f2937;min-width:0}.activity-manage-hint{font-size:10px;color:#94a3b8;margin-top:2px}.activity-class-controls{display:flex;gap:5px;align-items:center}.activity-class-btn{border:1px solid #cbd5e1;border-radius:8px;padding:6px 7px;background:#fff;color:#475569;font-size:11px;font-weight:900;cursor:pointer;min-width:52px}.activity-class-btn.is-open{background:#dcfce7;border-color:#86efac;color:#166534}.activity-class-btn.is-closed{background:#fee2e2;border-color:#fecaca;color:#991b1b}.activity-inactive-row{grid-template-columns:minmax(0,1fr)}.activity-zone-empty{font-size:12px;color:#94a3b8;text-align:center;padding:10px;border:1px dashed #cbd5e1;border-radius:9px;background:#fff}.activity-manager-help{font-size:12px;color:#64748b;line-height:1.4;margin:0 0 8px}
   .game-card.activity-closed{opacity:.72;background:#f8fafc;border:1px dashed #94a3b8;cursor:not-allowed;transform:none!important;box-shadow:0 2px 7px rgba(0,0,0,.06)}
   .game-card.activity-closed:hover{transform:none;box-shadow:0 2px 7px rgba(0,0,0,.06)}
+  .activity-closed-note{display:block;margin-top:4px;border-radius:8px;padding:5px 8px;background:#fef3c7;color:#78350f;font-size:12px;font-weight:800;line-height:1.25;text-align:center}
   .activity-closed-badge{margin-top:2px;border-radius:999px;padding:4px 8px;background:#e2e8f0;color:#475569;font-size:11px;font-weight:900}
   .tz-note{font-size:11px;color:#64748b;margin-top:7px}
   .special-access-note{max-width:900px;margin:0 auto 16px;padding:11px 14px;border:1px solid #86efac;background:#f0fdf4;border-radius:12px;color:#166534;font-size:14px;font-weight:700;text-align:left}
@@ -445,14 +447,14 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="rashi-letters/rashi-letter-marks-core.js" defer></script>
 <script src="shared/grade-alerts-core.js?v=20261203-grades" defer></script>
 <script src="shared/redo-notice.js?v=20261203-grades" defer></script>
-<script src="grade-alerts.js?v=20261203-grades" defer></script>
+<script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
-<script defer src="student-lock.js?v=20261206-lockretry1" data-feature="home"></script>
-</head>
+<script defer src="student-lock.js?v=20261209-lesson1" data-feature="home"></script>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
   <h1>Fun Torah Tools</h1>
   <div class="subtitle">Learning games and practice tools</div>
-  <div id="homeAuthLoading" role="status" aria-live="polite">⏳ Checking your sign-in…</div>
+  <div id="homeAuthLoading" role="status" aria-live="polite" aria-label="Loading"><span class="b3-spinner"></span></div>
 
   <div id="studentBar" class="student-bar hidden">
     <div><strong id="studentNameLabel"></strong><br><span id="studentClassLabel"></span><br><a id="studentSavedFilesLink" class="student-saved-files hidden" href="class-pointer-prototype/my-files.html" aria-label="Open your saved whiteboards and PDFs">📂 My files</a></div>
@@ -497,6 +499,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div id="teacherToolsSection" class="teacher-tools-section hidden">
     <h2>👨‍🏫 Teacher Tools</h2>
     <p class="teacher-tools-subtitle">Always available to you, regardless of student toggle state.</p>
+    <div id="teacherHomeLinkBox" class="hidden" style="text-align:center"><p class="teacher-tools-subtitle">Everything for teaching is now on Teacher Home.</p><a id="teacherHomeLink" href="teacher-home.html" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#1d6fd6;color:#fff;font:700 17px Fredoka,Arial,sans-serif;text-decoration:none">Open Teacher Home →</a></div>
     <div class="teacher-tools-container" id="teacherToolsContainer"></div>
     <script>document.getElementById("teacherToolsContainer").innerHTML=B3HomeToolRegistry.renderTeacherTools({audience:"admin"});</script>
   </div>
@@ -745,8 +748,19 @@ document.addEventListener("DOMContentLoaded",function(){
     if(card.classList.contains("activity-closed")){
       event.preventDefault();
       event.stopPropagation();
+      tellClosedTile(card);
     }
   }));
+  // A tap on a closed tile used to do nothing at all, so boys reported "didn't work". Say why, inside the tile itself
+  // (its own small line, never over anything else), and put the old wording back after a few seconds.
+  const CLOSED_TILE_MESSAGE="Your teacher has closed this for now";
+  function tellClosedTile(card){
+    let note=card.querySelector(".activity-closed-note");
+    if(!note){note=document.createElement("span");note.className="activity-closed-note";note.setAttribute("role","status");card.appendChild(note);}
+    note.textContent=CLOSED_TILE_MESSAGE;
+    clearTimeout(card._closedNoteTimer);
+    card._closedNoteTimer=setTimeout(()=>{note.remove();},4000);
+  }
   const teacherVersionByGame={
     "yiddish":"yiddish/teacher.html",
     "posuk-practice-scroll":"record_pesukim/teacher.html",
@@ -1354,10 +1368,10 @@ document.addEventListener("DOMContentLoaded",function(){
   function slugify(name){return String(name||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");}
   function setLoginMsg(t){el("loginMsg").textContent=t||"";}
 
-  function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("Checking your sign-in. This can take a few seconds.");}
+  function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("");}
   function showLogin(){
     if(isAuthorizedTeacher){renderStudentAccess();return;}
-    el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";if(el("loginMsg").textContent.startsWith("Checking your sign-in"))setLoginMsg("");
+    el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";
     document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
     el("loginCard").classList.remove("hidden");
     el("studentBar").classList.add("hidden");
@@ -1563,7 +1577,7 @@ document.addEventListener("DOMContentLoaded",function(){
     "rashi-letters/teacher.html":"Teachers see each student's Rashi letters progress.",
     "gematria/teacher.html":"Teachers see each student's gematria practice.",
     "daily-checklist/teacher.html":"Teachers see each student's daily checklist answers and can edit the items.",
-    "weekly-quiz/teacher.html":"Teachers build and release the weekly quiz.",
+    "weekly-quiz/teacher.html":"Teachers build and release quizzes in Quiz Center.",
     "halacha/index.html":"Teachers teach a Halacha lesson together with the class.",
     "halacha/teacher.html":"Teachers review the Halacha work students handed in.",
     "chavrusa/index.html":"Teachers pick a chavrusa (learning partner) for each student each day.",
@@ -1587,7 +1601,7 @@ document.addEventListener("DOMContentLoaded",function(){
     });
     updateGameGroupVisibility();
     // Tools without a guest preview: show a friendly "Sign in to unlock" instead.
-    const NO_GUEST_PREVIEW={"halacha":"Halacha lessons and the work students hand in are for signed-in students.","weekly-quiz":"The weekly quiz and practice quizzes are for signed-in students.","game-show":"The live Game Show is played by signed-in students during class."};
+    const NO_GUEST_PREVIEW={"halacha":"Halacha lessons and the work students hand in are for signed-in students.","weekly-quiz":"Quiz Center and practice quizzes are for signed-in students.","game-show":"The live Game Show is played by signed-in students during class."};
     gameDefinitions.forEach(game=>{
       const why=NO_GUEST_PREVIEW[game.id];
       if(!why||game.element.dataset.guestWired)return;
@@ -1601,7 +1615,9 @@ document.addEventListener("DOMContentLoaded",function(){
     // Teacher Tools: shown as a preview only. Anything with student data or
     // student/passcode management is hidden completely.
     el("teacherToolsSection").classList.remove("hidden");
+    el("teacherHomeLinkBox").classList.add("hidden");el("teacherToolsContainer").classList.remove("hidden");
     const sub=document.querySelector("#teacherToolsSection .teacher-tools-subtitle");
+    sub.classList.remove("hidden");
     if(sub)sub.textContent="Preview only: these tools are for signed-in teachers.";
     document.querySelectorAll("#teacherToolsSection .teacher-tool-card").forEach(card=>{
       const base=(card.getAttribute("href")||"").split("?")[0];
@@ -1624,7 +1640,7 @@ document.addEventListener("DOMContentLoaded",function(){
       {selector:'[data-game-group="learn"]',title:"Learn & Practice",text:"Daily practice: record pesukim, keep a chazara chart, and learn shorashim."},
       {selector:'[data-game-group="more-learning"]',title:"More Learning",text:"Rashi letters, Yiddish stories and words, Halacha, and Gematria."},
       {selector:'[data-game-group="class"]',title:"My Class",text:"The Class Gallery shows the class's work, and Student Rewards shows points earned. In Guest Mode these show sample students."},
-      {selector:'[data-game-group="challenge"]',title:"Tests & Challenges",text:"The weekly quiz, practice quizzes, and the live Game Show."},
+      {selector:'[data-game-group="challenge"]',title:"Tests & Challenges",text:"Quiz Center, practice quizzes, and the live Game Show."},
       {selector:'#teacherToolsSection',title:"Teacher Tools",text:"What teachers use: a live class pointer, dashboards, a name picker, and more. Guests can look, but these open only for signed-in teachers."}
     ]);
   }
@@ -1667,7 +1683,11 @@ document.addEventListener("DOMContentLoaded",function(){
       el("lockedCard").classList.add("hidden");
       el("gamesArea").classList.remove("hidden");
       el("specialAccessNote")?.classList.add("hidden");
+      // A signed-in teacher no longer gets a second copy of the Teacher Tools here: one link to Teacher Home instead.
       el("teacherToolsSection").classList.remove("hidden");
+      el("teacherHomeLinkBox").classList.remove("hidden");
+      el("teacherToolsContainer").classList.add("hidden");
+      document.querySelector("#teacherToolsSection .teacher-tools-subtitle").classList.add("hidden");
       gameDefinitions.forEach(game=>{
         game.element.classList.remove("hidden","activity-closed");
         game.element.querySelector(".activity-closed-badge")?.remove();
@@ -1971,6 +1991,7 @@ document.addEventListener("DOMContentLoaded",function(){
     });
   }
 
+  const WRONG_SIGNIN_MESSAGE="Name or passcode is wrong. Ask your teacher.";
   async function studentSignIn(){
     const btn=el("studentSignInBtn");
     if(btn.disabled)return;
@@ -1994,10 +2015,14 @@ document.addEventListener("DOMContentLoaded",function(){
       if(!r.ok){
         let message=r.reason;
         if(r.status===401){
+          // Always the same plain words for a rejected name or passcode, whatever the server said.
+          message=WRONG_SIGNIN_MESSAGE;
           const attempts=recordWrongPasscodeAttempt(studentName);
           if(attempts>5)message="Please stop guessing and ask your teacher for the passcode. Too many tries can temporarily block sign-in.";
         }
-        setLoginMsg(message);return;
+        setLoginMsg(message);
+        try{el("loginMsg").scrollIntoView({block:"nearest"});}catch(e){}
+        return;
       }
       clearWrongPasscodeAttempts(studentName);
       sessionStorage.setItem("b3Games_classPin",el("classPinInput").value.trim());
@@ -2011,7 +2036,7 @@ document.addEventListener("DOMContentLoaded",function(){
       }
       setLoginMsg("Signing in…");await enterStudent(entry);setLoginMsg("");
       // A student who opened a direct activity link (e.g. a teacher-assigned
-      // Weekly Quiz) before signing in goes straight back to it.
+      // Quiz Center) before signing in goes straight back to it.
       let returnTo="";try{returnTo=sessionStorage.getItem("b3StudentReturnTo")||"";sessionStorage.removeItem("b3StudentReturnTo");}catch(e){}
       if(returnTo&&/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(returnTo)){location.replace(new URL(returnTo,location.href).href);return;}
     }catch(e){console.error(e);setLoginMsg(e&&e.message?e.message:"Could not check your login. Try again.");}
@@ -2588,7 +2613,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   el("switchStudentBtn").addEventListener("click",switchStudent);
   el("adminAccessButton").addEventListener("click",()=>{
-    window.location.href=isAuthorizedTeacher?"admin.html":"teacher-home.html?signin=1";
+    window.location.href=isAuthorizedTeacher?"teacher-home.html":"teacher-home.html?signin=1";
   });
 
   // Teacher Sign In card: Google sign-in right on the front page, then straight to teacher home
@@ -2803,7 +2828,7 @@ document.addEventListener("DOMContentLoaded",function(){
     const id=String(e.data.classId||"");
     if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return;
     if(e.data.className&&!homeClassNames[id])homeClassNames[id]=String(e.data.className);
-    homeClassId=id;if(window.B3ClassGate&&window.B3ClassGate.getSite()!==id)window.B3ClassGate.setSite(id);
+    homeClassId=id;if(e.data.user===true&&window.B3ClassGate&&window.B3ClassGate.getSite()!==id)window.B3ClassGate.setSite(id);
     el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[id]||id);
     const select=el("homeClassSelect");
     if(![...select.options].some(o=>o.value===id)){const o=document.createElement("option");o.value=id;o.textContent=homeClassNames[id]||id;select.appendChild(o);}
@@ -2844,11 +2869,11 @@ document.addEventListener("DOMContentLoaded",function(){
     if(isAuthorizedTeacher&&isGuest())window.B3Guest.stop();
     try{if(authorized)sessionStorage.setItem("b3TeacherBypass","1");else sessionStorage.removeItem("b3TeacherBypass");}catch(e){}
     testLinkAuthKnown=true;
-    // The owner goes straight to their own Teacher Home once per tab (plain home page only).
+    // One home page: the owner always goes to their own Teacher Home (plain home page only; replace, so Back does not loop).
     try{
       const owner=isAuthorizedAdmin&&user&&user.emailVerified===true&&String(user.email||"").toLowerCase()==="simcha5770@gmail.com";
-      if(owner&&!location.search&&!location.hash&&!sessionStorage.getItem("b3OwnerLanded")&&!sessionStorage.getItem("b3ActingAsStudent")){
-        sessionStorage.setItem("b3OwnerLanded","1");window.location.href="teacher-home.html";return;
+      if(owner&&!location.search&&!location.hash&&!sessionStorage.getItem("b3ActingAsStudent")){
+        window.location.replace("teacher-home.html");return;
       }
     }catch(e){}
     // Finish a Teacher Sign In card login that came back through a redirect.
@@ -2870,7 +2895,7 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 },{once:true});
 </script>
-<script defer src="class-pointer-prototype/activity-share.js?v=20261206-rejoin2"></script>
+<script defer src="class-pointer-prototype/activity-share.js?v=20261209-askdlg1"></script>
 <script src="owner-weekly-reminder.js?v=20261130-owner" defer></script>
 </body>
 </html>

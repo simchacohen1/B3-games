@@ -12,7 +12,7 @@ let env: Awaited<ReturnType<typeof initializeTestEnvironment>>;
 let server: http.Server;
 let origin: string;
 
-const BAD = /not authorized|owner account|from your teacher|open (this tool|weekly quiz) from your|failed to fetch|could not open|not valid|not enabled|not assigned|choose an assigned|sign in again|only the owner|owner only|this class link/i;
+const BAD = /not authorized|owner account|from your teacher|open (this tool|weekly quiz|quiz center) from your|failed to fetch|could not open|not valid|not enabled|not assigned|choose an assigned|sign in again|only the owner|owner only|this class link/i;
 // Student Rewards needs the live studentRewardsTeacher function (not in the emulator); Davening has no per-class page yet (issue 410).
 const NOT_TESTABLE_HERE = /Student Rewards|Daily Points|Davening/;
 
@@ -28,7 +28,7 @@ test('non-owner teacher opens every tile on the teacher home', async ({ page, br
   const ownerContext = await browser.newContext();
   const ownerPage = await ownerContext.newPage();
   await configureBrowser(ownerPage, errors, failed, 'owner');
-  await ownerPage.goto(`${origin}/owner-admin.html`);
+  await ownerPage.goto(`${origin}/owner-admin.html?embedded=1`); // embedded=1: opened on its own, Owner Admin goes to Teacher Home
   await ownerPage.getByRole('button', { name: 'Sign in with Google' }).click();
   await expect(ownerPage.locator('#ownerArea')).toBeVisible();
   // Every class and teacher belongs to a school (#631, #666).
@@ -61,9 +61,19 @@ test('non-owner teacher opens every tile on the teacher home', async ({ page, br
   await page.context().route('**/firebase-functions-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.goto(`${origin}/teacher-home.html?signin=1`);
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha'],{timeout:60000});
+  await expect(page.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/],{timeout:60000});
+  await expect(page.locator('.th-sec').first()).toBeVisible({timeout:60000});
 
-  const tiles = await page.evaluate(() => [...document.querySelectorAll('#classes .class-card > .island-map a, #classes .teacher-tools-section a')].map(a => ({ name: (a.textContent || '').trim(), href: (a as HTMLAnchorElement).getAttribute('href') || '' })));
+  // Some tools are off the home screen by default (they wait in the All tools drawer of edit mode): put them all on the screen so every tile is opened.
+  await page.click('#thEditBtn');
+  await page.click('#thAllTools');
+  for (let i = 0; i < 40 && await page.locator('#thDrawer [data-add]').count(); i++) await page.locator('#thDrawer [data-add]').first().click();
+  await page.click('#thDone');
+  // The sidebar tools that are links (Manage Class, Homework, ...) count as tiles too: open More so all of them are on the page.
+  if (await page.locator('#thMoreBtn[aria-expanded="false"]').count()) await page.click('#thMoreBtn');
+
+  // Bug Reports is a site-wide page, not a class page, so it does not carry a class.
+  const tiles = (await page.evaluate(() => [...document.querySelectorAll('.th-sec a.th-tile, #thSide a.th-nav[href]')].map(a => ({ name: (a.textContent || '').trim(), href: (a as HTMLAnchorElement).getAttribute('href') || '' })))).filter(t => !/^bug-reports\//.test(t.href));
   expect(tiles.length).toBeGreaterThan(10);
   const results: any[] = [];
   for (const t of tiles) {

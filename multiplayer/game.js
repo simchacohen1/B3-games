@@ -13,7 +13,7 @@
     dominoes: { name: 'Dominoes', icon: '🁣', minPlayers: 2 },
     'go-fish': { name: 'Go Fish', icon: '🐟', minPlayers: 2 },
     'uno-style': { name: 'Uno-style Cards', icon: '🃏', minPlayers: 2 },
-    'dreidel-classic': { name: 'Dreidel Classic', icon: '🕎', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
+    'dreidel-classic': { name: 'Dreidel Classic', icon: '🪙', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
     'dreidel-battle': { name: 'Dreidel Battle', icon: '⚔️', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
     'dreidel-target': { name: 'Dreidel Target', icon: '🎯', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
     'dreidel-longest': { name: 'Longest Spin', icon: '⏱️', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
@@ -1029,8 +1029,7 @@
     catch (error) { console.warn('Arcade: could not leave the room while locked', error); }
     unlisten();
     roomCode = '';
-    // The Arcade page behind this one shows the same "locked" message and the way back, and opens by itself when the lock ends.
-    backToCenter();
+    // The closed screen (game-gate.js) stays on this page with a "Back to the games" button; nothing sends him away by itself.
   }
   function lockWatch() { if (window.B3GameGate && window.B3GameGate.isLocked() && roomCode) leaveBecauseLocked(); }
   window.addEventListener('b3gate:state', lockWatch);

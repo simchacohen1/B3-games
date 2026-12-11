@@ -21,6 +21,7 @@ async function wire(context: BrowserContext, opts: { student?: any; session?: an
     const url = new URL(route.request().url());
     if (url.origin === BASE) {
       const p = decodeURIComponent(url.pathname);
+      if (p.includes('/vendor/firebase/')) return route.fulfill({ contentType: 'text/javascript', body: '' });
       if (p === '/activity-test.html') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><main>Synthetic activity</main><script defer src="/class-pointer-prototype/activity-share.js"></script></body></html>' });
       if (STUB_EMPTY.some(n => p.endsWith('/' + n)) && !(opts.realSession && p.endsWith('/dashboard-session.js'))) return route.fulfill({ contentType: 'text/javascript', body: '' });
       const file = path.join(ROOT, p);
@@ -59,7 +60,9 @@ async function wire(context: BrowserContext, opts: { student?: any; session?: an
     const writeLog = (op: string, p: string, v?: any) => (window as any).__writes.push({ op, p, v, uid: auth.currentUser?.uid || null });
     (window as any).firebase = { apps: [{}], initializeApp: noop, auth: () => auth, database: Object.assign(() => ({ ref: (p: string) => { const r = ref(p); return { ...r, child: (c: string) => (window as any).firebase.database().ref(p + '/' + c), set: async (v: any) => writeLog('set', p, v), update: async (v: any) => writeLog('update', p, v), remove: async () => writeLog('remove', p) }; } }), { ServerValue: { TIMESTAMP: 0 } }), storage: () => ({ ref }) };
     (window as any).B3_FIREBASE_CONFIG = {}; (window as any).B3_APP_CONTEXT = { workspaceId: 'b3-2026' };
-    (window as any).B3SiteSettings = { onAuthStateChanged: realSession ? (cb: Function) => setTimeout(() => cb({ uid: 'synthetic-teacher' }, true, { authorized: true, role: 'teacher', classIds: ['pointer_test'] }), 0) : noop,
+    (window as any).B3SiteSettings = { onAuthStateChanged: realSession ? (cb: Function) => setTimeout(() => cb({ uid: 'synthetic-teacher' }, true, { authorized: true, role: 'teacher', classIds: ['pointer_test'] }), 0)
+      // Other tests stub the dashboard session, so nothing else listens; only the page's teacher guard (teacher-page-guard.js) is answered, as a real teacher.
+      : (cb: Function) => { if (String(new Error().stack).includes('teacher-page-guard')) setTimeout(() => cb({ uid: 'synthetic-teacher' }, true, { authorized: true, role: 'teacher', classIds: ['pointer_test'] }), 0); },
       signInWithGoogle: async () => { (window as any).__switchAccount('synthetic-teacher'); } };
     (window as any).FunTorahStudentClass = { resolve: async () => ({ workspaceId: 'b3-2026', classId: 'pointer_test' }) };
     if (!student && !realSession) {
@@ -500,6 +503,14 @@ test('pasting outside the whiteboard does not add pictures', async ({ browser })
 });
 
 // ---- Student starts sharing once the teacher has enabled screen sharing (no separate request) ----
+// The teacher asked this boy to share (Student Screens > Ask to share): only then does he see the button. The page loads its sharing
+// script a moment after it opens, so the ask is repeated (like the teacher's page repeats it) until the page has taken it.
+async function askToShare(page: Page) {
+  await expect.poll(async () => {
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('classpointer:share-ask', { detail: { on: true } })));
+    return page.locator('#fttActivityScreenShare').isVisible();
+  }, { timeout: 15000 }).toBe(true);
+}
 async function studentActivity(browser: any, issue: (body: any) => { status: number; body: any }) {
   const room = 'class-pointer-' + '1234abcd-1234-4abc-8abc-1234567890ab';
   const session = { roomId: room, createdAt: Date.now(), teacherUid: 'synthetic-teacher', studentScreenSharing: true };
@@ -513,6 +524,8 @@ async function studentActivity(browser: any, issue: (body: any) => { status: num
   });
   const page = await context.newPage();
   await page.goto(BASE + '/activity-test.html');
+  // The teacher asked this boy to share (Student Screens > Ask to share): only then does he see the button.
+  await askToShare(page);
   return { context, page, calls };
 }
 
@@ -673,6 +686,7 @@ test('the Share button disappears for a student as soon as the teacher turns him
   });
   const page = await context.newPage();
   await page.goto(BASE + '/activity-test.html');
+  await askToShare(page);
   const share = page.locator('#fttActivityScreenShare button', { hasText: 'Share My Screen' });
   await expect(share).toBeVisible({ timeout: 15000 });
   denied = true;

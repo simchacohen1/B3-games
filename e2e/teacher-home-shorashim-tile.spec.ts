@@ -12,7 +12,7 @@ let env: Awaited<ReturnType<typeof initializeTestEnvironment>>;
 let server: http.Server;
 let origin: string;
 
-const BAD = /not authorized|owner account|from your teacher|open (this tool|weekly quiz) from your|failed to fetch|could not open|not valid|not enabled|not assigned|choose an assigned|sign in again|only the owner|owner only|this class link/i;
+const BAD = /not authorized|owner account|from your teacher|open (this tool|weekly quiz|quiz center) from your|failed to fetch|could not open|not valid|not enabled|not assigned|choose an assigned|sign in again|only the owner|owner only|this class link/i;
 // Student Rewards needs the live studentRewardsTeacher function (not in the emulator); Davening has no per-class page yet (issue 410).
 const NOT_TESTABLE_HERE = /Student Rewards|Daily Points|Davening/;
 
@@ -28,7 +28,7 @@ test('non-owner teacher opens Shorashim without a second sign-in', async ({ page
   const ownerContext = await browser.newContext();
   const ownerPage = await ownerContext.newPage();
   await configureBrowser(ownerPage, errors, failed, 'owner');
-  await ownerPage.goto(`${origin}/owner-admin.html`);
+  await ownerPage.goto(`${origin}/owner-admin.html?embedded=1`); // embedded=1: opened on its own, Owner Admin goes to Teacher Home
   await ownerPage.getByRole('button', { name: 'Sign in with Google' }).click();
   await expect(ownerPage.locator('#ownerArea')).toBeVisible();
   // Every class and teacher belongs to a school (#631, #666).
@@ -61,9 +61,10 @@ test('non-owner teacher opens Shorashim without a second sign-in', async ({ page
   await page.context().route('**/firebase-functions-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.goto(`${origin}/teacher-home.html?signin=1`);
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha'],{timeout:60000});
+  await expect(page.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/],{timeout:60000});
+  await expect(page.locator('a.th-tile[data-tool="shorashim"]')).toBeVisible({timeout:60000});
 
-  const href = await page.evaluate(() => (document.querySelector('#classes a[data-game-id="shorashim"]') as HTMLAnchorElement | null)?.getAttribute('href') || '');
+  const href = await page.evaluate(() => (document.querySelector('a.th-tile[data-tool="shorashim"]') as HTMLAnchorElement | null)?.getAttribute('href') || '');
   expect(href, 'Shorashim tile carries the class').toContain(`class=${CLASS_ID}`);
   expect(href, 'no stale cache label').not.toContain('20260917');
   // Open it the way a real click does: same browser, already signed in as the teacher.

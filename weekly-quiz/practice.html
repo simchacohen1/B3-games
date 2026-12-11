@@ -7,9 +7,9 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>Practice Quiz · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/quiz.svg">
-<script src="../game-gate.js?v=20261205-usage2" data-game-id="weekly-quiz"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="../game-gate.js?v=20261209-timeleft3" data-game-id="weekly-quiz"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/10.12.2/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/10.12.2/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261029-staging-config"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../multiplayer/identity.js?v=siteclass-20261203"></script>
@@ -89,7 +89,7 @@ button:hover:not(:disabled){transform:translateY(-2px)}
 @media(max-width:600px){h1{font-size:27px}.card{padding:16px;border-radius:19px}.question{font-size:24px}.type-grid{grid-template-columns:1fr 1fr}}
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
-<script src="../teacher-account.js?v=20261008"></script><script defer src="../student-lock.js?v=20261206-lockretry1" data-feature="weekly-quiz"></script>
+<script src="../teacher-account.js?v=20261008"></script><script defer src="../student-lock.js?v=20261209-lesson1" data-feature="weekly-quiz"></script>
 </head>
 <body>
 <header>
@@ -357,7 +357,7 @@ async function raceQuestions(){
       {prompt:'Where was Avraham sitting?',big:'',choices:['At the tent entrance','By the river','On a mountain'],answer:'At the tent entrance',explain:'The answer is: At the tent entrance'}
     ];
   }
-  if(!GENERATE_URL)throw new Error('Weekly Quiz generation is not enabled on staging.');
+  if(!GENERATE_URL)throw new Error('Quiz Center generation is not enabled on staging.');
   const body={sourceText:sourceText(),references:selectedSefariaRefs(),quizType,difficulty,choiceCount:3,count:questionCount,mixedCounts:quizType==='mixed'?mixedCounts(questionCount):{shorashim:0,translation:0,comprehension:0}};
   const r=await B3PaidApi.fetch(GENERATE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const data=await r.json().catch(()=>({}));
@@ -379,7 +379,7 @@ async function startFriendsRace(){
   const centerPath=await B3Race.classCenterRoomsPath(db,actor.participantId);
   if(race)race.leave();
   race=B3Race.create({container:box,db,roomsPath:path,centerPath,studentId:actor.participantId,studentName:actor.participantName||studentName||actor.participantId,role:actor.role,
-    gameKey:'weekly-quiz',gameName:'Weekly Quiz Race',gameUrl:'../weekly-quiz/practice.html',centerUrl:'../multiplayer/index.html',onRoomCreated:B3Race.saveHostRoomCode,
+    gameKey:'weekly-quiz',gameName:'Quiz Center Race',gameUrl:'../weekly-quiz/practice.html',centerUrl:'../multiplayer/index.html',onRoomCreated:B3Race.saveHostRoomCode,
     makeQuestions:raceQuestions,
     roomInfo:()=>({label:typeLabel(quizType)+' • '+difficultyLabel(difficulty)+' • '+selected.size+' posuk'+(selected.size===1?'':'im')}),
     onExit:closeRace});
@@ -397,6 +397,6 @@ restore().then(()=>{
   }
 });
 </script>
-<script defer src="../class-pointer-prototype/activity-share.js?v=20261206-rejoin2"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261209-askdlg1"></script>
 </body>
 </html>

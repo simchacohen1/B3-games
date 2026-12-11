@@ -516,55 +516,21 @@
     localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(normalizeSettings(settings)));
   }
 
-  // Owner as a teacher (#726). The owner also teaches classes. Owner mode is
-  // the default and is unchanged. Only when the owner switched this browser to
-  // "Teacher view" is the owner's access NARROWED to the classes assigned to
-  // the owner's own email in Owner Admin (see owner-teacher-view.js). Any
-  // doubt (no classes, a failed load or read) keeps the normal owner access.
-  // This never applies to another account and never adds access.
-  function ownerTeacherViewWanted() {
-    try { return localStorage.getItem("b3OwnerViewMode") === "teacher"; } catch (e) { return false; }
+  // One home for the owner. There is no owner/teacher switching any more: the owner always has full owner
+  // access, and Teacher Home (with its Admin sidebar) is the one place that shows both their classes and the
+  // admin tools. An old "Teacher view" flag left in this browser is cleared and ignored, so it can never
+  // narrow the owner's access or bring back a banner or switch button.
+  function clearOldTeacherViewFlag() {
+    try { if (localStorage.getItem("b3OwnerViewMode") !== null) localStorage.removeItem("b3OwnerViewMode"); } catch (e) {}
   }
-  function loadOwnerTeacherView() {
-    if (window.B3OwnerTeacherView) return Promise.resolve(window.B3OwnerTeacherView);
-    return new Promise(function (resolve, reject) {
-      const tag = document.createElement("script");
-      tag.src = SITE_BASE + "owner-teacher-view.js?v=20261110-switch";
-      tag.onload = function () { if (window.B3OwnerTeacherView) resolve(window.B3OwnerTeacherView); else reject(new Error("Teacher view is unavailable.")); };
-      tag.onerror = function () { reject(new Error("Teacher view could not load.")); };
-      document.head.appendChild(tag);
-    });
+  function readOwnerAccess() {
+    clearOldTeacherViewFlag();
+    return Promise.resolve({ authorized:true, role:"admin", classIds:["*"] });
   }
-  function readOwnerAccess(services, user) {
-    const full = { authorized:true, role:"admin", classIds:["*"] };
-    if (!ownerTeacherViewWanted()) return Promise.resolve(full);
-    return loadOwnerTeacherView().then(function (view) {
-      return view.resolve(services.db, WORKSPACE_ID, user);
-    }).then(function (teaching) { return teaching || full; }).catch(function () { return full; });
-  }
-  // The "Teacher view" reminder with the way back to Owner Admin, and, in owner
-  // mode on the owner's home page, the switch into Teacher view.
-  function isOwnerHomePage() {
-    try {
-      const base = new URL(SITE_BASE), current = new URL(location.href);
-      if (current.origin !== base.origin || current.pathname.indexOf(base.pathname) !== 0) return false;
-      const path = current.pathname.slice(base.pathname.length);
-      return path === "" || path === "index.html";
-    } catch (e) { return false; }
-  }
-  function showOwnerTeacherView(access, user) {
-    if (!document.body) { document.addEventListener("DOMContentLoaded", function () { showOwnerTeacherView(access, user); }, { once:true }); return; }
-    const acting = getActingStudent(), view = window.B3OwnerTeacherView;
-    if (view) {
-      if (access && access.ownerTeacherView === true && !acting) view.mountBanner(SITE_BASE); else view.unmountBanner();
-    }
-    const offerSwitch = !acting && window.top === window && isBootstrapAdmin(user) && access && access.role === "admin" && isOwnerHomePage();
-    if (!offerSwitch) { if (view && view.unmountSwitch) view.unmountSwitch(); return; }
-    const services = ensureFirebase();
-    if (!services || !services.db) return;
-    loadOwnerTeacherView().then(function (loaded) {
-      if (loaded.mountSwitch) return loaded.mountSwitch(services.db, WORKSPACE_ID, user, SITE_BASE);
-    }).catch(function () {});
+  // Removes any old "Teacher view" banner or switch button. Nothing is mounted any more.
+  function showOwnerTeacherView() {
+    const view = window.B3OwnerTeacherView;
+    if (view) { if (view.unmountBanner) view.unmountBanner(); if (view.unmountSwitch) view.unmountSwitch(); }
   }
 
   let currentAccess = { authorized: false, role: "", classIds: [] };
@@ -1726,9 +1692,11 @@
     try { home = new URL(SITE_BASE); } catch (e) { return false; }
     return Array.prototype.some.call(document.querySelectorAll("a[href]"), function (a) {
       let u;
+      if (a.id === "b3BackHome") return false; // our own fallback button never counts as the page's own link
       try { u = new URL(a.getAttribute("href"), location.href); } catch (e) { return false; }
       if (u.origin !== home.origin) return false;
-      if (u.pathname !== home.pathname && u.pathname !== home.pathname + "index.html") return false;
+      // One back link per page: a link to the home page OR to Teacher Home (the shared back button / the page's own) is enough.
+      if (u.pathname !== home.pathname && u.pathname !== home.pathname + "index.html" && u.pathname !== home.pathname + "teacher-home.html") return false;
       return a.getClientRects().length > 0; // visible on the page
     });
   }
@@ -1748,6 +1716,9 @@
     row.style.cssText = "padding:14px;text-align:left";
     row.appendChild(link);
     document.body.appendChild(row);
+    // The page's own back link may only appear after sign-in (it starts hidden): once it shows, drop this fallback so the
+    // page never has two back links.
+    [1500, 4000, 9000].forEach(function (ms) { setTimeout(function () { if (row.parentNode && pageHasHomeLink()) row.remove(); }, ms); });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showBackToHome, { once: true });

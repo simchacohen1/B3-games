@@ -49,6 +49,15 @@ window size (laptop, small laptop, Chromebook). Fix collisions with layout, not 
 - `e2e/no-overlap-every-page.spec.ts` loads every teacher and student page at three window sizes and fails on any
   overlap. It must pass before you call a change ready. Deliberate layering is marked `data-overlap-ok="why"`.
 
+## Background waits (every session)
+Any background wait or "wait until staging is free" loop must (1) run from inside the repo folder, (2) fail loudly if its
+check gets no answer instead of waiting forever, (3) give up after 20 minutes and tell him why, and (4) post a one-line
+status every 10 minutes. `scripts/pw-lock.cjs` does this for the Playwright lock. Full rule in [AGENTS.md](AGENTS.md).
+
+## What's new for teachers
+Every PR that changes something teachers or boys will notice adds one plain-English line to `shared/whats-new.json` under
+the current week (Sunday–Saturday). Internal/tech-only PRs add nothing. Full rule in [AGENTS.md](AGENTS.md).
+
 ## Avoid page scrolling (design rule)
 Avoid page scrolling. Every page should fit on one screen at 1366x768 where possible: put the most important things on
 top, use compact layouts, side-by-side sections, tabs or "More" panels, and let only long lists or tables scroll inside
@@ -65,6 +74,11 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 - For Playwright, always use the shared install at `D:\GitHub\_pwtools` (install there if it is missing). Never link to, copy, or borrow another worktree's `node_modules`, and do not `npm install` in a worktree just for Playwright.
 - Only ask him to test what needs a teacher's judgment: how it looks, teaching content, stroke order and the like. Do not ask him to check whether it works.
 - The PR description lists what the browser tests covered and what is left for his judgment.
+
+### Browser tests go to GitHub Actions
+Do not run staging browser tests locally. Trigger the workflow "Staging browser tests" and wait for it:
+`gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="x.spec.ts" -f preview_url=<your preview address>`,
+then `gh run watch`. Full steps in [AGENTS.md](AGENTS.md). Local Playwright is only for quick debugging, still through the lock below.
 
 ### Playwright run rules (every session, every assistant)
 - Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday

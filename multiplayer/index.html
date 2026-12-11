@@ -1,31 +1,34 @@
 <!doctype html>
 <html lang="en">
 <head><script src="/domain-redirect.js"></script>
-<script data-b3-staging-guard src="../staging/firebase-config.generated.js"></script>
-<script src="../staging/staging-config.js"></script>
+<script src="/b3-loading.js?v=20261210-noflash"></script>
+<!-- No flash: the pop-up / panel modes are marked BEFORE the first paint (so the old arcade page is never drawn inside the 🔒 pop-up), and the page shows one small spinner until it knows what to show. -->
+<script>(function(){var p=new URLSearchParams(location.search),e=p.get("embed")==="boys-panel",v=p.get("view")==="panel";if(e)document.documentElement.classList.add("boys-panel-embed");else if(v)document.documentElement.classList.add("boys-panel-page");B3Loading.hold(e||v?"panel":"page",e||v?6000:10000);})();</script>
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f0f5ff">
 <title>Arcade · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/arcade.svg">
-<link rel="stylesheet" href="center.css?v=dreidel-20261202-1">
+<link rel="stylesheet" href="center.css?v=timeleft-20261209d">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
 <script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script>
 <script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-functions-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-functions-compat.js"></script><script>window.firebase&&firebase.functions||document.write('<script src="../vendor/firebase/12.15.0/firebase-functions-compat.js"><\/script>')</script>
 <script src="../firebase-config.js"></script>
-<script src="../game-gate.js?v=20261205-usage2" data-game-id="multiplayer-center"></script>
+<script src="../game-gate.js?v=20261209-timeleft3" data-game-id="multiplayer-center"></script>
 <script src="../student-class.js"></script>
+<script src="../arcade-open-policy.js?v=20261209-allitems"></script>
 <script src="identity.js?v=siteclass-20261203"></script>
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../b3-race.js"></script>
 <script src="art.js?v=dreidel-20261202-1"></script>
-<script defer src="center.js?v=dreidel-20261202-1"></script>
-<script defer src="../student-lock.js?v=20261206-lockretry1" data-feature="multiplayer-center"></script>
+<script src="../class-lock-bar-core.js?v=20261209-lockbar"></script><script src="../class-lock-bar.js?v=20261209-lockbar"></script>
+<script defer src="center.js?v=ready-20261209"></script>
+<script defer src="../student-lock.js?v=20261209-lesson1" data-feature="multiplayer-center"></script>
 </head>
 <body>
 <main>
@@ -45,13 +48,6 @@
     <label class="online-game-pick">Game to play <select id="onlineGame"></select></label>
     <ul id="onlineRows" class="online-rows"></ul>
   </section>
-  <section id="gameSwitchesSettings" class="class-leaderboard game-coin-settings game-switches" aria-labelledby="gameSwitchesHeading" hidden>
-    <h2 id="gameSwitchesHeading">🎛️ Turn games on or off for this class</h2>
-    <p>A game that is off disappears from your boys' game list (you still see it here). A game already under way is left alone. Each change is saved right away.</p>
-    <div class="switch-actions"><button class="btn" type="button" id="switchAllOn">All on</button><button class="btn" type="button" id="switchAllOff">All off</button></div>
-    <div id="gameSwitchesList"></div>
-    <p id="gameSwitchesStatus" role="status" aria-live="polite"></p>
-  </section>
   <section id="gamePointsSettings" class="class-leaderboard game-coin-settings" aria-labelledby="gamePointsSettingsHeading" hidden>
     <h2 id="gamePointsSettingsHeading">⚙️ Game points for this class</h2>
     <p>Games pay Game Center points (kept separate from Student Rewards and the Prize Store). Choose how many, and the most one boy can earn from games in a day (0 turns game points off). Computer games use the multiplier.</p>
@@ -69,7 +65,9 @@
     <h2 id="linkedClassesHeading">🔗 Link classes into one game lobby</h2>
     <p>Linked classes share one game lobby, so their boys can play Tag, Manhunt and the other multiplayer games together. Locks, game points and access still follow each boy's own class.</p>
     <form id="linkedClassesForm">
-      <fieldset id="linkedClassesList" class="linked-classes-list"><legend>Classes in this lobby</legend></fieldset>
+      <label class="class-search">Add a class <input id="linkedClassSearch" type="search" placeholder="Search classes…" autocomplete="off"></label>
+      <div id="linkedClassResults" class="class-results"></div>
+      <div id="linkedClassesList" class="chips" aria-label="Classes in this lobby"></div>
       <button class="btn" type="submit">Save linked classes</button>
     </form>
     <p id="linkedClassesStatus" role="status" aria-live="polite"></p>
@@ -81,6 +79,6 @@
   </section>
   <footer>Students use their student sign-in. Teachers can join with their assigned teacher account. Games keep their original rules and progress.</footer>
 </main>
-<script defer src="../class-pointer-prototype/activity-share.js?v=20261206-rejoin2"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261209-askdlg1"></script>
 </body>
 </html>

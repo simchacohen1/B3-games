@@ -1,11 +1,13 @@
-/* Owner-only admin sidebar for Teacher Home.
+/* Owner-only sidebar for Teacher Home: "Teacher Home" plus an "Admin" section.
  *
  * The owner lands on their own Teacher Home after signing in. This sidebar holds
- * every admin tool. A tool opens in a panel on the same page (same tab, same
+ * ONLY real admin tools (BASE_ITEMS below, plus View as teacher). Teacher tools (Daily Points,
+ * Game Show, the Teacher Dashboard pages, Quiz Center, Halacha, Class Dashboard, Davening
+ * Players ...) are never listed here: they stay on Teacher Home as tiles, as for any teacher. A tool opens in a panel on the same page (same tab, same
  * Google sign-in), so the owner never leaves teacher view and never signs in a
  * second time. "Teacher Home" in the sidebar closes the panel.
  *
- * At the top is "View as teacher": a picker that opens the read-only teacher view
+ * Under the "Admin" heading comes "View as teacher": a picker that opens the read-only teacher view
  * (teacher-home.html?previewTeacher=...). That button used to live in the Admin
  * menu (admin.html); the owner no longer lands there, so it moved here.
  *
@@ -21,28 +23,22 @@
   const BASE_ITEMS = [
     // embedded=1 hides Owner Admin's own header (and its "Back to B3" link): this panel already has the sidebar.
     { id: 'owner-admin', icon: '🛠️', title: 'Owner Admin', href: 'owner-admin.html?embedded=1' },
-    { id: 'tool-access', icon: '🧮', title: 'Tool access overview', href: 'owner-admin.html?embedded=1#tool-access-overview/' },
     { id: 'class-access', icon: '🔐', title: 'Class Access', href: 'admin.html?tab=access&panel=1' },
-    { id: 'student-tools', icon: '🎛️', title: 'Student tool access', href: 'admin.html?tab=students&panel=1' },
+    { id: 'student-tools', icon: '🎛️', title: 'Students & passcodes', href: 'admin.html?tab=students&panel=1' },
     { id: 'class-activities', icon: '🧩', title: 'Class Activities', href: 'class-activities/teacher.html' },
-    { id: 'school-usage-report', icon: '📊', title: 'School usage report', href: 'school-usage-report/index.html?embed=1' }
+    // The school-wide games & tools defaults (starts open or closed, daily minutes, Learning/Recess category). Owner only.
+    { id: 'games-defaults', icon: '🎮', title: 'Games & tools defaults', href: 'admin.html?tab=activities&panel=1' },
+    { id: 'school-usage-report', icon: '📊', title: 'School usage report', href: 'school-usage-report/index.html?embed=1' },
+    { id: 'bug-reports', icon: '🐞', title: 'Bug reports', href: 'bug-reports/index.html?embed=1' }
   ];
 
-  // The admin-only tools from the shared registry (the same list the old owner home used).
-  function registryItems(R, classId) {
-    if (!R || !Array.isArray(R.teacherTools)) return [];
-    return R.teacherTools
-      .filter(t => t.audiences && t.audiences.indexOf('admin') >= 0 && t.audiences.indexOf('teacher') < 0 && !t.special && t.href)
-      .map(t => ({
-        id: t.id, icon: t.icon || '•', title: t.title, newTab: !!t.newTab,
-        href: classId && R.withClass ? R.withClass(t.href, classId) : t.href
-      }));
-  }
+  // One entry per page: "Tool access overview" is a section INSIDE Owner Admin (its own menu has the button), so it has no
+  // sidebar row of its own. An old address (?adminPanel=tool-access) opens Owner Admin on that section.
+  const ALIASES = { 'tool-access': { id: 'owner-admin', hash: '#tool-access-overview/' } };
 
-  function items(R, classId) {
-    const seen = new Set(), out = [];
-    BASE_ITEMS.concat(registryItems(R, classId)).forEach(item => { if (!seen.has(item.id)) { seen.add(item.id); out.push(item); } });
-    return out;
+  // The sidebar is exactly BASE_ITEMS. The shared registry is deliberately NOT used: its admin-only entries are teacher tools.
+  function items() {
+    return BASE_ITEMS.slice();
   }
 
   function viewAsHref(t) {
@@ -59,10 +55,15 @@
     '#b3OwnerSidebar button:not(.b3-rs-toggle){display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;background:transparent;color:#cbd5e1;padding:10px 16px;font:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '#b3OwnerSidebar button:not(.b3-rs-toggle):hover{background:#2d3f55;color:#fff}' +
     '#b3OwnerSidebar button.on{background:#2d3f55;color:#fff;border-left-color:#3b82f6}' +
-    '#b3OwnerSidebar button.b3-viewas{background:#0f766e;color:#fff;margin:0 0 10px}' +
-    '#b3OwnerSidebar button.b3-viewas:hover{background:#0d9488}' +
+    '#b3OwnerSidebar button.b3-viewas{color:#cbd5e1}' +
     '#b3OwnerSidebar button:focus-visible{outline:3px solid #60a5fa;outline-offset:-3px}' +
     '#b3OwnerSidebar.b3-collapsed button:not(.b3-rs-toggle){padding-left:0;padding-right:0;text-align:center}' +
+    /* One screen at 1366x768: the page never scrolls; the hero is compact and only the class area below it scrolls inside its own box. */
+    '@media(min-width:761px){html:has(body.b3-owner-sidebar){overflow:hidden}' +
+    'body.b3-owner-sidebar{height:100vh;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column}' +
+    'body.b3-owner-sidebar>*{flex:none}body.b3-owner-sidebar>#app{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}' +
+    'body.b3-owner-sidebar>#homeTitle{font-size:34px!important;padding:60px 16px 0!important;line-height:1.1}' +
+    'body.b3-owner-sidebar>.subtitle{padding:0 16px 34px!important;font-size:15px!important}body.b3-owner-sidebar>.subtitle::after{height:22px}}' +
     '@media(min-width:761px){body.b3-owner-sidebar>h1,body.b3-owner-sidebar>.subtitle{margin-left:-12px!important;margin-right:calc(-1*clamp(12px,2vw,30px))!important}' +
     'body.b3-owner-sidebar>.signout-pill{display:none!important}}' +
     '#b3OwnerPane{position:fixed;left:var(--b3-sb-w);right:0;top:0;bottom:0;z-index:99985;background:#fff;display:none;flex-direction:column}' +
@@ -122,7 +123,7 @@
 
     const nav = doc.createElement('nav');
     nav.id = 'b3OwnerSidebar';
-    nav.setAttribute('aria-label', 'Admin tools');
+    nav.setAttribute('aria-label', 'Teacher Home and Admin');
     const scroll = doc.createElement('div');
     scroll.className = 'b3-sb-scroll';
     const foot = doc.createElement('div');
@@ -148,31 +149,35 @@
       if (track !== false) buttons.push(b);
       return b;
     }
-    // First: the owner's "View as teacher" picker (the old Admin-menu button, now at the top of this menu).
+    // One home page: "Teacher Home" first (the owner's own classes and tools), then the "Admin" section below it.
+    // There is no owner/teacher switch; the Admin section is simply more of the same page.
+    homeBtn = add('🏠 Teacher Home', home);
+    const heading = doc.createElement('h2');
+    heading.className = 'b3-hide-collapsed';
+    heading.id = 'b3AdminHeading';
+    heading.textContent = 'Admin';
+    scroll.appendChild(heading);
+    // "View as teacher" (a read-only look at another teacher's page) belongs to the Admin section too.
     if (opts && typeof opts.listTeachers === 'function') {
       const v = add('👀 View as teacher', () => openViewAs(doc, opts), scroll, false);
       v.className = 'b3-viewas';
       v.dataset.b3ViewAs = '1';
     }
-    homeBtn = add('🏠 Teacher Home', home);
-    const heading = doc.createElement('h2');
-    heading.className = 'b3-hide-collapsed';
-    heading.textContent = 'Admin tools';
-    scroll.appendChild(heading);
-    items(opts.registry, opts.classId).forEach(item => {
+    const rows = {};
+    items().forEach(item => {
       const row = add(item.icon + ' ' + item.title, btn => {
-        if (item.newTab) { root.open(item.href, '_blank', 'noopener'); return; }
         frame.src = item.href;
         pane.classList.add('open');
         select(btn);
-      });
-      // The registry's own icon is the icon part (so every row lines up and the icons-only view shows it), the title is the label.
+      }, scroll);
+      // The icon is its own part (so every row lines up and the icons-only view shows it), the title is the label.
       row.textContent = '';
       row.dataset.b3Ic = '1';
       row.title = item.title;
       const ic = doc.createElement('span'); ic.className = 'b3-ic'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = item.icon;
       const lb = doc.createElement('span'); lb.className = 'b3-lb'; lb.textContent = item.title;
       row.append(ic, lb);
+      rows[item.id] = row;
     });
     // Sign out lives here, not as a floating pill over the tool panel's top-right corner.
     const out = add('🚪 Sign out', () => { const pill = doc.getElementById('signOut'); if (pill) pill.click(); }, foot, false);
@@ -181,6 +186,16 @@
     doc.body.classList.add('b3-owner-sidebar');
     doc.body.append(nav, pane);
     select(homeBtn);
+    // A deep link (?adminPanel=<id>) opens that Admin tool at once, e.g. when an old Owner Admin address is opened.
+    // Only tools that stay inside this page (not new-tab ones) can be opened this way.
+    const alias = opts && opts.openPanel ? ALIASES[opts.openPanel] : null;
+    const wantedId = alias ? alias.id : (opts && opts.openPanel);
+    const wanted = wantedId && rows[wantedId] ? items().find(i => i.id === wantedId) : null;
+    if (wanted) {
+      frame.src = wanted.href + (opts.openPanelHash || (alias ? alias.hash : ''));
+      pane.classList.add('open');
+      select(rows[wanted.id]);
+    }
     if (root.B3Resizable) {
       root.B3Resizable.iconize(nav);
       root.B3Resizable.attach(nav, {
@@ -198,7 +213,7 @@
     if (doc.body) doc.body.classList.remove('b3-owner-sidebar');
   }
 
-  const api = { items, registryItems, mount, unmount, viewAsHref, BASE_ITEMS };
+  const api = { items, mount, unmount, viewAsHref, BASE_ITEMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.B3OwnerSidebar = api;
 })(typeof window === 'undefined' ? globalThis : window);

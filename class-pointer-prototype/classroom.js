@@ -236,7 +236,7 @@ function publish(){
   drawPointers();pointerPermission();
 }
 function roster(){
-  document.dispatchEvent(new CustomEvent('classpointer:roster'));
+  document.dispatchEvent(new CustomEvent('classpointer:roster'));window.ClassPointerTeacherTabs?.pushRoster();
   const list=$('roster');list.replaceChildren();
   if(!members.size){list.textContent=started?'No students yet. Send the join link to one student.':'Start a class to receive join requests.';return}
   for(const member of members.values()){
@@ -366,7 +366,7 @@ function receiveStudent(connection){
         send(duplicate.connection,{type:'replaced'});
         setTimeout(()=>duplicate.connection.close(),300);
       }
-      clearTimeout(handshake);member={id:'student:'+connection.peer,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);return;
+      clearTimeout(handshake);member={id:'student:'+connection.peer,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);try{window.B3UsageLog?.join(member.studentId||String(name).toLowerCase())}catch{}publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);return;
   };
   let joinPending=false;
   connection.on('data',message=>{
@@ -379,11 +379,17 @@ function receiveStudent(connection){
       }
       return;
     }
+    if(started&&member&&member.admitted)window.ClassPointerTeacherTabs?.fromStudent(member,message);
     if(member?.presence){
       if(presence.get(member.id)!==member)return;
       if(message.type==='lesson-retry'&&message.id===activityPresentationId&&Date.now()-(member.lastLessonRetry||0)>2000){member.lastLessonRetry=Date.now();sendActivityLesson(member)}
       if(message.type==='where'){member.activity=cleanActivity(message.activity);roster()}
+      // Which sols.tools tab this boy is looking at (Student Screens shows that tab on his tile): visible and focused = looking now.
+      if(message.type==='tab-state'){member.lookAt=message.visible===true?(message.focused===true?Date.now():(member.lookAt||1)):0;return}
       if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
+      if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
+      // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
+      if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){window.ClassPointerLiveMirror?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
       // The same authenticated, permission-checked drawing pipeline serves embedded students.
       if(!['point','pointer-hide','highlight','edit-highlights'].includes(message.type))return;
@@ -412,6 +418,7 @@ function receiveStudent(connection){
     }
     if(!member||(member.presence?presence.get(member.id):members.get(member.id))!==member)return;
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
+    if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
     if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
     if(message.type==='edit-highlights'&&member.admitted&&(!member.presence||selected(member)&&memberTools(member)?.highlight||selected(member)&&memberTools(member)?.pen||selected(member)&&memberTools(member)?.select)){
@@ -436,6 +443,12 @@ function receiveStudent(connection){
   connection.on('close',()=>{clearTimeout(handshake);if(member?.presence)dropPresence(member);else if(member)removeMember(member)});
   connection.on('error',()=>{if(member?.presence)dropPresence(member);else if(member)removeMember(member)});
 }
+// A boy's page reports Class Pointer scripts it could not load even after retrying (for example polls). Kept on his entry so the dashboard and poll list can name him.
+function noteScriptFailures(member,message){
+  if(!member?.admitted)return;
+  const list=Array.isArray(message.scripts)?message.scripts.filter(n=>typeof n==='string'&&/^[a-z0-9.-]{1,60}\.js$/.test(n)).slice(0,8):[];
+  member.scriptsFailed=list.length?list:null;roster();
+}
 function cleanActivity(value){return String(typeof value==='string'?value:'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,40)}
 function admitPresence(connection,verified,activity){
   const studentId=verified.studentId,name=C.cleanName(verified.studentName)||'Student';
@@ -444,7 +457,7 @@ function admitPresence(connection,verified,activity){
   // the others), and the Students panel still lists him once.
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
   const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now()};
-  applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
+  applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
   sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);roster();
   return entry;
 }
@@ -457,8 +470,8 @@ function dropPresence(entry,notice){
 function removeStudentDeliberately(entry){
   // Only this path tells a student he was removed, and it keeps him out until the teacher allows him back.
   if(entry.studentId){removedStudents.add(entry.studentId);saveRemoved();window.ClassPointerActivityShares?.revokeStudents([entry.studentId])}
-  for(const other of Array.from(presence.values()))if(other===entry||(entry.studentId&&other.studentId===entry.studentId)){send(other.connection,{type:'removed'});closeActivityCall(other);presence.delete(other.id);window.ClassPointerBoards?.studentLeft(other);setTimeout(()=>{try{other.connection.close()}catch{}},300)}
-  for(const other of Array.from(members.values()))if(other===entry||(entry.studentId&&other.studentId===entry.studentId)){send(other.connection,{type:'removed'});removeMember(other);setTimeout(()=>{try{other.connection.close()}catch{}},300)}
+  for(const other of Array.from(presence.values()))if(other===entry||(entry.studentId&&other.studentId===entry.studentId)){send(other.connection,{type:'removed'});closeActivityCall(other);presence.delete(other.id);window.ClassPointerBoards?.studentLeft(other,true);setTimeout(()=>{try{other.connection.close()}catch{}},300)}
+  for(const other of Array.from(members.values()))if(other===entry||(entry.studentId&&other.studentId===entry.studentId)){send(other.connection,{type:'removed'});removeMember(other);window.ClassPointerBoards?.studentLeft(other,true);setTimeout(()=>{try{other.connection.close()}catch{}},300)}
   roster();
 }
 function peerError(error){
@@ -541,10 +554,15 @@ async function startClass(){
   openingClass=true;
   const startButton=$('startClass');startButton.disabled=true;startButton.hidden=true;
   clearError();status('Opening your classroom automatically…');
+  // Another tab of this teacher already runs the lesson for this class: this tab is a Student Screens window for it
+  // (it must NOT open a second lesson, which would take the first one over and drop the boys). See teacher-tabs.js.
+  if(window.ClassPointerTeacherTabs&&await window.ClassPointerTeacherTabs.probe()){openingClass=false;startButton.hidden=true;window.ClassPointerTeacherTabs.becomeCompanion();return}
   try{
     // Wait for Firebase to delete the old room before creating another one.
     await endPromise;
-    if(window.ClassPointerDashboard)await window.ClassPointerDashboard.ready;
+    // The lesson host only opens for a server-checked teacher: no dashboard session, or one that is not a teacher of this class, means no lesson.
+    if(!window.ClassPointerDashboard||window.B3TeacherGuard?.state==='denied')throw Error('Only this class’s teacher can start the lesson. Sign in with your teacher account.');
+    await window.ClassPointerDashboard.ready;
   }catch(error){
     openingClass=false;startButton.disabled=false;startButton.hidden=false;
     startButton.textContent='↻ Retry opening classroom';fail(error.message);return;
@@ -566,10 +584,18 @@ async function startClass(){
     // This uses the existing classroom document viewer, not the student-board broadcast.
     if(new URL(location.href).searchParams.get('followTeacherWhiteboard')==='1')openFollowWhiteboard();
     if(new URL(location.href).searchParams.get('sendEveryoneShare')==='1')void requestEveryoneToShare();
+    // Teacher Home's Student Screens button: open straight on the Student Screens tab (the same as clicking it).
+    if(new URL(location.href).searchParams.get('view')==='screens')openStudentScreensTab();
     if(new URL(location.href).searchParams.get('sendEveryoneBoards')==='1')document.dispatchEvent(new Event('classpointer:send-to-whiteboards'));
   });
   peer.on('connection',receiveStudent);
   if(window.ClassPointerJoinGate?.required)window.ClassPointerJoinGate.watch(()=>Array.from(members.values()).concat(Array.from(presence.values())),m=>{send(m.connection,{type:'removed'});if(m.presence){closeActivityCall(m);presence.delete(m.id)}else removeMember(m);roster();try{m.connection.close()}catch{}});peer.on('call',call=>{if(call.metadata?.kind==='activity-screen'){if(window.ClassPointerActivityShares)void window.ClassPointerActivityShares.incomingCall(call);else call.close();return}if(!window.ClassPointerBoards?.incomingCall(call))call.close()});
+}
+function openStudentScreensTab(tries=0){
+  // The Student Screens button turns on a moment after the lesson starts, so keep trying until the tab is really selected.
+  const tab=document.querySelector('.cp-workspace-tab[data-workspace="screens"]');
+  if(tab&&started){tab.click();if(tab.getAttribute('aria-selected')==='true')return}
+  if(tries<120)setTimeout(()=>openStudentScreensTab(tries+1),250);
 }
 async function requestEveryoneToShare(){
   if(!isTeacher||!started)return;
@@ -703,9 +729,11 @@ async function shareScreen(preferTab=false){
   }
 }
 function endClass(){
+  // A Student Screens window (second tab) owns no lesson: closing it never ends the lesson or tells the boys anything.
+  if(window.ClassPointerTeacherTabs?.isCompanion?.()){window.ClassPointerTeacherTabs.leave();return endPromise}
   window.ClassPointerPoll?.reset();
   if(!isTeacher||closingClass)return endPromise;
-  closingClass=true;
+  closingClass=true;window.ClassPointerTeacherTabs?.ownerEnded();
   window.ClassPointerActivityShares?.closeAll();
   window.ClassPointerBoards?.endClass();
   window.ClassPointerPdf?.close(true);
@@ -874,8 +902,8 @@ function applyLevel(member,level){
 if(isTeacher)window.ClassPointerRoster={
   levels:LEVELS.slice(),
   everyone:()=>defaultLevel,
-  list:()=>[...Array.from(members.values()).map(m=>({id:m.id,name:m.name,studentId:m.studentId||null,admitted:!!m.admitted,color:m.color,level:levelOf(m),lastPing:m.lastPing||0,rtt:m.rtt||0,weak:m.weak===true})),
-    ...Array.from(presence.values()).filter((p,i,all)=>!Array.from(members.values()).some(m=>m.studentId&&m.studentId===p.studentId)&&all.findIndex(o=>o.studentId===p.studentId)===i).map(p=>({id:p.id,name:p.name,studentId:p.studentId,admitted:true,presence:true,activity:p.activity,level:savedLevel(p.name),lastPing:p.lastPing||0,rtt:p.rtt||0,weak:p.weak===true}))],
+  list:()=>[...Array.from(members.values()).map(m=>({id:m.id,name:m.name,studentId:m.studentId||null,admitted:!!m.admitted,color:m.color,level:levelOf(m),lastPing:m.lastPing||0,rtt:m.rtt||0,weak:m.weak===true,scriptsFailed:m.scriptsFailed||Array.from(presence.values()).find(p=>m.studentId&&p.studentId===m.studentId&&p.scriptsFailed)?.scriptsFailed||null})),
+    ...Array.from(presence.values()).filter((p,i,all)=>!Array.from(members.values()).some(m=>m.studentId&&m.studentId===p.studentId)&&all.findIndex(o=>o.studentId===p.studentId)===i).map(p=>({id:p.id,name:p.name,studentId:p.studentId,admitted:true,presence:true,activity:p.activity,level:savedLevel(p.name),lastPing:p.lastPing||0,rtt:p.rtt||0,weak:p.weak===true,scriptsFailed:p.scriptsFailed||null}))],
   levelForName(name){const key=String(name).toLocaleLowerCase();const m=Array.from(members.values()).find(x=>x.admitted&&x.name.toLocaleLowerCase()===key);return m?levelOf(m):savedLevel(name)},
   setLevelForName(name,level){
     if(!LEVELS.includes(level))return;const key=String(name).toLocaleLowerCase();nameLevels.set(key,level);
@@ -919,7 +947,7 @@ function changeStyle(){
   if(isTeacher&&state.points.teacher){Object.assign(state.points.teacher,style);publish()}
 }
 ['teacherTool','teacherColor','studentTool','studentColor'].forEach(id=>$(id).addEventListener('change',changeStyle));
-$('spotlight').addEventListener('change',()=>{state.spotlight=$('spotlight').checked;publish()});
+$('spotlight').addEventListener('change',()=>{state.spotlight=$('spotlight').checked;if(state.spotlight)try{window.B3UsageLog?.mark('sp')}catch{}publish()});
 $('clearTeacher').addEventListener('click',()=>{cancelHover();delete state.points.teacher;publish()});
 $('clearAll').addEventListener('click',()=>{cancelHover();state.points={};publish()});
 $('copyLink').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('joinLink').value);status('Join link copied. Send it to your students.')}catch{$('joinLink').select();status('Select and copy the student join link.')}});
@@ -963,7 +991,7 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   // What the lesson shows now: 'screen', 'pdf', 'webpage', 'whiteboard' or null (used by classroom-annotate.js).
   lessonKind:()=>state.sharing?'screen':state.pdf===true?(state.documentKind||'pdf'):null,
   ownerName:owner=>owner==='teacher'?'Teacher':state.members.find(m=>m.id===owner)?.name||'Student',
-  sendTeacher:message=>{if(!teacherConnection?.open)return false;send(teacherConnection,message);return teacherConnection?.open===true},started:()=>started,
+  sendTeacher:message=>{if(!teacherConnection?.open)return false;send(teacherConnection,message);return teacherConnection?.open===true},started:()=>started||window.ClassPointerTeacherTabs?.isCompanion?.()===true,
   // Student → teacher screen (Student boards, Screens mode). One-way: the teacher answers without sending video back.
   callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,selectsPieces:()=>!isTeacher&&toolAllowed('select'),submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,
   navigating:()=>navigating,

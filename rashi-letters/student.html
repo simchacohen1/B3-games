@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../guest-mode.js?v=20261011-guest"></script>
-<script src="../game-gate.js?v=20261205-usage2" data-game-id="rashi-letters"></script>
+<script src="../game-gate.js?v=20261209-timeleft3" data-game-id="rashi-letters"></script>
 <title>Rashi · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/rashi.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -286,7 +286,7 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
-<script defer src="../student-lock.js?v=20261206-lockretry1" data-feature="rashi-letters"></script>
+<script defer src="../student-lock.js?v=20261209-lesson1" data-feature="rashi-letters"></script>
 </head>
 <body>
 <div class="wrap">
@@ -393,12 +393,12 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 <script src="../b3-race.js?v=race-lock-20261130"></script>
 <script src="rashi-letter-marks-core.js?v=20261122-student"></script>
 <script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
-<script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
+<script src="../shared/open-for-sending-ui.js?v=20261210-staleread"></script>
 <script src="../shared/grade-alerts-core.js?v=20261203-grades"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261203-grades"></script>
 <script src="recordings.js?v=20261122-student"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js?v=20261007-tab-login"></script>
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/8.10.1/firebase-database.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261029-staging-config"></script>
 <script>
 const firebaseConfig = window.B3_FIREBASE_CONFIG;
@@ -778,10 +778,16 @@ let teacherPreview = false;
     banner.textContent='Teacher preview - no student progress is saved. ';
     const home=document.createElement('a');home.href='../index.html';home.textContent='Back to Fun Torah Tools';
     banner.append(home);document.querySelector('header').append(banner);
-    { const cid=new URLSearchParams(location.search).get('class')||'';
-      if(/^[A-Za-z0-9_-]{1,100}$/.test(cid)){
+    { const cid=window.B3OpenForSending?B3OpenForSending.pageClassId():'';
+      if(!cid){
+        const hint=document.createElement('div');hint.setAttribute('data-ofs-noclass','');
+        hint.style.cssText='margin:8px 0;padding:8px 12px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;font-weight:800;color:#78350f';
+        hint.textContent='Pick a class in the class tag at the top to see the 🔓/🔒 buttons that open each Rashi for recordings.';
+        document.querySelector('header').append(hint);
+      }
+      if(cid){
         const bar=document.createElement('div');bar.style.cssText='display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;font-weight:800';
-        bar.innerHTML='<span>View:</span><span style="padding:6px 14px;border-radius:12px;background:#0f172a;color:#fff">Student view</span><a href="teacher.html?class='+encodeURIComponent(cid)+'" style="padding:6px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none;background:#fff">Teacher view</a><small style="font-weight:700">Class '+cid.toUpperCase()+' · open "Reading with Mic" to choose what is open for sending</small>';
+        bar.innerHTML='<span>View:</span><span style="padding:6px 14px;border-radius:12px;background:#0f172a;color:#fff">Student view</span><a href="teacher.html?class='+encodeURIComponent(cid)+'" style="padding:6px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none;background:#fff">Teacher view</a><small style="font-weight:700">Class '+cid.toUpperCase()+' · open "Reading with Mic": each Rashi has a lock button and "Open up to here"</small>';
         document.querySelector('header').append(bar);
       } }
     msg.textContent='';updateRewardHud();gate.style.display='none';showModeGate();return;
@@ -1236,7 +1242,7 @@ function allRecSections(){
 }
 if(window.RashiRecordings) window.RashiRecordings.init({
   isPreview:()=>teacherPreview,
-  teacherClassId:()=>{ const c=new URLSearchParams(location.search).get('class')||''; return /^[A-Za-z0-9_-]{1,100}$/.test(c)?c:''; },
+  teacherClassId:()=>window.B3OpenForSending?B3OpenForSending.pageClassId():'',
   onBack:()=>showModeGate(),
   hideOthers:()=>{
     ['app','modeGate','similarScreen','practiceCompleteScreen'].forEach(id=>{ const e=document.getElementById(id); if(e) e.style.display='none'; });
@@ -1873,7 +1879,7 @@ async function logAttempt(unitId, ph, correct){
   status();
 })();
 </script>
-<script defer src="../class-pointer-prototype/activity-share.js?v=20261206-rejoin2"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261209-askdlg1"></script>
 </body>
 </html>
 

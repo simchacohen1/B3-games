@@ -37,7 +37,7 @@
       {id:"daily-checklist",title:"Daily Checklist",icon:"☑️",href:"daily-checklist/index.html",teacherHref:"daily-checklist/teacher.html"},
       {id:"tag",title:"Tag Game",icon:"🏃",href:"class-gallery/index.html",studentHome:false}]},
     {id:"challenge",icon:"🏆",title:"Challenge Playground",subtitle:"Quiz yourself or play a game",extra:"",tiles:[
-      {id:"weekly-quiz",title:"Weekly Quiz & Practice",icon:"📝",href:"weekly-quiz/index.html",teacherHref:"weekly-quiz/teacher.html"},
+      {id:"weekly-quiz",title:"Quiz Center",icon:"📝",href:"weekly-quiz/index.html",teacherHref:"weekly-quiz/teacher.html"},
       {id:"game-show",title:"Game Show",icon:"🏆",href:"game-show/player.html",teacherHref:"game-show/teacher.html"},
       {id:"multiplayer-center",title:"Multiplayer Center",icon:"🎲",href:"multiplayer/index.html"}]}
   ];
@@ -46,7 +46,7 @@
   // the owner's read-only teacher preview. elId/cls/newTab are rendering details.
   var teacherTools=[
     {id:"act-as-student",special:true,icon:"👀",title:"Sign in as a Student",audiences:["admin","teacher"],noPreview:true},
-    {id:"manage-class",icon:"🎛️",title:"Student tool access",teacherTitle:"Manage Class",href:"admin.html?tab=students",audiences:["admin","teacher"],previewTool:"manage-class"},
+    {id:"manage-class",icon:"🎛️",title:"Students & passcodes",teacherTitle:"Manage Class",href:"admin.html?tab=students",audiences:["admin","teacher"],previewTool:"manage-class"},
     {id:"homework",elId:"homeworkCenterCard",icon:"📚",title:"Homework & Assignments",href:"assignment-center/teacher.html",grant:"homework",audiences:["admin","teacher"]},
     {id:"daily-points-dashboard",icon:"✓",title:"Daily Points",href:"student-rewards/teacher.html",audiences:["admin"]},
     {id:"class-activities",icon:"🧩",title:"Class Activities",href:"class-activities/teacher.html",audiences:["admin","teacher"],noPreview:true},
@@ -62,17 +62,18 @@
     {id:"checklist-dash",icon:"☑️",title:"Daily Checklist — Teacher View",href:"daily-checklist/teacher.html",audiences:["admin"]},
     {id:"gematria-dash",icon:"🔢",title:"Gematria — Teacher Dashboard",href:"gematria/teacher.html",audiences:["admin"]},
     {id:"rewards-dash",icon:"🏅",title:"Student Rewards — Teacher",href:"student-rewards/teacher.html",audiences:["admin"]},
-    {id:"quiz-dash",icon:"📝",title:"Weekly Quiz — Teacher",href:"weekly-quiz/teacher.html",audiences:["admin"]},
+    {id:"quiz-dash",icon:"📝",title:"Quiz Center — Teacher",href:"weekly-quiz/teacher.html",audiences:["admin"]},
     {id:"halacha-lesson",icon:"📔",title:"Halacha — Teacher Lesson",href:"halacha/index.html?teacher=1&v=20261007-teacher-sync",audiences:["admin"]},
     {id:"halacha-work",icon:"🗂️",title:"Halacha — Student Work",href:"halacha/teacher.html",audiences:["admin"]},
     {id:"chavrusa",icon:"👥",title:"Chavrusa of the Day",href:"chavrusa/index.html",grant:"chavrusa",audiences:["admin","teacher"]},
     {id:"name-picker",icon:"🎡",title:"Name Picker",href:"name-picker/index.html",grant:"name-picker",audiences:["admin","teacher"]},
     {id:"class-dashboard",icon:"📊",title:"Class Dashboard",href:"class-dashboard/index.html",audiences:["admin"]},
     {id:"activity-history",icon:"🕘",title:"Activity History",href:"activity-history/index.html",audiences:["admin","teacher"],noPreview:true},
+    {id:"bug-reports",icon:"🐞",title:"Bug reports",href:"bug-reports/index.html",audiences:["admin","teacher"],noPreview:true},
     {id:"student-report",icon:"📈",title:"Student Report — All Tools",teacherTitle:"Student Report",href:"student-report/index.html",audiences:["admin","teacher"],previewTool:"student-report"},
     {id:"vocab-progress",icon:"📚",title:"Vocabulary Progress",href:"word-bank/teacher.html",audiences:["teacher"],noPreview:false},
     {id:"nigri-sync",elId:"nigriSyncCard",idLast:true,cls:" nigri-hidden",icon:"🔄",title:"Sync to Nigri",href:"sync-to-nigri/index.html",audiences:["admin","teacher"],ownerOnly:true},
-    {id:"davening",icon:"📖",title:"Davening Player",href:"davening_student_app/index.html",grant:"davening",audiences:["teacher"]},
+    {id:"davening",icon:"📖",title:"Davening Player",href:"davening_student_app_et/index.html",classHref:{et:"davening_student_app_et/index.html",wt:"davening_student_app_wt/index.html"},grant:"davening",audiences:["teacher"]},
     {id:"davening-et",icon:"📖",iconLabel:"Siddur",title:"Davening Player — ET",href:"davening_student_app_et/index.html",audiences:["admin"]},
     {id:"davening-wt",icon:"📖",iconLabel:"Siddur",title:"Davening Player — WT",href:"davening_student_app_wt/index.html",audiences:["admin"]}
   ];
@@ -83,6 +84,13 @@
       :'<img class="yiddish-icon tool-icon" src="'+esc(t.icon)+'" alt="">';
     if(t.iconKind==="rashi")return '<span class="card-icon rashi-icon" lang="he" dir="rtl">'+esc(t.icon)+'</span>';
     return '<span class="card-icon"'+(t.iconLabel?' role="img" aria-label="'+esc(t.iconLabel)+'"':'')+'>'+esc(t.icon)+'</span>';
+  }
+  // Eastern or Western time class: same rule as the student home (index.html).
+  function classKind(classId,className){return classId==="wt"||(classId!=="et"&&/WT/i.test(String(className||"")))?"wt":"et";}
+  // The page a teacher tile opens for ONE class. Tiles with classHref (Davening) open the ET or WT page.
+  function teacherTileHref(t,classId,className){
+    var base=(t.classHref&&t.classHref[classKind(classId,className)])||t.teacherHref||t.href;
+    return withClass(base,classId);
   }
   function withClass(href,classId){return classId?href+(href.indexOf("?")>=0?"&":"?")+"class="+encodeURIComponent(classId):href;}
   // Tile grid. opts.audience "student" (index.html) or "teacher" (teacher-home).
@@ -106,7 +114,9 @@
   function renderTeacherTools(opts){
     var teacher=opts.audience==="teacher";
     return teacherTools.filter(function(t){
-      if(t.audiences.indexOf(opts.audience)<0)return false;
+      // The verified owner also gets the admin-only tools (dashboards, Game Show, Quiz Center ...) as tiles on Teacher Home.
+      var ownerExtra=teacher&&opts.ownerAdminTools&&!opts.preview&&t.audiences.indexOf("admin")>=0&&!t.special;
+      if(t.audiences.indexOf(opts.audience)<0&&!ownerExtra)return false;
       if(teacher){
         if(t.grant&&!opts.isOn(t.grant))return false;
         if(t.ownerOnly&&!opts.isOwner)return false; // owner-only tools stay in the owner's Teacher view, never for other teachers
@@ -119,7 +129,7 @@
         ?'<button type="button" class="teacher-tool-card act-as-student" data-act-as-student><span class="card-icon" aria-hidden="true">'+t.icon+'</span><span class="card-title">'+title+'</span></button>'
         :'<button type="button" id="actAsStudentCard" class="teacher-tool-card" style="cursor:pointer;font:inherit;border:1px solid #bbf7d0;background:#f0fdf4"><span class="card-icon">'+t.icon+'</span><span class="card-title" style="color:#166534">'+title+'</span></button>';
       var href=t.href;
-      if(teacher)href=opts.preview&&t.previewTool?opts.previewHref(t.previewTool):withClass(href,opts.classId);
+      if(teacher)href=opts.preview&&t.previewTool?opts.previewHref(t.previewTool):teacherTileHref(t,opts.classId,opts.className);
       return '<a class="teacher-tool-card'+(t.cls||"")+'"'+(t.elId&&!t.idLast?' id="'+t.elId+'"':'')+' href="'+esc(href)+'"'+(t.elId&&t.idLast?' id="'+t.elId+'"':'')+(t.newTab?' target="_blank" rel="noopener"':'')+'>'+iconHtml(t,"tool")+'<span class="card-title">'+title+'</span></a>';
     }).join("\n");
   }
@@ -128,8 +138,9 @@
     {grant:"chazara",title:"Chazara recordings",icon:"🔁",href:"chazara/teacher.html"},
     {grant:"shorashim",title:"Shorashim recordings",icon:"🌳",href:"shorashim/teacher.html"},
     {grant:"posuk-practice-scroll",title:"Posuk recordings",icon:"📜",href:"record_pesukim/teacher.html"},
+    {grant:"rashi-letters",title:"Rashi recordings",icon:"אב",iconKind:"rashi",href:"rashi-letters/teacher.html?tab=recordings"},
     {grant:"student-rewards",title:"Point requests & prize purchases",icon:"🌟",href:"student-rewards/teacher.html"},
     {grant:"homework",title:"Homework to review",icon:"📚",href:"assignment-center/teacher.html"}
   ];
-  root.B3HomeToolRegistry=Object.freeze({groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,esc:esc});
+  root.B3HomeToolRegistry=Object.freeze({groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,classKind:classKind,teacherTileHref:teacherTileHref,esc:esc});
 })(typeof window!=="undefined"?window:globalThis);

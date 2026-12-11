@@ -97,9 +97,9 @@ async function authorizeStudent({decoded,get,requestedClassId}){
   if(!enrolled||profile?.active===false||!cls||cls.active===false||!member||member.active===false)
     fail(403,'Student access to this class is no longer active.');
   if(!['et','wt'].includes(classId)&&cls.toolGrants?.['weekly-quiz']!==true)
-    fail(403,'Weekly Quiz is not available for this class.');
+    fail(403,'Quiz Center is not available for this class.');
   if(cls.members?.[studentId]?.toolAccess?.['weekly-quiz']===false)
-    fail(403,'Weekly Quiz is turned off for this student.');
+    fail(403,'Quiz Center is turned off for this student.');
   return {studentId,classId,name:String(profile.name||member.name||'Student'),root:rootFor(classId)};
 }
 
@@ -159,6 +159,7 @@ function safeResponses(launch,responses,{completed=false}={}){
     const row={choiceIndex:Number(response.choiceIndex),submittedAt:response.submittedAt||null};
     if(response.type)row.type=String(response.type);
     if(response.answer&&typeof response.answer==='object')row.answer=response.answer;
+    if(response.pending===true)row.pending=true;
     if(launch.showScore===true||state.reveal===true||settings.showCorrect==='now'||(settings.showCorrect==='end'&&completed)){row.correct=response.correct===true;if(response.points!=null)row.points=Number(response.points);}
     safe[index]=row;
   }
@@ -260,6 +261,8 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
     const finished=await get(`${student.root}/completions/${launchId}/${student.studentId}`);
     if(finished)fail(409,'This quiz has already been completed.');
     const answer={type:qType,answer:graded.answer,choiceIndex:graded.answer.choiceIndex!==undefined?graded.answer.choiceIndex:-1,originalCorrect:graded.correct,originalPoints:graded.points,correct:graded.correct,points:graded.points,adjusted:false,name:student.name,submittedAt:now};
+    // A typed (free text) answer waits for the teacher: it counts 0 until marked, and the teacher's mark clears this flag.
+    if(graded.pending===true)answer.pending=true;
     const mayChange=settingsOf(launch).changeAnswers!=='no';
     let changed=false;
     // Self-paced timer: the first answer also starts his clock if he never looked first.
@@ -289,7 +292,7 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
     }
     return {ok:true,completion:launch.showScore===true||settingsOf(launch).showCorrect==='end'?result:{completedAt:result.completedAt}};
   }
-  fail(400,'Unknown Weekly Quiz action.');
+  fail(400,'Unknown Quiz Center action.');
 }
 
 module.exports={weeklyQuizStudentAction,settingsOf,timeIsUp,assignedTo,safeLaunch,safeResponses,safeCompletion,authorizeStudent,completedRecord,rootFor};
