@@ -36,6 +36,10 @@ input[type=text],select{font:600 16px system-ui;padding:8px 10px;border:1px soli
 .tool{display:flex;align-items:center;gap:10px;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:8px 12px;flex-wrap:wrap}
 .tool .ic{font-size:28px;width:36px;text-align:center}
 .tool .nm{font-weight:800;font-size:16px}
+/* The name and class line use the card's full width; the buttons sit on their own row below (no squeezed column). */
+.tool>.grow{flex:1 1 calc(100% - 50px);min-width:0;overflow-wrap:anywhere}
+.tool>.b{flex:0 0 auto}
+.tool>.b:first-of-type{margin-left:46px}
 .tool small{color:var(--muted)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 @media(max-width:820px){.cols{grid-template-columns:1fr}}

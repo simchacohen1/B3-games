@@ -158,3 +158,25 @@ test('live and staging copies of the core are the same, and the apps host serves
     assert.match(read(`backend/${d}/index.js`),/teacherLabs\s*=\s*require\('\.\/teacher-labs'\)\.teacherLabs/);
   }
 });
+
+test('a tool leaving a class (deleted, moved, replaced for other classes) also loses its 🔒 entries there, so it is never counted as open', async()=>{
+  const {db,c}=await withBuilder();
+  const access=cls=>((((db.data.multiplayerCenter||{}).workspaces||{})['b3-2026']||{}).classes||{})[cls]?.itemAccess||{};
+  const keep=await run(c,teacher('t1'),{action:'upload',name:'Keep',classIds:['c1'],html:HTML});
+  const a=await run(c,teacher('t1'),{action:'upload',name:'A',classIds:['c1','c2'],html:HTML});
+  const openOne=(cls,item)=>db.store.set(`multiplayerCenter/workspaces/b3-2026/classes/${cls}/itemAccess/openUntil/${item}`,NOW+60000);
+  for(const cls of ['c1','c2'])for(const t of [a,keep])await openOne(cls,t.item);
+  // update: moved off c2
+  await run(c,teacher('t1'),{action:'update',id:a.id,classIds:['c1']});
+  assert.equal((access('c2').openUntil||{})[a.item],undefined);
+  assert.ok(access('c1').openUntil[a.item],'still open where it still is');
+  // replace for another class only
+  await run(c,teacher('t1'),{action:'upload',id:a.id,name:'A',classIds:['c2'],html:HTML});
+  assert.equal((access('c1').openUntil||{})[a.item],undefined);
+  // delete
+  await openOne('c2',a.item);
+  await run(c,teacher('t1'),{action:'delete',id:a.id});
+  assert.equal((access('c2').openUntil||{})[a.item],undefined);
+  // another tool and the class's other entries are untouched
+  assert.ok(access('c1').openUntil[keep.item]);
+});

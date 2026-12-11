@@ -106,6 +106,13 @@ async function authorizeStudent(get,identity){
   if(member.toolAccess&&member.toolAccess.labs===false)throw fail('Lab tools are switched off for you.');
   return{classId,studentId};
 }
+// The 🔒 switch entries of one lab tool in one class (open / closed / open by default), cleared when the tool leaves the class,
+// so the teacher's "N open" count and the panel never keep a tool that is gone.
+function clearSwitch(classId,toolId){
+  const base=`multiplayerCenter/workspaces/${WS}/classes/${classId}/itemAccess/`,item=itemOf(toolId),out={};
+  for(const k of ['openUntil','closedUntil','defaultOn'])out[base+k+'/'+item]=null;
+  return out;
+}
 async function idsForClass(get,classId){return Object.keys(await get(`${ROOT}byClass/${classId}`)||{}).filter(validToolId)}
 const row=(t,extra)=>({id:t.id,item:itemOf(t.id),name:t.name,icon:t.icon||'🧪',lab:t.lab,version:t.version||1,updatedAt:t.updatedAt||0,...(extra||{})});
 
@@ -323,7 +330,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       [`${ROOT}byOwner/${identity.uid}/${id}`]:true
     };
     for(const c of classIds)updates[`${ROOT}byClass/${c}/${id}`]=true;
-    if(existing)for(const c of Object.keys(existing.classIds))if(!classIds.includes(c))updates[`${ROOT}byClass/${c}/${id}`]=null;
+    if(existing)for(const c of Object.keys(existing.classIds))if(!classIds.includes(c)){updates[`${ROOT}byClass/${c}/${id}`]=null;Object.assign(updates,clearSwitch(c,id))}
     await store.update(updates);
     return{id,item:itemOf(id),version,size,replaced:!!existing};
   }
@@ -334,7 +341,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   if(action==='delete'){
     // The boys' saved work in labWork/ is kept (the rules stop new saves at once, because the tool leaves byClass).
     const updates={[`${ROOT}tools/${tool.id}`]:null,[`${ROOT}byOwner/${tool.owner}/${tool.id}`]:null,[`${ROOT}off/${tool.id}`]:null};
-    for(const c of Object.keys(tool.classIds))updates[`${ROOT}byClass/${c}/${tool.id}`]=null;
+    for(const c of Object.keys(tool.classIds)){updates[`${ROOT}byClass/${c}/${tool.id}`]=null;Object.assign(updates,clearSwitch(c,tool.id))}
     await store.update(updates);
     await bucket.file(`teacherLabs/${tool.id}.html`).delete({ignoreNotFound:true}).catch(()=>{});
     return{deleted:true};
@@ -347,7 +354,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   if(body.classIds!==undefined){
     const classIds=await checkClasses(ctx,body.classIds);
     for(const c of classIds)if(tool.classIds[c]!==true&&(await idsForClass(get,c)).length>=MAX_PER_CLASS)throw fail('That class already has '+MAX_PER_CLASS+' lab tools.',409);
-    for(const c of Object.keys(tool.classIds))if(!classIds.includes(c))updates[`${ROOT}byClass/${c}/${tool.id}`]=null;
+    for(const c of Object.keys(tool.classIds))if(!classIds.includes(c)){updates[`${ROOT}byClass/${c}/${tool.id}`]=null;Object.assign(updates,clearSwitch(c,tool.id))}
     for(const c of classIds)updates[`${ROOT}byClass/${c}/${tool.id}`]=true;
     next.classIds=Object.fromEntries(classIds.map(c=>[c,true]));
   }

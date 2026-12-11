@@ -91,3 +91,23 @@ test('the helper talks to its parent page, and works on its own with pretend dat
   await alone.SolsLab.save('a',{x:1});
   assert.equal(JSON.stringify(await alone.SolsLab.load('a')),'{"x":1}');
 });
+
+test('the top bar count ("N open" / "All closed") counts open lab tools, and a closed one is not open', () => {
+  const policy = require('../arcade-open-policy.js');
+  const status = require('../boys-panel-status.js');
+  const now = Date.now();
+  const lab = 'lab-abcdefgh12345678', other = 'lab-zzzzzzzz99999999';
+  const base = status.summarize(policy, {}, now);
+  assert.equal(base.text, 'All closed');
+  const one = status.summarize(policy, { itemAccess: { openUntil: { [lab]: now + 600000 } } }, now);
+  assert.equal(one.open, 1); assert.equal(one.text, '1 open'); assert.equal(one.total, base.total + 1);
+  const closed = status.summarize(policy, { itemAccess: { closedUntil: { [other]: now + 600000 }, openUntil: { [lab]: now - 1 } } }, now);
+  assert.equal(closed.text, 'All closed');
+  assert.equal(closed.total, base.total + 2);
+});
+
+test('My lab tool cards: the name and class line get the full card width, the buttons go on their own row', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'labs', 'style.css'), 'utf8');
+  assert.match(css, /\.tool>\.grow\{flex:1 1 calc\(100% - 50px\);min-width:0/);
+  assert.match(css, /\.tool\{display:flex;[^}]*flex-wrap:wrap/);
+});
