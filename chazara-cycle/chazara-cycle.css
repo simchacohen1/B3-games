@@ -193,3 +193,24 @@ body,.btn,.notice,.pill-blue,.strip-next,.ref{font-family:'Nunito','Noto Sans He
 .review-stats{display:block;margin-top:4px;color:#1f6f3f;font-weight:800;font-size:14px;white-space:nowrap}
 .pnum .times{font-family:'Nunito',Arial,sans-serif;font-size:12px;font-weight:800;color:#1f6f3f;background:#dcfce7;border-radius:999px;padding:0 7px;margin-top:2px}
 .pnum .times[hidden]{display:none}
+/* Owner's changes (Dec 2026): big clickable mic bar, steady voice bar, calm small timer. */
+.mic{min-height:84px;padding:12px 24px;border-width:3px;grid-template-columns:auto 1fr 160px auto}
+.mic[data-state=off],.mic[data-state=blocked]{cursor:pointer;border-color:#1f6fe5;background:#eaf3ff;box-shadow:0 4px 0 #c5d9f5}
+.mic[data-state=off]:hover,.mic[data-state=blocked]:hover{background:#dcebff}
+.mic[data-state=off]:focus-visible,.mic[data-state=blocked]:focus-visible{outline:3px solid #1f6fe5;outline-offset:3px}
+.mic-icon{font-size:40px}
+.mic-text b{font-size:26px}
+.mic-text span{font-size:16px}
+.mic-level{height:14px}
+.mic .btn.small{font-size:18px;padding:10px 22px}
+.timer{gap:8px;background:#eef3fa;color:#35507a;border-radius:999px;padding:4px 16px;font-family:'Nunito',Arial,sans-serif;font-weight:800;font-size:20px;line-height:1.3;box-shadow:none;align-items:center}
+.timer .timer-label{font-family:inherit;font-size:14px;font-weight:700;color:#5f7697}
+.timer small{font-size:14px;font-weight:700;opacity:1;color:#5f7697}
+.listen-row{gap:12px}
+.listen,.listen[data-state=heard]{display:flex;align-items:center;gap:10px;background:#eef3fa;color:#35507a;padding:6px 18px;font-size:16px}
+.listen .listen-label{font-weight:800}
+.listen-bar{display:block;width:260px;height:14px;background:#d8e6f6;border-radius:999px;overflow:hidden}
+.listen-bar i{display:block;height:100%;width:0;background:var(--green);border-radius:999px;transition:width .2s linear}
+.listen[data-state=paused] .listen-bar i,.listen[data-state=nomic] .listen-bar i{background:#c9d3e0}
+#start .q{margin:8px 0 8px}
+#start .title{margin:2px auto 6px}

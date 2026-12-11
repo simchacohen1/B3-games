@@ -68,8 +68,14 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#startBtn')).toBeDisabled();
   await check(page, '01-start-mic-off');
 
-  await page.locator('#micBtn').click();
+  // The whole mic bar is the button: clicking its words (not the small button) opens the mic prompt.
+  const micBar = await page.locator('#micBox').boundingBox();
+  expect(micBar!.height, 'the mic bar is big').toBeGreaterThanOrEqual(80);
+  expect(micBar!.width, 'the mic bar is wide').toBeGreaterThanOrEqual(800);
+  await expect(page.locator('#micBox')).toHaveAttribute('role', 'button');
+  await page.locator('#micTitle').click();
   await expect(page.locator('#micTitle')).toHaveText('Mic is on ✓');
+  await expect(page.locator('#micBox')).not.toHaveAttribute('role', 'button');
   await page.locator('#minuteButtons .chip', { hasText: '5 minutes' }).click();
   await expect(page.locator('#minuteButtons .chip.on')).toHaveText('5 minutes');
   await expect(page.locator('#startBtn')).toBeEnabled();
@@ -128,12 +134,24 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ג׳');
   await expect(page.getByText('Short pauses are okay')).toHaveCount(0);
   await expect(page.locator('#liveHebrew')).toHaveText(SAMPLE[2]);
-  await expect(page.locator('#listenText')).toHaveText('Listening · sound detected', { timeout: 15_000 });
+  // One steady sound bar that moves with his voice; its words never change.
+  await expect(page.locator('#listenText')).toHaveCount(0);
+  await expect(page.locator('#listen')).toHaveAttribute('data-heard', '1', { timeout: 15_000 });
+  await expect.poll(async () => parseFloat(await page.locator('#listenLevel').evaluate(e => (e as HTMLElement).style.width)) || 0).toBeGreaterThan(0);
+  const words: string[] = [];
+  for (let i = 0; i < 8; i++) { words.push((await page.locator('#listen').innerText()).trim()); await page.waitForTimeout(250); }
+  expect(new Set(words).size, 'the sound bar words stay the same: ' + words.join(' | ')).toBe(1);
+  // The timer is small and calm: much smaller than the pasuk.
+  const timerSize = parseFloat(await page.locator('#timer').evaluate(e => getComputedStyle(e).fontSize));
+  const pasukSize = parseFloat(await page.locator('#liveHebrew').evaluate(e => getComputedStyle(e).fontSize));
+  expect(timerSize, 'timer font').toBeLessThanOrEqual(22);
+  expect(timerSize * 1.4, 'timer much smaller than the pasuk').toBeLessThan(pasukSize);
   await check(page, '05-live');
   await page.locator('#nextPasuk').click();
   await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ד׳');
   await page.locator('#pauseBtn').click();
-  await expect(page.locator('#listenText')).toHaveText('Paused');
+  await expect(page.locator('#listen')).toHaveAttribute('data-state', 'paused');
+  expect((await page.locator('#listen').innerText()).trim(), 'paused: same words').toBe(words[0]);
   const t1 = await page.locator('#timer').textContent();
   await page.waitForTimeout(1500);
   await expect(page.locator('#timer')).toHaveText(t1 || '');

@@ -172,6 +172,11 @@
     $('micBox').dataset.state = stateName;
     $('micTitle').textContent = title; $('micSub').textContent = sub;
     $('micBtn').hidden = stateName === 'on';
+    // The whole bar opens the mic prompt until the mic is on.
+    const box = $('micBox'), clickable = stateName !== 'on';
+    box.tabIndex = clickable ? 0 : -1;
+    if (clickable) box.setAttribute('role', 'button'); else box.removeAttribute('role');
+    box.setAttribute('aria-label', clickable ? title : 'Mic is on');
     paintStartButton();
   }
   async function micOn() {
@@ -223,7 +228,11 @@
     paintMic('off', 'Turn on the mic', 'The mic turned off. The mic must be on to start.');
     if (state.live && !state.live.paused) pauseLive('nomic');
   }
-  $('micBtn').onclick = () => micOn();
+  $('micBtn').onclick = e => { e.stopPropagation(); micOn(); };
+  $('micBox').onclick = () => { if ($('micBox').dataset.state !== 'on') micOn(); };
+  $('micBox').onkeydown = e => {
+    if ((e.key === 'Enter' || e.key === ' ') && $('micBox').dataset.state !== 'on' && e.target === $('micBox')) { e.preventDefault(); micOn(); }
+  };
 
   // ---------- Server (points) ----------
   function endpoint() {
@@ -330,10 +339,19 @@
     const view = live.meter.live();
     live.speak.sample(at, view.voiceHeard);
     if (view.voiceHeard) live.heardEver = true;
-    $('listen').dataset.state = view.voiceHeard ? 'heard' : 'quiet';
-    $('listenText').textContent = view.calibrating ? 'Listening · getting ready…' : view.voiceHeard ? 'Listening · sound detected' : view.micHealth === 'silent' ? 'The mic hears nothing. Is it muted?' : 'Listening · say it aloud';
+    paintVoiceBar(METER.rmsFromFloatSamples(mic.samples), view.voiceHeard);
+    // A mic that hears nothing at all: one calm notice, not a label that keeps changing.
+    if (view.micHealth === 'silent' && !live.silentWarned) { live.silentWarned = true; notice('The mic hears nothing. Is it muted?', true); }
     const minute = Math.floor(live.speak.seconds() / 60);
     if (minute > live.reportedMinute) report();
+  }
+  // The live sound bar: its width follows his voice (smoothed so it moves steadily). The words never change.
+  function paintVoiceBar(rms, heard) {
+    const live = state.live, target = Math.min(100, Math.round((Number(rms) || 0) * 1400));
+    const level = live ? (live.voiceLevel = Math.round((live.voiceLevel || 0) * 0.5 + target * 0.5)) : 0;
+    $('listenLevel').style.width = level + '%';
+    $('listen').querySelector('.listen-bar').setAttribute('aria-valuenow', String(level));
+    $('listen').dataset.heard = heard ? '1' : '0';
   }
   function counted() { return state.live ? state.live.speak.seconds() : 0; }
   function tickLive() {
@@ -389,7 +407,9 @@
     $('live').dataset.paused = '1';
     $('pauseBtn').textContent = '▶ Resume';
     $('listen').dataset.state = why === 'nomic' ? 'nomic' : 'paused';
-    $('listenText').textContent = why === 'nomic' ? 'The mic turned off · press Resume to turn it on' : why === 'hidden' ? 'Paused while you were away' : 'Paused';
+    paintVoiceBar(0, false);
+    if (why === 'nomic') notice('The mic turned off. Press Resume to turn it on.', true);
+    else if (why === 'hidden') notice('Paused while you were away.');
     report();
   }
   async function resumeLive() {
@@ -399,7 +419,7 @@
     live.meter.start(live.lastTick); live.speak.mark(live.lastTick);
     $('live').dataset.paused = '0';
     $('pauseBtn').textContent = '⏸ Pause';
-    $('listenText').textContent = 'Listening · say it aloud'; $('listen').dataset.state = 'quiet';
+    $('listen').dataset.state = 'quiet';
   }
   $('pauseBtn').onclick = () => state.live && (state.live.paused ? resumeLive() : pauseLive('button'));
   $('finishBtn').onclick = () => finishLive('button');

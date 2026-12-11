@@ -147,14 +147,14 @@ test('boy 1: My pesukim in any order, kept in Torah order, place starts at the f
 
 test('boy 1: mic check, live session with the next pasuk large, points by the server', async () => {
   await expect(boy1.locator('#startBtn')).toBeDisabled();
-  await boy1.locator('#micBtn').click();
+  await boy1.locator('#micTitle').click();   // anywhere on the big mic bar
   await expect(boy1.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
   await boy1.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
   await shot(boy1, 'boy1-start-mic-on-2-minutes');
   await boy1.locator('#startBtn').click();
   await expect(boy1.locator('#live')).toBeVisible();
   await expect(boy1.locator('#liveRef')).toContainText('פרק א׳ פסוק א׳');
-  await expect(boy1.locator('#listenText')).toHaveText('Listening · sound detected', { timeout: 30000 });
+  await expect(boy1.locator('#listen')).toHaveAttribute('data-heard', '1', { timeout: 30000 });
   await shot(boy1, 'boy1-live-sound-detected');
   if (serverReady) {
     // Two minutes of nonstop (fake) speaking must pay exactly 2 points, through the server (the page never writes points).
@@ -208,7 +208,7 @@ test('boy 2: his own cycle; at the end of the cycle it starts again', async () =
   await boy2.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
   await boy2.locator('#startBtn').click();
   await expect(boy2.locator('#liveRef')).toContainText('פרק א׳ פסוק ה׳');
-  await expect(boy2.locator('#listenText')).toHaveText('Listening · sound detected', { timeout: 30000 });
+  await expect(boy2.locator('#listen')).toHaveAttribute('data-heard', '1', { timeout: 30000 });
   await boy2.waitForTimeout(3000);
   await boy2.locator('#finishBtn').click();
   await expect(boy2.locator('#after')).toBeVisible();

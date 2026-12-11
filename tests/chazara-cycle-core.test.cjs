@@ -345,3 +345,19 @@ test('the boy sees his totals at the top and a ×N badge on each pasuk he review
   assert.match(app, /'📖 Pesukim reviewed: ' \+ t\.week \+ ' this week · ' \+ t\.total \+ ' all-time'/);
   assert.match(app, /badge\.textContent = times \? '×' \+ times : ''/);
 });
+test('owner changes: big clickable mic bar, one steady voice bar with no changing words, calm small timer', () => {
+  const app = fs.readFileSync('chazara-cycle/app.js', 'utf8'), html = fs.readFileSync('chazara-cycle/index.html', 'utf8'), css = fs.readFileSync('chazara-cycle/chazara-cycle.css', 'utf8');
+  // 1. The whole mic bar opens the mic prompt (click or Enter/Space) until the mic is on.
+  assert.match(html, /<div class="mic" id="micBox" data-state="off" role="button" tabindex="0"/);
+  assert.match(app, /\$\('micBox'\)\.onclick = \(\) => \{ if \(\$\('micBox'\)\.dataset\.state !== 'on'\) micOn\(\); \};/);
+  assert.match(app, /e\.key === 'Enter' \|\| e\.key === ' '/);
+  assert.match(css, /\.mic\{min-height:84px/);
+  // 2. No flipping label: the live screen has a level bar and fixed words only.
+  assert.doesNotMatch(html, /id="listenText"/);
+  assert.doesNotMatch(app, /listenText|Listening · sound detected|Listening · say it aloud/);
+  assert.match(html, /<span class="listen-label">Your voice<\/span><span class="listen-bar" role="meter"/);
+  assert.match(app, /\$\('listenLevel'\)\.style\.width = level \+ '%'/);
+  // 3. The timer is small and calm (no big blue pill); the counting rules are untouched.
+  assert.match(css, /\.timer\{gap:8px;background:#eef3fa;color:#35507a;[^}]*font-size:20px/);
+  assert.equal(CC.PAUSE_BRIDGE_MS, 5000, 'pauses up to 5 seconds still count; longer silence does not');
+});
