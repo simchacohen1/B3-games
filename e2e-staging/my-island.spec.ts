@@ -10,24 +10,42 @@ import { loadCredentials, signInAdult } from './staging-common';
 //  3. something he cannot afford is refused, in the page (disabled, "Need X more") AND by the server (402, balance unchanged);
 //  4. every spend shows in his Student Rewards point history ("My Island: Bakery" -120), for the boy and for his teacher;
 //  5. the owner adds a new item on the Add item page; it shows in the boy's shop; then the owner hides it again.
-// Runs in the workflow's own temporary class (everything open), deleted after the run.
+// Run it with FRESH boys (workflow input students=5, which sets FTT_ISLAND_BOYS): a boy who is only in this run's class
+// and starts at 0 points. The fixed boys (A1...) are in every session's class at once and other runs spend their points.
+// The fresh class starts with every tool closed: the spec checks My Island is closed, then opens it for the class
+// (the same itemAccess record the teacher's 🔒 panel writes), and removes the boy's island and history at the end.
 const SITE = String(process.env.FTT_ISLAND_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_ISLAND_PREVIEW must be a fun-torah-tools-staging address.');
-const CLASS = process.env.FTT_ISLAND_CLASS || '';
-const CLASS_LABEL = 'Temp Test ' + CLASS.slice(5);
+const FRESH = process.env.FTT_ISLAND_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_ISLAND_BOYS, 'utf8')) as { classId: string; className: string; boys: { id: string; name: string; passcode: string }[] } : null;
+const CLASS = String(FRESH?.classId || '');
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class (TEST-<NAME>), never a shared one.');
+const CLASS_LABEL = FRESH?.className || '';
+const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
+const TOKEN = process.env.ACCESS_TOKEN || '';
 const SHOTS = process.env.FTT_ISLAND_SHOTS || path.join('staging-results', 'my-island-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const student = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && s.name === 'Test Student A1');
+const student = FRESH?.boys[0];
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 const HIDE = '#fttTeacherLessonOverlay,#fttActivityScreenShare{display:none!important}';
 const NEED = 400; // land 60 + bakery 120 + bakery level 2 180 = 360, plus a little
 
+async function db(method: 'PUT' | 'DELETE' | 'GET', at: string, body?: unknown) {
+  const r = await fetch(`${DB}/${at}.json`, { method, headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${method} ${at}: ${r.status} ${await r.text()}`);
+  return r.json();
+}
+let rewardId = '';
+test.afterAll(async () => {
+  if (!TOKEN || !rewardId) return;
+  for (const at of [`myIsland/islands/${rewardId}`, `studentRewards/myIslandSpendsByStudent/${rewardId}`]) await db('DELETE', at).catch(() => undefined);
+});
+
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
-test.skip(!SITE || !CLASS || !student || !teacherAccount || !ownerAccount, 'NOT VERIFIED: needs the workflow (preview, temporary class, fictional staging accounts)');
+test.skip(!SITE || !CLASS || !student || !teacherAccount || !ownerAccount || !TOKEN, 'NOT VERIFIED: needs the workflow with students=5 (preview, fresh boys, fictional staging accounts)');
 test.describe.configure({ mode: 'serial' });
 
 async function signInBoy(page: Page) {
@@ -36,7 +54,7 @@ async function signInBoy(page: Page) {
   await page.locator('#studentNameInput').fill(student!.name);
   await page.locator('#classPinInput').fill(student!.passcode);
   await page.locator('#studentSignInBtn').click();
-  const pick = page.getByRole('button', { name: CLASS_LABEL, exact: true });
+  const pick = page.getByRole('button', { name: CLASS_LABEL || 'no class picker', exact: true });
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
@@ -84,12 +102,19 @@ test('teacher gives points; the boy grows his island (land, Bakery, place, upgra
   await shot(t.page, 'teacher-gave-the-boy-points');
   await t.ctx.close();
 
-  // 2. Boy opens My Island.
+  // 2. My Island starts closed for a new class (closed by default, like every tool).
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept().catch(() => undefined));
   await signInBoy(page);
+  await page.goto(SITE + '/my-island/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('body')).toContainText(/Closed right now/i, { timeout: 60000 });
+  await shot(page, 'my-island-closed-by-default');
+  // The teacher opens it for the class (the record the 🔒 panel writes).
+  await db('PUT', `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn/my-island`, true);
   await openIsland(page);
+  rewardId = await page.evaluate(async () => String((await (window as any).firebase.app('MyIslandStudent').auth().currentUser.getIdTokenResult()).claims.studentRewardsStudentId || ''));
+  expect(rewardId).not.toBe('');
   await expect.poll(() => islandPoints(page), { timeout: 30000 }).toBe(startBalance);
   const scroll = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, vh: innerHeight, vw: innerWidth }));
   expect(scroll.h, 'no page scrolling at 1366x768').toBeLessThanOrEqual(scroll.vh + 1);
