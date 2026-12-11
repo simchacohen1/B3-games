@@ -147,6 +147,9 @@ test('3. the builder uploads a tool made of several files on his upload page', a
   toolId = (await row.getAttribute('data-tool')) || '';
   expect(toolId).toMatch(/^lb_[a-z0-9]{16}$/);
   item = 'lab-' + toolId.slice(3);
+  // The name and class line use the card's full width (owner review 2026-12-11: it was squeezed into a narrow column).
+  const widths = await row.evaluate(el => ({ card: el.getBoundingClientRect().width, text: (el.querySelector(':scope > .grow') as HTMLElement).getBoundingClientRect().width }));
+  expect(widths.text).toBeGreaterThan(widths.card * 0.75);
   await shot(teacher, 'upload-done-tool-listed');
 });
 
@@ -194,7 +197,13 @@ test('6. he opens it in 🔒 What can the boys use?', async () => {
   await expect(card).toBeVisible({ timeout: 45000 });
   await card.scrollIntoViewIfNeeded();
   await shot(teacher, 'lock-panel-lab-tools-section-closed');
+  // The top bar's "N open" / "All closed" counts lab tools too (owner review 2026-12-11).
+  const status = teacher.locator('#fttBoysStatus, #fttHomeBoysStatus').first();
+  await expect(status).toHaveAttribute('data-open', /^\d+$/, { timeout: 30000 });
+  const before = Number(await status.getAttribute('data-open'));
   await dialog.locator(`[data-switch="${item}"]`).click();
+  await expect(status).toHaveAttribute('data-open', String(before + 1), { timeout: 30000 });
+  await expect(status).toHaveText(`${before + 1} open`);
   let last: unknown = null;
   await expect.poll(async () => { const r = await call(boy1, { action: 'forClass' }); last = r; return r.data.tools?.find((t: any) => t.id === toolId)?.open; }, { timeout: 45000, message: 'the boy\'s tool list should show it open; last answer: ' + JSON.stringify(() => last) }).toBe(true).catch(async e => { const claims = await boy1.evaluate(async () => { const u = (window as any).firebase.auth().currentUser; const a = await u.getIdTokenResult(); const b = await u.getIdTokenResult(true); return { cached: a.claims.b3ClassId, fresh: b.claims.b3ClassId, shown: (document.querySelector('#studentBar') as HTMLElement | null)?.innerText.slice(0, 80) }; });
     throw new Error(String(e.message) + '\nLast server answer for the boy: ' + JSON.stringify(last) + '\nBoy class on his sign-in: ' + JSON.stringify(claims) + ' (run class ' + CLASS + ')'); });
