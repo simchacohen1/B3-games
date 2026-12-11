@@ -747,7 +747,7 @@
       if (dist(L.x, L.y, p.rx, p.ry) >= TAG_DIST || t - (L.claimed[p.id] || 0) < CLAIM_REPEAT_MS) return;
       L.claimed[p.id] = t; NET.claimsSent++;
       var u = {}; u['cl/' + p.id] = { r: L.round, at: Math.round(t), x: r2(L.x), y: r2(L.y) };
-      put(u).catch(function () {});
+      put(ident(u)).catch(function () {});   // with his name, like every write that could re-create his node
     });
   }
   // How close he really was to the spot (x, y) at server time `at`, from his own last 2.5 s of movement. The window of
