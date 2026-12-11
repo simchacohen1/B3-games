@@ -68,7 +68,8 @@ async function assertAudio(p: Page, what: string, shotName?: string) {
   if (r.words.length) {   // tap the last one: it must ask the voice to say exactly that word
     const last = r.words[r.words.length - 1];
     await p.evaluate(() => { (window as any).__spoken = ''; });
-    await p.locator(`button[data-say="${last.replace(/"/g, '\\"')}"]`).first().click();
+    // only a visible 🔊: other screens (a hidden word card or game board) keep their own copy of the same word's button
+    await p.locator(`button[data-say="${last.replace(/"/g, '\\"')}"]:visible`).first().click();
     expect(await p.evaluate(() => (window as any).__spoken), what + ': tapping 🔊 must speak the word').toBe(last);
   }
   return r.words.length;
