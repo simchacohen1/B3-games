@@ -25,6 +25,7 @@ const alef = credentials?.studentAccounts.filter(s => s.classId === 'TEST-ALEF')
 const beis = credentials?.studentAccounts.find(s => s.classId === 'TEST-BEIS');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
+const otherTeacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-BEIS');
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
@@ -56,20 +57,22 @@ const call = (page: Page, body: Record<string, unknown>) => page.evaluate(async 
   return { status: r.status, data: await r.json().catch(() => ({})) };
 }, [FN, body] as const);
 
-let boy1: Page, boy2: Page, other: Page, teacher: Page, owner: Page;
-let teacherUid = '';
+let boy1: Page, boy2: Page, other: Page, teacher: Page, owner: Page, otherTeacher: Page;
+let teacherUid = '', otherTeacherUid = '';
 let toolId = '';
 let item = '';
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(4 * 60 * 1000);
-test.skip(!SITE || !CLASS || alef.length < 2 || !beis || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_LABS_PREVIEW, FTT_LABS_CLASS and the fictional staging credentials to run this');
+test.skip(!SITE || !CLASS || alef.length < 2 || !beis || !teacherAccount || !ownerAccount || !otherTeacherAccount, 'NOT VERIFIED: set FTT_LABS_PREVIEW, FTT_LABS_CLASS and the fictional staging credentials to run this');
 
 test.beforeAll(async ({ browser }) => {
-  teacher = await newPage(browser); owner = await newPage(browser);
+  teacher = await newPage(browser); owner = await newPage(browser); otherTeacher = await newPage(browser);
   boy1 = await newPage(browser); boy2 = await newPage(browser); other = await newPage(browser, 1100, 800);
   await signInAdult(teacher, teacherAccount!, SITE);
   await signInAdult(owner, ownerAccount!, SITE);
+  await signInAdult(otherTeacher, otherTeacherAccount!, SITE);
+  otherTeacherUid = await otherTeacher.evaluate(() => (window as any).firebase.auth().currentUser.uid);
   teacherUid = await teacher.evaluate(() => (window as any).firebase.auth().currentUser.uid);
   // Start clean: tools an earlier (failed) run left behind.
   const before = await call(teacher, { action: 'mine' });
@@ -79,6 +82,7 @@ test.afterAll(async () => {
   try {
     if (teacher) { const mine = await call(teacher, { action: 'mine' }); for (const t of mine.data.tools || []) await call(teacher, { action: 'delete', id: t.id }); }
     if (owner && teacherUid) await call(owner, { action: 'setBuilder', uid: teacherUid, on: false });
+    if (owner && otherTeacherUid) await call(owner, { action: 'setBuilder', uid: otherTeacherUid, on: false });
     // The boys' saved lab work in this temporary class (only an admin token may clear it).
     if (process.env.ACCESS_TOKEN && CLASS) await fetch(`${DB}/labWork/b3-2026/${CLASS}.json`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + process.env.ACCESS_TOKEN } });
   } finally { for (const c of contexts) await c.close(); }
@@ -139,11 +143,18 @@ test('3. the builder uploads a tool made of several files on his upload page', a
 test('4. a builder can only upload for his own classes, and cannot touch another teacher\'s tool', async () => {
   const r = await call(teacher, { action: 'upload', name: 'Bad', classIds: ['TEST-BEIS'], html: '<!DOCTYPE html><p>x</p>' });
   expect(r.status).toBeGreaterThanOrEqual(400);
-  // The owner is not this tool's owner: replace and delete are refused.
-  const rep = await call(owner, { action: 'upload', id: toolId, name: 'Hijack', classIds: [CLASS], html: '<!DOCTYPE html><p>x</p>' });
+  // Another builder teacher (TEST-BEIS) cannot replace, change or delete this tool. (The office, owner and admins, may remove
+  // any tool on purpose; that is tested in the unit tests, not here.)
+  expect((await call(owner, { action: 'setBuilder', uid: otherTeacherUid, on: true, lab: 'ci-beis' })).status).toBe(200);
+  const rep = await call(otherTeacher, { action: 'upload', id: toolId, name: 'Hijack', classIds: ['TEST-BEIS'], html: '<!DOCTYPE html><p>x</p>' });
   expect(rep.status).toBeGreaterThanOrEqual(400);
-  const del = await call(owner, { action: 'delete', id: toolId });
+  const upd = await call(otherTeacher, { action: 'update', id: toolId, name: 'Hijack' });
+  expect(upd.status).toBeGreaterThanOrEqual(400);
+  const del = await call(otherTeacher, { action: 'delete', id: toolId });
   expect(del.status).toBeGreaterThanOrEqual(400);
+  const still = await call(teacher, { action: 'mine' });
+  expect((still.data.tools || []).find((t: any) => t.id === toolId)?.name).toBe('Counting practice');
+  await call(owner, { action: 'setBuilder', uid: otherTeacherUid, on: false });
 });
 
 test('5. the boys see it on their home page, closed until he opens it', async () => {

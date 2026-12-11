@@ -68,7 +68,12 @@ test('a builder uploads, replaces and deletes only his own tools, only for his c
   assert.equal((db.data.teacherLabs.byClass.c1||{})[up.id],undefined,'moved off the old class');assert.equal(db.data.teacherLabs.byClass.c2[up.id],true);
   const mine=await run(c,teacher('t1'),{action:'mine'});
   assert.equal(mine.lab,'b5');assert.equal(mine.tools.length,1);assert.deepEqual(mine.classes.map(x=>x.id),['c1','c2']);
-  await run(c,teacher('t1'),{action:'delete',id:up.id});
+  // The office (an admin; the owner the same) may remove any lab tool on purpose, but cannot replace it with its own upload.
+  await assert.rejects(run(c,teacher('boss'),{action:'upload',id:up.id,name:'x',classIds:['c2'],html:HTML}),/lab builder|Teacher sign-in/);
+  await run(c,teacher('boss'),{action:'delete',id:up.id});
+  assert.equal(bucket.files.size,0);assert.deepEqual(db.data.teacherLabs.tools,{});
+  const up2=await run(c,teacher('t1'),{action:'upload',name:'Again',classIds:['c1'],html:HTML});
+  await run(c,teacher('t1'),{action:'delete',id:up2.id});
   assert.equal(bucket.files.size,0);assert.deepEqual(db.data.teacherLabs.tools,{});
   await assert.rejects(run(c,student('s1','c1'),{action:'upload',name:'x',classIds:['c1'],html:HTML}),/Only a teacher/);
 });
