@@ -21,6 +21,7 @@ const PAGES: Array<[string, string]> = [
   ['assignment-center/student.html', 'homework'],
   ['word-bank/index.html', 'word-bank'],
   ['work-timer/index.html', 'work-timer'],
+  ['my-island/index.html', 'my-island'],
   ['work_timer_v4/index.html', 'work-timer'],
   ['yiddish/story.html', 'yiddish'],
   ['class-pointer-prototype/my-files.html', 'class-pointer']

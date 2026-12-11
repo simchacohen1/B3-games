@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="UTF-8">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Island · SOLS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%9D%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="island.css?v=20261211-1">
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script>
+<script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../game-gate.js?v=20261209-timeleft3" data-game-id="my-island" data-back-href="../index.html"></script><script defer src="../student-lock.js?v=20261209-lesson1" data-feature="my-island"></script>
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../index.html">← Home</a>
+  <div class="brand"><span class="brand-icon" aria-hidden="true">🏝️</span><h1>My Island</h1><span class="island-name" id="islandName"></span></div>
+  <span class="status" id="status" role="status" aria-live="polite"></span>
+  <div class="points" title="Your Student Rewards points"><span aria-hidden="true">⭐</span> <b id="points">…</b> points</div>
+</header>
+<main class="layout">
+  <section class="sea" id="sea" aria-label="Your island">
+    <div class="island" id="island" data-overlap-ok="island scene: buildings and the boy stand on their tiles"></div>
+    <div class="hint" id="hint"><span id="hintText">Tap your island to walk there. Buy things in the shop.</span><button type="button" id="hintCancel" class="ghost" hidden>Place later</button></div>
+  </section>
+  <aside class="shop" aria-label="Island shop">
+    <div class="shop-head"><span aria-hidden="true">🛒</span> Island Shop</div>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+    <div class="cards" id="cards"></div>
+    <div class="detail" id="detail"></div>
+  </aside>
+</main>
+<dialog id="confirm" class="confirm">
+  <form method="dialog">
+    <div class="confirm-pic" id="confirmPic"></div>
+    <p class="confirm-q" id="confirmQ"></p>
+    <p class="confirm-left" id="confirmLeft"></p>
+    <div class="confirm-btns"><button value="no" class="ghost" id="confirmNo">Not now</button><button value="yes" class="gold" id="confirmYes">Yes, buy it</button></div>
+  </form>
+</dialog>
+<div class="loading" id="loading">Loading your island…</div>
+<script src="island-layout.js?v=20261211-1"></script>
+<script src="starter-art.js?v=20261211-1"></script>
+<script src="island.js?v=20261211-1"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261209-askdlg1"></script>
+</body>
+</html>

@@ -46,7 +46,7 @@ async function isOwner(decoded) {
   if (decoded.b3StudentId || decoded.studentRewardsStudentId) return false;
   if (decoded.email_verified === true && String(decoded.email || '').toLowerCase() === OWNER_EMAIL) return true;
   const row = await store.get(`b3Games/admins/${decoded.uid}`);
-  return !!(row && row.active === true);
+  return !!(row && row.active !== false);
 }
 // My Island is closed by default: it must be open for the boy's class right now.
 async function assertOpen(classId) {
