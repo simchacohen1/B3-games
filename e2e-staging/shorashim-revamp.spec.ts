@@ -308,7 +308,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     expect(await assertAudio(s, 'home tiles')).toBeGreaterThanOrEqual(1);
     await shot(s, 'boy-A-home-after-refresh-words-remembered');
     const aWords = await readNode(s, CLASS, 'words');
-    expect(Object.keys(aWords).length).toBeGreaterThanOrEqual(8);
+    expect(Object.keys(aWords).length).toBeGreaterThanOrEqual(5);   // his 5 learning words at least: tracing and flashcards are practice only, so new words come in only as meaning games master the old ones
     expect(Object.values(aWords).some((w: any) => Object.keys(w.right || {}).length >= 1)).toBe(true);
 
     // 6. Boy B plays: his new words come from his starting level or higher, and his known words are not taught as new
