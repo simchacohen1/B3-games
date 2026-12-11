@@ -95,7 +95,7 @@ body.cp-simple.teacher-view .cp-tabs-row .cp-workspace-tabs{margin:0}
 .cp-topbar-btn,.cp-topbar-logo{display:inline-flex;align-items:center;gap:8px}
 
 /* ---------- Source picker in the empty stage ---------- */
-#stage .cp-source-picker{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:20px;padding:24px;background:#fff;cursor:default;overflow:auto}
+#stage .cp-source-picker{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:20px;background:#fff;cursor:default;overflow:auto}
 #stage .cp-source-picker h2{margin:0;font-size:26px;color:var(--cp-navy);text-align:center}
 /* Seven choices (with Interactive) stay on one row on a laptop. */
 .cp-source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:12px;width:100%;max-width:1100px}

@@ -245,10 +245,10 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(t.locator('#cpInteractive')).toBeHidden();
   await expect(a.locator('#cpIaView')).toHaveCount(0, { timeout: 20000 });
 
-  // Clean up: remove the test activity from the teacher's My files.
+  // Clean up: remove the test activities from the teacher's My files.
   await t.evaluate(async (stamp) => {
     const fb = (window as any).firebase, uid = fb.auth().currentUser.uid, prefix = (window as any).FTTSavedWorkCore.teacherPrefix(uid);
     const found = await fb.storage().ref(prefix).listAll();
     for (const ref of found.items) { if (!ref.name.endsWith('.json')) continue; const m = await ref.getMetadata(); if (m.customMetadata?.kind === 'interactive' && String(m.customMetadata?.displayName || '').startsWith(stamp)) await ref.delete(); }
-  }, STAMP);
+  }, 'IA test '); // this run's file, and any left by an earlier run that stopped half way
 });
