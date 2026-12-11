@@ -76,19 +76,20 @@ async function tapFill(page: Page, color: string) {
   const check = await page.evaluate(seed => {
     const w = window as any, cv = w.eval('cv'), mask = w.eval('regionMask'), src = w.eval('sourcePixels');
     const data = w.eval('fillCtx').getImageData(0, 0, cv.width, cv.height).data;
-    let inSection = 0, otherSections = 0, ink = 0, grey = 0;
+    let inSection = 0, otherSections = 0, ink = 0, grey = 0; const inkAt: number[][] = [];
     for (let i = 0; i < mask.labels.length; i++) {
       if (!data[i * 4 + 3]) continue;
       if (mask.labels[i] === seed.id) inSection++; else if (mask.labels[i]) otherSections++;
       // The region mask counts light-grey edge pixels as part of a section (the outline is multiplied on top, so lines stay
       // black). A dark line pixel must never be painted.
-      if (src.data[i * 4] < 128 || src.data[i * 4 + 1] < 128 || src.data[i * 4 + 2] < 128) ink++;
+      if (src.data[i * 4] < 128 || src.data[i * 4 + 1] < 128 || src.data[i * 4 + 2] < 128) { ink++; if (inkAt.length < 6) inkAt.push([i % cv.width, Math.floor(i / cv.width), mask.labels[i], src.data[i * 4], src.data[i * 4 + 1], src.data[i * 4 + 2], src.data[i * 4 + 3], data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]]); }
       else if (src.data[i * 4] < 232 || src.data[i * 4 + 1] < 232 || src.data[i * 4 + 2] < 232) grey++;
     }
     const i = seed.y * cv.width + seed.x;
-    return { inSection, otherSections, ink, grey, at: Array.from(data.slice(i * 4, i * 4 + 4)) };
+    const srcSame = src.width === cv.width && src.height === cv.height; let maskInk = 0; for (let i = 0; i < mask.labels.length; i++) if (mask.labels[i] && (src.data[i * 4] < 232 || src.data[i * 4 + 1] < 232 || src.data[i * 4 + 2] < 232)) maskInk++;
+    return { inSection, otherSections, ink, grey, inkAt, srcSame, maskInk, strokes: JSON.stringify(w.eval('strokes')).slice(0, 400), at: Array.from(data.slice(i * 4, i * 4 + 4)) };
   }, seed);
-  console.log(JSON.stringify({ section: seed.id, size: seed.size, lightGreyEdgePixels: check.grey }));
+  console.log(JSON.stringify({ section: seed.id, size: seed.size, lightGreyEdgePixels: check.grey, darkPainted: check.ink, inkAt: check.inkAt, srcSame: check.srcSame, labelledInk: check.maskInk, strokes: check.strokes }));
   expect(check.inSection, 'the whole section is colored').toBe(seed.size);
   expect(check.otherSections, 'no other section colored').toBe(0);
   expect(check.ink, 'no dark line pixel painted over').toBe(0);
