@@ -289,8 +289,10 @@ test('9. the teacher sees both boys\' work in his tool', async () => {
   await expect(frame.locator('#work')).toHaveAttribute('data-ready', '1', { timeout: 30000 });
   const text = (await frame.locator('#work').textContent()) || '';
   expect(text).not.toContain('error');
-  expect(text).toMatch(/=2/);
+  // boy 1 saved 3 (his paused 4th was not kept), boy 2 saved 1
+  expect(text).toMatch(/=3/);
   expect(text).toMatch(/=1/);
+  expect(text).not.toMatch(/=4/);
   await expect(frame.locator('#roster')).toContainText('Classes:');
   await shot(teacher, 'teacher-sees-both-boys-work');
 });
