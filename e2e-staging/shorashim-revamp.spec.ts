@@ -167,11 +167,21 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
         }
       }, Object.fromEntries(bank.entries.map((x: any) => [x.he, x.en])));
     } else {
-      await p.evaluate(() => {
+      await p.evaluate((map: Record<string, string>) => {
         const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
         const q = (sel: string) => Array.from(document.querySelectorAll(sel)).filter(vis)[0] as HTMLElement | undefined;
+        // a boy who knows the words: answer the meaning games right (only tracing, flashcards and memory are practice now, so guessing would never master a word)
+        const t = (el: Element | null) => ((el && el.textContent) || '').trim(), board = document.querySelector('#gameBoard:not(.hidden)');
+        if (board) {
+          const tf = board.querySelector('.tfpair');
+          if (tf) { const yes = map[t(tf.querySelector('.he'))] === t(tf.querySelector('.en')); const b = q(yes ? '#gameBoard .tfyes' : '#gameBoard .tfno'); if (b) { b.click(); return; } }
+          const en = t(board.querySelector('.gprompt .en')), he = t(board.querySelector('.gprompt.he'));
+          const opts = Array.from(board.querySelectorAll('.target:not(.right):not(.wrong), .choices .choice')).filter(vis) as HTMLElement[];
+          const right = en ? opts.find(o => map[t(o)] === en) : (he ? opts.find(o => t(o) === map[he]) : undefined);
+          if (right) { right.click(); return; }
+        }
         (q('#gameBoard:not(.hidden) [data-bi]') || q('#gameBoard:not(.hidden) .tfyes') || (() => { const d = Array.from(document.querySelectorAll('#gameBoard:not(.hidden) .mc.down')).filter(vis); return d[Math.floor(Math.random() * d.length)] as HTMLElement | undefined; })() || q('#gameBoard:not(.hidden) #spotCheck') || q('#gameBoard:not(.hidden) .target:not(.right):not(.wrong)') || q('#gameBoard:not(.hidden) .choice') || q('#choices .choice'))?.click();
-      });
+      }, Object.fromEntries(bank.entries.map((x: any) => [x.he, x.en])));
     }
     if ((await p.locator('#feedback').textContent().catch(() => ''))?.includes('Mastered')) stats.masteredSeen++;
     await p.waitForTimeout(300);
