@@ -198,3 +198,8 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 /* the quiz name and its details shrink (with …) so a long class name never pushes More off the screen */
 .wq-qname{min-width:0;overflow:hidden}
 .wq-qname>*{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* compact: many classes fit in one or two rows; the grid rows stay as short as before, so 11 boys fit at 1366x768 */
+.who-row .class-choice{min-width:0;padding:8px 14px;font-size:15px}
+.who-row .class-picker .class-choice:only-child{min-width:200px}
+.wq-grid{border-spacing:4px 2px}
+.wq-grid td.cell{height:21px;font-size:14px}
