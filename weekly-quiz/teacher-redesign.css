@@ -226,3 +226,6 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 /* "mark changed since sending" gets its own line in the name cell, never clipped or covered (it must stay clickable) */
 .wq-grid td.stname:has(.nigri-changed){white-space:normal;overflow:visible;text-overflow:clip}
 .wq-grid td.stname .chip.nigri-changed{display:inline-block;white-space:normal;text-align:left;max-width:240px;margin-top:2px;line-height:1.25}
+/* many classes: the class buttons scroll inside their own box (3 rows), so Give always fits one screen */
+.who-row .class-picker{max-height:118px;overflow-y:auto;padding:2px}
+#stepAssign:has(#giveSomeWrap:not(.hidden)) .who-row .class-picker{max-height:42px}

@@ -188,3 +188,8 @@ test('"mark changed since sending" is never clipped inside the name cell (it mus
   assert.match(css, /td\.stname:has\(\.nigri-changed\)\{white-space:normal;overflow:visible/);
   assert.match(css, /td\.stname \.chip\.nigri-changed\{display:inline-block;white-space:normal/);
 });
+
+test('Give: a teacher with many classes still fits one screen (the class buttons scroll in their own box)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'weekly-quiz', 'teacher-redesign.css'), 'utf8');
+  assert.match(css, /\.who-row \.class-picker\{max-height:118px;overflow-y:auto/);
+});
