@@ -229,17 +229,27 @@ test('7. two boys use the tool; each saves and gets back only his own work', asy
     await expect(frame.locator('#who')).toHaveAttribute('data-role', 'student', { timeout: 30000 });
     await expect(frame.locator('#count')).toHaveAttribute('data-ready', '1', { timeout: 30000 });
     await expect(frame.locator('#count')).toHaveText('Count: 0');
-    for (let i = 0; i < clicks; i++) { await frame.locator('#inc').click(); await expect(frame.locator('#saved')).toHaveText('Saved', { timeout: 20000 }); }
+    // Saves are limited to one every 2 seconds per boy per tool, so the test waits between them.
+    for (let i = 0; i < clicks; i++) { await frame.locator('#inc').click(); await expect(frame.locator('#saved')).toHaveText('Saved', { timeout: 20000 }); await boy.waitForTimeout(2200); }
     if (label === 'boy1') {
+      // Two saves within 2 seconds: the second is paused (answered false, the tool keeps running) and the page says so gently.
+      await frame.locator('#inc').click(); await expect(frame.locator('#saved')).toHaveText('Saved', { timeout: 20000 });
+      await frame.locator('#inc').click(); await expect(frame.locator('#saved')).toHaveText('Paused', { timeout: 20000 });
+      await expect(boy.locator('#paused')).toHaveText('Saving paused, try again soon');
+      await expect(boy.locator('#paused')).toBeVisible();
+      await expect(frame.locator('#count')).toHaveText('Count: 4');
+      await shot(boy, 'boy-saving-paused-gently');
+      await expect(boy.locator('#paused')).toBeHidden({ timeout: 8000 });
+      await boy.waitForTimeout(2200);
       for (const k of ['database', 'storage', 'cookie', 'top']) await expect(frame.locator('#p-' + k)).toHaveText(k + ': blocked', { timeout: 20000 });
       await shot(boy, 'boy-using-tool-saved-sandbox-blocked');
     }
   }
-  // Reopen: boy 1 gets his own 2 back, not boy 2's 1.
+  // Reopen: boy 1 gets his own 3 back (the paused 4th was not saved), not boy 2's 1.
   await boy1.reload({ waitUntil: 'domcontentloaded' });
   const frame = boy1.frameLocator('iframe[sandbox]');
   await expect(frame.locator('#count')).toHaveAttribute('data-ready', '1', { timeout: 45000 });
-  await expect(frame.locator('#count')).toHaveText('Count: 2');
+  await expect(frame.locator('#count')).toHaveText('Count: 3');
   await shot(boy1, 'boy-reopened-own-work-back');
 });
 
@@ -257,9 +267,19 @@ test('8. a boy cannot reach another boy\'s work or the lab records directly', as
       labRecords: await tryIt(db.ref('teacherLabs/byClass').once('value')),
       fakeTool: await tryIt(db.ref(`labWork/b3-2026/${cls}/lb_zzzzzzzzzzzzzzzz/${me}/count`).set({ v: '1', at: Date.now() })),
       ownRead: await tryIt(db.ref(`labWork/b3-2026/${cls}/${tool}/${me}`).once('value')),
+      // Saves go only through the server (which applies the limits): not even his own record is writable directly.
+      ownWrite: await tryIt(db.ref(`labWork/b3-2026/${cls}/${tool}/${me}/count`).set({ v: '99', at: Date.now() })),
     };
   }, [CLASS, toolId]);
-  expect(result).toEqual({ classRead: 'refused', otherBoyWrite: 'refused', labRecords: 'refused', fakeTool: 'refused', ownRead: 'ALLOWED' });
+  expect(result).toEqual({ classRead: 'refused', otherBoyWrite: 'refused', labRecords: 'refused', fakeTool: 'refused', ownRead: 'ALLOWED', ownWrite: 'refused' });
+  // The server's own limits, asked directly (not through the page): over 100 KB, and two saves within 2 seconds.
+  const big = await call(boy1, { action: 'save', id: toolId, key: 'probe', value: JSON.stringify('x'.repeat(100 * 1024)) });
+  expect(big.data).toMatchObject({ saved: false, paused: true, reason: 'size', message: 'Saving paused, try again soon' });
+  await boy1.waitForTimeout(2200);
+  const first = await call(boy1, { action: 'save', id: toolId, key: 'probe', value: '1' });
+  const second = await call(boy1, { action: 'save', id: toolId, key: 'probe', value: '2' });
+  expect(first.data.saved).toBe(true);
+  expect(second.data).toMatchObject({ saved: false, paused: true, reason: 'often' });
 });
 
 test('9. the teacher sees both boys\' work in his tool', async () => {
@@ -297,6 +317,11 @@ test('12. he replaces the tool; the boys get the new version', async () => {
   await teacher.goto(SITE + '/labs/manage.html', { waitUntil: 'domcontentloaded' });
   const row = teacher.locator(`#tools .tool[data-tool="${toolId}"]`);
   await expect(row).toBeVisible({ timeout: 45000 });
+  // My lab shows that this tool hit a save limit today, and why.
+  await expect(row.locator('.limit')).toContainText('Saving was paused');
+  await expect(row.locator('.limit')).toContainText('more than once every 2 seconds');
+  await expect(row.locator('.limit')).toContainText('over 100 KB');
+  await shot(teacher, 'my-lab-tool-hit-save-limit-today');
   await row.getByRole('button', { name: 'Change or replace' }).click();
   const html = fs.readFileSync(path.join(FIX, 'index.html'), 'utf8').replace('<h1 id="title">Counting practice</h1>', '<h1 id="title">Counting practice v2</h1>');
   await teacher.locator('#files').setInputFiles([
