@@ -174,6 +174,7 @@ function summarize(name: string, nets: { id: string; lag: number; net: any }[]) 
     visibleTouches: touches.length, tagged: touches.length - failed.length, failed: failed.length,
     failRate: touches.length ? Math.round(failed.length / touches.length * 1000) / 10 + '%' : 'n/a',
     msFromTouchToTag: { median: pct(touches.filter(t => t.ok).map(t => t.ms), 0.5), p90: pct(touches.filter(t => t.ok).map(t => t.ms), 0.9) },
+    touches: touches.map(t => ({ ok: t.ok, ms: t.ms, by: String(t.by).slice(0, 4) + '…' })),
   };
 }
 async function play(name: string, game: string, lags: number[]) {
@@ -201,6 +202,9 @@ test('Regular Tag, one boy on slow internet (+200 ms each way)', async () => {
 });
 test('Manhunt, everyone on normal internet', async () => {
   results.push(await play('manhunt-normal', 'manhunt', [0, 0, 0]));
+});
+test('Manhunt, one boy on slow internet (+200 ms each way)', async () => {
+  results.push(await play('manhunt-one-slow', 'manhunt', [0, 0, 200]));
 });
 test('write the numbers', async () => {
   const file = path.join(OUT, `${LABEL}.json`);

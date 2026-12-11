@@ -153,9 +153,9 @@
       var ep = NET.open[p.id];
       var caught = L.mode === 'tag' ? p.it : p.tm === 's';
       if (ep) {
-        if (caught) { ep.ok = true; ep.ms = Math.round(t - ep.t0); delete NET.open[p.id]; return; }
+        if (caught && !ep.closed) { ep.ok = true; ep.ms = Math.round(t - ep.t0); delete NET.open[p.id]; return; }
         if (t - ep.t0 > 1500) { ep.ok = false; ep.ms = 1500; ep.closed = true; }
-        if (ep.closed && dist(L.x, L.y, p.rx, p.ry) > TAG_DIST + 0.3) delete NET.open[p.id];   // a new touch needs a new contact
+        if (ep.closed && (caught || dist(L.x, L.y, p.rx, p.ry) > TAG_DIST + 0.3)) delete NET.open[p.id];   // a new touch needs a new contact
         return;
       }
       if (!chasing || !inRound(p) || caught) return;
@@ -429,7 +429,7 @@
     p.n = v.n || 'Player'; p.a = v.a || 'sprout'; p.ts = v.ts || p.ts || 0;
     if (id === me.id) { drawRoom(); return; }
     var wasIt = p.it;
-    if (DEBUG && v.st && v.r && L && v.r === L.round) capPush(NET.delays, Math.round(now() - v.st), 5000);
+    if (DEBUG && v.st && v.st !== p.dst && v.r && L && v.r === L.round) { p.dst = v.st; capPush(NET.delays, Math.round(now() - v.st), 5000); }   // new spots only, not heartbeats
     if (wasIt && !v.it) p.lostAt = now();
     p.r = v.r || 0; p.x = Number(v.x) || 0; p.y = Number(v.y) || 0; p.d = Number(v.d) || 0; p.v = v.v ? 1 : 0;
     p.it = !!v.it; p.ia = v.ia || 0; p.from = v.from || ''; p.ms = v.ms || 0; p.tm = v.tm || ''; p.cg = v.cg || 0; p.by = v.by || ''; p.fin = !!v.fin; p.pt = v.pt || 0;
