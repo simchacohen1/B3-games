@@ -14,7 +14,15 @@
             "Vocabulary Progress is no longer in the Teacher Home menu (the Word Bank page and the saved words are untouched).",
             "The Davening Player tile on Teacher Home now opens the Davening page for your class (Eastern or Western time).",
             "New 🎨 Look button in the top bar: pick Bright, Soft, Calm or Dark colors, and Playful, Clean or Bold icons. It remembers your choice on this computer.",
-            "The Approvals button now includes Rashi recordings, shows how many are waiting next to each item (for example Posuk recordings · 3), and greys out the ones with nothing waiting."
+            "The Approvals button now includes Rashi recordings, shows how many are waiting next to each item (for example Posuk recordings · 3), and greys out the ones with nothing waiting.",
+            "Posuk Practice has a new Sefer Torah picture on Teacher Home and in the tool lists (What can the boys use?, Games & tools)."
+          ]
+        },
+        {
+          "title": "Teacher Labs",
+          "icon": "🧪",
+          "items": [
+            "New 🧪 My lab for builder teachers: upload your own tools for your own classes. Boys see them on their home page once you open them in 🔒."
           ]
         },
         {
@@ -48,6 +56,7 @@
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "New in Class Pointer: Interactive. Open an HTML activity and every boy sees it live. Tap a boy’s name to give him a turn: everyone sees what he taps.",
             "Pages no longer flash an old or wrong screen first. You see one small spinner until the page is ready.",
             "Tidier pages: Word Bank and Chazara teacher pages show one Back button instead of two or three, and Class Pointer's menu no longer repeats Class Activities (it is in Teacher Tools).",
             "Class Pointer now opens by itself for your class whenever you start a lesson, and closes when the lesson ends, so the boys can always follow you without you opening anything first.",
@@ -83,6 +92,14 @@
             "Add to Gallery: if the connection is weak, the picture is sent again by itself and, if it still fails, tells the boy plainly what to do. His picture stays in the box.",
             "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did.",
             "Student information is more private: each teacher now sees only his own classes and boys, and boys see only their own work."
+          ]
+        },
+        {
+          "title": "School usage report",
+          "icon": "📊",
+          "items": [
+            "School usage report has a new look: big numbers on top, a green, yellow or red card per class, top tools on the right. Click a class for its day-by-day activity.",
+            "School usage report and Principal Center: B3 ET and B3 WT now show Rabbi Simcha Cohen and Rabbi Akiva Hall as teachers, instead of “Me”."
           ]
         }
       ]
