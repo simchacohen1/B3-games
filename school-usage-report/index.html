@@ -86,7 +86,7 @@ h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
 .kpi{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:clamp(6px,1vw,12px);padding:10px clamp(8px,1vw,14px);border-radius:16px;border:1px solid;box-shadow:0 4px 14px rgba(15,23,42,.05)}
 .kpi .ki{font-size:clamp(22px,2.4vw,32px);line-height:1;flex:none}
 .kpi small{display:block;font-size:13px;font-weight:700;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi b{display:block;font-size:clamp(19px,2vw,27px);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:clamp(18px,1.9vw,26px);line-height:1.1;overflow:hidden;overflow-wrap:anywhere}
 .kpi.k1{background:#eff6ff;border-color:#bfdbfe}.kpi.k1 b{color:#1e3a8a}
 .kpi.k2{background:#f0fdf4;border-color:#bbf7d0}.kpi.k2 b{color:#14532d}
 .kpi.k3{background:#f5f3ff;border-color:#ddd6fe}.kpi.k3 b{color:#5b21b6}
@@ -94,11 +94,11 @@ h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
 .kpi.k4.ok{background:#f0fdf4;border-color:#bbf7d0}.kpi.k4.ok b{color:#166534}
 .dlb{flex:none;align-self:center;background:#fff;color:#1d4ed8;border:2px solid #2563eb;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer;white-space:nowrap}
 .dlb:hover{background:#eff6ff}
-.uvmain{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,25vw,340px);gap:12px;min-height:300px}
+.uvmain{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,25vw,340px);gap:12px;min-height:220px}
 .uvgrid{overflow:auto;padding:10px;min-height:0}
 .uvside{overflow:auto;padding:12px 14px;min-height:0}
 .grow{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
-.glabel{flex:none;width:clamp(96px,9vw,122px);white-space:nowrap;display:flex;align-items:center;gap:8px;padding:6px 8px;background:#f8fafc;border-radius:12px}
+.glabel{flex:none;width:clamp(96px,9vw,122px);overflow-wrap:anywhere;display:flex;align-items:center;gap:8px;padding:6px 8px;background:#f8fafc;border-radius:12px}
 .glabel .gi{font-size:24px}
 .glabel b{display:block;font-size:16px}.glabel small{color:#64748b;font-size:12px}
 .gcards{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
@@ -146,7 +146,9 @@ h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
 .dcol.z .db{background:#e2e8f0}
 .dcol small{font-size:10px;color:#64748b;margin-top:2px;white-space:nowrap}
 .cplast{font-size:12px;color:#475569;margin-top:6px}
-@media(max-width:1200px){.glabel .gi{display:none}}
+@media(max-width:1200px){.glabel .gi{display:none}
+ .bar{gap:6px}.periods{gap:4px}.periods button{padding:5px 9px;font-size:14px}.bar input[type=date]{width:128px}#refresh{padding:6px 9px}#refresh .rl{display:none}}
+@media(max-height:760px){header{padding:6px 18px}header .sub{display:none}h1{font-size:18px}.tabs button{padding:6px 12px}.kpi{padding:6px 10px}}
 @media(max-width:860px){.uvmain{grid-template-columns:1fr}.kpis{flex-wrap:wrap}.kpi{flex:1 1 40%}}
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
@@ -162,7 +164,7 @@ h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
    </div></div>
   <label>From<br><input type="date" id="fFrom"></label>
   <label>To<br><input type="date" id="fTo"></label>
-  <button class="btn light" id="refresh" type="button">↻ Reload data</button>
+  <button class="btn light" id="refresh" type="button" title="Reload data" aria-label="Reload data">↻<span class="rl"> Reload data</span></button>
  </div>
  <div class="tabrow">
   <div class="tabs" role="tablist">
@@ -409,7 +411,7 @@ function fitUsage(){
  const m=$('uvMain');if(!m)return;
  if(innerWidth<=860){m.style.height='';return}
  const top=m.getBoundingClientRect().top+scrollY;
- m.style.height=Math.max(300,innerHeight-top-24)+'px';
+ m.style.height=Math.max(220,innerHeight-top-24)+'px';
 }
 addEventListener('resize',fitUsage);
 const trendHtml=(t,weeks)=>{
