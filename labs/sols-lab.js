@@ -7,8 +7,10 @@
  *
  *   SolsLab.me()                 -> { role: "student" | "teacher", firstName, className, classId, test }
  *   SolsLab.save(key, value)     -> saves this boy's work for this tool (key: letters, digits, - or _, up to 40;
- *                                   value: anything JSON can hold, up to 100 KB). A teacher's saves are only kept until he
- *                                   closes the tool (teachers are trying it out, not doing the work).
+ *                                   value: anything JSON can hold, up to 100 KB). Answers true when saved, false when saving
+ *                                   is paused (limits per boy per tool: one save every 2 seconds, 500 a day, 100 KB each;
+ *                                   the SOLS page then shows "Saving paused, try again soon"). A teacher's saves are only kept
+ *                                   until he closes the tool (teachers are trying it out, not doing the work).
  *   SolsLab.load(key)            -> the value saved under that key for this boy, or null
  *   SolsLab.classList()          -> teachers only: [{ id, name, students: [{ id, name }] }] (only your own classes)
  *   SolsLab.allWork()            -> teachers only: every saved value of this tool in your classes:

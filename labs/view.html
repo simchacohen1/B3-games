@@ -19,6 +19,7 @@ body{display:flex;flex-direction:column}
 main{flex:1;min-height:0;position:relative}
 main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .msg{max-width:520px;margin:12vh auto;padding:18px 20px;border-radius:14px;background:#fff;border:1px solid #cbd5e1;text-align:center;font-size:17px}
+.bar .paused{flex:none;padding:6px 12px;border-radius:999px;background:#fef3c7;color:#78350f;font-size:14px;font-weight:700;white-space:nowrap}
 @media(max-width:620px){.bar .note{display:none}}
 </style>
 </head>
@@ -28,6 +29,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   <span id="icon" aria-hidden="true"></span>
   <span class="name" id="title">Lab tool</span>
   <span class="note" id="note">This tool runs in a locked box inside Shluchim Online School</span>
+  <span class="paused" id="paused" role="status" aria-live="polite" hidden>Saving paused, try again soon</span>
 </header>
 <main id="stage"><p class="msg" id="msg">Opening…</p></main>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
@@ -38,8 +40,8 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="../teacher-addons-core.js?v=20261118-step2"></script>
-<script src="labs-api.js?v=20261210-labs1"></script>
-<script src="bridge.js?v=20261210-labs1"></script>
+<script src="labs-api.js?v=20261211-limits"></script>
+<script src="bridge.js?v=20261211-limits"></script>
 <script>
 (function () {
   'use strict';
@@ -82,8 +84,16 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
   }
 
-  // The tool helper's requests, answered with this person's own sign-in. A boy's work is saved under the database rules
-  // (labWork/<workspace>/<class>/<tool>/<boy>/<key>); a teacher trying the tool keeps his saves only in this page.
+  // "Saving paused, try again soon": a small tag in the top bar (its own space, never over the tool), gone after 4 seconds.
+  var pausedTimer = null;
+  function showPaused() {
+    var tag = $('paused');
+    tag.hidden = false; $('note').hidden = true;
+    clearTimeout(pausedTimer);
+    pausedTimer = setTimeout(function () { tag.hidden = true; $('note').hidden = false; }, 4000);
+  }
+  // The tool helper's requests. A boy's work is saved by the server (action save, which applies the save limits) and read under
+  // the database rules (labWork/<workspace>/<class>/<tool>/<boy>/<key>); a teacher trying the tool keeps his saves only in this page.
   function makeOps(me) {
     var claims = null, memory = {}, classes = null;
     function student() {
@@ -104,8 +114,15 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
       me: function () { return { role: me.role, firstName: me.firstName || '', className: me.className || '', classId: me.classId || '', test: false }; },
       save: function (key, json) {
         if (me.role !== 'student') { memory[key] = json; return true; }
-        return student().then(function (c) { return ref(c, key).set({ v: json, at: firebase.database.ServerValue.TIMESTAMP }); });
+        return api.call({ action: 'save', id: id, key: key, value: json }).then(function (d) {
+          if (d && d.saved === true) return true;
+          showPaused(); return false;
+        }, function (e) {
+          if (e && e.status === 429) { showPaused(); return false; }
+          throw e;
+        });
       },
+      paused: function () { showPaused(); },
       load: function (key) {
         if (me.role !== 'student') return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
         return student().then(function (c) { return ref(c, key).once('value'); }).then(function (s) { var v = s && s.val(); return v && typeof v.v === 'string' ? v.v : null; });

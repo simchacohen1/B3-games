@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>My lab · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261211-labs2">
+<link rel="stylesheet" href="style.css?v=20261211-limits">
 </head>
 <body>
 <header class="top">
@@ -81,6 +81,12 @@
       var text = el('span', { 'class': 'grow' });
       text.appendChild(el('div', { 'class': 'nm' }, t.name));
       text.appendChild(el('small', null, (t.classIds || []).map(className).join(', ') + ' · version ' + (t.version || 1) + (t.disabled ? ' · switched off by the office' : '')));
+      // Saves refused today by a limit, so he can fix his tool (see the guide: Saving limits).
+      if (t.limitToday && t.limitToday.n > 0) {
+        var why = [t.limitToday.often && 'saving more than once every 2 seconds', t.limitToday.daily && 'more than 500 saves in a day', t.limitToday.size && 'a save over 100 KB'].filter(Boolean).join(', ');
+        var warn = el('small', { 'class': 'limit', 'data-limit-today': String(t.limitToday.n) }, '⚠ Saving was paused ' + t.limitToday.n + (t.limitToday.n === 1 ? ' time' : ' times') + ' today' + (why ? ' (' + why + ')' : ''));
+        text.appendChild(warn);
+      }
       row.appendChild(text);
       var open = el('button', { 'class': 'b alt', type: 'button' }, 'Try it');
       open.addEventListener('click', function () { location.href = 'view.html?id=' + encodeURIComponent(t.id) + '&lab=' + encodeURIComponent(state.lab) + ((t.classIds || [])[0] ? '&class=' + encodeURIComponent(t.classIds[0]) : ''); });

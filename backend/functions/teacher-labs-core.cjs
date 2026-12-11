@@ -9,7 +9,10 @@
 //     closed by default, like every other student tool; item id "lab-<tool>"), and only while the site / class is not locked.
 //   • Opening gives a short, single-use link on the SEPARATE add-ons address (apps.sols.tools). That address has no sign-in, no
 //     network and no cookies; the tool runs in a sandboxed frame and can only talk to our page by postMessage (labs/bridge.js).
-//     Our page does the saving with the boy's own sign-in, under the database rules (labWork/..., separate HIGH RISK rules change).
+//     A boy's work is saved ONLY through this server code (action save), with limits per boy per tool: one save every 2 seconds,
+//     500 saves a (New York) day, 100 KB a save. A save over a limit is refused gently ({saved:false, paused:true}) and counted for
+//     the teacher (his My lab page shows it). Boys and teachers READ saved work under the database rules (labWork/..., separate
+//     HIGH RISK rules change); nobody writes it from a browser.
 // Records (all admin SDK):
 //   teacherLabs/builders/<uid>      {lab, active, name, at, by}    the owner's switch
 //   teacherLabs/slugs/<lab>         <uid>                          which teacher owns a lab name
@@ -18,6 +21,9 @@
 //   teacherLabs/byClass/<class>/<id> true                          (the database rules for labWork read this)
 //   teacherLabs/off/<id>            {disabled, by, at}             the owner's / an admin's off switch for one tool
 //   teacherLabs/tokens/<token>      {id, exp, classId, ...}        single-use links
+//   teacherLabs/limits/<day>/<tool>/<boy>   {n, last}              his saves today (day = New York date, YYYY-MM-DD)
+//   teacherLabs/limitHits/<day>/<tool>      {n, last, often|daily|size: true}   saves refused today, shown to the teacher
+//   labWork/<ws>/<class>/<tool>/<boy>/<key> {v, at}                the saved work itself (v = JSON text)
 // The same file is kept, byte for byte, in backend/functions and backend/functions-staging (a test checks that).
 const crypto=require('node:crypto');
 const {authorize,validId,roster}=require('./teacher-student-files-core.cjs');
@@ -38,6 +44,14 @@ const MAX_TOOLS=30;
 const MAX_PER_CLASS=30;
 const MAX_CLASSES=20;
 const TOKEN_SECONDS=5*60;
+// Save limits, per boy per tool (enforced here, not only in the page).
+const SAVE_GAP_MS=2000;
+const SAVES_PER_DAY=500;
+const SAVE_MAX_BYTES=100*1024;
+const SAVE_KEY=/^[A-Za-z0-9_-]{1,40}$/;
+const PAUSED='Saving paused, try again soon';
+// Today's date in New York (the school's day), e.g. 2026-12-11.
+const nyDay=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));
 const fail=(message,code=403)=>Object.assign(new Error(message),{code});
 const validToolId=id=>typeof id==='string'&&TOOL_ID.test(id);
 const validLab=lab=>typeof lab==='string'&&LAB.test(lab)&&!RESERVED.has(lab);
@@ -146,13 +160,56 @@ async function pruneTokens({store,now}){
   for(const key of old)await store.remove(`${ROOT}tokens/${key}`);
 }
 
-const ACTIONS=['me','mine','lab','forClass','open','check','upload','update','delete','classList','builders','setBuilder','switchOff'];
+// Old days of the save counters (kept 2 days) and of the teacher's "paused today" notes (kept 7 days) are removed as we go.
+async function pruneDays({store,now}){
+  for(const [path,days] of [[`${ROOT}limits`,2],[`${ROOT}limitHits`,7]]){
+    const cutoff=nyDay(now()-days*86400000);
+    for(const key of await store.oldKeys(path,cutoff,10))if(key<cutoff)await store.remove(`${path}/${key}`);
+  }
+}
+// A boy saves his work for a tool. Every check is here: his class, the tool is his class's and open now, the key, the size, and
+// the limits. Over a limit: {saved:false, paused:true, reason, message} (never an error, so the tool keeps running).
+async function saveWork({store,get,identity,body,now}){
+  const id=body?.id,key=String(body?.key||''),value=body?.value;
+  if(!validToolId(id))throw fail('Choose a valid tool.',400);
+  if(!SAVE_KEY.test(key))throw fail('A key is 1 to 40 letters, digits, - or _.',400);
+  if(typeof value!=='string')throw fail('There is nothing to save.',400);
+  try{JSON.parse(value)}catch(_){throw fail('That value cannot be saved (it is not plain data).',400)}
+  const {classId,studentId}=await authorizeStudent(get,identity);
+  const tool=await loadTool(get,id);
+  if(!tool||tool.classIds[classId]!==true||!await live(get,tool)||!openNow(await classState(get,classId),{classId,studentId,id,now}))
+    throw fail('Your teacher has not opened this tool right now.',403);
+  const t=now(),day=nyDay(t);
+  let reason='';
+  if(Buffer.byteLength(value,'utf8')>SAVE_MAX_BYTES)reason='size';
+  let count=0;
+  if(!reason){
+    const r=await store.transaction(`${ROOT}limits/${day}/${id}/${studentId}`,cur=>{
+      reason='';
+      const n=Number(cur&&cur.n)||0,last=Number(cur&&cur.last)||0;
+      if(t-last<SAVE_GAP_MS){reason='often';return undefined}
+      if(n>=SAVES_PER_DAY){reason='daily';return undefined}
+      return{n:n+1,last:t};
+    });
+    if(!reason&&!r.committed)reason='often';
+    count=r.committed&&r.value?Number(r.value.n)||0:0;
+  }
+  if(reason){
+    await store.transaction(`${ROOT}limitHits/${day}/${id}`,cur=>({...(cur&&typeof cur==='object'?cur:{}),n:(Number(cur&&cur.n)||0)+1,last:t,[reason]:true}));
+    return{saved:false,paused:true,reason,message:PAUSED,retryAfterMs:reason==='often'?SAVE_GAP_MS:null};
+  }
+  await store.update({[`labWork/${WS}/${classId}/${id}/${studentId}/${key}`]:{v:value,at:t}});
+  if(count===1)await pruneDays({store,now});
+  return{saved:true,left:Math.max(0,SAVES_PER_DAY-count)};
+}
+
+const ACTIONS=['me','mine','lab','forClass','open','check','save','upload','update','delete','classList','builders','setBuilder','switchOff'];
 async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
   if(!ACTIONS.includes(action))throw fail('Unknown request.',400);
   if(!identity||!identity.uid)throw fail('Sign-in required.',401);
-  if(log&&action!=='check')log({action,uid:identity.uid});
+  if(log&&action!=='check'&&action!=='save')log({action,uid:identity.uid});
   const student=isStudent(identity);
   const ctx={get,identity,ownerEmail,stagingPassword};
 
@@ -256,6 +313,10 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   }
 
   // ---- Open a tool / is it still open? ----
+  if(action==='save'){
+    if(!student)throw fail('A teacher\'s saves are kept only in his own page.',403);
+    return await saveWork({store,get,identity,body,now});
+  }
   if(action==='open'||action==='check'){
     const id=body?.id;
     if(!validToolId(id))throw fail('Choose a valid tool.',400);
@@ -293,10 +354,14 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   if(action==='mine'){
     const b=await requireBuilder(ctx);
     const teacher=await get(`${base}teachers/${identity.uid}`);
-    const tools=[];
+    const tools=[],day=nyDay(now());
     for(const id of Object.keys(await get(`${ROOT}byOwner/${identity.uid}`)||{}).filter(validToolId)){
       const t=await loadTool(get,id);
-      if(t)tools.push(row(t,{classIds:Object.keys(t.classIds).filter(c=>t.classIds[c]===true),disabled:t.disabled,size:t.size||0}));
+      if(!t)continue;
+      // Saves refused today by a limit (too often / 500 a day / over 100 KB), so he can fix his tool.
+      const hit=await get(`${ROOT}limitHits/${day}/${id}`);
+      const limitToday=hit&&Number(hit.n)>0?{n:Number(hit.n),often:hit.often===true,daily:hit.daily===true,size:hit.size===true}:null;
+      tools.push(row(t,{classIds:Object.keys(t.classIds).filter(c=>t.classIds[c]===true),disabled:t.disabled,size:t.size||0,limitToday}));
     }
     tools.sort((a,b)=>b.updatedAt-a.updatedAt);
     return{lab:b.lab,tools,classes:await myClasses(get,teacher),maxBytes:5*1024*1024,maxTools:MAX_TOOLS};
@@ -405,4 +470,4 @@ async function serve({id,token,store,bucket,now=Date.now,fetchDest=''}){
   return{status:200,html:mirror.inject(data)};
 }
 
-module.exports={handle,serve,validToolId,validLab,itemOf,TOOL_ID,LAB,MAX_TOOLS,MAX_PER_CLASS,RESERVED};
+module.exports={SAVE_GAP_MS,SAVES_PER_DAY,SAVE_MAX_BYTES,nyDay,handle,serve,validToolId,validLab,itemOf,TOOL_ID,LAB,MAX_TOOLS,MAX_PER_CLASS,RESERVED};

@@ -18,7 +18,7 @@ SolsLab.me().then(function (me) {
 }).catch(function (e) { $('who').textContent = 'Helper error: ' + e.message; });
 $('inc').addEventListener('click', function () {
   n += 1; show(); $('saved').textContent = '';
-  SolsLab.save('count', String(n)).then(function () { $('saved').textContent = 'Saved'; }, function (e) { $('saved').textContent = 'Not saved: ' + e.message; });
+  SolsLab.save('count', String(n)).then(function (ok) { $('saved').textContent = ok ? 'Saved' : 'Paused'; }, function (e) { $('saved').textContent = 'Not saved: ' + e.message; });
 });
 // Sandbox probes: each must end "blocked".
 function probe(name, fn) {

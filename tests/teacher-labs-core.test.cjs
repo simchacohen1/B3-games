@@ -14,7 +14,7 @@ function makeDb(seed){
   const walk=(p,create)=>{const parts=p.split('/').filter(Boolean);let node=data;for(const k of parts.slice(0,-1)){if(node[k]==null||typeof node[k]!=='object'){if(!create)return[null,null];node[k]={}}node=node[k]}return[node,parts[parts.length-1]]};
   const get=async p=>{const [n,k]=walk(p,false);if(!n)return null;const v=n[k];return v===undefined?null:JSON.parse(JSON.stringify(v))};
   const set=async(p,v)=>{const [n,k]=walk(p,true);if(v===null)delete n[k];else n[k]=JSON.parse(JSON.stringify(v))};
-  return{data,store:{get,set,take:async p=>{const [n,k]=walk(p,false);if(!n||n[k]===undefined)return null;const v=JSON.parse(JSON.stringify(n[k]));delete n[k];return v},update:async u=>{for(const [p,v] of Object.entries(u))await set(p,v)},remove:p=>set(p,null),
+  return{data,store:{get,set,take:async p=>{const [n,k]=walk(p,false);if(!n||n[k]===undefined)return null;const v=JSON.parse(JSON.stringify(n[k]));delete n[k];return v},update:async u=>{for(const [p,v] of Object.entries(u))await set(p,v)},transaction:async(p,fn)=>{const cur=await get(p);const next=fn(cur);if(next===undefined)return{committed:false,value:cur};await set(p,next);return{committed:true,value:JSON.parse(JSON.stringify(next))}},remove:p=>set(p,null),
     oldKeys:async(p,cutoff,limit)=>{const [n,k]=walk(p,false);const obj=n&&n[k]||{};return Object.keys(obj).filter(x=>x<=cutoff+'').slice(0,limit)}}};
 }
 function makeBucket(){const files=new Map();return{files,file:name=>({save:async b=>{files.set(name,Buffer.from(b))},download:async()=>{if(!files.has(name))throw new Error('nf');return[files.get(name)]},delete:async()=>{files.delete(name)}})}}
@@ -179,4 +179,105 @@ test('a tool leaving a class (deleted, moved, replaced for other classes) also l
   assert.equal((access('c2').openUntil||{})[a.item],undefined);
   // another tool and the class's other entries are untouched
   assert.ok(access('c1').openUntil[keep.item]);
+});
+
+// ---- Save limits, per boy per tool, enforced on the server (owner request 2026-12-11) ----
+async function savingSetup(){
+  const {db,bucket}=await withBuilder();
+  let clock=NOW;
+  const c={...ctx(db,bucket),now:()=>clock};
+  const tool=await run(c,teacher('t1'),{action:'upload',name:'Counter',classIds:['c1'],html:HTML});
+  await db.store.set(`multiplayerCenter/workspaces/b3-2026/classes/c1/itemAccess/openUntil/${tool.item}`,NOW+10*86400000);
+  const save=(who,key,value)=>run(c,student(who,'c1'),{action:'save',id:tool.id,key,value});
+  return{db,c,tool,save,tick:ms=>{clock+=ms},setClock:ms=>{clock=ms}};
+}
+const work=(db,boy,tool,key)=>db.data.labWork?.['b3-2026']?.c1?.[tool]?.[boy]?.[key];
+
+test('a boy saves through the server: stored under his own class / tool / name; a teacher, a closed tool, another class are refused', async()=>{
+  const {db,c,tool,save}=await savingSetup();
+  const r=await save('s1','count','3');
+  assert.equal(r.saved,true);
+  assert.deepEqual(work(db,'s1',tool.id,'count'),{v:'3',at:NOW});
+  assert.equal(work(db,'s2',tool.id,'count'),undefined);
+  await assert.rejects(run(c,teacher('t1'),{action:'save',id:tool.id,key:'count',value:'1'}),/kept only in his own page/);
+  await assert.rejects(run(c,student('s3','c2'),{action:'save',id:tool.id,key:'count',value:'1'}),/not opened/);
+  await assert.rejects(save('s1','bad key!','1'),/key is 1 to 40/);
+  await assert.rejects(save('s1','count','not json{'),/not plain data/);
+  await db.store.set(`multiplayerCenter/workspaces/b3-2026/classes/c1/itemAccess/openUntil/${tool.item}`,null);
+  await assert.rejects(save('s2','count','1'),/not opened/);
+});
+
+test('at most one save every 2 seconds per boy per tool: the next one is paused (not an error), another boy is not affected', async()=>{
+  const {db,tool,save,tick}=await savingSetup();
+  assert.equal((await save('s1','count','1')).saved,true);
+  tick(1999);
+  const r=await save('s1','count','2');
+  assert.deepEqual([r.saved,r.paused,r.reason,r.message],[false,true,'often','Saving paused, try again soon']);
+  assert.equal(work(db,'s1',tool.id,'count').v,'1','the paused save changed nothing');
+  assert.equal((await save('s2','count','7')).saved,true,'another boy saves freely');
+  tick(1);
+  assert.equal((await save('s1','count','2')).saved,true,'2 seconds later it saves');
+});
+
+test('at most 500 saves a day per boy per tool; the next New York day starts again', async()=>{
+  const {db,tool,save,setClock}=await savingSetup();
+  const day=labs.nyDay(NOW);
+  await db.store.set(`teacherLabs/limits/${day}/${tool.id}/s1`,{n:499,last:NOW-60000});
+  assert.equal((await save('s1','count','499')).saved,true);
+  setClock(NOW+3000);
+  const r=await save('s1','count','500');
+  assert.equal(r.reason,'daily'); assert.equal(r.saved,false);
+  // the next New York day
+  let next=NOW+3000; while(labs.nyDay(next)===day)next+=3600000;
+  setClock(next);
+  assert.equal((await save('s1','count','501')).saved,true);
+  assert.equal(labs.SAVES_PER_DAY,500);
+});
+
+test('each save at most 100 KB: exactly 100 KB saves, one byte more is paused', async()=>{
+  const {db,tool,save,tick}=await savingSetup();
+  const exact='"'+'a'.repeat(100*1024-2)+'"';
+  assert.equal((await save('s1','big',exact)).saved,true);
+  tick(3000);
+  const r=await save('s1','big','"'+'a'.repeat(100*1024-1)+'"');
+  assert.deepEqual([r.saved,r.reason],[false,'size']);
+  assert.equal(work(db,'s1',tool.id,'big').v.length,100*1024);
+  // a 2-byte letter counts as 2 bytes
+  tick(3000);
+  assert.equal((await save('s1','big','"'+'א'.repeat(51200)+'"')).reason,'size');
+});
+
+test('the teacher sees on My lab which tool hit a limit today, and why', async()=>{
+  const {c,tool,save,tick}=await savingSetup();
+  let mine=await run(c,teacher('t1'),{action:'mine'});
+  assert.equal(mine.tools.find(t=>t.id===tool.id).limitToday,null);
+  await save('s1','count','1');
+  await save('s1','count','2');
+  tick(2500);
+  await save('s2','big','"'+'a'.repeat(100*1024)+'"');
+  mine=await run(c,teacher('t1'),{action:'mine'});
+  assert.deepEqual(mine.tools.find(t=>t.id===tool.id).limitToday,{n:2,often:true,daily:false,size:true});
+});
+
+test('old days of the save counters are removed as boys save', async()=>{
+  const {db,tool,save}=await savingSetup();
+  await db.store.set(`teacherLabs/limits/2020-01-01/${tool.id}/s1`,{n:3,last:1});
+  await db.store.set(`teacherLabs/limitHits/2020-01-01/${tool.id}`,{n:1});
+  await save('s1','count','1');
+  assert.equal(db.data.teacherLabs.limits['2020-01-01'],undefined);
+  assert.equal(db.data.teacherLabs.limitHits['2020-01-01'],undefined);
+  assert.ok(db.data.teacherLabs.limits[labs.nyDay(NOW)]);
+});
+
+test('nyDay is the New York date (not UTC)', ()=>{
+  assert.equal(labs.nyDay(Date.UTC(2026,11,11,4,30)),'2026-12-10');
+  assert.equal(labs.nyDay(Date.UTC(2026,11,11,5,30)),'2026-12-11');
+});
+
+test('the page sends saves to the server and shows a gentle paused note; no browser writes to labWork', ()=>{
+  const view=read('labs/view.html');
+  assert.match(view,/action: 'save'/);
+  assert.doesNotMatch(view,/\.set\(\{ v:/,'the page no longer writes saved work itself');
+  assert.match(view,/id="paused"[^>]*role="status"[^>]*hidden>Saving paused, try again soon</);
+  assert.match(read('labs/manage.html'),/Saving was paused/);
 });

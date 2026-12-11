@@ -41,6 +41,7 @@ input[type=text],select{font:600 16px system-ui;padding:8px 10px;border:1px soli
 .tool>.b{flex:0 0 auto}
 .tool>.b:first-of-type{margin-left:46px}
 .tool small{color:var(--muted)}
+.tool small.limit{display:block;color:#92400e;font-weight:700}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 @media(max-width:820px){.cols{grid-template-columns:1fr}}
 [hidden]{display:none!important}

@@ -18,6 +18,8 @@ const store=()=>{
     remove:path=>db.ref(path).remove(),
     // Remove a value and return what was there (only one caller can get it): used to make a link work once.
     take:async path=>{let seen=null;const r=await db.ref(path).transaction(cur=>{seen=cur;return null});return r.committed?seen:null},
+    // Change a value atomically: fn(current) returns the new value, or undefined to leave it. -> {committed, value}
+    transaction:async(path,fn)=>{const r=await db.ref(path).transaction(fn);return{committed:r.committed,value:r.snapshot.val()}},
     oldKeys:async(path,cutoff,limit)=>{const snap=await db.ref(path).orderByKey().endAt(cutoff+'').limitToFirst(limit).get();return Object.keys(snap.val()||{})}
   };
 };

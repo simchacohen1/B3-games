@@ -51,8 +51,8 @@ function fakeWindows(){
 const tick=()=>new Promise(r=>setTimeout(r,5));
 
 test('bridge answers only its own frame, checks keys and sizes, and limits saves',async()=>{
-  const w=fakeWindows();const saved={};let t=0;
-  bridge.attach({frame:w.frame,win:w.win,now:()=>t,ops:{me:()=>({role:'student',firstName:'Moshe'}),save:(k,j)=>{saved[k]=j},load:k=>saved[k]||null,classList:()=>{throw new Error('Only for teachers.')},allWork:()=>Promise.reject(new Error('Only for teachers.'))}});
+  const w=fakeWindows();const saved={};let t=0;const paused=[];let serverSays=true;
+  bridge.attach({frame:w.frame,win:w.win,now:()=>t,ops:{paused:r=>paused.push(r),me:()=>({role:'student',firstName:'Moshe'}),save:(k,j)=>{if(serverSays===false)return false;saved[k]=j},load:k=>saved[k]||null,classList:()=>{throw new Error('Only for teachers.')},allWork:()=>Promise.reject(new Error('Only for teachers.'))}});
   w.fire({solsLab:1,id:1,op:'me'},{postMessage(){}});await tick();
   assert.equal(w.sent.length,0,'a message from another window is ignored');
   w.fire({solsLab:1,id:2,op:'me'});await tick();
@@ -63,16 +63,24 @@ test('bridge answers only its own frame, checks keys and sizes, and limits saves
   assert.deepEqual(w.sent.pop().result,{n:5});
   w.fire({solsLab:1,id:5,op:'save',args:{key:'bad key!',value:1}});await tick();
   assert.match(w.sent.pop().error,/key/);
-  w.fire({solsLab:1,id:6,op:'save',args:{key:'big',value:'x'.repeat(110*1024)}});await tick();
-  assert.match(w.sent.pop().error,/100 KB/);
+  // over 100 KB: answered false (not an error, so the tool keeps running) and the page shows "Saving paused"
+  t+=5000;w.fire({solsLab:1,id:6,op:'save',args:{key:'big',value:'x'.repeat(110*1024)}});await tick();
+  assert.deepEqual(w.sent.pop(),{solsLab:1,id:6,ok:true,result:false});assert.deepEqual(paused,['size']);assert.equal(saved.big,undefined);
   w.fire({solsLab:1,id:7,op:'deleteEverything'});await tick();
   assert.match(w.sent.pop().error,/Unknown/);
   w.fire({solsLab:1,id:8,op:'classList'});await tick();
   assert.match(w.sent.pop().error,/teachers/);
+  // a flood: only the first save in 2 seconds goes to the server, the rest answer false
+  t+=5000;w.sent.length=0;
   for(let i=0;i<40;i++)w.fire({solsLab:1,id:100+i,op:'save',args:{key:'k',value:i}});await tick();
-  assert.ok(w.sent.some(m=>/too often/.test(m.error||'')),'save flood is stopped');
-  t=61000;w.fire({solsLab:1,id:999,op:'save',args:{key:'k',value:1}});await tick();
-  assert.equal(w.sent.pop().ok,true,'allowed again after a minute');
+  assert.equal(w.sent.filter(m=>m.result===true).length,1,'one save reaches the server');
+  assert.equal(w.sent.filter(m=>m.ok===true&&m.result===false).length,39,'the rest are paused, none is an error');
+  assert.equal(saved.k,'0');
+  t+=2000;w.fire({solsLab:1,id:999,op:'save',args:{key:'k',value:1}});await tick();
+  assert.equal(w.sent.pop().result,true,'allowed again after 2 seconds');
+  // the server pauses it (its own limits): false too
+  t+=2000;serverSays=false;w.fire({solsLab:1,id:1000,op:'save',args:{key:'k',value:2}});await tick();
+  assert.deepEqual(w.sent.pop(),{solsLab:1,id:1000,ok:true,result:false});
 });
 
 test('the helper talks to its parent page, and works on its own with pretend data',async()=>{

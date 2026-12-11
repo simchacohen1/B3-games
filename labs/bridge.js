@@ -4,7 +4,9 @@
  * person's own permissions (the database rules decide every read and write; see labs/view.html).
  *   • Only messages from THIS tool's frame are accepted (event.source must be the frame's window).
  *   • Only the five known requests; keys and sizes are checked here before anything is read or written.
- *   • Saves are limited (30 a minute) so a tool stuck in a loop cannot flood the database.
+ *   • Saves are limited per boy per tool ON THE SERVER (one every 2 seconds, 500 a day, 100 KB each; teacher-labs-core.cjs).
+ *     This page checks the same gap and size first so it does not ask in vain. A save over a limit answers false (the tool keeps
+ *     running) and the page shows "Saving paused, try again soon".
  * Works in the browser (window.B3LabBridge) and in the unit tests (require). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -14,7 +16,7 @@
   var OPS = ['me', 'save', 'load', 'classList', 'allWork'];
   var KEY = /^[A-Za-z0-9_-]{1,40}$/;
   var MAX_BYTES = 100 * 1024;
-  var SAVES_PER_MINUTE = 30;
+  var SAVE_GAP_MS = 2000;
 
   function byteLength(text) {
     if (typeof TextEncoder === 'function') return new TextEncoder().encode(text).length;
@@ -26,7 +28,7 @@
     try { json = JSON.stringify(value); } catch (e) { return { error: 'That value cannot be saved (it is not plain data).' }; }
     if (typeof json !== 'string') return { error: 'There is nothing to save.' };
     var size = byteLength(json);
-    if (size > MAX_BYTES) return { error: 'That is ' + Math.ceil(size / 1024) + ' KB; the limit is 100 KB.' };
+    if (size > MAX_BYTES) return { error: 'That is ' + Math.ceil(size / 1024) + ' KB; the limit is 100 KB.', tooBig: true };
     return { json: json, size: size };
   }
   function parse(text) {
@@ -37,11 +39,12 @@
   // Run fn and always get a Promise back (a function that throws becomes a rejected Promise, never an uncaught error).
   function later(fn) { return new Promise(function (resolve) { resolve(fn()); }); }
 
-  /* attach({ frame, win, ops: { me(), save(key, json), load(key) -> json text | null, classList(), allWork() }, now })
+  /* attach({ frame, win, ops: { me(), save(key, json) -> true | false (paused), load(key) -> json text | null, classList(),
+   *         allWork(), paused(reason) }, now })
    * -> { detach() } */
   function attach(o) {
     var win = o.win, frame = o.frame, ops = o.ops, now = o.now || Date.now;
-    var saves = [], closed = false;
+    var lastSave = -Infinity, closed = false;
     function reply(id, ok, payload) {
       if (closed) return;
       var msg = ok ? { solsLab: 1, id: id, ok: true, result: payload } : { solsLab: 1, id: id, ok: false, error: String(payload || 'That did not work.') };
@@ -54,12 +57,13 @@
       }
       if (op === 'save') {
         var t = now();
-        saves = saves.filter(function (x) { return x > t - 60000; });
-        if (saves.length >= SAVES_PER_MINUTE) return Promise.reject(new Error('Saving too often. Save at most ' + SAVES_PER_MINUTE + ' times a minute.'));
         var s = serialize(args.value);
-        if (s.error) return Promise.reject(new Error(s.error));
-        saves.push(t);
-        return later(function () { return ops.save(args.key, s.json); }).then(function () { return true; });
+        if (s.error && !s.tooBig) return Promise.reject(new Error(s.error));
+        // Over a limit: not an error (a tool that does not catch it must keep running); the answer is false.
+        var reason = s.tooBig ? 'size' : (t - lastSave < SAVE_GAP_MS ? 'often' : '');
+        if (reason) return later(function () { if (ops.paused) ops.paused(reason); }).then(function () { return false; }, function () { return false; });
+        lastSave = t;
+        return later(function () { return ops.save(args.key, s.json); }).then(function (r) { return r !== false; });
       }
       if (op === 'load') return later(function () { return ops.load(args.key); }).then(parse);
       return later(function () { return ops[op](); });
@@ -75,5 +79,5 @@
     return { detach: function () { closed = true; win.removeEventListener('message', onMessage); } };
   }
 
-  return { attach: attach, serialize: serialize, parse: parse, KEY: KEY, MAX_BYTES: MAX_BYTES, SAVES_PER_MINUTE: SAVES_PER_MINUTE, OPS: OPS };
+  return { attach: attach, serialize: serialize, parse: parse, KEY: KEY, MAX_BYTES: MAX_BYTES, SAVE_GAP_MS: SAVE_GAP_MS, OPS: OPS };
 });

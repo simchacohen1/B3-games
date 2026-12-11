@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lab guide · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261211-labs2">
+<link rel="stylesheet" href="style.css?v=20261211-limits">
 <style>
 .panel p,.panel li{font-size:15px;line-height:1.45}
 .panel ol,.panel ul{margin:6px 0;padding-left:22px}
@@ -33,6 +33,7 @@ code{background:#f1f5f9;border-radius:6px;padding:1px 5px}
         <li>Your tool runs in a <b>locked box</b>: no internet, no pop-ups, no other websites. Everything it uses must be in the files you upload. If it loads something from the internet (a font, a library), the upload page tells you; download that file and upload it too.</li>
         <li>Up to 5 MB per tool and 30 tools. Use small pictures.</li>
         <li><b>Try it</b> opens your tool as a teacher. Nothing you save while trying it is kept.</li>
+        <li><b>Saving limits</b>, for each boy in each tool: one save every 2 seconds, 500 saves a day, 100 KB a save. Over a limit the boy sees "Saving paused, try again soon" and the tool keeps working. My lab shows ⚠ on a tool that hit a limit today.</li>
         <li>The office can switch any tool off if needed.</li>
       </ul>
     </section>
@@ -44,12 +45,12 @@ Put this line in the page before my own script: &lt;script src="sols-lab.js"&gt;
 The tool runs in a locked box with no internet and no localStorage, so use ONLY these functions (each returns a Promise):
 
 SolsLab.me()            -> { role: "student" or "teacher", firstName, className, classId }
-SolsLab.save(key, value) -> saves this boy's work. key: letters, digits, - or _ (up to 40). value: plain data (text, numbers, true/false, lists, objects), up to 100 KB.
+SolsLab.save(key, value) -> saves this boy's work. key: letters, digits, - or _ (up to 40). value: plain data (text, numbers, true/false, lists, objects), up to 100 KB. Answers true when saved, false when saving is paused (at most one save every 2 seconds and 500 a day per boy); never treat false as an error.
 SolsLab.load(key)        -> the value saved under that key for this boy, or null if there is none.
 SolsLab.classList()      -> teachers only: [{ id, name, students: [{ id, name }] }]
 SolsLab.allWork()        -> teachers only: [{ classId, className, studentId, name, key, value, at }] every boy's saved work for this tool.
 
-When the page loads: call SolsLab.me(). If role is "student", call SolsLab.load(...) and put the boy back where he was; save with SolsLab.save(...) when his work changes (not more than a few times a minute). If role is "teacher", show a teacher view that uses SolsLab.allWork() to list each boy's work.
+When the page loads: call SolsLab.me(). If role is "student", call SolsLab.load(...) and put the boy back where he was; save with SolsLab.save(...) when his work changes (wait at least 2 seconds between saves, for example save when he finishes a question, not on every key press). If role is "teacher", show a teacher view that uses SolsLab.allWork() to list each boy's work.
 Do not load anything from the internet (no CDN scripts, no web fonts, no fetch). Keep everything in my files.</pre></div>
       <div class="row"><button class="b" id="copy" type="button">Copy this text</button><span id="copied" class="ok"></span></div>
       <p>To try it on your own computer first, keep <code>sols-lab.js</code> next to your page (<a href="sols-lab.js" download>download it</a>). Opened on your computer it pretends you are a teacher and saves only in that browser.</p>
