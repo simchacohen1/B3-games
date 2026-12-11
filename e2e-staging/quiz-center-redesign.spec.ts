@@ -70,7 +70,15 @@ async function fitsAndNoOverlap(page: Page, where: string) {
   const r = await page.evaluate(() => {
     const els = [...document.querySelectorAll('#mainContent button, #mainContent a, #mainContent input:not([type=checkbox]), #mainContent select, header button, header a, header summary')]
       .filter(e => (e as HTMLElement).offsetParent && !(e as HTMLElement).closest('[data-overlap-ok], .hidden, .modal-overlay, details:not([open]) > :not(summary)'))
-      .map(e => ({ t: (e.textContent || (e as HTMLInputElement).placeholder || e.id).trim().slice(0, 30), b: e.getBoundingClientRect() }))
+      .map(e => {
+        // what can actually be seen: clip to every scrolling box it sits in (a button scrolled out of its own box is not on screen)
+        const r = e.getBoundingClientRect(); let l = r.left, t = r.top, rt = r.right, bt = r.bottom;
+        for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+          const cs = getComputedStyle(p);
+          if (/(auto|scroll|hidden)/.test(cs.overflowY + cs.overflowX)) { const q = p.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); rt = Math.min(rt, q.right); bt = Math.min(bt, q.bottom); }
+        }
+        return { t: (e.textContent || (e as HTMLInputElement).placeholder || e.id).trim().slice(0, 30), b: new DOMRect(l, t, Math.max(0, rt - l), Math.max(0, bt - t)) };
+      })
       .filter(x => x.b.width > 2 && x.b.height > 2);
     const hits: string[] = [];
     for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
