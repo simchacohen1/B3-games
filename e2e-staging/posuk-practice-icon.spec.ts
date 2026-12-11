@@ -50,8 +50,8 @@ test('Posuk Practice shows the new Sefer Torah icon on Teacher Home and in Games
     await page.mouse.move(2, 2);
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(SHOTS, '01-teacher-home-new-posuk-icon.png') });
-    const tile = page.locator('.th-tile', { has: img }).first();
-    await tile.screenshot({ path: path.join(SHOTS, '02-teacher-home-posuk-tile-closeup.png') });
+    const box = (await img.boundingBox())!;
+    await page.screenshot({ path: path.join(SHOTS, '02-teacher-home-posuk-tile-closeup.png'), clip: { x: Math.max(0, box.x - 40), y: Math.max(0, box.y - 20), width: box.width + 80, height: box.height + 80 } });
 
     // Clean icon set keeps its own Posuk Practice picture
     await page.click('#thLook');
