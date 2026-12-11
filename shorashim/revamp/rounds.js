@@ -6,8 +6,9 @@
      odd_one_out     look-alike words, pick the right one      odd one out
      match           pairs of words                            match, memory flip
      shoresh         the root inside a real word               find the shoresh, spot the words
-   Only games that test the MEANING count toward mastery. Three are practice for points only, never right or wrong toward mastery:
-   memory flip (a wrong flip means he forgot where a card was), tracing (copying letters is not the meaning) and the flashcard ("I knew it" is only his own word). */
+   Only games that test the MEANING give right or wrong answers. Three are PRACTICE: memory flip (a wrong flip means he forgot where a card was),
+   tracing (copying letters is not the meaning) and the flashcard ("I knew it" is only his own word). Finishing one gives points and practice credit
+   (a step toward mastery, engine practice()); they are never right or wrong, a mistake in them never counts against the word, and they can never master it alone. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -48,7 +49,7 @@
   const ACTIVITY_OF = Object.freeze({ mc: 'heb_to_meaning', truefalse: 'heb_to_meaning', mc2: 'meaning_to_heb', shoot: 'meaning_to_heb', whack: 'meaning_to_heb', catch: 'meaning_to_heb', odd: 'odd_one_out', match: 'match', memory: 'match', findshoresh: 'shoresh', spotwords: 'shoresh', trace: 'trace', flash: 'flash' });
   /* the question types each game style can play (a race goes either way) */
   const STYLE_ACTIVITIES = Object.freeze({ mc: ['heb_to_meaning'], mc2: ['meaning_to_heb'], race: ['heb_to_meaning', 'meaning_to_heb'], truefalse: ['heb_to_meaning'], shoot: ['meaning_to_heb'], whack: ['meaning_to_heb'], catch: ['meaning_to_heb'], odd: ['odd_one_out'], match: ['match'], memory: ['match'], findshoresh: ['shoresh'], spotwords: ['shoresh'], trace: ['trace'], flash: ['flash'] });
-  /* games played for points only: they never count right or wrong toward a word's mastery */
+  /* practice games: points and practice credit, never a right or wrong answer (countsTowardMastery = gives right/wrong answers) */
   const POINTS_ONLY = Object.freeze(['memory', 'trace', 'flash']);
   const countsTowardMastery = game => !POINTS_ONLY.includes(game);
   /* race is played in either direction */

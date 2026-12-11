@@ -1,6 +1,6 @@
 /* Shorashim revamp: the games, drawn into a box. Tap or drag only, no typing.
    Every game gets (box, data, o) and returns a stop() function. o = { say(text, cls), onDone(result), B (the shoresh bank, for the shoresh games) }.
-   result = { ok } for a scored game (ok = no mistakes), or { effort: true, points? } for the ones that never count toward mastery (flashcard, tracing, memory flip).
+   result = { ok } for a scored game (ok = no mistakes), or { effort: true, points? } for the practice games (flashcard, tracing, memory flip): points and practice credit, never right or wrong.
    Sound: no game plays a sound by itself; English words only have a 🔊 button he presses. Hebrew words never need one. */
 (function (root) {
   'use strict';
@@ -11,7 +11,7 @@
   const prompt = (q, o) => q.prompt.he ? `<div class="gprompt he" dir="rtl" lang="he">${esc(q.prompt.he)}</div>` : `<div class="gprompt"><span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button></div>`;
 
   /* ----- Memory flip: 6 numbered cards face down. For fun only: a wrong flip means he forgot where the card was, not the word,
-     so it ends with points (more for fewer wrong flips) and never a right or wrong toward mastery. ----- */
+     so it ends with points (more for fewer wrong flips) and practice credit, never a right or wrong. ----- */
   function memory(box, q, o) {
     let open = [], matched = new Set(), busy = false, mistakes = 0, done = false; const T = timers();
     const paint = () => {

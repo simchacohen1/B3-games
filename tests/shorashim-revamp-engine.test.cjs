@@ -33,12 +33,14 @@ test('mastered on ONE day: 4 spaced right answers in 3 different types (no "two 
   assert.equal(w.due, D(E.RULES.maintenanceGaps[0]));
 });
 
-test('spaced right answers in only 2 question types are not enough, a third type finishes it', () => {
+test('spaced right answers in only 1 meaning type are not enough, a second meaning type finishes it (practice is never a type)', () => {
   let w = null;
-  for (let i = 0; i < 6; i++) w = E.applyAnswer(w, A(i % 2 ? 'match' : 'heb_to_meaning', true, D(0), 9));
+  for (let i = 0; i < 6; i++) w = E.applyAnswer(w, A('heb_to_meaning', true, D(0), 9));
   assert.equal(E.statusOf(w), 'learning');
   assert.ok(w.sp >= E.RULES.needSpaced);
-  w = E.applyAnswer(w, A('hear_to_heb', true, D(0), 9));
+  w = E.practice(w, { activity: 'trace', day: D(0), gap: 9 }); w = E.practice(w, { activity: 'flash', day: D(0), gap: 9 });
+  assert.equal(E.statusOf(w), 'learning', 'tracing and a flashcard are not a second type');
+  w = E.applyAnswer(w, A('match', true, D(0), 9));
   assert.equal(E.statusOf(w), 'mastered');
 });
 
@@ -376,10 +378,10 @@ test('every mastered word got 4 spaced right answers: more than 4 questions in a
   for (const x of r.log) if (x.after === 'mastered' && x.before !== 'mastered') {
     masteredNow++;
     const w = r.words[x.it.id];
-    assert.ok(Object.values(w.right).reduce((a, b) => a + b, 0) + Object.values(w.wrong).reduce((a, b) => a + b, 0) >= 5);
+    assert.ok(Object.values(w.right).reduce((a, b) => a + b, 0) + Object.values(w.wrong).reduce((a, b) => a + b, 0) >= 4);
   }
   assert.ok(masteredNow > 20);
-  for (const id of Object.keys(r.words)) if (r.words[id].s === 'mastered' && !r.words[id].pk) assert.ok(Object.keys(r.words[id].right).length >= 3);
+  for (const id of Object.keys(r.words)) if (r.words[id].s === 'mastered' && !r.words[id].pk) assert.ok(Object.keys(r.words[id].right).filter(k => !E.PRACTICE_ONLY.includes(k)).length >= 2);
 });
 
 test('each new word is practiced in different question types, with the same type not twice in a row', () => {

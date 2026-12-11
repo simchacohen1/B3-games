@@ -29,8 +29,9 @@
 
   /* ---------- rules in one place (tuning = changing these numbers) ---------- */
   const RULES = Object.freeze({
-    needSpaced: 4,           // spaced right answers needed for mastery
-    needActivities: 3,       // different question types with a right answer
+    needSpaced: 4,           // spaced steps needed for mastery (right answers in meaning games, plus practice credit up to practiceCap)
+    practiceCap: 3,          // practice games (memory flip, tracing, flashcard) can bring a word up to this many steps, never all the way: the last needs a meaning game
+    needActivities: 2,       // different MEANING question types with a right answer (tracing, flashcard and memory flip are practice, never one of them)
     minGap: 3,               // a right answer is "spaced" when at least this many other questions came since the word was last asked
     wrongPenalty: 2,         // a wrong answer while learning takes this many spaced rights away
     backTo: 2,               // a mastered word that is missed returns to learning with this many spaced rights kept
@@ -47,7 +48,7 @@
   const PLACEMENT = Object.freeze({ perLevel: 3, jumpMax: 6, missStreak: 6, maxQuestions: 36 });
 
   const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh', 'trace', 'flash']);   // hear_to_heb: old records only, no listening question is ever asked
-  // practice only: tracing the word and turning its flashcard do not test the meaning, so they never count toward mastery (right, wrong or spaced)
+  // practice only: tracing the word and turning its flashcard do not test the meaning. They are never a right or wrong answer; finishing one gives practice credit (see practice())
   const PRACTICE_ONLY = Object.freeze(['trace', 'flash']);
   const meaningKinds = o => Object.keys(o || {}).filter(k => !PRACTICE_ONLY.includes(k) && Number((o || {})[k]) > 0).length;
   // easiest first: used for a new word and after a mistake
@@ -97,13 +98,26 @@
     return w;
   }
 
+  /* Practice credit: he finished a practice game with this word (memory flip, tracing, flashcard). It is NEVER a right or wrong answer and a
+     mistake in it never counts against the word: no right/wrong counts, no streak, no accuracy. When it is spaced out (like a right answer)
+     it moves the word one step forward, but only up to RULES.practiceCap, so a word still needs right answers in MEANING games
+     (in 3 meaning types, see meetsMastery) to be mastered. A mastered word is not changed. Returns a NEW state. p = { activity, day, gap } */
+  function practice(word, p) {
+    const w = word ? normalizeWord(word) : newWord(p.day);
+    if (w.s === 'mastered') return w;
+    const spaced = p.gap === undefined || p.gap === null || p.gap >= RULES.minGap;
+    if (spaced && (w.sp || 0) < RULES.practiceCap) w.sp = (w.sp || 0) + 1;
+    w.last = p.day; if (p.activity) w.lastAct = p.activity;   // so the next question for it is a different type
+    return w;
+  }
+
   /* Record one answer. Returns a NEW state, the old one is never changed.
      answer = { activity, correct, day, gap }
      gap = how many OTHER questions were asked since this word was last asked (undefined or Infinity = a long time ago, e.g. earlier today or yesterday). */
   function applyAnswer(word, answer) {
     const { activity, correct, day } = answer;
     if (!ACTIVITIES.includes(activity) && !/^legacy:/.test(activity)) throw new Error('unknown activity: ' + activity);
-    if (PRACTICE_ONLY.includes(activity)) return word ? normalizeWord(word) : newWord(day);   // practice: the word's record does not change
+    if (PRACTICE_ONLY.includes(activity)) return practice(word, answer);   // practice: never right or wrong, only practice credit
     const w = word ? normalizeWord(word) : newWord(day);
     const spaced = answer.gap === undefined || answer.gap === null || answer.gap >= RULES.minGap;
     w.last = day; w.lastAct = activity;
@@ -374,5 +388,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

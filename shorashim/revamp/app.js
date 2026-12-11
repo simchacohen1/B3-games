@@ -289,7 +289,7 @@
     } else if (game === 'findshoresh' || game === 'spotwords') {
       st.q = { type: game }; st.act = 'shoresh'; $('qText').textContent = meta.icon + ' ' + meta.name;
       board.classList.remove('hidden'); st.stopGame = G[game](board, shoresh, gameCtx(fin));
-    } else {   // flash, trace: practice for points only, never toward mastery
+    } else {   // flash, trace: practice (points and practice credit, never right or wrong)
       st.q = { type: game }; st.act = game; $('qText').textContent = meta.icon + ' ' + meta.name;
       const e = ent(item.id); board.classList.remove('hidden');
       if (game === 'trace') st.stopGame = G.trace(board, { he: e.he, en: e.en }, gameCtx(fin));
@@ -334,7 +334,7 @@
   /* every game ends here: placement goes on by itself; a round question is recorded, celebrated and (right) goes on by itself or (wrong) waits for Next */
   function result(res) {
     if (st.mode === 'place') return placeAnswered(!!res.ok);
-    // a points-only game (memory flip, tracing, flashcard) never counts toward mastery, whatever it reports
+    // a practice game (memory flip, tracing, flashcard) is never right or wrong, whatever it reports: points and practice credit only
     if (res.effort || !Rd.countsTowardMastery($('v-q').dataset.game)) return effortDone(res);
     record(!!res.ok, res);
   }
@@ -355,8 +355,14 @@
     next();
   }
 
+  /* a practice game (memory flip, tracing, flashcard): never right or wrong, but finishing it gives the word practice credit (E.practice: a spaced step, never the last one) */
   function effortDone(res) {
     const item = st.item, pts = Math.max(1, Math.min(10, Math.round(Number(res && res.points) || 3))), g = Rd.GAMES[$('v-q').dataset.game]; st.resolved = true; $('skipBtn').disabled = true;
+    if (st.mode === 'learn' && item) {
+      const w = E.practice(st.words[item.id] || null, { activity: E.ACTIVITIES.includes(st.act) ? st.act : undefined, day: st.day, gap: E.gapSince(st.hist, item.id) });
+      st.words[item.id] = w;
+      if (!st.readOnly) st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true));
+    }
     st.hist.push({ id: item.id, ok: true }); st.sinceMaint++; st.sinceGame = (g && g.from === 'new') ? 0 : st.sinceGame + 1;   // a fun game resets the "quick game" count, as a scored one does
     st.points += pts; st.pointsTotal += pts; st.tot.points += pts; tick();
     const fresh = checkUnlocks();

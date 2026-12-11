@@ -110,27 +110,46 @@ test('a shoresh question without a shoresh for that word falls back to a normal 
   const g = R.chooseGame({ activity: 'shoresh', used: [], total: 0, hasRoot: false, rand: E.mulberry32(1) });
   assert.ok(!['findshoresh', 'spotwords'].includes(g));
 });
-test('flashcard and tracing are practice only: they never count toward mastery, only games that test the meaning do', () => {
+test('memory flip, tracing and flashcard are practice: credit toward mastery, never right or wrong, and never enough on their own', () => {
   assert.deepEqual([...E.PRACTICE_ONLY].sort(), ['flash', 'trace']);
   for (const g of ['memory', 'trace', 'flash']) assert.equal(R.countsTowardMastery(g), false, g);
-  // a trace or a flashcard leaves the word's record as it was: no right, no wrong, no spaced step
+  // practice credit: a spaced practice moves the word one step, with no right, no wrong and no accuracy change
   const start = E.applyAnswer(null, { activity: 'heb_to_meaning', correct: true, day: '2026-12-01', gap: 9 });
-  for (const a of ['trace', 'flash']) { const w = E.applyAnswer(start, { activity: a, correct: true, day: '2026-12-02', gap: 9 }); assert.equal(w.sp, start.sp); assert.deepEqual(w.right, start.right); assert.deepEqual(w.wrong, start.wrong); }
-  // an old record with trace/flash rights still needs 3 MEANING types
+  for (const a of ['trace', 'flash', 'match']) {
+    const w = E.practice(start, { activity: a, day: '2026-12-02', gap: 9 });
+    assert.equal(w.sp, start.sp + 1, a + ' moves the word forward'); assert.deepEqual(w.right, start.right); assert.deepEqual(w.wrong, start.wrong); assert.deepEqual(w.recent, start.recent);
+  }
+  assert.equal(E.practice(start, { activity: 'trace', day: '2026-12-02', gap: 0 }).sp, start.sp, 'straight after the last question it is not spaced, so no credit');
+  // applyAnswer with a practice type is the same credit, never a right or wrong (a mistake never counts against the word)
+  const wr = E.applyAnswer(start, { activity: 'trace', correct: false, day: '2026-12-02', gap: 9 });
+  assert.equal(wr.sp, start.sp + 1); assert.deepEqual(wr.wrong, {});
+  // practice alone can never master a word: it stops at practiceCap steps
+  let p = null; for (let i = 0; i < 20; i++) p = E.practice(p, { activity: i % 2 ? 'trace' : 'flash', day: '2026-12-01', gap: 9 });
+  assert.equal(p.sp, E.RULES.practiceCap); assert.ok(E.RULES.practiceCap < E.RULES.needSpaced); assert.equal(E.statusOf(p), 'learning');
+  // with practice credit, one meaning right is still not enough: it needs right answers in 2 meaning types
+  p = E.applyAnswer(p, { activity: 'heb_to_meaning', correct: true, day: '2026-12-01', gap: 9 });
+  assert.ok(p.sp >= E.RULES.needSpaced); assert.equal(E.statusOf(p), 'learning');
+  p = E.applyAnswer(p, { activity: 'meaning_to_heb', correct: true, day: '2026-12-01', gap: 9 });
+  assert.equal(E.statusOf(p), 'mastered');
+  // an old record's trace/flash rights are not meaning types
   const old = Object.assign(E.newWord('2026-12-01'), { sp: 6, right: { trace: 3, flash: 2, heb_to_meaning: 2 } });
   assert.equal(E.meetsMastery(old), false);
-  old.right.meaning_to_heb = 1; assert.equal(E.meetsMastery(old), false);
-  old.right.match = 1; assert.equal(E.meetsMastery(old), true);
-  // the engine asks a practice type only when the round is on that style, so a word is never stuck on tracing
+  old.right.meaning_to_heb = 1; assert.equal(E.meetsMastery(old), true);
+  // a mastered word is not changed by practice
+  const m = Object.assign(E.newWord('2026-12-01'), { s: 'mastered', sp: 4, due: '2099-01-01' });
+  assert.deepEqual(E.practice(m, { activity: 'trace', day: '2026-12-02', gap: 9 }), E.normalizeWord(m));
+  // the engine asks a practice type only when the round is on that style
   const e = bank.entries[0];
   for (let s = 1; s < 60; s++) assert.ok(!['trace', 'flash'].includes(E.chooseActivity(e, null, E.mulberry32(s), false)), 'no practice type outside its own style');
   assert.equal(E.chooseActivity(e, null, E.mulberry32(1), false, null, ['trace']), 'trace');
-  // the page: the tracing game and both flashcard buttons end as points only
+  // the page: practice games end as points, and the word gets its credit and is saved
   assert.match(games, /Traced every letter!'.*o\.onDone\(\{ effort: true, points: 5 \}\)/);
   assert.ok(app.includes("label: 'I knew it ✓', cls: 'primary', res: { effort: true, points: 3 }"));
   assert.ok(!/res: \{ ok: true \}/.test(app), 'no button reports a right answer by itself');
+  const ed = app.slice(app.indexOf('function effortDone('), app.indexOf('function record('));
+  assert.ok(ed.includes('E.practice(') && ed.includes('saveWord(item.id, w)') && !ed.includes('applyAnswer'));
 });
-test('mastery still needs 3+ question types over time, never one round of the same style', () => {
+test('mastery still needs 2+ meaning types over time, never one round of the same style', () => {
   let w = null;
   for (let i = 0; i < 12; i++) w = E.applyAnswer(w, { activity: 'match', correct: true, day: '2026-12-01', gap: 9 });
   assert.notEqual(E.statusOf(w), 'mastered');
@@ -384,4 +403,32 @@ test('whack-a-word: a tap right as the words jump to new holes is ignored, not a
   const body = games.slice(games.indexOf('function hebTargets('), games.indexOf('function shoot('));
   assert.ok(body.indexOf('tapTooSoon(') < body.indexOf('mistakes++'), 'the check comes before a miss is counted');
   assert.match(games, /arena\.dataset\.movedAt = String\(Date\.now\(\)\); T\.set\(place, 2200\)/);
+});
+
+/* ---------- pace: a sitting played the way the page plays it (rounds of game styles, practice games give credit only) ---------- */
+function sitting(seed, N, total, acc) {
+  const rand = E.mulberry32(seed), day = '2026-12-14', words = {}, profile = { start: 1, level: 1, openLevels: [1], completed: [] };
+  const hist = []; let sinceMaint = 0, sinceGame = 0, asked = 0, plan = null, n = 0, last = '', mastered = 0;
+  while (asked < N) {
+    if (!plan || n >= R.planSize(plan)) { plan = R.planRound({ total, hasShoresh: true, rand, last }); n = 0; }
+    n++; const style = R.blockAt(plan, n).game; last = style;
+    const it = E.pickNext({ bank, words, profile, day, rand, hist, sinceMaint, sinceGame, allowed: R.STYLE_ACTIVITIES[style] });
+    if (!it) break;
+    if (!words[it.id] && it.reason === 'new') { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); }
+    const game = R.gameFor({ style, activity: it.activity, total, hasRoot: !!bank.entries.find(e => e.id === it.id).root, rand });
+    const before = words[it.id], gap = E.gapSince(hist, it.id); asked++;
+    if (!R.countsTowardMastery(game)) { words[it.id] = E.practice(before, { activity: R.ACTIVITY_OF[game], day, gap }); hist.push({ id: it.id, ok: true }); sinceMaint++; sinceGame = R.GAMES[game].from === 'new' ? 0 : sinceGame + 1; continue; }
+    const ok = rand() < acc, act = game === 'race' ? R.raceActivity(it.activity) : R.ACTIVITY_OF[game];
+    words[it.id] = E.applyAnswer(before, { activity: act, correct: ok, day, gap });
+    if (E.statusOf(before) !== 'mastered' && words[it.id].s === 'mastered') mastered++;
+    hist.push({ id: it.id, ok }); sinceMaint = (it.reason === 'review' || it.reason === 'filler') ? 0 : sinceMaint + 1; sinceGame = (act === 'match' || R.GAMES[game].from === 'new') ? 0 : sinceGame + 1;
+  }
+  return mastered;
+}
+test('pace: in 70 questions a boy who knows the words masters about 10 of them (8+ even at 85% right), not stuck on his first 5', () => {
+  const avg = (total, acc) => { let t = 0; for (let s = 1; s <= 60; s++) t += sitting(s, 70, total, acc); return t / 60; };
+  assert.ok(avg(0, 1) >= 9, 'all right, few games unlocked: ' + avg(0, 1));
+  assert.ok(avg(300, 1) >= 9, 'all right, every game unlocked: ' + avg(300, 1));
+  assert.ok(avg(300, 0.85) >= 7, '85% right: ' + avg(300, 0.85));
+  for (let s = 1; s <= 60; s++) assert.ok(sitting(s, 70, 300, 1) >= 5, 'every sitting masters at least 5 (seed ' + s + ')');
 });
