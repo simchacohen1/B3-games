@@ -73,6 +73,8 @@ async function teacherPage(browser: Browser) {
   return { ctx, page };
 }
 const teacherBalance = async (page: Page) => Number((await page.locator('#adjustPoints b').innerText()).replace(/[^0-9-]/g, ''));
+// The uploaded picture really shows: an <img> inside the box that has finished loading and has a size.
+const pictureShown = (page: Page, box: string) => expect.poll(() => page.locator(box + ' img').first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width > 10).catch(() => false), { timeout: 30000 }).toBe(true);
 const islandPoints = async (page: Page) => Number((await page.locator('#points').innerText()).replace(/[^0-9-]/g, ''));
 
 async function openIsland(page: Page) {
@@ -244,6 +246,8 @@ test('the owner adds a new item on the Add item page and it shows in the boy\'s 
   await opage.locator('#save').click();
   await expect(opage.locator('#status')).toContainText('Saved: ' + name, { timeout: 60000 });
   await expect(opage.locator('#items')).toContainText(name);
+  await pictureShown(opage, '#bigPic');
+  await pictureShown(opage, '#items .it.on .pic');
   await shot(opage, 'owner-saved-new-item');
 
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -254,6 +258,8 @@ test('the owner adds a new item on the Add item page and it shows in the boy\'s 
   await expect(page.locator(`[data-pick-shop="${id}"]`)).toBeVisible({ timeout: 30000 });
   await page.locator(`[data-pick-shop="${id}"]`).click();
   await expect(page.locator('#detail')).toContainText(name);
+  await pictureShown(page, `[data-pick-shop="${id}"] .pic`);
+  await pictureShown(page, '#detail .big');
   await shot(page, 'new-item-shows-in-the-boys-shop');
 
   // Clean up: hide it, so staging's shop is not filled with test items.
