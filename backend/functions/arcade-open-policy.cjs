@@ -128,7 +128,7 @@
   function num(value) { value = Number(value); return isFinite(value) ? value : 0; }
   function own(map, id) { return map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, id) ? map[id] : undefined; }
   // Teacher Labs: each tool a builder teacher uploads is its own student tool, closed by default like every other item.
-  // Its item id is "lab-" plus the tool's id without "lb_" (labs/labs-core.js). They are not in ITEMS (each class has its own),
+  // Its item id is "lab-" plus the tool's id without "lb_" (backend/functions/teacher-labs-core.cjs). They are not in ITEMS (each class has its own),
   // so the 🔒 panel adds them for the class, and "Open selected" / "Open all" leave them as they are.
   var LAB_ITEM = /^lab-[a-z0-9]{8,32}$/;
   var LAB_ENTRY = { group: 'tool', arcadeOnly: true, lab: true };
