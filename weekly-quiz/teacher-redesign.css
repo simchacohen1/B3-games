@@ -203,3 +203,14 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 .who-row .class-picker .class-choice:only-child{min-width:200px}
 .wq-grid{border-spacing:4px 2px}
 .wq-grid td.cell{height:21px;font-size:14px}
+/* tighter, so Give and Quiz control fit 1366x768 even with the staging notice bars above the page */
+.launch-card{padding:12px 20px}
+.launch-head{padding-bottom:8px}
+.launch-main-button{min-height:48px;margin-top:10px!important}
+.wq-qname{min-height:0;padding-left:44px}
+.wq-qname::before{width:34px;height:34px}
+.wq-topbtns>button,.wq-more>summary{padding:5px 12px}
+.wq-qstrip button{padding:4px 10px}
+.wq-qstrip .qstrip button{padding:3px 10px}
+.wq-grid td.live-mark b{padding:0 8px;line-height:1.3}
+.wq-grid td.stname,.wq-grid td.live-mark{line-height:1.25}
