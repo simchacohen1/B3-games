@@ -95,6 +95,7 @@ test('Approvals lists Rashi recordings with counts; empty queues are greyed out;
       const a = rows[i].box, b = rows[j].box;
       expect(a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left, rows[i].grant + ' / ' + rows[j].grant + ' overlap').toBe(true);
     }
+    expect(await modal.locator('.b3-prize-badge:visible').count(), 'no second (red) count inside the pop-up').toBe(0);
     await page.screenshot({ path: path.join(SHOTS, '01-approvals-popup-with-counts.png') });
 
     await rashi.click();

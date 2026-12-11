@@ -68,3 +68,8 @@ test('Teacher Home loads the counter and greys out empty queues', () => {
   assert.match(html, /const empty=n===0;/, 'only a known zero is greyed out');
   assert.match(css, /\.approvals-card a\.is-empty\{/);
 });
+
+test('the red prize badge stays off the Approvals list (it has its own count)', () => {
+  const pa = fs.readFileSync(path.join(root, 'prize-alerts.js'), 'utf8');
+  assert.match(pa, /a\.closest\('#approvalsModal'\)/);
+});
