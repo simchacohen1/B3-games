@@ -38,18 +38,20 @@ async function enableTools(browser: Browser) {
 }
 
 async function openHome(page: Page) {
+  // Same class choice as teacher-home-redesign.spec.ts.
   await signInAdult(page, teacher!, SITE);
-  await page.goto(SITE + '/teacher-home.html?class=' + encodeURIComponent(CLASS), { waitUntil: 'domcontentloaded' });
-  const confirm = page.getByRole('button', { name: 'Open this class' });
-  const ready = page.locator('.th-side [data-side="approvals"]');
-  await confirm.or(ready).first().waitFor({ timeout: 60000 });
-  if (await confirm.isVisible()) await confirm.click();
-  const pick = page.locator('#homeClassPick');
-  if (await pick.isVisible() && (await pick.inputValue()) !== CLASS) {
-    await pick.selectOption(CLASS);
-    if (await confirm.isVisible().catch(() => false)) await confirm.click();
+  await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+  const sel = page.getByLabel('Choose a class');
+  const ready = page.locator('.th-sec').first();
+  await sel.or(ready).first().waitFor({ timeout: 45000 });
+  if (await sel.isVisible()) {
+    await sel.selectOption(CLASS);
+    await page.getByRole('button', { name: 'Open this class' }).click();
   }
   await expect(ready).toBeVisible({ timeout: 45000 });
+  const pick = page.locator('#homeClassPick');
+  if ((await pick.inputValue()) !== CLASS) await pick.selectOption(CLASS);
+  await expect(page.locator('.th-side [data-side="approvals"]')).toBeVisible({ timeout: 45000 });
 }
 
 test('Approvals lists Rashi recordings with counts; empty queues are greyed out; Rashi opens its recordings list', async ({ browser }) => {
