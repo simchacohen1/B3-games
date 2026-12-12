@@ -25,8 +25,15 @@
   var PR = 0.45, SPEED = 6.2, YS = 0.78, TAG_DIST = 1.05, SIGHT = 8, CLOSE_SIGHT = 1.9;
   // Network. While a boy moves he sends his spot every 60 ms (up to 4 players), 75 ms (up to 8) or 90 ms (9 to 12), plus at once
   // when he starts, stops or turns sharply. Every other screen moves him on from his last spot by his speed and direction (at
-  // most PREDICT_S ahead), so he glides instead of jumping and is drawn where he really is now, not where he was a moment ago.
-  var SEND_MIN_MS = 35, PREDICT_S = 0.25;
+  // most predictAheadS ahead), so he glides instead of jumping and is drawn where he really is now, not where he was a moment ago.
+  var SEND_MIN_MS = 35;
+  // How far ahead to move a boy on, from how late his spots usually reach this screen (lagMs, measured per boy): a little more
+  // than that delay, so a spot that comes in late (an uneven, "jittery" connection) is still moved on to where he is now.
+  // At least 0.25 s, at most 0.6 s (further ahead, a boy who stops or turns would slide on too far before he is put back).
+  function predictAheadS(lagMs) { return Math.min(0.6, Math.max(0.25, (Number(lagMs) || 0) / 1000 + 0.15)); }
+  // How quickly a small difference is eased out (per second): quick on a good connection; gentler when his spots come late,
+  // so a correction after a turn is a short glide rather than a visible hop.
+  function easeRate(lagMs) { var l = Number(lagMs) || 0; return l <= 150 ? 14 : l >= 400 ? 7 : 14 - (l - 150) / 250 * 7; }
   function sendGapMs(n) { return n <= 4 ? 60 : n <= 8 ? 75 : 90; }
   // Fair tags: the catcher's screen claims a tag when it sees contact; the tagged boy's screen takes it if, at that moment, he
   // really was within CLAIM_DIST of the catcher (a little more when the claim arrives late), up to CLAIM_MAX.
@@ -442,7 +449,10 @@
     p.r = v.r || 0; p.x = Number(v.x) || 0; p.y = Number(v.y) || 0; p.d = Number(v.d) || 0; p.v = v.v ? 1 : 0;
     p.it = !!v.it; p.ia = v.ia || 0; p.from = v.from || ''; p.ms = v.ms || 0; p.tm = v.tm || ''; p.cg = v.cg || 0; p.by = v.by || ''; p.fin = !!v.fin; p.pt = v.pt || 0;
     // his speed and direction, and when (server time) he sent this spot: older screens send none, and are then just smoothed as before
-    p.vx = Number(v.vx) || 0; p.vy = Number(v.vy) || 0; p.st = Number(v.st) || 0;
+    p.vx = Number(v.vx) || 0; p.vy = Number(v.vy) || 0;
+    var st = Number(v.st) || 0;
+    if (st && st !== p.st && v.r) { var late = Math.max(0, now() - st); p.lag = p.lag ? p.lag * 0.85 + late * 0.15 : late; }   // how late his new spots arrive here
+    p.st = st;
     if (L && p.r === L.round && L.round) {
       var claim = v.cl && v.cl[me.id];
       if (claim && claim.at && claim.at !== p.clAt) { p.clAt = claim.at; takeClaim(p, claim); }
@@ -637,15 +647,15 @@
     var t = now();
     P.forEach(function (p) {
       if (p.id === me.id) return;
-      // Where he is now: his last spot, moved on by his speed for as long as that spot has been on its way (at most PREDICT_S).
+      // Where he is now: his last spot, moved on by his speed for as long as that spot has been on its way (see predictAheadS).
       var tx = p.x, ty = p.y, moving = p.v && p.st && (p.vx || p.vy);
       if (moving) {
-        var age = Math.min(PREDICT_S, Math.max(0, (t - p.st) / 1000)), q = resolve(p.x + p.vx * age, p.y + p.vy * age);
+        var age = Math.min(predictAheadS(p.lag), Math.max(0, (t - p.st) / 1000)), q = resolve(p.x + p.vx * age, p.y + p.vy * age);
         tx = q.x; ty = q.y;
         p.rx += p.vx * dt; p.ry += p.vy * dt;   // keep gliding at his speed between updates ...
       }
-      var k = 1 - Math.exp(-14 * dt); p.rx += (tx - p.rx) * k; p.ry += (ty - p.ry) * k;   // ... and ease out any difference
-      if (Math.abs(tx - p.rx) > 5 || Math.abs(ty - p.ry) > 5) { p.rx = tx; p.ry = ty; }
+      var k = 1 - Math.exp(-(p.st ? easeRate(p.lag) : 14) * dt); p.rx += (tx - p.rx) * k; p.ry += (ty - p.ry) * k;   // ... and ease out any difference
+      if (Math.abs(tx - p.rx) > 8 || Math.abs(ty - p.ry) > 8) { p.rx = tx; p.ry = ty; }   // far off (he was blocked, or a long drop): put him there at once
     });
     if (L.hist) { L.hist.push([t, L.x, L.y]); while (L.hist.length && t - L.hist[0][0] > 2500) L.hist.shift(); }
     var phase = phaseOf(t); L.phase = phase;

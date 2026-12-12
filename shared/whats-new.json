@@ -102,6 +102,13 @@
             "School usage report has a new look: big numbers on top, a green, yellow or red card per class, top tools on the right. Click a class for its day-by-day activity.",
             "School usage report and Principal Center: B3 ET and B3 WT now show Rabbi Simcha Cohen and Rabbi Akiva Hall as teachers, instead of “Me”."
           ]
+        },
+        {
+          "title": "Games",
+          "icon": "🎮",
+          "items": [
+            "Playground Tag and Manhunt: other players move smoothly, a tag counts when the catcher touches you on his screen, and a small Internet dot shows each boy if his own connection is slow."
+          ]
         }
       ]
     },

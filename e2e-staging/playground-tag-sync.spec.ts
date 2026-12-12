@@ -14,9 +14,10 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 //   FTT_TAGSYNC_PREVIEW = the preview address, FTT_TAGSYNC_LABEL = before | after, FTT_STAGING_CREDENTIALS_FILE = the ignored credentials file.
 const SITE = String(process.env.FTT_TAGSYNC_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_TAGSYNC_PREVIEW must be a fun-torah-tools-staging address.');
-const LABEL = (process.env.FTT_TAGSYNC_LABEL || 'run').replace(/[^a-z0-9-]/gi, '');
-const PLAY_MS = Number(process.env.FTT_TAGSYNC_PLAY_MS || 75000);
-const OUT = path.join('staging-results', 'playground-tag-sync');
+const LABEL = (process.env.FTT_TAGSYNC_LABEL || (process.env.CI ? 'ci' : 'run')).replace(/[^a-z0-9-]/gi, '');
+const PLAY_MS = Number(process.env.FTT_TAGSYNC_PLAY_MS || 90000);
+// On GitHub the runner sets FTT_TAGSYNC_SHOTS to a folder it uploads; the numbers (<label>.json) go there with the screenshots.
+const OUT = process.env.FTT_TAGSYNC_SHOTS || path.join('staging-results', 'playground-tag-sync');
 fs.mkdirSync(OUT, { recursive: true });
 const credentials = loadCredentials();
 const alef = credentials?.studentAccounts.filter(s => s.classId === 'TEST-ALEF') || [];
