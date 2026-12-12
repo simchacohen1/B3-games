@@ -270,6 +270,9 @@ test('the viewer loads the Follow me code and the guide tells ChatGPT about the 
   const view = read('labs/view.html');
   assert.match(view, /<script src="follow\.js\?v=[^"]+"><\/script>/);
   assert.match(view, /id="followBtn"/);
+  // The switch box sets display:flex, so it needs its own [hidden] rule or boys see a Follow me button (staging run 2026-12-12).
+  assert.match(view, /\.bar \.follow\[hidden\]\{display:none\}/);
+  assert.match(view, /<span class="follow" id="follow" hidden>/);
   assert.match(view, /doesn.t support Follow me/);
   assert.match(view, /labFollow\//);
   const guide = read('labs/guide.html');

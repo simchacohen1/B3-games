@@ -54,6 +54,7 @@ const call = (page: Page, body: Record<string, unknown>) => page.evaluate(async 
 const tool = (page: Page): FrameLocator => page.frameLocator('iframe[sandbox]');
 async function expectOnPage(page: Page, p: number, locked: boolean) {
   const f = tool(page);
+  await expect(page.locator('#follow'), 'boys never see the Follow me switch').toBeHidden();
   await expect(f.locator('#pageNum')).toHaveText(`Page ${p} of 4`, { timeout: 30000 });
   if (locked) {
     await expect(f.locator('#next')).toBeDisabled({ timeout: 15000 });
