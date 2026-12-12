@@ -1,8 +1,8 @@
 'use strict';
 // Regression for Playground Tag / Reverse Tag / Manhunt lag and missed tags (PR "smoother movement, fair tags"):
 //  1. moving boys send their spot often (60 / 75 / 90 ms by room size), with speed, direction and send time;
-//  2. other screens move a boy on from his last spot by how late his spots arrive (0.25 s up to 0.6 s), and ease out
-//     differences more gently on a slow connection, so a slow, jittery connection still looks smooth;
+//  2. other screens move a boy on from his last spot (at most 0.25 s ahead) and never draw him faster than he runs + 5.5,
+//     so a slow, jittery connection makes him trail a little instead of hopping;
 //  3. the catcher's screen claims a tag on its OWN node, and the caught boy's screen checks where he really was then;
 //  4. the Internet dot in the game.
 const test = require('node:test');
@@ -36,25 +36,25 @@ test('a moving boy sends his spot every 60 / 75 / 90 ms, never the old 140 ms', 
   assert.match(js, /vx: r2\(L\.vx\), vy: r2\(L\.vy\), st: Math\.round\(t\)/, 'spots carry speed, direction and send time');
 });
 
-test('look-ahead follows how late his spots arrive: 0.25 s on good internet, up to 0.6 s on a slow one', () => {
-  const { predictAheadS } = load(['predictAheadS']);
-  assert.equal(predictAheadS(0), 0.25);
-  assert.equal(predictAheadS(60), 0.25);
-  assert.ok(Math.abs(predictAheadS(300) - 0.45) < 1e-9);
-  assert.equal(predictAheadS(450), 0.6);   // 300 ms + jitter: the "at home" connection
-  assert.equal(predictAheadS(5000), 0.6);
-  assert.equal(predictAheadS(undefined), 0.25);
-  assert.match(grab('step'), /predictAheadS\(p\.lag\)/, 'step() uses the per-boy look-ahead, not a fixed cap');
-  assert.match(js, /p\.lag = p\.lag \? p\.lag \* 0\.85 \+ late \* 0\.15 : late/, 'each boy\'s delay is measured from new spots');
+test('other boys glide on from their last spot (0.25 s at most) and never move faster on screen than they run + 5.5', () => {
+  const step = grab('step');
+  assert.match(js, /var SEND_MIN_MS = 35, PREDICT_S = 0\.25, DRAW_CATCHUP = 5\.5;/);
+  assert.match(step, /Math\.min\(PREDICT_S, Math\.max\(0, \(t - p\.st\) \/ 1000\)\)/, 'look-ahead from the send time, capped');
+  assert.match(step, /p\.rx \+= p\.vx \* dt; p\.ry \+= p\.vy \* dt;/, 'keeps gliding at his speed between spots');
+  assert.match(step, /cap = \(Math\.hypot\(p\.vx, p\.vy\) \+ DRAW_CATCHUP\) \* dt/, 'on-screen speed limit (no hops after a late turn)');
+  assert.match(step, /if \(d > cap\) \{ p\.rx = ox \+ mx \/ d \* cap; p\.ry = oy \+ my \/ d \* cap; \}/);
+  // A longer look-ahead was measured on staging and made hops worse: keep it out.
+  assert.doesNotMatch(js, /predictAheadS|easeRate/);
 });
 
-test('easing is quick on good internet and gentler on a slow one', () => {
-  const { easeRate } = load(['easeRate']);
-  assert.equal(easeRate(0), 14); assert.equal(easeRate(150), 14);
-  assert.ok(easeRate(275) < 14 && easeRate(275) > 7);
-  assert.equal(easeRate(400), 7); assert.equal(easeRate(2000), 7);
-  assert.match(grab('step'), /easeRate\(p\.lag\)/);
-  assert.match(grab('step'), /> 8 \|\| Math\.abs\(ty - p\.ry\) > 8/, 'snap only when far off, so a 0.6 s look-ahead never teleports him on a turn');
+test('the speed limit turns a late correction into a short glide', () => {
+  // The same limit as step(), on one frame: he should be at 10, the screen still shows 6 (a turn reached it late).
+  const limit = (ox, rx, v, dt) => { const d = Math.abs(rx - ox), cap = (v + 5.5) * dt; return d > cap ? ox + Math.sign(rx - ox) * cap : rx; };
+  const frame = 1 / 60;
+  let x = 6; const target = 10, speeds = [];
+  for (let i = 0; i < 60 && Math.abs(target - x) > 0.01; i++) { const nx = limit(x, x + (target - x) * (1 - Math.exp(-14 * frame)), 0, frame); speeds.push(Math.abs(nx - x) / frame); x = nx; }
+  assert.ok(Math.max(...speeds) <= 5.5 + 1e-9, 'never faster than the catch-up allowance when he stands still');
+  assert.ok(Math.abs(target - x) < 0.05, 'and he still gets there within a second');
 });
 
 test('the catcher claims a tag on his own node only', () => {
