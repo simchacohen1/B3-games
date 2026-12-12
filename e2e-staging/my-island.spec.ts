@@ -100,6 +100,8 @@ async function openPrizeStore(page: Page) {
   await page.addStyleTag({ content: HIDE });
   await expect(page.locator('.prize-hero')).toBeVisible({ timeout: 60000 });
 }
+// The Prize Store redraws itself now and then (live balance, class goals): retry a scroll that lands on a redrawn card.
+const scrollTo = (l: ReturnType<Page['locator']>) => expect(async () => { await l.scrollIntoViewIfNeeded({ timeout: 3000 }); }).toPass({ timeout: 30000 });
 const storeCoins = async (page: Page) => Number((await page.locator('#islandCoinCount').innerText()).replace(/[^0-9-]/g, ''));
 const storePoints = async (page: Page) => Number((await page.locator('.prize-points-pill b').innerText()).replace(/[^0-9-]/g, ''));
 
@@ -141,7 +143,7 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
   await expect(page.locator('#islandCoins')).toContainText('1 point = 10 coins');
   await expect(page.locator('#islandCoins')).toContainText('Coins cannot be turned back into points');
   await expect.poll(() => storeCoins(page)).toBe(0);
-  await page.locator('#islandCoins').scrollIntoViewIfNeeded();
+  await scrollTo(page.locator('#islandCoins'));
   await shot(page, 'prize-store-island-coins-card');
   for (let i = 1; i <= TRADES; i++) {
     await page.locator('[data-coin-points="100"]').click();
@@ -151,7 +153,7 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
     await expect.poll(() => storePoints(page), { timeout: 60000 }).toBe(startBalance - 100 * i);
   }
   await expect(page.locator('[data-coin-points="10"]'), 'no points left: no more trades').toBeDisabled();
-  await page.locator('#islandCoins').scrollIntoViewIfNeeded();
+  await scrollTo(page.locator('#islandCoins'));
   await shot(page, 'traded-500-points-for-5000-coins');
 
   // 4. My Island shows the coins; prices are in coins.
@@ -256,14 +258,14 @@ test('every coin trade shows in the Student Rewards point history, for the boy a
   await expect.poll(() => panel.getByText(line).count(), { timeout: 60000 }).toBe(TRADES);
   await expect(panel).toContainText('-100');
   await expect(panel).not.toContainText(/My Island: Bakery/, { timeout: 1000 });
-  await panel.getByText(line).first().scrollIntoViewIfNeeded();
+  await scrollTo(panel.getByText(line).first());
   await shot(page, 'boy-point-history-shows-coin-trades');
   await ctx.close();
 
   // Teacher
   const t = await teacherPage(browser);
   await expect(t.page.locator('body')).toContainText(line, { timeout: 60000 });
-  await t.page.getByText(line).first().scrollIntoViewIfNeeded();
+  await scrollTo(t.page.getByText(line).first());
   await shot(t.page, 'teacher-sees-the-boys-coin-trades');
   await t.ctx.close();
 });
