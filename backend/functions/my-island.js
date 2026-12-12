@@ -2,10 +2,11 @@
  * My Island (HTTP function myIslandAction). Boys spend their Student Rewards points on their own island; the owner
  * keeps the shop catalog. All the point and island logic is in my-island-core.cjs (tested in tests/my-island-core.test.cjs).
  *
- * Boys:  Bearer = the Student Rewards sign-in token (studentRewardsLogin). Actions: load, buy, upgrade, land, place.
- *        Spending and placing also need My Island to be OPEN for the boy's class (closed by default, arcade-open-policy).
+ * Boys:  Bearer = the Student Rewards sign-in token (studentRewardsLogin). Actions: load, coin-info, exchange (points ->
+ *        island coins, one way), buy, upgrade, land (paid in coins), place. Everything except load and coin-info also
+ *        needs My Island to be OPEN for the boy's class (closed by default, arcade-open-policy).
  * Owner: Bearer = the owner's Google sign-in (verified owner email, or an active b3Games/admins record).
- *        Actions: owner-catalog, owner-save, owner-picture.
+ *        Actions: owner-catalog, owner-save, owner-picture, owner-settings (coins for 1 point).
  * backend/functions-staging/my-island.js is the staging copy (staging owner email, staging-only CORS).
  */
 const { onRequest } = require('firebase-functions/v2/https');
@@ -49,13 +50,16 @@ async function isOwner(decoded) {
   return !!(row && row.active !== false);
 }
 // My Island is closed by default: it must be open for the boy's class right now.
-async function assertOpen(classId) {
-  if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(classId || ''))) throw fail(403, 'Your teacher has not opened My Island yet.');
+async function isOpen(classId) {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(classId || ''))) return false;
   const base = `multiplayerCenter/workspaces/${WORKSPACE}/classes/${classId}`;
   const [flag, itemAccess, defaults, groups] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`),
     store.get(`multiplayerCenter/workspaces/${WORKSPACE}/schoolDefaults`).catch(() => null), store.get(`multiplayerCenter/workspaces/${WORKSPACE}/gameGroups`).catch(() => null)]);
   const state = { gamesLocked: flag, itemAccess, school: { defaultOn: defaults?.defaultOn || {}, dailyMinutes: defaults?.dailyMinutes || {}, groups: groups || {} } };
-  if (arcadeOpen.evaluate(state, 'my-island', Date.now()).open !== true) throw fail(403, 'Your teacher has not opened My Island yet.');
+  return arcadeOpen.evaluate(state, 'my-island', Date.now()).open === true;
+}
+async function assertOpen(classId) {
+  if (!await isOpen(classId)) throw fail(403, 'Your teacher has not opened My Island yet.');
 }
 async function savePicture(dataUrl) {
   const m = /^data:image\/(png|webp|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
@@ -83,6 +87,7 @@ exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, me
       if (action === 'owner-catalog') return res.json(await core.ownerCatalog(store));
       if (action === 'owner-save') return res.json(await core.saveItem(store, { uid: decoded.uid, email: decoded.email }, body.item));
       if (action === 'owner-picture') return res.json({ ok: true, url: await savePicture(body.dataUrl) });
+      if (action === 'owner-settings') return res.json(await core.saveSettings(store, { uid: decoded.uid, email: decoded.email }, body.settings));
       throw fail(400, 'Unknown action.');
     }
     const studentId = String(decoded.studentRewardsStudentId || '');
@@ -91,12 +96,18 @@ exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, me
     // Give back the points of any My Island purchase an earlier crash left half-done.
     await core.repair(store, studentId).catch(e => console.warn('my-island repair', e));
     if (action === 'load') return res.json(await core.load(store, ctx));
+    if (action === 'coin-info') return res.json({ ...(await core.coinInfo(store, ctx)), open: await isOpen(decoded.b3ClassId) });
     await assertOpen(decoded.b3ClassId);
+    if (action === 'exchange') {
+      const result = await core.exchange(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { points: body.points });
+      if (result.ok && !result.repeated) console.log('MY_ISLAND_COINS', JSON.stringify({ studentId, points: result.points, coins: result.coins, balance: result.balance }));
+      return res.json(result);
+    }
     if (action === 'place') return res.json(await core.place(store, ctx, body));
     if (action === 'buy' || action === 'upgrade' || action === 'land') {
       const result = await core.spend(store, { ...ctx, purchaseId: String(body.purchaseId || '') },
         { kind: action, itemId: body.itemId, instanceId: body.instanceId });
-      if (result.ok) console.log('MY_ISLAND_SPEND', JSON.stringify({ studentId, action, itemId: result.itemId, cost: result.cost, balance: result.balance }));
+      if (result.ok) console.log('MY_ISLAND_SPEND', JSON.stringify({ studentId, action, itemId: result.itemId, coins: result.cost, coinsLeft: result.coins }));
       return res.json(result);
     }
     throw fail(400, 'Unknown action.');

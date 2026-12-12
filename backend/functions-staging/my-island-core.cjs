@@ -1,15 +1,21 @@
 'use strict';
-// My Island: boys spend their Student Rewards points on land, buildings and details for their own island.
+// My Island: boys grow their own island with ISLAND COINS.
 //
-// Points: the SAME balance as the Prize Store (studentRewards/students/<id>/rewardBalance). No new currency.
-// Everything that costs points runs here, on the server, never in the browser:
+// Coins: each island has its own coin balance (myIsland/islands/<id>/coins). Every price in the island shop is in coins.
+// A boy gets coins ONLY by trading Student Rewards points for them (the "exchange", from the Prize Store), at the rate
+// the owner sets (myIsland/settings/coinsPerPoint, default 10). One way only: coins never turn back into points.
+// Spending coins (land, buildings, upgrades) is ONE atomic write on the island: check the coins, take them off, apply
+// the change and log it. Coins can never go below zero.
+//
+// The exchange is the only step that touches points (studentRewards/students/<id>/rewardBalance). It runs here, on the
+// server, never in the browser:
 //   1. reserve   one purchase at a time per island (islands/<id>/pending/<purchaseId>), so a double click or two tabs
 //                can never buy a single building twice or skip an upgrade level;
 //   2. charge    the price comes off the balance together with a marker (pendingCharges/<purchaseId>, kind 'my-island'),
 //                in ONE atomic write. If the balance is too low nothing changes: the balance can never go below zero;
 //   3. apply     the island change and its log entry (islands/<id>/log/<purchaseId>) are ONE atomic write;
-//   4. history   the spend goes into the boy's Student Rewards point history
-//                (studentRewards/myIslandSpendsByStudent/<id>/<purchaseId>, e.g. "My Island: Bakery" -150), the same
+//   4. history   the exchange goes into the boy's Student Rewards point history
+//                (studentRewards/myIslandSpendsByStudent/<id>/<purchaseId>, "Island coins (+200 coins)" -20), the same
 //                way Prize Store purchases and class contributions do, so boys and teachers see where points went;
 //   5. confirm   the marker is cleared.
 // A crash at any step is repaired on the boy's next visit: marker + log entry -> the purchase stands (marker cleared);
@@ -30,6 +36,9 @@ const KIND = 'my-island';
 const STALE_MS = 5 * 60 * 1000;
 const PENDING_STALE_MS = 2 * 60 * 1000;
 const LOG_KEEP = 40;
+const DEFAULT_COINS_PER_POINT = 10;
+const MAX_COINS_PER_POINT = 1000;
+const MAX_EXCHANGE_POINTS = 500;
 const ID = /^[A-Za-z0-9_-]{1,120}$/;
 const ITEM_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const key = s => typeof s === 'string' && ID.test(s);
@@ -84,6 +93,19 @@ function mergeCatalog(saved) {
 }
 async function readCatalog(store) { return mergeCatalog(await store.get(`${ROOT}/catalog/items`)); }
 
+// ---------- settings ----------
+function cleanRate(v) { const n = Math.floor(num(v)); return n >= 1 && n <= MAX_COINS_PER_POINT ? n : DEFAULT_COINS_PER_POINT; }
+async function readSettings(store) {
+  const s = (await store.get(`${ROOT}/settings`)) || {};
+  return { coinsPerPoint: cleanRate(s.coinsPerPoint) };
+}
+async function saveSettings(store, actor, raw, nowMs = Date.now()) {
+  const n = Math.floor(num(raw && raw.coinsPerPoint));
+  if (!(n >= 1 && n <= MAX_COINS_PER_POINT)) throw err(400, `Coins for 1 point must be a whole number from 1 to ${MAX_COINS_PER_POINT}.`);
+  await store.update(`${ROOT}/settings`, { coinsPerPoint: n, updatedAt: nowMs, updatedBy: String(actor && (actor.email || actor.uid) || '') });
+  return { ok: true, settings: { coinsPerPoint: n } };
+}
+
 // ---------- island ----------
 function cleanIsland(raw) {
   const island = raw && typeof raw === 'object' ? raw : {};
@@ -94,11 +116,11 @@ function cleanIsland(raw) {
     items[iid] = { itemId: it.itemId, level: Math.max(1, Math.floor(num(it.level)) || 1), boughtAt: num(it.boughtAt),
       ...(placed ? { x: it.x, y: it.y } : {}) };
   }
-  return { land: layout.landLevel(island), items };
+  return { land: layout.landLevel(island), items, coins: Math.max(0, Math.floor(num(island.coins))) };
 }
 function publicIsland(raw) {
   const island = cleanIsland(raw);
-  return { land: island.land, items: island.items, tiles: Object.keys(layout.tilesFor(island.land)) };
+  return { land: island.land, items: island.items, coins: island.coins, tiles: Object.keys(layout.tilesFor(island.land)) };
 }
 // How much the next step of a purchase costs, or why it cannot be bought. Pure, used by the page too (via the API answer).
 function quote(catalog, islandRaw, req) {
@@ -134,7 +156,14 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
   const cur = islandRaw && typeof islandRaw === 'object' ? islandRaw : {};
   const island = cleanIsland(cur);
   const next = { ...cur, land: island.land, items: { ...(cur.items || {}) } };
-  if (q.kind === 'land') {
+  if (q.kind === 'coins') {
+    next.coins = island.coins + q.coins;
+  } else {
+    // Everything in the shop is paid in island coins. Not enough: no change at all.
+    if (!(island.coins >= q.cost)) return null;
+    next.coins = island.coins - q.cost;
+  }
+  if (q.kind === 'coins') { /* only the coins change */ } else if (q.kind === 'land') {
     if (island.land !== q.fromLevel) return null;
     next.land = q.toLevel;
   } else if (q.kind === 'buy') {
@@ -145,7 +174,9 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
     next.items[q.instanceId] = { ...cur.items[q.instanceId], level: q.toLevel };
   } else return null;
   const log = { ...(cur.log && typeof cur.log === 'object' ? cur.log : {}),
-    [purchaseId]: { kind: q.kind, itemId: q.itemId, itemName: q.itemName || '', toLevel: q.toLevel, cost: q.cost, at: nowMs } };
+    [purchaseId]: q.kind === 'coins'
+      ? { kind: 'coins', itemId: 'coins', itemName: 'Island coins', points: q.cost, coins: q.coins, cost: q.cost, currency: 'points', at: nowMs }
+      : { kind: q.kind, itemId: q.itemId, itemName: q.itemName || '', toLevel: q.toLevel, cost: q.cost, currency: 'coins', at: nowMs } };
   const ids = Object.keys(log);
   if (ids.length > LOG_KEEP) { ids.sort((a, b) => num(log[a].at) - num(log[b].at)); for (const id of ids.slice(0, ids.length - LOG_KEEP)) delete log[id]; }
   next.log = log;
@@ -158,6 +189,7 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
 // The line the boy and his teacher see in the Student Rewards point history.
 function historyReason(e) {
   const name = String(e.itemName || e.itemId || 'item');
+  if (e.kind === 'coins') return `Island coins (+${Math.floor(num(e.coins))} coins)`;
   if (e.kind === 'land') return `My Island: more land (step ${e.toLevel})`;
   if (e.kind === 'upgrade') return `My Island: ${name} → level ${e.toLevel}`;
   return `My Island: ${name}`;
@@ -165,7 +197,8 @@ function historyReason(e) {
 function historyEntry(studentId, purchaseId, e, extra) {
   const cost = Math.abs(Math.floor(num(e.cost)));
   return { id: purchaseId, studentId, source: KIND, kind: e.kind, itemId: e.itemId, itemName: String(e.itemName || ''),
-    toLevel: e.toLevel, amount: -cost, cost, reason: historyReason(e), createdAt: num(e.at), ...(extra || {}) };
+    toLevel: e.toLevel || null, coins: e.kind === 'coins' ? Math.floor(num(e.coins)) : null, amount: -cost, cost,
+    reason: historyReason(e), createdAt: num(e.at), ...(extra || {}) };
 }
 async function writeHistory(store, studentId, purchaseId, entry) {
   try { await store.set(historyPath(studentId, purchaseId), entry); return true; }
@@ -230,20 +263,21 @@ async function repair(store, studentId, nowMs = Date.now()) {
   return { cleared, refunded };
 }
 
-// Spend points on land, a new item, or an upgrade. ctx = { studentId, b3StudentId, purchaseId, nowMs }.
-async function spend(store, ctx, req) {
+// Trade Student Rewards points for island coins (the Prize Store's "Island coins"). One way only.
+// ctx = { studentId, b3StudentId, purchaseId, nowMs }, req = { points }.
+async function exchange(store, ctx, req) {
   const { studentId, purchaseId } = ctx;
   const nowMs = ctx.nowMs || Date.now();
   if (!key(studentId) || !key(purchaseId)) throw err(400, 'Invalid purchase.');
-  // The same purchase sent twice (a retry after a lost answer): it already happened, say so, charge nothing.
+  const points = Math.floor(num(req && req.points));
+  if (!(points >= 1 && points <= MAX_EXCHANGE_POINTS)) throw err(400, `Choose from 1 to ${MAX_EXCHANGE_POINTS} points.`);
+  // The same exchange sent twice (a retry after a lost answer): it already happened, say so, charge nothing.
   const done = await store.get(`${islandPath(studentId)}/log/${purchaseId}`);
   if (done) return { ok: true, repeated: true };
-  const catalog = await readCatalog(store);
-  const islandNow = await store.get(islandPath(studentId));
-  const q = quote(catalog, islandNow, req);
-  if (!q.ok) throw err(409, q.error);
+  const { coinsPerPoint } = await readSettings(store);
+  const q = { ok: true, kind: 'coins', itemId: 'coins', itemName: 'Island coins', cost: points, coins: points * coinsPerPoint };
 
-  // 1. reserve: one purchase at a time on this island.
+  // 1. reserve: one exchange at a time on this island.
   let busy = false;
   const reserved = await store.tx(islandPath(studentId), cur => {
     const node = cur && typeof cur === 'object' ? cur : {};
@@ -251,27 +285,23 @@ async function spend(store, ctx, req) {
     if (Object.entries(pend).some(([id, p]) => id !== purchaseId && nowMs - num(p && p.at) < PENDING_STALE_MS)) { busy = true; return; }
     return { ...node, pending: { [purchaseId]: { kind: q.kind, at: nowMs } } };
   });
-  if (busy || !reserved || !reserved.committed) throw err(409, 'Another purchase is still going through. Try again in a moment.');
-  // The island may have changed between reading and reserving: quote again from the reserved state.
-  const q2 = quote(catalog, reserved.snapshot.val(), req);
-  if (!q2.ok || q2.cost !== q.cost || q2.toLevel !== q.toLevel) { await releasePending(store, studentId, purchaseId); throw err(409, q2.ok ? 'Something changed. Try again.' : q2.error); }
+  if (busy || !reserved || !reserved.committed) throw err(409, 'Another trade is still going through. Try again in a moment.');
 
-  // 2. charge
-  const c = await charge(store, studentId, purchaseId, { itemId: q.itemId, cost: q.cost, nowMs });
+  // 2. charge the points (never below zero)
+  const c = await charge(store, studentId, purchaseId, { itemId: 'coins', cost: points, nowMs });
   if (!c.ok) {
     await releasePending(store, studentId, purchaseId);
-    if (c.insufficient) throw err(402, `You need ${q.cost - c.balance} more points for this.`, { need: q.cost - c.balance });
+    if (c.insufficient) throw err(402, `You need ${points - c.balance} more points for this.`, { need: points - c.balance });
     throw err(409, 'Could not take the points. Try again.');
   }
 
-  // 3. apply (island change + log entry in one atomic write)
+  // 3. apply (coins + log entry in one atomic write)
   let applied = null;
   try {
     const tx = await store.tx(islandPath(studentId), cur => {
       if (cur === null) return null;
       if (!cur || !cur.pending || !cur.pending[purchaseId]) return; // reservation gone: do not apply
-      const next = applyPurchase(cur, q, purchaseId, nowMs);
-      return next || undefined;
+      return applyPurchase(cur, q, purchaseId, nowMs) || undefined;
     });
     if (tx && tx.committed && tx.snapshot.val() && tx.snapshot.val().log && tx.snapshot.val().log[purchaseId]) applied = tx.snapshot.val();
   } catch (e) { console.warn('my-island apply', e); }
@@ -283,11 +313,47 @@ async function spend(store, ctx, req) {
 
   // 4. point history. If this write fails the marker stays, and repair() writes the history line from the island log later.
   const saved = await writeHistory(store, studentId, purchaseId, historyEntry(studentId, purchaseId, { ...q, at: nowMs },
-    { b3StudentId: String(ctx.b3StudentId || ''), instanceId: q.kind === 'buy' ? purchaseId : (q.instanceId || null), balanceAfter: c.balance }));
+    { b3StudentId: String(ctx.b3StudentId || ''), balanceAfter: c.balance }));
   // 5. confirm
   if (saved) await confirm(store, studentId, purchaseId);
-  return { ok: true, kind: q.kind, itemId: q.itemId, instanceId: q.kind === 'buy' ? purchaseId : q.instanceId, toLevel: q.toLevel,
-    cost: q.cost, balance: c.balance, island: publicIsland(applied) };
+  return { ok: true, kind: 'coins', points, coins: q.coins, coinsPerPoint, balance: c.balance, island: publicIsland(applied) };
+}
+
+// Spend island coins on land, a new item, or an upgrade: ONE atomic write on the island. Points are never touched.
+// ctx = { studentId, purchaseId, nowMs }.
+async function spend(store, ctx, req) {
+  const { studentId, purchaseId } = ctx;
+  const nowMs = ctx.nowMs || Date.now();
+  if (!key(studentId) || !key(purchaseId)) throw err(400, 'Invalid purchase.');
+  const done = await store.get(`${islandPath(studentId)}/log/${purchaseId}`);
+  if (done) return { ok: true, repeated: true };
+  const catalog = await readCatalog(store);
+  let problem = '', need = 0, quoted = null;
+  const tx = await store.tx(islandPath(studentId), cur => {
+    if (cur === null) return null; // cold start: Firebase retries with the real value
+    problem = ''; need = 0; quoted = null;
+    if (cur.log && cur.log[purchaseId]) { problem = 'repeated'; return; }
+    const q = quote(catalog, cur, req);
+    if (!q.ok) { problem = q.error; return; }
+    const have = cleanIsland(cur).coins;
+    if (have < q.cost) { need = q.cost - have; return; }
+    const next = applyPurchase(cur, q, purchaseId, nowMs);
+    if (!next) { problem = 'Something changed. Try again.'; return; }
+    quoted = q;
+    return next;
+  });
+  if (problem === 'repeated') return { ok: true, repeated: true };
+  if (problem) throw err(409, problem);
+  if (need) throw err(402, `You need ${need} more coins for this.`, { need });
+  const after = tx && tx.committed ? tx.snapshot.val() : null;
+  if (!after || !quoted) {
+    // No island yet means no coins yet.
+    if (!after) { const q = quote(catalog, null, req); if (q.ok) throw err(402, `You need ${q.cost} more coins for this.`, { need: q.cost }); if (!q.ok) throw err(409, q.error); }
+    throw err(409, 'Could not save that. Try again.');
+  }
+  const island = publicIsland(after);
+  return { ok: true, kind: quoted.kind, itemId: quoted.itemId, instanceId: quoted.kind === 'buy' ? purchaseId : quoted.instanceId,
+    toLevel: quoted.toLevel, cost: quoted.cost, coins: island.coins, island };
 }
 
 // Place, move or put away an item the boy owns. Free.
@@ -319,15 +385,24 @@ async function place(store, ctx, req) {
 }
 
 async function load(store, ctx) {
-  const [catalog, island, student] = await Promise.all([readCatalog(store), store.get(islandPath(ctx.studentId)), store.get(`${studentPath(ctx.studentId)}/rewardBalance`)]);
+  const [catalog, island, student, settings] = await Promise.all([readCatalog(store), store.get(islandPath(ctx.studentId)),
+    store.get(`${studentPath(ctx.studentId)}/rewardBalance`), readSettings(store)]);
   return { ok: true, catalog: Object.values(catalog).filter(i => !i.hidden).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
-    island: publicIsland(island), balance: Math.max(0, num(student)), grid: { cols: layout.COLS, rows: layout.ROWS } };
+    island: publicIsland(island), balance: Math.max(0, num(student)), coinsPerPoint: settings.coinsPerPoint,
+    grid: { cols: layout.COLS, rows: layout.ROWS } };
+}
+// For the Prize Store's "Island coins" card: his coins, his points and the rate.
+async function coinInfo(store, ctx) {
+  const [island, student, settings] = await Promise.all([store.get(islandPath(ctx.studentId)),
+    store.get(`${studentPath(ctx.studentId)}/rewardBalance`), readSettings(store)]);
+  return { ok: true, coins: cleanIsland(island).coins, balance: Math.max(0, num(student)), coinsPerPoint: settings.coinsPerPoint,
+    maxPoints: MAX_EXCHANGE_POINTS };
 }
 
 // ---------- owner ----------
 async function ownerCatalog(store) {
-  const catalog = await readCatalog(store);
-  return { ok: true, catalog: Object.values(catalog).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)) };
+  const [catalog, settings] = await Promise.all([readCatalog(store), readSettings(store)]);
+  return { ok: true, catalog: Object.values(catalog).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)), settings };
 }
 async function saveItem(store, actor, raw, nowMs = Date.now()) {
   const item = cleanItem(raw);
@@ -336,4 +411,5 @@ async function saveItem(store, actor, raw, nowMs = Date.now()) {
 }
 
 module.exports = { KIND, STALE_MS, historyReason, historyEntry, cleanItem, mergeCatalog, readCatalog, cleanIsland, publicIsland, quote, applyPurchase,
-  charge, refund, repair, spend, place, load, ownerCatalog, saveItem };
+  charge, refund, repair, exchange, spend, place, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
+  DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS };

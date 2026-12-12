@@ -61,88 +61,156 @@ test('My Island is closed by default like every other tool', () => {
   assert.equal(policy.evaluate({ itemAccess: {} }, 'my-island', NOW).open, false);
 });
 
-test('buying a building takes its price from the Student Rewards balance and puts it in his things', async () => {
-  const s = world(200);
-  const r = await core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' });
+const coins = s => s.data.myIsland.islands?.s1?.coins || 0;
+
+// ---------- island coins: the exchange (the only step that touches points) ----------
+test('trading points for island coins: points off, coins on at the rate, one history line', async () => {
+  const s = world(100);
+  const r = await core.exchange(s, ctx('x1'), { points: 20 });
   assert.equal(r.ok, true);
-  assert.equal(r.cost, 120);
+  assert.equal(r.coins, 200, 'default rate: 1 point = 10 coins');
   assert.equal(balance(s), 80);
-  assert.equal(s.data.myIsland.islands.s1.items.p1.itemId, 'bakery');
-  assert.equal(s.data.myIsland.islands.s1.items.p1.level, 1);
+  assert.equal(coins(s), 200);
   assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined, 'marker cleared');
   assert.equal(s.data.myIsland.islands.s1.pending, undefined, 'reservation cleared');
-  const h = s.data.studentRewards.myIslandSpendsByStudent.s1.p1;
-  assert.equal(h.cost, 120);
-  assert.equal(h.amount, -120);
+  const h = s.data.studentRewards.myIslandSpendsByStudent.s1.x1;
+  assert.equal(h.reason, 'Island coins (+200 coins)');
+  assert.equal(h.amount, -20);
+  assert.equal(h.cost, 20);
+  assert.equal(h.coins, 200);
   assert.equal(h.source, 'my-island');
-  assert.equal(h.reason, 'My Island: Bakery');
   assert.equal(h.balanceAfter, 80);
 });
 
-test('never below zero: too few points changes nothing and says how many more he needs', async () => {
-  const s = world(50);
-  await assert.rejects(core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' }), e => e.code === 402 && e.need === 70);
-  assert.equal(balance(s), 50);
-  assert.deepEqual(s.data.myIsland.islands?.s1?.items || {}, {});
+test('the coin rate is the owner\'s setting, checked before saving', async () => {
+  const s = world(100);
+  await assert.rejects(core.saveSettings(s, { email: 'owner' }, { coinsPerPoint: 0 }), e => e.code === 400);
+  await assert.rejects(core.saveSettings(s, { email: 'owner' }, { coinsPerPoint: 1001 }), e => e.code === 400);
+  await core.saveSettings(s, { email: 'owner' }, { coinsPerPoint: 25 });
+  assert.equal((await core.readSettings(s)).coinsPerPoint, 25);
+  const r = await core.exchange(s, ctx('x1'), { points: 4 });
+  assert.equal(r.coins, 100);
+  assert.equal((await core.load(s, { studentId: 's1' })).coinsPerPoint, 25);
+  assert.equal((await core.ownerCatalog(s)).settings.coinsPerPoint, 25);
+});
+
+test('exchange never below zero: too few points changes nothing and says how many more', async () => {
+  const s = world(15);
+  await assert.rejects(core.exchange(s, ctx('x1'), { points: 20 }), e => e.code === 402 && e.need === 5);
+  assert.equal(balance(s), 15);
+  assert.equal(coins(s), 0);
+  assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
   assert.equal(s.data.myIsland.islands?.s1?.pending, undefined);
+  assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined, 'no history line');
+});
+
+test('exchange amounts: whole points from 1 to the limit only', async () => {
+  const s = world(10000);
+  for (const points of [0, -5, core.MAX_EXCHANGE_POINTS + 1, 'abc'])
+    await assert.rejects(core.exchange(s, ctx('x' + points), { points }), e => e.code === 400, String(points));
+  assert.equal(balance(s), 10000);
+});
+
+test('the same exchange sent twice is charged once', async () => {
+  const s = world(100);
+  await core.exchange(s, ctx('x1'), { points: 10 });
+  const again = await core.exchange(s, ctx('x1'), { points: 10 });
+  assert.equal(again.repeated, true);
+  assert.equal(balance(s), 90);
+  assert.equal(coins(s), 100);
+});
+
+test('another exchange still going through blocks a second one (two tabs)', async () => {
+  const s = world(100, { pending: { other: { kind: 'coins', at: NOW - 1000 } } });
+  await assert.rejects(core.exchange(s, ctx('x1'), { points: 10 }), e => e.code === 409);
+  assert.equal(balance(s), 100);
+});
+
+test('if saving the coins fails after the charge, the points are given back and no history line is left', async () => {
+  const s = world(100);
+  s.failApply = true;
+  await assert.rejects(core.exchange(s, ctx('x1'), { points: 10 }), e => e.code === 409);
+  assert.equal(balance(s), 100);
+  assert.equal(coins(s), 0);
+  assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
+  assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined);
+});
+
+test('one way only: nothing turns coins back into points, and coin spending never touches points', () => {
+  const src = read('backend/functions/my-island-core.cjs');
+  const spendSrc = src.slice(src.indexOf('async function spend('), src.indexOf('// Place, move or put away'));
+  assert.doesNotMatch(spendSrc, /rewardBalance|charge\(|refund\(|studentPath/);
+  for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
+    const actions = [...read(f).matchAll(/action === '([a-z-]+)'/g)].map(m => m[1]).sort();
+    assert.deepEqual([...new Set(actions)], ['coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'upgrade', 'buy'].sort(), f);
+  }
+});
+
+// ---------- spending coins ----------
+test('buying a building takes its price in island coins, never points, and puts it in his things', async () => {
+  const s = world(100, { coins: 2000 });
+  const r = await core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' });
+  assert.equal(r.ok, true);
+  assert.equal(r.cost, 1500);
+  assert.equal(r.coins, 500);
+  assert.equal(coins(s), 500);
+  assert.equal(balance(s), 100, 'points untouched');
+  assert.equal(s.data.myIsland.islands.s1.items.p1.itemId, 'bakery');
+  assert.equal(s.data.myIsland.islands.s1.log.p1.currency, 'coins');
+  assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined, 'coin spends are not point history');
   assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
 });
 
+test('never below zero coins: too few coins changes nothing and says how many more he needs', async () => {
+  const s = world(1000, { coins: 1000 });
+  await assert.rejects(core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' }), e => e.code === 402 && e.need === 500);
+  assert.equal(coins(s), 1000);
+  assert.deepEqual(s.data.myIsland.islands.s1.items || {}, {});
+  const empty = world(1000);
+  await assert.rejects(core.spend(empty, ctx('p1'), { kind: 'buy', itemId: 'house' }), e => e.code === 402 && e.need === 800);
+});
+
 test('a building he owns cannot be bought again; details (trees) can', async () => {
-  const s = world(1000);
+  const s = world(0, { coins: 5000 });
   await core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'house' });
   await assert.rejects(core.spend(s, ctx('p2'), { kind: 'buy', itemId: 'house' }), e => e.code === 409);
-  assert.equal(balance(s), 920);
+  assert.equal(coins(s), 4200);
   await core.spend(s, ctx('p3'), { kind: 'buy', itemId: 'tree' });
   await core.spend(s, ctx('p4'), { kind: 'buy', itemId: 'tree' });
-  assert.equal(balance(s), 880);
+  assert.equal(coins(s), 3800);
 });
 
 test('the same purchase sent twice is charged once', async () => {
-  const s = world(500);
+  const s = world(0, { coins: 5000 });
   await core.spend(s, ctx('p1'), { kind: 'land' });
   const again = await core.spend(s, ctx('p1'), { kind: 'land' });
   assert.equal(again.repeated, true);
-  assert.equal(balance(s), 440);
+  assert.equal(coins(s), 4400);
   assert.equal(s.data.myIsland.islands.s1.land, 1);
 });
 
 test('upgrades go one level at a time, each costing its own price, and stop at the top level', async () => {
-  const s = world(1000);
+  const s = world(0, { coins: 10000 });
   await core.spend(s, ctx('b'), { kind: 'buy', itemId: 'bakery' });
   const u1 = await core.spend(s, ctx('u1'), { kind: 'upgrade', instanceId: 'b' });
-  assert.equal(u1.cost, 180); assert.equal(u1.toLevel, 2);
+  assert.equal(u1.cost, 2200); assert.equal(u1.toLevel, 2);
   const u2 = await core.spend(s, ctx('u2'), { kind: 'upgrade', instanceId: 'b' });
-  assert.equal(u2.cost, 260); assert.equal(u2.toLevel, 3);
+  assert.equal(u2.cost, 3000); assert.equal(u2.toLevel, 3);
   await assert.rejects(core.spend(s, ctx('u3'), { kind: 'upgrade', instanceId: 'b' }), e => e.code === 409);
-  assert.equal(balance(s), 1000 - 120 - 180 - 260);
+  assert.equal(coins(s), 10000 - 1500 - 2200 - 3000);
 });
 
 test('land grows step by step with rising prices, up to the last step', async () => {
-  const s = world(5000);
+  const s = world(0, { coins: 50000 });
   const prices = [];
   for (let i = 0; i < 6; i++) prices.push((await core.spend(s, ctx('l' + i), { kind: 'land' })).cost);
-  assert.deepEqual(prices, [60, 90, 130, 180, 240, 300]);
+  assert.deepEqual(prices, [600, 900, 1300, 1800, 2400, 3000]);
   await assert.rejects(core.spend(s, ctx('l7'), { kind: 'land' }), e => e.code === 409);
   assert.equal(s.data.myIsland.islands.s1.land, 6);
 });
 
-test('another purchase still going through blocks a second one (no double buy from two tabs)', async () => {
-  const s = world(1000, { pending: { other: { kind: 'buy', at: NOW - 1000 } } });
-  await assert.rejects(core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'house' }), e => e.code === 409);
-  assert.equal(balance(s), 1000);
-});
-
-test('if saving the island fails after the charge, the points are given back', async () => {
-  const s = world(300);
-  s.failApply = true;
-  await assert.rejects(core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'house' }), e => e.code === 409);
-  assert.equal(balance(s), 300);
-  assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
-});
-
-test('repair: a stale charge with no island change is refunded; one that was applied is kept', async () => {
-  const s = world(100, { land: 1, log: { kept: { kind: 'land', cost: 60, at: NOW - 600000 } } });
+test('repair: a stale exchange with no coins added is refunded; one that was applied is kept', async () => {
+  const s = world(100, { coins: 600, log: { kept: { kind: 'coins', itemId: 'coins', itemName: 'Island coins', points: 60, coins: 600, cost: 60, at: NOW - 600000 } } });
   s.data.studentRewards.students.s1.pendingCharges = {
     lost: { kind: 'my-island', cost: 40, at: NOW - 600000 },
     kept: { kind: 'my-island', cost: 60, at: NOW - 600000 },
@@ -153,11 +221,12 @@ test('repair: a stale charge with no island change is refunded; one that was app
   const r = await core.repair(s, 's1', NOW);
   assert.equal(r.refunded, 40);
   assert.equal(balance(s), 140);
+  assert.equal(coins(s), 600);
   assert.deepEqual(Object.keys(s.data.studentRewards.students.s1.pendingCharges).sort(), ['fresh', 'goal', 'prize']);
 });
 
 test('Prize Store repair never refunds a My Island charge', async () => {
-  const s = world(0, { land: 1, log: { k: { at: NOW } } });
+  const s = world(0, { coins: 600, log: { k: { kind: 'coins', at: NOW } } });
   s.data.studentRewards.students.s1.pendingCharges = { k: { kind: 'my-island', cost: 60, at: NOW - 600000 } };
   await prize.repair(s, 's1', NOW);
   assert.equal(balance(s), 0);
@@ -165,10 +234,10 @@ test('Prize Store repair never refunds a My Island charge', async () => {
 });
 
 test('placing: only on his own land, never on top of something, and it is free', async () => {
-  const s = world(1000);
+  const s = world(0, { coins: 5000 });
   await core.spend(s, ctx('h'), { kind: 'buy', itemId: 'house' });
   await core.spend(s, ctx('t'), { kind: 'buy', itemId: 'tree' });
-  const before = balance(s);
+  const before = coins(s);
   await assert.rejects(core.place(s, ctx(), { instanceId: 'h', x: 0, y: 0 }), /water/);
   await core.place(s, ctx(), { instanceId: 'h', x: 3, y: 2 });
   await assert.rejects(core.place(s, ctx(), { instanceId: 't', x: 3, y: 2 }), /already there/);
@@ -176,7 +245,7 @@ test('placing: only on his own land, never on top of something, and it is free',
   const moved = await core.place(s, ctx(), { instanceId: 'h', away: true });
   assert.equal(moved.island.items.h.x, undefined);
   await assert.rejects(core.place(s, ctx(), { instanceId: 'nope', x: 3, y: 3 }));
-  assert.equal(balance(s), before);
+  assert.equal(coins(s), before);
 });
 
 test('owner items: checked before saving, then appear in the shop without a code change', async () => {
@@ -203,33 +272,21 @@ test('a broken catalog record is left out, never shown half-made', () => {
   assert.equal(c.house.name, 'House');
 });
 
-test('every spend shows in his Student Rewards point history with a plain line', async () => {
-  const s = world(1000);
-  await core.spend(s, ctx('l1'), { kind: 'land' });
-  await core.spend(s, ctx('b'), { kind: 'buy', itemId: 'bakery' });
-  await core.spend(s, ctx('u'), { kind: 'upgrade', instanceId: 'b' });
-  const h = s.data.studentRewards.myIslandSpendsByStudent.s1;
-  assert.deepEqual([h.l1.reason, h.b.reason, h.u.reason], ['My Island: more land (step 1)', 'My Island: Bakery', 'My Island: Bakery → level 2']);
-  assert.deepEqual([h.l1.amount, h.b.amount, h.u.amount], [-60, -120, -180]);
-  const spent = Object.values(h).reduce((a, r) => a + r.cost, 0);
-  assert.equal(balance(s) + spent, 1000, 'history adds up to what left the balance');
-});
-
-test('a refused or failed purchase leaves no history line', async () => {
-  const s = world(10);
-  await assert.rejects(core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'house' }));
+test('a refused or failed exchange leaves no history line', async () => {
+  const s = world(5);
+  await assert.rejects(core.exchange(s, ctx('p1'), { points: 10 }));
   const f = world(300); f.failApply = true;
-  await assert.rejects(core.spend(f, ctx('p2'), { kind: 'buy', itemId: 'house' }));
+  await assert.rejects(core.exchange(f, ctx('p2'), { points: 10 }));
   assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined);
   assert.equal(f.data.studentRewards.myIslandSpendsByStudent, undefined);
 });
 
 test('if the history line could not be saved, repair writes it later from the island log', async () => {
-  const s = world(100, { land: 1, log: { k: { kind: 'land', itemId: 'land', itemName: 'More land', toLevel: 1, cost: 60, at: NOW - 600000 } } });
+  const s = world(100, { coins: 600, log: { k: { kind: 'coins', itemId: 'coins', itemName: 'Island coins', points: 60, coins: 600, cost: 60, at: NOW - 600000 } } });
   s.data.studentRewards.students.s1.pendingCharges = { k: { kind: 'my-island', cost: 60, at: NOW - 600000 } };
   await core.repair(s, 's1', NOW);
   const h = s.data.studentRewards.myIslandSpendsByStudent.s1.k;
-  assert.equal(h.reason, 'My Island: more land (step 1)');
+  assert.equal(h.reason, 'Island coins (+600 coins)');
   assert.equal(h.amount, -60);
   assert.equal(balance(s), 100, 'kept, not refunded');
   assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
@@ -244,7 +301,7 @@ test('boys and teachers see My Island lines: server history, boy page, teacher p
   for (const f of ['backend/functions/rewards-teacher-core.cjs', 'backend/functions-staging/rewards-teacher-core.cjs'])
     assert.match(read(f), /'classRewardContributionsByStudent','myIslandSpendsByStudent'/, f);
   const boy = read('student-rewards/student.js');
-  assert.match(boy, /'my-island':'Spent on My Island'/);
+  assert.match(boy, /'my-island':'My Island coins'/);
   assert.match(boy, /src==='my-island'/);
   const teacher = read('student-rewards/teacher.js');
   assert.match(teacher, /OWNER_OPTIONAL_PATHS=\["myIslandSpendsByStudent"\]/);
@@ -269,4 +326,22 @@ test('My Island fits one screen under anything above it (staging banner, teacher
 test('myIslandAction caps its instances (cost safety, like teacherLabs), live and staging copies', () => {
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js'])
     assert.match(read(f), /onRequest\(\{ region: 'us-central1', maxInstances: 10,/, f);
+});
+
+test('Prize Store: Island coins card shows only while My Island is open, asks first, and the trade runs on the server', () => {
+  const boy = read('student-rewards/student.js');
+  assert.match(boy, /if\(!ic\.open\)return '';/, 'hidden while My Island is closed');
+  assert.match(boy, /myIslandApi\('coin-info'\)/);
+  const trade = boy.slice(boy.indexOf('async function tradeForCoins'), boy.indexOf('async function classRewardsApi'));
+  assert.ok(trade.indexOf('askYesNo(') > 0 && trade.indexOf('askYesNo(') < trade.indexOf("myIslandApi('exchange'"), 'asks before trading');
+  assert.match(trade, /Coins cannot be turned back into points/);
+  assert.match(boy, /tab:\/\^Rewards\$\/\.test\(new URLSearchParams\(location\.search\)\.get\('tab'\)/, 'My Island links straight to the Prize Store');
+});
+
+test('the island page shows coins (not points) and links to the Prize Store for more', () => {
+  const html = read('my-island/index.html'), js = read('my-island/island.js');
+  assert.match(html, /🪙<\/span> <b id="points">…<\/b> coins/);
+  assert.match(html, /href="\.\.\/student-rewards\/student\.html\?tab=Rewards"/);
+  assert.doesNotMatch(js, /⭐/);
+  assert.match(read('my-island/add-item.html'), /api\('owner-settings'/);
 });

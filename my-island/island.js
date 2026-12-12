@@ -1,6 +1,6 @@
-/* My Island (student page). Every purchase and every move goes to the server (myIslandAction), which takes the points
-   from the boy's Student Rewards balance. With no boy signed in (a teacher looking at the page), it runs a preview with
-   sample points where nothing is saved. */
+/* My Island (student page). Every purchase and every move goes to the server (myIslandAction). Prices are in ISLAND
+   COINS (state.balance here); a boy gets coins by trading Student Rewards points in the Prize Store. With no boy signed
+   in (a teacher looking at the page), it runs a preview with sample coins where nothing is saved. */
 (function () {
   'use strict';
   var L = window.MyIslandLayout, ART = window.MyIslandArt;
@@ -12,7 +12,8 @@
 
   var state = {
     preview: false, auth: null, db: null, studentId: '', name: '',
-    catalog: [], island: { land: 0, items: {}, tiles: [] }, balance: 0,
+    catalog: [], island: { land: 0, items: {}, tiles: [] }, balance: 0, // balance = island coins
+    points: 0, coinsPerPoint: 10,
     tab: 'buildings', selected: null, // {type:'shop', id} | {type:'thing', id}
     placing: null, busy: false, boy: null, T: 60
   };
@@ -52,11 +53,11 @@
   }
   function newId() { return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/[^A-Za-z0-9]/g, '').slice(0, 32); }
 
-  // Preview (no boy signed in): the same rules, run here, with sample points. Nothing is saved.
+  // Preview (no boy signed in): the same rules, run here, with sample coins. Nothing is saved.
   function previewApi(action, p) {
     var items = state.island.items, cat = {};
     state.catalog.forEach(function (i) { cat[i.id] = i; });
-    function done(extra) { state.island.tiles = Object.keys(L.tilesFor(state.island.land)); return Object.assign({ ok: true, island: state.island, balance: state.balance }, extra || {}); }
+    function done(extra) { state.island.tiles = Object.keys(L.tilesFor(state.island.land)); state.island.coins = state.balance; return Object.assign({ ok: true, island: state.island, coins: state.balance }, extra || {}); }
     if (action === 'place') {
       var it = items[p.instanceId];
       if (p.away) { delete it.x; delete it.y; return done(); }
@@ -67,7 +68,7 @@
     if (action === 'land') { var land = cat.land; cost = land.levels[state.island.land].price; to = state.island.land + 1; }
     if (action === 'buy') { cost = cat[p.itemId].levels[0].price; to = 1; }
     if (action === 'upgrade') { var x = items[p.instanceId]; cost = cat[x.itemId].levels[x.level].price; to = x.level + 1; }
-    if (state.balance < cost) { var e = new Error('You need ' + (cost - state.balance) + ' more points for this.'); e.need = cost - state.balance; throw e; }
+    if (state.balance < cost) { var e = new Error('You need ' + (cost - state.balance) + ' more coins for this.'); e.need = cost - state.balance; throw e; }
     state.balance -= cost;
     if (action === 'land') state.island.land = to;
     if (action === 'buy') items[p.purchaseId] = { itemId: p.itemId, level: 1 };
@@ -169,11 +170,11 @@
     if (it.category === 'land') {
       if (state.island.land >= maxLand()) return '<span class="chip max">Biggest island</span>';
       var p = it.levels[state.island.land].price;
-      return state.balance >= p ? '<span class="chip">' + p + ' ⭐</span>' : '<span class="chip need">Need ' + (p - state.balance) + ' more</span>';
+      return state.balance >= p ? '<span class="chip">' + p + ' 🪙</span>' : '<span class="chip need">Need ' + (p - state.balance) + ' more</span>';
     }
     if (!it.multi && owned(it.id).length) return '<span class="chip own">✓ Owned</span>';
     var price = it.levels[0].price;
-    return state.balance >= price ? '<span class="chip">' + price + ' ⭐</span>' : '<span class="chip need">' + price + ' ⭐ · need ' + (price - state.balance) + '</span>';
+    return state.balance >= price ? '<span class="chip">' + price + ' 🪙</span>' : '<span class="chip need">' + price + ' 🪙 · need ' + (price - state.balance) + '</span>';
   }
   function renderCards() {
     var html = '';
@@ -206,20 +207,20 @@
         else {
           var p = it.levels[lvl].price, adds = L.LAND_STEPS[lvl].length;
           html = head(it, 1, 'Land step ' + (lvl + 1) + ' of ' + max + ' · adds ' + adds + ' spots (the dashed squares)') +
-            '<div class="btns"><button class="gold" data-act="land" ' + (state.balance < p || state.busy ? 'disabled' : '') + '>' + (state.balance < p ? 'Need ' + (p - state.balance) + ' more points' : 'Buy land for ' + p + ' ⭐') + '</button></div>';
+            '<div class="btns"><button class="gold" data-act="land" ' + (state.balance < p || state.busy ? 'disabled' : '') + '>' + (state.balance < p ? 'Need ' + (p - state.balance) + ' more coins' : 'Buy land for ' + p + ' 🪙') + '</button></div>';
         }
       } else if (it) {
         var mine = owned(it.id), price = it.levels[0].price;
         var sub = (it.levels.length > 1 ? 'Can grow to level ' + it.levels.length + '. ' : '') + (it.multi ? 'You can buy more than one.' : 'One per island.');
         if (!it.multi && mine.length) html = head(it, 1, 'You own this. Upgrade it from My things.') + '<div class="btns"><button class="plain" data-pick-thing="' + esc(mine[0]) + '">Show my ' + esc(it.name) + '</button></div>';
-        else html = head(it, 1, sub) + '<div class="btns"><button class="gold" data-act="buy" data-item="' + esc(it.id) + '" ' + (state.balance < price || state.busy ? 'disabled' : '') + '>' + (state.balance < price ? 'Need ' + (price - state.balance) + ' more points' : 'Buy for ' + price + ' ⭐') + '</button></div>';
+        else html = head(it, 1, sub) + '<div class="btns"><button class="gold" data-act="buy" data-item="' + esc(it.id) + '" ' + (state.balance < price || state.busy ? 'disabled' : '') + '>' + (state.balance < price ? 'Need ' + (price - state.balance) + ' more coins' : 'Buy for ' + price + ' 🪙') + '</button></div>';
       }
     } else if (sel && sel.type === 'thing') {
       var t = state.island.items[sel.id], c = t && item(t.itemId);
       if (c) {
         var top = t.level >= c.levels.length, next = top ? 0 : c.levels[t.level].price, placed = Number.isInteger(t.x);
         html = head(c, t.level, 'Level ' + t.level + ' of ' + c.levels.length + (placed ? ' · on your island' : ' · not placed yet')) + '<div class="btns">' +
-          (top ? '<button class="gold" disabled>Biggest level</button>' : '<button class="gold" data-act="upgrade" data-inst="' + esc(sel.id) + '" ' + (state.balance < next || state.busy ? 'disabled' : '') + '>' + (state.balance < next ? 'Upgrade: need ' + (next - state.balance) + ' more' : 'Upgrade to level ' + (t.level + 1) + ' · ' + next + ' ⭐') + '</button>') +
+          (top ? '<button class="gold" disabled>Biggest level</button>' : '<button class="gold" data-act="upgrade" data-inst="' + esc(sel.id) + '" ' + (state.balance < next || state.busy ? 'disabled' : '') + '>' + (state.balance < next ? 'Upgrade: need ' + (next - state.balance) + ' more' : 'Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙') + '</button>') +
           '<button class="plain" data-act="move" data-inst="' + esc(sel.id) + '">' + (placed ? 'Move' : 'Place') + '</button>' +
           (placed ? '<button class="plain" data-act="away" data-inst="' + esc(sel.id) + '">Put away</button>' : '') + '</div>';
       }
@@ -252,7 +253,7 @@
       var dlg = $('confirm');
       $('confirmPic').innerHTML = pictureFor(it, level);
       $('confirmQ').textContent = question;
-      $('confirmLeft').textContent = 'You will have ' + (state.balance - cost) + ' points left.';
+      $('confirmLeft').textContent = 'You will have ' + (state.balance - cost) + ' coins left.';
       dlg.returnValue = '';
       dlg.onclose = function () { resolve(dlg.returnValue === 'yes'); };
       dlg.showModal();
@@ -266,7 +267,7 @@
     try {
       var r = await api(action, Object.assign({ purchaseId: newId() }, payload));
       if (r.repeated) { await reload(); return; }
-      state.island = r.island; state.balance = r.balance;
+      state.island = r.island; state.balance = r.coins;
       if (action === 'land') say('Your island grew! 🎉', 'good');
       else if (action === 'upgrade') say(it.name + ' is now level ' + r.toLevel + '! 🎉', 'good');
       else { say('You bought ' + it.name + '! 🎉', 'good'); state.selected = { type: 'thing', id: r.instanceId }; state.placing = r.instanceId; }
@@ -294,9 +295,9 @@
     var a = ev.target.closest('[data-act]');
     if (a && !a.disabled) {
       var act = a.dataset.act;
-      if (act === 'land') { var land = item('land'), lvl = state.island.land, p = land.levels[lvl].price; spend('land', {}, land, 1, 'Buy more land for ' + p + ' ⭐?', p); }
-      if (act === 'buy') { var it = item(a.dataset.item), pr = it.levels[0].price; spend('buy', { itemId: it.id }, it, 1, 'Buy ' + it.name + ' for ' + pr + ' ⭐?', pr); }
-      if (act === 'upgrade') { var x = state.island.items[a.dataset.inst], c = item(x.itemId), np = c.levels[x.level].price; spend('upgrade', { instanceId: a.dataset.inst }, c, x.level + 1, 'Upgrade ' + c.name + ' to level ' + (x.level + 1) + ' for ' + np + ' ⭐?', np); }
+      if (act === 'land') { var land = item('land'), lvl = state.island.land, p = land.levels[lvl].price; spend('land', {}, land, 1, 'Buy more land for ' + p + ' 🪙?', p); }
+      if (act === 'buy') { var it = item(a.dataset.item), pr = it.levels[0].price; spend('buy', { itemId: it.id }, it, 1, 'Buy ' + it.name + ' for ' + pr + ' 🪙?', pr); }
+      if (act === 'upgrade') { var x = state.island.items[a.dataset.inst], c = item(x.itemId), np = c.levels[x.level].price; spend('upgrade', { instanceId: a.dataset.inst }, c, x.level + 1, 'Upgrade ' + c.name + ' to level ' + (x.level + 1) + ' for ' + np + ' 🪙?', np); }
       if (act === 'move') { state.placing = a.dataset.inst; render(); }
       if (act === 'away') place(a.dataset.inst, 0, 0, true);
       return;
@@ -310,7 +311,8 @@
   }
   async function reload() {
     var r = await api('load');
-    state.catalog = r.catalog; state.island = r.island; state.balance = r.balance;
+    state.catalog = r.catalog; state.island = r.island; state.balance = r.island.coins || 0;
+    state.points = r.balance; state.coinsPerPoint = r.coinsPerPoint || 10;
   }
 
   // ---------- start ----------
@@ -325,17 +327,17 @@
       var signedIn = await signIn();
       if (signedIn) {
         await reload();
-        // Points change while he is here (a teacher gives points): keep the number live.
-        state.db.ref('studentRewards/students/' + state.studentId + '/rewardBalance').on('value', function (s) {
-          var v = Math.max(0, Number(s.val()) || 0); if (v !== state.balance) { state.balance = v; render(); }
-        }, function () {});
+        // Coins change when he trades points in the Prize Store (another tab): refresh when he comes back.
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible' && !state.busy) reload().then(render).catch(function () {});
+        });
         var first = String(state.name || '').trim().split(/\s+/)[0];
         $('islandName').textContent = first ? first + '’s Island' : '';
       } else {
         state.preview = true;
         state.catalog = L.STARTER_CATALOG.map(function (i) { return Object.assign({}, i); });
-        state.balance = 500; state.island = { land: 0, items: {}, tiles: [] };
-        $('islandName').textContent = 'Preview: sample points, nothing is saved';
+        state.balance = 5000; state.island = { land: 0, items: {}, tiles: [], coins: 5000 };
+        $('islandName').textContent = 'Preview: sample coins, nothing is saved';
       }
       $('loading').hidden = true;
       render();

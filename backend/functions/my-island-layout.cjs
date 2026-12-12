@@ -9,6 +9,7 @@
  *
  * Catalog item: { id, name, category: 'land'|'buildings'|'details', multi: bool (may own more than one),
  *   picture: url or 'starter:<key>', levels: [{ price, picture? }], hidden: bool, order: number }
+ *   Prices are in ISLAND COINS (boys trade Student Rewards points for coins in the Prize Store).
  *   levels[0].price = the price to buy it; levels[n].price = the price to upgrade it to level n+1.
  *   For 'land', levels[n].price = the price of land step n+1.
  */
@@ -40,15 +41,15 @@
 
   var STARTER_CATALOG = [
     { id: 'land', name: 'More land', category: 'land', multi: false, picture: 'starter:land', order: 0,
-      levels: [{ price: 60 }, { price: 90 }, { price: 130 }, { price: 180 }, { price: 240 }, { price: 300 }] },
+      levels: [{ price: 600 }, { price: 900 }, { price: 1300 }, { price: 1800 }, { price: 2400 }, { price: 3000 }] },
     { id: 'house', name: 'House', category: 'buildings', multi: false, picture: 'starter:house', order: 10,
-      levels: [{ price: 80 }, { price: 120 }, { price: 180 }] },
+      levels: [{ price: 800 }, { price: 1200 }, { price: 1800 }] },
     { id: 'bakery', name: 'Bakery', category: 'buildings', multi: false, picture: 'starter:bakery', order: 20,
-      levels: [{ price: 120 }, { price: 180 }, { price: 260 }] },
+      levels: [{ price: 1500 }, { price: 2200 }, { price: 3000 }] },
     { id: 'beis-chabad', name: 'Beis Chabad', category: 'buildings', multi: false, picture: 'starter:beis-chabad', order: 30,
-      levels: [{ price: 180 }, { price: 260 }, { price: 360 }] },
+      levels: [{ price: 2000 }, { price: 3000 }, { price: 4500 }] },
     { id: 'tree', name: 'Tree', category: 'details', multi: true, picture: 'starter:tree', order: 40,
-      levels: [{ price: 20 }, { price: 30 }, { price: 45 }] }
+      levels: [{ price: 200 }, { price: 300 }, { price: 450 }] }
   ];
 
   function key(c, r) { return c + ',' + r; }
