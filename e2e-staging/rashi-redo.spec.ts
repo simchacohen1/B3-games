@@ -109,6 +109,7 @@ test('Rashi: teacher marks letters AND asks for a redo: opens for sending (even 
   const pageScroll = () => tp.evaluate(() => (document.scrollingElement || document.documentElement).scrollHeight - innerHeight);
   await expect(tp.locator('#viewSwitch a')).toHaveCount(1);
   await expect(tp.locator('#lockToggle')).toHaveCount(0);
+  await expect(tp.locator('#b3ToolVersions')).toBeHidden();   // the site-wide "Teacher version / Student version" row is not a second switch
   for (const [tab, name] of [['#rtTabMark', 'rashi-1b-tab-to-mark-1366x768'], ['#rtTabBoys', 'rashi-1c-tab-boys-1366x768'], ['#rtTabLetters', 'rashi-1d-tab-letter-scores-1366x768']]) {
     await tp.locator(tab).click();
     await expect(tp.locator(tab)).toHaveAttribute('aria-selected', 'true');

@@ -42,6 +42,7 @@ test('one Teacher/Student switch; the old "Close practice for students" checkbox
   assert.equal((page.match(/id="studentViewLink"/g) || []).length, 1);
   assert.match(page, /<span class="on" aria-current="page">Teacher<\/span><a id="studentViewLink"[^>]*>Student<\/a>/);
   assert.doesNotMatch(page, /Student view \(choose/);
+  assert.match(page, /#b3ToolVersions\{ display:none!important; \}/, 'the site-wide Teacher version / Student version row is not a second switch here');
   assert.doesNotMatch(page, /lockToggle|lockLabel|Close practice for students|rashiLetters\/settings\/accessLocked/);
 });
 test('letter scores fit without side-scrolling: "Letters to work on" first, "Show all letters" on request', () => {

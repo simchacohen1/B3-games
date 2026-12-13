@@ -193,6 +193,9 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
   /* One-screen layout (no page scrolling at 1366x768): a compact top bar, three tabs, and each tab fills the rest of the
      screen. Long lists scroll inside their own box (.rt-fit gets its height from fitPanes()). */
   .wrap{ padding:6px 18px 8px; }
+  /* ONE Teacher/Student switch: the page's own (its Student link opens the Rashi grid where the teacher chooses what is open).
+     The site-wide "Teacher version / Student version" row (site-settings.js) would be a second one, with an empty band above it. */
+  #b3ToolVersions{ display:none!important; }
   .rt-top{ display:flex!important; flex-wrap:wrap; align-items:center; gap:8px 16px; margin:0 0 8px!important; }
   .rt-title{ display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 14px; margin-right:auto; min-width:0; }
   .rt-top h1{ font-size:26px!important; margin:0!important; line-height:1.15; }
