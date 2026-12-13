@@ -77,6 +77,8 @@ test('owner: new Usage tab, class side panel, other tabs and CSV', async ({ brow
     const colours = await page.locator('#uvGrid .ccard').evaluateAll(els => els.map(e => ({ cls: e.className, boys: Number(/(\d+) \/ \d+ boys active/.exec(e.textContent || '')?.[1] ?? -1), teacher: !!e.querySelector('.tm'), trend: !!e.querySelector('.cd') })));
     for (const c of colours) expect(c.cls.includes('red'), JSON.stringify(c)).toBe(c.boys === 0);
     expect(colours.every(c => c.trend), 'every card has its ▲/▼ vs last week').toBe(true);
+    const gap = await first.evaluate(e => { const a = e.querySelector('.ca > span:first-child')!.getBoundingClientRect(), b = e.querySelector('.cd')!.getBoundingClientRect(); return b.left - a.right; });
+    expect(gap, 'the ▲/▼ sits apart from "boys active"').toBeGreaterThanOrEqual(4);
     expect(await pageScroll(page), 'no page scroll at 1366x768').toBeLessThanOrEqual(1);
     expect(await overlaps(page), 'nothing overlaps at 1366x768').toEqual([]);
     await page.screenshot({ path: path.join(SHOTS, '1-usage-tab-1366x768.png') });
@@ -98,8 +100,10 @@ test('owner: new Usage tab, class side panel, other tabs and CSV', async ({ brow
     await page.locator('#kTeachers').click();
     await expect(page.locator('#uvGrid .ccard:not(:has(.tm))')).toHaveCount(0);
     await page.locator('#kTeachers').click();
-    // Clicking a tool lists the classes that used it and shows only them in the grid.
+    // Clicking a tool lists the classes that used it and shows only them in the grid (this month, so staging has some use).
+    await page.locator('#periods button[data-p="month"]').click();
     const tool = page.locator('#uvSide button.trow').first();
+    if (!(await tool.count())) console.log('NOT VERIFIED: no tool was used this month on staging, so the tool click was not tried');
     if (await tool.count()) {
       await tool.click();
       await expect(page.locator('#toolClasses')).toContainText(/Used by \d+ class/);

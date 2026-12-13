@@ -98,10 +98,8 @@ h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
 .kpi.k5{background:#fff7ed;border-color:#fed7aa}.kpi.k5 b{color:#9a3412}
 .fchip{display:inline-flex;align-items:center;gap:6px;background:#dbeafe;color:#1e3a8a;border-radius:999px;padding:2px 4px 2px 10px;font-weight:700}
 .fchip button{border:0;background:#fff;color:#1e3a8a;border-radius:999px;width:20px;height:20px;cursor:pointer;font-size:12px;line-height:20px;padding:0}
-.ccard .ct{display:flex;gap:6px;align-items:center}
 .ccard .ct .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ccard .tm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700;color:#1e40af;background:#dbeafe;border-radius:999px;padding:0 6px;line-height:16px}
-.ccard .ca{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
 .ccard .cd{flex:none;font-size:12px;font-weight:700}
 .cd.up{color:#166534}.cd.down{color:#b91c1c}.cd.same{color:#64748b}
 .tgh{font-size:13px;margin:10px 0 2px;color:#334155;display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid #e2e8f0;padding-bottom:2px}
@@ -124,8 +122,8 @@ button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outl
 .gcards{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
 .ccard{flex:1 1 150px;max-width:260px;min-width:0;text-align:left;border:1px solid;border-radius:12px;padding:7px 10px 8px;cursor:pointer;font:inherit;color:#1f2937;position:relative}
 .ccard .cn{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:18px}
-.ccard .ct{display:block;font-size:12px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ccard .ca{display:block;font-size:13px;font-weight:700;margin:1px 0 4px}
+.ccard .ct{display:flex;gap:6px;align-items:center;font-size:12px;color:#374151;white-space:nowrap;overflow:hidden}
+.ccard .ca{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;font-size:13px;font-weight:700;margin:1px 0 4px}
 .ccard .cb{display:block;height:7px;border-radius:9px;background:rgba(148,163,184,.35);overflow:hidden}
 .ccard .cb i{display:block;height:100%;border-radius:9px}
 .ccard.green{background:#ecfdf3;border-color:#bbf7d0}.ccard.green .cb i{background:#16a34a}
@@ -420,7 +418,8 @@ function usageView(){
  if(!drawn)h+='<div class="note">No classes match “'+esc(filterName(gridFilter))+'” '+esc(periodWord())+'.</div>';
  const cw=cmpWord();
  h+='<div class="legend"><span><i style="background:#16a34a"></i>Half or more of the boys active</span><span><i style="background:#eab308"></i>Some boys active</span><span><i style="background:#dc2626"></i>No boys active</span><span>👨‍🏫 = that teacher used it (does not change the colour)</span>'+(cw?'<span>▲ ▼ = boys active vs '+esc(cw)+'</span>':'')+'</div>';
- if(u.noActivityTeachers.length)h+='<div class="note"><b>Teachers with no activity in their classes:</b> '+u.noActivityTeachers.map(t=>esc(t.name)).join(', ')+'</div>';
+ const idle=u.teachers.filter(t=>!t.teacherActive);
+ if(idle.length)h+='<div class="note"><b>Teachers who did not use anything themselves '+esc(periodWord())+':</b> '+idle.map(t=>esc(t.name)).join(', ')+'</div>';
  h+='<div class="note">Click a class to see its tools and day-by-day activity. Student names are not shown on this tab. Class Pointer lessons, Class Activities opens and games are counted from the usage log, which records only who, when and which class, and only from the day recording started. A teacher or boy opening Class Activities counts once for the class.</div>';
  h+='</div><aside class="card uvside" id="uvSide" aria-live="polite"></aside></div></div>';
  cache.csv=()=>U.usageCsv(u);cache.name='usage';cache.u=u;
