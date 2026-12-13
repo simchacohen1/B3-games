@@ -627,7 +627,7 @@ test('fun items: trampoline, swings and a jumping block in a Fun shop tab, each 
   assert.equal(layout.funAction({ category: 'details', action: 'swing' }), '', 'only fun items have an action');
   const js = read('my-island/island.js'), css = read('my-island/island.css');
   assert.match(js, /\{ id: 'fun', name: 'Fun' \}/);
-  assert.match(js, /return geo\.TW \* \(\/tree\/\.test\(p\) \? 1\.3 : 1\.1\);/, 'fun items are the flower bed\'s size (their bases match)');
+  assert.match(js, /return geo\.TW \* \(\/tree\/\.test\(p\) \? 1\.3 : \/swings\/\.test\(p\) \? 1\.1 \* 1\.35 : 1\.1\);/, 'fun items are the flower bed\'s size (their bases match); the swings\' bigger frame is on a 1.35 x canvas');
   assert.match(js, /else free = !covered\[c \+ ',' \+ r\] \|\| !!funAt\(c, r\);/, 'fun items stay walkable');
   for (const a of ['hop', 'bounce', 'swing']) assert.match(css, new RegExp(`\\.boy\\.act-${a} \\.avs\\{[^}]*animation:isl-${a} `));
 });

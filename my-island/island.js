@@ -167,7 +167,9 @@
     var s = L.sizeOf(cat);
     if (s > 1) return s * geo.TW * 1.02;
     var p = cat.picture || '';
-    return geo.TW * (/tree/.test(p) ? 1.3 : 1.1); // the fun items' pictures have the flower bed's grass base, so the same size
+    // The fun items' pictures have the flower bed's grass base, so the same size. The swings' picture has a bigger frame on
+    // a 1.35 x canvas (its base drawn smaller in it), so it is shown 1.35 x bigger and its base still matches.
+    return geo.TW * (/tree/.test(p) ? 1.3 : /swings/.test(p) ? 1.1 * 1.35 : 1.1);
   }
   function islandPicture(cat, level) {
     var lv = cat.levels[Math.max(0, (level || 1) - 1)] || {}, pic = lv.picture || cat.picture || '';
