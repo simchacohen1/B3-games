@@ -85,9 +85,10 @@ test('owner: school picker, three tabs, charts, flags and CSV downloads', async 
     await p.locator('#fSchool').selectOption({ label: 'Test School' });
     await p.locator('#periods button[data-p="month"]').click();
     await expect(p.locator('#status')).toContainText(/classes, \d+ students/, { timeout: 180000 });
-    await expect(p.locator('#panel')).toContainText(/Tools used \(all classes\)/);
-    await expect(p.locator('#panel')).toContainText('Temp Test');
-    await expect(p.locator('#panel .brow').first()).toBeVisible();
+    // The Usage tab (redesigned): tools grouped on the right, a card per class.
+    await expect(p.locator('#panel')).toContainText(/Tools used this month/);
+    await expect(p.locator('#uvSide .tgh').first()).toBeVisible();
+    await expect(p.locator('#uvGrid .ccard').first()).toBeVisible();
     // Usage tab has no student names.
     await expect(p.locator('#panel')).not.toContainText('Test Student A1');
     await p.screenshot({ path: path.join(SHOTS, '2-usage-tab-charts-and-tables.png'), fullPage: true });

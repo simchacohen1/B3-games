@@ -38,12 +38,47 @@
     { id: 'learning', label: 'Learning', tools: ['shorashim', 'posuk', 'chidon', 'rashi', 'chazara', 'chayus'] },
     { id: 'rewards', label: 'Games & rewards', tools: ['games', 'daily', 'prize', 'points'] }
   ];
-  /* A row is the teacher's own action: a lesson, Daily Points or Teacher Points, or Class Activities opened by someone who is not a boy of the class. */
+  /* A row is a teacher's own action: a lesson, Daily Points or Teacher Points, or Class Activities opened by someone who is not a boy of the class. */
   function isTeacherRow(r) {
     r = obj(r);
     if (r.tool === 'pointer' || r.tool === 'daily' || r.tool === 'points') return true;
     if (r.tool === 'activities') return r.byTeacher !== false;
     return false;
+  }
+  var setOf = function (a) { var o = {}; (a || []).forEach(function (x) { if (x) o[x] = 1; }); return o; };
+  var sameSet = function (a, b) { var ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every(function (k) { return b[k]; }); };
+  /* Who did a teacher action, one teacher at a time. A class lists its teachers by sign-in id (teacherIds).
+     - A row with a sign-in id (usage log `by`, a saved lesson's teacherUid) counts for the teacher with that sign-in id, only when
+       the class lists that sign-in id and the teacher is assigned to the class.
+     - A row with only an email (Daily Points, Teacher Points) counts for the teacher with that email who is assigned to the class.
+     - A teacher whose sign-in id is not known to the page (the principal's view cannot read teacher records) gets one only when exactly one
+       sign-in id is listed on exactly the same classes as that teacher, and on no other teacher's.
+     Anything that cannot be matched is left out: it never counts for every teacher of the class.
+     input: teachers [{id, uid?, email?, classIds}], classes [{id, teacherIds:[uid]}]. Returns fn(row) -> teacher id or ''. */
+  function teacherMatcher(teachers, classes) {
+    var classMap = {}, uidClasses = {}, byUid = {}, byEmail = {}, claimed = {};
+    (classes || []).forEach(function (c) { classMap[c.id] = setOf(c.teacherIds); Object.keys(classMap[c.id]).forEach(function (u) { (uidClasses[u] = uidClasses[u] || {})[c.id] = 1; }); });
+    var assigned = {};
+    (teachers || []).forEach(function (t) {
+      assigned[t.id] = setOf((t.classIds || []).filter(function (c) { return classMap[c]; }));
+      if (t.uid) { byUid[t.uid] = t.id; claimed[t.uid] = 1; }
+      if (t.email) byEmail[String(t.email).trim().toLowerCase()] = t.id;
+    });
+    var guess = {};
+    (teachers || []).forEach(function (t) {
+      if (t.uid || !Object.keys(assigned[t.id]).length) return;
+      var hits = Object.keys(uidClasses).filter(function (u) { return !claimed[u] && sameSet(uidClasses[u], assigned[t.id]); });
+      if (hits.length === 1) (guess[hits[0]] = guess[hits[0]] || []).push(t.id);
+    });
+    Object.keys(guess).forEach(function (u) { if (guess[u].length === 1) byUid[u] = guess[u][0]; });
+    return function (r) {
+      r = obj(r);
+      if (!isTeacherRow(r) || !classMap[r.classId]) return '';
+      var id = '';
+      if (r.teacherUid) { if (!classMap[r.classId][r.teacherUid]) return ''; id = byUid[r.teacherUid] || ''; }
+      else if (r.teacherEmail) id = byEmail[String(r.teacherEmail).trim().toLowerCase()] || '';
+      return id && assigned[id] && assigned[id][r.classId] ? id : '';
+    };
   }
 
   /* Thresholds, kept in one place so the page can explain them. */
@@ -145,7 +180,7 @@
       var row = { id: 'usage:' + o.classId + ':' + k, sid: tool === 'games' ? e.by : '', student: '', classId: o.classId, className: o.className, tool: tool, when: at,
         what: tool === 'pointer' ? 'Class Pointer lesson' : tool === 'activities' ? 'Class Activities opened' : 'Game opened' + (e.game ? ': ' + e.game : ''), result: '', status: '' };
       if (tool === 'games') row.game = String(e.game || '');
-      else row.byTeacher = !studentIds[e.by];
+      else { row.byTeacher = !studentIds[e.by]; if (row.byTeacher && e.by) row.teacherUid = String(e.by); }
       if (tool === 'pointer') row.lesson = lessonOf(e.by, at, e.s);
       out.push(row);
     });
@@ -153,7 +188,7 @@
     Object.keys(ends).forEach(function (s) {
       if (started[s]) return;
       var en = ends[s], start = en.st || en.at;
-      out.push({ id: 'usage:' + o.classId + ':end:' + s, sid: '', student: '', classId: o.classId, className: o.className, tool: 'pointer', when: start, what: 'Class Pointer lesson', result: '', status: '',
+      out.push({ id: 'usage:' + o.classId + ':end:' + s, sid: '', student: '', classId: o.classId, className: o.className, tool: 'pointer', when: start, what: 'Class Pointer lesson', result: '', status: '', byTeacher: true, teacherUid: en.by ? String(en.by) : '',
         lesson: { by: en.by || '', start: start, minutes: en.at >= start ? Math.max(1, Math.round((en.at - start) / 60000)) : null, joined: en.n, features: codes(en.f), ended: true } });
     });
     var firstPointer = 0;
@@ -238,14 +273,17 @@
     input.classes.forEach(function (c) { classMap[c.id] = c; totalByClass[c.id] = 0; });
     input.students.forEach(function (s) { if (totalByClass[s.classId] !== undefined) totalByClass[s.classId]++; });
     var perClass = {};
-    input.classes.forEach(function (c) { perClass[c.id] = { activities: 0, tools: {}, active: {}, teacherActs: 0, prev: {} }; });
+    input.classes.forEach(function (c) { perClass[c.id] = { activities: 0, tools: {}, active: {}, teacherActs: 0, byTeacher: {}, prev: {} }; });
+    var whoDid = teacherMatcher(input.teachers, input.classes), teacherActs = {}, teacherName = {};
+    (input.teachers || []).forEach(function (t) { teacherName[t.id] = t.name; });
     var toolTotals = {}; TOOLS.forEach(function (t) { toolTotals[t.id] = 0; });
     rows.forEach(function (r) {
       var pc = perClass[r.classId]; if (!pc) return;
       pc.tools[r.tool] = (pc.tools[r.tool] || 0) + 1;
       toolTotals[r.tool]++;
       if (isStudentTool(r.tool)) { pc.activities++; pc.active[r.sid] = 1; }
-      if (isTeacherRow(r)) pc.teacherActs++;
+      var tid = whoDid(r);
+      if (tid) { pc.teacherActs++; pc.byTeacher[tid] = (pc.byTeacher[tid] || 0) + 1; teacherActs[tid] = (teacherActs[tid] || 0) + 1; }
     });
     /* The same span one week earlier (or the period before, for longer periods): boys active then, for the ▲ / ▼ on each card. */
     var cmp = input.compare || null;
@@ -261,6 +299,7 @@
         id: c.id, name: c.name, total: total, active: activeN, activities: pc.activities,
         tools: pc.tools, toolCount: toolCount, teachers: (c.teacherNames || []).slice(), noActivity: pc.activities === 0 && toolCount === 0,
         teacherUsed: pc.teacherActs > 0, teacherActs: pc.teacherActs,
+        teachersUsed: Object.keys(pc.byTeacher).map(function (id) { return { id: id, name: teacherName[id] || id, count: pc.byTeacher[id] }; }).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); }),
         prevActive: cmp ? Object.keys(pc.prev).length : null, change: cmp ? activeN - Object.keys(pc.prev).length : null
       });
     });
@@ -273,8 +312,8 @@
     var teachers = input.teachers.map(function (t) {
       var tools = {}, total = 0;
       (t.classIds || []).forEach(function (cid) { var pc = perClass[cid]; if (!pc) return; Object.keys(pc.tools).forEach(function (k) { tools[k] = (tools[k] || 0) + pc.tools[k]; total += pc.tools[k]; }); });
-      var used = (t.classIds || []).some(function (cid) { return perClass[cid] && perClass[cid].teacherActs > 0; });
-      return { id: t.id, name: t.name, schoolName: t.schoolName || '', classNames: (t.classIds || []).map(function (c) { return classMap[c] ? classMap[c].name : c; }), tools: tools, total: total, noActivity: total === 0, teacherActive: used };
+      var used = (teacherActs[t.id] || 0) > 0;
+      return { teacherActs: teacherActs[t.id] || 0, id: t.id, name: t.name, schoolName: t.schoolName || '', classNames: (t.classIds || []).map(function (c) { return classMap[c] ? classMap[c].name : c; }), tools: tools, total: total, noActivity: total === 0, teacherActive: used };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     var ranked = TOOLS.map(function (t) { return { id: t.id, label: t.label, count: toolTotals[t.id] }; });
     var used = ranked.filter(function (t) { return t.count > 0; }).sort(function (a, b) { return b.count - a.count; });
@@ -517,7 +556,7 @@
 
   return { TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, RULES: RULES, SCORED: SCORED, isStudentTool: isStudentTool, periodRange: periodRange, gradeOf: gradeOf, gradeOrder: gradeOrder,
     classStatus: classStatus, usageSummary: usageSummary, compareRange: compareRange, filterClasses: filterClasses, toolGroups: toolGroups, toolClasses: toolClasses,
-    TOOL_GROUPS: TOOL_GROUPS, isTeacherRow: isTeacherRow, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
+    TOOL_GROUPS: TOOL_GROUPS, isTeacherRow: isTeacherRow, teacherMatcher: teacherMatcher, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
     prepare: prepare, usageLogRows: usageLogRows, inRange: inRange, bounds: bounds, weekBuckets: weekBuckets, trendOf: trendOf, usage: usage, progress: progress, studentDetail: studentDetail,
     toCsv: toCsv, usageCsv: usageCsv, lessonsCsv: lessonsCsv, lessonList: lessonList, gameBreakdown: gameBreakdown, isTestClass: isTestClass, isTestTeacher: isTestTeacher, looksTest: looksTest, LESSON_FEATURES: LESSON_FEATURES, gameLabel: gameLabel, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
 });

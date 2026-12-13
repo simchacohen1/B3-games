@@ -65,7 +65,10 @@ test('owner: new Usage tab, class side panel, other tabs and CSV', async ({ brow
     await expect(page.locator('#uvSide')).toContainText('Tools used this week');
     await expect(page.locator('#kTeachers')).toContainText(/Teachers active\s*\d+ \/ \d+/);
     await expect(page.locator('#uvSide .tgh')).toHaveText([/^Teaching/, /^Learning/, /^Games & rewards/]);
-    await expect(page.locator('#uvGrid')).toContainText('👨‍🏫 = a teacher used it');
+    await expect(page.locator('#uvGrid')).toContainText('👨‍🏫 = that teacher used it');
+    // Only the teacher who did something is marked, and he is one of that class's own teachers.
+    const marks = await page.locator('#uvGrid .ccard').evaluateAll(els => els.map(e => ({ tip: e.getAttribute('title') || '', marked: Array.from(e.querySelectorAll('.tm')).map(m => (m.textContent || '').replace('👨‍🏫', '').trim()) })));
+    for (const m of marks) for (const n of m.marked) expect(m.tip.split(' · ')[1] || '', JSON.stringify(m)).toContain(n);
     expect(cards, 'the staging school shows at least one class card').toBeGreaterThan(0);
     const first = page.locator('#uvGrid .ccard').first();
     await expect(first).toContainText(/\d+ \/ \d+ boys active/);

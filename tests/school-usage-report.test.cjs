@@ -224,25 +224,67 @@ test('class card colour, by the boys only: green = half or more boys active, yel
   assert.equal(C.classStatus({ total: 16, active: 0, noActivity: true }), 'red');
   assert.equal(C.classStatus({ total: 0, active: 0, noActivity: false }), 'red');
 });
-test('teacher mark: a class with 0 boys but an active teacher is red with teacherUsed; teachers active counts per class', () => {
-  const log = C.usageLogRows({ classId: 'c2', className: '3rd Grade B', studentIds: ['z'], events: { 1: { tool: 'class-pointer', by: 'uidT', at: day(1) }, 2: { tool: 'class-activities', by: 'z', at: day(1) } } });
+test('teacher mark: a class with 0 boys but an active teacher is red, and only that teacher is marked', () => {
+  const cls = [Object.assign({}, classes[0], { teacherIds: ['uidA'] }), Object.assign({}, classes[1], { teacherIds: ['uidB'] })];
+  const ts = [{ id: 't1', name: 'Rabbi A', uid: 'uidA', classIds: ['c1'] }, { id: 't2', name: 'Rabbi B', uid: 'uidB', classIds: ['c2'] }];
+  const log = C.usageLogRows({ classId: 'c2', className: '3rd Grade B', studentIds: ['z'], events: { 1: { tool: 'class-pointer', by: 'uidB', at: day(1) }, 2: { tool: 'class-activities', by: 'z', at: day(1) } } });
   assert.equal(log.find(r => r.tool === 'activities').byTeacher, false, 'a boy opening Class Activities is not the teacher');
-  assert.equal(log.find(r => r.tool === 'pointer').byTeacher, true);
+  assert.equal(log.find(r => r.tool === 'activities').teacherUid, undefined);
+  assert.equal(log.find(r => r.tool === 'pointer').teacherUid, 'uidB');
   const rows = C.prepare(log.concat([row('a', 'c1', 'quiz', day(1), { score: 80 })]));
-  const u = C.usage({ rows, classes, students, teachers, range: C.periodRange('week', NOW) });
+  const u = C.usage({ rows, classes: cls, students, teachers: ts, range: C.periodRange('week', NOW) });
   const list = C.allUsageClasses(u), c1 = list.find(c => c.id === 'c1'), c2 = list.find(c => c.id === 'c2');
   assert.equal(c2.active, 0);
   assert.equal(c2.teacherUsed, true);
+  assert.deepEqual(c2.teachersUsed, [{ id: 't2', name: 'Rabbi B', count: 1 }]);
   assert.equal(C.classStatus(c2), 'red');
   assert.equal(c1.teacherUsed, false, 'a boy\'s quiz is not teacher activity');
   assert.equal(C.classStatus(c1), 'green');
   const s = C.usageSummary(u);
   assert.deepEqual([s.teachersActive, s.teachersTotal, s.classesActive, s.attention], [1, 2, 1, 1]);
-  /* Only a boy opening Class Activities: no teacher mark. Daily Points is the teacher's. */
-  const onlyBoy = C.usage({ rows: C.prepare(C.usageLogRows({ classId: 'c2', className: 'B', studentIds: ['z'], events: { 1: { tool: 'class-activities', by: 'z', at: day(1) } } })), classes, students, teachers, range: C.periodRange('week', NOW) });
-  assert.equal(C.allUsageClasses(onlyBoy).find(c => c.id === 'c2').teacherUsed, false);
   assert.equal(C.isTeacherRow({ tool: 'daily' }), true);
   assert.equal(C.isTeacherRow({ tool: 'games' }), false);
+});
+test('teachers are counted one by one: two teachers share a class, only the one whose sign-in id did it counts', () => {
+  const cls = [{ id: 'c1', name: 'B3 ET', teacherIds: ['uidA', 'uidB'] }];
+  const ts = [{ id: 'inviteA', name: 'Rabbi A', uid: 'uidA', email: 'a@x.org', classIds: ['c1'] }, { id: 'inviteB', name: 'Rabbi B', uid: 'uidB', email: 'b@x.org', classIds: ['c1'] }];
+  const st = [{ id: 'a', classId: 'c1' }];
+  const run = rows => { const u = C.usage({ rows: C.prepare(rows), classes: cls, students: st, teachers: ts, range: C.periodRange('week', NOW) }); return { u, c: C.allUsageClasses(u)[0], t: id => u.teachers.find(x => x.id === id) }; };
+  /* A lesson by A (sign-in id) and Daily Points by B (email): each counts only for himself. */
+  let r = run(C.usageLogRows({ classId: 'c1', className: 'B3 ET', studentIds: ['a'], events: { 1: { tool: 'class-pointer', by: 'uidA', at: day(1) } } })
+    .concat([row('a', 'c1', 'daily', day(1), { teacherEmail: 'B@x.org' })]));
+  assert.equal(r.t('inviteA').teacherActive, true);
+  assert.equal(r.t('inviteB').teacherActive, true);
+  assert.deepEqual(r.c.teachersUsed.map(x => [x.name, x.count]), [['Rabbi A', 1], ['Rabbi B', 1]]);
+  /* Only A: B is not counted just for sharing the class. */
+  r = run(C.usageLogRows({ classId: 'c1', className: 'B3 ET', studentIds: ['a'], events: { 1: { tool: 'class-activities', by: 'uidA', at: day(1) }, 2: { tool: 'class-activities', by: 'uidA', at: day(2) } } }));
+  assert.equal(r.t('inviteA').teacherActive, true);
+  assert.equal(r.t('inviteB').teacherActive, false, 'the other teacher of the class is not counted');
+  assert.equal(C.usageSummary(r.u).teachersActive, 1);
+  assert.deepEqual(r.c.teachersUsed.map(x => x.id), ['inviteA']);
+  /* Ids that cannot be matched are left out, never counted for everyone in the class. */
+  r = run(C.usageLogRows({ classId: 'c1', className: 'B3 ET', studentIds: ['a'], events: { 1: { tool: 'class-pointer', by: 'uidStranger', at: day(1) } } })
+    .concat([row('a', 'c1', 'points', day(1), { teacherEmail: 'nobody@x.org' }), row('a', 'c1', 'daily', day(1))]));
+  assert.equal(C.usageSummary(r.u).teachersActive, 0);
+  assert.equal(r.c.teacherUsed, false);
+  assert.deepEqual(r.c.teachersUsed, []);
+  /* A sign-in id that the class does not list does not count, even if it is a known teacher's. */
+  const other = C.teacherMatcher(ts, [{ id: 'c1', teacherIds: ['uidB'] }]);
+  assert.equal(other({ tool: 'pointer', classId: 'c1', teacherUid: 'uidA' }), '');
+  assert.equal(other({ tool: 'pointer', classId: 'c1', teacherUid: 'uidB' }), 'inviteB');
+  /* A teacher not assigned to the class does not count there. */
+  assert.equal(C.teacherMatcher([{ id: 'x', uid: 'uidA', classIds: ['c9'] }], [{ id: 'c1', teacherIds: ['uidA'] }, { id: 'c9', teacherIds: ['uidA'] }])({ tool: 'pointer', classId: 'c1', teacherUid: 'uidA' }), '');
+});
+test('principal view (no sign-in ids known): a sign-in id is matched only when exactly one teacher has exactly its classes', () => {
+  const cls = [{ id: 'c1', teacherIds: ['uidA'] }, { id: 'c2', teacherIds: ['uidA', 'uidB'] }, { id: 'c3', teacherIds: ['uidB'] }, { id: 'c4', teacherIds: ['uidC', 'uidD'] }];
+  const ts = [{ id: 'A', classIds: ['c1', 'c2'] }, { id: 'B', classIds: ['c2', 'c3'] }, { id: 'C', classIds: ['c4'] }, { id: 'D', classIds: ['c4'] }];
+  const m = C.teacherMatcher(ts, cls);
+  assert.equal(m({ tool: 'pointer', classId: 'c2', teacherUid: 'uidA' }), 'A');
+  assert.equal(m({ tool: 'pointer', classId: 'c2', teacherUid: 'uidB' }), 'B');
+  assert.equal(m({ tool: 'pointer', classId: 'c4', teacherUid: 'uidC' }), '', 'two teachers with the same classes: cannot tell, left out');
+  assert.equal(m({ tool: 'pointer', classId: 'c4', teacherUid: 'uidD' }), '');
+  assert.equal(m({ tool: 'daily', classId: 'c1', teacherEmail: 'a@x.org' }), '', 'no email known in this view: left out');
+  assert.equal(m({ tool: 'games', classId: 'c1', teacherUid: 'uidA' }), '', 'games are a boy\'s action');
 });
 test('summary card filters: classes active, need attention, teacher used it, one tool', () => {
   const list = [{ id: 'g', active: 9, total: 10, tools: { quiz: 2 } }, { id: 'y', active: 1, total: 10, tools: { games: 1 } }, { id: 'r', active: 0, total: 10, tools: { pointer: 1 }, teacherUsed: true }];
