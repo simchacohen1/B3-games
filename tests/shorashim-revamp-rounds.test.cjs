@@ -518,3 +518,12 @@ test("home shows the painted boy from My Island, from Shorashim's own art folder
   assert.ok(fs.existsSync(p) && fs.statSync(p).size < 60 * 1024, p + ' is there and small');
   assert.equal(fs.readFileSync(p).slice(8, 12).toString(), 'WEBP');
 });
+
+test('the same painted boy on the finish, level-up and speed-run screens; the old cartoon is gone (owner 2026-12-13)', () => {
+  for (const v of ['v-done', 'v-levelup', 'v-speedpick', 'v-speeddone']) {
+    const sec = html.slice(html.indexOf('<section id="' + v + '"'), html.indexOf('</section>', html.indexOf('<section id="' + v + '"')));
+    assert.match(sec, /<img class="mascot sm avatar" src="img\/avatar\/boy\.webp"/, v);
+  }
+  assert.ok(!html.includes('s-boy'), 'old cartoon drawing removed');
+  assert.equal((html.match(/img\/avatar\/boy\.webp/g) || []).length, 5, 'home + 4 screens');
+});

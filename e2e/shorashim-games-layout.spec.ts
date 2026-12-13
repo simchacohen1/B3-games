@@ -147,6 +147,12 @@ test('a real round: 2 game styles, each 5 questions in a row, then the finish sc
   const same = want.filter((g, i) => !seq[i] || seq[i] === g).length;
   expect(same, 'played ' + seq.join(',') + ' for plan ' + JSON.stringify(plan)).toBeGreaterThanOrEqual(size - 2);
   await page.screenshot({ path: path.join(SHOTS, 'round-finish.png') });
+  // the finish card fits on one screen and the painted boy is not cut off (owner 2026-12-13)
+  const fit = await page.evaluate(() => { const c = document.querySelector('#v-done .card')!.getBoundingClientRect(), b = document.querySelector('#v-done .mascot')!.getBoundingClientRect(), nav = Math.max(...Array.from(document.querySelectorAll('header.top, .tabhome')).map(e => e.getBoundingClientRect().bottom)); return { cardTop: c.top, cardBottom: c.bottom, boyTop: b.top, nav, h: innerHeight, lines: document.querySelectorAll('#doneEvents li').length, img: (document.querySelector('#v-done .mascot') as HTMLImageElement).currentSrc }; });
+  expect(fit.lines).toBeLessThanOrEqual(4);
+  expect(fit.boyTop).toBeGreaterThanOrEqual(fit.nav);
+  expect(fit.cardBottom).toBeLessThanOrEqual(fit.h);
+  expect(fit.img).toContain('img/avatar/boy.webp');
 });
 
 /* the page's own plan of the letters: every stroke (start to end, in board order) and every dot, in page pixels */

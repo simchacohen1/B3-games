@@ -567,7 +567,9 @@
         if (R0.best >= 3) lines.push('<li>🔥 Best streak: ' + R0.best + ' in a row</li>');
     R0.levelUps.forEach(l => lines.push('<li>🏅 Level ' + l + ' complete!</li>'));
     R0.unlocks.forEach(u => lines.push('<li>🎁 New ' + esc(u.kind) + ': ' + esc(u.name) + '</li>'));
-    $('doneEvents').innerHTML = lines.join('');
+    // at most 4 lines, so the card always fits on one screen (owner 2026-12-13)
+    const MAXL = 4, shown = lines.length > MAXL ? lines.slice(0, MAXL - 1).concat('<li class="evmore">🎁 + ' + (lines.length - MAXL + 1) + ' more prizes: see My rewards</li>') : lines;
+    $('doneEvents').innerHTML = shown.join('');
     $('moreBtn').classList.toggle('hidden', !pick());
     st.round = null; hud();
     show('v-done');
