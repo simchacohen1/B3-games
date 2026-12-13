@@ -99,7 +99,10 @@ const pageFit = (page: Page) => page.evaluate(() => {
     if (!b.width || !b.height || cs.visibility === 'hidden' || cs.display === 'none' || (el as HTMLElement).closest('#pdfContent')) return false;
     if ((el as HTMLElement).closest('#pdfView') && !(el as HTMLElement).closest('#pdfNav')) return false;
     const ix = Math.min(b.right, r.right) - Math.max(b.left, r.left), iy = Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top);
-    return ix > 2 && iy > 2;
+    if (!(ix > 2 && iy > 2)) return false;
+    // Only a button that is really on top counts (full screen covers the top bar; those buttons are behind the lesson).
+    const x = Math.max(b.left, r.left) + ix / 2, y = Math.max(b.top, r.top) + iy / 2, top = document.elementFromPoint(x, y);
+    return !!top && (top === el || el.contains(top));
   }).map(el => (el.id || el.getAttribute('data-action') || el.textContent || '').trim().slice(0, 40));
   return { page: r, view: { left: view.left, top: view.top, right: view.right, bottom: view.bottom, width: view.width, height: view.height }, covering, window: { w: innerWidth, h: innerHeight } };
 });
