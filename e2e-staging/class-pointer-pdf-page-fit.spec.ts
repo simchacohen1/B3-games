@@ -130,7 +130,7 @@ test('a workbook PDF opens with the whole page showing; zoom + goes closer; Fit,
 
   // 1. Laptop window: whole page.
   const laptop = await expectWholePage(teacher, '1366x657 window');
-  expect(laptop.page.height).toBeGreaterThan(400);
+  expect(laptop.page.height).toBeGreaterThan(340); // the lesson area is ~380px tall at 1366x657 (top bar, tabs, bottom bar)
   await shot(teacher, 'teacher-1366x657-whole-page-on-open');
 
   // 2. Zoom + goes in closer: the page is now bigger than the lesson area.
