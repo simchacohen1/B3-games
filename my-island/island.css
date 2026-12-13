@@ -115,8 +115,9 @@ button{font:inherit;cursor:pointer}
 .av-opt small.mine{color:#11683a;background:#d7f5e2}
 .av-opt.sw{width:30px;height:30px;padding:0;border-radius:50%}
 .av-opt[aria-pressed="true"]{border-color:#2f6fe0;box-shadow:0 0 0 2px #2f6fe0}
-.av-foot{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding-top:10px;border-top:1px solid #e5e9f5;margin-top:8px}
-.av-msg{flex:1;font-weight:700;color:#8a4b00;font-size:14px}
+.av-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end;padding-top:10px;border-top:1px solid #e5e9f5;margin-top:8px}
+.av-msg{flex:1 1 100%;font-weight:700;color:#8a4b00;font-size:14px;text-align:right}
+.av-msg:empty{display:none}
 .av-foot button{padding:9px 16px;border-radius:12px;font-weight:800}
 .confirm{border:0;border-radius:18px;padding:18px 22px;max-width:360px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .confirm::backdrop{background:rgba(10,20,60,.45)}
