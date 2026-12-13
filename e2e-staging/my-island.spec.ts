@@ -478,14 +478,14 @@ test('fun items: he buys a jumping block, trampoline and swings, and walking ont
     await page.locator(`[data-pick-shop="${id}"]`).click();
     await buyFromDetail(page, 'buy', /bought/i);
     await expect.poll(() => islandCoins(page)).toBe(left);
-    // The trampoline goes on the front-most free spot so no building hides it; the others at the back.
+    // The jumping block and trampoline go on the front-most free spots so no building hides them; the tall swings at the back.
     const spot = await page.evaluate((front) => {
       const t = [...document.querySelectorAll<SVGElement>('#island .tile.free[data-c]')];
       const d = (e: SVGElement) => Number(e.dataset.c) + Number(e.dataset.r);
       let best = 0;
       if (front) t.forEach((e, i) => { if (d(e) > d(t[best])) best = i; });
       return best;
-    }, id === 'trampoline');
+    }, id !== 'swings');
     await page.locator('#island .tile.free[data-c]').nth(spot).click({ force: true });
     await expect(page.locator('#status')).toContainText(/placed/i, { timeout: 30000 });
     const items = await db('GET', `myIsland/islands/${rewardId}/items`) as Record<string, { itemId: string; x?: number; y?: number }>;
