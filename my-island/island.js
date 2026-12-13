@@ -379,7 +379,7 @@
       state.island = r.island; state.balance = r.coins;
       var after = L.islandLevel(state.island);
       if (action === 'land') say('Your island grew! 🎉', 'good');
-      else if (after > before) say(it.name + (action === 'buy' ? ' is built' : ' is now level ' + r.toLevel) + '! Island level ' + after + ': new things are open 🎉', 'good');
+      else if (after > before) say(it.name + (action === 'buy' ? ' is built' : ' is level ' + r.toLevel) + '! Island level ' + after + ' is open 🎉', 'good');
       else if (action === 'upgrade') say(it.name + ' is now level ' + r.toLevel + '! 🎉', 'good');
       else say('You bought ' + it.name + '! 🎉', 'good');
       if (action === 'buy') { state.selected = { type: 'thing', id: r.instanceId }; state.placing = r.instanceId; }
@@ -432,6 +432,7 @@
   // ---------- start ----------
   async function start() {
     document.addEventListener('click', onClick);
+    ART.preload();
     $('hintCancel').addEventListener('click', function () { state.placing = null; render(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.placing) { state.placing = null; render(); } });
     window.addEventListener('resize', function () { renderIsland(); });

@@ -28,6 +28,10 @@
     var u = url(picture, level, !big);
     return u ? '<img src="' + u + '" alt="" draggable="false">' : '';
   }
-  var api = { draw: draw, url: url, has: function (p) { return !!FILES[key(p)]; }, GRASS: BASE + 'grass-tile.webp' };
+  // Load every island picture once, so a new building or an upgrade shows at once (about 0.7 MB in all).
+  function preload() {
+    Object.keys(FILES).forEach(function (k) { FILES[k].forEach(function (n) { var i = new Image(); i.src = BASE + n + '.webp'; }); });
+  }
+  var api = { draw: draw, url: url, preload: preload, has: function (p) { return !!FILES[key(p)]; }, GRASS: BASE + 'grass-tile.webp' };
   root.MyIslandArt = api;
 })(window);

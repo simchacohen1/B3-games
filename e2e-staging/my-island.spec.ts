@@ -44,7 +44,10 @@ test.afterAll(async () => {
 });
 
 let n = 0;
-const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+// Every picture on the island has loaded before a screenshot (a picture still loading looks like a missing building).
+const picturesLoaded = (page: Page) => expect.poll(() => page.evaluate(() => [...document.querySelectorAll('#island img, #cards img, #detail img')]
+  .every(i => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)), { timeout: 30000 }).toBe(true);
+const shot = async (page: Page, name: string) => { n += 1; if (await page.locator('#island').count()) await picturesLoaded(page); await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
 test.skip(!SITE || !CLASS || !student || !teacherAccount || !ownerAccount || !TOKEN, 'NOT VERIFIED: needs the workflow with students=5 (preview, fresh boys, fictional staging accounts)');
 // Steps build on each other (points, then spends, then history): no retries, a retry would start from a changed island.

@@ -94,7 +94,10 @@
     if (kind === 'land') return (Number(island && island.land) || 0) >= landLimit(lv) && landLimit(lv) < LAND_LIMIT[MAX_ISLAND_LEVEL]
       ? 'Grow your Beis Chabad to get more land.' : '';
     if (!item) return '';
-    var goalText = function (g) { return g.needs.filter(function (n) { return !n.done; }).map(function (n) { return n.label; }).join(' and '); };
+    var goalText = function (g) {
+      var l = g.needs.filter(function (n) { return !n.done; }).map(function (n) { return n.label; });
+      return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l.join('');
+    };
     if (item.id === BEIS_CHABAD && (kind === 'buy' || kind === 'upgrade')) {
       var g = currentGoal(island);
       if (g && !g.done) return 'First build ' + goalText(g) + '.';
