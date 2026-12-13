@@ -18,7 +18,7 @@
     placing: null, busy: false, boy: null, T: 60,
     home: null, visiting: null // visiting a classmate: home = his own island, island = the classmate's (read-only), visiting = { name }
   };
-  var TABS = [{ id: 'land', name: 'Land' }, { id: 'buildings', name: 'Buildings' }, { id: 'details', name: 'Details' }, { id: 'mine', name: 'My things' }];
+  var TABS = [{ id: 'land', name: 'Land' }, { id: 'buildings', name: 'Buildings' }, { id: 'details', name: 'Details' }, { id: 'fun', name: 'Fun' }, { id: 'mine', name: 'My things' }];
 
   // ---------- server ----------
   function app() {
@@ -62,7 +62,7 @@
     // Preview: one sample classmate with a small built island.
     if (action === 'classmates') return { ok: true, classmates: [{ id: 'sample', name: 'Sample', look: { hair: 'curly', clothes: 'polo' }, land: 2 }] };
     if (action === 'visit') return { ok: true, name: 'Sample', island: { land: 2, tiles: [], avatar: { look: { hair: 'curly', clothes: 'polo' }, owned: {} },
-      items: { v1: { itemId: 'house', level: 2, x: 2, y: 1 }, v2: { itemId: 'beis-chabad', level: 1, x: 5, y: 1 }, v3: { itemId: 'tree', level: 2, x: 4, y: 3 } } } };
+      items: { v1: { itemId: 'house', level: 2, x: 2, y: 1 }, v2: { itemId: 'beis-chabad', level: 1, x: 5, y: 1 }, v3: { itemId: 'tree', level: 2, x: 4, y: 3 }, v4: { itemId: 'trampoline', level: 1, x: 6, y: 3 }, v5: { itemId: 'swings', level: 1, x: 7, y: 2 }, v6: { itemId: 'jump-block', level: 1, x: 3, y: 4 } } } };
     if (action === 'avatar') {
       var mine = avatar();
       L.AVATAR_PARTS.forEach(function (pt) {
@@ -166,7 +166,8 @@
   function spriteSize(cat) {
     var s = L.sizeOf(cat);
     if (s > 1) return s * geo.TW * 1.02;
-    return geo.TW * (/tree/.test(cat.picture || '') ? 1.3 : 1.1);
+    var p = cat.picture || '';
+    return geo.TW * (/tree/.test(p) ? 1.3 : /swings/.test(p) ? 1.65 : /trampoline/.test(p) ? 1.2 : 1.1);
   }
   function islandPicture(cat, level) {
     var lv = cat.levels[Math.max(0, (level || 1) - 1)] || {}, pic = lv.picture || cat.picture || '';
@@ -201,7 +202,7 @@
     owned.forEach(function (t) {
       var c = t[0], r = t[1], free;
       if (placing) free = !L.placeProblem(state.island.land, state.island.items, state.catalog, state.placing, c, r);
-      else free = !covered[c + ',' + r];
+      else free = !covered[c + ',' + r] || !!funAt(c, r); // he can walk onto fun items
       svg += '<polygon class="tile' + (free ? ' free' : '') + '" data-c="' + c + '" data-r="' + r + '" points="' + diamond(c, r) + '"/>';
     });
     html += '<svg class="ground" width="100%" height="100%" aria-hidden="true">' + svg + '</svg>';
@@ -230,7 +231,7 @@
     root.parentElement.classList.toggle('placing', !!state.placing);
     root.classList.toggle('placing', !!state.placing);
   }
-  function placeBoy(walk) { var el = $('boy'); if (el) placeFigure(el, state.boy, walk); }
+  function placeBoy(walk) { var el = $('boy'); if (el) { placeFigure(el, state.boy, walk); if (!walk) standOn(el, false); } }
   // A free spot near the middle of the island, for the classmate to stand on while he is visited.
   function hostSpot(owned, covered) {
     var free = owned.filter(function (t) { return !covered[t[0] + ',' + t[1]]; });
@@ -332,9 +333,34 @@
     for (var j = 0; j < tries.length; j++) { var k = tries[j][0] + ',' + tries[j][1]; if (land[k] && !covered[k]) return tries[j]; }
     return null;
   }
+  // ---------- fun items: walk onto one and the avatar jumps, bounces or swings ----------
+  // The fun item whose tile is (c, r), with its action, or null.
+  function funAt(c, r) {
+    var items = state.island.items, ids = Object.keys(items);
+    for (var i = 0; i < ids.length; i++) {
+      var it = items[ids[i]], cat = it && item(it.itemId), a = L.funAction(cat);
+      if (a && it.x === c && it.y === r) return { id: ids[i], action: a };
+    }
+    return null;
+  }
+  var playTimer = 0;
+  // Standing on a fun item raises him onto it; arriving plays its action once.
+  function standOn(el, play) {
+    var f = state.boy && funAt(state.boy.c, state.boy.r);
+    ['on-hop', 'on-bounce', 'on-swing', 'act-hop', 'act-bounce', 'act-swing'].forEach(function (k) { el.classList.remove(k); });
+    if (!f) return;
+    el.classList.add('on-' + f.action);
+    if (play) { void el.offsetWidth; el.classList.add('act-' + f.action); }
+  }
   function walkTo(c, r) {
+    var same = state.boy && state.boy.c === c && state.boy.r === r;
     state.boy = { c: c, r: r };
+    var el = $('boy'); if (!el) return;
+    clearTimeout(playTimer);
+    ['on-hop', 'on-bounce', 'on-swing', 'act-hop', 'act-bounce', 'act-swing'].forEach(function (k) { el.classList.remove(k); });
     placeBoy(true);
+    // After the walk (0.9 s), play the fun item's action; tapping it again while on it plays it again.
+    playTimer = setTimeout(function () { var b = $('boy'); if (b) standOn(b, true); }, same ? 30 : 950);
   }
 
   // ---------- shop ----------
@@ -551,6 +577,8 @@
       if (ev.target.closest('#visitOther')) { openVisit(); return; }
       var vt = ev.target.closest('.tile.free[data-c]');
       if (vt) walkTo(+vt.dataset.c, +vt.dataset.r);
+      var vf = ev.target.closest('[data-thing]'), vit = vf && state.island.items[vf.dataset.thing];
+      if (vit && L.funAction(item(vit.itemId))) walkTo(vit.x, vit.y);
       return;
     }
     var t = ev.target.closest('[data-tab]');
@@ -560,7 +588,17 @@
     var pt = ev.target.closest('[data-pick-thing]');
     if (pt) { state.selected = { type: 'thing', id: pt.dataset.pickThing }; state.tab = 'mine'; render(); return; }
     var th = ev.target.closest('[data-thing]');
-    if (th && !state.placing) { state.selected = { type: 'thing', id: th.dataset.thing }; render(); return; }
+    if (th && !state.placing) {
+      var tit = state.island.items[th.dataset.thing];
+      state.selected = { type: 'thing', id: th.dataset.thing };
+      if (tit && L.funAction(item(tit.itemId))) {
+        // Walk onto it and play; only the panel and the highlight change, so the walk is not interrupted.
+        [].forEach.call(document.querySelectorAll('#island .thing.sel'), function (x) { x.classList.remove('sel'); });
+        th.classList.add('sel'); renderDetail();
+        walkTo(tit.x, tit.y); return;
+      }
+      render(); return;
+    }
     var a = ev.target.closest('[data-act]');
     if (a && !a.disabled) {
       var act = a.dataset.act;

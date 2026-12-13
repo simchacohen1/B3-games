@@ -34,8 +34,19 @@
   var CATEGORIES = [
     { id: 'land', name: 'Land' },
     { id: 'buildings', name: 'Buildings' },
-    { id: 'details', name: 'Details' }
+    { id: 'details', name: 'Details' },
+    { id: 'fun', name: 'Fun' }
   ];
+  // Fun items: what the avatar does when he walks onto one (item.action).
+  var FUN_ACTIONS = [
+    { id: 'hop', name: 'Jumps up and down on it' },
+    { id: 'bounce', name: 'Bounces high' },
+    { id: 'swing', name: 'Swings' }
+  ];
+  function funAction(item) {
+    if (!item || item.category !== 'fun') return '';
+    return FUN_ACTIONS.some(function (a) { return a.id === item.action; }) ? item.action : 'hop';
+  }
   var MAX_LEVELS = 5;
   var MAX_PRICE = 100000;
 
@@ -51,7 +62,13 @@
     { id: 'tree', name: 'Tree', category: 'details', multi: true, picture: 'starter:tree', order: 40, unlock: 1,
       levels: [{ price: 200 }, { price: 450 }] },
     { id: 'flower-bed', name: 'Flower bed', category: 'details', multi: true, picture: 'starter:flower-bed', order: 50, unlock: 2,
-      levels: [{ price: 150 }] }
+      levels: [{ price: 150 }] },
+    { id: 'jump-block', name: 'Jumping block', category: 'fun', multi: true, picture: 'starter:jump-block', order: 60, unlock: 1, action: 'hop',
+      levels: [{ price: 300 }] },
+    { id: 'trampoline', name: 'Trampoline', category: 'fun', multi: true, picture: 'starter:trampoline', order: 70, unlock: 2, action: 'bounce',
+      levels: [{ price: 900 }] },
+    { id: 'swings', name: 'Swings', category: 'fun', multi: true, picture: 'starter:swings', order: 80, unlock: 3, action: 'swing',
+      levels: [{ price: 1200 }] }
   ];
   // ---------- the goal: grow the Beis Chabad ----------
   // The island level is the Beis Chabad's level + 1 (1 before he builds it). Each Beis Chabad level needs certain
@@ -184,7 +201,7 @@
   }
   function isOwnedTile(level, c, r) { return tilesFor(level)[key(c, r)] === true; }
 
-  var api = { COLS: COLS, ROWS: ROWS, START: START, LAND_STEPS: LAND_STEPS, CATEGORIES: CATEGORIES, MAX_LEVELS: MAX_LEVELS,
+  var api = { FUN_ACTIONS: FUN_ACTIONS, funAction: funAction, COLS: COLS, ROWS: ROWS, START: START, LAND_STEPS: LAND_STEPS, CATEGORIES: CATEGORIES, MAX_LEVELS: MAX_LEVELS,
     MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, AVATAR_PARTS: AVATAR_PARTS, AVATAR_BASE: AVATAR_BASE, avatarLayers: avatarLayers, avatarOption: avatarOption,
     avatarDefaults: avatarDefaults, cleanAvatar: cleanAvatar, GOALS: GOALS, LAND_LIMIT: LAND_LIMIT, MAX_ISLAND_LEVEL: MAX_ISLAND_LEVEL,
     beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };

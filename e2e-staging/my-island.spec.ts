@@ -459,6 +459,48 @@ test('visiting: a classmate sails to the first boy\'s island, walks around, cann
   await ctx.close();
 });
 
+test('fun items: he buys a jumping block, trampoline and swings, and walking onto each makes his avatar jump, bounce or swing', async ({ browser }) => {
+  test.setTimeout(300000);
+  const startCoins = Number(await db('GET', `myIsland/islands/${rewardId}/coins`)) || 0;
+  // Coins straight from the test (trading is tested above): 300 + 900 + 1,200 = 2,400.
+  await db('PUT', `myIsland/islands/${rewardId}/coins`, startCoins + 2400);
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  await signInBoy(page);
+  await openIsland(page);
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(startCoins + 2400);
+  await page.locator('#tabs [data-tab="fun"]').click();
+  await expect(page.locator('#cards .card')).toHaveCount(3);
+  await shot(page, 'fun-shop-tab');
+  const ids: Record<string, string> = {};
+  for (const [id, left] of [['jump-block', startCoins + 2100], ['trampoline', startCoins + 1200], ['swings', startCoins]] as const) {
+    await page.locator('#tabs [data-tab="fun"]').click();
+    await page.locator(`[data-pick-shop="${id}"]`).click();
+    await buyFromDetail(page, 'buy', /bought/i);
+    await expect.poll(() => islandCoins(page)).toBe(left);
+    await page.locator('#island .tile.free[data-c]').first().click();
+    await expect(page.locator('#status')).toContainText(/placed/i, { timeout: 30000 });
+    const items = await db('GET', `myIsland/islands/${rewardId}/items`) as Record<string, { itemId: string; x?: number }>;
+    ids[id] = Object.keys(items).find(k => items[k].itemId === id && Number.isInteger(items[k].x) && !Object.values(ids).includes(k))!;
+    expect(ids[id], id + ' is placed').toBeTruthy();
+  }
+  // Walking onto each one plays its action; the picture is the drawn one.
+  for (const [id, action] of [['trampoline', 'bounce'], ['jump-block', 'hop'], ['swings', 'swing']] as const) {
+    const thing = page.locator(`#island .thing[data-thing="${ids[id]}"]`);
+    await expect(thing.locator('img')).toHaveAttribute('src', new RegExp(`/art/fun/${id}\\.svg$`));
+    await thing.click({ force: true });
+    await expect(page.locator('#boy')).toHaveClass(new RegExp(`act-${action}`), { timeout: 5000 });
+    await expect(page.locator('#detail')).toContainText(id === 'jump-block' ? 'Jumping block' : id === 'swings' ? 'Swings' : 'Trampoline');
+    await page.waitForTimeout(id === 'swings' ? 300 : 250);
+    await shot(page, `fun-${id}-${action}`);
+  }
+  // Still walkable: he can walk off and back on.
+  await page.locator('#island .tile.free[data-c]').last().click({ force: true });
+  await expect(page.locator('#boy')).not.toHaveClass(/on-/, { timeout: 5000 });
+  expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(startCoins);
+  await ctx.close();
+});
+
 test('the owner adds a new item on the Add item page and it shows in the boy\'s shop (then hides it again)', async ({ browser }) => {
   test.setTimeout(240000);
   const stamp = Date.now().toString(36);

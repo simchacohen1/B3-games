@@ -15,14 +15,19 @@
     'beis-chabad': ['beis-chabad-1', 'beis-chabad-2', 'beis-chabad-3'],
     tree: ['tree-small', 'tree-big'],
     'flower-bed': ['flower-bed'],
-    land: ['grass-tile']
+    land: ['grass-tile'],
+    // Fun items: drawn pictures (SVG), until matching art is made.
+    'jump-block': ['fun/jump-block.svg'],
+    trampoline: ['fun/trampoline.svg'],
+    swings: ['fun/swings.svg']
   };
+  function file(name, small) { return /\.svg$/.test(name) ? name : (small ? 'thumb/' : '') + name + '.webp'; }
   function key(picture) { return String(picture || '').replace(/^starter:/, ''); }
   function url(picture, level, small) {
     var f = FILES[key(picture)];
     if (!f) return '';
     var name = f[Math.min(f.length, Math.max(1, Number(level) || 1)) - 1];
-    return BASE + (small ? 'thumb/' : '') + name + '.webp';
+    return BASE + file(name, small);
   }
   function draw(picture, level, big) {
     var u = url(picture, level, !big);
@@ -30,7 +35,7 @@
   }
   // Load every island picture once, so a new building or an upgrade shows at once (about 0.7 MB in all).
   function preload() {
-    Object.keys(FILES).forEach(function (k) { FILES[k].forEach(function (n) { var i = new Image(); i.src = BASE + n + '.webp'; }); });
+    Object.keys(FILES).forEach(function (k) { FILES[k].forEach(function (n) { var i = new Image(); i.src = BASE + file(n, false); }); });
   }
   var api = { draw: draw, url: url, preload: preload, has: function (p) { return !!FILES[key(p)]; }, GRASS: BASE + 'grass-tile.webp' };
   root.MyIslandArt = api;

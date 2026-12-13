@@ -597,3 +597,48 @@ test('visiting: the server routes classmates and visit after the open check, so 
     assert.ok(src.indexOf("action === 'visit'") > open, f);
   }
 });
+
+// ---------- fun items ----------
+test('fun items: trampoline, swings and a jumping block in a Fun shop tab, each with its action and drawn picture', () => {
+  const fun = layout.STARTER_CATALOG.filter(i => i.category === 'fun');
+  assert.deepEqual(fun.map(i => [i.id, i.action, i.unlock]), [['jump-block', 'hop', 1], ['trampoline', 'bounce', 2], ['swings', 'swing', 3]]);
+  for (const i of fun) {
+    assert.equal(i.multi, true);
+    assert.equal(layout.sizeOf(i), 1, 'one tile, so he can walk onto it');
+    const svg = read(`my-island/art/fun/${i.id}.svg`);
+    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 512 512">/);
+    assert.doesNotMatch(svg, /\s[a-z-]+=[^"\s>]/, 'every attribute is quoted (a broken SVG shows as a missing picture)');
+    assert.match(read('my-island/starter-art.js'), new RegExp(`'?${i.id}'?: \\['fun/${i.id}\\.svg'\\]`));
+  }
+  assert.ok(layout.CATEGORIES.some(c => c.id === 'fun'));
+  assert.equal(layout.funAction({ category: 'fun', action: 'swing' }), 'swing');
+  assert.equal(layout.funAction({ category: 'fun', action: 'fly' }), 'hop', 'unknown action: jump up and down');
+  assert.equal(layout.funAction({ category: 'details', action: 'swing' }), '', 'only fun items have an action');
+  const js = read('my-island/island.js'), css = read('my-island/island.css');
+  assert.match(js, /\{ id: 'fun', name: 'Fun' \}/);
+  assert.match(js, /else free = !covered\[c \+ ',' \+ r\] \|\| !!funAt\(c, r\);/, 'fun items stay walkable');
+  for (const a of ['hop', 'bounce', 'swing']) assert.match(css, new RegExp(`\\.boy\\.act-${a} \\.avs\\{[^}]*animation:isl-${a} `));
+});
+
+test('fun items: the owner can add one with an action; other categories never get one', () => {
+  const base = { name: 'Slide', picture: 'starter:jump-block', levels: [{ price: 500 }] };
+  assert.equal(core.cleanItem({ ...base, id: 'slide', category: 'fun', action: 'bounce' }).action, 'bounce');
+  const plain = core.cleanItem({ ...base, id: 'slide', category: 'fun' });
+  assert.equal(plain.action, 'hop');
+  assert.equal(plain.multi, true, 'fun items can be bought more than once');
+  assert.ok(!('action' in core.cleanItem({ ...base, id: 'bench', category: 'details', action: 'swing' })));
+  assert.match(read('my-island/add-item.html'), /<option value="fun">Fun<\/option>/);
+});
+
+test('fun items: the trampoline opens at island level 2 and is bought and placed on one tile', async () => {
+  const s = world(0, { coins: 5000 });
+  await assert.rejects(core.spend(s, ctx('t0'), { kind: 'buy', itemId: 'trampoline' }), e => e.code >= 400 && /level 2|Beis Chabad/i.test(e.message), 'locked at island level 1');
+  s.data.myIsland.islands.s1.items = { b: { itemId: 'beis-chabad', level: 1, x: 3, y: 2 }, h: { itemId: 'house', level: 1 } };
+  const r = await core.spend(s, ctx('t1'), { kind: 'buy', itemId: 'trampoline' });
+  assert.equal(r.cost, 900);
+  assert.equal(coins(s), 4100);
+  const id = 't1';
+  assert.equal(s.data.myIsland.islands.s1.items[id].itemId, 'trampoline');
+  await core.place(s, ctx(), { instanceId: id, x: 5, y: 2 });
+  assert.equal(s.data.myIsland.islands.s1.items[id].x, 5);
+});

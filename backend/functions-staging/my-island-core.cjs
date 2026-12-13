@@ -78,9 +78,11 @@ function cleanItem(raw) {
   });
   const picture = cleanPicture(item.picture);
   if (!picture) throw err(400, 'Add a picture for the item.');
-  return { id, name, category, multi: category === 'details' ? item.multi !== false : item.multi === true, picture,
+  const out = { id, name, category, multi: category === 'details' || category === 'fun' ? item.multi !== false : item.multi === true, picture,
     levels: cleanLevels, hidden: item.hidden === true, order: Math.max(0, Math.min(100000, Math.floor(num(item.order)))),
     unlock: Math.max(1, Math.min(layout.MAX_ISLAND_LEVEL, Math.floor(num(item.unlock)) || 1)) };
+  if (category === 'fun') out.action = layout.funAction({ category, action: item.action }); // what the avatar does on it
+  return out;
 }
 // The catalog the boys see: starter defaults, replaced by any saved item with the same id, plus new saved items.
 function mergeCatalog(saved) {
