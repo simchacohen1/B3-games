@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My Island · SOLS</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%9D%EF%B8%8F%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="island.css?v=20261212-art">
+<link rel="stylesheet" href="island.css?v=20261213-goal">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -26,6 +26,7 @@
 </header>
 <main class="layout">
   <section class="sea" id="sea" aria-label="Your island">
+    <div class="goal" id="goal" role="region" aria-label="Your goal"></div>
     <div class="island" id="island" data-overlap-ok="island scene: buildings and the boy stand on their tiles"></div>
     <div class="hint" id="hint"><span id="hintText">Tap your island to walk there. Buy things in the shop.</span><button type="button" id="hintCancel" class="ghost" hidden>Place later</button></div>
   </section>
@@ -45,9 +46,9 @@
   </form>
 </dialog>
 <div class="loading" id="loading">Loading your island…</div>
-<script src="island-layout.js?v=20261212-art"></script>
-<script src="starter-art.js?v=20261212-art"></script>
-<script src="island.js?v=20261212-art"></script>
+<script src="island-layout.js?v=20261213-goal"></script>
+<script src="starter-art.js?v=20261213-goal"></script>
+<script src="island.js?v=20261213-goal"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261210-ia1"></script>
 </body>
 </html>

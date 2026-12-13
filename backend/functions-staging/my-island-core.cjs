@@ -79,7 +79,8 @@ function cleanItem(raw) {
   const picture = cleanPicture(item.picture);
   if (!picture) throw err(400, 'Add a picture for the item.');
   return { id, name, category, multi: category === 'details' ? item.multi !== false : item.multi === true, picture,
-    levels: cleanLevels, hidden: item.hidden === true, order: Math.max(0, Math.min(100000, Math.floor(num(item.order)))) };
+    levels: cleanLevels, hidden: item.hidden === true, order: Math.max(0, Math.min(100000, Math.floor(num(item.order)))),
+    unlock: Math.max(1, Math.min(layout.MAX_ISLAND_LEVEL, Math.floor(num(item.unlock)) || 1)) };
 }
 // The catalog the boys see: starter defaults, replaced by any saved item with the same id, plus new saved items.
 function mergeCatalog(saved) {
@@ -131,6 +132,8 @@ function quote(catalog, islandRaw, req) {
     if (!land || land.hidden) return { ok: false, error: 'Land is not for sale right now.' };
     const steps = Math.min(land.levels.length, layout.LAND_STEPS.length);
     if (island.land >= steps) return { ok: false, error: 'Your island is as big as it can get for now.', maxed: true };
+    const locked = layout.lockReason(island, null, 'land');
+    if (locked) return { ok: false, error: locked, locked: true };
     return { ok: true, kind, itemId: 'land', itemName: land.name, cost: land.levels[island.land].price, toLevel: island.land + 1, fromLevel: island.land };
   }
   if (kind === 'buy') {
@@ -138,6 +141,8 @@ function quote(catalog, islandRaw, req) {
     if (!item || item.hidden || item.category === 'land') return { ok: false, error: 'That item is not in the shop.' };
     if (!item.multi && Object.values(island.items).some(it => it.itemId === item.id)) return { ok: false, error: 'You already own this. Upgrade it instead.', owned: true };
     if (Object.keys(island.items).length >= 60) return { ok: false, error: 'Your island is full of things already.' };
+    const locked = layout.lockReason(island, item, 'buy');
+    if (locked) return { ok: false, error: locked, locked: true };
     return { ok: true, kind, itemId: item.id, itemName: item.name, cost: item.levels[0].price, toLevel: 1, fromLevel: 0 };
   }
   if (kind === 'upgrade') {
@@ -147,6 +152,8 @@ function quote(catalog, islandRaw, req) {
     const item = catalog[it.itemId];
     if (!item) return { ok: false, error: 'That item cannot be upgraded right now.' };
     if (it.level >= item.levels.length) return { ok: false, error: 'This is already the biggest level.', maxed: true };
+    const locked = layout.lockReason(island, item, 'upgrade', it.level + 1);
+    if (locked) return { ok: false, error: locked, locked: true };
     return { ok: true, kind, itemId: item.id, itemName: item.name, instanceId: iid, cost: item.levels[it.level].price, toLevel: it.level + 1, fromLevel: it.level };
   }
   return { ok: false, error: 'Unknown action.' };

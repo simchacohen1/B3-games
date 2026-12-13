@@ -42,17 +42,68 @@
   var STARTER_CATALOG = [
     { id: 'land', name: 'More land', category: 'land', multi: false, picture: 'starter:land', order: 0,
       levels: [{ price: 600 }, { price: 900 }, { price: 1300 }, { price: 1800 }, { price: 2400 }, { price: 3000 }] },
-    { id: 'house', name: 'House', category: 'buildings', multi: false, picture: 'starter:house', order: 10,
+    { id: 'house', name: 'House', category: 'buildings', multi: true, picture: 'starter:house', order: 10, unlock: 1,
       levels: [{ price: 800 }, { price: 1200 }, { price: 1800 }] },
-    { id: 'bakery', name: 'Bakery', category: 'buildings', multi: false, picture: 'starter:bakery', order: 20,
+    { id: 'bakery', name: 'Bakery', category: 'buildings', multi: false, picture: 'starter:bakery', order: 20, unlock: 2,
       levels: [{ price: 1500 }, { price: 2200 }, { price: 3000 }] },
-    { id: 'beis-chabad', name: 'Beis Chabad', category: 'buildings', multi: false, picture: 'starter:beis-chabad', order: 30,
+    { id: 'beis-chabad', name: 'Beis Chabad', category: 'buildings', multi: false, picture: 'starter:beis-chabad', order: 5, unlock: 1,
       levels: [{ price: 2000 }, { price: 3000 }, { price: 4500 }] },
-    { id: 'tree', name: 'Tree', category: 'details', multi: true, picture: 'starter:tree', order: 40,
+    { id: 'tree', name: 'Tree', category: 'details', multi: true, picture: 'starter:tree', order: 40, unlock: 1,
       levels: [{ price: 200 }, { price: 450 }] },
-    { id: 'flower-bed', name: 'Flower bed', category: 'details', multi: true, picture: 'starter:flower-bed', order: 50,
+    { id: 'flower-bed', name: 'Flower bed', category: 'details', multi: true, picture: 'starter:flower-bed', order: 50, unlock: 2,
       levels: [{ price: 150 }] }
   ];
+  // ---------- the goal: grow the Beis Chabad ----------
+  // The island level is the Beis Chabad's level + 1 (1 before he builds it). Each Beis Chabad level needs certain
+  // buildings first (GOALS[n] = what he needs to reach Beis Chabad level n + 1). Each island level opens more land
+  // (LAND_LIMIT), new shop items (item.unlock = the island level that opens it) and higher upgrade levels.
+  var BEIS_CHABAD = 'beis-chabad';
+  var GOALS = [
+    { title: 'Build your Beis Chabad', needs: [{ itemId: 'house', count: 1, label: 'a House' }] },
+    { title: 'Grow your Beis Chabad to level 2', needs: [{ itemId: 'bakery', count: 1, label: 'a Bakery' }, { itemId: 'house', count: 2, label: '2 Houses' }] },
+    { title: 'Grow your Beis Chabad into a big center', needs: [{ itemId: 'bakery', count: 1, level: 2, label: 'Bakery at level 2' },
+      { itemId: 'house', count: 3, label: '3 Houses' }, { itemId: 'tree', count: 2, label: '2 Trees' }, { itemId: 'flower-bed', count: 2, label: '2 Flower beds' }] }
+  ];
+  var LAND_LIMIT = [0, 1, 3, 5, 6]; // land steps open at island level 1, 2, 3, 4
+  var MAX_ISLAND_LEVEL = LAND_LIMIT.length - 1;
+  function itemsOf(island) {
+    var items = island && island.items && typeof island.items === 'object' ? island.items : {};
+    return Object.keys(items).map(function (k) { return items[k]; }).filter(function (it) { return it && it.itemId; });
+  }
+  function beisChabadLevel(island) {
+    return itemsOf(island).reduce(function (m, it) { return it.itemId === BEIS_CHABAD ? Math.max(m, Math.floor(Number(it.level) || 1)) : m; }, 0);
+  }
+  function islandLevel(island) { return Math.min(MAX_ISLAND_LEVEL, 1 + beisChabadLevel(island)); }
+  function landLimit(level) { return LAND_LIMIT[Math.max(1, Math.min(MAX_ISLAND_LEVEL, level))]; }
+  // The highest level an upgrade may reach at this island level (the Beis Chabad itself follows the goals instead).
+  function maxItemLevel(level) { return level >= 3 ? 99 : level; }
+  // The goal he is working on now, with a tick per need. null when the Beis Chabad is as big as it gets.
+  function currentGoal(island) {
+    var bc = beisChabadLevel(island), goal = GOALS[bc];
+    if (!goal) return null;
+    var items = itemsOf(island);
+    var needs = goal.needs.map(function (n) {
+      var have = items.filter(function (it) { return it.itemId === n.itemId && (Number(it.level) || 1) >= (n.level || 1); }).length;
+      return { itemId: n.itemId, count: n.count, level: n.level || 1, label: n.label, have: Math.min(have, n.count), done: have >= n.count };
+    });
+    return { toLevel: bc + 1, title: goal.title, needs: needs, done: needs.every(function (n) { return n.done; }), step: bc + 1, steps: GOALS.length };
+  }
+  // Why he cannot buy / upgrade this yet ('' = he can). kind 'buy' | 'upgrade' (toLevel) | 'land'.
+  function lockReason(island, item, kind, toLevel) {
+    var lv = islandLevel(island);
+    if (kind === 'land') return (Number(island && island.land) || 0) >= landLimit(lv) && landLimit(lv) < LAND_LIMIT[MAX_ISLAND_LEVEL]
+      ? 'Grow your Beis Chabad to get more land.' : '';
+    if (!item) return '';
+    var goalText = function (g) { return g.needs.filter(function (n) { return !n.done; }).map(function (n) { return n.label; }).join(' and '); };
+    if (item.id === BEIS_CHABAD && (kind === 'buy' || kind === 'upgrade')) {
+      var g = currentGoal(island);
+      if (g && !g.done) return 'First build ' + goalText(g) + '.';
+      return '';
+    }
+    if (kind === 'buy' && (Number(item.unlock) || 1) > lv) return 'Opens at island level ' + item.unlock + '. Grow your Beis Chabad first.';
+    if (kind === 'upgrade' && toLevel > maxItemLevel(lv)) return 'Level ' + toLevel + ' opens at island level ' + toLevel + '. Grow your Beis Chabad first.';
+    return '';
+  }
   // How many tiles an item stands on: buildings 2 x 2, everything else 1 x 1. Its (x, y) is the back corner tile
   // (smallest column and row); it covers x..x+size-1 and y..y+size-1.
   function sizeOf(item) { return item && item.category === 'buildings' ? 2 : 1; }
@@ -94,7 +145,8 @@
   function isOwnedTile(level, c, r) { return tilesFor(level)[key(c, r)] === true; }
 
   var api = { COLS: COLS, ROWS: ROWS, START: START, LAND_STEPS: LAND_STEPS, CATEGORIES: CATEGORIES, MAX_LEVELS: MAX_LEVELS,
-    MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, sizeOf: sizeOf, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
+    MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, GOALS: GOALS, LAND_LIMIT: LAND_LIMIT, MAX_ISLAND_LEVEL: MAX_ISLAND_LEVEL,
+    beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.MyIslandLayout = api;
 })(typeof window !== 'undefined' ? window : null);

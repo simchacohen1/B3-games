@@ -99,3 +99,15 @@ button{font:inherit;cursor:pointer}
 .loading[hidden]{display:none}
 .loading a{color:#ffe88a}
 @media (max-width:1100px){:root{--shopw:330px}.island-name{display:none}}
+
+/* The goal bar: the next Beis Chabad step and its checklist, in its own row above the island (never over it). */
+.goal{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 14px;background:rgba(255,255,255,.92);color:var(--navy);border-bottom:3px solid #ffcf3a;min-height:46px}
+.goal:empty{display:none}
+.goal.ready{background:#fff7d6}
+.goal-title{font-weight:900;font-size:16px}
+.goal-list{display:flex;flex-wrap:wrap;gap:6px}
+.goal-need{font-weight:800;font-size:13.5px;padding:3px 10px;border-radius:999px;background:#eef1fb;color:#4a5270}
+.goal-need.done{background:#dcf7e5;color:#0f6b33}
+.goal-go{padding:6px 14px;font-size:14px}
+.goal-next{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:auto}
+.chip.lock{background:#eceaf6;color:#5b4d8a}

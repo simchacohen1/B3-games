@@ -62,6 +62,9 @@ test('My Island is closed by default like every other tool', () => {
 });
 
 const coins = s => s.data.myIsland.islands?.s1?.coins || 0;
+// An island whose Beis Chabad is finished (level 3): every item, land step and upgrade is open.
+const DONE = { bc: { itemId: 'beis-chabad', level: 3, boughtAt: 1 } };
+const open = c => ({ coins: c, items: { ...DONE } });
 
 // ---------- island coins: the exchange (the only step that touches points) ----------
 test('trading points for island coins: points off, coins on at the rate, one history line', async () => {
@@ -148,7 +151,7 @@ test('one way only: nothing turns coins back into points, and coin spending neve
 
 // ---------- spending coins ----------
 test('buying a building takes its price in island coins, never points, and puts it in his things', async () => {
-  const s = world(100, { coins: 2000 });
+  const s = world(100, open(2000));
   const r = await core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' });
   assert.equal(r.ok, true);
   assert.equal(r.cost, 1500);
@@ -162,22 +165,24 @@ test('buying a building takes its price in island coins, never points, and puts 
 });
 
 test('never below zero coins: too few coins changes nothing and says how many more he needs', async () => {
-  const s = world(1000, { coins: 1000 });
+  const s = world(1000, open(1000));
   await assert.rejects(core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' }), e => e.code === 402 && e.need === 500);
   assert.equal(coins(s), 1000);
-  assert.deepEqual(s.data.myIsland.islands.s1.items || {}, {});
+  assert.deepEqual(Object.keys(s.data.myIsland.islands.s1.items), ['bc']);
   const empty = world(1000);
   await assert.rejects(core.spend(empty, ctx('p1'), { kind: 'buy', itemId: 'house' }), e => e.code === 402 && e.need === 800);
 });
 
-test('a building he owns cannot be bought again; details (trees) can', async () => {
-  const s = world(0, { coins: 5000 });
-  await core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'house' });
-  await assert.rejects(core.spend(s, ctx('p2'), { kind: 'buy', itemId: 'house' }), e => e.code === 409);
-  assert.equal(coins(s), 4200);
-  await core.spend(s, ctx('p3'), { kind: 'buy', itemId: 'tree' });
-  await core.spend(s, ctx('p4'), { kind: 'buy', itemId: 'tree' });
-  assert.equal(coins(s), 3800);
+test('a one-per-island building cannot be bought again; houses and trees can', async () => {
+  const s = world(0, open(10000));
+  await core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' });
+  await assert.rejects(core.spend(s, ctx('p2'), { kind: 'buy', itemId: 'bakery' }), e => e.code === 409);
+  assert.equal(coins(s), 8500);
+  await core.spend(s, ctx('p3'), { kind: 'buy', itemId: 'house' });
+  await core.spend(s, ctx('p4'), { kind: 'buy', itemId: 'house' });
+  await core.spend(s, ctx('p5'), { kind: 'buy', itemId: 'tree' });
+  await core.spend(s, ctx('p6'), { kind: 'buy', itemId: 'tree' });
+  assert.equal(coins(s), 8500 - 1600 - 400);
 });
 
 test('the same purchase sent twice is charged once', async () => {
@@ -190,7 +195,7 @@ test('the same purchase sent twice is charged once', async () => {
 });
 
 test('upgrades go one level at a time, each costing its own price, and stop at the top level', async () => {
-  const s = world(0, { coins: 10000 });
+  const s = world(0, open(10000));
   await core.spend(s, ctx('b'), { kind: 'buy', itemId: 'bakery' });
   const u1 = await core.spend(s, ctx('u1'), { kind: 'upgrade', instanceId: 'b' });
   assert.equal(u1.cost, 2200); assert.equal(u1.toLevel, 2);
@@ -201,7 +206,7 @@ test('upgrades go one level at a time, each costing its own price, and stop at t
 });
 
 test('land grows step by step with rising prices, up to the last step', async () => {
-  const s = world(0, { coins: 50000 });
+  const s = world(0, open(50000));
   const prices = [];
   for (let i = 0; i < 6; i++) prices.push((await core.spend(s, ctx('l' + i), { kind: 'land' })).cost);
   assert.deepEqual(prices, [600, 900, 1300, 1800, 2400, 3000]);
@@ -370,4 +375,62 @@ test('real art: every starter picture has its WebP files, the 3 Beis Chabad pict
   const js = read('my-island/island.js');
   assert.match(js, /class="grass/);
   assert.match(js, /z-index:' \+ \(100 \+ depth \* 4\)/);
+});
+
+// ---------- the goal: grow the Beis Chabad ----------
+test('the goal: a House first, then the Beis Chabad; each Beis Chabad level opens land, items and upgrades', async () => {
+  const s = world(0, { coins: 100000 });
+  const buy = (id, pid) => core.spend(s, ctx(pid), { kind: 'buy', itemId: id });
+  const isl = () => s.data.myIsland.islands.s1;
+  assert.equal(layout.islandLevel(isl()), 1);
+  assert.equal(layout.currentGoal(isl()).title, 'Build your Beis Chabad');
+  // Island level 1: one land step, no Bakery or Flower bed yet, and the Beis Chabad needs a House first.
+  await assert.rejects(buy('beis-chabad', 'bc0'), e => e.code === 409 && /First build a House/.test(e.message));
+  await assert.rejects(buy('bakery', 'b0'), e => e.code === 409 && /island level 2/.test(e.message));
+  await assert.rejects(buy('flower-bed', 'f0'), e => e.code === 409 && /island level 2/.test(e.message));
+  await core.spend(s, ctx('l1'), { kind: 'land' });
+  await assert.rejects(core.spend(s, ctx('l2'), { kind: 'land' }), e => /Grow your Beis Chabad to get more land/.test(e.message));
+  await buy('house', 'h1');
+  await assert.rejects(core.spend(s, ctx('hu'), { kind: 'upgrade', instanceId: 'h1' }), e => /island level 2/.test(e.message));
+  assert.equal(layout.currentGoal(isl()).done, true);
+  await buy('beis-chabad', 'bc');
+  // Island level 2: Bakery, Flower bed, land up to step 3, upgrades to level 2.
+  assert.equal(layout.islandLevel(isl()), 2);
+  assert.deepEqual(layout.currentGoal(isl()).needs.map(n => [n.label, n.have, n.done]), [['a Bakery', 0, false], ['2 Houses', 1, false]]);
+  await assert.rejects(core.spend(s, ctx('bcu0'), { kind: 'upgrade', instanceId: 'bc' }), e => /First build a Bakery and 2 Houses/.test(e.message));
+  await buy('bakery', 'bk');
+  await buy('flower-bed', 'f1');
+  await core.spend(s, ctx('l2'), { kind: 'land' });
+  await core.spend(s, ctx('l3'), { kind: 'land' });
+  await assert.rejects(core.spend(s, ctx('l4'), { kind: 'land' }), e => /more land/.test(e.message));
+  await core.spend(s, ctx('hu1'), { kind: 'upgrade', instanceId: 'h1' });
+  await assert.rejects(core.spend(s, ctx('hu2'), { kind: 'upgrade', instanceId: 'h1' }), e => /Level 3 opens at island level 3/.test(e.message));
+  await buy('house', 'h2');
+  await core.spend(s, ctx('bcu'), { kind: 'upgrade', instanceId: 'bc' });
+  // Island level 3: the big-center goal.
+  assert.equal(layout.islandLevel(isl()), 3);
+  const g = layout.currentGoal(isl());
+  assert.equal(g.title, 'Grow your Beis Chabad into a big center');
+  assert.deepEqual(g.needs.map(n => n.done), [false, false, false, false]);
+  await core.spend(s, ctx('hu2b'), { kind: 'upgrade', instanceId: 'h1' });
+  assert.equal(isl().items.h1.level, 3);
+});
+
+test('the goal checklist counts what he owns at the needed level, and ends when the Beis Chabad is a big center', () => {
+  const island = { items: { bc: { itemId: 'beis-chabad', level: 2 }, b: { itemId: 'bakery', level: 1 }, h1: { itemId: 'house', level: 1 },
+    h2: { itemId: 'house', level: 3 }, t: { itemId: 'tree', level: 1 } } };
+  const g = layout.currentGoal(island);
+  assert.deepEqual(g.needs.map(n => [n.label, n.have, n.done]), [['Bakery at level 2', 0, false], ['3 Houses', 2, false], ['2 Trees', 1, false], ['2 Flower beds', 0, false]]);
+  assert.equal(g.step, 3); assert.equal(g.steps, 3);
+  assert.equal(layout.currentGoal({ items: { bc: { itemId: 'beis-chabad', level: 3 } } }), null);
+  assert.equal(layout.landLimit(4), layout.LAND_STEPS.length, 'all land opens at the end');
+});
+
+test('owner items open at the island level the owner picks (default: from the start)', () => {
+  const base = { id: 'swing', name: 'Swing', category: 'details', picture: 'starter:tree', levels: [{ price: 5 }] };
+  assert.equal(core.cleanItem(base).unlock, 1);
+  assert.equal(core.cleanItem({ ...base, unlock: 3 }).unlock, 3);
+  assert.equal(core.cleanItem({ ...base, unlock: 99 }).unlock, layout.MAX_ISLAND_LEVEL);
+  const q = core.quote(core.mergeCatalog({ swing: { ...base, unlock: 3 } }), { coins: 100, items: {} }, { kind: 'buy', itemId: 'swing' });
+  assert.equal(q.ok, false); assert.match(q.error, /island level 3/);
 });
