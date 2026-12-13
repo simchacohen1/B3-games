@@ -102,7 +102,8 @@
           "icon": "📊",
           "items": [
             "School usage report has a new look: big numbers on top, a green, yellow or red card per class, top tools on the right. Click a class for its day-by-day activity.",
-            "School usage report and Principal Center: B3 ET and B3 WT now show Rabbi Simcha Cohen and Rabbi Akiva Hall as teachers, instead of “Me”."
+            "School usage report and Principal Center: B3 ET and B3 WT now show Rabbi Simcha Cohen and Rabbi Akiva Hall as teachers, instead of “Me”.",
+            "School usage report: class colors now count boys only (red = no boys), a 👨‍🏫 mark shows when the teacher used it, ▲/▼ shows boys active vs last week, a new Teachers active number, click a top number to show just those classes, and tools are grouped into Teaching, Learning and Games & rewards (click one to see which classes used it)."
           ]
         }
       ]

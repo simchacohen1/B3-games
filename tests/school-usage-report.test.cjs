@@ -216,12 +216,75 @@ test('lessons and games CSV has the requested columns', () => {
 });
 
 /* ---------- Redesigned Usage tab (cards, top numbers, tool ranking, class side panel) ---------- */
-test('class card colour: green = half or more boys active, yellow = some activity, red = none', () => {
+test('class card colour, by the boys only: green = half or more boys active, yellow = some boys, red = no boys', () => {
   assert.equal(C.classStatus({ total: 16, active: 8, noActivity: false }), 'green');
   assert.equal(C.classStatus({ total: 16, active: 7, noActivity: false }), 'yellow');
-  assert.equal(C.classStatus({ total: 16, active: 0, noActivity: false }), 'yellow', 'only the teacher used something: some activity, not red');
+  assert.equal(C.classStatus({ total: 16, active: 1, noActivity: false }), 'yellow');
+  assert.equal(C.classStatus({ total: 16, active: 0, noActivity: false, teacherUsed: true }), 'red', 'only the teacher used something: still red (the teacher mark shows it apart)');
   assert.equal(C.classStatus({ total: 16, active: 0, noActivity: true }), 'red');
-  assert.equal(C.classStatus({ total: 0, active: 0, noActivity: false }), 'yellow');
+  assert.equal(C.classStatus({ total: 0, active: 0, noActivity: false }), 'red');
+});
+test('teacher mark: a class with 0 boys but an active teacher is red with teacherUsed; teachers active counts per class', () => {
+  const log = C.usageLogRows({ classId: 'c2', className: '3rd Grade B', studentIds: ['z'], events: { 1: { tool: 'class-pointer', by: 'uidT', at: day(1) }, 2: { tool: 'class-activities', by: 'z', at: day(1) } } });
+  assert.equal(log.find(r => r.tool === 'activities').byTeacher, false, 'a boy opening Class Activities is not the teacher');
+  assert.equal(log.find(r => r.tool === 'pointer').byTeacher, true);
+  const rows = C.prepare(log.concat([row('a', 'c1', 'quiz', day(1), { score: 80 })]));
+  const u = C.usage({ rows, classes, students, teachers, range: C.periodRange('week', NOW) });
+  const list = C.allUsageClasses(u), c1 = list.find(c => c.id === 'c1'), c2 = list.find(c => c.id === 'c2');
+  assert.equal(c2.active, 0);
+  assert.equal(c2.teacherUsed, true);
+  assert.equal(C.classStatus(c2), 'red');
+  assert.equal(c1.teacherUsed, false, 'a boy\'s quiz is not teacher activity');
+  assert.equal(C.classStatus(c1), 'green');
+  const s = C.usageSummary(u);
+  assert.deepEqual([s.teachersActive, s.teachersTotal, s.classesActive, s.attention], [1, 2, 1, 1]);
+  /* Only a boy opening Class Activities: no teacher mark. Daily Points is the teacher's. */
+  const onlyBoy = C.usage({ rows: C.prepare(C.usageLogRows({ classId: 'c2', className: 'B', studentIds: ['z'], events: { 1: { tool: 'class-activities', by: 'z', at: day(1) } } })), classes, students, teachers, range: C.periodRange('week', NOW) });
+  assert.equal(C.allUsageClasses(onlyBoy).find(c => c.id === 'c2').teacherUsed, false);
+  assert.equal(C.isTeacherRow({ tool: 'daily' }), true);
+  assert.equal(C.isTeacherRow({ tool: 'games' }), false);
+});
+test('summary card filters: classes active, need attention, teacher used it, one tool', () => {
+  const list = [{ id: 'g', active: 9, total: 10, tools: { quiz: 2 } }, { id: 'y', active: 1, total: 10, tools: { games: 1 } }, { id: 'r', active: 0, total: 10, tools: { pointer: 1 }, teacherUsed: true }];
+  const ids = f => C.filterClasses(list, f).map(c => c.id);
+  assert.deepEqual(ids(''), ['g', 'y', 'r']);
+  assert.deepEqual(ids('active'), ['g', 'y']);
+  assert.deepEqual(ids('attention'), ['r']);
+  assert.deepEqual(ids('teachers'), ['r']);
+  assert.deepEqual(ids('tool:quiz'), ['g']);
+});
+test('tools panel groups: Teaching, Learning, Games & rewards; every tool in exactly one group; which classes used a tool', () => {
+  const ids = [].concat.apply([], C.TOOL_GROUPS.map(g => g.tools));
+  assert.deepEqual(ids.slice().sort(), C.TOOLS.map(t => t.id).sort());
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(C.TOOL_GROUPS.map(g => g.label), ['Teaching', 'Learning', 'Games & rewards']);
+  assert.deepEqual(C.TOOL_GROUPS[0].tools, ['pointer', 'activities', 'quiz']);
+  ['shorashim', 'posuk', 'rashi', 'chazara', 'chayus'].forEach(id => assert.ok(C.TOOL_GROUPS[1].tools.includes(id), id));
+  ['games', 'daily', 'prize'].forEach(id => assert.ok(C.TOOL_GROUPS[2].tools.includes(id), id));
+  const rows = C.prepare([row('a', 'c1', 'games', day(1)), row('a', 'c1', 'games', day(1)), row('b', 'c1', 'games', day(1)), row('z', 'c2', 'games', day(1)), row('a', 'c1', 'shorashim', day(1))]);
+  const u = C.usage({ rows, classes, students, teachers, range: C.periodRange('week', NOW) });
+  const g = C.toolGroups(u.toolTotals);
+  assert.deepEqual(g[2].used.map(t => [t.id, t.count]), [['games', 4]]);
+  assert.deepEqual(g[1].used.map(t => t.id), ['shorashim']);
+  assert.equal(g[0].used.length, 0);
+  assert.ok(g[0].unused.some(t => t.id === 'pointer'));
+  assert.deepEqual(C.toolClasses(u, 'games'), [{ id: 'c1', name: '3rd Grade A', count: 3 }, { id: 'c2', name: '3rd Grade B', count: 1 }]);
+});
+test('▲ / ▼ vs last week: boys active now vs the same days one week earlier', () => {
+  const cmp = C.compareRange(C.periodRange('week', NOW), NOW);
+  assert.equal(cmp.weekly, true);
+  assert.equal(cmp.from, new Date('2026-11-22T00:00:00').getTime(), 'last Sunday');
+  assert.equal(cmp.to, NOW - 7 * 86400000, 'up to the same time last week, so a week that is not over is fair');
+  const rows = C.prepare([row('a', 'c1', 'quiz', day(1)), row('a', 'c1', 'quiz', day(8)), row('b', 'c1', 'quiz', day(9)), row('z', 'c2', 'quiz', day(1)), row('z', 'c2', 'daily', day(8))]);
+  const u = C.usage({ rows, classes, students, teachers, range: C.periodRange('week', NOW), compare: cmp });
+  const list = C.allUsageClasses(u), c1 = list.find(c => c.id === 'c1'), c2 = list.find(c => c.id === 'c2');
+  assert.deepEqual([c1.active, c1.prevActive, c1.change], [1, 2, -1]);
+  assert.deepEqual([c2.active, c2.prevActive, c2.change], [1, 0, 1], 'teacher points last week do not count as a boy');
+  const month = C.compareRange(C.periodRange('month', NOW), NOW);
+  assert.equal(month.weekly, false);
+  assert.equal(C.compareRange({ from: '', to: '' }, NOW), null);
+  const noCmp = C.usage({ rows, classes, students, teachers, range: C.periodRange('week', NOW) });
+  assert.equal(C.allUsageClasses(noCmp)[0].change, null);
 });
 test('top numbers: boys active, classes active, most used tool, classes needing attention', () => {
   const rows = C.prepare([row('a', 'c1', 'games', day(1)), row('a', 'c1', 'games', day(1)), row('b', 'c1', 'quiz', day(1), { score: 90 })]);
@@ -254,7 +317,7 @@ test('class side panel: tools with counts and a day-by-day count, no names, neve
 });
 test('the Usage tab page: top cards, class cards, tools list and the class side panel without boy names', () => {
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
-  ['id="kBoys"', 'id="kClasses"', 'id="kMost"', 'id="kAttention"', 'id="uvGrid"', 'id="uvSide"', 'class="ccard ', 'id="cpClose"', 'id="dl"'].forEach(s => assert.ok(html.includes(s), s));
+  ['id="kBoys"', 'id="kClasses"', 'id="kTeachers"', 'id="kMost"', 'id="kAttention"', 'teacher used it', 'class="tgh"', 'data-tool=', 'id="fClear"', 'id="uvGrid"', 'id="uvSide"', 'class="ccard ', 'id="cpClose"', 'id="dl"'].forEach(s => assert.ok(html.includes(s), s));
   ['data-p="today"', 'data-p="week"', 'data-p="lastweek"', 'data-p="month"', 'data-p="custom"', 'id="fFrom"', 'id="fTo"', 'data-t="progress"', 'data-t="students"', 'data-t="pointer"'].forEach(s => assert.ok(html.includes(s), s));
   const side = html.slice(html.indexOf('function classSide('), html.indexOf('function drawSide('));
   assert.ok(side.length > 100);
