@@ -15,7 +15,8 @@
     catalog: [], island: { land: 0, items: {}, tiles: [] }, balance: 0, // balance = island coins
     points: 0, coinsPerPoint: 10,
     tab: 'buildings', selected: null, // {type:'shop', id} | {type:'thing', id}
-    placing: null, busy: false, boy: null, T: 60
+    placing: null, busy: false, boy: null, T: 60,
+    home: null, visiting: null // visiting a classmate: home = his own island, island = the classmate's (read-only), visiting = { name }
   };
   var TABS = [{ id: 'land', name: 'Land' }, { id: 'buildings', name: 'Buildings' }, { id: 'details', name: 'Details' }, { id: 'mine', name: 'My things' }];
 
@@ -58,6 +59,10 @@
     var items = state.island.items, cat = {};
     state.catalog.forEach(function (i) { cat[i.id] = i; });
     function done(extra) { state.island.tiles = Object.keys(L.tilesFor(state.island.land)); state.island.coins = state.balance; return Object.assign({ ok: true, island: state.island, coins: state.balance }, extra || {}); }
+    // Preview: one sample classmate with a small built island.
+    if (action === 'classmates') return { ok: true, classmates: [{ id: 'sample', name: 'Sample', look: { hair: 'curly', clothes: 'polo' }, land: 2 }] };
+    if (action === 'visit') return { ok: true, name: 'Sample', island: { land: 2, tiles: [], avatar: { look: { hair: 'curly', clothes: 'polo' }, owned: {} },
+      items: { v1: { itemId: 'house', level: 2, x: 2, y: 1 }, v2: { itemId: 'beis-chabad', level: 1, x: 5, y: 1 }, v3: { itemId: 'tree', level: 2, x: 4, y: 3 } } } };
     if (action === 'avatar') {
       var mine = avatar();
       L.AVATAR_PARTS.forEach(function (pt) {
@@ -214,22 +219,36 @@
     });
     if (!state.boy) state.boy = { c: d.c, r: d.r };
     html += '<div class="boy" id="boy">' + boySvg() + '</div>';
+    // Visiting: the classmate stands on his own island, with his name.
+    var host = state.visiting && hostSpot(owned, covered);
+    if (host) html += '<div class="boy host" id="host" data-c="' + host[0] + '" data-r="' + host[1] + '"><span class="host-name">' + esc(state.visiting.name) + '</span>' + AV.html((state.island.avatar || {}).look) + '</div>'; // the server already checked his look
     var root = $('island');
     root.innerHTML = html;
     placeBoy(false);
+    var h = $('host');
+    if (h) placeFigure(h, { c: +h.dataset.c, r: +h.dataset.r }, false);
     root.parentElement.classList.toggle('placing', !!state.placing);
     root.classList.toggle('placing', !!state.placing);
   }
-  function placeBoy(walk) {
-    var el = $('boy'); if (!el) return;
+  function placeBoy(walk) { var el = $('boy'); if (el) placeFigure(el, state.boy, walk); }
+  // A free spot near the middle of the island, for the classmate to stand on while he is visited.
+  function hostSpot(owned, covered) {
+    var free = owned.filter(function (t) { return !covered[t[0] + ',' + t[1]]; });
+    if (!free.length) return null;
+    var mc = 0, mr = 0; owned.forEach(function (t) { mc += t[0]; mr += t[1]; }); mc /= owned.length; mr /= owned.length;
+    free.sort(function (a, b) { return (Math.abs(a[0] - mc) + Math.abs(a[1] - mr)) - (Math.abs(b[0] - mc) + Math.abs(b[1] - mr)); });
+    return free[0];
+  }
+  function placeFigure(el, spot, walk) {
     // The avatar pictures are 2 : 5 (width : height), feet at the bottom.
-    var TW = geo.TW, c = state.boy.c + 0.5, r = state.boy.r + 0.5, h = TW * 0.78, w = h * 0.4;
+    var TW = geo.TW, c = spot.c + 0.5, r = spot.r + 0.5, h = TW * 0.78, w = h * 0.4;
     el.style.transition = walk ? '' : 'none';
     el.style.width = w + 'px'; el.style.height = h + 'px';
     el.style.left = (gx(c, r) - w / 2) + 'px'; el.style.top = (gy(c, r) - h * 0.97) + 'px';
-    el.style.zIndex = 100 + (state.boy.c + state.boy.r) * 4 + 2;
+    el.style.zIndex = 100 + (spot.c + spot.r) * 4 + 2;
   }
-  function avatar() { return L.cleanAvatar(state.island.avatar); }
+  // His own avatar (also while visiting, when state.island is the classmate's island).
+  function avatar() { return L.cleanAvatar((state.home || state.island).avatar); }
   function boySvg() { return AV.html(avatar().look); }
 
   // ---------- the avatar editor ----------
@@ -429,9 +448,56 @@
       $('hintCancel').hidden = true; h.classList.remove('placing');
     }
   }
+  // ---------- visiting a classmate ----------
+  function renderVisit() {
+    var isl = state.island, name = state.visiting.name, lv = L.islandLevel(isl), bc = L.beisChabadLevel(isl), counts = {};
+    Object.keys(isl.items).forEach(function (id) { var c = item(isl.items[id].itemId); if (c) counts[c.name] = (counts[c.name] || 0) + 1; });
+    var built = Object.keys(counts).map(function (n) { return '<li>' + esc(n) + (counts[n] > 1 ? ' × ' + counts[n] : '') + '</li>'; }).join('');
+    $('goal').innerHTML = '<span class="goal-title">⛵ ' + esc(name) + '’s Island</span><span class="goal-next">Island level ' + lv +
+      (bc ? ' · Beis Chabad level ' + bc : ' · no Beis Chabad yet') + '</span>';
+    $('hintText').textContent = 'You are visiting. Tap the island to walk around. You can look, but not change anything.';
+    $('hintCancel').hidden = true; $('hint').classList.remove('placing');
+    var p = $('visitPanel'); p.hidden = false;
+    p.innerHTML = '<h2>⛵ Visiting ' + esc(name) + '</h2><p>' + (built ? 'On his island:' : 'He has not built anything yet.') + '</p>' + (built ? '<ul>' + built + '</ul>' : '') +
+      '<div class="btns"><button type="button" class="gold" id="sailHome">🏝️ Sail home</button><button type="button" class="plain" id="visitOther">Visit someone else</button></div>';
+  }
+  async function openVisit() {
+    if (state.busy) return;
+    var list = $('visitList'); list.innerHTML = '<p class="visit-empty">Looking for your classmates…</p>';
+    $('visitDlg').showModal();
+    try {
+      var r = await api('classmates');
+      list.innerHTML = r.classmates.length ? r.classmates.map(function (c) {
+        return '<button type="button" data-visit="' + esc(c.id) + '"><span class="visit-face">' + AV.html(c.look) + '</span>' + esc(c.name) + '</button>';
+      }).join('') : '<p class="visit-empty">No classmates to visit yet.</p>';
+    } catch (e) { list.innerHTML = '<p class="visit-empty">' + esc(e.message) + '</p>'; }
+  }
+  async function startVisit(id) {
+    $('visitDlg').close();
+    state.busy = true;
+    try {
+      var r = await api('visit', { studentId: id });
+      if (!state.home) state.home = state.island;
+      state.island = r.island; state.visiting = { name: r.name };
+      state.boy = null; state.placing = null; state.selected = null;
+      document.body.classList.add('visiting');
+      say('You sailed to ' + r.name + '’s island! ⛵', 'good');
+    } catch (e) { say(e.message, 'bad'); }
+    finally { state.busy = false; render(); }
+  }
+  function sailHome() {
+    if (!state.home) return;
+    state.island = state.home; state.home = null; state.visiting = null; state.boy = null;
+    document.body.classList.remove('visiting'); $('visitPanel').hidden = true;
+    say('Welcome home! 🏝️', 'good');
+    render();
+    if (!state.preview) reload().then(render).catch(function () {});
+  }
+
   function render() {
     $('points').textContent = state.balance;
     $('avatarFace').innerHTML = boySvg();
+    if (state.visiting) { renderVisit(); renderIsland(); return; }
     renderTabs(); renderCards(); renderDetail(); renderHint(); renderGoal(); renderIsland();
   }
 
@@ -476,6 +542,14 @@
     render();
   }
   function onClick(ev) {
+    // Visiting: he can only walk, sail home, or sail on. Nothing on the classmate's island can be changed.
+    if (state.visiting) {
+      if (ev.target.closest('#sailHome')) { sailHome(); return; }
+      if (ev.target.closest('#visitOther')) { openVisit(); return; }
+      var vt = ev.target.closest('.tile.free[data-c]');
+      if (vt) walkTo(+vt.dataset.c, +vt.dataset.r);
+      return;
+    }
     var t = ev.target.closest('[data-tab]');
     if (t) { state.tab = t.dataset.tab; state.selected = state.tab === 'land' ? { type: 'shop', id: 'land' } : null; render(); return; }
     var ps = ev.target.closest('[data-pick-shop]');
@@ -505,7 +579,9 @@
   }
   async function reload() {
     var r = await api('load');
-    state.catalog = r.catalog; state.island = r.island; state.balance = r.island.coins || 0;
+    // While visiting, his own island waits in state.home.
+    state.catalog = r.catalog; state.balance = r.island.coins || 0;
+    if (state.visiting) state.home = r.island; else state.island = r.island;
     state.points = r.balance; state.coinsPerPoint = r.coinsPerPoint || 10;
   }
 
@@ -515,6 +591,11 @@
     ART.preload(); AV.preload();
     $('avatarBtn').addEventListener('click', openAvatar);
     $('avatarDlg').addEventListener('click', onAvatarClick);
+    $('visitBtn').addEventListener('click', openVisit);
+    $('visitDlg').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-visit]');
+      if (b) startVisit(b.dataset.visit); else if (e.target.closest('#visitCancel')) $('visitDlg').close();
+    });
     $('hintCancel').addEventListener('click', function () { state.placing = null; render(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.placing) { state.placing = null; render(); } });
     window.addEventListener('resize', function () { renderIsland(); });

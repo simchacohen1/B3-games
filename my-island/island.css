@@ -119,6 +119,31 @@ button{font:inherit;cursor:pointer}
 .av-msg{flex:1 1 100%;font-weight:700;color:#8a4b00;font-size:14px;text-align:right}
 .av-msg:empty{display:none}
 .av-foot button{padding:9px 16px;border-radius:12px;font-weight:800}
+.visitbtn{border:0;cursor:pointer;font:inherit;font-weight:800;color:#fff;background:#0e7490;padding:7px 14px;border-radius:999px;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.visitbtn:hover{background:#0b6077}
+.visiting #avatarBtn,.visiting #getCoins{display:none}
+.visiting .thing{cursor:default}
+.visiting .shop > :not(#visitPanel){display:none}
+.visit-panel{display:flex;flex-direction:column;gap:12px;padding:18px;flex:1;min-height:0}
+.visit-panel[hidden]{display:none}
+.visit-panel h2{margin:0;font-size:22px;color:var(--navy)}
+.visit-panel p{margin:0;color:#33405e;font-weight:600}
+.visit-panel ul{margin:0;padding:0 0 0 18px;overflow:auto;color:#1b2550;font-weight:700}
+.visit-panel .btns{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.visit-panel button{padding:11px;border-radius:12px;font-weight:800;font-size:16px}
+.host-name{position:absolute;left:50%;top:-22px;transform:translateX(-50%);background:#0e7490;color:#fff;font-weight:800;font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.visitdlg{border:0;border-radius:20px;padding:18px 22px;width:min(620px,94vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.visitdlg::backdrop{background:rgba(10,20,60,.45)}
+.visitdlg h2{margin:0 0 4px;color:var(--navy)}
+.visit-note{margin:0 0 12px;color:#33405e;font-weight:600}
+.visit-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;max-height:58vh;overflow:auto;padding:2px}
+.visit-list button{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid #d5dcef;background:#f4f8ff;border-radius:14px;padding:8px;cursor:pointer;font:inherit;font-weight:800;color:#1b2550}
+.visit-list button:hover{border-color:#0e7490}
+.visit-face{width:64px;height:64px;border-radius:50%;overflow:hidden;background:#bfe3ff;position:relative;display:block}
+.visit-face .avs{position:absolute;left:-17px;top:-2px;height:245px}
+.visit-list small{color:#5b6787;font-weight:700}
+.visit-empty{color:#33405e;font-weight:700}
+.visit-foot{display:flex;justify-content:flex-end;margin-top:12px}
 .confirm{border:0;border-radius:18px;padding:18px 22px;max-width:360px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .confirm::backdrop{background:rgba(10,20,60,.45)}
 .confirm-pic{width:120px;height:100px;margin:0 auto}

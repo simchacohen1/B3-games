@@ -147,7 +147,7 @@ test('one way only: nothing turns coins back into points, and coin spending neve
   assert.doesNotMatch(spendSrc, /rewardBalance|charge\(|refund\(|studentPath/);
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
     const actions = [...read(f).matchAll(/action === '([a-z-]+)'/g)].map(m => m[1]).sort();
-    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'upgrade', 'buy'].sort(), f);
+    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'upgrade', 'visit', 'buy'].sort(), f);
   }
 });
 
@@ -511,4 +511,81 @@ test('avatar: every choice has its picture layer, all layers are the same size, 
   // Every layer is cut to the same canvas, or they would not line up.
   const dims = layers.map(l => { const b = fs.readFileSync(path.join(__dirname, '..', 'my-island/art/avatar', l + '.webp')); const i = b.indexOf('VP8X'); return [1 + b.readUIntLE(i + 12, 3), 1 + b.readUIntLE(i + 15, 3)]; });
   for (const d of dims) assert.deepEqual(d, dims[0]);
+});
+
+// ---------- visiting ----------
+function classWorld() {
+  const s = memStore({
+    studentRewards: {
+      students: {
+        s1: { name: 'Moshe Cohen', classId: 'c1', rewardBalance: 50 },
+        s2: { name: 'Dovid Katz', classId: 'c1', rewardBalance: 70 },
+        s3: { name: 'Dovid Levy', classId: 'c1', rewardBalance: 0 },
+        s4: { name: 'Yossi Other', classId: 'c2', rewardBalance: 0 },
+        s5: { name: 'Gone Boy', classId: 'c1', active: false }
+      },
+      enrollments: { c1: { s1: true, s2: true, s3: true, s5: true, s4: true }, c2: { s4: true } }
+    },
+    myIsland: { islands: {
+      s2: { land: 1, coins: 999, items: { a1: { itemId: 'house', level: 2, x: 0, y: 0 }, a2: { itemId: 'tree', level: 1 } },
+        avatar: { look: { hair: 'curly', clothes: 'polo' }, owned: { 'clothes:polo': true } },
+        log: { p1: { kind: 'buy', at: 1 } }, pending: {} },
+      s4: { land: 2, items: {} }
+    } }
+  });
+  return s;
+}
+
+test('visiting: the classmates list is his own class only (not himself, not other classes, not inactive boys), first names only', async () => {
+  const s = classWorld();
+  const r = await core.classmates(s, ctx());
+  assert.deepEqual(r.classmates.map(c => c.id).sort(), ['s2', 's3']);
+  assert.deepEqual(r.classmates.map(c => c.name).sort(), ['Dovid K.', 'Dovid L.'], 'last initial only when first names repeat');
+  assert.equal(r.classmates.find(c => c.id === 's2').look.hair, 'curly');
+  assert.ok(!JSON.stringify(r).includes('Cohen') && !JSON.stringify(r).includes('Katz'), 'no last names');
+});
+
+test('visiting: he sees a classmate\'s placed buildings, land and avatar, never his coins, log, purchases or stored things', async () => {
+  const s = classWorld();
+  const before = JSON.stringify(s.data);
+  const r = await core.visit(s, ctx(), { studentId: 's2' });
+  assert.equal(r.name, 'Dovid');
+  assert.equal(r.island.land, 1);
+  assert.deepEqual(Object.keys(r.island.items), ['a1'], 'only placed things');
+  assert.equal(r.island.avatar.look.clothes, 'polo');
+  assert.deepEqual(r.island.avatar.owned, {});
+  const out = JSON.stringify(r);
+  for (const word of ['coins', 'log', 'pending', 'rewardBalance', '999']) assert.ok(!out.includes(word), word + ' is not shown');
+  assert.equal(JSON.stringify(s.data), before, 'a visit changes nothing');
+});
+
+test('visiting: other classes, inactive boys, himself and made-up ids are refused', async () => {
+  const s = classWorld();
+  await assert.rejects(core.visit(s, ctx(), { studentId: 's4' }), e => e.code === 403, 'enrolled in his class list but really in another class');
+  await assert.rejects(core.visit(s, ctx(), { studentId: 's5' }), e => e.code === 403);
+  await assert.rejects(core.visit(s, ctx(), { studentId: 's1' }), e => e.code === 400);
+  await assert.rejects(core.visit(s, ctx(), { studentId: '../s2' }), e => e.code === 400);
+  await assert.rejects(core.visit(s, ctx(), { studentId: 'nobody' }), e => e.code === 403);
+  // A boy with no class sees nobody and can visit nobody.
+  s.data.studentRewards.students.s1.classId = '';
+  assert.deepEqual((await core.classmates(s, ctx())).classmates, []);
+  await assert.rejects(core.visit(s, ctx(), { studentId: 's2' }), e => e.code === 403);
+});
+
+test('visiting: an empty island can be visited (a starter island)', async () => {
+  const s = classWorld();
+  const r = await core.visit(s, ctx(), { studentId: 's3' });
+  assert.equal(r.island.land, 0);
+  assert.deepEqual(r.island.items, {});
+  assert.deepEqual(r.island.avatar.look, layout.avatarDefaults());
+});
+
+test('visiting: the server routes classmates and visit after the open check, so a closed class cannot visit', () => {
+  for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
+    const src = read(f);
+    const open = src.indexOf('await assertOpen(decoded.b3ClassId);');
+    assert.ok(open > 0);
+    assert.ok(src.indexOf("action === 'classmates'") > open, f);
+    assert.ok(src.indexOf("action === 'visit'") > open, f);
+  }
 });

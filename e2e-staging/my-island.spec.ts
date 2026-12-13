@@ -27,6 +27,8 @@ const SHOTS = process.env.FTT_ISLAND_SHOTS || path.join('staging-results', 'my-i
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const student = FRESH?.boys[0];
+const visitor = FRESH?.boys[1]; // a classmate who sails to the first boy's island
+const visitorIds: string[] = [];
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 const HIDE = '#fttTeacherLessonOverlay,#fttActivityScreenShare{display:none!important}';
@@ -40,7 +42,9 @@ async function db(method: 'PUT' | 'DELETE' | 'GET', at: string, body?: unknown) 
 let rewardId = '';
 test.afterAll(async () => {
   if (!TOKEN || !rewardId) return;
-  for (const at of [`myIsland/islands/${rewardId}`, `studentRewards/myIslandSpendsByStudent/${rewardId}`]) await db('DELETE', at).catch(() => undefined);
+  for (const id of [rewardId, ...visitorIds]) {
+    for (const at of [`myIsland/islands/${id}`, `studentRewards/myIslandSpendsByStudent/${id}`]) await db('DELETE', at).catch(() => undefined);
+  }
 });
 
 let n = 0;
@@ -53,11 +57,11 @@ test.skip(!SITE || !CLASS || !student || !teacherAccount || !ownerAccount || !TO
 // Steps build on each other (points, then spends, then history): no retries, a retry would start from a changed island.
 test.describe.configure({ mode: 'serial', retries: 0 });
 
-async function signInBoy(page: Page) {
+async function signInBoy(page: Page, boy = student!) {
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
-  await page.locator('#studentNameInput').fill(student!.name);
-  await page.locator('#classPinInput').fill(student!.passcode);
+  await page.locator('#studentNameInput').fill(boy.name);
+  await page.locator('#classPinInput').fill(boy.passcode);
   await page.locator('#studentSignInBtn').click();
   const pick = page.getByRole('button', { name: CLASS_LABEL || 'no class picker', exact: true });
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
@@ -389,6 +393,67 @@ test('avatar: the picture avatar; curly hair is free, the navy polo is bought wi
   await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(650);
   await expect.poll(boyLayers, { timeout: 30000 }).toEqual(['base.webp', 'hair-curly.webp', 'shirt-polo.webp']);
   expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(650);
+  await ctx.close();
+});
+
+test('visiting: a classmate sails to the first boy\'s island, walks around, cannot change anything, and cannot visit another class', async ({ browser }) => {
+  test.setTimeout(240000);
+  test.skip(!visitor, 'NOT VERIFIED: needs a second fresh boy (students=5)');
+  const before = JSON.stringify(await db('GET', `myIsland/islands/${rewardId}`));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  let apiUrl = '', visitorId = '';
+  page.on('request', r => { if (/\/myIslandAction/.test(r.url())) apiUrl = r.url(); });
+  page.on('response', async r => { if (/\/studentRewardsLogin/.test(r.url()) && r.ok()) { const j = await r.json().catch(() => ({})); if (j.studentId) visitorId = String(j.studentId); } });
+  await signInBoy(page, visitor!);
+  await openIsland(page);
+  await expect.poll(() => visitorId, { timeout: 30000 }).not.toBe('');
+  visitorIds.push(visitorId);
+  // The classmates list: his classmate is there, with his avatar face (curly hair, navy polo).
+  await page.locator('#visitBtn').click();
+  const pick = page.locator(`#visitList [data-visit="${rewardId}"]`);
+  await expect(pick).toBeVisible({ timeout: 30000 });
+  await expect(pick.locator('img').nth(1)).toHaveAttribute('src', /hair-curly\.webp$/);
+  await expect(page.locator(`#visitList [data-visit="${visitorId}"]`)).toHaveCount(0);
+  await shot(page, 'visit-choose-a-classmate');
+  await pick.click();
+  // On the classmate's island: his buildings, the classmate standing there with his name and look, the visit panel.
+  await expect(page.locator('body')).toHaveClass(/visiting/, { timeout: 30000 });
+  await expect(page.locator('#visitPanel')).toContainText('Visiting');
+  await expect(page.locator('#visitPanel')).toContainText('Beis Chabad');
+  await expect(page.locator('#island .thing')).toHaveCount(4);
+  await expect(page.locator('#host img').nth(2)).toHaveAttribute('src', /shirt-polo\.webp$/);
+  await expect(page.locator('#goal')).toContainText('Beis Chabad level 2');
+  await expect(page.locator('#cards')).toBeHidden();
+  await expect(page.locator('#avatarBtn')).toBeHidden();
+  // He walks around; tapping a building does nothing.
+  const boy = page.locator('#boy');
+  const start = await boy.boundingBox();
+  await page.locator('#island .tile.free[data-c]').last().click({ force: true });
+  await expect.poll(async () => JSON.stringify(await boy.boundingBox()), { timeout: 5000 }).not.toBe(JSON.stringify(start));
+  await page.locator('#island .thing').first().click({ force: true });
+  await expect(page.locator('#detail')).toBeHidden();
+  await page.waitForTimeout(1500);
+  await shot(page, 'visiting-classmate-island-walking');
+  // Straight to the server: visiting a boy of another class, or a made-up boy, is refused.
+  const other = Object.keys((await db('GET', 'studentRewards/enrollments/b3_TEST-ALEF')) || {})[0];
+  expect(other, 'a boy in another class to try').toBeTruthy();
+  const far = await callIsland(page, apiUrl, { action: 'visit', studentId: other });
+  expect(far.status, JSON.stringify(far.body)).toBe(403);
+  const fake = await callIsland(page, apiUrl, { action: 'visit', studentId: 'b3_nobody_like_this' });
+  expect(fake.status, JSON.stringify(fake.body)).toBe(403);
+  // A visit returns no coins, log or purchases.
+  const seen = await callIsland(page, apiUrl, { action: 'visit', studentId: rewardId });
+  expect(seen.status).toBe(200);
+  for (const word of ['"coins"', '"log"', '"pending"', 'rewardBalance']) expect(JSON.stringify(seen.body)).not.toContain(word);
+  // Sail home.
+  await page.locator('#sailHome').click();
+  await expect(page.locator('body')).not.toHaveClass(/visiting/);
+  await expect(page.locator('#cards')).toBeVisible();
+  await expect(page.locator('#status')).toContainText(/Welcome home/);
+  await shot(page, 'sailed-home');
+  // The classmate's island did not change at all.
+  expect(JSON.stringify(await db('GET', `myIsland/islands/${rewardId}`))).toBe(before);
   await ctx.close();
 });
 

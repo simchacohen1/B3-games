@@ -433,6 +433,60 @@ async function saveAvatar(store, ctx, req) {
   return { ok: true, island: publicIsland(tx.snapshot.val()) };
 }
 
+// ---------- visiting ----------
+// A boy may sail to a classmate's island: same Student Rewards class only (enrollments/<class>/<boy>), both active.
+// A visit only reads: it shows the placed buildings, the land and the owner's avatar, never coins, the log or what he owns.
+const MAX_CLASSMATES = 60;
+async function classOf(store, studentId) {
+  const me = await store.get(`studentRewards/students/${studentId}`);
+  if (!me || typeof me !== 'object' || me.active === false || !key(String(me.classId || ''))) return null;
+  return String(me.classId);
+}
+function shortNames(list) {
+  // First names; a last initial is added only where two classmates share a first name.
+  const first = n => String(n || '').trim().split(/\s+/)[0] || 'A classmate';
+  const count = {};
+  list.forEach(c => { const f = first(c.name); count[f] = (count[f] || 0) + 1; });
+  return list.map(c => {
+    const parts = String(c.name || '').trim().split(/\s+/), f = first(c.name);
+    return { ...c, name: count[f] > 1 && parts.length > 1 ? `${f} ${parts[parts.length - 1][0]}.` : f };
+  });
+}
+async function classmates(store, ctx) {
+  const { studentId } = ctx;
+  if (!key(studentId)) throw err(400, 'Please sign in again.');
+  const cls = await classOf(store, studentId);
+  if (!cls) return { ok: true, classmates: [] };
+  const enrolled = await store.get(`studentRewards/enrollments/${cls}`) || {};
+  const ids = Object.keys(enrolled).filter(id => enrolled[id] && id !== studentId && key(id)).slice(0, MAX_CLASSMATES);
+  const rows = await Promise.all(ids.map(async id => {
+    const [s, avatar, land] = await Promise.all([store.get(`studentRewards/students/${id}`), store.get(`${islandPath(id)}/avatar`), store.get(`${islandPath(id)}/land`)]);
+    if (!s || typeof s !== 'object' || s.active === false || String(s.classId || '') !== cls) return null;
+    return { id, name: String(s.name || ''), look: layout.cleanAvatar(avatar).look, land: Math.max(0, Math.floor(num(land))) };
+  }));
+  const list = shortNames(rows.filter(Boolean)).sort((a, b) => a.name.localeCompare(b.name));
+  return { ok: true, classmates: list };
+}
+async function visit(store, ctx, req) {
+  const { studentId } = ctx;
+  const target = String(req && req.studentId || '');
+  if (!key(studentId)) throw err(400, 'Please sign in again.');
+  if (!key(target) || target === studentId) throw err(400, 'Choose a classmate to visit.');
+  const cls = await classOf(store, studentId);
+  const [enrolled, them] = await Promise.all([cls ? store.get(`studentRewards/enrollments/${cls}/${target}`) : null, store.get(`studentRewards/students/${target}`)]);
+  if (!cls || !enrolled || !them || typeof them !== 'object' || them.active === false || String(them.classId || '') !== cls) {
+    throw err(403, 'You can only visit classmates in your own class.');
+  }
+  const island = cleanIsland(await store.get(islandPath(target)));
+  const items = {};
+  Object.keys(island.items).forEach(id => {
+    const it = island.items[id];
+    if (Number.isInteger(it.x) && Number.isInteger(it.y)) items[id] = { itemId: it.itemId, level: it.level, x: it.x, y: it.y };
+  });
+  const [named] = shortNames([{ name: String(them.name || '') }]);
+  return { ok: true, name: named.name, island: { land: island.land, items, tiles: Object.keys(layout.tilesFor(island.land)), avatar: { look: island.avatar.look, owned: {} } } };
+}
+
 async function load(store, ctx) {
   const [catalog, island, student, settings] = await Promise.all([readCatalog(store), store.get(islandPath(ctx.studentId)),
     store.get(`${studentPath(ctx.studentId)}/rewardBalance`), readSettings(store)]);
@@ -460,5 +514,5 @@ async function saveItem(store, actor, raw, nowMs = Date.now()) {
 }
 
 module.exports = { KIND, STALE_MS, historyReason, historyEntry, cleanItem, mergeCatalog, readCatalog, cleanIsland, publicIsland, quote, applyPurchase,
-  charge, refund, repair, exchange, spend, place, saveAvatar, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
+  charge, refund, repair, exchange, spend, place, saveAvatar, classmates, visit, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
   DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS };
