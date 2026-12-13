@@ -29,13 +29,15 @@ body.boy .topstat{border-radius:999px;padding:3px 14px;font-weight:900;font-size
 body.boy .topstat.pts{color:#ffe066}body.boy .topstat.fire{color:#ffa94d}
 body.boy .status{min-width:0;max-width:300px;color:#dbeaff}body.boy .status.err{color:#ffd0d0}
 
-/* ===== tabs: big round game buttons, a straight-branched menorah beside Home ===== */
+/* ===== tabs: big round game buttons; a straight-branched menorah beside Home ONLY while the site's Chanukah theme is on
+   (chanukah-theme.js puts class b3-chanukah on <html>, by the Hebrew date or the owner's switch) ===== */
 body.boy .tabs{padding:6px 20px 0;gap:10px}
 body.boy .tab{border:0;background:linear-gradient(#fff,#e1efff);color:#1f55c4;border-radius:18px;padding:7px 18px;font-weight:900;box-shadow:0 4px 0 #8dbcf2,inset 0 0 0 2px #fff}
 body.boy .tab:not(.on){opacity:1}
 body.boy .tab.on{background:linear-gradient(#ffc04d,#f08a0a);color:#fff;text-shadow:0 2px 0 #b25f00;box-shadow:0 4px 0 #b25f00}
-body.boy .menorah{width:46px;height:37px;margin-left:auto;flex:none}
-body.boy .tabhome{margin-left:0;background:#fff;color:#1f55c4;border-radius:999px;padding:5px 14px;box-shadow:0 4px 0 #9ecbff;font-weight:900}
+body.boy .menorah{display:none;width:46px;height:37px;margin-left:auto;flex:none}
+html.b3-chanukah body.boy .menorah{display:block}
+body.boy .tabhome{margin-left:auto;background:#fff;color:#1f55c4;border-radius:999px;padding:5px 14px;box-shadow:0 4px 0 #9ecbff;font-weight:900}
 
 /* ===== cards, buttons ===== */
 body.boy main{padding-top:10px}
@@ -194,5 +196,7 @@ body.boy .rwhead h2,body.boy .card h2{color:#13286b;font-weight:900}
   body.boy .mascot{width:60px;height:65px}body.boy .mascot.sm{width:50px;height:54px}
   body.boy .scrolltitle .he{font-size:30px}body.boy .btn.huge{font-size:30px;padding:12px 40px}
 }
-@media (max-width:900px){body.boy .menorah{display:none}}
+@media (max-width:900px){html.b3-chanukah body.boy .menorah{display:none}}
 @media (prefers-reduced-motion:reduce){body.boy .btn{transition:none}body.boy .btn:hover:not(:disabled),body.boy .btn:active:not(:disabled),body.boy .choice:hover:not(:disabled){transform:none}}
+/* with the menorah showing it takes the push to the right, and Home sits right beside it */
+html.b3-chanukah body.boy .menorah + .tabhome{margin-left:0}

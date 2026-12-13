@@ -201,7 +201,7 @@
 
   function begin() {
     st.mode = 'learn'; st.hist = []; st.sinceMaint = 0; st.sinceGame = 0; st.answered = 0; st.right = 0; st.points = 0; st.masteredNow = 0; st.events = []; st.streak = 0;
-    const plan = Rd.planRound({ total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), last: st.lastStyle });
+    const plan = Rd.planRound({ total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), last: st.lastStyle, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
     st.round = { n: 0, plan, size: Rd.planSize(plan), used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0, skipIds: [], skipped: [], skips: 0 };
     st.startedAt = Date.now(); st.lastTick = Date.now();
     $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden'); $('skipBtn').classList.remove('hidden');
@@ -348,7 +348,7 @@
     const style = $('v-q').dataset.game || '';
     endGame();
     R0.skipIds.push(item.id); R0.skipped.push(style); R0.skips++;
-    R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), avoid: R0.skipped });
+    R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), avoid: R0.skipped, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
     R0.n--;   // the skipped slot is played again with another word and style, so the round keeps its length
     if (!st.readOnly && Rd.GAMES[style]) st.store.addSkip(style).catch(() => {});
     status('⏭ Skipped. Let\'s try something different.', false, 2500);

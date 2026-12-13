@@ -16,7 +16,7 @@ test('the boy page loads look.css and wears body.boy; the teacher and picture pa
 test('every rule in look.css is scoped to body.boy, so nothing else changes', () => {
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = stripped.split('}').map(s => s.trim()).filter(Boolean).map(s => s.replace(/^@media[^{]*\{/, '').trim()).filter(Boolean);
-  for (const r of rules) { const sel = r.split('{')[0].trim(); if (!sel) continue; for (const part of sel.split(',')) assert.ok(/^body\.boy/.test(part.trim()), 'unscoped selector: ' + part.trim()); }
+  for (const r of rules) { const sel = r.split('{')[0].trim(); if (!sel) continue; for (const part of sel.split(',')) assert.ok(/^(html\.b3-chanukah )?body\.boy/.test(part.trim()), 'unscoped selector: ' + part.trim()); }
 });
 
 test('the old ids the app and the specs use are all still there', () => {
@@ -52,4 +52,15 @@ test('the menorah has straight branches: only straight bars, no curves', () => {
 test('no logos, brands or known characters in the new markup', () => {
   assert.ok(!/<image|<img/.test(html.replace(/<!--[\s\S]*?-->/g, '')) || !/href="data:|xlink:href/.test(html), 'no pasted images');
   assert.ok(!/mario|pokemon|disney|minecraft|roblox|sonic|pixar|lego/i.test(html + css));
+});
+
+test('the menorah beside Home shows only while the site Chanukah theme is on (html.b3-chanukah), not all year', () => {
+  const look = require('node:fs').readFileSync('shorashim/revamp/look.css', 'utf8');
+  assert.match(look, /body\.boy \.menorah\{display:none;/, 'hidden by default');
+  assert.match(look, /html\.b3-chanukah body\.boy \.menorah\{display:block\}/, 'shown with the theme');
+  assert.ok(!/(^|\n)body\.boy \.menorah\{[^}]*display:block/.test(look), 'never shown without the theme');
+  assert.match(look, /body\.boy \.tabhome\{margin-left:auto;/, 'Home stays on the right without the menorah');
+  const theme = require('node:fs').readFileSync('chanukah-theme.js', 'utf8');
+  assert.match(theme, /html\.classList\.toggle\("b3-chanukah", on\)/);
+  assert.ok(!/shorashim/i.test(theme.slice(theme.indexOf('OFF_PATHS'), theme.indexOf('function pageIsExcluded'))), 'the theme is not switched off on this page');
 });

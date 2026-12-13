@@ -45,14 +45,14 @@ test('no listening question is ever offered, even for an old record that has hea
 });
 
 /* ---------- rounds ---------- */
-test('a round is 2 or 3 game styles, each 3 or 4 questions in a row, all different', () => {
+test('a round is 2 game styles, each a stretch of 5 to 8 questions in a row, all different', () => {
   for (let seed = 1; seed < 300; seed++) {
     const plan = R.planRound({ total: seed % 2 ? 9999 : 0, hasShoresh: seed % 3 !== 0, rand: E.mulberry32(seed) });
-    assert.ok(plan.length >= 2 && plan.length <= 3, 'styles: ' + plan.length);
+    assert.equal(plan.length, 2, 'styles: ' + plan.length);
     assert.equal(new Set(plan.map(b => b.game)).size, plan.length, 'a style repeats');
-    for (const b of plan) { assert.ok(b.n >= 3 && b.n <= 4, b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
+    for (const b of plan) { assert.ok(b.n >= 5 && b.n <= 8, b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
     assert.ok(plan.filter(b => b.game === 'flash' || b.game === 'trace').length <= 1, 'one quiet style per round');
-    const size = R.planSize(plan); assert.ok(size >= 6 && size <= 12, 'size ' + size);
+    const size = R.planSize(plan); assert.ok(size >= 10 && size <= 16, 'size ' + size);
     for (let n = 1; n <= size; n++) assert.ok(R.blockAt(plan, n));
     assert.equal(R.blockAt(plan, size + 1), null);
     if (seed % 3 === 0) assert.ok(!plan.some(b => /^(findshoresh|spotwords)$/.test(b.game)), 'no shoresh style when no word has a shoresh');
@@ -431,4 +431,38 @@ test('pace: in 70 questions a boy who knows the words masters about 10 of them (
   assert.ok(avg(300, 1) >= 9, 'all right, every game unlocked: ' + avg(300, 1));
   assert.ok(avg(300, 0.85) >= 7, '85% right: ' + avg(300, 0.85));
   for (let s = 1; s <= 60; s++) assert.ok(sitting(s, 70, 300, 1) >= 5, 'every sitting masters at least 5 (seed ' + s + ')');
+});
+
+/* ---------- a game runs for its whole stretch ---------- */
+test('a round plans only styles enough of his words can play (odd one out, the shoresh games need special words)', () => {
+  const counts = { heb_to_meaning: 6, meaning_to_heb: 6, match: 6, trace: 6, flash: 6, odd_one_out: 1, shoresh: 2 };
+  for (let seed = 1; seed < 200; seed++) {
+    const plan = R.planRound({ total: 9999, hasShoresh: true, rand: E.mulberry32(seed), counts });
+    assert.ok(!plan.some(b => /^(odd|findshoresh|spotwords)$/.test(b.game)), 'planned a style his words cannot play: ' + JSON.stringify(plan));
+  }
+  assert.equal(R.playable('odd', { odd_one_out: R.MIN_PLAYERS }), true);
+  assert.ok(R.skipBlock([{ game: 'mc', n: 6 }, { game: 'race', n: 6 }], 2, { total: 9999, counts, rand: E.mulberry32(4) }).every(b => !/^(odd|findshoresh|spotwords)$/.test(b.game)));
+  assert.match(app, /counts: E\.playCounts\(st\.bank, st\.words, st\.profile, st\.day\)/);
+});
+test('in a real sitting one game runs about 6 questions in a row, rarely switching for a word that cannot play it', () => {
+  let stretches = [], off = 0, all = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const rand = E.mulberry32(seed), day = '2026-12-14', words = {}, profile = { start: 1 }, hist = [];
+    let plan = null, n = 0, last = '', cur = null, len = 0, sinceGame = 0;
+    for (let q = 0; q < 70; q++) {
+      if (!plan || n >= R.planSize(plan)) { plan = R.planRound({ total: 300, hasShoresh: true, rand, last, counts: E.playCounts(bank, words, profile, day) }); n = 0; }
+      n++; const style = R.blockAt(plan, n).game; last = style;
+      const it = E.pickNext({ bank, words, profile, day, rand, hist, sinceGame, allowed: R.STYLE_ACTIVITIES[style] });
+      if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); }
+      const game = R.gameFor({ style, activity: it.activity, total: 300, hasRoot: !!bank.entries.find(e => e.id === it.id).root, rand });
+      all++; if (game !== style) off++;
+      if (game === cur) len++; else { if (cur) stretches.push(len); cur = game; len = 1; }
+      const gap = E.gapSince(hist, it.id);
+      words[it.id] = R.countsTowardMastery(game) ? E.applyAnswer(words[it.id], { activity: game === 'race' ? R.raceActivity(it.activity) : R.ACTIVITY_OF[game], correct: true, day, gap }) : E.practice(words[it.id], { activity: R.ACTIVITY_OF[game], day, gap });
+      hist.push({ id: it.id, ok: true }); sinceGame = it.activity === 'match' ? 0 : sinceGame + 1;
+    }
+  }
+  const avg = stretches.reduce((a, b) => a + b, 0) / stretches.length;
+  assert.ok(avg >= 4.5, 'average stretch ' + avg.toFixed(1));
+  assert.ok(off / all < 0.05, 'questions played as another game: ' + off + ' of ' + all);
 });

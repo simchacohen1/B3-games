@@ -266,7 +266,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await shot(s, 'boy-home-on-the-teachers-own-list');
     await s.locator('#startBtn').click();
     const po = await practice(s, ownSet, ownPairs, 12, 'own list');
-    expect(po.asked, 'a round is 6 to 12 questions').toBeGreaterThanOrEqual(6);
+    expect(po.asked, 'a round goes on for at least 6 questions').toBeGreaterThanOrEqual(6);
     await shot(s, 'boy-question-from-the-teachers-own-list');
     await s.locator('#stopBtn').click();
 

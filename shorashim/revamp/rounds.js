@@ -1,5 +1,6 @@
 /* Shorashim revamp: short rounds and which game each question is played as (pure, no DOM, no Firebase).
-   A round has 2 or 3 game styles, each played for 3 or 4 questions in a row (6 to 12 questions), then a finish screen.
+   A round has 2 game styles, each played for a stretch of 5 to 8 questions in a row (10 to 16 questions), so he can get into a game; then a finish screen.
+   "Skip this activity" still ends a game early.
    The engine decides which word comes next and which kind of question (its "activity"); here that is turned into a game:
      heb_to_meaning  Hebrew shown, pick the meaning          multiple choice, word race, true or false
      meaning_to_heb  English meaning shown (with Hear it), pick the Hebrew   multiple choice, target shoot, whack-a-word, catch the falling word, word race
@@ -15,9 +16,9 @@
   root.ShorashimRounds = api;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
-  /* A round has 2 or 3 game STYLES, each played for 3 or 4 questions in a row, then it switches (6 to 12 questions in all). */
-  const BLOCKS = Object.freeze({ min: 2, max: 3, perMin: 3, perMax: 4 });
-  const ROUND_SIZE = 9;   // a typical round (the real size is the sum of its blocks, 6 to 12)
+  /* A round has 2 game STYLES, each played for 5 to 8 questions in a row, then it switches (10 to 16 questions in all). */
+  const BLOCKS = Object.freeze({ min: 2, max: 2, perMin: 5, perMax: 8 });
+  const ROUND_SIZE = 13;   // a typical round (the real size is the sum of its blocks, 10 to 16)
 
   /* every game: where it comes from, and which engine activity it counts as. `unlock` = points needed (0 = always there). */
   const GAMES = Object.freeze({
@@ -56,6 +57,9 @@
   const raceActivity = activity => (activity === 'meaning_to_heb' ? 'meaning_to_heb' : 'heb_to_meaning');
 
   const available = (game, total) => total >= GAMES[game].unlock;
+  /* a style is planned only when at least this many of the words he is working with can play it (engine playCounts), so it runs its whole stretch */
+  const MIN_PLAYERS = 3;
+  const playable = (game, counts) => !counts || STYLE_ACTIVITIES[game].some(a => (counts[a] || 0) >= MIN_PLAYERS);
 
   /* Which game for this question. o = { activity, used: [games already played this round], total: his points, hasRoot, rand } */
   function chooseGame(o) {
@@ -68,11 +72,13 @@
     const list = fresh.length ? fresh : (notLast.length ? notLast : cands);
     return list[Math.floor(rand() * list.length)];
   }
-  /* The plan of one round: [{ game, n }], 2 or 3 different styles, each for 3 or 4 questions in a row. Two styles are never the same game.
-     o = { total: his points, hasShoresh: the list has words with a shoresh, rand, last: the style the previous round ended on } */
+  /* The plan of one round: [{ game, n }], 2 different styles, each for 5 to 8 questions in a row. Two styles are never the same game.
+     o = { total: his points, hasShoresh: the list has words with a shoresh, rand, last: the style the previous round ended on,
+           counts: (optional) engine playCounts, so only styles enough of his words can play are planned } */
   function planRound(o) {
     const rand = (o && o.rand) || Math.random, total = (o && o.total) || 0;
-    const pool = Object.keys(GAMES).filter(g => available(g, total) && (o && o.hasShoresh === false ? !/^(findshoresh|spotwords)$/.test(g) : true) && g !== (o && o.last));
+    const base = Object.keys(GAMES).filter(g => available(g, total) && (o && o.hasShoresh === false ? !/^(findshoresh|spotwords)$/.test(g) : true) && g !== (o && o.last));
+    const fit = base.filter(g => playable(g, o && o.counts)), pool = fit.length >= BLOCKS.max ? fit : base;
     const count = BLOCKS.min + Math.floor(rand() * (BLOCKS.max - BLOCKS.min + 1)), blocks = [], families = new Set();
     let left = pool.slice();
     while (blocks.length < count && left.length) {
@@ -80,7 +86,7 @@
       const fresh = left.filter(g => !families.has(STYLE_ACTIVITIES[g][0]));
       const from = fresh.length ? fresh : left, g = from[Math.floor(rand() * from.length)];
       blocks.push({ game: g, n: BLOCKS.perMin + Math.floor(rand() * (BLOCKS.perMax - BLOCKS.perMin + 1)) });
-      if (g === 'flash' || g === 'trace') { blocks[blocks.length - 1].n = BLOCKS.perMin; left = left.filter(x => x !== 'flash' && x !== 'trace'); }   // the quiet styles: one per round, 3 questions
+      if (g === 'flash' || g === 'trace') { blocks[blocks.length - 1].n = BLOCKS.perMin; left = left.filter(x => x !== 'flash' && x !== 'trace'); }   // the quiet styles: one per round, the shortest stretch
       families.add(STYLE_ACTIVITIES[g][0]); left = left.filter(x => x !== g);
     }
     return blocks;
@@ -100,7 +106,7 @@
     const cur = plan[idx], done = Math.max(0, n - 1 - start), rest = cur.n - done;
     const quiet = g => g === 'flash' || g === 'trace';
     const inPlan = new Set(plan.map(b => b.game));
-    const ok = (g, strict) => available(g, total) && g !== cur.game && !quiet(g) && !(o.hasShoresh === false && /^(findshoresh|spotwords)$/.test(g)) && (!strict || (!inPlan.has(g) && !avoid.includes(g)));
+    const ok = (g, strict) => available(g, total) && g !== cur.game && !quiet(g) && !(o.hasShoresh === false && /^(findshoresh|spotwords)$/.test(g)) && (!strict || (!inPlan.has(g) && !avoid.includes(g) && playable(g, o.counts)));
     const all = Object.keys(GAMES);
     const fresh = all.filter(g => ok(g, true)), pool = fresh.length ? fresh : all.filter(g => ok(g, false));
     const other = pool.filter(g => STYLE_ACTIVITIES[g][0] !== STYLE_ACTIVITIES[cur.game][0]), from = other.length ? other : pool;
@@ -121,5 +127,5 @@
   const starText = n => '⭐'.repeat(n) + '☆'.repeat(3 - n);
   const newWordsText = n => (n ? n + ' new ' + (n === 1 ? 'word' : 'words') + ' learned!' : '');
 
-  return { ROUND_SIZE, BLOCKS, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, planSize, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
+  return { ROUND_SIZE, BLOCKS, MIN_PLAYERS, playable, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, planSize, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
 });

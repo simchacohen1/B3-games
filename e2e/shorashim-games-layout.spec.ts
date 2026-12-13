@@ -104,7 +104,7 @@ for (const size of SIZES) {
   });
 }
 
-test('a real round: 2-3 game styles, each 3-4 questions in a row, then the finish screen', async ({ context, page }) => {
+test('a real round: 2 game styles, each 5-8 questions in a row, then the finish screen', async ({ context, page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize(SIZES[0]); await setUp(page, context, 'round');
   await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
@@ -126,8 +126,8 @@ test('a real round: 2-3 game styles, each 3-4 questions in a row, then the finis
     if (now && now.n && seq.length < now.n) seq[now.n - 1] = now.g;
   }
   const plan: { game: string; n: number }[] = await page.evaluate(() => (window as any).__plan);
-  expect(plan.length, 'styles in the round').toBeGreaterThanOrEqual(2); expect(plan.length).toBeLessThanOrEqual(3);
-  plan.forEach(b => { expect(b.n).toBeGreaterThanOrEqual(3); expect(b.n).toBeLessThanOrEqual(4); });
+  expect(plan.length, 'styles in the round').toBe(2);
+  plan.forEach(b => { expect(b.n).toBeGreaterThanOrEqual(5); expect(b.n).toBeLessThanOrEqual(8); });
   const want = plan.flatMap(b => Array(b.n).fill(b.game)), size = want.length;
   expect(seq.length, 'questions asked: ' + seq.join(',') + ' for plan ' + JSON.stringify(plan)).toBe(size);   // the highest question number reached (a quick auto-advance can slip between two polls)
   // a style runs for its whole block (a question bends to another game only when its word cannot play that style)

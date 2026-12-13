@@ -291,11 +291,25 @@
 
   const recentAccuracy = recent => { const r = (recent || []).slice(-RULES.accuracyWindow); return r.length < 3 ? 1 : r.reduce((t, x) => t + (x ? 1 : 0), 0) / r.length; };
 
+  /* How many of the words he is working with now can play each question type: his learning words, reviews due today and the
+     next few new words. Used to plan a round with only game styles his words can play, so a style runs for its whole stretch. */
+  function playCounts(bank, words, profile, day) {
+    const E = entryMap(bank), ids = [];
+    for (const id of Object.keys(words || {})) { const w = normalizeWord(words[id]); if (w && E.has(id) && (statusOf(w) !== 'mastered' || w.due <= day)) ids.push(id); }
+    const start = Math.max(1, (profile && Number(profile.start)) || 1), reach = reachLevel(bank, words || {}, profile);
+    let fresh = 0;
+    for (let n = start; n <= reach && fresh < 4; n++) for (const id of bank.levels[n - 1].ids) { if (fresh >= 4) break; if (!(words || {})[id]) { ids.push(id); fresh++; } }
+    const out = {};
+    ids.forEach(id => availableActivities(E.get(id)).forEach(a => { out[a] = (out[a] || 0) + 1; }));
+    return out;
+  }
+
   /* The next question. opts = {
        bank, words (his records), profile, day, rand,
        hist   the questions asked in this sitting, oldest first: [{ id, ok }]
        sinceMaint, sinceGame  questions since the last review / quick game
-       allowed  (optional) the question types the round's current game style can play; used when the word can play one of them
+       allowed  (optional) the question types the round's current game style can play. Words that can play the style come first (learning,
+                review and new words alike), so a game runs for its whole stretch instead of switching for a word that cannot play it
      }
      Returns { id, activity, reason: 'new'|'learn'|'review'|'filler', game } or null when everything in his levels is mastered. */
   function pickNext(opts) {
@@ -305,20 +319,25 @@
     const words = {};
     for (const id of Object.keys(opts.words || {})) { const n = normalizeWord(opts.words[id]); if (n && E.has(id)) words[id] = n; }
     const ids = Object.keys(words);
+    // can this word play the round's current style? (a brand-new word's first question is never the match game)
+    const plays = (id, first) => !opts.allowed || availableActivities(E.get(id)).some(a => opts.allowed.includes(a) && !(first && a === 'match'));
     const recentIds = new Set(hist.slice(-RULES.minGap).map(h => h.id));
     (opts.skipIds || []).forEach(id => recentIds.add(id));   // a word he skipped waits for a later round (the skip is not an answer, so it is not in hist)
     const active = ids.filter(id => statusOf(words[id]) !== 'mastered');
     const eligible = active.filter(id => !recentIds.has(id));
     const maint = ids.filter(id => statusOf(words[id]) === 'mastered' && words[id].due <= day && !recentIds.has(id))
-      .sort((a, b) => (words[a].due < words[b].due ? -1 : words[a].due > words[b].due ? 1 : (a < b ? -1 : 1)));
+      .sort((a, b) => (plays(b) - plays(a)) || (words[a].due < words[b].due ? -1 : words[a].due > words[b].due ? 1 : (a < b ? -1 : 1)));
     const recentWrong = new Set(hist.slice(-12).filter(h => !h.ok).map(h => h.id));
     const start = Math.max(1, (profile && Number(profile.start)) || 1);
-    let fresh = null;
+    let fresh = null, freshFirst = null;
     const reach = reachLevel(bank, words, profile);
-    for (let n = start; n <= reach && !fresh; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
+    // the next new word in order; if it cannot play the current style, the next one in the same level that can (the skipped one comes soon after)
+    for (let n = start; n <= reach && !freshFirst; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { freshFirst = id; break; }
+    if (freshFirst) { const lv = bank.levels.find(l => l.ids.includes(freshFirst)); fresh = lv.ids.find(id => !words[id] && plays(id, true)) || null; }
 
     const good = recentAccuracy(hist.map(h => h.ok)) >= RULES.goodAccuracy;
     const wantNew = fresh && good && (active.length < RULES.poolMin || (active.length < RULES.poolMax && active.every(id => words[id].sp >= 1)));
+    if (!fresh && freshFirst && good && active.length < RULES.poolMin && eligible.filter(id => plays(id)).length === 0) fresh = freshFirst;   // he needs a word to practice: never stuck waiting for one that fits the style
     const game = (opts.sinceGame || 0) >= RULES.gameEvery;
 
     const make = (id, reason, extra) => {
@@ -330,14 +349,15 @@
       return { id, activity, reason, game: activity === 'match' };
     };
     const pickActive = () => {
-      const score = id => (recentWrong.has(id) ? -10 : 0) + words[id].sp + rand() * 0.5;
+      const score = id => (plays(id) ? 0 : 100) + (recentWrong.has(id) ? -10 : 0) + words[id].sp + rand() * 0.5;   // words that can play the style first
       return eligible.slice().sort((a, b) => score(a) - score(b))[0];
     };
 
     if (wantNew && (eligible.length === 0 || active.length < RULES.poolMin)) return make(fresh, 'new');
     if (maint.length && (opts.sinceMaint || 0) >= RULES.maintEvery - 1) return make(maint[0], 'review');
-    if (eligible.length) return make(pickActive(), 'learn');
+    if (eligible.some(id => plays(id))) return make(pickActive(), 'learn');
     if (wantNew) return make(fresh, 'new');
+    if (eligible.length) return make(pickActive(), 'learn');
     if (maint.length) return make(maint[0], 'review');
     // Nothing owed right now: he is allowed to keep going, so older mastered words come back (the ones due soonest first).
     const fillers = ids.filter(id => statusOf(words[id]) === 'mastered' && !recentIds.has(id))
@@ -388,5 +408,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });
