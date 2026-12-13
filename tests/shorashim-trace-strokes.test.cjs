@@ -109,3 +109,8 @@ test('the full guide: every stroke has a curved arrow beside it and a number at 
     g.strokes.forEach((a, i) => g.strokes.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.badge.x - b.badge.x, a.badge.y - b.badge.y) >= 20, l + ' numbers ' + a.n + '/' + b.n)));
   });
 });
+test('both Shorashim pages load the same (new) version of the stroke guides, so no browser keeps the old order', () => {
+  const tag = f => (fs.readFileSync(path.join(__dirname, '..', 'shorashim', f), 'utf8').match(/trace-strokes\.js\?v=([\w-]+)/) || [])[1];
+  assert.ok(tag('index.html')); assert.equal(tag('revamp/index.html'), tag('index.html'));
+  assert.notEqual(tag('index.html'), '20261130-script1', 'bump the version when the strokes change');
+});
