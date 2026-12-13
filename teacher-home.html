@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="teacher-home.css?v=20261210-approval-counts"><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261206-keep-class-names"></script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261213-phone-signin"></script>
 <script src="school-scope.js?v=20261211-ownername"></script>
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261210-rashi-approvals"></script>
@@ -198,10 +198,9 @@ function ensureUi(user,canEdit){
  if(ui&&uiUid===key)return ui;
  if(ui)ui.destroy();
  uiUid=key;
- /* Saved layouts need the database rules (separate HIGH RISK PR #1276, live Friday). Until then the live site shows Edit home as "coming soon"; staging and previews keep it on. Delete this flag when the rules are live. */
- const customizeSoon=/(^|\.)sols\.tools$|(^|\.)b3-games\.(web\.app|firebaseapp\.com)$/i.test(location.hostname);
- store=B3TeacherHomeStore.createStore({db,ws:WS,uid:canEdit&&!customizeSoon?key:'',storage:window.localStorage,layoutLib:L});
- ui=B3TeacherHomeUI.create({side:q('thSide'),customizeSoon,home:q('thHomeBox'),inner:q('thHomeInner'),editBar:q('thEditBar'),drawer:q('thDrawer'),body:q('thBody'),pane:q('thPane'),frame:q('thPaneFrame'),layoutLib:L,
+ /* Saved layouts: b3Games/workspaces/<ws>/teacherHomeLayout/<uid> (database rules from #1276, live in main). */
+ store=B3TeacherHomeStore.createStore({db,ws:WS,uid:canEdit?key:'',storage:window.localStorage,layoutLib:L});
+ ui=B3TeacherHomeUI.create({side:q('thSide'),home:q('thHomeBox'),inner:q('thHomeInner'),editBar:q('thEditBar'),drawer:q('thDrawer'),body:q('thBody'),pane:q('thPane'),frame:q('thPaneFrame'),layoutLib:L,
   save:layout=>canEdit?store.save(layout):Promise.resolve('device')});
  return ui;
 }
@@ -219,7 +218,7 @@ async function render(user,access){
    }catch(error){showGate(error.message);return;}
  }
  if(access?.actingAsStudent){showGate("You are viewing Fun Torah Tools as "+access.actingAsStudent.name+". Press “Exit student view” at the bottom to return to your teacher account.");return}
- if(!access?.authorized){showTeacherSignIn(user?'This Google account is not assigned as a Fun Torah Tools teacher. Choose your authorized account.':'');return}
+ if(!access?.authorized){showTeacherSignIn(user?'This Google account is not assigned as a Fun Torah Tools teacher. Choose your authorized account.':((api.takeGoogleSignInError&&api.takeGoogleSignInError())||''));return}
  if(access.role==="admin"){
    if(previewParams.get('manageStudentTools')==='1'){
      const allClasses=(await db.ref("b3Games/workspaces/"+WS+"/classes").once("value")).val()||{};
