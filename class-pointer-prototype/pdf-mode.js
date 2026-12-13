@@ -787,9 +787,10 @@
     if(notReady())return;next=P.clamp(next,P.MIN_ZOOM,P.MAX_ZOOM);
     const cw=Math.max(80,scroller.clientWidth),ch=scroller.clientHeight;
     const midY=(scroller.scrollTop+ch/2)/H,midX=W>cw?(scroller.scrollLeft+cw/2)/W:0.5;
-    const topKeep=scroller.scrollTop/H;
+    const topKeep=scroller.scrollTop/H,pageKeep=currentPage();
     quietUntil=Date.now()+150;zoom=next;relayout();
-    scroller.scrollTop=reset?topKeep*H:midY*H-ch/2;
+    // Fit on a PDF shows the whole page he is on (not the zoomed spot, which would leave the page half off the screen).
+    scroller.scrollTop=reset&&fitMode()==='page'&&next===1?lay.tops[pageKeep]*W:reset?topKeep*H:midY*H-ch/2;
     scroller.scrollLeft=reset||W<=cw?0:midX*W-cw/2;
     afterMove(true);
   }

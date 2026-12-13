@@ -63,6 +63,9 @@ test('pdf-mode uses the page fit, keeps room for the bar, and the toolbar Fit bu
   assert.match(pdf,/const base=P\.fitBase\(lay,cw,ch,fitMode\(\)\);\s*W=base\*zoom;H=W\*lay\.total;/);
   assert.match(pdf,/syncFit\(\); \/\/ the room for the bar first/);
   assert.match(pdf,/stage\.classList\.toggle\('page-fit',pageFit\);/);
+  // Fit after zooming in shows the whole page he is on, from its top (staging run 13 Dec: it came back half scrolled).
+  assert.match(pdf,/const topKeep=scroller\.scrollTop\/H,pageKeep=currentPage\(\);/);
+  assert.match(pdf,/scroller\.scrollTop=reset&&fitMode\(\)==='page'&&next===1\?lay\.tops\[pageKeep\]\*W:reset\?topKeep\*H:midY\*H-ch\/2;/);
   // classroom-annotate.js finds the Fit button by a title starting with "Fit the page"; it must go back to 100% (whole page).
   assert.match(pdf,/button\('⤢ Whole page','Fit the page[^']*',\(\)=>setZoom\(1,true\)\);/);
   assert.match(read('class-pointer-prototype/classroom-annotate.js'),/add\('Fit the page',/);
