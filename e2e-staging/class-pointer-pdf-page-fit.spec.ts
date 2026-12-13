@@ -181,7 +181,7 @@ test('a workbook PDF opens with the whole page showing; zoom + goes closer; Fit,
   const fitWidth = teacher.locator('[data-action="zoom-fit-width"]');
   await expect(fitWidth).toBeVisible();
   await fitWidth.click();
-  await expect.poll(async () => { const f = await pageFit(teacher); return f.page.width >= f.view.width * 0.95 && f.page.width <= f.view.width + 1 && f.page.top >= f.view.top - 2; // the scrollbar takes a little of the width }, { timeout: 10000, message: 'Fit width: page as wide as the lesson, starting at its top' }).toBe(true);
+  await expect.poll(async () => { const f = await pageFit(teacher); return f.page.width >= f.view.width * 0.95 && f.page.width <= f.view.width + 1 && f.page.top >= f.view.top - 2; }, { timeout: 10000, message: 'Fit width: page as wide as the lesson, starting at its top' }).toBe(true);
   await shot(teacher, 'teacher-fit-width');
   await fit.click();
   await expectWholePage(teacher, 'Whole page after Fit width');
