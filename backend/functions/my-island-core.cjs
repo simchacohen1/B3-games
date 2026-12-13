@@ -408,11 +408,15 @@ async function saveAvatar(store, ctx, req) {
   if (!key(studentId)) throw err(400, 'Please sign in again.');
   const want = req && req.look && typeof req.look === 'object' ? req.look : {};
   let problem = '';
-  const tx = await store.tx(islandPath(studentId), cur => {
+  // Firebase may first call a transaction with null before it has read the island (cold start). Returning undefined then
+  // would abort the save, so wait for the real value (return null); only a second try, when the island truly does not
+  // exist yet, starts a new one.
+  const attempt = create => store.tx(islandPath(studentId), cur => {
+    problem = '';
+    if (cur === null && !create) return null;
     const node = cur && typeof cur === 'object' ? cur : {};
     const avatar = layout.cleanAvatar(node.avatar);
     const look = { ...avatar.look };
-    problem = '';
     for (const part of layout.AVATAR_PARTS) {
       if (!(part.id in want)) continue;
       const o = layout.avatarOption(part.id, String(want[part.id]));
@@ -422,6 +426,8 @@ async function saveAvatar(store, ctx, req) {
     }
     return { ...node, avatar: { look, owned: avatar.owned }, updatedAt: ctx.nowMs || Date.now() };
   });
+  let tx = await attempt(false);
+  if (!problem && tx && tx.committed && tx.snapshot.val() === null) tx = await attempt(true);
   if (problem) throw err(409, problem);
   if (!tx || !tx.committed) throw err(409, 'Could not save your avatar. Try again.');
   return { ok: true, island: publicIsland(tx.snapshot.val()) };

@@ -28,6 +28,8 @@ function memStore(initial) {
     update: async (p, v) => { for (const [k, x] of Object.entries(v)) put(p + '/' + k, x); },
     tx: async (p, fn) => {
       if (store.failApply && p.startsWith('myIsland/islands/') && get(p)?.pending && Object.keys(get(p).pending).length && store.chargedOnce) throw new Error('maxretry');
+      // Like Firebase on a cold start: the first call may see null before the real value is read.
+      if (store.coldStart && fn(null) === undefined) return { committed: false, snapshot: { val: () => get(p) } };
       const next = fn(get(p));
       if (next === undefined) return { committed: false, snapshot: { val: () => get(p) } };
       put(p, next);
@@ -464,6 +466,21 @@ test('avatar: free choices save at once; fancy ones cost coins with a Buy step, 
   await core.saveAvatar(s, ctx(), { look: { kippah: 'knitted' } });
   assert.equal(isl().avatar.look.kippah, 'knitted');
   assert.equal(coins(s), 700);
+});
+
+test('avatar: saving works when Firebase first calls the transaction with null (cold start), and for a boy with no island yet', async () => {
+  // Regression: the save used to abort on the cold-start null call, so the editor never closed on staging.
+  const s = world(0, { coins: 400 });
+  s.coldStart = true;
+  await core.spend(s, ctx('c1'), { kind: 'avatar', part: 'kippah', optionId: 'knitted' });
+  const r = await core.saveAvatar(s, ctx(), { look: { hair: 'curly', kippah: 'knitted' } });
+  assert.equal(r.island.avatar.look.kippah, 'knitted');
+  assert.equal(s.data.myIsland.islands.s1.avatar.look.hair, 'curly');
+  assert.equal(s.data.myIsland.islands.s1.coins, 100);
+  const fresh = world(0);
+  fresh.coldStart = true;
+  await core.saveAvatar(fresh, ctx(), { look: { hair: 'wavy' } });
+  assert.equal(fresh.data.myIsland.islands.s1.avatar.look.hair, 'wavy');
 });
 
 test('avatar: a saved avatar is cleaned (no unknown parts, nothing worn that he does not own)', () => {

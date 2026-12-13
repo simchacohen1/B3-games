@@ -289,8 +289,8 @@
       state.island = r.island;
       $('avatarDlg').close();
       say('Your avatar is saved!', 'good');
-    } catch (e) { $('avMsg').textContent = e.message; }
-    finally { state.busy = false; render(); if ($('avatarDlg').open) renderAvatar(); }
+    } catch (e) { state.busy = false; render(); renderAvatar(); $('avMsg').textContent = e.message; return; }
+    state.busy = false; render();
   }
   function onAvatarClick(ev) {
     var o = ev.target.closest('[data-av-part]');
