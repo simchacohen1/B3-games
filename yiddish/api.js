@@ -32,7 +32,9 @@ window.YiddishStagingFixture=(function(){
     const all=load(),c1=story1Config(classId),c2=story2Config(classId);
     all[1]=all[1]||{words:{}};all[2]=all[2]||{words:{}};
     if(new URLSearchParams(location.search).get('stagingStory1Done')==='1'&&!done(c1,all[1].words)){for(const id of c1.sections.flatMap(s=>s.words))all[1].words[id]=all[1].words[id]||{credits:1,rounds:1};save(all)}
-    const finished=done(c1,all[1].words),n=data.story===2?2:1,c=n===2?c2:c1,p=all[n];
+    // The Story 2 reader page has no Story 1 word list: it uses what the Yiddish page last worked out in this tab.
+    let finished;if(window.YIDDISH_CONTENT){finished=done(c1,all[1].words);try{sessionStorage.setItem('yiddishStagingStory1Done',finished?'1':'0')}catch(e){}}else{try{finished=sessionStorage.getItem('yiddishStagingStory1Done')==='1'}catch(e){finished=false}}
+    const n=data.story===2?2:1,c=n===2?c2:c1,p=all[n];
     if(action==='status'){
       if(n===1)return {student,config:c1,progress:all[1].words,round:pub(all[1].round),story1Done:finished};
       return {student,story:2,locked:!finished||!c2,story1Done:finished,config:c2,progress:finished?all[2].words:{},story1Progress:all[1].words,round:finished?pub(all[2].round):null};
