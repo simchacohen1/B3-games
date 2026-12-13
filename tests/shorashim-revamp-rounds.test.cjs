@@ -45,14 +45,14 @@ test('no listening question is ever offered, even for an old record that has hea
 });
 
 /* ---------- rounds ---------- */
-test('a round is 2 game styles, each a stretch of 5 to 8 questions in a row, all different', () => {
+test('a round is 2 game styles, each a stretch of 5 questions in a row (never more), all different', () => {
   for (let seed = 1; seed < 300; seed++) {
     const plan = R.planRound({ total: seed % 2 ? 9999 : 0, hasShoresh: seed % 3 !== 0, rand: E.mulberry32(seed) });
     assert.equal(plan.length, 2, 'styles: ' + plan.length);
     assert.equal(new Set(plan.map(b => b.game)).size, plan.length, 'a style repeats');
-    for (const b of plan) { assert.ok(b.n >= 5 && b.n <= 8, b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
+    for (const b of plan) { assert.ok(b.n === 5, b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
     assert.ok(plan.filter(b => b.game === 'flash' || b.game === 'trace').length <= 1, 'one quiet style per round');
-    const size = R.planSize(plan); assert.ok(size >= 10 && size <= 16, 'size ' + size);
+    const size = R.planSize(plan); assert.equal(size, 10, 'size ' + size);
     for (let n = 1; n <= size; n++) assert.ok(R.blockAt(plan, n));
     assert.equal(R.blockAt(plan, size + 1), null);
     if (seed % 3 === 0) assert.ok(!plan.some(b => /^(findshoresh|spotwords)$/.test(b.game)), 'no shoresh style when no word has a shoresh');
@@ -168,10 +168,10 @@ test('memory flip has 3 pairs on 6 numbered cards, tap only', () => {
     assert.equal(new Set(g.pairs.map(p => p.he)).size, 3);
   }
 });
-test('true or false has 5 statements, exactly 2 of them false, and the false ones are really wrong', () => {
+test('true or false is one short question: 2 statements, both about HIS word, one true and one really wrong (it used to be 5 and felt endless)', () => {
   for (let s = 1; s < 20; s++) {
     const e = bank.entries[s * 3], g = Q.buildGame({ bank, words: {}, id: e.id, rand: E.mulberry32(s), game: 'truefalse' });
-    assert.equal(g.rounds.length, 5); assert.equal(g.rounds.filter(r => !r.yes).length, 2);
+    assert.equal(g.rounds.length, 2); assert.equal(g.rounds.filter(r => !r.yes).length, 1); assert.ok(g.rounds.every(r => r.id === e.id && r.he === e.he), 'only his word is judged');
     for (const r of g.rounds) { const real = bank.entries.find(x => x.he === r.he); if (real && r.yes) assert.equal(real.en, r.en); if (real && !r.yes) assert.notEqual(real.en, r.en); }
   }
 });

@@ -115,7 +115,18 @@
      never while he plays. Fair taps: a sign can be whacked only once it is fully up (WHACK_GRACE after it rose) and before it starts going down,
      so a tap as a sign moves is ignored, neither right nor wrong. Score = his points; hearts = wrong whacks left (a wrong whack is still a
      miss for this question, like every meaning game); the timer bar only gives a speed bonus, running out is never a miss. ----- */
-  const WHACK = Object.freeze({ holes: 6, up: 2600, down: 900, jitter: 500, time: 15000, bonus: 5 });
+  const WHACK = Object.freeze({ holes: 6, up: 2600, down: 900, jitter: 500, time: 15000, bonus: 5, bonk: 340 });
+  /* a short wooden "bonk" when the mallet lands on a sign (made here, no sound file; only ever after his own tap) */
+  let bonkCtx = null;
+  function bonk(loud) {
+    try {
+      const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
+      bonkCtx = bonkCtx || new AC(); const c = bonkCtx, t = c.currentTime, osc = c.createOscillator(), g = c.createGain();
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(loud ? 320 : 240, t); osc.frequency.exponentialRampToValueAtTime(70, t + 0.16);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud ? 0.5 : 0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      osc.connect(g); g.connect(c.destination); osc.start(t); osc.stop(t + 0.22);
+    } catch (x) { /* no sound is fine */ }
+  }
   /* how big the Hebrew is on a sign: as big as fits the board (short words biggest) */
   const signSize = he => { const n = String(he).replace(NIKUD, '').replace(/\s/g, '').length; return n <= 2 ? 1 : n <= 3 ? 0.92 : n <= 5 ? 0.78 : n <= 7 ? 0.62 : 0.5; };
   function whack(box, q, o) {
@@ -140,28 +151,40 @@
     shuffle(holes).forEach((h, i) => T.set(() => rise(h), 150 + i * 320));   // they come up one after another, then each keeps its own rhythm
     const tick = () => { if (done) return; const left = Math.max(0, 1 - (Date.now() - t0) / WHACK.time); bar.style.width = (left * 100) + '%'; if (left > 0) T.raf = requestAnimationFrame(tick); else { bar.parentNode.classList.add('over'); if (!msg.textContent) msg.textContent = 'No bonus this time, but take your time.'; } };
     tick();
-    // the mallet follows the mouse (or jumps to a finger) over the field and swings on every tap
+    // the mallet follows the mouse (or jumps to a finger) over the field and swings down on every tap
     const aim = e => { const f = arena.getBoundingClientRect(); mallet.classList.remove('rest'); mallet.style.left = (e.clientX - f.left) + 'px'; mallet.style.top = (e.clientY - f.top) + 'px'; };
+    const swing = () => { mallet.classList.remove('hit'); void mallet.offsetWidth; mallet.classList.add('hit'); };
     arena.addEventListener('pointermove', aim);
-    arena.addEventListener('pointerdown', e => { aim(e); mallet.classList.remove('hit'); void mallet.offsetWidth; mallet.classList.add('hit'); });
+    arena.addEventListener('pointerdown', e => { aim(e); swing(); });
     arena.addEventListener('pointerleave', () => { mallet.classList.add('rest'); mallet.style.left = ''; mallet.style.top = ''; });
+    // a real whack: the sign squashes and drops into its hole (a right one with a little star burst)
+    const knock = (h, right) => {
+      const s = state.get(h); s.up = false; h.classList.add('bonk'); h.querySelector('.sign').tabIndex = -1; bonk(right);
+      if (right) { const st = document.createElement('span'); st.className = 'wkstars'; st.setAttribute('aria-hidden', 'true'); st.setAttribute('data-overlap-ok', 'a quick star burst over the whacked sign');
+        st.style.left = (parseFloat(getComputedStyle(h).left) + h.offsetWidth / 2) + 'px'; st.style.top = (h.offsetTop + h.offsetHeight * 0.1) + 'px';
+        st.innerHTML = Array.from({ length: 8 }, (_, i) => `<i style="--a:${i * 45}deg">★</i>`).join(''); arena.appendChild(st); }
+      T.set(() => { h.classList.remove('up', 'bonk'); }, WHACK.bonk);
+    };
+    // the whole sign, and some room around it, counts as a hit (the hole's .hit area), so he does not have to find an exact spot
     holes.forEach(h => {
       const b = h.querySelector('.sign');
-      b.onclick = () => {
+      h.addEventListener('click', () => {
         const s = state.get(h);
         if (done || b.disabled || !s.up || tapTooSoon(s.upAt, Date.now())) return;   // only a sign that is fully up: a tap as it moves is ignored
+        if (!mallet.classList.contains('hit')) swing();   // a keyboard whack swings the mallet too
         if (b.dataset.id === q.answer) {
           done = true; b.classList.add('right'); h.classList.add('hit'); holes.forEach(x => { x.querySelector('.sign').disabled = true; });
           const won = Date.now() - t0 < WHACK.time;
           msg.textContent = won ? '🔨 Whacked it! Speed bonus!' : '🔨 Whacked it!';
+          knock(h, true);
           T.set(() => o.onDone({ ok: mistakes === 0, bonus: won && mistakes === 0 ? WHACK.bonus : 0 }), 900);
         } else {
           mistakes++; lives = Math.max(0, lives - 1); b.classList.add('wrong'); b.disabled = true;
           box.querySelector('.wklives').innerHTML = hearts();
           msg.textContent = '✗ Not that one. Try another.';
-          T.set(() => sink(h), 500);   // a wrong sign goes back down and stays there
+          knock(h, false);   // a wrong sign is knocked down too, and stays down
         }
-      };
+      });
     });
     return () => { done = true; T.stop(); };
   }
@@ -226,10 +249,12 @@
      and each letter is checked off on its own (scribbling is refused). The word is also shown above WITH its nekudos (the gray guide is the letters only). ----- */
   const TRACE_FONT = '"Gveret Levin","Playpen Sans Hebrew","Ktav Yad CLM","Segoe Script","Comic Sans MS",cursive';
   function trace(box, d, o) {
-    const W = 900, H = 300, SCALE = 0.5, BRUSH = 30, GAP = 0.04, REF = 300, T = timers(), TS = root.ShorashimTraceStrokes, M = root.ShorashimMastery;
+    const W = 900, H = 300, SCALE = 0.5, BRUSH = 30, GAP = 0.16, REF = 300, T = timers(), TS = root.ShorashimTraceStrokes, M = root.ShorashimMastery;
     let dead = false, finished = false;
-    const letters = Array.from(String(d.he).split('/')[0].normalize('NFC').replace(NIKUD, '')).filter(ch => /[א-ת]/.test(ch));
-    box.innerHTML = '<p class="qsub">Trace every letter. Follow the orange arrows (and numbers).</p>'
+    // each letter with its marks: the dagesh in בּ כּ פּ תּ and the shin / sin dot are written last, as on the board
+    const parts = []; Array.from(String(d.he).split('/')[0].normalize('NFC')).forEach(ch => { if (/[א-ת]/.test(ch)) parts.push({ l: ch, marks: '' }); else if (parts.length && /[\u05BC\u05C1\u05C2]/.test(ch)) parts[parts.length - 1].marks += ch; });
+    const letters = parts.map(p => p.l);
+    box.innerHTML = '<p class="qsub">Trace every letter. Follow the numbers and the arrows.</p>'
       + `<div class="trword he" dir="rtl" lang="he">${esc(d.he)}</div>`
       + `<div class="tracewrap"><canvas id="trBase" width="${W}" height="${H}"></canvas><canvas id="trInk" width="${W}" height="${H}"></canvas></div>`
       + `<div class="row"><span class="en">${esc(d.en)}</span>${o.say(d.en, 'big')}<button type="button" class="btn ghost" id="trClear">Clear</button></div><p class="tfmsg" id="trMsg" aria-live="polite">Start on the first letter (right side) and follow the arrows.</p>`;
@@ -244,7 +269,7 @@
       const inkOf = l => { const m = bctx.measureText(l); return { w: m.width, asc: m.actualBoundingBoxAscent != null ? m.actualBoundingBoxAscent : REF * 0.85, desc: m.actualBoundingBoxDescent != null ? m.actualBoundingBoxDescent : REF * 0.25 }; };
       const refInk = letters.map(inkOf);
       const refWord = { width: refInk.reduce((a, m) => a + m.w, 0) + (letters.length - 1) * REF * GAP, ascent: Math.max(...refInk.map(m => m.asc)), descent: Math.max(0, ...refInk.map(m => m.desc)) };
-      const fit = TS.fitWord(refWord, REF, W, H, 40, 40), size = fit.size, baseline = fit.baseline, font = `${size}px ${TRACE_FONT}`;
+      const fit = TS.fitWord(refWord, REF, W, H, 46, 50), size = fit.size, baseline = fit.baseline, font = `${size}px ${TRACE_FONT}`;
       bctx.font = font;
       const widths = letters.map(l => bctx.measureText(l).width), gap = size * GAP, total = widths.reduce((a, b) => a + b, 0) + (letters.length - 1) * gap;
       let x = (W + total) / 2;   // Hebrew reads right to left: the first letter sits at the right
@@ -254,33 +279,44 @@
         x -= gap; return p;
       });
       const arrows = pos.map(p => TS.arrowsFor(p.l, p.box, 44));
+      const guides = pos.map((p, i) => TS.guideFor ? TS.guideFor(p.l, p.box, { marks: parts[i].marks, offset: Math.max(14, size * 0.1) }) : { strokes: [], dots: [] });
       const smallW = Math.round(W * SCALE), smallH = Math.round(H * SCALE), sm = document.createElement('canvas'); sm.width = smallW; sm.height = smallH;
       const sctx = sm.getContext('2d', { willReadFrequently: true });
       const maskOf = draw => { sctx.setTransform(SCALE, 0, 0, SCALE, 0, 0); sctx.clearRect(0, 0, W, H); draw(sctx); const px = sctx.getImageData(0, 0, smallW, smallH).data, out = new Uint8Array(smallW * smallH); for (let i = 0; i < out.length; i++) out[i] = px[i * 4 + 3] > 40 ? 1 : 0; return out; };
       const setFont = c => { c.font = font; c.textBaseline = 'alphabetic'; c.direction = 'ltr'; };
-      const letterMasks = pos.map(p => maskOf(c => { setFont(c); c.fillStyle = '#000'; c.fillText(p.l, p.x, baseline); }));
-      const tolerance = maskOf(c => { setFont(c); c.fillStyle = '#000'; c.strokeStyle = '#000'; c.lineJoin = 'round'; c.lineWidth = BRUSH * 0.9; pos.forEach(p => { c.fillText(p.l, p.x, baseline); c.strokeText(p.l, p.x, baseline); }); });
+      const dotDisc = (c, dt, grow) => { c.beginPath(); c.arc(dt.x, dt.y, dt.r + (grow || 0), 0, Math.PI * 2); c.fill(); };
+      const letterMasks = pos.map((p, i) => maskOf(c => { setFont(c); c.fillStyle = '#000'; c.fillText(p.l, p.x, baseline); guides[i].dots.forEach(dt => dotDisc(c, dt)); }));
+      const tolerance = maskOf(c => { setFont(c); c.fillStyle = '#000'; c.strokeStyle = '#000'; c.lineJoin = 'round'; c.lineWidth = BRUSH * 0.9; pos.forEach((p, i) => { c.fillText(p.l, p.x, baseline); c.strokeText(p.l, p.x, baseline); guides[i].dots.forEach(dt => dotDisc(c, dt, BRUSH * 0.6)); }); });
       let done = pos.map(() => false);
-      const drawArrows = list => list.forEach(a => {
-        const pth = a.path; if (!pth || pth.length < 2) return;
-        const tip = pth[pth.length - 1], back = pth[Math.max(0, pth.length - 7)], dx = tip.x - back.x, dy = tip.y - back.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
-        bctx.save(); bctx.strokeStyle = '#ea580c'; bctx.fillStyle = '#ea580c'; bctx.lineWidth = 5; bctx.lineCap = 'round'; bctx.lineJoin = 'round'; bctx.setLineDash([]);
-        bctx.beginPath(); bctx.arc(a.from.x, a.from.y, 5, 0, Math.PI * 2); bctx.fill();
-        bctx.beginPath(); bctx.moveTo(pth[0].x, pth[0].y); pth.forEach(q => bctx.lineTo(q.x, q.y)); bctx.stroke();
-        bctx.beginPath(); bctx.moveTo(tip.x + ux * 10, tip.y + uy * 10); bctx.lineTo(tip.x - uy * 8, tip.y + ux * 8); bctx.lineTo(tip.x + uy * 8, tip.y - ux * 8); bctx.closePath(); bctx.fill();
-        if (a.numbered) { bctx.beginPath(); bctx.arc(a.badge.x, a.badge.y, 13, 0, Math.PI * 2); bctx.fillStyle = '#fff'; bctx.fill(); bctx.lineWidth = 3; bctx.stroke(); bctx.fillStyle = '#c2410c'; bctx.font = 'bold 18px sans-serif'; bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.fillText(String(a.n), a.badge.x, a.badge.y + 1); }
-        bctx.restore();
-      });
+      // which stroke he is on: the first stroke (in board order) of the first unfinished letter that his ink has not covered yet
+      const R0 = Math.round(BRUSH * 0.6 * SCALE);
+      const inked = (um, q, rad) => { const x0 = Math.round(q.x * SCALE), y0 = Math.round(q.y * SCALE), R1 = rad == null ? R0 : rad, st = Math.max(1, Math.min(3, R1)); for (let dy = -R1; dy <= R1; dy += st) for (let dx = -R1; dx <= R1; dx += st) { const x = x0 + dx, y = y0 + dy; if (x >= 0 && y >= 0 && x < smallW && y < smallH && um[y * smallW + x]) return true; } return false; };
+      const covered = (um, pth) => { let n = 0, k = 0; for (let j = 0; j < pth.length; j += 2) { k++; if (inked(um, pth[j])) n++; } return k ? n / k : 1; };
+      let strokeDone = guides.map(g => g.strokes.map(() => false)), dotDone = guides.map(g => g.dots.map(() => false));
+      const markStrokes = um => guides.forEach((g, i) => { if (done[i]) return; g.strokes.forEach((st, k) => { if (!strokeDone[i][k] && covered(um, st.path) >= 0.75) strokeDone[i][k] = true; }); g.dots.forEach((dt, k) => { if (!dotDone[i][k] && inked(um, dt, Math.max(1, Math.round(dt.r * 0.5 * SCALE)))) dotDone[i][k] = true; }); });   // a dot must be tapped itself, not just passed near
+      const current = () => { for (let i = 0; i < pos.length; i++) { if (done[i]) continue; const k = strokeDone[i].indexOf(false); if (k >= 0) return { i, k, dot: false }; const j = dotDone[i].indexOf(false); if (j >= 0) return { i, k: j, dot: true }; return { i, k: -1 }; } return null; };
+      const badge = (b, n, on) => { bctx.beginPath(); bctx.arc(b.x, b.y, 12, 0, Math.PI * 2); bctx.fillStyle = on ? '#ea580c' : '#fff'; bctx.fill(); bctx.lineWidth = 2.5; bctx.strokeStyle = on ? '#c2410c' : '#64748b'; bctx.stroke(); bctx.fillStyle = on ? '#fff' : '#334155'; bctx.font = 'bold 16px sans-serif'; bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.fillText(String(n), b.x, b.y + 1); };
+      const guideArrow = (st, look) => {
+        const a = st.arrow, h = st.head; bctx.save(); bctx.strokeStyle = bctx.fillStyle = look.c; bctx.lineWidth = look.w; bctx.lineCap = 'round'; bctx.lineJoin = 'round'; bctx.setLineDash([]);
+        bctx.beginPath(); bctx.moveTo(a[0].x, a[0].y); a.forEach(q => bctx.lineTo(q.x, q.y)); bctx.stroke();
+        const L = 6 + look.w * 2; bctx.beginPath(); bctx.moveTo(h.x + h.ux * L, h.y + h.uy * L); bctx.lineTo(h.x - h.uy * L * 0.75, h.y + h.ux * L * 0.75); bctx.lineTo(h.x + h.uy * L * 0.75, h.y - h.ux * L * 0.75); bctx.closePath(); bctx.fill(); bctx.restore();
+      };
       const paintBase = () => {
-        bctx.clearRect(0, 0, W, H); setFont(bctx); bctx.lineJoin = 'round';
-        pos.forEach((p, i) => { bctx.fillStyle = done[i] ? '#bbf7d0' : '#f8fafc'; bctx.fillText(p.l, p.x, baseline); bctx.lineWidth = 3; bctx.strokeStyle = done[i] ? '#16a34a' : '#64748b'; bctx.setLineDash(done[i] ? [] : [9, 7]); bctx.strokeText(p.l, p.x, baseline); });
-        bctx.setLineDash([]); pos.forEach((p, i) => { if (!done[i]) drawArrows(arrows[i]); });
+        bctx.clearRect(0, 0, W, H); setFont(bctx); bctx.lineJoin = 'round'; const cur = current();
+        pos.forEach((p, i) => { bctx.fillStyle = done[i] ? '#bbf7d0' : '#d1d5db'; bctx.fillText(p.l, p.x, baseline); bctx.lineWidth = 2; bctx.strokeStyle = done[i] ? '#16a34a' : '#9ca3af'; bctx.setLineDash([]); bctx.strokeText(p.l, p.x, baseline);
+          guides[i].dots.forEach((dt, k) => { bctx.fillStyle = done[i] || dotDone[i][k] ? '#16a34a' : '#9ca3af'; dotDisc(bctx, dt); }); });
+        // the stroke he is on glows under his ink
+        if (cur && !cur.dot && cur.k >= 0) { const pth = guides[cur.i].strokes[cur.k].path; bctx.save(); bctx.strokeStyle = 'rgba(250,204,21,.6)'; bctx.lineWidth = Math.max(14, size * 0.09); bctx.lineCap = 'round'; bctx.lineJoin = 'round'; bctx.beginPath(); bctx.moveTo(pth[0].x, pth[0].y); pth.forEach(q => bctx.lineTo(q.x, q.y)); bctx.stroke(); bctx.restore(); }
+        if (cur && cur.dot) { const dt = guides[cur.i].dots[cur.k]; bctx.save(); bctx.strokeStyle = 'rgba(250,204,21,.85)'; bctx.lineWidth = 6; bctx.beginPath(); bctx.arc(dt.x, dt.y, dt.r + 7, 0, Math.PI * 2); bctx.stroke(); bctx.restore(); }
+        pos.forEach((p, i) => { if (done[i]) return; const g = guides[i];
+          g.strokes.forEach((st, k) => { const on = cur && cur.i === i && !cur.dot && cur.k === k, fin = strokeDone[i][k]; guideArrow(st, on ? { c: '#ea580c', w: 5 } : fin ? { c: '#86efac', w: 3 } : { c: '#64748b', w: 3 }); badge(st.badge, st.n, on); });
+          g.dots.forEach((dt, k) => badge(dt.badge, dt.n, cur && cur.i === i && cur.dot && cur.k === k)); });
       };
       paintBase();
       const userMask = () => maskOf(c => c.drawImage(ink, 0, 0));
       const evaluate = () => {
-        const tp = M.traceProgress(letterMasks, userMask(), tolerance);
-        tp.done.forEach((dn, i) => { if (dn && !tp.scribbled) done[i] = true; });   // a finished letter stays finished
+        const um = userMask(), tp = M.traceProgress(letterMasks, um, tolerance); markStrokes(um);
+        tp.done.forEach((dn, i) => { if (dn && !tp.scribbled && dotDone[i].every(Boolean)) done[i] = true; });   // a finished letter (and its dots) stays finished
         paintBase();
         const n = done.filter(Boolean).length;
         if (tp.scribbled && n < done.length) { msg('Stay on the letters. Tap Clear and trace slowly.', 'wrong'); return; }
@@ -291,10 +327,12 @@
       const pt = e => { const r = ink.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
       ictx.lineCap = 'round'; ictx.lineJoin = 'round'; ictx.lineWidth = BRUSH; ictx.strokeStyle = 'rgba(37,99,235,.55)';
       ink.onpointerdown = e => { if (finished) return; e.preventDefault(); drawing = true; last = pt(e); try { ink.setPointerCapture(e.pointerId); } catch (x) { /* synthetic events */ } ictx.beginPath(); ictx.moveTo(last.x, last.y); ictx.lineTo(last.x + 0.01, last.y); ictx.stroke(); };
-      ink.onpointermove = e => { if (!drawing) return; e.preventDefault(); const p = pt(e); ictx.beginPath(); ictx.moveTo(last.x, last.y); ictx.lineTo(p.x, p.y); ictx.stroke(); last = p; };
+      let lastLook = 0;
+      ink.onpointermove = e => { if (!drawing) return; e.preventDefault(); const p = pt(e); ictx.beginPath(); ictx.moveTo(last.x, last.y); ictx.lineTo(p.x, p.y); ictx.stroke(); last = p;
+        const now = Date.now(); if (now - lastLook > 150) { lastLook = now; markStrokes(userMask()); paintBase(); } };   // the highlight moves on to the next stroke as he goes
       ink.onpointerup = ink.onpointercancel = () => { if (!drawing) return; drawing = false; evaluate(); };
-      box.querySelector('#trClear').onclick = () => { ictx.clearRect(0, 0, W, H); if (!finished) { done = pos.map(() => false); paintBase(); msg('Start on the first letter (right side) and follow the arrows.'); } };
-      root.__shorashimTrace = { size, baseline, boxes: pos.map(p => p.box), arrows, width: W, height: H, scale: SCALE, smallW, letterMasks, letters: pos.map(p => p.l), isDone: () => done.slice(), finished: () => finished };   // for the browser tests
+      box.querySelector('#trClear').onclick = () => { ictx.clearRect(0, 0, W, H); if (!finished) { done = pos.map(() => false); strokeDone = guides.map(g => g.strokes.map(() => false)); dotDone = guides.map(g => g.dots.map(() => false)); paintBase(); msg('Start on the first letter (right side) and follow the arrows.'); } };
+      root.__shorashimTrace = { size, baseline, boxes: pos.map(p => p.box), arrows, guides, current, strokeDone: () => strokeDone.map(x => x.slice()), dotDone: () => dotDone.map(x => x.slice()), width: W, height: H, scale: SCALE, smallW, letterMasks, letters: pos.map(p => p.l), isDone: () => done.slice(), finished: () => finished };   // for the browser tests
     };
     Promise.race([document.fonts && document.fonts.load ? document.fonts.load(`200px ${TRACE_FONT}`, letters.join('')) : Promise.resolve(), new Promise(r => setTimeout(r, 1800))]).catch(() => undefined).then(setup);
     return stop;

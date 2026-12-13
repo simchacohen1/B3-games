@@ -232,8 +232,20 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .wkfield .mallet{position:absolute;width:min(12cqw,26cqh);aspect-ratio:192/253;background:url(img/whack/mallet.webp) center/contain no-repeat;margin:calc(min(12cqw,26cqh) * -.42) 0 0 calc(min(12cqw,26cqh) * -.45);pointer-events:none;z-index:6;
   transform-origin:72% 92%;transform:rotate(18deg);user-select:none}
 .wkfield .mallet.rest{left:auto!important;top:auto!important;right:2%;bottom:3%;margin:0;transform:rotate(30deg)}
-.wkfield .mallet.hit{animation:whackhit .32s ease-out}
-@keyframes whackhit{0%{transform:rotate(18deg)}40%{transform:rotate(-38deg)}100%{transform:rotate(18deg)}}
+/* a real whack: the mallet swings down hard, then back up */
+.wkfield .mallet.hit{animation:whackhit .34s cubic-bezier(.3,0,.4,1)}
+@keyframes whackhit{0%{transform:rotate(18deg)}35%{transform:rotate(-62deg) translateY(6%)}55%{transform:rotate(-52deg)}100%{transform:rotate(18deg)}}
+/* the hit area: the whole sign and room around it (only while the sign is up). Under the sign itself, so the sign stays on top */
+.wkfield .hole::before{content:'';position:absolute;left:50%;bottom:-8%;width:calc(var(--sw) * 1.3);height:calc(var(--hh) * .5 + var(--sw) * 1.03 + var(--hw) * .2);transform:translateX(-50%);pointer-events:none;z-index:0}
+.wkfield .hole.up::before{pointer-events:auto;cursor:none}
+.wkfield .slot{z-index:1}
+/* the whacked sign squashes and drops into its hole */
+.wkfield .hole.bonk .pop{transform-origin:50% 100%;animation:wkbonk .34s ease-in forwards}
+@keyframes wkbonk{0%{transform:translateY(0) scale(1,1)}28%{transform:translateY(4%) scale(1.14,.7)}100%{transform:translateY(100%) scale(1.06,.78)}}
+/* a little star burst over a right whack */
+.wkstars{position:absolute;width:0;height:0;z-index:7;pointer-events:none}
+.wkstars i{position:absolute;left:-.5em;top:-.5em;font-style:normal;font-size:clamp(18px,3.2cqw,34px);color:#ffd23f;text-shadow:0 0 6px #fff,0 2px 0 #c98a00;animation:wkstar .7s ease-out forwards}
+@keyframes wkstar{0%{transform:rotate(var(--a)) translateY(0) scale(.4);opacity:1}70%{opacity:1}100%{transform:rotate(var(--a)) translateY(-9cqh) scale(1.1);opacity:0}}
 .wk .tfmsg{min-height:22px;margin:0}
 /* memory + true/false */
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(96px,1fr);gap:12px}
@@ -250,7 +262,7 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .choices.spot .choice.sel{border-color:var(--primary);background:var(--primary2)}
 /* tracing */
 .trword{font-size:clamp(30px,5.5vh,44px);line-height:1.5;text-align:center;flex:none}
-.tracewrap{position:relative;height:clamp(100px,calc(100vh - 595px),180px);aspect-ratio:900/300;max-width:100%;margin:0 auto;flex:none;border:2px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+.tracewrap{position:relative;height:clamp(110px,calc(100vh - 510px),250px);aspect-ratio:900/300;max-width:100%;margin:0 auto;flex:none;border:2px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
 .tracewrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .gamebox .row{align-items:center}
 /* flashcard with decorating and the picture spot */
@@ -283,7 +295,7 @@ body[data-theme=ocean]{--primary:#0369a1;--primary2:#e0f2fe;background:linear-gr
 body[data-theme=sunset]{--primary:#c2410c;--primary2:#ffedd5;background:linear-gradient(180deg,#ffedd5 0,#fff7ed 240px,#fdf2f8 100%)}
 body[data-theme=space]{--primary:#7c3aed;--primary2:#ede9fe;background:linear-gradient(180deg,#c7d2fe 0,#e0e7ff 240px,#ede9fe 100%)}
 body[data-theme=forest]{--primary:#15803d;--primary2:#dcfce7;background:linear-gradient(180deg,#dcfce7 0,#f0fdf4 240px,#f7fee7 100%)}
-@media (prefers-reduced-motion:reduce){.feedback.celebrate .gain,.feedback.celebrate .mastered,.feedback.celebrate .unlock,.bigmedal,.choices .choice.right,.wkfield .mallet.hit{animation:none}.wkfield .pop{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.feedback.celebrate .gain,.feedback.celebrate .mastered,.feedback.celebrate .unlock,.bigmedal,.choices .choice.right,.wkfield .mallet.hit{animation:none}.wkfield .pop{transition:none!important}.wkfield .hole.bonk .pop{animation:none}.wkstars{display:none}}
 @media (max-height:700px){.arena{height:200px}.fcard{height:200px}.mgrid{grid-auto-rows:minmax(80px,1fr)}.stars{font-size:40px}}
 
 /* owner picture approval page */
@@ -414,4 +426,4 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 @keyframes wflip{from{transform:rotateY(80deg)}to{transform:rotateY(0)}}
 @media (prefers-reduced-motion:reduce){.wtile.flip{animation:none}}
 /* Whack-a-word: once the answer line below shows (Correct! +points), the game's own message line steps aside so the two never overlap */
-.question:has(#feedback:not(:empty)) .wk .tfmsg{display:none}
+.question:has(#feedback:not(:empty)) .wk .tfmsg,.question:has(#feedback:not(:empty)) #trMsg{display:none}

@@ -104,7 +104,7 @@ for (const size of SIZES) {
   });
 }
 
-test('a real round: 2 game styles, each 5-8 questions in a row, then the finish screen', async ({ context, page }) => {
+test('a real round: 2 game styles, each 5 questions in a row, then the finish screen', async ({ context, page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize(SIZES[0]); await setUp(page, context, 'round');
   await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
@@ -127,7 +127,7 @@ test('a real round: 2 game styles, each 5-8 questions in a row, then the finish 
   }
   const plan: { game: string; n: number }[] = await page.evaluate(() => (window as any).__plan);
   expect(plan.length, 'styles in the round').toBe(2);
-  plan.forEach(b => { expect(b.n).toBeGreaterThanOrEqual(5); expect(b.n).toBeLessThanOrEqual(8); });
+  plan.forEach(b => { expect(b.n).toBe(5); });
   const want = plan.flatMap(b => Array(b.n).fill(b.game)), size = want.length;
   expect(seq.length, 'questions asked: ' + seq.join(',') + ' for plan ' + JSON.stringify(plan)).toBe(size);   // the highest question number reached (a quick auto-advance can slip between two polls)
   // a style runs for its whole block (a question bends to another game only when its word cannot play that style)
@@ -150,11 +150,13 @@ test('tracing: the ksav letters are traced one by one and the word counts as don
   const arrowsDrawn = await page.evaluate(() => (window as any).__shorashimTrace.arrows.reduce((t: number, a: any[]) => t + a.length, 0));
   expect(arrowsDrawn, 'stroke-order arrows for the letters').toBeGreaterThan(0);
   for (const s of strokes) { if (s.length < 2) continue; await page.mouse.move(s[0].x, s[0].y); await page.mouse.down(); for (const p of s) await page.mouse.move(p.x, p.y, { steps: 2 }); await page.mouse.up(); }
-  await page.waitForFunction(() => (window as any).__shorashimTrace && (window as any).__shorashimTrace.finished && (window as any).__shorashimTrace.finished(), null, { timeout: 10_000 }).catch(() => undefined);
+  // read the result the moment the word is finished (the next word can come up soon after)
+  const doneAtFinish = await page.waitForFunction(() => { const t = (window as any).__shorashimTrace; return t && t.finished && t.finished() ? t.isDone() : null; }, null, { timeout: 10_000 }).then(h => h.jsonValue(), () => 'not finished');
   await page.waitForSelector('#feedback.right', { timeout: 6000 }).catch(() => undefined);   // the answer line appears under the letters: it must still fit and not sit on anything
   const afterTrace = await problems(page); expect(afterTrace, 'tracing after the word is done:\n  ' + afterTrace.join('\n  ')).toEqual([]);
   await page.screenshot({ path: path.join(SHOTS, 'trace-done.png') });
-  expect(await page.evaluate(() => { const t = (window as any).__shorashimTrace; return t ? t.isDone() : 'moved on'; })).not.toContain(false);
+  expect(doneAtFinish, 'every letter traced when the word finished').not.toBe('not finished');
+  expect(doneAtFinish).not.toContain(false);
   // the word with its nekudos is shown above the letters
   expect(await page.locator('.trword').count() + await page.locator('#v-q').count()).toBeGreaterThan(0);
 });
@@ -212,4 +214,61 @@ test('whack-a-word: each word pops up and down in its own hole, a tap on a movin
   await page.waitForTimeout(1200);
   await page.screenshot({ path: path.join(SHOTS, 'whack-after-right-1366x768.png') });
   const bad = await problems(page); expect(bad, 'after a whack:\n  ' + bad.join('\n  ')).toEqual([]);
+});
+
+test('tracing guides like the board: grey letters, an arrow beside every stroke, numbers, dots last, the stroke he is on lights up', async ({ context, page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize(SIZES[0]); await setUp(page, context, 'trace');
+  // FTT_REAL_FONT=1 lets the real script font in (for screenshots); otherwise the page falls back to print letters, which the checks here do not depend on
+  if (process.env.FTT_REAL_FONT === '1') await context.route(/fonts\.(googleapis|gstatic)\.com/, r => r.continue());
+  await toGame(page, 'trace', SIZES[0]);
+  await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 15_000 });
+  const words = [['שַׁבָּת', 'Shabbos', 'shabbos'], ['עוֹלָם', 'world', 'olam'], ['כִּסֵּא', 'chair', 'kisei'], ['אֶרֶץ', 'land', 'eretz'], ['שָׂדֶה', 'field', 'sadeh']];
+  for (const [he, en, name] of words) {
+    await page.evaluate(([h, e]) => { const w = window as any; w.__shorashimTrace = null; const box = document.getElementById('gameBoard')!; w.ShorashimGames.trace(box, { he: h, en: e }, { say: () => '', onDone() {} }); }, [he, en]);
+    await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 10_000 });
+    const g = await page.evaluate(() => { const t = (window as any).__shorashimTrace; return { strokes: t.guides.map((x: any) => x.strokes.length), dots: t.guides.map((x: any) => x.dots.length), cur: t.current() }; });
+    expect(g.cur, name + ': starts on letter 1, stroke 1').toEqual({ i: 0, k: 0, dot: false });
+    expect(g.strokes.every((n: number) => n >= 1), name + ' every letter has its strokes').toBe(true);
+    if (name === 'shabbos') expect(g.dots, 'shin dot, bet dagesh, plain tav').toEqual([1, 1, 0]);
+    if (name === 'sadeh') expect(g.dots[0], 'sin dot').toBe(1);
+    if (name === 'kisei') expect(g.dots[0], 'kaf dagesh').toBe(1);
+    const bad = await problems(page); expect(bad, name + ':\n  ' + bad.join('\n  ')).toEqual([]);
+    await page.screenshot({ path: path.join(SHOTS, `trace-guide-${name}.png`) });
+  }
+  // trace stroke 1 of the first letter of the last word: the light moves on to the next stroke (or its dot)
+  await page.evaluate(() => { const w = window as any; w.__shorashimTrace = null; w.ShorashimGames.trace(document.getElementById('gameBoard')!, { he: 'שַׁבָּת', en: 'Shabbos' }, { say: () => '', onDone() {} }); });
+  await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 10_000 });
+  const pts: { x: number; y: number }[] = await page.evaluate(() => { const t = (window as any).__shorashimTrace, r = document.getElementById('trInk')!.getBoundingClientRect(); return t.guides[0].strokes[0].path.map((q: any) => ({ x: r.left + q.x * r.width / t.width, y: r.top + q.y * r.height / t.height })); });
+  await page.mouse.move(pts[0].x, pts[0].y); await page.mouse.down(); for (const q of pts) await page.mouse.move(q.x, q.y, { steps: 2 }); await page.mouse.up();
+  const after = await page.evaluate(() => { const t = (window as any).__shorashimTrace; return { cur: t.current(), done: t.strokeDone()[0] }; });
+  expect(after.done[0], 'stroke 1 of shin is traced').toBe(true);
+  expect(after.cur, 'the light moved on to the shin dot').toEqual({ i: 0, k: 0, dot: true });
+  await page.screenshot({ path: path.join(SHOTS, 'trace-guide-after-stroke1.png') });
+});
+
+test('whack-a-word: the whole sign and room around it is the hit area; a right whack bonks the sign down with stars', async ({ context, page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize(SIZES[0]); await setUp(page, context, 'whack');
+  await toGame(page, 'whack', SIZES[0]);
+  const bankJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8'));
+  const en = ((await page.locator('#gameBoard .wkbanner .en').textContent()) || '').trim().toLowerCase();
+  const rightHe = bankJson.entries.filter((e: any) => String(e.en).toLowerCase() === en).map((e: any) => e.he);
+  // a real mouse click on the grass just beside the right sign (not on its letters) still whacks it
+  let hit = false;
+  for (let i = 0; i < 60 && !hit; i++) {
+    const spot = await page.evaluate((he: string[]) => {
+      const h = Array.from(document.querySelectorAll('#gameBoard .wkfield .hole.up')).find(x => he.includes((x.querySelector('.sign')!.textContent || '').trim()));
+      if (!h) return null; const b = h.querySelector('.pop')!.getBoundingClientRect();
+      return { x: b.right + 8, y: b.top + b.height * 0.35, w: b.width };
+    }, rightHe);
+    if (spot) { await page.waitForTimeout(500); await page.mouse.click(spot.x, spot.y); hit = await page.locator('#gameBoard .sign.right').count() > 0; }
+    if (!hit) await page.waitForTimeout(150);
+  }
+  expect(hit, 'a click just beside the sign counts').toBe(true);
+  await expect(page.locator('#gameBoard .hole.bonk')).toHaveCount(1);
+  await expect(page.locator('#gameBoard .wkstars i')).toHaveCount(8);
+  await expect(page.locator('#gameBoard .mallet.hit')).toHaveCount(1);
+  await page.waitForTimeout(120);
+  await page.screenshot({ path: path.join(SHOTS, 'whack-bonk-1366x768.png') });
 });

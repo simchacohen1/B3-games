@@ -61,7 +61,8 @@
 
   /* The extra quick games (tap only, no typing). They use the same words as the questions and give points but never change a word's mastery.
        memory:    { type, target, pairs: [3 x {id,he,en}], cards: [6 x {n, id, side:'he'|'en'}] }  numbered face-down cards
-       truefalse: { type, target, rounds: [5 x {id, he, en, yes}] }  "does this Hebrew word mean this?" */
+       truefalse: { type, target, rounds: [2 x {id, he, en, yes}] }  "does this Hebrew word mean this?": both about HIS word, one true and one false,
+                  so one question is 2 quick taps (it used to be 5, which made a 5-question stretch 25 taps) and only his word is judged */
   function buildGame(opts) {
     const { bank, words: ws, id, rand, game } = opts, E = byId(bank), me = E.get(id), shuffle = a => Engine.shuffle(a, rand);
     if (!me) throw new Error('unknown word ' + id);
@@ -74,12 +75,7 @@
       return { type: 'memory', game, target: id, pairs, cards };
     }
     if (game === 'truefalse') {
-      const [a, b, c] = others;
-      const rounds = shuffle([
-        { id: me.id, he: me.he, en: me.en, yes: true }, { id: a.id, he: a.he, en: a.en, yes: true },
-        { id: b.id, he: b.he, en: b.en, yes: true },
-        { id: me.id, he: me.he, en: c.en, yes: false }, { id: a.id, he: a.he, en: b.en, yes: false },
-      ]);
+      const rounds = shuffle([{ id: me.id, he: me.he, en: me.en, yes: true }, { id: me.id, he: me.he, en: others[0].en, yes: false }]);
       return { type: 'truefalse', game, target: id, rounds };
     }
     return null;

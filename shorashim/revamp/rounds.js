@@ -17,8 +17,8 @@
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
   /* A round has 2 game STYLES, each played for 5 to 8 questions in a row, then it switches (10 to 16 questions in all). */
-  const BLOCKS = Object.freeze({ min: 2, max: 2, perMin: 5, perMax: 8 });
-  const ROUND_SIZE = 13;   // a typical round (the real size is the sum of its blocks, 10 to 16)
+  const BLOCKS = Object.freeze({ min: 2, max: 2, perMin: 5, perMax: 5 });   // owner: a game runs 5 questions in a row at most, then switches
+  const ROUND_SIZE = 10;   // a round: 2 games of 5 questions
 
   /* every game: where it comes from, and which engine activity it counts as. `unlock` = points needed (0 = always there). */
   const GAMES = Object.freeze({
@@ -72,7 +72,7 @@
     const list = fresh.length ? fresh : (notLast.length ? notLast : cands);
     return list[Math.floor(rand() * list.length)];
   }
-  /* The plan of one round: [{ game, n }], 2 different styles, each for 5 to 8 questions in a row. Two styles are never the same game.
+  /* The plan of one round: [{ game, n }], 2 different styles, each for 5 questions in a row (Skip ends one early). Two styles are never the same game.
      o = { total: his points, hasShoresh: the list has words with a shoresh, rand, last: the style the previous round ended on,
            counts: (optional) engine playCounts, so only styles enough of his words can play are planned } */
   function planRound(o) {
