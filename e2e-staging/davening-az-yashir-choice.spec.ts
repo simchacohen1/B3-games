@@ -89,6 +89,13 @@ test('teacher picks either Az Yashir; boys follow; Next goes on to Yishtabach', 
   await trackBtn(teacher, FULL).scrollIntoViewIfNeeded();
   await shot(teacher, 'teacher-list-both-az-yashir-side-by-side', '.list');
 
+  // A fresh class starts with every tool closed: the teacher opens the class (🔒 OPEN), as a teacher would before davening.
+  const access = await teacher.context().newPage();
+  await access.goto(SITE + '/admin.html?tab=access&embed=1&class=' + CLASS, { waitUntil: 'domcontentloaded' });
+  await access.locator('[data-cp-big="open"]').click({ timeout: 60000 });
+  await expect(access.locator('.cp-status')).toContainText(/open/i, { timeout: 30000 });
+  await access.close();
+
   const boy1 = await newPage(browser, 1100, 760);
   const boy2 = await newPage(browser, 1100, 760);
   await signInBoy(boy1, boys[0]);
@@ -99,7 +106,7 @@ test('teacher picks either Az Yashir; boys follow; Next goes on to Yishtabach', 
   await expect(teacher.locator('#title')).toHaveText(FULL);
   await expect(teacher.locator('#pageNumber')).toHaveText('עמוד 39');
   await expect(teacher.locator('#duration')).toHaveText('3:42', { timeout: 30000 });
-  for (const b of [boy1, boy2]) await expect(b.locator('#title')).toHaveText(FULL, { timeout: 20000 });
+  for (const b of [boy1, boy2]) { await expect(b.locator('#title')).toHaveText(FULL, { timeout: 20000 }); await expect(b.locator('#title')).toBeVisible(); await expect(b.getByText('Closed right now')).toHaveCount(0); }
   await teacher.evaluate(() => window.scrollTo(0, 0));
   await shot(teacher, 'teacher-picked-full-az-yashir-3-42');
   await shot(boy1, 'boy1-follows-full-az-yashir');
