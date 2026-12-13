@@ -175,7 +175,9 @@ test('a workbook PDF opens with the whole page showing; zoom + goes closer; Fit,
 
   // 6. Full screen at 1366x768: still the whole page, and bigger than in the window.
   await teacher.setViewportSize({ width: 1366, height: 768 });
-  await teacher.locator('[data-action="fullscreen"]').first().click();
+  // The Full screen tile sits at the end of the top bar (in the overflow at this width); it presses #fullScreenLesson.
+  await teacher.evaluate(() => (document.getElementById('fullScreenLesson') as HTMLButtonElement).click());
+  await expect.poll(() => teacher.evaluate(() => document.getElementById('stage')!.classList.contains('lesson-fullscreen') || !!document.fullscreenElement), { timeout: 10000 }).toBe(true);
   await teacher.waitForTimeout(1500);
   const full = await expectWholePage(teacher, 'full screen 1366x768');
   expect(full.page.height).toBeGreaterThanOrEqual(laptop.page.height);
@@ -185,7 +187,7 @@ test('a workbook PDF opens with the whole page showing; zoom + goes closer; Fit,
   await shot(teacher, 'teacher-full-screen-zoomed-in');
   await fit.click();
   await expectWholePage(teacher, 'full screen after Fit');
-  await teacher.locator('[data-action="fullscreen"]').first().click();
+  await teacher.evaluate(async () => { const b = document.getElementById('exitFullScreenLesson') as HTMLButtonElement | null; if (b && !b.hidden) b.click(); else if (document.fullscreenElement) await document.exitFullscreen(); });
   await teacher.waitForTimeout(1000);
 
   // 7. A big screen (1920x960): whole page, bigger still.
