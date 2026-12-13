@@ -3,7 +3,7 @@
  * keeps the shop catalog. All the point and island logic is in my-island-core.cjs (tested in tests/my-island-core.test.cjs).
  *
  * Boys:  Bearer = the Student Rewards sign-in token (studentRewardsLogin). Actions: load, coin-info, exchange (points ->
- *        island coins, one way), buy, upgrade, land (paid in coins), place. Everything except load and coin-info also
+ *        island coins, one way), buy, upgrade, land, avatar-buy (paid in coins), place, avatar (change the look). Everything except load and coin-info also
  *        needs My Island to be OPEN for the boy's class (closed by default, arcade-open-policy).
  * Owner: Bearer = the owner's Google sign-in (verified owner email, or an active b3Games/admins record).
  *        Actions: owner-catalog, owner-save, owner-picture, owner-settings (coins for 1 point).
@@ -104,6 +104,12 @@ exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, me
       return res.json(result);
     }
     if (action === 'place') return res.json(await core.place(store, ctx, body));
+    if (action === 'avatar') return res.json(await core.saveAvatar(store, ctx, body));
+    if (action === 'avatar-buy') {
+      const result = await core.spend(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { kind: 'avatar', part: body.part, optionId: body.optionId });
+      if (result.ok) console.log('MY_ISLAND_SPEND', JSON.stringify({ studentId, action, item: `${body.part}:${body.optionId}`, coins: result.cost, coinsLeft: result.coins }));
+      return res.json(result);
+    }
     if (action === 'buy' || action === 'upgrade' || action === 'land') {
       const result = await core.spend(store, { ...ctx, purchaseId: String(body.purchaseId || '') },
         { kind: action, itemId: body.itemId, instanceId: body.instanceId });

@@ -145,7 +145,7 @@ test('one way only: nothing turns coins back into points, and coin spending neve
   assert.doesNotMatch(spendSrc, /rewardBalance|charge\(|refund\(|studentPath/);
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
     const actions = [...read(f).matchAll(/action === '([a-z-]+)'/g)].map(m => m[1]).sort();
-    assert.deepEqual([...new Set(actions)], ['coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'upgrade', 'buy'].sort(), f);
+    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'upgrade', 'buy'].sort(), f);
   }
 });
 
@@ -433,4 +433,49 @@ test('owner items open at the island level the owner picks (default: from the st
   assert.equal(core.cleanItem({ ...base, unlock: 99 }).unlock, layout.MAX_ISLAND_LEVEL);
   const q = core.quote(core.mergeCatalog({ swing: { ...base, unlock: 3 } }), { coins: 100, items: {} }, { kind: 'buy', itemId: 'swing' });
   assert.equal(q.ok, false); assert.match(q.error, /island level 3/);
+});
+
+// ---------- the avatar ----------
+test('avatar: free choices save at once; fancy ones cost coins with a Buy step, are his to keep, and are never free by trick', async () => {
+  const s = world(100, { coins: 1000 });
+  const isl = () => s.data.myIsland.islands.s1;
+  // Free basics.
+  const r = await core.saveAvatar(s, ctx(), { look: { hair: 'curly', hairColor: 'red', beard: 'short', skin: 's4', eyes: 'blue', kippahColor: 'navy', clothes: 'polo', clothesColor: 'green' } });
+  assert.equal(r.island.avatar.look.hair, 'curly');
+  assert.equal(isl().avatar.look.clothes, 'polo');
+  assert.equal(coins(s), 1000, 'free choices cost nothing');
+  // A fancy item cannot be worn before it is bought, and saving it changes nothing.
+  await assert.rejects(core.saveAvatar(s, ctx(), { look: { kippah: 'knitted' } }), e => e.code === 409 && /Buy the Knitted kippah first/.test(e.message));
+  await assert.rejects(core.saveAvatar(s, ctx(), { look: { hair: 'mohawk' } }), e => e.code === 409);
+  assert.equal(isl().avatar.look.kippah, 'velvet');
+  // Buying: coins off in one write, he owns it and wears it; buying it again is refused; points untouched.
+  const b = await core.spend(s, ctx('k1'), { kind: 'avatar', part: 'kippah', optionId: 'knitted' });
+  assert.equal(b.cost, 300);
+  assert.equal(coins(s), 700);
+  assert.equal(isl().avatar.look.kippah, 'knitted');
+  assert.equal(isl().avatar.owned['kippah:knitted'], true);
+  assert.equal(isl().log.k1.currency, 'coins');
+  await assert.rejects(core.spend(s, ctx('k2'), { kind: 'avatar', part: 'kippah', optionId: 'knitted' }), e => e.code === 409 && /already have/.test(e.message));
+  await assert.rejects(core.spend(s, ctx('k3'), { kind: 'avatar', part: 'hair', optionId: 'curly' }), e => /not for sale/.test(e.message), 'free things are not sold');
+  await assert.rejects(core.spend(s, ctx('k4'), { kind: 'avatar', part: 'clothes', optionId: 'suit' }), e => e.code === 402 && e.need === 200);
+  assert.equal(balance(s), 100);
+  // Bought things stay his: switch back to velvet and back to knitted for free.
+  await core.saveAvatar(s, ctx(), { look: { kippah: 'velvet' } });
+  await core.saveAvatar(s, ctx(), { look: { kippah: 'knitted' } });
+  assert.equal(isl().avatar.look.kippah, 'knitted');
+  assert.equal(coins(s), 700);
+});
+
+test('avatar: a saved avatar is cleaned (no unknown parts, nothing worn that he does not own)', () => {
+  const a = layout.cleanAvatar({ look: { kippah: 'gold-rim', hair: 'nope', clothes: 'suit' }, owned: { 'kippah:gold-rim': 'yes', 'hair:short': true, 'clothes:suit': true } });
+  assert.equal(a.look.kippah, 'velvet');
+  assert.equal(a.look.hair, 'short');
+  assert.equal(a.look.clothes, 'suit');
+  assert.deepEqual(a.owned, { 'clothes:suit': true });
+  assert.deepEqual(layout.cleanAvatar(null).look, layout.avatarDefaults());
+  for (const part of layout.AVATAR_PARTS) {
+    assert.ok(part.options.some(o => o.price === 0), part.id + ' has a free choice');
+    assert.ok(part.options.find(o => o.id === layout.avatarDefaults()[part.id]).price === 0, part.id + ' default is free');
+  }
+  for (const part of ['hair', 'beard', 'skin', 'eyes', 'kippah', 'kippahColor', 'clothes']) assert.ok(layout.AVATAR_PARTS.some(p => p.id === part), part);
 });

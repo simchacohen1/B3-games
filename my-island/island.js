@@ -3,7 +3,7 @@
    in (a teacher looking at the page), it runs a preview with sample coins where nothing is saved. */
 (function () {
   'use strict';
-  var L = window.MyIslandLayout, ART = window.MyIslandArt;
+  var L = window.MyIslandLayout, ART = window.MyIslandArt, AV = window.MyIslandAvatar;
   var FUNCTIONS_BASE = 'https://us-central1-b3-games.cloudfunctions.net';
   var LOGIN_URL = FUNCTIONS_BASE + '/studentRewardsLogin';
   var API_URL = FUNCTIONS_BASE + '/myIslandAction';
@@ -58,6 +58,20 @@
     var items = state.island.items, cat = {};
     state.catalog.forEach(function (i) { cat[i.id] = i; });
     function done(extra) { state.island.tiles = Object.keys(L.tilesFor(state.island.land)); state.island.coins = state.balance; return Object.assign({ ok: true, island: state.island, coins: state.balance }, extra || {}); }
+    if (action === 'avatar') {
+      var mine = avatar();
+      L.AVATAR_PARTS.forEach(function (pt) {
+        var o = L.avatarOption(pt.id, p.look[pt.id]);
+        if (o && o.price > 0 && !mine.owned[pt.id + ':' + o.id]) throw new Error('Buy the ' + o.name + ' first.');
+      });
+      state.island.avatar = L.cleanAvatar({ look: p.look, owned: mine.owned }); return done();
+    }
+    if (action === 'avatar-buy') {
+      var o2 = L.avatarOption(p.part, p.optionId), a2 = avatar();
+      if (state.balance < o2.price) throw new Error('You need ' + (o2.price - state.balance) + ' more coins for this.');
+      state.balance -= o2.price; a2.owned[p.part + ':' + o2.id] = true; a2.look[p.part] = o2.id; state.island.avatar = a2;
+      return done({ kind: 'avatar', cost: o2.price });
+    }
     if (action === 'place') {
       var it = items[p.instanceId];
       if (p.away) { delete it.x; delete it.y; return done(); }
@@ -214,12 +228,76 @@
     el.style.left = (gx(c, r) - w / 2) + 'px'; el.style.top = (gy(c, r) - h * 0.95) + 'px';
     el.style.zIndex = 100 + (state.boy.c + state.boy.r) * 4 + 2;
   }
-  function boySvg() {
-    return '<svg viewBox="0 0 60 80" aria-hidden="true"><ellipse cx="30" cy="77" rx="14" ry="3" fill="rgba(0,0,0,.25)"/>' +
-      '<rect x="20" y="52" width="8" height="22" rx="3" fill="#1d3a8a"/><rect x="32" y="52" width="8" height="22" rx="3" fill="#1d3a8a"/>' +
-      '<rect x="16" y="30" width="28" height="26" rx="8" fill="#3a86e8"/><circle cx="30" cy="20" r="12" fill="#f6cfa8"/>' +
-      '<path d="M18 17a12 9 0 0 1 24 0" fill="#6b3d16"/><path d="M22 10a8 5 0 0 1 16 0z" fill="#1d2f7a"/>' +
-      '<circle cx="26" cy="21" r="1.6" fill="#222"/><circle cx="34" cy="21" r="1.6" fill="#222"/><path d="M26 26q4 3 8 0" stroke="#a0522d" stroke-width="1.5" fill="none"/></svg>';
+  function avatar() { return L.cleanAvatar(state.island.avatar); }
+  function boySvg() { return AV.svg(avatar().look); }
+
+  // ---------- the avatar editor ----------
+  // Free choices change the draft; a priced choice he does not own yet is shown, with a Buy step, and cannot be saved until bought.
+  var av = { draft: null };
+  function avUnowned(draft) {
+    var owned = avatar().owned, out = [];
+    L.AVATAR_PARTS.forEach(function (p) {
+      var o = L.avatarOption(p.id, draft[p.id]);
+      if (o && o.price > 0 && !owned[p.id + ':' + o.id]) out.push({ part: p, opt: o });
+    });
+    return out;
+  }
+  function renderAvatar() {
+    var d = av.draft, owned = avatar().owned;
+    $('avBig').innerHTML = AV.svg(d);
+    $('avCoins').textContent = state.balance;
+    $('avParts').innerHTML = L.AVATAR_PARTS.map(function (p) {
+      return '<div class="av-row"><span class="av-label">' + esc(p.name) + '</span><div class="av-opts" role="group" aria-label="' + esc(p.name) + '">' +
+        p.options.map(function (o) {
+          var on = d[p.id] === o.id, tag = '';
+          if (o.price > 0) tag = owned[p.id + ':' + o.id] ? ' <small class="mine">✓ yours</small>' : ' <small>🪙 ' + o.price + '</small>';
+          var attrs = ' data-av-part="' + esc(p.id) + '" data-av-opt="' + esc(o.id) + '" aria-pressed="' + on + '" title="' + esc(o.name) + '"';
+          return p.colors ? '<button type="button" class="av-opt sw"' + attrs + ' aria-label="' + esc(o.name) + '" style="background:' + esc(o.color) + '"></button>'
+            : '<button type="button" class="av-opt"' + attrs + '>' + esc(o.name) + tag + '</button>';
+        }).join('') + '</div></div>';
+    }).join('');
+    var need = avUnowned(d), first = need[0];
+    $('avSave').disabled = !!first || state.busy;
+    if (first) {
+      var short = first.opt.price - state.balance;
+      $('avMsg').textContent = short > 0 ? 'You need ' + short + ' more coins for the ' + first.opt.name + '. Pick a free one to save.' : 'Buy it, or pick a free one, to save.';
+      $('avBuyWrap').innerHTML = '<button type="button" class="gold" id="avBuy"' + (short > 0 || state.busy ? ' disabled' : '') + '>Buy ' + esc(first.opt.name) + ' · ' + first.opt.price + ' 🪙</button>';
+    } else { $('avMsg').textContent = ''; $('avBuyWrap').innerHTML = ''; }
+  }
+  function openAvatar() {
+    av.draft = Object.assign({}, avatar().look);
+    renderAvatar();
+    $('avatarDlg').showModal();
+  }
+  async function avBuy() {
+    var first = avUnowned(av.draft)[0];
+    if (!first || state.busy) return;
+    if (!(await confirmBuy(AV.svg(av.draft), 'Buy the ' + first.opt.name + ' for ' + first.opt.price + ' 🪙?', first.opt.price))) return;
+    state.busy = true; renderAvatar();
+    try {
+      var r = await api('avatar-buy', { part: first.part.id, optionId: first.opt.id, purchaseId: newId() });
+      if (r.repeated) await reload(); else { state.island = r.island; state.balance = r.coins; }
+      say('You bought the ' + first.opt.name + '! 🎉', 'good');
+    } catch (e) { say(e.message, 'bad'); await reload().catch(function () {}); }
+    finally { state.busy = false; renderAvatar(); render(); }
+  }
+  async function avSave() {
+    if (state.busy || avUnowned(av.draft).length) return;
+    state.busy = true; renderAvatar();
+    try {
+      var r = await api('avatar', { look: av.draft });
+      state.island = r.island;
+      $('avatarDlg').close();
+      say('Your avatar is saved!', 'good');
+    } catch (e) { $('avMsg').textContent = e.message; }
+    finally { state.busy = false; render(); if ($('avatarDlg').open) renderAvatar(); }
+  }
+  function onAvatarClick(ev) {
+    var o = ev.target.closest('[data-av-part]');
+    if (o) { av.draft[o.dataset.avPart] = o.dataset.avOpt; renderAvatar(); return; }
+    if (ev.target.closest('#avBuy')) avBuy();
+    else if (ev.target.closest('#avSave')) avSave();
+    else if (ev.target.closest('#avCancel')) $('avatarDlg').close();
   }
   // A free spot of his land just in front of something standing at (x, y) with this size, for the boy to walk to.
   function spotInFront(x, y, size) {
@@ -352,14 +430,15 @@
   }
   function render() {
     $('points').textContent = state.balance;
+    $('avatarFace').innerHTML = boySvg();
     renderTabs(); renderCards(); renderDetail(); renderHint(); renderGoal(); renderIsland();
   }
 
   // ---------- actions ----------
-  function confirmBuy(it, level, question, cost) {
+  function confirmBuy(picHtml, question, cost) {
     return new Promise(function (resolve) {
       var dlg = $('confirm');
-      $('confirmPic').innerHTML = pictureFor(it, level);
+      $('confirmPic').innerHTML = picHtml;
       $('confirmQ').textContent = question;
       $('confirmLeft').textContent = 'You will have ' + (state.balance - cost) + ' coins left.';
       dlg.returnValue = '';
@@ -370,7 +449,7 @@
   }
   async function spend(action, payload, it, level, question, cost) {
     if (state.busy) return;
-    if (!(await confirmBuy(it, level, question, cost))) return;
+    if (!(await confirmBuy(pictureFor(it, level), question, cost))) return;
     state.busy = true; renderDetail();
     var before = L.islandLevel(state.island);
     try {
@@ -433,6 +512,8 @@
   async function start() {
     document.addEventListener('click', onClick);
     ART.preload();
+    $('avatarBtn').addEventListener('click', openAvatar);
+    $('avatarDlg').addEventListener('click', onAvatarClick);
     $('hintCancel').addEventListener('click', function () { state.placing = null; render(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.placing) { state.placing = null; render(); } });
     window.addEventListener('resize', function () { renderIsland(); });

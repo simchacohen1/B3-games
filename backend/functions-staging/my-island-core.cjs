@@ -117,11 +117,11 @@ function cleanIsland(raw) {
     items[iid] = { itemId: it.itemId, level: Math.max(1, Math.floor(num(it.level)) || 1), boughtAt: num(it.boughtAt),
       ...(placed ? { x: it.x, y: it.y } : {}) };
   }
-  return { land: layout.landLevel(island), items, coins: Math.max(0, Math.floor(num(island.coins))) };
+  return { land: layout.landLevel(island), items, coins: Math.max(0, Math.floor(num(island.coins))), avatar: layout.cleanAvatar(island.avatar) };
 }
 function publicIsland(raw) {
   const island = cleanIsland(raw);
-  return { land: island.land, items: island.items, coins: island.coins, tiles: Object.keys(layout.tilesFor(island.land)) };
+  return { land: island.land, items: island.items, coins: island.coins, avatar: island.avatar, tiles: Object.keys(layout.tilesFor(island.land)) };
 }
 // How much the next step of a purchase costs, or why it cannot be bought. Pure, used by the page too (via the API answer).
 function quote(catalog, islandRaw, req) {
@@ -156,6 +156,12 @@ function quote(catalog, islandRaw, req) {
     if (locked) return { ok: false, error: locked, locked: true };
     return { ok: true, kind, itemId: item.id, itemName: item.name, instanceId: iid, cost: item.levels[it.level].price, toLevel: it.level + 1, fromLevel: it.level };
   }
+  if (kind === 'avatar') {
+    const part = String(req.part || ''), o = layout.avatarOption(part, String(req.optionId || ''));
+    if (!o || !(o.price > 0)) return { ok: false, error: 'That is not for sale.' };
+    if (island.avatar.owned[`${part}:${o.id}`]) return { ok: false, error: 'You already have this.', owned: true };
+    return { ok: true, kind, itemId: 'avatar', itemName: o.name, part, optionId: o.id, cost: o.price, toLevel: 1, fromLevel: 0 };
+  }
   return { ok: false, error: 'Unknown action.' };
 }
 // The island after a quoted purchase. Returns null when the island changed so the quote no longer fits.
@@ -179,6 +185,9 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
     const it = island.items[q.instanceId];
     if (!it || it.level !== q.fromLevel) return null;
     next.items[q.instanceId] = { ...cur.items[q.instanceId], level: q.toLevel };
+  } else if (q.kind === 'avatar') {
+    // Bought: his to keep, and he wears it right away.
+    next.avatar = { look: { ...island.avatar.look, [q.part]: q.optionId }, owned: { ...island.avatar.owned, [`${q.part}:${q.optionId}`]: true } };
   } else return null;
   const log = { ...(cur.log && typeof cur.log === 'object' ? cur.log : {}),
     [purchaseId]: q.kind === 'coins'
@@ -393,6 +402,31 @@ async function place(store, ctx, req) {
   return { ok: true, island: publicIsland(tx.snapshot.val()) };
 }
 
+// Change how his avatar looks. Free, but every part must be free or already bought.
+async function saveAvatar(store, ctx, req) {
+  const { studentId } = ctx;
+  if (!key(studentId)) throw err(400, 'Please sign in again.');
+  const want = req && req.look && typeof req.look === 'object' ? req.look : {};
+  let problem = '';
+  const tx = await store.tx(islandPath(studentId), cur => {
+    const node = cur && typeof cur === 'object' ? cur : {};
+    const avatar = layout.cleanAvatar(node.avatar);
+    const look = { ...avatar.look };
+    problem = '';
+    for (const part of layout.AVATAR_PARTS) {
+      if (!(part.id in want)) continue;
+      const o = layout.avatarOption(part.id, String(want[part.id]));
+      if (!o) { problem = 'That is not an avatar choice.'; return; }
+      if (o.price > 0 && !avatar.owned[`${part.id}:${o.id}`]) { problem = `Buy the ${o.name} first.`; return; }
+      look[part.id] = o.id;
+    }
+    return { ...node, avatar: { look, owned: avatar.owned }, updatedAt: ctx.nowMs || Date.now() };
+  });
+  if (problem) throw err(409, problem);
+  if (!tx || !tx.committed) throw err(409, 'Could not save your avatar. Try again.');
+  return { ok: true, island: publicIsland(tx.snapshot.val()) };
+}
+
 async function load(store, ctx) {
   const [catalog, island, student, settings] = await Promise.all([readCatalog(store), store.get(islandPath(ctx.studentId)),
     store.get(`${studentPath(ctx.studentId)}/rewardBalance`), readSettings(store)]);
@@ -420,5 +454,5 @@ async function saveItem(store, actor, raw, nowMs = Date.now()) {
 }
 
 module.exports = { KIND, STALE_MS, historyReason, historyEntry, cleanItem, mergeCatalog, readCatalog, cleanIsland, publicIsland, quote, applyPurchase,
-  charge, refund, repair, exchange, spend, place, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
+  charge, refund, repair, exchange, spend, place, saveAvatar, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
   DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS };

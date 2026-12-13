@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My Island · SOLS</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%9D%EF%B8%8F%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="island.css?v=20261213-goal2">
+<link rel="stylesheet" href="island.css?v=20261213-avatar">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -21,6 +21,7 @@
   <a class="back" href="../index.html">← Home</a>
   <div class="brand"><span class="brand-icon" aria-hidden="true">🏝️</span><h1>My Island</h1><span class="island-name" id="islandName"></span></div>
   <span class="status" id="status" role="status" aria-live="polite"></span>
+  <button type="button" class="avbtn" id="avatarBtn" title="Change how you look"><span class="avbtn-face" id="avatarFace" aria-hidden="true"></span>My avatar</button>
   <a class="getcoins" id="getCoins" href="../student-rewards/student.html?tab=Rewards" title="Trade Student Rewards points for island coins in the Prize Store">+ Get coins</a>
   <div class="points" title="Your island coins"><span aria-hidden="true">🪙</span> <b id="points">…</b> coins</div>
 </header>
@@ -45,10 +46,24 @@
     <div class="confirm-btns"><button value="no" class="ghost" id="confirmNo">Not now</button><button value="yes" class="gold" id="confirmYes">Yes, buy it</button></div>
   </form>
 </dialog>
+<dialog id="avatarDlg" class="avdlg" aria-labelledby="avTitle">
+  <div class="av-left">
+    <div class="av-big" id="avBig"></div>
+    <div class="av-coins"><span aria-hidden="true">🪙</span> <b id="avCoins">0</b> coins</div>
+    <p class="av-note">Free choices cost nothing. Things with a 🪙 price are bought once, then they are yours to wear any time.</p>
+  </div>
+  <div class="av-right">
+    <h2 id="avTitle">My avatar</h2>
+    <div class="av-parts" id="avParts"></div>
+    <div class="av-foot"><span class="av-msg" id="avMsg" role="status"></span><span class="av-buy" id="avBuyWrap"></span>
+      <button type="button" class="ghost" id="avCancel">Cancel</button><button type="button" class="gold" id="avSave">Save</button></div>
+  </div>
+</dialog>
 <div class="loading" id="loading">Loading your island…</div>
-<script src="island-layout.js?v=20261213-goal2"></script>
-<script src="starter-art.js?v=20261213-goal2"></script>
-<script src="island.js?v=20261213-goal2"></script>
+<script src="island-layout.js?v=20261213-avatar"></script>
+<script src="starter-art.js?v=20261213-avatar"></script>
+<script src="avatar.js?v=20261213-avatar"></script>
+<script src="island.js?v=20261213-avatar"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261210-ia1"></script>
 </body>
 </html>
