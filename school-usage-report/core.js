@@ -105,6 +105,13 @@
   function looksTest(text) { var t = String(text == null ? '' : text); return TEST_WORD.test(t) || TEST_NAMES.test(t); }
   function isTestClass(c) { c = obj(c); return looksTest(c.id) || looksTest(c.name) || looksTest(c.className); }
   function isTestTeacher(t) { t = obj(t); return looksTest(t.name) || looksTest(t.id); }
+  /* Staging browser tests run on their own temporary TEST-... class, which is hidden like every test class. They may show
+     test classes with ?showTestClasses=1, but ONLY on the staging site's own addresses: on the live site the switch does nothing. */
+  var STAGING_HOST = /^fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/;
+  function showTestClasses(hostname, search) {
+    if (!STAGING_HOST.test(String(hostname || ''))) return false;
+    try { return new URLSearchParams(String(search || '')).get('showTestClasses') === '1'; } catch (e) { return false; }
+  }
 
   /* What a Class Pointer lesson used. Code = what usage-log.js saves in the lesson's end record (field f, comma separated). */
   var LESSON_FEATURES = [
@@ -558,5 +565,5 @@
     classStatus: classStatus, usageSummary: usageSummary, compareRange: compareRange, filterClasses: filterClasses, toolGroups: toolGroups, toolClasses: toolClasses,
     TOOL_GROUPS: TOOL_GROUPS, isTeacherRow: isTeacherRow, teacherMatcher: teacherMatcher, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
     prepare: prepare, usageLogRows: usageLogRows, inRange: inRange, bounds: bounds, weekBuckets: weekBuckets, trendOf: trendOf, usage: usage, progress: progress, studentDetail: studentDetail,
-    toCsv: toCsv, usageCsv: usageCsv, lessonsCsv: lessonsCsv, lessonList: lessonList, gameBreakdown: gameBreakdown, isTestClass: isTestClass, isTestTeacher: isTestTeacher, looksTest: looksTest, LESSON_FEATURES: LESSON_FEATURES, gameLabel: gameLabel, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
+    toCsv: toCsv, usageCsv: usageCsv, lessonsCsv: lessonsCsv, lessonList: lessonList, gameBreakdown: gameBreakdown, isTestClass: isTestClass, isTestTeacher: isTestTeacher, showTestClasses: showTestClasses, looksTest: looksTest, LESSON_FEATURES: LESSON_FEATURES, gameLabel: gameLabel, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
 });

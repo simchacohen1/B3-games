@@ -214,7 +214,7 @@ button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outl
 <script src="../shorashim/chumash-vocab.js"></script>
 <script src="../activity-history/core.js?v=20261213-teacher-email"></script>
 <script src="../teacher-preview.js?v=20261206-school3"></script>
-<script src="core.js?v=20261213-teacher-match"></script>
+<script src="core.js?v=20261213-staging-test-switch"></script>
 <script>
 (function(){
 'use strict';
@@ -222,6 +222,8 @@ const H=window.ActivityHistoryCore,U=window.SchoolUsageCore;
 const api=window.B3SiteSettings,WS=(api&&api.workspaceId)||'b3-2026';
 const params=new URLSearchParams(location.search);
 if(params.get('embed')==='1')document.body.classList.add('embed');
+/* Staging browser tests only: their own TEST-... class is hidden like every test class unless this is on (staging addresses only). */
+const SHOW_TEST=U.showTestClasses(location.hostname,location.search);
 if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 const db=firebase.database(),$=id=>document.getElementById(id);
 const LEGACY=['et','wt'];
@@ -324,12 +326,12 @@ async function loadSchool(schoolId){
  const notes=[];$('status').textContent='Loading classes…';
  const all=await classRecords();
  /* Which classes belong to this school: the classes of its teachers (the owner's list), or the principal's own supervised classes. */
- const mine=teacherCatalog.filter(t=>!U.isTestTeacher(t)).filter(t=>schoolId==='_all'||(schoolId==='_none'?!t.schoolId:t.schoolId===schoolId));
+ const mine=teacherCatalog.filter(t=>SHOW_TEST||!U.isTestTeacher(t)).filter(t=>schoolId==='_all'||(schoolId==='_none'?!t.schoolId:t.schoolId===schoolId));
  const classTeachers={};mine.forEach(t=>t.classIds.forEach(cid=>{(classTeachers[cid]=classTeachers[cid]||[]).push(t)}));
  let ids;
  if(isOwner)ids=Object.keys(classTeachers);
  else ids=(access.classIds||[]).filter(id=>id&&id!=='*');
- const classes=ids.filter(id=>all[id]&&all[id].active!==false&&!U.isTestClass({id,name:all[id].name})).map(id=>{
+ const classes=ids.filter(id=>all[id]&&all[id].active!==false&&(SHOW_TEST||!U.isTestClass({id,name:all[id].name}))).map(id=>{
   const rec=all[id],ts=classTeachers[id]||[],sid=ts[0]&&ts[0].schoolId||schoolId,sname=(schools[sid]||{}).name||'No school set';
   const c={id,name:String(rec.name||id.toUpperCase()),teacherIds:Object.keys(obj(rec.teacherIds)).filter(u=>rec.teacherIds[u]===true),members:obj(rec.members),toolGrants:obj(rec.toolGrants),rec:{id,toolGrants:obj(rec.toolGrants),members:obj(rec.members)},grade:rec.grade,schoolId:sid,schoolName:sname,teacherNames:ts.map(t=>t.name)};
   c.grade=U.gradeOf({grade:rec.grade,name:c.name});

@@ -175,8 +175,8 @@ test('the report page filters test classes and teachers on load, and offers Toda
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
   assert.match(html, /data-p="today"/);
   assert.match(html, /data-t="pointer"/);
-  assert.match(html, /filter\(t=>!U\.isTestTeacher\(t\)\)/);
-  assert.match(html, /!U\.isTestClass\(\{id,name:all\[id\]\.name\}\)/);
+  assert.match(html, /filter\(t=>SHOW_TEST\|\|!U\.isTestTeacher\(t\)\)/, "test teachers hidden unless the staging-only switch is on");
+  assert.match(html, /\(SHOW_TEST\|\|!U\.isTestClass\(\{id,name:all\[id\]\.name\}\)\)/, "test classes hidden unless the staging-only switch is on");
 });
 const T0 = new Date('2026-12-02T10:00:00').getTime();
 test('a lesson end record gives the lesson its length, boys joined and features; a lesson without one shows no detail', () => {
@@ -374,4 +374,16 @@ test('B3 ET / B3 WT teacher: the report shows the owner\'s name, not "Me", in bo
 test('a school with no classes does not stay on "Loading classes…"', () => {
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
   assert.match(html, /No classes found for this school\.<\/div>';\$\('status'\)\.textContent='0 classes, 0 students'/);
+});
+
+test('show test classes: only with ?showTestClasses=1 and only on the staging site, never on the live site', () => {
+  assert.equal(C.showTestClasses('fun-torah-tools-staging.web.app', '?showTestClasses=1'), true);
+  assert.equal(C.showTestClasses('fun-torah-tools-staging--my-branch-ab12cd.web.app', '?showTestClasses=1'), true);
+  assert.equal(C.showTestClasses('fun-torah-tools-staging.web.app', ''), false);
+  ['sols.tools', 'www.sols.tools', 'b3-games.web.app', 'fun-torah-tools-staging.web.app.evil.com', 'localhost', 'b3-games--preview-x.web.app']
+    .forEach(h => assert.equal(C.showTestClasses(h, '?showTestClasses=1'), false, h));
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /const SHOW_TEST=U\.showTestClasses\(location\.hostname,location\.search\);/);
+  assert.match(html, /SHOW_TEST\|\|!U\.isTestClass/);
+  assert.match(html, /SHOW_TEST\|\|!U\.isTestTeacher/);
 });
