@@ -39,6 +39,9 @@ async function setUp(page: Page, context: any, game = '', opts: { words?: Record
   // the two helper scripts the page loads are replaced by what a signed-in boy would have
   await page.route('**/student-class.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.FunTorahStudentClass={resolve:async function(){return{classId:"tc",workspaceId:"b3-2026"}}};' }));
   await page.route('**/teacher-account.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.B3TeacherAccountReady=Promise.resolve(null);' }));
+  // the teacher's open/close gate and the screen-share script need the real server: here the tool is simply open
+  await page.route('**/game-gate.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  await page.route('**/activity-share.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.addInitScript(({ ids, words, rounds, met }: { ids: string[]; words: Record<string, any>; rounds: number; met: string[] | null }) => {
     const w = window as any, mem: Record<string, any> = {};
     localStorage.setItem('shorashimRounds:s1', String(rounds || 0)); if (met) localStorage.setItem('shorashimMet:s1', JSON.stringify(met));
@@ -161,6 +164,26 @@ async function tracePlan(page: Page) {
     return t.plan().map((letter: any[]) => letter.map((s: any[]) => s.map(q => ({ x: r.left + q.x * r.width / t.width, y: r.top + q.y * r.height / t.height })))); }) as Promise<{ x: number; y: number }[][][]>;
 }
 async function draw(page: Page, s: { x: number; y: number }[]) { await page.mouse.move(s[0].x, s[0].y); await page.mouse.down(); for (const q of s) await page.mouse.move(q.x, q.y, { steps: 3 }); await page.mouse.up(); }
+
+test('tracing fits under the staging banner: the board shrinks, the buttons and the hint keep their own row', async ({ context, page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize(SIZES[0]); await setUp(page, context, 'trace');
+  // the staging site puts a banner above the page (about 45px): the board must leave room for Skip / I'm done
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const b = document.createElement('div'); b.style.cssText = 'height:46px;flex:none'; b.textContent = 'Staging test site'; document.body.prepend(b); }));
+  await toGame(page, 'trace', SIZES[0]);
+  await page.evaluate(() => { const w = window as any; w.__shorashimTrace = null; w.ShorashimGames.trace(document.getElementById('gameBoard')!, { he: 'עַל', en: 'on' }, { say: (t: string, c: string) => `<button type="button" class="say ${c}" data-say="x">🔊</button>`, onDone() {} }); });
+  await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 10_000 });
+  await page.waitForTimeout(800);
+  const bad = await problems(page);
+  await page.screenshot({ path: path.join(SHOTS, 'trace-under-banner-1366x768.png') });
+  expect(bad, 'tracing under the banner:\n  ' + bad.join('\n  ')).toEqual([]);
+  const r = await page.evaluate(() => { const q = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { board: q('.tracewrap'), clear: q('#trClear'), msg: q('#trMsg'), skip: q('#skipBtn'), win: innerHeight }; });
+  expect(r.board.bottom, 'board above the Clear row').toBeLessThanOrEqual(r.clear.top);
+  expect(r.clear.bottom, 'Clear row above the hint').toBeLessThanOrEqual(r.msg.top + 1);
+  expect(r.msg.bottom, 'hint above Skip / I\'m done').toBeLessThanOrEqual(r.skip.top + 1);
+  expect(r.skip.bottom, 'Skip on screen').toBeLessThanOrEqual(r.win);
+  expect(r.board.height, 'the board is still big enough to trace').toBeGreaterThanOrEqual(150);
+});
 
 test('tracing: a letter counts only when every stroke follows its guide, from its number, in its direction', async ({ context, page }) => {
   test.setTimeout(120_000);
