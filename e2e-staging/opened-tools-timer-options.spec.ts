@@ -145,6 +145,8 @@ test('4. 15 min opens Halacha for 15 minutes', async () => {
 
 test('5. the boy sees Tic Tac Toe open on his games page', async () => {
   await hub(student);
-  await expect(student.locator('#gameCategories')).toContainText(/Tic Tac Toe/, { timeout: 45000 });
+  // A card he can actually see (not just text somewhere in the page), and Halacha is not a game card.
+  await expect(student.locator('#gameCategories article.game', { hasText: 'Tic Tac Toe' }).first()).toBeVisible({ timeout: 45000 });
+  await student.locator('#gameCategories article.game', { hasText: 'Tic Tac Toe' }).first().scrollIntoViewIfNeeded();
   await shot(student, 'boy-hub-tic-tac-toe-open');
 });
