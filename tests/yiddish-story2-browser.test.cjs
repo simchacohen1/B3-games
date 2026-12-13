@@ -139,6 +139,8 @@ test('Study Desk practice on Story 2 saves Story 2 progress and leaves Story 1 a
 test('every Game Shelf game uses Story 2 words with Story 1 words mixed in',async()=>{
  const tooTall=[];const svc=backend({finished:true,story2Steps:8});const {page,ctx,errors}=await openPage(browser,svc,'student');
  const s2=new Set(story2.words.map(w=>w.yi)),s1=new Set(words1.map(w=>w.yi)),plain=t=>t.replace(/[\u0591-\u05C7]/g,'').trim();
+ // Sound Builder shows a word ending in its building form (גלייך is built as גלייכ), so compare without final letters.
+ const unfinal=t=>t.replace(/ך/g,'כ').replace(/ם/g,'מ').replace(/ן/g,'נ').replace(/ף/g,'פ').replace(/ץ/g,'צ');const known=t=>[...s2,...s1].some(w=>unfinal(w)===unfinal(t));
  // Word Blaster
  await page.click('#blastStart');await page.waitForSelector('.blast-rock');
  const rocks=await page.$$eval('.blast-rock .yi',a=>a.map(x=>x.textContent));assert.ok(rocks.every(t=>s2.has(t)||s1.has(t)));
@@ -153,7 +155,7 @@ test('every Game Shelf game uses Story 2 words with Story 1 words mixed in',asyn
  await shot(page,'6-missing-word');{const over=await pageScrolls(page);if(over>0)tooTall.push('Missing Word over by '+over)}await page.click('.sentence-exit');
  // Sound Builder
  await page.click('#soundStart');await page.waitForSelector('.sound-word');
- const built=plain(await page.textContent('.sound-word'));assert.ok(s2.has(built)||s1.has(built));
+ const built=plain(await page.textContent('.sound-word'));assert.ok(known(built),'built word '+built);
  assert.ok((await page.evaluate(()=>soundGame.ids)).some(id=>id.startsWith('yi2_')),'Story 2 words are built');
  await shot(page,'7-sound-builder');{const over=await pageScrolls(page);if(over>0)tooTall.push('Sound Builder over by '+over)}await page.click('.sound-exit');
  // Story Detective
