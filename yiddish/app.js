@@ -502,7 +502,7 @@ const SOUND_PROFILES={
   'גלייך':[
     {raw:'גל'},
     {raw:'יי',answer:'יַי',choices:['יַי','יֵי','יִי','יָי']},
-    {raw:'כ',answer:'כ',choices:['כ','כּ']}
+    {raw:'ך',answer:'ך',choices:['ך','ךּ']}
   ],
   'קומען':[
     {raw:'קו',answer:'קוּ',choices:['קוּ','קוֹ','קוַ','קוְ']},

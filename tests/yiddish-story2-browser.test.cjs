@@ -139,8 +139,8 @@ test('Study Desk practice on Story 2 saves Story 2 progress and leaves Story 1 a
 test('every Game Shelf game uses Story 2 words with Story 1 words mixed in',async()=>{
  const tooTall=[];const svc=backend({finished:true,story2Steps:8});const {page,ctx,errors}=await openPage(browser,svc,'student');
  const s2=new Set(story2.words.map(w=>w.yi)),s1=new Set(words1.map(w=>w.yi)),plain=t=>t.replace(/[\u0591-\u05C7]/g,'').trim();
- // Sound Builder shows a word ending in its building form (גלייך is built as גלייכ), so compare without final letters.
- const unfinal=t=>t.replace(/ך/g,'כ').replace(/ם/g,'מ').replace(/ן/g,'נ').replace(/ף/g,'פ').replace(/ץ/g,'צ');const known=t=>[...s2,...s1].some(w=>unfinal(w)===unfinal(t));
+ // Sound Builder builds the exact word, final letters included (גלייך ends in ך). Words like שרייבן are built with ען to teach the sound.
+ const known=t=>[...s2,...s1].some(w=>w===t||w===t.replace(/ען$/,'ן'));
  // Word Blaster
  await page.click('#blastStart');await page.waitForSelector('.blast-rock');
  const rocks=await page.$$eval('.blast-rock .yi',a=>a.map(x=>x.textContent));assert.ok(rocks.every(t=>s2.has(t)||s1.has(t)));

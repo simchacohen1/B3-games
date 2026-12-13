@@ -105,6 +105,33 @@ test('Story 2 steps stay closed until the teacher opens them, on one 1366x768 sc
   await shot(page, 'story2-teacher-opened-4-steps');
   expect(await pageScrolls(page), 'no page scrolling').toBeLessThanOrEqual(0);
 
+  // 6. Teacher opens all 8: a picture of every step, to check how it looks and which words are in it.
+  await openLibrary(page, '?stagingStory2Open=8');
+  const steps = page.locator('#segments button');
+  expect(await steps.count()).toBe(8);
+  for (let i = 0; i < 8; i++) {
+    await steps.nth(i).click();
+    await expect(steps.nth(i)).toHaveClass(/active/);
+    await page.waitForTimeout(500);
+    await shot(page, 'story2-step-' + (i + 1));
+    expect(await pageScrolls(page), 'step ' + (i + 1) + ': no page scrolling').toBeLessThanOrEqual(0);
+  }
+
+  // 7. Story 1 Sound Builder: גלייך is built ending in a final ך (it showed a regular כ before).
+  const built = await page.evaluate(() => {
+    const w = [...(window as any).eval('WORDS').values()].find((x: any) => x.yi === 'גלייך');
+    (window as any).eval('soundGame={group:group,ids:[' + JSON.stringify(w.id) + '],wordIndex:0,cursor:0,placed:new Set(),transitioning:false,lastCorrect:null,feedback:"",wrongChoice:null};soundGameRender()');
+    return w.id;
+  });
+  expect(built).toBeTruthy();
+  for (const choice of ['יַי', 'ך']) {
+    await page.locator('.sound-option', { hasText: new RegExp('^' + choice + '$') }).first().click();
+    await page.waitForTimeout(700);
+  }
+  await expect(page.locator('.sound-complete')).toBeVisible();
+  expect((await page.textContent('.sound-word') || '').replace(/[֑-ׇ\s]/g, '')).toBe('גלייך');
+  await shot(page, 'story1-sound-builder-glaych-final-chaf');
+
   expect(readerOver, 'Story 2 reader fits 1366x768').toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });
