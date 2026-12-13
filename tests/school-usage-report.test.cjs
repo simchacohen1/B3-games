@@ -380,7 +380,7 @@ test('show test classes: only with ?showTestClasses=1 and only on the staging si
   assert.equal(C.showTestClasses('fun-torah-tools-staging.web.app', '?showTestClasses=1'), true);
   assert.equal(C.showTestClasses('fun-torah-tools-staging--my-branch-ab12cd.web.app', '?showTestClasses=1'), true);
   assert.equal(C.showTestClasses('fun-torah-tools-staging.web.app', ''), false);
-  ['sols.tools', 'www.sols.tools', 'b3-games.web.app', 'fun-torah-tools-staging.web.app.evil.com', 'localhost', 'b3-games--preview-x.web.app']
+  ['sols.tools', 'www.sols.tools', 'other-site.web.app', 'fun-torah-tools-staging.web.app.evil.com', 'localhost', 'other-site--preview-x.web.app']
     .forEach(h => assert.equal(C.showTestClasses(h, '?showTestClasses=1'), false, h));
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
   assert.match(html, /const SHOW_TEST=U\.showTestClasses\(location\.hostname,location\.search\);/);
