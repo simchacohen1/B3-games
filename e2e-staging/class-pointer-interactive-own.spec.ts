@@ -107,7 +107,7 @@ test('1. the teacher starts a lesson, two boys join, and he chooses "Each boy ge
   await t.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacher.email, password: teacher.password });
   await t.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(t.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
-  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 60000 }).toBe(true);
+  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true); // a lesson that just ended (another test, same teacher) can hold the connection a while
   await signInBoy(a, boys[0]); await signInBoy(b, boys[1]);
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 300000 }).toBeGreaterThanOrEqual(2);
 
