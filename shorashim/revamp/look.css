@@ -63,6 +63,8 @@ body.boy .rule{color:#3a5694}
 /* ===== characters ===== */
 body.boy .mascot{width:92px;height:100px;flex:none;filter:drop-shadow(0 4px 0 #0e2a7a33)}
 body.boy .mascot.sm{width:68px;height:74px}
+/* the painted boy from My Island (head and shoulders), in the same box as the old cartoon */
+body.boy .mascot.avatar{object-fit:contain;object-position:center bottom;display:block}
 body.boy .scrollrow{display:flex;align-items:center;gap:10px}
 body.boy .scrolltitle{display:grid;justify-items:center;gap:2px;background:linear-gradient(#fff6d2,#ffe08a);border:3px solid #e0a21a;border-radius:18px;padding:3px 18px 6px;box-shadow:0 5px 0 #b97f0c}
 body.boy .scrolltitle .he{font-size:38px;line-height:1.3;font-weight:700;color:#13286b}

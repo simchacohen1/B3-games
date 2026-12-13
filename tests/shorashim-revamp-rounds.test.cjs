@@ -510,3 +510,11 @@ test('Words I know: reached from home, a level picker and cards, saved to his ac
   for (const id of ['knowBtn', 'v-know', 'knowLv', 'knowBox', 'knowBack']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(app, /removeWord\(id\)/); assert.match(fs.readFileSync('shorashim/revamp/store.js', 'utf8'), /removeWord: id => ref\('words\/' \+ id\)\.remove\(\)/);
 });
+
+test("home shows the painted boy from My Island, from Shorashim's own art folder (owner 2026-12-13)", () => {
+  assert.match(html, /<div class="scrollrow"><img class="mascot avatar" src="img\/avatar\/boy\.webp"/);
+  assert.ok(!/my-island\//.test(html), 'no dependency on My Island');
+  const p = 'shorashim/revamp/img/avatar/boy.webp';
+  assert.ok(fs.existsSync(p) && fs.statSync(p).size < 60 * 1024, p + ' is there and small');
+  assert.equal(fs.readFileSync(p).slice(8, 12).toString(), 'WEBP');
+});
