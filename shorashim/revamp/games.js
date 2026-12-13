@@ -116,6 +116,8 @@
      so a tap as a sign moves is ignored, neither right nor wrong. Score = his points; hearts = wrong whacks left (a wrong whack is still a
      miss for this question, like every meaning game); the timer bar only gives a speed bonus, running out is never a miss. ----- */
   const WHACK = Object.freeze({ holes: 6, up: 2600, down: 900, jitter: 500, time: 15000, bonus: 5 });
+  /* how big the Hebrew is on a sign: as big as fits the board (short words biggest) */
+  const signSize = he => { const n = String(he).replace(NIKUD, '').replace(/\s/g, '').length; return n <= 2 ? 1 : n <= 3 ? 0.92 : n <= 5 ? 0.78 : n <= 7 ? 0.62 : 0.5; };
   function whack(box, q, o) {
     const T = timers(); let mistakes = 0, done = false, lives = 3; const t0 = Date.now();
     const words = q.choices.slice(0, WHACK.holes);
@@ -124,30 +126,32 @@
     words.forEach((c, i) => { at[spots[i]] = c; });   // shuffled once, for this question only
     const pts = typeof o.points === 'function' ? Number(o.points()) || 0 : 0;
     const hearts = () => Array.from({ length: 3 }, (_, i) => `<i class="${i < lives ? 'on' : 'off'}">${i < lives ? '❤️' : '🤍'}</i>`).join('');
-    box.innerHTML = '<div class="wk">'
+    box.innerHTML = '<div class="wk"><div class="arena whack wkfield" id="arena">' + at.map((c, i) => `<div class="hole r${i < 3 ? 1 : 2} c${(i % 3) + 1}" data-h="${i}" data-overlap-ok="a sign pops in and out of its own hole"><span class="slot">` + (c ? `<span class="pop"><button type="button" class="target he sign" data-id="${esc(c.id)}" dir="rtl" lang="he" tabindex="-1" style="--k:${signSize(c.label)}">${esc(c.label)}</button></span>` : '') + '</span><span class="lip"></span></div>').join('')
       + `<div class="wktop"><div class="wkscore" aria-label="Score">🏆<span>Score<b>${pts.toLocaleString('en-US')}</b></span></div>`
       + `<div class="wkbanner gprompt">${o.say(q.prompt.en, 'wksay')}<span class="wklabel">Whack the word:</span><span class="en">${esc(String(q.prompt.en).toUpperCase())}</span></div>`
       + `<div class="wkside"><div class="wklives" aria-label="Wrong whacks left">${hearts()}</div><div class="wktime" aria-label="Time for a bonus"><span>⏱</span><div class="wkbar"><i id="wkBar"></i></div></div></div></div>`
-      + '<div class="arena whack wkfield" id="arena">' + at.map((c, i) => `<div class="hole" data-h="${i}" data-overlap-ok="a sign pops in and out of its own hole">` + (c ? `<div class="pop"><button type="button" class="target he sign" data-id="${esc(c.id)}" dir="rtl" lang="he" tabindex="-1">${esc(c.label)}</button><span class="post"></span></div>` : '') + '<span class="pit"></span></div>').join('')
-      + '<span class="deco tent" aria-hidden="true">⛺</span><span class="deco tree" aria-hidden="true">🌳</span><span class="mallet rest" aria-hidden="true"><span class="mhead"></span><span class="mhandle"></span></span></div>'
+      + '<span class="mallet rest" aria-hidden="true"></span></div>'
       + '<p class="tfmsg" aria-live="polite"></p></div>';
     const arena = box.querySelector('#arena'), msg = box.querySelector('.tfmsg'), bar = box.querySelector('#wkBar'), mallet = arena.querySelector('.mallet');
     const holes = Array.from(arena.querySelectorAll('.hole')).filter(h => h.querySelector('.sign'));   // the empty holes stay empty
-    const state = new Map(holes.map(h => [h, { up: false, upAt: 0, out: true }]));
+    const state = new Map(holes.map(h => [h, { up: false, upAt: 0 }]));
     const rise = h => { if (done) return; const s = state.get(h), b = h.querySelector('.sign'); if (b.disabled) return; s.up = true; s.upAt = Date.now(); h.classList.add('up'); b.tabIndex = 0; T.set(() => sink(h), WHACK.up + Math.random() * WHACK.jitter); };
     const sink = h => { if (done) return; const s = state.get(h), b = h.querySelector('.sign'); s.up = false; h.classList.remove('up'); b.tabIndex = -1; if (!b.disabled) T.set(() => rise(h), WHACK.down + Math.random() * WHACK.jitter); };
     shuffle(holes).forEach((h, i) => T.set(() => rise(h), 150 + i * 320));   // they come up one after another, then each keeps its own rhythm
     const tick = () => { if (done) return; const left = Math.max(0, 1 - (Date.now() - t0) / WHACK.time); bar.style.width = (left * 100) + '%'; if (left > 0) T.raf = requestAnimationFrame(tick); else { bar.parentNode.classList.add('over'); if (!msg.textContent) msg.textContent = 'No bonus this time, but take your time.'; } };
     tick();
-    const swing = h => { const r = h.getBoundingClientRect(), f = arena.getBoundingClientRect(); mallet.classList.remove('rest'); mallet.style.left = (r.left - f.left + r.width * 0.55) + 'px'; mallet.style.top = (r.top - f.top - 6) + 'px'; mallet.classList.remove('hit'); void mallet.offsetWidth; mallet.classList.add('hit'); };
+    // the mallet follows the mouse (or jumps to a finger) over the field and swings on every tap
+    const aim = e => { const f = arena.getBoundingClientRect(); mallet.classList.remove('rest'); mallet.style.left = (e.clientX - f.left) + 'px'; mallet.style.top = (e.clientY - f.top) + 'px'; };
+    arena.addEventListener('pointermove', aim);
+    arena.addEventListener('pointerdown', e => { aim(e); mallet.classList.remove('hit'); void mallet.offsetWidth; mallet.classList.add('hit'); });
+    arena.addEventListener('pointerleave', () => { mallet.classList.add('rest'); mallet.style.left = ''; mallet.style.top = ''; });
     holes.forEach(h => {
       const b = h.querySelector('.sign');
       b.onclick = () => {
         const s = state.get(h);
         if (done || b.disabled || !s.up || tapTooSoon(s.upAt, Date.now())) return;   // only a sign that is fully up: a tap as it moves is ignored
-        swing(h);
         if (b.dataset.id === q.answer) {
-          done = true; b.classList.add('right'); holes.forEach(x => { x.querySelector('.sign').disabled = true; });
+          done = true; b.classList.add('right'); h.classList.add('hit'); holes.forEach(x => { x.querySelector('.sign').disabled = true; });
           const won = Date.now() - t0 < WHACK.time;
           msg.textContent = won ? '🔨 Whacked it! Speed bonus!' : '🔨 Whacked it!';
           T.set(() => o.onDone({ ok: mistakes === 0, bonus: won && mistakes === 0 ? WHACK.bonus : 0 }), 900);

@@ -193,42 +193,47 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .target.right::after{content:" ✓";color:var(--green);font-size:18px}.target.wrong::after{content:" ✗";color:var(--red);font-size:18px}
 .arena.shoot .target,.arena.fall .target{position:absolute;left:0;top:0}
 .arena.fall .target{width:30%}
-/* Whack-a-word: a sunny field, wooden signs pop up and down in their own holes, a mallet, score / lives / timer on top */
-.wk{display:grid;gap:6px;width:100%}
-.wktop{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+/* Whack-a-word: the owner's art (img/whack/*.webp): the field fills the game area, a hole for each word, the wooden sign pops up out of it,
+   and the mallet follows the mouse. Everything scales with the game area (container units), as big as fits 1366x768 with no page scrolling. */
+#v-q[data-game="whack"] #qText{display:none}   /* the banner says what to do */
+.wk{display:grid;gap:4px;width:100%}
+.wk .arena.whack.wkfield{position:relative;display:block;height:clamp(300px,calc(100vh - 318px),560px);padding:0;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 3px #3f9b3a;overflow:hidden;
+  background:#7cc95a url(img/whack/background.webp) center 72%/cover no-repeat;container-type:size;cursor:none;touch-action:manipulation}
+.wktop{position:absolute;left:10px;right:10px;top:8px;z-index:5;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
 .wkscore{display:flex;align-items:center;gap:6px;background:linear-gradient(#1e4fa8,#173d85);color:#fff;border:3px solid #fff;box-shadow:0 0 0 2px #1e4fa8;border-radius:14px;padding:3px 12px 3px 8px;font-size:22px}
 .wkscore span{display:grid;line-height:1.05;font-size:12px;font-weight:800}.wkscore b{font-size:19px;color:#ffd54a}
-.wkbanner{display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#fffdf5,#fff3d6);border:3px solid #f4c54a;border-radius:16px;padding:4px 14px;min-width:0;box-shadow:0 3px 0 #d39b1d}
+.wkbanner{justify-self:center;display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#fffdf5,#fff3d6);border:3px solid #f4c54a;border-radius:16px;padding:4px 16px;min-width:0;max-width:100%;box-shadow:0 3px 0 #d39b1d;cursor:auto}
 .wkbanner .wklabel{font-weight:800;color:#173d85;font-size:20px;white-space:nowrap}
 .wkbanner .en{font-size:30px;font-weight:900;color:#1d3fd6;letter-spacing:.5px;white-space:nowrap}
-.wkbanner .say.wksay{background:linear-gradient(#3b82f6,#1d4ed8);color:#fff;border:2px solid #fff;border-radius:12px;min-width:46px;height:40px;font-size:20px;box-shadow:0 2px 0 #173d85}
+.wkbanner .say.wksay{background:linear-gradient(#3b82f6,#1d4ed8);color:#fff;border:2px solid #fff;border-radius:12px;min-width:46px;height:40px;font-size:20px;box-shadow:0 2px 0 #173d85;cursor:pointer}
 .wkside{display:grid;gap:4px;justify-items:end}
 .wklives{display:flex;gap:2px;font-size:20px;line-height:1;background:#173d85;border:3px solid #fff;border-radius:12px;padding:3px 8px}.wklives i{font-style:normal}
 .wktime{display:flex;align-items:center;gap:6px;background:#173d85;border:3px solid #fff;border-radius:12px;padding:2px 8px;color:#fff}
 .wkbar{width:96px;height:12px;border-radius:999px;background:#0b1f4a;overflow:hidden}.wkbar i{display:block;height:100%;width:100%;background:linear-gradient(#5ee05e,#22a722);border-radius:999px}
 .wkbar.over i{background:#94a3b8}
-.wk .arena.whack.wkfield{height:clamp(220px,calc(100vh - 430px),360px);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:0 14px;padding:4px 18px 8px;border:3px solid #fff;border-radius:18px;
-  box-shadow:0 0 0 3px #3f9b3a;overflow:hidden;
-  background:radial-gradient(ellipse 60% 26% at 18% 22%,#7fbf62 60%,transparent 62%),radial-gradient(ellipse 55% 24% at 80% 20%,#8cc96d 60%,transparent 62%),
-    linear-gradient(#8fd3ff 0,#c9ecff 16%,#79c95a 17%,#5db544 55%,#4aa137 100%)}
-.wkfield .hole{position:relative;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;min-height:0}
-.wkfield .pit{position:absolute;left:12%;right:12%;bottom:4px;height:26px;border-radius:50%;background:radial-gradient(ellipse at 50% 35%,#2b1a0e 55%,#5b3a1d 75%,#3f8a2f 78%);z-index:0}
-.wkfield .pop{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;margin-bottom:12px;min-width:68%;max-width:94%;
-  transform:translateY(135%);visibility:hidden;transition:transform .28s ease-out,visibility 0s .28s}
+/* the six holes: 3 across, 2 rows on the grass. --hw = hole width; the hole picture is 473x329 */
+.wkfield{--hw:min(17cqw,36cqh);--hh:calc(var(--hw) * .696);--sw:calc(var(--hw) * 1.22)}
+.wkfield .hole{position:absolute;width:var(--hw);height:var(--hh);left:calc(var(--cx) - var(--hw) / 2);top:calc(var(--cy) - var(--hh) / 2);background:url(img/whack/hole.webp) center/100% 100% no-repeat}
+.wkfield .hole.c1{--cx:19%}.wkfield .hole.c2{--cx:50%}.wkfield .hole.c3{--cx:81%}
+.wkfield .hole.r1{--cy:55%;z-index:1}.wkfield .hole.r2{--cy:calc(100% - var(--hh) / 2 - 2%);z-index:3}
+/* the sign comes up out of the hole's opening: a window that ends a little below the middle of the hole, and the hole's front rim drawn again on top */
+.wkfield .slot{position:absolute;left:50%;bottom:40%;width:var(--sw);height:calc(var(--sw) * 1.03);transform:translateX(-50%);overflow:hidden;pointer-events:none}
+.wkfield .lip{position:absolute;inset:0;background:inherit;clip-path:inset(60% 0 0 0);pointer-events:none;z-index:2}
+.wkfield .pop{position:absolute;left:0;right:0;bottom:0;height:100%;background:url(img/whack/sign.webp) center bottom/100% 100% no-repeat;container-type:inline-size;
+  transform:translateY(100%);visibility:hidden;transition:transform .28s ease-out,visibility 0s .28s}
 .wkfield .hole.up .pop{transform:translateY(0);visibility:visible;transition:transform .28s ease-out,visibility 0s}
-.wk .wkfield .target.sign{width:100%;padding:4px 14px 6px;font-size:clamp(30px,4.6vh,40px);line-height:1.25;font-weight:800;color:#3a230f;
-  background:linear-gradient(#f4cf93,#e2ad68 55%,#cc9150);border:3px solid #8a5a2b;border-radius:20px 20px 12px 12px;box-shadow:inset 0 2px 0 #fde6bd,0 4px 0 #6e4520;cursor:pointer}
-.wkfield .post{width:16px;height:16px;background:linear-gradient(90deg,#9a6534,#c58b50,#9a6534);border:2px solid #6e4520;border-top:0;margin-top:-2px}
-.wkfield .deco{position:absolute;font-size:34px;pointer-events:none;z-index:0;line-height:1}.wkfield .deco.tent{left:6px;top:2px}.wkfield .deco.tree{right:8px;top:0}
-.wkfield .mallet.rest{left:auto;right:10px;top:auto;bottom:6px;transform:rotate(-25deg)}
-.wk .wkfield .target.sign.right{background:linear-gradient(#d9ffd0,#8fe07a);border-color:#2f8a2f;box-shadow:0 4px 0 #1f6e1f}.wk .wkfield .target.sign.wrong{background:linear-gradient(#ffd6d2,#f3a39b);border-color:#b91c1c;box-shadow:0 4px 0 #8a1c1c;opacity:1}
-.wkfield .sign.right::after,.wkfield .sign.wrong::after{font-size:18px}
-.wkfield .mallet{position:absolute;left:-200px;top:0;width:70px;height:70px;pointer-events:none;z-index:3;transform-origin:85% 85%;transform:rotate(-20deg)}
-.wkfield .mallet .mhead{position:absolute;left:0;top:6px;width:46px;height:30px;border-radius:9px;background:linear-gradient(90deg,#2563eb 0 16%,#ef4444 16% 84%,#2563eb 84%);border:2px solid #7f1d1d}
-.wkfield .mallet .mhead::after{content:"★";position:absolute;inset:0;display:grid;place-items:center;color:#facc15;font-size:18px}
-.wkfield .mallet .mhandle{position:absolute;left:30px;top:30px;width:12px;height:44px;border-radius:6px;transform:rotate(-40deg);transform-origin:top;background:repeating-linear-gradient(#facc15 0 8px,#ef4444 8px 14px,#2563eb 14px 20px)}
-.wkfield .mallet.hit{animation:whackhit .35s ease-out}
-@keyframes whackhit{0%{transform:rotate(-45deg)}45%{transform:rotate(25deg)}100%{transform:rotate(-20deg)}}
+/* the Hebrew is written on the board part of the sign (top 6% to 62% of the picture), big and clear */
+.wk .wkfield .target.sign{position:absolute;left:5%;right:5%;top:7%;height:54%;width:auto;padding:0 4%;margin:0;border:0;border-radius:24px;background:transparent;box-shadow:none;pointer-events:auto;cursor:none;
+  display:grid;place-items:center;font-size:calc(var(--k, 1) * 30cqw);line-height:1.2;font-weight:800;color:#3b1f0a;text-shadow:0 2px 0 rgba(255,236,200,.75);white-space:nowrap;overflow:visible}
+.wk .wkfield .target.sign.right{background:rgba(90,220,90,.38);box-shadow:0 0 0 5px #22c55e,0 0 24px #22c55e;color:#14451a}
+.wk .wkfield .target.sign.wrong{background:rgba(240,80,80,.35);box-shadow:0 0 0 5px #ef4444;color:#5a1010;opacity:1}
+.wk .wkfield .target.sign.right::after,.wk .wkfield .target.sign.wrong::after{position:absolute;top:-6px;right:-4px;font-size:22cqw;line-height:1}
+/* the mallet: follows the mouse over the field (its head on the pointer), rests in the corner otherwise, swings on a tap */
+.wkfield .mallet{position:absolute;width:min(12cqw,26cqh);aspect-ratio:192/253;background:url(img/whack/mallet.webp) center/contain no-repeat;margin:calc(min(12cqw,26cqh) * -.42) 0 0 calc(min(12cqw,26cqh) * -.45);pointer-events:none;z-index:6;
+  transform-origin:72% 92%;transform:rotate(18deg);user-select:none}
+.wkfield .mallet.rest{left:auto!important;top:auto!important;right:2%;bottom:3%;margin:0;transform:rotate(30deg)}
+.wkfield .mallet.hit{animation:whackhit .32s ease-out}
+@keyframes whackhit{0%{transform:rotate(18deg)}40%{transform:rotate(-38deg)}100%{transform:rotate(18deg)}}
 .wk .tfmsg{min-height:22px;margin:0}
 /* memory + true/false */
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(96px,1fr);gap:12px}

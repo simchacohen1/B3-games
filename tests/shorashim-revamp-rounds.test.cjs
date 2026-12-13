@@ -479,3 +479,14 @@ test('in a real sitting one game runs about 6 questions in a row, rarely switchi
   assert.ok(avg >= 4.5, 'average stretch ' + avg.toFixed(1));
   assert.ok(off / all < 0.05, 'questions played as another game: ' + off + ' of ' + all);
 });
+
+test("whack-a-word uses the owner's art as small WebP files: field, hole, sign and mallet", () => {
+  const css = fs.readFileSync('shorashim/revamp/style.css', 'utf8');
+  for (const f of ['background', 'hole', 'sign', 'mallet']) {
+    const p = 'shorashim/revamp/img/whack/' + f + '.webp';
+    assert.ok(fs.existsSync(p), p);
+    assert.ok(fs.statSync(p).size < 200 * 1024, p + ' is small enough for the web');
+    assert.ok(css.includes('url(img/whack/' + f + '.webp)'), f + ' is used');
+  }
+  assert.ok(!/img\/whack\/[a-z]+\.png/.test(css + games), 'no big PNG copies are loaded');
+});

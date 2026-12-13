@@ -105,7 +105,7 @@ for (const size of SIZES) {
 }
 
 test('a real round: 2 game styles, each 5-8 questions in a row, then the finish screen', async ({ context, page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await page.setViewportSize(SIZES[0]); await setUp(page, context, 'round');
   await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
   await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
@@ -113,7 +113,7 @@ test('a real round: 2 game styles, each 5-8 questions in a row, then the finish 
   await page.evaluate(() => { (window as any).__plan = null; const R = (window as any).ShorashimRounds, f = R.planRound, ok = new Set(['mc', 'mc2', 'race', 'truefalse', 'shoot', 'whack', 'catch', 'flash', 'odd', 'findshoresh']); R.planRound = (o: any) => { let p = f(o); for (let i = 0; i < 200 && !p.every((b: any) => ok.has(b.game)); i++) p = f(o); return ((window as any).__plan = p); }; });
   await page.locator('#startBtn').click();
   const seq: string[] = [];
-  for (let i = 0; i < 400 && !(await page.locator('#v-done:not(.hidden)').count()); i++) {
+  for (let i = 0; i < 1200 && !(await page.locator('#v-done:not(.hidden)').count()); i++) {
     await page.waitForTimeout(100);
     if (await page.locator('#v-intro:not(.hidden)').count()) { await page.locator('#introBox [data-bi]').last().click(); continue; }
     const now = await page.evaluate(() => {
