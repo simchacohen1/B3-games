@@ -556,7 +556,8 @@ function fitUsage(){
  const m=$('uvMain')||$('kpMain');if(!m)return;
  if(innerWidth<=860){m.style.height='';return}
  const top=m.getBoundingClientRect().top+scrollY;
- m.style.height=Math.max(220,innerHeight-top-24)+'px';
+ /* 48px left free at the bottom: the floating 🐞 Report a bug button has its own room and never covers the panels. */
+ m.style.height=Math.max(220,innerHeight-top-48)+'px';
 }
 addEventListener('resize',fitUsage);
 const trendHtml=(t,weeks)=>{

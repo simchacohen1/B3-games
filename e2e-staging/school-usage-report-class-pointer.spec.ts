@@ -19,8 +19,9 @@ const principal = creds?.adultAccounts.find(a => a.role === 'principal');
 test.skip(!SITE || !owner || !principal, 'NOT VERIFIED: set FTT_USAGE_PREVIEW and the fictional credentials');
 test.setTimeout(10 * 60 * 1000);
 
+// The staging schools hold only test classes, which the report hides; ?showTestClasses=1 (staging addresses only) shows them.
 async function openReport(page: Page) {
-  await page.goto(`${SITE}/school-usage-report/index.html`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${SITE}/school-usage-report/index.html?showTestClasses=1`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#app')).toBeVisible({ timeout: 90000 });
   await expect(page.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 });
 }
@@ -40,7 +41,7 @@ async function pickBusiestSchool(page: Page) {
   return most;
 }
 const overlaps = (page: Page) => page.evaluate(() => {
-  const els = Array.from(document.querySelectorAll('header h1, .bar > *, .tabs button, #status, .kpis > *, #kpGrid, #kpSide, #kpIdle, #kpIdle .tc, #kpGrid .ccard, #kpGrid .glabel, #kpGrid .ccard .cn, #kpGrid .ccard .ca > span:first-child, #kpGrid .ccard .cd, #kpGrid .ccard .tm, #kpGrid .ccard .nr, #kpGrid .ccard .tn, #kpSide .cphead, #kpSide .cpstat, #kpSide .trow, #kpSide .lsn, #kpChip, #kpGrid .legend > span')) as HTMLElement[];
+  const els = Array.from(document.querySelectorAll('#b3-report-bug-root, header h1, .bar > *, .tabs button, #status, .kpis > *, #kpGrid, #kpSide, #kpIdle, #kpIdle .tc, #kpGrid .ccard, #kpGrid .glabel, #kpGrid .ccard .cn, #kpGrid .ccard .ca > span:first-child, #kpGrid .ccard .cd, #kpGrid .ccard .tm, #kpGrid .ccard .nr, #kpGrid .ccard .tn, #kpSide .cphead, #kpSide .cpstat, #kpSide .trow, #kpSide .lsn, #kpChip, #kpGrid .legend > span')) as HTMLElement[];
   // The part of an element that is really on screen: cut by every box around it that hides or scrolls its overflow
   // (a card scrolled out of view inside the class box is not on screen, so it cannot cover the list below the box).
   const shown = (e: HTMLElement) => {
