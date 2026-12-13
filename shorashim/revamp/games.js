@@ -78,7 +78,7 @@
     return () => { done = true; T.stop(); };
   }
 
-  /* Whack-a-word: a tap this soon after the words jump to new holes is ignored (neither right nor wrong): his finger was aiming at the old spot */
+  /* Whack-a-word: a tap this soon after a sign comes up is ignored (neither right nor wrong): it was still moving */
   const WHACK_GRACE = 450;
   const tapTooSoon = (movedAt, now) => !!movedAt && now - movedAt >= 0 && now - movedAt < WHACK_GRACE;
 
@@ -89,7 +89,6 @@
     const arena = box.querySelector('#arena'), msg = box.querySelector('.tfmsg'), items = Array.from(arena.querySelectorAll('.target'));
     items.forEach(b => b.onclick = () => {
       if (done || b.disabled) return;
-      if (tapTooSoon(Number(arena.dataset.movedAt) || 0, Date.now())) return;   // the words just jumped: this tap was meant for the old spot
       if (b.dataset.id === q.answer) { done = true; b.classList.add('right'); items.forEach(x => { x.disabled = true; }); msg.textContent = '✓ Got it!'; T.set(() => o.onDone({ ok: mistakes === 0 }), 900); }
       else { mistakes++; b.classList.add('wrong'); b.disabled = true; msg.textContent = '✗ Not that one. Try another.'; }
     });
@@ -111,12 +110,56 @@
     });
   }
 
-  /* ----- Whack-a-word: the words pop up in different holes, tap the right one ----- */
+  /* ----- Whack-a-word: a grassy field of holes; each Hebrew word (with nekudos) is a wooden sign that pops up and down in ITS OWN hole.
+     The English word to whack is on the banner (with 🔊). Which hole a word is in is shuffled only between questions (a new game each question),
+     never while he plays. Fair taps: a sign can be whacked only once it is fully up (WHACK_GRACE after it rose) and before it starts going down,
+     so a tap as a sign moves is ignored, neither right nor wrong. Score = his points; hearts = wrong whacks left (a wrong whack is still a
+     miss for this question, like every meaning game); the timer bar only gives a speed bonus, running out is never a miss. ----- */
+  const WHACK = Object.freeze({ holes: 6, up: 2600, down: 900, jitter: 500, time: 15000, bonus: 5 });
   function whack(box, q, o) {
-    return hebTargets(box, q, o, 'whack', (arena, items, T, isDone) => {
-      const cells = 6, place = () => { if (isDone()) return; const spots = shuffle([0, 1, 2, 3, 4, 5]); items.forEach((b, i) => { b.style.gridColumn = (spots[i] % 3) + 1; b.style.gridRow = Math.floor(spots[i] / 3) + 1; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }); arena.dataset.movedAt = String(Date.now()); T.set(place, 2200); };
-      arena.style.setProperty('--cells', cells); place();
+    const T = timers(); let mistakes = 0, done = false, lives = 3; const t0 = Date.now();
+    const words = q.choices.slice(0, WHACK.holes);
+    if (!words.some(c => c.id === q.answer)) words[0] = q.choices.find(c => c.id === q.answer);
+    const spots = shuffle(Array.from({ length: WHACK.holes }, (_, i) => i)), at = new Array(WHACK.holes).fill(null);
+    words.forEach((c, i) => { at[spots[i]] = c; });   // shuffled once, for this question only
+    const pts = typeof o.points === 'function' ? Number(o.points()) || 0 : 0;
+    const hearts = () => Array.from({ length: 3 }, (_, i) => `<i class="${i < lives ? 'on' : 'off'}">${i < lives ? '❤️' : '🤍'}</i>`).join('');
+    box.innerHTML = '<div class="wk">'
+      + `<div class="wktop"><div class="wkscore" aria-label="Score">🏆<span>Score<b>${pts.toLocaleString('en-US')}</b></span></div>`
+      + `<div class="wkbanner gprompt">${o.say(q.prompt.en, 'wksay')}<span class="wklabel">Whack the word:</span><span class="en">${esc(String(q.prompt.en).toUpperCase())}</span></div>`
+      + `<div class="wkside"><div class="wklives" aria-label="Wrong whacks left">${hearts()}</div><div class="wktime" aria-label="Time for a bonus"><span>⏱</span><div class="wkbar"><i id="wkBar"></i></div></div></div></div>`
+      + '<div class="arena whack wkfield" id="arena">' + at.map((c, i) => `<div class="hole" data-h="${i}" data-overlap-ok="a sign pops in and out of its own hole">` + (c ? `<div class="pop"><button type="button" class="target he sign" data-id="${esc(c.id)}" dir="rtl" lang="he" tabindex="-1">${esc(c.label)}</button><span class="post"></span></div>` : '') + '<span class="pit"></span></div>').join('')
+      + '<span class="deco tent" aria-hidden="true">⛺</span><span class="deco tree" aria-hidden="true">🌳</span><span class="mallet rest" aria-hidden="true"><span class="mhead"></span><span class="mhandle"></span></span></div>'
+      + '<p class="tfmsg" aria-live="polite"></p></div>';
+    const arena = box.querySelector('#arena'), msg = box.querySelector('.tfmsg'), bar = box.querySelector('#wkBar'), mallet = arena.querySelector('.mallet');
+    const holes = Array.from(arena.querySelectorAll('.hole')).filter(h => h.querySelector('.sign'));   // the empty holes stay empty
+    const state = new Map(holes.map(h => [h, { up: false, upAt: 0, out: true }]));
+    const rise = h => { if (done) return; const s = state.get(h), b = h.querySelector('.sign'); if (b.disabled) return; s.up = true; s.upAt = Date.now(); h.classList.add('up'); b.tabIndex = 0; T.set(() => sink(h), WHACK.up + Math.random() * WHACK.jitter); };
+    const sink = h => { if (done) return; const s = state.get(h), b = h.querySelector('.sign'); s.up = false; h.classList.remove('up'); b.tabIndex = -1; if (!b.disabled) T.set(() => rise(h), WHACK.down + Math.random() * WHACK.jitter); };
+    shuffle(holes).forEach((h, i) => T.set(() => rise(h), 150 + i * 320));   // they come up one after another, then each keeps its own rhythm
+    const tick = () => { if (done) return; const left = Math.max(0, 1 - (Date.now() - t0) / WHACK.time); bar.style.width = (left * 100) + '%'; if (left > 0) T.raf = requestAnimationFrame(tick); else { bar.parentNode.classList.add('over'); if (!msg.textContent) msg.textContent = 'No bonus this time, but take your time.'; } };
+    tick();
+    const swing = h => { const r = h.getBoundingClientRect(), f = arena.getBoundingClientRect(); mallet.classList.remove('rest'); mallet.style.left = (r.left - f.left + r.width * 0.55) + 'px'; mallet.style.top = (r.top - f.top - 6) + 'px'; mallet.classList.remove('hit'); void mallet.offsetWidth; mallet.classList.add('hit'); };
+    holes.forEach(h => {
+      const b = h.querySelector('.sign');
+      b.onclick = () => {
+        const s = state.get(h);
+        if (done || b.disabled || !s.up || tapTooSoon(s.upAt, Date.now())) return;   // only a sign that is fully up: a tap as it moves is ignored
+        swing(h);
+        if (b.dataset.id === q.answer) {
+          done = true; b.classList.add('right'); holes.forEach(x => { x.querySelector('.sign').disabled = true; });
+          const won = Date.now() - t0 < WHACK.time;
+          msg.textContent = won ? '🔨 Whacked it! Speed bonus!' : '🔨 Whacked it!';
+          T.set(() => o.onDone({ ok: mistakes === 0, bonus: won && mistakes === 0 ? WHACK.bonus : 0 }), 900);
+        } else {
+          mistakes++; lives = Math.max(0, lives - 1); b.classList.add('wrong'); b.disabled = true;
+          box.querySelector('.wklives').innerHTML = hearts();
+          msg.textContent = '✗ Not that one. Try another.';
+          T.set(() => sink(h), 500);   // a wrong sign goes back down and stays there
+        }
+      };
     });
+    return () => { done = true; T.stop(); };
   }
 
   /* ----- Catch the falling word: three Hebrew words fall; tap the right one. A word that lands stays on the ground and can still be tapped:
@@ -285,5 +328,5 @@
     return () => {};
   }
 
-  root.ShorashimGames = { WHACK_GRACE, tapTooSoon, memory, truefalse, race, shoot, whack, catch: catchGame, findshoresh, spotwords, trace, flash };
+  root.ShorashimGames = { WHACK_GRACE, WHACK, tapTooSoon, memory, truefalse, race, shoot, whack, catch: catchGame, findshoresh, spotwords, trace, flash };
 })(typeof window !== 'undefined' ? window : globalThis);

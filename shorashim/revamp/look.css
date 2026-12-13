@@ -139,7 +139,6 @@ body.boy .lane{background:linear-gradient(#6b7280,#4b5563);border:3px solid #fff
 body.boy .arena{border:3px solid #fff;box-shadow:0 0 0 3px #9ecbff;background:linear-gradient(#5db8ff,#c7ecff)}
 body.boy .arena.shoot{background:linear-gradient(#2a1a7a,#6a3fc9);}
 body.boy .arena.fall{background:linear-gradient(#69c2ff,#d8f2ff)}
-body.boy .arena.whack{background:linear-gradient(#f0bb78,#c98a3f);box-shadow:0 0 0 3px #7a3ad1,0 0 0 6px #fff}
 body.boy .target{border:3px solid #2f7de0;background:linear-gradient(#fff,#e3f0ff);border-radius:18px;color:#13286b;font-weight:900;box-shadow:0 4px 0 #1f55c4}
 body.boy .target.right{background:linear-gradient(#eaffd9,#b6ee94);border-color:#2fae3b;box-shadow:0 4px 0 #1f8a2c}
 body.boy .target.wrong{background:linear-gradient(#ffe6e4,#ffb3ad);border-color:#e0453f;box-shadow:0 4px 0 #b02a25}

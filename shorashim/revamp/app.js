@@ -222,7 +222,7 @@
 
   const pictureOf = id => { const p = st.pictures[id]; return p && /^https:\/\//.test(p.url || '') ? p.url : ''; };
   const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: pictureOf(id), onDeco: url => { st.deco[id] = url; }, buttons }; };
-  const gameCtx = onDone => ({ say, onDone, B });
+  const gameCtx = onDone => ({ say, onDone, B, points: () => st.pointsTotal });
 
   /* turning the flashcard of a new word counts as its first type ('flash'); it is not spaced out, so it never counts as a spaced answer */
   function introCounted(item) {
@@ -284,7 +284,7 @@
       st.q = gq; st.act = Rd.ACTIVITY_OF[game]; $('qText').textContent = label + R.GAMES.find(g => g.key === game).how; board.classList.remove('hidden'); st.stopGame = G[game](board, gq, gameCtx(fin));
     } else if (game === 'race' || game === 'shoot' || game === 'whack' || game === 'catch') {
       const q = build(game === 'race' ? Rd.raceActivity(item.activity) : 'meaning_to_heb');
-      st.q = q; st.act = q.activity; $('qText').textContent = label + (game === 'race' ? 'answer before the robot finishes.' : 'find the Hebrew word that means this.');
+      st.q = q; st.act = q.activity; $('qText').textContent = label + (game === 'race' ? 'answer before the robot finishes.' : (game === 'whack' ? 'whack the Hebrew sign that means the word.' : 'find the Hebrew word that means this.'));
       board.classList.remove('hidden'); st.stopGame = G[game](board, q, gameCtx(fin));
     } else if (game === 'findshoresh' || game === 'spotwords') {
       st.q = { type: game }; st.act = 'shoresh'; $('qText').textContent = meta.icon + ' ' + meta.name;

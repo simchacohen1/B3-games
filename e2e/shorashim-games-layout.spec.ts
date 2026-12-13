@@ -158,3 +158,58 @@ test('tracing: the ksav letters are traced one by one and the word counts as don
   // the word with its nekudos is shown above the letters
   expect(await page.locator('.trword').count() + await page.locator('#v-q').count()).toBeGreaterThan(0);
 });
+
+test('whack-a-word: each word pops up and down in its own hole, a tap on a moving sign is ignored, a fair whack answers', async ({ context, page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize(SIZES[0]); await setUp(page, context, 'whack');
+  await toGame(page, 'whack', SIZES[0]);
+  const map = () => page.evaluate(() => Array.from(document.querySelectorAll('#gameBoard .wkfield .hole')).map(h => { const b = h.querySelector('.sign') as HTMLElement | null; return { id: b ? b.dataset.id : '', up: h.classList.contains('up') }; }));
+  const first = await map();
+  expect(first.filter(h => h.id).length, 'signs in holes').toBeGreaterThanOrEqual(3);
+  expect(first.filter(h => !h.id).length, 'some holes stay empty').toBeGreaterThanOrEqual(1);
+  // signs show Hebrew only; the English to whack is on the banner with its speaker
+  expect(await page.locator('#gameBoard .wkfield .sign').evaluateAll(els => els.every(e => /[א-ת]/.test(e.textContent || '') && !/[A-Za-z]/.test(e.textContent || '')))).toBe(true);
+  await expect(page.locator('#gameBoard .wkbanner .en')).toHaveText(/^[A-Z' -]+$/);
+  await expect(page.locator('#gameBoard .wkbanner [data-say]')).toHaveCount(1);
+  await expect(page.locator('#gameBoard .wklives i')).toHaveCount(3);
+  // for 7 seconds: the words never change holes, and the signs go down and come back up
+  const seenDown = new Set<string>(), seenUpAgain = new Set<string>();
+  for (let i = 0; i < 28; i++) {
+    await page.waitForTimeout(250);
+    const now = await map();
+    expect(now.map(h => h.id), 'a word moved to another hole').toEqual(first.map(h => h.id));
+    now.forEach(h => { if (!h.id) return; if (!h.up) seenDown.add(h.id); else if (seenDown.has(h.id)) seenUpAgain.add(h.id); });
+    if (i === 5) await page.screenshot({ path: path.join(SHOTS, 'whack-playing-1366x768.png') });
+  }
+  expect(seenUpAgain.size, 'signs pop down and up again').toBeGreaterThanOrEqual(1);
+  // a tap on a sign that is down (or still rising) is ignored: neither right nor wrong
+  const ignored = await page.evaluate(() => {
+    const h = Array.from(document.querySelectorAll('#gameBoard .wkfield .hole')).find(x => x.querySelector('.sign') && !x.classList.contains('up'));
+    if (!h) return 'none down';
+    (h.querySelector('.sign') as HTMLElement).click();
+    return document.querySelectorAll('#gameBoard .sign.right, #gameBoard .sign.wrong').length;
+  });
+  if (ignored !== 'none down') expect(ignored, 'a tap on a sign that is not fully up counts for nothing').toBe(0);
+  // whack the right sign once it has been up a moment
+  const answer = await page.evaluate(() => {
+    const en = (document.querySelector('#gameBoard .wkbanner .en')!.textContent || '').trim().toLowerCase();
+    const bank = (window as any).__wkBank as Record<string, string> | undefined; void bank; return en;
+  });
+  const bankJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8'));
+  const rightHe = new Set(bankJson.entries.filter((e: any) => String(e.en).toLowerCase() === answer).map((e: any) => e.he));
+  let whacked = false;
+  for (let i = 0; i < 40 && !whacked; i++) {
+    whacked = await page.evaluate((he: string[]) => {
+      const h = Array.from(document.querySelectorAll('#gameBoard .wkfield .hole.up')).find(x => he.includes((x.querySelector('.sign')!.textContent || '').trim()));
+      if (!h) return false;
+      (h.querySelector('.sign') as HTMLElement).click();
+      return !!document.querySelector('#gameBoard .sign.right');
+    }, Array.from(rightHe) as string[]);
+    if (!whacked) await page.waitForTimeout(200);
+  }
+  expect(whacked, 'the right sign can be whacked once it is up').toBe(true);
+  await expect(page.locator('#gameBoard .tfmsg')).toContainText('Whacked it');
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: path.join(SHOTS, 'whack-after-right-1366x768.png') });
+  const bad = await problems(page); expect(bad, 'after a whack:\n  ' + bad.join('\n  ')).toEqual([]);
+});

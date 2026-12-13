@@ -393,16 +393,29 @@ test('catch the falling word: a word that lands stays and can still be tapped; b
   assert.match(body, /They landed\. You can still tap the right one\./);
   assert.match(body, /o\.onDone\(\{ ok: mistakes === 0 \}\)/, 'only wrong taps make it wrong');
 });
-test('whack-a-word: a tap right as the words jump to new holes is ignored, not a miss', () => {
+test('whack-a-word: each word pops up and down in its OWN hole, Hebrew only on the signs, a tap as a sign moves is ignored', () => {
   require('../shorashim/revamp/games.js');
   const G = globalThis.ShorashimGames;
   assert.ok(G.WHACK_GRACE >= 300 && G.WHACK_GRACE <= 600);
   assert.equal(G.tapTooSoon(1000, 1000 + 100), true);
   assert.equal(G.tapTooSoon(1000, 1000 + G.WHACK_GRACE), false);
-  assert.equal(G.tapTooSoon(0, 5000), false, 'before the first jump every tap counts');
-  const body = games.slice(games.indexOf('function hebTargets('), games.indexOf('function shoot('));
-  assert.ok(body.indexOf('tapTooSoon(') < body.indexOf('mistakes++'), 'the check comes before a miss is counted');
-  assert.match(games, /arena\.dataset\.movedAt = String\(Date\.now\(\)\); T\.set\(place, 2200\)/);
+  const body = games.slice(games.indexOf('function whack('), games.indexOf('/* ----- Catch the falling word'));
+  // holes are assigned once per question (a new game each question), never again while he plays
+  assert.equal((body.match(/at\[spots\[i\]\] = c/g) || []).length, 1);
+  assert.ok(!/gridColumn|gridRow|T\.set\(place/.test(body), 'signs never move to another hole');
+  // signs: Hebrew (with nekudos, the label as given), never the English; the English is on the banner with a speaker
+  assert.match(body, /class="target he sign"[^`]*\$\{esc\(c\.label\)\}/);
+  assert.match(body, /wkbanner gprompt">\$\{o\.say\(q\.prompt\.en/);
+  assert.ok(!/c\.en|prompt\.he/.test(body));
+  // fair: only a sign fully up, before it goes down; the tap check comes before a miss is counted
+  assert.ok(body.indexOf('!s.up || tapTooSoon(s.upAt, Date.now())') > 0 && body.indexOf('!s.up || tapTooSoon(') < body.indexOf('mistakes++'));
+  // still a meaning game: a wrong whack makes the question wrong; the timer only gives a bonus, running out is never a miss
+  assert.match(body, /o\.onDone\(\{ ok: mistakes === 0, bonus:/);
+  assert.ok(!/onDone\(\{ ok: false/.test(body));
+  assert.equal(R.countsTowardMastery('whack'), true);
+  // score, three hearts, a timer bar and a mallet
+  for (const k of ['wkscore', 'wklives', 'wkBar', 'mallet']) assert.ok(body.includes(k), k);
+  assert.ok(app.includes('points: () => st.pointsTotal'));
 });
 
 /* ---------- pace: a sitting played the way the page plays it (rounds of game styles, practice games give credit only) ---------- */
