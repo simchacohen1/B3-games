@@ -214,7 +214,8 @@ test.describe('teacher: What can the boys use?, Follow and Class Pointer buttons
       } else {
         row.bar = gate ? 'shown (after the page\'s own class screen)' : 'shown';
         row.lock = await tryPanel(page, BUTTONS.lock, 'What can the boys use?', 'multiplayer/index.html');
-        row.follow = await tryPanel(page, BUTTONS.follow, 'Follow the Teacher controls', 'follow-teacher/teacher.html');
+        // The old 👣 Follow the Teacher button was removed from the bar (2026-12-12): it must not come back.
+        row.follow = (await page.locator(BUTTONS.follow).count()) === 0 ? 'works (no 👣 button, as intended)' : 'the removed 👣 button is back';
         row.pointer = await tryPointer(page, BUTTONS.pointer);
       }
       report([row], 'teacher-' + rel.replace(/[^a-z0-9]+/gi, '_'));
@@ -225,14 +226,14 @@ test.describe('teacher: What can the boys use?, Follow and Class Pointer buttons
   }
 });
 
-test('owner home page: Follow and Class Pointer buttons in the home class bar work', async ({ context }) => {
+test('owner home page: Class Pointer button in the home class bar works, no 👣 Follow button', async ({ context }) => {
   await wire(context, 'admin');
   const page = await context.newPage();
   await page.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded' });
   const home = '#homeClassBar .ftt-home-follow';
   const { shown } = await waitForBar(page, home + ', ' + BAR);
   test.skip(!shown || !(await page.locator(home).first().isVisible().catch(() => false)), 'Owner home bar needs the real sign-in; covered by the teacher sweep above');
-  const follow = await tryPanel(page, home + '[aria-label^="Open or close Follow"]', 'Follow the Teacher controls', 'follow-teacher/teacher.html');
+  const follow = (await page.locator(home + '[aria-label^="Open or close Follow"]').count()) === 0 ? 'works (no 👣 button, as intended)' : 'the removed 👣 button is back';
   const pointer = await tryPointer(page, home + '[aria-label^="Open Class Pointer"]');
   report([{ page: 'index.html (owner)', bar: 'home class bar', follow, pointer }], 'owner-home');
   if (!BASELINE) { expect(follow).toMatch(/^works/); expect(pointer).toMatch(/^works/); }
