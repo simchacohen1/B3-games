@@ -239,9 +239,14 @@ test('placing: only on his own land, never on top of something, and it is free',
   await core.spend(s, ctx('t'), { kind: 'buy', itemId: 'tree' });
   const before = coins(s);
   await assert.rejects(core.place(s, ctx(), { instanceId: 'h', x: 0, y: 0 }), /water/);
+  await assert.rejects(core.place(s, ctx(), { instanceId: 'h', x: 6, y: 2 }), /water/, 'a 2 x 2 building half on water');
   await core.place(s, ctx(), { instanceId: 'h', x: 3, y: 2 });
-  await assert.rejects(core.place(s, ctx(), { instanceId: 't', x: 3, y: 2 }), /already there/);
-  await core.place(s, ctx(), { instanceId: 't', x: 4, y: 2 });
+  // The house covers 3..4 x 2..3: a tree on any of those four tiles is refused, next to it is fine.
+  for (const [x, y] of [[3, 2], [4, 2], [3, 3], [4, 3]])
+    await assert.rejects(core.place(s, ctx(), { instanceId: 't', x, y }), /already there/, `${x},${y}`);
+  await core.place(s, ctx(), { instanceId: 't', x: 5, y: 2 });
+  // A building whose 2 x 2 would overlap the tree is refused too.
+  await assert.rejects(core.place(s, ctx(), { instanceId: 'h', x: 4, y: 2 }), /already there/);
   const moved = await core.place(s, ctx(), { instanceId: 'h', away: true });
   assert.equal(moved.island.items.h.x, undefined);
   await assert.rejects(core.place(s, ctx(), { instanceId: 'nope', x: 3, y: 3 }));
@@ -344,4 +349,25 @@ test('the island page shows coins (not points) and links to the Prize Store for 
   assert.match(html, /href="\.\.\/student-rewards\/student\.html\?tab=Rewards"/);
   assert.doesNotMatch(js, /⭐/);
   assert.match(read('my-island/add-item.html'), /api\('owner-settings'/);
+});
+
+test('real art: every starter picture has its WebP files, the 3 Beis Chabad pictures are the straight-menorah ones, and buildings take 2 x 2 tiles', () => {
+  const art = read('my-island/starter-art.js');
+  const names = [...new Set([...art.matchAll(/\[([^\]]+)\]/g)].flatMap(m => [...m[1].matchAll(/'([a-z0-9-]+)'/g)].map(x => x[1])))];
+  assert.equal(names.length, 13, 'all 13 pictures are mapped');
+  for (const n of names) for (const dir of ['my-island/art/', 'my-island/art/thumb/'])
+    assert.ok(fs.statSync(path.join(__dirname, '..', dir + n + '.webp')).size > 1000, dir + n);
+  for (const item of layout.STARTER_CATALOG) assert.match(art, new RegExp(`'?${item.picture.replace('starter:', '')}'?:`), item.id);
+  // The straight-menorah versions replaced the first ones (they are wider at level 1: the menorah stands upright).
+  const bc = fs.statSync(path.join(__dirname, '..', 'my-island/art/beis-chabad-1.webp')).size;
+  assert.ok(bc > 1000);
+  assert.equal(layout.sizeOf({ category: 'buildings' }), 2);
+  assert.equal(layout.sizeOf({ category: 'details' }), 1);
+  assert.deepEqual(layout.footprint(3, 2, 2).sort(), ['3,2', '3,3', '4,2', '4,3']);
+  assert.equal(layout.STARTER_CATALOG.find(i => i.id === 'tree').levels.length, 2, 'tree: small, then big');
+  assert.ok(layout.STARTER_CATALOG.find(i => i.id === 'flower-bed'));
+  // The page draws the grass tile and sorts things by depth.
+  const js = read('my-island/island.js');
+  assert.match(js, /class="grass/);
+  assert.match(js, /z-index:' \+ \(100 \+ depth \* 4\)/);
 });

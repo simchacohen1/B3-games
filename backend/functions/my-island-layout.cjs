@@ -49,8 +49,35 @@
     { id: 'beis-chabad', name: 'Beis Chabad', category: 'buildings', multi: false, picture: 'starter:beis-chabad', order: 30,
       levels: [{ price: 2000 }, { price: 3000 }, { price: 4500 }] },
     { id: 'tree', name: 'Tree', category: 'details', multi: true, picture: 'starter:tree', order: 40,
-      levels: [{ price: 200 }, { price: 300 }, { price: 450 }] }
+      levels: [{ price: 200 }, { price: 450 }] },
+    { id: 'flower-bed', name: 'Flower bed', category: 'details', multi: true, picture: 'starter:flower-bed', order: 50,
+      levels: [{ price: 150 }] }
   ];
+  // How many tiles an item stands on: buildings 2 x 2, everything else 1 x 1. Its (x, y) is the back corner tile
+  // (smallest column and row); it covers x..x+size-1 and y..y+size-1.
+  function sizeOf(item) { return item && item.category === 'buildings' ? 2 : 1; }
+  function footprint(x, y, size) {
+    var out = [];
+    for (var dx = 0; dx < size; dx++) for (var dy = 0; dy < size; dy++) out.push(key(x + dx, y + dy));
+    return out;
+  }
+  // Can item `iid` stand at (x, y)? All its tiles are his land and no other placed item covers any of them.
+  // items: { iid: { itemId, x, y } }, catalog: { itemId: item } (or an array). Returns '' or the reason.
+  function placeProblem(level, items, catalog, iid, x, y) {
+    var cat = Array.isArray(catalog) ? catalog.reduce(function (m, i) { m[i.id] = i; return m; }, {}) : (catalog || {});
+    var me = items[iid];
+    if (!me) return 'That is not on your island.';
+    var land = tilesFor(level), mine = footprint(x, y, sizeOf(cat[me.itemId]));
+    if (!mine.every(function (k) { return land[k]; })) return 'That spot is water. Buy more land to build there.';
+    var taken = {};
+    Object.keys(items).forEach(function (id) {
+      var o = items[id];
+      if (id === iid || !Number.isInteger(o.x) || !Number.isInteger(o.y)) return;
+      footprint(o.x, o.y, sizeOf(cat[o.itemId])).forEach(function (k) { taken[k] = true; });
+    });
+    if (mine.some(function (k) { return taken[k]; })) return 'Something is already there.';
+    return '';
+  }
 
   function key(c, r) { return c + ',' + r; }
   function landLevel(island) {
@@ -67,7 +94,7 @@
   function isOwnedTile(level, c, r) { return tilesFor(level)[key(c, r)] === true; }
 
   var api = { COLS: COLS, ROWS: ROWS, START: START, LAND_STEPS: LAND_STEPS, CATEGORIES: CATEGORIES, MAX_LEVELS: MAX_LEVELS,
-    MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
+    MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, sizeOf: sizeOf, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.MyIslandLayout = api;
 })(typeof window !== 'undefined' ? window : null);

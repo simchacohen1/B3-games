@@ -363,6 +363,7 @@ async function place(store, ctx, req) {
   if (!key(studentId) || !key(iid)) throw err(400, 'Choose something to place.');
   const away = req.away === true;
   const x = Math.floor(num(req.x)), y = Math.floor(num(req.y));
+  const catalog = away ? {} : await readCatalog(store);
   let problem = '';
   const tx = await store.tx(islandPath(studentId), cur => {
     if (cur === null) return null;
@@ -372,8 +373,9 @@ async function place(store, ctx, req) {
     const it = { ...items[iid] };
     if (away) { delete it.x; delete it.y; }
     else {
-      if (!layout.isOwnedTile(island.land, x, y)) { problem = 'That spot is water. Buy more land to build there.'; return; }
-      if (Object.entries(island.items).some(([id, o]) => id !== iid && o.x === x && o.y === y)) { problem = 'Something is already there.'; return; }
+      // Buildings stand on 2 x 2 tiles: every one must be his land and free (my-island-layout placeProblem).
+      problem = layout.placeProblem(island.land, island.items, catalog, iid, x, y);
+      if (problem) return;
       it.x = x; it.y = y;
     }
     items[iid] = it;

@@ -61,7 +61,8 @@
     if (action === 'place') {
       var it = items[p.instanceId];
       if (p.away) { delete it.x; delete it.y; return done(); }
-      if (!L.isOwnedTile(state.island.land, p.x, p.y)) throw new Error('That spot is water. Buy more land to build there.');
+      var why = L.placeProblem(state.island.land, items, state.catalog, p.instanceId, p.x, p.y);
+      if (why) throw new Error(why);
       it.x = p.x; it.y = p.y; return done();
     }
     var cost, to;
@@ -87,61 +88,125 @@
     var lv = it.levels[Math.max(0, (level || 1) - 1)] || {};
     var pic = lv.picture || it.picture || '';
     if (/^starter:/.test(pic)) return ART.draw(pic, level || 1) || '';
-    if (/^https:\/\//.test(pic)) return '<img src="' + esc(pic) + '" alt="" loading="lazy" style="transform:scale(' + (1 + 0.08 * ((level || 1) - 1)) + ');transform-origin:bottom">';
+    if (/^https:\/\//.test(pic)) return '<img src="' + esc(pic) + '" alt="" loading="lazy">';
     return '';
   }
   function owned(id) { return Object.keys(state.island.items).filter(function (k) { return state.island.items[k].itemId === id; }); }
   function maxLand() { var l = item('land'); return l ? Math.min(l.levels.length, L.LAND_STEPS.length) : 0; }
 
-  // ---------- island ----------
-  function layoutSize() {
-    var box = $('island').getBoundingClientRect();
-    state.T = Math.max(28, Math.floor(Math.min((box.width - 24) / (L.COLS + 1), (box.height - 16) / (L.ROWS + 1.6))));
-    return { w: state.T * L.COLS, h: state.T * L.ROWS, left: Math.floor((box.width - state.T * L.COLS) / 2), top: Math.floor((box.height - state.T * (L.ROWS + 1.2)) / 2) };
+  // ---------- island (isometric) ----------
+  // One consistent projection: tile (c, r) is a diamond TW wide and TH tall. Grid point (c, r) is the top corner of
+  // tile (c, r). Every picture stands with its bottom centre on the front corner of the tiles it covers, and pictures
+  // further forward (bigger c + r) are drawn on top (depth sorting). The grass tile art builds the island.
+  var GRASS = { w: 1254, top: 230, cx: 627, face: 1160, ratio: 750 / 1160 }; // grass-tile.png: diamond face 1160 x 750
+  var geo = { TW: 80, TH: 52, ox: 0, oy: 0 };
+  function gx(c, r) { return geo.ox + (c - r) * geo.TW / 2; }
+  function gy(c, r) { return geo.oy + (c + r) * geo.TH / 2; }
+  function catOf(id) { var it = state.island.items[id]; return it && item(it.itemId); }
+  function shownTiles() {
+    var t = L.tilesFor(state.island.land), out = Object.keys(t);
+    if (state.island.land < maxLand()) L.LAND_STEPS[state.island.land].forEach(function (p) { out.push(p[0] + ',' + p[1]); });
+    return out.map(function (k) { var p = k.split(','); return [+p[0], +p[1]]; });
   }
+  function layoutSize() {
+    var box = $('island').getBoundingClientRect(), tiles = shownTiles(), d = dockSpot();
+    tiles.push([d.c, d.r]);
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    tiles.forEach(function (t) {
+      minX = Math.min(minX, t[0] - t[1] - 1); maxX = Math.max(maxX, t[0] - t[1] + 1);
+      minY = Math.min(minY, t[0] + t[1]); maxY = Math.max(maxY, t[0] + t[1] + 2);
+    });
+    var wu = (maxX - minX) / 2, hu = (maxY - minY) / 2 * GRASS.ratio + 1.25; // + room above the back row and the dirt edge
+    var TW = Math.max(36, Math.min(170, Math.floor(Math.min((box.width - 24) / wu, (box.height - 12) / hu))));
+    geo.TW = TW; geo.TH = TW * GRASS.ratio;
+    geo.ox = Math.round(box.width / 2 - (minX + maxX) / 4 * TW);
+    geo.oy = Math.round((box.height - hu * TW) / 2 + 1.05 * TW - minY / 2 * geo.TH);
+    state.T = TW;
+  }
+  // The dock: a wooden jetty just off the front of the island, where the boy lands.
   function dockSpot() {
-    var tiles = L.tilesFor(state.island.land), maxRow = 0;
-    for (var r = 0; r < L.ROWS; r++) if (tiles['4,' + r] || tiles['5,' + r]) maxRow = r;
-    return { x: 4.5, y: maxRow + 1 };
+    var t = L.tilesFor(state.island.land), best = null;
+    Object.keys(t).forEach(function (k) {
+      var p = k.split(','), c = +p[0], r = +p[1];
+      if (t[c + ',' + (r + 1)]) return;
+      var s = c + r * 1.01;
+      if (!best || s > best.s) best = { c: c, r: r + 1, s: s };
+    });
+    return best || { c: 4, r: 5 };
+  }
+  function diamond(c, r, inset) {
+    var i = inset || 0, x = gx(c, r), y = gy(c, r), w = geo.TW / 2 * (1 - i), h = geo.TH / 2 * (1 - i), cy = y + geo.TH / 2;
+    return [x, cy - h, x + w, cy, x, cy + h, x - w, cy].map(function (n) { return Math.round(n * 10) / 10; }).join(' ');
+  }
+  function spriteSize(cat) {
+    var s = L.sizeOf(cat);
+    if (s > 1) return s * geo.TW * 1.02;
+    return geo.TW * (/tree/.test(cat.picture || '') ? 1.3 : 1.1);
+  }
+  function islandPicture(cat, level) {
+    var lv = cat.levels[Math.max(0, (level || 1) - 1)] || {}, pic = lv.picture || cat.picture || '';
+    if (/^starter:/.test(pic)) return ART.url(pic, level || 1, false);
+    return /^https:\/\//.test(pic) ? pic : '';
   }
   function renderIsland() {
-    var s = layoutSize(), T = state.T, tiles = L.tilesFor(state.island.land), html = '';
-    var occupied = {};
-    Object.keys(state.island.items).forEach(function (k) { var it = state.island.items[k]; if (Number.isInteger(it.x)) occupied[it.x + ',' + it.y] = k; });
-    // A sandy beach just around the grass.
-    Object.keys(tiles).forEach(function (k) {
-      var p = k.split(','), b = Math.round(T * 0.12);
-      html += '<div class="beach" style="left:' + (p[0] * T - b) + 'px;top:' + (p[1] * T - b) + 'px;width:' + (T + 2 * b) + 'px;height:' + (T + 2 * b) + 'px"></div>';
+    layoutSize();
+    var TW = geo.TW, TH = geo.TH, land = L.tilesFor(state.island.land), html = '', svg = '';
+    var G = TW * GRASS.w / GRASS.face;
+    var covered = {};
+    Object.keys(state.island.items).forEach(function (id) {
+      var it = state.island.items[id];
+      if (Number.isInteger(it.x)) L.footprint(it.x, it.y, L.sizeOf(item(it.itemId))).forEach(function (k) { covered[k] = id; });
     });
-    for (var r = 0; r < L.ROWS; r++) for (var c = 0; c < L.COLS; c++) {
-      var k = c + ',' + r;
-      if (!tiles[k]) continue;
-      var cls = 'tile' + ((c + r) % 2 ? ' alt' : '') + ((c * 7 + r * 3) % 5 === 0 ? ' fl' : '') + (!tiles[c + ',' + (r + 1)] ? ' cliff' : '') + (!occupied[k] ? ' free' : '');
-      var rad = [!tiles[c + ',' + (r - 1)] && !tiles[(c - 1) + ',' + r], !tiles[c + ',' + (r - 1)] && !tiles[(c + 1) + ',' + r], !tiles[c + ',' + (r + 1)] && !tiles[(c + 1) + ',' + r], !tiles[c + ',' + (r + 1)] && !tiles[(c - 1) + ',' + r]]
-        .map(function (b) { return b ? Math.round(T * 0.35) + 'px' : '0'; }).join(' ');
-      html += '<div class="' + cls + '" data-c="' + c + '" data-r="' + r + '" style="left:' + c * T + 'px;top:' + r * T + 'px;width:' + T + 'px;height:' + T + 'px;border-radius:' + rad + '"></div>';
-    }
-    // Land tab: show the tiles the next land step adds.
-    if (state.tab === 'land' && state.island.land < maxLand()) {
-      L.LAND_STEPS[state.island.land].forEach(function (t) {
-        html += '<div class="tile next" style="left:' + t[0] * T + 'px;top:' + t[1] * T + 'px;width:' + T + 'px;height:' + T + 'px;font-size:' + Math.round(T * 0.4) + 'px">+</div>';
-      });
-    }
+    var placing = state.placing && state.island.items[state.placing];
+    // Grass tiles, back to front, so each tile's earth edge sits over the one behind it.
+    var owned = Object.keys(land).map(function (k) { var p = k.split(','); return [+p[0], +p[1]]; })
+      .sort(function (a, b) { return (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]; });
+    owned.forEach(function (t) {
+      var c = t[0], r = t[1], flip = (c * 5 + r * 3) % 4 === 1 ? ' flip' : '';
+      html += '<img class="grass' + flip + '" src="' + ART.GRASS + '" alt="" draggable="false" style="left:' + Math.round(gx(c, r) - G * GRASS.cx / GRASS.w) +
+        'px;top:' + Math.round(gy(c, r) - G * GRASS.top / GRASS.w) + 'px;width:' + Math.ceil(G) + 'px;z-index:' + (1 + c + r) + '">';
+    });
+    // The dock.
     var d = dockSpot();
-    html += '<div class="dock" style="left:' + (d.x - 0.5) * T + 'px;top:' + (d.y * T + T * 0.12) + 'px;width:' + T + 'px;height:' + T * 0.7 + 'px"></div>';
+    svg += '<polygon class="dock" points="' + diamond(d.c, d.r, 0.28) + '"/>';
+    // Land tab: the land the next step adds, as dashed diamonds.
+    if (state.tab === 'land' && state.island.land < maxLand())
+      L.LAND_STEPS[state.island.land].forEach(function (t) { svg += '<polygon class="next" points="' + diamond(t[0], t[1], 0.06) + '"/>'; });
+    // His land: tap to walk there, or (placing) to put the item there. "free" = he can walk/place there.
+    owned.forEach(function (t) {
+      var c = t[0], r = t[1], free;
+      if (placing) free = !L.placeProblem(state.island.land, state.island.items, state.catalog, state.placing, c, r);
+      else free = !covered[c + ',' + r];
+      svg += '<polygon class="tile' + (free ? ' free' : '') + '" data-c="' + c + '" data-r="' + r + '" points="' + diamond(c, r) + '"/>';
+    });
+    html += '<svg class="ground" width="100%" height="100%" aria-hidden="true">' + svg + '</svg>';
+    // Things, each standing on the front corner of its tiles, sorted by depth.
     Object.keys(state.island.items).forEach(function (id) {
       var it = state.island.items[id], cat = item(it.itemId);
       if (!cat || !Number.isInteger(it.x)) return;
-      var size = cat.category === 'buildings' ? T * 1.6 : T * 1.15;
+      var s = L.sizeOf(cat), W = spriteSize(cat), src = islandPicture(cat, it.level);
+      var fx = gx(it.x + s, it.y + s), fy = gy(it.x + s, it.y + s);
+      var depth = (it.x + s - 1) + (it.y + s - 1);
       var sel = state.selected && state.selected.type === 'thing' && state.selected.id === id;
-      html += '<button type="button" class="thing' + (sel ? ' sel' : '') + '" data-thing="' + esc(id) + '" aria-label="' + esc(cat.name) + ', level ' + it.level + '" style="left:' + (it.x * T + (T - size) / 2) + 'px;top:' + ((it.y + 1) * T - size) + 'px;width:' + size + 'px;height:' + size + 'px;z-index:' + (10 + it.y) + '">' + pictureFor(cat, it.level) + (cat.levels.length > 1 ? '<span class="lv">' + it.level + '</span>' : '') + '</button>';
+      html += '<button type="button" class="thing' + (sel ? ' sel' : '') + (s > 1 ? ' bld' : '') + '" data-thing="' + esc(id) + '" aria-label="' + esc(cat.name) + ', level ' + it.level +
+        '" style="left:' + Math.round(fx - W / 2) + 'px;top:' + Math.round(fy - W * 0.97) + 'px;width:' + Math.round(W) + 'px;height:' + Math.round(W) + 'px;z-index:' + (100 + depth * 4) + '">' +
+        (src ? '<img src="' + esc(src) + '" alt="" draggable="false">' : '') + (cat.levels.length > 1 ? '<span class="lv">' + it.level + '</span>' : '') + '</button>';
     });
-    if (!state.boy) state.boy = { x: d.x, y: d.y + 0.2 };
-    html += '<div class="boy" id="boy" style="z-index:' + (11 + Math.floor(state.boy.y)) + ';width:' + T * 0.7 + 'px;height:' + T * 0.95 + 'px;left:' + (state.boy.x * T - T * 0.35 + T / 2 - T / 2) + 'px;top:' + (state.boy.y * T - T * 0.55) + 'px">' + boySvg() + '</div>';
+    if (!state.boy) state.boy = { c: d.c, r: d.r };
+    html += '<div class="boy" id="boy">' + boySvg() + '</div>';
     var root = $('island');
-    root.innerHTML = '<div class="grid" style="left:' + s.left + 'px;top:' + s.top + 'px;width:' + s.w + 'px;height:' + (s.h + T * 1.2) + 'px">' + html + '</div>';
+    root.innerHTML = html;
+    placeBoy(false);
     root.parentElement.classList.toggle('placing', !!state.placing);
     root.classList.toggle('placing', !!state.placing);
+  }
+  function placeBoy(walk) {
+    var el = $('boy'); if (!el) return;
+    var TW = geo.TW, c = state.boy.c + 0.5, r = state.boy.r + 0.5, w = TW * 0.42, h = TW * 0.58;
+    el.style.transition = walk ? '' : 'none';
+    el.style.width = w + 'px'; el.style.height = h + 'px';
+    el.style.left = (gx(c, r) - w / 2) + 'px'; el.style.top = (gy(c, r) - h * 0.95) + 'px';
+    el.style.zIndex = 100 + (state.boy.c + state.boy.r) * 4 + 2;
   }
   function boySvg() {
     return '<svg viewBox="0 0 60 80" aria-hidden="true"><ellipse cx="30" cy="77" rx="14" ry="3" fill="rgba(0,0,0,.25)"/>' +
@@ -150,13 +215,22 @@
       '<path d="M18 17a12 9 0 0 1 24 0" fill="#6b3d16"/><path d="M22 10a8 5 0 0 1 16 0z" fill="#1d2f7a"/>' +
       '<circle cx="26" cy="21" r="1.6" fill="#222"/><circle cx="34" cy="21" r="1.6" fill="#222"/><path d="M26 26q4 3 8 0" stroke="#a0522d" stroke-width="1.5" fill="none"/></svg>';
   }
+  // A free spot of his land just in front of something standing at (x, y) with this size, for the boy to walk to.
+  function spotInFront(x, y, size) {
+    var land = L.tilesFor(state.island.land), covered = {};
+    Object.keys(state.island.items).forEach(function (id) {
+      var it = state.island.items[id];
+      if (Number.isInteger(it.x)) L.footprint(it.x, it.y, L.sizeOf(item(it.itemId))).forEach(function (k) { covered[k] = true; });
+    });
+    var tries = [];
+    for (var i = 0; i < size; i++) { tries.push([x + size, y + i]); tries.push([x + i, y + size]); }
+    tries.push([x + size, y + size]);
+    for (var j = 0; j < tries.length; j++) { var k = tries[j][0] + ',' + tries[j][1]; if (land[k] && !covered[k]) return tries[j]; }
+    return null;
+  }
   function walkTo(c, r) {
-    state.boy = { x: c + 0.5, y: r + 0.8 };
-    var el = $('boy'), T = state.T;
-    if (!el) return;
-    el.style.left = (state.boy.x * T - T * 0.35) + 'px';
-    el.style.top = (state.boy.y * T - T * 0.55) + 'px';
-    el.style.zIndex = 11 + r;
+    state.boy = { c: c, r: r };
+    placeBoy(true);
   }
 
   // ---------- shop ----------
@@ -225,7 +299,7 @@
           (placed ? '<button class="plain" data-act="away" data-inst="' + esc(sel.id) + '">Put away</button>' : '') + '</div>';
       }
     }
-    if (!html) html = '<div class="row"><div class="big">' + ART.draw('starter:land', 1) + '</div><div><h2>Grow your island!</h2><div class="sub">Pick something in the shop. Points come from your Student Rewards.</div></div></div>';
+    if (!html) html = '<div class="row"><div class="big">' + ART.draw('starter:land', 1) + '</div><div><h2>Grow your island!</h2><div class="sub">Pick something in the shop. Get coins in the Prize Store with your Student Rewards points.</div></div></div>';
     d.innerHTML = html;
   }
   function head(it, level, sub) {
@@ -235,7 +309,7 @@
     var h = $('hint');
     if (state.placing) {
       var t = state.island.items[state.placing], c = t && item(t.itemId);
-      $('hintText').textContent = 'Tap a green spot to put your ' + (c ? c.name : 'item') + ' there.';
+      $('hintText').textContent = 'Tap a green spot for your ' + (c ? c.name : 'item') + (L.sizeOf(c) > 1 ? ' (it takes 2 × 2 spots)' : '');
       $('hintCancel').hidden = false; h.classList.add('placing');
     } else {
       $('hintText').textContent = state.tab === 'land' ? 'The dashed squares show the land you can buy next.' : 'Tap your island to walk there. Tap a building to upgrade or move it.';
@@ -278,7 +352,7 @@
     try {
       var r = await api('place', away ? { instanceId: inst, away: true } : { instanceId: inst, x: x, y: y });
       state.island = r.island; state.placing = null;
-      if (!away) walkTo(x, y + 1 < L.ROWS && L.isOwnedTile(state.island.land, x, y + 1) ? y + 1 : y);
+      if (!away) { var spot = spotInFront(x, y, L.sizeOf(catOf(inst))); if (spot) walkTo(spot[0], spot[1]); }
       say(away ? 'Put away. It is in My things.' : 'Placed!', 'good');
     } catch (e) { say(e.message, 'bad'); }
     render();
@@ -305,8 +379,10 @@
     var tile = ev.target.closest('.tile[data-c]');
     if (tile) {
       var cc = +tile.dataset.c, rr = +tile.dataset.r;
-      if (state.placing) { if (tile.classList.contains('free')) place(state.placing, cc, rr); else say('Something is already there.', 'bad'); }
-      else walkTo(cc, rr);
+      if (state.placing) {
+        var why = L.placeProblem(state.island.land, state.island.items, state.catalog, state.placing, cc, rr);
+        if (why) say(why, 'bad'); else place(state.placing, cc, rr);
+      } else if (tile.classList.contains('free')) walkTo(cc, rr);
     }
   }
   async function reload() {

@@ -34,23 +34,29 @@ button{font:inherit;cursor:pointer}
 .hint.placing{background:#1d9b4a}
 .ghost{border:1.5px solid currentColor;background:transparent;color:inherit;border-radius:10px;padding:6px 12px;font-weight:700}
 
-.grid{position:absolute}
-.tile{position:absolute;background:#5cc35f;box-shadow:inset 0 0 0 1px rgba(30,110,40,.12)}
-.tile.alt{background:#55bb58}
-.tile.fl{background-image:radial-gradient(circle at 28% 30%,#ff8fb5 0 3px,transparent 4px),radial-gradient(circle at 70% 64%,#ffe16b 0 3px,transparent 4px),radial-gradient(circle at 60% 25%,#fff 0 2px,transparent 3px)}
-.beach{position:absolute;background:#f3dca2;border-radius:30%;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
-.tile.cliff::after{content:"";position:absolute;left:0;right:0;top:100%;height:12%;background:linear-gradient(#b4884f,#8a6232);border-radius:0 0 6px 6px}
-.tile.sand{outline:3px solid #f2d9a0;outline-offset:-1px}
-.tile.free{cursor:pointer}
-.placing .tile.free{background:#8fe08f;box-shadow:inset 0 0 0 3px #fff}
-.placing .tile.free:hover{background:#b8f0b8}
-.tile.next{background:rgba(255,255,255,.18);border:2px dashed rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900}
-.dock{position:absolute;background:repeating-linear-gradient(90deg,#b07a3a 0 10px,#9a6a30 10px 12px);border:2px solid #6b4318;border-radius:4px}
-.thing{position:absolute;border:0;background:transparent;padding:0;display:flex;align-items:flex-end;justify-content:center;filter:drop-shadow(0 2px 0 rgba(0,0,0,.08))}
-.thing svg,.thing img{width:100%;height:100%;object-fit:contain;object-position:bottom;pointer-events:none}
-.thing:hover,.thing.sel{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 3px #ffcf3a)}
-.thing .lv{position:absolute;right:2px;top:4px;background:var(--purple);color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:1px 6px}
+/* Isometric island: grass pictures (grass-tile.webp) are the ground; one SVG on top holds the tap areas (diamonds), the
+   dock and the land-to-buy preview; things are pictures standing on their tiles, sorted by depth (z-index). */
+.island{overflow:hidden}
+.grass{position:absolute;pointer-events:none;user-select:none}
+.grass.flip{transform:scaleX(-1)}
+.ground{position:absolute;inset:0;z-index:50;overflow:visible}
+.ground .tile{fill:transparent;stroke:none;cursor:pointer}
+.ground .tile:not(.free){cursor:default}
+.ground .tile.free:hover{fill:rgba(255,255,255,.22)}
+.placing .ground .tile.free{fill:rgba(120,240,120,.45);stroke:#fff;stroke-width:2}
+.placing .ground .tile.free:hover{fill:rgba(190,255,190,.75)}
+.placing .ground .tile:not(.free){fill:rgba(0,0,0,.12)}
+.ground .next{fill:rgba(255,255,255,.2);stroke:rgba(255,255,255,.95);stroke-width:2.5;stroke-dasharray:7 5}
+.ground .dock{fill:#b07a3a;stroke:#6b4318;stroke-width:2}
+.thing{position:absolute;border:0;background:transparent;padding:0;display:block}
+/* Only the building itself takes taps, not the empty corners of its picture. */
+.thing{clip-path:polygon(12% 100%,88% 100%,92% 40%,50% 6%,8% 40%)}
+.thing img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:bottom;pointer-events:none;user-select:none}
+.thing:hover img,.thing.sel img{filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 3px #ffcf3a)}
+.placing .thing{pointer-events:none;opacity:.85}
+.thing .lv{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:var(--purple);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:1px 7px;box-shadow:0 0 0 2px #fff}
 .boy{position:absolute;pointer-events:none;transition:left .9s ease-in-out,top .9s ease-in-out}
+.boy{z-index:100}
 .boy svg{width:100%;height:100%}
 
 .shop{width:var(--shopw);flex:none;display:flex;flex-direction:column;background:linear-gradient(#f3efff,#e9efff);border-left:3px solid #b9a6ff;min-height:0}
