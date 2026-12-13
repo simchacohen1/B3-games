@@ -524,3 +524,14 @@ for (const size of SIZES) {
     await expect(page.locator('#counts')).not.toContainText(/[1-9]\d* mastered/);
   });
 }
+
+/* the staging site puts a 45px banner over every page: home must still fit inside its cards (GitHub run 49147410943: the bottom buttons spilled out) */
+test('home fits under a top banner at 1366x768: every button stays inside its card', async ({ context, page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 }); await setUp(page, context, 'mc');
+  await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const b = document.createElement('div'); b.style.cssText = 'height:45px'; b.textContent = 'banner'; document.body.prepend(b); }); });
+  await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+  await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); await page.waitForTimeout(400);
+  const out = await page.evaluate(() => { const c = document.querySelector('#v-home .start')!.getBoundingClientRect(); return Array.from(document.querySelectorAll('#v-home .start button')).filter(b => b.getBoundingClientRect().bottom > c.bottom - 2).map(b => b.id); });
+  expect(out, 'buttons below the bottom of the left card').toEqual([]);
+  await page.screenshot({ path: path.join(SHOTS, 'home-under-banner-1366x768.png') });
+});

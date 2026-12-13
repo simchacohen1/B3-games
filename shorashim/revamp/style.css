@@ -467,14 +467,15 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .sidenew .newwords .he{font-size:22px;background:var(--primary2);border-radius:10px;padding:1px 10px}
 /* home's left card: one "My words" summary (all levels) and four big buttons, spread over the whole card (owner 2026-12-13) */
 .home .start{justify-content:space-evenly}
-.mywords{display:grid;gap:6px;justify-items:center;width:100%;padding:10px 12px;border-radius:16px;background:#f3f8ff}
+.mywords{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:center;width:100%;padding:8px 12px;border-radius:16px;background:#f3f8ff}
+.mywords .counts{flex-wrap:nowrap}
 .mwhead{margin:0;font-weight:800}.mwhead small{font-weight:600;color:var(--muted)}
-.mywords .chip{font-size:17px}.mywords .chip b{font-size:22px}
-.mwstars{margin:0;font-size:26px;letter-spacing:4px;color:#f5b301;line-height:1}
-.homeacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
-.homeacts .act{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;padding:12px 10px;min-height:54px}
-.homeacts .act span{font-size:24px}
-@media (max-height:700px){.homeacts .act{min-height:44px;padding:8px}.mwstars{font-size:20px}}
+.mywords .chip{font-size:16px;padding:4px 12px}.mywords .chip b{font-size:20px}
+.mwstars{margin:0;font-size:20px;letter-spacing:2px;color:#f5b301;line-height:1}
+.homeacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.homeacts .act{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;padding:6px 8px;min-height:44px}
+.homeacts .act span{font-size:22px}
+@media (max-height:760px){.home .start{gap:8px}.home .start .mascot{width:70px;height:76px}body.boy .home .scrolltitle .he{font-size:32px}.homeacts .act{min-height:40px}}
 .homeacts .act.wide{grid-column:1/-1}
 /* Words I know: a level picker and that level's ten words as cards, all on one screen */
 .knowcard{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:10px;min-height:0;height:100%}
