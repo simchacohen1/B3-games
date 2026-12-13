@@ -124,7 +124,7 @@ test('teacher picks either Az Yashir; boys follow; Next goes on to Yishtabach', 
   await teacher.locator('#prevBtn').click();
   await expect(teacher.locator('#title')).toHaveText(USUAL);
   await expect(teacher.locator('#duration')).toHaveText('0:53', { timeout: 30000 });
-  for (const b of [boy1, boy2]) await expect(b.locator('#title')).toHaveText(USUAL, { timeout: 20000 });
+  for (const b of [boy1, boy2]) { await expect(b.locator('#title')).toHaveText(USUAL, { timeout: 20000 }); await expect(b.locator('#title')).toBeVisible(); await expect(b.getByText('Having trouble checking access')).toHaveCount(0); }
   await shot(boy2, 'boy2-follows-usual-az-yashir');
   await teacher.locator('#nextBtn').click();
   await expect(teacher.locator('#title')).toHaveText(YISHTABACH);
