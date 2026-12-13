@@ -54,7 +54,7 @@
 .cpia-answers-list h3{margin:8px 0 2px;font-size:14px}
 .cpia-answers-list p{margin:0 0 2px;overflow-wrap:anywhere}
 .cpia-answers-list .cpia-key{color:#475569;font-weight:700}
-.cpia-choose{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.55)}
+.cpia-choose{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.55);border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none}.cpia-choose:not([open]){display:none}.cpia-choose::backdrop{background:transparent}
 .cpia-choose-card{width:min(560px,92vw);background:#fff;border-radius:14px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.3);font:15px system-ui,sans-serif;color:#1f2937}
 .cpia-choose-card h2{margin:0 0 12px;font-size:19px}
 .cpia-choice{display:block;width:100%;text-align:left;margin:0 0 10px;padding:12px 14px;border-radius:12px;border:2px solid #c7d4e6;background:#f8fafc;cursor:pointer;font:15px system-ui,sans-serif;color:#1f2937}
@@ -95,7 +95,8 @@
   // "How should the boys get this activity?" -> 'watch' | 'own' | null (Cancel / Escape). A real dialog: he must choose.
   function chooseMode(name){
     return new Promise(resolve=>{
-      const back=h('div','cpia-choose');back.setAttribute('role','dialog');back.setAttribute('aria-modal','true');back.id='cpiaChoose';
+      // A real modal dialog (top layer): opened from My files, it must show above that window, which is a modal dialog too.
+      const back=h('dialog','cpia-choose');back.id='cpiaChoose';
       back.setAttribute('aria-labelledby','cpiaChooseTitle');
       back.setAttribute('data-overlap-ok','a real dialog: the teacher must choose how the boys get the activity');
       const card=h('div','cpia-choose-card');
@@ -106,9 +107,11 @@
       const cancel=h('button','cpia-cancel','Cancel');cancel.type='button';cancel.addEventListener('click',()=>done(null));
       card.append(head,watch,own,cancel);back.append(card);
       const esc=e=>{if(e.key==='Escape'){e.preventDefault();done(null)}};
-      function done(mode){back.remove();document.removeEventListener('keydown',esc,true);resolve(mode)}
+      let closed=false;
+      function done(mode){if(closed)return;closed=true;try{back.close()}catch(_){}back.remove();document.removeEventListener('keydown',esc,true);resolve(mode)}
+      back.addEventListener('cancel',e=>{e.preventDefault();done(null)});
       document.addEventListener('keydown',esc,true);
-      document.body.append(back);watch.focus();
+      document.body.append(back);back.showModal();watch.focus();
     });
   }
   function fail(text){try{B.fail(text)}catch(_){alert(text)}}

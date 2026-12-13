@@ -19,6 +19,9 @@ test('the teacher chooses: everyone watches my copy (as today) or each boy gets 
   assert.match(mode,/const mode=await chooseMode\(name\);if\(!mode\)return;/,'a new file asks first');
   assert.match(mode,/const name=file\.name\|\|saved\.name,mode=await chooseMode\(name\)/,'My files Open asks too');
   assert.match(read('class-pointer-prototype/teacher-files.js'),/if\(ok===null\)\{say\(''\);return false\}/,'Cancel in the dialog is not an error');
+  // Opened from My files (itself a modal dialog), the choice must be a modal dialog too, or it hides behind that window.
+  assert.match(mode,/const back=h\('dialog','cpia-choose'\)/);
+  assert.match(mode,/document\.body\.append\(back\);back\.showModal\(\)/);
 });
 
 test('own copies run in the same locked frame with the same policy, and the Labs helper inside it',()=>{
