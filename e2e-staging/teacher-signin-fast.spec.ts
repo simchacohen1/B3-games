@@ -1,7 +1,7 @@
 import { test, expect, devices, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials } from './staging-common';
+import { loadCredentials, signInStudent } from './staging-common';
 
 // Signed-in teachers go straight in (2026-12-13, follow-up to #1342).
 // After the phone sign-in change, a page that thought it had just come back from Google waited on Google's answer
@@ -11,7 +11,9 @@ import { loadCredentials } from './staging-common';
 //  1. A teacher with a saved sign-in opens Teacher Home in a new tab quickly, and never sees a sign-in card first.
 //  2. The same with an OLD "back from Google" flag in the tab (copied from another tab): no wait, no false message.
 //  3. Teacher Home and the home page say "Loading…" (not the sign-in cards) while the sign-in is checked.
-//  4. Signed out, Teacher Home still ends on its sign-in card, and a fresh failed return from Google says why.
+//  4. The home page never shows the Teacher Sign In card to a signed-in boy ("Test Student A1") or a signed-in teacher,
+//     from the first moment of loading, after sign-in and after a reload.
+//  5. Signed out, Teacher Home still ends on its sign-in card, and a fresh failed return from Google says why.
 //
 // The fictional teacher signs in with a password (a robot cannot use a real Google account). The site treats a password
 // login in a teacher tab as "not the teacher" and swaps in the remembered Google login, so for THIS spec only the one
@@ -25,6 +27,7 @@ const SHOTS = process.env.FTT_SIGNINFAST_SHOTS || path.join('staging-results', '
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
+const boy = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF') as any;
 test.skip(!SITE || !teacher, 'Needs FTT_SIGNINFAST_PREVIEW and the staging teacher account.');
 
 const sizes = [
@@ -75,6 +78,20 @@ async function watchSignIn(page: Page) {
   });
 }
 
+// Records whether the home page's Teacher Sign In card was ever on screen.
+async function watchTeacherCard(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as any; w.__teacherCardSeen = 0;
+    const iv = setInterval(() => {
+      const c = document.getElementById('teacherSignInCard');
+      if (!c || document.documentElement.classList.contains('b3-loading')) return;
+      const r = c.getBoundingClientRect(); const cs = getComputedStyle(c);
+      if (r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden') w.__teacherCardSeen += 1;
+    }, 25);
+    setTimeout(() => clearInterval(iv), 30000);
+  });
+}
+
 for (const size of sizes) {
   test(`${size.name}: a signed-in teacher opens Teacher Home straight away, no sign-in card first`, async ({ browser, browserName }, info) => {
     const context = await newContext(browser, size.options, browserName);
@@ -120,6 +137,37 @@ for (const size of sizes) {
       await page.close();
     }
     await context.close();
+  });
+
+  test(`${size.name}: home page, a signed-in boy and a signed-in teacher never see the Teacher Sign In card`, async ({ browser, browserName }, info) => {
+    test.skip(!boy, 'Needs a fictional TEST-ALEF boy.');
+    // The boy.
+    const boyContext = await newContext(browser, size.options, browserName);
+    const page = await boyContext.newPage();
+    await signInStudent(page, boy, SITE);
+    await page.waitForTimeout(3000);
+    await expect(page.locator('#studentBar')).toBeVisible();
+    await expect(page.locator('#teacherSignInCard'), 'boy, right after sign-in').toBeHidden();
+    await page.screenshot({ path: path.join(SHOTS, `${info.project.name}-${size.name}-06-boy-home-no-teacher-card.png`) });
+    await watchTeacherCard(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+    await page.waitForTimeout(3000);
+    expect(await page.evaluate(() => (window as any).__teacherCardSeen), 'boy: the teacher card never appears while the page reloads').toBe(0);
+    await expect(page.locator('#teacherSignInCard')).toBeHidden();
+    await page.screenshot({ path: path.join(SHOTS, `${info.project.name}-${size.name}-07-boy-home-after-reload.png`) });
+    await boyContext.close();
+    // The teacher (saved sign-in, new tab).
+    const teacherContext = await newContext(browser, size.options, browserName);
+    await rememberTeacher(teacherContext);
+    const tpage = await teacherContext.newPage();
+    await watchTeacherCard(tpage);
+    await tpage.goto(SITE + '/?stay=1', { waitUntil: 'domcontentloaded' });
+    await expect(tpage.locator('#studentBar')).toBeVisible({ timeout: 30000 });
+    await tpage.waitForTimeout(3000);
+    expect(await tpage.evaluate(() => (window as any).__teacherCardSeen), 'teacher: the teacher card never appears').toBe(0);
+    await tpage.screenshot({ path: path.join(SHOTS, `${info.project.name}-${size.name}-08-teacher-home-page-no-teacher-card.png`) });
+    await teacherContext.close();
   });
 
   test(`${size.name}: signed out, Teacher Home ends on its sign-in card; a failed return from Google says why`, async ({ browser, browserName }, info) => {

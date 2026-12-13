@@ -38,6 +38,8 @@
   /* The teacher card follows the student card and disappears whenever the student card does (signed in, checking, picking a class, still loading). */
   #loginCard.hidden~#teacherSignInCard,#loginCard.checking~#teacherSignInCard,#loginCard.picking~#teacherSignInCard{display:none!important}
   html.b3-home-auth-pending #teacherSignInCard{display:none!important}
+  /* Someone is signed in (a boy, or a teacher: the name bar is showing): never offer the teacher sign-in card. */
+  #studentBar:not(.hidden)~#signInCards #teacherSignInCard,#teacherSignInCard.signed-in{display:none!important}
   .teacher-signin-card button{background:#fff!important;color:#26364a!important;border:1px solid #cbd5e1!important}
   .teacher-signin-card .login-msg{min-height:20px}
   @media (max-width:700px){.sign-in-cards{flex-direction:column;flex-wrap:nowrap;align-items:stretch}.sign-in-cards>.login-card{flex:0 0 auto;max-width:none;width:100%}}
@@ -2875,6 +2877,8 @@ document.addEventListener("DOMContentLoaded",function(){
     currentAccess=access||{authorized:false,role:"",classIds:[]};
     isAuthorizedTeacher=Boolean(authorized&&currentAccess.authorized);
     isAuthorizedAdmin=isAuthorizedTeacher&&currentAccess.role==="admin";
+    // A signed-in teacher, or a boy's tab (his sign-in or his saved name), never sees the teacher sign-in card.
+    try{el("teacherSignInCard").classList.toggle("signed-in",isAuthorizedTeacher||Boolean(user&&(sessionStorage.getItem("b3Games_studentId")||currentAccess.actingAsStudent)));}catch(e){}
     renderHomeClassBar();
     homepageTeacherChecked=true;
     finishHomepageBootstrap();

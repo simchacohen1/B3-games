@@ -179,6 +179,16 @@ test('Teacher Home and the home page say "Loading…" while the sign-in is check
   assert.match(home, /html\.b3-home-auth-pending #teacherSignInCard\{display:none!important\}/);
 });
 
+// Live, 2026-12-13: a signed-in boy's home page still showed "Teacher Sign In / Sign in with Google" under his name.
+test('home page: a signed-in boy or teacher never sees the Teacher Sign In card', () => {
+  const home = fs.readFileSync('index.html', 'utf8');
+  // Whenever the name bar is showing (boy or teacher), the teacher card is hidden, whatever state the student card is in.
+  assert.match(home, /#studentBar:not\(\.hidden\)~#signInCards #teacherSignInCard,#teacherSignInCard\.signed-in\{display:none!important\}/);
+  assert.ok(home.indexOf('id="studentBar"') < home.indexOf('id="signInCards"'), 'the name bar comes before the sign-in cards (the rule above needs it)');
+  // The sign-in answer marks the card for an authorized teacher and for a boy's tab.
+  assert.match(home, /el\("teacherSignInCard"\)\.classList\.toggle\("signed-in",isAuthorizedTeacher\|\|Boolean\(user&&\(sessionStorage\.getItem\("b3Games_studentId"\)/);
+});
+
 test('every page that loads the new site-settings.js asks for the new copy', () => {
   const { execSync } = require('node:child_process');
   let stale = '';
