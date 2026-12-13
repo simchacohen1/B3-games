@@ -14,9 +14,10 @@ const masteredWord = () => Object.assign(E.newWord('2026-12-01'), { s: 'mastered
 const withMastered = (n, lvl = 1) => { const w = {}; bank.levels[lvl - 1].ids.slice(0, n).forEach(id => { w[id] = masteredWord(); }); return w; };
 
 /* ---------- levels: 8 of 10 opens the next 10, 10 of 10 is the real level-up ---------- */
-test('reachLevel: 7 of 10 mastered keeps him on level 1 words, 8 of 10 opens level 2', () => {
+test('reachLevel: a level is done only at 10 of 10; 8 or 9 of 10 keeps him on level 1 words', () => {
   assert.equal(E.reachLevel(bank, withMastered(7), { start: 1 }), 1);
-  assert.equal(E.reachLevel(bank, withMastered(8), { start: 1 }), 2);
+  assert.equal(E.reachLevel(bank, withMastered(8), { start: 1 }), 1);
+  assert.equal(E.reachLevel(bank, withMastered(9), { start: 1 }), 1);
   assert.equal(E.reachLevel(bank, withMastered(10), { start: 1 }), 2);
 });
 test('reachLevel: a completed level counts as fully mastered, and it never goes past the last level', () => {
@@ -491,8 +492,9 @@ test("whack-a-word uses the owner's art as small WebP files: field, hole, sign a
   assert.ok(!/img\/whack\/[a-z]+\.png/.test(css + games), 'no big PNG copies are loaded');
 });
 
-test('My level shows the same level number as the top of the page (Level N, then "m of n words mastered")', () => {
+test('My level shows the same level number as the top of the page (Level N, then "m of 10 mastered, k more to finish")', () => {
   const app = fs.readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'app.js'), 'utf8');
   assert.match(app, /\$\('sideLvl'\)\.textContent = 'Level ' \+ lvl/);
-  assert.match(app, /\$\('sideLvlSub'\)\.textContent = m \+ ' of ' \+ ids\.length \+ ' words mastered'/);
+  assert.match(app, /\$\('sideLvlSub'\)\.textContent = li\.text/); assert.match(app, /\$\('levelCount'\)\.textContent = li\.text/);
+  assert.match(app, /' of ' \+ ids\.length \+ ' mastered' \+ \(left \? ', ' \+ left \+ ' more to finish'/);
 });

@@ -427,3 +427,47 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.wtile.flip{animation:none}}
 /* Whack-a-word: once the answer line below shows (Correct! +points), the game's own message line steps aside so the two never overlap */
 .question:has(#feedback:not(:empty)) .wk .tfmsg,.question:has(#feedback:not(:empty)) #trMsg{display:none}
+/* level map: done, where he is now, the next few, the last (never a long list) */
+.lvmap{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}
+.lvmap .lvlabel{font-weight:800;color:var(--muted);font-size:13px;margin-right:4px;white-space:nowrap}
+.lvmap .lv{display:grid;place-items:center;min-width:30px;height:30px;border-radius:999px;background:#eef2f7;color:var(--muted);font-weight:800;font-size:14px;flex:none}
+.lvmap .lv.ok{background:var(--green2);color:var(--green)}
+.lvmap .lv.now{min-width:0;height:auto;padding:3px 12px;border-radius:14px;background:var(--primary);color:#fff;line-height:1.05}
+.lvmap .lv.now b{font-size:17px}.lvmap .lv.now small{font-size:10px;font-weight:700;opacity:.9;white-space:nowrap}
+.lvmap .lvdone,.lvmap .lvmore{font-weight:800;font-size:13px;white-space:nowrap;border-radius:999px;padding:5px 10px;flex:none}
+.lvmap .lvdone{background:var(--green2);color:var(--green)}.lvmap .lvmore{background:#eef2f7;color:var(--muted)}
+.lvmap .lvline{display:block;width:14px;height:3px;border-radius:3px;background:#d1d5db;flex:none}
+.levelup .lvmap{justify-content:center;margin:4px 0 2px}
+/* level done: a big celebration */
+.levelup{position:relative;overflow:hidden}
+.levelup h2{font-size:34px}
+.confetti{position:absolute;inset:0;pointer-events:none}
+.confetti i{position:absolute;top:-14px;width:10px;height:16px;border-radius:3px;animation:confall 2.6s ease-in 2 both}
+.confetti i:nth-child(6n+1){background:#f59e0b}.confetti i:nth-child(6n+2){background:#10b981}.confetti i:nth-child(6n+3){background:#6366f1}.confetti i:nth-child(6n+4){background:#ef4444}.confetti i:nth-child(6n+5){background:#06b6d4}.confetti i:nth-child(6n){background:#ec4899}
+.confetti i:nth-child(1){left:4%;animation-delay:0s}.confetti i:nth-child(2){left:10%;animation-delay:.3s}.confetti i:nth-child(3){left:16%;animation-delay:.1s}.confetti i:nth-child(4){left:22%;animation-delay:.5s}.confetti i:nth-child(5){left:28%;animation-delay:.2s}.confetti i:nth-child(6){left:34%;animation-delay:.6s}
+.confetti i:nth-child(7){left:40%;animation-delay:.15s}.confetti i:nth-child(8){left:46%;animation-delay:.45s}.confetti i:nth-child(9){left:52%;animation-delay:.05s}.confetti i:nth-child(10){left:58%;animation-delay:.35s}.confetti i:nth-child(11){left:64%;animation-delay:.25s}.confetti i:nth-child(12){left:70%;animation-delay:.55s}
+.confetti i:nth-child(13){left:76%;animation-delay:.12s}.confetti i:nth-child(14){left:82%;animation-delay:.4s}.confetti i:nth-child(15){left:88%;animation-delay:.22s}.confetti i:nth-child(16){left:94%;animation-delay:.5s}.confetti i:nth-child(17){left:7%;animation-delay:.7s}.confetti i:nth-child(18){left:91%;animation-delay:.8s}
+@keyframes confall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(520px) rotate(540deg);opacity:.2}}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}}
+/* Meet the shoresh */
+.card.meet{width:min(760px,100%);display:grid;gap:10px}
+.meetmain{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+.meetword{display:grid;gap:4px;justify-items:center;text-align:center}
+.meetword>.he{font-size:64px;line-height:1.25}
+.meetroot{margin:0;font-size:18px;color:var(--muted)}.meetroot .he{font-size:26px;color:var(--primary)}
+.meeten{margin:0;font-size:24px;font-weight:800;display:flex;align-items:center;gap:8px}
+.meetpic img{width:170px;height:170px;object-fit:cover;border-radius:16px;border:1px solid var(--line)}
+.meetforms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.meetform{display:grid;gap:2px;justify-items:center;background:var(--primary2);border-radius:14px;padding:8px}
+.meetform .he{font-size:30px}.meetform .mfen{font-size:14px;color:var(--muted);font-weight:700}
+/* Quick review */
+.card.review{display:grid;gap:12px;width:min(620px,100%)}
+.rvtop{display:flex;justify-content:space-between;align-items:center;gap:10px}.rvtop .eyebrow{margin:0}.rvtop .count{font-weight:800;color:var(--muted)}
+.rvword{display:grid;justify-items:center;gap:6px;padding:18px 0}
+.rvword .he{font-size:72px;line-height:1.2}.rven{font-size:28px;font-weight:800;color:var(--primary)}
+/* new words of this round, Hebrew only */
+.sidenew .newwords{display:flex;flex-wrap:wrap;gap:6px;direction:rtl;width:100%}
+.sidenew .newwords .he{font-size:22px;background:var(--primary2);border-radius:10px;padding:1px 10px}
+body.side-new #side .sidecard:nth-child(3){display:none}   /* room for it: My journey waits until the round's new words are learned */
+.card.narrow.levelup{width:min(700px,100%)}
+.levelup .lvmap{flex-wrap:wrap;row-gap:6px}.levelup .lvmap .lvlabel{display:none}

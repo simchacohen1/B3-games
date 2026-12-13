@@ -6,8 +6,8 @@
 <title>Shorashim Level 1 · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261213-ksav2">
-<link rel="stylesheet" href="look.css?v=20261213-ksav2">
+<link rel="stylesheet" href="style.css?v=20261213-levels1">
+<link rel="stylesheet" href="look.css?v=20261213-levels1">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -104,7 +104,30 @@
     <div class="card levelcard">
       <div class="levelhead"><h2 id="levelTitle">Level 1</h2><span class="bar" aria-hidden="true"><i id="levelBar"></i></span><span id="levelCount" class="count"></span></div>
       <div class="tiles" id="tiles"></div>
-      <p class="rule" id="levelRule"></p>
+      <div class="lvmap" id="lvMap" aria-label="My levels"></div>
+    </div>
+  </section>
+
+  <section id="v-meet" class="view center hidden">
+    <div class="card meet">
+      <p class="eyebrow">Meet the shoresh</p>
+      <div class="meetmain">
+        <div class="meetword"><span class="he" dir="rtl" lang="he" id="meetHe"></span><p class="meetroot">Shoresh <b class="he" dir="rtl" lang="he" id="meetRoot"></b></p><p class="meeten"><span id="meetEn"></span> <span id="meetSay"></span></p></div>
+        <div class="meetpic hidden" id="meetPic"></div>
+      </div>
+      <p class="eyebrow">Words built from it</p>
+      <div class="meetforms" id="meetForms"></div>
+      <div class="row"><button class="btn primary huge" id="meetGo" type="button">Got it, let's play</button></div>
+    </div>
+  </section>
+
+  <section id="v-review" class="view center hidden">
+    <div class="card narrow review">
+      <div class="rvtop"><p class="eyebrow">⚡ Quick review: your words</p><span class="count" id="rvCount"></span></div>
+      <span class="bar" aria-hidden="true"><i id="rvBar"></i></span>
+      <div class="rvword" aria-live="polite"><span class="he" dir="rtl" lang="he" id="rvHe"></span><span class="rven" id="rvEn"></span></div>
+      <p class="rule">Just read along. Nothing to answer. This does not count for or against your words.</p>
+      <div class="row"><button class="btn ghost" id="rvSkip" type="button">Skip review</button></div>
     </div>
   </section>
 
@@ -203,9 +226,11 @@
   <section id="v-levelup" class="view center hidden">
     <div class="card narrow levelup">
       <svg class="mascot sm" aria-hidden="true"><use href="#s-boy"/></svg>
+      <div class="confetti" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="bigmedal" aria-hidden="true">🏅</div>
       <h2 id="luText">Level complete!</h2>
       <p class="big-note" id="luSub"></p>
+      <div class="lvmap" id="luMap" aria-label="My levels"></div>
       <div class="row"><button class="btn primary huge" id="luGo" type="button">Continue</button></div>
     </div>
   </section>
@@ -214,23 +239,24 @@
   <div class="card sidecard" data-hint="📈 My level: the level you are on, and how many of its words you have mastered." tabindex="0"><p class="sidehead">My level</p><p class="sidebig" id="sideLvl"></p><p class="sidesub" id="sideLvlSub">Words mastered</p><span class="bar" aria-hidden="true"><i id="sideBar"></i></span><div class="chips10" id="sideChips"></div></div>
   <div class="card sidecard" data-hint="🔥 Your streak: answers right in a row." tabindex="0"><p class="sideflame" id="sideFlame" aria-hidden="true">&#128293;</p><p class="sidebig small" id="sideStreak"></p><p class="sidesub" id="sideStreakSub"></p></div>
   <div class="card sidecard" data-hint="🗺️ My journey: all words you mastered." tabindex="0"><p class="sidehead">My journey</p><p class="sidebig" id="sideTotal"></p><p class="sidesub">Words mastered</p><p class="sidestars" id="sideStars" role="img"></p></div>
+  <div class="card sidecard sidenew hidden" id="sideNew" data-hint="🌱 The new words you are learning this round." tabindex="0"><p class="sidehead">🌱 New words this round</p><div class="newwords" id="sideNewWords"></div></div>
 </aside>
 </main>
 <script src="../shoresh-bank.js"></script>
-<script src="../trace-strokes.js?v=20261213-ksav2"></script>
+<script src="../trace-strokes.js?v=20261213-levels1"></script>
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../../b3-race.js?v=race-lock-20261130"></script>
-<script src="engine.js?v=20261213-ksav2"></script>
-<script src="quiz.js?v=20261213-ksav2"></script>
-<script src="store.js?v=20261213-ksav2"></script>
-<script src="lists.js?v=20261213-ksav2"></script>
-<script src="rounds.js?v=20261213-ksav2"></script>
-<script src="rewards.js?v=20261213-ksav2"></script>
-<script src="ksav.js?v=20261213-ksav2"></script>
-<script src="games.js?v=20261213-ksav2"></script>
-<script src="friends.js?v=20261213-ksav2"></script>
-<script src="app.js?v=20261213-ksav2"></script>
+<script src="engine.js?v=20261213-levels1"></script>
+<script src="quiz.js?v=20261213-levels1"></script>
+<script src="store.js?v=20261213-levels1"></script>
+<script src="lists.js?v=20261213-levels1"></script>
+<script src="rounds.js?v=20261213-levels1"></script>
+<script src="rewards.js?v=20261213-levels1"></script>
+<script src="ksav.js?v=20261213-levels1"></script>
+<script src="games.js?v=20261213-levels1"></script>
+<script src="friends.js?v=20261213-levels1"></script>
+<script src="app.js?v=20261213-levels1"></script>
 <script defer src="../../student-lock.js?v=20261207-backlock1" data-feature="shorashim"></script>
 </body>
 </html>

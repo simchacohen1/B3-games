@@ -44,6 +44,8 @@ async function toGame(page: Page, game: string, size: { width: number; height: n
   const seen: string[] = [];
   for (let i = 0; i < 60; i++) {
     await page.waitForTimeout(250);
+    if (await page.locator('#v-meet:not(.hidden)').count()) { await page.locator('#meetGo').click().catch(() => undefined); continue; }   // Meet the shoresh
+    if (await page.locator('#v-review:not(.hidden)').count()) { await page.locator('#rvSkip').click().catch(() => undefined); continue; }   // quick review
     if (await page.locator('#v-intro:not(.hidden)').count()) {
       if (!seen.includes('intro')) { seen.push('intro'); await page.waitForTimeout(400); const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `intro-${size.width}x${size.height}.png`) }); expect(bad, `flashcard intro at ${size.width}x${size.height}:\n  ` + bad.join('\n  ')).toEqual([]); }
       await page.locator('#introBox [data-bi]').last().click(); continue;

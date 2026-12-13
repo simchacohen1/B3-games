@@ -130,6 +130,8 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
   for (let guard = 0; guard < count * 60 && stats.asked < count; guard++) {
     if (await p.evaluate(() => { const b = document.querySelector('#v-done:not(.hidden) #moreBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!document.querySelector('#v-done:not(.hidden)'); })) { await p.waitForTimeout(300); continue; }
     if (await p.locator('#v-levelup:not(.hidden)').count()) { await p.locator('#luGo').click().catch(() => undefined); continue; }
+    if (await p.locator('#v-meet:not(.hidden)').count()) { stats.meets = (stats.meets || 0) + 1; await p.locator('#meetGo').click().catch(() => undefined); continue; }   // Meet the shoresh
+    if (await p.locator('#v-review:not(.hidden)').count()) { stats.reviews = (stats.reviews || 0) + 1; await p.locator('#rvSkip').click().catch(() => undefined); continue; }   // quick review (every 3 rounds)
     if (await p.locator('#v-intro:not(.hidden)').count()) {
       const he = ((await p.locator('#introBox .front .he').first().textContent().catch(() => '')) || '').trim();
       if (he) { stats.intros++; stats.introLevels.push(byHe.get(he)?.level); }
@@ -187,7 +189,9 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
     await p.waitForTimeout(300);
   }
   // no end by itself: still in a round after all of these, until he stops
-  await expect(p.locator('#v-q:not(.hidden), #v-intro:not(.hidden), #v-done:not(.hidden)').first()).toBeVisible();
+  await expect(p.locator('#v-q:not(.hidden), #v-intro:not(.hidden), #v-done:not(.hidden), #v-meet:not(.hidden), #v-review:not(.hidden)').first()).toBeVisible();
+  if (await p.locator('#v-review:not(.hidden)').count()) await p.locator('#rvSkip').click();
+  if (await p.locator('#v-meet:not(.hidden)').count()) await p.locator('#meetGo').click();
   if (await p.locator('#v-done:not(.hidden)').count() === 0) {
     if (await p.locator('#v-intro:not(.hidden)').count()) await p.evaluate(() => { const b = document.querySelectorAll('#introBox [data-bi]'); (b[b.length - 1] as HTMLElement | undefined)?.click(); });
     await p.locator('#stopBtn').click({ timeout: 20000 }).catch(async () => { await p.waitForTimeout(1500); await p.locator('#stopBtn').click(); });
@@ -378,7 +382,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await noScroll(s, 'boy home at 1280x720');
     await s.locator('#startBtn').click();
-    await expect(s.locator('#v-intro:not(.hidden), #v-q:not(.hidden)').first()).toBeVisible();
+    await expect(s.locator('#v-intro:not(.hidden), #v-q:not(.hidden), #v-meet:not(.hidden), #v-review:not(.hidden)').first()).toBeVisible();
     await noScroll(s, 'question at 1280x720');
     await s.evaluate(() => { const b = document.querySelectorAll('#introBox [data-bi]'); if (b.length) (b[b.length - 1] as HTMLElement).click(); });
     await s.locator('#stopBtn').click();

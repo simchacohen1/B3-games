@@ -322,12 +322,14 @@ function sameMeaningGroups(entries) {
 /* ---------- levels ---------- */
 function buildLevels(entries) {
   const ordered = entries.slice().sort((a, b) => a.tier - b.tier || b.freq - a.freq || a.order - b.order || a.id.localeCompare(b.id));
-  const levels = [];
-  ordered.forEach((e, i) => {
-    const n = Math.floor(i / LEVEL_SIZE) + 1;
-    e.level = n;
-    (levels[n - 1] = levels[n - 1] || { n, ids: [] }).ids.push(e.id);
-  });
+  // levels of 10; a last level of fewer than 5 words shares its words with the level before (as lists.js does), so no level is tiny
+  const chunks = [];
+  for (let i = 0; i < ordered.length; i += LEVEL_SIZE) chunks.push(ordered.slice(i, i + LEVEL_SIZE));
+  if (chunks.length > 1 && chunks[chunks.length - 1].length < 5) {
+    const tail = chunks.pop(), prev = chunks.pop(), all = prev.concat(tail), cut = Math.ceil(all.length / 2);
+    chunks.push(all.slice(0, cut), all.slice(cut));
+  }
+  const levels = chunks.map((c, i) => { c.forEach(e => { e.level = i + 1; }); return { n: i + 1, ids: c.map(e => e.id) }; });
   return { ordered, levels };
 }
 

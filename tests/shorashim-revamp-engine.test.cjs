@@ -154,7 +154,7 @@ test('level size is 10 and every entry is in exactly one level', () => {
   const seen = new Set();
   for (const l of bank.levels) { assert.ok(l.ids.length <= 10); for (const id of l.ids) { assert.ok(!seen.has(id)); seen.add(id); } }
   assert.equal(seen.size, bank.entries.length);
-  assert.ok(bank.levels.slice(0, -1).every(l => l.ids.length === 10));
+  assert.ok(bank.levels.slice(0, -2).every(l => l.ids.length === 10)); assert.ok(bank.levels.every(l => l.ids.length >= 5), 'no tiny level');
 });
 
 test('a level is complete (badge) only at 10 of 10, and the boy moves on to the next level', () => {

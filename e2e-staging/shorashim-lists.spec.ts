@@ -90,6 +90,8 @@ async function practice(p: Page, allowed: Set<string>, pairs: Map<string, string
   for (let g = 0; g < count * 60 && asked < count; g++) {
     if (await p.evaluate(() => { const b = document.querySelector('#v-done:not(.hidden) #moreBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!document.querySelector('#v-done:not(.hidden)'); })) { await p.waitForTimeout(300); continue; }
     if (await p.locator('#v-levelup:not(.hidden)').count()) { await p.locator('#luGo').click(); continue; }
+    if (await p.locator('#v-meet:not(.hidden)').count()) { await p.locator('#meetGo').click().catch(() => undefined); continue; }   // Meet the shoresh
+    if (await p.locator('#v-review:not(.hidden)').count()) { await p.locator('#rvSkip').click().catch(() => undefined); continue; }   // quick review
     if (await p.locator('#v-intro:not(.hidden)').count()) { await onlyListWords(p, allowed, what + ' new word'); await p.locator('#introBox [data-bi]').last().click(); continue; }
     if (!(await p.locator('#v-q:not(.hidden)').count())) { await p.waitForTimeout(150); continue; }
     const key = (await p.locator('#roundNo').textContent() || '') + (await p.locator('#qCount').textContent() || '');

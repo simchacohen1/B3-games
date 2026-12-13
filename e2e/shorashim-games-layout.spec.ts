@@ -33,25 +33,27 @@ function seedWords(game: string): string[] {
   return bank.levels[0].ids.slice(0, 8);
 }
 
-async function setUp(page: Page, context: any, game = '') {
+async function setUp(page: Page, context: any, game = '', opts: { words?: Record<string, any>; rounds?: number; met?: string[] } = {}) {
   const seeds = seedWords(game);
   await wire(context, 'student');
   // the two helper scripts the page loads are replaced by what a signed-in boy would have
   await page.route('**/student-class.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.FunTorahStudentClass={resolve:async function(){return{classId:"tc",workspaceId:"b3-2026"}}};' }));
   await page.route('**/teacher-account.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.B3TeacherAccountReady=Promise.resolve(null);' }));
-  await page.addInitScript((ids: string[]) => {
+  await page.addInitScript(({ ids, words, rounds, met }: { ids: string[]; words: Record<string, any>; rounds: number; met: string[] | null }) => {
     const w = window as any, mem: Record<string, any> = {};
+    localStorage.setItem('shorashimRounds:s1', String(rounds || 0)); if (met) localStorage.setItem('shorashimMet:s1', JSON.stringify(met));
     mem['shorashimPath/b3-2026/tc/settings'] = { enabled: true, listKey: 'vocab1' };
     mem['shorashimPath/b3-2026/tc/students/s1/profile'] = { start: 1, startBy: 'test', placedAt: 1 };
     mem['shorashimPath/b3-2026/tc/students/s1/points'] = { total: 9999, unlocked: {} };
     ids.forEach(id => { mem['shorashimPath/b3-2026/tc/students/s1/words/' + id] = { s: 'learning', right: {}, wrong: {}, rightDays: [], recheck: 0, sp: 0, due: '2020-01-01', gap: 1, recent: [], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' }; });
+    Object.keys(words || {}).forEach(id => { mem['shorashimPath/b3-2026/tc/students/s1/words/' + id] = words[id]; });   // after the plain seeds, so these win
     const get = (p: string) => p.split('/').filter(Boolean).reduce((o: any, k: string) => (o == null ? o : o[k]), (() => { const t: any = {}; Object.keys(mem).forEach(k => { let o = t; const ps = k.split('/'); ps.forEach((s, i) => { if (i === ps.length - 1) o[s] = mem[k]; else o = o[s] = o[s] || {}; }); }); return t; })());
     const snap = (v: any) => ({ val: () => (v === undefined ? null : v), exists: () => v != null, forEach() {}, numChildren: () => 0 });
     const ref = (p: string): any => ({ once: async () => snap(get(p)), set: async (v: any) => { mem[p] = JSON.parse(JSON.stringify(v)); }, update: async (v: any) => { Object.keys(v).forEach(k => { mem[p + '/' + k] = JSON.parse(JSON.stringify(v[k])); }); }, remove: async () => { delete mem[p]; }, child: (c: string) => ref(p + '/' + c), on() {}, off() {} });
     const fb = w.firebase; const db: any = () => ({ ref: (p?: string) => ref(p || '') });
     db.ServerValue = { TIMESTAMP: 0 }; if (fb) fb.database = db;
     sessionStorage.setItem('b3Games_studentId', 's1'); sessionStorage.setItem('b3Games_studentName', 'Test Student'); sessionStorage.setItem('b3Games_studentClass', 'tc');
-  }, seeds);
+  }, { ids: seeds, words: opts.words || {}, rounds: opts.rounds || 0, met: opts.met || null });
 }
 
 
@@ -67,6 +69,7 @@ async function toGame(page: Page, game: string, size: { width: number; height: n
       if (!seen.includes('intro')) { seen.push('intro'); await page.waitForTimeout(300); const bad = await problems(page); expect(bad, `flashcard intro at ${size.width}x${size.height}`).toEqual([]); await page.screenshot({ path: path.join(SHOTS, `intro-${size.width}x${size.height}.png`) }); }
       await page.locator('#introBox [data-bi]').last().click(); continue;
     }
+    if (await page.locator('#v-meet:not(.hidden)').count()) { await page.locator('#meetGo').click(); continue; }   // Meet the shoresh comes before a new shoresh's game
     if (!(await page.locator('#v-q:not(.hidden)').count())) continue;
     if ((await page.locator('#v-q').getAttribute('data-game')) === (game === 'intro' ? 'mc' : game)) return;
     // another game (the word could not play this one): answer quickly and go on
@@ -326,6 +329,7 @@ for (const game of ROUND_GAMES) {
       await page.waitForTimeout(150);
       if (await page.locator('#v-intro:not(.hidden)').count()) { await page.locator('#introBox [data-bi]').last().click().catch(() => {}); continue; }
       if (await page.locator('#v-levelup:not(.hidden)').count()) { await page.locator('#luGo').click().catch(() => {}); continue; }
+      if (await page.locator('#v-meet:not(.hidden)').count()) { await page.locator('#meetGo').click().catch(() => {}); moved = Date.now(); continue; }
       if (await page.locator('#v-done:not(.hidden)').count()) { reached = true; break; }
       const where = ((await page.locator('#roundNo').textContent()) || '') + ' | ' + ((await page.locator('#qCount').textContent()) || '');
       if (where !== last) { last = where; moved = Date.now(); }
@@ -346,5 +350,110 @@ for (const game of ROUND_GAMES) {
     expect(at5, `${game}: reached question 5 of 5 of game 1`).toBe(true);
     expect(reached, `${game}: went on to Game 2 after question 5 (last seen "${last}")`).toBe(true);
     expect(errors, game + ': page errors').toEqual([]);
+  });
+}
+
+
+/* ---------- levels, Meet the shoresh, the round's new words, quick review (owner review 2026-12-13) ---------- */
+const BANK = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8'));
+const MASTERED = { s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, wrong: {}, rightDays: ['2026-12-08'], recheck: 0, due: '2099-01-01', gap: 1, recent: [], first: '2026-12-08', last: '2026-12-08', lastAct: 'match', m: 0, src: 'new', masteredOn: '2026-12-08', sp: 4 };
+const NEARLY = { s: 'learning', right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, wrong: {}, rightDays: ['2026-12-08'], recheck: 0, due: '2020-01-01', gap: 1, recent: [], first: '2026-12-08', last: '2026-12-08', lastAct: 'match', m: 0, src: 'new', sp: 3 };
+const hebOnly = (t: string) => !/[a-z]/i.test(t.replace(/New words this round/, ''));
+
+for (const size of SIZES) {
+  test(`levels at ${size.width}x${size.height}: one clear bar "Level N: m of 10 mastered, k more to finish", the same level everywhere, a short level map`, async ({ context, page }) => {
+    const ids: string[] = BANK().levels[0].ids;
+    await page.setViewportSize(size); await setUp(page, context, 'mc', { words: Object.fromEntries(ids.slice(0, 6).map(i => [i, MASTERED])) });
+    await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); await page.waitForTimeout(400);
+    await expect(page.locator('#levelTitle')).toHaveText('Level 1');
+    await expect(page.locator('#levelCount')).toHaveText('6 of 10 mastered, 4 more to finish');
+    await expect(page.locator('#lvlTag')).toHaveText('Level 1'); await expect(page.locator('#sideLvl')).toHaveText('Level 1');
+    await expect(page.locator('#sideLvlSub')).toHaveText('6 of 10 mastered, 4 more to finish');
+    expect(await page.locator('body').innerText(), 'no "8 of 10 opens the next level" rule any more').not.toMatch(/8 of 10|are open too/);
+    await expect(page.locator('#lvMap .lv.now')).toContainText('1'); expect(await page.locator('#lvMap .lv').count(), 'a short map').toBeLessThanOrEqual(6);
+    const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `levels-home-${size.width}x${size.height}.png`) });
+    expect(bad, bad.join('\n')).toEqual([]);
+  });
+
+  test(`level finished at ${size.width}x${size.height}: a big celebration with "Start Level 2"`, async ({ context, page }) => {
+    test.setTimeout(120_000);
+    const ids: string[] = BANK().levels[0].ids, last = ids[9];
+    await page.setViewportSize(size); await setUp(page, context, 'intro', { words: Object.fromEntries(ids.map(i => [i, i === last ? NEARLY : MASTERED])) });
+    await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
+    await expect(page.locator('#levelCount')).toHaveText('9 of 10 mastered, 1 more to finish');
+    await page.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'mc', n: 5 }]; });
+    await page.locator('#startBtn').click();
+    await page.locator(`#choices .choice[data-id="${last}"]`).click({ timeout: 20_000 });
+    await page.locator('#v-levelup:not(.hidden)').waitFor({ timeout: 20_000 });
+    await expect(page.locator('#luText')).toContainText('Level 1 complete!');
+    await expect(page.locator('#luGo')).toHaveText('Start Level 2 →');
+    await expect(page.locator('#luMap .lvdone')).toContainText('1 level done');
+    const clip = await page.evaluate(() => { const c = document.querySelector('#v-levelup .card')!.getBoundingClientRect(); return Array.from(document.querySelectorAll('#luMap > *')).filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < c.left || r.right > c.right); }).map(e => (e as HTMLElement).innerText); });
+    expect(clip, 'the level map fits inside the card').toEqual([]);
+    await page.waitForTimeout(600);
+    const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `level-complete-${size.width}x${size.height}.png`) });
+    expect(bad, bad.join('\n')).toEqual([]);
+    await page.locator('#luGo').click();
+    await expect(page.locator('#lvlTag')).toHaveText('Level 2');
+  });
+
+  test(`Meet the shoresh at ${size.width}x${size.height}: before a new shoresh's game, once`, async ({ context, page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(size); await setUp(page, context, 'spotwords');
+    await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
+    await page.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'findshoresh', n: 5 }]; });
+    await page.locator('#startBtn').click();
+    await page.locator('#v-meet:not(.hidden)').waitFor({ timeout: 20_000 });
+    expect(await page.locator('#meetHe').innerText(), 'the word with nekudos').toMatch(/[\u05B0-\u05BC]/);
+    await expect(page.locator('#meetRoot')).toHaveText(/^[\u05D0-\u05EA](־[\u05D0-\u05EA])+$/);
+    expect((await page.locator('#meetEn').innerText()).length, 'its meaning').toBeGreaterThan(1);
+    await expect(page.locator('#meetSay button.say')).toHaveCount(1);
+    const forms = await page.locator('#meetForms .meetform').count(); expect(forms, 'real words built from it').toBeGreaterThanOrEqual(2); expect(forms).toBeLessThanOrEqual(3);
+    const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `meet-shoresh-${size.width}x${size.height}.png`) });
+    expect(bad, bad.join('\n')).toEqual([]);
+    const root = await page.locator('#meetRoot').innerText();
+    await page.locator('#meetGo').click();
+    await expect(page.locator('#v-q')).toBeVisible(); await expect(page.locator('#v-q')).toHaveAttribute('data-game', 'findshoresh');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('shorashimMet:s1') || '[]').length), 'remembered').toBe(1);
+    void root;
+  });
+
+  test(`new words this round at ${size.width}x${size.height}: a side panel, Hebrew only`, async ({ context, page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(size); await setUp(page, context, 'intro', { met: BANK().entries.map((e: any) => e.he) });
+    await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
+    await page.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'mc', n: 5 }]; localStorage.setItem('shorashimMet:s1', JSON.stringify((window as any).ShorashimBank.ROOTS.map((r: any) => r.id))); });
+    await page.locator('#startBtn').click();
+    await page.locator('#v-intro:not(.hidden)').waitFor({ timeout: 20_000 });
+    await page.locator('#introBox [data-bi]').last().click();
+    await page.locator('#v-q:not(.hidden)').waitFor({ timeout: 20_000 });
+    await expect(page.locator('#sideNew')).toBeVisible();
+    const t = await page.locator('#sideNewWords').innerText(); expect(t.trim().length).toBeGreaterThan(0); expect(hebOnly(t), 'Hebrew only, never the meaning: ' + t).toBe(true);
+    const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `new-words-side-${size.width}x${size.height}.png`) });
+    expect(bad, bad.join('\n')).toEqual([]);
+  });
+
+  test(`quick review at ${size.width}x${size.height}: every 3 rounds, Hebrew with its meaning going by, Skip, counts nothing`, async ({ context, page }) => {
+    test.setTimeout(120_000);
+    const ids: string[] = BANK().levels[0].ids;
+    await page.setViewportSize(size); await setUp(page, context, 'mc', { rounds: 3, words: Object.fromEntries(ids.slice(0, 4).map(i => [i, MASTERED])) });
+    await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
+    const before = await page.evaluate(() => (window as any).firebase.database().ref('shorashimPath/b3-2026/tc/students/s1/words').once('value').then((s: any) => JSON.stringify(s.val())));
+    await page.locator('#startBtn').click();
+    await page.locator('#v-review:not(.hidden)').waitFor({ timeout: 20_000 });
+    const first = await page.locator('#rvHe').innerText(); expect(first).toMatch(/[\u05D0-\u05EA]/); expect((await page.locator('#rvEn').innerText()).length).toBeGreaterThan(1);
+    await expect(page.locator('#rvCount')).toHaveText(/^1 of (\d+)$/);
+    await page.waitForTimeout(2100); expect(await page.locator('#rvHe').innerText(), 'goes on by itself').not.toBe(first);
+    const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `quick-review-${size.width}x${size.height}.png`) });
+    expect(bad, bad.join('\n')).toEqual([]);
+    await page.locator('#rvSkip').click();
+    await page.locator('#v-q:not(.hidden), #v-intro:not(.hidden), #v-meet:not(.hidden)').first().waitFor({ timeout: 20_000 });
+    const after = await page.evaluate(() => (window as any).firebase.database().ref('shorashimPath/b3-2026/tc/students/s1/words').once('value').then((s: any) => JSON.stringify(s.val())));
+    expect(after, 'the review changed no word').toBe(before);
   });
 }

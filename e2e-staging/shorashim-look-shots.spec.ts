@@ -121,6 +121,8 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
     for (let g = 0; g < 80; g++) {
       if (await s.locator('#v-done:not(.hidden)').count()) break;
       if (await s.locator('#v-levelup:not(.hidden)').count()) { await shot(s, 'level-complete'); await s.locator('#luGo').click(); continue; }
+      if (await s.locator('#v-meet:not(.hidden)').count()) { await s.locator('#meetGo').click().catch(() => undefined); continue; }   // Meet the shoresh
+      if (await s.locator('#v-review:not(.hidden)').count()) { await s.locator('#rvSkip').click().catch(() => undefined); continue; }   // quick review
       if (await s.locator('#v-intro:not(.hidden)').count()) {
         if (!introShot) { introShot = true; await s.waitForTimeout(300); await shot(s, 'new-word-card-front'); }
         if (await s.locator('#fcFlip').count()) await s.locator('#fcFlip').click().catch(() => undefined);

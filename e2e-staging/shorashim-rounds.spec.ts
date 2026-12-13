@@ -57,6 +57,8 @@ const overlaps = (p: Page) => p.evaluate(() => {
 async function step(p: Page, wrongOnPurpose: boolean) {
   const game = await p.locator('#v-q').getAttribute('data-game');
   if (await p.locator('#v-levelup:not(.hidden)').count()) { await p.locator('#luGo').click(); return 'levelup'; }
+  if (await p.locator('#v-meet:not(.hidden)').count()) { await p.locator('#meetGo').click(); return 'meet'; }   // Meet the shoresh, before a new shoresh's game
+  if (await p.locator('#v-review:not(.hidden)').count()) { await p.locator('#rvSkip').click(); return 'review'; }   // quick review, every 3 rounds
   if (await p.locator('#v-intro:not(.hidden)').count()) {
     if (await p.locator('#fcFlip').count()) await p.locator('#fcFlip').click().catch(() => undefined);
     await p.locator('#introBox [data-bi]').last().click(); return 'intro';
@@ -149,7 +151,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await expect(s.locator('#tabs .tab')).toHaveCount(3);
     await expect(s.locator('#tabs .tab.on')).toHaveText('My Path');
     await expect(s.locator('#side')).toBeVisible();
-    await expect(s.locator('#sideLvlSub')).toContainText('of 10 words mastered');
+    await expect(s.locator('#sideLvlSub')).toContainText('of 10 mastered');
     expect((await s.locator('#sideLvl').textContent())?.trim(), 'My level shows the same level as the top').toBe((await s.locator('#lvlTag').textContent())?.trim());
     await noScroll(s, 'home'); expect(await overlaps(s), 'home overlaps').toEqual([]);
     await shot(s, 'home-tabs-and-side-panel');
@@ -190,7 +192,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
             await shot(s, 'wrong-answer-feedback-until-next');
           } else {
             await expect(s.locator('#nextBtn')).toBeHidden(); autoAdvanced++;
-            const t0 = Date.now(); await s.waitForFunction(k => (document.querySelector('#qCount') as HTMLElement).textContent !== k || !!document.querySelector('#v-done:not(.hidden)') || !!document.querySelector('#v-intro:not(.hidden)'), key, { timeout: 4000 });
+            const t0 = Date.now(); await s.waitForFunction(k => (document.querySelector('#qCount') as HTMLElement).textContent !== k || !!document.querySelector('#v-done:not(.hidden)') || !!document.querySelector('#v-intro:not(.hidden)') || !!document.querySelector('#v-meet:not(.hidden)') || !!document.querySelector('#v-levelup:not(.hidden)'), key, { timeout: 4000 });
             expect(Date.now() - t0).toBeLessThan(3200);
           }
           continue;
@@ -230,17 +232,18 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await shot(s, 'my-rewards-games-themes-badges');
     await s.locator('#rwBack').click();
 
-    // ---- level rule: 8 of 10 opens the next 10, 10 of 10 levels up with a celebration (words written by the owner account for this fictional boy only)
+    // ---- level rule: a level is done only at 10 of 10 (8 of 10 opens nothing), then a celebration (words written by the owner account for this fictional boy only)
     const vocab = JSON.parse(await (await s.request.get(SITE + '/shorashim/revamp/bank.json')).text());
     const ids: string[] = vocab.levels[0].ids;
     const mastered = (id: string) => ({ s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, wrong: {}, rightDays: ['2026-12-08'], recheck: 0, due: '2099-01-01', gap: 1, recent: [], first: '2026-12-08', last: '2026-12-08', lastAct: 'match', m: 0, src: 'new', masteredOn: '2026-12-08', sp: 4 });
     await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 8).map(i => [i, mastered(i)])), profile: { start: 1, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#sideLvl')).toHaveText('Level 1'); await expect(s.locator('#sideLvlSub')).toHaveText('8 of 10 words mastered');
-    await expect(s.locator('#nextOpen')).toContainText('Level 2');
+    await expect(s.locator('#sideLvl')).toHaveText('Level 1'); await expect(s.locator('#sideLvlSub')).toHaveText('8 of 10 mastered, 2 more to finish');
+    await expect(s.locator('#levelCount')).toHaveText('8 of 10 mastered, 2 more to finish'); await expect(s.locator('#lvlTag')).toHaveText('Level 1');
+    await expect(s.locator('#nextOpen')).toHaveText('');   // 8 of 10 no longer opens the next level
     await expect(s.locator('#sideChips .c10.on')).toHaveCount(8);
-    await noScroll(s, 'home at 8 of 10'); await shot(s, 'home-8-of-10-next-level-opens');
+    await noScroll(s, 'home at 8 of 10'); await shot(s, 'home-8-of-10-level-not-done-yet');
     await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 10).map(i => [i, mastered(i)])), profile: { start: 1, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
@@ -252,7 +255,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
       await step(s, false); await s.waitForTimeout(250);
     }
     if (!leveled && !(await s.locator('#v-levelup:not(.hidden)').count())) { /* the level is completed by the engine when a review is answered */ }
-    if (await s.locator('#v-levelup:not(.hidden)').count()) { await expect(s.locator('#luText')).toContainText('Level'); await noScroll(s, 'level up'); await shot(s, 'level-up-celebration'); await s.locator('#luGo').click(); }
+    if (await s.locator('#v-levelup:not(.hidden)').count()) { await expect(s.locator('#luText')).toContainText('Level'); await expect(s.locator('#luGo')).toHaveText(/Start Level \d+|Continue/); await noScroll(s, 'level up'); await shot(s, 'level-up-celebration'); await s.locator('#luGo').click(); }
 
     // ---- pictures: the spot stays empty for boys until the owner approves one
     const firstWord = vocab.entries.find((e: any) => e.id === 'cv-l1-001');

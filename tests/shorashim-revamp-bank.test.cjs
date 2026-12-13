@@ -14,11 +14,11 @@ test('the committed bank.json is exactly what the build script makes (nobody edi
   assert.deepEqual(JSON.parse(JSON.stringify(builder.build())), bank);
 });
 
-test('the small first version is exactly Vocab Level 1: 231 words, 24 levels of 10 (the last has 1)', () => {
+test('the small first version is exactly Vocab Level 1: 231 words, 24 levels: 22 of 10, then 6 and 5 (no tiny last level)', () => {
   assert.equal(bank.entries.length, 231);
   assert.ok(bank.entries.every(e => e.tier === 1 && /^cv-l1-[0-9]{3}$/.test(e.id)));
   assert.equal(bank.levels.length, 24);
-  assert.equal(bank.levels[23].ids.length, 1);
+  assert.deepEqual(bank.levels.slice(-2).map(l => l.ids.length), [6, 5], 'a last level of 1 word shares with the level before');
   assert.equal(Object.keys(bank.oldIdMap).length, 231);
   for (const [o, id] of Object.entries(bank.oldIdMap)) { assert.match(o, /^chumash-vocab-l1-[0-9]{3}$/); assert.ok(byId.has(id)); }
 });
@@ -30,8 +30,9 @@ test('no prefix/suffix forms, no Booklet or Perek words yet (held for a later st
 
 test('ids are unique and permanent-looking; entries are in level order with 10 per level', () => {
   assert.equal(new Set(bank.entries.map(e => e.id)).size, bank.entries.length);
-  bank.entries.forEach((e, i) => assert.equal(e.level, Math.floor(i / 10) + 1));
-  assert.equal(bank.levels.length, Math.ceil(bank.entries.length / 10));
+  let i = 0; bank.levels.forEach(l => l.ids.forEach(id => { assert.equal(bank.entries[i].id, id); assert.equal(bank.entries[i].level, l.n); i++; }));
+  assert.equal(i, bank.entries.length);
+  assert.ok(bank.levels.every(l => l.ids.length >= 5 && l.ids.length <= 10), 'every level has 5 to 10 words');
 });
 
 test('order: Vocab 1, then 2, then 3, then booklet-new, then perek-new; most frequent first inside a tier', () => {

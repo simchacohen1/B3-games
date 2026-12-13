@@ -37,7 +37,7 @@
     backTo: 2,               // a mastered word that is missed returns to learning with this many spaced rights kept
     maintenanceGaps: [1, 3, 7, 14, 30, 45],   // days between reviews after mastery, the last gap repeats
     levelSize: 10,
-    openNextAt: 0.8,         // once this share of a level is mastered (8 of 10) the next level's words may start; he levels up only when ALL are mastered
+    openNextAt: 1,           // a level is done only when ALL its words are mastered; only then do the next level's words start
     poolMax: 5,              // words he is learning at the same time
     poolMin: 3,              // below this, a new word comes in as soon as he is doing well
     goodAccuracy: 0.7, accuracyWindow: 8,   // new words keep coming while at least this share of the last answers is right
@@ -177,8 +177,8 @@
     return { profile: p, events };
   }
 
-  /* The last level whose NEW words may be started: from his start level, every level up to and including the first one that is not yet 80% mastered
-     (a level at 8 of 10 opens the next 10; a completed level counts as fully mastered). He officially levels up (profile.level / completed) only at 10 of 10. */
+  /* The last level whose NEW words may be started: from his start level, every level up to and including the first one that is not yet
+     fully mastered (10 of 10; a completed level counts as fully mastered). So he works on one level at a time. */
   function reachLevel(bank, words, profile) {
     const start = Math.max(1, Math.min(bank.levels.length, Number(profile && profile.start) || 1)), done = list(profile && profile.completed);
     let n = start;
