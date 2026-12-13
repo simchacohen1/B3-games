@@ -57,7 +57,7 @@ for (const phone of phones) {
     await button.scrollIntoViewIfNeeded();
     await shot(page, '01-home-teacher-sign-in-card', `${info.project.name}-${phone.name}`);
     await button.click();
-    await page.waitForURL(GOOGLE_PAGE, { timeout: 30000 });
+    await page.waitForURL(GOOGLE_PAGE, { timeout: 30000, waitUntil: 'commit' });
     await page.waitForLoadState('domcontentloaded').catch(() => {});
     await page.waitForTimeout(1500);
     await shot(page, '02-same-tab-went-to-google', `${info.project.name}-${phone.name}`);
@@ -76,7 +76,7 @@ for (const phone of phones) {
     await expect(button).toBeVisible({ timeout: 25000 });
     await shot(page, '03-teacher-home-sign-in', `${info.project.name}-${phone.name}`);
     await button.click();
-    await page.waitForURL(GOOGLE_PAGE, { timeout: 30000 });
+    await page.waitForURL(GOOGLE_PAGE, { timeout: 30000, waitUntil: 'commit' });
     expect(popups).toEqual([]);
     await context.close();
   });
