@@ -19,18 +19,23 @@ test.setTimeout(240000);
 
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+const seen: string[] = [];
 const pageScrolls = (page: Page) => page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight);
 
 async function openLibrary(page: Page, query: string) {
   await page.goto(SITE + '/yiddish/index.html' + query, { waitUntil: 'domcontentloaded' });
   await expectStagingIsolation(page);
-  await page.waitForFunction(() => !document.getElementById('lesson')?.hidden && document.querySelector('#storyPath .story-chip'), null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.getElementById('lesson')?.hidden && document.querySelector('#storyPath .story-chip'), null, { timeout: 60000 }).catch(async e => {
+    const state = await page.evaluate(() => ({ path: document.getElementById('storyPath')?.outerHTML.slice(0, 300), lessonHidden: document.getElementById('lesson')?.hidden, bodyClass: document.body.className, width: innerWidth }));
+    throw new Error('Library did not draw the story path: ' + JSON.stringify(state) + ' errors: ' + JSON.stringify(seen.slice(-8)));
+  });
   await page.waitForTimeout(800);
 }
 
 test('Story 2 steps stay closed until the teacher opens them, on one 1366x768 screen', async ({ page }) => {
   const errors: string[] = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => { errors.push(e.message); seen.push('pageerror: ' + e.message); });
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') seen.push(m.type() + ': ' + m.text().slice(0, 200)); });
   if (RUN_CLASS) {
     // Sign in to the run's own temporary class (named "Temp Test <id>"), where the tools are open; TEST-ALEF keeps games closed.
     await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
