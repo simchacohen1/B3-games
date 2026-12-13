@@ -14,12 +14,24 @@
   let webMode=false,opening=0,docLabel='webpage';
   // How the teacher's current PDF / webpage / tab picture was opened, and what was set aside when the teacher left My screen (suspend / resumeHeld).
   let lastOpen=null,held=null;
-  // A whiteboard is shown whole: at 100% all of it fits in the lesson area, with nothing to scroll. A PDF or a
-  // webpage fits the width, as before. Students are told which with every view the teacher sends (whole).
+  // A whiteboard is shown whole: at 100% all of it fits in the lesson area, with nothing to scroll. A PDF (a workbook)
+  // opens with the whole page showing (fitMode 'page'), on the teacher's screen and on every boy's own screen; a
+  // webpage fits the width, as before. Students are told about a whiteboard with every view the teacher sends (whole).
   let fitWhole=false,navWatched=false;
   // While a whiteboard is shown whole, the bar of buttons sits below the board (slim), not on top of it: the
   // lesson area is told how much room the bar needs.
+  const fitMode=()=>fitWhole?'whole':webMode?'width':'page';
+  // The room the bar of buttons takes at the bottom of the lesson, so a page shown whole ends above the bar (the bar keeps
+  // its normal size). 0 when the bar is hidden (the teacher dashboard uses the top toolbar instead).
+  function navRoom(){
+    if(!nav||nav.hidden||!(nav.offsetHeight>0)||nav.classList.contains('near-selection'))return 0;
+    const box=stage.getBoundingClientRect(),bar=nav.getBoundingClientRect();
+    return Math.max(0,Math.ceil(box.bottom-bar.top+6));
+  }
   function syncFit(){
+    const pageFit=!!lay&&fitMode()==='page';
+    stage.classList.toggle('page-fit',pageFit);
+    stage.style.setProperty('--pdf-page-nav-h',(pageFit?navRoom():0)+'px');
     stage.classList.toggle('board-whole',fitWhole);
     stage.style.setProperty('--pdf-nav-h',(fitWhole&&nav&&!nav.hidden&&nav.offsetHeight>0&&!nav.classList.contains('near-selection')?nav.offsetHeight+8:0)+'px');
     if(nav&&!navWatched&&typeof ResizeObserver==='function'){navWatched=true;new ResizeObserver(syncFit).observe(nav)}
@@ -642,7 +654,7 @@
     button('－','Zoom out',()=>setZoom(P.nextZoom(zoom,-1)),'pdf-btn pdf-zoom');
     zoomLabel=el('span',null,'pdf-zoom-label','100%');nav.appendChild(zoomLabel);
     button('＋','Zoom in',()=>setZoom(P.nextZoom(zoom,1)),'pdf-btn pdf-zoom');
-    button('↔ Fit width','Fit the page to the width of the lesson. A whiteboard is shown whole.',()=>setZoom(1,true));
+    button('⤢ Whole page','Fit the page: show the whole page in the lesson. A whiteboard is shown whole.',()=>setZoom(1,true));
     nav.appendChild(el('span',null,'pdf-sep'));
     twoBtn=button('⧉ Two pages','Show two pages side by side (drawings are cleared when you switch)',()=>changeLayout({spread:!layoutOpts.spread,shift:!layoutOpts.spread}),'pdf-btn pdf-two');
     flipBtn=button('⇄ Flip sides','Swap which side the first page of each pair is on',()=>changeLayout({rtl:!layoutOpts.rtl}),'pdf-btn pdf-spread-only');
@@ -749,9 +761,10 @@
   }
   function relayout(){
     if(notReady())return;
+    syncFit(); // the room for the bar first, so the page fits above it
     const cw=Math.max(80,scroller.clientWidth),ch=Math.max(80,scroller.clientHeight);
-    // 100% is the full width of the lesson area, or, for a whiteboard, the biggest size at which all of it shows.
-    const base=fitWhole&&lay.total>0?Math.min(cw,Math.floor(ch/lay.total)):cw;
+    // 100% is the biggest size at which one whole page (a PDF), or all of it (a whiteboard), shows; a webpage fills the width.
+    const base=P.fitBase(lay,cw,ch,fitMode());
     W=base*zoom;H=W*lay.total;
     content.style.width=W+'px';content.style.height=H+'px';
     pageEls.forEach((node,i)=>{node.style.top=(lay.tops[i]*W)+'px';node.style.height=(lay.heights[i]*W)+'px';node.style.left=(lay.lefts[i]*W)+'px';node.style.width=(lay.widths[i]*W)+'px'});
@@ -1288,7 +1301,7 @@
 
   // ---------- Opening and closing ----------
   async function loadDoc(data,noCopy){
-    if(isTeacher){fitWhole=false;syncFit()} // a PDF fits the width
+    if(isTeacher){fitWhole=false;syncFit()} // a PDF opens with the whole page showing
     if(!pdfjs)throw new Error('The PDF reader could not load. Refresh the page and try again.');
     pdfjs.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=3.11.174';
     const token=++loadToken;unload(false);loadToken=token;
