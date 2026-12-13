@@ -248,7 +248,7 @@ test('tracing guides like the board: every letter in its own space, an arrow bes
     await page.evaluate(([h, e]) => { const w = window as any; w.__shorashimTrace = null; const box = document.getElementById('gameBoard')!; w.ShorashimGames.trace(box, { he: h, en: e }, { say: () => '', onDone() {} }); }, [he, en]);
     await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 10_000 });
     const g = await page.evaluate(() => { const t = (window as any).__shorashimTrace; return { strokes: t.guides.map((x: any) => x.strokes.length), dots: t.guides.map((x: any) => x.dots.length), cur: t.current(), boxes: t.boxes, u: t.u,
-      marks: t.guides.map((x: any) => x.strokes.flatMap((s: any) => s.arrow.concat([s.badge])).concat(x.dots.map((d: any) => d.badge))) }; });
+      marks: t.guides.map((x: any) => x.strokes.flatMap((s: any) => s.arrow.concat([s.badge]))) }; });
     expect(g.cur, name + ': starts on letter 1, stroke 1').toEqual({ i: 0, k: 0, dot: false });
     expect(g.strokes.every((n: number) => n >= 1), name + ' every letter has its strokes').toBe(true);
     // right to left, each letter in its own space with a clear gap; no letter's arrows or numbers sit on another letter
@@ -270,17 +270,16 @@ test('tracing guides like the board: every letter in its own space, an arrow bes
     expect(t.n, he).toBe(Array.from(he).filter(c => /[א-ת]/.test(c)).length);
     await page.locator('.tracewrap').screenshot({ path: path.join(SHOTS, `trace-letters-${n + 1}.png`) });
   }
-  // trace stroke 1 of the shin: the light moves on to the shin dot; then the dot, then the bet
+  // trace stroke 1 of the shin: the shin is done (its dot is shown, not traced) and the light moves on to the bet
   await page.evaluate(() => { const w = window as any; w.__shorashimTrace = null; w.ShorashimGames.trace(document.getElementById('gameBoard')!, { he: 'שַׁבָּת', en: 'Shabbos' }, { say: () => '', onDone() {} }); });
   await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 10_000 });
   const plan = await tracePlan(page);
   await draw(page, plan[0][0]);
   const after = await page.evaluate(() => { const t = (window as any).__shorashimTrace; return { cur: t.current(), done: t.strokeDone()[0] }; });
   expect(after.done[0], 'stroke 1 of shin is traced').toBe(true);
-  expect(after.cur, 'the light moved on to the shin dot').toEqual({ i: 0, k: 0, dot: true });
+  expect(after.cur, 'the light moved on to the bet (the shin dot is not a stroke)').toEqual({ i: 1, k: 0, dot: false });
+  expect(await page.evaluate(() => (window as any).__shorashimTrace.isDone()[0]), 'shin done after its one stroke').toBe(true);
   await page.screenshot({ path: path.join(SHOTS, 'trace-guide-after-stroke1.png') });
-  await draw(page, plan[0][1]);
-  expect(await page.evaluate(() => (window as any).__shorashimTrace.current()), 'after the dot: the bet').toEqual({ i: 1, k: 0, dot: false });
 });
 
 test('whack-a-word: the whole sign and room around it is the hit area; a right whack bonks the sign down with stars', async ({ context, page }) => {
@@ -308,3 +307,44 @@ test('whack-a-word: the whole sign and room around it is the hit area; a right w
   await page.waitForTimeout(120);
   await page.screenshot({ path: path.join(SHOTS, 'whack-bonk-1366x768.png') });
 });
+
+/* Every game type, played through question 5 of 5, must go on to the next game (bug: Spot the words stopped after
+   question 5 of 5 and never went on to Game 2). Plan: this game x5, then multiple choice x5. */
+const ROUND_GAMES = ['mc', 'mc2', 'odd', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
+for (const game of ROUND_GAMES) {
+  test(`after question 5 of 5 of ${game}, it goes on to Game 2`, async ({ context, page }) => {
+    test.setTimeout(240_000);
+    const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
+    await page.setViewportSize(SIZES[0]); await setUp(page, context, game === 'odd' || game === 'findshoresh' || game === 'spotwords' ? game : 'round');
+    await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
+    await page.evaluate(g => { const R = (window as any).ShorashimRounds; R.planRound = () => [{ game: g, n: 5 }, { game: 'mc', n: 5 }]; }, game);
+    await page.locator('#startBtn').click();
+    let last = '', reached = false, at5 = false;
+    const t0 = Date.now(); let moved = Date.now();
+    while (!reached && Date.now() - t0 < 200_000) {
+      await page.waitForTimeout(150);
+      if (await page.locator('#v-intro:not(.hidden)').count()) { await page.locator('#introBox [data-bi]').last().click().catch(() => {}); continue; }
+      if (await page.locator('#v-levelup:not(.hidden)').count()) { await page.locator('#luGo').click().catch(() => {}); continue; }
+      if (await page.locator('#v-done:not(.hidden)').count()) { reached = true; break; }
+      const where = ((await page.locator('#roundNo').textContent()) || '') + ' | ' + ((await page.locator('#qCount').textContent()) || '');
+      if (where !== last) { last = where; moved = Date.now(); }
+      if (/Game 1 of 2 \| Question 5 of 5/.test(where)) at5 = true;
+      if (/Game 2 of 2/.test(where)) { reached = true; break; }
+      expect(Date.now() - moved, `${game}: stuck at "${where}" ${errors.join(' ')}`).toBeLessThan(45_000);
+      if ((await page.locator('#v-q').getAttribute('data-game')) === 'trace' && await page.locator('#trInk').count()) {
+        const plan = await page.evaluate(() => { const t = (window as any).__shorashimTrace, ink = document.getElementById('trInk'); if (!t || !ink || t.finished()) return []; const r = ink.getBoundingClientRect(); return t.plan().flat().map((s: any[]) => s.map(q => ({ x: r.left + q.x * r.width / t.width, y: r.top + q.y * r.height / t.height }))); }).catch(() => []);
+        for (const s of plan) await draw(page, s).catch(() => {});
+        continue;
+      }
+      await page.evaluate(() => {   // answer anything (random taps finish every game, right or wrong), then Next
+        const b = document.querySelector('#nextBtn:not(.hidden)') as HTMLElement | null; if (b) { b.click(); return; }
+        const all = Array.from(document.querySelectorAll('#choices .choice:not([disabled]), #matchBoard .choice:not(.done):not([disabled]), #gameBoard .choice:not([disabled]), #gameBoard .target:not([disabled]), #gameBoard .tfyes, #gameBoard [data-bi], #gameBoard .mc.down, #gameBoard #spotCheck:not([disabled])')) as HTMLElement[];
+        if (all.length) all[Math.floor(Math.random() * all.length)].click();
+      });
+    }
+    expect(at5, `${game}: reached question 5 of 5 of game 1`).toBe(true);
+    expect(reached, `${game}: went on to Game 2 after question 5 (last seen "${last}")`).toBe(true);
+    expect(errors, game + ': page errors').toEqual([]);
+  });
+}

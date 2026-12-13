@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-/* trace the ksav letters the way a boy must: each stroke from its number, along its guide, in order, then the dots */
+/* trace the ksav letters the way a boy must: each stroke from its number, along its guide, in order (the dots are only shown) */
 export async function traceIt(p: Page) {
   const ok = await p.waitForFunction(() => !!(window as any).__shorashimTrace && (window as any).__shorashimTrace.plan, null, { timeout: 4000 }).then(() => true, () => false);   // the card may already be gone (it moves on by itself)
   if (!ok) return;

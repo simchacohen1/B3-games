@@ -23,7 +23,9 @@ test('dots come last: dagesh in bet kaf pe tav, the shin and sin dot', () => {
   assert.equal(K.dotsOf('ב', '\u05BC').length, 1); assert.equal(K.dotsOf('ב', '').length, 0); assert.equal(K.dotsOf('ס', '\u05BC').length, 0);
   assert.ok(K.dotsOf('ש', '\u05C1')[0][0] > 5, 'shin dot on the right'); assert.ok(K.dotsOf('ש', '\u05C2')[0][0] < 5, 'sin dot on the left');
   const L = K.layout('שַׁבָּת', 900, 300); assert.deepEqual(L.letters.map(x => x.dots.length), [1, 1, 0]);
-  const g = K.guide(L.letters[0], 20); assert.deepEqual(g.strokes.map(s => s.n).concat(g.dots.map(d => d.n)), [1, 2]);
+  const g = K.guide(L.letters[0], 20); assert.deepEqual(g.strokes.map(s => s.n), [1], 'shin: one stroke'); assert.equal(g.dots.length, 1, 'its dot is shown');
+  assert.ok(g.dots.every(d => d.n === undefined && d.badge === undefined), 'dots are not numbered (the board does not number them)');
+  const tav = K.guide(K.layout('תּ', 900, 300).letters[0], 20); assert.deepEqual(tav.strokes.map(s => s.n), [1, 2], 'tof: 2 strokes, the dagesh is not a stroke'); assert.equal(tav.dots.length, 1);
 });
 test('each letter in its own space, right to left, with a clear gap, and big', () => {
   ['אֶל', 'שַׁבָּת', 'מִשְׁפָּט', 'יְרוּשָׁלַיִם', 'ץ', 'לך'].forEach(w => {
@@ -50,4 +52,15 @@ test('the tracing game uses the stroke letters, not a font, and the page loads t
   const games = fs.readFileSync(path.join(__dirname, '..', 'shorashim', 'revamp', 'games.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'shorashim', 'revamp', 'index.html'), 'utf8');
   assert.match(games, /ShorashimKsav/); assert.match(games, /K\.follow\(/); assert.doesNotMatch(games, /traceProgress\(letterMasks/);
   assert.ok(html.indexOf('ksav.js') > 0 && html.indexOf('ksav.js') < html.indexOf('games.js'), 'ksav.js loads before games.js');
+});
+
+test('every arrow runs right along its letter (on the stroke line itself), for every letter', () => {
+  Object.keys(K.LETTERS).forEach(l => {
+    const L = K.layout(l, 900, 300), lt = L.letters[0], g = K.guide(lt, L.u);
+    g.strokes.forEach((st, k) => {
+      const far = st.arrow.map(p => Math.min(...st.path.map(q => Math.hypot(p.x - q.x, p.y - q.y)))).reduce((a, b) => Math.max(a, b), 0);
+      assert.ok(far < 1, `${l} stroke ${k + 1}: the arrow leaves the letter by ${far.toFixed(1)}px`);
+      assert.ok(st.arrow.length >= 2 && Math.hypot(st.head.ux, st.head.uy) > 0.9, `${l} stroke ${k + 1}: has an arrow head`);
+    });
+  });
 });

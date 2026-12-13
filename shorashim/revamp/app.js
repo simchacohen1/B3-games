@@ -49,9 +49,10 @@
   const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
   const STAR_AT = [1, 10, 25, 50, 100];   // words mastered for 1..5 stars on My journey
   function renderSide() {
-    const lvl = st.profile.level, ids = st.bank.levels[Math.min(lvl, st.bank.levels.length) - 1].ids;
+    const lvl = Math.min(st.profile.level, st.bank.levels.length), ids = st.bank.levels[lvl - 1].ids;
     const done = id => E.statusOf(st.words[id]) === 'mastered', m = ids.filter(done).length;
-    $('sideLvl').textContent = m + ' / ' + ids.length; $('sideBar').style.width = Math.round(100 * m / ids.length) + '%';
+    // the same level number as the top of the page, with how many of ITS words he has mastered
+    $('sideLvl').textContent = 'Level ' + lvl; $('sideLvlSub').textContent = m + ' of ' + ids.length + ' words mastered'; $('sideBar').style.width = Math.round(100 * m / ids.length) + '%';
     $('sideChips').innerHTML = ids.map((id, i) => done(id) ? '<button type="button" class="c10 on" data-id="' + esc(id) + '" title="mastered" aria-label="Word ' + (i + 1) + ', mastered">✓</button>' : '<button type="button" class="c10" data-id="' + esc(id) + '" aria-label="Word ' + (i + 1) + '">' + (i + 1) + '</button>').join('');
     $('sideStreak').textContent = st.streak >= 2 ? st.streak + ' in a row!' : (st.streak === 1 ? '1 right!' : 'Start a streak!');
     $('sideStreakSub').textContent = st.streak >= 2 ? 'Keep it up!' : 'Get answers right in a row.';

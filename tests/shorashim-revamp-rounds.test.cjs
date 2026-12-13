@@ -230,7 +230,7 @@ test('badges count only words he mastered himself, not ones the word check place
 });
 test('the page has the three tabs, the side panel and no Not sure outside the word check', () => {
   assert.match(html, /data-tab="vocab1"[\s\S]*data-tab="booklet"[\s\S]*data-tab="perek"/);
-  for (const id of ['side', 'sideLvl', 'sideStreak', 'sideTotal', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
+  for (const id of ['side', 'sideLvl', 'sideLvlSub', 'sideStreak', 'sideTotal', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.ok(app.includes("$('unsureBtn').classList.add('hidden')"), 'Not sure hidden when a round starts');
   assert.ok(app.includes("$('unsureBtn').classList.remove('hidden')"), 'and shown only in the placement test');
 });
@@ -489,4 +489,10 @@ test("whack-a-word uses the owner's art as small WebP files: field, hole, sign a
     assert.ok(css.includes('url(img/whack/' + f + '.webp)'), f + ' is used');
   }
   assert.ok(!/img\/whack\/[a-z]+\.png/.test(css + games), 'no big PNG copies are loaded');
+});
+
+test('My level shows the same level number as the top of the page (Level N, then "m of n words mastered")', () => {
+  const app = fs.readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'app.js'), 'utf8');
+  assert.match(app, /\$\('sideLvl'\)\.textContent = 'Level ' \+ lvl/);
+  assert.match(app, /\$\('sideLvlSub'\)\.textContent = m \+ ' of ' \+ ids\.length \+ ' words mastered'/);
 });

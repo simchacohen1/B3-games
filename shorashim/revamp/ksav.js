@@ -49,7 +49,7 @@
     'ת': [[[2.7, 0.7], [4.8, 0.55], [7.3, 1.0], [9.0, 2.3], [9.9, 5.0], [9.5, 7.4], [8.4, 9.7]],
           [[2.8, 0.8], [2.8, 8.3], [2.5, 9.4], [1.0, 9.8]]],
   };
-  /* The dots written last, as on the board: the dagesh in בּ כּ פּ תּ, and the shin / sin dot. Same units as the letter. */
+  /* The dots, as on the board (shown with the letter, not numbered, not traced): the dagesh in בּ כּ פּ תּ, and the shin / sin dot. Same units as the letter. */
   const DAGESH = { 'ב': [4.2, 5.2], 'כ': [4.0, 5.2], 'פ': [2.6, 6.6], 'ת': [5.6, 5.1] };
   const SHIN_DOT = [8.6, -0.9], SIN_DOT = [0.2, -0.9];
   const PEN = 1.0;        // stroke thickness, in units
@@ -117,8 +117,9 @@
     return { u, pen: PEN * u, top, base: top + 10 * u, letters };
   }
 
-  /* The guide for one placed letter: a curved arrow beside every stroke (on the outside), a number at each start,
-     the dots last with the next numbers. Arrows sit `off` pixels from the centre-line. */
+  /* The guide for one placed letter: an arrow that runs right along every stroke (on its centre-line, so it always
+     follows the letter), and a number just outside each stroke's start. The dots (dagesh, shin / sin dot) are shown
+     but are not strokes: no number, nothing to trace. `off`: how far the numbers sit from the line. */
   function guide(letter, off) {
     const b = letter.box, cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2, badges = [];
     const free = (p, near) => badges.every(q => dist(q, p) >= near);
@@ -128,15 +129,15 @@
       const total = lens[lens.length - 1] || 1;
       const norm = k => { const a = path[Math.max(0, k - 2)], c = path[Math.min(path.length - 1, k + 2)], dx = c.x - a.x, dy = c.y - a.y, L = Math.hypot(dx, dy) || 1; return { x: -dy / L, y: dx / L }; };
       let side = 0; path.forEach((q, k) => { const n = norm(k); side += dist({ x: q.x + n.x * off, y: q.y + n.y * off }, { x: cx, y: cy }) - dist({ x: q.x - n.x * off, y: q.y - n.y * off }, { x: cx, y: cy }); });
-      const sg = side >= 0 ? 1 : -1, a0 = 0.08, a1 = 0.92;
-      const arrow = []; path.forEach((q, k) => { const t = lens[k] / total; if (t >= a0 && t <= a1) { const n = norm(k); arrow.push({ x: q.x + n.x * off * sg, y: q.y + n.y * off * sg }); } });
-      if (arrow.length < 2) { const n = norm(0); arrow.splice(0, arrow.length, ...[path[0], path[path.length - 1]].map(q => ({ x: q.x + n.x * off * sg, y: q.y + n.y * off * sg }))); }
+      const sg = side >= 0 ? 1 : -1, a0 = 0.04, a1 = 0.9;
+      const arrow = path.filter((q, k) => { const t = lens[k] / total; return t >= a0 && t <= a1; }).map(q => ({ x: q.x, y: q.y }));   // on the line itself
+      if (arrow.length < 2) arrow.splice(0, arrow.length, { x: path[0].x, y: path[0].y }, { x: path[path.length - 1].x, y: path[path.length - 1].y });
       const tip = arrow[arrow.length - 1], back = arrow[Math.max(0, arrow.length - 4)], L = dist(back, tip) || 1;
       const n0 = norm(0), c = path[Math.min(path.length - 1, 3)], L0 = dist(path[0], c) || 1, d0 = { x: (c.x - path[0].x) / L0, y: (c.y - path[0].y) / L0 };
       const start = { x: path[0].x + n0.x * off * 1.9 * sg - d0.x * off * 0.5, y: path[0].y + n0.y * off * 1.9 * sg - d0.y * off * 0.5 };
       return { n: i + 1, path, arrow, head: { x: tip.x, y: tip.y, ux: (tip.x - back.x) / L, uy: (tip.y - back.y) / L }, badge: place(start, n0.x * sg, n0.y * sg) };
     });
-    const dots = letter.dots.map((d, j) => ({ n: strokes.length + j + 1, x: d.x, y: d.y, r: d.r, badge: place({ x: d.x + d.r + off, y: d.y - d.r - off * 0.4 }, 1, -0.4) }));
+    const dots = letter.dots.map(d => ({ x: d.x, y: d.y, r: d.r }));   // shown, never numbered or traced
     return { strokes, dots };
   }
 
