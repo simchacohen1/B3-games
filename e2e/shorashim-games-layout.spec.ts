@@ -112,22 +112,27 @@ test('a real round: 2 game styles, each 5 questions in a row, then the finish sc
   // the real planner; only plans made of games this test can answer by clicking are used
   await page.evaluate(() => { (window as any).__plan = null; const R = (window as any).ShorashimRounds, f = R.planRound, ok = new Set(['mc', 'mc2', 'race', 'truefalse', 'shoot', 'whack', 'catch', 'flash', 'odd', 'findshoresh']); R.planRound = (o: any) => { let p = f(o); for (let i = 0; i < 200 && !p.every((b: any) => ok.has(b.game)); i++) p = f(o); return ((window as any).__plan = p); }; });
   await page.locator('#startBtn').click();
-  const seq: string[] = [];
+  const seq: string[] = [], counters: string[] = []; let shotGame2 = false;
   for (let i = 0; i < 1200 && !(await page.locator('#v-done:not(.hidden)').count()); i++) {
     await page.waitForTimeout(100);
     if (await page.locator('#v-intro:not(.hidden)').count()) { await page.locator('#introBox [data-bi]').last().click(); continue; }
     const now = await page.evaluate(() => {
       if (document.querySelector('#v-q.hidden')) return null;
-      const n = Number(((document.getElementById('qCount') || {}).textContent || '').match(/Question (\d+)/)?.[1] || 0), g = document.getElementById('v-q')!.getAttribute('data-game') || '';
+      const n = Number((document.getElementById('qCount') as HTMLElement | null)?.dataset.n || 0), g = document.getElementById('v-q')!.getAttribute('data-game') || '';
       const b = document.querySelector('#nextBtn:not(.hidden)') as HTMLElement | null; if (b) { b.click(); return { n, g }; }
       const c = document.querySelector('#choices .choice:not([disabled]), #gameBoard .choice:not([disabled]), #gameBoard .target:not([disabled]), #gameBoard .tfyes, #gameBoard [data-bi], #gameBoard #spotCheck, #gameBoard .mc.down') as HTMLElement | null; if (c) c.click();
       return { n, g };
     });
     if (now && now.n && seq.length < now.n) seq[now.n - 1] = now.g;
+    if (now && now.n) { const c = { q: (await page.locator('#qCount').textContent()) || '', r: (await page.locator('#roundNo').textContent()) || '' };   // counted per game, never past 5
+      if (/^Question/.test(c.q)) { counters.push(c.r + ' | ' + c.q); if (now.n === 7 && !shotGame2) { shotGame2 = true; await page.screenshot({ path: path.join(SHOTS, 'round-game2-question2.png') }); } } }
   }
   const plan: { game: string; n: number }[] = await page.evaluate(() => (window as any).__plan);
   expect(plan.length, 'styles in the round').toBe(2);
   plan.forEach(b => { expect(b.n).toBe(5); });
+  expect(counters.length, 'the counter was read').toBeGreaterThan(3);
+  counters.forEach(c => expect(c, 'per-game counter').toMatch(/^Round \d+ · Game [12] of 2 \| Question [1-5] of 5$/));
+  expect(counters.some(c => /Game 2 of 2 \| Question 1 of 5/.test(c)), 'the second game starts again at Question 1 of 5: ' + [...new Set(counters)].join(', ')).toBe(true);
   const want = plan.flatMap(b => Array(b.n).fill(b.game)), size = want.length;
   expect(seq.length, 'questions asked: ' + seq.join(',') + ' for plan ' + JSON.stringify(plan)).toBe(size);   // the highest question number reached (a quick auto-advance can slip between two polls)
   // a style runs for its whole block (a question bends to another game only when its word cannot play that style)
@@ -136,29 +141,46 @@ test('a real round: 2 game styles, each 5 questions in a row, then the finish sc
   await page.screenshot({ path: path.join(SHOTS, 'round-finish.png') });
 });
 
-test('tracing: the ksav letters are traced one by one and the word counts as done', async ({ context, page }) => {
+/* the page's own plan of the letters: every stroke (start to end, in board order) and every dot, in page pixels */
+async function tracePlan(page: Page) {
+  return page.evaluate(() => { const t = (window as any).__shorashimTrace, r = document.getElementById('trInk')!.getBoundingClientRect();
+    return t.plan().map((letter: any[]) => letter.map((s: any[]) => s.map(q => ({ x: r.left + q.x * r.width / t.width, y: r.top + q.y * r.height / t.height })))); }) as Promise<{ x: number; y: number }[][][]>;
+}
+async function draw(page: Page, s: { x: number; y: number }[]) { await page.mouse.move(s[0].x, s[0].y); await page.mouse.down(); for (const q of s) await page.mouse.move(q.x, q.y, { steps: 3 }); await page.mouse.up(); }
+
+test('tracing: a letter counts only when every stroke follows its guide, from its number, in its direction', async ({ context, page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(SIZES[0]); await setUp(page, context, 'trace');
   await toGame(page, 'trace', SIZES[0]);
   await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 15_000 });
+  // the word the boy reported: אֶל
+  await page.evaluate(() => { const w = window as any; w.__shorashimTrace = null; w.ShorashimGames.trace(document.getElementById('gameBoard')!, { he: 'אֶל', en: 'to' }, { say: () => '', onDone() { w.__traceDone = true; } }); });
+  await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 10_000 });
   await page.screenshot({ path: path.join(SHOTS, 'trace-start.png') });
-  const strokes: { x: number; y: number }[][] = await page.evaluate(() => {
-    const t = (window as any).__shorashimTrace, ink = document.getElementById('trInk') as HTMLCanvasElement, r = ink.getBoundingClientRect(), out: { x: number; y: number }[][] = [];
-    t.letterMasks.forEach((mask: Uint8Array) => { for (let y = 0; y < Math.round(t.height * t.scale); y += 5) { let x = 0; while (x < t.smallW) { if (mask[y * t.smallW + x]) { const x0 = x; while (x < t.smallW && mask[y * t.smallW + x]) x++; const pts = []; for (let xx = x0; xx < x; xx += 4) pts.push({ x: r.left + (xx / t.scale) * r.width / t.width, y: r.top + (y / t.scale) * r.height / t.height }); out.push(pts); } else x++; } } });
-    return out;
-  });
-  const arrowsDrawn = await page.evaluate(() => (window as any).__shorashimTrace.arrows.reduce((t: number, a: any[]) => t + a.length, 0));
-  expect(arrowsDrawn, 'stroke-order arrows for the letters').toBeGreaterThan(0);
-  for (const s of strokes) { if (s.length < 2) continue; await page.mouse.move(s[0].x, s[0].y); await page.mouse.down(); for (const p of s) await page.mouse.move(p.x, p.y, { steps: 2 }); await page.mouse.up(); }
-  // read the result the moment the word is finished (the next word can come up soon after)
-  const doneAtFinish = await page.waitForFunction(() => { const t = (window as any).__shorashimTrace; return t && t.finished && t.finished() ? t.isDone() : null; }, null, { timeout: 10_000 }).then(h => h.jsonValue(), () => 'not finished');
-  await page.waitForSelector('#feedback.right', { timeout: 6000 }).catch(() => undefined);   // the answer line appears under the letters: it must still fit and not sit on anything
+  const plan = await tracePlan(page), box = await page.locator('#trInk').boundingBox();
+  // 1) a scribble across the whole aleph does not count, and is wiped
+  const b0 = await page.evaluate(() => (window as any).__shorashimTrace.boxes[0]);
+  const sx = (x: number) => box!.x + x * box!.width / 900, sy = (y: number) => box!.y + y * box!.height / 300;
+  for (let k = 0; k < 4; k++) await draw(page, [{ x: sx(b0.right), y: sy(b0.top + (b0.bottom - b0.top) * (k + 1) / 5) }, { x: sx(b0.left), y: sy(b0.top + (b0.bottom - b0.top) * (k + 1.5) / 5) }]);
+  expect(await page.evaluate(() => (window as any).__shorashimTrace.strokeDone()[0]), 'scribbling over the aleph traces nothing').toEqual([false, false]);
+  // 2) the right line drawn backwards (end to start) does not count either
+  await draw(page, plan[0][0].slice().reverse());
+  expect(await page.evaluate(() => (window as any).__shorashimTrace.strokeDone()[0][0]), 'stroke 1 drawn the wrong way').toBe(false);
+  await expect(page.locator('#trMsg')).toHaveClass(/wrong/);
+  // 3) stroke 2 before stroke 1 does not count
+  await draw(page, plan[0][1]);
+  expect(await page.evaluate(() => (window as any).__shorashimTrace.strokeDone()[0][1]), 'stroke 2 before stroke 1').toBe(false);
+  // 4) following each stroke in order finishes the letter, then the word
+  await draw(page, plan[0][0]);
+  expect(await page.evaluate(() => (window as any).__shorashimTrace.isDone()[0]), 'one stroke of two is not the aleph').toBe(false);
+  await draw(page, plan[0][1]);
+  expect(await page.evaluate(() => (window as any).__shorashimTrace.isDone()), 'aleph done, lamed not yet').toEqual([true, false]);
+  await page.screenshot({ path: path.join(SHOTS, 'trace-aleph-done.png') });
+  for (const s of plan[1]) await draw(page, s);
+  const doneAtFinish = await page.evaluate(() => { const t = (window as any).__shorashimTrace; return { fin: t.finished(), done: t.isDone() }; });
+  expect(doneAtFinish).toEqual({ fin: true, done: [true, true] });
   const afterTrace = await problems(page); expect(afterTrace, 'tracing after the word is done:\n  ' + afterTrace.join('\n  ')).toEqual([]);
   await page.screenshot({ path: path.join(SHOTS, 'trace-done.png') });
-  expect(doneAtFinish, 'every letter traced when the word finished').not.toBe('not finished');
-  expect(doneAtFinish).not.toContain(false);
-  // the word with its nekudos is shown above the letters
-  expect(await page.locator('.trword').count() + await page.locator('#v-q').count()).toBeGreaterThan(0);
 });
 
 test('whack-a-word: each word pops up and down in its own hole, a tap on a moving sign is ignored, a fair whack answers', async ({ context, page }) => {
@@ -216,35 +238,49 @@ test('whack-a-word: each word pops up and down in its own hole, a tap on a movin
   const bad = await problems(page); expect(bad, 'after a whack:\n  ' + bad.join('\n  ')).toEqual([]);
 });
 
-test('tracing guides like the board: grey letters, an arrow beside every stroke, numbers, dots last, the stroke he is on lights up', async ({ context, page }) => {
+test('tracing guides like the board: every letter in its own space, an arrow beside every stroke, numbers, dots last, the stroke he is on lights up', async ({ context, page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(SIZES[0]); await setUp(page, context, 'trace');
-  // FTT_REAL_FONT=1 lets the real script font in (for screenshots); otherwise the page falls back to print letters, which the checks here do not depend on
-  if (process.env.FTT_REAL_FONT === '1') await context.route(/fonts\.(googleapis|gstatic)\.com/, r => r.continue());
   await toGame(page, 'trace', SIZES[0]);
   await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 15_000 });
-  const words = [['שַׁבָּת', 'Shabbos', 'shabbos'], ['עוֹלָם', 'world', 'olam'], ['כִּסֵּא', 'chair', 'kisei'], ['אֶרֶץ', 'land', 'eretz'], ['שָׂדֶה', 'field', 'sadeh']];
+  const words = [['אֶל', 'to', 'el'], ['שַׁבָּת', 'Shabbos', 'shabbos'], ['עוֹלָם', 'world', 'olam'], ['כִּסֵּא', 'chair', 'kisei'], ['אֶרֶץ', 'land', 'eretz'], ['שָׂדֶה', 'field', 'sadeh'], ['מִשְׁפָּט', 'judgment', 'mishpat']];
   for (const [he, en, name] of words) {
     await page.evaluate(([h, e]) => { const w = window as any; w.__shorashimTrace = null; const box = document.getElementById('gameBoard')!; w.ShorashimGames.trace(box, { he: h, en: e }, { say: () => '', onDone() {} }); }, [he, en]);
     await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 10_000 });
-    const g = await page.evaluate(() => { const t = (window as any).__shorashimTrace; return { strokes: t.guides.map((x: any) => x.strokes.length), dots: t.guides.map((x: any) => x.dots.length), cur: t.current() }; });
+    const g = await page.evaluate(() => { const t = (window as any).__shorashimTrace; return { strokes: t.guides.map((x: any) => x.strokes.length), dots: t.guides.map((x: any) => x.dots.length), cur: t.current(), boxes: t.boxes, u: t.u,
+      marks: t.guides.map((x: any) => x.strokes.flatMap((s: any) => s.arrow.concat([s.badge])).concat(x.dots.map((d: any) => d.badge))) }; });
     expect(g.cur, name + ': starts on letter 1, stroke 1').toEqual({ i: 0, k: 0, dot: false });
     expect(g.strokes.every((n: number) => n >= 1), name + ' every letter has its strokes').toBe(true);
+    // right to left, each letter in its own space with a clear gap; no letter's arrows or numbers sit on another letter
+    for (let i = 0; i + 1 < g.boxes.length; i++) expect(g.boxes[i].left - g.boxes[i + 1].right, name + ': gap between letter ' + (i + 1) + ' and ' + (i + 2)).toBeGreaterThan(g.u * 3);
+    g.marks.forEach((pts: any[], i: number) => g.boxes.forEach((b: any, j: number) => { if (i !== j) expect(pts.filter(p => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom).length, `${name}: letter ${i + 1}'s guide on letter ${j + 1}`).toBe(0); }));
+    expect(g.u * 10, name + ': letters are big (top line to base line, in page pixels of 900)').toBeGreaterThan(130);
     if (name === 'shabbos') expect(g.dots, 'shin dot, bet dagesh, plain tav').toEqual([1, 1, 0]);
     if (name === 'sadeh') expect(g.dots[0], 'sin dot').toBe(1);
     if (name === 'kisei') expect(g.dots[0], 'kaf dagesh').toBe(1);
     const bad = await problems(page); expect(bad, name + ':\n  ' + bad.join('\n  ')).toEqual([]);
     await page.screenshot({ path: path.join(SHOTS, `trace-guide-${name}.png`) });
   }
-  // trace stroke 1 of the first letter of the last word: the light moves on to the next stroke (or its dot)
+  // every letter of the aleph-bet, the finals and the dot letters, as the game draws them (screenshots to check against the board)
+  const sets = ['אבגד', 'הוזח', 'טיכך', 'למםנ', 'ןסעפ', 'ףצץק', 'רשׁשׂת', 'בּכּפּתּ'];
+  for (const [n, he] of sets.entries()) {
+    await page.evaluate(h => { const w = window as any; w.__shorashimTrace = null; w.ShorashimGames.trace(document.getElementById('gameBoard')!, { he: h, en: '' }, { say: () => '', onDone() {} }); }, he);
+    await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 10_000 });
+    const t = await page.evaluate(() => { const t = (window as any).__shorashimTrace; return { n: t.letters.length, s: t.guides.map((g: any) => g.strokes.length) }; });
+    expect(t.n, he).toBe(Array.from(he).filter(c => /[א-ת]/.test(c)).length);
+    await page.locator('.tracewrap').screenshot({ path: path.join(SHOTS, `trace-letters-${n + 1}.png`) });
+  }
+  // trace stroke 1 of the shin: the light moves on to the shin dot; then the dot, then the bet
   await page.evaluate(() => { const w = window as any; w.__shorashimTrace = null; w.ShorashimGames.trace(document.getElementById('gameBoard')!, { he: 'שַׁבָּת', en: 'Shabbos' }, { say: () => '', onDone() {} }); });
   await page.waitForFunction(() => !!(window as any).__shorashimTrace, null, { timeout: 10_000 });
-  const pts: { x: number; y: number }[] = await page.evaluate(() => { const t = (window as any).__shorashimTrace, r = document.getElementById('trInk')!.getBoundingClientRect(); return t.guides[0].strokes[0].path.map((q: any) => ({ x: r.left + q.x * r.width / t.width, y: r.top + q.y * r.height / t.height })); });
-  await page.mouse.move(pts[0].x, pts[0].y); await page.mouse.down(); for (const q of pts) await page.mouse.move(q.x, q.y, { steps: 2 }); await page.mouse.up();
+  const plan = await tracePlan(page);
+  await draw(page, plan[0][0]);
   const after = await page.evaluate(() => { const t = (window as any).__shorashimTrace; return { cur: t.current(), done: t.strokeDone()[0] }; });
   expect(after.done[0], 'stroke 1 of shin is traced').toBe(true);
   expect(after.cur, 'the light moved on to the shin dot').toEqual({ i: 0, k: 0, dot: true });
   await page.screenshot({ path: path.join(SHOTS, 'trace-guide-after-stroke1.png') });
+  await draw(page, plan[0][1]);
+  expect(await page.evaluate(() => (window as any).__shorashimTrace.current()), 'after the dot: the bet').toEqual({ i: 1, k: 0, dot: false });
 });
 
 test('whack-a-word: the whole sign and room around it is the hit area; a right whack bonks the sign down with stars', async ({ context, page }) => {

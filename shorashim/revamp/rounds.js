@@ -93,6 +93,8 @@
   }
   const planSize = plan => plan.reduce((t, b) => t + b.n, 0);
   /* the block question number n (1-based) belongs to, or null past the end */
+  /* where question n (1-based, across the round) falls: which game of the round, and which question of that game */
+  function blockPos(plan, n) { let start = 0; for (let i = 0; i < plan.length; i++) { const b = plan[i]; if (n <= start + b.n) return { i, of: plan.length, q: n - start, n: b.n, game: b.game }; start += b.n; } return null; }
   function blockAt(plan, n) { let end = 0; for (const b of plan) { end += b.n; if (n <= end) return b; } return null; }
   /* "Skip this activity" on question n (1-based): the style it is in ends there. Questions already played in that block stay as they were;
      the rest of it (the skipped question included, so the round keeps its length) becomes a block of a DIFFERENT style.
@@ -127,5 +129,5 @@
   const starText = n => '⭐'.repeat(n) + '☆'.repeat(3 - n);
   const newWordsText = n => (n ? n + ' new ' + (n === 1 ? 'word' : 'words') + ' learned!' : '');
 
-  return { ROUND_SIZE, BLOCKS, MIN_PLAYERS, playable, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, planSize, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
+  return { ROUND_SIZE, BLOCKS, MIN_PLAYERS, playable, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, planSize, blockPos, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
 });

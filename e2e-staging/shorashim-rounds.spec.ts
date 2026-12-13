@@ -162,9 +162,9 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     for (let g = 0; g < 400; g++) {
       if (await s.locator('#v-done:not(.hidden)').count()) break;
       if (await s.locator('#v-q:not(.hidden)').count()) {
-        const key = (await s.locator('#qCount').textContent()) || '';
-        if (key !== lastKey && /^Question \d+ of \d+$/.test(key.trim()) && !seenQ.has(key.trim())) {   // only real round questions, each once (a "Quick word check" in between is not one)
-          lastKey = key; seenQ.add(key.trim()); const gm = await s.locator('#v-q').getAttribute('data-game') || ''; games.push(gm); texts.push((await s.locator('#qText').textContent()) || '');
+        const key = (await s.locator('#qCount').textContent()) || '', gameNo = (await s.locator('#roundNo').textContent()) || '';
+        if (key !== lastKey && /^Question \d+ of [1-5]$/.test(key.trim()) && !seenQ.has(gameNo + key.trim())) {   // counted per game, never more than 5   // only real round questions, each once (a "Quick word check" in between is not one)
+          lastKey = key; seenQ.add(gameNo + key.trim()); const gm = await s.locator('#v-q').getAttribute('data-game') || ''; games.push(gm); texts.push((await s.locator('#qText').textContent()) || '');
           await expect(s.locator('#unsureBtn')).toBeHidden();                       // no Not sure outside the placement test
           await noScroll(s, 'question ' + key + ' (' + gm + ')');
           expect(await overlaps(s), 'overlap on ' + gm).toEqual([]);

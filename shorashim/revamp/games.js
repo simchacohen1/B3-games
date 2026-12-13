@@ -245,96 +245,95 @@
     return T.stop;
   }
 
-  /* ----- Tracing: the same as the live tool. The word is drawn in Ktav Yad (ksav) script, every letter has orange stroke-order arrows,
-     and each letter is checked off on its own (scribbling is refused). The word is also shown above WITH its nekudos (the gray guide is the letters only). ----- */
-  const TRACE_FONT = '"Gveret Levin","Playpen Sans Hebrew","Ktav Yad CLM","Segoe Script","Comic Sans MS",cursive';
+  /* ----- Tracing: the word in script (ksav), every letter drawn from its own strokes the way the Aleph Bet board shows them
+     (ksav.js), each letter in its own space, right to left. A number at the start of every stroke and a curved arrow beside it.
+     A stroke counts only when his pen starts at its number and follows it, in its direction, staying on it; the dots
+     (dagesh, shin / sin dot) come last. A pen line that wanders off is wiped, so scribbling never counts. ----- */
   function trace(box, d, o) {
-    const W = 900, H = 300, SCALE = 0.5, BRUSH = 30, GAP = 0.16, REF = 300, T = timers(), TS = root.ShorashimTraceStrokes, M = root.ShorashimMastery;
+    const W = 900, H = 300, T = timers(), K = root.ShorashimKsav;
     let dead = false, finished = false;
-    // each letter with its marks: the dagesh in בּ כּ פּ תּ and the shin / sin dot are written last, as on the board
-    const parts = []; Array.from(String(d.he).split('/')[0].normalize('NFC')).forEach(ch => { if (/[א-ת]/.test(ch)) parts.push({ l: ch, marks: '' }); else if (parts.length && /[\u05BC\u05C1\u05C2]/.test(ch)) parts[parts.length - 1].marks += ch; });
-    const letters = parts.map(p => p.l);
-    box.innerHTML = '<p class="qsub">Trace every letter. Follow the numbers and the arrows.</p>'
+    const parts = K ? K.marksOf(d.he).filter(p => K.LETTERS[p.l]) : [];
+    box.innerHTML = '<p class="qsub">Trace every letter. Start at 1 and follow the arrow.</p>'
       + `<div class="trword he" dir="rtl" lang="he">${esc(d.he)}</div>`
       + `<div class="tracewrap"><canvas id="trBase" width="${W}" height="${H}"></canvas><canvas id="trInk" width="${W}" height="${H}"></canvas></div>`
-      + `<div class="row"><span class="en">${esc(d.en)}</span>${o.say(d.en, 'big')}<button type="button" class="btn ghost" id="trClear">Clear</button></div><p class="tfmsg" id="trMsg" aria-live="polite">Start on the first letter (right side) and follow the arrows.</p>`;
+      + `<div class="row"><span class="en">${esc(d.en)}</span>${o.say(d.en, 'big')}<button type="button" class="btn ghost" id="trClear">Clear</button></div><p class="tfmsg" id="trMsg" aria-live="polite">Start on the first letter (right side) at the number 1.</p>`;
     const stop = () => { dead = true; T.stop(); if (root.__shorashimTrace) root.__shorashimTrace = null; };
     const msg = (t, k) => { const m = box.querySelector('#trMsg'); if (m) { m.textContent = t; m.className = 'tfmsg ' + (k || ''); } };
-    if (!TS || !M || !letters.length) { msg('✓ Nice!'); T.set(() => o.onDone({ effort: true }), 800); return stop; }
-    const setup = () => {
-      if (dead) return;
-      const base = box.querySelector('#trBase'), ink = box.querySelector('#trInk'); if (!base || !ink) return;
-      const bctx = base.getContext('2d'), ictx = ink.getContext('2d');
-      bctx.font = `${REF}px ${TRACE_FONT}`; bctx.textBaseline = 'alphabetic'; bctx.direction = 'ltr';
-      const inkOf = l => { const m = bctx.measureText(l); return { w: m.width, asc: m.actualBoundingBoxAscent != null ? m.actualBoundingBoxAscent : REF * 0.85, desc: m.actualBoundingBoxDescent != null ? m.actualBoundingBoxDescent : REF * 0.25 }; };
-      const refInk = letters.map(inkOf);
-      const refWord = { width: refInk.reduce((a, m) => a + m.w, 0) + (letters.length - 1) * REF * GAP, ascent: Math.max(...refInk.map(m => m.asc)), descent: Math.max(0, ...refInk.map(m => m.desc)) };
-      const fit = TS.fitWord(refWord, REF, W, H, 46, 50), size = fit.size, baseline = fit.baseline, font = `${size}px ${TRACE_FONT}`;
-      bctx.font = font;
-      const widths = letters.map(l => bctx.measureText(l).width), gap = size * GAP, total = widths.reduce((a, b) => a + b, 0) + (letters.length - 1) * gap;
-      let x = (W + total) / 2;   // Hebrew reads right to left: the first letter sits at the right
-      const pos = letters.map((l, i) => {
-        x -= widths[i]; const m = bctx.measureText(l);
-        const p = { l, x, w: widths[i], box: { left: x - (m.actualBoundingBoxLeft || 0), right: x + (m.actualBoundingBoxRight != null ? m.actualBoundingBoxRight : widths[i]), top: baseline - (m.actualBoundingBoxAscent != null ? m.actualBoundingBoxAscent : size * 0.85), bottom: baseline + (m.actualBoundingBoxDescent != null ? m.actualBoundingBoxDescent : size * 0.25) } };
-        x -= gap; return p;
-      });
-      const arrows = pos.map(p => TS.arrowsFor(p.l, p.box, 44));
-      const guides = pos.map((p, i) => TS.guideFor ? TS.guideFor(p.l, p.box, { marks: parts[i].marks, offset: Math.max(14, size * 0.1) }) : { strokes: [], dots: [] });
-      const smallW = Math.round(W * SCALE), smallH = Math.round(H * SCALE), sm = document.createElement('canvas'); sm.width = smallW; sm.height = smallH;
-      const sctx = sm.getContext('2d', { willReadFrequently: true });
-      const maskOf = draw => { sctx.setTransform(SCALE, 0, 0, SCALE, 0, 0); sctx.clearRect(0, 0, W, H); draw(sctx); const px = sctx.getImageData(0, 0, smallW, smallH).data, out = new Uint8Array(smallW * smallH); for (let i = 0; i < out.length; i++) out[i] = px[i * 4 + 3] > 40 ? 1 : 0; return out; };
-      const setFont = c => { c.font = font; c.textBaseline = 'alphabetic'; c.direction = 'ltr'; };
-      const dotDisc = (c, dt, grow) => { c.beginPath(); c.arc(dt.x, dt.y, dt.r + (grow || 0), 0, Math.PI * 2); c.fill(); };
-      const letterMasks = pos.map((p, i) => maskOf(c => { setFont(c); c.fillStyle = '#000'; c.fillText(p.l, p.x, baseline); guides[i].dots.forEach(dt => dotDisc(c, dt)); }));
-      const tolerance = maskOf(c => { setFont(c); c.fillStyle = '#000'; c.strokeStyle = '#000'; c.lineJoin = 'round'; c.lineWidth = BRUSH * 0.9; pos.forEach((p, i) => { c.fillText(p.l, p.x, baseline); c.strokeText(p.l, p.x, baseline); guides[i].dots.forEach(dt => dotDisc(c, dt, BRUSH * 0.6)); }); });
-      let done = pos.map(() => false);
-      // which stroke he is on: the first stroke (in board order) of the first unfinished letter that his ink has not covered yet
-      const R0 = Math.round(BRUSH * 0.6 * SCALE);
-      const inked = (um, q, rad) => { const x0 = Math.round(q.x * SCALE), y0 = Math.round(q.y * SCALE), R1 = rad == null ? R0 : rad, st = Math.max(1, Math.min(3, R1)); for (let dy = -R1; dy <= R1; dy += st) for (let dx = -R1; dx <= R1; dx += st) { const x = x0 + dx, y = y0 + dy; if (x >= 0 && y >= 0 && x < smallW && y < smallH && um[y * smallW + x]) return true; } return false; };
-      const covered = (um, pth) => { let n = 0, k = 0; for (let j = 0; j < pth.length; j += 2) { k++; if (inked(um, pth[j])) n++; } return k ? n / k : 1; };
-      let strokeDone = guides.map(g => g.strokes.map(() => false)), dotDone = guides.map(g => g.dots.map(() => false));
-      const markStrokes = um => guides.forEach((g, i) => { if (done[i]) return; g.strokes.forEach((st, k) => { if (!strokeDone[i][k] && covered(um, st.path) >= 0.75) strokeDone[i][k] = true; }); g.dots.forEach((dt, k) => { if (!dotDone[i][k] && inked(um, dt, Math.max(1, Math.round(dt.r * 0.5 * SCALE)))) dotDone[i][k] = true; }); });   // a dot must be tapped itself, not just passed near
-      const current = () => { for (let i = 0; i < pos.length; i++) { if (done[i]) continue; const k = strokeDone[i].indexOf(false); if (k >= 0) return { i, k, dot: false }; const j = dotDone[i].indexOf(false); if (j >= 0) return { i, k: j, dot: true }; return { i, k: -1 }; } return null; };
-      const badge = (b, n, on) => { bctx.beginPath(); bctx.arc(b.x, b.y, 12, 0, Math.PI * 2); bctx.fillStyle = on ? '#ea580c' : '#fff'; bctx.fill(); bctx.lineWidth = 2.5; bctx.strokeStyle = on ? '#c2410c' : '#64748b'; bctx.stroke(); bctx.fillStyle = on ? '#fff' : '#334155'; bctx.font = 'bold 16px sans-serif'; bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.fillText(String(n), b.x, b.y + 1); };
-      const guideArrow = (st, look) => {
-        const a = st.arrow, h = st.head; bctx.save(); bctx.strokeStyle = bctx.fillStyle = look.c; bctx.lineWidth = look.w; bctx.lineCap = 'round'; bctx.lineJoin = 'round'; bctx.setLineDash([]);
-        bctx.beginPath(); bctx.moveTo(a[0].x, a[0].y); a.forEach(q => bctx.lineTo(q.x, q.y)); bctx.stroke();
-        const L = 6 + look.w * 2; bctx.beginPath(); bctx.moveTo(h.x + h.ux * L, h.y + h.uy * L); bctx.lineTo(h.x - h.uy * L * 0.75, h.y + h.ux * L * 0.75); bctx.lineTo(h.x + h.uy * L * 0.75, h.y - h.ux * L * 0.75); bctx.closePath(); bctx.fill(); bctx.restore();
-      };
-      const paintBase = () => {
-        bctx.clearRect(0, 0, W, H); setFont(bctx); bctx.lineJoin = 'round'; const cur = current();
-        pos.forEach((p, i) => { bctx.fillStyle = done[i] ? '#bbf7d0' : '#d1d5db'; bctx.fillText(p.l, p.x, baseline); bctx.lineWidth = 2; bctx.strokeStyle = done[i] ? '#16a34a' : '#9ca3af'; bctx.setLineDash([]); bctx.strokeText(p.l, p.x, baseline);
-          guides[i].dots.forEach((dt, k) => { bctx.fillStyle = done[i] || dotDone[i][k] ? '#16a34a' : '#9ca3af'; dotDisc(bctx, dt); }); });
-        // the stroke he is on glows under his ink
-        if (cur && !cur.dot && cur.k >= 0) { const pth = guides[cur.i].strokes[cur.k].path; bctx.save(); bctx.strokeStyle = 'rgba(250,204,21,.6)'; bctx.lineWidth = Math.max(14, size * 0.09); bctx.lineCap = 'round'; bctx.lineJoin = 'round'; bctx.beginPath(); bctx.moveTo(pth[0].x, pth[0].y); pth.forEach(q => bctx.lineTo(q.x, q.y)); bctx.stroke(); bctx.restore(); }
-        if (cur && cur.dot) { const dt = guides[cur.i].dots[cur.k]; bctx.save(); bctx.strokeStyle = 'rgba(250,204,21,.85)'; bctx.lineWidth = 6; bctx.beginPath(); bctx.arc(dt.x, dt.y, dt.r + 7, 0, Math.PI * 2); bctx.stroke(); bctx.restore(); }
-        pos.forEach((p, i) => { if (done[i]) return; const g = guides[i];
-          g.strokes.forEach((st, k) => { const on = cur && cur.i === i && !cur.dot && cur.k === k, fin = strokeDone[i][k]; guideArrow(st, on ? { c: '#ea580c', w: 5 } : fin ? { c: '#86efac', w: 3 } : { c: '#64748b', w: 3 }); badge(st.badge, st.n, on); });
-          g.dots.forEach((dt, k) => badge(dt.badge, dt.n, cur && cur.i === i && cur.dot && cur.k === k)); });
-      };
-      paintBase();
-      const userMask = () => maskOf(c => c.drawImage(ink, 0, 0));
-      const evaluate = () => {
-        const um = userMask(), tp = M.traceProgress(letterMasks, um, tolerance); markStrokes(um);
-        tp.done.forEach((dn, i) => { if (dn && !tp.scribbled && dotDone[i].every(Boolean)) done[i] = true; });   // a finished letter (and its dots) stays finished
-        paintBase();
-        const n = done.filter(Boolean).length;
-        if (tp.scribbled && n < done.length) { msg('Stay on the letters. Tap Clear and trace slowly.', 'wrong'); return; }
-        if (done.every(Boolean) && !finished) { finished = true; msg('✓ Traced every letter!', 'right'); T.set(() => o.onDone({ effort: true, points: 5 }), 1100); }   // practice: points, never mastery
-        else if (!finished) msg(`${n} of ${done.length} letters traced.`);
-      };
-      let drawing = false, last = null;
-      const pt = e => { const r = ink.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
-      ictx.lineCap = 'round'; ictx.lineJoin = 'round'; ictx.lineWidth = BRUSH; ictx.strokeStyle = 'rgba(37,99,235,.55)';
-      ink.onpointerdown = e => { if (finished) return; e.preventDefault(); drawing = true; last = pt(e); try { ink.setPointerCapture(e.pointerId); } catch (x) { /* synthetic events */ } ictx.beginPath(); ictx.moveTo(last.x, last.y); ictx.lineTo(last.x + 0.01, last.y); ictx.stroke(); };
-      let lastLook = 0;
-      ink.onpointermove = e => { if (!drawing) return; e.preventDefault(); const p = pt(e); ictx.beginPath(); ictx.moveTo(last.x, last.y); ictx.lineTo(p.x, p.y); ictx.stroke(); last = p;
-        const now = Date.now(); if (now - lastLook > 150) { lastLook = now; markStrokes(userMask()); paintBase(); } };   // the highlight moves on to the next stroke as he goes
-      ink.onpointerup = ink.onpointercancel = () => { if (!drawing) return; drawing = false; evaluate(); };
-      box.querySelector('#trClear').onclick = () => { ictx.clearRect(0, 0, W, H); if (!finished) { done = pos.map(() => false); strokeDone = guides.map(g => g.strokes.map(() => false)); dotDone = guides.map(g => g.dots.map(() => false)); paintBase(); msg('Start on the first letter (right side) and follow the arrows.'); } };
-      root.__shorashimTrace = { size, baseline, boxes: pos.map(p => p.box), arrows, guides, current, strokeDone: () => strokeDone.map(x => x.slice()), dotDone: () => dotDone.map(x => x.slice()), width: W, height: H, scale: SCALE, smallW, letterMasks, letters: pos.map(p => p.l), isDone: () => done.slice(), finished: () => finished };   // for the browser tests
+    if (!K || !parts.length) { msg('✓ Nice!'); T.set(() => o.onDone({ effort: true }), 800); return stop; }
+    const base = box.querySelector('#trBase'), ink = box.querySelector('#trInk'), bctx = base.getContext('2d'), ictx = ink.getContext('2d');
+    const L = K.layout(parts, W, H), u = L.u, off = Math.max(12, u * 0.95);
+    const guides = L.letters.map(lt => K.guide(lt, off));
+    const BRUSH = Math.max(14, L.pen * 1.05), TOL = Math.max(16, u * 1.15);
+    // progress: for every letter, each stroke is 0..1 followed (in order), each dot tapped or not
+    let reach, dotDone, kept;   // kept: the pen lines that counted (the others are wiped)
+    const reset = () => { reach = guides.map(g => g.strokes.map(() => 0)); dotDone = guides.map(g => g.dots.map(() => false)); kept = []; };
+    reset();
+    const strokeOk = (i, k) => reach[i][k] >= 1;
+    const letterDone = i => reach[i].every(r => r >= 1) && dotDone[i].every(Boolean);
+    const current = () => { for (let i = 0; i < guides.length; i++) { const k = reach[i].findIndex(r => r < 1); if (k >= 0) return { i, k, dot: false }; const j = dotDone[i].indexOf(false); if (j >= 0) return { i, k: j, dot: true }; } return null; };
+    const line = (c, pts) => { c.beginPath(); c.moveTo(pts[0].x, pts[0].y); pts.forEach(q => c.lineTo(q.x, q.y)); c.stroke(); };
+    const badge = (b, n, on) => { bctx.beginPath(); bctx.arc(b.x, b.y, 13, 0, Math.PI * 2); bctx.fillStyle = on ? '#ea580c' : '#fff'; bctx.fill(); bctx.lineWidth = 2.5; bctx.strokeStyle = on ? '#c2410c' : '#64748b'; bctx.stroke(); bctx.fillStyle = on ? '#fff' : '#334155'; bctx.font = 'bold 17px sans-serif'; bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.fillText(String(n), b.x, b.y + 1); };
+    const arrow = (st, look) => {
+      const a = st.arrow, h = st.head; bctx.save(); bctx.strokeStyle = bctx.fillStyle = look.c; bctx.lineWidth = look.w; bctx.lineCap = bctx.lineJoin = 'round'; line(bctx, a);
+      const n = 7 + look.w * 2; bctx.beginPath(); bctx.moveTo(h.x + h.ux * n, h.y + h.uy * n); bctx.lineTo(h.x - h.uy * n * 0.75, h.y + h.ux * n * 0.75); bctx.lineTo(h.x + h.uy * n * 0.75, h.y - h.ux * n * 0.75); bctx.closePath(); bctx.fill(); bctx.restore();
     };
-    Promise.race([document.fonts && document.fonts.load ? document.fonts.load(`200px ${TRACE_FONT}`, letters.join('')) : Promise.resolve(), new Promise(r => setTimeout(r, 1800))]).catch(() => undefined).then(setup);
+    const paintBase = () => {
+      bctx.clearRect(0, 0, W, H); const cur = current();
+      bctx.save(); bctx.strokeStyle = '#fecaca'; bctx.lineWidth = 2; [L.top, L.base].forEach(y => line(bctx, [{ x: 8, y }, { x: W - 8, y }])); bctx.restore();   // the two ruled lines of the board
+      L.letters.forEach((lt, i) => {
+        const dn = letterDone(i); bctx.save(); bctx.lineCap = bctx.lineJoin = 'round';
+        lt.strokes.forEach((pth, k) => { bctx.strokeStyle = dn ? '#22c55e' : strokeOk(i, k) ? '#93c5fd' : '#d1d5db'; bctx.lineWidth = L.pen; line(bctx, pth); });
+        lt.dots.forEach((dt, k) => { bctx.fillStyle = dn || dotDone[i][k] ? '#16a34a' : '#9ca3af'; bctx.beginPath(); bctx.arc(dt.x, dt.y, dt.r, 0, Math.PI * 2); bctx.fill(); });
+        bctx.restore();
+      });
+      if (cur && !cur.dot) { const pth = L.letters[cur.i].strokes[cur.k]; bctx.save(); bctx.strokeStyle = 'rgba(250,204,21,.55)'; bctx.lineWidth = L.pen * 1.7; bctx.lineCap = bctx.lineJoin = 'round'; line(bctx, pth); bctx.strokeStyle = '#d1d5db'; bctx.lineWidth = L.pen; line(bctx, pth); bctx.restore(); }   // the stroke he is on glows
+      if (cur && cur.dot) { const dt = L.letters[cur.i].dots[cur.k]; bctx.save(); bctx.strokeStyle = 'rgba(250,204,21,.9)'; bctx.lineWidth = 6; bctx.beginPath(); bctx.arc(dt.x, dt.y, dt.r + 8, 0, Math.PI * 2); bctx.stroke(); bctx.restore(); }
+      guides.forEach((g, i) => { if (letterDone(i)) return;
+        g.strokes.forEach((st, k) => { const on = cur && cur.i === i && !cur.dot && cur.k === k; arrow(st, on ? { c: '#ea580c', w: 5 } : strokeOk(i, k) ? { c: '#86efac', w: 3 } : { c: '#64748b', w: 3 }); badge(st.badge, st.n, on); });
+        g.dots.forEach((dt, k) => badge(dt.badge, dt.n, cur && cur.i === i && cur.dot && cur.k === k)); });
+    };
+    const paintInk = () => { ictx.clearRect(0, 0, W, H); ictx.lineCap = ictx.lineJoin = 'round'; ictx.lineWidth = BRUSH; ictx.strokeStyle = 'rgba(37,99,235,.55)'; kept.forEach(({ i, pen: pts }) => { if (letterDone(i)) return; if (pts.length === 1) { ictx.beginPath(); ictx.arc(pts[0].x, pts[0].y, BRUSH / 2, 0, Math.PI * 2); ictx.fillStyle = ictx.strokeStyle; ictx.fill(); } else line(ictx, pts); }); };
+    paintBase();
+    /* one pen line, start to lift: does it do the next part of the letter? */
+    const judge = pen => {
+      const cur = current(); if (!cur) return;
+      if (cur.dot) {
+        const dt = L.letters[cur.i].dots[cur.k];
+        if (K.tapped(dt, pen, TOL)) { dotDone[cur.i][cur.k] = true; kept.push({ i: cur.i, pen }); return 'ok'; }
+        return 'dot';
+      }
+      const pth = L.letters[cur.i].strokes[cur.k], had = reach[cur.i][cur.k], from = Math.min(pth.length - 1, Math.floor(had * 0.85 * pth.length));
+      // he may go on from where his last line stopped, or start the stroke again from its number
+      const tries = [0].concat(from > 0 ? [from] : []).map(f0 => { const f = K.follow(pth.slice(f0), pen, TOL); return { f, got: f.start && f.near >= 0.85 ? Math.min(1, (f0 + f.reach * (pth.length - f0)) / pth.length / 0.85) : 0 }; });   // 85% of the stroke, followed in order, is the whole stroke
+      const best = tries.reduce((a, b) => (b.got > a.got ? b : a));
+      if (!tries.some(t => t.f.start)) return 'start';
+      if (!best.got) return 'off';
+      const got = Math.max(had, best.got);
+      if (got <= had + 0.02) return 'off';
+      reach[cur.i][cur.k] = got; kept.push({ i: cur.i, pen }); return got >= 1 ? 'ok' : 'more';
+    };
+    const after = r => {
+      paintInk(); paintBase();
+      const n = guides.filter((g, i) => letterDone(i)).length, cur = current();
+      if (!cur && !finished) { finished = true; msg('✓ Traced every letter!', 'right'); T.set(() => o.onDone({ effort: true, points: 5 }), 1100); return; }   // practice: points, never right or wrong
+      const nm = cur.dot ? 'the dot' : 'number ' + guides[cur.i].strokes[cur.k].n;
+      if (r === 'start') msg(`Start at ${nm} on the glowing line.`, 'wrong');
+      else if (r === 'off') msg('Stay on the line and follow the arrow. Try again.', 'wrong');
+      else if (r === 'dot') msg('Now tap the dot.', 'wrong');
+      else if (r === 'more') msg('Keep going along the arrow.');
+      else msg(`${n} of ${guides.length} letters traced. Now ${nm}.`);
+    };
+    let pen = null;
+    const pt = e => { const r = ink.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+    ink.onpointerdown = e => { if (finished) return; e.preventDefault(); pen = [pt(e)]; try { ink.setPointerCapture(e.pointerId); } catch (x) { /* synthetic events */ } paintInk(); ictx.beginPath(); ictx.arc(pen[0].x, pen[0].y, BRUSH / 2, 0, Math.PI * 2); ictx.fillStyle = 'rgba(37,99,235,.55)'; ictx.fill(); };
+    ink.onpointermove = e => { if (!pen) return; e.preventDefault(); const p = pt(e), q = pen[pen.length - 1]; pen.push(p); ictx.lineCap = 'round'; ictx.lineWidth = BRUSH; ictx.strokeStyle = 'rgba(37,99,235,.55)'; line(ictx, [q, p]); };
+    ink.onpointerup = ink.onpointercancel = () => { if (!pen) return; const p = pen; pen = null; after(judge(p)); };
+    box.querySelector('#trClear').onclick = () => { if (finished) return; reset(); paintInk(); paintBase(); msg('Start on the first letter (right side) at the number 1.'); };
+    root.__shorashimTrace = {   // for the browser tests: where every stroke and dot is, in page order
+      width: W, height: H, u, tol: TOL, letters: L.letters.map(lt => lt.l), boxes: L.letters.map(lt => lt.box), guides, current,
+      plan: () => L.letters.map(lt => lt.strokes.map(s => s.filter((q, j) => j % 2 === 0 || j === s.length - 1)).concat(lt.dots.map(dt => [{ x: dt.x, y: dt.y }]))),
+      strokeDone: () => reach.map(r => r.map(x => x >= 1)), dotDone: () => dotDone.map(x => x.slice()),
+      isDone: () => guides.map((g, i) => letterDone(i)), finished: () => finished };
     return stop;
   }
 
