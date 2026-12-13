@@ -127,7 +127,8 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
   const stats: any = { asked: 0, intros: 0, games: 0, masteredSeen: 0, wrong: 0, introLevels: [] as number[] };
   let lastKey = '';
   p.setDefaultTimeout(15000);   // a click on something that is not there must fail fast
-  for (let guard = 0; guard < count * 60 && stats.asked < count; guard++) {
+  // keep going past `count` (up to 40 more) until the deliberate wrong answer has had a multiple-choice question to land on
+  for (let guard = 0; guard < count * 60 && (stats.asked < count || (wrongLeft > 0 && stats.asked < count + 40)); guard++) {
     if (await p.evaluate(() => { const b = document.querySelector('#v-done:not(.hidden) #moreBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!document.querySelector('#v-done:not(.hidden)'); })) { await p.waitForTimeout(300); continue; }
     if (await p.locator('#v-levelup:not(.hidden)').count()) { await p.locator('#luGo').click().catch(() => undefined); continue; }
     if (await p.locator('#v-meet:not(.hidden)').count()) { stats.meets = (stats.meets || 0) + 1; await p.locator('#meetGo').click().catch(() => undefined); continue; }   // Meet the shoresh
@@ -384,7 +385,15 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await s.locator('#startBtn').click();
     await expect(s.locator('#v-intro:not(.hidden), #v-q:not(.hidden), #v-meet:not(.hidden), #v-review:not(.hidden)').first()).toBeVisible();
     await noScroll(s, 'question at 1280x720');
-    await s.evaluate(() => { const b = document.querySelectorAll('#introBox [data-bi]'); if (b.length) (b[b.length - 1] as HTMLElement).click(); });
+    // get past a new-word card, Meet the shoresh or a quick review to a question, where "I'm done for now" shows
+    for (let i = 0; i < 20 && !(await s.locator('#v-q:not(.hidden) #stopBtn:not(.hidden)').count()); i++) {
+      await s.evaluate(() => {
+        const q = (sel: string) => document.querySelector(sel) as HTMLElement | null;
+        const b = document.querySelectorAll('#v-intro:not(.hidden) #introBox [data-bi]');
+        (b.length ? b[b.length - 1] as HTMLElement : (q('#v-meet:not(.hidden) #meetGo') || q('#v-review:not(.hidden) #rvSkip')))?.click();
+      });
+      await s.waitForTimeout(400);
+    }
     await s.locator('#stopBtn').click();
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 });
