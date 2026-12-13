@@ -572,6 +572,14 @@ test('visiting: other classes, inactive boys, himself and made-up ids are refuse
   await assert.rejects(core.visit(s, ctx(), { studentId: 's2' }), e => e.code === 403);
 });
 
+test('visiting: classmates with the same first name are told apart (initial, then last name, then a number)', async () => {
+  const s = classWorld();
+  Object.assign(s.data.studentRewards.students, { s6: { name: 'Dovid Kahn', classId: 'c1' }, s7: { name: 'Dovid Kahn', classId: 'c1' } });
+  Object.assign(s.data.studentRewards.enrollments.c1, { s6: true, s7: true });
+  const names = (await core.classmates(s, ctx())).classmates.map(c => c.name).sort();
+  assert.deepEqual(names, ['Dovid Kahn 1', 'Dovid Kahn 2', 'Dovid Katz', 'Dovid L.']);
+});
+
 test('visiting: an empty island can be visited (a starter island)', async () => {
   const s = classWorld();
   const r = await core.visit(s, ctx(), { studentId: 's3' });

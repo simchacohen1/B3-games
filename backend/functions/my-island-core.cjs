@@ -443,13 +443,21 @@ async function classOf(store, studentId) {
   return String(me.classId);
 }
 function shortNames(list) {
-  // First names; a last initial is added only where two classmates share a first name.
-  const first = n => String(n || '').trim().split(/\s+/)[0] || 'A classmate';
-  const count = {};
-  list.forEach(c => { const f = first(c.name); count[f] = (count[f] || 0) + 1; });
-  return list.map(c => {
-    const parts = String(c.name || '').trim().split(/\s+/), f = first(c.name);
-    return { ...c, name: count[f] > 1 && parts.length > 1 ? `${f} ${parts[parts.length - 1][0]}.` : f };
+  // First names. Where two classmates share a first name, add the last initial; where that still matches, the whole
+  // last name; where even the whole name matches, a number.
+  const words = n => String(n || '').trim().split(/\s+/).filter(Boolean);
+  const tally = arr => { const t = {}; arr.forEach(x => { t[x] = (t[x] || 0) + 1; }); return t; };
+  const first = list.map(c => words(c.name)[0] || 'A classmate');
+  const last = list.map(c => { const w = words(c.name); return w.length > 1 ? w[w.length - 1] : ''; });
+  const f = tally(first);
+  let names = first.map((n, i) => (f[n] > 1 && last[i] ? `${n} ${last[i][0]}.` : n));
+  const s = tally(names);
+  names = names.map((n, i) => (s[n] > 1 && last[i] ? `${first[i]} ${last[i]}` : n));
+  const full = tally(names), seen = {};
+  return list.map((c, i) => {
+    const n = names[i];
+    if (full[n] > 1) { seen[n] = (seen[n] || 0) + 1; return { ...c, name: `${n} ${seen[n]}` }; }
+    return { ...c, name: n };
   });
 }
 async function classmates(store, ctx) {

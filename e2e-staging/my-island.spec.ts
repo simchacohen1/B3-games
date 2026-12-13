@@ -420,6 +420,7 @@ test('visiting: a classmate sails to the first boy\'s island, walks around, cann
   // On the classmate's island: his buildings, the classmate standing there with his name and look, the visit panel.
   await expect(page.locator('body')).toHaveClass(/visiting/, { timeout: 30000 });
   await expect(page.locator('#visitPanel')).toContainText('Visiting');
+  await expect(page.locator('#islandName')).toContainText('Visiting');
   await expect(page.locator('#visitPanel')).toContainText('Beis Chabad');
   await expect(page.locator('#island .thing')).toHaveCount(4);
   await expect(page.locator('#host img').nth(2)).toHaveAttribute('src', /shirt-polo\.webp$/);
@@ -451,6 +452,7 @@ test('visiting: a classmate sails to the first boy\'s island, walks around, cann
   await expect(page.locator('body')).not.toHaveClass(/visiting/);
   await expect(page.locator('#cards')).toBeVisible();
   await expect(page.locator('#status')).toContainText(/Welcome home/);
+  await expect(page.locator('#islandName')).not.toContainText('Visiting');
   await shot(page, 'sailed-home');
   // The classmate's island did not change at all.
   expect(JSON.stringify(await db('GET', `myIsland/islands/${rewardId}`))).toBe(before);

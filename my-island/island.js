@@ -479,6 +479,8 @@
       var r = await api('visit', { studentId: id });
       if (!state.home) state.home = state.island;
       state.island = r.island; state.visiting = { name: r.name };
+      if (state.homeTitle == null) state.homeTitle = $('islandName').textContent;
+      $('islandName').textContent = 'Visiting ' + r.name;
       state.boy = null; state.placing = null; state.selected = null;
       document.body.classList.add('visiting');
       say('You sailed to ' + r.name + '’s island! ⛵', 'good');
@@ -488,6 +490,7 @@
   function sailHome() {
     if (!state.home) return;
     state.island = state.home; state.home = null; state.visiting = null; state.boy = null;
+    if (state.homeTitle != null) { $('islandName').textContent = state.homeTitle; state.homeTitle = null; }
     document.body.classList.remove('visiting'); $('visitPanel').hidden = true;
     say('Welcome home! 🏝️', 'good');
     render();
