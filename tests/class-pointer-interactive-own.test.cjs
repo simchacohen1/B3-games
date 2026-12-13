@@ -118,3 +118,25 @@ test('boys save and read answers only through the server, never the database',()
   assert.doesNotMatch(view,/firebase\.database\(\)|interactiveWork/);
   assert.doesNotMatch(mode,/firebase\.database\(\)|interactiveWork/);
 });
+
+test('📘 How to make an Interactive: a guide button on the start screen and in the mode choice, with a note for ChatGPT', () => {
+  const dash = read('class-pointer-prototype/teacher-dashboard.js');
+  assert.match(dash, /el\('button','cp-ia-guide','📘 How to make an Interactive'\)/);
+  assert.match(dash, /window\.ClassPointerInteractive\?\.guide\?\.\(\)/);
+  assert.match(mode, /h\('button','cpia-guide-link','📘 How to make an Interactive'\)/, 'also in the mode choice');
+  // A real modal dialog, so it shows above the mode choice and My files.
+  assert.match(mode, /const back=h\('dialog','cpia-choose'\);back\.id='cpiaGuide'/);
+  assert.match(mode, /document\.body\.append\(back\);back\.showModal\(\);copy\.focus\(\)/);
+  // The note: one file, no internet, works without the helper, the same functions and wording as the Labs Guide.
+  const note = mode.slice(mode.indexOf('const GUIDE_PROMPT=['), mode.indexOf("].join('\\n');", mode.indexOf('const GUIDE_PROMPT=[')));
+  for (const must of ['ONE .html file', 'no CDN scripts, no web fonts, no fetch', 'if (window.SolsLab)', 'SolsLab.me()', 'SolsLab.save(key, value)', 'SolsLab.load(key)', 'SolsLab.allWork()',
+    'SolsLab.page(n, total)', 'SolsLab.onGoToPage(function (n)', 'SolsLab.onLock(function (locked)', 'never treat false as an error', '📋 Answers'])
+    assert.ok(note.includes(must), 'the note says: ' + must);
+  assert.ok(!note.includes('classList'), 'no class list here (not offered in Class Pointer)');
+  assert.ok(!note.includes('<script src'), 'SOLS adds the helper itself');
+  // Same wording as the Labs Guide for the shared parts.
+  const labs = read('labs/guide.html').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  for (const line of ['SolsLab.save(key, value) -> saves this boy', 'SolsLab.load(key)        -> the value saved under that key for this boy, or null if there is none.',
+    'so the teacher can use Follow me: call SolsLab.page(n, total) at the start and every time the page changes'])
+    assert.ok(labs.includes(line) && note.includes(line.replace(/\\'/g, "'")), 'same wording as Labs: ' + line.slice(0, 40));
+});

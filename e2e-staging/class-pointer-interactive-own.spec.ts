@@ -111,7 +111,35 @@ test('1. the teacher starts a lesson, two boys join, and he chooses "Each boy ge
   await signInBoy(a, boys[0]); await signInBoy(b, boys[1]);
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 300000 }).toBeGreaterThanOrEqual(2);
 
+  // 📘 How to make an Interactive: on the start screen, under the choices; the start card still needs no scrolling.
+  const guideBtn = t.locator('#cpIaGuideBtn');
+  await expect(guideBtn).toBeVisible();
+  expect(await t.evaluate(() => { const c = document.getElementById('cpSourcePicker')!; return c.scrollHeight - c.clientHeight; }), 'the start card needs no scrolling').toBeLessThanOrEqual(2);
+  expect(await t.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight), 'no page scrolling').toBeLessThanOrEqual(2);
+  await t.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: SITE });
+  await guideBtn.click();
+  const guide = t.locator('#cpiaGuide');
+  await expect(guide).toBeVisible();
+  await expect(guide.locator('h2')).toHaveText('📘 How to make an Interactive');
+  const note = guide.locator('#cpiaGuidePrompt');
+  for (const must of ['if (window.SolsLab)', 'SolsLab.page(n, total)', 'SolsLab.onGoToPage', 'SolsLab.onLock', 'SolsLab.save(key, value)', 'SolsLab.load(key)']) await expect(note).toContainText(must);
+  // The whole guide is on screen; only the note box scrolls inside itself if it must.
+  const box = await guide.locator('.cpia-guide-card').boundingBox();
+  expect(box && box.y >= 0 && box.y + box.height <= 768 && box.x >= 0 && box.x + box.width <= 1366, 'the guide fits on screen').toBe(true);
+  await guide.getByRole('button', { name: 'Copy this text' }).click();
+  await expect(guide.locator('.cpia-copied')).toHaveText('Copied');
+  expect(await t.evaluate(() => navigator.clipboard.readText())).toContain('SolsLab.onLock');
+  await shot(t, 'teacher-How-to-make-an-Interactive-guide-copied');
+  await guide.getByRole('button', { name: 'Close' }).click();
+  await expect(guide).toHaveCount(0);
+
   const dialog = await openActivity(SAMPLE, STAMP);
+  // The guide is also in the mode choice, and opens on top of it.
+  await dialog.getByRole('button', { name: '📘 How to make an Interactive' }).click();
+  await expect(t.locator('#cpiaGuide')).toBeVisible();
+  await t.keyboard.press('Escape');
+  await expect(t.locator('#cpiaGuide')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
   await expect(dialog.locator('[data-mode="watch"]')).toContainText('Everyone watches my copy');
   await expect(dialog.locator('[data-mode="own"]')).toContainText('Each boy gets his own copy');
   await shot(t, 'teacher-chooses-how-boys-get-the-activity');

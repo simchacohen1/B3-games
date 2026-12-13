@@ -60,6 +60,14 @@
 .cpia-choice{display:block;width:100%;text-align:left;margin:0 0 10px;padding:12px 14px;border-radius:12px;border:2px solid #c7d4e6;background:#f8fafc;cursor:pointer;font:15px system-ui,sans-serif;color:#1f2937}
 .cpia-choice:hover,.cpia-choice:focus-visible{border-color:#2563eb;background:#eff6ff;outline:none}
 .cpia-choice b{display:block;font-size:17px;margin-bottom:2px}
+.cpia-guide-link{min-height:34px;padding:4px 14px;border-radius:999px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font:700 14px system-ui,sans-serif;cursor:pointer}
+.cpia-choose-foot{display:flex;gap:8px;flex-wrap:wrap}
+.cpia-guide-card{width:min(760px,94vw);max-height:92vh;display:flex;flex-direction:column}
+.cpia-guide-card ol{margin:0 0 8px;padding-left:22px;line-height:1.45}
+.cpia-guide-card p{margin:6px 0}
+.cpia-guide-card pre{flex:1 1 auto;min-height:120px;overflow:auto;margin:6px 0 10px;padding:10px 12px;border-radius:10px;background:#f1f5f9;border:1px solid #cbd5e1;white-space:pre-wrap;font:13px/1.45 ui-monospace,Consolas,monospace;color:#0f172a}
+.cpia-guide-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cpia-guide-row .cpia-copied{color:#15803d;font-weight:700}
 .cpia-cancel{min-height:34px;padding:4px 14px;border-radius:999px;border:1px solid #94a3b8;background:#fff;font:700 14px system-ui,sans-serif;cursor:pointer}
 `);
   document.head.append(style);
@@ -105,14 +113,63 @@
       const watch=choice('watch','👀 Everyone watches my copy','As before: the boys see your copy, and you can give one boy a turn to tap.');
       const own=choice('own','📘 Each boy gets his own copy','Every boy answers on his own copy at the same time, and his answers are saved. Follow me keeps everyone on your page.');
       const cancel=h('button','cpia-cancel','Cancel');cancel.type='button';cancel.addEventListener('click',()=>done(null));
-      card.append(head,watch,own,cancel);back.append(card);
-      const esc=e=>{if(e.key==='Escape'){e.preventDefault();done(null)}};
+      const help=h('button','cpia-guide-link','📘 How to make an Interactive');help.type='button';help.addEventListener('click',()=>guide());
+      const foot=h('div','cpia-choose-foot');foot.append(cancel,help);
+      card.append(head,watch,own,foot);back.append(card);
+      const esc=e=>{if(e.key==='Escape'&&!document.getElementById('cpiaGuide')){e.preventDefault();done(null)}};
       let closed=false;
       function done(mode){if(closed)return;closed=true;try{back.close()}catch(_){}back.remove();document.removeEventListener('keydown',esc,true);resolve(mode)}
       back.addEventListener('cancel',e=>{e.preventDefault();done(null)});
       document.addEventListener('keydown',esc,true);
       document.body.append(back);back.showModal();watch.focus();
     });
+  }
+  // ---------- 📘 How to make an Interactive: a short guide with a ready-to-copy note for ChatGPT ----------
+  // The same wording as the Teacher Labs Guide where it applies. The helper is added by SOLS only when each boy has his own
+  // copy, so the activity checks for it and still works fully when everyone watches the teacher's copy.
+  const GUIDE_PROMPT=[
+    'Change my HTML activity so it works in SOLS Class Pointer "Interactive", both when everyone watches the teacher\'s copy and when each boy gets his own copy.',
+    'It must be ONE .html file (up to 5 MB): put all scripts, styles, pictures (as data: URLs) and sounds inside it.',
+    'Do not load anything from the internet (no CDN scripts, no web fonts, no fetch). It runs in a locked box with no internet and no localStorage.',
+    'SOLS adds a small helper, SolsLab, by itself (do not add a script tag for it). It is there only when each boy has his own copy, so always check first: if (window.SolsLab) { ... }. Without it the activity must still work fully, with its own Next / Back buttons, and simply not save.',
+    'When window.SolsLab is there, use ONLY these functions (each returns a Promise):',
+    '',
+    'SolsLab.me()            -> { role: "student" or "teacher" }',
+    'SolsLab.save(key, value) -> saves this boy\'s work. key: letters, digits, - or _ (up to 40). value: plain data (text, numbers, true/false, lists, objects), up to 100 KB. Answers true when saved, false when saving is paused (at most one save every 2 seconds and 500 a day per boy); never treat false as an error.',
+    'SolsLab.load(key)        -> the value saved under that key for this boy, or null if there is none.',
+    'SolsLab.allWork()        -> teachers only: [{ classId, className, studentId, name, key, value, at }] every boy\'s saved work for this activity.',
+    '',
+    'When the page loads: call SolsLab.me(). If role is "student", call SolsLab.load(...) and put the boy back where he was; save with SolsLab.save(...) when his work changes (wait at least 2 seconds between saves, for example save when he finishes a question, not on every key press). Save all his answers under one key, for example SolsLab.save("answers", { "1": "...", "2": "..." }), so the teacher can read them easily. If role is "teacher", just show the activity (the teacher sees every boy\'s saved answers in Class Pointer under 📋 Answers).',
+    'Build the activity in pages (one step, question or slide per page) so the teacher can use Follow me: call SolsLab.page(n, total) at the start and every time the page changes, show page n when SolsLab.onGoToPage(function (n) { ... }) calls you, and use SolsLab.onLock(function (locked) { ... }) to disable my own Next / Back / page buttons while locked (everything else keeps working).',
+    'Use big, clear buttons and text, so it is easy to read on a shared screen.'
+  ].join('\n');
+  function guide(){
+    const old=document.getElementById('cpiaGuide');if(old){try{old.close()}catch(_){}old.remove()}
+    const back=h('dialog','cpia-choose');back.id='cpiaGuide';back.setAttribute('aria-labelledby','cpiaGuideTitle');
+    back.setAttribute('data-overlap-ok','a real dialog: the teacher opened the guide');
+    const card=h('div','cpia-choose-card cpia-guide-card');
+    const head=h('h2',null,'📘 How to make an Interactive');head.id='cpiaGuideTitle';
+    const steps=h('ol');
+    for(const s of ['Make your activity as one .html file (for example with ChatGPT). Pictures and sounds go inside the file.',
+      'Click 👆 Interactive, choose the file, then choose 👀 Everyone watches my copy or 📘 Each boy gets his own copy.',
+      'It is kept in My files under Interactive, so you can open it again in any lesson.'])steps.append(h('li',null,s));
+    const intro=h('p',null,'So it works both ways, with Follow me and with saved answers, copy this text and give it to ChatGPT together with your activity:');
+    const pre=h('pre',null,GUIDE_PROMPT);pre.id='cpiaGuidePrompt';pre.tabIndex=0;
+    const row=h('div','cpia-guide-row');
+    const copy=h('button','cpia-guide-link','Copy this text');copy.type='button';copy.id='cpiaGuideCopy';
+    const copied=h('span','cpia-copied','');
+    const close=h('button','cpia-cancel','Close');close.type='button';
+    row.append(copy,copied,close);
+    copy.addEventListener('click',()=>{
+      const ok=()=>{copied.textContent='Copied'};
+      if(navigator.clipboard)navigator.clipboard.writeText(GUIDE_PROMPT).then(ok,()=>{window.prompt('Copy this text:',GUIDE_PROMPT)});else window.prompt('Copy this text:',GUIDE_PROMPT);
+    });
+    const done=()=>{try{back.close()}catch(_){}back.remove()};
+    close.addEventListener('click',done);
+    back.addEventListener('cancel',e=>{e.preventDefault();done()});
+    card.append(head,steps,intro,pre,row);back.append(card);
+    document.body.append(back);back.showModal();copy.focus();
+    return back;
   }
   function fail(text){try{B.fail(text)}catch(_){alert(text)}}
   function say(text){try{B.status(text)}catch(_){}}
@@ -494,7 +551,7 @@
   document.addEventListener('class-pointer-teacher-signed-out',()=>stop(true));
   window.addEventListener('pagehide',()=>stop(true));
 
-  window.ClassPointerInteractive={active,open,openSaved,keep,stop,fromStudent,setController,
+  window.ClassPointerInteractive={active,open,openSaved,keep,stop,fromStudent,setController,guide,GUIDE_PROMPT,
     // For tests and the bar: who is in the lesson and who holds control.
     state:()=>({active:state.active,name:state.name,controller:state.controller,mode:state.mode,file:state.file,boys:present.map(p=>p.name)})};
 })();
