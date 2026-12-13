@@ -1,0 +1,29 @@
+name: sols.tools publish safety tests
+
+# Unit tests for the sols.tools publish check (scripts/sols-live-file-check.cjs, scripts/sols-pages-wait.cjs)
+# and the order of steps in sync-sols-site.yml. No network, no secrets.
+on:
+  pull_request:
+    paths:
+      - 'scripts/sols-live-file-check.cjs'
+      - 'scripts/sols-pages-wait.cjs'
+      - 'tests/sols-live-file-check.test.cjs'
+      - '.github/workflows/sync-sols-site.yml'
+      - '.github/workflows/sols-publish-safety-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/sols-live-file-check.test.cjs
