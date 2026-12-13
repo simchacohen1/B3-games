@@ -508,7 +508,7 @@ test('fun items: he buys a jumping block, trampoline and swings, and walking ont
   const off = await page.evaluate((taken) => [...document.querySelectorAll<SVGElement>('#island .tile.free[data-c]')]
     .findIndex(e => !taken.includes(e.dataset.c + ',' + e.dataset.r)), funSpots);
   expect(off, 'a free spot with no fun item').toBeGreaterThanOrEqual(0);
-  await page.locator('#island .tile.free[data-c]').nth(off).click({ force: true });
+  await page.locator('#island .tile.free[data-c]').nth(off).dispatchEvent('click'); // tap the grass itself (a picture in front may cover it)
   await expect(page.locator('#boy')).not.toHaveClass(/on-/, { timeout: 5000 });
   expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(startCoins);
   await ctx.close();
