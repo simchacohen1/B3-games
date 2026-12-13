@@ -173,6 +173,7 @@
       var x = el('button', '✕', 'hwf-remove'); x.type = 'button';
       x.setAttribute('aria-label', (opts.pending ? 'Take out ' : 'Remove ') + (f.name || 'this file'));
       x.setAttribute(opts.pending ? 'data-files-unpick' : 'data-file-remove', f.id);
+      x.setAttribute('data-overlap-ok', 'the small remove button sits on the corner of its own photo');
       x.onclick = opts.onRemove; t.append(x);
     }
     t.setAttribute(opts.pending ? 'data-files-pending' : 'data-file-id', f.id);
