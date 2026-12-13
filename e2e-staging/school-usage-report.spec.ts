@@ -111,8 +111,12 @@ test('owner: school picker, three tabs, charts, flags and CSV downloads', async 
     file = await dl; expect(file.suggestedFilename()).toContain('progress');
 
     await p.locator('.tabs button[data-t="students"]').click();
-    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A1' }).filter({ hasText: 'Temp Test' })).toContainText('Posuk Practice');
-    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A2' }).filter({ hasText: 'Temp Test' })).not.toContainText('Posuk Practice');
+    const a1 = p.locator('#panel tbody tr', { hasText: 'Test Student A1' }).filter({ hasText: 'Temp Test' });
+    await expect(a1).toContainText('Posuk Practice');
+    // A1 has at least the 10 Posuk tries this spec seeded (Activities column). A2 is a shared fictional boy that other
+    // sessions' tests also use, so his row is only checked to be there, not to be empty.
+    expect(Number((await a1.locator('td.n').innerText()).trim()), 'A1 activities include the 10 seeded tries').toBeGreaterThanOrEqual(10);
+    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A2' }).filter({ hasText: 'Temp Test' })).toBeVisible();
     await p.screenshot({ path: path.join(SHOTS, '4-student-detail-tab.png'), fullPage: true });
     dl = p.waitForEvent('download'); await p.locator('#dl').click();
     file = await dl; expect(file.suggestedFilename()).toContain('students');
