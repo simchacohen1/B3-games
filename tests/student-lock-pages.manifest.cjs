@@ -59,7 +59,6 @@ const EXEMPT_PAGES = {
   "addon-view.html": "add-on viewer prototype (step 2, staging only, not linked from any tile); Class Activities uses class-activities/view.html with the lock",
   "404.html": "error page",
   "my-island/add-item.html": "owner page behind teacher-page-guard: edits the My Island shop catalog; boys never open it",
-  "my-island/avatar-layers-test.html": "owner art check: shows the avatar picture layers stacked; no data, no sign-in, not linked anywhere",
   "admin.html": "teacher/admin",
   "games-tools-settings.html": "teacher/owner settings page (teacher or owner sign-in only, no student data)",
   "all-pages.html": "index of every page (links only)",
