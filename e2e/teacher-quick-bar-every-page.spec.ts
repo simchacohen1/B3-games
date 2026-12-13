@@ -158,6 +158,8 @@ async function waitForBar(page: Page, selector: string) {
   let gate = false;
   for (let i = 0; i < 30; i++) {
     if (await answerClassGate(page).catch(() => false)) gate = true;
+    // The page's own "Which class?" screen can still be drawing when the bar first shows: wait and answer it first.
+    if (await page.locator('#b3ClassGate').count().catch(() => 0)) { await page.waitForTimeout(200); continue; }
     if (await page.locator(selector).first().isVisible().catch(() => false)) {
       // The activity gate shows a "checking" cover for a moment while it confirms the teacher's class.
       await page.locator('#b3-gate-overlay').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
