@@ -502,6 +502,28 @@ test('fun items: he buys a jumping block, trampoline and swings, and walking ont
     await page.waitForTimeout(id === 'swings' ? 300 : 250);
     await shot(page, `fun-${id}-${action}`);
   }
+  // Behind a building he is not lost: the building in front of him turns see-through, and solid again when he walks away.
+  const all = await db('GET', `myIsland/islands/${rewardId}/items`) as Record<string, { itemId: string; x?: number; y?: number }>;
+  const behind = await page.evaluate((list) => {
+    const free = new Set([...document.querySelectorAll<SVGElement>('#island .tile.free[data-c]')].map(e => e.dataset.c + ',' + e.dataset.r));
+    for (const b of list) for (const [c, r] of [[b.x, b.y - 1], [b.x + 1, b.y - 1], [b.x - 1, b.y], [b.x - 1, b.y + 1]]) {
+      if (free.has(c + ',' + r)) return { id: b.id, c, r };
+    }
+    return null;
+  }, Object.entries(all).filter(([, v]) => ['house', 'bakery', 'beis-chabad'].includes(v.itemId) && Number.isInteger(v.x)).map(([id, v]) => ({ id, x: v.x!, y: v.y! })));
+  expect(behind, 'a free spot right behind a building').toBeTruthy();
+  await page.locator(`#island .tile.free[data-c="${behind!.c}"][data-r="${behind!.r}"]`).dispatchEvent('click');
+  await expect(page.locator(`#island .thing[data-thing="${behind!.id}"]`)).toHaveClass(/thru/, { timeout: 5000 });
+  const bz = Number(await page.locator('#boy').evaluate(e => (e as HTMLElement).style.zIndex));
+  for (const z of await page.locator('#island .thing.thru').evaluateAll(es => es.map(e => Number((e as HTMLElement).style.zIndex)))) expect(z).toBeGreaterThan(bz);
+  await page.waitForTimeout(500);
+  await shot(page, 'boy-behind-a-building-it-turns-see-through');
+  // He is big enough to see his look: at least 1.1 grass tiles tall.
+  const tall = await page.evaluate(() => {
+    const b = document.getElementById('boy')!, t = document.querySelector<SVGPolygonElement>('#island polygon.tile')!.getBBox();
+    return parseFloat(b.style.height) / t.width;
+  });
+  expect(tall).toBeGreaterThanOrEqual(1.1);
   // Still walkable: he can walk off and back on (off = a free spot with no fun item on it).
   const placed = await db('GET', `myIsland/islands/${rewardId}/items`) as Record<string, { x?: number; y?: number }>;
   const funSpots = Object.values(ids).map(k => placed[k].x + ',' + placed[k].y);
@@ -510,6 +532,9 @@ test('fun items: he buys a jumping block, trampoline and swings, and walking ont
   expect(off, 'a free spot with no fun item').toBeGreaterThanOrEqual(0);
   await page.locator('#island .tile.free[data-c]').nth(off).dispatchEvent('click'); // tap the grass itself (a picture in front may cover it)
   await expect(page.locator('#boy')).not.toHaveClass(/on-/, { timeout: 5000 });
+  if (Number(await page.locator('#boy').evaluate(e => (e as HTMLElement).style.zIndex)) > Number(await page.locator(`#island .thing[data-thing="${behind!.id}"]`).evaluate(e => (e as HTMLElement).style.zIndex))) {
+    await expect(page.locator(`#island .thing[data-thing="${behind!.id}"]`)).not.toHaveClass(/thru/);
+  }
   expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(startCoins);
   await ctx.close();
 });

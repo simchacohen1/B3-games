@@ -212,10 +212,9 @@
       if (!cat || !Number.isInteger(it.x)) return;
       var s = L.sizeOf(cat), W = spriteSize(cat), src = islandPicture(cat, it.level);
       var fx = gx(it.x + s, it.y + s), fy = gy(it.x + s, it.y + s);
-      var depth = (it.x + s - 1) + (it.y + s - 1);
       var sel = state.selected && state.selected.type === 'thing' && state.selected.id === id;
       html += '<button type="button" class="thing' + (sel ? ' sel' : '') + (s > 1 ? ' bld' : '') + '" data-thing="' + esc(id) + '" aria-label="' + esc(cat.name) + ', level ' + it.level +
-        '" style="left:' + Math.round(fx - W / 2) + 'px;top:' + Math.round(fy - W * 0.97) + 'px;width:' + Math.round(W) + 'px;height:' + Math.round(W) + 'px;z-index:' + (100 + depth * 4) + '">' +
+        '" style="left:' + Math.round(fx - W / 2) + 'px;top:' + Math.round(fy - W * 0.97) + 'px;width:' + Math.round(W) + 'px;height:' + Math.round(W) + 'px;z-index:' + L.thingZ(it.x, it.y, s) + '">' +
         (src ? '<img src="' + esc(src) + '" alt="" draggable="false">' : '') + (cat.levels.length > 1 ? '<span class="lv">' + it.level + '</span>' : '') + '</button>';
     });
     if (!state.boy) state.boy = { c: d.c, r: d.r };
@@ -241,12 +240,52 @@
     return free[0];
   }
   function placeFigure(el, spot, walk) {
-    // The avatar pictures are 2 : 5 (width : height), feet at the bottom.
-    var TW = geo.TW, c = spot.c + 0.5, r = spot.r + 0.5, h = TW * 0.78, w = h * 0.4;
+    // The avatar pictures are 2 : 5 (width : height), feet at the bottom. About as tall as a House's ground floor, so his look shows.
+    var TW = geo.TW, c = spot.c + 0.5, r = spot.r + 0.5, h = TW * 1.15, w = h * 0.4;
     el.style.transition = walk ? '' : 'none';
     el.style.width = w + 'px'; el.style.height = h + 'px';
     el.style.left = (gx(c, r) - w / 2) + 'px'; el.style.top = (gy(c, r) - h * 0.97) + 'px';
-    el.style.zIndex = 100 + (spot.c + spot.r) * 4 + 2;
+    el.style.zIndex = L.figureZ(spot.c, spot.r);
+    seeThrough();
+  }
+  // A building (or tree) drawn in front of the boy or the visited classmate that really hides a good part of him turns
+  // see-through, so he is never lost behind it and it is clear he is behind it (not standing on its roof). "Really hides"
+  // is checked on the picture's own pixels (its square has see-through corners); before a picture has loaded, its box is used.
+  var alphaCache = {};
+  function alphaOf(img) {
+    var src = img && (img.currentSrc || img.src);
+    if (!src) return null;
+    if (alphaCache[src] !== undefined) return alphaCache[src];
+    if (!img.complete || !img.naturalWidth) return null;
+    try {
+      var n = 96, cv = document.createElement('canvas'); cv.width = n; cv.height = n;
+      var cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, n, n);
+      alphaCache[src] = { n: n, d: cx.getImageData(0, 0, n, n).data };
+    } catch (_) { alphaCache[src] = false; }
+    return alphaCache[src];
+  }
+  function hiddenShare(t, f) {
+    var L0 = parseFloat(t.style.left), T0 = parseFloat(t.style.top), W = parseFloat(t.style.width);
+    var a = alphaOf(t.querySelector('img'));
+    if (!a) return L.coverShare({ left: L0 + W * 0.1, top: T0 + W * 0.25, width: W * 0.8, height: W * 0.72 }, f);
+    var hit = 0, all = 0;
+    for (var i = 0; i < 5; i++) for (var j = 0; j < 10; j++) {
+      var x = f.left + f.width * (i + 0.5) / 5, y = f.top + f.height * (j + 0.5) / 10, u = (x - L0) / W, v = (y - T0) / W;
+      all++;
+      if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+      if (a.d[(Math.floor(v * a.n) * a.n + Math.floor(u * a.n)) * 4 + 3] > 100) hit++;
+    }
+    return hit / all;
+  }
+  function seeThrough() {
+    var figs = ['boy', 'host'].map($).filter(Boolean).map(function (f) {
+      var w = parseFloat(f.style.width), h = parseFloat(f.style.height);
+      return { z: +f.style.zIndex, box: { left: parseFloat(f.style.left) + w * 0.2, top: parseFloat(f.style.top) + h * 0.05, width: w * 0.6, height: h * 0.95 } };
+    });
+    document.querySelectorAll('#island .thing').forEach(function (t) {
+      var z = +t.style.zIndex;
+      t.classList.toggle('thru', figs.some(function (f) { return z > f.z && hiddenShare(t, f.box) >= 0.25; }));
+    });
   }
   // His own avatar (also while visiting, when state.island is the classmate's island).
   function avatar() { return L.cleanAvatar((state.home || state.island).avatar); }

@@ -57,6 +57,8 @@ button{font:inherit;cursor:pointer}
 .thing .lv{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:var(--purple);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:1px 7px;box-shadow:0 0 0 2px #fff}
 .boy{position:absolute;pointer-events:none;transition:left .9s ease-in-out,top .9s ease-in-out}
 .boy{z-index:100}
+.thing{transition:opacity .3s}
+.thing.thru{opacity:.45}
 /* Fun items: standing on one raises him onto it; arriving plays its action once (.act-*). */
 .boy .avs{transition:transform .25s ease-out}
 .boy.on-hop .avs{transform:translateY(-16%)}

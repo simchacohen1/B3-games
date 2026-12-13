@@ -376,7 +376,7 @@ test('real art: every starter picture has its WebP files, the 3 Beis Chabad pict
   // The page draws the grass tile and sorts things by depth.
   const js = read('my-island/island.js');
   assert.match(js, /class="grass/);
-  assert.match(js, /z-index:' \+ \(100 \+ depth \* 4\)/);
+  assert.match(js, /z-index:' \+ L\.thingZ\(it\.x, it\.y, s\)/);
 });
 
 // ---------- the goal: grow the Beis Chabad ----------
@@ -649,4 +649,33 @@ test('fun items: the trampoline opens at island level 2 and is bought and placed
   assert.equal(s.data.myIsland.islands.s1.items[id].itemId, 'trampoline');
   await core.place(s, ctx(), { instanceId: id, x: 5, y: 2 });
   assert.equal(s.data.myIsland.islands.s1.items[id].x, 5);
+});
+
+test('drawing order: a small thing beside a building is in front of it, the boy in front of what he stands on, and a building hiding him turns see-through', () => {
+  // House (2 x 2) at (2, 1): its front tile is (3, 2).
+  const house = layout.thingZ(2, 1, 2);
+  // The spots on the same row as its front tile, just outside its walls (where the swings were): in front of the house.
+  for (const [c, r] of [[4, 1], [2, 3]]) {
+    assert.ok(layout.thingZ(c, r, 1) > house, `item at ${c},${r} in front of the house`);
+    assert.ok(layout.figureZ(c, r) > layout.thingZ(c, r, 1), `boy on the item at ${c},${r} in front of it`);
+  }
+  // Behind the house: the item and the boy on it are both behind it (never drawn over its roof).
+  for (const [c, r] of [[3, 0], [2, 0], [4, 0]]) {
+    assert.ok(layout.thingZ(c, r, 1) < house && layout.figureZ(c, r) < house, `${c},${r} behind the house`);
+  }
+  // In front of the house: both in front.
+  assert.ok(layout.figureZ(4, 2) > house && layout.figureZ(3, 3) > house);
+  // coverShare: how much of the boy a picture covers.
+  const boy = { left: 10, top: 10, width: 10, height: 20 };
+  assert.equal(layout.coverShare({ left: 0, top: 0, width: 100, height: 100 }, boy), 1);
+  assert.equal(layout.coverShare({ left: 50, top: 50, width: 10, height: 10 }, boy), 0);
+  assert.equal(layout.coverShare({ left: 10, top: 20, width: 10, height: 10 }, boy), 0.5);
+  // The page uses them, fades a hiding building, and the boy is bigger than before (was 0.78 of a tile).
+  const js = fs.readFileSync(path.join(__dirname, '..', 'my-island', 'island.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'my-island', 'island.css'), 'utf8');
+  assert.match(js, /el\.style\.zIndex = L\.figureZ\(spot\.c, spot\.r\)/);
+  assert.match(js, /classList\.toggle\('thru'/);
+  assert.match(css, /\.thing\.thru\{opacity:/);
+  const h = Number((js.match(/h = TW \* ([0-9.]+), w = h \* 0\.4/) || [])[1]);
+  assert.ok(h >= 1.1, 'the island boy is at least 1.1 tiles tall');
 });

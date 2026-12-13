@@ -174,6 +174,18 @@
   }
   // How many tiles an item stands on: buildings 2 x 2, everything else 1 x 1. Its (x, y) is the back corner tile
   // (smallest column and row); it covers x..x+size-1 and y..y+size-1.
+  // Drawing order on the island (CSS z-index). A thing is sorted by its front tile (x + y of the tile nearest the viewer).
+  // A small thing on the same row as a building's front tile stands beside it, outside its walls, so it is drawn in front
+  // (+1); a figure (the boy) is drawn in front of whatever he stands on (+2).
+  function thingZ(x, y, size) { var s = size || 1; return 100 + (x + y + 2 * s - 2) * 4 + (s > 1 ? 0 : 1); }
+  function figureZ(c, r) { return 100 + (c + r) * 4 + 2; }
+  // How much of box b (left, top, width, height) box a covers, 0..1. Used to make a building see-through when it hides the boy.
+  function coverShare(a, b) {
+    var w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+    var h = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+    var area = b.width * b.height;
+    return w > 0 && h > 0 && area > 0 ? (w * h) / area : 0;
+  }
   function sizeOf(item) { return item && item.category === 'buildings' ? 2 : 1; }
   function footprint(x, y, size) {
     var out = [];
@@ -215,7 +227,7 @@
   var api = { FUN_ACTIONS: FUN_ACTIONS, funAction: funAction, COLS: COLS, ROWS: ROWS, START: START, LAND_STEPS: LAND_STEPS, CATEGORIES: CATEGORIES, MAX_LEVELS: MAX_LEVELS,
     MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, AVATAR_PARTS: AVATAR_PARTS, AVATAR_BASE: AVATAR_BASE, avatarLayers: avatarLayers, avatarOption: avatarOption,
     avatarDefaults: avatarDefaults, cleanAvatar: cleanAvatar, GOALS: GOALS, LAND_LIMIT: LAND_LIMIT, MAX_ISLAND_LEVEL: MAX_ISLAND_LEVEL,
-    beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
+    beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, thingZ: thingZ, figureZ: figureZ, coverShare: coverShare, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.MyIslandLayout = api;
 })(typeof window !== 'undefined' ? window : null);
