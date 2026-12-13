@@ -9,7 +9,7 @@
   const here=document.currentScript?.src||'';
   const STALE_MS=20000,ASK_GAP_MS=15000,NOTE_MS=5000,BAR_H=44,RESERVE_H=26;
   const KEY={studentId:'present'};
-  let send=null,cur=null,staleTimer=0,asked=false,askedAt=0,noteTimer=0,note='',pill=null,reserve=null,overlay=null,title=null,stage=null,libPromise=null;
+  let send=null,cur=null,staleTimer=0,asked=false,askedAt=0,noteTimer=0,note='',pill=null,reserve=null,overlay=null,title=null,stage=null,libPromise=null,hideOwn=null;
 
   const el=(tag,css,text)=>{const e=document.createElement(tag);if(css)e.style.cssText=css;if(text!==undefined)e.textContent=text;return e};
   function loadLib(){
@@ -73,12 +73,18 @@
     title.setAttribute('role','status');
     stage=el('div','position:relative;flex:1 1 auto;min-height:0;overflow:hidden');
     overlay.append(title,stage);document.documentElement.appendChild(overlay);
+    // The boy's own page is fully covered while he watches: hide it, so none of its own floating controls (draw toolbar, Saved tag,
+    // banners, many of them on the very top layer) can sit on top of the classmate he is watching, and he cannot draw on it unseen.
+    if(!hideOwn){hideOwn=document.createElement('style');hideOwn.id='fttPresentHideOwn';
+      hideOwn.textContent='html.ftt-present-watching body,html.ftt-present-watching body *,html.ftt-present-watching>:not(head):not(body):not(#fttPresentOverlay),html.ftt-present-watching>:not(head):not(body):not(#fttPresentOverlay) *{visibility:hidden!important}';}
+    (document.head||document.documentElement).appendChild(hideOwn);document.documentElement.classList.add('ftt-present-watching');
   }
   function closeOverlay(){
     clearTimeout(staleTimer);staleTimer=0;
     const LM=window.ClassPointerLiveMirror;
     try{if(LM&&LM.forget)LM.forget(KEY)}catch{}
     if(overlay){overlay.remove();overlay=null;title=null;stage=null}
+    document.documentElement.classList.remove('ftt-present-watching');if(hideOwn)hideOwn.remove();
   }
   const armStale=()=>{clearTimeout(staleTimer);staleTimer=setTimeout(()=>{cur=null;closeOverlay();renderPill()},STALE_MS)};
   async function show(){

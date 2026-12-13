@@ -92,6 +92,10 @@ test('teacher shows one boy\'s whiteboard to the class, the other boy sees it la
   await expect.poll(async () => (await replay()).board, { timeout: 90000, message: "A's whiteboard is in the view B sees" }).toBe(true);
   await B.waitForTimeout(4000);
   console.log('REPLAY on boy B:', JSON.stringify(await replay()));
+  // Nothing of B's own page (his draw toolbar, the Saved tag) sits on top of the classmate he is watching.
+  await expect(B.locator('#fttAnnotate')).toBeHidden();
+  const ownSaveTagShown = await B.evaluate(() => Array.from(document.querySelectorAll('body *')).some(e => /^(✓ Saved|● Changes not saved yet)$/.test((e.textContent || '').trim()) && getComputedStyle(e).visibility === 'visible' && (e as HTMLElement).offsetWidth > 0));
+  expect(ownSaveTagShown, "B's own Saved tag is not on top of the view").toBe(false);
   await shot(B, 'boy-B-sees-boy-A-whiteboard-large-with-his-name');
   await expect(A.locator('#fttPresentOverlay')).toHaveCount(0);
   await expect(A.locator('#fttPresentAsk')).toHaveText(/You are showing the class/);
@@ -109,6 +113,7 @@ test('teacher shows one boy\'s whiteboard to the class, the other boy sees it la
   await expect(t.locator('.present-row.on')).toHaveCount(0);
   for (const p of [A, B]) { await expect(p.locator('#fttPresentOverlay')).toHaveCount(0, { timeout: 60000 }); await expect(p.locator('#fttPresentAsk')).toHaveText(/I want to show/, { timeout: 30000 }); }
   await expect(B.locator('#myBoard .boards-bar')).toBeVisible();
+  await expect(B.locator('#fttAnnotate')).toBeVisible();
   await shot(B, 'after-Stop-boy-B-back-on-his-own-whiteboard');
   await shot(t, 'teacher-after-Stop');
 });

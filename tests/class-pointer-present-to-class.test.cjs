@@ -8,7 +8,7 @@ const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 function fakeEl(tag){
-  const el={nodeType:1,tagName:String(tag).toUpperCase(),children:[],style:{},attrs:{},listeners:{},removed:false,textContent:'',hidden:false,disabled:false,className:'',
+  const el={nodeType:1,tagName:String(tag).toUpperCase(),children:[],style:{},attrs:{},listeners:{},removed:false,textContent:'',hidden:false,disabled:false,className:'',classes:new Set(),get classList(){const c=this.classes;return{add:x=>c.add(x),remove:x=>c.delete(x),contains:x=>c.has(x)}},
     setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},
     addEventListener(t,f){(this.listeners[t]=this.listeners[t]||[]).push(f)},click(){for(const f of this.listeners.click||[])f({stopPropagation(){}})},
     appendChild(c){this.children.push(c);c.parent=this;return c},append(...c){for(const x of c)this.appendChild(x)},replaceChildren(...c){this.children=c},
@@ -160,6 +160,30 @@ test('the boy the teacher shows is drawn large on the other boy\'s page with his
   assert.ok(s.find('fttPresentAsk'),'the button comes back');
 });
 
+test('while he watches a classmate, the boy\'s own page (draw toolbar, Saved tag, banners) is hidden under the view, and comes back on Stop',async()=>{
+  // Staging 2026-12-13: the watching boy's own whiteboard toolbar and "Saved" tag sat on top of the classmate he was watching.
+  const s=studentContext();
+  s.api.connect(s.send);
+  s.api.message({type:'present-start',name:'Avi',self:false,epoch:1},s.send);
+  await wait(10);
+  assert.equal(s.html.classList.contains('ftt-present-watching'),true,'his own page is marked hidden');
+  const style=s.head.children.find(c=>c.id==='fttPresentHideOwn');
+  assert.ok(style&&!style.removed,'the hiding style is in place');
+  assert.match(style.textContent,/body \*\{?|body \*,/);assert.match(style.textContent,/visibility:hidden!important/);
+  assert.match(style.textContent,/:not\(#fttPresentOverlay\)/,'the view itself stays visible');
+  s.api.message({type:'present-stop'},s.send);
+  assert.equal(s.html.classList.contains('ftt-present-watching'),false,'his page is back after Stop');
+  assert.ok(!s.head.children.some(c=>c.id==='fttPresentHideOwn'),'the hiding style is gone');
+});
+
+test('the boy who is being shown does not see his own page hidden',async()=>{
+  const s=studentContext();
+  s.api.connect(s.send);
+  s.api.message({type:'present-start',name:'Avi',self:true,epoch:1},s.send);
+  await wait(10);
+  assert.equal(s.html.classList.contains('ftt-present-watching'),false);
+});
+
 test('the boy who is being shown does not see his own page replayed, and cannot press the button',async()=>{
   const s=studentContext();
   s.api.connect(s.send);
@@ -194,7 +218,7 @@ test('wiring: tile button, relay before replay, boy-side loader, bump of every p
   assert.match(boards,/renderShow\(tile\.show,m,!paused&&!tile\.unit\.group\)/,'the button is on every boy\'s tile, in Student Screens and in Student Whiteboards');
   assert.match(boards,/ClassPointerPresent\?\.isPresenter\(m\)\)return focusId/,'the shown boy is always streamed');
   assert.ok(room.indexOf('ClassPointerPresent?.relay')>0&&room.indexOf('ClassPointerPresent?.relay')<room.indexOf('ClassPointerLiveMirror?.fromStudent(member,message)'));
-  assert.match(room,/present-request/);assert.match(share,/student-present\.js\?v=20261209-present1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
+  assert.match(room,/present-request/);assert.match(share,/student-present\.js\?v=20261213-hideown1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
   assert.match(html,/teacher-present\.js[^>]*><\/script><script defer src="student-boards\.js/,'teacher-present.js loads before student-boards.js');
   const shareSrc=share.toString();
   assert.doesNotMatch(shareSrc,/type:'present-start'/,'the boy\'s page never sends the start message: only the teacher can start it');
