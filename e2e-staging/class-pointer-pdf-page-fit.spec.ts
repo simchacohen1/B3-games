@@ -106,6 +106,23 @@ const pageFit = (page: Page) => page.evaluate(() => {
   }).map(el => (el.id || el.getAttribute('data-action') || el.textContent || '').trim().slice(0, 40));
   return { page: r, view: { left: view.left, top: view.top, right: view.right, bottom: view.bottom, width: view.width, height: view.height }, covering, window: { w: innerWidth, h: innerHeight } };
 });
+// Every button of the teacher's top bar is whole and on screen (owner, 13 Dec: "⋯ Menu" was cut off at 1366, Full screen off the screen).
+async function expectTopBarFits(page: Page, what: string) {
+  const r = await page.evaluate(() => {
+    const bar = document.querySelector('.cp-topbar') as HTMLElement;
+    const box = bar.getBoundingClientRect();
+    const items = Array.from(bar.querySelectorAll('button,a,select')).filter(el => (el as HTMLElement).offsetWidth > 0 && !(el as HTMLElement).closest('.cp-topmenu,.cp-topbar-holder'));
+    const cut = items.filter(el => { const b = el.getBoundingClientRect(); return b.left < box.left - 1 || b.right > box.right + 1 || b.right > innerWidth || b.left < 0; })
+      .map(el => (el.id || el.textContent || '').trim().slice(0, 30));
+    const names = items.map(el => (el.textContent || '').replace(/\s+/g, ' ').trim());
+    return { cut, names, level: bar.className, overflow: bar.scrollWidth - bar.clientWidth, w: innerWidth };
+  });
+  expect(r.cut, what + ': no top bar button cut off or off the screen (' + r.level + ')').toEqual([]);
+  expect(r.overflow, what + ': the top bar does not overflow').toBeLessThanOrEqual(1);
+  expect(r.names.some(n => /Menu/.test(n)), what + ': Menu is there').toBe(true);
+  expect(r.names.some(n => /Full screen/.test(n)), what + ': Full screen is there').toBe(true);
+  return r;
+}
 async function expectWholePage(page: Page, what: string) {
   await expect.poll(async () => { const f = await pageFit(page); return f.page.top >= f.view.top - 1 && f.page.bottom <= f.view.bottom + 1 && f.page.left >= f.view.left - 1 && f.page.right <= f.view.right + 1; }, { timeout: 15000, message: what + ': the whole page is inside the lesson area' }).toBe(true);
   const f = await pageFit(page);
@@ -131,6 +148,17 @@ test('a workbook PDF opens with the whole page showing; zoom + goes closer; Fit,
   const toolbarHeight = (await zoomIn.boundingBox())!.height;
   expect(toolbarHeight, 'toolbar buttons keep their normal size').toBeGreaterThanOrEqual(28);
 
+  // 0. The top bar fits at 1366 (and at a 1280 Chromebook), every button whole.
+  await expectTopBarFits(teacher, 'top bar 1366x657');
+  await teacher.locator('.cp-topbar').screenshot({ path: path.join(SHOTS, '00-teacher-top-bar-1366.png') });
+  await teacher.setViewportSize({ width: 1280, height: 657 });
+  await teacher.waitForTimeout(800);
+  await expectTopBarFits(teacher, 'top bar 1280x657');
+  await teacher.locator('.cp-topbar').screenshot({ path: path.join(SHOTS, '00-teacher-top-bar-1280.png') });
+  await teacher.setViewportSize({ width: 1366, height: 657 });
+  await teacher.waitForTimeout(1200);
+  await expectTopBarFits(teacher, 'top bar 1366x657 again');
+
   // 1. Laptop window: whole page.
   const laptop = await expectWholePage(teacher, '1366x657 window');
   expect(laptop.page.height).toBeGreaterThan(340); // the lesson area is ~380px tall at 1366x657 (top bar, tabs, bottom bar)
@@ -148,6 +176,15 @@ test('a workbook PDF opens with the whole page showing; zoom + goes closer; Fit,
   await fit.click();
   await expectWholePage(teacher, 'after Fit');
   await shot(teacher, 'teacher-fit-whole-page-again');
+
+  // 3b. Fit width: the page is as wide as the lesson area (the rest is below); then Whole page again.
+  const fitWidth = teacher.locator('[data-action="zoom-fit-width"]');
+  await expect(fitWidth).toBeVisible();
+  await fitWidth.click();
+  await expect.poll(async () => { const f = await pageFit(teacher); return Math.abs(f.page.width - f.view.width) <= 24 && f.page.top >= f.view.top - 2; }, { timeout: 10000, message: 'Fit width: page as wide as the lesson, starting at its top' }).toBe(true);
+  await shot(teacher, 'teacher-fit-width');
+  await fit.click();
+  await expectWholePage(teacher, 'Whole page after Fit width');
 
   // 4. Next page: still whole.
   const pageBox = teacher.locator('.fa-pagebox input').first();
@@ -197,6 +234,7 @@ test('a workbook PDF opens with the whole page showing; zoom + goes closer; Fit,
   await teacher.setViewportSize({ width: 1920, height: 960 });
   await teacher.waitForTimeout(1200);
   const big = await expectWholePage(teacher, '1920x960 window');
+  await expectTopBarFits(teacher, 'top bar 1920x960');
   expect(big.page.height).toBeGreaterThan(laptop.page.height);
   await shot(teacher, 'teacher-1920x960-whole-page');
 });

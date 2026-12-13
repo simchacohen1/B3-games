@@ -447,7 +447,7 @@
   }
 
   // ---------- Teacher controls (inside the lesson so they also work in full screen) ----------
-  let nav=null,pageInput=null,pageTotal=null,zoomLabel=null,twoBtn=null,flipBtn=null,shiftBtn=null,movePicturesBtn=null;
+  let fitWidthBtn=null,nav=null,pageInput=null,pageTotal=null,zoomLabel=null,twoBtn=null,flipBtn=null,shiftBtn=null,movePicturesBtn=null;
   let boardSize=null,boardPictures=[],pictureEdits=[],pictureBar=null,boardUpdate=Promise.resolve();
   // Whiteboard pages (slides). wbPages lists the pages of the open whiteboard; the page being shown (wbPages[wbAt]) lives
   // in boardPictures and the lesson marks, and is copied back into the list when the teacher changes page or saves.
@@ -663,6 +663,7 @@
     zoomLabel=el('span',null,'pdf-zoom-label','100%');nav.appendChild(zoomLabel);
     button('＋','Zoom in',()=>setZoom(P.nextZoom(zoom,1)),'pdf-btn pdf-zoom');
     button('⤢ Whole page','Fit the page: show the whole page in the lesson. A whiteboard is shown whole.',()=>setZoom(1,true));
+    fitWidthBtn=button('↔ Fit width','Fit width: make the page as wide as the lesson (scroll down for the rest of it)',()=>setZoom(widthZoom(),true),'pdf-btn pdf-fit-width');
     nav.appendChild(el('span',null,'pdf-sep'));
     twoBtn=button('⧉ Two pages','Show two pages side by side (drawings are cleared when you switch)',()=>changeLayout({spread:!layoutOpts.spread,shift:!layoutOpts.spread}),'pdf-btn pdf-two');
     flipBtn=button('⇄ Flip sides','Swap which side the first page of each pair is on',()=>changeLayout({rtl:!layoutOpts.rtl}),'pdf-btn pdf-spread-only');
@@ -791,6 +792,12 @@
     afterMove();
     focusMyZone();
   }
+  // Fit width: the zoom at which a page fills the width of the lesson (100% is the whole page).
+  function widthZoom(){
+    if(notReady())return 1;
+    const cw=Math.max(80,scroller.clientWidth),base=P.fitBase(lay,cw,scroller.clientHeight,fitMode());
+    return base>0?Math.round(cw/base*1000)/1000:1;
+  }
   function setZoom(next,reset){
     if(notReady())return;next=P.clamp(next,P.MIN_ZOOM,P.MAX_ZOOM);
     const cw=Math.max(80,scroller.clientWidth),ch=scroller.clientHeight;
@@ -798,7 +805,7 @@
     const topKeep=scroller.scrollTop/H,pageKeep=currentPage();
     quietUntil=Date.now()+150;zoom=next;relayout();
     // Fit on a PDF shows the whole page he is on (not the zoomed spot, which would leave the page half off the screen).
-    scroller.scrollTop=reset&&fitMode()==='page'&&next===1?lay.tops[pageKeep]*W:reset?topKeep*H:midY*H-ch/2;
+    scroller.scrollTop=reset&&fitMode()==='page'?lay.tops[pageKeep]*W:reset?topKeep*H:midY*H-ch/2;
     scroller.scrollLeft=reset||W<=cw?0:midX*W-cw/2;
     afterMove(true);
   }
@@ -823,6 +830,7 @@
     pageTotal.textContent=' of '+lay.count;pageInput.max=String(lay.count);
     if(document.activeElement!==pageInput)pageInput.value=String(currentPage()+1);
     zoomLabel.textContent=Math.round(zoom*100)+'%';
+    if(fitWidthBtn)fitWidthBtn.hidden=fitMode()!=='page'||widthZoom()<=1.001;
     twoBtn.textContent=layoutOpts.spread?'⧉ Two pages: on':'⧉ Two pages';twoBtn.classList.toggle('on',layoutOpts.spread);
     flipBtn.hidden=shiftBtn.hidden=webMode||!layoutOpts.spread;
     flipBtn.textContent=layoutOpts.rtl?'⇄ Page 1 on right':'⇄ Page 1 on left';

@@ -68,12 +68,47 @@ test('pdf-mode uses the page fit, keeps room for the bar, and the toolbar Fit bu
   assert.match(pdf,/new ResizeObserver\(\(\)=>\{if\(lay&&fitMode\(\)==='page'\)syncFit\(\)\}\)\.observe\(tools\)/);
   // Fit after zooming in shows the whole page he is on, from its top (staging run 13 Dec: it came back half scrolled).
   assert.match(pdf,/const topKeep=scroller\.scrollTop\/H,pageKeep=currentPage\(\);/);
-  assert.match(pdf,/scroller\.scrollTop=reset&&fitMode\(\)==='page'&&next===1\?lay\.tops\[pageKeep\]\*W:reset\?topKeep\*H:midY\*H-ch\/2;/);
+    assert.match(pdf,/scroller\.scrollTop=reset&&fitMode\(\)==='page'\?lay\.tops\[pageKeep\]\*W:reset\?topKeep\*H:midY\*H-ch\/2;/);
   // classroom-annotate.js finds the Fit button by a title starting with "Fit the page"; it must go back to 100% (whole page).
   assert.match(pdf,/button\('⤢ Whole page','Fit the page[^']*',\(\)=>setZoom\(1,true\)\);/);
-  assert.match(read('class-pointer-prototype/classroom-annotate.js'),/add\('Fit the page',/);
+  assert.match(read('class-pointer-prototype/classroom-annotate.js'),/add\('Fit the page',\{icon:'⤢',label:'Whole page',id:'zoom-fit'\}\);/);
   const css=read('class-pointer-prototype/classroom.css');
   assert.match(css,/#stage\.page-fit #pdfView\{bottom:var\(--pdf-page-nav-h,0px\)\}/);
   // The bar keeps its normal size for a PDF (only a whiteboard's bar is slim).
   assert.doesNotMatch(css,/#stage\.page-fit #pdfNav/);
+});
+
+// Owner, 13 Dec: also a Fit width button (the page as wide as the lesson; scroll down for the rest).
+test('Fit width: the zoom that makes a page as wide as the lesson, from the top of the page he is on',()=>{
+  const pdf=read('class-pointer-prototype/pdf-mode.js'),ann=read('class-pointer-prototype/classroom-annotate.js');
+  assert.match(pdf,/fitWidthBtn=button\('↔ Fit width','Fit width:[^']*',\(\)=>setZoom\(widthZoom\(\),true\),'pdf-btn pdf-fit-width'\);/);
+  assert.match(pdf,/const cw=Math\.max\(80,scroller\.clientWidth\),base=P\.fitBase\(lay,cw,scroller\.clientHeight,fitMode\(\)\);\s*return base>0\?Math\.round\(cw\/base\*1000\)\/1000:1;/);
+  assert.match(pdf,/if\(fitWidthBtn\)fitWidthBtn\.hidden=fitMode\(\)!=='page'\|\|widthZoom\(\)<=1\.001;/,'hidden for a whiteboard, a webpage, or a page that already fills the width');
+  assert.match(ann,/add\('Fit width',\{icon:'↔',label:'Fit width',id:'zoom-fit-width'\}\);/);
+  // The numbers: a letter page in a 1150x380 lesson is 293 wide whole; Fit width is about 3.9x, inside the zoom range.
+  const lay=P.layout(pages(4,LETTER)),base=P.fitBase(lay,1150,380,'page'),z=Math.round(1150/base*1000)/1000;
+  assert.ok(z>1&&z<=P.MAX_ZOOM,'fit width zoom '+z);
+  assert.ok(Math.abs(base*z-1150)<2);
+});
+
+// Owner, 13 Dec: at 1366 wide the teacher's top bar cut off "⋯ Menu" and pushed Full screen off the screen.
+test('top bar: steps down (smaller text, then icon above label) until every button fits; labels never dropped',()=>{
+  const ann=read('class-pointer-prototype/classroom-annotate.js'),css=read('class-pointer-prototype/teacher-dashboard.css');
+  assert.match(ann,/fitTopBar\(bar\);\s*\}/,'run every time the top buttons are placed');
+  assert.match(ann,/const levels=\['cp-fit1','cp-fit2','cp-fit3'\];\s*bar\.classList\.remove\(\.\.\.levels\);\s*for\(const level of levels\)\{if\(!topBarOverflows\(bar\)\)break;bar\.classList\.add\(level\)\}/);
+  for(const lvl of ['cp-fit1','cp-fit2','cp-fit3'])assert.ok(css.includes('.cp-topbar.'+lvl+' '),lvl);
+  assert.doesNotMatch(css,/\.cp-topbar\.cp-fit\d[^{]*\{[^}]*display:none/,'no level hides a button or label');
+  // Run the real step-down against a pretend bar whose buttons shrink per level.
+  const vm=require('vm');
+  const grab=(src,head)=>{const i=src.indexOf(head);let d=0;for(let j=src.indexOf('{',i);j<src.length;j++){if(src[j]==='{')d++;else if(src[j]==='}'&&--d===0)return src.slice(i,j+1)}};
+  const widths={'':1460,'cp-fit1':1400,'cp-fit2':1352,'cp-fit3':1180};
+  const mk=room=>{const cls=new Set();const bar={classList:{remove:(...a)=>a.forEach(x=>cls.delete(x)),add:x=>cls.add(x),contains:x=>cls.has(x)},
+    get scrollWidth(){const lv=['cp-fit3','cp-fit2','cp-fit1'].find(x=>cls.has(x))||'';return widths[lv]},clientWidth:room,offsetWidth:room,children:[],
+    getBoundingClientRect:()=>({right:room}),querySelectorAll:()=>[]};return{bar,cls}};
+  const run=(room)=>{const {bar,cls}=mk(room);const ctx={window:{innerWidth:room},getComputedStyle:()=>({paddingRight:'0'}),Array};
+    vm.runInNewContext('let topFitKey="";'+grab(ann,'function topBarOverflows(bar)')+';'+grab(ann,'function fitTopBar(bar)')+';fitTopBar(bar)',{...ctx,bar});return [...cls]};
+  assert.deepEqual(run(1500),[],'wide: nothing changes');
+  assert.deepEqual(run(1420),['cp-fit1']);
+  assert.deepEqual(run(1366),['cp-fit1','cp-fit2']);
+  assert.deepEqual(run(1250),['cp-fit1','cp-fit2','cp-fit3']);
 });
