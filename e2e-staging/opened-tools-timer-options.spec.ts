@@ -86,6 +86,12 @@ test('1. the menu lists Rest of today, 5, 10, 15, 20, 30 min and Custom; the min
   await teacher.locator('#whatBoysBtn').click();
   const dialog = teacher.locator('#itemChooser');
   await expect(dialog.locator('[data-switch="tic-tac-toe"]')).toBeVisible({ timeout: 45000 });
+  // The run's temporary class may start with things open: close every section first, so each Open below really opens.
+  for (const sid of ['tool', 'learning', 'recess']) {
+    const close = dialog.locator('#chooserCloseGroup-' + sid);
+    if (await close.count()) await close.click();
+  }
+  for (const id of ['tic-tac-toe', 'halacha']) await expect(dialog.locator(`[data-switch="${id}"]`)).toHaveAttribute('aria-checked', 'false', { timeout: 30000 });
   const timer = dialog.locator('#itemTimerDlg');
   await expect(timer.locator('option')).toHaveText(['Rest of today', '5 min', '10 min', '15 min', '20 min', '30 min', 'Custom…']);
   await expect(timer).toHaveValue('0');
