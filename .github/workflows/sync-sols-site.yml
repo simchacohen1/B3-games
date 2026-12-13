@@ -102,13 +102,16 @@ jobs:
           sleep 60   # let the CDN pick up the new copy before checking it
 
       # Every file, fetched from live sols.tools the way a browser asks for it: none may be empty or missing.
+      # result: ok | bad (empty or missing files) | unchecked (GitHub kept rate-limiting the check) | error.
       - name: Check every live file on sols.tools
         id: check1
-        continue-on-error: true
-        run: node src/scripts/sols-live-file-check.cjs --site site --base https://sols.tools
+        run: |
+          node src/scripts/sols-live-file-check.cjs --site site --base https://sols.tools || true
+          grep -q '^result=' "$GITHUB_OUTPUT" || echo "result=error" >> "$GITHUB_OUTPUT"
 
+      # Only for files really empty or missing on live: republish the same files once.
       - name: Republish once (empty or missing files found)
-        if: steps.check1.outcome == 'failure'
+        if: steps.check1.outputs.result == 'bad'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -122,12 +125,18 @@ jobs:
           sleep 60
 
       - name: Check every live file on sols.tools again
-        if: steps.check1.outcome == 'failure'
+        if: steps.check1.outputs.result == 'bad'
         run: |
           if ! node src/scripts/sols-live-file-check.cjs --site site --base https://sols.tools; then
             echo "::error::sols.tools STILL has empty or missing files after republishing. Teachers and boys may see broken pages. See the list above."
             exit 1
           fi
+
+      - name: The live check could not run
+        if: steps.check1.outputs.result != 'ok' && steps.check1.outputs.result != 'bad'
+        run: |
+          echo "::error::The sols.tools live file check could not finish (result: ${{ steps.check1.outputs.result }}). Nothing was republished. Check sols.tools by hand, or rerun this workflow."
+          exit 1
 
       - name: Remove the key
         if: always()
