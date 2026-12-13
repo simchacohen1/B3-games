@@ -89,6 +89,14 @@ test('Story 2 steps stay closed until the teacher opens them, on one 1366x768 sc
   await page.waitForTimeout(800);
   await shot(page, 'story2-reader-steps-3-to-8-locked');
   const readerOver = await pageScrolls(page);
+  // Nothing sits on top of anything at the bottom: Report a bug, the home pill and the picture numbers.
+  const boxes = [];
+  for (const loc of [page.getByRole('button', { name: 'Report a bug' }), page.locator('#b3HomeButton'), page.locator('#thumbs')]) {
+    const b = await loc.first().isVisible().catch(() => false) ? await loc.first().boundingBox() : null;
+    if (b) boxes.push(b);
+  }
+  const hit = (a: any, b: any) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) expect(hit(boxes[i], boxes[j]), 'reader bottom controls overlap ' + JSON.stringify([boxes[i], boxes[j]])).toBe(false);
   console.log('Story 2 reader page height over 768: ' + readerOver);
 
   // 5. Teacher opens two more: steps 1-4 open.
