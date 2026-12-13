@@ -17,16 +17,20 @@
   // A whiteboard is shown whole: at 100% all of it fits in the lesson area, with nothing to scroll. A PDF (a workbook)
   // opens with the whole page showing (fitMode 'page'), on the teacher's screen and on every boy's own screen; a
   // webpage fits the width, as before. Students are told about a whiteboard with every view the teacher sends (whole).
-  let fitWhole=false,navWatched=false;
+  let fitWhole=false,navWatched=false,toolsWatched=false,resizeWatched=false;
   // While a whiteboard is shown whole, the bar of buttons sits below the board (slim), not on top of it: the
   // lesson area is told how much room the bar needs.
   const fitMode=()=>fitWhole?'whole':webMode?'width':'page';
-  // The room the bar of buttons takes at the bottom of the lesson, so a page shown whole ends above the bar (the bar keeps
-  // its normal size). 0 when the bar is hidden (the teacher dashboard uses the top toolbar instead).
+  // The room the bars of buttons take at the bottom of the lesson, so a page shown whole ends above them (the bars keep
+  // their normal size): the PDF bar (hidden on the teacher dashboard), and the dashboard's bottom toolbar when it floats over
+  // the lesson (full screen; in a normal window it sits below the lesson and needs no room).
   function navRoom(){
-    if(!nav||nav.hidden||!(nav.offsetHeight>0)||nav.classList.contains('near-selection'))return 0;
-    const box=stage.getBoundingClientRect(),bar=nav.getBoundingClientRect();
-    return Math.max(0,Math.ceil(box.bottom-bar.top+6));
+    const box=stage.getBoundingClientRect();let room=0;
+    const over=bar=>bar&&bar.width>0&&bar.height>0&&bar.top<box.bottom&&bar.bottom>box.top+box.height/2&&bar.right>box.left&&bar.left<box.right;
+    if(nav&&!nav.hidden&&nav.offsetHeight>0&&!nav.classList.contains('near-selection'))room=Math.max(0,Math.ceil(box.bottom-nav.getBoundingClientRect().top+6));
+    const actions=window.FTTAnnotate?.actionsRect?.();
+    if(over(actions))room=Math.max(room,Math.ceil(box.bottom-actions.top+6));
+    return room;
   }
   function syncFit(){
     const pageFit=!!lay&&fitMode()==='page';
@@ -35,6 +39,10 @@
     stage.classList.toggle('board-whole',fitWhole);
     stage.style.setProperty('--pdf-nav-h',(fitWhole&&nav&&!nav.hidden&&nav.offsetHeight>0&&!nav.classList.contains('near-selection')?nav.offsetHeight+8:0)+'px');
     if(nav&&!navWatched&&typeof ResizeObserver==='function'){navWatched=true;new ResizeObserver(syncFit).observe(nav)}
+    // The dashboard's bottom toolbar can grow (a second row) or move (full screen): refit the page when it does.
+    const tools=document.getElementById('fttAnnotate');
+    if(tools&&!toolsWatched&&typeof ResizeObserver==='function'){toolsWatched=true;new ResizeObserver(()=>{if(lay&&fitMode()==='page')syncFit()}).observe(tools)}
+    if(!resizeWatched){resizeWatched=true;window.addEventListener('resize',()=>setTimeout(()=>{if(lay&&fitMode()==='page')syncFit()},120))}
   }
   // The shape (height / width) a new whiteboard should have to fill the lesson area: the room that is left in the
   // window under the tabs, less the bar below the board. Kept between a wide strip and a 4:3 page.
