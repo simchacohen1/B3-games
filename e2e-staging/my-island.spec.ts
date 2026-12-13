@@ -186,6 +186,11 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
   await expect(page.locator('#hint')).toHaveClass(/placing/);
   await page.locator('#island .tile.free[data-c]').nth(3).click();
   await expect(page.locator('#status')).toContainText(/placed/i, { timeout: 30000 });
+  // Real art: the island is grass-tile pictures, and the Bakery stands on it with its level-1 picture, fully loaded.
+  expect(await page.locator('#island img.grass').count()).toBeGreaterThan(12);
+  const bakeryImg = page.locator('#island .thing img').first();
+  await expect(bakeryImg).toHaveAttribute('src', /art\/bakery-1\.webp$/);
+  await expect.poll(() => bakeryImg.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   await shot(page, 'bakery-bought-and-placed');
 
   // Upgrade to level 2
@@ -193,6 +198,8 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
   await page.locator('#cards [data-pick-thing]').first().click();
   await buyFromDetail(page, 'upgrade', /level 2/i);
   await expect.poll(() => islandCoins(page)).toBe(700);
+  // The upgrade swaps the picture in place.
+  await expect(page.locator('#island .thing img').first()).toHaveAttribute('src', /art\/bakery-2\.webp$/);
   await shot(page, 'bakery-upgraded-to-level-2');
 
   // Reload: everything was saved by the server, and coin spends never touched his points.
