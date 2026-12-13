@@ -31,10 +31,20 @@ async function openLibrary(page: Page, query: string) {
 test('Story 2 steps stay closed until the teacher opens them, on one 1366x768 screen', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  await signInStudent(page, student!);
-  // The run's own temporary class, if the boy is asked which class.
-  const temp = page.getByRole('button', { name: /^Temp Test/ });
-  if (RUN_CLASS && await temp.first().isVisible().catch(() => false)) await temp.first().click();
+  if (RUN_CLASS) {
+    // Sign in to the run's own temporary class (named "Temp Test <id>"), where the tools are open; TEST-ALEF keeps games closed.
+    await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
+    await page.locator('#studentNameInput').fill(student!.name);
+    await page.locator('#classPinInput').fill(student!.passcode);
+    await page.locator('#studentSignInBtn').click();
+    const pick = page.getByRole('button', { name: 'Temp Test ' + RUN_CLASS.slice(5), exact: true });
+    await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
+    if (await pick.isVisible().catch(() => false)) await pick.click();
+    await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+  } else {
+    await signInStudent(page, student!);
+  }
 
   // 1. Before Story 1 is finished: Story 2 is locked.
   await openLibrary(page, '');
