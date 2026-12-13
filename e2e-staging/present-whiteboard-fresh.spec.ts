@@ -51,6 +51,9 @@ test('teacher shows one boy\'s whiteboard to the class, the other boy sees it la
   // Student Whiteboards: each boy gets his own whiteboard on his screen.
   await t.getByRole('button', { name: /^Student Whiteboards/ }).click();
   for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
+  // On the whiteboard the "I want to show" button sits in the whiteboard's own top bar, where the boy can see and press it.
+  for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar #fttPresentAsk')).toBeVisible({ timeout: 30000 });
+  for (const p of [A, B]) await expect(p.locator('#fttPresentAsk')).toHaveText(/I want to show/);
   await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(2);
   await expect(t.locator('.board-show:visible')).toHaveCount(2);
   const tile = (boy: { name: string }) => t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: new RegExp(boy.name, 'i') }) }).first();
@@ -99,6 +102,7 @@ test('teacher shows one boy\'s whiteboard to the class, the other boy sees it la
   await shot(B, 'boy-B-sees-boy-A-whiteboard-large-with-his-name');
   await expect(A.locator('#fttPresentOverlay')).toHaveCount(0);
   await expect(A.locator('#fttPresentAsk')).toHaveText(/You are showing the class/);
+  await expect(A.locator('#myBoard .boards-bar #fttPresentAsk')).toBeVisible();
   await shot(A, 'boy-A-sees-You-are-showing-the-class');
   await shot(t, 'teacher-bar-A-is-showing-with-Stop');
 

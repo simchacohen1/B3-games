@@ -11,8 +11,8 @@ function fakeEl(tag){
   const el={nodeType:1,tagName:String(tag).toUpperCase(),children:[],style:{},attrs:{},listeners:{},removed:false,textContent:'',hidden:false,disabled:false,className:'',classes:new Set(),get classList(){const c=this.classes;return{add:x=>c.add(x),remove:x=>c.delete(x),contains:x=>c.has(x)}},
     setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},
     addEventListener(t,f){(this.listeners[t]=this.listeners[t]||[]).push(f)},click(){for(const f of this.listeners.click||[])f({stopPropagation(){}})},
-    appendChild(c){this.children.push(c);c.parent=this;return c},append(...c){for(const x of c)this.appendChild(x)},replaceChildren(...c){this.children=c},
-    remove(){this.removed=true;if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this)}};
+    appendChild(c){if(c.parent)c.parent.children=c.parent.children.filter(x=>x!==c);this.children.push(c);c.parent=this;c.parentNode=this;return c},insertBefore(c,ref){if(c.parent)c.parent.children=c.parent.children.filter(x=>x!==c);const i=ref?this.children.indexOf(ref):-1;if(i<0)this.children.push(c);else this.children.splice(i,0,c);c.parent=this;c.parentNode=this;return c},getClientRects(){return this.hidden?[]:[{}]},append(...c){for(const x of c)this.appendChild(x)},replaceChildren(...c){this.children=c},
+    remove(){this.removed=true;if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);this.parent=null;this.parentNode=null}};
   return el;
 }
 
@@ -114,17 +114,18 @@ test('the bar at the top of Student Screens lists the boy shown (with Stop) and 
 });
 
 // ---------- the boy's page ----------
-function studentContext(){
+function studentContext(opts={}){
   const calls=[],sent=[];
   const html=fakeEl('html'),head=fakeEl('head');
   const LM={attach:(m,host,big)=>calls.push(['attach',m,host,big]),fromStudent:(m,msg)=>calls.push(['from',m,msg]),forget:m=>calls.push(['forget',m]),ready:()=>false};
   const window={ClassPointerLiveMirror:LM,addEventListener(){}};
-  const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/student-present.js'},documentElement:html,head,createElement:fakeEl};
-  const ctx={window,document,URL,setTimeout,clearTimeout,Date,Number,String,Promise,Error,console};
+  const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/student-present.js'},documentElement:html,head,createElement:fakeEl,querySelector:sel=>sel==='#myBoard:not([hidden]) .boards-bar'?(opts.bar&&!opts.bar.closed?opts.bar:null):null};
+  const ticks=[];
+  const ctx={window,document,URL,setTimeout,clearTimeout,setInterval:f=>{ticks.push(f);return ticks.length},clearInterval(){},Date,Number,String,Promise,Error,console,Array};
   vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/student-present.js'),ctx);
   const api=window.ClassPointerPresentStudent;
   const find=id=>html.children.find(c=>c.id===id);
-  return{api,calls,sent,html,head,find,send:m=>{sent.push(m);return true}};
+  return{api,calls,sent,html,head,find,tick:()=>ticks.forEach(f=>f()),send:m=>{sent.push(m);return true}};
 }
 
 test('the boy sees "I want to show"; tapping sends a request to the teacher, tapping again cancels it',()=>{
@@ -184,6 +185,27 @@ test('the boy who is being shown does not see his own page hidden',async()=>{
   assert.equal(s.html.classList.contains('ftt-present-watching'),false);
 });
 
+test('while the boy\'s whiteboard is open, the button sits in the whiteboard\'s top bar (before Back to Activity), and goes back to its strip when it closes',async()=>{
+  // Staging 2026-12-13: the whiteboard is a full-screen layer above the page, so the button in its bottom strip was hidden under it:
+  // a boy on his whiteboard could not ask, and the boy being shown could not see "You are showing the class".
+  const bar=fakeEl('div');const save=fakeEl('button');save.textContent='Save';const back=fakeEl('button');back.textContent='↩ Back to Activity';bar.append(save,back);
+  const s=studentContext({bar});
+  s.api.connect(s.send);
+  const pill=s.find('fttPresentAsk')||bar.children.find(c=>c.id==='fttPresentAsk');
+  assert.ok(pill,'the button exists');
+  assert.equal(pill.parentNode,bar,'inside the whiteboard bar');
+  assert.deepEqual(bar.children.map(c=>c.id||c.textContent),['Save','fttPresentAsk','↩ Back to Activity'],'just before Back to Activity');
+  assert.match(pill.style.cssText,/position:static/);
+  assert.ok(!s.head.children.some(c=>c.id==='fttPresentReserve'),'no bottom strip needed while it is in the bar');
+  s.api.message({type:'present-start',name:'Me',self:true,epoch:1},s.send);
+  await wait(10);
+  assert.match(pill.textContent,/You are showing the class/,'the boy being shown sees it on his whiteboard');
+  bar.closed=true;s.tick();
+  assert.equal(pill.parentNode,s.html,'back on the page when the whiteboard closes');
+  assert.match(pill.style.cssText,/position:fixed/);
+  assert.ok(s.head.children.some(c=>c.id==='fttPresentReserve'),'with its own strip again');
+});
+
 test('the boy who is being shown does not see his own page replayed, and cannot press the button',async()=>{
   const s=studentContext();
   s.api.connect(s.send);
@@ -218,7 +240,7 @@ test('wiring: tile button, relay before replay, boy-side loader, bump of every p
   assert.match(boards,/renderShow\(tile\.show,m,!paused&&!tile\.unit\.group\)/,'the button is on every boy\'s tile, in Student Screens and in Student Whiteboards');
   assert.match(boards,/ClassPointerPresent\?\.isPresenter\(m\)\)return focusId/,'the shown boy is always streamed');
   assert.ok(room.indexOf('ClassPointerPresent?.relay')>0&&room.indexOf('ClassPointerPresent?.relay')<room.indexOf('ClassPointerLiveMirror?.fromStudent(member,message)'));
-  assert.match(room,/present-request/);assert.match(share,/student-present\.js\?v=20261213-hideown1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
+  assert.match(room,/present-request/);assert.match(share,/student-present\.js\?v=20261213-inbar1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
   assert.match(html,/teacher-present\.js[^>]*><\/script><script defer src="student-boards\.js/,'teacher-present.js loads before student-boards.js');
   const shareSrc=share.toString();
   assert.doesNotMatch(shareSrc,/type:'present-start'/,'the boy\'s page never sends the start message: only the teacher can start it');

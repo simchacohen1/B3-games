@@ -9,7 +9,7 @@
   const here=document.currentScript?.src||'';
   const STALE_MS=20000,ASK_GAP_MS=15000,NOTE_MS=5000,BAR_H=44,RESERVE_H=26;
   const KEY={studentId:'present'};
-  let send=null,cur=null,staleTimer=0,asked=false,askedAt=0,noteTimer=0,note='',pill=null,reserve=null,overlay=null,title=null,stage=null,libPromise=null,hideOwn=null;
+  let send=null,cur=null,staleTimer=0,asked=false,askedAt=0,noteTimer=0,note='',pill=null,reserve=null,overlay=null,title=null,stage=null,libPromise=null,hideOwn=null,placeTimer=0;
 
   const el=(tag,css,text)=>{const e=document.createElement(tag);if(css)e.style.cssText=css;if(text!==undefined)e.textContent=text;return e};
   function loadLib(){
@@ -38,22 +38,49 @@
     if(text)noteTimer=setTimeout(()=>{note='';renderPill()},NOTE_MS);
     renderPill();
   }
+  // Where the button lives. On a normal page: its own strip along the bottom edge. While the boy's whiteboard is open (a full-screen layer
+  // above the page), inside the whiteboard's own top bar, as one more button in the row, so it is seen and never sits on the board's tools.
+  const PILL_FIXED='position:fixed;left:8px;bottom:2px;z-index:2147483000;height:22px;padding:0 10px;border-radius:999px;border:1px solid #2563eb;background:#eff6ff;color:#1e3a8a;font:700 12px/20px system-ui,sans-serif;cursor:pointer;max-width:max(90px,calc(50vw - 140px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  const PILL_IN_BAR='position:static;flex:0 1 auto;min-width:0;height:32px;padding:0 12px;border-radius:999px;border:2px solid #2563eb;background:#eff6ff;color:#1e3a8a;font:800 13px/28px system-ui,sans-serif;cursor:pointer;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  function boardBar(){
+    try{
+      if(typeof document.querySelector!=='function')return null;
+      const bar=document.querySelector('#myBoard:not([hidden]) .boards-bar');
+      return bar&&bar.getClientRects().length?bar:null;
+    }catch{return null}
+  }
+  function placePill(){
+    if(!pill)return;
+    const bar=boardBar();
+    if(bar){
+      if(pill.parentNode!==bar){const back=Array.from(bar.children).find(b=>/Back to/i.test(b.textContent||''));bar.insertBefore(pill,back||null);pill.style.cssText=PILL_IN_BAR;paintPill()}
+      setReserve(false);
+    }else{
+      if(pill.parentNode!==document.documentElement){document.documentElement.appendChild(pill);pill.style.cssText=PILL_FIXED;paintPill()}
+      setReserve(true);
+    }
+  }
+  function paintPill(){
+    if(!pill)return;const self=!!(cur&&cur.self);
+    pill.style.background=self?'#fee2e2':asked?'#fef3c7':'#eff6ff';pill.style.borderColor=self?'#dc2626':asked?'#d97706':'#2563eb';
+  }
   function renderPill(){
     const wanted=!!send&&!(cur&&!cur.self);   // not while somebody else is being shown (the overlay covers the page)
-    if(!wanted){if(pill){pill.remove();pill=null}setReserve(false);return}
+    if(!wanted){if(pill){pill.remove();pill=null}clearInterval(placeTimer);placeTimer=0;setReserve(false);return}
     if(!pill){
-      pill=el('button','position:fixed;left:8px;bottom:2px;z-index:2147483000;height:22px;padding:0 10px;border-radius:999px;border:1px solid #2563eb;background:#eff6ff;color:#1e3a8a;font:700 12px/20px system-ui,sans-serif;cursor:pointer;max-width:max(90px,calc(50vw - 140px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap');
+      pill=el('button',PILL_FIXED);
       pill.id='fttPresentAsk';pill.type='button';pill.className='rr-block';
       pill.addEventListener('click',onPill);
       document.documentElement.appendChild(pill);   // child of <html>, like the note: some pages hide every body child behind a login gate
+      placeTimer=setInterval(placePill,1000);
     }
-    setReserve(true);
+    placePill();
     const self=!!(cur&&cur.self);
     pill.disabled=self;
     pill.textContent=self?'📺 You are showing the class':note?note:asked?'✋ Asked your teacher… (tap to cancel)':'✋ I want to show';
     pill.title=self?'Your teacher is showing your screen to the class.':asked?'Cancel your request':'Ask your teacher to show your screen to the class';
     pill.setAttribute('aria-label',pill.title);
-    pill.style.background=self?'#fee2e2':asked?'#fef3c7':'#eff6ff';pill.style.borderColor=self?'#dc2626':asked?'#d97706':'#2563eb';
+    paintPill();
   }
   function onPill(){
     if(cur&&cur.self)return;
