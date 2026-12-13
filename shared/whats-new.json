@@ -127,6 +127,20 @@
             "Shorashim (new version, coming soon): a boy finishes a level only when all 10 words are mastered, with a big celebration and a small map of his levels; each new shoresh is taught on a Meet the shoresh screen before its games; and every few rounds a quick read-through of his words.",
             "Shorashim (new version, coming soon): new words come 5 at a time, each met first, and a boy can tap \"Words I know\" to add words he already knows to his games (he still masters them by getting them right)."
           ]
+        },
+        {
+          "title": "Games",
+          "icon": "🎮",
+          "items": [
+            "Playground Tag and Manhunt: other players move smoothly, a tag counts when the catcher touches you on his screen, and a small Internet dot shows each boy if his own connection is slow."
+          ]
+        },
+        {
+          "title": "Yiddish Library",
+          "icon": "📚",
+          "items": [
+            "Yiddish Story 2 (Living Dream) is here in 8 steps. Each step stays closed until you open it on the Yiddish teacher page, and a boy starts Story 2 after he finishes Story 1."
+          ]
         }
       ]
     },
