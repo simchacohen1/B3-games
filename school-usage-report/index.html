@@ -173,6 +173,7 @@ button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outl
 .kpidle.ok{background:#f0fdf4;border-color:#bbf7d0}
 .kpidle b{color:#9a3412}.kpidle.ok b{color:#166534}
 .kpidle .tc{display:inline-block;background:#fff;border:1px solid #fed7aa;border-radius:999px;padding:1px 9px;margin:3px 4px 0 0;white-space:nowrap}
+.kpleft .ccard .ca>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ccard .cl{display:block;font-size:13px;font-weight:700;margin:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ccard .ct .nr{flex:none;font-size:11px;color:#64748b}
 .lsn{padding:6px 2px;border-bottom:1px solid #f1f5f9;font-size:13px}
@@ -450,7 +451,7 @@ function cpView(){
  h+='<div class="note">Click a class to see its lessons. Class Pointer lessons are counted from the usage log (who, when and which class only). A lesson that cannot be matched to one teacher still counts for the class, as “teacher not recorded”.</div>';
  h+='</div>';
  const nu=p.notUsed;
- h+='<div class="card kpidle'+(nu.length?'':' ok')+'" id="kpIdle"><b>'+(nu.length?'Teachers who did not use Class Pointer '+esc(pw)+' ('+nu.length+'):':'Every teacher used Class Pointer '+esc(pw)+'.')+'</b>'+(nu.length?' '+nu.map(t=>'<span class="tc" title="'+esc(t.classNames.join(', '))+'">'+esc(t.name)+'</span>').join(''):'')+'</div>';
+ h+='<div class="card kpidle'+(nu.length||!p.teachers.length?'':' ok')+'" id="kpIdle"><b>'+(nu.length?'Teachers who did not use Class Pointer '+esc(pw)+' ('+nu.length+'):':!p.teachers.length?'No teachers are listed for this school yet.':'Every teacher used Class Pointer '+esc(pw)+'.')+'</b>'+(nu.length?' '+nu.map(t=>'<span class="tc" title="'+esc(t.classNames.join(', '))+'">'+esc(t.name)+'</span>').join(''):'')+'</div>';
  h+='</div><aside class="card uvside" id="kpSide" aria-live="polite"></aside></div>';
  cache.csv=()=>U.pointerCsv(p);cache.name='class-pointer';cache.p=p;
  return h;

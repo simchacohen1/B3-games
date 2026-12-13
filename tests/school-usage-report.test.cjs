@@ -451,4 +451,6 @@ test('the report page opens on the Class Pointer tab; boys active and games are 
   // The first tab's top numbers are about Class Pointer, not boys active or games.
   const kpis = tab.slice(tab.indexOf("let h='<div class=\"kpis\">'"), tab.indexOf('id="kpMain"'));
   assert.ok(!/Boys active|Games/i.test(kpis));
+  // A school with no teachers listed never says "Every teacher used Class Pointer".
+  assert.match(tab, /!p\.teachers\.length\?'No teachers are listed for this school yet\.'/);
 });

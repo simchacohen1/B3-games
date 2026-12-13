@@ -93,6 +93,8 @@ test('owner: the report opens on Class Pointer; numbers, cards, teachers who did
       expect(c.cls, JSON.stringify(c)).toContain(c.n >= 2 ? 'green' : c.n === 1 ? 'yellow' : 'red');
       if (c.n > 0) expect(c.taught > 0 || c.nr, 'a class with lessons says who taught them').toBe(true);
     }
+    const outside = await page.locator('#kpGrid .ccard .cd').evaluateAll(els => els.filter(e => e.getBoundingClientRect().right > e.closest('.ccard')!.getBoundingClientRect().right - 4).length);
+    expect(outside, 'every ▲/▼ stays inside its card').toBe(0);
     // The numbers on top agree with the cards.
     const lessons = info.reduce((s, c) => s + c.n, 0), withLesson = info.filter(c => c.n > 0).length;
     await expect(page.locator('#kpLessons b')).toHaveText(String(lessons));
@@ -102,7 +104,7 @@ test('owner: the report opens on Class Pointer; numbers, cards, teachers who did
     const idle = page.locator('#kpIdle');
     await expect(idle).toBeVisible();
     if (used < all) { await expect(idle).toContainText(`Teachers who did not use Class Pointer this week (${all - used}):`); await expect(idle.locator('.tc')).toHaveCount(all - used); }
-    else await expect(idle).toContainText('Every teacher used Class Pointer');
+    else await expect(idle).toContainText(all ? 'Every teacher used Class Pointer' : 'No teachers are listed');
     const below = await page.evaluate(() => document.getElementById('kpIdle')!.getBoundingClientRect().top >= document.getElementById('kpGrid')!.getBoundingClientRect().bottom - 1);
     expect(below, 'the not-used list sits under the cards').toBe(true);
     await expect(page.locator('#kpSide')).toContainText('Lessons by teacher this week');
@@ -180,6 +182,7 @@ test('Class Pointer tab fits one screen with nothing overlapping: small laptop, 
     await openReport(page);
     await expect(page.locator('.tabs button[data-t="cp"]')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#kpTeachers')).toContainText(/\d+ \/ \d+/);
+    if ((await page.locator('#kpTeachers b').innerText()).trim().endsWith('/ 0')) await expect(page.locator('#kpIdle')).toContainText('No teachers are listed');
     await expect(page.locator('#panel')).not.toContainText(/Test Student|Student A\d/);
     expect(await pageScroll(page), 'principal: no page scroll at 1366x768').toBeLessThanOrEqual(1);
     expect(await overlaps(page), 'principal: nothing overlaps').toEqual([]);
