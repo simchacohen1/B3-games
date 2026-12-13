@@ -89,11 +89,15 @@ test('teacher picks either Az Yashir; boys follow; Next goes on to Yishtabach', 
   await trackBtn(teacher, FULL).scrollIntoViewIfNeeded();
   await shot(teacher, 'teacher-list-both-az-yashir-side-by-side', '.list');
 
-  // A fresh class starts with every tool closed: the teacher opens the class (🔒 OPEN), as a teacher would before davening.
+  // A fresh class starts with everything closed: the teacher opens it from the 'What can the boys use?' panel, as before davening.
   const access = await teacher.context().newPage();
-  await access.goto(SITE + '/admin.html?tab=access&embed=1&class=' + CLASS, { waitUntil: 'domcontentloaded' });
-  await access.locator('[data-cp-big="open"]').click({ timeout: 60000 });
-  await expect(access.locator('.cp-status')).toContainText(/open/i, { timeout: 30000 });
+  await access.goto(SITE + '/multiplayer/index.html?classId=' + CLASS + '&class=' + CLASS, { waitUntil: 'domcontentloaded' });
+  await access.locator('#whatBoysBtn').click({ timeout: 45000 });
+  const openAll = access.locator('[id^="chooserOpenGroup-"]');
+  await expect(openAll.first()).toBeVisible({ timeout: 30000 });
+  for (let k = 0; k < await openAll.count(); k++) await openAll.nth(k).click();
+  await access.locator('#chooserCloseBtn').click();
+  await expect(access.locator('#gameLockStatus')).toContainText('open', { timeout: 30000 });
   await access.close();
 
   const boy1 = await newPage(browser, 1100, 760);
