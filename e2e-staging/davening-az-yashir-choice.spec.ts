@@ -58,13 +58,20 @@ async function signInTeacher(page: Page) {
   await page.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
   await page.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacherAccount!.email, password: teacherAccount!.password });
 }
+async function openAsTeacher(page: Page, url: string) {
+  await page.goto(SITE + url, { waitUntil: 'domcontentloaded' });
+  // The tool may first ask which class to open it for: pick this run's temporary class.
+  const pick = page.getByRole('button', { name: FRESH!.className, exact: true });
+  await pick.or(page.locator('body.role-teacher')).first().waitFor({ timeout: 45000 });
+  if (await pick.isVisible()) await pick.click();
+  await expect(page.locator('body')).toHaveClass(/role-teacher/, { timeout: 45000 });
+}
 const trackBtn = (page: Page, name: string) => page.locator('#grid .track-btn', { hasText: new RegExp('^' + name.replace(/[()]/g, '\\$&') + '$') });
 
 test('teacher picks either Az Yashir; boys follow; Next goes on to Yishtabach', async ({ browser }) => {
   const teacher = await newPage(browser);
   await signInTeacher(teacher);
-  await teacher.goto(SITE + '/davening_student_app_et/index.html', { waitUntil: 'domcontentloaded' });
-  await expect(teacher.locator('body')).toHaveClass(/role-teacher/, { timeout: 45000 });
+  await openAsTeacher(teacher, '/davening_student_app_et/index.html');
   await teacher.locator('#syncClass').selectOption(CLASS);
   await expect(teacher.locator('#syncNote')).toContainText('Sharing with', { timeout: 30000 });
   await teacher.locator('#autoNext').uncheck(); // pick places without starting the sound
@@ -121,8 +128,7 @@ test('teacher picks either Az Yashir; boys follow; Next goes on to Yishtabach', 
   await teacher.locator('#playBtn').click();
 
   // Davening WT has the same choice.
-  await teacher.goto(SITE + '/davening_student_app_wt/index.html', { waitUntil: 'domcontentloaded' });
-  await expect(teacher.locator('body')).toHaveClass(/role-teacher/, { timeout: 45000 });
+  await openAsTeacher(teacher, '/davening_student_app_wt/index.html');
   await teacher.locator('#autoNext').uncheck();
   await trackBtn(teacher, FULL).click();
   await expect(teacher.locator('#title')).toHaveText(FULL);
