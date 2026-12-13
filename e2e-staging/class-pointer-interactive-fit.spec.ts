@@ -87,9 +87,9 @@ const layout = (t: Page) => t.evaluate(() => {
   const frame = document.querySelector('#cpInteractive iframe') as HTMLElement;
   const f = frame.getBoundingClientRect();
   const vis = (el: Element) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
-  const ctrls = Array.from(document.querySelectorAll('button,a,select,[role="tab"]')).filter(el => vis(el) && el.getBoundingClientRect().bottom <= f.top + 1 && !(el as HTMLElement).closest('#fttAnnotate,.cp-topmenu,dialog'));
+  const ctrls = Array.from(document.querySelectorAll('button,a,select,[role="tab"],#connectionStatus,.cpia-note')).filter(el => vis(el) && el.getBoundingClientRect().bottom <= f.top + 1 && !(el as HTMLElement).closest('#fttAnnotate,.cp-topmenu,dialog'));
   const rows: number[] = [];
-  for (const el of ctrls) { const c = (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2; if (!rows.some(r => Math.abs(r - c) < 14)) rows.push(c); }
+  for (const el of ctrls) { if (!(el.textContent || '').trim() && (el.id === 'connectionStatus' || el.classList.contains('cpia-note'))) continue; const c = (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2; if (!rows.some(r => Math.abs(r - c) < 14)) rows.push(c); }
   // Anything cut off: outside the window, or clipped by its own bar (the bars hide what does not fit).
   const cut: string[] = [];
   for (const el of Array.from(document.querySelectorAll('.cp-topbar button,.cp-topbar a,.cp-topbar select,.cp-tabs-row button,#cpInteractive .cpia-bar button,.cp-tabs-row .cpia-bar button'))) {

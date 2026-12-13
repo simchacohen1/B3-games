@@ -65,7 +65,7 @@
 body.cp-ia-inline .cp-tabs-row{flex-wrap:nowrap;margin-bottom:6px}
 body.cp-ia-inline .cp-tabs-row>*{flex-shrink:0}
 body.cp-ia-inline .cp-tabs-row>.cpia-bar{flex-shrink:1}
-body.cp-ia-inline .cp-tabs-row>.cp-tabs-spacer{display:none}
+body.cp-ia-inline .cp-tabs-row>.cp-tabs-spacer{flex:0 1 auto;min-width:0;max-width:280px;overflow:hidden}
 body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #cpBoardShare{display:none!important}
 .cpia-choose{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.55);border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none}.cpia-choose:not([open]){display:none}.cpia-choose::backdrop{background:transparent}
 .cpia-choose-card{width:min(560px,92vw);background:#fff;border-radius:14px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.3);font:15px system-ui,sans-serif;color:#1f2937}

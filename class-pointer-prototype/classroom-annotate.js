@@ -548,7 +548,8 @@
     wasExpanded=full;
     const sig=signature();
     if(sig!==lastSig){lastSig=sig;FA.refresh()}
-    placeStatus(!!kind);
+    // An Interactive in a window puts its control line in the tabs row, so the message line shares that row too (no row of its own).
+    placeStatus(!!kind||document.body.classList.contains('cp-ia-inline'));
     placeGutter();placeRow();placeFloatRoom();
     // Hand = the lesson's mouse mode. A key press there turns it off, so keep it on while Hand is chosen.
     const s=FA.state();

@@ -22,6 +22,9 @@ test('normal window: the Interactive control line moves into the tabs row; full 
   assert.match(ia,/const inline=!!row&&!box\.hidden&&!full&&!elsewhere&&cls\.contains\('teacher-view'\);/);
   assert.match(ia,/if\(inline\)\{if\(bar\.parentNode!==row\)row\.insertBefore\(bar,row\.querySelector\('\.cp-tabs-spacer'\)\|\|null\)\}\s*else if\(bar\.parentNode!==box\)box\.insertBefore\(bar,box\.firstChild\);/);
   assert.match(ia,/cls\.toggle\('cp-ia-inline',inline\);/);
+  // The message line shares the tabs row too, so it never makes a row of its own above the activity.
+  assert.match(ann,/placeStatus\(!!kind\|\|document\.body\.classList\.contains\('cp-ia-inline'\)\);/);
+  assert.match(ia,/body\.cp-ia-inline \.cp-tabs-row>\.cp-tabs-spacer\{flex:0 1 auto;min-width:0;max-width:280px;overflow:hidden\}/);
   // Its own ■ Stop replaces the red Stop meanwhile; the hidden one still works for the scripts that click it.
   assert.match(ia,/body\.cp-ia-inline #cpModeSwitch,body\.cp-ia-inline #cpStopBtn,body\.cp-ia-inline #cpBoardShare\{display:none!important\}/);
   assert.match(ia,/body\.cp-ia-inline \.cp-tabs-row\{flex-wrap:nowrap;margin-bottom:6px\}/,'one line, never a second row');
