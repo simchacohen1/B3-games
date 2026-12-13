@@ -504,18 +504,25 @@ test('fun items: he buys a jumping block, trampoline and swings, and walking ont
   }
   // Behind a building he is not lost: the building in front of him turns see-through, and solid again when he walks away.
   const all = await db('GET', `myIsland/islands/${rewardId}/items`) as Record<string, { itemId: string; x?: number; y?: number }>;
-  const behind = await page.evaluate((list) => {
+  const spots = await page.evaluate((list) => {
     const free = new Set([...document.querySelectorAll<SVGElement>('#island .tile.free[data-c]')].map(e => e.dataset.c + ',' + e.dataset.r));
-    for (const b of list) for (const [c, r] of [[b.x, b.y - 1], [b.x + 1, b.y - 1], [b.x - 1, b.y], [b.x - 1, b.y + 1]]) {
-      if (free.has(c + ',' + r)) return { id: b.id, c, r };
+    const out: { id: string; c: number; r: number }[] = [];
+    for (const b of list) for (const [c, r] of [[b.x, b.y - 1], [b.x + 1, b.y - 1], [b.x - 1, b.y], [b.x - 1, b.y + 1], [b.x - 1, b.y - 1]]) {
+      if (free.has(c + ',' + r)) out.push({ id: b.id, c, r });
     }
-    return null;
+    return out;
   }, Object.entries(all).filter(([, v]) => ['house', 'bakery', 'beis-chabad'].includes(v.itemId) && Number.isInteger(v.x)).map(([id, v]) => ({ id, x: v.x!, y: v.y! })));
-  expect(behind, 'a free spot right behind a building').toBeTruthy();
-  await page.locator(`#island .tile.free[data-c="${behind!.c}"][data-r="${behind!.r}"]`).dispatchEvent('click');
-  await expect(page.locator(`#island .thing[data-thing="${behind!.id}"]`)).toHaveClass(/thru/, { timeout: 5000 });
-  const bz = Number(await page.locator('#boy').evaluate(e => (e as HTMLElement).style.zIndex));
-  for (const z of await page.locator('#island .thing.thru').evaluateAll(es => es.map(e => Number((e as HTMLElement).style.zIndex)))) expect(z).toBeGreaterThan(bz);
+  expect(spots.length, 'free spots right behind a building').toBeGreaterThan(0);
+  // Only a building that really hides him fades (one that covers just his feet does not), and only one drawn in front of him.
+  let behind: { id: string; c: number; r: number } | null = null;
+  for (const sp of spots) {
+    await page.locator(`#island .tile.free[data-c="${sp.c}"][data-r="${sp.r}"]`).dispatchEvent('click');
+    await page.waitForTimeout(1200);
+    const bz = Number(await page.locator('#boy').evaluate(e => (e as HTMLElement).style.zIndex));
+    for (const z of await page.locator('#island .thing.thru').evaluateAll(es => es.map(e => Number((e as HTMLElement).style.zIndex)))) expect(z).toBeGreaterThan(bz);
+    if (await page.locator(`#island .thing.thru[data-thing="${sp.id}"]`).count()) { behind = sp; break; }
+  }
+  expect(behind, 'behind some building he is hidden enough that it turns see-through').toBeTruthy();
   await page.waitForTimeout(500);
   await shot(page, 'boy-behind-a-building-it-turns-see-through');
   // He is big enough to see his look: at least 1.1 grass tiles tall.
