@@ -1,6 +1,8 @@
 /* Staging only (fun-torah-tools-staging): the live Yiddish function is never called. Practice runs here in
    the browser tab and is kept in sessionStorage, so both stories can be tried with fictional accounts.
-   Add ?stagingStory1Done=1 to the page address to start as a boy who has finished Story 1. */
+   Add ?stagingStory1Done=1 to the page address to start as a boy who has finished Story 1.
+   Story 2 steps start closed, as on live until the teacher opens them. Add ?stagingStory2Open=N (0 to 8) to
+   play a teacher who opened the first N steps; it is remembered in this tab. */
 window.YiddishStagingFixture=(function(){
   const KEY='yiddishStagingProgress';
   const load=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return {}}};
@@ -13,7 +15,11 @@ window.YiddishStagingFixture=(function(){
   }
   function story2Config(classId){
     const s=window.YIDDISH_STORY_2_CONTENT;if(!s)return null;
-    return {version:0,sections:structuredClone(s.sections),unlocked:{[classId]:4},unlockedSteps:{[classId]:s.steps.length}};
+    const q=new URLSearchParams(location.search).get('stagingStory2Open');
+    if(q!==null&&/^\d+$/.test(q)){try{sessionStorage.setItem('yiddishStagingStory2Open',String(Math.min(Number(q),s.steps.length)))}catch(e){}}
+    let open=0;try{open=Math.min(Number(sessionStorage.getItem('yiddishStagingStory2Open'))||0,s.steps.length)}catch(e){}
+    const sectionsOpen=s.sections.reduce((acc,sec)=>{const before=s.sections.slice(0,acc.i).reduce((k,x)=>k+Math.max(1,Math.ceil(x.words.length/4)),0);if(open>before)acc.n=acc.i+1;acc.i++;return acc},{i:0,n:0}).n;
+    return {version:0,sections:structuredClone(s.sections),unlocked:{[classId]:sectionsOpen},unlockedSteps:{[classId]:open}};
   }
   const done=(c,p)=>{const ids=c.sections.flatMap(s=>s.words);return ids.length>0&&ids.every(id=>Number(p?.[id]?.rounds)>=1)};
   const pub=r=>r&&{id:r.id,group:r.group,part:r.part,index:r.index,total:r.items.length,finished:r.index===r.items.length,question:r.items[r.index]||null};
@@ -38,6 +44,7 @@ window.YiddishStagingFixture=(function(){
       const part=Number(data.part)||0,fresh=sec.words.slice(part*4,part*4+4);
       const earlier=[...c.sections.slice(0,data.group).flatMap(s=>s.words),...sec.words.slice(0,part*4)];
       const step=c.sections.slice(0,data.group).reduce((k,s)=>k+Math.ceil(s.words.length/4),0)+part;
+      if(n===2&&step+1>Number(c.unlockedSteps[classId]||0))throw Object.assign(new Error('This step is not open yet.'),{status:403});
       const cred=x=>Number((p.words[x]||all[1].words[x])?.credits||0),review=[];
       const add=l=>{for(const x of l)if(review.length<4&&!review.includes(x))review.push(x)};
       if(n===2)add(shuffle(window.YIDDISH_STORY_2_CONTENT.known[step]||[]));
