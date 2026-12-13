@@ -421,7 +421,7 @@ body > .subtitle::after {
 <script src="follow-teacher/core.js?v=20261020-follow-pointer1" defer></script>
 <script src="follow-teacher/student.js?v=20261206-follow-reattach1" defer></script>
 <script src="guest-mode.js?v=20261011-guest" defer></script>
-<script src="site-settings.js?v=20261213-phone-signin" defer></script>
+<script src="site-settings.js?v=20261213-signin-fast" defer></script>
 <script src="school-scope.js?v=20261107" defer></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass" defer></script>
 <script>
@@ -450,11 +450,11 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
 <script defer src="student-lock.js?v=20261209-lesson1" data-feature="home"></script>
-<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
+<script src="/b3-loading.js?v=20261213-label" data-label="Loading…" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
   <h1>Fun Torah Tools</h1>
   <div class="subtitle">Learning games and practice tools</div>
-  <div id="homeAuthLoading" role="status" aria-live="polite" aria-label="Loading"><span class="b3-spinner"></span></div>
+  <div id="homeAuthLoading" role="status" aria-live="polite"><span class="b3-spinner" aria-hidden="true"></span> Loading…</div>
 
   <div id="studentBar" class="student-bar hidden">
     <div><strong id="studentNameLabel"></strong><br><span id="studentClassLabel"></span><br><a id="studentSavedFilesLink" class="student-saved-files hidden" href="class-pointer-prototype/my-files.html" aria-label="Open your saved whiteboards and PDFs">📂 My files</a></div>
