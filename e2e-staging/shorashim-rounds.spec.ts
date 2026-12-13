@@ -199,7 +199,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
       await s.waitForTimeout(250);
     }
     await expect(s.locator('#v-done')).toBeVisible({ timeout: 10000 });
-    expect(games.length, 'questions in a round: ' + games).toBe(10);   // 2 games of 5 questions
+    expect(games.length, 'questions in a round: ' + games).toBe(13);   // this test opens with 3 plain questions, then 2 games of 5
     const runs: number[] = []; games.forEach((g, i) => { if (i && games[i - 1] === g) runs[runs.length - 1]++; else runs.push(1); });
     expect(runs.filter(r => r >= 5).length, 'game styles that run 5+ questions in a row: ' + games).toBeGreaterThanOrEqual(1);   // a style with too few eligible words for this test boy can fall back to another game, so one full run is the floor here; the plan itself is unit-tested
     expect(texts.some(x => /^Listen/i.test(x)), 'no listening question').toBe(false);
