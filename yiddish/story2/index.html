@@ -13,7 +13,10 @@ h1{font-size:24px;margin:0 0 4px}.title-yi{display:block;font:bold 22px 'Times N
 audio{width:100%}.player{flex:1}
 button,select{font:600 16px Arial;padding:9px 12px;border:1px solid #bcc8d3;border-radius:8px;background:white;color:#143e69;cursor:pointer}button:hover{background:#e5eef7}button:disabled{opacity:.4;cursor:default}
 .bar{display:flex;align-items:center;gap:8px;padding:8px;flex-wrap:wrap}
-main{height:calc(100vh - 174px);min-height:450px;display:grid;grid-template-columns:var(--pictureWidth,55%) 1fr;gap:12px;padding:12px}
+/* One screen at 1366x768: the page is a column (banner, header, step bar, reading area) and the reading area takes exactly
+   what is left, so nothing scrolls but the story text. The bottom padding keeps the picture numbers clear of the Report a bug button. */
+@media(min-width:851px){html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}body>header,body>.lesson-bar{flex:none;position:static}}
+main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--pictureWidth,55%) 1fr;grid-template-rows:minmax(0,1fr);gap:12px;padding:12px 12px 44px}
 .card{background:#fffdf6;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0;box-shadow:0 3px 15px #0002}
 .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#e2dacb;padding:10px}
 .stage img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
