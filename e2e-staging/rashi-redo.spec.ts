@@ -81,6 +81,10 @@ test('Rashi: teacher marks letters AND asks for a redo: opens for sending (even 
   await sp.waitForTimeout(4000);
 
   await tp.reload({ waitUntil: 'domcontentloaded' });
+  // "To mark" lists the boys who are waiting and opens one recording at a time: open A2's.
+  const item = tp.locator('#recQueue .rq-item').filter({ hasText: 'Test Student A2' }).first();
+  await expect(item).toBeVisible({ timeout: 60000 });
+  await item.click();
   const card = tp.locator('.rcard').filter({ hasText: 'Test Student A2' }).first();
   await expect(card).toBeVisible({ timeout: 60000 });
   await card.locator('[data-l]').first().click();                     // one letter not read right
@@ -89,6 +93,23 @@ test('Rashi: teacher marks letters AND asks for a redo: opens for sending (even 
   await expect(card.locator('[data-field="msg"]')).toContainText(/Redo requested/, { timeout: 40000 });
   await expect(card.locator('[data-field="status"]')).toContainText('Redo requested');
   await shot(tp, 'rashi-1-teacher-marked-and-redo-requested');
+
+  // The page fits on one screen (AGENTS.md "No long lists"): every tab at 1366x768 with the real teacher bar, no page
+  // scrolling, the letter scores without side-scrolling, one Teacher/Student switch and no old lock checkbox.
+  await tp.setViewportSize({ width: 1366, height: 768 });
+  await tp.waitForTimeout(800);
+  const pageScroll = () => tp.evaluate(() => (document.scrollingElement || document.documentElement).scrollHeight - innerHeight);
+  await expect(tp.locator('#viewSwitch a')).toHaveCount(1);
+  await expect(tp.locator('#lockToggle')).toHaveCount(0);
+  for (const [tab, name] of [['#rtTabMark', 'rashi-1b-tab-to-mark-1366x768'], ['#rtTabBoys', 'rashi-1c-tab-boys-1366x768'], ['#rtTabLetters', 'rashi-1d-tab-letter-scores-1366x768']]) {
+    await tp.locator(tab).click();
+    await expect(tp.locator(tab)).toHaveAttribute('aria-selected', 'true');
+    await tp.waitForTimeout(1500);
+    expect(await pageScroll(), 'page scroll on ' + tab).toBeLessThanOrEqual(1);
+    if (tab === '#rtTabLetters') expect(await tp.locator('#letterHolder').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await tp.screenshot({ path: path.join(SHOTS, name + '.png') }); }
+  }
+  await tp.locator('#rtTabMark').click();
 
   // the boy: redo reported by the server, open for sending even though the teacher closes it
   expect(await rule('close')).toBe(true);
