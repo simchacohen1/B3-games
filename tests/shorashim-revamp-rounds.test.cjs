@@ -231,7 +231,7 @@ test('badges count only words he mastered himself, not ones the word check place
 });
 test('the page has the three tabs, the side panel and no Not sure outside the word check', () => {
   assert.match(html, /data-tab="vocab1"[\s\S]*data-tab="booklet"[\s\S]*data-tab="perek"/);
-  for (const id of ['side', 'sideLvl', 'sideLvlSub', 'sideStreak', 'sideTotal', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
+  for (const id of ['side', 'sideLvl', 'sideLvlSub', 'homeStars', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.ok(app.includes("$('unsureBtn').classList.add('hidden')"), 'Not sure hidden when a round starts');
   assert.ok(app.includes("$('unsureBtn').classList.remove('hidden')"), 'and shown only in the placement test');
 });
@@ -497,4 +497,10 @@ test('My level shows the same level number as the top of the page (Level N, then
   assert.match(app, /\$\('sideLvl'\)\.textContent = 'Level ' \+ lvl/);
   assert.match(app, /\$\('sideLvlSub'\)\.textContent = li\.text/); assert.match(app, /\$\('levelCount'\)\.textContent = li\.text/);
   assert.match(app, /' of ' \+ ids\.length \+ ' mastered' \+ \(left \? ', ' \+ left \+ ' more to finish'/);
+});
+
+test('the level progress shows once: no side panel on home, no streak or My journey side cards (owner 2026-12-13)', () => {
+  assert.ok(!/SIDE_VIEWS = \[[^\]]*'v-home'/.test(app), 'home has no side panel');
+  for (const id of ['sideStreak', 'sideTotal', 'sideStars', 'homePts']) assert.ok(!html.includes('id="' + id + '"'), id + ' is gone');
+  assert.equal((html.match(/class="card sidecard/g) || []).length, 2, 'My level and the new words only');
 });

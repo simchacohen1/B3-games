@@ -324,8 +324,6 @@ body.has-side #stage{grid-template-columns:minmax(0,1fr) 250px;gap:16px}
 .sidehead{margin:0;font-weight:700}
 .sidebig{margin:0;font-size:30px;font-weight:800;color:var(--primary)}.sidebig.small{font-size:20px;color:var(--ink)}
 .sidesub{margin:0;color:var(--muted);font-size:13px}
-.sideflame{margin:0;font-size:30px;line-height:1}
-.sidestars{margin:0;font-size:22px;color:#e6a817;letter-spacing:2px}
 .sidecard .bar{width:100%;margin:6px 0}
 .chips10{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%}
 .c10{border-radius:8px;background:#eef2f7;color:var(--muted);font-size:13px;font-weight:700;text-align:center;padding:3px 0}.c10.on{background:var(--green2);color:var(--green)}
@@ -396,7 +394,6 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .status{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Speed run and My Words Wall */
-.home .start .row+.row{margin-top:-4px}
 .btn.huge.speedn{font-size:40px;padding:18px 34px;min-width:110px}
 .speedq{align-content:start;gap:14px}
 .speedtop{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
@@ -468,6 +465,15 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 /* new words of this round, Hebrew only */
 .sidenew .newwords{display:flex;flex-wrap:wrap;gap:6px;direction:rtl;width:100%}
 .sidenew .newwords .he{font-size:22px;background:var(--primary2);border-radius:10px;padding:1px 10px}
-body.side-new #side .sidecard:nth-child(3){display:none}   /* room for it: My journey waits until the round's new words are learned */
+/* home's left card: one "My words" summary (all levels) and four big buttons, spread over the whole card (owner 2026-12-13) */
+.home .start{justify-content:space-evenly}
+.mywords{display:grid;gap:6px;justify-items:center;width:100%;padding:10px 12px;border-radius:16px;background:#f3f8ff}
+.mwhead{margin:0;font-weight:800}.mwhead small{font-weight:600;color:var(--muted)}
+.mywords .chip{font-size:17px}.mywords .chip b{font-size:22px}
+.mwstars{margin:0;font-size:26px;letter-spacing:4px;color:#f5b301;line-height:1}
+.homeacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.homeacts .act{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;padding:12px 10px;min-height:54px}
+.homeacts .act span{font-size:24px}
+@media (max-height:700px){.homeacts .act{min-height:44px;padding:8px}.mwstars{font-size:20px}}
 .card.narrow.levelup{width:min(700px,100%)}
 .levelup .lvmap{flex-wrap:wrap;row-gap:6px}.levelup .lvmap .lvlabel{display:none}

@@ -96,9 +96,8 @@
       <p class="eyebrow">Today</p>
       <button class="btn primary huge" id="startBtn" type="button">Play a round</button>
       <p class="plan" id="planText"></p>
-      <div class="counts" id="counts"></div>
-      <div class="row"><span class="chip pts" id="homePts"></span><button class="btn ghost" id="rewardsBtn" type="button">🎁 My rewards</button><button class="btn ghost" id="friendsBtn" type="button">👥 Play with Friends</button></div>
-      <div class="row"><button class="btn ghost" id="speedBtn" type="button">⚡ Speed run</button><button class="btn ghost" id="wallBtn" type="button">🏆 My Words Wall</button></div>
+      <div class="mywords" aria-label="My words, all levels"><p class="mwhead">My words <small>(all levels)</small></p><div class="counts" id="counts"></div><p class="mwstars" id="homeStars" role="img"></p></div>
+      <div class="homeacts"><button class="btn ghost act" id="rewardsBtn" type="button"><span aria-hidden="true">🎁</span>My rewards</button><button class="btn ghost act" id="friendsBtn" type="button"><span aria-hidden="true">👥</span>Play with Friends</button><button class="btn ghost act" id="speedBtn" type="button"><span aria-hidden="true">⚡</span>Speed run</button><button class="btn ghost act" id="wallBtn" type="button"><span aria-hidden="true">🏆</span>My Words Wall</button></div>
       <p class="nextopen" id="nextOpen"></p>
     </div>
     <div class="card levelcard">
@@ -237,8 +236,6 @@
 </div>
 <aside id="side" class="hidden" aria-label="My progress">
   <div class="card sidecard" data-hint="📈 My level: the level you are on, and how many of its words you have mastered." tabindex="0"><p class="sidehead">My level</p><p class="sidebig" id="sideLvl"></p><p class="sidesub" id="sideLvlSub">Words mastered</p><span class="bar" aria-hidden="true"><i id="sideBar"></i></span><div class="chips10" id="sideChips"></div></div>
-  <div class="card sidecard" data-hint="🔥 Your streak: answers right in a row." tabindex="0"><p class="sideflame" id="sideFlame" aria-hidden="true">&#128293;</p><p class="sidebig small" id="sideStreak"></p><p class="sidesub" id="sideStreakSub"></p></div>
-  <div class="card sidecard" data-hint="🗺️ My journey: all words you mastered." tabindex="0"><p class="sidehead">My journey</p><p class="sidebig" id="sideTotal"></p><p class="sidesub">Words mastered</p><p class="sidestars" id="sideStars" role="img"></p></div>
   <div class="card sidecard sidenew hidden" id="sideNew" data-hint="🌱 The new words you are learning this round." tabindex="0"><p class="sidehead">🌱 New words this round</p><div class="newwords" id="sideNewWords"></div></div>
 </aside>
 </main>

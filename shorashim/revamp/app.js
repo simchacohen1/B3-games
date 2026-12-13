@@ -8,7 +8,8 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-meet', 'v-review'];
-  const SIDE_VIEWS = ['v-home', 'v-intro', 'v-q', 'v-done', 'v-meet'];
+  // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
+  const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
   const status = (t, err, ms) => { const s = $('status'); s.textContent = t || ''; s.title = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) { s.textContent = ''; s.title = ''; } }, ms || 2500); };
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
@@ -47,7 +48,7 @@
 
   /* ---------- points, streak, theme (inside Shorashim only) ---------- */
   const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile) $('lvlTag').textContent = 'Level ' + levelInfo().n; if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
-  const STAR_AT = [1, 10, 25, 50, 100];   // words mastered for 1..5 stars on My journey
+  const STAR_AT = [1, 10, 25, 50, 100];   // words mastered (all levels) for 1..5 stars under My words on home
   /* His level, the same everywhere (top of the page, home, side): "Level 3: 6 of 10 mastered, 4 more to finish". A level is done only at 10 of 10. */
   function levelInfo() {
     const n = Math.max(1, Math.min(st.profile.level || 1, st.bank.levels.length)), ids = st.bank.levels[n - 1].ids;
@@ -70,11 +71,6 @@
     $('sideLvl').textContent = 'Level ' + lvl; $('sideLvlSub').textContent = li.text; $('sideBar').style.width = Math.round(100 * m / ids.length) + '%';
     renderSideNew();
     $('sideChips').innerHTML = ids.map((id, i) => done(id) ? '<button type="button" class="c10 on" data-id="' + esc(id) + '" title="mastered" aria-label="Word ' + (i + 1) + ', mastered">✓</button>' : '<button type="button" class="c10" data-id="' + esc(id) + '" aria-label="Word ' + (i + 1) + '">' + (i + 1) + '</button>').join('');
-    $('sideStreak').textContent = st.streak >= 2 ? st.streak + ' in a row!' : (st.streak === 1 ? '1 right!' : 'Start a streak!');
-    $('sideStreakSub').textContent = st.streak >= 2 ? 'Keep it up!' : 'Get answers right in a row.';
-    $('sideFlame').style.opacity = st.streak >= 2 ? '1' : '.35';
-    const total = E.summary(st.bank, st.words, st.profile).mastered, n = STAR_AT.filter(x => total >= x).length;
-    $('sideTotal').textContent = total; $('sideStars').textContent = '★'.repeat(n) + '☆'.repeat(5 - n); $('sideStars').setAttribute('aria-label', n + ' of 5 stars');
   }
   const themeOk = key => R.THEMES.some(t => t.key === key && (t.at === 0 || st.pointsTotal >= t.at || st.unlocked[R.keyOf('theme', t.key)]));
   const applyTheme = key => { document.body.dataset.theme = themeOk(key) ? key : 'classic'; };
@@ -111,10 +107,11 @@
       return `<div class="tile ${cls}" data-id="${esc(id)}" tabindex="0"><span class="he" dir="rtl" lang="he">${esc(e.he)}</span><span class="en">${s === 'new' ? '&nbsp;' : esc(e.en) + say(e.en, 'tiny')}</span></div>`;
     }).join('');
     const sm = E.summary(st.bank, st.words, st.profile);
-    $('counts').innerHTML = `<span class="chip m">${sm.mastered} mastered</span><span class="chip l">${sm.learning} learning</span>` + (sm.needsWork ? `<span class="chip n">${sm.needsWork} need work</span>` : '');
+    $('counts').innerHTML = `<span class="chip m"><b>${sm.mastered}</b> mastered</span><span class="chip l"><b>${sm.learning}</b> learning</span>` + (sm.needsWork ? `<span class="chip n"><b>${sm.needsWork}</b> need work</span>` : '');
+    const stars = STAR_AT.filter(x => sm.mastered >= x).length;
+    $('homeStars').textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars); $('homeStars').setAttribute('aria-label', stars + ' of 5 stars');
     levelMap($('lvMap'));
     $('nextOpen').textContent = '';
-    $('homePts').textContent = '⭐ ' + st.pointsTotal + ' points';
     const next = pick();
     $('planText').textContent = Q.homeText({ reviews: E.reviewsDue(st.words, st.day), hasNew: !!next && next.reason === 'new' || hasFresh(), allDone: !next });
     $('startBtn').disabled = !next;

@@ -150,9 +150,10 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await expect(s.locator('#v-home')).toBeVisible();
     await expect(s.locator('#tabs .tab')).toHaveCount(3);
     await expect(s.locator('#tabs .tab.on')).toHaveText('My Path');
-    await expect(s.locator('#side')).toBeVisible();
-    await expect(s.locator('#sideLvlSub')).toContainText('of 10 mastered');
-    expect((await s.locator('#sideLvl').textContent())?.trim(), 'My level shows the same level as the top').toBe((await s.locator('#lvlTag').textContent())?.trim());
+    // the level shows once on home (owner 2026-12-13): the level card, no side panel repeating it
+    await expect(s.locator('#side')).toBeHidden();
+    await expect(s.locator('#levelCount')).toContainText('of 10 mastered');
+    expect((await s.locator('#levelTitle').textContent())?.trim(), 'the level card shows the same level as the top').toBe((await s.locator('#lvlTag').textContent())?.trim());
     await noScroll(s, 'home'); expect(await overlaps(s), 'home overlaps').toEqual([]);
     await shot(s, 'home-tabs-and-side-panel');
 
@@ -239,10 +240,9 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 8).map(i => [i, mastered(i)])), profile: { start: 1, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#sideLvl')).toHaveText('Level 1'); await expect(s.locator('#sideLvlSub')).toHaveText('8 of 10 mastered, 2 more to finish');
     await expect(s.locator('#levelCount')).toHaveText('8 of 10 mastered, 2 more to finish'); await expect(s.locator('#lvlTag')).toHaveText('Level 1');
     await expect(s.locator('#nextOpen')).toHaveText('');   // 8 of 10 no longer opens the next level
-    await expect(s.locator('#sideChips .c10.on')).toHaveCount(8);
+    await expect(s.locator('#tiles .tile.m')).toHaveCount(8);
     await noScroll(s, 'home at 8 of 10'); await shot(s, 'home-8-of-10-level-not-done-yet');
     await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 10).map(i => [i, mastered(i)])), profile: { start: 1, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
     await s.reload({ waitUntil: 'domcontentloaded' });

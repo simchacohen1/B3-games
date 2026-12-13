@@ -72,6 +72,9 @@ body.boy .scrolltitle .learn{font-size:13px;font-weight:900;color:#fff;backgroun
 body.boy .start{gap:10px}
 body.boy .plan{font-weight:900;font-size:19px}
 body.boy .start .row{gap:8px 10px}body.boy .start .row .btn{font-size:15px;padding:7px 12px}
+body.boy .mywords{background:linear-gradient(#fff,#eaf4ff);border:3px solid #b9d9ff;border-radius:20px}
+body.boy .mwhead{color:#2a4a9a;font-weight:900}
+body.boy .homeacts .act{font-size:17px;padding:10px 10px;font-weight:900}
 body.boy .levelhead h2{font-weight:900;color:#13286b}
 body.boy .tile{position:relative;border:3px solid #b9d9ff;border-radius:18px;background:linear-gradient(#fff,#f1f8ff);box-shadow:0 4px 0 #9ecbff}
 body.boy .tile .en{color:#3a5694;font-weight:800}
@@ -125,12 +128,10 @@ body.boy .feedback .unlock{background:linear-gradient(#e7dcff,#c9b2ff);color:#4b
 /* ===== side panel: three bright cards ===== */
 body.boy .sidecard{border-radius:22px}
 body.boy #side .sidecard:nth-child(1){background:linear-gradient(#fff,#e1efff)}
-body.boy #side .sidecard:nth-child(2){background:linear-gradient(#fff,#ffe9cf)}
-body.boy #side .sidecard:nth-child(3){background:linear-gradient(#fff,#fff1b8)}
+body.boy #side .sidenew{background:linear-gradient(#fff,#e6ffd9)}
 body.boy .sidehead{color:#2a4a9a;font-weight:900}
 body.boy .sidebig{color:#1f55c4;font-weight:900}body.boy .sidebig.small{color:#d9480f}
 body.boy .sidesub{color:#3a5694}
-body.boy .sidestars{font-size:26px;color:#ffb400;text-shadow:0 2px 0 #c97c00}
 body.boy .c10{background:#dbe9fb;color:#3a5694;border-radius:10px;font-weight:900}
 body.boy .c10.on{background:linear-gradient(#8cf060,#35b53c);color:#fff}
 

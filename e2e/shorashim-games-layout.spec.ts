@@ -362,14 +362,21 @@ const hebOnly = (t: string) => !/[a-z]/i.test(t.replace(/New words this round/, 
 
 for (const size of SIZES) {
   test(`levels at ${size.width}x${size.height}: one clear bar "Level N: m of 10 mastered, k more to finish", the same level everywhere, a short level map`, async ({ context, page }) => {
-    const ids: string[] = BANK().levels[0].ids;
-    await page.setViewportSize(size); await setUp(page, context, 'mc', { words: Object.fromEntries(ids.slice(0, 6).map(i => [i, MASTERED])) });
+    const ids: string[] = BANK().levels[0].ids, ids2: string[] = BANK().levels[1].ids;
+    // 6 of Level 1's words and 2 more from Level 2: 8 mastered in all (the case the owner saw: "6 of 10" and "8 mastered", each shown twice)
+    await page.setViewportSize(size); await setUp(page, context, 'mc', { words: Object.fromEntries(ids.slice(0, 6).concat(ids2.slice(0, 2)).map(i => [i, MASTERED])) });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); await page.waitForTimeout(400);
     await expect(page.locator('#levelTitle')).toHaveText('Level 1');
     await expect(page.locator('#levelCount')).toHaveText('6 of 10 mastered, 4 more to finish');
-    await expect(page.locator('#lvlTag')).toHaveText('Level 1'); await expect(page.locator('#sideLvl')).toHaveText('Level 1');
-    await expect(page.locator('#sideLvlSub')).toHaveText('6 of 10 mastered, 4 more to finish');
+    await expect(page.locator('#lvlTag')).toHaveText('Level 1');
+    // the level progress shows ONCE on home (owner 2026-12-13): no side panel repeating it, no My journey repeating the mastered count
+    await expect(page.locator('#side')).toBeHidden();
+    const seen = await page.evaluate(() => Array.from(document.querySelectorAll('body *')).filter((e: any) => e.offsetParent !== null && Array.from(e.childNodes).some((n: any) => n.nodeType === 3 && n.textContent.trim())).map((e: any) => e.textContent.trim()));
+    expect(seen.filter(t => /of 10 mastered/.test(t)), 'the level progress once: ' + seen.filter(t => /of 10 mastered/.test(t)).join(' | ')).toHaveLength(1);
+    expect(seen.filter(t => /\b8 mastered/.test(t)), 'the 8 words mastered (all levels) once').toHaveLength(1);
+    expect(seen.join(' '), 'no My journey or streak card on home').not.toMatch(/My journey|Start a streak/);
+    await expect(page.locator('#counts')).toContainText('8 mastered'); await expect(page.locator('#homeStars')).toBeVisible();
     expect(await page.locator('body').innerText(), 'no "8 of 10 opens the next level" rule any more').not.toMatch(/8 of 10|are open too/);
     await expect(page.locator('#lvMap .lv.now')).toContainText('1'); expect(await page.locator('#lvMap .lv').count(), 'a short map').toBeLessThanOrEqual(6);
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `levels-home-${size.width}x${size.height}.png`) });
@@ -432,6 +439,8 @@ for (const size of SIZES) {
     await page.locator('#introBox [data-bi]').last().click();
     await page.locator('#v-q:not(.hidden)').waitFor({ timeout: 20_000 });
     await expect(page.locator('#sideNew')).toBeVisible();
+    // in a game the side panel has My level (the only place the level shows then) and the new words: no streak or journey repeats
+    await expect(page.locator('#side .sidecard:visible')).toHaveCount(2); await expect(page.locator('#sideLvlSub')).toContainText('of 10 mastered');
     const t = await page.locator('#sideNewWords').innerText(); expect(t.trim().length).toBeGreaterThan(0); expect(hebOnly(t), 'Hebrew only, never the meaning: ' + t).toBe(true);
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `new-words-side-${size.width}x${size.height}.png`) });
     expect(bad, bad.join('\n')).toEqual([]);

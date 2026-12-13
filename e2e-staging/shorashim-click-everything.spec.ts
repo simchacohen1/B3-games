@@ -121,7 +121,7 @@ test('every button and card on the boy home and game screens does something; Ski
 
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#side')).toBeVisible();
+    await expect(s.locator('#side')).toBeHidden();   // the level shows once on home: the level card, no side panel
     await noScroll(s, 'home'); expect(await overlaps(s), 'home overlaps').toEqual([]);
     expect(await unreachable(s), 'home: every button and card must be reachable').toEqual([]);
 
@@ -163,18 +163,8 @@ test('every button and card on the boy home and game screens does something; Ski
     for (let i = 0; i < nSay; i++) { const sp0 = await spokenN(); await tileSay.nth(i).click(); await expect.poll(spokenN).toBeGreaterThan(sp0); }
     await mark('#tiles .say');
 
-    // ---- the ten level squares in "My level"
-    const chips = s.locator('#sideChips .c10');
-    await expect(chips).toHaveCount(10);
-    for (let i = 0; i < 10; i++) await doesSomething(chips.nth(i), 'level square ' + (i + 1));
-    await expect(s.locator('#sideChips .c10.on')).toHaveCount(3);
-    await mark('#sideChips .c10');
-
-    // ---- the side cards
-    const cards = s.locator('#side .sidecard');
-    await expect(cards).toHaveCount(3);
-    for (let i = 0; i < 3; i++) { await doesSomething(cards.nth(i), 'side card ' + (i + 1)); expect(((await statusText()) || '').length).toBeGreaterThan(10); }
-    await mark('#side .sidecard');
+    // ---- My words (all levels) on the left: one summary, with its stars; the level squares and side cards are only in a game now
+    await expect(s.locator('#counts')).toContainText('mastered'); await expect(s.locator('#homeStars')).toBeVisible();
     await shot(s, 'home-after-clicking-cards-and-tabs');
 
     // ---- nothing on the home screen was left unclicked (a new dead button would show up here)
