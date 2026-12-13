@@ -488,7 +488,7 @@ test('fun items: he buys a jumping block, trampoline and swings, and walking ont
   for (const [id, action] of [['trampoline', 'bounce'], ['jump-block', 'hop'], ['swings', 'swing']] as const) {
     const thing = page.locator(`#island .thing[data-thing="${ids[id]}"]`);
     await expect(thing.locator('img')).toHaveAttribute('src', new RegExp(`/art/fun/${id}\\.svg$`));
-    await thing.click({ force: true });
+    await thing.dispatchEvent('click'); // tap this item itself (a bigger picture in front may cover its middle)
     await expect(page.locator('#boy')).toHaveClass(new RegExp(`act-${action}`), { timeout: 5000 });
     await expect(page.locator('#detail')).toContainText(id === 'jump-block' ? 'Jumping block' : id === 'swings' ? 'Swings' : 'Trampoline');
     await page.waitForTimeout(id === 'swings' ? 300 : 250);
