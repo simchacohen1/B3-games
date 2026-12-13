@@ -108,32 +108,26 @@
     return '';
   }
   // ---------- the avatar ----------
-  // One avatar per boy. Each part has options; price 0 = free for everyone, a price = bought once with island coins
-  // (then his to wear any time). The look and what he owns are saved on his island (avatar: { look, owned }).
-  function opt(id, name, price, color) { var o = { id: id, name: name, price: price || 0 }; if (color) o.color = color; return o; }
+  // One avatar per boy, drawn from picture layers (my-island/art/avatar/*.webp, all the same size, stacked: the base boy,
+  // then one layer per part). Only choices that have a picture are offered; more come as their pictures are made.
+  // price 0 = free for everyone, a price = bought once with island coins (then his to wear any time).
+  // The look and what he owns are saved on his island (avatar: { look, owned }).
+  function opt(id, name, price, layer) { return { id: id, name: name, price: price || 0, layer: layer }; }
+  var AVATAR_BASE = 'base';
   var AVATAR_PARTS = [
-    { id: 'skin', name: 'Skin', colors: true, options: [opt('s1', 'Light', 0, '#f8dcc4'), opt('s2', 'Fair', 0, '#f1c7a3'), opt('s3', 'Medium', 0, '#d9a57b'),
-      opt('s4', 'Tan', 0, '#b97f55'), opt('s5', 'Brown', 0, '#8a5a3b')] },
-    { id: 'hair', name: 'Hair', options: [opt('short', 'Short'), opt('curly', 'Curly'), opt('wavy', 'Wavy'), opt('buzz', 'Buzz cut')] },
-    { id: 'hairColor', name: 'Hair color', colors: true, options: [opt('black', 'Black', 0, '#1f1a17'), opt('brown', 'Brown', 0, '#5b3a21'),
-      opt('light-brown', 'Light brown', 0, '#8c5e34'), opt('red', 'Red', 0, '#a8461f'), opt('blond', 'Blond', 0, '#d8b25c')] },
-    { id: 'beard', name: 'Beard', options: [opt('none', 'No beard'), opt('short', 'Short beard'), opt('full', 'Full beard')] },
-    { id: 'eyes', name: 'Eye color', colors: true, options: [opt('brown', 'Brown', 0, '#5a3a1e'), opt('hazel', 'Hazel', 0, '#8a6a2f'),
-      opt('green', 'Green', 0, '#3f7d4a'), opt('blue', 'Blue', 0, '#3a6fc4'), opt('gray', 'Gray', 0, '#6b7380')] },
-    { id: 'kippah', name: 'Kippah', options: [opt('velvet', 'Velvet kippah'), opt('knitted', 'Knitted kippah', 300), opt('gold-rim', 'Kippah with gold rim', 600)] },
-    { id: 'kippahColor', name: 'Kippah color', colors: true, options: [opt('black', 'Black', 0, '#15171c'), opt('navy', 'Navy', 0, '#1d2d5c'),
-      opt('blue', 'Blue', 0, '#2f6fe0'), opt('gray', 'Gray', 0, '#6b7280'), opt('maroon', 'Maroon', 0, '#7a1f2b'), opt('white', 'White', 0, '#f4f4f0')] },
-    { id: 'clothes', name: 'Clothes', options: [opt('white-shirt', 'White shirt'), opt('polo', 'Polo shirt'), opt('sweater', 'Striped sweater', 250),
-      opt('vest', 'Shirt and vest', 400), opt('suit', 'Suit jacket', 900)] },
-    { id: 'clothesColor', name: 'Shirt / vest color', colors: true, options: [opt('blue', 'Blue', 0, '#3a86e8'), opt('navy', 'Navy', 0, '#24366e'),
-      opt('green', 'Green', 0, '#2e9a5a'), opt('red', 'Red', 0, '#c8423a'), opt('purple', 'Purple', 0, '#7247c9'), opt('gray', 'Gray', 0, '#7b8494')] }
+    { id: 'hair', name: 'Hair', options: [opt('short', 'Short hair', 0, 'hair-short'), opt('curly', 'Curly hair', 0, 'hair-curly')] },
+    { id: 'clothes', name: 'Clothes', options: [opt('white-shirt', 'White shirt', 0, 'shirt-white'), opt('polo', 'Navy polo', 250, 'shirt-polo')] }
   ];
   function avatarOption(part, id) {
     var p = AVATAR_PARTS.filter(function (x) { return x.id === part; })[0];
     return p ? p.options.filter(function (o) { return o.id === id; })[0] || null : null;
   }
   function avatarDefaults() {
-    return { skin: 's2', hair: 'short', hairColor: 'brown', beard: 'none', eyes: 'brown', kippah: 'velvet', kippahColor: 'black', clothes: 'white-shirt', clothesColor: 'blue' };
+    return { hair: 'short', clothes: 'white-shirt' };
+  }
+  // The picture layers for a look, bottom to top.
+  function avatarLayers(look) {
+    return [AVATAR_BASE].concat(AVATAR_PARTS.map(function (p) { var o = avatarOption(p.id, look && look[p.id]) || avatarOption(p.id, avatarDefaults()[p.id]); return o.layer; }));
   }
   // A saved avatar made safe: every part a real option, worn only if free or owned; owned = "part:id" keys of real priced options.
   function cleanAvatar(raw) {
@@ -191,7 +185,7 @@
   function isOwnedTile(level, c, r) { return tilesFor(level)[key(c, r)] === true; }
 
   var api = { COLS: COLS, ROWS: ROWS, START: START, LAND_STEPS: LAND_STEPS, CATEGORIES: CATEGORIES, MAX_LEVELS: MAX_LEVELS,
-    MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, AVATAR_PARTS: AVATAR_PARTS, avatarOption: avatarOption,
+    MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, AVATAR_PARTS: AVATAR_PARTS, AVATAR_BASE: AVATAR_BASE, avatarLayers: avatarLayers, avatarOption: avatarOption,
     avatarDefaults: avatarDefaults, cleanAvatar: cleanAvatar, GOALS: GOALS, LAND_LIMIT: LAND_LIMIT, MAX_ISLAND_LEVEL: MAX_ISLAND_LEVEL,
     beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

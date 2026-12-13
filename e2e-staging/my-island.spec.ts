@@ -341,7 +341,7 @@ test('goal 2: with a Bakery and 2 Houses the Beis Chabad grows to level 2, and i
   await ctx.close();
 });
 
-test('avatar: free looks save; a fancy kippah is bought with coins (Buy step) and stays his; the server refuses unbought items', async ({ browser }) => {
+test('avatar: the picture avatar; curly hair is free, the navy polo is bought with coins (Buy step) and stays his; the server refuses tricks', async ({ browser }) => {
   test.setTimeout(180000);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
@@ -350,48 +350,45 @@ test('avatar: free looks save; a fancy kippah is bought with coins (Buy step) an
   await signInBoy(page);
   await openIsland(page);
   await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(900);
+  // The boy on the island is the picture avatar: base, short hair, white shirt.
+  const boyLayers = () => page.locator('#boy img').evaluateAll(l => l.map(i => (i as HTMLImageElement).src.split('/').pop()));
+  await expect.poll(boyLayers).toEqual(['base.webp', 'hair-short.webp', 'shirt-white.webp']);
+  // Straight to the server first: wearing the polo before buying it is refused, and free things are not for sale.
+  expect(apiUrl).toContain('fun-torah-tools-staging');
+  const wear = await callIsland(page, apiUrl, { action: 'avatar', look: { clothes: 'polo' } });
+  expect(wear.status, JSON.stringify(wear.body)).toBe(409);
+  const free = await callIsland(page, apiUrl, { action: 'avatar-buy', part: 'hair', optionId: 'curly', purchaseId: 'pwfree' + Date.now() });
+  expect(free.status, JSON.stringify(free.body)).toBe(409);
   const opt = (part: string, id: string) => page.locator(`#avatarDlg [data-av-part="${part}"][data-av-opt="${id}"]`);
   await page.locator('#avatarBtn').click();
   await expect(page.locator('#avatarDlg')).toBeVisible();
-  // Free choices.
   await opt('hair', 'curly').click();
-  await opt('hairColor', 'red').click();
-  await opt('beard', 'short').click();
-  await opt('eyes', 'green').click();
+  await expect(opt('clothes', 'polo')).toContainText('250');
   await opt('clothes', 'polo').click();
-  // A fancy item: shown with its price; Save waits until it is bought.
-  await expect(opt('kippah', 'knitted')).toContainText('300');
-  await opt('kippah', 'knitted').click();
+  await expect(page.locator('#avBig img').nth(2)).toHaveAttribute('src', /shirt-polo\.webp$/);
   await expect(page.locator('#avSave')).toBeDisabled();
-  await expect(page.locator('#avBuy')).toContainText('Buy Knitted kippah · 300');
-  await shot(page, 'avatar-editor-fancy-kippah-needs-buying');
+  await expect(page.locator('#avBuy')).toContainText('Buy Navy polo · 250');
+  await shot(page, 'avatar-editor-polo-needs-buying');
   await page.locator('#avBuy').click();
   await expect(page.locator('#confirm')).toBeVisible();
   await page.locator('#confirmYes').click();
-  await expect(opt('kippah', 'knitted')).toContainText('yours', { timeout: 30000 });
-  await expect(page.locator('#avCoins')).toHaveText('600');
+  await expect(opt('clothes', 'polo')).toContainText('yours', { timeout: 30000 });
+  await expect(page.locator('#avCoins')).toHaveText('650');
   await expect(page.locator('#avSave')).toBeEnabled();
   await page.locator('#avSave').click();
   await expect(page.locator('#avatarDlg')).toBeHidden({ timeout: 30000 });
   await expect(page.locator('#status')).toContainText(/avatar is saved/i);
-  await shot(page, 'avatar-saved-boy-on-island');
+  await expect.poll(boyLayers).toEqual(['base.webp', 'hair-curly.webp', 'shirt-polo.webp']);
+  await expect.poll(() => page.locator('#boy img').evaluateAll(l => l.every(i => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)), { timeout: 30000 }).toBe(true);
+  await shot(page, 'avatar-saved-curly-hair-polo-on-island');
   // Saved on the server, and kept after a reload.
   const saved = await db('GET', `myIsland/islands/${rewardId}/avatar`) as { look: Record<string, string>; owned: Record<string, boolean> };
-  expect(saved.look).toMatchObject({ hair: 'curly', hairColor: 'red', beard: 'short', eyes: 'green', clothes: 'polo', kippah: 'knitted' });
-  expect(saved.owned).toEqual({ 'kippah:knitted': true });
+  expect(saved.look).toMatchObject({ hair: 'curly', clothes: 'polo' });
+  expect(saved.owned).toEqual({ 'clothes:polo': true });
   await openIsland(page);
-  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(600);
-  await page.locator('#avatarBtn').click();
-  await expect(opt('kippah', 'knitted')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#avCancel').click();
-  // Straight to the server: wearing an unbought suit is refused; buying it without enough coins is refused.
-  expect(apiUrl).toContain('fun-torah-tools-staging');
-  const wear = await callIsland(page, apiUrl, { action: 'avatar', look: { clothes: 'suit' } });
-  expect(wear.status, JSON.stringify(wear.body)).toBe(409);
-  const buy = await callIsland(page, apiUrl, { action: 'avatar-buy', part: 'clothes', optionId: 'suit', purchaseId: 'pwsuit' + Date.now() });
-  expect(buy.status, JSON.stringify(buy.body)).toBe(402);
-  expect((await db('GET', `myIsland/islands/${rewardId}/avatar/look/clothes`))).toBe('polo');
-  expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(600);
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(650);
+  await expect.poll(boyLayers, { timeout: 30000 }).toEqual(['base.webp', 'hair-curly.webp', 'shirt-polo.webp']);
+  expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(650);
   await ctx.close();
 });
 

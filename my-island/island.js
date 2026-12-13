@@ -222,14 +222,15 @@
   }
   function placeBoy(walk) {
     var el = $('boy'); if (!el) return;
-    var TW = geo.TW, c = state.boy.c + 0.5, r = state.boy.r + 0.5, w = TW * 0.42, h = TW * 0.58;
+    // The avatar pictures are 2 : 5 (width : height), feet at the bottom.
+    var TW = geo.TW, c = state.boy.c + 0.5, r = state.boy.r + 0.5, h = TW * 0.78, w = h * 0.4;
     el.style.transition = walk ? '' : 'none';
     el.style.width = w + 'px'; el.style.height = h + 'px';
-    el.style.left = (gx(c, r) - w / 2) + 'px'; el.style.top = (gy(c, r) - h * 0.95) + 'px';
+    el.style.left = (gx(c, r) - w / 2) + 'px'; el.style.top = (gy(c, r) - h * 0.97) + 'px';
     el.style.zIndex = 100 + (state.boy.c + state.boy.r) * 4 + 2;
   }
   function avatar() { return L.cleanAvatar(state.island.avatar); }
-  function boySvg() { return AV.svg(avatar().look); }
+  function boySvg() { return AV.html(avatar().look); }
 
   // ---------- the avatar editor ----------
   // Free choices change the draft; a priced choice he does not own yet is shown, with a Buy step, and cannot be saved until bought.
@@ -244,7 +245,7 @@
   }
   function renderAvatar() {
     var d = av.draft, owned = avatar().owned;
-    $('avBig').innerHTML = AV.svg(d);
+    $('avBig').innerHTML = AV.html(d);
     $('avCoins').textContent = state.balance;
     $('avParts').innerHTML = L.AVATAR_PARTS.map(function (p) {
       return '<div class="av-row"><span class="av-label">' + esc(p.name) + '</span><div class="av-opts" role="group" aria-label="' + esc(p.name) + '">' +
@@ -272,7 +273,7 @@
   async function avBuy() {
     var first = avUnowned(av.draft)[0];
     if (!first || state.busy) return;
-    if (!(await confirmBuy(AV.svg(av.draft), 'Buy the ' + first.opt.name + ' for ' + first.opt.price + ' 🪙?', first.opt.price))) return;
+    if (!(await confirmBuy(AV.html(av.draft), 'Buy the ' + first.opt.name + ' for ' + first.opt.price + ' 🪙?', first.opt.price))) return;
     state.busy = true; renderAvatar();
     try {
       var r = await api('avatar-buy', { part: first.part.id, optionId: first.opt.id, purchaseId: newId() });
@@ -511,7 +512,7 @@
   // ---------- start ----------
   async function start() {
     document.addEventListener('click', onClick);
-    ART.preload();
+    ART.preload(); AV.preload();
     $('avatarBtn').addEventListener('click', openAvatar);
     $('avatarDlg').addEventListener('click', onAvatarClick);
     $('hintCancel').addEventListener('click', function () { state.placing = null; render(); });

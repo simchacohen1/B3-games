@@ -442,57 +442,73 @@ test('avatar: free choices save at once; fancy ones cost coins with a Buy step, 
   const s = world(100, { coins: 1000 });
   const isl = () => s.data.myIsland.islands.s1;
   // Free basics.
-  const r = await core.saveAvatar(s, ctx(), { look: { hair: 'curly', hairColor: 'red', beard: 'short', skin: 's4', eyes: 'blue', kippahColor: 'navy', clothes: 'polo', clothesColor: 'green' } });
+  const r = await core.saveAvatar(s, ctx(), { look: { hair: 'curly' } });
   assert.equal(r.island.avatar.look.hair, 'curly');
-  assert.equal(isl().avatar.look.clothes, 'polo');
+  assert.equal(isl().avatar.look.clothes, 'white-shirt');
   assert.equal(coins(s), 1000, 'free choices cost nothing');
-  // A fancy item cannot be worn before it is bought, and saving it changes nothing.
-  await assert.rejects(core.saveAvatar(s, ctx(), { look: { kippah: 'knitted' } }), e => e.code === 409 && /Buy the Knitted kippah first/.test(e.message));
+  // A priced item cannot be worn before it is bought; unknown choices are refused; nothing changes.
+  await assert.rejects(core.saveAvatar(s, ctx(), { look: { clothes: 'polo' } }), e => e.code === 409 && /Buy the Navy polo first/.test(e.message));
   await assert.rejects(core.saveAvatar(s, ctx(), { look: { hair: 'mohawk' } }), e => e.code === 409);
-  assert.equal(isl().avatar.look.kippah, 'velvet');
+  assert.equal(isl().avatar.look.clothes, 'white-shirt');
   // Buying: coins off in one write, he owns it and wears it; buying it again is refused; points untouched.
-  const b = await core.spend(s, ctx('k1'), { kind: 'avatar', part: 'kippah', optionId: 'knitted' });
-  assert.equal(b.cost, 300);
-  assert.equal(coins(s), 700);
-  assert.equal(isl().avatar.look.kippah, 'knitted');
-  assert.equal(isl().avatar.owned['kippah:knitted'], true);
+  const b = await core.spend(s, ctx('k1'), { kind: 'avatar', part: 'clothes', optionId: 'polo' });
+  assert.equal(b.cost, 250);
+  assert.equal(coins(s), 750);
+  assert.equal(isl().avatar.look.clothes, 'polo');
+  assert.equal(isl().avatar.look.hair, 'curly', 'buying keeps the rest of his look');
+  assert.equal(isl().avatar.owned['clothes:polo'], true);
   assert.equal(isl().log.k1.currency, 'coins');
-  await assert.rejects(core.spend(s, ctx('k2'), { kind: 'avatar', part: 'kippah', optionId: 'knitted' }), e => e.code === 409 && /already have/.test(e.message));
+  await assert.rejects(core.spend(s, ctx('k2'), { kind: 'avatar', part: 'clothes', optionId: 'polo' }), e => e.code === 409 && /already have/.test(e.message));
   await assert.rejects(core.spend(s, ctx('k3'), { kind: 'avatar', part: 'hair', optionId: 'curly' }), e => /not for sale/.test(e.message), 'free things are not sold');
-  await assert.rejects(core.spend(s, ctx('k4'), { kind: 'avatar', part: 'clothes', optionId: 'suit' }), e => e.code === 402 && e.need === 200);
   assert.equal(balance(s), 100);
-  // Bought things stay his: switch back to velvet and back to knitted for free.
-  await core.saveAvatar(s, ctx(), { look: { kippah: 'velvet' } });
-  await core.saveAvatar(s, ctx(), { look: { kippah: 'knitted' } });
-  assert.equal(isl().avatar.look.kippah, 'knitted');
-  assert.equal(coins(s), 700);
+  // Bought things stay his: switch back to the white shirt and back to the polo for free.
+  await core.saveAvatar(s, ctx(), { look: { clothes: 'white-shirt' } });
+  await core.saveAvatar(s, ctx(), { look: { clothes: 'polo' } });
+  assert.equal(isl().avatar.look.clothes, 'polo');
+  assert.equal(coins(s), 750);
+});
+
+test('avatar: a priced item he cannot afford is refused, with how many coins he needs', async () => {
+  const s = world(0, { coins: 100 });
+  await assert.rejects(core.spend(s, ctx('p1'), { kind: 'avatar', part: 'clothes', optionId: 'polo' }), e => e.code === 402 && e.need === 150);
+  assert.equal(s.data.myIsland.islands.s1.coins, 100);
 });
 
 test('avatar: saving works when Firebase first calls the transaction with null (cold start), and for a boy with no island yet', async () => {
   // Regression: the save used to abort on the cold-start null call, so the editor never closed on staging.
   const s = world(0, { coins: 400 });
   s.coldStart = true;
-  await core.spend(s, ctx('c1'), { kind: 'avatar', part: 'kippah', optionId: 'knitted' });
-  const r = await core.saveAvatar(s, ctx(), { look: { hair: 'curly', kippah: 'knitted' } });
-  assert.equal(r.island.avatar.look.kippah, 'knitted');
+  await core.spend(s, ctx('c1'), { kind: 'avatar', part: 'clothes', optionId: 'polo' });
+  const r = await core.saveAvatar(s, ctx(), { look: { hair: 'curly', clothes: 'polo' } });
+  assert.equal(r.island.avatar.look.clothes, 'polo');
   assert.equal(s.data.myIsland.islands.s1.avatar.look.hair, 'curly');
-  assert.equal(s.data.myIsland.islands.s1.coins, 100);
+  assert.equal(s.data.myIsland.islands.s1.coins, 150);
   const fresh = world(0);
   fresh.coldStart = true;
-  await core.saveAvatar(fresh, ctx(), { look: { hair: 'wavy' } });
-  assert.equal(fresh.data.myIsland.islands.s1.avatar.look.hair, 'wavy');
+  await core.saveAvatar(fresh, ctx(), { look: { hair: 'curly' } });
+  assert.equal(fresh.data.myIsland.islands.s1.avatar.look.hair, 'curly');
 });
 
 test('avatar: a saved avatar is cleaned (no unknown parts, nothing worn that he does not own)', () => {
-  const a = layout.cleanAvatar({ look: { kippah: 'gold-rim', hair: 'nope', clothes: 'suit' }, owned: { 'kippah:gold-rim': 'yes', 'hair:short': true, 'clothes:suit': true } });
-  assert.equal(a.look.kippah, 'velvet');
+  const a = layout.cleanAvatar({ look: { clothes: 'polo', hair: 'nope', kippah: 'gold-rim' }, owned: { 'clothes:polo': 'yes', 'hair:short': true, 'kippah:gold-rim': true } });
+  assert.equal(a.look.clothes, 'white-shirt');
   assert.equal(a.look.hair, 'short');
-  assert.equal(a.look.clothes, 'suit');
-  assert.deepEqual(a.owned, { 'clothes:suit': true });
+  assert.deepEqual(a.owned, {});
+  assert.deepEqual(Object.keys(a.look).sort(), ['clothes', 'hair']);
   assert.deepEqual(layout.cleanAvatar(null).look, layout.avatarDefaults());
   for (const part of layout.AVATAR_PARTS) {
     assert.ok(part.options.some(o => o.price === 0), part.id + ' has a free choice');
     assert.ok(part.options.find(o => o.id === layout.avatarDefaults()[part.id]).price === 0, part.id + ' default is free');
   }
-  for (const part of ['hair', 'beard', 'skin', 'eyes', 'kippah', 'kippahColor', 'clothes']) assert.ok(layout.AVATAR_PARTS.some(p => p.id === part), part);
+});
+
+test('avatar: every choice has its picture layer, all layers are the same size, and they stack base first', () => {
+  const size = f => { const b = fs.readFileSync(path.join(__dirname, '..', 'my-island/art/avatar', f + '.webp')); assert.equal(b.toString('ascii', 0, 4), 'RIFF'); return b.length; };
+  const layers = [layout.AVATAR_BASE].concat(...layout.AVATAR_PARTS.map(p => p.options.map(o => o.layer)));
+  for (const l of layers) assert.ok(size(l) > 1000, l);
+  assert.deepEqual(layout.avatarLayers({ hair: 'curly', clothes: 'polo' }), ['base', 'hair-curly', 'shirt-polo']);
+  assert.deepEqual(layout.avatarLayers({}), ['base', 'hair-short', 'shirt-white']);
+  // Every layer is cut to the same canvas, or they would not line up.
+  const dims = layers.map(l => { const b = fs.readFileSync(path.join(__dirname, '..', 'my-island/art/avatar', l + '.webp')); const i = b.indexOf('VP8X'); return [1 + b.readUIntLE(i + 12, 3), 1 + b.readUIntLE(i + 15, 3)]; });
+  for (const d of dims) assert.deepEqual(d, dims[0]);
 });
