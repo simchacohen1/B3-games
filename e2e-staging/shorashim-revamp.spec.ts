@@ -131,7 +131,17 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
   for (let guard = 0; guard < count * 60 && (stats.asked < count || (wrongLeft > 0 && stats.asked < count + 40)); guard++) {
     if (await p.evaluate(() => { const b = document.querySelector('#v-done:not(.hidden) #moreBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!document.querySelector('#v-done:not(.hidden)'); })) { await p.waitForTimeout(300); continue; }
     if (await p.locator('#v-levelup:not(.hidden)').count()) { await p.locator('#luGo').click().catch(() => undefined); continue; }
-    if (await p.locator('#v-meet:not(.hidden)').count()) { stats.meets = (stats.meets || 0) + 1; await p.locator('#meetGo').click().catch(() => undefined); continue; }   // Meet the shoresh
+    if (await p.locator('#v-meet:not(.hidden)').count()) {   // a new word is met here (the batch of 5, one after another); also a new shoresh before its game
+      stats.meets = (stats.meets || 0) + 1;
+      if (/new word \d+ of \d+/.test((await p.locator('#meetHead').textContent().catch(() => '')) || '')) {
+        const plain = (t: string) => t.replace(/[\u0591-\u05C7]/g, '').trim();
+        const raw = ((await p.locator('#meetHe').textContent().catch(() => '')) || '').trim(), he = plain(raw);
+        const e = byHe.get(raw) || bank.entries.find((x: any) => plain(x.he) === he);
+        stats.intros++; stats.introLevels.push(e?.level);
+        if (shots && stats.intros === 1) await shot(p, 'session-new-word-met');
+      }
+      await p.locator('#meetGo').click().catch(() => undefined); continue;
+    }
     if (await p.locator('#v-review:not(.hidden)').count()) { stats.reviews = (stats.reviews || 0) + 1; await p.locator('#rvSkip').click().catch(() => undefined); continue; }   // quick review (every 3 rounds)
     if (await p.locator('#v-intro:not(.hidden)').count()) {
       const he = ((await p.locator('#introBox .front .he').first().textContent().catch(() => '')) || '').trim();
