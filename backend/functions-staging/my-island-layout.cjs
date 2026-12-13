@@ -132,19 +132,30 @@
   function opt(id, name, price, layer) { return { id: id, name: name, price: price || 0, layer: layer }; }
   var AVATAR_BASE = 'base';
   var AVATAR_PARTS = [
-    { id: 'hair', name: 'Hair', options: [opt('short', 'Short hair', 0, 'hair-short'), opt('curly', 'Curly hair', 0, 'hair-curly')] },
-    { id: 'clothes', name: 'Clothes', options: [opt('white-shirt', 'White shirt', 0, 'shirt-white'), opt('polo', 'Navy polo', 250, 'shirt-polo')] }
+    { id: 'hair', name: 'Hair', options: [opt('short', 'Short', 0, 'hair-short'), opt('curly', 'Curly', 0, 'hair-curly'),
+      opt('wavy', 'Wavy', 0, 'hair-wavy'), opt('buzz', 'Buzz cut', 0, 'hair-buzz')] },
+    { id: 'beard', name: 'Beard', options: [opt('none', 'No beard', 0, ''), opt('short', 'Short beard', 0, 'beard-short'), opt('full', 'Full beard', 0, 'beard-full')] },
+    // The knitted kippah is part of the base picture (and every hair layer); the others are drawn over it.
+    { id: 'kippah', name: 'Kippah', options: [opt('knitted', 'Knitted', 0, ''), opt('velvet', 'Black velvet', 0, 'kippah-velvet'),
+      opt('gold-rim', 'Gold rim', 600, 'kippah-gold')] },
+    { id: 'clothes', name: 'Clothes', options: [opt('white-shirt', 'White shirt', 0, 'shirt-white'), opt('polo', 'Navy polo', 250, 'shirt-polo'),
+      opt('sweater', 'Striped sweater', 250, 'shirt-sweater'), opt('vest', 'Dark vest', 400, 'shirt-vest'), opt('jacket', 'Suit jacket', 900, 'shirt-jacket')] }
   ];
+  // Layers stack in this order (bottom to top), whatever order the builder lists the parts in: the beard lies over the
+  // collar, the kippah over the hair.
+  var AVATAR_STACK = ['clothes', 'hair', 'beard', 'kippah'];
   function avatarOption(part, id) {
     var p = AVATAR_PARTS.filter(function (x) { return x.id === part; })[0];
     return p ? p.options.filter(function (o) { return o.id === id; })[0] || null : null;
   }
   function avatarDefaults() {
-    return { hair: 'short', clothes: 'white-shirt' };
+    return { hair: 'short', beard: 'none', kippah: 'knitted', clothes: 'white-shirt' };
   }
   // The picture layers for a look, bottom to top.
   function avatarLayers(look) {
-    return [AVATAR_BASE].concat(AVATAR_PARTS.map(function (p) { var o = avatarOption(p.id, look && look[p.id]) || avatarOption(p.id, avatarDefaults()[p.id]); return o.layer; }));
+    return [AVATAR_BASE].concat(AVATAR_STACK.map(function (id) {
+      var o = avatarOption(id, look && look[id]) || avatarOption(id, avatarDefaults()[id]); return o.layer;
+    }).filter(Boolean));
   }
   // A saved avatar made safe: every part a real option, worn only if free or owned; owned = "part:id" keys of real priced options.
   function cleanAvatar(raw) {

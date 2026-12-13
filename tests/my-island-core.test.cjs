@@ -490,11 +490,14 @@ test('avatar: saving works when Firebase first calls the transaction with null (
 });
 
 test('avatar: a saved avatar is cleaned (no unknown parts, nothing worn that he does not own)', () => {
-  const a = layout.cleanAvatar({ look: { clothes: 'polo', hair: 'nope', kippah: 'gold-rim' }, owned: { 'clothes:polo': 'yes', 'hair:short': true, 'kippah:gold-rim': true } });
+  const a = layout.cleanAvatar({ look: { clothes: 'polo', hair: 'nope', kippah: 'gold-rim', eyes: 'green' }, owned: { 'clothes:polo': 'yes', 'hair:short': true, 'kippah:crown': true } });
   assert.equal(a.look.clothes, 'white-shirt');
   assert.equal(a.look.hair, 'short');
+  assert.equal(a.look.kippah, 'knitted', 'the gold rim is not his');
   assert.deepEqual(a.owned, {});
-  assert.deepEqual(Object.keys(a.look).sort(), ['clothes', 'hair']);
+  assert.deepEqual(Object.keys(a.look).sort(), ['beard', 'clothes', 'hair', 'kippah']);
+  const b = layout.cleanAvatar({ look: { kippah: 'gold-rim', beard: 'full', hair: 'buzz' }, owned: { 'kippah:gold-rim': true } });
+  assert.deepEqual(b.look, { hair: 'buzz', beard: 'full', kippah: 'gold-rim', clothes: 'white-shirt' });
   assert.deepEqual(layout.cleanAvatar(null).look, layout.avatarDefaults());
   for (const part of layout.AVATAR_PARTS) {
     assert.ok(part.options.some(o => o.price === 0), part.id + ' has a free choice');
@@ -504,10 +507,15 @@ test('avatar: a saved avatar is cleaned (no unknown parts, nothing worn that he 
 
 test('avatar: every choice has its picture layer, all layers are the same size, and they stack base first', () => {
   const size = f => { const b = fs.readFileSync(path.join(__dirname, '..', 'my-island/art/avatar', f + '.webp')); assert.equal(b.toString('ascii', 0, 4), 'RIFF'); return b.length; };
-  const layers = [layout.AVATAR_BASE].concat(...layout.AVATAR_PARTS.map(p => p.options.map(o => o.layer)));
+  const layers = [layout.AVATAR_BASE].concat(...layout.AVATAR_PARTS.map(p => p.options.map(o => o.layer).filter(Boolean)));
+  assert.equal(layers.length, 14, 'base + 4 hair + 2 beards + 2 kippahs + 5 clothes');
   for (const l of layers) assert.ok(size(l) > 1000, l);
-  assert.deepEqual(layout.avatarLayers({ hair: 'curly', clothes: 'polo' }), ['base', 'hair-curly', 'shirt-polo']);
-  assert.deepEqual(layout.avatarLayers({}), ['base', 'hair-short', 'shirt-white']);
+  // Only "no beard" and the knitted kippah (part of the base picture) have no layer.
+  assert.deepEqual(layout.AVATAR_PARTS.flatMap(p => p.options.filter(o => !o.layer).map(o => p.id + ':' + o.id)), ['beard:none', 'kippah:knitted']);
+  assert.deepEqual(layout.avatarLayers({ hair: 'curly', clothes: 'polo' }), ['base', 'shirt-polo', 'hair-curly']);
+  assert.deepEqual(layout.avatarLayers({}), ['base', 'shirt-white', 'hair-short']);
+  // The beard lies over the collar and the kippah over the hair, whatever the order of the parts in the builder.
+  assert.deepEqual(layout.avatarLayers({ hair: 'wavy', beard: 'full', kippah: 'velvet', clothes: 'jacket' }), ['base', 'shirt-jacket', 'hair-wavy', 'beard-full', 'kippah-velvet']);
   // Every layer is cut to the same canvas, or they would not line up.
   const dims = layers.map(l => { const b = fs.readFileSync(path.join(__dirname, '..', 'my-island/art/avatar', l + '.webp')); const i = b.indexOf('VP8X'); return [1 + b.readUIntLE(i + 12, 3), 1 + b.readUIntLE(i + 15, 3)]; });
   for (const d of dims) assert.deepEqual(d, dims[0]);

@@ -15,7 +15,7 @@
   }
   // Load every layer once, so a change shows at once (about 100 KB in all).
   function preload() {
-    [L.AVATAR_BASE].concat.apply([L.AVATAR_BASE], L.AVATAR_PARTS.map(function (p) { return p.options.map(function (o) { return o.layer; }); }))
+    [L.AVATAR_BASE].concat.apply([L.AVATAR_BASE], L.AVATAR_PARTS.map(function (p) { return p.options.map(function (o) { return o.layer; }).filter(Boolean); }))
       .forEach(function (n) { var i = new Image(); i.src = url(n); });
   }
   root.MyIslandAvatar = { html: html, url: url, preload: preload };
