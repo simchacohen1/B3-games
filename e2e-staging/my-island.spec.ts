@@ -478,9 +478,17 @@ test('fun items: he buys a jumping block, trampoline and swings, and walking ont
     await page.locator(`[data-pick-shop="${id}"]`).click();
     await buyFromDetail(page, 'buy', /bought/i);
     await expect.poll(() => islandCoins(page)).toBe(left);
-    await page.locator('#island .tile.free[data-c]').first().click();
+    // The trampoline goes on the front-most free spot so no building hides it; the others at the back.
+    const spot = await page.evaluate((front) => {
+      const t = [...document.querySelectorAll<SVGElement>('#island .tile.free[data-c]')];
+      const d = (e: SVGElement) => Number(e.dataset.c) + Number(e.dataset.r);
+      let best = 0;
+      if (front) t.forEach((e, i) => { if (d(e) > d(t[best])) best = i; });
+      return best;
+    }, id === 'trampoline');
+    await page.locator('#island .tile.free[data-c]').nth(spot).click({ force: true });
     await expect(page.locator('#status')).toContainText(/placed/i, { timeout: 30000 });
-    const items = await db('GET', `myIsland/islands/${rewardId}/items`) as Record<string, { itemId: string; x?: number }>;
+    const items = await db('GET', `myIsland/islands/${rewardId}/items`) as Record<string, { itemId: string; x?: number; y?: number }>;
     ids[id] = Object.keys(items).find(k => items[k].itemId === id && Number.isInteger(items[k].x) && !Object.values(ids).includes(k))!;
     expect(ids[id], id + ' is placed').toBeTruthy();
   }
@@ -494,8 +502,13 @@ test('fun items: he buys a jumping block, trampoline and swings, and walking ont
     await page.waitForTimeout(id === 'swings' ? 300 : 250);
     await shot(page, `fun-${id}-${action}`);
   }
-  // Still walkable: he can walk off and back on.
-  await page.locator('#island .tile.free[data-c]').last().click({ force: true });
+  // Still walkable: he can walk off and back on (off = a free spot with no fun item on it).
+  const placed = await db('GET', `myIsland/islands/${rewardId}/items`) as Record<string, { x?: number; y?: number }>;
+  const funSpots = Object.values(ids).map(k => placed[k].x + ',' + placed[k].y);
+  const off = await page.evaluate((taken) => [...document.querySelectorAll<SVGElement>('#island .tile.free[data-c]')]
+    .findIndex(e => !taken.includes(e.dataset.c + ',' + e.dataset.r)), funSpots);
+  expect(off, 'a free spot with no fun item').toBeGreaterThanOrEqual(0);
+  await page.locator('#island .tile.free[data-c]').nth(off).click({ force: true });
   await expect(page.locator('#boy')).not.toHaveClass(/on-/, { timeout: 5000 });
   expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(startCoins);
   await ctx.close();
