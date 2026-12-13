@@ -7,7 +7,7 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-meet', 'v-review'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
@@ -183,6 +183,36 @@
   }
 
   /* ---------- My Words Wall: every word he has mastered right now, newest first, a tile that flips; words that slipped back to learning leave it ---------- */
+  /* ---------- Words I know: a level picker, that level's words as cards (Hebrew with nekudos, 🔊). He taps the words he already knows:
+     they are NOT mastered, they start learning at once and are mastered by right answers in the meaning games. Tap again to unpick.
+     Each tap is saved to his account at once. ---------- */
+  function renderKnow() {
+    st.mode = 'learn'; clearTimeout(st.autoTimer);
+    const L = st.bank.levels.length;
+    if (!(st.knowLevel >= 1 && st.knowLevel <= L)) st.knowLevel = levelInfo().n;
+    const picked = Object.keys(st.words).filter(id => E.isPicked(st.words[id])).length;
+    $('knowCount').textContent = picked ? picked + (picked === 1 ? ' word picked' : ' words picked') : '';
+    $('knowLv').innerHTML = '<span class="lvlabel">Level</span>' + st.bank.levels.map(l => '<button type="button" data-lv="' + l.n + '" class="' + (l.n === st.knowLevel ? 'on' : '') + '"' + (l.n === st.knowLevel ? ' aria-current="true"' : '') + ' aria-label="Level ' + l.n + '">' + l.n + '</button>').join('');
+    $('knowLv').querySelectorAll('[data-lv]').forEach(b => { b.onclick = () => { st.knowLevel = Number(b.dataset.lv); renderKnow(); }; });
+    $('knowBox').innerHTML = st.bank.levels[st.knowLevel - 1].ids.map(id => {
+      const e = ent(id), w = st.words[id], s = E.statusOf(w), pk = E.isPicked(w);
+      const tag = s === 'mastered' ? '<span class="ktag m">✓ Mastered</span>' : (pk ? '<span class="ktag p">✋ I know it</span>' : (w ? '<span class="ktag l">Learning</span>' : ''));
+      const can = s !== 'mastered' && (!w || pk);
+      return '<div class="kcard' + (pk ? ' picked' : '') + (s === 'mastered' ? ' m' : (w && !pk ? ' l' : '')) + '"><button type="button" class="kpick" data-id="' + esc(id) + '"' + (can ? '' : ' disabled') + ' aria-pressed="' + pk + '"><span class="he" dir="rtl" lang="he">' + esc(e.he) + '</span>' + tag + '</button>' + say(e.en, 'tiny') + '</div>';
+    }).join('');
+    $('knowBox').querySelectorAll('.kpick:not([disabled])').forEach(b => { b.onclick = () => toggleKnown(b.dataset.id); });
+    hud(); show('v-know');
+  }
+  function toggleKnown(id) {
+    if (st.readOnly) return;
+    const w = st.words[id], was = E.isPicked(w);
+    const next = was ? E.unpickKnown(w) : E.pickKnown(w, st.day);
+    if (next) st.words[id] = next; else delete st.words[id];
+    const save = next ? st.store.saveWord(id, next) : st.store.removeWord(id);
+    save.then(() => status(was ? 'Taken off your known words.' : 'Added. It joins your games right away.', false, 2500)).catch(() => { if (w) st.words[id] = w; else delete st.words[id]; renderKnow(); status('Could not save. Check your connection.', true); });
+    renderKnow();
+  }
+
   function renderWall() {
     st.mode = 'learn'; clearTimeout(st.autoTimer);
     const all = E.wallWords(st.bank, st.words), levels = Array.from(new Set(all.map(x => x.level))).sort((a, b) => a - b);
@@ -259,7 +289,7 @@
     const item = pick();
     if (!item) return finishRound();
     st.item = item;
-    if (!st.words[item.id] && item.reason === 'new' && !item.shown) return intro(item);   // a brand-new word is shown once, as a flashcard he can decorate
+    if (!st.words[item.id] && item.reason === 'new' && !item.shown) return intro(item);   // a brand-new word: he meets it first (the whole batch, one after another)
     ask(item);
   }
 
@@ -275,12 +305,14 @@
     if (!st.readOnly) st.store.saveWord(item.id, st.words[item.id]).catch(() => status('Could not save. Check your connection.', true));
   }
 
+  /* A new word: he meets it on the Meet screen (its shoresh, meaning, picture, 🔊, words built from it). New words come in batches
+     (engine batchOf): the whole batch is met one after another, and only then do the round's games start, with all of them together. */
   function intro(item) {
     const r = B && B.rootOfItem({ front: ent(item.id).he, english: ent(item.id).en });
-    if (r && !metRoot(r.id) && !item.met) { item.met = true; st.round.newIds = (st.round.newIds || []).concat(item.id); return meet(item, r, () => intro(item)); }
     st.round.newWords++;
     if (!(st.round.newIds || []).includes(item.id)) st.round.newIds = (st.round.newIds || []).concat(item.id);
-    show('v-intro'); st.stopGame = G.flash($('introBox'), flashData(item.id, [{ label: 'I got it', cls: 'primary', res: { effort: true } }]), gameCtx(() => { item.shown = true; introCounted(item); ask(item); }));
+    const batch = E.batchOf(st.bank, item.id), pos = batch.indexOf(item.id), last = batch.slice(pos + 1).every(id => st.words[id]);
+    meet(item, r, () => { item.shown = true; introCounted(item); next(); }, { pos: pos + 1, of: batch.length, last });
   }
 
   const hebrewPrompt = q => q.prompt.he ? `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>` : `<span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" id="again" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button>`;
@@ -360,17 +392,21 @@
   const metList = () => { try { return JSON.parse(localStorage.getItem(metKey()) || '[]'); } catch (e) { return []; } };
   const metRoot = id => metList().includes(id);
   const markMet = id => { try { const l = metList(); if (!l.includes(id)) { l.push(id); localStorage.setItem(metKey(), JSON.stringify(l.slice(-500))); } } catch (e) { /* private mode */ } };
-  function meet(item, r, then) {
+  function meet(item, r, then, batch) {
     const e = ent(item.id), plain = s => String(s || '').replace(/[\u0591-\u05C7]/g, '');
-    const same = r.forms.find(f => plain(f.he) === plain(e.he));
+    $('meetHead').textContent = (r ? 'Meet the shoresh' : 'Meet the word') + (batch ? ' · new word ' + batch.pos + ' of ' + batch.of : '');
+    $('meetGo').textContent = batch && !batch.last ? 'Next new word →' : 'Got it, let\'s play';
+    ['meetRootLine', 'meetFormsHead', 'meetForms'].forEach(id => $(id).classList.toggle('hidden', !r));
+    if (!r) { $('meetHe').textContent = e.he; $('meetRoot').textContent = ''; $('meetForms').innerHTML = ''; }
+    const same = r ? r.forms.find(f => plain(f.he) === plain(e.he)) : null;
     $('meetHe').innerHTML = same && B ? B.highlightHTML(Object.assign({}, same, { he: same.he }), esc, 'sh-root') : esc(e.he);
-    $('meetRoot').textContent = r.disp;
+    if (r) $('meetRoot').textContent = r.disp;
     $('meetEn').textContent = e.en; $('meetSay').innerHTML = say(e.en);
     const pic = pictureOf(item.id); $('meetPic').classList.toggle('hidden', !pic); $('meetPic').textContent = '';   // only an approved https picture (pictureOf)
     if (pic) { const im = document.createElement('img'); im.src = pic; im.alt = e.en; $('meetPic').appendChild(im); }
-    const forms = r.forms.filter(f => plain(f.he) !== plain(e.he)).slice(0, 3);
+    const forms = r ? r.forms.filter(f => plain(f.he) !== plain(e.he)).slice(0, 3) : [];
     $('meetForms').innerHTML = forms.map(f => '<div class="meetform"><span class="he" dir="rtl" lang="he">' + (B ? B.highlightHTML(f, esc, 'sh-root') : esc(f.he)) + '</span><span class="mfen">' + esc(f.gloss || '') + '</span></div>').join('');
-    $('meetGo').onclick = () => { markMet(r.id); then(); };
+    $('meetGo').onclick = () => { if (r) markMet(r.id); then(); };
     show('v-meet');
   }
 
@@ -590,6 +626,7 @@
     $('rewardsBtn').onclick = () => renderRewards();
     $('speedBtn').onclick = () => speedPick();
     $('wallBtn').onclick = () => renderWall();
+    $('knowBtn').onclick = () => renderKnow(); $('knowBack').onclick = () => renderHome();
     document.querySelectorAll('.speedn').forEach(b => { b.onclick = () => speedBegin(Number(b.dataset.n)); });
     $('speedPickBack').onclick = () => renderHome();
     $('speedStop').onclick = () => speedDone();

@@ -6,8 +6,8 @@
 <title>Shorashim Level 1 · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261213-levels1">
-<link rel="stylesheet" href="look.css?v=20261213-levels1">
+<link rel="stylesheet" href="style.css?v=20261213-know1">
+<link rel="stylesheet" href="look.css?v=20261213-know1">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -97,7 +97,7 @@
       <button class="btn primary huge" id="startBtn" type="button">Play a round</button>
       <p class="plan" id="planText"></p>
       <div class="mywords" aria-label="My words, all levels"><p class="mwhead">My words <small>(all levels)</small></p><div class="counts" id="counts"></div><p class="mwstars" id="homeStars" role="img"></p></div>
-      <div class="homeacts"><button class="btn ghost act" id="rewardsBtn" type="button"><span aria-hidden="true">🎁</span>My rewards</button><button class="btn ghost act" id="friendsBtn" type="button"><span aria-hidden="true">👥</span>Play with Friends</button><button class="btn ghost act" id="speedBtn" type="button"><span aria-hidden="true">⚡</span>Speed run</button><button class="btn ghost act" id="wallBtn" type="button"><span aria-hidden="true">🏆</span>My Words Wall</button></div>
+      <div class="homeacts"><button class="btn ghost act wide" id="knowBtn" type="button"><span aria-hidden="true">✋</span>Words I know</button><button class="btn ghost act" id="rewardsBtn" type="button"><span aria-hidden="true">🎁</span>My rewards</button><button class="btn ghost act" id="friendsBtn" type="button"><span aria-hidden="true">👥</span>Play with Friends</button><button class="btn ghost act" id="speedBtn" type="button"><span aria-hidden="true">⚡</span>Speed run</button><button class="btn ghost act" id="wallBtn" type="button"><span aria-hidden="true">🏆</span>My Words Wall</button></div>
       <p class="nextopen" id="nextOpen"></p>
     </div>
     <div class="card levelcard">
@@ -109,12 +109,12 @@
 
   <section id="v-meet" class="view center hidden">
     <div class="card meet">
-      <p class="eyebrow">Meet the shoresh</p>
+      <p class="eyebrow" id="meetHead">Meet the shoresh</p>
       <div class="meetmain">
-        <div class="meetword"><span class="he" dir="rtl" lang="he" id="meetHe"></span><p class="meetroot">Shoresh <b class="he" dir="rtl" lang="he" id="meetRoot"></b></p><p class="meeten"><span id="meetEn"></span> <span id="meetSay"></span></p></div>
+        <div class="meetword"><span class="he" dir="rtl" lang="he" id="meetHe"></span><p class="meetroot" id="meetRootLine">Shoresh <b class="he" dir="rtl" lang="he" id="meetRoot"></b></p><p class="meeten"><span id="meetEn"></span> <span id="meetSay"></span></p></div>
         <div class="meetpic hidden" id="meetPic"></div>
       </div>
-      <p class="eyebrow">Words built from it</p>
+      <p class="eyebrow" id="meetFormsHead">Words built from it</p>
       <div class="meetforms" id="meetForms"></div>
       <div class="row"><button class="btn primary huge" id="meetGo" type="button">Got it, let's play</button></div>
     </div>
@@ -191,6 +191,15 @@
     </div>
   </section>
 
+  <section id="v-know" class="view hidden">
+    <div class="card knowcard">
+      <div class="rwhead"><h2>✋ Words I know</h2><span class="knowcount" id="knowCount"></span><button class="btn primary" id="knowBack" type="button">Done</button></div>
+      <p class="knowhelp">Tap the words you already know. They join your games right away, and you master them by getting them right.</p>
+      <div class="knowlv" id="knowLv" role="group" aria-label="Pick a level"></div>
+      <div class="knowbox" id="knowBox"></div>
+    </div>
+  </section>
+
   <section id="v-friends" class="view hidden">
     <div class="card friends">
       <div class="rwhead"><h2>👥 Play with Friends</h2><button class="btn ghost" id="friendsBack" type="button">← Back</button></div>
@@ -240,20 +249,20 @@
 </aside>
 </main>
 <script src="../shoresh-bank.js"></script>
-<script src="../trace-strokes.js?v=20261213-levels1"></script>
+<script src="../trace-strokes.js?v=20261213-know1"></script>
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../../b3-race.js?v=race-lock-20261130"></script>
-<script src="engine.js?v=20261213-levels1"></script>
-<script src="quiz.js?v=20261213-levels1"></script>
-<script src="store.js?v=20261213-levels1"></script>
-<script src="lists.js?v=20261213-levels1"></script>
-<script src="rounds.js?v=20261213-levels1"></script>
-<script src="rewards.js?v=20261213-levels1"></script>
-<script src="ksav.js?v=20261213-levels1"></script>
-<script src="games.js?v=20261213-levels1"></script>
-<script src="friends.js?v=20261213-levels1"></script>
-<script src="app.js?v=20261213-levels1"></script>
+<script src="engine.js?v=20261213-know1"></script>
+<script src="quiz.js?v=20261213-know1"></script>
+<script src="store.js?v=20261213-know1"></script>
+<script src="lists.js?v=20261213-know1"></script>
+<script src="rounds.js?v=20261213-know1"></script>
+<script src="rewards.js?v=20261213-know1"></script>
+<script src="ksav.js?v=20261213-know1"></script>
+<script src="games.js?v=20261213-know1"></script>
+<script src="friends.js?v=20261213-know1"></script>
+<script src="app.js?v=20261213-know1"></script>
 <script defer src="../../student-lock.js?v=20261207-backlock1" data-feature="shorashim"></script>
 </body>
 </html>

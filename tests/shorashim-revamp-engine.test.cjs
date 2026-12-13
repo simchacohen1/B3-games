@@ -504,3 +504,56 @@ test('a boy cannot move his own start level: playing, answering and saving never
   // an out-of-range teacher level is ignored
   assert.equal(E.resolvePlacement({}, { startLevel: n + 5, updatedAt: 9 }, n).profile.startBy, undefined);
 });
+
+/* ---------- new words in batches of 5 (owner 2026-12-13: "a boy should get all 5 new words very quickly") ---------- */
+test('new words come in a batch of 5, all one after another at the start, then the games use all 5; the next 5 only once they are well along', () => {
+  const rand = E.mulberry32(7), day = D(0), profile = { start: 1 }, hist = [];
+  let words = {};
+  const l1 = bank.levels[0].ids, first5 = l1.slice(0, 5), next5 = l1.slice(5, 10);
+  const meet = id => { words[id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id, ok: true }); };
+  // the first five picks are the five new words, in order, before any game question
+  for (let i = 0; i < 5; i++) { const it = E.pickNext({ bank, words, profile, day, rand, hist }); assert.equal(it.reason, 'new'); assert.equal(it.id, first5[i]); meet(it.id); }
+  assert.deepEqual(E.batchOf(bank, first5[0]), first5);
+  // then games with those five, all of them used together, and no sixth word while they are still new
+  const used = new Set();
+  for (let q = 0; q < 20; q++) {
+    const it = E.pickNext({ bank, words, profile, day, rand, hist });
+    assert.notEqual(it.reason, 'new', 'no new word while the batch is still being learned (question ' + (q + 1) + ')');
+    used.add(it.id); const gap = E.gapSince(hist, it.id);
+    words[it.id] = E.applyAnswer(words[it.id], { activity: it.activity, correct: true, day, gap }); hist.push({ id: it.id, ok: true });
+    if (Object.values(words).every(w => w.sp >= E.RULES.wellAlong)) break;
+  }
+  assert.deepEqual([...used].sort(), first5.slice().sort(), 'all five are played together');
+  // once all five are well along, the next five come one after another
+  for (const id of first5) words[id] = Object.assign({}, words[id], { sp: E.RULES.wellAlong });
+  for (let i = 0; i < 5; i++) { const it = E.pickNext({ bank, words, profile, day, rand, hist }); assert.equal(it.reason, 'new'); assert.equal(it.id, next5[i]); meet(it.id); }
+});
+
+test('a boy who keeps missing still gets the next batch after enough tries, and is never given more than two batches at once', () => {
+  const r = play({ n: 800, accuracy: 0.55, seed: 13, day: D(0) });
+  assert.ok(Object.values(r.words).filter(w => w.s !== 'mastered').length <= 2 * E.RULES.batchSize);
+  assert.ok(bank.levels[0].ids.every(id => r.words[id]), 'he got the second batch of Level 1 too');
+});
+
+/* ---------- Words I know (owner 2026-12-13) ---------- */
+test('a word he picks as known is learning, not mastered, and joins his games at once; it is mastered only by right answers', () => {
+  const day = D(0), L3 = bank.levels[2].ids, profile = { start: 1 }, hist = [];
+  let words = {};
+  words[L3[0]] = E.pickKnown(null, day);
+  assert.equal(words[L3[0]].src, 'picked'); assert.equal(E.statusOf(words[L3[0]]), 'learning'); assert.ok(E.isPicked(words[L3[0]]));
+  assert.equal(E.summary(bank, words, profile).mastered, 0, 'picking does not master it');
+  // it is asked in the games, mixed in with his first batch of new words
+  const rand = E.mulberry32(3); let asked = 0;
+  for (let q = 0; q < 30; q++) {
+    const it = E.pickNext({ bank, words, profile, day, rand, hist });
+    if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); continue; }
+    if (it.id === L3[0]) { asked++; assert.notEqual(it.reason, 'new', 'no Meet screen for a word he knows'); }
+    const gap = E.gapSince(hist, it.id); words[it.id] = E.applyAnswer(words[it.id], { activity: it.activity, correct: true, day, gap }); hist.push({ id: it.id, ok: true });
+  }
+  assert.ok(asked >= 2, 'the picked word was in his games: ' + asked);
+  // unpick: a word never answered goes; one he answered keeps its answers and loses only the mark
+  assert.equal(E.unpickKnown(E.pickKnown(null, day)), null);
+  const answered = E.unpickKnown(words[L3[0]]); assert.ok(answered); assert.equal(answered.src, 'new'); assert.ok(!E.isPicked(answered));
+  // a word he already learns or mastered is not turned into a picked one
+  assert.equal(E.pickKnown(words[bank.levels[0].ids[0]], day).src, words[bank.levels[0].ids[0]].src);
+});

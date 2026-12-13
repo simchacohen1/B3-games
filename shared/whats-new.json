@@ -121,7 +121,8 @@
           "title": "Shorashim",
           "icon": "🌱",
           "items": [
-            "Shorashim (new version, coming soon): a boy finishes a level only when all 10 words are mastered, with a big celebration and a small map of his levels; each new shoresh is taught on a Meet the shoresh screen before its games; and every few rounds a quick read-through of his words."
+            "Shorashim (new version, coming soon): a boy finishes a level only when all 10 words are mastered, with a big celebration and a small map of his levels; each new shoresh is taught on a Meet the shoresh screen before its games; and every few rounds a quick read-through of his words.",
+            "Shorashim (new version, coming soon): new words come 5 at a time, each met first, and a boy can tap \"Words I know\" to add words he already knows to his games (he still masters them by getting them right)."
           ]
         }
       ]

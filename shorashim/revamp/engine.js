@@ -17,7 +17,7 @@
      rightDays ['2026-12-04', ...]    days with at least one right answer
      due      day a mastered word is next reviewed     gap  its current review gap in days     m  reviews passed
      first / last  first and last day seen   lastAct  type of the latest question   masteredOn  day it was mastered
-     src      'new' | 'placed' | 'migrated'     pk  1 = known from the placement test, not yet confirmed by a review
+     src      'new' | 'placed' | 'migrated' | 'picked' (he said he knows it, on Words I know)     pk  1 = known from the placement test, not yet confirmed by a review
      recheck, sl, mig, pic  fields kept only so records written by earlier versions still fit the database rules
 */
 (function (root, factory) {
@@ -38,9 +38,11 @@
     maintenanceGaps: [1, 3, 7, 14, 30, 45],   // days between reviews after mastery, the last gap repeats
     levelSize: 10,
     openNextAt: 1,           // a level is done only when ALL its words are mastered; only then do the next level's words start
-    poolMax: 5,              // words he is learning at the same time
-    poolMin: 3,              // below this, a new word comes in as soon as he is doing well
-    goodAccuracy: 0.7, accuracyWindow: 8,   // new words keep coming while at least this share of the last answers is right
+    batchSize: 5,            // new words come in batches of this many, all met one after another, then played together (owner 2026-12-13)
+    wellAlong: 3,            // the next batch comes once every word he is learning has at least this many spaced rights (needSpaced masters it)
+    stuckAfter: 10,          // ...or, for a boy who keeps missing, once each word still behind has been asked this many times
+    poolMax: 5,              // (kept for old tests and reports) the size of a batch
+    goodAccuracy: 0.7, accuracyWindow: 8,   // recent accuracy (reports); new words no longer wait for it
     maintEvery: 4,           // when a review is due, one comes in every this many questions
     gameEvery: 6,            // a quick match game about every this many questions
     keepRightDays: 12,
@@ -291,6 +293,35 @@
 
   const recentAccuracy = recent => { const r = (recent || []).slice(-RULES.accuracyWindow); return r.length < 3 ? 1 : r.reduce((t, x) => t + (x ? 1 : 0), 0) / r.length; };
 
+  /* "Words I know": a word he says he already knows. It is NOT mastered: it starts learning at once (mixed in with his new words, no Meet
+     screen) and is mastered the normal way, by right answers in the meaning games. Unpicking takes it out again; once he has answered it,
+     unpicking only takes the mark away (his answers stay). */
+  function pickKnown(word, day) {
+    if (word) return normalizeWord(word);
+    return newWord(day, 'picked');
+  }
+  function unpickKnown(word) {
+    if (!word) return null;
+    const w = normalizeWord(word);
+    if (w.src !== 'picked') return w;
+    const answered = Object.values(w.right).concat(Object.values(w.wrong)).some(n => Number(n) > 0);
+    if (!answered) return null;   // nothing to keep: the record goes
+    w.src = 'new'; return w;
+  }
+  const isPicked = word => !!word && word.src === 'picked' && statusOf(word) !== 'mastered';
+
+  /* The batch a new word belongs to: its level's words in groups of batchSize (a level of 7 or fewer is one batch). */
+  function batchOf(bank, id) {
+    const lv = bank.levels.find(l => l.ids.includes(id)); if (!lv) return [id];
+    if (lv.ids.length <= RULES.batchSize + 2) return lv.ids.slice();
+    const i = lv.ids.indexOf(id), k = Math.floor(i / RULES.batchSize) * RULES.batchSize;
+    let out = lv.ids.slice(k, k + RULES.batchSize);
+    const rest = lv.ids.length - (k + RULES.batchSize);
+    if (rest > 0 && rest <= 2) out = lv.ids.slice(k);   // never leave a batch of 1 or 2 at the end of a level
+    else if (k > 0 && lv.ids.length - k <= 2) out = lv.ids.slice(k - RULES.batchSize);
+    return out;
+  }
+
   /* How many of the words he is working with now can play each question type: his learning words, reviews due today and the
      next few new words. Used to plan a round with only game styles his words can play, so a style runs for its whole stretch. */
   function playCounts(bank, words, profile, day) {
@@ -298,7 +329,7 @@
     for (const id of Object.keys(words || {})) { const w = normalizeWord(words[id]); if (w && E.has(id) && (statusOf(w) !== 'mastered' || w.due <= day)) ids.push(id); }
     const start = Math.max(1, (profile && Number(profile.start)) || 1), reach = reachLevel(bank, words || {}, profile);
     let fresh = 0;
-    for (let n = start; n <= reach && fresh < 4; n++) for (const id of bank.levels[n - 1].ids) { if (fresh >= 4) break; if (!(words || {})[id]) { ids.push(id); fresh++; } }
+    for (let n = start; n <= reach && fresh < RULES.batchSize; n++) for (const id of bank.levels[n - 1].ids) { if (fresh >= RULES.batchSize) break; if (!(words || {})[id]) { ids.push(id); fresh++; } }
     const out = {};
     ids.forEach(id => availableActivities(E.get(id)).forEach(a => { out[a] = (out[a] || 0) + 1; }));
     return out;
@@ -329,15 +360,18 @@
       .sort((a, b) => (plays(b) - plays(a)) || (words[a].due < words[b].due ? -1 : words[a].due > words[b].due ? 1 : (a < b ? -1 : 1)));
     const recentWrong = new Set(hist.slice(-12).filter(h => !h.ok).map(h => h.id));
     const start = Math.max(1, (profile && Number(profile.start)) || 1);
-    let fresh = null, freshFirst = null;
+    let fresh = null;
     const reach = reachLevel(bank, words, profile);
-    // the next new word in order; if it cannot play the current style, the next one in the same level that can (the skipped one comes soon after)
-    for (let n = start; n <= reach && !freshFirst; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { freshFirst = id; break; }
-    if (freshFirst) { const lv = bank.levels.find(l => l.ids.includes(freshFirst)); fresh = lv.ids.find(id => !words[id] && plays(id, true)) || null; }
-
-    const good = recentAccuracy(hist.map(h => h.ok)) >= RULES.goodAccuracy;
-    const wantNew = fresh && good && (active.length < RULES.poolMin || (active.length < RULES.poolMax && active.every(id => words[id].sp >= 1)));
-    if (!fresh && freshFirst && good && active.length < RULES.poolMin && eligible.filter(id => plays(id)).length === 0) fresh = freshFirst;   // he needs a word to practice: never stuck waiting for one that fits the style
+    // the next new word in order
+    for (let n = start; n <= reach && !fresh; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
+    // New words come in BATCHES (owner 2026-12-13): once a batch has started, the rest of it comes at once, one after another (he meets
+    // all of them before the games); the next batch starts when every word he is learning is mastered or well along. No waiting for accuracy.
+    const batchStarted = !!fresh && batchOf(bank, fresh).some(id => words[id]);
+    // a boy who keeps missing is not kept on the same few words for ever: a word asked stuckAfter times also lets the next batch come,
+    // as long as he is not already learning more than one batch's worth
+    const asked = w => Object.values(w.right || {}).concat(Object.values(w.wrong || {})).reduce((t, x) => t + (Number(x) || 0), 0);
+    const wellAlong = active.every(id => words[id].sp >= RULES.wellAlong) || (active.length <= RULES.batchSize && active.every(id => words[id].sp >= RULES.wellAlong || asked(words[id]) >= RULES.stuckAfter));
+    const wantNew = !!fresh && (batchStarted || wellAlong);
     const game = (opts.sinceGame || 0) >= RULES.gameEvery;
 
     const make = (id, reason, extra) => {
@@ -353,10 +387,9 @@
       return eligible.slice().sort((a, b) => score(a) - score(b))[0];
     };
 
-    if (wantNew && (eligible.length === 0 || active.length < RULES.poolMin)) return make(fresh, 'new');
+    if (wantNew) return make(fresh, 'new');
     if (maint.length && (opts.sinceMaint || 0) >= RULES.maintEvery - 1) return make(maint[0], 'review');
     if (eligible.some(id => plays(id))) return make(pickActive(), 'learn');
-    if (wantNew) return make(fresh, 'new');
     if (eligible.length) return make(pickActive(), 'learn');
     if (maint.length) return make(maint[0], 'review');
     // Nothing owed right now: he is allowed to keep going, so older mastered words come back (the ones due soonest first).
@@ -408,5 +441,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

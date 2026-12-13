@@ -475,5 +475,24 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .homeacts .act{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;padding:12px 10px;min-height:54px}
 .homeacts .act span{font-size:24px}
 @media (max-height:700px){.homeacts .act{min-height:44px;padding:8px}.mwstars{font-size:20px}}
+.homeacts .act.wide{grid-column:1/-1}
+/* Words I know: a level picker and that level's ten words as cards, all on one screen */
+.knowcard{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:10px;min-height:0;height:100%}
+.knowhelp{margin:0;font-weight:700;color:var(--muted)}
+.knowcount{font-weight:800;color:var(--primary)}
+.knowlv{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.knowlv .lvlabel{font-weight:800;margin-right:4px}
+.knowlv button{min-width:38px;border:2px solid var(--line);background:#fff;border-radius:10px;padding:4px 6px;font-weight:800;font-size:15px;color:var(--ink);cursor:pointer}
+.knowlv button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.knowbox{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:minmax(0,1fr);gap:12px;min-height:0}
+.kcard{display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:2px;min-height:0;border:3px solid var(--line);border-radius:16px;background:#f8fafc;padding:4px 4px 6px}
+.kpick{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-rows:1fr auto;place-items:center;border-radius:12px;cursor:pointer;padding:4px;min-height:0}
+.kpick .he{font-size:44px;line-height:1.3}
+.kpick:disabled{cursor:default}
+.kpick:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.ktag{border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800}
+.ktag.m{background:var(--green2);color:var(--green)}.ktag.p{background:#fff1c7;color:#8a4a00}.ktag.l{background:var(--blue2);color:#1d4ed8}
+.kcard.picked{border-color:#f0a400;background:#fffaf0}
+.kcard.m{border-color:#8fd18a;background:#f1fbef}
 .card.narrow.levelup{width:min(700px,100%)}
 .levelup .lvmap{flex-wrap:wrap;row-gap:6px}.levelup .lvmap .lvlabel{display:none}

@@ -467,7 +467,8 @@ test('in a real sitting one game runs about 6 questions in a row, rarely switchi
       if (!plan || n >= R.planSize(plan)) { plan = R.planRound({ total: 300, hasShoresh: true, rand, last, counts: E.playCounts(bank, words, profile, day) }); n = 0; }
       n++; const style = R.blockAt(plan, n).game; last = style;
       const it = E.pickNext({ bank, words, profile, day, rand, hist, sinceGame, allowed: R.STYLE_ACTIVITIES[style] });
-      if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); }
+      // a new word is met on the Meet screen first (not a question of the game), as in the app: the whole batch, then the games
+      if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); n--; q--; continue; }
       const game = R.gameFor({ style, activity: it.activity, total: 300, hasRoot: !!bank.entries.find(e => e.id === it.id).root, rand });
       all++; if (game !== style) off++;
       if (game === cur) len++; else { if (cur) stretches.push(len); cur = game; len = 1; }
@@ -503,4 +504,9 @@ test('the level progress shows once: no side panel on home, no streak or My jour
   assert.ok(!/SIDE_VIEWS = \[[^\]]*'v-home'/.test(app), 'home has no side panel');
   for (const id of ['sideStreak', 'sideTotal', 'sideStars', 'homePts']) assert.ok(!html.includes('id="' + id + '"'), id + ' is gone');
   assert.equal((html.match(/class="card sidecard/g) || []).length, 2, 'My level and the new words only');
+});
+
+test('Words I know: reached from home, a level picker and cards, saved to his account (owner 2026-12-13)', () => {
+  for (const id of ['knowBtn', 'v-know', 'knowLv', 'knowBox', 'knowBack']) assert.ok(html.includes('id="' + id + '"'), id);
+  assert.match(app, /removeWord\(id\)/); assert.match(fs.readFileSync('shorashim/revamp/store.js', 'utf8'), /removeWord: id => ref\('words\/' \+ id\)\.remove\(\)/);
 });

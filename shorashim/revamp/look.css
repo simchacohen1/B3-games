@@ -75,6 +75,11 @@ body.boy .start .row{gap:8px 10px}body.boy .start .row .btn{font-size:15px;paddi
 body.boy .mywords{background:linear-gradient(#fff,#eaf4ff);border:3px solid #b9d9ff;border-radius:20px}
 body.boy .mwhead{color:#2a4a9a;font-weight:900}
 body.boy .homeacts .act{font-size:17px;padding:10px 10px;font-weight:900}
+body.boy .knowlv button{border:3px solid #a8d0ff;background:linear-gradient(#fff,#e4f1ff);color:#1f55c4;font-weight:900;box-shadow:0 3px 0 #7db3f0}
+body.boy .knowlv button.on{background:linear-gradient(#ffc04d,#f08a0a);border-color:#ffe2a8;color:#fff;box-shadow:0 3px 0 #b25f00}
+body.boy .kcard{border-color:#b9d9ff;background:linear-gradient(#fff,#f1f8ff);box-shadow:0 4px 0 #9ecbff}
+body.boy .kcard.picked{border-color:#f0a400;background:linear-gradient(#fffaf0,#ffe9b0);box-shadow:0 4px 0 #d28a00}
+body.boy .kcard.m{border-color:#6ed15a;background:linear-gradient(#e6ffd9,#bdf09a);box-shadow:0 4px 0 #3fa83a}
 body.boy .levelhead h2{font-weight:900;color:#13286b}
 body.boy .tile{position:relative;border:3px solid #b9d9ff;border-radius:18px;background:linear-gradient(#fff,#f1f8ff);box-shadow:0 4px 0 #9ecbff}
 body.boy .tile .en{color:#3a5694;font-weight:800}

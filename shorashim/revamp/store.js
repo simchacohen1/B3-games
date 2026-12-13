@@ -39,6 +39,7 @@
       paths: P,
       async load() { return (await ref('').once('value')).val() || {}; },
       saveWord: (id, w) => ref('words/' + id).set(clean(w)),
+      removeWord: id => ref('words/' + id).remove(),   // Words I know: unpicking a word he never answered
       saveWords: map => ref('words').update(clean(map)),   // several words at once (the placement test)
       saveProfile: p => ref('profile').set(clean(p)),
       saveSummary: s => ref('summary').set(clean(s)),
