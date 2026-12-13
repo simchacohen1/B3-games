@@ -127,7 +127,10 @@ test('a boy sends workbook photos and a PDF with his homework; his teacher opens
     await again.locator('summary').click();
     const sent = again.locator('[data-files-box="' + assignmentId + '"] [data-file-id]');
     await expect(sent).toHaveCount(3, { timeout: 45000 });
+    // Thumbnails load from the server once they come into view.
+    await sent.first().scrollIntoViewIfNeeded();
     await expect(sent.first().locator('img')).toBeVisible({ timeout: 30000 });
+    await expect(sent.nth(1).locator('img')).toBeVisible({ timeout: 30000 });
 
     // Phone size: the box fits without sideways scrolling.
     await s.setViewportSize({ width: 390, height: 844 });
@@ -146,8 +149,8 @@ test('a boy sends workbook photos and a PDF with his homework; his teacher opens
     const panel = t.locator('#boyPanel');
     await expect(panel).toContainText('📎 Photos & files from');
     await expect(panel.locator('[data-file-id]')).toHaveCount(3);
-    await expect(panel.locator('[data-file-id] img').first()).toBeVisible({ timeout: 30000 });
-    await panel.scrollIntoViewIfNeeded();
+    await panel.locator('.home-files').scrollIntoViewIfNeeded();
+    await expect(panel.locator('[data-file-id] img')).toHaveCount(2, { timeout: 30000 });
     await shot(t, '06-teacher-sees-boys-files');
     await panel.locator('[data-file-id]').first().locator('.hwf-thumb').click();
     const viewer = t.locator('#hwFileViewer');
