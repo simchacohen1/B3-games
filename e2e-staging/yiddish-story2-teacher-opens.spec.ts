@@ -1,19 +1,22 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { SITE, loadCredentials, signInStudent, expectStagingIsolation } from './staging-common';
+import { loadCredentials, signInStudent, expectStagingIsolation } from './staging-common';
 
 // Yiddish Story 2 (Living Dream), option A: the teacher opens each step when ready; the other steps stay closed.
 // On staging the Yiddish server is stood in for by the page itself (yiddish/api.js): ?stagingStory1Done=1 plays a boy
 // who finished Story 1, and ?stagingStory2Open=N plays a teacher who opened the first N Story 2 steps (default 0).
 // The teacher's real "Story 2 steps open" picker and the server check are covered by tests/yiddish-story2-browser.test.cjs.
 // Run on GitHub Actions: gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="yiddish-story2-teacher-opens.spec.ts"
+// The branch's own preview (set by the Actions run); the main staging address still has the old Yiddish page.
+const SITE = String(process.env.FTT_YS2_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging--[a-z0-9-]+\.web\.app$/.test(SITE)) throw new Error('FTT_YS2_PREVIEW must be a fun-torah-tools-staging preview address.');
 const credentials = loadCredentials();
 const RUN_CLASS = String(process.env.FTT_YS2_CLASS || '');
 const SHOTS = process.env.FTT_YS2_SHOTS || path.join('staging-results', 'yiddish-story2-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const student = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && /A1$/.test(s.name)) || credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
-test.skip(!student, 'NOT VERIFIED: needs the fictional staging credentials.');
+test.skip(!student || !SITE, 'NOT VERIFIED: needs FTT_YS2_PREVIEW and the fictional staging credentials.');
 test.use({ viewport: { width: 1366, height: 768 } });
 test.setTimeout(240000);
 
@@ -48,7 +51,7 @@ test('Story 2 steps stay closed until the teacher opens them, on one 1366x768 sc
     if (await pick.isVisible().catch(() => false)) await pick.click();
     await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
   } else {
-    await signInStudent(page, student!);
+    await signInStudent(page, student!, SITE);
   }
 
   // 1. Before Story 1 is finished: Story 2 is locked.
