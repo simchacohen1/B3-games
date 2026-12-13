@@ -167,7 +167,7 @@
     var s = L.sizeOf(cat);
     if (s > 1) return s * geo.TW * 1.02;
     var p = cat.picture || '';
-    return geo.TW * (/tree/.test(p) ? 1.3 : /swings/.test(p) ? 1.65 : /trampoline/.test(p) ? 1.2 : 1.1);
+    return geo.TW * (/tree/.test(p) ? 1.3 : 1.1); // the fun items' pictures have the flower bed's grass base, so the same size
   }
   function islandPicture(cat, level) {
     var lv = cat.levels[Math.max(0, (level || 1) - 1)] || {}, pic = lv.picture || cat.picture || '';

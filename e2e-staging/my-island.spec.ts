@@ -492,10 +492,11 @@ test('fun items: he buys a jumping block, trampoline and swings, and walking ont
     ids[id] = Object.keys(items).find(k => items[k].itemId === id && Number.isInteger(items[k].x) && !Object.values(ids).includes(k))!;
     expect(ids[id], id + ' is placed').toBeTruthy();
   }
-  // Walking onto each one plays its action; the picture is the drawn one.
+  // Walking onto each one plays its action; the picture is the owner's (WebP).
   for (const [id, action] of [['trampoline', 'bounce'], ['jump-block', 'hop'], ['swings', 'swing']] as const) {
     const thing = page.locator(`#island .thing[data-thing="${ids[id]}"]`);
-    await expect(thing.locator('img')).toHaveAttribute('src', new RegExp(`/art/fun/${id}\\.svg$`));
+    await expect(thing.locator('img')).toHaveAttribute('src', new RegExp(`/art/fun/${id}\\.webp$`));
+    expect(await thing.locator('img').evaluate(i => (i as HTMLImageElement).naturalWidth), id + ' picture loaded').toBe(512);
     await thing.dispatchEvent('click'); // tap this item itself (a bigger picture in front may cover its middle)
     await expect(page.locator('#boy')).toHaveClass(new RegExp(`act-${action}`), { timeout: 5000 });
     await expect(page.locator('#detail')).toContainText(id === 'jump-block' ? 'Jumping block' : id === 'swings' ? 'Swings' : 'Trampoline');

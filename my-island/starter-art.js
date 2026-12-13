@@ -16,12 +16,12 @@
     tree: ['tree-small', 'tree-big'],
     'flower-bed': ['flower-bed'],
     land: ['grass-tile'],
-    // Fun items: drawn pictures (SVG), until matching art is made.
-    'jump-block': ['fun/jump-block.svg'],
-    trampoline: ['fun/trampoline.svg'],
-    swings: ['fun/swings.svg']
+    // Fun items: the owner's pictures, scaled so their grass base matches the flower bed's.
+    'jump-block': ['fun/jump-block'],
+    trampoline: ['fun/trampoline'],
+    swings: ['fun/swings']
   };
-  function file(name, small) { return /\.svg$/.test(name) ? name : (small ? 'thumb/' : '') + name + '.webp'; }
+  function file(name, small) { return (small ? 'thumb/' : '') + name + '.webp'; }
   function key(picture) { return String(picture || '').replace(/^starter:/, ''); }
   function url(picture, level, small) {
     var f = FILES[key(picture)];

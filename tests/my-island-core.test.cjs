@@ -607,16 +607,19 @@ test('visiting: the server routes classmates and visit after the open check, so 
 });
 
 // ---------- fun items ----------
-test('fun items: trampoline, swings and a jumping block in a Fun shop tab, each with its action and drawn picture', () => {
+test('fun items: trampoline, swings and a jumping block in a Fun shop tab, each with its action and the owner\'s picture', () => {
   const fun = layout.STARTER_CATALOG.filter(i => i.category === 'fun');
   assert.deepEqual(fun.map(i => [i.id, i.action, i.unlock]), [['jump-block', 'hop', 1], ['trampoline', 'bounce', 2], ['swings', 'swing', 3]]);
   for (const i of fun) {
     assert.equal(i.multi, true);
     assert.equal(layout.sizeOf(i), 1, 'one tile, so he can walk onto it');
-    const svg = read(`my-island/art/fun/${i.id}.svg`);
-    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 512 512">/);
-    assert.doesNotMatch(svg, /\s[a-z-]+=[^"\s>]/, 'every attribute is quoted (a broken SVG shows as a missing picture)');
-    assert.match(read('my-island/starter-art.js'), new RegExp(`'?${i.id}'?: \\['fun/${i.id}\\.svg'\\]`));
+    // The owner's pictures (WebP, island and shop sizes) replaced the drawn SVGs.
+    for (const dir of ['my-island/art/fun/', 'my-island/art/thumb/fun/']) {
+      const b = fs.readFileSync(path.join(__dirname, '..', dir + i.id + '.webp'));
+      assert.ok(b.length > 3000 && b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP', dir + i.id);
+    }
+    assert.ok(!fs.existsSync(path.join(__dirname, '..', `my-island/art/fun/${i.id}.svg`)), 'the drawn picture is gone');
+    assert.match(read('my-island/starter-art.js'), new RegExp(`'?${i.id}'?: \\['fun/${i.id}'\\]`));
   }
   assert.ok(layout.CATEGORIES.some(c => c.id === 'fun'));
   assert.equal(layout.funAction({ category: 'fun', action: 'swing' }), 'swing');
@@ -624,6 +627,7 @@ test('fun items: trampoline, swings and a jumping block in a Fun shop tab, each 
   assert.equal(layout.funAction({ category: 'details', action: 'swing' }), '', 'only fun items have an action');
   const js = read('my-island/island.js'), css = read('my-island/island.css');
   assert.match(js, /\{ id: 'fun', name: 'Fun' \}/);
+  assert.match(js, /return geo\.TW \* \(\/tree\/\.test\(p\) \? 1\.3 : 1\.1\);/, 'fun items are the flower bed\'s size (their bases match)');
   assert.match(js, /else free = !covered\[c \+ ',' \+ r\] \|\| !!funAt\(c, r\);/, 'fun items stay walkable');
   for (const a of ['hop', 'bounce', 'swing']) assert.match(css, new RegExp(`\\.boy\\.act-${a} \\.avs\\{[^}]*animation:isl-${a} `));
 });
