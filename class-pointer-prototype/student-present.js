@@ -16,7 +16,7 @@
     if(window.ClassPointerLiveMirror&&window.ClassPointerLiveMirror.attach)return Promise.resolve();
     if(libPromise)return libPromise;
     libPromise=new Promise((resolve,reject)=>{
-      const s=document.createElement('script');s.src=new URL('live-mirror-teacher.js?v=20261209-present1',here).href;
+      const s=document.createElement('script');s.src=new URL('live-mirror-teacher.js?v=20261213-hidepill1',here).href;
       s.onload=resolve;s.onerror=()=>{libPromise=null;reject(new Error('mirror'))};document.head.appendChild(s);
     });
     return libPromise;
@@ -69,7 +69,7 @@
     if(!wanted){if(pill){pill.remove();pill=null}clearInterval(placeTimer);placeTimer=0;setReserve(false);return}
     if(!pill){
       pill=el('button',PILL_FIXED);
-      pill.id='fttPresentAsk';pill.type='button';pill.className='rr-block';
+      pill.id='fttPresentAsk';pill.type='button';pill.className='rr-block ftt-mirror-hide';   // blanked in the boy's Live Screens picture, and hidden outright in every replay (live-mirror-teacher.js)
       pill.addEventListener('click',onPill);
       document.documentElement.appendChild(pill);   // child of <html>, like the note: some pages hide every body child behind a login gate
       placeTimer=setInterval(placePill,1000);

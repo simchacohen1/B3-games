@@ -99,6 +99,10 @@ test('teacher shows one boy\'s whiteboard to the class, the other boy sees it la
   await expect(B.locator('#fttAnnotate')).toBeHidden();
   const ownSaveTagShown = await B.evaluate(() => Array.from(document.querySelectorAll('body *')).some(e => /^(✓ Saved|● Changes not saved yet)$/.test((e.textContent || '').trim()) && getComputedStyle(e).visibility === 'visible' && (e as HTMLElement).offsetWidth > 0));
   expect(ownSaveTagShown, "B's own Saved tag is not on top of the view").toBe(false);
+  // A's own "You are showing the class" button is not in B's view at all (not even as an empty box).
+  const pillBoxes = await B.evaluate(() => (Array.from(document.querySelectorAll('#fttPresentOverlay iframe')) as HTMLIFrameElement[]).flatMap(f => { let d: Document | null = null; try { d = f.contentDocument; } catch { /* other origin */ } return d ? (Array.from(d.querySelectorAll('.ftt-mirror-hide')) as HTMLElement[]).map(e => ({ shown: getComputedStyle(e).display !== 'none' && e.offsetWidth > 0 })) : []; }));
+  console.log('PILL in B view:', JSON.stringify(pillBoxes));
+  expect(pillBoxes.filter(b => b.shown), "A's button is hidden in B's view").toHaveLength(0);
   await shot(B, 'boy-B-sees-boy-A-whiteboard-large-with-his-name');
   await expect(A.locator('#fttPresentOverlay')).toHaveCount(0);
   await expect(A.locator('#fttPresentAsk')).toHaveText(/You are showing the class/);

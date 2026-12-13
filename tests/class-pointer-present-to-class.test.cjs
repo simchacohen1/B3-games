@@ -133,7 +133,7 @@ test('the boy sees "I want to show"; tapping sends a request to the teacher, tap
   assert.equal(s.find('fttPresentAsk'),undefined,'no button before he is connected to the lesson');
   s.api.connect(s.send);
   const pill=s.find('fttPresentAsk');
-  assert.ok(pill&&/I want to show/.test(pill.textContent));assert.equal(pill.className,'rr-block','the button is kept out of the Live Screens picture');
+  assert.ok(pill&&/I want to show/.test(pill.textContent));assert.match(pill.className,/(^| )rr-block( |$)/,'the button is kept out of the Live Screens picture');assert.match(pill.className,/(^| )ftt-mirror-hide( |$)/,'and hidden outright where it is replayed');
   pill.click();assert.deepEqual(s.sent.map(m=>m.type),['present-request']);assert.match(pill.textContent,/Asked your teacher/);
   pill.click();assert.deepEqual(s.sent.map(m=>m.type),['present-request','present-cancel']);assert.match(pill.textContent,/I want to show/);
   assert.ok(s.head.children.some(c=>c.id==='fttPresentReserve'),'the button has its own strip, so it never covers the page');
@@ -240,9 +240,18 @@ test('wiring: tile button, relay before replay, boy-side loader, bump of every p
   assert.match(boards,/renderShow\(tile\.show,m,!paused&&!tile\.unit\.group\)/,'the button is on every boy\'s tile, in Student Screens and in Student Whiteboards');
   assert.match(boards,/ClassPointerPresent\?\.isPresenter\(m\)\)return focusId/,'the shown boy is always streamed');
   assert.ok(room.indexOf('ClassPointerPresent?.relay')>0&&room.indexOf('ClassPointerPresent?.relay')<room.indexOf('ClassPointerLiveMirror?.fromStudent(member,message)'));
-  assert.match(room,/present-request/);assert.match(share,/student-present\.js\?v=20261213-inbar1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
+  assert.match(room,/present-request/);assert.match(share,/student-present\.js\?v=20261213-hidepill1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
   assert.match(html,/teacher-present\.js[^>]*><\/script><script defer src="student-boards\.js/,'teacher-present.js loads before student-boards.js');
   const shareSrc=share.toString();
   assert.doesNotMatch(shareSrc,/type:'present-start'/,'the boy\'s page never sends the start message: only the teacher can start it');
   assert.doesNotMatch(read('class-pointer-prototype/student-present.js'),/type:'present-(start|stop)'/);
+});
+
+test('the shown boy\'s own button is hidden outright in every replay (no dark empty box on the watching boys\' screens)',()=>{
+  // Owner, 2026-12-13: on the watching boy's screen the "You are showing the class" button showed as a plain dark box.
+  const lm=read('class-pointer-prototype/live-mirror-teacher.js');
+  assert.match(lm,/new window\.rrweb\.Replayer\(\[\],\{[^}]*insertStyleRules:\['\.ftt-mirror-hide\{display:none!important\}'\]/);
+  assert.match(read('class-pointer-prototype/student-present.js'),/pill\.className='rr-block ftt-mirror-hide'/);
+  assert.match(read('class-pointer-prototype/student-present.js'),/live-mirror-teacher\.js\?v=20261213-hidepill1/);
+  assert.match(read('class-pointer-prototype/classroom.html'),/live-mirror-teacher\.js\?v=20261213-hidepill1/);
 });
