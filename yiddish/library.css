@@ -277,6 +277,8 @@ body.lib #toolbar .activity-card .activity-icon{border:0;border-bottom:2px solid
   body.lib #words .word .status{margin-top:4px;font-size:.6rem}
   body.lib #words .word .status.known{font-size:.68rem}
   body.lib #words > p{font-size:.9rem}
+  /* Story 2 review note: one tight line so the library still fits 1366x768 on Windows fonts too (was 1px over). */
+  body.lib #words > p.note{font-size:.85rem;line-height:1.25}
   body.lib #words.all-words{max-height:clamp(180px,calc(100vh - 490px),60vh)}
 
   body.lib .lib-rooms{gap:14px}
