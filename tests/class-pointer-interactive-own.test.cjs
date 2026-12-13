@@ -103,8 +103,10 @@ test('answers are grouped by boy and shown as short plain text',()=>{
     {classId:'c1',className:'Alef',studentId:'s2',name:'Dovid',key:'q2',value:'{"a":1}',at:2},
     {classId:'c1',className:'Alef',studentId:'s1',name:'Avi',key:'q10',value:'"Yes"',at:1},
     {classId:'c1',className:'Alef',studentId:'s1',name:'Avi',key:'q2',value:'"x\\ny"',at:1}]);
-  assert.deepEqual(out.map(b=>[b.name,b.rows.map(r=>r.key+'='+r.text)]),[['Avi',['q2=x y','q10=Yes']],['Dovid',['q2={"a":1}']]]);
+  assert.deepEqual(out.map(b=>[b.name,b.rows.map(r=>r.key+'='+r.text)]),[['Avi',['q2=x y','q10=Yes']],['Dovid',['q2=a: 1']]]);
   assert.equal(Core.answerText('"'+'z'.repeat(400)+'"').length,300);
+  assert.equal(Core.answerText(JSON.stringify({3:'Avraham',4:'The seventh'})),'3: Avraham · 4: The seventh','an answers object reads as plain lines');
+  assert.equal(Core.answerText('[1,2]'),'[1,2]');
 });
 
 test('boys save and read answers only through the server, never the database',()=>{

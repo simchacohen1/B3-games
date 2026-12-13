@@ -28,7 +28,7 @@
   }
   function loadCore(){
     if(window.ClassPointerInteractiveCore)return Promise.resolve(window.ClassPointerInteractiveCore);
-    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261212-own1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
+    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261212-own2',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
   }
   async function unpackText(message){
     if(message.c===1&&message.d){

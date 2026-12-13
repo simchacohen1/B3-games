@@ -190,7 +190,9 @@
   function answerText(value){
     let v=value;
     if(typeof v==='string'){try{v=JSON.parse(v)}catch(_){}}
-    const text=typeof v==='string'?v:JSON.stringify(v);
+    // A tool often saves all its answers as one object ({"3":"Avraham","4":"The seventh"}): show it as "3: Avraham · 4: The seventh".
+    const plain=x=>typeof x==='string'?x:JSON.stringify(x);
+    const text=v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).map(k=>k+': '+plain(v[k])).join(' · '):plain(v);
     return String(text==null?'':text).replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,300);
   }
 
