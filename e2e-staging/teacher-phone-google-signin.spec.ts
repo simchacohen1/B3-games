@@ -54,8 +54,8 @@ for (const phone of phones) {
     await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
     const button = page.locator('#teacherGoogleSignInBtn');
     await expect(button).toBeVisible({ timeout: 20000 });
-    await button.scrollIntoViewIfNeeded();
-    await shot(page, '01-home-teacher-sign-in-card', `${info.project.name}-${phone.name}`);
+    await page.locator('#teacherSignInCard').scrollIntoViewIfNeeded();
+    await page.locator('#teacherSignInCard').screenshot({ path: path.join(SHOTS, `${info.project.name}-${phone.name}-01-home-teacher-sign-in-card.png`) });
     await button.click();
     await page.waitForURL(GOOGLE_PAGE, { timeout: 30000, waitUntil: 'commit' });
     await page.waitForLoadState('domcontentloaded').catch(() => {});
@@ -94,8 +94,8 @@ for (const phone of phones) {
     await expect(msg).toContainText(/Google sign-in did not finish/, { timeout: 30000 });
     await expect(page.locator('#teacherGoogleSignInBtn')).toBeVisible();
     await expect(page.locator('#teacherGoogleSignInBtn')).toBeEnabled();
-    await page.locator('#teacherGoogleSignInBtn').scrollIntoViewIfNeeded();
-    await shot(page, '04-failed-return-shows-message', `${info.project.name}-${phone.name}`);
+    await page.locator('#teacherSignInCard').scrollIntoViewIfNeeded();
+    await page.locator('#teacherSignInCard').screenshot({ path: path.join(SHOTS, `${info.project.name}-${phone.name}-04-failed-return-shows-message.png`) });
     expect(await page.evaluate(() => sessionStorage.getItem('b3GoogleRedirectSignIn'))).toBeNull();
     await context.close();
   });
