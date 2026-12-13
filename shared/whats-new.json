@@ -126,6 +126,13 @@
           "items": [
             "Playground Tag and Manhunt: other players move smoothly, a tag counts when the catcher touches you on his screen, and a small Internet dot shows each boy if his own connection is slow."
           ]
+        },
+        {
+          "title": "Yiddish Library",
+          "icon": "📚",
+          "items": [
+            "Yiddish Story 2 (Living Dream) is here in 8 steps. Each step stays closed until you open it on the Yiddish teacher page, and a boy starts Story 2 after he finishes Story 1."
+          ]
         }
       ]
     },
