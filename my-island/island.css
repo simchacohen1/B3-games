@@ -23,6 +23,8 @@ button{font:inherit;cursor:pointer}
 .status.good{background:#dcf7e5;color:#0f6b33}
 .points{display:flex;align-items:center;gap:6px;background:var(--gold);color:#3a2a00;font-weight:800;padding:7px 14px;border-radius:999px;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
 .points b{font-size:19px}
+.people{display:flex;align-items:center;gap:5px;color:#fff;font-weight:700;white-space:nowrap}
+.people b{font-size:17px}
 .getcoins{color:#fff;text-decoration:none;font-weight:800;padding:7px 12px;border-radius:999px;background:#1d9b4a;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
 .getcoins:hover{background:#178a40}
 
@@ -76,6 +78,8 @@ button{font:inherit;cursor:pointer}
 
 .shop{width:var(--shopw);flex:none;display:flex;flex-direction:column;background:linear-gradient(#f3efff,#e9efff);border-left:3px solid #b9a6ff;min-height:0}
 .shop-head{background:linear-gradient(90deg,#5b34c9,#7b55e8);color:#fff;font-size:21px;font-weight:800;padding:9px 14px;display:flex;gap:8px;align-items:center}
+/* Add to Gallery sits here, in the shop's own header, never floating over the shop's buttons. */
+.shop-head .gallery-slot{margin-left:auto;display:flex;align-items:center}
 .tabs{display:flex;gap:6px;padding:8px 10px 6px}
 .tabs button{flex:1;border:0;border-radius:10px;padding:7px 4px;background:#fff;color:var(--navy);font-weight:800;font-size:13.5px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .tabs button.on{background:var(--blue);color:#fff}
@@ -182,3 +186,14 @@ button{font:inherit;cursor:pointer}
 .goal-go{padding:6px 14px;font-size:14px}
 .goal-next{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:auto}
 .chip.lock{background:#eceaf6;color:#5b4d8a}
+/* The price of a locked item (shown so he knows what to save for), with the lock reason chip under it. */
+.chip.price-locked{background:#fff3c4;color:#7a5a00}
+/* Residents: a family per House, strolling around (smaller than the boy, never in the way of taps). */
+.resident{position:absolute;pointer-events:none;transition:left 1.3s linear,top 1.3s linear}
+.resident .avs{animation:isl-stroll .45s ease-in-out infinite alternate}
+.resident.left .avs{transform:scaleX(-1)}
+@keyframes isl-stroll{from{translate:0 0}to{translate:0 -4%}}
+@media (prefers-reduced-motion:reduce){.resident{transition:none}.resident .avs{animation:none}}
+/* The Beis Chabad celebration */
+.celebrate .cele-burst{font-size:30px;letter-spacing:6px;animation:isl-cele 1s ease-in-out 3}
+@keyframes isl-cele{50%{transform:scale(1.25)}}
