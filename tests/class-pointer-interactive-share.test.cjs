@@ -53,3 +53,12 @@ test('the page loads the new files', () => {
   assert.match(html, /interactive-mode\.js\?v=20261214-share1/);
   assert.match(html, /classroom-annotate\.js\?v=20261214-share1/);
 });
+
+test('the top bar does not say "nothing shown" while an Interactive is shared, and follows Stop sharing at once', () => {
+  const dash = read('class-pointer-prototype/teacher-dashboard.js');
+  assert.match(dash, /!interactiveShared\(\)&&!document\.body\.classList\.contains\('boards-on'\)/);
+  assert.match(dash, /function interactiveShared\(\)\{const I=window\.ClassPointerInteractive;return !!I\?\.active\?\.\(\)&&/);
+  assert.match(dash, /document\.addEventListener\('classpointer:interactive',\(\)=>setTimeout\(\(\)=>\{try\{syncLive\(\);syncJoined\(\)\}catch\{\}\},0\)\)/);
+  assert.match(dash, /isIa\?\(interactiveShared\(\)\?'Live: Interactive':'Private interactive'\)/);
+  assert.match(html, /teacher-dashboard\.js\?v=20261214-share1/);
+});

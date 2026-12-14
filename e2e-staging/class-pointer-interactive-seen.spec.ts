@@ -121,10 +121,12 @@ test('who really sees it: the real workbook, two fresh boys, both modes', async 
     await expect(state).toContainText('2/2 see it', { timeout: 20000 });
     await expect(stopShare).toBeVisible(); await expect(stopShare).toContainText('Stop sharing');
     await expect(t.locator('.fa-actions [data-action="quick-send"]')).toContainText('Send to students');
+    await expect(t.locator('.cp-joined'), mode + ': the top bar does not say nothing is shown').not.toContainText('nothing shown');
     await shot(t, mode + '-teacher-bottom-bar-shared-2-of-2');
     await stopShare.click();
     await expect(state, mode + ': Stop sharing').toContainText('🔒 Only you see it', { timeout: 20000 });
     await expect(pill(t)).toHaveText('🔒 Only you see it');
+    await expect(t.locator('.cp-joined'), mode + ': stopped sharing: the top bar says nothing is shown').toContainText('nothing shown', { timeout: 10000 });
     await expect(t.locator('#cpInteractive')).toBeVisible();
     for (const [who, p] of [['A', a], ['B', b]] as const)
       await expect.poll(() => p.evaluate(() => (window as any).ClassPointerInteractiveView?.seen?.() || ''), { timeout: 30000, message: mode + ': boy ' + who + ' no longer sees it' }).toBe('');
