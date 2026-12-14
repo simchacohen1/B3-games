@@ -12,7 +12,10 @@
    same time and saves through the server (teacherLabs iaSave). The tool talks through the Teacher Labs helper (labs/sols-lab.js,
    labs/bridge.js), and Follow me (labs/follow.js) works over the lesson connection: his page leads, boys are locked to it but
    can answer, and the bar shows "N / M following". 📋 Answers lists what his boys saved (teacherLabs iaWork, his own activity
-   only). Boys obey only messages from this page; a boy only ever tells this page his own page number. */
+   only). Boys obey only messages from this page; a boy only ever tells this page his own page number.
+   Who really sees it (2026-12-14): each boy's page reports every few seconds whether the activity is on his screen, and if not
+   why (ia-shown, one code). The bar shows "✓ x / y see it", the line under it names each boy who does not, with the reason, and
+   ↻ Send again sends it once more to just those boys. A short summary (counts only, no names) goes to the live log. */
 (function(){
   const params=new URL(location.href).searchParams;
   const Core=window.ClassPointerInteractiveCore,B=window.ClassPointerBridge;
@@ -45,6 +48,15 @@
 .cpia-count.cpia-warn{color:#fde68a}
 .cpia-bar button.cpia-follow[aria-pressed="true"]{background:#15803d;border-color:#86efac}
 .cpia-bar [hidden]{display:none!important}
+.cpia-see{flex:none;white-space:nowrap;padding:2px 9px;border-radius:999px;font-weight:800;background:#166534;color:#fff}
+.cpia-see.cpia-see-warn{background:#fde68a;color:#7c2d12}
+.cpia-see:empty{display:none}
+.cpia-names button.cpia-nosee{border-style:dashed;border-color:#fbbf24}
+.cpia-names button.cpia-nosee::before{content:'⚠ '}
+.cpia-seenote{flex:none;display:flex;align-items:center;gap:8px;margin:0;padding:3px 10px;background:#fff1c2;color:#7c2d12;font:600 13px system-ui,sans-serif}
+.cpia-seenote[hidden]{display:none}
+.cpia-seenote span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpia-seenote button{flex:none;min-height:28px;padding:2px 12px;border-radius:999px;border:1px solid #b45309;background:#f59e0b;color:#1f2937;font:800 13px system-ui,sans-serif;cursor:pointer}
 .cpia-answers{flex:none;width:min(340px,34%);display:flex;flex-direction:column;border-left:2px solid #c7d4e6;background:#f8fafc;font:14px system-ui,sans-serif;color:#1f2937}
 .cpia-answers[hidden]{display:none}
 .cpia-answers-head{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px;background:#e2e8f0;font-weight:800}
@@ -241,8 +253,14 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   followBtn.title='Keep every boy on the page you are on (they can still answer)';
   const answersBtn=h('button',null,'📋 Answers');answersBtn.type='button';answersBtn.id='cpiaAnswersBtn';answersBtn.setAttribute('aria-pressed','false');answersBtn.hidden=true;
   answersBtn.title='See what your boys saved on their own copies';
-  bar.append(title,names,countLine,backBtn,followBtn,answersBtn,stopBtn);
+  const seePill=h('span','cpia-see');seePill.id='cpiaSee';seePill.setAttribute('role','status');seePill.setAttribute('aria-live','polite');
+  bar.append(title,seePill,names,countLine,backBtn,followBtn,answersBtn,stopBtn);
   const noteLine=h('p','cpia-note');noteLine.setAttribute('role','status');
+  // The boys who do not see it yet, each with the reason his own page gave, and Send again (just to them).
+  const seeNote=h('div','cpia-seenote');seeNote.id='cpiaSeeNote';seeNote.hidden=true;
+  const seeText=h('span');seeText.id='cpiaSeeText';
+  const againBtn=h('button',null,'↻ Send again');againBtn.type='button';againBtn.id='cpiaAgain';againBtn.title='Send the activity again to the boys who do not see it';
+  seeNote.append(seeText,againBtn);
   const body=h('div','cpia-body');
   const answers=h('aside','cpia-answers');answers.id='cpiaAnswers';answers.hidden=true;answers.setAttribute('aria-label','Answers your boys saved');
   const answersHead=h('div','cpia-answers-head');const answersTitle=h('span',null,'📋 Answers');
@@ -250,7 +268,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   answersHead.append(answersTitle,refreshBtn,closeAnswers);
   const answersList=h('div','cpia-answers-list');answersList.setAttribute('aria-live','polite');
   answers.append(answersHead,answersList);body.append(answers);
-  box.append(bar,noteLine,body);
+  box.append(bar,seeNote,noteLine,body);
   stage?.append(box);
   // Where the control line sits: in the tabs row (one line with My Whiteboard / Student Whiteboards / Student Screens) while
   // an activity is open in a normal window; back on top of the activity in full screen, or when it closes. Its ■ Stop does
@@ -275,12 +293,16 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   answersBtn.addEventListener('click',()=>showAnswers(answers.hidden));
   refreshBtn.addEventListener('click',()=>loadAnswers());
   closeAnswers.addEventListener('click',()=>showAnswers(false));
+  againBtn.addEventListener('click',()=>sendAgain());
 
   let state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:''},frame=null,libText=null,agentText=null,lastRosterSig='',present=[];
   // Own copies: the packed activity sent to each boy, each boy's last page report, Follow me, the tool's bridge, the teacher's tries.
   let own={packed:null,seen:{},seenCb:null,follow:null,bridge:null,memory:{},state:null,answersTimer:0},labsText=null;
   let history=[],pending=[],chain=Promise.resolve(),flushTimer=0,aliveTimer=0,rosterTimer=0;
   const synced=new WeakMap(),rates=new Map();
+  // Who sees it: each boy's last report (key -> {why,at}), when his page was last sent the activity, boys to send it to afresh.
+  let seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};
+  const classId=(()=>{const c=params.get('class')||'';return /^[A-Za-z0-9_-]{1,100}$/.test(c)?c:''})();
   const active=()=>state.active;
 
   async function code(){
@@ -316,6 +338,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const uid=window.firebase?.auth?.().currentUser?.uid||'';
     state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:''};
     history=[];pending=[];rates.clear();lastRosterSig='';
+    clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:setTimeout(()=>logSeen('start'),30000),last:null};
     frame=h('iframe','cpia-frame');frame.title='Interactive: '+state.name;
     frame.setAttribute('sandbox',Core.SANDBOX);
     frame.referrerPolicy='no-referrer';
@@ -342,6 +365,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:''};
     clearInterval(aliveTimer);clearInterval(rosterTimer);clearTimeout(flushTimer);flushTimer=0;
     pending=[];history=[];
+    clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};seeNote.hidden=true;seePill.textContent='';
     for(const entry of entries())send(entry,{type:'ia-stop',id});
     if(frame){frame.remove();frame=null}
     box.hidden=true;names.replaceChildren();
@@ -362,7 +386,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!active())return;
     const ownMode=state.mode==='own';
     names.hidden=ownMode;backBtn.hidden=ownMode;countLine.hidden=!ownMode;followBtn.hidden=!ownMode;answersBtn.hidden=!ownMode;
-    if(ownMode){present=Core.roster(entries());title.replaceChildren('📘 Interactive · ',h('b',null,'Own copies'));return}
+    if(ownMode){present=Core.roster(entries());title.replaceChildren('📘 Interactive · ',h('b',null,'Own copies'));paintSeen();return}
     present=Core.roster(entries());
     const kept=Core.keepControl(state,present);
     if(kept.controller!==state.controller){
@@ -374,7 +398,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     title.replaceChildren('👆 Interactive · Control: ',h('b',null,holder?holder.name:'You'));
     backBtn.disabled=!state.controller;
     const sig=present.map(p=>p.key+'|'+p.name).join(',')+'#'+state.controller;
-    if(sig===lastRosterSig)return;lastRosterSig=sig;
+    if(sig===lastRosterSig){paintSeen();return}lastRosterSig=sig;
     names.replaceChildren();
     for(const p of present){
       const b=h('button',p.key===state.controller?'cpia-on':'',p.name);b.type='button';b.dataset.key=p.key;
@@ -383,6 +407,41 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       b.addEventListener('click',()=>setController(p.key===state.controller?'':p.key));
       names.append(b);
     }
+    paintSeen();
+  }
+  // ---------- Who really sees it ----------
+  function paintSeen(){
+    if(!active())return;
+    const sum=Core.seeSummary(present,seen.reports,seen.sentAt,Date.now());seen.last=sum;
+    seePill.textContent=sum.total?(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+' / '+sum.total+' see it':'';
+    seePill.classList.toggle('cpia-see-warn',sum.notYet.length>0);
+    seePill.title=Core.seeText(sum);
+    const waiting=sum.notYet.filter(b=>b.why!=='sending');
+    seeNote.hidden=!waiting.length;
+    if(waiting.length){
+      const text='Not seeing it: '+waiting.map(b=>b.name+' ('+b.text+')').join(' · ');
+      seeText.textContent=text;seeText.title=text;
+    }
+    const missing=new Set(sum.notYet.map(b=>b.key));
+    for(const b of names.children){const no=missing.has(b.dataset.key);b.classList.toggle('cpia-nosee',no);if(no)b.dataset.why=(sum.notYet.find(x=>x.key===b.dataset.key)||{}).text||'';else delete b.dataset.why}
+  }
+  // ↻ Send again: only to the boys who do not see it now. Their page gets the activity afresh (own copies: a new copy).
+  function sendAgain(){
+    if(!active())return;
+    const sum=seen.last||Core.seeSummary(present,seen.reports,seen.sentAt,Date.now());
+    const keys=new Set(sum.notYet.map(b=>b.key));if(!keys.size)return;
+    for(const e of entries()){const k=Core.studentKey(e);if(!keys.has(k))continue;synced.delete(e.connection);delete seen.reports[k];delete seen.sentAt[k];seen.again.add(k)}
+    if(state.mode==='own')syncOwn();else{if(Core.lastFull(history)<0)askFresh();schedule()}
+    say('Sending it again to '+keys.size+(keys.size===1?' boy.':' boys.'));
+    clearTimeout(seen.logTimer);seen.logTimer=setTimeout(()=>logSeen('again'),30000);
+  }
+  // Live log: counts only (how many see it, and how many of each reason). No names, no student ids.
+  function logSeen(when){
+    if(!active())return;
+    const sum=Core.seeSummary(Core.roster(entries()),seen.reports,seen.sentAt,Date.now()),codes={};
+    for(const b of sum.notYet)codes[b.why]=(codes[b.why]||0)+1;
+    try{fetch('https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+      body:JSON.stringify({action:'iaLog',who:'teacher',when,mode:state.mode,cls:classId,v:'20261214-seen1',total:sum.total,seeing:sum.seeing,codes})}).catch(()=>{})}catch(_){}
   }
   function setController(key){
     if(!active())return;
@@ -436,9 +495,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
         const packed=await pack(hist);if(state.id!==id)return;
         for(const e of late){
           if(busy(e))continue;
-          send(e,{type:'ia-start',id,name:state.name,control:Core.controlFor(state,Core.studentKey(e))});
+          send(e,{type:'ia-start',id,name:state.name,cls:classId,control:Core.controlFor(state,Core.studentKey(e))});
           send(e,{type:'ia-data',id,...packed});
-          synced.set(e.connection,id);
+          synced.set(e.connection,id);seen.sentAt[Core.studentKey(e)]=Date.now();seen.again.delete(Core.studentKey(e));
         }
       }
     }).catch(()=>{});
@@ -453,9 +512,14 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   }
 
   // ---------- From the boys ----------
-  // classroom.js passes only 'ia-tap', 'ia-resync' and 'ia-page' here, with the boy's verified connection (member).
+  // classroom.js passes only 'ia-tap', 'ia-resync', 'ia-page' and 'ia-shown' here, with the boy's verified connection (member).
   function fromStudent(member,message){
     if(!active()||!member||!message||message.id!==state.id)return;
+    if(message.type==='ia-shown'){
+      const why=Core.cleanShowReport(state,message),key=Core.studentKey(member);
+      if(why&&key)seen.reports[key]={why,at:Date.now()};
+      return;
+    }
     if(message.type==='ia-page'){
       // Own copies: his own page number only (0 = his copy has not said yet). Nothing else from a boy is used.
       if(state.mode!=='own')return;
@@ -466,7 +530,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(message.type==='ia-resync'){
       // His copy broke (or he reloaded): send him the whole picture again.
       const r=rates.get('resync:'+Core.studentKey(member))||0;if(Date.now()-r<5000)return;
-      rates.set('resync:'+Core.studentKey(member),Date.now());synced.delete(member.connection);schedule();return;
+      rates.set('resync:'+Core.studentKey(member),Date.now());synced.delete(member.connection);seen.again.add(Core.studentKey(member));schedule();return;
     }
     if(message.type!=='ia-tap')return;
     const key=Core.studentKey(member);
@@ -537,8 +601,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!active()||state.mode!=='own'||!own.packed)return;
     for(const e of entries()){
       if(synced.get(e.connection)===state.id||busy(e))continue;
-      if(!send(e,{type:'ia-own',id:state.id,name:state.name,teacher:state.teacher,file:state.file,...own.packed}))continue;
-      synced.set(e.connection,state.id);
+      const k=Core.studentKey(e),again=seen.again.has(k);
+      if(!send(e,{type:'ia-own',id:state.id,name:state.name,cls:classId,teacher:state.teacher,file:state.file,...own.packed,...(again?{again:true}:{})}))continue;
+      synced.set(e.connection,state.id);seen.sentAt[k]=Date.now();seen.again.delete(k);
       if(own.state)send(e,followMessage());
     }
     pushSeen();
@@ -585,5 +650,6 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
 
   window.ClassPointerInteractive={active,open,openSaved,keep,stop,fromStudent,setController,guide,GUIDE_PROMPT,
     // For tests and the bar: who is in the lesson and who holds control.
-    state:()=>({active:state.active,name:state.name,controller:state.controller,mode:state.mode,file:state.file,boys:present.map(p=>p.name)})};
+    state:()=>({active:state.active,name:state.name,controller:state.controller,mode:state.mode,file:state.file,boys:present.map(p=>p.name)}),
+    seeing:()=>seen.last,sendAgain};
 })();
