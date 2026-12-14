@@ -85,11 +85,11 @@ test('Ask all to share screen: small button next to Choose students, clear toolt
     let overlaps = 0;
     for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) { const p = kids[i], q = kids[j]; if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) overlaps++; }
     return { prev: prev.textContent || '', inStudentsBar: bar.classList.contains('boards-students-bar'), height: r.height, prevHeight: prev.getBoundingClientRect().height,
-      weight: Number(cs.fontWeight), size: cs.fontSize, prevSize: pcs.fontSize, bg: cs.backgroundColor, prevBg: pcs.backgroundColor, overlaps };
+      weight: Number(cs.fontWeight), prevWeight: Number(pcs.fontWeight), size: cs.fontSize, prevSize: pcs.fontSize, bg: cs.backgroundColor, prevBg: pcs.backgroundColor, overlaps };
   });
   expect(look.prev, 'right after Choose students').toContain('Choose students');
   expect(look.inStudentsBar).toBe(true);
-  expect(look.weight, 'not bold').toBeLessThan(600);
+  expect(look.weight, 'same weight as Choose students (no extra bold)').toBe(look.prevWeight);
   expect(look.size, 'same size as Choose students').toBe(look.prevSize);
   expect(look.bg, 'same plain colour as Choose students').toBe(look.prevBg);
   expect(Math.abs(look.height - look.prevHeight), 'same height as Choose students').toBeLessThanOrEqual(2);
