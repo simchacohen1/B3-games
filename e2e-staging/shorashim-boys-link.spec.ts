@@ -111,12 +111,29 @@ test('boys open the new Shorashim from every link; the old page stays for teache
     await expect(t.locator('#studentView')).toBeVisible();
     await shot(t, 'teacher-still-has-old-shorashim');
 
-    // 4. The new teacher page has no separate on/off switch, only the note about the usual open/close
+    // 4. Teacher Home: the Shorashim tile opens the NEW teacher page, which has no separate on/off switch
+    await t.goto(`${SITE}/teacher-home.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    const ttile = t.locator(`a.th-tile[data-tool="shorashim"]`).first();
+    await expect(ttile).toBeVisible({ timeout: 60000 });
+    expect(await ttile.getAttribute('href')).toMatch(/shorashim\/revamp\/teacher\.html/);
+    await shot(t, 'teacher-home-shorashim-tile');
+    const tpop = t.context().waitForEvent('page', { timeout: 8000 }).catch(() => null);
+    await ttile.click();
+    const tp = (await tpop) || t;
+    await expect(tp).toHaveURL(/\/shorashim\/revamp\/teacher\.html/, { timeout: 45000 });
+    if (tp !== t) { await tp.close(); }
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
+    await expect(t.locator('#className')).toContainText('SHORASHIM-LINK');
     await expect(t.locator('#enabled')).toHaveCount(0);
     await expect(t.locator('#gateNote')).toBeVisible();
     await shot(t, 'teacher-new-page-no-switch');
+
+    // 5. The old teacher page still opens by its address
+    await t.goto(`${SITE}/shorashim/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    await expect(t).toHaveURL(/\/shorashim\/teacher\.html/);
+    await expect(t.locator('#teacherApp')).toBeVisible({ timeout: 60000 });
+    await shot(t, 'teacher-old-teacher-page-by-address');
   } finally {
     await wipeNode(ownerCtx, CLASS);
     try { tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }

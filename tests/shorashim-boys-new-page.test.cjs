@@ -12,9 +12,23 @@ const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const NEW = 'shorashim/revamp/index.html';
 
-test('the boys\' home tile opens the new page; the teacher tile still opens the teacher page', () => {
+test('the home tiles open the new pages: boys the new page, teachers the new teacher page', () => {
   const reg = read('shared/home-tool-registry.js');
-  assert.match(reg, /\{id:"shorashim",title:"Shorashim",icon:"[^"]+",href:"shorashim\/revamp\/index\.html",teacherHref:"shorashim\/teacher\.html"\}/);
+  assert.match(reg, /\{id:"shorashim",title:"Shorashim",icon:"[^"]+",href:"shorashim\/revamp\/index\.html",teacherHref:"shorashim\/revamp\/teacher\.html"\}/);
+});
+
+test('teacher links open the new teacher page; the old teacher page only by address (and its two Approvals queues)', () => {
+  const NEWT = 'shorashim/revamp/teacher.html';
+  assert.match(read('shared/home-tool-registry.js'), /id:"shorashim-dash",[^}]*href:"shorashim\/revamp\/teacher\.html"/);
+  assert.ok(read('index.html').includes('"shorashim":"' + NEWT + '",'), 'admin home teacher version');
+  assert.ok(read('teacher-preview-tool.html').includes('"shorashim":["Shorashim","' + NEWT + '"]'), 'Teacher Preview tool');
+  assert.ok(read('activity-history/core.js').includes("page: '" + NEWT + "'"), 'activity history link');
+  assert.ok(read('teacher-student-split.html').includes('"shorashim":["Shorashim","shorashim/index.html","' + NEWT + '"]'), 'Split View teacher side');
+  // owner's choice: recordings and word approvals exist only on the old teacher page, so those two Approvals links stay there
+  const approvals = (read('shared/home-tool-registry.js') + read('index.html')).match(/href:"shorashim\/teacher\.html[^"]*"/g) || [];
+  assert.deepEqual(approvals.sort(), ['href:"shorashim/teacher.html"', 'href:"shorashim/teacher.html?tab=lists&approval=pending"', 'href:"shorashim/teacher.html?tab=recordings"'].sort());
+  assert.match(read('shared/home-tool-registry.js'), /\{grant:"shorashim",title:"Shorashim recordings",icon:"[^"]+",href:"shorashim\/teacher\.html"\}/);
+  assert.ok(fs.existsSync(path.join(root, 'shorashim/teacher.html')), 'the old teacher page is still there');
 });
 
 test('homework, the Multiplayer Center and Follow the Teacher send boys to the new page', () => {
