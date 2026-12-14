@@ -1004,12 +1004,13 @@
     });
   }
 
-  // Timed unlock: the class is open for `minutes` (15/30/45), then goes back to whatever it was (locked, or the schedule).
+  // Timed unlock: the class is open for `minutes` (15/30/45/60, rest of today, or any custom number up to a whole day = 1440),
+  // then goes back to whatever it was (locked, or the schedule).
   // 0 ends it now. Same data for owner and teachers, so every student page reads one place.
   function updateClassTimedOpen(classId, minutes) {
     if (!["et", "wt"].includes(classId)) return Promise.reject(new Error("Unknown class."));
     minutes = Math.round(Number(minutes));
-    if (!(minutes >= 0 && minutes <= 180)) return Promise.reject(new Error("Choose 15, 30 or 45 minutes."));
+    if (!(minutes >= 0 && minutes <= 1440)) return Promise.reject(new Error("Choose up to 1440 minutes (a whole day)."));
     const until = minutes ? Date.now() + minutes * 60000 : 0;
     if (currentAccess.role === "teacher") return saveTeacherClassAccess(classId,{action:"timedOpen",minutes:minutes});
     return readOnce().then(function (settings) {
@@ -1110,7 +1111,11 @@
   // ---------------------------------------------------------------------
   const REDIRECT_PENDING_KEY = "b3GoogleRedirectSignIn";
   const SIGNIN_ERROR_KEY = "b3GoogleSignInError";
-  const REDIRECT_RESULT_TIMEOUT_MS = 20000;
+  // Waiting on Google's answer holds the whole page, so keep it short; and only
+  // a trip started in the last few minutes counts as "coming back from Google".
+  // (A tab opened from this one copies its sessionStorage, flag included.)
+  const REDIRECT_RESULT_TIMEOUT_MS = 8000;
+  const REDIRECT_PENDING_MAX_AGE_MS = 10 * 60 * 1000;
   function prefersRedirectSignIn() {
     try {
       const nav = window.navigator || {};
@@ -1122,7 +1127,14 @@
     return false;
   }
   function redirectSignInPending() {
-    try { return Boolean(sessionStorage.getItem(REDIRECT_PENDING_KEY)); } catch (_) { return false; }
+    try {
+      const raw = sessionStorage.getItem(REDIRECT_PENDING_KEY);
+      if (!raw) return false;
+      const age = Date.now() - Number(raw);
+      if (age >= 0 && age < REDIRECT_PENDING_MAX_AGE_MS) return true;
+      sessionStorage.removeItem(REDIRECT_PENDING_KEY); // left over from an old trip: forget it
+      return false;
+    } catch (_) { return false; }
   }
   function markRedirectSignIn(on) {
     try {
@@ -1162,7 +1174,11 @@
       const savedAuth = getRememberedTeacherAuth();
       let result = null;
       try {
-        result = await withTimeout(savedAuth.getRedirectResult(), REDIRECT_RESULT_TIMEOUT_MS, "Google sign-in did not come back in time.");
+        // Firebase finishes the redirect while it loads the saved login, so a
+        // login that is already there is the one Google sent back: use it at
+        // once. Only ask Google (and wait) when there is none, to learn why.
+        await withTimeout(Promise.resolve(waitForAuthState(savedAuth)), REDIRECT_RESULT_TIMEOUT_MS, "Google sign-in did not come back in time.");
+        if (!savedAuth.currentUser) result = await withTimeout(savedAuth.getRedirectResult(), REDIRECT_RESULT_TIMEOUT_MS, "Google sign-in did not come back in time.");
       } catch (error) {
         markRedirectSignIn(false);
         console.warn("Google redirect sign-in failed:", error);
