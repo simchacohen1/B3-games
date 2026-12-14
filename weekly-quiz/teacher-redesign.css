@@ -274,7 +274,9 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 .qrow-avg{white-space:nowrap;font-weight:800;color:var(--qc-navy,#16285e);background:#e3edfc;border-radius:999px;padding:1px 8px}
 .qrow-avg.none{font-weight:600;color:#7a869a;background:#eef1f5}
 .qrow .chip.qrow-open{background:#e1f5e8;color:#1d6b2f;border-color:#bfe5cb}
-.qrow.given .qrow-name{min-width:150px}
+.qrow.given .qrow-name{min-width:110px}
+/* a long class name is cut with … (the date comes first, so it always shows); the full name is in the tooltip */
+.qrow .quiz-item-meta .chip.qrow-class{max-width:130px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 .qrow .chip.qrow-nigri.sent{background:#e1f5e8;color:#1d6b2f;border-color:#bfe5cb}
 .qrow .chip.qrow-nigri.not-sent{background:#fdeaea;color:#a1303c;border:1px solid #f1c3c8;cursor:pointer;font:inherit;font-size:12px;font-weight:700;line-height:1.4}
 .qrow .chip.qrow-nigri.not-sent:hover{background:#fbd9dc}

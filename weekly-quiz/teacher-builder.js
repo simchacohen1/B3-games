@@ -275,7 +275,7 @@ function renderGivenList(box, rows, search, subj) {
       subjectTagEl(givenSubject(l), true),
       h('div', { class: 'qrow-name' }, h('span', { class: 'quiz-item-title', title: name + ' · ' + n + ' question' + (n === 1 ? '' : 's') + ' · given ' + fmtDate(l.createdAt), text: name })),
       h('div', { class: 'quiz-item-meta' },
-        h('span', { class: 'chip blue' + (ended ? '' : ' qrow-open'), title: 'Given ' + fmtDate(l.createdAt) + (ended ? ' · ended' : ' · still open: boys can still answer'), text: (ended ? '' : '● ') + givenClassName(l.classId) + ' · ' + new Date(Number(l.createdAt) || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }),
+        h('span', { class: 'chip blue qrow-class' + (ended ? '' : ' qrow-open'), title: givenClassName(l.classId) + ' · given ' + fmtDate(l.createdAt) + (ended ? ' · ended' : ' · still open: boys can still answer'), text: (ended ? '' : '● ') + new Date(Number(l.createdAt) || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + givenClassName(l.classId) }),
         kind ? h('span', { class: 'chip', text: kind }) : null,
         givenNigriApplies(l) ? (info
           ? h('span', { class: 'chip qrow-nigri sent', title: 'Sent to Nigri ✓ on ' + new Date(Number(info.at)).toLocaleDateString(), text: 'Nigri ✓' })

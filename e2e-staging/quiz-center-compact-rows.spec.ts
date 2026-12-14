@@ -76,6 +76,16 @@ async function fitsAndNoOverlap(page: Page, where: string) {
   expect(r.pageW, 'no sideways page scrolling: ' + where).toBeLessThanOrEqual(r.w + 1);
   expect(r.pageH, 'no page scrolling: ' + where).toBeLessThanOrEqual(r.h + 1);
 }
+// every row keeps all its controls inside the row (nothing pushed off the end or cut off), on the tab that is open
+async function rowsKeepControlsInside(page: Page, where: string) {
+  const bad = await page.evaluate(() => [...document.querySelectorAll('#quizList .quiz-item.qrow')].flatMap(r => {
+    const rb = r.getBoundingClientRect(), out: string[] = [];
+    if (r.scrollWidth > r.clientWidth + 1) out.push((r.textContent || '').slice(0, 30) + ': row overflows');
+    r.querySelectorAll('button, summary, .qrow-avg, .qrow-finished').forEach(b => { const x = b.getBoundingClientRect(); if (x.width && (x.left < rb.left - 1 || x.right > rb.right + 1)) out.push((r.textContent || '').slice(0, 30) + ': ' + (b.textContent || '').trim().slice(0, 20) + ' is outside its row'); });
+    return out;
+  }));
+  expect(bad, 'controls stay inside their rows: ' + where).toEqual([]);
+}
 const dbGet = (p: string) => teacher.evaluate(async (path) => (await (window as any).firebase.database().ref(path).once('value')).val(), p);
 
 test.beforeAll(async ({ browser }) => {
@@ -144,6 +154,7 @@ test('1. one thin line per quiz: all 12 quizzes show at 1366x768 without scrolli
   // the long name shrinks with … instead of making the row taller
   expect(await row('qcc09').locator('.quiz-item-title').evaluate(e => e.scrollWidth > e.clientWidth), 'the long name is cut with …').toBe(true);
   await fitsAndNoOverlap(teacher, 'current 1366x768');
+  await rowsKeepControlsInside(teacher, 'current 1366x768');
   await shot(teacher, 'my-quizzes-12-rows-1366x768');
 });
 
@@ -229,6 +240,8 @@ test('5. Given: "x of y boys finished", the class average and a Results button t
   await expect(g.getByRole('button', { name: /^Results/ })).toBeVisible();
   expect((await g.boundingBox())!.height, 'the given row is one thin line').toBeLessThanOrEqual(40);
   await fitsAndNoOverlap(teacher, 'given 1366x768');
+  await rowsKeepControlsInside(teacher, 'given 1366x768 (long class name)');
+  await teacher.waitForTimeout(500);
   await shot(teacher, 'given-finished-average-results');
   await g.getByRole('button', { name: /^Results/ }).click();
   await expect(teacher.locator('#panelResults')).toBeVisible();
@@ -240,8 +253,9 @@ test('6. no page scrolling and nothing overlapping at laptop, small laptop and C
   await teacher.evaluate(`showTab('setup');showSetupStep('library');setQuizTab('current')`);
   for (const [w, h] of [[1366, 768], [1280, 720], [1366, 657]]) {
     await teacher.setViewportSize({ width: w, height: h }); await teacher.waitForTimeout(400);
-    await teacher.evaluate(`setQuizTab('current')`); await fitsAndNoOverlap(teacher, 'current ' + w + 'x' + h);
-    await teacher.evaluate(`setQuizTab('given')`); await fitsAndNoOverlap(teacher, 'given ' + w + 'x' + h);
+    await teacher.evaluate(`setQuizTab('current')`); await fitsAndNoOverlap(teacher, 'current ' + w + 'x' + h); await rowsKeepControlsInside(teacher, 'current ' + w + 'x' + h);
+    await teacher.evaluate(`setQuizTab('given')`); await fitsAndNoOverlap(teacher, 'given ' + w + 'x' + h); await rowsKeepControlsInside(teacher, 'given ' + w + 'x' + h);
+    await teacher.waitForTimeout(500);
     await shot(teacher, 'given-' + w + 'x' + h);
   }
   await teacher.setViewportSize({ width: 1366, height: 768 });

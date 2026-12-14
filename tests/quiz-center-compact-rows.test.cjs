@@ -105,6 +105,9 @@ test('3. Given rows: "x of y boys finished", the class average and a Results but
   const given = between(builder, 'function renderGivenList(', '/* =====================  DRAFTS');
   assert.match(given, /st\.done \+ ' of ' \+ st\.expected \+ ' boys finished'/);
   assert.match(given, /'Avg ' \+ st\.avg \+ '%'/);
+  // a long class name never pushes the average or Results off the row: the class tag is capped and cut with …
+  assert.match(given, /class: 'chip blue qrow-class'/);
+  assert.match(css, /\.qrow \.quiz-item-meta \.chip\.qrow-class\{max-width:130px;overflow:hidden;text-overflow:ellipsis/);
   assert.match(given, /text: 'Results', 'aria-label': 'Results: ' \+ name, onclick: \(\) => \{ showTab\('results'\); openResultsLaunch\(id\); \}/);
   for (const x of ['Sent to Nigri ✓', 'Not sent to Nigri', "'Send to Nigri again' : 'Send to Nigri'", 'hideGivenQuiz(id, !givenShowHidden)', 'deleteGivenQuiz(id)', "'quiz-item qrow given subj-'"])
     assert.ok(given.includes(x), x);
