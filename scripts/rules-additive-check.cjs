@@ -88,6 +88,9 @@ const ALLOWED_NEW = [
   // records while an active member of the class, and only for a lab tool given to his class (teacherLabs/byClass); no deletes, 100 KB cap,
   // fixed fields. A teacher of the class (and the owner / admins) reads the class's lab work; nobody else.
   ['labWork'],
+  // Class timer (PENDING OWNER REVIEW, HIGH RISK rules, 2026-12-14): classTimer/<ws>/<class> = one countdown record. Only a teacher of THAT
+  // class (and the owner / admins) writes or removes it; the class's active boys and its teachers read it; nobody else. Fixed fields.
+  ['classTimer'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';
