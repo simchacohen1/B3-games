@@ -74,7 +74,7 @@ jobs:
       - name: Public smoke (anonymous)
         if: env.TIER == 'smoke' || env.TIER == 'nightly'
         continue-on-error: true
-        run: npx playwright test -c playwright.staging.config.ts --grep @smoke
+        run: npx playwright test -c playwright.staging.config.ts --project=chromium --grep @smoke
         env:
           CI: 'true'
       - name: Report public smoke
@@ -98,7 +98,7 @@ jobs:
           if [ -z "$FTT_STAGING_CREDENTIALS_JSON" ]; then
             echo "::warning title=Signed-in staging tests NOT VERIFIED::Secret FTT_STAGING_CREDENTIALS_JSON is not configured, so every signed-in check is skipped (not passed)."
           fi
-          npx playwright test -c playwright.staging.config.ts --grep @auth
+          npx playwright test -c playwright.staging.config.ts --project=chromium --grep @auth
         env:
           CI: 'true'
           FTT_STAGING_CREDENTIALS_JSON: ${{ secrets.FTT_STAGING_CREDENTIALS_JSON }}
@@ -115,7 +115,7 @@ jobs:
             --playwright staging-results/auth.json \
             --repro "1. Open https://fun-torah-tools-staging.web.app and sign in as the fictional student or adult named in the failing check (credentials are in the staging credentials file, never in GitHub).
           2. Open the tool named in the failing check and compare with the expected result in the error.
-          3. Locally: set FTT_STAGING_CREDENTIALS_FILE to staging/test-credentials.local.json and run npx playwright test -c playwright.staging.config.ts --grep @auth" \
+          3. Locally: set FTT_STAGING_CREDENTIALS_FILE to staging/test-credentials.local.json and run npx playwright test -c playwright.staging.config.ts --project=chromium --grep @auth" \
             ${{ env.FILE_ISSUES == 'true' && '--issues' || '' }}
 
       - name: Nightly regression suite and rules audit

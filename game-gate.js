@@ -67,6 +67,8 @@
     authReadyResolve = null;
   }
 
+  // Pages only teachers may open (see decide). Must match the teacherOnly items in arcade-open-policy.js.
+  var TEACHER_ONLY_PAGES = { "work-timer": true };
   var scriptEl = document.currentScript;
   var gameId = scriptEl && (scriptEl.getAttribute("data-game-id") || scriptEl.getAttribute("data-b3-tool-id"));
   if (!gameId) {
@@ -236,12 +238,84 @@
     markFirstDecision();
     reveal();
     removeOverlay();
+    updateTimeTag();
     recordUsage();
+  }
+
+  // ── Time left today: a small countdown in the corner of a game with a daily limit, and a friendly warning at 1 minute left.
+  // It reads the same state the gate already keeps live (the teacher's +5 minutes reaches it within a moment). The corner box has
+  // its own reserved spot (bottom right) and the warning closes by itself after a few seconds, or with its ✕.
+  var timeCorner = null, timeRoom = null, timeTagEl = null, timeWarnEl = null, timeTagTimer = null, timeWarned = false, timeWarnTimer = null, arcadeCountedAt = 0;
+  function removeTimeTag() {
+    if (timeTagTimer) { clearInterval(timeTagTimer); timeTagTimer = null; }
+    clearTimeout(timeWarnTimer);
+    if (timeCorner && timeCorner.parentNode) timeCorner.parentNode.removeChild(timeCorner);
+    if (timeRoom && timeRoom.parentNode) timeRoom.parentNode.removeChild(timeRoom);
+    timeCorner = timeRoom = timeTagEl = timeWarnEl = null;
+  }
+  function timeLeftText(left) {
+    if (left >= 300) return Math.ceil(left / 60) + " min left today";
+    var s = Math.ceil(left), m = Math.floor(s / 60);
+    return m + ":" + String(s % 60).padStart(2, "0") + " left today";
+  }
+  function updateTimeTag() {
+    var key = "";
+    try { key = itemKey(); } catch (e) { key = ""; }
+    if (!key || !studentActive || isGuestPreview() || !window.B3ArcadeOpen || !arcadeState || arcadeState.unreadable || !window.B3ArcadeOpen.isGame(key) || overlay) { removeTimeTag(); return; }
+    var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, Date.now());
+    if (left === null) { removeTimeTag(); return; }
+    // Between the 5-second counting steps, show the seconds that have really passed while he plays.
+    if (Date.now() - arcadeCountedAt < 6000) left -= Math.min(4, (Date.now() - arcadeCountedAt) / 1000);
+    left = Math.max(0, left);
+    if (!timeCorner) {
+      timeCorner = document.createElement("div");
+      timeCorner.id = "b3-time-corner";
+      timeCorner.setAttribute("data-overlap-ok", "small corner time tag with its own reserved spot");
+      // A strip along the bottom edge, left of the "Share My Screen" pill (bottom right) and right of the back button (bottom left), with a
+      // spacer under the page so the page's own content stays clear of it.
+      timeCorner.style.cssText = "position:fixed;right:190px;bottom:6px;z-index:2147483000;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;font-family:Arial,sans-serif;pointer-events:none;max-width:max(220px,calc(100vw - 400px))";
+      timeRoom = document.createElement("div");
+      timeRoom.id = "b3-time-room"; timeRoom.setAttribute("aria-hidden", "true"); timeRoom.style.cssText = "height:48px;pointer-events:none";
+      (document.body || document.documentElement).appendChild(timeRoom);
+      timeTagEl = document.createElement("div");
+      timeTagEl.id = "b3-time-left";
+      timeTagEl.setAttribute("role", "status");
+      timeTagEl.style.cssText = "background:#fff7ed;color:#9a3412;border:2px solid #fdba74;border-radius:999px;padding:5px 12px;font-weight:800;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.15)";
+      timeCorner.appendChild(timeTagEl);
+      (document.body || document.documentElement).appendChild(timeCorner);
+      timeTagTimer = setInterval(updateTimeTag, 1000);
+    }
+    timeTagEl.textContent = "⏱ " + timeLeftText(left);
+    timeTagEl.style.background = left <= 60 ? "#fee2e2" : "#fff7ed";
+    if (left > 60) timeWarned = false;   // more time was given: warn again when it runs low
+    else if (left > 0 && !timeWarned) {
+      timeWarned = true;
+      var item = window.B3ArcadeOpen.ITEMS.filter(function (i) { return i.id === key; })[0];
+      showTimeWarning("1 minute left of " + (item ? item.name : "this game") + " today");
+    }
+  }
+  function showTimeWarning(text) {
+    if (!timeCorner) return;
+    if (timeWarnEl && timeWarnEl.parentNode) timeWarnEl.parentNode.removeChild(timeWarnEl);
+    timeWarnEl = document.createElement("div");
+    timeWarnEl.id = "b3-time-warning";
+    timeWarnEl.setAttribute("role", "alert");
+    timeWarnEl.style.cssText = "pointer-events:auto;display:flex;align-items:center;gap:8px;background:#fef3c7;color:#78350f;border:2px solid #f59e0b;border-radius:14px;padding:8px 10px 8px 14px;font-weight:800;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.2)";
+    var msg = document.createElement("span"); msg.textContent = "⏳ " + text;
+    var x = document.createElement("button"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "Close");
+    x.style.cssText = "border:0;background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;font-weight:800";
+    var el = timeWarnEl;
+    x.addEventListener("click", function () { if (el.parentNode) el.parentNode.removeChild(el); });
+    el.append(msg, x);
+    timeCorner.insertBefore(el, timeTagEl);
+    clearTimeout(timeWarnTimer);
+    timeWarnTimer = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 9000);
   }
 
   var lastClosed = null;
   function showClosed(title, message, isLock) {
     lastClosed = { title: title, message: message, isLock: isLock };
+    removeTimeTag();
     // The independently authenticated Pointer lesson remains usable above a
     // locked activity. Closing that activity must not freeze the teacher video.
     document.querySelectorAll("audio,video").forEach(function(media){
@@ -470,7 +544,7 @@
   async function startFollowTeacherListener(classId,studentId) {
     if (!classId || !studentId || isGuestPreview() || verifiedTeacherAccess?.authorized) return;
     if (!followLoader) {
-      followLoader = loadOneScript(new URL("follow-teacher/core.js?v=20261020-follow-pointer1",rootBase).href)
+      followLoader = loadOneScript(new URL("follow-teacher/core.js?v=20261214-shorashim-new",rootBase).href)
         .then(()=>loadOneScript(new URL("follow-teacher/student.js?v=20261206-follow-reattach1",rootBase).href))
         .catch(error=>{followLoader=null;throw error;});
     }
@@ -492,6 +566,22 @@
   // Daily minutes: this boy's play time today per game (seconds), counted only while he is really playing (this page open, visible,
   // and touched within the last minute). Saved in small steps at multiplayerCenter/.../classes/<c>/gameTime/<day>/<studentId>/<game>.
   var arcadeStudentId = "", arcadeDay = "", arcadeUsage = {}, arcadePending = 0, arcadeClock = null, arcadeLastActive = Date.now(), arcadeLastVerdict = null;
+  // Class Pointer opens by itself while the teacher has a live lesson for the class, and closes when it ends (same "live" test as the
+  // lesson page: not older than 4 hours, heartbeat within 3 minutes, teacher not offline for 2+ minutes).
+  var lessonRows = null, lessonTimer = null;
+  function lessonIsLive() {
+    if (!lessonRows || typeof lessonRows !== "object") return false;
+    var now = Date.now();
+    return Object.keys(lessonRows).some(function (key) {
+      var row = lessonRows[key];
+      if (!row || typeof row !== "object" || row.roomId !== key || !isFinite(row.createdAt)) return false;
+      if (now - row.createdAt >= 14400000) return false;
+      if (isFinite(row.teacherOfflineAt) && now - row.teacherOfflineAt >= 120000) return false;
+      if (isFinite(row.lastSeenAt) && now - row.lastSeenAt >= 180000) return false;
+      return true;
+    });
+  }
+  function lessonPath(classId) { return "b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId) + "/classPointerSessions"; }
   function arcadeBase(classId) { return databaseUrl() + "/multiplayerCenter/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId); }
   function closeArcadeWatch() {
     arcadeWatch.offs.forEach(function (off) { try { off(); } catch (e) {} });
@@ -515,6 +605,16 @@
         }, function () {});
         arcadeWatch.offs.push(function () { ref.off("value", cb); });
       });
+      if (gameId === "class-pointer") {
+        var lessonRef = db.ref(lessonPath(classId)), lessonFirst = true;
+        var lessonCb = lessonRef.on("value", function (snap) {
+          var was = lessonIsLive(); lessonRows = snap.val();
+          if (lessonFirst) { lessonFirst = false; if (was === lessonIsLive()) return; }
+          if (was === lessonIsLive()) return;
+          clearTimeout(arcadeWatch.timer); arcadeWatch.timer = setTimeout(checkNow, 150);
+        }, function () {});
+        arcadeWatch.offs.push(function () { lessonRef.off("value", lessonCb); });
+      }
       var schoolRef = db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/schoolDefaults"), schoolFirst = true;
       var schoolCb = schoolRef.on("value", function (snap) {
         if (arcadeState) arcadeState.school = snap.val();
@@ -531,16 +631,42 @@
     var game = new URLSearchParams(location.search).get("game") || "";
     return window.B3ArcadeOpen && window.B3ArcadeOpen.isKnown(game) && window.B3ArcadeOpen.isGame(game) ? game : "";
   }
-  // Homework a teacher gave stays reachable: the Homework Portal opens a tool with ?hw=<assignment>&hwItem=<item>.
-  function homeworkLink() {
+  // Homework a teacher gave stays reachable, but ONLY while that homework is really assigned to this boy. A link carrying
+  // ?hw=<assignment>&hwItem=<item> is not trusted by itself: the Homework Portal is asked (verifyHomework, below) whether this boy has
+  // that assignment, still open (assigned, in progress or sent back), containing that item, and that the item belongs on THIS page.
+  // Any doubt (no sign-in, no answer, wrong page, finished, removed) means the page stays closed.
+  var homeworkState = { key: "", ok: false };
+  var HOMEWORK_PAGES = { posuk: "record_pesukim", mishnayos: "record-mishnayos", rashiLetters: "rashi-letters", chazara: "chazara", shorashim: "shorashim", weeklyQuiz: "weekly-quiz" };
+  function homeworkParams() {
     var p = new URLSearchParams(location.search), ok = /^[A-Za-z0-9_-]{1,100}$/;
-    return ok.test(p.get("hw") || "") && ok.test(p.get("hwItem") || "");
+    return ok.test(p.get("hw") || "") && ok.test(p.get("hwItem") || "") ? { id: p.get("hw"), item: p.get("hwItem") } : null;
+  }
+  function homeworkLink() {
+    var h = homeworkParams();
+    return !!h && homeworkState.ok === true && homeworkState.key === h.id + "/" + h.item;
+  }
+  async function verifyHomework(studentId) {
+    var h = homeworkParams();
+    homeworkState = { key: h ? h.id + "/" + h.item : "", ok: false };
+    if (!h) return;
+    try {
+      if (!window.HomeworkCommon) await loadOneScript(new URL("assignment-center/homework-common.js", rootBase).href);
+      var pin = sessionStorage.getItem("b3Games_classPin") || "";
+      if (!window.HomeworkCommon || !pin) return;
+      var res = await window.HomeworkCommon.call({ action: "studentList", studentId: studentId, studentName: sessionStorage.getItem("b3Games_studentName") || "", pin: pin, classId: studentClassId });
+      var mine = (res && res.assignments || []).filter(function (a) { return a && a.id === h.id; })[0];
+      if (!mine || ["assigned", "in_progress", "returned"].indexOf(mine.status) === -1) return;
+      var item = (mine.items || []).filter(function (i) { return i && i.id === h.item; })[0];
+      var dir = item && HOMEWORK_PAGES[item.type];
+      if (dir && location.pathname.indexOf("/" + dir + "/") !== -1) homeworkState.ok = true;
+    } catch (homeworkError) { homeworkState.ok = false; }
   }
   // Open right now? Missing, unreadable or unloaded data means closed. A page whose id is not in the catalog is not gated here.
   function arcadeVerdict() {
     if (!window.B3ArcadeOpen) return { open: false, reason: "unloaded" };
     var key = itemKey();
     if (key && !window.B3ArcadeOpen.isKnown(key)) return { open: true, reason: "not-gated" };
+    if (key === "class-pointer" && lessonIsLive()) { clearTimeout(lessonTimer); lessonTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, 30000); return { open: true, until: 0, reason: "lesson-live", key: key }; }
     if (!arcadeState || arcadeState.unreadable) return { open: false, reason: "unreadable" };
     var r = key ? window.B3ArcadeOpen.evaluateFor(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, Date.now()) : { open: window.B3ArcadeOpen.anyGameOpen(arcadeState, Date.now()), until: 0 };
     clearTimeout(arcadeTimer);
@@ -549,6 +675,9 @@
     r.key = key;
     return r;
   }
+  // Pages with no class tool switch of their own (Chayus Meter, Davening, Homework, Chavrusa, Name Picker, Word Bank): only the teacher's open/closed counts.
+  // A teacher-only page (Work Timer) needs no class tool switch either: a teacher always gets in.
+  function arcadeOnlyItem() { return TEACHER_ONLY_PAGES[gameId] === true || !!(window.B3ArcadeOpen && window.B3ArcadeOpen.isArcadeOnly && window.B3ArcadeOpen.isArcadeOnly(gameId)); }
   function arcadeIsOpen() { arcadeLastVerdict = arcadeVerdict(); return arcadeLastVerdict.open; }
   // The daily-minutes clock for a game page: counts only real play, saves small steps, and closes the game for him when time is up.
   function startArcadeClock(classId) {
@@ -573,7 +702,8 @@
       if (!window.B3ArcadeOpen.limitMinutes(arcadeState, key)) return;
       var v = arcadeLastVerdict;
       if (!v || !v.open || document.visibilityState !== "visible" || Date.now() - arcadeLastActive > 60000) return;
-      arcadeUsage[key] = (arcadeUsage[key] || 0) + 5; arcadePending += 5;
+      arcadeUsage[key] = (arcadeUsage[key] || 0) + 5; arcadePending += 5; arcadeCountedAt = Date.now();
+      updateTimeTag();
       if (arcadePending >= 15) flush();
       var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key], Date.now());
       if (left !== null && left <= 0) { flush(); if (lastSettings) decide(lastSettings); }
@@ -653,16 +783,18 @@
     studentActive=true;
     {
       try{
-        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261209-minutes",rootBase).href);
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261211-labs",rootBase).href);
         arcadeStudentId=studentId;
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
         // The owner's school-wide defaults (open by default, daily minutes) and this boy's play time today (daily minutes).
         try{arcadeState.school=await fetchJson(databaseUrl()+"/multiplayerCenter/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/schoolDefaults.json");}catch(schoolError){arcadeState.school=null;}
         try{arcadeDay=window.B3ArcadeOpen.dayKey(Date.now());arcadeUsage=(await fetchJson(arcadeBase(studentClassId)+"/gameTime/"+arcadeDay+"/"+encodeURIComponent(studentId)+".json"))||{};}catch(usageError){arcadeUsage={};}
+        if(gameId==="class-pointer"){try{lessonRows=await fetchJson(databaseUrl()+"/"+lessonPath(studentClassId)+".json");}catch(lessonError){lessonRows=null;}}
         watchArcadeLive(studentClassId);
         startArcadeClock(studentClassId);
       }catch(arcadeError){arcadeState={unreadable:true};}
+      await verifyHomework(studentId);
     }
     watchClassLive(watchedClassId, classPath);
     // Follow Teacher is an optional, class-scoped navigation listener.
@@ -793,7 +925,7 @@
       }
       // Tool grants are checked against the selected class, never another teacher's class.
       var teacherGrantId=gameId==="class-gallery"?"gallery":gameId;
-      if(!teacherClassRecord||teacherClassRecord.active===false||!window.B3StudentTools.granted(teacherClassRecord,teacherGrantId)){showClosed("Teacher class access", "This tool is not enabled for your assigned class.");return;}
+      if(!teacherClassRecord||teacherClassRecord.active===false||(!arcadeOnlyItem()&&!window.B3StudentTools.granted(teacherClassRecord,teacherGrantId))){showClosed("Teacher class access", "This tool is not enabled for your assigned class.");return;}
       showOpen();return;
     }
     if(!studentActive){
@@ -803,6 +935,11 @@
       if(teacherCheckPending)return;
       showClosed("Please sign in again", "Your student access or class membership could not be verified.");
       return;
+    }
+    // Teacher-only pages (Work Timer, the owner's own time tracker): a boy can never open them, whatever is open for his class,
+    // a lesson, homework or a temporary unlock. Kept here too, not only in arcade-open-policy.js, so a cached policy cannot open it.
+    if(TEACHER_ONLY_PAGES[gameId]===true||(window.B3ArcadeOpen&&window.B3ArcadeOpen.isTeacherOnly&&window.B3ArcadeOpen.isTeacherOnly(gameId))){
+      showClosed("This is a teacher tool","Boys cannot open this page.");return;
     }
     if(!window.B3StudentTools || !window.B3StudentTools.allowed(assignedClass,getStoredStudentId(),gameId)){
       showClosed("This activity is turned off for you", "Your teacher can change your tool access.");return;
@@ -825,7 +962,7 @@
         showClosed("Fun Torah Tools is closed", "The administrator has activated the emergency lock.", true);return;
       }
       var grantId=gameId==="class-gallery"?"gallery":gameId;
-      if(!assignedClass||!window.B3StudentTools.granted(assignedClass,grantId)){showClosed("This activity is turned off", "Your teacher has not enabled this tool for your class.");return;}
+      if(!assignedClass||(!arcadeOnlyItem()&&!window.B3StudentTools.granted(assignedClass,grantId))){showClosed("This activity is turned off", "Your teacher has not enabled this tool for your class.");return;}
       // A starred tool stays open while the class is locked (same idea as the ET/WT star; saved in access/stars/<tool> as the
       // time it switches itself off). The emergency lock above and the tool switch just before still win.
       // The Chumash Cheder tool serves four tiles from two pages (practice and ?mode=quiz); each tile has its own star.
@@ -913,6 +1050,9 @@
     if (requestInFlight) { refreshRequested = true; return; }
     requestInFlight = true;
     followActivityOpen = false;
+    // What the last good check found. A refresh resets these before its reads, so a refresh that fails part way must not
+    // turn a boy who was already let in into "Having trouble checking access" (a brief network blip in class).
+    var lastGood = { active: studentActive, classId: studentClassId, assigned: assignedClass };
 
     Promise.resolve().then(async function () {
       if(!window.B3StudentTools)await loadOneScript(new URL('backend/functions/student-tool-policy.js',rootBase).href);
@@ -945,6 +1085,9 @@
       // If we have already successfully read settings, keep the last known
       // decision instead of suddenly changing access on a brief network error.
       // (Not right after Back/Forward: then the last known answer is the stale page's, so the cover stays and it retries.)
+      if (lastSettings && !studentActive && lastGood.active && !recheckPending) {
+        studentActive = true; studentClassId = lastGood.classId; assignedClass = lastGood.assigned;
+      }
       if (lastSettings && studentActive && !recheckPending) decide(lastSettings);
       else {
         // Do not leave the page blank and do not bypass the teacher's access

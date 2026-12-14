@@ -61,18 +61,20 @@ test('non-owner teacher opens Shorashim without a second sign-in', async ({ page
   await page.context().route('**/firebase-functions-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.goto(`${origin}/teacher-home.html?signin=1`);
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha'],{timeout:60000});
+  await expect(page.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/],{timeout:60000});
+  await expect(page.locator('a.th-tile[data-tool="shorashim"]')).toBeVisible({timeout:60000});
 
-  const href = await page.evaluate(() => (document.querySelector('#classes a[data-game-id="shorashim"]') as HTMLAnchorElement | null)?.getAttribute('href') || '');
+  const href = await page.evaluate(() => (document.querySelector('a.th-tile[data-tool="shorashim"]') as HTMLAnchorElement | null)?.getAttribute('href') || '');
   expect(href, 'Shorashim tile carries the class').toContain(`class=${CLASS_ID}`);
   expect(href, 'no stale cache label').not.toContain('20260917');
   // Open it the way a real click does: same browser, already signed in as the teacher.
+  // Since 2026-12-14 the tile opens the NEW Shorashim teacher page; the old one is reachable by its address only.
+  expect(href, 'Shorashim tile opens the new teacher page').toContain('shorashim/revamp/teacher.html');
   const p = await page.context().newPage();
   await p.goto(`${origin}/${href}`);
-  await expect(p.locator('#teacherApp')).toBeVisible({ timeout: 30000 });
-  await expect(p.locator('#teacherGate')).toBeHidden();
-  await expect(p.locator('.topbar h1')).toContainText('Pilot Room Alpha');
-  // The old address the owner saw (no ?class=) must not loop on sign-in either.
+  await expect(p.locator('#className')).toHaveText('Pilot Room Alpha', { timeout: 30000 });
+  await expect(p.locator('#tmsg')).not.toContainText(/not assigned|No class selected|could not be loaded/);
+  // The old address the owner saw (no ?class=) must still open, without a sign-in loop.
   const old = await page.context().newPage();
   await old.goto(`${origin}/shorashim/teacher.html?v=20260917-correct-dashboard`);
   await expect(old.locator('#teacherApp')).toBeVisible({ timeout: 30000 });

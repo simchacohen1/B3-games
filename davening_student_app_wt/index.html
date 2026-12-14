@@ -32,9 +32,9 @@ body.role-pending .teacher-only{visibility:hidden}body.role-student .teacher-onl
 .live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.live-row{display:grid;grid-template-columns:1fr 60px;grid-template-areas:"n l" "b b";gap:4px 10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#f8fafc}.live-name{grid-area:n;font-weight:800}.live-label{grid-area:l;grid-column:2;font-size:12px;color:var(--muted);font-weight:800;text-align:right;white-space:nowrap;justify-self:end}.live-bar{grid-area:b;height:7px;background:#e3ecf8;border-radius:5px;overflow:hidden}.live-bar i{display:block;height:100%;background:linear-gradient(90deg,#00aa91,#ffb938);border-radius:5px;transition:width .6s}.live-off{opacity:.5}.live-voice{background:#fff8e6;border-color:#f5d78f}.live-voice .live-label{color:#8a5a00}.live-quiet .live-label{color:#2346c7}.live-note{grid-column:1/-1;font-size:12px;font-weight:800;color:#9a3412;background:#fff1e6;border-radius:8px;padding:4px 8px}
 @media(max-width:620px){main{padding:10px}.card{padding:24px 12px;border-radius:20px}.controls .big{min-width:150px}.controls .side{min-width:105px;font-size:17px}.audio-progress{grid-template-columns:50px 1fr 50px}.grid{grid-template-columns:1fr 1fr}.track-btn{font-size:18px}}
 </style>
-<script defer src="../gallery-share.js?v=20261022-pointer2"></script>
-<script defer src="../student-lock.js?v=20261207-backlock1&lock=chayus" data-feature="chayus-meter"></script>
-</head>
+<script defer src="../gallery-share.js?v=20261213-slot1"></script>
+<script src="../game-gate.js?v=20261209-timeleft3" data-game-id="davening" data-back-href="../index.html"></script><script defer src="../student-lock.js?v=20261209-lesson1&lock=chayus" data-feature="chayus-meter"></script>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body class="role-pending">
 <div class="app">
 <header>
@@ -139,7 +139,8 @@ const tracks = [
   {name:'אשרי', file:'audio/10_ashrei.mp3', page:'33'},
   {name:'הללויה / ברוך הִ', file:'audio/11_halleluyah_baruch_hashem.mp3', page:'37'},
   {name:'ויושע', file:'audio/12_vayosha.mp3', page:'39'},
-  {name:'אז ישיר', file:'audio/13_az_yashir.mp3', page:'39'},
+  {name:'אז ישיר', file:'audio/13_az_yashir.mp3', page:'39', choice:'az-yashir'},
+  {name:'אז ישיר (מלא)', file:'audio/13b_az_yashir_full.mp3', page:'39', choice:'az-yashir'},
   {name:'ישתבח', file:'audio/14_yishtabach.mp3', page:'41'},
   {name:'יוצר / תתברך', file:'audio/15_yotzer_tisbareich.mp3', page:'42'},
   {name:'לאל ברוך', file:'audio/16_lel_baruch.mp3', page:'44'},
@@ -158,6 +159,8 @@ const audio=document.getElementById('audio'),title=document.getElementById('titl
 const INCLUDED_KEY='daveningIncludedTracks_WT';
 const AUTO_NEXT_KEY='daveningAutoNext_WT';
 const SPEED_PREFIX='wt_speed_track_';
+// Dec 2026: a second Az Yashir recording was added at place 13. Move each device's saved choices and speeds once, so every later part keeps its own.
+try{const MOVED_KEY='daveningAzYashirAdded_WT';if(!localStorage.getItem(MOVED_KEY)){for(let i=25;i>=13;i--){const v=localStorage.getItem(SPEED_PREFIX+i);if(v!==null)localStorage.setItem(SPEED_PREFIX+(i+1),v);else localStorage.removeItem(SPEED_PREFIX+(i+1))}const az=localStorage.getItem(SPEED_PREFIX+12);if(az!==null)localStorage.setItem(SPEED_PREFIX+13,az);else localStorage.removeItem(SPEED_PREFIX+13);const old=JSON.parse(localStorage.getItem(INCLUDED_KEY)||'null');if(Array.isArray(old)&&old.length===26){old.splice(13,0,Boolean(old[12]));localStorage.setItem(INCLUDED_KEY,JSON.stringify(old))}localStorage.setItem(MOVED_KEY,'1')}}catch(e){}
 try{const savedAutoNext=localStorage.getItem(AUTO_NEXT_KEY);if(savedAutoNext!==null)autoNext.checked=savedAutoNext==='true'}catch(e){}
 autoNext.addEventListener('change',()=>{try{localStorage.setItem(AUTO_NEXT_KEY,String(autoNext.checked))}catch(e){}});
 let included=tracks.map(()=>true);
@@ -168,7 +171,7 @@ function saveIncluded(){localStorage.setItem(INCLUDED_KEY,JSON.stringify(include
 function saveTrackSpeed(i){try{localStorage.setItem(SPEED_PREFIX+i,speed.value)}catch(e){}}
 function loadTrackSpeed(i){try{const s=localStorage.getItem(SPEED_PREFIX+i);return s!==null?s:'1'}catch(e){return '1'}}
 function applySpeedValue(val){const o=[...speed.options];const match=o.find(x=>x.value===val);speed.value=match?val:'1';audio.playbackRate=Number(speed.value)}
-function includedIndexes(){return tracks.map((_,i)=>i).filter(i=>included[i])}
+function includedIndexes(){const a=tracks.map((_,i)=>i).filter(i=>included[i]);const cur=tracks[index]&&included[index]?tracks[index].choice:null;return a.filter(i=>{const c=tracks[i].choice;if(!c)return true;if(c===cur)return i===index;return a.find(j=>tracks[j].choice===c)===i})}
 function firstIncludedIndex(){const a=includedIndexes();return a.length?a[0]:0}
 function nextIncludedIndex(from,dir=1){const a=includedIndexes();if(!a.length)return null;const p=a.indexOf(from);if(p===-1){if(dir>0)return a.find(i=>i>from)??a[0];const prev=[...a].reverse().find(i=>i<from);return prev??a[a.length-1]}const np=p+dir;return(np<0||np>=a.length)?null:a[np]}
 function renderGrid(){const g=document.getElementById('grid');g.innerHTML='';tracks.forEach((t,i)=>{const row=document.createElement('div');row.className='track-item';const cb=document.createElement('input');cb.type='checkbox';cb.checked=included[i];cb.setAttribute('aria-label',`Include ${t.name}`);cb.onchange=()=>{included[i]=cb.checked;saveIncluded();if(!included.some(Boolean)){audio.pause();playBtn.textContent='▶ Play';status.textContent='Select at least one part of davening'}else if(!included[index]){const r=nextIncludedIndex(index,1)??nextIncludedIndex(index,-1)??firstIncludedIndex();load(r,false)}renderGrid()};const b=document.createElement('button');b.className='track-btn'+(i===index?' active':'')+(included[i]?'':' excluded');b.textContent=t.name;b.onclick=()=>load(i,autoNext.checked&&included[i]);row.append(cb,b);g.appendChild(row)})}
@@ -185,8 +188,8 @@ const volume=document.getElementById('volume'),volLabel=document.getElementById(
 index=firstIncludedIndex();load(index,false);
 window.__daveningPage={kind:'wt',tracks,audio,getIndex:()=>index,load,showSpeed:r=>{const v=String(Number(r));const o=[...speed.options].find(x=>x.value===v);if(o)speed.value=v},setAutoNext:v=>{autoNext.checked=v}};
 </script>
-<script defer src="../davening-sync/sync.js?v=20261208-placesync"></script>
-<script defer src="../class-pointer-prototype/activity-share.js?v=20261208-ask4tabs1"></script>
+<script defer src="../davening-sync/sync.js?v=20261209-fastshare"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261213-presentown"></script>
 <script defer src="../fresh-page.js?v=20261207-fresh2"></script>
 <script defer src="../chayus-meter/core.js?v=20261204-loudfix"></script>
 <script defer src="../chayus-meter/points.js?v=20261208-retry"></script>

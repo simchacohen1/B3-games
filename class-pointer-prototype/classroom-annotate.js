@@ -169,7 +169,7 @@
   FA.setHidePencil?.(true);
   const live=()=>hasClass('cp-is-live');
   const stopLabel=()=>$('cpStopBtn')?.textContent.trim()||'Stop';
-  const SOURCES=[['shareScreen','🖥','Share my screen'],['openBrowserTab','📷','Share a still picture instead'],['openWhiteboard','📝','Whiteboard'],['openPdf','📄','PDF'],['pointerPdfLibrary','📚','My library'],['pointerWorksheet','📝','Fill-in worksheet'],['openWebpage','🌐','Webpage']];
+  const SOURCES=[['shareScreen','🖥','Share my screen'],['openBrowserTab','📷','Share a still picture instead'],['openWhiteboard','📝','Whiteboard'],['openPdf','📄','PDF'],['pointerPdfLibrary','📚','My library'],['pointerWorksheet','📝','Fill-in worksheet'],['openWebpage','🌐','Webpage'],['openInteractive','👆','Interactive']];
   // While a screen is shared, viewport.js adds these buttons (kept hidden in #tbViewSlot).
   const VIEW=[['viewChooseArea','✂️','Choose the part to share'],['viewShareFull','🖥','Share the whole screen'],['viewZoomIn','➕','Zoom in',true],['viewZoomOut','➖','Zoom out',true],['viewMove','✋','Move the zoomed view',true]];
   function lessonItems(){
@@ -301,14 +301,15 @@
   }
   // Text: change the words added last.
   function textExtras(){return [tile(navBtn('Change the words you added last'),{icon:'✏️',label:'Edit latest text'})].filter(Boolean)}
-  // Zoom: − / Fit / + (the page layouts moved into the ⋯ menu).
+  // Zoom: − / Whole page / Fit width / + (the page layouts moved into the ⋯ menu).
   function zoomItems(){
     const api=pdfApi();
     if(!api?.isOpen?.())return[];
     const out=[];
     const add=(prefix,extra)=>{const t=tile(navBtn(prefix),{...extra});if(t)out.push(t)};
     add('Zoom out',{icon:'－',label:'Zoom out',id:'zoom-out'});
-    add('Fit the page',{icon:'↔',label:'Fit',id:'zoom-fit'});
+    add('Fit the page',{icon:'⤢',label:'Whole page',id:'zoom-fit'});
+    add('Fit width',{icon:'↔',label:'Fit width',id:'zoom-fit-width'});
     add('Zoom in',{icon:'＋',label:'Zoom in',id:'zoom-in'});
     return out;
   }
@@ -345,6 +346,8 @@
     out.push({heading:'Clear'},...clearItems());
     return out;
   }
+  // The Lock button opens the "What can the boys use?" pop-up (the quick bar's own button, hidden on this page). Its status ("3 open" / "All closed") comes from there.
+  function boysNote(open){const t=document.getElementById?.('fttBoysStatus')?.textContent||'';return t?open+t+')':''}
   // The class buttons: on the top bar normally, on the bottom bar in full screen (the top bar is hidden there).
   function classSpecs(){
     const groups=window.ClassPointerBoards?.groups,zones=window.ClassPointerZoneTools,panel=panelApi(),full=expanded();
@@ -355,7 +358,7 @@
       {id:'groups',icon:'\u{1F9D1}\u200D\u{1F91D}\u200D\u{1F9D1}',label:'Groups',title:'Put the students in small groups. Each group shares one board',pressed:!!groups?.active?.(),items:groupItems},
       {id:'zones',icon:'▦',label:'Zones',title:'Give each student their own box on the whiteboard',hidden:!zones?.available?.(),pressed:!!zones?.active?.(),items:()=>zones?.items?.()||[]},
       {id:'slides',icon:'🎞️',label:'Slides',title:'What you are teaching from: a whiteboard, PDF, webpage or your screen',items:slidesItems},
-      {id:'lock',icon:'🔒',label:'Lock',title:'Class Access: choose what this class can open',hidden:!document.getElementById?.('fttTeacherQuickLock'),onClick:()=>document.getElementById('fttTeacherQuickLock')?.click()},
+      {id:'lock',icon:'🔒',label:'Lock',title:'What can the boys use? Open or close tools and games'+boysNote(' ('),hidden:!document.getElementById?.('fttTeacherQuickLock'),onClick:()=>document.getElementById('fttTeacherQuickLock')?.click()},
       {id:'fullscreen',icon:full?'⤢':'⛶',label:full?'Exit full screen':'Full screen',title:'Show the lesson across the whole screen',last:true,onClick:()=>$(full?'exitFullScreenLesson':'fullScreenLesson')?.click()}
     ];
   }
@@ -421,8 +424,35 @@
       const ico=b.querySelector('.cp-ico'),lbl=b.querySelector('.cp-lbl');
       if(ico&&ico.textContent!==spec.icon)ico.textContent=spec.icon;if(lbl&&lbl.textContent!==spec.label)lbl.textContent=spec.label;
       b.hidden=!!spec.hidden;b.setAttribute('aria-pressed',String(!!spec.pressed));
+      if(spec.id==='lock'){
+        // The small status beside the label ("3 open" / "All closed"); the hover text says the same.
+        let pill=b.querySelector('.cp-boys-pill');
+        if(!pill){pill=document.createElement('span');pill.className='cp-boys-pill';b.append(pill)}
+        const note=boysNote('');if(pill.textContent!==note.replace(/[()]/g,''))pill.textContent=note.replace(/[()]/g,'');
+        pill.hidden=!pill.textContent;if(b.title!==spec.title)b.title=spec.title;
+      }
     }
+    fitTopBar(bar);
   }
+  // The top bar must show every button whole on one line (owner, 13 Dec: at 1366 wide "⋯ Menu" was cut off and Full screen
+  // was off the screen). If the last button does not fit, step down: cp-fit1 smaller text, cp-fit2 smaller still, cp-fit3
+  // the icon above its label. Labels are never dropped. Measured again only when the window width or the buttons change.
+  let topFitKey='';
+  function topBarOverflows(bar){
+    const box=bar.getBoundingClientRect(),pad=parseFloat(getComputedStyle(bar).paddingRight)||0;
+    const kids=Array.from(bar.children).filter(k=>k.offsetWidth>0);
+    const last=kids[kids.length-1];
+    return bar.scrollWidth>bar.clientWidth+1||(!!last&&last.getBoundingClientRect().right>box.right-pad+1);
+  }
+  function fitTopBar(bar){
+    if(!bar||!bar.offsetWidth)return;
+    const key=window.innerWidth+'|'+Array.from(bar.querySelectorAll('button,a,select,.cp-joined')).filter(k=>k.offsetWidth>0||k.classList.contains('cp-topbar-btn')).map(k=>(k.hidden?'h':'')+k.textContent).join('~');
+    if(key===topFitKey)return;topFitKey=key;
+    const levels=['cp-fit1','cp-fit2','cp-fit3'];
+    bar.classList.remove(...levels);
+    for(const level of levels){if(!topBarOverflows(bar))break;bar.classList.add(level)}
+  }
+  window.addEventListener('resize',()=>{topFitKey='';const bar=document.querySelector?.('.cp-topbar');if(bar)fitTopBar(bar)});
   // The board fills the room between the tabs and the bottom bar: its height is what is left of the window under its top edge.
   let fill=0;
   function fillStage(on){
@@ -455,6 +485,18 @@
       SOURCES.map(s=>$(s[0])?usable(s[0]):'-').join(),VIEW.map(v=>$(v[0])?usable(v[0]):'-').join(),$('viewZoomLabel')?.textContent||'',$('viewMove')?.getAttribute('aria-pressed')||''].join('|');
   }
 
+  // Full screen: the bottom toolbar floats over the lesson. --cp-float-bottom is the room it takes, so an Interactive
+  // (and its own "Fit page") ends above the toolbar instead of under it (owner, 13 Dec: the workbook page was cut off).
+  let floatRoom=-1;
+  function placeFloatRoom(){
+    let room=0;
+    if(expanded()){
+      const r=FA.actionsRect?.(),box=stage.getBoundingClientRect();
+      if(r&&r.width>0&&r.height>0&&r.top<box.bottom&&r.bottom>box.top+box.height/2&&r.right>box.left&&r.left<box.right)room=Math.max(0,Math.ceil(box.bottom-r.top+6));
+    }
+    if(room!==floatRoom){floatRoom=room;stage.style.setProperty('--cp-float-bottom',room+'px')}
+  }
+  window.addEventListener('resize',()=>placeFloatRoom());
   // The toolbar gets its own strip on the left: the page (in full screen: the lesson) is made a little narrower
   // instead of being covered. The lesson itself moves, not the things inside it, so pointers and drawings stay
   // exactly where they are. If the teacher drags the toolbar away from the left edge, the full width comes back.
@@ -506,8 +548,9 @@
     wasExpanded=full;
     const sig=signature();
     if(sig!==lastSig){lastSig=sig;FA.refresh()}
-    placeStatus(!!kind);
-    placeGutter();placeRow();
+    // An Interactive in a window puts its control line in the tabs row, so the message line shares that row too (no row of its own).
+    placeStatus(!!kind||document.body.classList.contains('cp-ia-inline'));
+    placeGutter();placeRow();placeFloatRoom();
     // Hand = the lesson's mouse mode. A key press there turns it off, so keep it on while Hand is chosen.
     const s=FA.state();
     if(pushed&&s.surface==='classroom'&&s.mode==='open'&&arrow(s.tool)&&!B.navigating?.())B.setNavigation?.(true,s.tool==='pointer');

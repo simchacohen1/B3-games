@@ -1,5 +1,6 @@
 'use strict';
-// HIGH RISK, not deployed: the database rule for class schedules (multiplayerCenter/workspaces/<w>/classes/<c>/schedule).
+// The database rule for class schedules (multiplayerCenter/workspaces/<w>/classes/<c>/schedule). LIVE since the hardened rules
+// (#1133, deployed by the owner 2026-12-10); checked equal to live on 2026-12-14. These tests keep it from being changed by accident.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +14,10 @@ test('schedule has exactly the same writers as itemAccess: the class\'s own teac
   assert.equal(node['.write'], cls.itemAccess['.write']);
   assert.ok(!/b3StudentId/.test(node['.write']), 'no student branch');
   assert.ok(node['.write'].includes("'/classIds/' + $classId).val() == true"), 'teacher of this class');
-  assert.equal(node['.read'], undefined, 'boys read it with the class record (the class read rule), no separate grant');
+  // Hardened rules: boys no longer read the whole class record, so the schedule has the SAME boy read as itemAccess (this class's
+  // own active boys only), nothing wider.
+  assert.equal(node['.read'], cls.itemAccess['.read'], 'boys read it exactly like itemAccess');
+  assert.ok(node['.read'].includes('auth.token.b3ClassId == $classId'), 'only boys of this class');
 });
 
 test('shape: enabled boolean, days sun..sat, slots a/b/c with HH:MM start and end, nothing else', () => {
