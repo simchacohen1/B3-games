@@ -413,7 +413,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   function paintSeen(){
     if(!active())return;
     const sum=Core.seeSummary(present,seen.reports,seen.sentAt,Date.now());seen.last=sum;
-    seePill.textContent=sum.total?(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+' / '+sum.total+' see it':'';
+    seePill.textContent=sum.total?(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+'/'+sum.total+' see it':'';
     seePill.classList.toggle('cpia-see-warn',sum.notYet.length>0);
     seePill.title=Core.seeText(sum);
     const waiting=sum.notYet.filter(b=>b.why!=='sending');

@@ -88,7 +88,7 @@ test('teacher: ia-shown reaches the Interactive code from boys in the lesson (bo
 });
 
 test('teacher: the bar shows x / y, the line under it names who does not see it and why, with Send again', () => {
-  assert.match(mode, /seePill\.textContent=sum\.total\?\(sum\.notYet\.length\?'⚠ ':'✓ '\)\+sum\.seeing\+' \/ '\+sum\.total\+' see it':''/);
+  assert.match(mode, /seePill\.textContent=sum\.total\?\(sum\.notYet\.length\?'⚠ ':'✓ '\)\+sum\.seeing\+'\/'\+sum\.total\+' see it':''/);
   assert.match(mode, /'Not seeing it: '\+waiting\.map\(b=>b\.name\+' \('\+b\.text\+'\)'\)\.join\(' · '\)/);
   assert.match(mode, /againBtn=h\('button',null,'↻ Send again'\)/);
   assert.match(mode, /box\.append\(bar,seeNote,noteLine,body\)/, 'the names line is its own row, never over the activity');

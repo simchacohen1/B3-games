@@ -109,7 +109,7 @@ test('who really sees it: the real workbook, two fresh boys, both modes', async 
     const started = Date.now();
 
     // 1. Both boys really see it.
-    await expect(pill(t), mode + ': both boys see it').toHaveText('✓ 2 / 2 see it', { timeout: 90000 });
+    await expect(pill(t), mode + ': both boys see it').toHaveText('✓ 2/2 see it', { timeout: 90000 });
     const allSeconds = Math.round((Date.now() - started) / 1000);
     await expect(note(t)).toBeHidden();
     await expectFits(t);
@@ -117,20 +117,20 @@ test('who really sees it: the real workbook, two fresh boys, both modes', async 
 
     // 2. Something covers boy B's screen (like a lock screen on top).
     await b.evaluate(() => { const c = document.createElement('div'); c.id = 'testCover'; c.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#333'; document.body.append(c); });
-    await expect(pill(t)).toHaveText('⚠ 1 / 2 see it', { timeout: 20000 });
+    await expect(pill(t)).toHaveText('⚠ 1/2 see it', { timeout: 20000 });
     await expect(note(t)).toContainText(nameB + ' (something on his screen covers it)', { timeout: 10000 });
     await expect(t.locator('#cpiaAgain')).toBeVisible();
     await expectFits(t);
     await shot(t, mode + '-teacher-boyB-covered-named');
     await b.evaluate(() => document.getElementById('testCover')?.remove());
-    await expect(pill(t)).toHaveText('✓ 2 / 2 see it', { timeout: 20000 });
+    await expect(pill(t)).toHaveText('✓ 2/2 see it', { timeout: 20000 });
 
     // 3. Boy A switches to another tab.
     await a.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
     await expect(note(t)).toContainText(nameA + ' (he is on another tab or window)', { timeout: 20000 });
     await shot(t, mode + '-teacher-boyA-other-tab-named');
     await a.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
-    await expect(pill(t)).toHaveText('✓ 2 / 2 see it', { timeout: 20000 });
+    await expect(pill(t)).toHaveText('✓ 2/2 see it', { timeout: 20000 });
 
     // 4. Boy B's copy is lost (closed) and his page cannot ask for it again: only Send again can fix it.
     await b.evaluate(() => {
@@ -139,17 +139,17 @@ test('who really sees it: the real workbook, two fresh boys, both modes', async 
       w.ClassPointerInteractiveView.reset();
     });
     await expect(note(t)).toContainText(nameB + ' (no answer from his page)', { timeout: 40000 });
-    await expect(pill(t)).toHaveText('⚠ 1 / 2 see it');
+    await expect(pill(t)).toHaveText('⚠ 1/2 see it');
     await shot(t, mode + '-teacher-boyB-no-answer-Send-again');
     await shot(b, mode + '-boyB-copy-lost');
     await t.locator('#cpiaAgain').click();
-    await expect(pill(t), mode + ': Send again brings it back').toHaveText('✓ 2 / 2 see it', { timeout: 90000 });
+    await expect(pill(t), mode + ': Send again brings it back').toHaveText('✓ 2/2 see it', { timeout: 90000 });
     await shot(t, mode + '-teacher-after-Send-again-2-of-2'); await shot(b, mode + '-boyB-after-Send-again');
     await b.evaluate(() => { const w = window as any; w.ClassPointerBridge.sendTeacher = w.__realSend; });
 
     // 5. Self-heal: his copy closes and his page asks for it again by itself.
     await b.evaluate(() => (window as any).ClassPointerInteractiveView.reset());
-    await expect(pill(t), mode + ': a lost copy comes back by itself').toHaveText('✓ 2 / 2 see it', { timeout: 60000 });
+    await expect(pill(t), mode + ': a lost copy comes back by itself').toHaveText('✓ 2/2 see it', { timeout: 60000 });
     const healSeconds = Math.round((Date.now() - started) / 1000);
 
     results[mode] = { allSeeSeconds: allSeconds, healDoneAt: healSeconds, bar: (await t.locator('.cpia-bar').innerText()).replace(/\s+/g, ' '), seeing: await t.evaluate(() => (window as any).ClassPointerInteractive.seeing()) };
