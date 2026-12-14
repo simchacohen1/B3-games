@@ -102,6 +102,10 @@ for (const rulesFile of FILES) {
         await assertFails(set(ref(teacher, at()), running('t_alpha', { at: Date.now() + 3600000 })));
         await assertFails(set(ref(teacher, at()), running('someone_else')));
         await assertFails(set(ref(teacher, at()), running('t_alpha', { url: 'https://example.com' })));
+        // Changing one field keeps a valid record, so the class teacher may (a boy never may: next test); with no timer there, a lone field is refused.
+        await assertSucceeds(set(ref(teacher, at() + '/label'), 'changed'));
+        await assertFails(set(ref(teacher, at() + '/label'), 'x'.repeat(41)));
+        await assertSucceeds(remove(ref(teacher, at())));
         await assertFails(set(ref(teacher, at() + '/label'), 'changed'));
       });
       await t.test('boys, other teachers, switched-off teachers and visitors can never change the timer', async () => {
