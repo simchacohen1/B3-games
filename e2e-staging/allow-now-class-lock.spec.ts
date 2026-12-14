@@ -99,6 +99,8 @@ test('class locked: Allow now lets only that tool through, Stop allowing and unl
       return bad;
     });
     expect(overlaps).toEqual([]);
+    // The page fits a 1366x768 screen: only the list scrolls inside its own box.
+    expect(await panelPage.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
     await shot(panelPage, 'teacher-panel-class-locked-allow-now-buttons');
 
     // Allow now, for 15 minutes.
