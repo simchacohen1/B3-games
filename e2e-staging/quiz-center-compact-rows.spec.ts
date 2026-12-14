@@ -154,7 +154,9 @@ test('1. one thin line per quiz: all 12 quizzes show at 1366x768 without scrolli
   await expect(row('qcc01').locator('.qrow-subj')).toHaveText(/📜\s*Chumash/);
   await expect(row('qcc02').locator('.qrow-subj')).toHaveText(/✏️\s*Other/);
   // the long name shrinks with … instead of making the row taller
-  expect(await row('qcc09').locator('.quiz-item-title').evaluate(e => e.scrollWidth > e.clientWidth), 'the long name is cut with …').toBe(true);
+  // (the list is full width since the 2026-12-14 layout, so the name may now fit; it must stay on one line and end in … when it does not)
+  const t = await row('qcc09').locator('.quiz-item-title').evaluate(e => { const c = getComputedStyle(e); return { ws: c.whiteSpace, to: c.textOverflow, h: e.getBoundingClientRect().height }; });
+  expect(t.ws, 'the long name stays on one line').toBe('nowrap'); expect(t.to, 'a name that does not fit ends in …').toBe('ellipsis'); expect(t.h).toBeLessThan(26);
   await fitsAndNoOverlap(teacher, 'current 1366x768');
   await rowsKeepControlsInside(teacher, 'current 1366x768');
   await shot(teacher, 'my-quizzes-12-rows-1366x768');
