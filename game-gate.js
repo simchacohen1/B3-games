@@ -809,7 +809,8 @@
     {
       try{
         if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261211-labs",rootBase).href);
-        if(!window.B3LockAllowCore)await loadOneScript(new URL("lock-allow-core.js?v=20261213-allow1",rootBase).href);
+        // "Allow now" rules: loaded without waiting, so a slow or failed load never holds up the gate (no allowance until it is here).
+        if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261213-allow1",rootBase).href).then(function(){if(lastSettings)decide(lastSettings);},function(){});
         arcadeStudentId=studentId;
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
