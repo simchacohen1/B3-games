@@ -141,13 +141,13 @@ test('if saving the coins fails after the charge, the points are given back and 
   assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined);
 });
 
-test('one way only: nothing turns coins back into points, and coin spending never touches points', () => {
+test('only the trade and the coin return touch points; coin spending never does', () => {
   const src = read('backend/functions/my-island-core.cjs');
   const spendSrc = src.slice(src.indexOf('async function spend('), src.indexOf('// Place, move or put away'));
   assert.doesNotMatch(spendSrc, /rewardBalance|charge\(|refund\(|studentPath/);
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
     const actions = [...read(f).matchAll(/action === '([a-z-]+)'/g)].map(m => m[1]).sort();
-    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'upgrade', 'visit', 'buy'].sort(), f);
+    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'return-coins', 'upgrade', 'visit', 'buy'].sort(), f);
   }
 });
 
@@ -172,7 +172,7 @@ test('never below zero coins: too few coins changes nothing and says how many mo
   assert.equal(coins(s), 1000);
   assert.deepEqual(Object.keys(s.data.myIsland.islands.s1.items), ['bc']);
   const empty = world(1000);
-  await assert.rejects(core.spend(empty, ctx('p1'), { kind: 'buy', itemId: 'house' }), e => e.code === 402 && e.need === 800);
+  await assert.rejects(core.spend(empty, ctx('p1'), { kind: 'buy', itemId: 'house' }), e => e.code === 402 && e.need === 400);
 });
 
 test('a one-per-island building cannot be bought again; houses and trees can', async () => {
@@ -184,7 +184,7 @@ test('a one-per-island building cannot be bought again; houses and trees can', a
   await core.spend(s, ctx('p4'), { kind: 'buy', itemId: 'house' });
   await core.spend(s, ctx('p5'), { kind: 'buy', itemId: 'tree' });
   await core.spend(s, ctx('p6'), { kind: 'buy', itemId: 'tree' });
-  assert.equal(coins(s), 8500 - 1600 - 400);
+  assert.equal(coins(s), 8500 - 800 - 400);
 });
 
 test('the same purchase sent twice is charged once', async () => {
@@ -192,7 +192,7 @@ test('the same purchase sent twice is charged once', async () => {
   await core.spend(s, ctx('p1'), { kind: 'land' });
   const again = await core.spend(s, ctx('p1'), { kind: 'land' });
   assert.equal(again.repeated, true);
-  assert.equal(coins(s), 4400);
+  assert.equal(coins(s), 4800);
   assert.equal(s.data.myIsland.islands.s1.land, 1);
 });
 
@@ -211,7 +211,7 @@ test('land grows step by step with rising prices, up to the last step', async ()
   const s = world(0, open(50000));
   const prices = [];
   for (let i = 0; i < 6; i++) prices.push((await core.spend(s, ctx('l' + i), { kind: 'land' })).cost);
-  assert.deepEqual(prices, [600, 900, 1300, 1800, 2400, 3000]);
+  assert.deepEqual(prices, [200, 300, 500, 1800, 2400, 3000]);
   await assert.rejects(core.spend(s, ctx('l7'), { kind: 'land' }), e => e.code === 409);
   assert.equal(s.data.myIsland.islands.s1.land, 6);
 });
@@ -346,7 +346,7 @@ test('Prize Store: Island coins card shows only while My Island is open, asks fi
   assert.match(boy, /myIslandApi\('coin-info'\)/);
   const trade = boy.slice(boy.indexOf('async function tradeForCoins'), boy.indexOf('async function classRewardsApi'));
   assert.ok(trade.indexOf('askYesNo(') > 0 && trade.indexOf('askYesNo(') < trade.indexOf("myIslandApi('exchange'"), 'asks before trading');
-  assert.match(trade, /Coins cannot be turned back into points/);
+  assert.match(trade, /the free coins cannot/);
   assert.match(boy, /tab:\/\^Rewards\$\/\.test\(new URLSearchParams\(location\.search\)\.get\('tab'\)/, 'My Island links straight to the Prize Store');
 });
 
@@ -380,52 +380,94 @@ test('real art: every starter picture has its WebP files, the 3 Beis Chabad pict
 });
 
 // ---------- the goal: grow the Beis Chabad ----------
-test('the goal: a House first, then the Beis Chabad; each Beis Chabad level opens land, items and upgrades', async () => {
+test('the goal: families first, the Beis Chabad stays hidden until 20 people, then each level opens land, items and upgrades', async () => {
   const s = world(0, { coins: 100000 });
   const buy = (id, pid) => core.spend(s, ctx(pid), { kind: 'buy', itemId: id });
   const isl = () => s.data.myIsland.islands.s1;
+  const noBc = e => !/Beis Chabad/.test(e.message);
   assert.equal(layout.islandLevel(isl()), 1);
-  assert.equal(layout.currentGoal(isl()).title, 'Build your Beis Chabad');
-  // Island level 1: one land step, no Bakery or Flower bed yet, and the Beis Chabad needs a House first.
-  await assert.rejects(buy('beis-chabad', 'bc0'), e => e.code === 409 && /First build a House/.test(e.message));
-  await assert.rejects(buy('bakery', 'b0'), e => e.code === 409 && /island level 2/.test(e.message));
-  await assert.rejects(buy('flower-bed', 'f0'), e => e.code === 409 && /island level 2/.test(e.message));
-  await core.spend(s, ctx('l1'), { kind: 'land' });
-  await assert.rejects(core.spend(s, ctx('l2'), { kind: 'land' }), e => /Grow your Beis Chabad to get more land/.test(e.message));
+  assert.equal(layout.currentGoal(isl()).title, 'Bring families to your island');
+  assert.equal(layout.currentGoal(isl()).step, 1); assert.equal(layout.currentGoal(isl()).steps, 5);
+  assert.equal(layout.beisChabadOpen(isl()), false);
+  // Before 20 people: the server refuses the Beis Chabad, and no other refusal names it.
+  await assert.rejects(buy('beis-chabad', 'bc0'), e => e.code === 409 && /needs 20 people/.test(e.message));
+  await assert.rejects(buy('bakery', 'b0'), e => e.code === 409 && /island level 2/.test(e.message) && noBc(e));
+  await assert.rejects(buy('flower-bed', 'f0'), e => e.code === 409 && /island level 2/.test(e.message) && noBc(e));
+  // Island level 1 has 4 land steps: room for 5 Houses and the Beis Chabad.
+  for (const pid of ['l1', 'l2', 'l3', 'l4']) await core.spend(s, ctx(pid), { kind: 'land' });
+  await assert.rejects(core.spend(s, ctx('l5'), { kind: 'land' }), e => /More land opens later/.test(e.message) && noBc(e));
   await buy('house', 'h1');
-  await assert.rejects(core.spend(s, ctx('hu'), { kind: 'upgrade', instanceId: 'h1' }), e => /island level 2/.test(e.message));
-  assert.equal(layout.currentGoal(isl()).done, true);
+  assert.equal(layout.population(isl()), 4);
+  await assert.rejects(core.spend(s, ctx('hu'), { kind: 'upgrade', instanceId: 'h1' }), e => /island level 2/.test(e.message) && noBc(e));
+  await buy('house', 'h2');
+  let g = layout.currentGoal(isl());
+  assert.equal(g.title, 'Grow to 20 people'); assert.equal(g.step, 2); assert.equal(g.beisChabad, false);
+  assert.deepEqual(g.needs.map(n => [n.label, n.have, n.count, n.done]), [['20 people live here', 8, 20, false]]);
+  await buy('house', 'h3'); await buy('house', 'h4');
+  await assert.rejects(buy('beis-chabad', 'bc1'), e => /needs 20 people/.test(e.message));
+  await buy('house', 'h5');
+  // 20 people: the Beis Chabad opens and building it is the goal.
+  assert.equal(layout.population(isl()), 20);
+  assert.equal(layout.beisChabadOpen(isl()), true);
+  g = layout.currentGoal(isl());
+  assert.deepEqual([g.title, g.step, g.done, g.beisChabad], ['Build your Beis Chabad', 3, true, true]);
   await buy('beis-chabad', 'bc');
-  // Island level 2: Bakery, Flower bed, land up to step 3, upgrades to level 2.
+  // Island level 2: Bakery, Flower bed, land step 5, upgrades to level 2.
   assert.equal(layout.islandLevel(isl()), 2);
-  assert.deepEqual(layout.currentGoal(isl()).needs.map(n => [n.label, n.have, n.done]), [['a Bakery', 0, false], ['2 Houses', 1, false]]);
-  await assert.rejects(core.spend(s, ctx('bcu0'), { kind: 'upgrade', instanceId: 'bc' }), e => /First build a Bakery and 2 Houses/.test(e.message));
+  assert.deepEqual(layout.currentGoal(isl()).needs.map(n => [n.label, n.have, n.done]), [['a Bakery', 0, false], ['24 people', 20, false]]);
+  await assert.rejects(core.spend(s, ctx('bcu0'), { kind: 'upgrade', instanceId: 'bc' }), e => /First you need a Bakery and 24 people/.test(e.message));
   await buy('bakery', 'bk');
   await buy('flower-bed', 'f1');
-  await core.spend(s, ctx('l2'), { kind: 'land' });
-  await core.spend(s, ctx('l3'), { kind: 'land' });
-  await assert.rejects(core.spend(s, ctx('l4'), { kind: 'land' }), e => /more land/.test(e.message));
+  await core.spend(s, ctx('l5b'), { kind: 'land' });
+  await assert.rejects(core.spend(s, ctx('l6'), { kind: 'land' }), e => /Grow your Beis Chabad to get more land/.test(e.message));
   await core.spend(s, ctx('hu1'), { kind: 'upgrade', instanceId: 'h1' });
   await assert.rejects(core.spend(s, ctx('hu2'), { kind: 'upgrade', instanceId: 'h1' }), e => /Level 3 opens at island level 3/.test(e.message));
-  await buy('house', 'h2');
+  await buy('house', 'h6');
   await core.spend(s, ctx('bcu'), { kind: 'upgrade', instanceId: 'bc' });
   // Island level 3: the big-center goal.
   assert.equal(layout.islandLevel(isl()), 3);
-  const g = layout.currentGoal(isl());
+  g = layout.currentGoal(isl());
   assert.equal(g.title, 'Grow your Beis Chabad into a big center');
   assert.deepEqual(g.needs.map(n => n.done), [false, false, false, false]);
   await core.spend(s, ctx('hu2b'), { kind: 'upgrade', instanceId: 'h1' });
   assert.equal(isl().items.h1.level, 3);
 });
 
+test('people: a family of 4 per House (put away or not); an island that already has a Beis Chabad keeps it', () => {
+  assert.equal(layout.FAMILY_SIZE, 4); assert.equal(layout.BEIS_CHABAD_PEOPLE, 20);
+  const houses = n => Object.fromEntries(Array.from({ length: n }, (_, i) => ['h' + i, { itemId: 'house', level: 1, ...(i % 2 ? {} : { x: 2, y: 2 }) }]));
+  assert.equal(layout.population({ items: houses(3) }), 12);
+  assert.equal(layout.population({ items: {} }), 0);
+  assert.equal(layout.beisChabadOpen({ items: houses(4) }), false);
+  assert.equal(layout.beisChabadOpen({ items: houses(5) }), true);
+  // Older islands (built before this rule) keep their Beis Chabad and go on with its next goal.
+  const old = { items: { ...houses(1), bc: { itemId: 'beis-chabad', level: 1 } } };
+  assert.equal(layout.beisChabadOpen(old), true);
+  assert.equal(layout.currentGoal(old).title, 'Grow your Beis Chabad to level 2');
+  assert.equal(layout.lockReason(old, { id: 'beis-chabad' }, 'upgrade', 2), 'First you need a Bakery and 24 people.');
+});
+
 test('the goal checklist counts what he owns at the needed level, and ends when the Beis Chabad is a big center', () => {
   const island = { items: { bc: { itemId: 'beis-chabad', level: 2 }, b: { itemId: 'bakery', level: 1 }, h1: { itemId: 'house', level: 1 },
     h2: { itemId: 'house', level: 3 }, t: { itemId: 'tree', level: 1 } } };
   const g = layout.currentGoal(island);
-  assert.deepEqual(g.needs.map(n => [n.label, n.have, n.done]), [['Bakery at level 2', 0, false], ['3 Houses', 2, false], ['2 Trees', 1, false], ['2 Flower beds', 0, false]]);
-  assert.equal(g.step, 3); assert.equal(g.steps, 3);
+  assert.deepEqual(g.needs.map(n => [n.label, n.have, n.done]), [['Bakery at level 2', 0, false], ['32 people', 8, false], ['2 Trees', 1, false], ['2 Flower beds', 0, false]]);
+  assert.equal(g.step, 5); assert.equal(g.steps, 5);
   assert.equal(layout.currentGoal({ items: { bc: { itemId: 'beis-chabad', level: 3 } } }), null);
   assert.equal(layout.landLimit(4), layout.LAND_STEPS.length, 'all land opens at the end');
+});
+
+test('island page: residents walk, the population shows, the Beis Chabad is hidden until 20 people, then a celebration', () => {
+  const js = read('my-island/island.js'), html = read('my-island/index.html');
+  assert.match(js, /i\.id !== 'beis-chabad' \|\| L\.beisChabadOpen\(state\.island\)/, 'the shop hides the Beis Chabad until it opens');
+  assert.match(js, /function residentsHtml\(/); assert.match(js, /for \(var k = 0; k < L\.FAMILY_SIZE; k\+\+\)/);
+  assert.match(js, /'<\/b> people live here' : 'No one lives here yet'/);
+  assert.match(js, /A family of ' \+ L\.FAMILY_SIZE \+ ' moved in!/);
+  assert.match(html, /id="people"/);
+  assert.match(html, /<h2 class="confirm-q" id="bcTitle">Your community needs a Beis Chabad!<\/h2>/);
+  assert.match(js, /if \(!state\.placing\) maybeCelebrate\(\)/, 'the celebration waits until the new House is placed');
+  // Before it opens, the goal bar never names the Beis Chabad.
+  assert.match(js, /g\.done \|\| !g\.beisChabad \? '' : '<span class="goal-need">○ then grow the Beis Chabad/);
 });
 
 test('owner items open at the island level the owner picks (default: from the start)', () => {
@@ -737,11 +779,109 @@ test('welcome coins: the Prize Store card gives them only where My Island is ope
 test('shop: a locked item still shows its price, with the lock reason under it', () => {
   const js = read('my-island/island.js');
   assert.match(js, /chip price-locked">' \+ price \+ ' 🪙<\/span><span class="chip lock">🔒 /);
-  assert.match(js, /chip price-locked">' \+ p \+ ' 🪙<\/span><span class="chip lock">🔒 Grow your Beis Chabad/);
+  assert.match(js, /chip price-locked">' \+ p \+ ' 🪙<\/span><span class="chip lock">🔒 ' \+ \(L\.beisChabadOpen\(state\.island\) \? 'Grow your Beis Chabad' : 'Opens later'\)/);
   assert.match(js, /'Costs ' \+ price \+ ' 🪙\. ' \+ lock\(it, 'buy'\)/);
 });
 
 test('Add to Gallery has its own place in the shop header on My Island (never floating over the shop buttons)', () => {
   assert.match(read('my-island/index.html'), /<div class="shop-head">[^\n]*data-gallery-slot/);
   assert.match(read('gallery-share.js'), /querySelector\('\[data-gallery-slot\]'\)/);
+});
+
+// ---------- returning unused coins ----------
+// A boy with the 500 free coins who trades `points` points (10 coins each).
+async function traded(points, balanceStart = 100, rate) {
+  const s = world(balanceStart, { coins: 500, welcomeCoins: { coins: 500, at: 1 }, items: { ...DONE } });
+  if (rate) s.data.myIsland.settings = { coinsPerPoint: rate };
+  await core.exchange(s, ctx('t1'), { points });
+  return s;
+}
+const hist = (s, pid) => s.data.studentRewards.myIslandSpendsByStudent?.s1?.[pid];
+
+test('return: only bought coins he has not used, at the rate he bought them; the free coins never', async () => {
+  const s = await traded(20); // 500 free + 200 bought, 80 points left
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 200, points: 20 });
+  await assert.rejects(core.returnCoins(s, ctx('r0'), { points: 21 }), e => e.code === 409 && /up to 20 points/.test(e.message));
+  const r = await core.returnCoins(s, ctx('r1'), { points: 20 });
+  assert.equal(r.ok, true); assert.equal(r.points, 20); assert.equal(r.coins, 200);
+  assert.equal(balance(s), 100); assert.equal(coins(s), 500);
+  assert.deepEqual(r.island.returnable, { coins: 0, points: 0 });
+  // Nothing more to return: the 500 free coins stay coins.
+  await assert.rejects(core.returnCoins(s, ctx('r2'), { points: 1 }), e => e.code === 409 && /no bought coins/.test(e.message));
+  assert.equal(balance(s), 100);
+  // His point history: the trade (-20) and the return (+20).
+  assert.equal(hist(s, 't1').amount, -20);
+  assert.deepEqual([hist(s, 'r1').amount, hist(s, 'r1').cost, hist(s, 'r1').kind, hist(s, 'r1').reason], [20, 0, 'coins-return', 'Island coins returned (−200 coins)']);
+  assert.equal(s.data.myIsland.islands.s1.log.r1.credited, true);
+});
+
+test('return: spending uses the free coins first, then the bought ones', async () => {
+  const s = await traded(20); // 700 coins: 500 free + 200 bought
+  await core.spend(s, ctx('b1'), { kind: 'buy', itemId: 'house' }); // 400: all from the free coins
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 200, points: 20 });
+  s.data.myIsland.catalog = { items: { pebble: { name: 'Pebble', category: 'details', picture: 'starter:flower-bed', levels: [{ price: 250 }] } } };
+  await core.spend(s, ctx('b2'), { kind: 'buy', itemId: 'pebble' }); // 250: the last 100 free + 150 bought
+  assert.equal(coins(s), 50);
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 50, points: 5 });
+});
+
+test('return: a partly used batch returns whole points only; the rest stays as coins', async () => {
+  const s = await traded(20); // 500 free + 200 bought
+  s.data.myIsland.catalog = { items: { pebble: { name: 'Pebble', category: 'details', picture: 'starter:flower-bed', levels: [{ price: 505 }] } } };
+  await core.spend(s, ctx('b1'), { kind: 'buy', itemId: 'pebble' }); // 500 free + 5 bought -> 195 bought left
+  assert.equal(coins(s), 195);
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 190, points: 19 });
+  await core.returnCoins(s, ctx('r1'), { points: 19 });
+  assert.equal(coins(s), 5); assert.equal(balance(s), 99);
+});
+
+test('return: each trade keeps its own rate, newest returned first', async () => {
+  const s = await traded(10, 100); // 100 coins at 10 a point
+  s.data.myIsland.settings = { coinsPerPoint: 20 };
+  await core.exchange(s, { ...ctx('t2'), nowMs: NOW + 1000 }, { points: 5 }); // 100 coins at 20 a point
+  assert.equal(balance(s), 85);
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 200, points: 15 });
+  const r = await core.returnCoins(s, ctx('r1'), { points: 5 }); // the newest trade: 5 points = 100 coins
+  assert.equal(r.coins, 100); assert.equal(balance(s), 90);
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 100, points: 10 });
+});
+
+test('return: sent twice, or repaired after a crash, the points come back only once', async () => {
+  const s = await traded(20);
+  await core.returnCoins(s, ctx('r1'), { points: 20 });
+  const again = await core.returnCoins(s, ctx('r1'), { points: 20 });
+  assert.equal(again.repeated, true); assert.equal(balance(s), 100);
+  // A crash after the coins came off but before the points went back: repair finishes it once.
+  const c = await traded(20);
+  c.data.myIsland.islands.s1.coins -= 200; delete c.data.myIsland.islands.s1.bought;
+  c.data.myIsland.islands.s1.log.r9 = { kind: 'coins-return', itemId: 'coins', itemName: 'Island coins', points: 20, coins: 200, cost: 0, credited: false, at: NOW };
+  await core.repair(c, 's1', NOW + 1000); // too soon: the request may still be finishing it
+  assert.equal(balance(c), 80);
+  await core.repair(c, 's1', NOW + core.STALE_MS + 1);
+  await core.repair(c, 's1', NOW + core.STALE_MS + 2);
+  assert.equal(balance(c), 100);
+  assert.equal(c.data.myIsland.islands.s1.log.r9.credited, true);
+  assert.equal(hist(c, 'r9').amount, 20);
+  // The marker was there but the log entry not yet marked (crash after the points): repair gives nothing again.
+  c.data.myIsland.islands.s1.log.r9.credited = false;
+  await core.repair(c, 's1', NOW + core.STALE_MS + 3);
+  assert.equal(balance(c), 100);
+});
+
+test('return: boys with old islands (no bought record) and admin top-ups have nothing to return', () => {
+  assert.deepEqual(core.returnable({ coins: 5000 }), { coins: 0, points: 0 });
+  assert.deepEqual(core.returnable({ coins: 50, bought: { t1: { coins: 200, points: 20, left: 200, at: 1 } } }), { coins: 50, points: 5 });
+  assert.deepEqual(core.returnable({ coins: 900, bought: { t1: { coins: 201, points: 20, left: 201, at: 1 } } }), { coins: 0, points: 0 });
+});
+
+test('return: the page button, the history views and the Prize Store text', () => {
+  const html = read('my-island/index.html'), js = read('my-island/island.js');
+  assert.match(html, /id="returnBtn"[^>]*hidden[^>]*>↩ Return unused coins \(<span id="returnCount">/);
+  assert.match(js, /api\('return-coins', \{ points: points, purchaseId: newId\(\) \}\)/);
+  assert.match(read('my-island/island.css'), /\.visiting #returnBtn/);
+  for (const f of ['backend/functions/student-rewards-auto-award.js', 'backend/functions-staging/student-rewards-auto-award.js']) assert.match(read(f), /"my-island-return"/, f);
+  const teacher = read('student-rewards/teacher.js');
+  assert.match(teacher, /source:"my-island-return"/);
+  assert.match(teacher, /state:"Returned"/);
+  assert.match(read('student-rewards/student.js'), /src==='my-island-return'\)redeemed-=/);
 });
