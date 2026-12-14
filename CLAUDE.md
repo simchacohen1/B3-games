@@ -49,6 +49,11 @@ window size (laptop, small laptop, Chromebook). Fix collisions with layout, not 
 - `e2e/no-overlap-every-page.spec.ts` loads every teacher and student page at three window sizes and fails on any
   overlap. It must pass before you call a change ready. Deliberate layering is marked `data-overlap-ok="why"`.
 
+## Background waits (every session)
+Any background wait or "wait until staging is free" loop must (1) run from inside the repo folder, (2) fail loudly if its
+check gets no answer instead of waiting forever, (3) give up after 20 minutes and tell him why, and (4) post a one-line
+status every 10 minutes. `scripts/pw-lock.cjs` does this for the Playwright lock. Full rule in [AGENTS.md](AGENTS.md).
+
 ## What's new for teachers
 Every PR that changes something teachers or boys will notice adds one plain-English line to `shared/whats-new.json` under
 the current week (Sunday–Saturday). Internal/tech-only PRs add nothing. Full rule in [AGENTS.md](AGENTS.md).
@@ -57,6 +62,11 @@ the current week (Sunday–Saturday). Internal/tech-only PRs add nothing. Full r
 Avoid page scrolling. Every page should fit on one screen at 1366x768 where possible: put the most important things on
 top, use compact layouts, side-by-side sections, tabs or "More" panels, and let only long lists or tables scroll inside
 their own box. Check this in screenshots before asking for review. See [AGENTS.md](AGENTS.md).
+
+## No long lists (design rule)
+Never make a teacher or boy scroll a long list: the important information must be visible at a glance. Use tabs,
+filters, search, "Show more", or a summary with click-to-open details instead of long lists, and make wide grids fit
+without side-scrolling (show what needs attention, with "Show all"). No page scrolling at 1366x768. See [AGENTS.md](AGENTS.md).
 
 ## Test it yourself in real browsers before saying it is ready
 He often cannot test, so "ready" means you already tested it. For every fix or feature:

@@ -98,7 +98,7 @@ button:disabled{opacity:.55;cursor:wait}
 <script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../class-confirm-gate.js"></script>
-<script src="../site-settings.js?v=20261206-keep-class-names"></script>
+<script src="../site-settings.js?v=20261213-signin-fast"></script>
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../yiddish/api.js"></script>
 <script src="../weekly-quiz/question-types.js?v=20261207-freetext"></script>
@@ -106,7 +106,7 @@ button:disabled{opacity:.55;cursor:wait}
 <script src="quiz-export.js?v=20261206-school"></script>
 <script src="school-export.js?v=20261206-school"></script>
 <script src="../chayus-meter/history.js?v=20261126-history"></script>
-</head><body>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
 <header>
  <div><h1>📈 Student Report</h1><div class="sub">Every tool, one place — by student or whole class</div></div>
  <div class="noprint" style="display:flex;gap:8px"><button class="btn" id="refresh">↻ Refresh</button><button class="btn" id="csv" title="One row per student in the selected class">⬇ Class CSV (whole class)</button><button class="btn blue" id="classQuizzesZip" title="One quizzes-only PDF per student in the selected class">⬇ All Students Quiz PDFs (ZIP)</button><button class="btn blue" id="schoolExport" style="display:none" title="One ZIP: a folder per class with its CSV and quiz PDFs, plus one combined CSV of every student">⬇ Whole school export</button><span id="zipStatus" role="status" aria-live="polite"></span></div>

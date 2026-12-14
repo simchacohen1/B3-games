@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   var GAMES = [
-    { key: "shorashim", name: "Shorashim Race", icon: "🔤", description: "Race classmates on the class shorashim.", url: "../shorashim/index.html", mode: "start" },
+    { key: "shorashim", name: "Shorashim Race", icon: "🔤", description: "Race classmates on the class shorashim.", url: "../shorashim/revamp/index.html", mode: "start" },
     { key: "yiddish", name: "Yiddish Race", icon: "🗣️", description: "Match Yiddish words with your classmates.", url: "../yiddish/index.html", mode: "start" },
     { key: "gematria", name: "Gematria Race", icon: "🔢", description: "Race friends in the existing Gematria game.", url: "../gematria/index.html", mode: "start" },
     { key: "weekly-quiz", name: "Quiz Center Race", icon: "📘", description: "Choose a quiz, then invite classmates to race.", url: "../weekly-quiz/practice.html", mode: "configure" },
@@ -58,12 +58,32 @@
       var lockStatus = document.createElement("strong");
       lockStatus.id = "gameLockStatus";
       lockStatus.setAttribute("aria-live", "polite");
-      var timerOptions = [["0", "Rest of today"], ["10", "10 min"], ["20", "20 min"], ["30", "30 min"]];
+      var timerOptions = [["0", "Rest of today"], ["5", "5 min"], ["10", "10 min"], ["15", "15 min"], ["20", "20 min"], ["30", "30 min"], ["custom", "Custom…"]];
+      // The teacher's choice is kept here, so it survives the panel redrawing (which happens every time something opens or closes).
+      var timerChoice = { value: "0", custom: "" };
       var makeTimer = function (id) {
         var select = document.createElement("select");
         select.id = id; select.setAttribute("aria-label", "How long to open for");
         timerOptions.forEach(function (o) { var opt = document.createElement("option"); opt.value = o[0]; opt.textContent = o[1]; select.appendChild(opt); });
-        return select;
+        select.value = timerChoice.value;
+        // Custom: the teacher types any number of minutes (opening never goes past the end of today).
+        var wrap = document.createElement("span"); wrap.className = "bp-custom";
+        var input = document.createElement("input");
+        input.id = id + "Custom"; input.type = "number"; input.min = "1"; input.max = "600"; input.step = "1"; input.inputMode = "numeric";
+        input.placeholder = "e.g. 45"; input.setAttribute("aria-label", "Minutes to stay open"); input.value = timerChoice.custom;
+        var unit = document.createElement("span"); unit.textContent = "min";
+        wrap.append(input, unit);
+        var showCustom = function () { wrap.hidden = select.value !== "custom"; };
+        showCustom();
+        select.addEventListener("change", function () { timerChoice.value = select.value; showCustom(); if (select.value === "custom") input.focus(); });
+        input.addEventListener("input", function () { timerChoice.custom = input.value; });
+        return { select: select, custom: wrap };
+      };
+      // Minutes to open for: 0 = rest of today; NaN = Custom picked but no whole number of minutes (1 or more) typed yet.
+      var timerMinutes = function () {
+        if (timerChoice.value !== "custom") return Number(timerChoice.value) || 0;
+        var m = Number(String(timerChoice.custom).trim());
+        return String(timerChoice.custom).trim() !== "" && Number.isFinite(m) && m >= 1 ? Math.round(m) : NaN;
       };
       // One place that writes: every button builds its writes from the shared policy, then sends one atomic update.
       var send = function (values, done) {
@@ -115,10 +135,10 @@
         document.documentElement.classList.add("boys-panel-page");
       } else document.body.appendChild(dialog);
       var itemOpen = function (id) { return policy.evaluate(state, id, Date.now()).open; };
-      var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "game-show": "🎤", "shorashim": "🌱", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
-      var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery"];
-      var itemIcon = function (item) { return ICONS[item.id] || (item.id.indexOf("dreidel") === 0 ? "🪀" : "🎮"); };
-      var sectionColors = { tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447" };
+      var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "my-island": "🏝️", "game-show": "🎤", "shorashim": "🌱", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
+      var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery","chayus-meter","davening","homework","chavrusa","word-bank","work-timer","class-activities","my-island"];
+      var itemIcon = function (item) { return item.lab ? (item.icon || "🧪") : ICONS[item.id] || (item.id.indexOf("dreidel") === 0 ? "🪀" : "🎮"); };
+      var sectionColors = { tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447", lab: "#7c3aed" };
       var styleEl = document.createElement("style");
       styleEl.textContent = ".bp-sec{border-radius:16px;margin:0 0 12px;overflow:hidden;border:1px solid #dbe4f0}"
         + ".bp-sec>h3{margin:0;padding:8px 14px;color:#fff;font-size:20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}"
@@ -129,13 +149,16 @@
         + ".bp-item .bp-ic{width:34px;text-align:center;font-size:26px;flex:none}.bp-item .bp-nm{flex:1;min-width:0}"
         + ".bp-item .bp-sw{min-width:72px;border:0;border-radius:16px;color:#fff;font-weight:800;font-size:14px;padding:5px 12px;cursor:pointer}"
         + ".bp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:#e8f0fb;border-top:1px solid #cfdcee;font-weight:800}"
-        + ".bp-foot select{font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid #94a3b8;font-weight:700}";
+        + ".bp-foot select,.bp-foot input{font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid #94a3b8;font-weight:700}"
+        + ".bp-foot .bp-custom{display:inline-flex;align-items:center;gap:6px}.bp-foot .bp-custom[hidden]{display:none}.bp-foot .bp-custom input{width:5.5em}";
       document.head.appendChild(styleEl);
       var groupBlocks = function (render, groupButton) {
         var wrap = document.createElement("div");
         wrap.style.cssText = "overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0";
         if (pageMode) wrap.className = "bp-cols";
         var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt && !item.category; }) }];
+        // Teacher Labs: this class's lab tools (each closed by default, its own switch). Loaded from the server below.
+        if (labItems.length) sections.push({ sid: "lab", name: "Lab tools", items: labItems });
         policy.GROUPS.forEach(function (g) {
           sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return (item.group === "game" || item.category) && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
         });
@@ -158,7 +181,31 @@
       };
       // Whole-class lock banner (state + Unlock class for N min / Lock / Follow the schedule); one element, re-attached on every redraw.
       var lockBar = window.B3ClassLockBarUI ? window.B3ClassLockBarUI.create(cid) : null;
+      // The panel (and the lock status) show nothing until all three places have answered once, so it never shows everything
+      // "Closed" for a moment before the real answers arrive (no-flash rule). A failed read counts as answered.
+      var panelAnswered = {};
+      // Teacher Labs tools given to this class (teacherLabs forClass; the server checks the teacher teaches this class).
+      var labItems = [];
+      (function loadLabTools() {
+        try {
+          var auth = window.firebase && firebase.auth && firebase.auth();
+          var user = auth && auth.currentUser;
+          if (!user) { if (auth) { var off = auth.onAuthStateChanged(function (u) { if (u) { off(); loadLabTools(); } }); } return; }
+          user.getIdToken().then(function (token) {
+            return fetch("https://us-central1-b3-games.cloudfunctions.net/teacherLabs", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "forClass", classId: cid }) });
+          }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            if (!d || !Array.isArray(d.tools)) return;
+            labItems = d.tools.filter(function (t) { return policy.isLabItem && policy.isLabItem(t.item); }).map(function (t) { return { id: t.item, name: String(t.name || "Lab tool"), icon: String(t.icon || "🧪"), group: "tool", lab: true }; });
+            if (labItems.length && panelShown() && panelDataReady()) drawChooser();
+          }).catch(function () { /* no lab tools for this class */ });
+        } catch (e) { /* no lab tools */ }
+      })();
+      var panelDataReady = function () { return !!(panelAnswered.gamesLocked && panelAnswered.itemAccess && panelAnswered.school); };
       var drawChooser = function () {
+        if (!panelDataReady()) {
+          var wait = document.createElement("div"); wait.style.cssText = "padding:40px;text-align:center"; wait.innerHTML = window.B3Loading ? B3Loading.spinnerHTML() : "";
+          chooserBody.replaceChildren(wait); return;
+        }
         chooserBody.replaceChildren();
         var head = document.createElement("div");
         head.style.cssText = "display:flex;align-items:center;gap:8px;padding:10px 16px 6px";
@@ -184,6 +231,13 @@
         note.id = "chooserNote";
         note.style.cssText = "margin:0;padding:0 16px;font-size:13px;color:#b91c1c";
         var timer = makeTimer("itemTimerDlg");
+        // Open with the chosen time; with Custom and no minutes typed, ask for them instead of opening.
+        var openFor = function (ids) {
+          var minutes = timerMinutes();
+          if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
+          note.textContent = "";
+          send(policy.openWrites(ids, Date.now(), minutes));
+        };
         var list = groupBlocks(function (item) {
           var isOpen = itemOpen(item.id);
           var card = document.createElement("div");
@@ -199,7 +253,7 @@
           sw.addEventListener("click", function () {
             note.textContent = "";
             if (isOpen) send(policy.closeWrites([item.id], Date.now()));
-            else send(policy.openWrites([item.id], Date.now(), Number(timer.value)));
+            else openFor([item.id]);
           });
           card.append(ic, nm, sw);
           return card;
@@ -209,7 +263,7 @@
           pair.className = "bp-btns";
           var o = document.createElement("button");
           o.type = "button"; o.id = "chooserOpenGroup-" + sec.sid; o.textContent = "Open all"; o.setAttribute("aria-label", "Open all " + sec.name);
-          o.addEventListener("click", function () { send(policy.openWrites(ids, Date.now(), Number(timer.value))); });
+          o.addEventListener("click", function () { openFor(ids); });
           var c = document.createElement("button");
           c.type = "button"; c.id = "chooserCloseGroup-" + sec.sid; c.textContent = "Close all"; c.setAttribute("aria-label", "Close all " + sec.name);
           c.addEventListener("click", function () { send(policy.closeWrites(ids, Date.now())); });
@@ -220,7 +274,7 @@
         foot.className = "bp-foot";
         var lab = document.createElement("label");
         lab.textContent = "Opened tools stay open: "; lab.setAttribute("for", "itemTimerDlg");
-        foot.append(lab, timer);
+        foot.append(lab, timer.select, timer.custom);
         var settingsA = document.createElement("a");
         settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; if (embedded) settingsA.target = "_top"; settingsA.textContent = "Games & tools settings";
         settingsA.style.cssText = "margin-left:auto;color:#1d4ed8;font-size:17px";
@@ -237,6 +291,7 @@
 
       var clock = function (ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
       var applyTeacherLockUI = function () {
+        if (!panelDataReady()) { lockStatus.textContent = ""; return; }
         var openIds = allIds.filter(itemOpen), soonest = 0;
         openIds.forEach(function (id) { var r = policy.evaluate(state, id, Date.now()); if (r.until > 0 && (!soonest || r.until < soonest)) soonest = r.until; });
         var text = "🔴 Everything is closed. Boys see “closed right now”.";
@@ -247,16 +302,25 @@
         lockStatus.textContent = text;
         lockStatus.style.color = openIds.length ? "#166534" : "#991b1b";
       };
+      var panelAnswer = function (leaf) {
+        if (panelAnswered[leaf]) return; panelAnswered[leaf] = true;
+        if (panelDataReady()) {
+          applyTeacherLockUI(); if (panelShown()) drawChooser(); if (window.B3Loading) B3Loading.release("panel");
+          // Tell the pop-up this panel is drawn, so it can drop its spinner (no flash of the old arcade page).
+          if (document.documentElement.classList.contains("boys-panel-embed")) requestAnimationFrame(function () { try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {} });
+        }
+      };
       lockListener = ["gamesLocked", "itemAccess"].map(function (leaf) {
         var ref = db.ref(classPath + "/" + leaf);
-        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () {});
+        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); panelAnswer(leaf); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () { panelAnswer(leaf); });
         return function () { ref.off("value", cb); };
       });
       (function () {
         var gref = db.ref("multiplayerCenter/workspaces/" + wid + "/gameGroups");
         gref.on("value", function (snap) { groupMap = snap.val() || {}; if (panelShown()) drawChooser(); }, function () {});
-        db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () {});
+        db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; panelAnswer("school"); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () { panelAnswer("school"); });
       })();
+      setTimeout(function () { ["gamesLocked", "itemAccess", "school"].forEach(panelAnswer); }, 8000);
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
       // Embedded in the teacher quick bar's pop-up (?embed=boys-panel): show only this panel, and tell the page when it closes.
@@ -264,6 +328,7 @@
         document.documentElement.classList.add("boys-panel-embed");
         dialog.addEventListener("close", function () { try { parent.postMessage({ type: "ftt-boys-panel-closed" }, location.origin); } catch (e) {} });
         openChooser();
+        // The "ready" message to the pop-up (so it drops its spinner) is sent from panelAnswer() once the real panel is drawn.
       } else if (pageMode) openChooser();
     } else {
       // Student: watch lock state and show/hide overlay
@@ -298,10 +363,14 @@
       attachLockListener();
       // Boys see only the games that are open right now. The teacher's Open / Close reaches them live; a timer ends by the clock.
       var studentBase = "multiplayerCenter/workspaces/" + wid + "/classes/" + cid;
+      // Nothing is decided until all three answers are in (a failed read counts as answered), so a half-loaded state never shows
+      // "No games are on right now" or a wrong list first (no-flash rule).
+      var itemAnswered = {};
+      var answerItem = function (leaf) { itemAnswered[leaf] = true; if (itemAnswered.gamesLocked && itemAnswered.itemAccess && itemAnswered.school) itemStateLoaded = true; redrawForItemState(); };
       ["gamesLocked", "itemAccess"].forEach(function (leaf) {
-        db.ref(studentBase + "/" + leaf).on("value", function (snap) { itemState[leaf] = snap.val(); itemStateLoaded = true; redrawForItemState(); }, function () { itemStateLoaded = true; redrawForItemState(); });
+        db.ref(studentBase + "/" + leaf).on("value", function (snap) { itemState[leaf] = snap.val(); answerItem(leaf); }, function () { answerItem(leaf); });
       });
-      db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { itemState.school = snap.val() || {}; redrawForItemState(); }, function () {});
+      db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { itemState.school = snap.val() || {}; answerItem("school"); }, function () { answerItem("school"); });
       (function watchUsage() {
         var day = window.B3ArcadeOpen.dayKey(Date.now());
         db.ref(studentBase + "/gameTime/" + day + "/" + sessionId).on("value", function (snap) { itemUsage = snap.val() || {}; redrawForItemState(); }, function () {});
@@ -514,7 +583,13 @@
     if (left === null || left <= 0) return "";
     return "⏱ " + Math.max(1, Math.ceil(left / 60)) + " min left today";
   };
+  // The games list is not drawn until the page knows who this is and which games are open (no-flash rule): until then one small
+  // spinner. markCatalogReady() draws the real list once; every error path calls it too, so the real message shows.
+  var catalogReady = false;
+  function markCatalogReady() { if (catalogReady) return; catalogReady = true; drawCategoryHome(); if (window.B3Loading) B3Loading.release("page"); }
+  function maybeCatalogReady() { if (!catalogReady && readyToPlay && (isTeacherView() || itemStateLoaded)) markCatalogReady(); }
   var redrawForItemState = function () {
+    if (!catalogReady) { maybeCatalogReady(); return; }
     var keys = GAMES.filter(function (game) { return itemIsOpen(game.key); }).map(function (game) { return game.key + "|" + timeLeftLabel(game); }).join(",");
     if (keys === lastOpenKeys && categoriesEl.childNodes.length) return;
     lastOpenKeys = keys; drawCategoryHome(); if (window.__lastRooms) renderRooms(window.__lastRooms);
@@ -550,6 +625,12 @@
     return card;
   }
   function drawCategoryHome() {
+    if (!catalogReady) {
+      document.getElementById("gamesHeading").textContent = "";
+      categoriesEl.replaceChildren(); categoriesEl.className = "category-shelf";
+      var wait = make("div", "catalog-loading"); wait.style.cssText = "padding:40px;text-align:center"; wait.innerHTML = window.B3Loading ? B3Loading.spinnerHTML() : "";
+      categoriesEl.appendChild(wait); gameResultsSummary.textContent = ""; return;
+    }
     var shown = GAMES.filter(gameVisible);
     document.getElementById("gamesHeading").textContent = shown.length ? "All " + shown.length + " games, ready to play" : "No games are on right now";
     categoriesEl.replaceChildren();
@@ -708,6 +789,7 @@
   }
   function start() {
     drawCategoryHome();
+    setTimeout(markCatalogReady, 9000);   // never leave the spinner for ever if a request hangs
     try {
       sessionId = String(sessionStorage.getItem("b3Games_studentId") || sessionStorage.getItem("posukPractice_studentId") || "").trim();
       sessionName = String(sessionStorage.getItem("b3Games_studentName") || sessionStorage.getItem("posukPractice_studentName") || "Student");
@@ -720,17 +802,17 @@
       link.addEventListener("click", function () {
         try { sessionStorage.setItem("b3StudentReturnTo", "multiplayer/index.html"); } catch (e) {}
       });
-      statusBox.appendChild(link); return;
+      statusBox.appendChild(link); markCatalogReady(); return;
     }
     try {
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
       db = firebase.database();
     } catch (e) {
-      statusBox.className = "notice error"; statusBox.textContent = "Could not connect to multiplayer right now. Try again in a moment."; return;
+      statusBox.className = "notice error"; statusBox.textContent = "Could not connect to multiplayer right now. Try again in a moment."; markCatalogReady(); return;
     }
     firebase.auth().onAuthStateChanged(async function (user) {
       if (!user) {
-        statusBox.className = "notice error"; statusBox.textContent = "Your saved sign-in has expired. Please sign in on Fun Torah Tools again."; return;
+        statusBox.className = "notice error"; statusBox.textContent = "Your saved sign-in has expired. Please sign in on Fun Torah Tools again."; markCatalogReady(); return;
       }
       try {
         var params = new URLSearchParams(location.search);
@@ -754,7 +836,7 @@
         statusBox.className = "notice good";
         statusBox.textContent = (classInfo.role === "teacher" ? "Playing as teacher " : "Signed in as ") + sessionName + " · " + classInfo.className + (classInfo.lobbyId ? ". Showing games shared with your linked classes." : ". Showing games for this class.");
         readyToPlay = true;
-        drawCategoryHome();
+        maybeCatalogReady();
         setupGameLock();
         // The teacher's Locks panel (Arcade switch, schedules, temporary locks) and the site lock: also grey out the games.
         if (window.B3StudentLock && classInfo.role !== "teacher") {
@@ -775,6 +857,7 @@
         console.warn("Multiplayer Center: class access check failed", e);
         statusBox.className = "notice error";
         statusBox.textContent = "A class sign-in is required to use the Multiplayer Center. Please sign in again or ask your teacher to check your class access.";
+        markCatalogReady();
       }
     });
   }

@@ -18,6 +18,8 @@ on:
 permissions:
   contents: read
 
+# One sync at a time, queued: a running sync (publish + live check) is never cancelled or overlapped.
+# If several merges land while one runs, GitHub keeps only the newest waiting sync, which publishes all of them.
 concurrency:
   group: sync-sols-site
   cancel-in-progress: false
@@ -26,7 +28,7 @@ jobs:
   sync:
     if: github.repository == 'simchacohen1/B3-games'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
     steps:
       - name: Check out this release
         uses: actions/checkout@v4
@@ -57,6 +59,7 @@ jobs:
           git clone --depth 1 git@github.com:simchacohen1/sols-school-site.git site
 
       - name: Copy the release into sols-school-site
+        id: copy
         run: |
           rsync -a --delete --exclude '.git' --exclude '.github' src/ site/
           echo "${GITHUB_SHA}" > site/.sols-source
@@ -69,11 +72,71 @@ jobs:
           git add -A --force
           if git diff --cached --quiet; then
             echo "sols.tools already matches this release."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git commit -q -m "Update from B3-games@${GITHUB_SHA} (main)"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # One publish at a time: never push while an earlier GitHub Pages publish of sols.tools is still running
+      # (a push during a publish is how files went live empty on 2026-12-13). The concurrency group above
+      # also holds the next sync until this whole job, including the live check, has finished.
+      - name: Wait for any earlier sols.tools publish to finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node src/scripts/sols-pages-wait.cjs idle
+
+      - name: Publish to sols.tools
+        if: steps.copy.outputs.changed == 'true'
+        run: |
+          cd site
           git push origin HEAD:main
           echo "sols.tools updated from ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Wait for this publish to go live
+        if: steps.copy.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node src/scripts/sols-pages-wait.cjs sha "$(git -C site rev-parse HEAD)"
+          sleep 60   # let the CDN pick up the new copy before checking it
+
+      # Every file, fetched from live sols.tools the way a browser asks for it: none may be empty or missing.
+      # result: ok | bad (empty or missing files) | unchecked (GitHub kept rate-limiting the check) | error.
+      - name: Check every live file on sols.tools
+        id: check1
+        run: |
+          node src/scripts/sols-live-file-check.cjs --site site --base https://sols.tools || true
+          grep -q '^result=' "$GITHUB_OUTPUT" || echo "result=error" >> "$GITHUB_OUTPUT"
+
+      # Only for files really empty or missing on live: republish the same files once.
+      - name: Republish once (empty or missing files found)
+        if: steps.check1.outputs.result == 'bad'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::warning::sols.tools had empty or missing files after publishing; republishing the same files once."
+          node src/scripts/sols-pages-wait.cjs idle
+          cd site
+          git commit -q --allow-empty -m "Republish B3-games@${GITHUB_SHA}: empty or missing files were found on sols.tools"
+          git push origin HEAD:main
+          cd ..
+          node src/scripts/sols-pages-wait.cjs sha "$(git -C site rev-parse HEAD)"
+          sleep 60
+
+      - name: Check every live file on sols.tools again
+        if: steps.check1.outputs.result == 'bad'
+        run: |
+          if ! node src/scripts/sols-live-file-check.cjs --site site --base https://sols.tools; then
+            echo "::error::sols.tools STILL has empty or missing files after republishing. Teachers and boys may see broken pages. See the list above."
+            exit 1
+          fi
+
+      - name: The live check could not run
+        if: steps.check1.outputs.result != 'ok' && steps.check1.outputs.result != 'bad'
+        run: |
+          echo "::error::The sols.tools live file check could not finish (result: ${{ steps.check1.outputs.result }}). Nothing was republished. Check sols.tools by hand, or rerun this workflow."
+          exit 1
 
       - name: Remove the key
         if: always()

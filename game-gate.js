@@ -67,6 +67,8 @@
     authReadyResolve = null;
   }
 
+  // Pages only teachers may open (see decide). Must match the teacherOnly items in arcade-open-policy.js.
+  var TEACHER_ONLY_PAGES = { "work-timer": true };
   var scriptEl = document.currentScript;
   var gameId = scriptEl && (scriptEl.getAttribute("data-game-id") || scriptEl.getAttribute("data-b3-tool-id"));
   if (!gameId) {
@@ -542,7 +544,7 @@
   async function startFollowTeacherListener(classId,studentId) {
     if (!classId || !studentId || isGuestPreview() || verifiedTeacherAccess?.authorized) return;
     if (!followLoader) {
-      followLoader = loadOneScript(new URL("follow-teacher/core.js?v=20261020-follow-pointer1",rootBase).href)
+      followLoader = loadOneScript(new URL("follow-teacher/core.js?v=20261214-shorashim-new",rootBase).href)
         .then(()=>loadOneScript(new URL("follow-teacher/student.js?v=20261206-follow-reattach1",rootBase).href))
         .catch(error=>{followLoader=null;throw error;});
     }
@@ -679,8 +681,9 @@
     var s = window.B3ClassSchedule.status(arcadeState.schedule, Date.now());
     return s.restricted && !s.inSession ? { closed: true, title: s.text } : { closed: false };
   }
-  // Pages with no class tool switch of their own (Chayus Meter, Davening, Homework, Chavrusa, Name Picker, Word Bank, Work Timer): only the teacher's open/closed counts.
-  function arcadeOnlyItem() { return !!(window.B3ArcadeOpen && window.B3ArcadeOpen.isArcadeOnly && window.B3ArcadeOpen.isArcadeOnly(gameId)); }
+  // Pages with no class tool switch of their own (Chayus Meter, Davening, Homework, Chavrusa, Name Picker, Word Bank): only the teacher's open/closed counts.
+  // A teacher-only page (Work Timer) needs no class tool switch either: a teacher always gets in.
+  function arcadeOnlyItem() { return TEACHER_ONLY_PAGES[gameId] === true || !!(window.B3ArcadeOpen && window.B3ArcadeOpen.isArcadeOnly && window.B3ArcadeOpen.isArcadeOnly(gameId)); }
   function arcadeIsOpen() { arcadeLastVerdict = arcadeVerdict(); return arcadeLastVerdict.open; }
   // The daily-minutes clock for a game page: counts only real play, saves small steps, and closes the game for him when time is up.
   function startArcadeClock(classId) {
@@ -786,7 +789,7 @@
     studentActive=true;
     {
       try{
-        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261209-allitems",rootBase).href);
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261211-labs",rootBase).href);
         if(!window.B3ClassSchedule)await loadOneScript(new URL("class-schedule.js?v=20261209-schedule1",rootBase).href);
         arcadeStudentId=studentId;
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
@@ -940,6 +943,11 @@
       showClosed("Please sign in again", "Your student access or class membership could not be verified.");
       return;
     }
+    // Teacher-only pages (Work Timer, the owner's own time tracker): a boy can never open them, whatever is open for his class,
+    // a lesson, homework or a temporary unlock. Kept here too, not only in arcade-open-policy.js, so a cached policy cannot open it.
+    if(TEACHER_ONLY_PAGES[gameId]===true||(window.B3ArcadeOpen&&window.B3ArcadeOpen.isTeacherOnly&&window.B3ArcadeOpen.isTeacherOnly(gameId))){
+      showClosed("This is a teacher tool","Boys cannot open this page.");return;
+    }
     if(!window.B3StudentTools || !window.B3StudentTools.allowed(assignedClass,getStoredStudentId(),gameId)){
       showClosed("This activity is turned off for you", "Your teacher can change your tool access.");return;
     }
@@ -1058,6 +1066,9 @@
     if (requestInFlight) { refreshRequested = true; return; }
     requestInFlight = true;
     followActivityOpen = false;
+    // What the last good check found. A refresh resets these before its reads, so a refresh that fails part way must not
+    // turn a boy who was already let in into "Having trouble checking access" (a brief network blip in class).
+    var lastGood = { active: studentActive, classId: studentClassId, assigned: assignedClass };
 
     Promise.resolve().then(async function () {
       if(!window.B3StudentTools)await loadOneScript(new URL('backend/functions/student-tool-policy.js',rootBase).href);
@@ -1090,6 +1101,9 @@
       // If we have already successfully read settings, keep the last known
       // decision instead of suddenly changing access on a brief network error.
       // (Not right after Back/Forward: then the last known answer is the stale page's, so the cover stays and it retries.)
+      if (lastSettings && !studentActive && lastGood.active && !recheckPending) {
+        studentActive = true; studentClassId = lastGood.classId; assignedClass = lastGood.assigned;
+      }
       if (lastSettings && studentActive && !recheckPending) decide(lastSettings);
       else {
         // Do not leave the page blank and do not bypass the teacher's access

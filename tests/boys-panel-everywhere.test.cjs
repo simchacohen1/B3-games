@@ -39,7 +39,7 @@ test('status uses the same rule as the Multiplayer Center panel (the shared poli
 test('the lock button in the class bar opens the "What can the boys use?" panel, with the status beside it', () => {
   const s = read('teacher-global-controls.js');
   assert.match(s, /lock\.addEventListener\('click', function\(\)\{ act\('boys'\); \}\)/);
-  assert.match(s, /bar\.append\(classBtn, lock, boysStatus, follow, pointer\)/);
+  assert.match(s, /bar\.append\(classBtn, lock, boysStatus, pointer\)/);
   assert.match(s, /classUrl\('multiplayer\/index\.html', id, \{embed:'boys-panel'\}\)/, 'the pop-up is the Multiplayer Center panel itself');
   assert.match(s, /id = 'fttBoysStatus'/);
   assert.match(s, /boys-panel-status\.js/);
@@ -96,4 +96,14 @@ test('the owner home bar shows one lock: the old Class Access lock gives way to 
 
 test('the Class Pointer status pill leaves the top bar alone on laptop-size windows (the bar must never overflow)', () => {
   assert.match(read('class-pointer-prototype/teacher-dashboard.css'), /@media\(max-width:1499px\)\{\.cp-topbar \.cp-boys-pill\{display:none\}\}/);
+});
+
+test('the pop-up hides the panel frame behind a spinner until the panel says it is drawn (no flash of the old arcade page)', () => {
+  const g = read('teacher-global-controls.js'), c = read('multiplayer/center.js');
+  assert.match(c, /type: "ftt-boys-panel-ready"/);
+  assert.match(g, /ftt-boys-panel-ready/);
+  assert.match(g, /function setBoysLoading\(on\)/);
+  assert.match(g, /boysFrame\.style\.opacity = on \? '0' : ''/);
+  assert.match(g, /setBoysLoading\(true\)/);
+  assert.match(g, /12000/, 'never stuck on the spinner');
 });

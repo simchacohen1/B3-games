@@ -109,7 +109,7 @@ test('every page that loads the gate uses the new gate version', () => {
     for (const f of fs.readdirSync(path.join(root, dir))) {
       if (!f.endsWith('.html')) continue;
       const m = /game-gate\.js\?v=([A-Za-z0-9-]+)/.exec(fs.readFileSync(path.join(root, dir, f), 'utf8'));
-      if (m && m[1] !== '20261209-schedule2') stale.push(`${dir}/${f}: ${m[1]}`);
+      if (m && m[1] !== '20261214-schedule3') stale.push(`${dir}/${f}: ${m[1]}`);
     }
   }
   assert.deepEqual(stale, []);
@@ -138,4 +138,21 @@ test('the editor never saves under an empty class id (found on staging: the iden
   assert.match(editor, /info\.classId \|\| params\.get\('class'\)/);
   assert.match(editor, /\^\[A-Za-z0-9_-\]\{1,100\}\$/);
   assert.match(editor, /if \(!ready\)/, 'Save refuses until the class is known (a fast click saved under an empty class id)');
+});
+
+// Owner's request (2026-12-14): the site locks for a class at the start of the OTHER class's period, so the morning class's boys
+// cannot keep playing during the afternoon class (and the other way round). Mon-Thu morning 8:45-12:00, afternoon 1:00-3:35.
+test('morning and afternoon classes: each is closed the moment the other one\'s period starts', () => {
+  const days = (a) => Object.fromEntries(['mon', 'tue', 'wed', 'thu'].map(d => [d, { a }]));
+  const MORNING = { enabled: true, days: days({ start: '08:45', end: '12:00' }) };
+  const AFTERNOON = { enabled: true, days: days({ start: '13:00', end: '15:35' }) };
+  const at = hhmm => ny('14', hhmm); // Monday 2026-12-14
+  assert.equal(sched.closedNow(MORNING, at('09:00')), false);
+  assert.equal(sched.closedNow(AFTERNOON, at('09:00')), true);
+  assert.equal(sched.closedNow(MORNING, at('11:59')), false);
+  assert.equal(sched.closedNow(MORNING, at('12:00')), true, 'the morning class closes at the end of its period');
+  assert.equal(sched.closedNow(MORNING, at('13:00')), true, 'morning boys are out when the afternoon class starts');
+  assert.equal(sched.closedNow(AFTERNOON, at('13:00')), false);
+  assert.equal(sched.status(MORNING, at('13:30')).text, 'This class meets tomorrow at 8:45 am');
+  assert.equal(sched.closedNow(AFTERNOON, at('15:35')), true);
 });

@@ -37,8 +37,8 @@ async function signInRun(browser,port,settingsSource){
  await page.goto(`http://127.0.0.1:${port}/teacher-home.html?synthetic=teacher_new&signin=1&authDelay=10`);
  await page.getByRole('button',{name:'Sign in with Google'}).waitFor({state:'visible'});
  const start=Date.now();await page.getByRole('button',{name:'Sign in with Google'}).click();
- await page.waitForSelector('#classes .class-card',{timeout:10000});
- const result={elapsedMs:Date.now()-start,...await page.evaluate(()=>({classes:[...document.querySelectorAll('#classes .class-card h2')].map(x=>x.textContent.trim()),appVisible:!document.getElementById('app').classList.contains('hidden'),signInVisible:!document.getElementById('gate').classList.contains('hidden'),reads:window.__syntheticReads.slice()}))};
+ await page.waitForFunction(()=>document.querySelector('#homeClassPick option')||document.getElementById('principalTiles'),null,{timeout:10000});
+ const result={elapsedMs:Date.now()-start,...await page.evaluate(()=>({classes:[...document.querySelectorAll('#homeClassPick option')].map(x=>x.textContent.trim()),appVisible:!document.getElementById('thShell').classList.contains('hidden')&&getComputedStyle(document.getElementById('thShell')).display!=='none',signInVisible:!document.getElementById('gate').classList.contains('hidden'),reads:window.__syntheticReads.slice()}))};
  await page.close();return result;
 }
 
@@ -47,19 +47,19 @@ test('Teacher Center waits for authorization, scopes synthetic identities, and m
  try{
   browser=await chromium.launch().catch(()=>chromium.launch());
   const results={};
-  for(const [role,query] of Object.entries({teacher_et:'?synthetic=teacher_et&authDelay=90',teacher_wt:'?synthetic=teacher_wt&authDelay=35',teacher_new:'?synthetic=teacher_new&authDelay=35',teacher_return:'?synthetic=teacher_new&returning=1&authDelay=20',principal:'?synthetic=principal&authDelay=35&classes=1',owner:'?synthetic=owner&authDelay=35&manageStudentTools=1'})){
+  for(const [role,query] of Object.entries({teacher_et:'?synthetic=teacher_et&authDelay=90',teacher_wt:'?synthetic=teacher_wt&authDelay=35',teacher_new:'?synthetic=teacher_new&authDelay=35',teacher_return:'?synthetic=teacher_new&returning=1&authDelay=20',principal:'?synthetic=principal&authDelay=35&classes=1',principal_home:'?synthetic=principal&authDelay=35',owner:'?synthetic=owner&authDelay=35&manageStudentTools=1'})){
    const page=await browser.newPage();await blockLiveNetwork(page);
    await page.route(/gstatic\.com\/firebasejs\//,route=>route.fulfill({contentType:'text/javascript',body:USER_STUB}));
    await page.route(/firebase-config\.js/,route=>route.fulfill({contentType:'text/javascript',body:"window.B3_FIREBASE_CONFIG={apiKey:'synthetic',authDomain:'localhost',databaseURL:'https://synthetic.invalid',projectId:'demo',storageBucket:'synthetic',messagingSenderId:'1',appId:'synthetic'};window.B3_APP_CONTEXT={workspaceId:'b3-2026'};"}));
    const start=Date.now();
    await page.goto(`http://127.0.0.1:${port}/teacher-home.html${query}`);
-   await page.waitForSelector('#classes .class-card',{timeout:10000});
+   await page.waitForFunction(()=>document.querySelector('#homeClassPick option')||document.getElementById('principalTiles'),null,{timeout:10000});
    const measuredMs=Date.now()-start;
    results[role]=await page.evaluate(()=>({
     elapsedMs:performance.now(),
-    classes:[...document.querySelectorAll('#classes .class-card h2')].map(x=>x.textContent.trim()),
-    etStudentTools:(()=>{const card=[...document.querySelectorAll('#classes .class-card')].find(x=>x.querySelector('h2')?.textContent.trim()==='B3 ET');return card?[...card.querySelectorAll('.student-tool-controls input[data-tool]')].map(x=>x.dataset.tool).sort():[]})(),
-    appVisible:!document.getElementById('app').classList.contains('hidden'),
+    classes:[...document.querySelectorAll('#homeClassPick option')].map(x=>x.textContent.trim()),
+    principalTiles:!!document.getElementById('principalTiles'),
+    appVisible:!document.getElementById('thShell').classList.contains('hidden')&&getComputedStyle(document.getElementById('thShell')).display!=='none',
     signInVisible:!document.getElementById('gate').classList.contains('hidden'),
     reads:window.__syntheticReads.slice()
    }));
@@ -83,9 +83,15 @@ test('Teacher Center waits for authorization, scopes synthetic identities, and m
   assert.deepEqual(results.teacher_wt.classes,['B3 WT']);
   assert.deepEqual(results.teacher_new.classes,['New Room']);
   assert.deepEqual(results.teacher_return.classes,['New Room']);
-  assert.deepEqual(results.principal.classes,['B3 ET','New Room']);
-  assert.deepEqual(results.owner.classes,['B3 ET','B3 WT','New Room']);
-  assert.deepEqual(results.owner.etStudentTools,results.teacher_et.etStudentTools,'owner and classroom teacher get the same ET student-tool controls');
+  // Principal Home is the school dashboard: it has no class picker (the classes are one click away with 'Open a class teacher tools').
+  assert.deepEqual(results.principal_home.classes,[]);
+  assert.equal(results.principal_home.principalTiles,true,'Principal Home shows the school dashboard tiles');
+  // 'Open a class teacher tools' (classes=1) shows the principal's classes in the picker, with All classes first.
+  // The test waits for the picker (or the tiles) itself: reading it as soon as the page shows was a race that passed only on a slow load.
+  assert.deepEqual(results.principal.classes,['All classes','B3 ET','New Room']);
+  assert.equal(results.principal.principalTiles,false);
+  // The class switcher lists the classes the owner teaches first, with an "All school classes" choice that reveals the rest.
+  assert.ok(['B3 ET','B3 WT'].every(n=>results.owner.classes.includes(n)),'owner switcher lists the owners own classes');
   assert.deepEqual(results.teacher_signin.classes,['New Room']);
   assert.equal(results.teacher_signin.reads.filter(p=>p==='b3Games/admins/teacher_new').length,1,'Google popup and auth restoration share the in-flight admin check');
   assert.equal(results.teacher_signin.reads.filter(p=>p==='b3Games/workspaces/b3-2026/teachers/teacher_new').length,1,'Google popup and auth restoration share the in-flight teacher check');

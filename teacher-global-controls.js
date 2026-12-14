@@ -18,6 +18,9 @@
   var boysStatus = null, homeBoys = null, homeBoysStatus = null, boysSummary = null, boysStop = null, boysWatched = '';
   var classes = [], selected = '', identity = 0, authorized = false;
   var lastFollowClass = '';
+  // Owner's "View as teacher" (?previewTeacher=): the bar and the lock panel show the PREVIEWED teacher's class, read-only.
+  // Never the owner's own site class, never written back to it, never an editable panel. null when not previewing.
+  var preview = null, boysItems = [];
   // The class this page was opened on, and whether a live Class Pointer lesson is holding it there
   // while the shared class moved on in another tab.
   var loadedClass = '', held = false;
@@ -38,7 +41,8 @@
   }
   function currentClass() {
     var homeSelect = document.getElementById('homeClassSelect');
-    if (homeFollow && homeSelect && ID.test(homeSelect.value)) return homeSelect.value;
+    // On the owner's home bar (marked by its 🔒 button) the home page's own class picker decides.
+    if (homeBoys && homeSelect && ID.test(homeSelect.value)) return homeSelect.value;
     return selected;
   }
   var POINTER_PATH = 'class-pointer-prototype/classroom.html';
@@ -89,6 +93,7 @@
   // it opens its tool, or asks which class first.
   function act(which) {
     if (!authorized || !modal) return;
+    if (preview) { if (which === 'boys' && selected) openPreviewBoys(); return; }   // preview: only the read-only lock view
     if (which === 'pointer' && onPointerPage()) return;
     if (!resolveClass()) { askClass(which); return; }
     if (which === 'pointer') openPointer(); else openPanel(which);
@@ -120,6 +125,7 @@
   function syncPointerButtons() {
     // Always shown to a signed-in teacher: with no class yet, pressing asks.
     var ok = authorized && classes.length > 0;
+    if (preview) ok = false;   // a read-only preview never opens Class Pointer
     [pointer, homePointer].forEach(function(btn) {
       if (!btn) return;
       btn.hidden = !ok;
@@ -141,6 +147,7 @@
     return b;
   }
   function pickableClasses() {
+    if (preview) return classes;
     var g = gateApi(); if (!g) return classes;
     var ok = g.pickable(classes.map(function(r) { return r.id; }));
     return classes.filter(function(r) { return ok.indexOf(r.id) >= 0 || r.id === selected; });
@@ -159,6 +166,7 @@
   // (switchClass) is what changes the class for the whole site.
   function remember(id) {
     selected = id;
+    if (preview) return;   // a preview never changes the owner's own shared class
     try { localStorage.setItem('b3ControlClass', id); } catch (_) {}
   }
   function className(id) {
@@ -188,7 +196,7 @@
     try { return onPointerPage() && typeof window.__b3LessonLive === 'function' && !!window.__b3LessonLive(); } catch (_) { return false; }
   }
   // What the class tag shows: the class this page is really on (a held live lesson keeps its own class).
-  function shownClass() { return held && loadedClass ? loadedClass : pageClass(); }
+  function shownClass() { if (preview) return selected; return held && loadedClass ? loadedClass : pageClass(); }
   function goToClass(id) {
     var url = new URL(location.href);
     if (id === 'all') url.searchParams.delete('class'); else url.searchParams.set('class', id);
@@ -196,6 +204,7 @@
   }
   // The shared class changed (here or in another tab).
   function onClassChanged(e) {
+    if (preview) return;   // the owner's own shared class does not move a teacher preview
     var id = e && e.detail && e.detail.id;
     // The buttons (Class Pointer, Class Access, Follow) act on the shared class: whenever it changes, here or in another tab,
     // they move to it, so Class Pointer never reopens on a class the teacher used earlier.
@@ -231,12 +240,12 @@
   function syncClassButton() {
     if (!classBtn) return;
     var id = shownClass(), name = id ? className(id) : 'Choose class';
-    classBtn.replaceChildren(el('span', 'ftt-class-label', held ? 'LIVE LESSON' : 'CLASS'), el('span', 'ftt-class-name', name), el('span', 'ftt-class-caret', '▾'));
+    classBtn.replaceChildren(el('span', 'ftt-class-label', held ? 'LIVE LESSON' : preview ? 'PREVIEW' : 'CLASS'), el('span', 'ftt-class-name', name), el('span', 'ftt-class-caret', '▾'));
     [classBtn, bar, strip].forEach(function(n) { if (n) n.style.setProperty('--ftt-class-colour', toneOf(id)); });
     document.documentElement.setAttribute('data-b3-class', id || '');
     document.documentElement.setAttribute('data-b3-held', held ? '1' : '');
     document.documentElement.style.setProperty('--ftt-class-colour', toneOf(id));
-    classBtn.title = held ? 'A live lesson is on ' + name + '. It follows the shared class when the lesson ends. Click to switch this lesson.'
+    classBtn.title = preview ? 'Read-only preview of ' + preview.name + ': this is their class. Click to see another of their classes.' : held ? 'A live lesson is on ' + name + '. It follows the shared class when the lesson ends. Click to switch this lesson.'
       : 'Class for every teacher page. Click to switch.';
     classBtn.setAttribute('aria-label', 'Class: ' + (id ? name : 'none chosen') + '. Switch class for all teacher pages.');
   }
@@ -247,6 +256,7 @@
   function switchClass(id) {
     var g = gateApi();
     closeClassMenu();
+    if (preview) { if (classIsValid(id)) { selected = id; loadedClass = id; syncClassButton(); syncBoysWatch(); } return; }   // preview: just look at another class of that teacher
     if (!g || (id !== 'all' && !classIsValid(id))) return;
     if (id === shownClass()) { if (held) { held = false; syncClassButton(); } return; }
     // Switching on the live lesson's own tab is the one way to move it, and it ends that lesson.
@@ -265,9 +275,9 @@
     var g = gateApi(), current = shownClass();
     classMenu.replaceChildren();
     var shown = classes.map(function(row) { return row.id; });
-    if (g) shown = g.pickable(shown);
+    if (g && !preview) shown = g.pickable(shown);
     var list = shown.map(function(id) { return {id: id, text: className(id)}; });
-    if (g && (g.allowAll || window.__b3ClassLive)) list.push({id: 'all', text: 'All classes'});
+    if (g && !preview && (g.allowAll || window.__b3ClassLive)) list.push({id: 'all', text: 'All classes'});
     list.forEach(function(item) {
       var b = el('button', '', item.text + (item.id === current ? ' ✓' : ''));
       b.type = 'button'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(item.id === current));
@@ -292,13 +302,20 @@
     Object.keys(options || {}).forEach(function(key) { url.searchParams.set(key, options[key]); });
     return url.href;
   }
+  var boysSpin = null, boysSpinTimer = 0;
+  function setBoysLoading(on) {
+    clearTimeout(boysSpinTimer);
+    if (boysSpin) boysSpin.hidden = !on;
+    if (boysFrame) boysFrame.style.opacity = on ? '0' : '';
+    if (on) boysSpinTimer = setTimeout(function() { setBoysLoading(false); }, 12000);   // never stuck on the spinner
+  }
   function applySource(frame, src) {
     if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
   }
   function closePanel() {
     if (!modal) return;
     modal.hidden = true;
-    if (activePanel === 'boys' && boysFrame) boysFrame.removeAttribute('src');   // reopening shows a fresh panel
+    if (activePanel === 'boys' && boysFrame) { boysFrame.removeAttribute('src'); setBoysLoading(false); }   // reopening shows a fresh panel
     activePanel = '';
     pending = '';
     if (chooser) chooser.hidden = true;
@@ -340,8 +357,11 @@
     accessFrame.hidden = which !== 'access';
     followFrame.hidden = which !== 'follow';
     boysFrame.hidden = which !== 'boys';
+    if (which !== 'boys') setBoysLoading(false);
     if (which === 'boys') {
-      applySource(boysFrame, classUrl('multiplayer/index.html', id, {embed:'boys-panel'}));   // the one open/close panel, same as Multiplayer Center
+      var boysSrc = classUrl('multiplayer/index.html', id, {embed:'boys-panel'});
+      if (boysFrame.getAttribute('src') !== boysSrc) setBoysLoading(true);   // hidden behind a spinner until the panel says it is drawn
+      applySource(boysFrame, boysSrc);   // the one open/close panel, same as Multiplayer Center
     } else if (which === 'access') {
       applySource(accessFrame, classUrl('admin.html', id, {tab:'access',embed:'1'}));   // the one Class Access panel
     } else {
@@ -378,9 +398,10 @@
     if (!id) return;
     if (!window.B3BoysPanelStatus || !window.B3ArcadeOpen || !window.firebase) { boysWatched = ''; return; }   // scripts still loading: try again
     try {
-      boysStop = window.B3BoysPanelStatus.watch(firebase.database(), window.B3ArcadeOpen, workspace, id, function(summary) {
+      boysStop = window.B3BoysPanelStatus.watch(firebase.database(), window.B3ArcadeOpen, workspace, id, function(summary, items) {
         if (id !== boysWatched) return;
-        boysSummary = summary; paintBoysStatus();
+        boysSummary = summary; boysItems = items || []; paintBoysStatus();
+        if (preview && modal && !modal.hidden && activePanel === 'boys-readonly') renderPreviewBoys();
       });
     } catch (e) { boysWatched = ''; }
   }
@@ -391,6 +412,14 @@
   var strip = null;
   function placeInStrip() {
     if (!bar || bar.classList.contains('docked')) return;
+    // A page can reserve its own spot for the buttons (Teacher Home puts them in its top bar): no strip then.
+    var host = document.getElementById('fttQuickHost');
+    if (host) {
+      bar.classList.add('inhost');
+      if (bar.parentNode !== host) host.appendChild(bar);
+      if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
+      return;
+    }
     if (!strip) { strip = el('div'); strip.id = 'fttTeacherQuickStrip'; }
     if (bar.parentNode !== strip) strip.appendChild(bar);
     if (strip.parentNode !== document.body || document.body.firstChild !== strip) document.body.insertBefore(strip, document.body.firstChild);
@@ -420,6 +449,8 @@
       '@media print{#fttTeacherQuickStrip{display:none!important}}',
       '#fttTeacherQuickBar{position:static;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #dbe3ef;padding:5px 8px 5px 10px;border-radius:999px;box-shadow:0 2px 8px #0f172a1f;font:700 14px Arial,sans-serif;color:#1e293b;max-width:100%}',
       '#fttTeacherQuickBar[hidden],#fttTeacherQuickModal[hidden]{display:none!important}',
+      '#fttTeacherQuickBar.inhost{position:static;background:transparent;border:0;box-shadow:none;padding:0;gap:6px;max-width:none;flex:none}',
+      '#fttQuickHost #fttTeacherClassBtn{display:none}',
       '#fttTeacherQuickBar.docked{position:static;background:transparent;border:0;box-shadow:none;padding:0;gap:6px;max-width:none;flex:none}',
       '#fttTeacherQuickBar.docked{gap:4px}#fttTeacherQuickBar.docked button{width:30px;height:30px;font-size:16px}',
       'body.teacher-view.ftt-quick-docked .cp-topbar.cp-topbar{gap:4px}body.ftt-quick-docked .cp-topbar .cp-topbar-btn,body.ftt-quick-docked .cp-topbar .cp-share-state{padding-left:10px;padding-right:10px}',
@@ -473,11 +504,13 @@
     document.head.appendChild(style);
 
     bar = el('nav'); bar.id = 'fttTeacherQuickBar'; bar.hidden = true;
-    bar.setAttribute('aria-label', 'Teacher class, Follow and Class Pointer controls');
+    bar.setAttribute('aria-label', 'Teacher class, lock and Class Pointer controls');
     var label = el('label', '', 'Class'); label.htmlFor = 'fttTeacherQuickClass';
     select = el('select'); select.id = 'fttTeacherQuickClass'; select.setAttribute('aria-label','Teaching class');
     lock = el('button', '', '🔒'); lock.id='fttTeacherQuickLock'; lock.setAttribute('aria-label','What can the boys use? Open or close tools and games'); lock.type = 'button'; lock.title = 'What can the boys use? Open or close tools and games'; lock.setAttribute('aria-expanded','false');
     boysStatus = el('span','ftt-boys-status'); boysStatus.id = 'fttBoysStatus'; boysStatus.hidden = true; boysStatus.setAttribute('role','status'); boysStatus.setAttribute('aria-live','polite');
+    // The old 👣 Follow the Teacher button is no longer in the bar (2026-12-12; Teacher Labs has the new "Follow me").
+    // Its panel code below stays for now; the button is built but never added to the page, so nothing shows it.
     follow = el('button', '', '👣'); follow.setAttribute('aria-label','Open or close Follow the Teacher'); follow.type = 'button'; follow.title = 'Open or close Follow the Teacher'; follow.setAttribute('aria-expanded','false');
     pointer = el('button', '', '👆'); pointer.id = 'fttTeacherQuickPointer'; pointer.type = 'button';
     pointer.setAttribute('aria-label','Open Class Pointer for the selected class'); pointer.title = 'Open Class Pointer for the selected class';
@@ -490,7 +523,7 @@
     document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
     window.addEventListener('b3-class-changed', onClassChanged);
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
-    bar.append(classBtn, lock, boysStatus, follow, pointer);
+    bar.append(classBtn, lock, boysStatus, pointer);
     document.body.appendChild(classMenu);
     placeInStrip();
     setInterval(function () { dock(); placeInStrip(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);
@@ -515,11 +548,14 @@
     var dismiss = el('button','ftt-quick-close','✕ Close'); dismiss.type = 'button';
     actions.append(popout,dismiss);head.append(modalTitle,actions);
     window.addEventListener('message',function(e){ if (e.origin===location.origin && e.data && e.data.type==='ftt-boys-panel-closed' && boysFrame && e.source===boysFrame.contentWindow && activePanel==='boys') closePanel(); });
+    boysSpin = el('div','ftt-quick-spin','Loading…'); boysSpin.hidden = true; boysSpin.setAttribute('role','status');
+    boysSpin.style.cssText = 'padding:40px 16px;text-align:center;font-weight:800;font-size:18px;color:#475569';
+    window.addEventListener('message',function(e){ if (e.origin===location.origin && e.data && e.data.type==='ftt-boys-panel-ready' && boysFrame && e.source===boysFrame.contentWindow) setBoysLoading(false); });
     accessFrame = el('iframe');accessFrame.title = 'Class Access';accessFrame.hidden = true;
     followFrame = el('iframe');followFrame.title = 'Follow the Teacher controls';followFrame.hidden = true;
     boysFrame = el('iframe');boysFrame.title = 'What can the boys use?';boysFrame.hidden = true;
     chooser = el('div','ftt-quick-choose'); chooser.hidden = true;
-    card.append(head,chooser,boysFrame,accessFrame,followFrame);modal.appendChild(card);document.body.appendChild(modal);
+    card.append(head,chooser,boysSpin,boysFrame,accessFrame,followFrame);modal.appendChild(card);document.body.appendChild(modal);
     dismiss.addEventListener('click',closePanel);
     modal.addEventListener('click',function(e){if(e.target===modal)closePanel();});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!modal.hidden)closePanel();});
@@ -574,14 +610,7 @@
       homeBar.append(homeBoys, homeBoysStatus);
       paintBoysStatus();
     }
-    if (!homeFollow || !homeBar.contains(homeFollow)) {
-      homeFollow = el('button','ftt-home-follow','👣');
-      homeFollow.type = 'button';homeFollow.title = 'Open or close Follow the Teacher';
-      homeFollow.setAttribute('aria-label','Open or close Follow the Teacher tools');
-      homeFollow.setAttribute('aria-expanded','false');
-      homeFollow.addEventListener('click',function(){act('follow');});
-      homeBar.appendChild(homeFollow);
-    }
+    // No 👣 Follow the Teacher button on the owner's home bar either (homeFollow stays null).
     if (!homePointer || !homeBar.contains(homePointer)) {
       homePointer = el('button','ftt-home-follow','👆');
       homePointer.type = 'button';homePointer.title = 'Open Class Pointer for the selected class';
@@ -598,7 +627,7 @@
   // No floating drawing (pencil) button on ordinary pages. Drawing lives inside Class Pointer and the whiteboard,
   // which load their own drawing toolbar.
   function reset() {
-    authorized = false; identity++; classes = []; selected = '';
+    authorized = false; identity++; classes = []; selected = ''; preview = null; boysItems = [];
     if (bar) bar.hidden = true;
     closeClassMenu();
     if (homeFollow) {homeFollow.remove();homeFollow=null;}
@@ -612,6 +641,53 @@
     lastFollowClass = '';
     closePanel();
   }
+  // ---- Owner's "View as teacher": read-only look at the previewed teacher's class ----
+  var previewRetry = 0;
+  function renderPreviewBoys() {
+    var name = className(selected);
+    modalTitle.textContent = '🔒 What can the boys use? (read-only)';
+    var view = el('div');
+    if (window.B3BoysPanelView && boysItems.length) window.B3BoysPanelView.render(view, boysItems, { classId: selected, base: base, rerender: function() { if (preview && modal && !modal.hidden && activePanel === 'boys-readonly') renderPreviewBoys(); } });
+    chooser.replaceChildren(
+      el('p', '', 'Read-only preview of ' + preview.name + ' — ' + name + (boysSummary ? ': ' + boysSummary.text : '') + '.'),
+      boysItems.length && window.B3BoysPanelView ? view : el('p', '', 'Loading…'));
+    chooser.style.textAlign = 'left';
+    if (!window.B3BoysPanelView || !window.B3ClassLockBar) { clearTimeout(previewRetry); previewRetry = setTimeout(function() { if (preview && modal && !modal.hidden && activePanel === 'boys-readonly') renderPreviewBoys(); }, 400); }
+    chooser.setAttribute('data-preview-class', selected);
+    chooser.hidden = false;
+  }
+  function openPreviewBoys() {
+    if (!modal.hidden && activePanel === 'boys-readonly') { closePanel(); return; }
+    closePanel();
+    activePanel = 'boys-readonly';
+    accessFrame.hidden = true; followFrame.hidden = true; boysFrame.hidden = true;
+    if (popoutBtn) popoutBtn.hidden = true;
+    modal.hidden = false; modal.setAttribute('data-readonly', '1');
+    renderPreviewBoys();
+    if (lock) lock.setAttribute('aria-expanded', 'true');
+    if (homeBoys) homeBoys.setAttribute('aria-expanded', 'true');
+  }
+  async function enterPreview(db, access, user, teacherId, type) {
+    var serial = identity;
+    if (!window.B3TeacherPreview || typeof window.B3TeacherPreview.list !== 'function') { reset(); return; }
+    var choices = await window.B3TeacherPreview.list(db, workspace, access, user && user.uid);
+    if (serial !== identity) return;
+    var teacher = choices.find(function(t) { return t.id === teacherId && t.type === (type || 'teacher'); });
+    var ids = teacher ? teacher.classIds.filter(function(id) { return ID.test(id); }) : [];
+    if (!ids.length) { reset(); return; }
+    var names = await Promise.all(ids.map(function(id) {
+      return db.ref('b3Games/workspaces/' + workspace + '/classes/' + id + '/name').once('value').then(function(s) { return s.val(); }).catch(function() { return null; });
+    }));
+    if (serial !== identity) return;
+    classes = ids.map(function(id, i) { return {id: id, name: (id === 'et' || id === 'wt') ? 'B3 ' + id.toUpperCase() : String(names[i] || id)}; });
+    var requested = new URLSearchParams(location.search).get('class');
+    preview = {id: teacherId, name: teacher.name};
+    authorized = true;
+    selected = ids.includes(requested) ? requested : classes[0].id;
+    loadedClass = selected;
+    setupUi(); syncClassPicker(); syncHomeButton(access); syncClassButton();
+    [follow, pointer, homeFollow, homePointer].forEach(function(b) { if (b) b.hidden = true; });
+  }
   async function onAuth(user, ok, access) {
     var serial = ++identity;
     if (!user || !ok || !access || !access.authorized ||
@@ -621,6 +697,9 @@
       workspace = API.workspaceId || 'b3-2026';
       var db = firebase.database();
       var rows = [];
+      var pvParams = new URLSearchParams(location.search), pvId = pvParams.get('previewTeacher');
+      if (pvId && access.role === 'admin') { await enterPreview(db, access, user, pvId, pvParams.get('previewType')); return; }
+      preview = null;
       if (access.role === 'admin') {
         var all = (await db.ref('b3Games/workspaces/'+workspace+'/classes').once('value')).val() || {};
         rows = Object.keys(all).filter(function(id){return ID.test(id) && all[id] && all[id].active !== false;}).map(function(id){
@@ -690,9 +769,9 @@
       document.head.appendChild(script);
     }
     // The open/closed rule and the status counter for the "What can the boys use?" button.
-    [['B3ArcadeOpen','arcade-open-policy.js'],['B3BoysPanelStatus','boys-panel-status.js']].forEach(function(pair){
+    [['B3ArcadeOpen','arcade-open-policy.js'],['B3BoysPanelStatus','boys-panel-status.js'],['B3ClassLockBar','class-lock-bar-core.js'],['B3BoysPanelView','boys-panel-view.js']].forEach(function(pair){
       if (window[pair[0]] || Array.from(document.scripts).some(function(s){return (s.src||'').indexOf(pair[1])!==-1;})) return;
-      var ls=el('script');ls.src=new URL(pair[1]+'?v=20261209-boys-panel',base).href;document.head.appendChild(ls);
+      var ls=el('script');ls.src=new URL(pair[1]+'?v=20261211-labs',base).href;document.head.appendChild(ls);
     });
     // The shared class gate holds the site-wide class; load it where the page has not.
     if (!window.B3ClassGate && !Array.from(document.scripts).some(function(s){return /(?:^|\/)class-confirm-gate\.js(?:\?|$)/.test(s.src||'');})) {
