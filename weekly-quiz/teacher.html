@@ -429,7 +429,7 @@
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261207-freetext">
 <link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-grid4">
-<link rel="stylesheet" href="teacher-redesign.css?v=20261210-qc1">
+<link rel="stylesheet" href="teacher-redesign.css?v=20261214-qc2">
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#lockOverlay[style*="display: none"], #lockError:not(:empty)'></script></head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -769,7 +769,7 @@
         <section class="card home-quizzes" aria-labelledby="homeQuizzesTitle">
           <div class="home-quizzes-head">
             <h2 id="homeQuizzesTitle"><img class="home-quizzes-ico" src="../assets/item-icons/weekly-quiz.webp" alt="" width="44" height="44">My quizzes</h2>
-            <input type="search" id="quizSearch" placeholder="Search my quizzes…" aria-label="Search my quizzes" oninput="renderQuizList()">
+            <div class="home-quizzes-find"><input type="search" id="quizSearch" placeholder="Search my quizzes…" aria-label="Search my quizzes" oninput="renderQuizList()"><select id="quizSubjectFilter" aria-label="Show quizzes of one subject" title="Show quizzes of one subject" onchange="renderQuizList()"><option value="">All subjects</option><option value="chumash">📜 Chumash</option><option value="shorashim">🌱 Shorashim</option><option value="mishnayos">📘 Mishnayos</option><option value="halacha">⚖️ Halacha</option><option value="yiddish">🗣️ Yiddish</option><option value="other">✏️ Other</option></select></div>
           </div>
           <div class="quiz-tabs" role="tablist" aria-label="My quizzes">
             <button type="button" role="tab" id="quizTabCurrent" class="quiz-tab active" aria-selected="true" onclick="setQuizTab('current')">Current <span class="quiz-tab-count" id="quizCountCurrent">0</span></button>
@@ -2058,7 +2058,8 @@ populateProgressStudents();
 <div id="qResultsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Question results"><div class="modal-box" id="qResultsBody"></div></div>
 <div id="zoomOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="Show on Zoom"><div id="zoomBody"></div></div>
 <script src="quiz-draft.js?v=20261128-types"></script>
-<script src="teacher-builder.js?v=20261210-qc1"></script>
+<script src="quiz-subjects.js?v=20261214-qc2"></script>
+<script src="teacher-builder.js?v=20261214-qc2"></script>
 <script src="school-library.js?v=20261207-freetext"></script>
 <script src="teacher-control.js?v=20261210-qc1"></script>
 <script src="teacher-live.js?v=20261206-grid1"></script>

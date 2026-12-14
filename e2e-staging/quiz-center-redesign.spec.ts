@@ -112,7 +112,7 @@ test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
-test('1. Home (01): Create a Quiz on the left, My Quizzes on the right with tabs, search and a card with a picture and every button', async () => {
+test('1. Home (01): Create a Quiz on the left, My Quizzes on the right with tabs, search and a quiz row with its subject tag and every button', async () => {
   await teacher.waitForFunction(`!!(quizzes && quizzes.qcr1)`, null, { timeout: 30000 });
   await teacher.evaluate(`showTab('setup');showSetupStep('library');setQuizTab('current')`);
   for (const t of ['Home', 'Quiz control']) await expect(teacher.locator('header .tabs').getByRole('button', { name: t })).toBeVisible();
@@ -121,10 +121,12 @@ test('1. Home (01): Create a Quiz on the left, My Quizzes on the right with tabs
   for (const id of ['#createWrite', '#createImport', '#createGenerate', '#quizSearch', '#quizTabCurrent', '#quizTabGiven', '#quizTabPast', '#quizTabDrafts', '#quizTabLibrary']) await expect(teacher.locator(id)).toBeVisible();
   const card = teacher.locator('#quizList .quiz-item', { hasText: TITLE });
   await expect(card).toBeVisible();
-  const pic = card.locator('img.quiz-item-ico');
-  await expect(pic).toBeVisible();
-  expect(await pic.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), 'the subject picture loads').toBe(true);
-  for (const name of ['Give to class', 'View', 'Edit', 'Move to Past', 'Add to school library']) await expect(card.getByRole('button', { name })).toBeVisible();
+  // 2026-12-14: one thin row per quiz with a subject tag (Shorashim here); Move to Past and Add to school library moved into the ⋯ menu
+  await expect(card.locator('.qrow-subj')).toContainText('Shorashim');
+  for (const name of ['Give to class', 'View', 'Edit']) await expect(card.getByRole('button', { name })).toBeVisible();
+  await card.locator('.qrow-more > summary').click();
+  for (const name of ['Move to Past', 'Add to school library']) await expect(card.getByRole('button', { name })).toBeVisible();
+  await card.locator('.qrow-more > summary').click();
   // Create a Quiz is left of My Quizzes, side by side
   const [l, r] = await Promise.all([teacher.locator('.home-create').boundingBox(), teacher.locator('.home-quizzes').boundingBox()]);
   expect(l!.x + l!.width).toBeLessThanOrEqual(r!.x + 1); expect(Math.abs(l!.y - r!.y)).toBeLessThan(4);
