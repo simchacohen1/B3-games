@@ -23,9 +23,19 @@ function pending() {
   return SIDS.slice(0, 9).map((sid, i) => ({ id: 'req' + (i + 1), studentId: sid, studentName: NAMES[i], classId: 'et', className: 'ET', sectionId: 'vayeira-18-' + (i + 1),
     sectionLabel: 'Vayeira 18:' + (i + 1), attempt: i === 2 ? 2 : 1, createdAt: now - (i + 1) * 60000, durationMs: 21000, audioUrl: BASE + '/missing-audio.mp3', words: WORDS, v2: true, sendOpen: true }));
 }
-function recent() {
+// "Marked today" on the page means gradedAt is at or after the browser's local midnight. A fixed "now - 30 min" fell on
+// yesterday between 00:00 and 00:30 (CI runs in UTC, so 7:00-7:30 pm New York) and old1 vanished from "Marked today".
+// So old1 is marked earlier TODAY: 30 min ago, but never before midnight + 1 min, and always before anything the test
+// marks itself (the page stamps that with Date.now()). Worked out from the time of each request, not when the file loads.
+function markedEarlierToday(at: number) {
+  const midnight = new Date(at); midnight.setHours(0, 0, 0, 0);
+  const m = midnight.getTime();
+  return Math.max(m + 1, Math.min(at - 1000, Math.max(m + 60000, at - 1800000)));
+}
+function recent(at = Date.now()) {
+  const gradedAt = markedEarlierToday(at);
   return [{ id: 'old1', studentId: SIDS[10], studentName: NAMES[10], classId: 'et', className: 'ET', sectionId: 'vayeira-17-1', sectionLabel: 'Vayeira 17:1', attempt: 1,
-    createdAt: now - 3600000, gradedAt: now - 1800000, durationMs: 18000, audioUrl: BASE + '/missing-audio.mp3', words: WORDS, v2: true, letterReview: { total: 60, missed: [3, 9], missedCount: 2 } }];
+    createdAt: gradedAt - 1800000, gradedAt, durationMs: 18000, audioUrl: BASE + '/missing-audio.mp3', words: WORDS, v2: true, letterReview: { total: 60, missed: [3, 9], missedCount: 2 } }];
 }
 function letterStats() {
   const students: any = {};
@@ -37,8 +47,10 @@ function letterStats() {
   return { students };
 }
 
-async function openPage(context: BrowserContext, query = '') {
+async function openPage(context: BrowserContext, query = '', opts: { at?: number } = {}) {
   await wire(context, 'admin');
+  // opts.at: pretend the page and the pretend server both run at this time (the clock stands still there; timers still run).
+  if (opts.at !== undefined) await context.clock.setFixedTime(opts.at);
   const calls: any[] = [];
   // The page's own class scripts are replaced by a made-up class of 14 boys (registered last, so these win).
   await context.route('**/teacher-class-scope.js*', r => r.fulfill({ contentType: 'text/javascript', body: `window.FunTorahTeacherScope={roster:async function(){var s={};${JSON.stringify(SIDS)}.forEach(function(id,i){s[id]={name:${JSON.stringify(NAMES)}[i]};});return {students:s,classes:{et:{name:'ET'}},selected:'et'};}};` }));
@@ -46,7 +58,7 @@ async function openPage(context: BrowserContext, query = '') {
   await context.route('**/studentRewardsAutoAward*', async route => {
     const body = JSON.parse(route.request().postData() || '{}');
     calls.push(body);
-    const out = body.action === 'rashi-list-pending' ? { requests: pending(), recent: recent() }
+    const out = body.action === 'rashi-list-pending' ? { requests: pending(), recent: recent(opts.at ?? Date.now()) }
       : body.action === 'rashi-letter-stats' ? letterStats()
       : body.action === 'rashi-letter-marks' ? { ok: true, parts: 4, points: 4, paidTotal: 4, canRerecord: true }
       : { ok: true };
@@ -199,4 +211,13 @@ test('links still land in the right place: ?tab=letters, ?tab=recordings, ?open=
   await page.goto(BASE + '/rashi-letters/teacher.html?class=et&open=old1', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#recList .rcard[data-id="old1"]')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('#tabMarked')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a recording marked a few minutes after midnight still shows under "Marked today" (passes at any time of day)', async ({ context }) => {
+  // 00:10 local time today: the old "now - 30 min" sample fell on yesterday here (the CI failure at 00:21 UTC).
+  const tenPastMidnight = new Date(); tenPastMidnight.setHours(0, 10, 0, 0);
+  const { page } = await openPage(context, '&open=old1', { at: tenPastMidnight.getTime() });
+  await expect(page.locator('#recList .rcard[data-id="old1"]')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#tabMarked')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#recQueue .rq-item')).toHaveCount(1);
 });
