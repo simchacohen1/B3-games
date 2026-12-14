@@ -190,7 +190,10 @@
       if (id !== classId) { classId = id; watch(id); }
       paint();
     }
-    loadScript('class-lock-bar-core.js?v=20261214-site-switch', function () { return !!root.B3ClassLockBar; }, sync);
+    // The lock banner's rules, then class schedules when this site has them (a missing file just means no schedules).
+    loadScript('class-lock-bar-core.js?v=20261214-site-switch', function () { return !!root.B3ClassLockBar; }, function () {
+      loadScript('class-schedule.js?v=20261214-site-switch', function () { return !!root.B3ClassSchedule; }, function () { classId = ''; stopWatching(); sync(); });
+    });
     root.addEventListener('b3-class-changed', function () { setTimeout(sync, 0); });
     timer = setInterval(sync, 1000);   // sign-in finishing, the class picker, and timed unlocks ending all show up within a second
     sync();

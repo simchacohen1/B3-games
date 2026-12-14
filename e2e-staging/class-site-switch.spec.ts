@@ -84,6 +84,14 @@ test('Teacher Home switch: one tap OFF locks the boy out, one tap ON lets him ba
   await boySees(boyPage, 'open');
 
   await teacher.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+  // Teacher pages first ask "Which class?" once: answer it with the test class.
+  const gate = teacher.locator('#b3ClassGate');
+  await gate.or(teacher.locator('#thShell:not(.hidden)')).first().waitFor({ timeout: 60000 });
+  if (await gate.isVisible().catch(() => false)) {
+    await gate.locator('select').selectOption(CLASS);
+    await gate.getByRole('button', { name: 'Open this class' }).click();
+    await expect(gate).toBeHidden({ timeout: 30000 });
+  }
   const pick = teacher.locator('#homeClassPick');
   await expect(pick.locator(`option[value="${CLASS}"]`)).toHaveCount(1, { timeout: 60000 });
   await pick.selectOption(CLASS);
