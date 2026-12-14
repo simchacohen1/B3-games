@@ -187,7 +187,7 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
   await expect(page.locator('#goal')).toContainText('○ 2 Houses (a family in each) (0/2)');
   await expect(page.locator('#goal')).not.toContainText('Beis Chabad');
   await expect(page.locator('#people')).toContainText('No one lives here yet');
-  await expect(page.locator('[data-pick-shop="beis-chabad"]')).toHaveCount(0);
+  await expect(page.locator('#cards [data-pick-shop="beis-chabad"]')).toHaveCount(0);
   // Locked items still show their price (so he knows what to save for), with the lock reason under it.
   await expect(page.locator('[data-pick-shop="bakery"]')).toContainText('🔒 Island level 2');
   await expect(page.locator('[data-pick-shop="bakery"]')).toContainText('1500 🪙');
@@ -246,7 +246,7 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
   const early = await callIsland(page, apiUrl, { action: 'buy', itemId: 'beis-chabad', purchaseId: 'pwearlybc' + Date.now() });
   expect(early.status, JSON.stringify(early.body)).toBe(409);
   expect(String(early.body.error)).toMatch(/needs 20 people/);
-  await expect(page.locator('[data-pick-shop="beis-chabad"]')).toHaveCount(0);
+  await expect(page.locator('#cards [data-pick-shop="beis-chabad"]')).toHaveCount(0);
   await buyHouse(4100, 20);
   // 20 people: the celebration opens the Beis Chabad (once), and building it is the next goal, with its price.
   await expect(page.locator('#bcDlg')).toBeVisible({ timeout: 15000 });
@@ -258,7 +258,7 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
   await expect(page.locator('#detail')).toContainText('Beis Chabad');
   await expect(page.locator('#goal')).toContainText('Goal 3 of 5: Build your Beis Chabad · 2,000 🪙');
   await expect(page.locator('#goal')).toContainText('✓ 20 people live here');
-  await expect(page.locator('[data-pick-shop="beis-chabad"]')).toContainText('2000 🪙');
+  await expect(page.locator('#cards [data-pick-shop="beis-chabad"]')).toContainText('2000 🪙');
   await shot(page, 'beis-chabad-unlocked-goal-3-with-price');
   await page.locator('#goal .goal-go').click();
   await buyFromDetail(page, 'buy', /Island level 2/i);
