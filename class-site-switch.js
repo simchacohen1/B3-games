@@ -90,7 +90,8 @@
     btn.type = 'button'; btn.id = 'classSiteSwitch'; btn.className = 'csw';
     btn.setAttribute('role', 'switch'); btn.setAttribute('aria-checked', 'false');
     var label = document.createElement('span'); label.className = 'csw-label';
-    var title = document.createElement('b'); title.textContent = 'Boys can use the site';
+    var title = document.createElement('b'); var rest = document.createElement('span'); rest.className = 'csw-long'; rest.textContent = ' can use the site';
+    title.append('Boys', rest);   // narrow screens show just "Boys [ON]"
     var sub = document.createElement('small'); sub.className = 'csw-sub'; sub.id = 'classSiteSwitchSub';
     label.append(title, sub);
     var pill = document.createElement('span'); pill.className = 'csw-pill';
