@@ -295,11 +295,11 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   closeAnswers.addEventListener('click',()=>showAnswers(false));
   againBtn.addEventListener('click',()=>sendAgain());
 
-  let state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:''},frame=null,libText=null,agentText=null,lastRosterSig='',present=[];
+  let state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:'',shared:false},frame=null,libText=null,agentText=null,lastRosterSig='',present=[];
   // Own copies: the packed activity sent to each boy, each boy's last page report, Follow me, the tool's bridge, the teacher's tries.
   let own={packed:null,seen:{},seenCb:null,follow:null,bridge:null,memory:{},state:null,answersTimer:0},labsText=null;
   let history=[],pending=[],chain=Promise.resolve(),flushTimer=0,aliveTimer=0,rosterTimer=0;
-  const synced=new WeakMap(),rates=new Map();
+  let synced=new WeakMap();const rates=new Map();
   // Who sees it: each boy's last report (key -> {why,at}), when his page was last sent the activity, boys to send it to afresh.
   let seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};
   const classId=(()=>{const c=params.get('class')||'';return /^[A-Za-z0-9_-]{1,100}$/.test(c)?c:''})();
@@ -336,7 +336,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!await clearStage()){fail('Close what is on show first, then open the activity.');return false}
     const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/[^A-Za-z0-9-]/g,'').slice(0,40);
     const uid=window.firebase?.auth?.().currentUser?.uid||'';
-    state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:''};
+    // Shared with the boys from the start (owner, 14 Dec: opening it IS sending it); ⏹ Stop sharing / ▶ Show to students in the
+    // bottom bar, the same place and words as a whiteboard, take it away from the boys and bring it back.
+    state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:'',shared:true};
     history=[];pending=[];rates.clear();lastRosterSig='';
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:setTimeout(()=>logSeen('start'),30000),last:null};
     frame=h('iframe','cpia-frame');frame.title='Interactive: '+state.name;
@@ -362,7 +364,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!active())return;
     const id=state.id;
     stopOwn();
-    state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:''};
+    state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:'',shared:false};
     clearInterval(aliveTimer);clearInterval(rosterTimer);clearTimeout(flushTimer);flushTimer=0;
     pending=[];history=[];
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};seeNote.hidden=true;seePill.textContent='';
@@ -412,6 +414,13 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // ---------- Who really sees it ----------
   function paintSeen(){
     if(!active())return;
+    box.classList.toggle('cpia-private',!state.shared);
+    if(!state.shared){
+      seen.last=null;seePill.textContent='🔒 Only you see it';seePill.classList.add('cpia-see-warn');
+      seePill.title='The boys do not see this Interactive now. Press ▶ Show to students (bottom bar) to show it to them.';
+      seeNote.hidden=true;for(const b of names.children){b.classList.remove('cpia-nosee');delete b.dataset.why}
+      return;
+    }
     const sum=Core.seeSummary(present,seen.reports,seen.sentAt,Date.now());seen.last=sum;
     seePill.textContent=sum.total?(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+'/'+sum.total+' see it':'';
     seePill.classList.toggle('cpia-see-warn',sum.notYet.length>0);
@@ -428,12 +437,35 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // ↻ Send again: only to the boys who do not see it now. Their page gets the activity afresh (own copies: a new copy).
   function sendAgain(){
     if(!active())return;
+    if(!state.shared){share(true);return}
     const sum=seen.last||Core.seeSummary(present,seen.reports,seen.sentAt,Date.now());
     const keys=new Set(sum.notYet.map(b=>b.key));if(!keys.size)return;
     for(const e of entries()){const k=Core.studentKey(e);if(!keys.has(k))continue;synced.delete(e.connection);delete seen.reports[k];delete seen.sentAt[k];seen.again.add(k)}
     if(state.mode==='own')syncOwn();else{if(Core.lastFull(history)<0)askFresh();schedule()}
     say('Sending it again to '+keys.size+(keys.size===1?' boy.':' boys.'));
     clearTimeout(seen.logTimer);seen.logTimer=setTimeout(()=>logSeen('again'),30000);
+  }
+  // ▶ Show to students / ⏹ Stop sharing (bottom bar). Stop sharing closes it on every boy's screen but keeps it open here, as
+  // it was; Show to students sends it to every boy in the lesson afresh (a new full picture, or a new own copy).
+  function share(on){
+    if(!active())return false;
+    on=on!==false;
+    if(on===state.shared){if(on)sendAgain();return true}
+    if(!on){
+      for(const entry of entries())if(synced.get(entry.connection)===state.id)send(entry,{type:'ia-stop',id:state.id});
+      state={...state,shared:false,controller:''};synced=new WeakMap();pending=[];
+      clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};
+      lastRosterSig='';renderBar();
+      say('Stopped showing it. It stays open for you, and only you can see it.');
+    }else{
+      state={...state,shared:true};synced=new WeakMap();
+      clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:setTimeout(()=>logSeen('again'),30000),last:null};
+      if(state.mode==='own')syncOwn();else{askFresh();schedule()}
+      lastRosterSig='';renderBar();
+      say('Now shown to your students.');
+    }
+    document.dispatchEvent(new CustomEvent('classpointer:interactive',{detail:{active:true,shared:state.shared}}));
+    return true;
   }
   // Live log: counts only (how many see it, and how many of each reason). No names, no student ids.
   function logSeen(when){
@@ -483,6 +515,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   function busy(entry){const ch=entry.connection&&entry.connection.dataChannel;return !!(ch&&ch.bufferedAmount>6000000)}
   function flush(){
     if(!active()||state.mode==='own')return;
+    if(!state.shared){pending=[];return}
     const batch=pending;pending=[];const hist=history.slice(),id=state.id;
     chain=chain.then(async()=>{
       if(state.id!==id)return;
@@ -528,6 +561,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       own.seen[key]={page,at:Date.now()};pushSeen();return;
     }
     if(message.type==='ia-resync'){
+      if(!state.shared)return;
       // His copy broke (or he reloaded): send him the whole picture again.
       const r=rates.get('resync:'+Core.studentKey(member))||0;if(Date.now()-r<5000)return;
       rates.set('resync:'+Core.studentKey(member),Date.now());synced.delete(member.connection);seen.again.add(Core.studentKey(member));schedule();return;
@@ -598,7 +632,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // Every second: each boy in the lesson who has not got this activity yet (joined late, refreshed, reconnected) gets it now,
   // and then the Follow me state, so he lands on the teacher's page.
   function syncOwn(){
-    if(!active()||state.mode!=='own'||!own.packed)return;
+    if(!active()||state.mode!=='own'||!own.packed||!state.shared)return;
     for(const e of entries()){
       if(synced.get(e.connection)===state.id||busy(e))continue;
       const k=Core.studentKey(e),again=seen.again.has(k);
@@ -650,6 +684,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
 
   window.ClassPointerInteractive={active,open,openSaved,keep,stop,fromStudent,setController,guide,GUIDE_PROMPT,
     // For tests and the bar: who is in the lesson and who holds control.
-    state:()=>({active:state.active,name:state.name,controller:state.controller,mode:state.mode,file:state.file,boys:present.map(p=>p.name)}),
-    seeing:()=>seen.last,sendAgain};
+    state:()=>({active:state.active,name:state.name,controller:state.controller,mode:state.mode,file:state.file,shared:state.shared,boys:present.map(p=>p.name)}),
+    seeing:()=>seen.last,sendAgain,share,isShared:()=>active()&&state.shared,
+    // For the bottom bar: redrawn when this changes.
+    shareSig:()=>active()?(state.shared?'s':'p')+(seen.last?seen.last.seeing+'/'+seen.last.total:''):''};
 })();
