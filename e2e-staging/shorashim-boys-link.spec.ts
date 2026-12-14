@@ -117,7 +117,7 @@ test('boys open the new Shorashim from every link; the old page stays for teache
     const pickOpen = t.getByRole('button', { name: 'Open this class' });
     await pickOpen.or(t.locator('a.th-tile[data-tool="shorashim"]:visible')).first().waitFor({ timeout: 60000 });
     if (await pickOpen.isVisible()) {
-      await t.locator('select:visible').filter({ has: t.locator(`option[value="${CLASS}"]`) }).first().selectOption(CLASS, { timeout: 15000 });
+      await t.getByLabel('Choose a class', { exact: true }).selectOption(CLASS, { timeout: 15000 });
       await pickOpen.click({ timeout: 15000 });
     }
     const ttile = t.locator(`a.th-tile[data-tool="shorashim"]`).first();
