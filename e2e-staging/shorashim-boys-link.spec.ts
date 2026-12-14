@@ -141,6 +141,8 @@ test('boys open the new Shorashim from every link; the old page stays for teache
     await t.goto(`${SITE}/shorashim/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t).toHaveURL(/\/shorashim\/teacher\.html/);
     await expect(t.locator('#teacherApp')).toBeVisible({ timeout: 60000 });
+    await expect(t.locator('.topbar h1')).toContainText('SHORASHIM-LINK', { timeout: 60000 });
+    await expect(t.locator('#teacherGate')).toBeHidden();
     await shot(t, 'teacher-old-teacher-page-by-address');
   } finally {
     await wipeNode(ownerCtx, CLASS);
