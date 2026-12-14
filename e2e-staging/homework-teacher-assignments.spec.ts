@@ -96,7 +96,7 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
     await box.locator('[data-files-input]').setInputFiles({ name: 'page 12.jpg', mimeType: 'image/jpeg', buffer: jpg });
     await expect(box.locator('[data-files-pending]')).toHaveCount(1, { timeout: 30000 });
     await box.locator('[data-files-send]').click();
-    await expect(s1.page.locator('[data-files-box="' + a2.id + '"] .conversation-feedback')).toContainText('sent to your teacher', { timeout: 60000 });
+    await expect(s1.page.locator('[data-files-box="' + a2.id + '"] .conversation-feedback')).toContainText(/sent to your teacher/i, { timeout: 60000 });
 
     // ---- the teacher: 2 waiting on the home badge and on the Assignments page ----
     await t.reload({ waitUntil: 'domcontentloaded' });
