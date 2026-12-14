@@ -31,10 +31,9 @@
   }
 
   function studentMessage() {
-    return "Your passcode is right, but this computer could not reach Google's sign-in service. " +
-      "Reload the page and sign in once more. If it fails again, your internet filter is blocking it: " +
-      "ask the filter to allow " + STUDENT_HOSTS.join(" and ") + " (exactly these, not only *.googleapis.com), " +
-      "or use a different internet connection.";
+    return "Your passcode is right, but this computer cannot reach Google sign-in. Reload and try again. " +
+      "If it still fails, ask your internet filter to allow " + STUDENT_HOSTS.join(" and ") +
+      ", or use a different internet connection.";
   }
 
   function teacherMessage() {

@@ -31,6 +31,7 @@ const GOOGLE_TEACHER = /^https:\/\/((identitytoolkit|securetoken)\.googleapis\.c
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
 
 test('boy: blocked Google sign-in shows the exact addresses, then works once allowed', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   const creds = loadCredentials();
   test.skip(!creds?.studentAccounts?.length, 'No staging student credentials.');
   const boy = creds!.studentAccounts[0];
@@ -52,6 +53,9 @@ test('boy: blocked Google sign-in shows the exact addresses, then works once all
   await expect(msg).not.toContainText('Firebase');
   await expect(page.locator('#studentBar')).toBeHidden();
   expect(blocked).toBeGreaterThan(0);
+  // The whole message fits on one screen at 1366x768 (no page scrolling).
+  const box = await msg.boundingBox();
+  expect(box && box.y + box.height).toBeLessThanOrEqual(768);
   await shot(page, '1-boy-filter-blocked-message');
 
   // Filter opened: the same sign-in now works.
@@ -63,6 +67,7 @@ test('boy: blocked Google sign-in shows the exact addresses, then works once all
 });
 
 test('teacher card on a computer: blocked Google sign-in names the addresses', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.context().route(GOOGLE_TEACHER, route => route.abort('connectionrefused'));
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   const btn = page.locator('#teacherGoogleSignInBtn');
@@ -75,6 +80,8 @@ test('teacher card on a computer: blocked Google sign-in names the addresses', a
   await expect(msg).toContainText('identitytoolkit.googleapis.com');
   await expect(msg).not.toContainText('Firebase');
   await expect(btn).toBeEnabled();
+  const tbox = await msg.boundingBox();
+  expect(tbox && tbox.y + tbox.height).toBeLessThanOrEqual(768);
   const p = await popup; if (p) await p.close().catch(() => undefined);
   await shot(page, '3-teacher-card-filter-blocked-message');
 });
