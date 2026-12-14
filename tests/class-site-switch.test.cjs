@@ -77,6 +77,7 @@ test('wired on Teacher Home: in the class bar, own space, loaded with a fresh ve
   assert.match(html, /!previewActive&&!principalHome\)window\.__thSiteSwitch=/);
   const css = fs.readFileSync(path.join(root, 'teacher-home.css'), 'utf8');
   assert.match(css, /\.csw\[data-state=on\] \.csw-pill\{background:#16a34a/);
+  assert.match(css, /\.th-mid>\.th-classpick\{flex:0 1 auto;min-width:90px\}/);   // a long class name shrinks, never covers the logo
   assert.doesNotMatch(css.slice(css.indexOf('.th-site-switch')), /position:fixed|z-index/);   // never floats over the page
   const js = fs.readFileSync(path.join(root, 'class-site-switch.js'), 'utf8');
   assert.match(js, /setAttribute\('role', 'switch'\)/);

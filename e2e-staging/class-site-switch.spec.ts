@@ -111,15 +111,29 @@ test('Teacher Home switch: one tap OFF locks the boy out, one tap ON lets him ba
   await expect(teacher.locator('#classSiteSwitchWord')).toHaveText('ON');
   await shot(teacher, 'teacher-home-switch-ON-green');
 
-  // The switch sits in the class bar's own space: it does not overlap the class picker, the quick buttons or the top-bar buttons.
-  const overlaps = await teacher.evaluate(() => {
-    const me = document.getElementById('classSiteSwitch')!.getBoundingClientRect();
-    const others = Array.from(document.querySelectorAll('.th-top .th-classpick, .th-top #fttQuickHost > *, .th-top #fttQuickHost button, .th-top .th-actions > *, .th-top .th-brand'))
-      .filter(e => (e as HTMLElement).offsetParent !== null);
-    return others.filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.left < me.right - 1 && me.left < r.right - 1 && r.top < me.bottom - 1 && me.top < r.bottom - 1; })
-      .map(e => (e as HTMLElement).id || e.className);
+  // Everything in the top bar has its own space (no two items overlap: logo, class name, quick buttons, the switch, the buttons
+  // on the right), at a laptop, a small laptop and a Chromebook size.
+  const barOverlaps = () => teacher.evaluate(() => {
+    const items = Array.from(document.querySelectorAll('.th-top .th-brand, .th-top .th-classpick, .th-top #fttQuickHost button, .th-top #fttQuickHost .ftt-boys-status, .th-top #classSiteSwitch, .th-top .th-actions > *'))
+      .filter(e => (e as HTMLElement).offsetParent !== null && e.getBoundingClientRect().width > 0);
+    const name = (e: Element) => (e as HTMLElement).id || String(e.className);
+    const out: string[] = [];
+    items.forEach((x, i) => items.slice(i + 1).forEach(y => {
+      if (x.contains(y) || y.contains(x)) return;
+      const r = x.getBoundingClientRect(), q = y.getBoundingClientRect();
+      if (r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) out.push(name(x) + ' / ' + name(y));
+    }));
+    const vw = document.documentElement.clientWidth;
+    items.forEach(e => { const r = e.getBoundingClientRect(); if (r.left < -1 || r.right > vw + 1) out.push(name(e) + ' is off the screen'); });
+    return out;
   });
-  expect(overlaps).toEqual([]);
+  for (const [w, h] of [[1366, 768], [1280, 800], [1024, 700]] as const) {
+    await teacher.setViewportSize({ width: w, height: h });
+    await teacher.waitForTimeout(400);
+    expect(await barOverlaps(), `top bar at ${w}x${h}`).toEqual([]);
+    await shot(teacher, `teacher-home-top-bar-${w}x${h}`);
+  }
+  await teacher.setViewportSize({ width: 1366, height: 768 });
   const top = await teacher.locator('.th-top').boundingBox();
   const box = await sw.boundingBox();
   expect(box && top && box.y >= top.y && box.y + box.height <= top.y + top.height + 1).toBeTruthy();   // inside the top bar
@@ -152,9 +166,5 @@ test('Teacher Home switch: one tap OFF locks the boy out, one tap ON lets him ba
   await expect(sw).toHaveAttribute('data-state', 'on', { timeout: 30000 });
   await other.close();
 
-  // Small screen (Chromebook-like): still visible, still in the top bar.
-  await teacher.setViewportSize({ width: 1024, height: 700 });
-  await expect(sw).toBeVisible();
-  await shot(teacher, 'teacher-home-switch-1024');
   expect(popups).toEqual([]);   // one tap, never a pop-up
 });
