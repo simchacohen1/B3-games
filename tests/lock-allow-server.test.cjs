@@ -34,7 +34,7 @@ test('the servers are wired: Arcade (hub + each game), My Island, Class Activiti
   for (const dir of ['backend/functions', 'backend/functions-staging']) {
     const mg = fs.readFileSync(dir + '/multiplayer-games.js', 'utf8');
     assert.match(mg, /if \(lockAllow\.anyGameThrough\(\{ classId, settings: siteSettings/, dir + ' classGamesLocked');
-    assert.match(mg, /through\.ids\.includes\(gameKey\)\) return;\n\s*throw new HttpsError\('permission-denied', 'Only the games your teacher allowed/, dir + ' assertGameOn: other games stay closed');
+    assert.match(mg, /through\.ids\.includes\(gameKey\)\) return;\r?\n\s*throw new HttpsError\('permission-denied', 'Only the games your teacher allowed/, dir + ' assertGameOn: other games stay closed');
     assert.match(mg, /\}\) && !lockAllow\.anyGameThrough\(\{ classId: actor\.classId/, dir + ' the Arcade lock check');
     assert.match(fs.readFileSync(dir + '/my-island.js', 'utf8'), /lockAllow\.allowedThroughLock\(\{ item: 'my-island'/, dir + ' My Island');
     assert.match(fs.readFileSync(dir + '/class-activities-core.cjs', 'utf8'), /if\(!open&&!lockAllow\.allowedThroughLock\(\{item:FEATURE/, dir + ' Class Activities');
