@@ -108,4 +108,31 @@ for (const [name, api, provider] of [['live', live, 'google.com'], ['staging', s
     assert.equal(note.length, 200);
     assert.ok(!/[<>]/.test(note));
   });
+
+  test(name + ': waiting count: handed in, or photos/recording sent on a simple assignment; never drafts, never Done', async () => {
+    const store = makeStore(seed());
+    const { id } = await api.homeworkApi(store, T, { action: 'create', classId: 'et', title: 'Workbook', details: '', items: OTHER, autoDone: true, publishNow: true }, 1000, newId);
+    const recs = store.data.assignmentCenter.workspaces['b3-2026'].classes.et.students;
+    // s1 sent a photo, s2 sent a voice recording, s3 only typed a note to the teacher (not work).
+    recs.s1.assignments[id] = { ...recs.s1.assignments[id], status: 'in_progress', files: [{ id: 'f1', name: 'p.jpg', type: 'image/jpeg', size: 10, createdAt: 1100 }] };
+    recs.s2.assignments[id] = { ...recs.s2.assignments[id], messages: [{ id: 'v1', role: 'student', text: '', voice: true, createdAt: 1100 }] };
+    recs.s3.assignments[id] = { ...recs.s3.assignments[id], messages: [{ id: 't1', role: 'student', text: 'hi', voice: false, createdAt: 1100 }] };
+    let row = await list(store, 1200);
+    assert.equal(row.counts.waiting, 2);
+    assert.equal(row.counts.submitted, 0, 'status itself is unchanged');
+    // Marking s1 done takes him off the waiting count.
+    await mark(store, { assignmentId: id, studentId: 's1' }, 1300);
+    row = await list(store, 1400);
+    assert.equal(row.counts.waiting, 1);
+    // Older hand-in homework counts handed-in work only.
+    const old = await api.homeworkApi(store, T, { action: 'create', classId: 'et', type: 'other', title: 'Write', details: 'x' }, 1500, newId);
+    await api.homeworkApi(store, T, { action: 'publish', classId: 'et', assignmentId: old.id }, 1501, newId);
+    await api.homeworkApi(store, {}, { action: 'submit', ...S1, assignmentId: old.id, answer: 'done' }, 1600, newId);
+    const rows = (await api.homeworkApi(store, T, { action: 'teacherList', classId: 'et' }, 1700, newId)).assignments;
+    assert.equal(rows.find(a => a.id === old.id).counts.waiting, 1);
+    // Unpublished again (a draft): boys cannot see it, so it does not count.
+    await api.homeworkApi(store, T, { action: 'unpublish', classId: 'et', assignmentId: old.id }, 1800, newId);
+    const again = (await api.homeworkApi(store, T, { action: 'teacherList', classId: 'et' }, 1900, newId)).assignments;
+    assert.equal(again.find(a => a.id === old.id).counts.waiting, 0);
+  });
 }

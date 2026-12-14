@@ -92,6 +92,11 @@ const isLate = (def, rec, now) => def.dueAt != null && now > def.dueAt && !['sub
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const targets = (def, members) => def.audience === 'all' ? Object.keys(members) : (def.audience || []).filter(s => has(members, s));
 const publicationState = def => def.publicationState || 'published'; // older definitions stay visible
+// Work waiting for the teacher: handed in (older hand-in homework), or, on a simple assignment (nothing to hand in),
+// photos, files or a recording the boy sent while he is not Done yet. Drafts never count (boys cannot see them).
+const sentWork = rec => HF.publicFiles(rec).length > 0 || (Array.isArray(rec?.messages) && rec.messages.some(m => m && m.role === 'student' && m.voice));
+const isWaiting = (def, rec) => publicationState(def) !== 'draft' &&
+  (rec.status === 'submitted' || (def.autoDone === true && rec.status !== 'approved' && sentWork(rec)));
 // Simple assignments (def.autoDone) finish by themselves: once every part is done the boy is Done, with no hand-in
 // and no check. Older assignments only move to "in progress" here and still use hand-in and teacher approval.
 function finishIfComplete(def, rec, now) {
@@ -260,10 +265,11 @@ async function teacherDo(store, identity, body, now, newId) {
     const rows = [];
     for (const def of Object.values(defs).sort((a, b) => b.createdAt - a.createdAt)) {
       const students = {};
-      const counts = { assigned: 0, in_progress: 0, submitted: 0, approved: 0, returned: 0, missing: 0 };
+      const counts = { assigned: 0, in_progress: 0, submitted: 0, approved: 0, returned: 0, missing: 0, waiting: 0 };
       for (const sid of targets(def, members)) {
         const rec = allRecords[sid]?.assignments?.[def.id] || newRecord(def, now);
         counts[rec.status]++;
+        if (isWaiting(def, rec)) counts.waiting++;
         const late = isLate(def, rec, now);
         if (late) counts.missing++;
         students[sid] = { name: members[sid].name, status: rec.status, late, answer: rec.answer || '',
