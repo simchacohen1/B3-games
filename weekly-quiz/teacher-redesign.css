@@ -276,10 +276,15 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 .qrow .chip.qrow-open{background:#e1f5e8;color:#1d6b2f;border-color:#bfe5cb}
 .qrow.given .qrow-name{min-width:90px}
 /* when space is tight only the class tag gives way (cut with …); finished, average, Results and ⋯ always stay whole */
-.qrow.given .quiz-item-meta{flex:0 1 auto}
-/* still no room (small laptop, very long class name): the buttons move to a second line, never on top of the average */
-.home-quizzes #quizList>.quiz-item.qrow.given{flex-wrap:wrap;row-gap:3px}
+.qrow.given .quiz-item-meta{flex:0 1 auto;min-width:0}
 .qrow.given .quiz-item-actions{margin-left:auto!important}
+/* narrower than a 1366 laptop the list is too tight for one line: a given quiz uses two short lines (name, then the
+   class, finished count, average and buttons), never anything on top of the average */
+@media(max-width:1339px){
+  .home-quizzes #quizList>.quiz-item.qrow.given{flex-wrap:wrap;row-gap:3px}
+  .qrow.given .qrow-name{flex:1 1 calc(100% - 40px)}
+  .qrow.given .quiz-item-meta{min-width:auto}
+}
 .qrow.given .quiz-item-meta>*{flex:none}
 .qrow.given .quiz-item-meta>.qrow-class{flex:0 1 auto;min-width:52px}
 /* a long class name is cut with … (the date comes first, so it always shows); the full name is in the tooltip */
