@@ -30,6 +30,8 @@ function pageNote(text, kind) {
   const el = byId({ import: 'importMsg', generate: 'generatorStatus', edit: 'setupMsg' }[step] || 'libraryMsg'); if (!el) return;
   el.textContent = text || ''; el.setAttribute('role', 'status');
   el.style.color = kind === 'error' ? 'var(--bad)' : '';
+  // a done-note on My quizzes (Renamed ✓, Subject set ✓, …) closes by itself after a few seconds; errors stay until the next note
+  if (el.id === 'libraryMsg' && text && kind !== 'error') { clearTimeout(pageNote._t); pageNote._t = setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 5000); }
   if (text && kind === 'error') { try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
 }
 
@@ -101,7 +103,8 @@ function rowMenu(name, items) {
 document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('details.qrow-more')) closeRowMenus(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeRowMenus(); });
 window.addEventListener('resize', () => closeRowMenus());
-document.addEventListener('scroll', e => { if (e.target && e.target.id === 'quizList') closeRowMenus(); }, true);
+// when the list scrolls (also when the browser scrolls a half-hidden row into view to open its menu) the open menu follows its row
+document.addEventListener('scroll', e => { if (e.target && e.target.id === 'quizList') document.querySelectorAll('details.qrow-more[open]').forEach(placeRowMenu); }, true);
 function subjectMenuEl(id, current) {
   return h('div', { class: 'qrow-mi-group', role: 'group', 'aria-label': 'Subject' },
     h('div', { class: 'qrow-mi-head', text: 'Subject' }),

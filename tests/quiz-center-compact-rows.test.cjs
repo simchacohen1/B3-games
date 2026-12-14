@@ -72,6 +72,9 @@ test('the ⋯ menu opens with a fixed position (never cut off by the list box) a
   assert.match(menu, /document\.addEventListener\('click', e => \{ if \(!e\.target\.closest \|\| !e\.target\.closest\('details\.qrow-more'\)\) closeRowMenus\(\); \}\)/);
   assert.match(menu, /e\.key === 'Escape'\) closeRowMenus\(\)/);
   assert.match(menu, /'data-overlap-ok'/);
+  // scrolling the list (also the browser scrolling a half-hidden row into view) moves the open menu with its row, it never shuts it
+  assert.match(builder, /e\.target\.id === 'quizList'\) document\.querySelectorAll\('details\.qrow-more\[open\]'\)\.forEach\(placeRowMenu\)/);
+  assert.doesNotMatch(builder, /e\.target\.id === 'quizList'\) closeRowMenus\(\)/);
 });
 
 test('2. subject filter next to the search, with all six subjects, used on Current, Given and Past', () => {
@@ -116,6 +119,11 @@ test('4. Rename: in the ⋯ menu, and a ✎ Rename right next to a made-up name;
   const save = between(builder, 'async function renameQuiz(', '\n}');
   assert.match(save, /db\.ref\(QROOT \+ '\/quizzes\/' \+ id \+ '\/title'\)\.set\(title\)/);
   assert.match(save, /quizzes\[id\]\.title = old; renderQuizList\(\); pageNote\('Could not rename the quiz/);
+});
+
+test('room for 12 rows: the empty note line above the list takes no space, and done-notes close by themselves', () => {
+  assert.match(css, /#libraryMsg:empty\{display:none\}/);
+  assert.match(builder, /if \(el\.id === 'libraryMsg' && text && kind !== 'error'\) \{ clearTimeout\(pageNote\._t\); pageNote\._t = setTimeout\(/);
 });
 
 test('the page loads the new builder and stylesheet (old copies are not served from the cache)', () => {

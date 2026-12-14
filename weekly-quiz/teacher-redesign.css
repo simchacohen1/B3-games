@@ -231,14 +231,17 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 #stepAssign:has(#giveSomeWrap:not(.hidden)) .who-row .class-picker{max-height:42px}
 
 /* ---------- My quizzes: one thin line per quiz (2026-12-14), so 10-12 quizzes show at 1366x768 without scrolling ---------- */
-.home-quizzes-head{flex-wrap:nowrap}
+.home-quizzes-head{flex-wrap:nowrap;margin-bottom:4px}
+.home-quizzes{padding-top:12px}
+.home-quizzes .quiz-tabs{margin-bottom:6px}
+#libraryMsg:empty{display:none}
 .home-quizzes-head h2{white-space:nowrap}
 .home-quizzes-find{display:flex;gap:6px;align-items:center;flex:1 1 auto;justify-content:flex-end;min-width:0}
 .home-quizzes-find input{flex:1 1 150px;min-width:120px;max-width:260px}
 .home-quizzes-find select{flex:none;border:1px solid #c9d6ea;border-radius:12px;padding:7px 8px;background:#fff;font:inherit;font-size:14px;color:#16285e;max-width:150px}
 .home-quizzes-find select.hidden{display:none}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.home-quizzes #quizList>.quiz-item.qrow{display:flex;align-items:center;gap:8px;padding:3px 6px 3px 8px;margin-bottom:3px;border-radius:10px;border-left-width:4px;min-height:0;box-shadow:none}
+.home-quizzes #quizList>.quiz-item.qrow{display:flex;align-items:center;gap:8px;padding:3px 6px 3px 8px;margin-bottom:2px;border-radius:10px;border-left-width:4px;min-height:0;box-shadow:none}
 .home-quizzes .qrow>*{margin:0!important}
 .qrow .qrow-name{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px}
 .home-quizzes .qrow .quiz-item-title{font-size:15.5px;font-weight:750;margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
