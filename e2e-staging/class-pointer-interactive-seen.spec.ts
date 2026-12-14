@@ -42,15 +42,16 @@ async function relayStorageDownloads(page: Page) {
     await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
   });
 }
-// Every live-log record a page sends (the body), and the answer it got.
+// Every live-log record a page sends (the body, recorded when it is sent: on staging the server may refuse it, because staging
+// functions are deployed separately and do not have iaLog until the owner deploys them; the answer is kept when there is one).
 const logs: { who: string; body: any; status: number }[] = [];
 function watchLog(p: Page, who: string) {
-  p.on('requestfinished', async req => {
+  p.on('request', req => {
     if (!/classPointerShareAuth/.test(req.url()) || req.method() !== 'POST') return;
     let body: any = null; try { body = JSON.parse(req.postData() || 'null'); } catch { body = null; }
     if (body?.action !== 'iaLog') return;
-    const res = await req.response().catch(() => null);
-    logs.push({ who, body, status: res?.status() || 0 });
+    const row = { who, body, status: 0 }; logs.push(row);
+    req.response().then(r => { row.status = r?.status() || 0; }, () => undefined);
   });
 }
 const pill = (t: Page) => t.locator('#cpiaSee');
