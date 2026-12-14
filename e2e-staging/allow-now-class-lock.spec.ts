@@ -114,6 +114,19 @@ test('class locked: Allow now lets only that tool through, Stop allowing and unl
     expect(access.openUntil?.[ALLOWED]).toBeUndefined();   // the normal list is not changed
     expect(Number(access.openUntil?.[USUAL])).toBeGreaterThan(Date.now());
     await expect(panelPage.locator(`[data-switch="${ALLOWED}"]`)).toHaveAttribute('aria-checked', 'false');
+    // After the page settles, the floating "Report a bug" pill covers nothing in the footer or the allow strip.
+    await panelPage.waitForTimeout(1500);
+    const pillCovers = await panelPage.evaluate(() => {
+      const pill = document.getElementById('b3-report-bug-root');
+      if (!pill || getComputedStyle(pill).display === 'none') return [];
+      const p = pill.getBoundingClientRect(), out: string[] = [];
+      document.querySelectorAll('.bp-foot label, .bp-foot select, .bp-foot a, #allowStrip span, #allowStrip button, [data-allow], [data-switch]').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.width && p.left < r.right && r.left < p.right && p.top < r.bottom && r.top < p.bottom) out.push(el.tagName + ':' + (el.textContent || '').trim().slice(0, 30));
+      });
+      return out;
+    });
+    expect(pillCovers).toEqual([]);
     await shot(panelPage, 'teacher-panel-chayus-meter-allowed-15-min');
 
     // The boy: the allowed tool opens; the usual open tool is still locked.
