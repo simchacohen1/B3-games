@@ -66,6 +66,9 @@ test('"Unlock class for" offers Until I lock it, Rest of today, 15/30/45/60 min 
   assert.match(b, /customInput\.id = 'classLockCustomMinutes'; customInput\.type = 'number'/);
   assert.match(b, /showCustom\(!unlock\.hidden && minutes\.value === 'custom'\)/);
   assert.match(b, /if \(e\.key === 'Enter'\) \{ e\.preventDefault\(\); unlock\.click\(\); \}/);
+  assert.match(b, /customInput\.addEventListener\('input', function \(\) \{ msg\.textContent = ''; \}\);/);
+  // Rest of today reads "Class is open until midnight", not "12:00 am".
+  assert.match(b, /u\.getHours\(\) === 0 && u\.getMinutes\(\) === 0 \? 'midnight' : until/);
 });
 test('a timed unlock may last up to a whole day (1440 min), on the page and in the function, so Rest of today and Custom save', () => {
   const s = fs.readFileSync('site-settings.js', 'utf8');

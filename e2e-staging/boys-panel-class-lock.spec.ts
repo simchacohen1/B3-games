@@ -67,6 +67,7 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
     await page.locator('#classLockUnlock').click();
     await expect(page.locator('#classLockState')).toContainText('Class is open until', { timeout: 30000 });
     await expect(page.locator('#classLockMsg')).toContainText('rest of today');
+    await expect(page.locator('#classLockState')).toContainText('Class is open until midnight');
     const midnight = await page.evaluate(() => { const d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime(); });
     expect(Math.abs(Number((await readWt(page)).openUntil) - midnight)).toBeLessThan(2 * 60000);
     await shot(page, 'unlocked-rest-of-today');
@@ -78,6 +79,7 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
     await expect(page.locator('#classLockMsg')).toContainText('Type how many minutes');
     expect((await readWt(page)).mode).toBe('locked');
     await page.locator('#classLockCustomMinutes').fill('200');
+    await expect(page.locator('#classLockMsg')).toHaveText('');   // typing clears the "type the minutes" warning
     await shot(page, 'custom-200-minutes-typed');
     await page.locator('#classLockCustomMinutes').press('Enter');
     await expect(page.locator('#classLockState')).toContainText('Class is open until', { timeout: 30000 });

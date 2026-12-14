@@ -91,6 +91,7 @@
     var customUnit = document.createElement('span'); customUnit.textContent = 'min';
     custom.append(customInput, customUnit);
     btns.appendChild(custom);
+    customInput.addEventListener('input', function () { msg.textContent = ''; });
     customInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); unlock.click(); } });
     minutes.addEventListener('change', function () { msg.textContent = ''; render(); if (minutes.value === 'custom') customInput.focus(); });
     var lockNow = pill('classLockNow', '#dc2626', function () { run(root.B3SiteSettings.updateClassMode(classId, 'locked'), 'Locked now.'); });
@@ -120,7 +121,7 @@
       if (s.state === 'site-off') { state.textContent = 'The whole school is locked right now'; sub.textContent = 'Only the owner can lift this.'; }
       else if (s.state === 'locked-schedule') { state.textContent = "Class is locked — boys can't use anything right now"; sub.textContent = '(schedule until ' + (s.headline.indexOf('midnight') > -1 ? 'midnight' : until) + ')'; }
       else if (s.state === 'locked-manual') { state.textContent = "Class is locked — boys can't use anything right now"; sub.textContent = '(locked by a teacher)'; }
-      else if (s.state === 'timed-open') { state.textContent = 'Class is open until ' + until; sub.textContent = 'Boys can use what is switched on below.'; }
+      else if (s.state === 'timed-open') { var u = new Date(s.until); state.textContent = 'Class is open until ' + (u.getHours() === 0 && u.getMinutes() === 0 ? 'midnight' : until); sub.textContent = 'Boys can use what is switched on below.'; }
       else if (s.state === 'open') { state.textContent = 'Class is open'; sub.textContent = '(kept open by a teacher)'; }
       else { state.textContent = 'Class is open'; sub.textContent = s.detail || ''; }
       var off = s.state === 'site-off';
