@@ -148,7 +148,9 @@
         + ".bp-item{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #d4deec;border-radius:14px;padding:8px 10px;font-weight:800;font-size:16px;box-shadow:0 1px 2px #0001}"
         + ".bp-item .bp-ic{width:34px;text-align:center;font-size:26px;flex:none}.bp-item .bp-nm{flex:1;min-width:0}"
         + ".bp-item .bp-sw{min-width:72px;border:0;border-radius:16px;color:#fff;font-weight:800;font-size:14px;padding:5px 12px;cursor:pointer}"
-        + ".bp-item{flex-wrap:wrap}.bp-item .bp-allow{border:2px solid #f59e0b;background:#fff7ed;color:#9a3412;border-radius:14px;font-weight:800;font-size:13px;padding:3px 10px;cursor:pointer;white-space:nowrap}"
+        // While the class is locked each card has two lines: the name on its own line, then Allow now + Open/Closed (nothing overlaps).
+        + ".bp-item.bp-locked{flex-wrap:wrap;row-gap:4px}.bp-item.bp-locked .bp-nm{flex:1 1 calc(100% - 60px);overflow-wrap:anywhere}.bp-item.bp-locked .bp-allow{margin-left:auto}"
+        + ".bp-item .bp-allow{border:2px solid #f59e0b;background:#fff7ed;color:#9a3412;border-radius:14px;font-weight:800;font-size:13px;padding:3px 10px;cursor:pointer;white-space:nowrap}"
         + ".bp-item .bp-allow.on{background:#f59e0b;color:#fff}.bp-item.bp-allowed{border-color:#f59e0b;box-shadow:0 0 0 2px #fde68a}"
         + "#allowStrip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 16px 0;padding:6px 12px;border-radius:12px;background:#fff7ed;border:2px solid #fdba74;color:#7c2d12;font-weight:800;font-size:15px}"
         + "#allowStrip .bp-allow-text{flex:1 1 300px;min-width:0}#allowStrip button{border:0;border-radius:12px;background:#c2410c;color:#fff;font-weight:800;font-size:15px;padding:6px 14px;cursor:pointer}"
@@ -305,6 +307,7 @@
           });
           card.append(ic, nm);
           if (classLock.locked && allowCore) {
+            card.classList.add("bp-locked");
             var allowedTill = allowedUntilOf(item.id);
             var al = document.createElement("button");
             al.type = "button"; al.className = "bp-allow" + (allowedTill ? " on" : ""); al.setAttribute("data-allow", item.id);

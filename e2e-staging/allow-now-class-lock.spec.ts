@@ -70,6 +70,9 @@ test('class locked: Allow now lets only that tool through, Stop allowing and unl
   const teacher = await newPage(browser);
   await signInTeacher(teacher);
   const panelPage = await teacher.context().newPage();
+  // The boy signs in while the class is still open (a locked class keeps new sign-ins out), then the teacher locks it.
+  const boyPage = await newPage(browser, 1100, 760);
+  await signInBoy(boyPage);
   try {
     await classMode(teacher, 'locked');
     await panelPage.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}&view=panel`, { waitUntil: 'domcontentloaded' });
@@ -83,6 +86,19 @@ test('class locked: Allow now lets only that tool through, Stop allowing and unl
     await expect(allowedSwitch).toHaveAttribute('aria-checked', 'false', { timeout: 30000 });
     const strip = panelPage.locator('#allowStrip');
     await expect(strip).toContainText('Class is locked', { timeout: 45000 });
+    // Nothing overlaps: on every card the name, Allow now and Open/Closed do not cover each other.
+    const overlaps = await panelPage.evaluate(() => {
+      const bad: string[] = [];
+      const hit = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      document.querySelectorAll('.bp-item').forEach(card => {
+        const nm = card.querySelector('.bp-nm'), al = card.querySelector('.bp-allow'), sw = card.querySelector('.bp-sw');
+        if (!nm || !al || !sw) return;
+        const r = document.createRange(); r.selectNodeContents(nm); const text = r.getBoundingClientRect();
+        if (hit(text, al.getBoundingClientRect()) || hit(text, sw.getBoundingClientRect()) || hit(al.getBoundingClientRect(), sw.getBoundingClientRect())) bad.push(card.getAttribute('data-item') || '?');
+      });
+      return bad;
+    });
+    expect(overlaps).toEqual([]);
     await shot(panelPage, 'teacher-panel-class-locked-allow-now-buttons');
 
     // Allow now, for 15 minutes.
@@ -99,8 +115,6 @@ test('class locked: Allow now lets only that tool through, Stop allowing and unl
     await shot(panelPage, 'teacher-panel-chayus-meter-allowed-15-min');
 
     // The boy: the allowed tool opens; the usual open tool is still locked.
-    const boyPage = await newPage(browser, 1100, 760);
-    await signInBoy(boyPage);
     await boySees(boyPage, ALLOWED, 'open');
     await shot(boyPage, 'boy-allowed-tool-opens-during-lock');
     await boySees(boyPage, USUAL, 'locked');
