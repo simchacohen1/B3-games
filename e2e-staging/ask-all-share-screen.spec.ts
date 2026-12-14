@@ -76,7 +76,7 @@ test('Ask all to share screen: small button next to Choose students, clear toolt
   await expect(all).toHaveText('Ask all to share screen');
   await expect(all).toHaveAttribute('title', TIP);
   await expect(t.locator('#boardsView .send-share-row')).toHaveCount(0);
-  await expect(t.getByText('Send everyone to share screen')).toHaveCount(0);
+  await expect(t.getByText('Send everyone to share screen', { exact: false }).filter({ visible: true }), 'no visible Send everyone button (the old hidden #sendEveryoneShare control is not shown to teachers)').toHaveCount(0);
   const look = await all.evaluate(btn => {
     const prev = btn.previousElementSibling as HTMLElement, cs = getComputedStyle(btn), pcs = getComputedStyle(prev);
     const r = btn.getBoundingClientRect(), bar = btn.closest('.boards-bar') as HTMLElement;
