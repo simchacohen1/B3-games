@@ -19,21 +19,24 @@
   const ws='b3-2026';
   // Failure log: which reason a boy hits when he cannot connect, and for how long. See link-log.js for exactly what is sent
   // (no name, no student id, no passcode, no IP address). If link-log.js does not load, nothing is logged and nothing else changes.
-  let linkTracker=null,logClass='';
+  let linkTracker=null,joinTimer=null,logClass='';
   const logAnon=(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('')}catch{return 'anon'+Math.random().toString(16).slice(2,10)}})();
   function startLinkLog(){
     try{
       const lib=window.ClassPointerLinkLog;if(!lib||linkTracker||persistentShareWindow)return;
       const version=(()=>{try{return new URL(src).searchParams.get('v')||''}catch{return ''}})().slice(0,24);
       const browser=lib.browserFamily();
-      linkTracker=lib.createTracker({
-        meta:()=>({cls:/^[A-Za-z0-9_-]{1,100}$/.test(logClass)?logClass:'unknown',anon:logAnon,v:version,ua:browser.ua,mobile:browser.mobile}),
-        send:record=>{try{fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:'linkLog'},record)),keepalive:true}).catch(()=>{})}catch{}}
-      });
-      if(typeof setInterval==='function'){const timer=setInterval(()=>linkTracker.tick(),15000);timer?.unref?.()}
-      window.addEventListener('pagehide',()=>linkTracker?.hide());
+      const meta=()=>({cls:/^[A-Za-z0-9_-]{1,100}$/.test(logClass)?logClass:'unknown',anon:logAnon,v:version,ua:browser.ua,mobile:browser.mobile});
+      const send=record=>{try{fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:'linkLog'},record)),keepalive:true}).catch(()=>{})}catch{}};
+      linkTracker=lib.createTracker({meta,send});
+      // Join steps: one record per join (how long each step took, which steps failed), so a slow join shows WHERE it was slow.
+      if(typeof lib.createJoinTimer==='function')joinTimer=lib.createJoinTimer({meta,send});
+      if(typeof setInterval==='function'){const timer=setInterval(()=>{linkTracker.tick();joinTimer?.tick()},15000);timer?.unref?.()}
+      window.addEventListener('pagehide',()=>{linkTracker?.hide();joinTimer?.abandon('page-closed')});
+      document.addEventListener?.('visibilitychange',()=>{try{joinTimer?.visibility(document.hidden)}catch{}});
     }catch{/* logging must never break the page */}
   }
+  function joinMark(fn){try{if(joinTimer)fn(joinTimer)}catch{/* logging must never break the page */}}
   function linkNote(kind,text){
     try{if(!linkTracker)return;if(kind==='ok')linkTracker.connected();else linkTracker.note(window.ClassPointerLinkLog.codeFor(kind,text))}catch{}
   }
@@ -181,7 +184,7 @@
     }
     if(!id||!pin||!(/^[A-Za-z0-9_-]{1,100}$/).test(id))return;
     // Not awaited: if the log script is slow or missing, the page carries on exactly as before.
-    load(new URL('class-pointer-prototype/link-log.js?v=20261202-log1',root).href).then(startLinkLog,()=>{});
+    load(new URL('class-pointer-prototype/link-log.js?v=20261214-join1',root).href).then(startLinkLog,()=>{});
     // game-gate owns Firebase startup on activity/presentation pages. Waiting
     // here prevents two app SDK loads from replacing each other's services.
     if(window.B3GameGateAuthReady)await window.B3GameGateAuthReady;
@@ -577,7 +580,7 @@
     // from whichever Fun Torah Tools page he is on, so he shows as joined without pressing anything.
     // The teacher's page admits him only with a fresh server-issued ticket for this class and lesson,
     // gives him no lesson data here, and a deliberate removal by the teacher stops it.
-    let presencePeer=null,presenceConn=null,presenceTimer=null,presenceDelay=0,presenceTarget='',presenceFailures=0,connectingSince=0;
+    let presencePeer=null,presenceConn=null,presenceTimer=null,presenceDelay=0,presenceTarget='',presenceFailures=0,connectingSince=0,attemptAt=0;
     // The ordinary activity gate stays locked. Only server-admitted teaching
     // surfaces and explicitly permitted share controls can receive interaction.
     window.B3PointerAssignedUI={allowsEvent(target){
@@ -1298,26 +1301,32 @@
     function schedulePresence(ms){cancelLater(presenceTimer);presenceTimer=later(connectPresence,ms)}
     // Give up after repeated failures until the teacher's lesson changes; never retry in a tight loop.
     // Never retry in a tight loop, and never give up for good: a poor connection keeps trying, slowly, while the lesson is on.
-    // Waits between tries: 4, 8, then 15 seconds at most for the first few minutes; only a long run of failures slows to 30–60 seconds.
-    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>8?60000:15000,(presenceDelay||2000)*2);schedulePresence(jittered(presenceDelay))}
-    // Throw away a connection that is dead or unsure, and build a new one now (no waiting for a retry timer).
-    function rebuildPresence(){const old=presenceConn;presenceConn=null;try{old?.close()}catch{}stopHeartbeat();presenceFailures=0;presenceDelay=0;schedulePresence(300+Math.floor(Math.random()*REJOIN_SPREAD_MS))}
+    // Waits between tries while the lesson is on (2026-12-14): about 1, 2, 4, then 8 seconds at most (15 only after some 5 minutes of
+    // failures, e.g. a teacher page that is gone). The old 30–60 second waits left boys sitting out a minute after the teacher's page was
+    // ready again.
+    function retryPresence(){if(!latestSession)return;joinMark(t=>t.fail());stopPresence(true);presenceFailures++;presenceDelay=presenceFailures>40?15000:Math.min(8000,1000*2**Math.min(presenceFailures-1,3));schedulePresence(jittered(presenceDelay))}
+    // Throw away a connection that is dead or unsure, and build a new one now (no waiting for a retry timer). spreadMs spreads a whole
+    // class over a few seconds (Wi-Fi back for everyone); one boy's own tab coming back to the front goes almost at once.
+    function rebuildPresence(spreadMs=REJOIN_SPREAD_MS){const old=presenceConn;presenceConn=null;try{old?.close()}catch{}stopHeartbeat();presenceFailures=0;presenceDelay=0;schedulePresence(Math.min(300,spreadMs)+Math.floor(Math.random()*spreadMs))}
     // The internet came back, or the screen woke up: do not wait out a retry timer. A connection that still looks fine must prove it
     // (his teacher answers a ping within 3 seconds), otherwise it is replaced.
-    function reconnectNow(){
+    function reconnectNow(spreadMs){
       if(!latestSession||persistentShareWindow)return;
       const conn=presenceConn;
+      // A try that started a moment ago is still on its way: let it finish instead of starting over.
+      if(conn&&!conn.open&&!admitted&&attemptAt&&Date.now()-attemptAt<4000)return;
       if(conn&&conn.open){
         const asked=Date.now();try{conn.send({type:'ping',t:asked,rtt:0,weak:connState!=='ok'})}catch{}
         const check=later(()=>{if(presenceConn===conn&&lastPong<asked)rebuildPresence()},3000);check?.unref?.();
         return;
       }
-      rebuildPresence();
+      rebuildPresence(spreadMs);
     }
-    window.addEventListener('online',reconnectNow);
+    window.addEventListener('online',()=>reconnectNow());
     window.addEventListener('offline',()=>{if(latestSession)showConn('reconnecting')});
-    // Self-heal: a tab that was in the background (timers are paused there) or a screen that woke up tries again at once.
-    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reconnectNow()});
+    // Self-heal: a tab that was in the background (timers are paused or slowed to once a minute there) or a screen that woke up tries
+    // again at once: within half a second, not after the class-wide spread.
+    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reconnectNow(200)});
     function showRemovedNotice(){
       const note=document.createElement('div');note.setAttribute('role','status');
       note.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483641;padding:12px 18px;border-radius:12px;background:#fff2ef;color:#8a2119;border:1px solid #e4a69e;font:700 15px system-ui,sans-serif;box-shadow:0 6px 24px #0003';
@@ -1330,6 +1339,7 @@
       const room=session.roomId;
       if(removedRoom()===room||(presenceConn&&presenceConn.peer===room))return;
       stopPresence(true);
+      attemptAt=Date.now();joinMark(t=>t.begin(document.hidden===true));
       try{
         if(!window.Peer)await loadRetry(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
         const peerOpts=await peerOptions(session.peerSide);const own=new Peer('class-pointer-student-'+crypto.randomUUID(),peerOpts);
@@ -1340,6 +1350,7 @@
         try{await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('timeout')),15000);own.once('open',()=>{clearTimeout(t);resolve()});own.once('error',e=>{clearTimeout(t);reject(e)})})}
         catch(e){if(presencePeer===own){flipPeerSide();}if(presencePeer===own)classLink('bad','Can’t connect – the classroom connection service could not be reached ('+(e?.type||e?.message||'error')+'). The school network may block it (0.peerjs.com, port 443). Trying again.');throw e}
         if(presencePeer!==own||latestSession?.roomId!==room)return;
+        joinMark(t=>t.step('peer'));
         // The teacher's room may not be registered yet (student page opened as the lesson starts):
         // retry with backoff instead of giving up until a reload.
         own.on('error',e=>{if(presencePeer!==own)return;flipPeerSide();if(e?.type==='peer-unavailable')noteUnreachable(room);classLink('bad',e?.type==='peer-unavailable'?'Can’t connect – your teacher’s lesson is not reachable yet. Trying again.':'Can’t connect – classroom connection problem ('+(e?.type||'error')+'). Trying again.');retryPresence()});
@@ -1349,11 +1360,12 @@
         if(presencePeer!==own)return;
         // Not in this class or signed out: stop (but say why). Server trouble: try again later.
         if(!response.ok||!ticket.ok){classLink('bad','Can’t connect – '+classLinkWhy(response.status,ticket.error));if(response.status>=400&&response.status<500&&response.status!==429){stopPresence();return}throw Error('ticket')}
+        joinMark(t=>t.step('ticket'));
         const conn=own.connect(room,{reliable:true});presenceConn=conn;
         // PeerJS never reports a connection that simply does not open (ICE that fails right after the internet returns, a teacher page that
         // is busy): without a time limit that left the boy waiting for good. Give it OPEN_WAIT_MS, then try again like any other failure.
         const openTimer=later(()=>{if(presenceConn===conn&&!conn.open){presenceConn=null;try{conn.close()}catch{}classLink('bad','Can’t connect – your teacher’s page did not answer in time. Trying again.');retryPresence()}},OPEN_WAIT_MS);
-        conn.on('open',()=>{cancelLater(openTimer);if(presenceConn===conn){conn.send({type:'join',presence:true,ticket:ticket.token,activity:activityName(),name:ticket.studentName});startHeartbeat(conn);
+        conn.on('open',()=>{cancelLater(openTimer);if(presenceConn===conn){joinMark(t=>t.step('open'));conn.send({type:'join',presence:true,ticket:ticket.token,activity:activityName(),name:ticket.studentName});startHeartbeat(conn);
           // Open but never admitted (no 'present' answer): same thing.
           later(()=>{if(presenceConn===conn&&!admitted){presenceConn=null;try{conn.close()}catch{}retryPresence()}},ADMIT_WAIT_MS)}});
         conn.on('data',message=>{
@@ -1363,7 +1375,7 @@
           if(typeof message.type==='string'&&message.type.startsWith('present-')){if(admitted)void presentStudent(message,conn);return}
           // Interactive: the teacher's live activity, shown full screen; only the boy given control can tap it (interactive-view.js).
           if(typeof message.type==='string'&&message.type.startsWith('ia-')){if(admitted)window.ClassPointerInteractiveView?.fromTeacher(message);return}
-          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));setAsked(false);sendTabState();void presentStudent(null,conn);return}
+          if(message.type==='present'){joinMark(t=>t.step('admit'));noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));setAsked(false);sendTabState();void presentStudent(null,conn);return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;
@@ -1387,7 +1399,7 @@
           if(message.type==='removed'){try{sessionStorage.setItem('classPointerRemovedRoom',room)}catch{}if(holderState?.open)tell({type:'stop'});stopPresence();classLink('bad','Can’t connect – your teacher removed you from this lesson.');showRemovedNotice();return}
           // Already connected in the lesson or another window, or the lesson ended: check again later.
           if(['elsewhere','replaced','full'].includes(message.type)){classLink('bad',message.type==='full'?'Can’t connect – the class is full right now. Trying again soon.':'Can’t connect – you are already connected to this class in another window or tab.');stopPresence();schedulePresence(60000);return}
-          if(message.type==='ended'){classLink('wait','Your teacher ended the lesson.');stopPresence()}
+          if(message.type==='ended'){joinMark(t=>t.abandon('lesson-over'));classLink('wait','Your teacher ended the lesson.');stopPresence()}
         });
         const lost=()=>{if(presenceConn===conn){presenceConn=null;if(!admitted)classLink('bad','Can’t connect – your teacher’s page did not accept the connection (your teacher may have refreshed). Trying again.');retryPresence()}};
         conn.on('close',lost);conn.on('error',lost);
@@ -1396,7 +1408,7 @@
     function followSession(next){
       // The sharing tab never joins the class itself; the student's own tab does that.
       if(persistentShareWindow)return;
-      if(!next){presenceTarget='';presenceDelay=0;stopPresence();return}
+      if(!next){presenceTarget='';presenceDelay=0;joinMark(t=>t.abandon('lesson-over'));stopPresence();return}
       if(next.roomId!==presenceTarget){presenceTarget=next.roomId;presenceDelay=0;presenceFailures=0;admitted=false;classLink('wait','Your teacher’s class moved to a new lesson. Joining it…');schedulePresence(400)}
     }
     window.addEventListener('pagehide',stopPresence);

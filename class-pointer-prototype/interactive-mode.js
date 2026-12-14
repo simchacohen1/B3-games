@@ -299,6 +299,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // Own copies: the packed activity sent to each boy, each boy's last page report, Follow me, the tool's bridge, the teacher's tries.
   let own={packed:null,seen:{},seenCb:null,follow:null,bridge:null,memory:{},state:null,answersTimer:0},labsText=null;
   let history=[],pending=[],chain=Promise.resolve(),flushTimer=0,aliveTimer=0,rosterTimer=0;
+  // The full picture packed for late boys, kept until the picture changes (histVer), so the roster check every second does not re-pack a
+  // multi-MB history (2026-12-14: that kept the teacher's page too busy to let boys in). bigSend: the boy a big picture went to last.
+  let histVer=0,packCache={ver:-1,id:'',packed:null,at:0},bigSend={conn:null,at:0};
   let synced=new WeakMap();const rates=new Map();
   // Who sees it: each boy's last report (key -> {why,at}), when his page was last sent the activity, boys to send it to afresh.
   let seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};
@@ -339,7 +342,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     // Shared with the boys from the start (owner, 14 Dec: opening it IS sending it); ⏹ Stop sharing / ▶ Show to students in the
     // bottom bar, the same place and words as a whiteboard, take it away from the boys and bring it back.
     state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:'',shared:true};
-    history=[];pending=[];rates.clear();lastRosterSig='';
+    history=[];pending=[];histVer++;packCache={ver:-1,id:'',packed:null,at:0};bigSend={conn:null,at:0};rates.clear();lastRosterSig='';
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:setTimeout(()=>logSeen('start'),30000),last:null};
     frame=h('iframe','cpia-frame');frame.title='Interactive: '+state.name;
     frame.setAttribute('sandbox',Core.SANDBOX);
@@ -366,7 +369,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     stopOwn();
     state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:'',shared:false};
     clearInterval(aliveTimer);clearInterval(rosterTimer);clearTimeout(flushTimer);flushTimer=0;
-    pending=[];history=[];
+    pending=[];history=[];histVer++;packCache={ver:-1,id:'',packed:null,at:0};bigSend={conn:null,at:0};
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};seeNote.hidden=true;seePill.textContent='';
     for(const entry of entries())send(entry,{type:'ia-stop',id});
     if(frame){frame.remove();frame=null}
@@ -498,7 +501,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!data||typeof data!=='object'||data.session!==state.id||!active())return;
     if(data.type==='b3-ia-events'){
       const events=Core.cleanEvents(data.events);if(!events.length)return;
-      history=Core.historyAfter(history,events);pending.push(...events);
+      history=Core.historyAfter(history,events);histVer++;pending.push(...events);
       // A long stream with no full picture in it: ask for a new one, so a boy who joins late never needs a huge catch-up.
       if(history.length>3000)askFresh();
       schedule();
@@ -515,10 +518,29 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     return {c:0,d:text};
   }
   function busy(entry){const ch=entry.connection&&entry.connection.dataChannel;return !!(ch&&ch.bufferedAmount>6000000)}
+  // A big picture (over BIG_BYTES packed) goes to one boy at a time: the next boy gets it once the last one's link has taken most of it
+  // (or after BIG_WAIT_MS). Sending a multi-MB picture to many boys at once froze the teacher's page, and boys could not join meanwhile.
+  const BIG_BYTES=200000,BIG_DRAIN=256000,BIG_WAIT_MS=8000,REPACK_MS=2000;
+  function sizeOf(packed){const d=packed&&packed.d;return d?(typeof d==='string'?d.length:d.byteLength||0):0}
+  function bigBusy(now){
+    const c=bigSend.conn;if(!c)return false;
+    const ch=c.dataChannel;
+    if(!c.open||!ch||now-bigSend.at>BIG_WAIT_MS){bigSend.conn=null;return false}
+    if(ch.bufferedAmount>BIG_DRAIN||(c.bufferSize||0)>0)return true;
+    bigSend.conn=null;return false;
+  }
+  function stats(){return window.ClassPointerTeacherStats||null}
+  async function packedHistory(hist,ver,id){
+    if(packCache.ver===ver&&packCache.id===id)return packCache.packed;
+    const t0=Date.now(),packed=await pack(hist);
+    try{stats()?.iaPack(Date.now()-t0,sizeOf(packed))}catch(_){}
+    packCache={ver,id,packed,at:Date.now()};
+    return packed;
+  }
   function flush(){
     if(!active()||state.mode==='own')return;
     if(!state.shared){pending=[];return}
-    const batch=pending;pending=[];const hist=history.slice(),id=state.id;
+    const batch=pending;pending=[];const hist=history.slice(),ver=histVer,id=state.id;
     chain=chain.then(async()=>{
       if(state.id!==id)return;
       const targets=entries();
@@ -527,16 +549,24 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       // No full picture to start a late boy from (yet): ask the frame for one; he is caught up on the next round.
       if(late.length&&Core.lastFull(hist)<0){askFresh();return}
       if(late.length&&hist.length){
-        const packed=await pack(hist);if(state.id!==id)return;
+        // The picture changed since it was last packed, but that was a moment ago: wait a little rather than re-pack on every change.
+        const now=Date.now();
+        if(packCache.id===id&&packCache.ver!==ver&&now-packCache.at<REPACK_MS){later(REPACK_MS-(now-packCache.at));return}
+        const packed=await packedHistory(hist,ver,id);if(state.id!==id)return;
+        const big=sizeOf(packed)>BIG_BYTES;
         for(const e of late){
           if(busy(e))continue;
+          if(big&&bigBusy(Date.now())){later(200);break}
           send(e,{type:'ia-start',id,name:state.name,cls:classId,control:Core.controlFor(state,Core.studentKey(e))});
-          send(e,{type:'ia-data',id,...packed});
+          send(e,{type:'ia-data',id,...packed});try{stats()?.iaSend()}catch(_){}
           synced.set(e.connection,id);seen.sentAt[Core.studentKey(e)]=Date.now();seen.again.delete(Core.studentKey(e));
+          if(big)bigSend={conn:e.connection,at:Date.now()};
         }
       }
     }).catch(()=>{});
   }
+  // Look again soon (not only on the next roster tick) when boys are still waiting for the picture.
+  function later(ms){setTimeout(schedule,Math.max(50,ms))}
   function sendAll(list,packed,id){
     if(state.id!==id)return;
     for(const e of list){
@@ -633,13 +663,17 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   }
   // Every second: each boy in the lesson who has not got this activity yet (joined late, refreshed, reconnected) gets it now,
   // and then the Follow me state, so he lands on the teacher's page.
+  let ownLater=0;
   function syncOwn(){
     if(!active()||state.mode!=='own'||!own.packed||!state.shared)return;
     for(const e of entries()){
       if(synced.get(e.connection)===state.id||busy(e))continue;
+      // A big activity goes to one boy at a time, as in watch mode.
+      if(sizeOf(own.packed)>BIG_BYTES&&bigBusy(Date.now())){if(!ownLater)ownLater=setTimeout(()=>{ownLater=0;syncOwn()},200);break}
       const k=Core.studentKey(e),again=seen.again.has(k);
       if(!send(e,{type:'ia-own',id:state.id,name:state.name,cls:classId,teacher:state.teacher,file:state.file,...own.packed,...(again?{again:true}:{})}))continue;
       synced.set(e.connection,state.id);seen.sentAt[k]=Date.now();seen.again.delete(k);
+      if(sizeOf(own.packed)>BIG_BYTES)bigSend={conn:e.connection,at:Date.now()};
       if(own.state)send(e,followMessage());
     }
     pushSeen();

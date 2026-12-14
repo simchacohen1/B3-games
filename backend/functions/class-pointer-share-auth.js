@@ -11,11 +11,38 @@ const validRoom=s=>typeof s==='string'&&/^class-pointer-[a-f0-9-]{36}$/.test(s);
 const validId=s=>key(s);
 const error=(code,message)=>{throw Object.assign(new Error(message),{code})};
 // Only these values are ever stored from a failure-log record; anything else is dropped. Mirrors class-pointer-prototype/link-log.js.
-const LINK_CODES=['no-internet','sign-in-rejected','not-in-class','lesson-list-blocked','lesson-list-error','relay-unreachable','teacher-unreachable','peer-error','ticket-401','ticket-403','ticket-429','ticket-5xx','ticket-other','removed','elsewhere','full','teacher-refused','dropped','lesson-moved','joining','other'];
+const LINK_CODES=['no-internet','sign-in-rejected','not-in-class','lesson-list-blocked','lesson-list-error','relay-unreachable','teacher-unreachable','teacher-slow','peer-error','ticket-401','ticket-403','ticket-429','ticket-5xx','ticket-other','removed','elsewhere','full','teacher-refused','dropped','lesson-moved','joining','other'];
 const LINK_OUTCOMES=['connected','page-closed','still-trying','lesson-over'];
 const LINK_BROWSERS=['chrome','edge','firefox','safari','other'];
+// Join steps (2026-12-14): how long each step of a boy's join took, and at which step failed tries stopped. Mirrors link-log.js JOIN_STEPS.
+const JOIN_STEPS=['peer','ticket','open','admit'];
+// Teacher page (2026-12-14): counts only (connection-service drops, page stalls, join timings). Mirrors link-log.js TEACHER_KEYS.
+const TEACHER_KEYS=['sigDrops','sigStuck','sigDownMs','sigDownMax','stalls','stallMs','stallMax','incoming','opened','openMax','openSlow','verified','verifyBad','verifyMax','admitted','admitMax','admitSlow','iaPacks','iaPackMs','iaPackMax','iaKbMax','iaSends','boys'];
 function cleanLinkLog(b){
  const int=(v,max)=>Number.isFinite(Number(v))?Math.min(max,Math.max(0,Math.round(Number(v)))):null;
+ const hexOf=(s,n)=>typeof s==='string'&&new RegExp('^[a-f0-9]{1,'+n+'}$').test(s)?s:'';
+ const common=()=>({
+  cls:typeof b.cls==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(b.cls)?b.cls:'unknown',
+  v:typeof b.v==='string'?b.v.replace(/[^A-Za-z0-9._-]/g,'').slice(0,24):''
+ });
+ if(b.kind==='join'){
+  const ms=int(b.ms,3600000);
+  if(ms===null||!LINK_OUTCOMES.includes(b.out))return null;
+  const steps={},fails={};
+  for(const k of JOIN_STEPS){
+   if(b.steps&&typeof b.steps==='object'){const v=int(b.steps[k],3600000);if(v!==null)steps[k]=v}
+   if(b.fails&&typeof b.fails==='object'){const n=int(b.fails[k],999);if(n)fails[k]=n}
+  }
+  return {kind:'join',ep:hexOf(b.ep,16),anon:hexOf(b.anon,16),out:b.out,ms,tries:int(b.tries,999)||0,steps,fails,hidden:int(b.hidden,3600000)||0,
+   stuck:JOIN_STEPS.includes(b.stuck)?b.stuck:'',...common(),ua:LINK_BROWSERS.includes(b.ua)?b.ua:'other',mobile:b.mobile===true};
+ }
+ if(b.kind==='teacher'){
+  const span=int(b.span,3600000);
+  if(span===null)return null;
+  const out={kind:'teacher',span};
+  for(const k of TEACHER_KEYS){const v=int(b[k],3600000);if(v)out[k]=v}
+  return {...out,...common()};
+ }
  const ms=int(b.ms,3600000);
  if(ms===null||!LINK_OUTCOMES.includes(b.out)||!LINK_CODES.includes(b.first)||!LINK_CODES.includes(b.last))return null;
  const reasons={};

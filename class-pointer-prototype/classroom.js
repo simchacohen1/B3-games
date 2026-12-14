@@ -342,7 +342,7 @@ function callStudent(member){
   member.mediaTimer=setTimeout(()=>{if(members.get(member.id)===member&&state.sharing&&!member.videoReady)fail(member.name+' has not received the lesson. School network restrictions may be blocking it.')},20000);
 }
 function receiveStudent(connection){
-  const tag=String(connection.peer).slice(-6),T0=Date.now();console.info('[Class Pointer] teacher: incoming connection '+tag+' (presence '+presence.size+')');connection.on('open',()=>console.info('[Class Pointer] teacher: connection '+tag+' open after '+(Date.now()-T0)+' ms'));connection.on('close',()=>console.info('[Class Pointer] teacher: connection '+tag+' closed'));connection.on('error',e=>console.info('[Class Pointer] teacher: connection '+tag+' error '+(e&&e.type||e)));
+  const tag=String(connection.peer).slice(-6),T0=Date.now();console.info('[Class Pointer] teacher: incoming connection '+tag+' (presence '+presence.size+')');tmark(t=>t.incoming());connection.on('open',()=>{tmark(t=>t.opened(Date.now()-T0));console.info('[Class Pointer] teacher: connection '+tag+' open after '+(Date.now()-T0)+' ms')});connection.on('close',()=>console.info('[Class Pointer] teacher: connection '+tag+' closed'));connection.on('error',e=>console.info('[Class Pointer] teacher: connection '+tag+' error '+(e&&e.type||e)));
   if(!started||members.has('student:'+connection.peer)){console.info('[Class Pointer] teacher: refused '+tag+' (class not started or duplicate)');connection.close();return}
   let member=null;
   const handshake=setTimeout(()=>{if(!member)connection.close()},15000);
@@ -403,8 +403,8 @@ function receiveStudent(connection){
       if(message.presence===true){
         // Background connection from another Fun Torah Tools page. Always needs a server-verified ticket.
         if(!gate?.required||joinPending){connection.close();return}
-        joinPending=true;
-        gate.verify(message.ticket,connection.peer).then(verified=>{joinPending=false;if(!verified||member||!connection.open||!started){console.info('[Class Pointer] teacher: ticket for '+tag+' rejected or connection gone ('+(!verified?'not verified':!connection.open?'closed':'other')+')');connection.close();return}clearTimeout(handshake);member=admitPresence(connection,verified,message.activity)}).catch(()=>{joinPending=false;connection.close()});
+        joinPending=true;const V0=Date.now();
+        gate.verify(message.ticket,connection.peer).then(verified=>{joinPending=false;tmark(t=>t.verified(Date.now()-V0,!!verified));if(!verified||member||!connection.open||!started){console.info('[Class Pointer] teacher: ticket for '+tag+' rejected or connection gone ('+(!verified?'not verified':!connection.open?'closed':'other')+')');connection.close();return}clearTimeout(handshake);member=admitPresence(connection,verified,message.activity);if(member)tmark(t=>t.admitted(Date.now()-T0))}).catch(()=>{joinPending=false;connection.close()});
         return;
       }
       if(gate&&gate.required){
@@ -523,7 +523,8 @@ function makePeer(id){
   const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');
     // The teacher is reachable again: tell waiting boys now (they watch this stamp) instead of letting them wait out their timers.
     if(isTeacher&&started){try{void window.ClassPointerDashboard?.pulse?.()}catch{}}});
-  instance.on('disconnected',()=>{status('Connection service interrupted. Existing lesson connections may still work.');if(!instance.destroyed)instance.reconnect()});return instance;
+  instance.on('open',()=>{if(isTeacher)tmark(t=>t.sigBack())});
+  instance.on('disconnected',()=>{if(isTeacher&&started&&instance===peer)tmark(t=>t.sigDrop());status('Connection service interrupted. Existing lesson connections may still work.');if(!instance.destroyed)instance.reconnect()});return instance;
 }
 let sweepDrops=0,teacherWakes=0,teacherReconnects=0,lastSweepAt=Date.now();
 window.ClassPointerTeacherDebug=()=>({peerOpen:!!(peer&&peer.open),peerDisconnected:!!(peer&&peer.disconnected),presence:presence.size,members:members.size,sweepDrops,teacherWakes,teacherReconnects});
@@ -552,6 +553,44 @@ function teacherWoke(){
 if(isTeacher){
   for(const type of ['visibilitychange','focus','online','pageshow'])(type==='visibilitychange'?document:window).addEventListener(type,()=>{if(type==='visibilitychange'&&document.hidden)return;teacherReconnectNow(false)});
   document.addEventListener('resume',teacherWoke);   // Page Lifecycle: the browser woke a frozen page
+}
+// ---------- Join health, teacher side (2026-12-14) ----------
+// Boys joined slowly in groups that all got in the same second, so the hold-up was on this page or its link to the connection
+// service. Counted here (no names): link drops and how long they lasted, a link that looks open but sends nothing (fixed by
+// reconnecting), this page being stuck for over a second, and how long each boy's join took on this side. Sent to the same anonymous
+// log as the boys' records (link-log.js, classPointerShareAuth 'linkLog'): at once after something notable, else a quiet summary.
+let teacherStats=null;
+function tstats(){if(!teacherStats&&isTeacher&&typeof window.ClassPointerLinkLog?.createTeacherStats==='function'){teacherStats=window.ClassPointerLinkLog.createTeacherStats();window.ClassPointerTeacherStats=teacherStats}return teacherStats}
+function tmark(fn){try{const t=tstats();if(t)fn(t)}catch{/* logging must never break the lesson */}}
+function sendTeacherStats(){
+  try{
+    const t=tstats();if(!t||t.empty())return;
+    const cls=new URL(location.href).searchParams.get('class')||'';
+    const rec=t.take({boys:presence.size+members.size});
+    fetch('https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+      body:JSON.stringify({action:'linkLog',...rec,cls:/^[A-Za-z0-9_-]{1,100}$/.test(cls)?cls:'unknown',v:'20261214-join1'})}).catch(()=>{});
+  }catch{}
+}
+const HEALTH_TICK_MS=500,SOCKET_STUCK_MS=15000,QUIET_SEND_MS=600000;
+let healthLast=Date.now(),healthVisible=true,socketBusySince=0,lastNotableSend=0,lastQuietSend=Date.now();
+function healthTick(){
+  const now=Date.now(),visible=document.visibilityState!=='hidden';
+  // A stall only counts while the page was on show the whole time (background tabs run timers slowly on purpose).
+  if(visible&&healthVisible&&started)tmark(t=>t.stall(window.ClassPointerLinkLog.stallFrom(now-healthLast,HEALTH_TICK_MS)));
+  healthLast=now;healthVisible=visible;
+  if(!started||!peer||peer.destroyed)return;
+  // The link to the connection service says "open" but its messages are not going out (a half-dead link after a Wi-Fi blip):
+  // boys' join requests are lost on it without any error. Reconnect it instead of waiting a minute for the service to notice.
+  const sock=peer.socket&&peer.socket._socket;
+  if(sock&&sock.readyState===1&&sock.bufferedAmount>0){if(!socketBusySince)socketBusySince=now;else if(now-socketBusySince>SOCKET_STUCK_MS){socketBusySince=0;tmark(t=>t.sigStuck());teacherReconnectNow(true)}}
+  else socketBusySince=0;
+  const t=tstats();if(!t)return;
+  if(t.notable()&&now-lastNotableSend>60000){lastNotableSend=now;lastQuietSend=now;sendTeacherStats()}
+  else if(now-lastQuietSend>QUIET_SEND_MS){lastQuietSend=now;sendTeacherStats()}
+}
+if(isTeacher){
+  const healthTimer=setInterval(healthTick,HEALTH_TICK_MS);healthTimer?.unref?.();
+  window.addEventListener('pagehide',()=>sendTeacherStats());
 }
 async function startClass(){
   if(!isTeacher||started||openingClass||closingClass)return;
@@ -741,6 +780,7 @@ function endClass(){
   window.ClassPointerActivityShares?.closeAll();
   window.ClassPointerBoards?.endClass();
   window.ClassPointerPdf?.close(true);
+  sendTeacherStats();
   clearTimeout(joinTimer);started=false;openingClass=false;stopSharing();
   for(const member of members.values()){send(member.connection,{type:'ended'});member.connection.close()}
   members.clear();
