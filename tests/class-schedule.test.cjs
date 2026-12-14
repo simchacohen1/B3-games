@@ -156,3 +156,7 @@ test('morning and afternoon classes: each is closed the moment the other one\'s 
   assert.equal(sched.status(MORNING, at('13:30')).text, 'This class meets tomorrow at 8:45 am');
   assert.equal(sched.closedNow(AFTERNOON, at('15:35')), true);
 });
+
+test('Teacher Home loads the schedule rules, so the "Boys can use the site" switch shows OFF outside class time', () => {
+  assert.match(read('teacher-home.html'), /<script src="class-schedule\.js\?v=20261209-schedule1"><\/script>/);
+});
