@@ -52,7 +52,7 @@ test('1. one thin row per quiz: subject tag, name, question count, Give / View /
   for (const x of ["'quiz-item qrow subj-' + subject", 'subjectTagEl(subject)', "class: 'qrow-name'", "text: n + ' q'", "text: 'Give to class'", "text: 'View'", "text: 'Edit'", 'rowMenu(name, ['])
     assert.ok(list.includes(x), x);
   // nothing was dropped: the old card buttons are all in the ⋯ menu
-  for (const x of ["'Move to Current' : 'Move to Past'", "text: 'Add to school library'", "text: 'Update the library version'", "text: '✎ Rename…'", 'subjectMenuEl(id, subject)'])
+  for (const x of ["'Back to Ready to Give' : 'Archive'", "text: 'Add to school library'", "text: 'Update the library version'", "text: '✎ Rename…'", 'subjectMenuEl(id, subject)'])
     assert.ok(list.includes(x), x);
   // the row is one line at laptop size: everything sits in a single flex line, the name shrinks with …
   assert.match(css, /\.home-quizzes #quizList>\.quiz-item\.qrow\{display:flex;align-items:center;[^}]*min-height:0/);
@@ -77,8 +77,8 @@ test('the ⋯ menu opens with a fixed position (never cut off by the list box) a
   assert.doesNotMatch(builder, /e\.target\.id === 'quizList'\) closeRowMenus\(\)/);
 });
 
-test('2. subject filter next to the search, with all six subjects, used on Current, Given and Past', () => {
-  const head = between(html, '<div class="home-quizzes-head">', '<div class="quiz-tabs"');
+test('2. subject filter next to the search, with all six subjects, used on Ready to Give, Assigned and Archived', () => {
+  const head = between(html, '<div class="home-quizzes-head">', '<div id="libraryFilters"');
   assert.match(head, /<div class="home-quizzes-find"><input type="search" id="quizSearch"[^>]*><select id="quizSubjectFilter"[^>]*onchange="renderQuizList\(\)">/);
   assert.match(head, /<option value="">All subjects<\/option>/);
   for (const s of S.SUBJECTS) assert.ok(head.includes('<option value="' + s.id + '">' + s.icon + ' ' + s.label + '</option>'), s.id);
@@ -130,6 +130,24 @@ test('room for 12 rows: the empty note line above the list takes no space, and d
 });
 
 test('the page loads the new builder and stylesheet (old copies are not served from the cache)', () => {
-  assert.match(html, /teacher-redesign\.css\?v=20261214-qc2/);
-  assert.match(html, /teacher-builder\.js\?v=20261214-qc2/);
+  assert.match(html, /teacher-redesign\.css\?v=20261214-qc3/);
+  assert.match(html, /teacher-builder\.js\?v=20261214-qc3/);
+});
+
+test('Home layout (owner mockup 2026-12-14): Create a Quiz is one row on top with its three ways side by side; tabs Ready to Give / Assigned / Archived beside the title', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'weekly-quiz', 'teacher.html'), 'utf8').replace(/\r\n/g, '\n');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'weekly-quiz', 'teacher-redesign.css'), 'utf8').replace(/\r\n/g, '\n');
+  const builder = fs.readFileSync(path.join(__dirname, '..', 'weekly-quiz', 'teacher-builder.js'), 'utf8');
+  assert.match(html, /<div class="home-grid home-stack">\s*<section class="card home-create"[\s\S]*?<\/section>\s*<section class="card home-quizzes"/);
+  // the tabs sit in the My quizzes title line, between the title and the search
+  const head = html.slice(html.indexOf('<div class="home-quizzes-head">'), html.indexOf('<div id="libraryFilters"'));
+  assert.ok(head.indexOf('id="homeQuizzesTitle"') < head.indexOf('class="quiz-tabs"') && head.indexOf('class="quiz-tabs"') < head.indexOf('id="quizSearch"'));
+  assert.match(head, /id="quizTabCurrent"[^>]*>Ready to Give </);
+  assert.match(head, /id="quizTabGiven"[^>]*>Assigned </);
+  assert.match(head, /id="quizTabPast"[^>]*>Archived </);
+  assert.doesNotMatch(head, />(Current|Given|Past) </);
+  assert.match(css, /#stepLibrary \.home-grid\.home-stack\{grid-template-columns:minmax\(0,1fr\);grid-template-rows:auto minmax\(0,1fr\)/);
+  assert.match(css, /\.home-stack \.create-cards\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  // no teacher-facing text still calls the tabs Current / Given / Past
+  for (const old of ["'Move to Past'", "'Move to Current'", 'Given list', 'No given ', 'in Current and', 'from Past']) assert.ok(!builder.includes(old), old);
 });

@@ -140,7 +140,7 @@ function renderQuizList() {
   if (!rows.length) {
     const empty = all.length === 0
       ? 'You have no quizzes yet. Pick one of the three ways to start on the left.'
-      : (search ? 'No quizzes match “' + search + '”' + (subj ? ' in ' + subjName : '') + '.' : subj ? 'No ' + (quizTab === 'past' ? 'past ' : 'current ') + subjName + ' quizzes. Pick “All subjects” to see every quiz.' : (quizTab === 'past' ? 'No past quizzes yet. When you are done with a quiz, use “Move to Past” in its ⋯ menu.' : 'No current quizzes. Create one, or restore one from Past.'));
+      : (search ? 'No quizzes match “' + search + '”' + (subj ? ' in ' + subjName : '') + '.' : subj ? 'No ' + (quizTab === 'past' ? 'archived ' : '') + subjName + ' quizzes' + (quizTab === 'past' ? '' : ' ready to give') + '. Pick “All subjects” to see every quiz.' : (quizTab === 'past' ? 'No archived quizzes yet. When you are done with a quiz, use “Archive” in its ⋯ menu.' : 'No quizzes ready to give. Create one, or bring one back from Archived.'));
     box.appendChild(h('div', { class: 'empty', text: empty }));
     return;
   }
@@ -161,7 +161,7 @@ function renderQuizList() {
         rowMenu(name, [
           menuItem({ class: 'qrow-mi-rename', text: '✎ Rename…', onclick: () => startRenameQuiz(id) }),
           subjectMenuEl(id, subject),
-          menuItem({ class: 'quiz-archive', text: isPast({ q }) ? 'Move to Current' : 'Move to Past', onclick: () => setQuizArchived(id, !isPast({ q })) }),
+          menuItem({ class: 'quiz-archive', text: isPast({ q }) ? 'Back to Ready to Give' : 'Archive', title: isPast({ q }) ? 'Put this quiz back in Ready to Give.' : 'Put this quiz away in Archived. Nothing is deleted.', onclick: () => setQuizArchived(id, !isPast({ q })) }),
           window.WQLibrary ? menuItem({ class: 'lib-add', text: 'Add to school library', title: 'Share this quiz with every teacher at the school.', onclick: () => window.WQLibrary.addMine(id) }) : null,
           window.WQLibrary && q.copiedFromLibrary && window.WQLibrary.isAdmin() ? menuItem({ text: 'Update the library version', title: 'Replace the School Library questions with this edited copy.', onclick: () => window.WQLibrary.updateFromMine(id) }) : null])));
     box.appendChild(card);
@@ -265,7 +265,7 @@ function renderGivenList(box, rows, search, subj) {
   const matches = x => (!subj || givenSubject(x.l) === subj) && (!search || (String(x.l.quizSnapshot.title || '') + ' ' + givenClassName(x.l.classId)).toLowerCase().includes(search));
   const hiddenRows = rows.filter(x => x.l.hiddenFromList === true && matches(x));
   const shown = rows.filter(x => matches(x) && (givenShowHidden ? x.l.hiddenFromList === true : x.l.hiddenFromList !== true));
-  if (!shown.length) { box.appendChild(h('div', { class: 'empty', text: givenShowHidden ? 'No hidden quizzes.' : (rows.length ? (search ? 'No given quizzes match “' + search + '”.' : subj ? 'No given ' + WQS.info(subj).label + ' quizzes. Pick “All subjects” to see every quiz.' : 'All given quizzes are hidden.') : 'No quizzes have been given yet. Open a quiz in Current and use “Give to class”.') })); }
+  if (!shown.length) { box.appendChild(h('div', { class: 'empty', text: givenShowHidden ? 'No hidden quizzes.' : (rows.length ? (search ? 'No assigned quizzes match “' + search + '”.' : subj ? 'No assigned ' + WQS.info(subj).label + ' quizzes. Pick “All subjects” to see every quiz.' : 'All assigned quizzes are hidden.') : 'No quizzes have been given yet. Find one in Ready to Give and click “Give to class”.') })); }
   const list = givenShowAll ? shown : shown.slice(0, 30);
   list.forEach(({ id, l }) => {
     const snap = l.quizSnapshot, n = asArray(snap.questions).length, ended = launchIsEnded(l), kind = launchKindLabel(l), name = snap.title || 'Untitled';
@@ -286,10 +286,10 @@ function renderGivenList(box, rows, search, subj) {
         h('button', { type: 'button', class: 'primary qrow-results', text: 'Results', 'aria-label': 'Results: ' + name, onclick: () => { showTab('results'); openResultsLaunch(id); } }),
         rowMenu(name, [
           givenNigriApplies(l) ? menuItem({ class: 'qrow-mi-nigri', text: info ? 'Send to Nigri again' : 'Send to Nigri', disabled: !window.B3QuizNigri, title: window.B3QuizNigri ? (info ? 'Already saved to Nigri. Sending again creates another mark.' : 'Save these marks to the Nigri gradebook.') : 'Nigri sending is off here.', onclick: sendNigri }) : null,
-          menuItem({ text: givenShowHidden ? 'Show in list' : 'Hide', title: givenShowHidden ? 'Put this quiz back in the Given list.' : 'Take this quiz off the list. Nothing is deleted.', onclick: () => hideGivenQuiz(id, !givenShowHidden) }),
+          menuItem({ text: givenShowHidden ? 'Show in list' : 'Hide', title: givenShowHidden ? 'Put this quiz back in the Assigned list.' : 'Take this quiz off the list. Nothing is deleted.', onclick: () => hideGivenQuiz(id, !givenShowHidden) }),
           menuItem({ class: 'danger-text', text: 'Delete', title: 'Delete this quiz and its results. Nigri is not touched.', onclick: () => deleteGivenQuiz(id) })]))));
   });
-  if (givenShowHidden || hiddenRows.length) box.appendChild(h('button', { type: 'button', class: 'secondary qrow-foot', text: givenShowHidden ? '← Back to the Given list' : 'Show hidden quizzes (' + hiddenRows.length + ')', onclick: () => { givenShowHidden = !givenShowHidden; givenShowAll = false; renderQuizList(); } }));
+  if (givenShowHidden || hiddenRows.length) box.appendChild(h('button', { type: 'button', class: 'secondary qrow-foot', text: givenShowHidden ? '← Back to the Assigned list' : 'Show hidden quizzes (' + hiddenRows.length + ')', onclick: () => { givenShowHidden = !givenShowHidden; givenShowAll = false; renderQuizList(); } }));
   if (!givenShowAll && shown.length > list.length) box.appendChild(h('button', { type: 'button', class: 'secondary qrow-foot', text: 'Show all ' + shown.length, onclick: () => { givenShowAll = true; renderQuizList(); } }));
 }
 

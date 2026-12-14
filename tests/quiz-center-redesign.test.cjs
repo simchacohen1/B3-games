@@ -156,7 +156,7 @@ test('Home: Create a Quiz banner and three ways; My Quizzes rows keep every butt
   for (const x of ['class="create-banner"', 'Create a Quiz', 'id="createWrite"', 'id="createImport"', 'id="createGenerate"', 'id="quizSearch"',
     'id="quizTabCurrent"', 'id="quizTabGiven"', 'id="quizTabPast"', 'id="quizTabDrafts"', 'id="quizTabLibrary"', 'id="quizList"']) assert.ok(home.includes(x), x);
   const list = between(builder, 'function renderQuizList()', '/* =====================  VIEW a quiz');
-  for (const x of ["text: 'Give to class'", "text: 'View'", "text: 'Edit'", "'Move to Current' : 'Move to Past'", "text: 'Add to school library'", "text: 'Update the library version'", 'subjectTagEl(subject)', 'quiz-item qrow'])
+  for (const x of ["text: 'Give to class'", "text: 'View'", "text: 'Edit'", "'Back to Ready to Give' : 'Archive'", "text: 'Add to school library'", "text: 'Update the library version'", 'subjectTagEl(subject)', 'quiz-item qrow'])
     assert.ok(list.includes(x), x);
   assert.match(builder, /const QUIZ_SUBJECT_ICON = \{ shorashim: 'shorashim'/);
   for (const name of ['shorashim', 'posuk-practice-scroll', 'chavrusa', 'weekly-quiz']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'teacher-icons-bold', name + '.webp')), name);

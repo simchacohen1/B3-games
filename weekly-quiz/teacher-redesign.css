@@ -278,9 +278,9 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 /* when space is tight only the class tag gives way (cut with …); finished, average, Results and ⋯ always stay whole */
 .qrow.given .quiz-item-meta{flex:0 1 auto;min-width:0}
 .qrow.given .quiz-item-actions{margin-left:auto!important}
-/* narrower than a 1366 laptop the list is too tight for one line: a given quiz uses two short lines (name, then the
+/* on a narrow screen (under 1100px) the list is too tight for one line: an assigned quiz uses two short lines (name, then the
    class, finished count, average and buttons), never anything on top of the average */
-@media(max-width:1339px){
+@media(max-width:1100px){
   .home-quizzes #quizList>.quiz-item.qrow.given{flex-wrap:wrap;row-gap:3px}
   .qrow.given .qrow-name{flex:1 1 calc(100% - 40px)}
   .qrow.given .quiz-item-meta{min-width:auto}
@@ -311,3 +311,41 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 .qrow-mi-subj.on::after{content:" \2713"}
 /* below laptop width a row may take two lines, never side-scroll */
 @media(max-width:1100px){.home-quizzes #quizList>.quiz-item.qrow{flex-wrap:wrap}.qrow .qrow-name{flex-basis:200px}}
+
+/* ---------- Home layout (2026-12-14 mockup): Create a Quiz is one row on top with its three ways side by side;
+   My quizzes fills the rest, with its tabs (Ready to Give / Assigned / Archived / Drafts / School Library) beside the title ---------- */
+#stepLibrary .home-grid.home-stack{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px}
+.home-stack .home-create{display:flex;align-items:stretch;gap:10px;padding:8px 10px;overflow:visible!important}
+.home-stack .create-banner{flex:none;margin:0;padding:6px 14px 6px 8px;gap:10px;border-radius:14px}
+.home-stack .create-banner-ico{width:38px;height:38px;font-size:21px;border-radius:10px}
+.home-stack .create-banner h2{font-size:19px!important;margin:0!important;white-space:nowrap}
+.home-stack .create-cards{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.home-stack .create-card{padding:6px 38px 6px 8px;gap:10px;border-radius:14px;min-width:0}
+.home-stack .create-card::after{right:9px;width:24px;height:24px;font-size:20px;line-height:22px}
+.home-stack .create-ico{width:40px;height:40px;font-size:22px;border-radius:11px}
+.home-stack .create-card.ai .create-ico{font-size:17px;letter-spacing:-4px}
+.home-stack .create-text{gap:0}
+.home-stack .create-title{font-size:16.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-stack .create-desc{font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-stack .home-quizzes-head{gap:12px;padding-bottom:6px;border-bottom:2px solid var(--line);margin-bottom:6px}
+.home-stack .home-quizzes h2{font-size:22px!important;gap:8px}
+.home-stack .home-quizzes-ico{width:32px;height:32px}
+.home-stack .home-quizzes-head .quiz-tabs{flex:none;margin:0;border-bottom:0;flex-wrap:nowrap;gap:2px}
+.home-stack .quiz-tab{padding:6px 11px;font-size:15px;white-space:nowrap}
+.home-stack .quiz-tab.active{margin-bottom:0}
+.home-stack .home-quizzes-find input{flex-basis:120px;min-width:110px;max-width:240px}
+@media(max-width:1339px){
+  .home-stack .home-quizzes-ico{display:none}
+  .home-stack .quiz-tab{padding:5px 8px;font-size:14px}
+  .home-stack .quiz-tab-count{margin-left:2px;padding:1px 5px;min-width:18px}
+  .home-stack .home-quizzes-head{gap:8px}
+}
+@media(max-width:1180px){
+  .home-stack .home-quizzes-head{flex-wrap:wrap;row-gap:6px}
+  .home-stack .home-quizzes-find{flex-basis:100%;justify-content:flex-start}
+}
+@media(max-width:900px){
+  .home-stack .home-create{flex-direction:column}
+  .home-stack .create-cards{grid-template-columns:1fr}
+  .home-stack .home-quizzes-head .quiz-tabs{flex-wrap:wrap}
+}

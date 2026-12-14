@@ -159,7 +159,7 @@ test('1. one thin line per quiz: all 12 quizzes show at 1366x768 without scrolli
   await shot(teacher, 'my-quizzes-12-rows-1366x768');
 });
 
-test('2. the subject filter next to the search shows only that subject (on Current and Given)', async () => {
+test('2. the subject filter next to the search shows only that subject (on Ready to Give and Assigned)', async () => {
   const f = teacher.locator('#quizSubjectFilter');
   const search = teacher.locator('#quizSearch');
   const [fb, sb] = await Promise.all([f.boundingBox(), search.boundingBox()]);
@@ -184,7 +184,7 @@ test('3. the ⋯ menu: change a quiz\'s subject (saved), and every old button is
   await r.locator('.qrow-more > summary').click();
   const menu = r.locator('.qrow-menu');
   await expect(menu).toBeVisible();
-  for (const name of ['✎ Rename…', 'Move to Past', 'Add to school library']) await expect(menu.getByRole('button', { name })).toBeVisible();
+  for (const name of ['✎ Rename…', 'Archive', 'Add to school library']) await expect(menu.getByRole('button', { name, exact: true })).toBeVisible();
   const mb = await menu.boundingBox();
   expect(mb!.y + mb!.height, 'the menu is fully on screen').toBeLessThanOrEqual(768);
   await shot(teacher, 'row-menu-open');
@@ -232,7 +232,7 @@ test('4. rename: ✎ Rename next to "Any subject – Dec 11", and Rename… in t
   await shot(teacher, 'after-rename-and-subject-reload');
 });
 
-test('5. Given: "x of y boys finished", the class average and a Results button that opens the results', async () => {
+test('5. Assigned: "x of y boys finished", the class average and a Results button that opens the results', async () => {
   await teacher.evaluate(`setQuizTab('given')`);
   const g = teacher.locator('#quizList .qrow.given[data-launch-id="qccL1"]');
   await expect(g).toBeVisible({ timeout: 30000 });
