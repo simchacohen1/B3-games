@@ -365,3 +365,5 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 .home-stack .qrow-more>summary{height:22px}
 .home-stack .qrow-subj{padding-top:1px;padding-bottom:1px}
 .home-stack .qrow-subj.icon-only{width:22px;height:22px}
+/* the list is full width now: an assigned quiz's class tag can show a longer class name before it is cut with … */
+.home-stack .qrow .quiz-item-meta .chip.qrow-class{max-width:280px}
