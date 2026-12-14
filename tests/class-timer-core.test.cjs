@@ -139,3 +139,10 @@ test('full-screen fixed covers are moved below the strip too, at the next tick a
 test('the games-closed gate lets clicks on the timer strip through', () => {
   assert.match(read('game-gate.js'), /if\(event\.target\?\.closest\?\.\('#b3ClassTimerStrip'\)\)return;/);
 });
+
+// Regression (CI 2026-12-14, halacha): the cover is added at the end of a big page, past the 4000-element cap.
+test('the body\'s own children are always checked, whatever the size of the page', () => {
+  const strip = read('class-timer-student.js');
+  assert.match(strip, /var list = Array\.prototype\.slice\.call\(body\.children\)/);
+  assert.match(strip, /deep\[d\]\.parentElement !== body\) list\.push/);
+});

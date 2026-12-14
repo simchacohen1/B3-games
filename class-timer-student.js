@@ -119,9 +119,14 @@
       shifted = [];
       return;
     }
-    var zf = zoomed ? zoomFactor : 1, all = document.body ? document.body.getElementsByTagName('*') : [];
-    for (var i = 0; i < all.length && i < 4000; i++) {
-      var el = all[i], cs = getComputedStyle(el);
+    var zf = zoomed ? zoomFactor : 1, body = document.body;
+    if (!body) return;
+    // The body's own children first, always: covers and pinned bars are added there, often at the end of a big page,
+    // beyond the cap on the deeper scan.
+    var list = Array.prototype.slice.call(body.children), deep = body.getElementsByTagName('*');
+    for (var d = 0; d < deep.length && d < 4000; d++) if (deep[d].parentElement !== body) list.push(deep[d]);
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i], cs = getComputedStyle(el);
       if ((cs.position !== 'fixed' && cs.position !== 'absolute') || cs.display === 'none') continue;
       var r = el.getBoundingClientRect();
       if (r.height <= 0 || r.width <= 0 || r.top >= STRIP_H - 0.5 || r.bottom <= 0) continue;
