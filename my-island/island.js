@@ -250,7 +250,20 @@
   function residentsHtml(owned, covered) {
     var forWho = state.visiting ? 'visit:' + state.visiting.name : 'home';
     if (state.residentsFor !== forWho) { state.residents = []; state.residentsFor = forWho; }
-    var free = owned.filter(function (t) { return !covered[t[0] + ',' + t[1]]; });
+    // They only walk where they can be seen: never on a tile a building (or tree) in front of it would hide, so nobody
+    // looks as if he stands on a roof.
+    var things = Object.keys(state.island.items).map(function (id) {
+      var it = state.island.items[id], cat = item(it.itemId);
+      if (!cat || !Number.isInteger(it.x)) return null;
+      var sz = L.sizeOf(cat), W = spriteSize(cat), fx = gx(it.x + sz, it.y + sz), fy = gy(it.x + sz, it.y + sz);
+      return { z: L.thingZ(it.x, it.y, sz), box: { left: fx - W / 2, top: fy - W * 0.97, width: W, height: W } };
+    }).filter(Boolean);
+    var free = owned.filter(function (t) {
+      if (covered[t[0] + ',' + t[1]]) return false;
+      var h = geo.TW * 0.82, w = h * 0.4, x = gx(t[0] + 0.5, t[1] + 0.5), y = gy(t[0] + 0.5, t[1] + 0.5);
+      var me = { left: x - w / 2, top: y - h * 0.97, width: w, height: h }, z = L.figureZ(t[0], t[1]);
+      return !things.some(function (th) { return th.z > z && L.coverShare(th.box, me) > 0.2; });
+    });
     geo.freeTiles = free;
     var houses = Object.keys(state.island.items).filter(function (id) { return state.island.items[id].itemId === 'house'; })
       .sort(function (a, b) { return (state.island.items[a].boughtAt || 0) - (state.island.items[b].boughtAt || 0) || (a < b ? -1 : 1); });
