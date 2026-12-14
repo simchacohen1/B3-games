@@ -192,7 +192,7 @@ test('home page: a signed-in boy or teacher never sees the Teacher Sign In card'
 test('every page that loads the new site-settings.js asks for the new copy', () => {
   const { execSync } = require('node:child_process');
   let stale = '';
-  try { stale = execSync('git grep -l "site-settings.js?v=20261213-phone-signin" -- "*.html" "*.js"', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
+  try { stale = execSync('git grep -l -e "site-settings.js?v=20261213-phone-signin" -e "site-settings.js?v=20261213-unlock-options" -e "class-lock-bar.js?v=20261213-unlock-options" -- "*.html" "*.js"', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
   catch (error) { if (error.status !== 1) throw error; } // 1 = nothing found
   assert.equal(stale, '', 'no page still loads the slow copy');
 });
