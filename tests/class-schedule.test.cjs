@@ -96,7 +96,7 @@ test("the student gate closes the class outside its times, except homework links
   assert.ok(start > 0 && block.length > 20);
   assert.match(block, /sched\.closed&&!followActivityOpen&&!homeworkLink\(\)/);
   assert.doesNotMatch(block, /teacherOverrideOpen/, 'a Locks-panel unlock must NOT reopen a class outside its time');
-  assert.ok(start < gate.indexOf('if(!arcadeIsOpen()&&!teacherOverrideOpen()'), 'the schedule is checked before every open/closed decision');
+  assert.ok(start < gate.indexOf('if(!arcadeIsOpen()&&!allowLock&&!teacherOverrideOpen()') && start < gate.indexOf('var allowLock=allowedDuringLock()'), 'the schedule is checked before every open/closed decision');
   assert.match(gate, /arcadeState\.unreadable/);
   assert.match(gate, /!\/\^This class \/\.test\(title\)/, 'the Games hub keeps the friendly title');
 });
