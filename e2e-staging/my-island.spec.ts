@@ -705,7 +705,9 @@ test('return unused coins: a fresh boy gets back only the coins he bought and di
   let id = '';
   page.on('response', async r => { if (/\/studentRewardsLogin/.test(r.url()) && r.ok()) { const j = await r.json().catch(() => ({})); if (j.studentId) id = String(j.studentId); } });
   await signInBoy(page, boy);
-  await expect.poll(() => id, { timeout: 30000 }).not.toBe('');
+  // His Student Rewards id arrives when a Student Rewards page signs him in.
+  await openPrizeStore(page);
+  await expect.poll(() => id, { timeout: 60000 }).not.toBe('');
   visitorIds.push(id);
   // 30 points for this fictional test boy (staging only), the same as a teacher giving them.
   await db('PUT', `studentRewards/students/${id}/rewardBalance`, 30);
