@@ -179,7 +179,7 @@ test('2. the subject filter next to the search shows only that subject (on Ready
   await expect(teacher.locator('#quizList .qrow.given[data-launch-id="qccL1"]')).toBeVisible();
   await f.selectOption('');
   await teacher.evaluate(`setQuizTab('current')`);
-  await expect(teacher.locator('#quizList .quiz-item.qrow')).toHaveCount(12);
+  await expect(teacher.locator('#quizList .quiz-item.qrow[data-quiz-id^="qcc"]')).toHaveCount(12);
 });
 
 test('3. the ⋯ menu: change a quiz\'s subject (saved), and every old button is still there', async () => {
