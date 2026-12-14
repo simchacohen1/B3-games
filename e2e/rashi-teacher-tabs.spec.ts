@@ -216,7 +216,8 @@ test('links still land in the right place: ?tab=letters, ?tab=recordings, ?open=
 test('a recording marked a few minutes after midnight still shows under "Marked today" (passes at any time of day)', async ({ context }) => {
   // 00:10 local time today: the old "now - 30 min" sample fell on yesterday here (the CI failure at 00:21 UTC).
   const tenPastMidnight = new Date(); tenPastMidnight.setHours(0, 10, 0, 0);
-  const { page } = await openPage(context, '&open=old1', { at: tenPastMidnight.getTime() });
+  const { page } = await openPage(context, '', { at: tenPastMidnight.getTime() });
+  await page.goto(BASE + '/rashi-letters/teacher.html?class=et&open=old1', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#recList .rcard[data-id="old1"]')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('#tabMarked')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#recQueue .rq-item')).toHaveCount(1);
