@@ -32,7 +32,8 @@ const visitorIds: string[] = [];
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 const HIDE = '#fttTeacherLessonOverlay,#fttActivityScreenShare{display:none!important}';
-const NEED = 500; // traded for 5,000 coins: land 600 + House 800 + Beis Chabad 2,000 + House level 2 1,200 = 4,600, 400 left
+const NEED = 500; // traded for 5,000 coins + 500 free welcome coins (and a staging top-up of 600, see below): 3 land steps 1,000 + 5 Houses 2,000 + the small Beis Chabad 1,000 + House level 2 1,200 = 5,200, 900 left
+const WELCOME = 500; // every boy's free starting coins, given once (no points used)
 
 async function db(method: 'PUT' | 'DELETE' | 'GET', at: string, body?: unknown) {
   const r = await fetch(`${DB}/${at}.json`, { method, headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -150,14 +151,16 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
   await expect(page.locator('#islandCoins')).toBeVisible({ timeout: 60000 });
   await expect(page.locator('#islandCoins')).toContainText('1 point = 10 coins');
   await expect(page.locator('#islandCoins')).toContainText('Coins cannot be turned back into points');
-  await expect.poll(() => storeCoins(page)).toBe(0);
+  // The 500 free welcome coins arrive the first time (here: the coin card, now that My Island is open). No points used.
+  await expect.poll(() => storeCoins(page), { timeout: 60000 }).toBe(WELCOME);
+  expect(await storePoints(page)).toBe(startBalance);
   await scrollTo(page.locator('#islandCoins'));
-  await shot(page, 'prize-store-island-coins-card');
+  await shot(page, 'prize-store-island-coins-card-with-500-free-coins');
   for (let i = 1; i <= TRADES; i++) {
     await page.locator('[data-coin-points="100"]').click();
     await expect(page.locator('#prizeAskBox')).toContainText('Trade 100 points for 1,000 island coins?');
     await page.locator('#prizeAskYes').click();
-    await expect.poll(() => storeCoins(page), { timeout: 60000 }).toBe(1000 * i);
+    await expect.poll(() => storeCoins(page), { timeout: 60000 }).toBe(WELCOME + 1000 * i);
     await expect.poll(() => storePoints(page), { timeout: 60000 }).toBe(startBalance - 100 * i);
   }
   await expect(page.locator('[data-coin-points="10"]'), 'no points left: no more trades').toBeDisabled();
@@ -167,70 +170,122 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
   // 4. My Island shows the coins; prices are in coins.
   await openIsland(page);
   await expect.poll(() => rewardId, { timeout: 30000 }).not.toBe('');
-  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(5000);
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(5000 + WELCOME);
+  // Given once only: the marker is there, and a reload (below) gives nothing more.
+  expect(await db('GET', `myIsland/islands/${rewardId}/welcomeCoins/coins`)).toBe(WELCOME);
   const scroll = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, vh: innerHeight, vw: innerWidth }));
   expect(scroll.h, 'no page scrolling at 1366x768').toBeLessThanOrEqual(scroll.vh + 1);
   expect(scroll.w).toBeLessThanOrEqual(scroll.vw + 1);
   // The page hides overflow, so also check nothing is cut off at the bottom (the staging banner sits above the page here).
   const bottoms = await page.evaluate(() => ['hint', 'detail', 'island'].map(id => Math.round(document.getElementById(id)!.getBoundingClientRect().bottom)));
   for (const b of bottoms) expect(b, 'the hint bar, the shop panel and the island fit on the screen').toBeLessThanOrEqual(scroll.vh + 1);
-  await expect(page.locator('[data-pick-shop="house"]')).toContainText('800 🪙');
-  // The goal: build a House, then the Beis Chabad. The Bakery and the Beis Chabad are locked for now.
-  await expect(page.locator('#goal')).toContainText('Goal 1 of 3: Build your Beis Chabad');
-  await expect(page.locator('#goal')).toContainText('○ a House');
+  await expect(page.locator('[data-pick-shop="house"]')).toContainText('400 🪙');
+  let apiUrl = '';
+  page.on('request', r => { if (/\/myIslandAction/.test(r.url())) apiUrl = r.url(); });
+  // The goal: bring families first. Nobody lives here yet, and the Beis Chabad is nowhere (not in the shop, not in the goal).
+  await expect(page.locator('#goal')).toContainText('Goal 1 of 5: Bring families to your island');
+  await expect(page.locator('#goal')).toContainText('○ 2 Houses (a family in each) (0/2)');
+  await expect(page.locator('#goal')).not.toContainText('Beis Chabad');
+  await expect(page.locator('#people')).toContainText('No one lives here yet');
+  await expect(page.locator('#cards [data-pick-shop="beis-chabad"]')).toHaveCount(0);
+  // Locked items still show their price (so he knows what to save for), with the lock reason under it.
   await expect(page.locator('[data-pick-shop="bakery"]')).toContainText('🔒 Island level 2');
-  await expect(page.locator('[data-pick-shop="beis-chabad"]')).toContainText('🔒 Goal first');
-  await shot(page, 'boy-starter-island-goal-1-with-5000-coins');
+  await expect(page.locator('[data-pick-shop="bakery"]')).toContainText('1500 🪙');
+  await page.locator('[data-pick-shop="bakery"]').click();
+  await expect(page.locator('#detail')).toContainText('Costs 1500 🪙. Opens at island level 2. Keep growing your island!');
+  await shot(page, 'boy-starter-island-goal-1-bring-families');
   const tilesBefore = await page.locator('#island .tile[data-c]').count();
 
-  // Land (one step is open at island level 1)
-  await page.locator('#tabs [data-tab="land"]').click();
-  await page.locator('[data-pick-shop="land"]').click();
-  await buyFromDetail(page, 'land', /grew/i);
+  const buyLand = async (left: number) => {
+    await page.locator('#tabs [data-tab="land"]').click();
+    await page.locator('[data-pick-shop="land"]').click();
+    await buyFromDetail(page, 'land', /grew/i);
+    await expect.poll(() => islandCoins(page)).toBe(left);
+  };
+  // Each House: buy it, place it on the first free spot; a family of 4 moves in and walks around.
+  const buyHouse = async (left: number, people: number) => {
+    await page.locator('#tabs [data-tab="buildings"]').click();
+    await page.locator('[data-pick-shop="house"]').click();
+    await buyFromDetail(page, 'buy', /A family of 4 moved in/i);
+    await expect(page.locator('#status')).toContainText(`${people} people live here`);
+    await expect.poll(() => islandCoins(page)).toBe(left);
+    await expect(page.locator('#hint')).toHaveClass(/placing/);
+    await page.locator('#island .tile.free[data-c]').first().click();
+    await expect(page.locator('#status')).toContainText(/placed/i, { timeout: 30000 });
+    await expect(page.locator('#people')).toContainText(`${people} people live here`);
+    await expect(page.locator('#island .resident')).toHaveCount(Math.min(people, 12));
+  };
+  await buyLand(4800 + WELCOME);
   await expect.poll(() => page.locator('#island .tile[data-c]').count()).toBeGreaterThan(tilesBefore);
-  await expect.poll(() => islandCoins(page)).toBe(4400);
-  await expect(page.locator('#detail')).toContainText(/Grow your Beis Chabad to get more land/);
-
-  // House: buy, then place it on a free spot. The goal ticks.
-  await page.locator('#tabs [data-tab="buildings"]').click();
-  await page.locator('[data-pick-shop="house"]').click();
-  await buyFromDetail(page, 'buy', /bought house/i);
-  await expect.poll(() => islandCoins(page)).toBe(3600);
-  await expect(page.locator('#hint')).toHaveClass(/placing/);
-  await page.locator('#island .tile.free[data-c]').first().click();
-  await expect(page.locator('#status')).toContainText(/placed/i, { timeout: 30000 });
+  await buyHouse(4400 + WELCOME, 4);
   // Real art: the island is grass-tile pictures, and the House stands on it with its level-1 picture, fully loaded.
   expect(await page.locator('#island img.grass').count()).toBeGreaterThan(12);
   const houseImg = page.locator('#island .thing img[src*="/art/house-"]').first();
   await expect(houseImg).toHaveAttribute('src', /art\/house-1\.webp$/);
   await expect.poll(() => houseImg.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
-  await expect(page.locator('#goal')).toContainText('✓ a House');
-  await shot(page, 'house-placed-goal-1-ready');
+  // The residents are drawn with the avatar pictures, smaller than the boy.
+  const [boyH, resH] = await page.evaluate(() => [document.getElementById('boy')!.getBoundingClientRect().height, document.querySelector('#island .resident')!.getBoundingClientRect().height]);
+  expect(resH).toBeGreaterThan(5); expect(resH).toBeLessThan(boyH);
+  await buyHouse(4000 + WELCOME, 8);
+  await expect(page.locator('#goal')).toContainText('Goal 2 of 5: Grow to 20 people');
+  await expect(page.locator('#goal')).toContainText('○ 20 people live here (8/20)');
+  await expect(page.locator('#goal')).not.toContainText('Beis Chabad');
+  await shot(page, 'two-houses-8-people-walking-goal-2');
 
-  // The goal's button goes straight to the Beis Chabad: build it. Island level 2 opens.
+  // Points-to-coins trading is tested above; for the rest of the path the test gives him coins directly (admin, staging only).
+  await db('PUT', `myIsland/islands/${rewardId}/coins`, 4000 + WELCOME + 600);
+  await openIsland(page);
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(5100);
+  await expect(page.locator('#island .resident')).toHaveCount(8);
+  await buyLand(4800);
+  await buyLand(4300);
+  await buyHouse(3900, 12);
+  await buyHouse(3500, 16);
+  // 16 people: the server still refuses the Beis Chabad, whatever the page sends.
+  expect(apiUrl, 'the page talked to myIslandAction').toContain('fun-torah-tools-staging');
+  const early = await callIsland(page, apiUrl, { action: 'buy', itemId: 'beis-chabad', purchaseId: 'pwearlybc' + Date.now() });
+  expect(early.status, JSON.stringify(early.body)).toBe(409);
+  expect(String(early.body.error)).toMatch(/needs 20 people/);
+  await expect(page.locator('#cards [data-pick-shop="beis-chabad"]')).toHaveCount(0);
+  await buyHouse(3100, 20);
+  // 20 people: the celebration opens the Beis Chabad (once), and building it is the next goal, with its price.
+  await expect(page.locator('#bcDlg')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#bcDlg')).toContainText('Your community needs a Beis Chabad!');
+  await expect(page.locator('#bcDlg')).toContainText('Build them a Beis Chabad for 1,000 🪙');
+  await shot(page, 'twenty-people-celebration-community-needs-a-beis-chabad');
+  await page.locator('#bcShow').click();
+  await expect(page.locator('#bcDlg')).toBeHidden();
+  await expect(page.locator('#detail')).toContainText('Beis Chabad');
+  await expect(page.locator('#goal')).toContainText('Goal 3 of 5: Build your Beis Chabad · 1,000 🪙');
+  await expect(page.locator('#goal')).toContainText('✓ 20 people live here');
+  await expect(page.locator('#cards [data-pick-shop="beis-chabad"]')).toContainText('1000 🪙');
+  await shot(page, 'beis-chabad-unlocked-goal-3-with-price');
   await page.locator('#goal .goal-go').click();
   await buyFromDetail(page, 'buy', /Island level 2/i);
-  await expect.poll(() => islandCoins(page)).toBe(1600);
+  await expect.poll(() => islandCoins(page)).toBe(2100);
   await page.locator('#island .tile.free[data-c]').first().click();
   await expect(page.locator('#status')).toContainText(/placed/i, { timeout: 30000 });
-  await expect(page.locator('#goal')).toContainText('Goal 2 of 3: Grow your Beis Chabad to level 2');
-  await expect(page.locator('#goal')).toContainText('2 Houses (1/2)');
+  await expect(page.locator('#goal')).toContainText('Goal 4 of 5: Grow your Beis Chabad to level 2');
+  await expect(page.locator('#goal')).toContainText('24 people (20/24)');
   await page.locator('#tabs [data-tab="buildings"]').click();
   await expect(page.locator('[data-pick-shop="bakery"]')).toContainText('1500 🪙');
-  await shot(page, 'beis-chabad-built-goal-2-bakery-open');
+  await shot(page, 'beis-chabad-built-goal-4-bakery-open');
 
-  // Upgrade the House to level 2 (open at island level 2): the picture swaps in place.
+  // Upgrade a House to level 2 (open at island level 2): the picture swaps in place.
   await page.locator('#tabs [data-tab="mine"]').click();
-  await page.locator('#cards [data-pick-thing]', { hasText: 'House' }).click();
+  await page.locator('#cards [data-pick-thing]', { hasText: 'House' }).first().click();
   await buyFromDetail(page, 'upgrade', /level 2/i);
-  await expect.poll(() => islandCoins(page)).toBe(400);
-  await expect(page.locator('#island .thing img[src*="/art/house-"]').first()).toHaveAttribute('src', /art\/house-2\.webp$/);
+  await expect.poll(() => islandCoins(page)).toBe(400 + WELCOME);
+  await expect(page.locator('#island .thing img[src*="art/house-2.webp"]')).toHaveCount(1);
   await shot(page, 'house-upgraded-to-level-2');
 
   // Reload: everything was saved by the server, and coin spends never touched his points.
   await openIsland(page);
-  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(400);
-  await expect(page.locator('#goal')).toContainText('Goal 2 of 3');
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(400 + WELCOME);
+  await expect(page.locator('#status'), 'the welcome coins are not given a second time').not.toContainText(/free island coins/);
+  await expect(page.locator('#goal')).toContainText('Goal 4 of 5');
+  await expect(page.locator('#bcDlg'), 'the celebration shows only once').toBeHidden();
+  await expect(page.locator('#people')).toContainText('20 people live here');
   await page.locator('#tabs [data-tab="mine"]').click();
   await expect(page.locator('#cards')).toContainText(/Level 2 of 3/);
   expect(Number(await db('GET', `studentRewards/students/${rewardId}/rewardBalance`))).toBe(startBalance - 100 * TRADES);
@@ -255,28 +310,28 @@ test('what he cannot afford or has not unlocked is refused by the page and by th
   page.on('request', r => { if (/\/myIslandAction/.test(r.url())) apiUrl = r.url(); });
   await signInBoy(page);
   await openIsland(page);
-  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(400);
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(400 + WELCOME);
   await page.locator('#tabs [data-tab="buildings"]').click();
   await page.locator('[data-pick-shop="bakery"]').click();
   await expect(page.locator('#detail [data-act="buy"]')).toBeDisabled();
-  await expect(page.locator('#detail')).toContainText(/Need 1100 more coins/i);
+  await expect(page.locator('#detail')).toContainText(/Need 600 more coins/i);
   await shot(page, 'cannot-afford-bakery-need-more-coins');
   // Straight to the server, as if the page had let it through.
   expect(apiUrl, 'the page talked to myIslandAction').toContain('fun-torah-tools-staging');
   const buy = await callIsland(page, apiUrl, { action: 'buy', itemId: 'bakery', purchaseId: 'pwrefused' + Date.now() });
   expect(buy.status, JSON.stringify(buy.body)).toBe(402);
-  expect(buy.body.need).toBe(1100);
+  expect(buy.body.need).toBe(600);
   // The Beis Chabad cannot grow before its goal is done, whatever the page sends.
   const island = await db('GET', `myIsland/islands/${rewardId}/items`) as Record<string, { itemId: string }>;
   const bc = Object.keys(island).find(k => island[k].itemId === 'beis-chabad')!;
   const grow = await callIsland(page, apiUrl, { action: 'upgrade', instanceId: bc, purchaseId: 'pwgoal' + Date.now() });
   expect(grow.status, JSON.stringify(grow.body)).toBe(409);
-  expect(String(grow.body.error)).toMatch(/First build a Bakery and 2 Houses/);
+  expect(String(grow.body.error)).toMatch(/First you need a Bakery and 24 people/);
   // He has no points left: the server refuses a trade too, and nothing changes.
   const trade = await callIsland(page, apiUrl, { action: 'exchange', points: 10, purchaseId: 'pwnopoints' + Date.now() });
   expect(trade.status, JSON.stringify(trade.body)).toBe(402);
   await openIsland(page);
-  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(400);
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(400 + WELCOME);
   expect(Number(await db('GET', `studentRewards/students/${rewardId}/rewardBalance`))).toBe(startBalance - 100 * TRADES);
   await ctx.close();
 });
@@ -309,39 +364,41 @@ test('every coin trade shows in the Student Rewards point history, for the boy a
   await t.ctx.close();
 });
 
-test('goal 2: with a Bakery and 2 Houses the Beis Chabad grows to level 2, and island level 3 opens', async ({ browser }) => {
+test('goal 4: with a Bakery and 24 people the Beis Chabad grows to level 2, and island level 3 opens', async ({ browser }) => {
   test.setTimeout(300000);
   // Points-to-coins trading is tested above; here the test gives him coins directly (admin, staging only) to save time.
-  await db('PUT', `myIsland/islands/${rewardId}/coins`, 400 + 8000);
+  await db('PUT', `myIsland/islands/${rewardId}/coins`, 400 + 9600);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   await signInBoy(page);
   await openIsland(page);
-  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(8400);
-  // Two more land steps are open at island level 2.
-  for (const left of [7500, 6200]) {
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(10000);
+  // Land step 4 (still island level 1's) and step 5 (island level 2's).
+  for (const left of [8200, 5800]) {
     await page.locator('#tabs [data-tab="land"]').click();
     await page.locator('[data-pick-shop="land"]').click();
     await buyFromDetail(page, 'land', /grew/i);
     await expect.poll(() => islandCoins(page)).toBe(left);
   }
-  for (const [id, left] of [['bakery', 4700], ['house', 3900]] as const) {
+  for (const [id, left, ok] of [['bakery', 4300, /bought bakery/i], ['house', 3900, /24 people live here/i]] as const) {
     await page.locator('#tabs [data-tab="buildings"]').click();
     await page.locator(`[data-pick-shop="${id}"]`).click();
-    await buyFromDetail(page, 'buy', /bought/i);
+    await buyFromDetail(page, 'buy', ok);
     await expect.poll(() => islandCoins(page)).toBe(left);
     await page.locator('#island .tile.free[data-c]').first().click();
     await expect(page.locator('#status')).toContainText(/placed/i, { timeout: 30000 });
   }
   await expect(page.locator('#goal')).toContainText('✓ a Bakery');
-  await expect(page.locator('#goal')).toContainText('✓ 2 Houses (2/2)');
-  await shot(page, 'goal-2-ready-bakery-and-2-houses');
+  await expect(page.locator('#goal')).toContainText('✓ 24 people');
+  await expect(page.locator('#people')).toContainText('24 people live here');
+  await expect(page.locator('#island .resident'), 'at most 12 walk around at once').toHaveCount(12);
+  await shot(page, 'goal-4-ready-bakery-and-24-people');
   await page.locator('#goal .goal-go').click();
   await buyFromDetail(page, 'upgrade', /Island level 3/i);
   await expect.poll(() => islandCoins(page)).toBe(900);
   await expect(page.locator('#island .thing img[src*="/art/beis-chabad-"]').first()).toHaveAttribute('src', /art\/beis-chabad-2\.webp$/);
-  await expect(page.locator('#goal')).toContainText('Goal 3 of 3: Grow your Beis Chabad into a big center');
-  await shot(page, 'beis-chabad-level-2-goal-3');
+  await expect(page.locator('#goal')).toContainText('Goal 5 of 5: Grow your Beis Chabad into a big center');
+  await shot(page, 'beis-chabad-level-2-goal-5');
   await ctx.close();
 });
 
@@ -422,7 +479,8 @@ test('visiting: a classmate sails to the first boy\'s island, walks around, cann
   await expect(page.locator('#visitPanel')).toContainText('Visiting');
   await expect(page.locator('#islandName')).toContainText('Visiting');
   await expect(page.locator('#visitPanel')).toContainText('Beis Chabad');
-  await expect(page.locator('#island .thing')).toHaveCount(4);
+  await expect(page.locator('#island .thing')).toHaveCount(8); // 6 Houses, the Beis Chabad, the Bakery
+  await expect(page.locator('#island .resident'), 'his families walk around his island too').toHaveCount(12);
   await expect(page.locator('#host img').nth(1)).toHaveAttribute('src', /shirt-polo\.webp$/);
   await expect(page.locator('#goal')).toContainText('Beis Chabad level 2');
   await expect(page.locator('#cards')).toBeHidden();
