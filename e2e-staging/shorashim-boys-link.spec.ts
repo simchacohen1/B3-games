@@ -70,7 +70,7 @@ async function wipeNode(ownerCtx: any, CLASS: string) {
 }
 
 test('boys open the new Shorashim from every link; the old page stays for teachers only', async ({ browser }) => {
-  test.setTimeout(10 * 60 * 1000);
+  test.setTimeout(5 * 60 * 1000);
   try { tempClass('delete', 'TEST-SHORASHIM-LINK'); } catch (_) { /* nothing left over */ }
   const CLASS = tempClass('create', '--name', 'shorashim-link', ...STUDENTS.flatMap(s => ['--student', s]), '--teacher', teacherAccount.uid);
   const view = { width: 1366, height: 768 };
@@ -113,12 +113,20 @@ test('boys open the new Shorashim from every link; the old page stays for teache
 
     // 4. Teacher Home: the Shorashim tile opens the NEW teacher page, which has no separate on/off switch
     await t.goto(`${SITE}/teacher-home.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    // Teacher Home may first ask "Which class?" (it remembers the teacher's pick): choose this run's class
+    const pickOpen = t.getByRole('button', { name: 'Open this class' });
+    await pickOpen.or(t.locator('a.th-tile[data-tool="shorashim"]:visible')).first().waitFor({ timeout: 60000 });
+    if (await pickOpen.isVisible()) {
+      await t.locator('select:visible').filter({ has: t.locator(`option[value="${CLASS}"]`) }).first().selectOption(CLASS, { timeout: 15000 });
+      await pickOpen.click({ timeout: 15000 });
+    }
     const ttile = t.locator(`a.th-tile[data-tool="shorashim"]`).first();
     await expect(ttile).toBeVisible({ timeout: 60000 });
+    await expect(pickOpen).toBeHidden({ timeout: 15000 });
     expect(await ttile.getAttribute('href')).toMatch(/shorashim\/revamp\/teacher\.html/);
     await shot(t, 'teacher-home-shorashim-tile');
     const tpop = t.context().waitForEvent('page', { timeout: 8000 }).catch(() => null);
-    await ttile.click();
+    await ttile.click({ timeout: 20000 });
     const tp = (await tpop) || t;
     await expect(tp).toHaveURL(/\/shorashim\/revamp\/teacher\.html/, { timeout: 45000 });
     if (tp !== t) { await tp.close(); }
