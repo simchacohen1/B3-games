@@ -81,7 +81,8 @@ async function rowsKeepControlsInside(page: Page, where: string) {
   const bad = await page.evaluate(() => [...document.querySelectorAll('#quizList .quiz-item.qrow')].flatMap(r => {
     const rb = r.getBoundingClientRect(), out: string[] = [];
     if (r.scrollWidth > r.clientWidth + 1) out.push((r.textContent || '').slice(0, 30) + ': row overflows');
-    r.querySelectorAll('button, summary, .qrow-avg, .qrow-finished').forEach(b => { const x = b.getBoundingClientRect(); if (x.width && (x.left < rb.left - 1 || x.right > rb.right + 1)) out.push((r.textContent || '').slice(0, 30) + ': ' + (b.textContent || '').trim().slice(0, 20) + ' is outside its row'); });
+    r.querySelectorAll('button, summary, .qrow-avg, .qrow-finished').forEach(b => { if (b.closest('.qrow-menu')) return; // the ⋯ menu's own items open outside the row on purpose
+      const x = b.getBoundingClientRect(); if (x.width && (x.left < rb.left - 1 || x.right > rb.right + 1)) out.push((r.textContent || '').slice(0, 30) + ': ' + (b.textContent || '').trim().slice(0, 20) + ' is outside its row'); });
     return out;
   }));
   expect(bad, 'controls stay inside their rows: ' + where).toEqual([]);
