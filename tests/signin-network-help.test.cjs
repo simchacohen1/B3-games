@@ -13,6 +13,14 @@ test('recognises the Firebase network error by code and by its raw message',()=>
   assert.equal(help.isNetworkBlock(null),false);
 });
 
+test('teacher sign-in also treats the blocked-helper internal error as a filter block',()=>{
+  assert.equal(help.isTeacherSignInBlocked({code:'auth/internal-error'}),true);
+  assert.equal(help.isTeacherSignInBlocked({message:'Firebase: Error (auth/internal-error).'}),true);
+  assert.equal(help.isTeacherSignInBlocked({code:'auth/network-request-failed'}),true);
+  assert.equal(help.isTeacherSignInBlocked({code:'b3/unauthorized-user',message:'This Google account is not authorized'}),false);
+  assert.equal(help.isNetworkBlock({code:'auth/internal-error'}),false,'boys keep the network-only check');
+});
+
 test('student message names the exact Google sign-in addresses and what to try',()=>{
   const m=help.studentMessage();
   assert.match(m,/passcode is right/);
@@ -33,8 +41,8 @@ test('home page loads the helper and uses it for the student and teacher sign-in
   assert.match(html,/<script src="shared\/signin-network-help\.js\?v=[^"]+" defer><\/script>/);
   assert.doesNotMatch(html,/Firebase sign-in was interrupted/);
   assert.match(html,/FTTSignInNetworkHelp\?\.studentMessage\(\)/);
-  assert.match(html,/FTTSignInNetworkHelp\?\.isNetworkBlock\(e\)\?window\.FTTSignInNetworkHelp\.teacherMessage\(\)/);
-  assert.match(html,/help\.isNetworkBlock\(\{message:raw\}\)\?help\.teacherMessage\(\):raw/);
+  assert.match(html,/FTTSignInNetworkHelp\?\.isTeacherSignInBlocked\(e\)\?window\.FTTSignInNetworkHelp\.teacherMessage\(\)/);
+  assert.match(html,/help\.isTeacherSignInBlocked\(\{message:raw\}\)\?help\.teacherMessage\(\):raw/);
   // The one retry for a short connection drop stays.
   assert.match(html,/retryError\?\.code==="auth\/network-request-failed"/);
 });

@@ -22,6 +22,14 @@
     return /network-request-failed|network AuthError/i.test(String(error.message || ""));
   }
 
+  // Teacher Google sign-in: when the filter blocks apis.google.com (Google's sign-in helper script),
+  // Firebase reports "auth/internal-error" instead of a network error (seen on staging 2026-12-14).
+  function isTeacherSignInBlocked(error) {
+    if (isNetworkBlock(error)) return true;
+    if (!error) return false;
+    return error.code === "auth/internal-error" || /\(auth\/internal-error\)/.test(String(error.message || ""));
+  }
+
   function studentMessage() {
     return "Your passcode is right, but this computer could not reach Google's sign-in service. " +
       "Reload the page and sign in once more. If it fails again, your internet filter is blocking it: " +
@@ -40,6 +48,7 @@
     STUDENT_HOSTS: STUDENT_HOSTS.slice(),
     TEACHER_HOSTS: TEACHER_HOSTS.slice(),
     isNetworkBlock: isNetworkBlock,
+    isTeacherSignInBlocked: isTeacherSignInBlocked,
     studentMessage: studentMessage,
     teacherMessage: teacherMessage
   });
