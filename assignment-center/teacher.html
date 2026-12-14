@@ -645,6 +645,8 @@ function selectAssignment(aid){state.sel={kind:'assignment',aid:aid};renderRepor
 // Keeps the two columns inside one screen (1366x768): only the list and the side panel scroll, inside their own boxes.
 function fitLayout(){var l=$('asgLayout');if(!l||$('screenAssignments').hidden)return;if(window.innerWidth<=820){l.style.height='';return}var top=l.getBoundingClientRect().top+window.scrollY,h=Math.max(340,window.innerHeight-top-14);l.style.height=h+'px';var over=document.documentElement.scrollHeight-window.innerHeight;if(over>0)l.style.height=Math.max(340,h-over-1)+'px'}
 window.addEventListener('resize',fitLayout);
+// Something added above the page later (the class timer strip, a notice) re-fits it, so the page never scrolls.
+if(window.ResizeObserver)new ResizeObserver(function(){requestAnimationFrame(fitLayout)}).observe(document.body);
 function renderReports(){var d=state.data,box=$('list');if(!d)return;
   var keepList=box.scrollTop,keepSide=$('sidePanel').scrollTop,keepSel=JSON.stringify(state.sel);
   drawWaitingCount();
