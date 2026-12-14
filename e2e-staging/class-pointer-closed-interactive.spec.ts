@@ -74,7 +74,15 @@ test('Class Pointer closed for the class: does a boy see the teacher\'s Interact
   await t.reload({ waitUntil: 'domcontentloaded' });
   await expect(t.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true);
-  await shot(t, 'teacher-lesson-started-Class-Pointer-closed');
+  // The lesson is running and Class Pointer is closed: the teacher is asked to open it (class-pointer-open-check.js). Keep it closed here.
+  const ask = t.locator('#cpOpenCheck');
+  await expect(ask).toBeVisible({ timeout: 30000 });
+  await expect(ask).toContainText('Class Pointer is closed for the boys');
+  await expect(ask).toContainText('your lesson');
+  await shot(t, 'teacher-asked-Class-Pointer-closed-open-it');
+  await ask.locator('#cpOpenCheckKeep').click();
+  await expect(ask).toHaveCount(0);
+  await shot(t, 'teacher-lesson-started-Class-Pointer-kept-closed');
 
   // 2. Two boys: A stays on his home page, B opens the Class Pointer student page.
   const signIn = async (p: Page, boy: { name: string; passcode: string }) => {
@@ -106,6 +114,19 @@ test('Class Pointer closed for the class: does a boy see the teacher\'s Interact
   await shot(t, 'teacher-choose-mode');
   await d.locator('[data-mode="watch"]').click();
   await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 30000 });
+  // Opening an Interactive asks again; this time he opens Class Pointer (the 🔒 panel's Open, until the end of today).
+  await expect(ask).toBeVisible({ timeout: 30000 });
+  await expect(ask).toContainText('your Interactive');
+  await shot(t, 'teacher-Interactive-asks-to-open-Class-Pointer');
+  await ask.locator('#cpOpenCheckOpen').click();
+  await expect(ask).toHaveCount(0, { timeout: 30000 });
+  const reopened = await t.evaluate(async (cls) => {
+    const db = (window as any).firebase.database(), access = (await db.ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess').once('value')).val() || {};
+    return (window as any).B3ArcadeOpen.evaluate({ itemAccess: access }, 'class-pointer', Date.now()).open;
+  }, CLASS);
+  expect(reopened, 'Class Pointer is open for the class after "Open Class Pointer for today"').toBe(true);
+  // Nothing overlaps on the teacher's page once the dialog is gone.
+  expect(await t.locator('#cpOpenCheck').count()).toBe(0);
   await t.waitForTimeout(25000);
   await shot(t, 'teacher-Interactive-open');
   const teacherBar = await t.locator('.cpia-bar').innerText().catch(() => '');
