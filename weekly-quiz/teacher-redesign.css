@@ -349,3 +349,19 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
   .home-stack .create-cards{grid-template-columns:1fr}
   .home-stack .home-quizzes-head .quiz-tabs{flex-wrap:wrap}
 }
+/* the create row and the title line are a little shorter, and each quiz line is 30px, so 12 quizzes still fit under
+   the class bar (and the staging bars) at 1366x768 */
+.home-stack .create-card{padding-top:4px;padding-bottom:4px}
+.home-stack .create-ico{width:34px;height:34px;font-size:19px;border-radius:10px}
+.home-stack .create-banner-ico{width:34px;height:34px;font-size:19px}
+.home-stack .home-quizzes{padding-top:8px;padding-bottom:10px}
+.home-stack .home-quizzes-head{padding-bottom:4px;margin-bottom:4px}
+.home-stack .quiz-tab{padding-top:4px;padding-bottom:4px}
+.home-stack .home-quizzes-find input{padding-top:5px;padding-bottom:5px}
+.home-stack .home-quizzes-find select{padding-top:4px;padding-bottom:4px}
+.home-stack #quizList>.quiz-item.qrow{padding-top:2px;padding-bottom:2px}
+.home-stack .qrow .quiz-item-title{font-size:15px}
+.home-stack .qrow .quiz-item-actions button{padding:1px 10px;font-size:13px;line-height:1.25}
+.home-stack .qrow-more>summary{height:22px}
+.home-stack .qrow-subj{padding-top:1px;padding-bottom:1px}
+.home-stack .qrow-subj.icon-only{width:22px;height:22px}

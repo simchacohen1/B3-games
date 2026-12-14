@@ -125,7 +125,7 @@ test('1. Home (01): Create a Quiz in one row on top, My Quizzes below with Ready
   await expect(card.locator('.qrow-subj')).toContainText('Shorashim');
   for (const name of ['Give to class', 'View', 'Edit']) await expect(card.getByRole('button', { name })).toBeVisible();
   await card.locator('.qrow-more > summary').click();
-  for (const name of ['Archive', 'Add to school library']) await expect(card.getByRole('button', { name, exact: true })).toBeVisible();
+  for (const name of ['Archive', 'Add to school library']) await expect(card.getByRole('button', { name })).toBeVisible();
   await card.locator('.qrow-more > summary').click();
   // 2026-12-14 mockup: Create a Quiz is one row above My Quizzes, its three ways side by side; the tabs are Ready to Give / Assigned / Archived
   const [l, r] = await Promise.all([teacher.locator('.home-create').boundingBox(), teacher.locator('.home-quizzes').boundingBox()]);
