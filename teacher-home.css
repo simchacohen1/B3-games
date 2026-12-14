@@ -261,5 +261,7 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .csw[data-state=loading] .csw-knob{display:none}
 .csw:disabled{cursor:default}
 .csw:disabled:not([data-state=loading]) .csw-pill{opacity:.85}
-@media(max-width:1440px){.th-top .th-btn{padding:7px 10px}.th-top{gap:10px}}
-@media(max-width:1200px){.csw-long,.csw-sub{display:none}.csw{padding-left:8px}}
+@media(max-width:1440px){.th-top .th-btn{padding:7px 10px}.th-top{gap:10px}.th-classpick select{max-width:150px}}
+@media(max-width:1300px){.csw-long,.csw-sub{display:none}.csw{padding-left:8px}}
+/* Chromebook widths: the buttons on the right show just their icons (their names stay in the tooltip and for screen readers). */
+@media(max-width:1100px) and (min-width:761px){.th-actions{gap:6px}.th-actions .th-btn{font-size:0;gap:0;padding:7px 9px}.th-actions .th-btn>span[aria-hidden]{font-size:18px}.th-classpick select{max-width:110px}}
