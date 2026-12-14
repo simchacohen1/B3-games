@@ -110,7 +110,12 @@
   }
   function shiftPinned(on) {
     if (!on) {
-      shifted.forEach(function (s) { if (s.el.isConnected) { s.el.style.top = s.top; s.el.removeAttribute('data-b3-timer-shifted'); } });
+      shifted.forEach(function (s) {
+        if (!s.el.isConnected) return;
+        s.el.style.top = s.top;
+        if (s.tall) { s.el.style.bottom = s.bottom; s.el.style.height = s.height; }
+        s.el.removeAttribute('data-b3-timer-shifted');
+      });
       shifted = [];
       return;
     }
@@ -119,14 +124,22 @@
       var el = all[i], cs = getComputedStyle(el);
       if ((cs.position !== 'fixed' && cs.position !== 'absolute') || cs.display === 'none') continue;
       var r = el.getBoundingClientRect();
-      // Only bars at the top: not full-screen covers and dialogs (those take over the screen on purpose).
-      if (r.height <= 0 || r.width <= 0 || r.top >= STRIP_H - 0.5 || r.bottom <= 0 || r.height > innerHeight * 0.5) continue;
+      if (r.height <= 0 || r.width <= 0 || r.top >= STRIP_H - 0.5 || r.bottom <= 0) continue;
+      // Full-screen covers ("Games are closed", dialogs' backdrops) start below the strip too and lose 32px of height, so
+      // neither hides the other. Only fixed ones: an absolute one that tall is the page's own layout.
+      var tall = r.height > innerHeight * 0.5;
+      if (tall && cs.position !== 'fixed') continue;
       if (cs.position === 'absolute' && (scrollY > 0 || !againstWindow(el, cs))) continue;
       if (cs.position === 'fixed' && !againstWindow(el, cs)) continue;
       var top = parseFloat(cs.top);
       if (!Number.isFinite(top)) continue;
-      if (!el.hasAttribute('data-b3-timer-shifted')) { shifted.push({ el: el, top: el.style.top }); el.setAttribute('data-b3-timer-shifted', '1'); }
+      if (!el.hasAttribute('data-b3-timer-shifted')) {
+        shifted.push({ el: el, top: el.style.top, tall: tall, bottom: el.style.bottom, height: el.style.height });
+        el.setAttribute('data-b3-timer-shifted', '1');
+      }
       el.style.top = (top + (STRIP_H - r.top) / zf) + 'px';
+      // A cover sized by height (100vh) instead of top+bottom would now hang off the bottom: it is held to the window's bottom.
+      if (tall && el.getBoundingClientRect().bottom > innerHeight + 1) { el.style.height = 'auto'; el.style.bottom = '0px'; }
     }
     shifted = shifted.filter(function (s) { return s.el.isConnected; });
   }
@@ -255,7 +268,10 @@
       root.addEventListener('b3:current-class', refresh);
       root.addEventListener('fttStudentSignedIn', refresh);
       var n = 0;
-      tick = setInterval(function () { paint(); if (lastShown) { place(); makeRoom(true); if (++n % 2 === 0) fit(true); if (n % 6 === 0) shiftPinned(true); } }, 500);
+      tick = setInterval(function () { paint(); if (lastShown) { place(); makeRoom(true); if (++n % 2 === 0) fit(true); if (n % 6 === 0 || added) { added = false; shiftPinned(true); } } }, 500);
+      // Something new on the page (a "closed" cover, a top bar): it is moved below the strip at the next tick, not seconds later.
+      var added = false;
+      try { new MutationObserver(function () { added = true; }).observe(document.body || document.documentElement, { childList: true }); } catch (e) { /* the regular check still runs */ }
     }).catch(function () { /* no timer on this page */ });
   }
 

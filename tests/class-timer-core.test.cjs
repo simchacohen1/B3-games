@@ -124,3 +124,18 @@ test('the strip makes room above the page instead of floating over it (html padd
   assert.match(strip, /h\.style\.paddingTop = \(pad \+ STRIP_H\) \+ 'px'/);
   assert.match(strip, /if \(\+\+n % 2 === 0\) fit\(true\)/, 'fit is checked again while the strip shows (pages draw their screens after loading)');
 });
+
+// Regression (staging 2026-12-14): the "Games are closed" cover hid the strip, because full-screen covers were skipped.
+test('full-screen fixed covers are moved below the strip too, at the next tick after they are added', () => {
+  const strip = read('class-timer-student.js');
+  assert.doesNotMatch(strip, /r\.height > innerHeight \* 0\.5\) continue/, 'tall covers are no longer skipped');
+  assert.match(strip, /if \(tall && cs\.position !== 'fixed'\) continue/);
+  assert.match(strip, /el\.style\.height = 'auto'; el\.style\.bottom = '0px'/, 'a 100vh cover is held to the bottom of the window');
+  assert.match(strip, /s\.el\.style\.bottom = s\.bottom; s\.el\.style\.height = s\.height/, 'covers get their own size back when the strip goes');
+  assert.match(strip, /new MutationObserver\(function \(\) \{ added = true; \}\)/);
+});
+
+// Regression (CI 2026-12-14): game-gate.js swallows every click outside its cover, so 🔕 did nothing on a closed page.
+test('the games-closed gate lets clicks on the timer strip through', () => {
+  assert.match(read('game-gate.js'), /if\(event\.target\?\.closest\?\.\('#b3ClassTimerStrip'\)\)return;/);
+});

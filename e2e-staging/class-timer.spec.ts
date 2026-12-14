@@ -63,6 +63,14 @@ const stripMakesScroll = (page: Page) => page.evaluate(() => {
   return !without;
 });
 
+// What is really drawn at the countdown's spot: "visible" alone does not notice a full-screen cover on top of the strip.
+const stripOnTop = (page: Page) => page.evaluate(() => {
+  const t = document.querySelector('#b3ClassTimerStrip .b3t-time');
+  if (!t) return 'no strip';
+  const r = t.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return hit && hit.closest('#b3ClassTimerStrip') ? 'on top' : 'covered by ' + (hit ? hit.tagName + (hit.id ? '#' + hit.id : '') : 'nothing');
+});
+
 test('teacher runs a class timer from Class Pointer; two boys see it, pause, +1, stop, Time\'s up with beep and mute', async ({ browser }) => {
   const teacher = await newPage(browser);
   const boyA = await newPage(browser);
@@ -95,6 +103,7 @@ test('teacher runs a class timer from Class Pointer; two boys see it, pause, +1,
       const box = await strip(boy).boundingBox();
       expect(box && Math.round(box.y)).toBe(0);
       expect(await stripMakesScroll(boy), `the strip makes ${name} scroll at 1366x768`).toBe(false);
+      await expect.poll(() => stripOnTop(boy), { timeout: 5000, message: `nothing covers the strip on ${name}` }).toBe('on top');
     }
     await shot(boyA, 'boy1-gematria-sees-countdown');
     await shot(boyB, 'boy2-home-sees-countdown');
@@ -142,8 +151,10 @@ test('teacher runs a class timer from Class Pointer; two boys see it, pause, +1,
     await boyA.mouse.click(683, 400);
     await expect(strip(boyA)).toContainText("Time's up!", { timeout: 90000 });
     await expect(strip(boyA)).toHaveAttribute('data-flash', '');
+    expect(await stripOnTop(boyA), "Time's up! is not hidden").toBe('on top');
     await shot(boyA, 'boy1-times-up-flashing');
     await expect(strip(boyB)).toContainText("Time's up!", { timeout: 15000 });
+    expect(await stripOnTop(boyB), "Time's up! is not hidden").toBe('on top');
     await shot(boyB, 'boy2-times-up-muted');
     await expect.poll(() => boyA.evaluate(() => (window as any).__b3ClassTimerBeeps || 0), { timeout: 10000, message: 'boy with sound on hears the beep' }).toBe(1);
     expect(await boyB.evaluate(() => (window as any).__b3ClassTimerBeeps || 0), 'the boy who muted hears nothing').toBe(0);

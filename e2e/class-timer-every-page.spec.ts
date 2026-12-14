@@ -60,6 +60,14 @@ const stripMakesScroll = (page: Page) => page.evaluate(() => {
   return !without;
 });
 
+// What is really drawn at the countdown's spot: "visible" alone does not notice a full-screen cover on top of the strip.
+const stripOnTop = (page: Page) => page.evaluate(() => {
+  const t = document.querySelector('#b3ClassTimerStrip .b3t-time');
+  if (!t) return 'no strip';
+  const r = t.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return hit && hit.closest('#b3ClassTimerStrip') ? 'on top' : 'covered by ' + (hit ? hit.tagName + (hit.id ? '#' + hit.id : '') : 'nothing');
+});
+
 test.describe('class timer strip on every student page', () => {
   test.describe.configure({ mode: 'parallel' });
   for (const rel of Object.keys(STUDENT_PAGES).sort()) {
@@ -80,11 +88,32 @@ test.describe('class timer strip on every student page', () => {
       const box = await page.locator('#b3ClassTimerStrip').boundingBox();
       expect(box && Math.round(box.y)).toBe(0);
       await page.waitForTimeout(3200);   // pinned top bars are moved below the strip within a few seconds
+      expect(await stripOnTop(page), `${rel}: nothing covers the timer strip`).toBe('on top');
       expect(await stripMakesScroll(page), `${rel}: the timer strip makes the page scroll at 1366x768`).toBe(false);
       const problems = await overlapsAtEverySize(page);
       expect(problems, `Things overlap on ${rel} with the class timer showing:\n  ` + problems.join('\n  ')).toEqual([]);
     });
   }
+});
+
+// Regression (staging 2026-12-14): the "Games are closed" cover (fixed, inset:0, higher z-index) hid the strip and Time's up.
+test('a full-screen cover such as "Games are closed" starts below the strip instead of hiding it', async ({ context }) => {
+  await wire(context, 'student');
+  await withTimer(context);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(BASE + '/gematria/index.html', { waitUntil: 'domcontentloaded' });
+  await stripShown(page);
+  await page.evaluate(() => {
+    const a = document.createElement('div'); a.id = 'coverInset';
+    a.style.cssText = 'position:fixed;inset:0;z-index:2147483635;background:#f5f7fa';
+    const b = document.createElement('div'); b.id = 'coverVh';
+    b.style.cssText = 'position:fixed;top:0;left:0;width:300px;height:100vh;z-index:2147483640;background:#ddd';
+    document.body.append(a, b);
+  });
+  await expect.poll(() => stripOnTop(page), { timeout: 3000, message: 'the strip is not hidden by the cover' }).toBe('on top');
+  const boxes = await page.evaluate(() => ['coverInset', 'coverVh'].map((id) => { const r = document.getElementById(id)!.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
+  expect(boxes, 'both covers run from under the strip to the bottom of the window').toEqual([[32, 768], [32, 768]]);
 });
 
 test('mute button turns the beep off and stays off on the next page', async ({ context }) => {
@@ -95,7 +124,7 @@ test('mute button turns the beep off and stays off on the next page', async ({ c
   await stripShown(page);
   const mute = page.locator('#b3ClassTimerStrip .b3t-mute');
   await expect(mute).toHaveAttribute('aria-pressed', 'false');
-  await mute.dispatchEvent('click');   // the synthetic page's own access-check cover may sit over the whole page here
+  await mute.click();   // a real click: a full-screen cover now starts below the strip, and the games-closed gate lets the strip's button through
   await expect(mute).toHaveAttribute('aria-pressed', 'true');
   await expect(mute).toHaveText('🔕');
   await page.goto(BASE + '/halacha/index.html', { waitUntil: 'domcontentloaded' });
