@@ -52,13 +52,13 @@
 
   var STARTER_CATALOG = [
     { id: 'land', name: 'More land', category: 'land', multi: false, picture: 'starter:land', order: 0,
-      levels: [{ price: 600 }, { price: 900 }, { price: 1300 }, { price: 1800 }, { price: 2400 }, { price: 3000 }] },
+      levels: [{ price: 200 }, { price: 300 }, { price: 500 }, { price: 1800 }, { price: 2400 }, { price: 3000 }] },
     { id: 'house', name: 'House', category: 'buildings', multi: true, picture: 'starter:house', order: 10, unlock: 1,
-      levels: [{ price: 800 }, { price: 1200 }, { price: 1800 }] },
+      levels: [{ price: 400 }, { price: 1200 }, { price: 1800 }] },
     { id: 'bakery', name: 'Bakery', category: 'buildings', multi: false, picture: 'starter:bakery', order: 20, unlock: 2,
       levels: [{ price: 1500 }, { price: 2200 }, { price: 3000 }] },
     { id: 'beis-chabad', name: 'Beis Chabad', category: 'buildings', multi: false, picture: 'starter:beis-chabad', order: 5, unlock: 1,
-      levels: [{ price: 2000 }, { price: 3000 }, { price: 4500 }] },
+      levels: [{ price: 1000 }, { price: 3000 }, { price: 4500 }] },
     { id: 'tree', name: 'Tree', category: 'details', multi: true, picture: 'starter:tree', order: 40, unlock: 1,
       levels: [{ price: 200 }, { price: 450 }] },
     { id: 'flower-bed', name: 'Flower bed', category: 'details', multi: true, picture: 'starter:flower-bed', order: 50, unlock: 2,
@@ -89,6 +89,7 @@
   ];
   var BEFORE_BEIS_CHABAD = 2; // GOALS[0..1] come before it
   // Land steps open at island level 1, 2, 3, 4 (level 1 has room for 5 Houses and the Beis Chabad).
+  // The way to the small Beis Chabad: 2 cheap land steps (200 + 300) + 5 Houses (5 x 400) + the Beis Chabad (1,000) = 3,500 coins.
   var LAND_LIMIT = [0, 4, 5, 6, 6];
   var MAX_ISLAND_LEVEL = LAND_LIMIT.length - 1;
   function itemsOf(island) {

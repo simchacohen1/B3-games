@@ -172,7 +172,7 @@ test('never below zero coins: too few coins changes nothing and says how many mo
   assert.equal(coins(s), 1000);
   assert.deepEqual(Object.keys(s.data.myIsland.islands.s1.items), ['bc']);
   const empty = world(1000);
-  await assert.rejects(core.spend(empty, ctx('p1'), { kind: 'buy', itemId: 'house' }), e => e.code === 402 && e.need === 800);
+  await assert.rejects(core.spend(empty, ctx('p1'), { kind: 'buy', itemId: 'house' }), e => e.code === 402 && e.need === 400);
 });
 
 test('a one-per-island building cannot be bought again; houses and trees can', async () => {
@@ -184,7 +184,7 @@ test('a one-per-island building cannot be bought again; houses and trees can', a
   await core.spend(s, ctx('p4'), { kind: 'buy', itemId: 'house' });
   await core.spend(s, ctx('p5'), { kind: 'buy', itemId: 'tree' });
   await core.spend(s, ctx('p6'), { kind: 'buy', itemId: 'tree' });
-  assert.equal(coins(s), 8500 - 1600 - 400);
+  assert.equal(coins(s), 8500 - 800 - 400);
 });
 
 test('the same purchase sent twice is charged once', async () => {
@@ -192,7 +192,7 @@ test('the same purchase sent twice is charged once', async () => {
   await core.spend(s, ctx('p1'), { kind: 'land' });
   const again = await core.spend(s, ctx('p1'), { kind: 'land' });
   assert.equal(again.repeated, true);
-  assert.equal(coins(s), 4400);
+  assert.equal(coins(s), 4800);
   assert.equal(s.data.myIsland.islands.s1.land, 1);
 });
 
@@ -211,7 +211,7 @@ test('land grows step by step with rising prices, up to the last step', async ()
   const s = world(0, open(50000));
   const prices = [];
   for (let i = 0; i < 6; i++) prices.push((await core.spend(s, ctx('l' + i), { kind: 'land' })).cost);
-  assert.deepEqual(prices, [600, 900, 1300, 1800, 2400, 3000]);
+  assert.deepEqual(prices, [200, 300, 500, 1800, 2400, 3000]);
   await assert.rejects(core.spend(s, ctx('l7'), { kind: 'land' }), e => e.code === 409);
   assert.equal(s.data.myIsland.islands.s1.land, 6);
 });
