@@ -118,7 +118,7 @@ test('who really sees it: the real workbook, two fresh boys, both modes', async 
     // 1b. The bottom bar's Share place belongs to the Interactive, like a whiteboard: shared, Stop sharing, Show to students.
     const state = t.locator('#cpiaShareState'), stopShare = t.locator('.fa-actions [data-action="quick-stop"]');
     await expect(state, mode + ': the bottom bar says it is shared').toContainText('📡 Shared with the boys', { timeout: 20000 });
-    await expect(state).toContainText('2/2 see it', { timeout: 20000 });
+    await expect(state, mode + ': the bottom bar says 2/2 see it').toContainText('📡 Shared with the boys · ✓ 2/2 see it', { timeout: 5000 });
     await expect(stopShare).toBeVisible(); await expect(stopShare).toContainText('Stop sharing');
     await expect(t.locator('.fa-actions [data-action="quick-send"]')).toContainText('Send to students');
     await expect(t.locator('.cp-joined'), mode + ': the top bar does not say nothing is shown').not.toContainText('nothing shown');
@@ -134,7 +134,7 @@ test('who really sees it: the real workbook, two fresh boys, both modes', async 
     await expect(stopShare).toContainText('Show to students');
     await stopShare.click();
     await expect(pill(t), mode + ': Show to students brings it back to both').toHaveText('✓ 2/2 see it', { timeout: 90000 });
-    await expect(state).toContainText('📡 Shared with the boys');
+    await expect(state, mode + ': the bottom bar reaches 2/2 too (not stuck at 0/2)').toContainText('📡 Shared with the boys · ✓ 2/2 see it', { timeout: 5000 });
     await shot(t, mode + '-teacher-shown-again-2-of-2'); await shot(a, mode + '-boyA-shown-again');
 
     // 2. Something covers boy B's screen (like a lock screen on top).

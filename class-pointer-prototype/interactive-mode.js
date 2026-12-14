@@ -425,6 +425,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     seePill.textContent=sum.total?(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+'/'+sum.total+' see it':'';
     seePill.classList.toggle('cpia-see-warn',sum.notYet.length>0);
     seePill.title=Core.seeText(sum);
+    // The bottom bar repeats the count (classroom-annotate.js): tell it at once when the count changes.
+    const sig=sum.seeing+'/'+sum.total;if(sig!==seen.sig){seen.sig=sig;document.dispatchEvent(new CustomEvent('classpointer:interactive-seen'))}
     const waiting=sum.notYet.filter(b=>b.why!=='sending');
     seeNote.hidden=!waiting.length;
     if(waiting.length){

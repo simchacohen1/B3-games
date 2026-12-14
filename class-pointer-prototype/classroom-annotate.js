@@ -575,4 +575,6 @@
     if(pushed&&s.surface==='classroom'&&s.mode==='open'&&arrow(s.tool)&&!B.navigating?.())B.setNavigation?.(true,s.tool==='pointer');
   }
   setInterval(()=>{if(!document.hidden)check()},400);check();
+  // An Interactive's "x/y see it" changed: the bottom bar says it now, not on the next check.
+  document.addEventListener('classpointer:interactive-seen',()=>check());
 })();

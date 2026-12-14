@@ -62,3 +62,8 @@ test('the top bar does not say "nothing shown" while an Interactive is shared, a
   assert.match(dash, /isIa\?\(interactiveShared\(\)\?'Live: Interactive':'Private interactive'\)/);
   assert.match(html, /teacher-dashboard\.js\?v=20261214-share1/);
 });
+
+test('the bottom bar’s "x/y see it" updates as soon as the count changes (it showed 0/2 while the boys saw it)', () => {
+  assert.match(mode, /if\(sig!==seen\.sig\)\{seen\.sig=sig;document\.dispatchEvent\(new CustomEvent\('classpointer:interactive-seen'\)\)\}/);
+  assert.match(annotate, /document\.addEventListener\('classpointer:interactive-seen',\(\)=>check\(\)\);/);
+});
