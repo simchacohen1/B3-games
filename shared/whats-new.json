@@ -10,6 +10,7 @@
           "icon": "🏠",
           "items": [
             "Teacher sign-in now works on phones and iPads: Google opens in the same tab and brings you back signed in. A wrong account is named in the message.",
+            "Pages open straight into your account again, with a short Loading… instead of the sign-in cards. Signed-in boys no longer see the Teacher Sign In card.",
             "Teacher Home has a fresh new look, with big picture tiles for every tool.",
             "✏️ Edit home now works: move, hide and pin your tiles and rename sections. It is saved to your account, on any computer.",
             "Student Screens in the top bar now opens Class Pointer right on your students’ screens, with a green Send everyone to share screen button at the top.",
@@ -41,7 +42,8 @@
           "title": "My Island",
           "icon": "🏝️",
           "items": [
-            "New: My Island. Boys trade points for island coins, build up their island and Beis Chabad, dress an avatar and visit classmates. It starts closed; open it from the panel."
+            "New: My Island. Boys trade points for island coins, build up their island and Beis Chabad, dress an avatar and visit classmates. It starts closed; open it from the panel.",
+            "My Island: every boy gets 500 free island coins to start (once, no points used). Locked shop items now show their price, and Add to Gallery sits in the shop header so it covers nothing."
           ]
         },
         {
@@ -119,7 +121,8 @@
             "Student information is more private: each teacher now sees only his own classes and boys, and boys see only their own work.",
             "Davening player: Az Yashir now has a second, full recording (3:42) right after the usual one. Pick either one; Next and Continue automatically play only one of them.",
             "Boys already inside a tool no longer see a \"Having trouble checking access\" screen when the internet blinks for a moment; the tool stays open.",
-            "In 🔒 What can the boys use?, Opened tools stay open now also has 5 min, 15 min and Custom, where you type any number of minutes."
+            "In 🔒 What can the boys use?, Opened tools stay open now also has 5 min, 15 min and Custom, where you type any number of minutes.",
+            "In 🔒 What can the boys use?, Unlock class for now also has Until I lock it, Rest of today and Custom, where you type any number of minutes."
           ]
         },
         {
@@ -131,6 +134,14 @@
             "School usage report: class colors count boys only (red = no boys). A 👨‍🏫 mark shows the teacher used it, and ▲/▼ compares with last week.",
             "School usage report: new Teachers active number, click a top number to show just those classes, and tools are grouped into Teaching, Learning and Games & rewards.",
             "School usage report opens on Class Pointer: teachers who used it, lessons, and who taught each class. Boys active and games are on tab 2."
+          ]
+        },
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Shorashim (new version, coming soon): a level is done only when all 10 words are mastered, with a celebration and a level map; each new shoresh is taught first; quick word reviews.",
+            "Shorashim (new version, coming soon): new words come 5 at a time, and a boy can tap \"Words I know\" to add words he knows to his games (he still masters them the normal way)."
           ]
         },
         {
