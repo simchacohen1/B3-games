@@ -3,6 +3,9 @@
 <head><script src="/domain-redirect.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../guest-mode.js?v=20261011-guest"></script>
+<script>/* Guest Mode keeps the sample-card preview on the old page (nothing is saved there); real boys stay here. */
+try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index.html' + location.search + location.hash); } catch (e) { /* stay */ }</script>
 <script src="../../game-gate.js?v=20261209-timeleft3" data-game-id="shorashim"></script>
 <title>Shorashim Level 1 · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
@@ -250,7 +253,9 @@
 <script src="ksav.js?v=20261213-avatar2"></script>
 <script src="games.js?v=20261213-avatar2"></script>
 <script src="friends.js?v=20261213-avatar2"></script>
-<script src="app.js?v=20261213-avatar2"></script>
+<script src="app.js?v=20261214-boys1"></script>
+<script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
+<script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261209-lesson1" data-feature="shorashim"></script>
 <script defer src="../../class-pointer-prototype/activity-share.js?v=20261213-presentown"></script>
 </body>
