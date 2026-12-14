@@ -10,7 +10,7 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enoug
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { STUDENT_PAGES } = require('../tests/student-lock-pages.manifest.cjs');
-const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et' };
+const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et&dashboard=teacher' };
 const NOT_TESTABLE_HERE = new Set(['class-gallery/index.html']);
 
 // The boy is signed in to class ET, and ET has a 5-minute timer "Finish page 7" running.
@@ -48,21 +48,17 @@ async function stripShown(page: Page) {
   await strip.waitFor({ state: 'visible', timeout: 5000 });
 }
 
-// True when the page scrolls with the strip but did not scroll without it.
-async function stripMakesScroll(page: Page) {
-  return page.evaluate(async () => {
-    const html = document.documentElement;
-    const scrolls = () => Math.max(html.scrollHeight, document.body.scrollHeight) > innerHeight + 2;
-    if (!scrolls()) return false;
-    const strip = document.getElementById('b3ClassTimerStrip')!;
-    const zoom = document.body.style.zoom, shifted = Array.from(document.querySelectorAll<HTMLElement>('[data-b3-timer-shifted]')).map(e => [e, e.style.top] as const);
-    strip.style.display = 'none'; document.body.style.zoom = '';
-    await new Promise(r => requestAnimationFrame(() => r(null)));
-    const without = scrolls();
-    strip.style.display = ''; document.body.style.zoom = zoom; shifted.forEach(([e, t]) => { e.style.top = t; });
-    return !without;
-  });
-}
+// True when the page scrolls with the strip but did not scroll without it (strip, its room and any shrink-to-fit taken away).
+const stripMakesScroll = (page: Page) => page.evaluate(() => {
+  const html = document.documentElement, se = document.scrollingElement || html, s = document.getElementById('b3ClassTimerStrip');
+  const scrolls = () => se.scrollHeight > innerHeight + 2;
+  if (!s || !scrolls()) return false;
+  const keep = { zoom: document.body.style.zoom, pad: html.style.paddingTop, box: html.style.boxSizing, display: s.style.display };
+  s.style.display = 'none'; document.body.style.zoom = ''; html.style.paddingTop = ''; html.style.boxSizing = '';
+  const without = scrolls();
+  s.style.display = keep.display; document.body.style.zoom = keep.zoom; html.style.paddingTop = keep.pad; html.style.boxSizing = keep.box;
+  return !without;
+});
 
 test.describe('class timer strip on every student page', () => {
   test.describe.configure({ mode: 'parallel' });
@@ -99,7 +95,7 @@ test('mute button turns the beep off and stays off on the next page', async ({ c
   await stripShown(page);
   const mute = page.locator('#b3ClassTimerStrip .b3t-mute');
   await expect(mute).toHaveAttribute('aria-pressed', 'false');
-  await mute.click();
+  await mute.dispatchEvent('click');   // the synthetic page's own access-check cover may sit over the whole page here
   await expect(mute).toHaveAttribute('aria-pressed', 'true');
   await expect(mute).toHaveText('🔕');
   await page.goto(BASE + '/halacha/index.html', { waitUntil: 'domcontentloaded' });
@@ -144,7 +140,8 @@ test('Class Pointer: the ⏱ button sits in the dark top bar', async ({ context 
   const page = await context.newPage();
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(BASE + '/class-pointer-prototype/classroom.html?class=et&dashboard=teacher', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.cp-topbar #fttTeacherQuickTimer')).toBeVisible({ timeout: 15_000 });
+  // The offline stand-in keeps Class Pointer's top bar hidden (no lesson): the button must be inside it; staging checks it on screen.
+  await expect(page.locator('.cp-topbar #fttTeacherQuickTimer')).toBeAttached({ timeout: 15_000 });
   const problems = await overlapsAtEverySize(page);
   expect(problems, 'Things overlap in Class Pointer with the ⏱ button:\n  ' + problems.join('\n  ')).toEqual([]);
 });

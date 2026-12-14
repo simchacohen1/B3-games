@@ -51,16 +51,15 @@ const seconds = async (p: Page) => {
   const m = t.match(/(\d+):(\d\d)/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
 };
-// True when the page scrolls with the strip but did not scroll without it.
-const stripMakesScroll = (p: Page) => p.evaluate(async () => {
-  const html = document.documentElement, s = document.getElementById('b3ClassTimerStrip');
-  const scrolls = () => Math.max(html.scrollHeight, document.body.scrollHeight) > innerHeight + 2;
+// True when the page scrolls with the strip but did not scroll without it (strip, its room and any shrink-to-fit taken away).
+const stripMakesScroll = (page: Page) => page.evaluate(() => {
+  const html = document.documentElement, se = document.scrollingElement || html, s = document.getElementById('b3ClassTimerStrip');
+  const scrolls = () => se.scrollHeight > innerHeight + 2;
   if (!s || !scrolls()) return false;
-  const zoom = document.body.style.zoom;
-  s.style.display = 'none'; document.body.style.zoom = '';
-  await new Promise(r => requestAnimationFrame(() => r(null)));
+  const keep = { zoom: document.body.style.zoom, pad: html.style.paddingTop, box: html.style.boxSizing, display: s.style.display };
+  s.style.display = 'none'; document.body.style.zoom = ''; html.style.paddingTop = ''; html.style.boxSizing = '';
   const without = scrolls();
-  s.style.display = ''; document.body.style.zoom = zoom;
+  s.style.display = keep.display; document.body.style.zoom = keep.zoom; html.style.paddingTop = keep.pad; html.style.boxSizing = keep.box;
   return !without;
 });
 

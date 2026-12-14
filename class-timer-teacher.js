@@ -25,6 +25,11 @@
       '#fttTeacherQuickBar button#fttTeacherQuickTimer[data-state=paused]{background:#475569;color:#fff}',
       '#fttTeacherQuickBar button#fttTeacherQuickTimer[data-state=done]{background:#b91c1c;color:#fff}',
       '#fttTeacherQuickTimer .ftt-timer-left{font:800 14px Arial,sans-serif}',
+      // In Class Pointer's own top bar (teacher view hides the quick bar there): a top-bar button like Poll and Lock.
+      '.cp-topbar #fttTeacherQuickTimer.cp-topbar-btn .cp-lbl{font-variant-numeric:tabular-nums}',
+      '.cp-topbar #fttTeacherQuickTimer.cp-topbar-btn[data-state=running]{background:#2563eb;color:#fff}',
+      '.cp-topbar #fttTeacherQuickTimer.cp-topbar-btn[data-state=paused]{background:#64748b;color:#fff}',
+      '.cp-topbar #fttTeacherQuickTimer.cp-topbar-btn[data-state=done]{background:#dc2626;color:#fff}',
       '#fttClassTimerPanel{position:fixed;z-index:100500;width:min(320px,calc(100vw - 16px));box-sizing:border-box;background:#fff;color:#1e293b;border-radius:16px;',
       'box-shadow:0 14px 40px #0f172a4d;padding:12px 14px 14px;font:400 14px Arial,sans-serif;display:flex;flex-direction:column;gap:10px}',
       '#fttClassTimerPanel[hidden],#fttClassTimerPanel [hidden]{display:none!important}',
@@ -155,8 +160,16 @@
     if (!btn || !core) return;
     var n = now(), st = core.status(timer, n), left = core.remaining(timer, n), name = (ctx && ctx.className && ctx.className(followed)) || followed;
     btn.setAttribute('data-state', st);
-    btn.replaceChildren(document.createTextNode(st === 'paused' ? '⏸' : '⏱'));
-    if (st !== 'none') { var t = el('span', 'ftt-timer-left', st === 'done' ? '0:00' : core.format(left)); btn.appendChild(t); }
+    var icon = st === 'paused' ? '⏸' : '⏱', text = st === 'none' ? '' : st === 'done' ? '0:00' : core.format(left);
+    if (btn.classList.contains('cp-topbar-btn')) {
+      var label = text || 'Timer', ico = btn.querySelector('.cp-ico'), lbl = btn.querySelector('.cp-lbl');
+      if (!ico || !lbl) { ico = el('span', 'cp-ico'); ico.setAttribute('aria-hidden', 'true'); lbl = el('span', 'cp-lbl'); btn.replaceChildren(ico, lbl); }
+      if (ico.textContent !== icon) ico.textContent = icon;
+      if (lbl.textContent !== label) lbl.textContent = label;
+    } else {
+      btn.replaceChildren(document.createTextNode(icon));
+      if (text) btn.appendChild(el('span', 'ftt-timer-left', text));
+    }
     var tip = st === 'none' ? 'Class timer: start a countdown the boys see' : st === 'done' ? "Class timer: time's up" : 'Class timer: ' + core.spoken(left) + (st === 'paused' ? ' (paused)' : '');
     btn.title = tip; btn.setAttribute('aria-label', tip);
     if (timer && timer.state === 'running' && st === 'none' && cleared !== timer.runId) { cleared = timer.runId; stopTimer(); }
@@ -176,6 +189,26 @@
     }
   }
 
+  // Class Pointer's teacher view hides the quick bar and has its own top bar: there the button is one of its buttons, just
+  // before Lock, and Class Pointer's own fitting keeps the whole bar on one line. Everywhere else it sits in the quick bar.
+  var home = null;
+  function place() {
+    if (!btn) return;
+    var top = document.body && document.body.classList.contains('teacher-view') ? document.querySelector('.cp-topbar') : null;
+    if (top) {
+      var lock = top.querySelector('[data-top="lock"]') || top.querySelector('.cp-topmenu-wrap') || top.querySelector('.cp-topbar-holder');
+      if (lock && lock.parentNode !== top) lock = null;
+      if (btn.parentNode !== top || (lock && btn.nextElementSibling !== lock)) {
+        if (!btn.classList.contains('cp-topbar-btn')) { btn.classList.add('cp-topbar-btn', 'cp-top-class'); btn.replaceChildren(); }
+        top.insertBefore(btn, lock);
+        paint(); position();
+        // Class Pointer measures its top bar again on resize, so the new button is fitted on the one line with the others.
+        setTimeout(function () { try { root.dispatchEvent(new Event('resize')); } catch (e) { /* old browser */ } }, 0);
+      }
+    } else if (btn.classList.contains('cp-topbar-btn') && home) {
+      btn.classList.remove('cp-topbar-btn', 'cp-top-class'); btn.replaceChildren(); home(); paint();
+    }
+  }
   function attach(bar, before, context) {
     if (btn || !bar) return;
     ctx = context;
@@ -188,9 +221,9 @@
       btn = el('button'); btn.id = 'fttTeacherQuickTimer'; btn.type = 'button';
       btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
       btn.addEventListener('click', function () { if (panel && !panel.hidden) close(); else open(); });
-      bar.insertBefore(btn, before && before.parentNode === bar ? before : null);
-      paint(); follow();
-      tick = setInterval(function () { follow(); paint(); if (btn) btn.hidden = !!(ctx.isPreview && ctx.isPreview()); }, 500);
+      home = function () { bar.insertBefore(btn, before && before.parentNode === bar ? before : null); };
+      home(); place(); paint(); follow();
+      tick = setInterval(function () { place(); follow(); paint(); if (btn) btn.hidden = !!(ctx.isPreview && ctx.isPreview()); }, 500);
     };
     if (root.B3ClassTimerCore) go();
     else {

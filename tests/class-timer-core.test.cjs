@@ -110,4 +110,17 @@ test('the teacher bar gets the ⏱ button before 👆, hidden in View as teacher
   for (const id of ['fttTeacherQuickTimer', 'fttClassTimerPanel', 'fttClassTimerPause', 'fttClassTimerPlus', 'fttClassTimerStop', 'fttClassTimerLabel', 'fttClassTimerCustom'])
     assert.ok(t.includes(id), id);
   assert.match(t, /data-overlap-ok/);
+  // Class Pointer's teacher view hides the quick bar (teacher-dashboard.css): there the button joins its own top bar, before Lock.
+  assert.match(read('class-pointer-prototype/teacher-dashboard.css'), /body\.teacher-view \.cp-topbar #fttTeacherQuickBar/);
+  assert.match(t, /classList\.contains\('teacher-view'\) \? document\.querySelector\('\.cp-topbar'\)/);
+  assert.match(t, /\[data-top="lock"\]/);
+  assert.match(t, /'cp-topbar-btn', 'cp-top-class'/);
+});
+
+test('the strip makes room above the page instead of floating over it (html padding, border-box) and re-checks the fit', () => {
+  const strip = read('class-timer-student.js');
+  assert.match(strip, /position:absolute;top:0;left:0;right:0/);
+  assert.match(strip, /h\.style\.boxSizing = 'border-box'/);
+  assert.match(strip, /h\.style\.paddingTop = \(pad \+ STRIP_H\) \+ 'px'/);
+  assert.match(strip, /if \(\+\+n % 2 === 0\) fit\(true\)/, 'fit is checked again while the strip shows (pages draw their screens after loading)');
 });

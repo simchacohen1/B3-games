@@ -2,9 +2,11 @@
    ("⏱ 4:32 · Finish page 7"), started by his teacher from the ⏱ button (class-timer-teacher.js). student-lock.js, which every
    student page loads, starts it once it has the database: B3ClassTimerStudent.start(db).
 
-   Layout: the strip takes its OWN row above the page (it is placed before <body>, so the page's own layout is untouched) and
-   never floats over anything. A page that exactly filled the screen is shrunk a little while the strip shows, so no scrollbar
-   appears at 1366x768; a bar the page pins to the top is moved down below the strip.
+   Layout: the strip sits at the very top of the document (before <body>, position absolute at top 0, so it scrolls away with
+   the page and never floats over anything), and the page is given the same room above it (32px top padding on <html>, with
+   border-box, so a page sized html,body{height:100%} still fits exactly). A page built from 100vh screens that exactly filled
+   the window is shrunk a little while the strip shows, so no scrollbar appears at 1366x768; a bar the page pins to the top is
+   moved down below the strip.
    At 0: a soft beep (the 🔔 button mutes it, remembered on this computer) and a flashing "Time's up!"; the strip goes away by
    itself 2 minutes later, or at once when the teacher presses Stop. Data and rules: class-timer-core.js. */
 (function (root) {
@@ -34,7 +36,7 @@
     style.id = 'b3ClassTimerStyle';
     style.textContent = [
       '#b3ClassTimerStrip{display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;width:100%;height:' + STRIP_H + 'px;padding:0 48px;margin:0;',
-      'background:#1e3a8a;color:#fff;font:800 16px/1 system-ui,Segoe UI,Arial,sans-serif;position:relative;z-index:2147483000;overflow:hidden}',
+      'background:#1e3a8a;color:#fff;font:800 16px/1 system-ui,Segoe UI,Arial,sans-serif;position:absolute;top:0;left:0;right:0;z-index:2147483000;overflow:hidden}',
       '#b3ClassTimerStrip[hidden]{display:none!important}',
       '#b3ClassTimerStrip[data-state=paused]{background:#475569}',
       '#b3ClassTimerStrip[data-state=done]{background:#b91c1c}',
@@ -74,15 +76,38 @@
     parts.mute.setAttribute('aria-label', parts.mute.title);
     parts.mute.setAttribute('aria-pressed', m ? 'true' : 'false');
   }
-  // Its own row above <body>: the page's own layout (flex, grid, whatever it uses) never sees it.
+  // At the top of the document, before <body> (the page's own layout never sees it).
   function place() {
     if (!document.body) return;
     var html = document.documentElement;
     if (strip.parentNode !== html || strip.nextSibling !== document.body) html.insertBefore(strip, document.body);
   }
+  // The room for it: 32px more top padding on <html>, border-box so html{height:100%} pages keep fitting the window.
+  var room = null;
+  function makeRoom(on) {
+    var h = document.documentElement;
+    if (on && room && h.style.boxSizing !== 'border-box') { h.style.paddingTop = room.pad; room = null; }   // the page reset <html>'s style: make room again
+    if (on && !room) {
+      room = { pad: h.style.paddingTop, box: h.style.boxSizing };
+      var pad = parseFloat(getComputedStyle(h).paddingTop) || 0;
+      h.style.boxSizing = 'border-box';
+      h.style.paddingTop = (pad + STRIP_H) + 'px';
+    } else if (!on && room) {
+      h.style.paddingTop = room.pad; h.style.boxSizing = room.box; room = null;
+    }
+  }
 
-  // A bar the page pins to the very top (position fixed at top 0) moves down below the strip while it shows. Measured on screen,
-  // so it is right also while the page is shrunk to fit (fit() below).
+  // A bar the page pins to the very top (position fixed, or absolute against the window) moves down below the strip.
+  // Measured on screen, so it is right also while the page is shrunk to fit (fit() below).
+  function againstWindow(el, cs) {
+    if (cs.position === 'fixed') return true;
+    if (cs.position !== 'absolute') return false;
+    for (var p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      var ps = getComputedStyle(p);
+      if (ps.position !== 'static' || ps.transform !== 'none' || ps.filter !== 'none' || ps.contain === 'paint' || ps.contain === 'strict' || ps.contain === 'content') return false;
+    }
+    return true;
+  }
   function shiftPinned(on) {
     if (!on) {
       shifted.forEach(function (s) { if (s.el.isConnected) { s.el.style.top = s.top; s.el.removeAttribute('data-b3-timer-shifted'); } });
@@ -92,10 +117,12 @@
     var zf = zoomed ? zoomFactor : 1, all = document.body ? document.body.getElementsByTagName('*') : [];
     for (var i = 0; i < all.length && i < 4000; i++) {
       var el = all[i], cs = getComputedStyle(el);
-      if (cs.position !== 'fixed' || cs.display === 'none') continue;
+      if ((cs.position !== 'fixed' && cs.position !== 'absolute') || cs.display === 'none') continue;
       var r = el.getBoundingClientRect();
-      // Only bars pinned at the top: not full-screen covers and dialogs (those take over the screen on purpose).
+      // Only bars at the top: not full-screen covers and dialogs (those take over the screen on purpose).
       if (r.height <= 0 || r.width <= 0 || r.top >= STRIP_H - 0.5 || r.bottom <= 0 || r.height > innerHeight * 0.5) continue;
+      if (cs.position === 'absolute' && (scrollY > 0 || !againstWindow(el, cs))) continue;
+      if (cs.position === 'fixed' && !againstWindow(el, cs)) continue;
       var top = parseFloat(cs.top);
       if (!Number.isFinite(top)) continue;
       if (!el.hasAttribute('data-b3-timer-shifted')) { shifted.push({ el: el, top: el.style.top }); el.setAttribute('data-b3-timer-shifted', '1'); }
@@ -103,18 +130,24 @@
     }
     shifted = shifted.filter(function (s) { return s.el.isConnected; });
   }
-  // A page that filled the screen exactly would get a scrollbar from the extra row: it is shrunk just enough to fit.
+  // A page built from 100vh screens that filled the window exactly would get a scrollbar from the strip's room: it is shrunk just
+  // enough to fit (zoom scales vh too). Checked again while the strip shows, since many pages draw their screens after loading.
   var fitBefore = '', zoomFactor = 1;
   function fit(on) {
-    var body = document.body, html = document.documentElement;
+    var body = document.body, se = document.scrollingElement || document.documentElement;
     if (!body) return;
     if (!on) {
       if (zoomed) { body.style.zoom = fitBefore; zoomed = false; zoomFactor = 1; }
       return;
     }
-    if (zoomed || html.scrollHeight <= innerHeight + 1) return;
+    var h = se.scrollHeight;
+    if (zoomed) {
+      // The page grew into a normal scrolling page: shrinking no longer helps, so it goes back to full size.
+      if (h > innerHeight + 2 * STRIP_H) { body.style.zoom = fitBefore; zoomed = false; zoomFactor = 1; }
+      return;
+    }
     // Only when the strip itself is what tipped it over (the page did not scroll without it).
-    if (html.scrollHeight - STRIP_H > innerHeight + 1) return;
+    if (h <= innerHeight + 1 || h - STRIP_H > innerHeight + 1) return;
     fitBefore = body.style.zoom || '';
     zoomFactor = Math.max(0.85, (innerHeight - STRIP_H) / innerHeight);
     body.style.zoom = String(zoomFactor);
@@ -123,8 +156,8 @@
   function show(on) {
     if (on === lastShown && (!on || strip.isConnected)) return;
     lastShown = on;
-    if (on) { place(); strip.hidden = false; fit(true); shiftPinned(true); }
-    else { strip.hidden = true; shiftPinned(false); fit(false); }
+    if (on) { place(); strip.hidden = false; makeRoom(true); fit(true); shiftPinned(true); }
+    else { strip.hidden = true; shiftPinned(false); fit(false); makeRoom(false); }
   }
 
   // ---------- the beep ----------
@@ -222,7 +255,7 @@
       root.addEventListener('b3:current-class', refresh);
       root.addEventListener('fttStudentSignedIn', refresh);
       var n = 0;
-      tick = setInterval(function () { paint(); if (lastShown) { place(); if (++n % 6 === 0) shiftPinned(true); } }, 500);
+      tick = setInterval(function () { paint(); if (lastShown) { place(); makeRoom(true); if (++n % 2 === 0) fit(true); if (n % 6 === 0) shiftPinned(true); } }, 500);
     }).catch(function () { /* no timer on this page */ });
   }
 
