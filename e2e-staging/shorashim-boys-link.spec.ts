@@ -40,6 +40,19 @@ async function expectNewPageOpen(p: Page, what: string) {
   await expect(p.locator('#b3GateTitle'), what + ': the class gate is open').toHaveCount(0);
 }
 
+/* The temporary class starts without Shorashim switched on for its teacher (toolGrants): switch it on, as the owner, like a real class that uses it. */
+async function grantShorashim(ownerCtx: any, CLASS: string) {
+  const o = await ownerCtx.newPage();
+  await signInAdult(o, ownerAccount, SITE);
+  await o.goto(SITE + '/', { waitUntil: 'load' });
+  await o.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
+  await o.waitForTimeout(1500);
+  await o.evaluate(async (cls: string) => {
+    await (window as any).firebase.database().ref(`b3Games/workspaces/b3-2026/classes/${cls}/toolGrants/shorashim`).set(true);
+  }, CLASS);
+  await o.close();
+}
+
 async function wipeNode(ownerCtx: any, CLASS: string) {
   try {
     const o = await ownerCtx.newPage();
@@ -89,10 +102,13 @@ test('boys open the new Shorashim from every link; the old page stays for teache
     await shot(s, 'boy-old-link-sent-to-new-shorashim');
 
     // 3. A teacher opening the old page keeps it (Teacher Preview)
+    await grantShorashim(ownerCtx, CLASS);
     await signInAdult(t, teacherAccount, SITE);
     await t.goto(`${SITE}/shorashim/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#signedInStudentName')).toHaveText('Teacher Preview', { timeout: 60000 });
     await expect(t).toHaveURL(/\/shorashim\/index\.html\?class=/);
+    await expect(t.locator('#b3GateTitle:visible'), 'the teacher sees the old page itself, not a closed screen').toHaveCount(0);
+    await expect(t.locator('#studentView')).toBeVisible();
     await shot(t, 'teacher-still-has-old-shorashim');
 
     // 4. The new teacher page has no separate on/off switch, only the note about the usual open/close
