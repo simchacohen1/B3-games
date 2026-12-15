@@ -139,18 +139,33 @@ test('Interactive workbook: words start at 16 pixels, Small / Medium / Large is 
     await t.keyboard.press('Enter');
     await expect.poll(() => inkBox(t)).not.toBeNull();
     await t.waitForTimeout(400);
-    const before = (await inkBox(t))!, page1 = (await inside.locator('#page').boundingBox())!;
+    // Where the words are on the workbook's page, as a fraction of the page.
+    const onPage = async () => { const ink = (await inkBox(t))!, page = (await inside.locator('#page').boundingBox())!; return { w: ink.w, h: ink.h, y: ink.y, fx: (ink.x - page.x) / page.width, fy: (ink.y - page.y) / page.height }; };
+    const before = await onPage();
     expect(before.h, '16 pixel letters, top of H to the tail of y/g').toBeGreaterThan(10); expect(before.h).toBeLessThan(20);
     await shot(t, 'interactive-medium-next-to-the-worksheet-words');
 
-    // The workbook's own + button: the words grow with the page and stay on their spot.
+    // The workbook's own + button: the words grow with the page and stay on their spot. Picking the pointer can also move the
+    // activity itself; the words catch up with that within a moment (a 200 ms look), so they get 2 seconds to settle.
+    // Several rounds: words that really drift off their spot never settle, and fail here.
+    const settled = async (grown: number, what: string) => {
+      const from = Date.now(); let first = '', now = await onPage();
+      const off = () => Math.max(Math.abs(now.fx - before.fx), Math.abs(now.fy - before.fy));
+      await expect.poll(async () => { now = await onPage(); const ok = Math.abs(now.w / before.w - grown) < .1; if (ok && !first) first = off().toFixed(4); return ok && off() < .01; }, { message: what + ': on the same spot of the page', timeout: 2000, intervals: [50] }).toBe(true);
+      console.log(`${what}: off by ${first} when first grown, settled after ${Date.now() - from} ms`);
+      await t.waitForTimeout(400); now = await onPage();
+      expect(off(), what + ': and they stay there').toBeLessThan(.01);
+      return now;
+    };
+    for (let round = 1; round <= 4; round++) {
+      await t.locator('#fttAnnotate .fa-tool[data-tool="pointer"]').click();
+      await inside.locator('#in').click(); await settled(1.5, 'round ' + round + ' zoomed in');
+      await inside.locator('#fit').click(); await settled(1, 'round ' + round + ' back to the whole page');
+      await textTool(t);
+    }
     await t.locator('#fttAnnotate .fa-tool[data-tool="pointer"]').click();
     await inside.locator('#in').click();
-    await expect.poll(async () => (await inkBox(t))!.w / before.w, { timeout: 8000 }).toBeGreaterThan(1.4);
-    const zoomed = (await inkBox(t))!, page2 = (await inside.locator('#page').boundingBox())!;
-    expect(zoomed.w / before.w).toBeLessThan(1.6);
-    expect(Math.abs((zoomed.x - page2.x) / page2.width - (before.x - page1.x) / page1.width), 'same spot across').toBeLessThan(.01);
-    expect(Math.abs((zoomed.y - page2.y) / page2.height - (before.y - page1.y) / page1.height), 'same spot down').toBeLessThan(.01);
+    const zoomed = await settled(1.5, 'zoomed in');
     await shot(t, 'interactive-zoomed-in-words-grew');
     // Scrolled: the words move with the page.
     await inside.locator('#area').evaluate(e => { e.scrollTop = 40; });
