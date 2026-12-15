@@ -98,6 +98,14 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
     await box.locator('[data-files-send]').click();
     await expect(s1.page.locator('[data-files-box="' + a2.id + '"] .conversation-feedback')).toContainText(/sent to your teacher/i, { timeout: 60000 });
 
+    // Other staging specs can run at the same time in the same temporary class (homework-files sends a photo there and
+    // deletes its homework when it is done). Wait until only this test's work is waiting, so the class-wide counts are exact.
+    await expect.poll(async () => {
+      const l = await teacherApi({ action: 'teacherList' });
+      return (l.assignments || []).filter((x: any) => x.id !== a1.id && x.id !== a2.id)
+        .reduce((n: number, x: any) => n + ((x.counts && x.counts.waiting) || 0), 0);
+    }, { timeout: 180000, intervals: [5000] }).toBe(0);
+
     // ---- the teacher: 2 waiting on the home badge and on the Assignments page ----
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
