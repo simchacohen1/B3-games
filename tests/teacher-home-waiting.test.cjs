@@ -12,6 +12,7 @@ const L = require('../shared/teacher-home-layout.js');
 require('../shared/home-tool-registry.js');
 const R = globalThis.B3HomeToolRegistry;
 const ALL = { homework: true, 'posuk-practice-scroll': true, 'rashi-letters': true, chazara: true, shorashim: true, 'student-rewards': true };
+const until = async ok => { for (let i = 0; i < 200 && !ok(); i++) await wait(10); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 test('counting: only this class, only what is still waiting', () => {
@@ -96,7 +97,7 @@ test('live: numbers are for the selected class, change by themselves, and switch
   try {
     api.setClass({ id: 'A', grants });
     w.handlers['b3-prize-pending']({ detail: { count: 3, items: [{ studentId: 'r1' }, { studentId: 'r2' }, { studentId: 'r1' }] } });
-    await wait(40);
+    await until(() => /Messages/.test(show(last)) && /Rewards/.test(show(last)) && !last.loading);
     assert.equal(show(last), 'Homework 7 · Posuk 1 · Rewards 2 · Messages 1');
     const asked = w.calls.length;
     api.setClass({ id: 'A', grants: { ...grants } });
@@ -110,7 +111,7 @@ test('live: numbers are for the selected class, change by themselves, and switch
     api.setClass({ id: 'B', grants });
     assert.equal(show(last), '', 'the old class numbers are gone right away');
     w.handlers['b3-prize-pending']({ detail: { count: 1, items: [{ studentId: 'r2' }] } });
-    await wait(40);
+    await until(() => /Rewards/.test(show(last)) && !last.loading);
     assert.equal(lastClass, 'B');
     assert.equal(show(last), 'Homework 1 · Posuk 2 · Rewards 1 · Messages 2 · Bug reports 1');
     assert.ok(!w.db.listening().some(p => /\/(s1|s2)$|classes\/A/.test(p)), 'class A is no longer listened to');
@@ -129,7 +130,7 @@ test('live: the owner also sees refund requests of this class; a later failed ch
   try {
     api.setClass({ id: 'A', grants });
     w.handlers['b3-prize-pending']({ detail: { count: 0, items: [] } });
-    await wait(40);
+    await until(() => !last.loading);
     assert.match(show(last), /Rewards 1/);
     assert.ok(!w.calls.includes('studentRewardsTeacher:load:'), 'the owner never loads the whole rewards record for this');
     fetch = async () => ({ ok: false, status: 500, json: async () => ({}) });

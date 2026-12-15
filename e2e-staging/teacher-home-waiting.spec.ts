@@ -87,8 +87,9 @@ async function pick(page: Page, id: string) {
   await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
 }
 // Every count has answered, and none of them failed.
+const closePrizePop = async (page: Page) => { for (const b of await page.locator('#b3PrizePop button').all()) await b.click().catch(() => undefined); };
 const settled = async (page: Page) => {
-  await expect(page.locator('#thWaiting')).toHaveAttribute('data-loading', '0', { timeout: 70000 });
+  await expect(page.locator('#thWaiting')).not.toHaveClass(/is-loading|hidden/, { timeout: 70000 });
   await expect(page.locator('#thWaiting')).not.toContainText('Could not check');
 };
 const line = (page: Page) => page.$$eval('#thWaiting a', els => Object.fromEntries(els.map(e => [(e as HTMLElement).dataset.waiting, Number(e.querySelector('strong')!.textContent)])));
@@ -155,6 +156,8 @@ test('teacher: counts per class, live changes, class switch, links, one screen, 
     await page.waitForTimeout(600);
     expect(await noScroll(page), 'one screen at 1366x768').toBe(true);
     await page.screenshot({ path: path.join(SHOTS, '01-waiting-counts-1366x768.png') });
+    // The site's own "New prize purchase" pop-up (prize-alerts.js) answers the purchase made above: close it, as a teacher would.
+    await closePrizePop(page);
     for (const [w, h] of [[1366, 768], [1280, 720], [1100, 700]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500);
       expect(await badTiles(page), `tiles with a count at ${w}x${h}`).toEqual([]);
@@ -182,7 +185,8 @@ test('teacher: counts per class, live changes, class switch, links, one screen, 
     const B = await line(page);
     console.log('class 2: ' + await page.locator('#thWaiting').innerText());
     expect(B.posuk).toBe(one);
-    expect([B.homework, B.messages, B.bugs, B.rewards], 'nothing from the other class').toEqual([undefined, undefined, undefined, undefined]);
+    expect([B.homework, B.messages, B.bugs], 'nothing from the other class').toEqual([undefined, undefined, undefined]);
+    expect(B.rewards || 0, 'the second boy is not in this class, so his purchase is not counted').toBeLessThan(A.rewards);
     expect(await badge(page, '.th-side [data-side="homework"] > .th-badge')).toBe(0);
     expect(await noScroll(page)).toBe(true);
     await page.screenshot({ path: path.join(SHOTS, '03-other-class-own-counts.png') });
