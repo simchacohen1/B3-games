@@ -15,6 +15,9 @@
   var db = null, wid = params.get('workspace') || 'b3-2026', cid = '', className = '';
   var school = {}, groups = {}, access = {}, usage = {}, members = {}, picked = '';
   var items = policy.ITEMS.filter(function (i) { return !i.exempt; });
+  // Tools the owner hid from everyone (Owner Admin > Tools ON / OFF) are not listed for teachers. The owner's own page keeps them.
+  var schoolTools = {}, schoolToolsKnown = false;
+  function isHidden(id) { return !SCHOOL && (schoolTools[id] === false || (id === 'my-island' && !schoolToolsKnown)); }
   var NAME = {}; policy.ITEMS.forEach(function (i) { NAME[i.id] = i.name; });
   var base = function () { return 'multiplayerCenter/workspaces/' + wid; };
   var classPath = function () { return base() + '/classes/' + cid; };
@@ -37,6 +40,7 @@
   function hasOwn(id) { return own(access.defaultOn, id) !== undefined || own(access.dailyMinutes, id) !== undefined || own(access.group, id) !== undefined; }
 
   function passesFilters(item) {
+    if (isHidden(item.id)) return false;
     var q = $('fSearch').value.trim().toLowerCase();
     return !q || item.name.toLowerCase().indexOf(q) >= 0 || item.id.indexOf(q) >= 0;
   }
@@ -188,6 +192,7 @@
         db.ref(classPath() + '/itemAccess').on('value', function (s) { access = s.val() || {}; renderAll(); }, function () { say('Could not read this class’s settings.'); });
         db.ref(classPath() + '/gameTime/' + policy.dayKey(Date.now())).on('value', function (s) { usage = s.val() || {}; renderBoys(); }, function () {});
       }
+      db.ref('b3Games/siteSettings/games').on('value', function (s) { schoolTools = s.val() || {}; schoolToolsKnown = true; renderAll(); }, function () { schoolToolsKnown = true; renderAll(); });
       db.ref(base() + '/schoolDefaults').on('value', function (s) { school = s.val() || {}; renderAll(); }, function () { say('Could not read the school defaults.'); });
       db.ref(base() + '/gameGroups').on('value', function (s) { groups = s.val() || {}; renderAll(); }, function () {});
       renderAll();

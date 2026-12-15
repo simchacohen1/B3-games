@@ -69,6 +69,9 @@
 
   // Pages only teachers may open (see decide). Must match the teacherOnly items in arcade-open-policy.js.
   var TEACHER_ONLY_PAGES = { "work-timer": true };
+  // Tools the owner can hide from everyone with his ON/OFF switch (Owner Admin > Tools ON / OFF, siteSettings.games.<id> = false).
+  // Boys and teachers then see "Coming soon" whatever is open for the class; the owner still gets in.
+  var SCHOOL_SWITCH_PAGES = { "my-island": "My Island" };
   var scriptEl = document.currentScript;
   var gameId = scriptEl && (scriptEl.getAttribute("data-game-id") || scriptEl.getAttribute("data-b3-tool-id"));
   if (!gameId) {
@@ -404,6 +407,14 @@
     panel.appendChild(wrap);
   }
 
+  function hiddenByOwner(settings) {
+    return !!SCHOOL_SWITCH_PAGES[gameId] && !!(settings && settings.games) && settings.games[gameId] === false;
+  }
+  // A page behind "Coming soon" may open its own pop-up, which would sit above the cover and block its Back button: close it.
+  function closePagePopups() {
+    if (!hiddenByOwner(lastSettings) || !lastClosed || lastClosed.title !== "Coming soon") return;
+    document.querySelectorAll("dialog[open]").forEach(function (d) { try { d.close(); } catch (e) {} });
+  }
   function storedTeacherBypass() {
     return Boolean(verifiedTeacherAccess && verifiedTeacherAccess.authorized &&
       verifiedTeacherAccess.role === "admin");
@@ -961,6 +972,14 @@
       return;
     }
 
+    // Hidden by the owner for the whole school: beats every class setting, lesson, homework link and temporary unlock.
+    if (hiddenByOwner(lastSettings)) {
+      if (teacherCheckPending) return;   // it may be the owner: stay on the neutral loading state until the sign-in is known
+      showClosed("Coming soon", SCHOOL_SWITCH_PAGES[gameId] + " is not open yet. Check back soon!", true);
+      closePagePopups();
+      return;
+    }
+
     if(verifiedTeacherAccess&&verifiedTeacherAccess.authorized){
       var selected=new URLSearchParams(location.search).get("class")||getStoredClass();
       if(!(verifiedTeacherAccess.classIds||[]).includes(selected)){
@@ -1183,6 +1202,7 @@
     } catch (e) { return true; }
   }
   setInterval(function () {
+    closePagePopups();
     if (lastClosed && !coverIntact()) {
       removeOverlay();
       showClosed(lastClosed.title, lastClosed.message, lastClosed.isLock);

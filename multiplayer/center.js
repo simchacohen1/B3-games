@@ -49,7 +49,10 @@
       var policy = window.B3ArcadeOpen;
       var classPath = "multiplayerCenter/workspaces/" + wid + "/classes/" + cid;
       var state = {}, groupMap = {};
-      var allIds = policy.ITEMS.filter(function (item) { return !item.exempt; }).map(function (item) { return item.id; });
+      // Tools the owner hid from everyone (Owner Admin > Tools ON / OFF) are not in this panel at all.
+      var schoolTools = {};
+      var shownItems = function () { return policy.ITEMS.filter(function (item) { return !item.exempt && schoolTools[item.id] !== false; }); };
+      var allIds = shownItems().map(function (item) { return item.id; });
       var ticked = {};
       var tab = "open";
       // One clear button at the top opens the lock panel "What can the boys use?" (the only open/close control). Settings has its own button.
@@ -162,11 +165,11 @@
         var wrap = document.createElement("div");
         wrap.style.cssText = "overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0";
         if (pageMode) wrap.className = "bp-cols";
-        var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt && !item.category; }) }];
+        var sections = [{ sid: "tool", name: "Student tools", items: shownItems().filter(function (item) { return item.group === "tool" && !item.category; }) }];
         // Teacher Labs: this class's lab tools (each closed by default, its own switch). Loaded from the server below.
         if (labItems.length) sections.push({ sid: "lab", name: "Lab tools", items: labItems });
         policy.GROUPS.forEach(function (g) {
-          sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return (item.group === "game" || item.category) && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
+          sections.push({ sid: g.id, name: g.name, items: shownItems().filter(function (item) { return (item.group === "game" || item.category) && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
         });
         sections.forEach(function (sec) {
           var box = document.createElement("section");
@@ -206,7 +209,7 @@
           }).catch(function () { /* no lab tools for this class */ });
         } catch (e) { /* no lab tools */ }
       })();
-      var panelDataReady = function () { return !!(panelAnswered.gamesLocked && panelAnswered.itemAccess && panelAnswered.school); };
+      var panelDataReady = function () { return !!(panelAnswered.gamesLocked && panelAnswered.itemAccess && panelAnswered.school && panelAnswered.schoolTools); };
       // "Allow now" (lock-allow-core.js): while the class is LOCKED the teacher lets one tool or game (or a few) through for the
       // "Opened tools stay open" time, without changing the normal open/closed list. B3 ET / WT: the site-wide lock (same summary as
       // the lock bar above). Other classes: their own class lock (b3Games/.../classes/<c>/access, siteEnabled).
@@ -409,8 +412,9 @@
         var gref = db.ref("multiplayerCenter/workspaces/" + wid + "/gameGroups");
         gref.on("value", function (snap) { groupMap = snap.val() || {}; if (panelShown()) drawChooser(); }, function () {});
         db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; panelAnswer("school"); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () { panelAnswer("school"); });
+        db.ref("b3Games/siteSettings/games").on("value", function (snap) { schoolTools = snap.val() || {}; allIds = shownItems().map(function (item) { return item.id; }); panelAnswer("schoolTools"); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () { panelAnswer("schoolTools"); });
       })();
-      setTimeout(function () { ["gamesLocked", "itemAccess", "school"].forEach(panelAnswer); }, 8000);
+      setTimeout(function () { ["gamesLocked", "itemAccess", "school", "schoolTools"].forEach(panelAnswer); }, 8000);
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
       // Embedded in the teacher quick bar's pop-up (?embed=boys-panel): show only this panel, and tell the page when it closes.
