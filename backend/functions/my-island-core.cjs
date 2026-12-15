@@ -307,7 +307,7 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
   const log = { ...(cur.log && typeof cur.log === 'object' ? cur.log : {}),
     [purchaseId]: q.kind === 'coins'
       ? { kind: 'coins', itemId: 'coins', itemName: 'Island coins', points: q.cost, coins: q.coins, cost: q.cost, currency: 'points', at: nowMs }
-      : { kind: q.kind, itemId: q.itemId, itemName: q.itemName || '', toLevel: q.toLevel, cost: q.cost, currency: 'coins', at: nowMs,
+      : { kind: q.kind, itemId: q.itemId, itemName: q.itemName || '', ...(q.toLevel ? { toLevel: q.toLevel } : {}), cost: q.cost, currency: 'coins', at: nowMs,
         ...(q.kind === 'market' ? { qty: q.qty } : {}), ...(Object.keys(needs).length ? { needs } : {}) } };
   const ids = Object.keys(log);
   if (ids.length > LOG_KEEP) {
@@ -529,6 +529,36 @@ async function finishReturn(store, studentId, purchaseId, entry, extra) {
 
 // Spend island coins on land, a new item, or an upgrade: ONE atomic write on the island. Points are never touched.
 // ctx = { studentId, purchaseId, nowMs }.
+// The first thing in what is about to be saved that Firebase would refuse (its path), or '' when all is well.
+function badValue(v, at = '') {
+  if (v === undefined || typeof v === 'function' || typeof v === 'symbol' || (typeof v === 'number' && !Number.isFinite(v))) return at || 'value';
+  if (!v || typeof v !== 'object') return '';
+  for (const k of Object.keys(v)) {
+    if (!k || /[.#$/[\]\x00-\x1f\x7f]/.test(k)) return `${at}/${k}`;
+    const bad = badValue(v[k], `${at}/${k}`);
+    if (bad) return bad;
+  }
+  return '';
+}
+// EVERY transaction goes through this. Our transactions answer null to Firebase's first (empty) call; if the next call
+// then crashes, or returns something Firebase refuses, Firebase can save that null and the boy's whole island is gone
+// (seen on staging, 15 Dec 2026). So a crash or a bad value cancels the save here, nothing changes, and it is reported.
+const safeTx = rawTx => async (path, fn) => {
+  let problem = null;
+  const out = await rawTx(path, cur => {
+    problem = null;
+    try {
+      const next = fn(cur);
+      if (next === undefined) return undefined;
+      const bad = badValue(next);
+      if (bad) throw new Error(`Not saved, bad value at ${bad}`);
+      return next;
+    } catch (e) { problem = e; return undefined; }
+  });
+  if (problem) throw problem;
+  return out;
+};
+
 async function spend(store, ctx, req) {
   const { studentId, purchaseId } = ctx;
   const nowMs = ctx.nowMs || Date.now();
@@ -937,4 +967,4 @@ async function saveItem(store, actor, raw, nowMs = Date.now()) {
 
 module.exports = { KIND, STALE_MS, historyReason, historyEntry, cleanItem, mergeCatalog, readCatalog, cleanIsland, publicIsland, quote, applyPurchase,
   charge, refund, repair, exchange, returnCoins, finishReturn, returnable, returnPlan, boughtBatches, RETURN_KIND, spend, collect, place, saveAvatar, classmates, visit, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
-  DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS, WELCOME_COINS, grantWelcome, ensureResources, trade, settleSale, repairSales, resProblem };
+  DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS, WELCOME_COINS, grantWelcome, safeTx, ensureResources, trade, settleSale, repairSales, resProblem };

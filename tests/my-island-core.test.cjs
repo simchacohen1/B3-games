@@ -32,6 +32,9 @@ function memStore(initial) {
       if (store.coldStart && fn(null) === undefined) return { committed: false, snapshot: { val: () => get(p) } };
       const next = fn(get(p));
       if (next === undefined) return { committed: false, snapshot: { val: () => get(p) } };
+      // Like Firebase: a blank (undefined) or NaN anywhere in the saved value is an error, never quietly dropped.
+      const blank = (v, at) => { if (v === undefined || Number.isNaN(v)) throw new Error('Data returned contains ' + v + ' in ' + at); if (v && typeof v === 'object') for (const k of Object.keys(v)) blank(v[k], at + '.' + k); };
+      blank(next, p);
       put(p, next);
       if (p.startsWith('studentRewards/students/')) store.chargedOnce = true;
       return { committed: true, snapshot: { val: () => get(p) } };
@@ -1275,4 +1278,38 @@ test('a full building\'s coin tag glows but never moves, so it can be tapped', (
   const frames = css.match(/@keyframes isl-full\{(.*)\}/)[1];
   assert.match(frames, /box-shadow/);
   assert.doesNotMatch(frames, /transform|translate|top:|left:|margin|scale/);
+});
+
+// ---------- a save that goes wrong never erases an island (staging, 15 Dec 2026) ----------
+// The worst Firebase does: the first call answered null, the second one is refused or crashes, and the null is saved.
+const wipingTx = data => async (p, fn) => {
+  let next;
+  fn(null);
+  try { next = fn(data[p]); if (next !== undefined && JSON.stringify(next, (k, v) => v === undefined ? '__blank' : v)?.includes('__blank')) throw new Error('undefined in property'); }
+  catch (e) { data[p] = null; throw e; }
+  if (next === undefined) return { committed: false, snapshot: { val: () => data[p] } };
+  data[p] = next;
+  return { committed: true, snapshot: { val: () => data[p] } };
+};
+test('a blank value, a bad number, a bad name or a crash in a save cancels it: the island stays exactly as it was', async () => {
+  const island = { coins: 250, items: { h1: { itemId: 'house', level: 1 } } };
+  const bad = [cur => ({ ...cur, log: { p1: { toLevel: undefined } } }), cur => ({ ...cur, coins: NaN }), cur => ({ ...cur, coins: Infinity }),
+    cur => ({ ...cur, 'a.b': 1 }), () => { throw new Error('crash'); }];
+  for (const make of bad) {
+    const data = { i: structuredClone(island) };
+    await assert.rejects(core.safeTx(wipingTx(data))('i', cur => cur === null ? null : make(cur)));
+    assert.deepEqual(data.i, island);
+  }
+  const data = { i: structuredClone(island) };
+  const ok = await core.safeTx(wipingTx(data))('i', cur => cur === null ? null : { ...cur, coins: 100, bought: null });
+  assert.equal(ok.committed, true); assert.equal(data.i.coins, 100);
+  assert.equal((await core.safeTx(wipingTx(data))('i', cur => cur === null ? null : undefined)).committed, false);
+  assert.equal(data.i.coins, 100);
+});
+test('the server never uses a bare Firebase transaction: every one goes through safeTx', () => {
+  for (const d of ['functions', 'functions-staging']) {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../backend', d, 'my-island.js'), 'utf8');
+    for (const line of src.split('\n').filter(l => l.includes('.transaction('))) assert.match(line, /core\.safeTx\(/);
+    assert.match(src, /core\.safeTx\(/);
+  }
 });

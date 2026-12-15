@@ -29,7 +29,7 @@ const MAX_PICTURE_BYTES = 1500 * 1024;
 
 const store = {
   get: async path => (await rtdb.ref(path).get()).val(),
-  tx: (path, fn) => rtdb.ref(path).transaction(fn, undefined, false),
+  tx: core.safeTx((path, fn) => rtdb.ref(path).transaction(fn, undefined, false)), // never a bare transaction: see safeTx
   set: (path, value) => rtdb.ref(path).set(value),
   update: (path, value) => rtdb.ref(path).update(value)
 };

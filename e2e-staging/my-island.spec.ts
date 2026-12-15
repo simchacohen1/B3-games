@@ -603,6 +603,8 @@ test('Market: with no classmate\'s help he buys a resource at double the price; 
   const kind = Object.keys(PRICE).find(k => !kinds.includes(k))!; // one his island does not make
   await db('PUT', `myIsland/islands/${rewardId}/res/have/${kind}`, 0);
   await db('PUT', `myIsland/islands/${rewardId}/coins`, 250);
+  const itemsBefore = await db('GET', `myIsland/islands/${rewardId}/items`);
+  expect(Object.keys(itemsBefore || {}).length, 'he has buildings').toBeGreaterThan(5);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   let apiUrl = '';
@@ -628,6 +630,7 @@ test('Market: with no classmate\'s help he buys a resource at double the price; 
   expect(cheap.status, JSON.stringify(cheap.body)).toBe(402);
   const many = await callIsland(page, apiUrl, { action: 'market-buy', resource: kind, qty: 50, purchaseId: 'pwmany' + Date.now() });
   expect(many.status).toBe(409);
+  expect(await db('GET', `myIsland/islands/${rewardId}/items`), 'nothing on his island was lost').toEqual(itemsBefore);
   expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(left);
   await db('PUT', `myIsland/islands/${rewardId}/coins`, coinsBefore);
   await ctx.close();
