@@ -240,7 +240,7 @@ test('wiring: tile button, relay before replay, boy-side loader, bump of every p
   assert.match(boards,/renderShow\(tile\.show,m,!paused&&!tile\.unit\.group\)/,'the button is on every boy\'s tile, in Student Screens and in Student Whiteboards');
   assert.match(boards,/ClassPointerPresent\?\.isPresenter\(m\)\)return focusId/,'the shown boy is always streamed');
   assert.ok(room.indexOf('ClassPointerPresent?.relay')>0&&room.indexOf('ClassPointerPresent?.relay')<room.indexOf('ClassPointerLiveMirror?.fromStudent(member,message)'));
-  assert.match(room,/present-request/);assert.match(share,/student-present\.js\?v=20261213-hidepill1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
+  assert.match(room,/present-request/);assert.match(share,/student-present\.js\?v=20261215-stop/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
   assert.match(html,/teacher-present\.js[^>]*><\/script><script defer src="student-boards\.js/,'teacher-present.js loads before student-boards.js');
   const shareSrc=share.toString();
   assert.doesNotMatch(shareSrc,/type:'present-start'/,'the boy\'s page never sends the start message: only the teacher can start it');
