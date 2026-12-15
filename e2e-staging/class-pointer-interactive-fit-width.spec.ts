@@ -1,0 +1,207 @@
+import { test, expect, type BrowserContext, type FrameLocator, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials } from './staging-common';
+import { wideWorkbook } from './fixtures/wide-workbook';
+
+// Owner, 15 Dec 2026: an HTML workbook's pages stayed small, also in full screen (the Chayei Sarah file limits its page to 840 px).
+// Now the page fills the width, like fit to width in a PDF, for the teacher and the boys (class-pointer-prototype/interactive-fit.js).
+// Checked with a large stand-in workbook and, when it is in the fictional teacher's My files, the real Chayei Sarah file:
+// in a window and in full screen, 1366x768 and 1920x1080, both ways of giving it to the boys; no sideways scrolling; taps and
+// typing land where they were aimed; the workbook's own Fit page still shows the whole page. The "before" pictures are taken with
+// interactive-fit.js blocked, which also proves that an activity still opens without it.
+//   FTT_IAWIDTH_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
+const SITE = String(process.env.FTT_IAWIDTH_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_IAWIDTH_PREVIEW must be a fun-torah-tools-staging address.');
+const SHOTS = process.env.FTT_IAWIDTH_SHOTS || path.join('staging-results', 'interactive-fit-width-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const credentials = loadCredentials();
+const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
+const boys = ['Test Student A1', 'Test Student A2'].map(n => credentials?.studentAccounts.find((a: any) => a.classId === 'TEST-ALEF' && a.name === n) as any);
+const CI_CLASS = String(process.env.FTT_IAWIDTH_CLASS || '');
+test.skip(!SITE || !teacher?.uid || !boys[0] || (!!CI_CLASS && !boys[1]), 'Needs FTT_IAWIDTH_PREVIEW and the fictional staging credentials file.');
+test.setTimeout(900000);
+test.use({ actionTimeout: 45000 });
+
+let CLASS = CI_CLASS;
+const contexts: BrowserContext[] = [];
+const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
+test.beforeAll(() => { if (!CI_CLASS) CLASS = helper('create', '--name', 'ia-width', '--student', 'test_student_alef', '--teacher', teacher.uid).split(/\s+/).pop()!; });
+test.afterAll(async () => {
+  for (const c of contexts) await c.close().catch(() => undefined);
+  if (CLASS && !CI_CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
+});
+let n = 0;
+const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+const STAMP = 'IA width test ';
+const REAL = { id: 'iaChayeiSarahReal', name: 'Chayei Sarah Interactive SOLS' };
+const BLOCK = /interactive-fit\.js/;
+
+async function newPage(width: number, height: number, browser: any) {
+  const ctx = await browser.newContext({ viewport: { width, height } }); contexts.push(ctx);
+  const p = await ctx.newPage(); p.on('dialog', (d: any) => d.accept().catch(() => undefined)); return p as Page;
+}
+// A preview address is not on the staging Storage CORS list; the test passes My files downloads along (as in class-pointer-real-workbook).
+async function relayStorageDownloads(page: Page) {
+  const origin = new URL(SITE).origin;
+  await page.route(/firebasestorage\.googleapis\.com\/v0\/b\/fun-torah-tools-staging[^/]*\/o\/[^?]+\?alt=media/, async route => {
+    const req = route.request();
+    const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization', 'access-control-allow-methods': 'GET, OPTIONS', vary: 'Origin' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const res = await route.fetch({ headers: { ...req.headers(), origin: 'https://fun-torah-tools-staging.web.app' } });
+    await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
+  });
+}
+async function openTeacher(t: Page) {
+  await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
+  await t.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
+  await t.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacher.email, password: teacher.password });
+  await t.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect(t.locator('[data-source="openInteractive"]')).toBeVisible({ timeout: 60000 });
+  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true);
+}
+async function signInBoy(p: Page, boy: any) {
+  await p.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await expect(p.locator('#studentSignInBtn')).toBeVisible({ timeout: 45000 });
+  await p.locator('#studentNameInput').fill(boy.name);
+  await p.locator('#classPinInput').fill(boy.passcode);
+  await p.locator('#studentSignInBtn').click();
+  const pick = p.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true });
+  await pick.or(p.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 60000 });
+  if (await pick.isVisible()) await pick.click();
+  await expect(p.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+}
+
+const tFrame = (t: Page) => t.frameLocator('#cpInteractive iframe');
+const bFrame = (b: Page) => b.frameLocator('#cpIaView iframe').last();
+const setFull = async (t: Page, on: boolean) => {
+  await t.evaluate(want => { const full = document.getElementById('stage')!.classList.contains('lesson-fullscreen'); if (want !== full) (document.getElementById(want ? 'fullScreenLesson' : 'exitFullScreenLesson') as HTMLButtonElement).click(); }, on);
+  await expect.poll(() => t.evaluate(() => document.getElementById('stage')!.classList.contains('lesson-fullscreen'))).toBe(on);
+  await t.waitForTimeout(1500);
+};
+// How wide the page is compared with the place the activity has, and whether anything goes past an edge.
+async function fill(p: Page, frame: FrameLocator, holder: string) {
+  const page = (await frame.locator('#paper').boundingBox())!, box = (await p.locator(holder).boundingBox())!;
+  const inner = await frame.locator('html').evaluate(e => e.scrollWidth - e.clientWidth);
+  const outer = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  return { fill: page.width / box.width, left: page.x - box.x, right: box.x + box.width - page.x - page.width, sideways: Math.max(inner, outer), width: Math.round(page.width) };
+}
+const measured: Record<string, unknown> = {};
+async function fills(p: Page, frame: FrameLocator, holder: string, what: string) {
+  await expect.poll(async () => (await fill(p, frame, holder)).fill, { timeout: 30000, message: what + ': the page fills the width' }).toBeGreaterThan(0.93);
+  const f = await fill(p, frame, holder); measured[what] = f;
+  expect(f.left, what + ': not cut off on the left').toBeGreaterThanOrEqual(-1);
+  expect(f.right, what + ': not cut off on the right').toBeGreaterThanOrEqual(-1);
+  expect(f.sideways, what + ': no sideways scrolling').toBeLessThanOrEqual(0);
+}
+const HOLD = '#cpInteractive', BOY = '#cpIaView';
+const lastTap = (f: FrameLocator) => f.locator('body').evaluate(() => (window as any).__taps.at(-1) || null);
+// Clicks a spot on the page (percent of the page) and checks that the workbook got exactly that spot.
+async function tapLands(p: Page, frame: FrameLocator, what: string) {
+  await frame.locator('html').evaluate(e => e.scrollTo(0, 0));
+  const r = (await frame.locator('#paper').boundingBox())!, top = r.y + r.height * .1;
+  await p.mouse.click(r.x + r.width * .83, top);
+  await expect.poll(() => lastTap(frame), { message: what + ': the tap arrived' }).not.toBeNull();
+  const [x, y] = (await lastTap(frame))!;
+  expect(Math.abs(x - 83), what + ': across').toBeLessThan(.6); expect(Math.abs(y - 10), what + ': down').toBeLessThan(.6);
+}
+async function typeInBlank(p: Page, frame: FrameLocator, blank: string, text: string, what: string) {
+  const el = frame.locator(blank).first(); await el.scrollIntoViewIfNeeded();
+  const r = (await el.boundingBox())!; await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await p.keyboard.type(text);
+  await expect(el, what + ': typing lands in the blank').toHaveValue(text);
+}
+async function choose(t: Page, mode: string) { const d = t.locator('#cpiaChoose'); await expect(d).toBeVisible({ timeout: 45000 }); await d.locator(`[data-mode="${mode}"]`).click(); await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 60000 }); await expect(tFrame(t).locator('#paper')).toBeVisible({ timeout: 45000 }); }
+async function openFile(t: Page, mode: string) {
+  const chooser = t.waitForEvent('filechooser');
+  await t.evaluate(() => (document.getElementById('openInteractive') as HTMLButtonElement).click());
+  await (await chooser).setFiles({ name: STAMP + Date.now() + '.html', mimeType: 'text/html', buffer: Buffer.from(wideWorkbook()) });
+  await choose(t, mode);
+}
+async function openReal(t: Page, mode: string) {
+  const opening = t.evaluate(f => (window as any).ClassPointerInteractive.openSaved(f).then(() => '', (e: Error) => e.message), REAL);
+  await Promise.race([choose(t, mode), opening.then(e => { if (e) throw new Error('Chayei Sarah from My files: ' + e); })]); await opening;
+}
+async function stop(t: Page) { await t.evaluate(() => (window as any).ClassPointerInteractive.stop()); await expect(t.locator('#cpInteractive')).toBeHidden({ timeout: 20000 }); await t.waitForTimeout(1500); }
+
+test('an HTML workbook page fills the width for the teacher and the boys, in and out of full screen', async ({ browser }) => {
+  const t = await newPage(1366, 768, browser); await relayStorageDownloads(t);
+  const a = await newPage(1366, 768, browser), b = boys[1] && CI_CLASS ? await newPage(1920, 1080, browser) : null;
+  const all = [a, ...(b ? [b] : [])];
+  await openTeacher(t);
+  for (const [i, p] of all.entries()) await signInBoy(p, boys[i]);
+  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 300000 }).toBeGreaterThanOrEqual(all.length);
+
+  // ---------- Before: the same workbook without interactive-fit.js ----------
+  for (const p of [t, ...all]) await p.route(BLOCK, r => r.abort());
+  for (const mode of ['own', 'watch']) {
+    await openReal(t, mode);
+    for (const p of all) await expect(bFrame(p).locator('#paper')).toBeVisible({ timeout: 90000 });
+    if (mode === 'own') await shot(t, 'BEFORE-teacher-1366-window');
+    await setFull(t, true);
+    measured['before ' + mode] = await fill(t, tFrame(t), HOLD);
+    if (mode === 'own') await shot(t, 'BEFORE-teacher-1366-full-screen');
+    await shot(a, 'BEFORE-boy-1366-' + mode);
+    if (mode === 'own') { await t.setViewportSize({ width: 1920, height: 1080 }); await t.waitForTimeout(1200); await shot(t, 'BEFORE-teacher-1920-full-screen'); if (b) await shot(b, 'BEFORE-boy-1920-own'); await t.setViewportSize({ width: 1366, height: 768 }); }
+    await setFull(t, false); await stop(t);
+  }
+  for (const p of [t, ...all]) await p.unroute(BLOCK);
+
+  // ---------- After ----------
+  for (const file of ['stand-in', 'Chayei Sarah']) for (const mode of ['own', 'watch']) {
+    const what = file + ', ' + mode, real = file !== 'stand-in', tag = (real ? 'real-' : 'standin-') + mode;
+    if (real) await openReal(t, mode); else await openFile(t, mode);
+    for (const p of all) await expect(bFrame(p).locator('#paper')).toBeVisible({ timeout: 90000 });
+    await fills(t, tFrame(t), HOLD, what + ': teacher 1366 window'); if (real) await shot(t, 'AFTER-teacher-1366-window-' + mode);
+    for (const p of all) await fills(p, bFrame(p), BOY, what + ': boy ' + p.viewportSize()!.width + ', teacher in a window');
+    await setFull(t, true);
+    await fills(t, tFrame(t), HOLD, what + ': teacher 1366 full screen'); if (real) await shot(t, 'AFTER-teacher-1366-full-screen-' + mode);
+    for (const p of all) { await fills(p, bFrame(p), BOY, what + ': boy ' + p.viewportSize()!.width); if (real) await shot(p, 'AFTER-boy-' + p.viewportSize()!.width + '-' + mode); }
+
+    if (!real) {
+      await tapLands(t, tFrame(t), what + ': teacher');
+      await typeInBlank(t, tFrame(t), '#blank', 'Avraham', what + ': teacher');
+      if (mode === 'own') for (const p of all) { await tapLands(p, bFrame(p), what + ': boy ' + p.viewportSize()!.width); await typeInBlank(p, bFrame(p), '#blank', 'Efron', what + ': boy'); await shot(p, 'AFTER-boy-typed-' + p.viewportSize()!.width); }
+      else {
+        // One boy gets a turn: his tap on his picture lands on the same spot of the teacher's page.
+        await tFrame(t).locator('html').evaluate(e => e.scrollTo(0, 0)); await t.waitForTimeout(800);
+        await t.evaluate(() => { const x = document.querySelector('.cpia-names button') as HTMLButtonElement; (window as any).ClassPointerInteractive.setController(x.dataset.key); });
+        const turn = async () => { for (const p of all) if (await p.locator('.cpia-catch').isVisible()) return p; return null; };
+        await expect.poll(async () => !!(await turn()), { timeout: 20000 }).toBe(true); const p = (await turn())!; await p.waitForTimeout(800);
+        const r = (await bFrame(p).locator('#paper').boundingBox())!, count = await tFrame(t).locator('body').evaluate(() => (window as any).__taps.length);
+        const y = r.y + r.height * .12; await p.mouse.click(r.x + r.width * .25, y);
+        await expect.poll(() => tFrame(t).locator('body').evaluate(() => (window as any).__taps.length), { timeout: 15000 }).toBeGreaterThan(count);
+        const [tx, ty] = (await lastTap(tFrame(t)))!; expect(Math.abs(tx - 25), 'boy’s turn: across').toBeLessThan(1); expect(Math.abs(ty - 12), 'boy’s turn: down').toBeLessThan(1);
+        await shot(p, 'AFTER-boy-has-a-turn'); await t.evaluate(() => (window as any).ClassPointerInteractive.setController(''));
+      }
+      // The workbook's own Fit page still shows the whole page, and Fit width fills the screen again.
+      await tFrame(t).locator('html').evaluate(e => e.scrollTo(0, 0));
+      await tFrame(t).locator('#zoom').click(); await t.waitForTimeout(1200);
+      const whole = (await tFrame(t).locator('#paper').boundingBox())!, hold = (await t.locator('#cpInteractive iframe').boundingBox())!;
+      expect(whole.y + whole.height, what + ': Fit page shows the whole page').toBeLessThanOrEqual(hold.y + hold.height + 1);
+      if (mode === 'own') await shot(t, 'AFTER-teacher-fit-page-still-whole');
+      await tFrame(t).locator('#zoom').click(); await fills(t, tFrame(t), HOLD, what + ': Fit width again');
+    } else if (mode === 'own') {
+      // The real file: type in a printed blank on page 7.
+      await tFrame(t).locator('#jump').selectOption('7'); await typeInBlank(t, tFrame(t), '#overlay input', 'שרה', what + ': teacher');
+      await fills(t, tFrame(t), HOLD, what + ': page 7'); await shot(t, 'AFTER-teacher-typed-on-page-7');
+      await bFrame(a).locator('#jump').selectOption('7'); await typeInBlank(a, bFrame(a), '#overlay input', 'Efron', what + ': boy'); await shot(a, 'AFTER-boy-typed-on-page-7');
+      await bFrame(a).locator('#overlay input').first().fill('');
+    }
+
+    await t.setViewportSize({ width: 1920, height: 1080 }); await t.waitForTimeout(1500);
+    await fills(t, tFrame(t), HOLD, what + ': teacher 1920 full screen'); if (real) await shot(t, 'AFTER-teacher-1920-full-screen-' + mode);
+    for (const p of all) await fills(p, bFrame(p), BOY, what + ': boy ' + p.viewportSize()!.width + ', teacher 1920');
+    if (!real) await tapLands(t, tFrame(t), what + ': teacher 1920');
+    await setFull(t, false); await fills(t, tFrame(t), HOLD, what + ': teacher 1920 window'); if (real && mode === 'own') await shot(t, 'AFTER-teacher-1920-window');
+    await t.setViewportSize({ width: 1366, height: 768 }); await t.waitForTimeout(800);
+    await fills(t, tFrame(t), HOLD, what + ': back to 1366');
+    await stop(t);
+  }
+  fs.writeFileSync(path.join(SHOTS, 'measured.json'), JSON.stringify(measured, null, 2)); console.log(JSON.stringify(measured));
+  // Remove the stand-in files from the fictional teacher's My files.
+  await t.evaluate(async stamp => {
+    const fb = (window as any).firebase, uid = fb.auth().currentUser.uid, found = await fb.storage().ref((window as any).FTTSavedWorkCore.teacherPrefix(uid)).listAll();
+    for (const ref of found.items) { if (!ref.name.endsWith('.json')) continue; const m = await ref.getMetadata(); if (m.customMetadata?.kind === 'interactive' && String(m.customMetadata?.displayName || '').startsWith(stamp.trim())) await ref.delete(); }
+  }, STAMP);
+});

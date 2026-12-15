@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Class Pointer",
+          "icon": "📘",
+          "items": [
+            "Interactive: workbook pages now fill the width of the screen, like a PDF, for you and for the boys. Full screen makes them bigger, so the words are easy to read."
+          ]
+        },
+        {
           "title": "Davening",
           "icon": "🔥",
           "items": [
