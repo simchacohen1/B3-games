@@ -2,12 +2,14 @@
  * Feeds the red count on each tile / menu item (the total of the own classes) and the thin line on top, which names the class:
  * "Waiting for you: Homework ET 7 · WT 2 | Posuk ET 3". "All classes" shows each class's own numbers on its card.
  * Own classes only: the owner's are the classes the owner teaches, a principal's never include a supervised teacher's (ownClasses).
- * Every number comes from the same place the tool's own page uses, one number per class:
- *  - Posuk: live listener on the recordings of each class's boys (status "pending"), so it changes by itself at once.
+ * The rule: a badge shows exactly what the teacher finds waiting when the tool is opened. So every number comes from the same place as
+ * the tool's own page, with the same rules (shared/waiting-rules.js), one number per class:
+ *  - Posuk: live listener on the recordings of each class's boys (status "pending"), so it changes by itself at once. When the teacher
+ *    ticked "Only posuk I have opened for sending" on the marking list (Rashi has the same box), the hidden ones are not counted here either.
  *  - Homework, Rashi, Chazara, Shorashim: shared/approval-counts.js (the Approvals pop-up's counter), asked per class.
- *  - Rewards: prize purchases (the list prize-alerts.js already asks for every minute) of boys in the class, plus,
- *    for the owner only, refund requests (live listener; only the owner can approve a refund).
- *  - Bug reports: the Bug Reports list, open ones per class. Messages: unread homework messages per class.
+ *  - Rewards: waiting prize purchases of boys in the class, from the same records as the Prize Store page (asked again when the small
+ *    list of prize-alerts.js changes), plus, for the owner only, refund requests (live listener; only the owner can approve a refund).
+ *  - Bug reports: the Bug Reports list, open ones per class. Messages: unread homework chats and older class messages per class.
  * A boy who is in two of the classes is counted in both class numbers (his work is on both pages) but once in the total.
  * A number that cannot be loaded is null: no badge, and the line says it could not check (never a false "nothing waiting").
  * Asking again: light checks every minute, the bigger lists every 2 minutes, and right away when the teacher comes back
@@ -19,6 +21,7 @@
   else root.B3TeacherHomeWaiting = api;
 })(typeof self !== 'undefined' ? self : globalThis, function (root) {
   'use strict';
+  var RULES = root.B3WaitingRules || (typeof require === 'function' ? require('./waiting-rules.js') : null);
   var LIGHT_MS = 60000, HEAVY_MS = 120000, BACK_MS = 5000, ENROLL_MS = 600000, TIMEOUT_MS = 25000;
   // The order of the line. tile / side = where the badge goes. Each item is counted once, so the numbers can be added up.
   var ITEMS = [
@@ -26,10 +29,10 @@
     { key: 'posuk', grant: 'posuk-practice-scroll', label: 'Posuk', tile: 'posuk-practice-scroll', href: 'record_pesukim/teacher.html' },
     { key: 'rashi', grant: 'rashi-letters', label: 'Rashi', tile: 'rashi-letters', href: 'rashi-letters/teacher.html?tab=recordings' },
     { key: 'chazara', grant: 'chazara', label: 'Chazara', tile: 'chazara', href: 'chazara/teacher.html' },
-    { key: 'shorashim', grant: 'shorashim', label: 'Shorashim', tile: 'shorashim', href: 'shorashim/teacher.html' },
+    { key: 'shorashim', grant: 'shorashim', label: 'Shorashim', tile: 'shorashim', href: 'shorashim/teacher.html?tab=recordings' },
     { key: 'rewards', grant: 'student-rewards', label: 'Rewards', tile: 'student-rewards', href: 'student-rewards/teacher.html?tab=Prize%20Store' },
     { key: 'messages', grant: 'homework', label: 'Messages', side: 'homework', href: 'assignment-center/teacher.html?view=messages' },
-    { key: 'bugs', grant: '', label: 'Bug reports', side: 'bug-reports', href: 'bug-reports/index.html' }
+    { key: 'bugs', grant: '', label: 'Bug reports', side: 'bug-reports', href: 'bug-reports/index.html?view=waiting' }
   ];
   var ALL = '*'; // the total over the own classes (each boy once)
   var APPROVALS = ['homework', 'posuk', 'rashi', 'chazara', 'shorashim', 'rewards']; // the queues in the Approvals pop-up
@@ -37,34 +40,17 @@
   // ---- pure counting (unit tested) ----
   function rows(o) { return o && typeof o === 'object' ? Object.keys(o).map(function (k) { return o[k]; }) : []; }
   function num(v) { var n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; }
-  function pendingCount(submissions) { return rows(submissions).filter(function (s) { return s && s.id && s.status === 'pending'; }).length; }
+  function pendingOf(submissions) { return rows(submissions).filter(function (s) { return s && s.id && s.status === 'pending'; }); }
+  function pendingCount(submissions) { return pendingOf(submissions).length; }
   // A teacher handles reports "waiting for teacher"; the owner also the ones sent on to the owner.
   function bugCount(resp, classId, owner) {
     if (!resp || !Array.isArray(resp.reports)) return null;
-    return resp.reports.filter(function (r) { return r && r.classId === classId && (r.status === 'pending_teacher' || (owner && r.status === 'forwarded')); }).length;
+    return resp.reports.filter(function (r) { return r && r.classId === classId && RULES.bugWaits(r, owner); }).length;
   }
   function messageCount(inbox, classId) {
     if (!inbox || !Array.isArray(inbox.groups)) return null;
     return inbox.groups.filter(function (g) { return g && g.id === classId; }).reduce(function (n, g) {
       return n + (g.contacts || []).reduce(function (m, c) { return m + num(c && c.unread); }, 0);
-    }, 0);
-  }
-  // Prize purchases of boys enrolled in this class. The server sends at most 20 rows; null = not enough to tell.
-  function prizeCount(pending, enrolled) {
-    if (!pending || pending.count === undefined) return null;
-    if (!num(pending.count)) return 0;
-    if (!enrolled || !Array.isArray(pending.items) || pending.items.length < num(pending.count)) return null;
-    return pending.items.filter(function (i) { return i && enrolled[i.studentId] === true; }).length;
-  }
-  function purchasesIn(redemptions, enrolled) {
-    return Object.keys(enrolled || {}).reduce(function (n, sid) {
-      return enrolled[sid] !== true ? n : n + rows(redemptions && redemptions[sid]).filter(function (r) { return r && String(r.status || 'pending') === 'pending'; }).length;
-    }, 0);
-  }
-  function refundCount(requests, enrolled) {
-    if (!enrolled) return null;
-    return Object.keys(requests || {}).filter(function (sid) { return enrolled[sid] === true; }).reduce(function (n, sid) {
-      return n + rows(requests[sid]).filter(function (r) { return r && (r.status === 'pending' || r.status === 'processing'); }).length;
     }, 0);
   }
   function itemsFor(grants) { return ITEMS.filter(function (i) { return !i.grant || (grants || {})[i.grant] === true; }); }
@@ -126,6 +112,14 @@
     if (current && !list.some(function (x) { return x.id === current.id; })) list.push({ id: current.id, name: current.name, count: 0, parts: [] });
     return list;
   }
+  // Where a tile goes while something waits in it: to the list where the work is ("?tab=recordings"). Shorashim's everyday page has no
+  // recordings at all (they are only on the older teacher page), so without this the teacher would find nothing waiting there.
+  function waitHref(tool, href) {
+    var i = ITEMS.filter(function (x) { return x.tile === tool; })[0], h = String(href || ''), q = i && i.href.split('?');
+    if (!q || !q[1] || /[?&](tab|view)=/.test(h)) return h;
+    var cls = /[?&](class=[^&#]+)/.exec(h);
+    return h.split('?')[0] === q[0] ? h + (h.indexOf('?') >= 0 ? '&' : '?') + q[1] : i.href + (cls ? '&' + cls[1] : '');
+  }
   function short(n) { return n > 99 ? '99+' : String(n); }
 
   // ---- browser: loading and keeping up to date ----
@@ -135,11 +129,11 @@
       Promise.resolve(p).then(function (v) { clearTimeout(t); resolve(v === undefined ? null : v); }, function () { clearTimeout(t); resolve(null); });
     });
   }
-  /* opts: { db, workspaceId, projectId, getToken, owner, onChange(view) } */
+  /* opts: { db, workspaceId, projectId, getToken, owner, openConfig(classId) -> Promise (what is open for sending), onChange(view) } */
   function create(opts) {
     var base = 'https://us-central1-' + opts.projectId + '.cloudfunctions.net/', doc = root.document;
-    var classes = [], only = false, gen = 0, counts = {}, offs = [], lastLight = 0, lastHeavy = 0, timer = 0, dead = false;
-    var prizes = {}, refunds = {}, enrollCache = {}, waiters = {};
+    var classes = [], gen = 0, counts = {}, offs = [], lastLight = 0, lastHeavy = 0, timer = 0, dead = false;
+    var prizes = {}, refunds = {}, cache = {}, waiters = {}, chats = {}, old = {}, onlyOpen = false, openConfigs = {}, posukAgain = null;
 
     function post(fn, body) {
       return Promise.resolve(opts.getToken()).then(function (token) {
@@ -163,20 +157,31 @@
     // whole class list, so only the own classes are read.
     function watchPosuk(g, ids) {
       var boys = {}, members = {};
-      var count = function (list) {
-        if (list.some(function (b) { return b.n === undefined; })) return undefined;
-        var total = list.reduce(function (a, b) { return a + (b.n || 0); }, 0);
-        return !total && list.some(function (b) { return b.n === null; }) ? null : total;
+      // The recordings the marking list of this class shows: all of them, or (the box ticked) only what is open for sending now.
+      var shown = function (b, sid, classIds) {
+        if (!b.list || !onlyOpen) return b.list;
+        return b.list.filter(function (s) { return classIds.some(function (c) { return RULES.posukShown(openConfigs[c], sid, s); }); });
+      };
+      var count = function (sids, classesOf) {
+        var total = 0, failed = false;
+        for (var i = 0; i < sids.length; i++) {
+          var b = boys[sids[i]], l = shown(b, sids[i], classesOf(sids[i]));
+          if (l === undefined) return undefined;
+          if (l === null) failed = true; else total += l.length;
+        }
+        return !total && failed ? null : total;
       };
       var publish = function () {
-        var all = count(rows(boys));
+        if (onlyOpen && ids.some(function (id) { return openConfigs[id] === undefined; })) return;
+        var all = count(Object.keys(boys), function (sid) { return ids.filter(function (id) { return members[id] && members[id].indexOf(sid) >= 0; }); });
         if (all !== undefined) set(g, ALL, 'posuk', all);
         ids.forEach(function (id) {
           if (!members[id]) return;
-          var n = count(members[id].map(function (b) { return boys[b]; }));
+          var n = count(members[id], function () { return [id]; });
           if (n !== undefined) set(g, id, 'posuk', n);
         });
       };
+      posukAgain = publish;
       ids.forEach(function (classId) {
         on(opts.db.ref('b3Games/workspaces/' + opts.workspaceId + '/classes/' + classId + '/members'), function (snap) {
           var m = snap.val() || {}, want = {};
@@ -184,12 +189,12 @@
           rows(members).forEach(function (l) { l.forEach(function (id) { want[id] = true; }); });
           Object.keys(boys).forEach(function (id) { if (!want[id]) { boys[id].off(); delete boys[id]; } });
           var added = Object.keys(want).filter(function (id) { return !boys[id]; });
-          added.forEach(function (id) { boys[id] = { n: undefined, off: function () {} }; });
+          added.forEach(function (id) { boys[id] = { list: undefined, off: function () {} }; });
           added.forEach(function (id) {
             var me = boys[id], ref = opts.db.ref('posukPractice/submissions/' + id);
-            var value = function (s) { me.n = pendingCount(s.val()); publish(); };
+            var value = function (s) { me.list = pendingOf(s.val()); publish(); };
             me.off = function () { ref.off('value', value); };
-            ref.on('value', value, function () { me.n = null; publish(); });
+            ref.on('value', value, function () { me.list = null; publish(); });
           });
           publish();
         }, function () { set(g, classId, 'posuk', null); });
@@ -197,25 +202,43 @@
       offs.push(function () { Object.keys(boys).forEach(function (id) { boys[id].off(); }); });
     }
 
+    // The "only what I have opened" box can change on the marking page, and so can what is open: looked at again with every check.
+    function checkOpen(g) {
+      onlyOpen = RULES.openOnly('posuk');
+      var ids = withGrant('posuk-practice-scroll');
+      if (!ids.length) return;
+      if (!onlyOpen || !opts.openConfig) { onlyOpen = onlyOpen && !!opts.openConfig; if (posukAgain) posukAgain(); return; }
+      ids.forEach(function (id) { timed(opts.openConfig(id)).then(function (c) { if (g !== gen) return; if (c || openConfigs[id] === undefined) openConfigs[id] = c; if (posukAgain) posukAgain(); }); });
+    }
+
     // Which reward accounts belong to each class: {classId: {account: true}, '*': all of them}. The owner reads each class's list;
     // a teacher gets them all in one answer from the Student Rewards server.
     function cached(key, ask) {
-      var c = enrollCache[key];
+      var c = cache[key];
       if (c && Date.now() - c.at < ENROLL_MS) return c.p;
       var p = ask();
-      enrollCache[key] = { at: Date.now(), p: p };
-      p.catch(function () { delete enrollCache[key]; });
+      cache[key] = { at: Date.now(), p: p };
+      p.catch(function () { if (cache[key] && cache[key].p === p) delete cache[key]; });
       return p;
     }
+    function once(path) { return opts.db.ref('studentRewards/' + path).once('value').then(function (s) { return s.val(); }); }
     function enrolled(ids) {
       var lists = opts.owner
-        ? Promise.all(ids.map(function (id) { return cached(id, function () { return opts.db.ref('studentRewards/enrollments/b3_' + id).once('value').then(function (s) { return s.val() || {}; }); }); }))
-        : cached(ALL, function () { return post('studentRewardsTeacher', { action: 'load' }).then(function (d) { return (d.root || {}).enrollments || {}; }); })
-          .then(function (e) { return ids.map(function (id) { return e['b3_' + id] || {}; }); });
+        ? Promise.all(ids.map(function (id) { return cached(id, function () { return once('enrollments/b3_' + id).then(function (e) { return e || once('enrollments/' + id); }).then(function (e) { return e || {}; }); }); }))
+        : record().then(function (r) { return ids.map(function (id) { return RULES.enrolledIn(r.enrollments, id); }); });
       return lists.then(function (l) {
         var out = {}; out[ALL] = {};
         l.forEach(function (e, i) { out[ids[i]] = e; Object.keys(e).forEach(function (sid) { if (e[sid] === true) out[ALL][sid] = true; }); });
         return out;
+      });
+    }
+    // The record the Student Rewards page itself is drawn from (a teacher's: own classes, own prizes).
+    function record() { return cached(ALL, function () { return post('studentRewardsTeacher', { action: 'load' }).then(function (d) { return d.root || {}; }); }); }
+    function redemptions(e) {
+      if (!opts.owner) return record().then(function (r) { return r.redemptionsByStudent || {}; });
+      return cached('bought', function () {
+        var sids = Object.keys(e[ALL]), out = {};
+        return Promise.all(sids.map(function (sid) { return once('redemptionsByStudent/' + sid).then(function (v) { if (v) out[sid] = v; }); })).then(function () { return out; });
       });
     }
     function rewardsChanged(g) {
@@ -233,22 +256,21 @@
       ids.concat(ALL).forEach(function (id) { var n = got ? got[id] : null; if (n !== null || store[id] === undefined) store[id] = n; });
       rewardsChanged(g);
     }
+    var seen = '';
     function onPrizes(pending) {
       var ids = withGrant('student-rewards'), g = gen;
       if (!ids.length) return;
-      if (!num(pending && pending.count)) { keep(g, prizes, ids, each(ids, function () { return prizeCount(pending, null); })); return; }
-      if (only && !opts.owner) { keep(g, prizes, ids, each(ids, function () { return num(pending.count); })); return; } // a teacher's only class: every purchase is from it
-      timed(enrolled(ids).then(function (e) {
-        var got = each(ids, function (id) { return prizeCount(pending, e[id]); });
-        // More than the server lists at once: count them from the full Student Rewards record instead.
-        return got[ALL] !== null ? got : post('studentRewardsTeacher', { action: 'load' }).then(function (d) { return each(ids, function (id) { return purchasesIn((d.root || {}).redemptionsByStudent, e[id]); }); });
-      })).then(function (got) { keep(g, prizes, ids, got); });
+      // The small list only says that something changed; the numbers come from the page's own records.
+      var now = num(pending && pending.count) + ':' + ((pending && pending.items) || []).map(function (i) { return i && i.id || i && i.studentId; }).join();
+      if (now !== seen) { seen = now; delete cache[opts.owner ? 'bought' : ALL]; }
+      timed(enrolled(ids).then(function (e) { return redemptions(e).then(function (r) { return each(ids, function (id) { return RULES.purchases(r, e[id]).length; }); }); }))
+        .then(function (got) { keep(g, prizes, ids, got); });
     }
     function prizeEvent(e) { onPrizes(e.detail); }
     function watchRefunds(g, ids) {
       on(opts.db.ref('studentRewards/refundRequests'), function (snap) {
         var all = snap.val();
-        timed(all ? enrolled(ids).then(function (e) { return each(ids, function (id) { return refundCount(all, e[id]); }); }) : each(ids, function () { return 0; }))
+        timed(all ? enrolled(ids).then(function (e) { return each(ids, function (id) { return RULES.refunds(all, e[id]).length; }); }) : each(ids, function () { return 0; }))
           .then(function (got) { keep(g, refunds, ids, got); });
       }, function () { keep(g, refunds, ids, null); });
     }
@@ -259,15 +281,25 @@
       if (!ids.length) return;
       // One small number first; the inbox (which says from which class) only when something is unread.
       timed(post('homeworkPortal', { action: 'dmUnread' }).then(function (d) { return num(d.unread) ? post('homeworkPortal', { action: 'dmInbox' }) : { groups: [] }; }))
-        .then(function (b) { ids.forEach(function (id) { set(g, id, 'messages', messageCount(b, id)); }); });
+        .then(function (b) { ids.forEach(function (id) { part(g, chats, id, messageCount(b, id)); }); });
+    }
+    // Messages = one-on-one chats + older class messages (these come with the Homework list), as on the Messages button.
+    function part(g, store, id, n) {
+      if (g !== gen) return;
+      if (n !== null || store[id] === undefined) store[id] = n;
+      var a = chats[id], b = old[id];
+      if (a === undefined || b === undefined) return;
+      set(g, id, 'messages', (a === null && !b) || (b === null && !a) ? null : (a || 0) + (b || 0));
     }
     function heavy(g) {
       lastHeavy = Date.now();
       var C = root.B3ApprovalCounts;
+      checkOpen(g);
       classes.forEach(function (c) {
         var want = {};
         ['homework', 'rashi-letters', 'chazara', 'shorashim'].forEach(function (k) { if (c.grants[k] === true) want[k] = true; });
-        var got = C ? C.load({ grants: want, classId: c.id, projectId: opts.projectId, getToken: opts.getToken }) : {};
+        var got = C ? C.load({ grants: want, classId: c.id, projectId: opts.projectId, getToken: opts.getToken, onHomework: function (d) { part(g, old, c.id, RULES.oldMessages(d)); } }) : {};
+        if (want.homework) Promise.resolve(got.homework).then(function (n) { if (n === null || n === undefined) part(g, old, c.id, null); });
         [['homework', 'homework'], ['rashi-letters', 'rashi'], ['chazara', 'chazara'], ['shorashim', 'shorashim']].forEach(function (p) {
           if (want[p[0]]) Promise.resolve(got[p[0]] === undefined ? null : got[p[0]]).then(function (n) { set(g, c.id, p[1], n); });
         });
@@ -290,7 +322,7 @@
     function stop() {
       gen++; offs.splice(0).forEach(function (f) { f(); });
       Object.keys(waiters).forEach(function (k) { waiters[k].splice(0).forEach(function (f) { f(null); }); });
-      classes = []; counts = {}; prizes = {}; refunds = {};
+      classes = []; counts = {}; prizes = {}; refunds = {}; chats = {}; old = {}; openConfigs = {}; posukAgain = null;
     }
 
     root.addEventListener('b3-prize-pending', prizeEvent);
@@ -300,14 +332,14 @@
     timer = setInterval(tick, 10000);
 
     return {
-      // list = the own classes [{id, name, grants}] ([] = nothing is counted). onlyClass: the teacher has just this one class.
-      setClasses: function (list, onlyClass) {
+      // list = the own classes [{id, name, grants}] ([] = nothing is counted).
+      setClasses: function (list) {
         list = (list || []).map(function (c) { return { id: c.id, name: c.name || c.id, grants: c.grants || {} }; });
         // Picking a class (and the page while it opens) sends the same classes again: draw the numbers again, do not ask again.
         if (list.length && JSON.stringify(list) === JSON.stringify(classes)) { emit(); return; }
         stop();
         if (!list.length || dead) return;
-        classes = list; only = onlyClass === true && list.length === 1;
+        classes = list;
         var g = gen, posuk = withGrant('posuk-practice-scroll'), rewards = withGrant('student-rewards');
         emit();
         if (posuk.length) watchPosuk(g, posuk);
@@ -334,5 +366,5 @@
       }
     };
   }
-  return { ITEMS: ITEMS, pendingCount: pendingCount, bugCount: bugCount, messageCount: messageCount, prizeCount: prizeCount, purchasesIn: purchasesIn, refundCount: refundCount, itemsFor: itemsFor, ownClasses: ownClasses, tag: tag, view: view, choices: choices, short: short, create: create };
+  return { ITEMS: ITEMS, pendingCount: pendingCount, bugCount: bugCount, messageCount: messageCount, waitHref: waitHref, itemsFor: itemsFor, ownClasses: ownClasses, tag: tag, view: view, choices: choices, short: short, create: create };
 });

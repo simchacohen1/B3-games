@@ -9,6 +9,7 @@ const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const W = require('../shared/teacher-home-waiting.js');
 const C = require('../shared/approval-counts.js');
+const Rules = require('../shared/waiting-rules.js');
 const L = require('../shared/teacher-home-layout.js');
 require('../shared/home-tool-registry.js');
 const R = globalThis.B3HomeToolRegistry;
@@ -24,12 +25,8 @@ test('counting: only this class, only what is still waiting', () => {
   assert.equal(W.bugCount({}, 'A', true), null);
   const inbox = { groups: [{ id: 'A', contacts: [{ unread: 2 }, { unread: 0 }, {}] }, { id: 'B', contacts: [{ unread: 5 }] }] };
   assert.equal(W.messageCount(inbox, 'A'), 2); assert.equal(W.messageCount(inbox, 'B'), 5); assert.equal(W.messageCount(null, 'A'), null);
-  const pending = { count: 3, items: [{ studentId: 's1' }, { studentId: 's2' }, { studentId: 's1' }] };
-  assert.equal(W.prizeCount(pending, { s1: true }), 2);
-  assert.equal(W.prizeCount({ count: 0, items: [] }, null), 0);
-  assert.equal(W.prizeCount({ count: 25, items: pending.items }, { s1: true }), null, 'a cut-off list is never trusted');
-  assert.equal(W.purchasesIn({ s1: { a: { status: 'pending' }, b: { status: 'collected' }, c: {} }, s2: { d: { status: 'pending' } } }, { s1: true }), 2);
-  assert.equal(W.refundCount({ s1: { a: { status: 'pending' }, b: { status: 'approved' }, c: { status: 'processing' } }, s2: { d: { status: 'pending' } } }, { s1: true }), 2);
+  assert.equal(Rules.purchases({ s1: { a: { status: 'pending' }, b: { status: 'ready' }, c: {} }, s2: { d: { status: 'pending' } } }, { s1: true }).length, 1);
+  assert.equal(Rules.refunds({ s1: { a: { status: 'pending' }, b: { status: 'approved' }, c: { status: 'processing' } }, s2: { d: { status: 'pending' } } }, { s1: true }).length, 2);
 });
 
 const two = (g = ALL, g2 = g) => [{ id: 'et', name: 'B3 ET', grants: g }, { id: 'wt', name: 'B3 WT', grants: g2 }];
@@ -115,7 +112,7 @@ const fns = {
   'homeworkPortal:dmUnread': () => ({ unread: 3 }),
   'homeworkPortal:dmInbox': () => ({ groups: [{ id: 'A', contacts: [{ unread: 1 }] }, { id: 'B', contacts: [{ unread: 2 }] }] }),
   'bugReport:list': () => ({ reports: [{ classId: 'B', status: 'pending_teacher' }] }),
-  'studentRewardsTeacher:load': () => ({ root: { enrollments: { b3_A: { r1: true }, b3_B: { r2: true } } } })
+  'studentRewardsTeacher:load': () => ({ root: { enrollments: { b3_A: { r1: true }, b3_B: { r2: true } }, redemptionsByStudent: { r1: { p1: { status: 'pending' }, p2: { status: 'pending' }, given: { status: 'collected' } }, r2: { p3: { status: 'pending' } } } } })
 };
 const seed = db => {
   db.data['b3Games/workspaces/ws/classes/A/members'] = { s1: { active: true }, s2: { active: true }, gone: { active: false } };
@@ -160,16 +157,15 @@ test('live: both classes are counted at once, change by themselves, and picking 
   } finally { api.destroy(); }
 });
 
-test('live: a teacher with one class; every purchase is from it', async () => {
+test('live: a teacher with one class', async () => {
   const w = world({ functions: fns }); seed(w.db);
   let last;
   const api = W.create({ db: w.db, workspaceId: 'ws', projectId: 'p', owner: false, getToken: async () => 't', onChange: v => { last = v; } });
   try {
-    api.setClasses(AB().slice(0, 1), true);
+    api.setClasses(AB().slice(0, 1));
     w.handlers['b3-prize-pending'](prize3);
     await until(() => !last.loading);
-    assert.equal(last.classes, 1); assert.equal(show(last), 'Homework 7 · Posuk 1 · Rewards 3 · Messages 1');
-    assert.ok(!w.calls.includes('studentRewardsTeacher:load:'));
+    assert.equal(last.classes, 1); assert.equal(show(last), 'Homework 7 · Posuk 1 · Rewards 2 · Messages 1');
   } finally { api.destroy(); }
 });
 

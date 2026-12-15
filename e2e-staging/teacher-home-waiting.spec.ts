@@ -26,6 +26,8 @@ test.setTimeout(6 * 60 * 1000);
 
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com', WS = 'b3Games/workspaces/b3-2026';
 const BOY1 = 'test_student_alef', BOY2 = 'test_student_alef2'; // both are in CLASS, only BOY1 is in CLASS2
+const RASHI_SECTION = 'words4';
+let rashiBefore: unknown = null; // a fixture recording in the same place is put back afterwards
 const RUN = 'zzwait' + CLASS.replace(/[^A-Za-z0-9]/g, '').slice(-14);
 const token = () => process.env.ACCESS_TOKEN || execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
 const url = (p: string) => `${DB}/${p}.json?access_token=${encodeURIComponent(token())}`;
@@ -45,6 +47,7 @@ test.beforeAll(async () => {
   for (const c of [CLASS, CLASS2]) for (const [k, on] of Object.entries(grants)) v[`${WS}/classes/${c}/toolGrants/${k}`] = on;
   v[`${WS}/classes/${CLASS}/name`] = 'B3 ET Test'; v[`${WS}/classes/${CLASS2}/name`] = 'B3 WT Test';
   await patch(v); // part of the temporary classes, deleted with them
+  rashiBefore = await read(`rashiLetters/recordings/${BOY2}/${RASHI_SECTION}`);
   const now = Date.now();
   await seed({
     [recording(BOY1, 1)]: { id: RUN + '_1', status: 'pending', timestamp: now, createdAt: now },
@@ -57,12 +60,18 @@ test.beforeAll(async () => {
     [`studentRewards/pointRequests/${RUN}_chz2`]: { status: 'pending', source: 'chazara', practiceStudentId: BOY1, workspaceClassId: CLASS2, amount: 1, reason: 'Playwright', createdAt: now },
     [`b3BugReports/reports/${RUN}_bug2`]: { id: RUN + '_bug2', at: now, source: 'student', role: 'student', status: 'pending_teacher', classId: CLASS2, className: 'Temp', studentId: BOY1, studentName: 'Test Student A1', reason: 'stuck', page: '/' },
     [`b3BugReports/byClass/${CLASS2}/${RUN}_bug2`]: true,
+    // Shorashim: one recording waits in each class (the everyday page has no recordings at all; the tile must open the list that has them).
+    [`studentRewards/pointRequests/${RUN}_sho`]: { status: 'pending', source: 'shorashim-recording', practiceStudentId: BOY2, studentName: 'Test Student A2', workspaceClassId: CLASS, eventId: RUN + 'ev', amount: 2, reason: 'Playwright', createdAt: now },
+    [`studentRewards/pointRequests/${RUN}_sho2`]: { status: 'pending', source: 'shorashim-recording', practiceStudentId: BOY1, studentName: 'Test Student A1', workspaceClassId: CLASS2, eventId: RUN + 'ev2', amount: 2, reason: 'Playwright', createdAt: now },
+    // Rashi: a reading sent while it was open, for an item that is closed for sending now (the live bug: the page can hide these).
+    [`studentRewards/pointRequests/${RUN}_rashi`]: { status: 'pending', source: 'rashi-recording', practiceStudentId: BOY2, studentName: 'Test Student A2', workspaceClassId: CLASS, sectionId: RASHI_SECTION, attemptId: RUN + '_att', amount: 2, reason: 'Playwright', createdAt: now },
+    [`rashiLetters/recordings/${BOY2}/${RASHI_SECTION}`]: { attemptId: RUN + '_att', requestId: RUN + '_rashi', status: 'pending', storagePath: 'rashi-letters/' + RUN + '.webm', words: [], attempt: 1, createdAt: now },
     // Someone else's class: the owner's bug list has it, but it is not the owner's own class.
     [`b3BugReports/reports/${RUN}_bug3`]: { id: RUN + '_bug3', at: now, source: 'student', role: 'student', status: 'pending_teacher', classId: RUN + '_notmine', className: 'Not mine', studentId: BOY1, studentName: 'Test Student A1', reason: 'stuck', page: '/' },
     [`b3BugReports/byClass/${RUN}_notmine/${RUN}_bug3`]: true,
   });
 });
-test.afterAll(async () => { if (made.size) await patch(Object.fromEntries([...made].map(k => [k, null]))); });
+test.afterAll(async () => { if (made.size) await patch({ ...Object.fromEntries([...made].map(k => [k, null])), [`rashiLetters/recordings/${BOY2}/${RASHI_SECTION}`]: rashiBefore }); });
 
 // The staging Homework server only accepts the main staging address, not preview addresses: pass its calls on to the same real server from there.
 async function allowHomework(page: Page) {
@@ -256,7 +265,7 @@ test('teacher: counts per class, live changes, class switch, links, one screen, 
 
     // Edit mode shows no counts; leaving it brings them back.
     await page.locator('#thEditBtn').click();
-    expect(await page.locator('.th-badge').count()).toBe(0);
+    expect(await page.locator('#thBody .th-badge').count()).toBe(0);
     await expect(page.locator('#thWaiting')).toBeHidden();
     await page.locator('#thEditBtn').click();
     expect(await tile(page, 'posuk-practice-scroll')).toBe(posuk);
@@ -277,6 +286,60 @@ test('teacher: counts per class, live changes, class switch, links, one screen, 
       if (see) await expect(page.locator(see)).toBeVisible({ timeout: 45000 }); else await page.waitForTimeout(6000);
       await page.screenshot({ path: path.join(SHOTS, name + '.png') });
     }
+  } finally { await ctx.close(); }
+});
+
+// The number the tool's own page shows, for each badge.
+const numberIn = async (page: Page, sel: string) => { const l = page.locator(sel).first(); return (await l.count()) ? Number((await l.textContent())!.replace(/\D/g, '') || 0) : 0; };
+const ON_PAGE: Record<string, { number: (p: Page) => Promise<number>; row?: string }> = {
+  homework: { number: p => numberIn(p, '#waitBadge') }, messages: { number: p => numberIn(p, '#messagesCount') },
+  posuk: { number: p => numberIn(p, '#gradeTabCount'), row: '#gradeWaiting .wt-card' }, rashi: { number: p => numberIn(p, '#cntWaiting'), row: '#recQueue [data-qid]' },
+  chazara: { number: p => numberIn(p, '#approvalCount') }, shorashim: { number: p => numberIn(p, '#recordingsBadge') },
+  rewards: { number: p => numberIn(p, '.waiting-store .queue-count') }, bugs: { number: p => numberIn(p, '#tabs button[aria-pressed="true"]'), row: '#list button.row' },
+};
+async function everyBadgeMatches(page: Page, shot: string) {
+  const L = await line(page), seen: string[] = [];
+  for (const key of Object.keys(L)) for (const cls of Object.keys(L[key])) {
+    const href = await page.locator(`#thWaiting a[data-waiting="${key}"][data-class="${cls}"]`).getAttribute('href');
+    const tool = await page.context().newPage(), want = key === 'messages' ? sum(L[key]) : L[key][cls]; // Messages is one inbox for all own classes
+    await tool.setViewportSize({ width: 1366, height: 768 });
+    await tool.goto(SITE + '/' + href, { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => ON_PAGE[key].number(tool), { timeout: 60000, message: `${key} in ${cls}: Teacher Home says ${want}, the page must too` }).toBe(want);
+    if (ON_PAGE[key].row) await expect(tool.locator(ON_PAGE[key].row!)).toHaveCount(want);
+    await tool.waitForTimeout(500);
+    await tool.screenshot({ path: path.join(SHOTS, `${shot}-${key}-${cls === CLASS ? 'ET' : 'WT'}-home-${want}-page-${want}.png`) });
+    seen.push(key); await tool.close();
+  }
+  return new Set(seen);
+}
+
+for (const who of ['teacher', 'owner'] as const) test(`${who}: every red number is exactly what the tool's page shows, also with "only what I have opened" ticked`, async ({ browser }) => {
+  test.setTimeout(12 * 60 * 1000);
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  try {
+    await openHome(page, who === 'teacher' ? teacher! : owner!);
+    await settled(page);
+    const seen = await everyBadgeMatches(page, '20-' + who);
+    for (const k of ['posuk', 'rashi', 'chazara', 'shorashim', 'rewards', 'bugs', 'homework']) expect([...seen], 'checked: ' + k).toContain(k);
+    const before = await line(page);
+    // The box on the Rashi and Posuk marking lists: what it hides there is no longer counted here (the live bug: 16 on the tile, nothing on the page).
+    await page.evaluate(() => { localStorage.setItem('b3RashiGradeOpenOnly', '1'); localStorage.setItem('b3PosukGradeOpenOnly', '1'); });
+    await page.reload({ waitUntil: 'domcontentloaded' }); await pick(page, CLASS); await settled(page);
+    const after = await line(page);
+    expect(sum(after.rashi), 'the closed reading is hidden').toBeLessThan(sum(before.rashi));
+    expect(sum(after.posuk)).toBeLessThanOrEqual(sum(before.posuk));
+    await page.screenshot({ path: path.join(SHOTS, `21-${who}-box-ticked-home.png`) });
+    for (const [key, p] of [['rashi', 'rashi-letters/teacher.html?tab=recordings'], ['posuk', 'record_pesukim/teacher.html?x=1']]) {
+      const tool = await ctx.newPage();
+      await tool.goto(`${SITE}/${p}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+      await tool.locator(key === 'rashi' ? '#recQueue .rq-opt' : '#mainContent > *').first().waitFor({ timeout: 60000 }); await tool.waitForTimeout(4000);
+      expect(await ON_PAGE[key].number(tool), key + ' with the box ticked').toBe((after[key] || {})[CLASS] || 0);
+      await tool.screenshot({ path: path.join(SHOTS, `22-${who}-box-ticked-${key}-page.png`) }); await tool.close();
+    }
+    // The tile itself: Shorashim opens the recordings list, not the page without recordings.
+    await page.evaluate(() => { localStorage.removeItem('b3RashiGradeOpenOnly'); localStorage.removeItem('b3PosukGradeOpenOnly'); });
+    expect(await page.locator('.th-sec [data-tool="shorashim"]').getAttribute('href')).toContain('shorashim/teacher.html?tab=recordings');
   } finally { await ctx.close(); }
 });
 

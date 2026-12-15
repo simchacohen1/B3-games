@@ -317,11 +317,18 @@
       b.title = count + ' ' + label;
       b.setAttribute('aria-label', count + ' ' + label);
     }
+    // While something waits, the tile opens the list where it is (for example Shorashim's Recordings), so the teacher sees the same number.
+    function goesTo(a, n) {
+      if (!o.waitHref) return;
+      if (!a.hasAttribute('data-plain')) a.setAttribute('data-plain', a.getAttribute('href'));
+      var href = n ? o.waitHref(a.getAttribute('data-tool'), a.getAttribute('data-plain')) : a.getAttribute('data-plain');
+      if (a.getAttribute('href') !== href) a.setAttribute('href', href);
+    }
     /* "All classes": each class card shows that class's own counts. Work in a tool that is not on the card counts on "+N more". */
     function paintOverview(w) {
       o.inner.querySelectorAll('.th-ov-card').forEach(function (card) {
         var v = (w.byClass || {})[card.getAttribute('data-class')] || { tiles: {}, total: 0 }, rest = 0, on = {};
-        card.querySelectorAll('.th-ov-chip').forEach(function (a) { var id = a.getAttribute('data-tool'); on[id] = true; badge(a, 'tile', v.tiles[id] || 0, 'waiting for you'); });
+        card.querySelectorAll('.th-ov-chip').forEach(function (a) { var id = a.getAttribute('data-tool'); on[id] = true; goesTo(a, v.tiles[id]); badge(a, 'tile', v.tiles[id] || 0, 'waiting for you'); });
         Object.keys(v.tiles).forEach(function (id) { if (!on[id]) rest += v.tiles[id]; });
         var more = card.querySelector('.th-ov-more'), open = card.querySelector('.th-ov-open');
         if (more) badge(more, 'more', rest, 'waiting for you');
@@ -334,6 +341,7 @@
         var n = w.tiles[t.getAttribute('data-tool')] || 0;
         t.classList.toggle('has-wait', !!n);
         t.style.setProperty('--badge-w', n > 99 ? '36px' : n > 9 ? '26px' : '22px'); // a fixed width: the tool's name must never squeeze the picture
+        goesTo(t, n);
         badge(t, 'tile', n, 'waiting for you');
       });
       o.side.querySelectorAll('[data-side],[data-admin="bug-reports"]').forEach(function (a) {
