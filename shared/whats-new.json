@@ -2,6 +2,19 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-15",
+      "label": "Dec 15–21",
+      "groups": [
+        {
+          "title": "Homework",
+          "icon": "🎒",
+          "items": [
+            "Homework: a boy can send more photos any time, also after his homework is marked done. He stays done, and you see the new photo waiting for you until you press Seen."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-08",
       "label": "Dec 8–14",
       "groups": [
