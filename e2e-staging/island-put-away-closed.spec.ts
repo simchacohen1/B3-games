@@ -60,6 +60,14 @@ test('My Island never flashes on the screen while it is closed', async ({ page }
     result['locked' + i] = await page.evaluate(() => [(window as any).__seen, (window as any).__first, (window as any).__frames]);
   }
   await shot(page, '2-locked-stays-covered');
+  // A slow connection: the teacher's locks are known 5 seconds late. The page waits behind "Loading your island…".
+  await page.route(/student-lock-core\.js/, async route => { await new Promise(done => setTimeout(done, 5000)); await route.continue(); });
+  await page.evaluate(() => sessionStorage.removeItem('b3StudentLockCache'));
+  await page.goto(URL_(), { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(4000); await shot(page, '2b-slow-connection-still-loading-not-the-island');
+  await expect(page.locator('#b3StudentLockCover')).toBeVisible({ timeout: 45000 });
+  await page.waitForTimeout(3000);
+  result.slow = await page.evaluate(() => [(window as any).__seen, (window as any).__first, (window as any).__frames]);
   // The teacher unlocks: it opens by itself.
   await stagingDb('PUT', locks(), null);
   await expect(page.locator('#b3StudentLockCover')).toBeHidden({ timeout: 30000 });
@@ -79,9 +87,9 @@ test('Put away asks first, and nothing sits on top of the button', async ({ page
   // A House with the free starting coins.
   await page.locator('[data-pick-shop="house"]').click();
   await page.locator('[data-act="buy"]').click(); await page.locator('#confirmYes').click();
-  await page.locator('#island .tile.good, #island .tile.can, #island .tile.free').first().click({ timeout: 30000 });
+  await expect(page.locator('#hintText')).toContainText('Tap a green spot for your House', { timeout: 30000 });
+  await page.locator('#island .tile.free').first().click({ force: true });
   const away = page.locator('[data-act="away"]');
-  if (!await away.isVisible()) await page.locator('#island .thing').first().click();
   await expect(away).toBeVisible({ timeout: 30000 });
   for (const [width, height] of [[1366, 768], [1280, 640], [1100, 600]]) {
     await page.setViewportSize({ width, height }); await page.waitForTimeout(500);
