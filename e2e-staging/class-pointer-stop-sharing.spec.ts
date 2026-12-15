@@ -56,7 +56,7 @@ async function openTeacherClassroom(page: Page) {
     await (window as any).firebase.auth().signInWithEmailAndPassword(email, password);
   }, { email: teacherAccount!.email, password: teacherAccount!.password });
   await page.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: /^Whiteboard/ })).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
 }
 
 async function signInStudent(page: Page, account: { name: string; passcode: string }) {
