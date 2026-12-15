@@ -298,11 +298,18 @@
       { k: 'fountain', x: 27, y: 28.5, w: 8, d: 3.6, slow: true }, thing(CAR, 36.5, 23.5), thing(CAR, 20, 32), thing(BUS, 37, 32), thing(CAR, 18, 4), thing(CAR, 38, 4),
       { k: 'fence', x: 40, y: 17.5, w: 0.4, d: 6, solid: 'rect', los: true }, { k: 'fence', x: 6.5, y: 20.5, w: 6, d: 0.4, solid: 'rect', los: true }
     ].concat(
-      many(STREETTREE, [[5, 6], [4.5, 15], [19, 19], [34, 17.5], [49.5, 5.5], [51, 18], [16.5, 28.5], [34, 7.5], [15.5, 15], [33, 12.5], [20.5, 7.5], [46, 20]]),
+      many(STREETTREE, [[5, 8.8], [4.5, 15], [19, 19], [34, 17.5], [50.5, 8.8], [51, 18], [16.5, 27], [34, 8.8], [15.5, 15], [33, 12.5], [20.5, 8.8], [46, 20]]),
       many(LIGHT, [[24, 7], [30, 7], [24, 34.5], [31, 34.5]]),
-      many(HEDGE, [[9, 14.5], [19, 24], [13, 33], [33, 26.5], [47, 15.5], [7, 3.5], [44, 4.5], [21, 12], [29, 12.5], [51.5, 27], [3.5, 24.5], [47, 32], [12, 18], [50, 22.5], [5, 32]]),
-      many(HYDRANT, [[7, 12], [41.5, 22], [22.5, 25.5], [39, 12]])),
+      many(HEDGE, [[9, 14.5], [19, 24], [14, 22.5], [33, 26.5], [47, 15.5], [7, 12], [39, 8.5], [21, 12], [31, 15], [51.5, 27], [3.5, 24.5], [37, 20], [12, 18], [50, 22.5], [4, 28]]),
+      many(HYDRANT, [[4, 12], [41.5, 22], [22.5, 25.5], [39, 12]])),
     extras: [[TOWER, 1.1, 6], [SHOP, 1.1, 6.5], [BUS, 0.8, 5.5], [CAR, 4, 4], [LIGHT, 2, 2.2], [STREETTREE, 10, 2.6], [HEDGE, 15, 2.6], [HYDRANT, 4, 2.2]],
+    // The streets stay clear: nothing that is added when the map grows may stand on one, or just below one where its picture would
+    // reach up over it. Cars and buses may, but not across the street that runs up and down. (S = map size; streets as in paint.)
+    keepOff: function (o, x, y, S) {
+      var half = 2.6, wide = (o.w ? o.w / 2 : Math.max(o.r, 1.2)) + 0.2, deep = o.d ? o.d / 2 : o.r, tall = { tower: 4.5, shop: 2.5, streettree: 4.3, light: 3, hedge: 1.9 }[o.k] || 1;
+      if (Math.abs(x - 27 * S) < half + wide && y - deep < 17 * S + tall && y + deep > 4 * S) return true;
+      return o.k !== 'car' && o.k !== 'bus' && [4, 32].some(function (r) { return y + deep > r * S - half && y - Math.min(deep, tall) < r * S + half + Math.max(0, tall - deep); });
+    },
     paint: function (g) {   // sidewalks, two wide streets and a cross street with lines and crosswalks
       var s = g.S, i, x0 = 1, x1 = g.W - 1, road = '#565c68', curb = '#8b919c';
       for (i = 0; i < g.W; i += 3) g.rect(i, 0, i + 0.06, g.H, 'rgba(90,98,112,.28)'); for (i = 0; i < g.H; i += 3) g.rect(0, i, g.W, i + 0.06, 'rgba(90,98,112,.28)');

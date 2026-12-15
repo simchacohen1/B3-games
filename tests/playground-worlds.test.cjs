@@ -76,6 +76,20 @@ for (const w of worlds.list) test(`${w.name}: a fair map for 2 to 12 boys`, () =
   }
 });
 
+test('City: no tree, hedge or building stands on a street, at any size', () => {
+  const c = builder(), city = worlds.get('city'), half = 2.3; // the street itself, as painted
+  for (const size of SIZES) {
+    c.buildWorld(size, 'city');
+    for (const o of c.OBJECTS) {
+      if (['car', 'bus', 'fence'].includes(o.k)) continue;
+      const w = o.w ? o.w / 2 : o.r, d = o.d ? o.d / 2 : o.r, at = `${o.k} at ${o.x.toFixed(1)},${o.y.toFixed(1)} (size ${size})`;
+      for (const r of [4, 32]) assert.ok(o.y + d <= r * size - half || o.y - d >= r * size + half, at + ' is on a street');
+      assert.ok(Math.abs(o.x - 27 * size) - w >= half || o.y - d > 17 * size || o.y + d < 4 * size, at + ' is on the middle street');
+      if (o.k === 'streettree' || o.k === 'hedge') assert.ok(!city.keepOff(o, o.x, o.y, size), at + ' has its picture over a street');
+    }
+  }
+});
+
 test('every screen builds the identical map, and an unknown world is the playground', () => {
   const a = builder(), b = builder();
   for (const w of worlds.list) { a.buildWorld(1.7, w.id); b.buildWorld(2.5, 'city'); b.buildWorld(1.7, w.id); assert.equal(JSON.stringify([a.OBJECTS, a.PAINT]), JSON.stringify([b.OBJECTS, b.PAINT])); }

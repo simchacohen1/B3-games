@@ -68,7 +68,7 @@
     var place = function (proto, n, gap) {
       for (var made = 0, tries = 0; made < n && tries < 400; tries++) {
         var x = 4 + rnd() * (W - 8), y = 5 + rnd() * (H - 9);
-        if (!farFrom(x, y, gap)) continue;
+        if (!farFrom(x, y, gap) || WORLD.keepOff && WORLD.keepOff(proto, x, y, SC)) continue;
         var o = {}; for (var k in proto) o[k] = proto[k]; o.x = Math.round(x * 10) / 10; o.y = Math.round(y * 10) / 10; OBJECTS.push(o); made++;
       }
     };
