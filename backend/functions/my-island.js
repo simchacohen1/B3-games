@@ -4,7 +4,8 @@
  *
  * Boys:  Bearer = the Student Rewards sign-in token (studentRewardsLogin). Actions: load, coin-info, exchange (points ->
  *        island coins, one way), buy, upgrade, land, avatar-buy (paid in coins), place, avatar (change the look),
- *        classmates, visit (read a classmate's island, same class only; nothing can be changed there). Everything except load and coin-info also
+ *        classmates, visit (read a classmate's island, same class only; nothing can be changed there), trade (buy a
+ *        classmate's natural resource there with island coins; the coins go to him). Everything except load and coin-info also
  *        needs My Island to be OPEN for the boy's class (closed by default, arcade-open-policy).
  * Owner: Bearer = the owner's Google sign-in (verified owner email, or an active b3Games/admins record).
  *        Actions: owner-catalog, owner-save, owner-picture, owner-settings (coins for 1 point).
@@ -124,6 +125,12 @@ exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, me
     if (action === 'avatar') return res.json(await core.saveAvatar(store, ctx, body));
     if (action === 'classmates') return res.json(await core.classmates(store, ctx));
     if (action === 'visit') return res.json(await core.visit(store, ctx, body));
+    if (action === 'trade') {
+      // Buy a classmate's natural resource on his island with island coins; the coins go to him. Nothing else there changes.
+      const result = await core.trade(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { studentId: body.studentId, resource: body.resource, qty: body.qty });
+      if (result.ok && !result.repeated) console.log('MY_ISLAND_TRADE', JSON.stringify({ studentId, seller: String(body.studentId || ''), resource: result.resource, qty: result.qty, coins: result.cost }));
+      return res.json(result);
+    }
     if (action === 'avatar-buy') {
       const result = await core.spend(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { kind: 'avatar', part: body.part, optionId: body.optionId });
       if (result.ok) console.log('MY_ISLAND_SPEND', JSON.stringify({ studentId, action, item: `${body.part}:${body.optionId}`, coins: result.cost, coinsLeft: result.coins }));

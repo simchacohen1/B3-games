@@ -66,7 +66,9 @@ test('My Island is closed by default like every other tool', () => {
 const coins = s => s.data.myIsland.islands?.s1?.coins || 0;
 // An island whose Beis Chabad is finished (level 3): every item, land step and upgrade is open.
 const DONE = { bc: { itemId: 'beis-chabad', level: 3, boughtAt: 1 } };
-const open = c => ({ coins: c, items: { ...DONE } });
+// Plenty of every natural resource (these tests are about coins and goals; resources have their own tests).
+const RICH = () => ({ list: ['wood', 'stone'], stock: { wood: 12, stone: 12, fish: 12, wool: 12, clay: 12 }, grownAt: NOW });
+const open = c => ({ coins: c, items: { ...DONE }, res: RICH() });
 
 // ---------- island coins: the exchange (the only step that touches points) ----------
 test('trading points for island coins: points off, coins on at the rate, one history line', async () => {
@@ -147,7 +149,7 @@ test('only the trade and the coin return touch points; coin spending never does'
   assert.doesNotMatch(spendSrc, /rewardBalance|charge\(|refund\(|studentPath/);
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
     const actions = [...read(f).matchAll(/action === '([a-z-]+)'/g)].map(m => m[1]).sort();
-    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'return-coins', 'upgrade', 'visit', 'buy'].sort(), f);
+    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'return-coins', 'trade', 'upgrade', 'visit', 'buy'].sort(), f);
   }
 });
 
@@ -381,7 +383,7 @@ test('real art: every starter picture has its WebP files, the 3 Beis Chabad pict
 
 // ---------- the goal: grow the Beis Chabad ----------
 test('the goal: families first, the Beis Chabad stays hidden until 20 people, then each level opens land, items and upgrades', async () => {
-  const s = world(0, { coins: 100000 });
+  const s = world(0, { coins: 100000, res: RICH() });
   const buy = (id, pid) => core.spend(s, ctx(pid), { kind: 'buy', itemId: id });
   const isl = () => s.data.myIsland.islands.s1;
   const noBc = e => !/Beis Chabad/.test(e.message);

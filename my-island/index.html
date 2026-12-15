@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My Island · SOLS</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%9D%EF%B8%8F%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="island.css?v=20261214-return1">
+<link rel="stylesheet" href="island.css?v=20261215-res1">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -36,6 +36,7 @@
   </section>
   <aside class="shop" aria-label="Island shop">
     <div class="shop-head"><span aria-hidden="true">🛒</span> Island Shop<span class="gallery-slot" data-gallery-slot></span></div>
+    <div class="res-bar" id="resBar" hidden></div>
     <nav class="tabs" id="tabs" role="tablist"></nav>
     <div class="cards" id="cards"></div>
     <div class="detail" id="detail"></div>
@@ -82,15 +83,15 @@
 </dialog>
 <dialog id="visitDlg" class="visitdlg" aria-labelledby="visitTitle">
   <h2 id="visitTitle">⛵ Sail to a classmate’s island</h2>
-  <p class="visit-note">You can walk around and look. Only he can change his island.</p>
+  <p class="visit-note">Walk around, look, and buy resources his island makes. Only he can change his island.</p>
   <div class="visit-list" id="visitList"></div>
   <div class="visit-foot"><button type="button" class="ghost" id="visitCancel">Cancel</button></div>
 </dialog>
 <div class="loading" id="loading">Loading your island…</div>
-<script src="island-layout.js?v=20261214-people1"></script>
+<script src="island-layout.js?v=20261215-res1"></script>
 <script src="starter-art.js?v=20261214-people1"></script>
 <script src="avatar.js?v=20261214-people1"></script>
-<script src="island.js?v=20261214-return1"></script>
+<script src="island.js?v=20261215-res1"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261214-seen1"></script>
 </body>
 </html>

@@ -44,6 +44,7 @@
           "title": "My Island",
           "icon": "🏝️",
           "items": [
+            "Every island now grows its own resources (wood, stone, fish…). Some buildings need one a boy lacks: he sails to a classmate and buys it with island coins, which go to that classmate.",
             "New: My Island. Boys trade points for island coins, build up their island and Beis Chabad, dress an avatar and visit classmates. It starts closed; open it from the panel.",
             "My Island: every boy gets 500 free island coins to start (once, no points used). Locked shop items now show their price, and Add to Gallery sits in the shop header so it covers nothing.",
             "My Island: every House brings a family of 4 who walk around the island, and the top bar counts the people. The Beis Chabad appears once 20 people live there.",

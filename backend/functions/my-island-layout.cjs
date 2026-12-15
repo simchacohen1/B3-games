@@ -11,6 +11,7 @@
  *   picture: url or 'starter:<key>', levels: [{ price, picture? }], hidden: bool, order: number }
  *   Prices are in ISLAND COINS (boys trade Student Rewards points for coins in the Prize Store).
  *   levels[0].price = the price to buy it; levels[n].price = the price to upgrade it to level n+1.
+ *   levels[n].needs = { resourceId: count } (starter items only, set here): natural resources that step uses up.
  *   For 'land', levels[n].price = the price of land step n+1.
  */
 (function (root) {
@@ -50,26 +51,101 @@
   var MAX_LEVELS = 5;
   var MAX_PRICE = 100000;
 
+  // levels[n].needs = { resourceId: count }: natural resources that step also uses up (see RESOURCES below).
   var STARTER_CATALOG = [
     { id: 'land', name: 'More land', category: 'land', multi: false, picture: 'starter:land', order: 0,
       levels: [{ price: 200 }, { price: 300 }, { price: 500 }, { price: 1800 }, { price: 2400 }, { price: 3000 }] },
     { id: 'house', name: 'House', category: 'buildings', multi: true, picture: 'starter:house', order: 10, unlock: 1,
-      levels: [{ price: 400 }, { price: 1200 }, { price: 1800 }] },
+      levels: [{ price: 400 }, { price: 1200, needs: { wood: 2 } }, { price: 1800, needs: { stone: 2 } }] },
     { id: 'bakery', name: 'Bakery', category: 'buildings', multi: false, picture: 'starter:bakery', order: 20, unlock: 2,
-      levels: [{ price: 1500 }, { price: 2200 }, { price: 3000 }] },
+      levels: [{ price: 1500, needs: { clay: 3, wood: 2 } }, { price: 2200, needs: { stone: 3 } }, { price: 3000, needs: { clay: 4 } }] },
     { id: 'beis-chabad', name: 'Beis Chabad', category: 'buildings', multi: false, picture: 'starter:beis-chabad', order: 5, unlock: 1,
-      levels: [{ price: 1000 }, { price: 3000 }, { price: 4500 }] },
+      levels: [{ price: 1000, needs: { stone: 3 } }, { price: 3000, needs: { wood: 4, fish: 3 } }, { price: 4500, needs: { stone: 6 } }] },
     { id: 'tree', name: 'Tree', category: 'details', multi: true, picture: 'starter:tree', order: 40, unlock: 1,
       levels: [{ price: 200 }, { price: 450 }] },
     { id: 'flower-bed', name: 'Flower bed', category: 'details', multi: true, picture: 'starter:flower-bed', order: 50, unlock: 2,
       levels: [{ price: 150 }] },
     { id: 'jump-block', name: 'Jumping block', category: 'fun', multi: true, picture: 'starter:jump-block', order: 60, unlock: 1, action: 'hop',
-      levels: [{ price: 300 }] },
+      levels: [{ price: 300, needs: { wood: 1 } }] },
     { id: 'trampoline', name: 'Trampoline', category: 'fun', multi: true, picture: 'starter:trampoline', order: 70, unlock: 2, action: 'bounce',
-      levels: [{ price: 900 }] },
+      levels: [{ price: 900, needs: { wool: 2 } }] },
     { id: 'swings', name: 'Swings', category: 'fun', multi: true, picture: 'starter:swings', order: 80, unlock: 3, action: 'swing',
-      levels: [{ price: 1200 }] }
+      levels: [{ price: 1200, needs: { wood: 2, wool: 1 } }] }
   ];
+  // ---------- natural resources and trading ----------
+  // Every island has 2 or 3 of the RESOURCES (its "natural" resources, fixed per boy: res.list). They regrow by
+  // RES_PER_DAY every 24 hours, never above RES_CAP, so nobody can stockpile. Some buildings need a resource his island
+  // does not make (levels[n].needs): he sails to a classmate whose island makes it and buys it with island coins at the
+  // fixed price below; the coins go to that classmate. Bought resources are kept too (also at most RES_CAP each), but
+  // only an island's own natural resources are ever for sale (no reselling).
+  // Saved on the island: res = { list: [ids], stock: { id: count }, grownAt: ms }.
+  var RESOURCES = [
+    { id: 'wood', name: 'Wood', icon: '🪵', price: 20 },
+    { id: 'stone', name: 'Stone', icon: '🪨', price: 30 },
+    { id: 'fish', name: 'Fish', icon: '🐟', price: 15 },
+    { id: 'wool', name: 'Wool', icon: '🧶', price: 25 },
+    { id: 'clay', name: 'Clay', icon: '🧱', price: 25 }
+  ];
+  var RES_CAP = 12, RES_PER_DAY = 3, RES_START = 6, DAY_MS = 24 * 60 * 60 * 1000;
+  function resource(id) { return RESOURCES.filter(function (r) { return r.id === id; })[0] || null; }
+  function seedHash(str) { var h = 2166136261; str = String(str || ''); for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+  // The natural resources of a new island: 2 or 3, always the same for the same boy (seed = his id).
+  function resourcesFor(seed) {
+    var h = seedHash(seed), ids = RESOURCES.map(function (r) { return r.id; }), out = [];
+    var n = 2 + (h % 2);
+    for (var i = 0; i < n; i++) {
+      h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
+      out.push(ids.splice(h % ids.length, 1)[0]);
+    }
+    return RESOURCES.map(function (r) { return r.id; }).filter(function (id) { return out.indexOf(id) >= 0; });
+  }
+  function validList(list) {
+    if (!Array.isArray(list)) return null;
+    var ok = list.filter(function (id, i) { return resource(id) && list.indexOf(id) === i; });
+    return ok.length >= 2 && ok.length <= 3 && ok.length === list.length ? ok.slice() : null;
+  }
+  // A saved res made safe and grown to nowMs. No saved list: a new one from the seed, with RES_START of each.
+  // grownAt only moves forward by whole days, so part of a day is never lost (also while the stock is full).
+  function cleanRes(raw, seed, nowMs) {
+    var r = raw && typeof raw === 'object' ? raw : {}, now = Number(nowMs) || 0;
+    var list = validList(r.list), fresh = !list;
+    if (!list) list = resourcesFor(seed);
+    var stock = {}, st = r.stock && typeof r.stock === 'object' ? r.stock : {};
+    RESOURCES.forEach(function (x) {
+      var n = fresh ? (list.indexOf(x.id) >= 0 ? RES_START : Math.floor(Number(st[x.id]) || 0)) : Math.floor(Number(st[x.id]) || 0);
+      stock[x.id] = Math.max(0, Math.min(RES_CAP, n));
+    });
+    var at = Number(r.grownAt);
+    if (fresh || !(at > 0) || at > now) at = now;
+    var days = Math.floor((now - at) / DAY_MS);
+    if (days > 0) {
+      list.forEach(function (id) { stock[id] = Math.min(RES_CAP, stock[id] + days * RES_PER_DAY); });
+      at += days * DAY_MS;
+    }
+    return { list: list, stock: stock, grownAt: at };
+  }
+  function makes(res, id) { return !!(res && res.list && res.list.indexOf(id) >= 0); }
+  // When his natural resources grow next (ms), or 0 when they are all full.
+  function nextGrowAt(res) {
+    if (!res || !res.list.some(function (id) { return res.stock[id] < RES_CAP; })) return 0;
+    return res.grownAt + DAY_MS;
+  }
+  // The resources a step uses: { id: count } of real resources only (buy = level 1, upgrade = the new level).
+  function needsOf(item, level) {
+    var lv = item && item.levels && item.levels[Math.max(0, (level || 1) - 1)], n = lv && lv.needs, out = {};
+    if (n && typeof n === 'object') Object.keys(n).forEach(function (id) { var c = Math.floor(Number(n[id]) || 0); if (resource(id) && c > 0) out[id] = Math.min(RES_CAP, c); });
+    return out;
+  }
+  // What he is short of for these needs: [{ id, name, icon, need, have, short, makes }] ([] = he has it all).
+  function missingNeeds(res, needs) {
+    return Object.keys(needs || {}).map(function (id) {
+      var r = resource(id), have = res && res.stock ? res.stock[id] || 0 : 0;
+      return { id: id, name: r.name, icon: r.icon, need: needs[id], have: have, short: Math.max(0, needs[id] - have), makes: makes(res, id) };
+    }).filter(function (m) { return m.short > 0; });
+  }
+  function needsText(needs) {
+    return Object.keys(needs || {}).map(function (id) { var r = resource(id); return needs[id] + ' ' + r.name; }).join(' and ');
+  }
   // ---------- the goal: people first, then the Beis Chabad ----------
   // Every House brings a family (FAMILY_SIZE people). The Beis Chabad is hidden (island, shop and goals) until
   // BEIS_CHABAD_PEOPLE live on the island; then the community needs one and building it is the next goal.
@@ -251,6 +327,8 @@
     MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, AVATAR_PARTS: AVATAR_PARTS, AVATAR_BASE: AVATAR_BASE, avatarLayers: avatarLayers, avatarOption: avatarOption,
     avatarDefaults: avatarDefaults, cleanAvatar: cleanAvatar, GOALS: GOALS, FAMILY_SIZE: FAMILY_SIZE, BEIS_CHABAD_PEOPLE: BEIS_CHABAD_PEOPLE,
     population: population, houseCount: houseCount, beisChabadOpen: beisChabadOpen, LAND_LIMIT: LAND_LIMIT, MAX_ISLAND_LEVEL: MAX_ISLAND_LEVEL,
+    RESOURCES: RESOURCES, RES_CAP: RES_CAP, RES_PER_DAY: RES_PER_DAY, RES_START: RES_START, DAY_MS: DAY_MS, resource: resource, resourcesFor: resourcesFor,
+    cleanRes: cleanRes, makes: makes, nextGrowAt: nextGrowAt, needsOf: needsOf, missingNeeds: missingNeeds, needsText: needsText,
     beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, thingZ: thingZ, figureZ: figureZ, coverShare: coverShare, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.MyIslandLayout = api;

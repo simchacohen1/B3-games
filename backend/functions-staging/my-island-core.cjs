@@ -26,6 +26,16 @@
 // marker without a log entry -> the points go back (refund and marker removal are one atomic write, so only once).
 // Placing and moving things is free, but also only through here: nobody can change an island from the browser.
 //
+// Natural resources (my-island-layout RESOURCES): every island makes 2 or 3 (islands/<id>/res = {list, stock, grownAt}),
+// given once (ensureResources, also to islands made before resources existed). They regrow a little each day up to a cap.
+// Some buildings use resources up (catalog levels[n].needs); one his island does not make he buys from a classmate:
+// trade() below. The visitor pays island coins at the fixed price; the coins go to the island's owner automatically.
+// A trade touches two islands, so it is three atomic steps, each safe to repeat, finished by repairSales() if a crash
+// stops it half-way: 1. the seller's stock goes down and the sale is noted (islands/<seller>/sold/<purchaseId>, paid:false);
+// 2. the buyer pays and gets the resource, with a log entry (islands/<buyer>/log/<purchaseId>), in ONE atomic write;
+// 3. the seller gets the coins (sale marked paid). If step 2 cannot happen, the stock goes back and the sale is removed.
+// A visitor can never change anything else on the other island.
+//
 // Catalog: myIsland/catalog/items/<id>. The starter items (my-island-layout.cjs) are the defaults; a saved item with the
 // same id replaces its default. The owner adds and edits items on the Add item page, with no code change.
 //
@@ -53,6 +63,54 @@ const studentPath = id => `${SR}/students/${id}`;
 const historyPath = (id, pid) => `${SR}/myIslandSpendsByStudent/${id}/${pid}`;
 const islandPath = id => `${ROOT}/islands/${id}`;
 const RETURN_KIND = 'coins-return';
+const TRADE_KIND = 'trade';
+const SALES_KEEP = 12;
+
+// ---------- natural resources ----------
+function rawList(r) {
+  const l = r && r.list;
+  if (Array.isArray(l)) return l;
+  // RTDB can hand back an array as an object with number keys.
+  if (l && typeof l === 'object') return Object.keys(l).sort((a, b) => Number(a) - Number(b)).map(k => l[k]);
+  return null;
+}
+// His resources grown to nowMs, or null while the island has none yet (ensureResources gives them).
+function islandRes(raw, nowMs = Date.now()) {
+  const r = raw && typeof raw === 'object' && raw.res && typeof raw.res === 'object' ? raw.res : null;
+  const list = rawList(r);
+  if (!list || list.length < 2 || list.length > 3 || !list.every(id => layout.resource(id)) || new Set(list).size !== list.length) return null;
+  return layout.cleanRes({ ...r, list }, '', nowMs);
+}
+// The resources of an island that may not exist yet (a visit only reads): saved ones, or the ones it will get.
+function resOrFuture(raw, studentId, nowMs) { return islandRes(raw, nowMs) || layout.cleanRes(null, studentId, nowMs); }
+const storedRes = res => ({ list: res.list.slice(), stock: { ...res.stock }, grownAt: res.grownAt });
+// Give an island its natural resources, once (new islands and islands made before resources existed). Safe to repeat.
+async function ensureResources(store, studentId, nowMs = Date.now()) {
+  if (!key(studentId)) return null;
+  const attempt = create => store.tx(islandPath(studentId), cur => {
+    if (cur === null && !create) return null; // cold start: wait for the real value
+    const node = cur && typeof cur === 'object' ? cur : {};
+    if (islandRes(node, nowMs)) return; // already has them: change nothing
+    return { ...node, res: storedRes(layout.cleanRes(null, studentId, nowMs)) };
+  });
+  let tx = await attempt(false);
+  if (tx && tx.committed && tx.snapshot.val() === null) tx = await attempt(true);
+  return islandRes(await store.get(islandPath(studentId)), nowMs);
+}
+function publicRes(res) {
+  if (!res) return null;
+  return { list: res.list, stock: res.stock, cap: layout.RES_CAP, perDay: layout.RES_PER_DAY, nextAt: layout.nextGrowAt(res) };
+}
+// The sales he made to visitors, newest first (paid ones only), for his "coins from trading" panel.
+function publicSales(raw) {
+  const sold = raw && raw.sold && typeof raw.sold === 'object' ? raw.sold : {};
+  return Object.values(sold).filter(x => x && x.paid === true && layout.resource(x.resource))
+    .sort((a, b) => num(b.at) - num(a.at)).slice(0, 5)
+    .map(x => ({ name: String(x.buyerName || 'A classmate').slice(0, 40), resource: x.resource, qty: Math.floor(num(x.qty)), coins: Math.floor(num(x.coins)), at: num(x.at) }));
+}
+function shortText(missing) {
+  return missing.map(m => `${m.short} more ${m.name}`).join(' and ');
+}
 
 // ---------- bought coins (the only coins that can go back into points) ----------
 // The batches he bought, oldest first: {id, coins, points, left, at}. A broken batch is left out (nothing to return).
@@ -132,10 +190,14 @@ function cleanItem(raw) {
 // The catalog the boys see: starter defaults, replaced by any saved item with the same id, plus new saved items.
 function mergeCatalog(saved) {
   const out = {};
-  for (const item of layout.STARTER_CATALOG) out[item.id] = { ...item, levels: item.levels.map(l => ({ ...l })), starter: true };
+  for (const item of layout.STARTER_CATALOG) out[item.id] = { ...item, levels: item.levels.map(l => ({ ...l, ...(l.needs ? { needs: { ...l.needs } } : {}) })), starter: true };
   for (const [id, raw] of Object.entries(saved && typeof saved === 'object' ? saved : {})) {
-    try { const item = cleanItem({ ...raw, id }); out[id] = { ...item, starter: !!(out[id] && out[id].starter) }; }
-    catch (_) { /* a broken record is left out, never shown half-made */ }
+    try {
+      const item = cleanItem({ ...raw, id }), starter = out[id] && out[id].starter ? out[id] : null;
+      // The resources a starter item needs are set in my-island-layout (not on the Add item page): they stay with each level.
+      if (starter) item.levels = item.levels.map((l, i) => (starter.levels[i] && starter.levels[i].needs ? { ...l, needs: { ...starter.levels[i].needs } } : l));
+      out[id] = { ...item, starter: !!starter };
+    } catch (_) { /* a broken record is left out, never shown half-made */ }
   }
   return out;
 }
@@ -166,14 +228,23 @@ function cleanIsland(raw) {
   }
   return { land: layout.landLevel(island), items, coins: Math.max(0, Math.floor(num(island.coins))), avatar: layout.cleanAvatar(island.avatar) };
 }
-function publicIsland(raw) {
+function publicIsland(raw, nowMs = Date.now()) {
   const island = cleanIsland(raw);
   return { land: island.land, items: island.items, coins: island.coins, avatar: island.avatar, tiles: Object.keys(layout.tilesFor(island.land)),
-    returnable: returnable(raw) };
+    returnable: returnable(raw), res: publicRes(islandRes(raw, nowMs)), earned: Math.max(0, Math.floor(num(raw && raw.earned))), sales: publicSales(raw) };
+}
+// The natural resources a purchase uses, checked against what he has. '' = he has them all.
+function needsProblem(res, needs) {
+  if (!Object.keys(needs).length) return '';
+  const missing = layout.missingNeeds(res, needs);
+  if (!missing.length) return '';
+  const away = missing.filter(m => !m.makes).map(m => m.name);
+  return `You need ${shortText(missing)} for this.` + (away.length ? ` Your island does not make ${away.join(' or ')}: sail to a classmate who has it and buy some.` : ' It grows back a little every day.');
 }
 // How much the next step of a purchase costs, or why it cannot be bought. Pure, used by the page too (via the API answer).
-function quote(catalog, islandRaw, req) {
+function quote(catalog, islandRaw, req, nowMs = Date.now()) {
   const island = cleanIsland(islandRaw);
+  const res = islandRes(islandRaw, nowMs);
   const kind = String(req && req.kind || '');
   if (kind === 'land') {
     const land = catalog.land;
@@ -191,7 +262,9 @@ function quote(catalog, islandRaw, req) {
     if (Object.keys(island.items).length >= 60) return { ok: false, error: 'Your island is full of things already.' };
     const locked = layout.lockReason(island, item, 'buy');
     if (locked) return { ok: false, error: locked, locked: true };
-    return { ok: true, kind, itemId: item.id, itemName: item.name, cost: item.levels[0].price, toLevel: 1, fromLevel: 0 };
+    const needs = layout.needsOf(item, 1), short = needsProblem(res, needs);
+    if (short) return { ok: false, error: short, short: true };
+    return { ok: true, kind, itemId: item.id, itemName: item.name, cost: item.levels[0].price, toLevel: 1, fromLevel: 0, needs };
   }
   if (kind === 'upgrade') {
     const iid = String(req.instanceId || '');
@@ -202,7 +275,9 @@ function quote(catalog, islandRaw, req) {
     if (it.level >= item.levels.length) return { ok: false, error: 'This is already the biggest level.', maxed: true };
     const locked = layout.lockReason(island, item, 'upgrade', it.level + 1);
     if (locked) return { ok: false, error: locked, locked: true };
-    return { ok: true, kind, itemId: item.id, itemName: item.name, instanceId: iid, cost: item.levels[it.level].price, toLevel: it.level + 1, fromLevel: it.level };
+    const needs = layout.needsOf(item, it.level + 1), short = needsProblem(res, needs);
+    if (short) return { ok: false, error: short, short: true };
+    return { ok: true, kind, itemId: item.id, itemName: item.name, instanceId: iid, cost: item.levels[it.level].price, toLevel: it.level + 1, fromLevel: it.level, needs };
   }
   if (kind === 'avatar') {
     const part = String(req.part || ''), o = layout.avatarOption(part, String(req.optionId || ''));
@@ -229,6 +304,14 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
     if (!(island.coins >= q.cost)) return null;
     next.coins = island.coins - q.cost;
     next.bought = spendBought(cur, q.cost);
+    // The natural resources it uses come off in the same write. Not enough (any more): no change at all.
+    const needs = q.needs || {};
+    if (Object.keys(needs).length) {
+      const res = islandRes(cur, nowMs);
+      if (!res || layout.missingNeeds(res, needs).length) return null;
+      for (const id of Object.keys(needs)) res.stock[id] -= needs[id];
+      next.res = storedRes(res);
+    }
   }
   if (q.kind === 'coins') { /* only the coins change */ } else if (q.kind === 'land') {
     if (island.land !== q.fromLevel) return null;
@@ -246,7 +329,8 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
   const log = { ...(cur.log && typeof cur.log === 'object' ? cur.log : {}),
     [purchaseId]: q.kind === 'coins'
       ? { kind: 'coins', itemId: 'coins', itemName: 'Island coins', points: q.cost, coins: q.coins, cost: q.cost, currency: 'points', at: nowMs }
-      : { kind: q.kind, itemId: q.itemId, itemName: q.itemName || '', toLevel: q.toLevel, cost: q.cost, currency: 'coins', at: nowMs } };
+      : { kind: q.kind, itemId: q.itemId, itemName: q.itemName || '', toLevel: q.toLevel, cost: q.cost, currency: 'coins', at: nowMs,
+        ...(q.needs && Object.keys(q.needs).length ? { used: q.needs } : {}) } };
   const ids = Object.keys(log);
   if (ids.length > LOG_KEEP) {
     // Oldest first, but never a coin return that still has points to give (repair needs it).
@@ -341,6 +425,8 @@ async function repair(store, studentId, nowMs = Date.now()) {
   for (const [pid, e] of Object.entries(island && island.log || {})) {
     if (key(pid) && e && e.kind === RETURN_KIND && e.credited === false && nowMs - num(e.at) >= STALE_MS) await finishReturn(store, studentId, pid, e);
   }
+  // A trade with a visitor that stopped half-way (he sold, but was not paid yet): finish it or undo it.
+  await repairSales(store, studentId, nowMs, island).catch(e => console.warn('my-island repair sales', e));
   // A reservation whose charge never happened (crash between the two) is simply dropped.
   for (const [pid, p] of Object.entries(island && island.pending || {})) {
     if (nowMs - num(p && p.at) >= PENDING_STALE_MS && !(pending[pid])) await releasePending(store, studentId, pid);
@@ -401,7 +487,7 @@ async function exchange(store, ctx, req) {
     { b3StudentId: String(ctx.b3StudentId || ''), balanceAfter: c.balance }));
   // 5. confirm
   if (saved) await confirm(store, studentId, purchaseId);
-  return { ok: true, kind: 'coins', points, coins: q.coins, coinsPerPoint, balance: c.balance, island: publicIsland(applied) };
+  return { ok: true, kind: 'coins', points, coins: q.coins, coinsPerPoint, balance: c.balance, island: publicIsland(applied, nowMs) };
 }
 
 // Give coins he bought and did not use back as Student Rewards points, at the rate he bought them at.
@@ -440,7 +526,7 @@ async function returnCoins(store, ctx, req) {
   if (!tx || !tx.committed || !tx.snapshot.val() || !plan) throw err(409, 'You have no bought coins left to return.');
   const entry = tx.snapshot.val().log[purchaseId];
   const done = await finishReturn(store, studentId, purchaseId, entry, { b3StudentId: String(ctx.b3StudentId || '') });
-  const island = publicIsland(await store.get(islandPath(studentId)));
+  const island = publicIsland(await store.get(islandPath(studentId)), nowMs);
   return { ok: true, kind: RETURN_KIND, points: plan.points, coins: plan.coins, balance: done.balance, credited: done.credited, island };
 }
 // Steps 2 and 3 of returnCoins. Safe to run more than once for the same return.
@@ -472,12 +558,13 @@ async function spend(store, ctx, req) {
   const done = await store.get(`${islandPath(studentId)}/log/${purchaseId}`);
   if (done) return { ok: true, repeated: true };
   const catalog = await readCatalog(store);
+  if (req && req.kind !== 'avatar') await ensureResources(store, studentId, nowMs);
   let problem = '', need = 0, quoted = null;
   const tx = await store.tx(islandPath(studentId), cur => {
     if (cur === null) return null; // cold start: Firebase retries with the real value
     problem = ''; need = 0; quoted = null;
     if (cur.log && cur.log[purchaseId]) { problem = 'repeated'; return; }
-    const q = quote(catalog, cur, req);
+    const q = quote(catalog, cur, req, nowMs);
     if (!q.ok) { problem = q.error; return; }
     const have = cleanIsland(cur).coins;
     if (have < q.cost) { need = q.cost - have; return; }
@@ -492,10 +579,10 @@ async function spend(store, ctx, req) {
   const after = tx && tx.committed ? tx.snapshot.val() : null;
   if (!after || !quoted) {
     // No island yet means no coins yet.
-    if (!after) { const q = quote(catalog, null, req); if (q.ok) throw err(402, `You need ${q.cost} more coins for this.`, { need: q.cost }); if (!q.ok) throw err(409, q.error); }
+    if (!after) { const q = quote(catalog, null, req, nowMs); if (q.ok) throw err(402, `You need ${q.cost} more coins for this.`, { need: q.cost }); if (!q.ok) throw err(409, q.error); }
     throw err(409, 'Could not save that. Try again.');
   }
-  const island = publicIsland(after);
+  const island = publicIsland(after, nowMs);
   return { ok: true, kind: quoted.kind, itemId: quoted.itemId, instanceId: quoted.kind === 'buy' ? purchaseId : quoted.instanceId,
     toLevel: quoted.toLevel, cost: quoted.cost, coins: island.coins, island };
 }
@@ -527,7 +614,7 @@ async function place(store, ctx, req) {
   });
   if (problem) throw err(409, problem);
   if (!tx || !tx.committed) throw err(409, 'Could not move it. Try again.');
-  return { ok: true, island: publicIsland(tx.snapshot.val()) };
+  return { ok: true, island: publicIsland(tx.snapshot.val(), ctx.nowMs || Date.now()) };
 }
 
 // Change how his avatar looks. Free, but every part must be free or already bought.
@@ -558,7 +645,7 @@ async function saveAvatar(store, ctx, req) {
   if (!problem && tx && tx.committed && tx.snapshot.val() === null) tx = await attempt(true);
   if (problem) throw err(409, problem);
   if (!tx || !tx.committed) throw err(409, 'Could not save your avatar. Try again.');
-  return { ok: true, island: publicIsland(tx.snapshot.val()) };
+  return { ok: true, island: publicIsland(tx.snapshot.val(), ctx.nowMs || Date.now()) };
 }
 
 // ---------- welcome coins ----------
@@ -619,16 +706,18 @@ async function classmates(store, ctx) {
   const enrolled = await store.get(`studentRewards/enrollments/${cls}`) || {};
   const ids = Object.keys(enrolled).filter(id => enrolled[id] && id !== studentId && key(id)).slice(0, MAX_CLASSMATES);
   const rows = await Promise.all(ids.map(async id => {
-    const [s, avatar, land] = await Promise.all([store.get(`studentRewards/students/${id}`), store.get(`${islandPath(id)}/avatar`), store.get(`${islandPath(id)}/land`)]);
+    const [s, avatar, land, res] = await Promise.all([store.get(`studentRewards/students/${id}`), store.get(`${islandPath(id)}/avatar`), store.get(`${islandPath(id)}/land`),
+      store.get(`${islandPath(id)}/res`)]);
     if (!s || typeof s !== 'object' || s.active === false || String(s.classId || '') !== cls) return null;
-    return { id, name: String(s.name || ''), look: layout.cleanAvatar(avatar).look, land: Math.max(0, Math.floor(num(land))) };
+    // Which resources his island makes, so a boy knows whom to sail to.
+    return { id, name: String(s.name || ''), look: layout.cleanAvatar(avatar).look, land: Math.max(0, Math.floor(num(land))),
+      resources: resOrFuture({ res }, id, ctx.nowMs || Date.now()).list };
   }));
   const list = shortNames(rows.filter(Boolean)).sort((a, b) => a.name.localeCompare(b.name));
   return { ok: true, classmates: list };
 }
-async function visit(store, ctx, req) {
-  const { studentId } = ctx;
-  const target = String(req && req.studentId || '');
+// The classmate's student record, or a 403 when he is not an active classmate in the same class.
+async function classmate(store, studentId, target) {
   if (!key(studentId)) throw err(400, 'Please sign in again.');
   if (!key(target) || target === studentId) throw err(400, 'Choose a classmate to visit.');
   const cls = await classOf(store, studentId);
@@ -636,22 +725,155 @@ async function visit(store, ctx, req) {
   if (!cls || !enrolled || !them || typeof them !== 'object' || them.active === false || String(them.classId || '') !== cls) {
     throw err(403, 'You can only visit classmates in your own class.');
   }
-  const island = cleanIsland(await store.get(islandPath(target)));
+  return them;
+}
+// What a visitor may buy on this island: its natural resources, how many are left, at the fixed prices.
+function forSale(res) {
+  return res.list.map(id => { const r = layout.resource(id); return { id, name: r.name, icon: r.icon, price: r.price, left: res.stock[id] || 0 }; });
+}
+async function visit(store, ctx, req) {
+  const { studentId } = ctx;
+  const target = String(req && req.studentId || '');
+  const them = await classmate(store, studentId, target);
+  const raw = await store.get(islandPath(target));
+  const island = cleanIsland(raw);
   const items = {};
   Object.keys(island.items).forEach(id => {
     const it = island.items[id];
     if (Number.isInteger(it.x) && Number.isInteger(it.y)) items[id] = { itemId: it.itemId, level: it.level, x: it.x, y: it.y };
   });
   const [named] = shortNames([{ name: String(them.name || '') }]);
-  return { ok: true, name: named.name, island: { land: island.land, items, tiles: Object.keys(layout.tilesFor(island.land)), avatar: { look: island.avatar.look, owned: {} } } };
+  const res = resOrFuture(raw, target, ctx.nowMs || Date.now());
+  return { ok: true, id: target, name: named.name, island: { land: island.land, items, tiles: Object.keys(layout.tilesFor(island.land)), avatar: { look: island.avatar.look, owned: {} } },
+    forSale: forSale(res) };
+}
+
+// ---------- trading ----------
+// A visitor buys some of a classmate's natural resource with island coins. ctx = { studentId (the buyer), purchaseId, nowMs },
+// req = { studentId (the island he visits), resource, qty }. Steps (see the top of this file): take the stock off the
+// seller, the buyer pays, the seller is paid. Everything is checked again on the server; the page only asks.
+async function trade(store, ctx, req) {
+  const buyer = ctx.studentId, purchaseId = ctx.purchaseId;
+  const nowMs = ctx.nowMs || Date.now();
+  const seller = String(req && req.studentId || '');
+  if (!key(buyer) || !key(purchaseId)) throw err(400, 'Invalid purchase.');
+  const def = layout.resource(String(req && req.resource || ''));
+  if (!def) throw err(400, 'Choose something to buy.');
+  const qty = Math.floor(num(req && req.qty));
+  if (!(qty >= 1 && qty <= layout.RES_CAP)) throw err(400, `Choose from 1 to ${layout.RES_CAP}.`);
+  // The same trade sent twice (a retry after a lost answer): it already happened.
+  if (await store.get(`${islandPath(buyer)}/log/${purchaseId}`)) return { ok: true, repeated: true };
+  await classmate(store, buyer, seller); // same class, both active (a 403 otherwise)
+  const [mine, theirs] = await Promise.all([ensureResources(store, buyer, nowMs), ensureResources(store, seller, nowMs)]);
+  if (!theirs || !layout.makes(theirs, def.id)) throw err(409, `This island does not make ${def.name}.`);
+  if (mine && layout.makes(mine, def.id)) throw err(409, `Your own island makes ${def.name}. Buy something your island does not have.`);
+  await repairSales(store, seller, nowMs).catch(e => console.warn('my-island repair sales', e));
+  const cost = qty * def.price;
+  // A quick check first, so a boy who cannot pay never holds the classmate's stock even for a moment.
+  const before = await store.get(islandPath(buyer));
+  const have = cleanIsland(before).coins, held = (islandRes(before, nowMs) || { stock: {} }).stock[def.id] || 0;
+  if (have < cost) throw err(402, `You need ${cost - have} more coins for this.`, { need: cost - have });
+  if (held + qty > layout.RES_CAP) throw err(409, held >= layout.RES_CAP ? `You already have ${layout.RES_CAP} ${def.name}, the most you can keep.` : `You can keep ${layout.RES_CAP} ${def.name} at most. Buy ${layout.RES_CAP - held} or fewer.`);
+  const buyerName = await store.get(`${studentPath(buyer)}/name`).catch(() => '');
+  const [named] = shortNames([{ name: String(buyerName || '') }]);
+
+  // 1. the seller's stock goes down, and the sale is noted (not paid yet).
+  let left = -1;
+  const t1 = await store.tx(islandPath(seller), cur => {
+    if (cur === null) return null; // cold start (ensureResources made sure the island exists)
+    left = -1;
+    if (cur.sold && cur.sold[purchaseId]) return; // already noted
+    const res = islandRes(cur, nowMs);
+    if (!res || !layout.makes(res, def.id)) return;
+    if (res.stock[def.id] < qty) { left = res.stock[def.id]; return; }
+    res.stock[def.id] -= qty;
+    return { ...cur, res: storedRes(res), sold: { ...(cur.sold || {}),
+      [purchaseId]: { buyer, buyerName: named.name, resource: def.id, qty, coins: cost, at: nowMs, paid: false } } };
+  });
+  const sale = t1 && t1.snapshot && t1.snapshot.val() && t1.snapshot.val().sold && t1.snapshot.val().sold[purchaseId];
+  if (!sale) {
+    if (left >= 0) throw err(409, left ? `Only ${left} ${def.name} left on this island. Buy ${left} or fewer.` : `No ${def.name} left on this island right now. It grows back a little every day.`);
+    throw err(409, 'Could not buy that. Try again.');
+  }
+
+  // 2. the buyer pays and gets the resource, with a log entry, in ONE atomic write.
+  let problem = '', problemCode = 409, paid = null;
+  try {
+    const t2 = await store.tx(islandPath(buyer), cur => {
+      if (cur === null) return null;
+      problem = ''; problemCode = 409;
+      if (cur.log && cur.log[purchaseId]) return; // already done
+      const coinsNow = cleanIsland(cur).coins, res = islandRes(cur, nowMs);
+      if (!res) { problem = 'Could not buy that. Try again.'; return; }
+      if (coinsNow < cost) { problem = `You need ${cost - coinsNow} more coins for this.`; problemCode = 402; return; }
+      if (res.stock[def.id] + qty > layout.RES_CAP) { problem = `You can keep ${layout.RES_CAP} ${def.name} at most.`; return; }
+      res.stock[def.id] += qty;
+      const log = { ...(cur.log && typeof cur.log === 'object' ? cur.log : {}),
+        [purchaseId]: { kind: TRADE_KIND, itemId: def.id, itemName: def.name, seller, qty, cost, currency: 'coins', at: nowMs } };
+      const ids = Object.keys(log);
+      if (ids.length > LOG_KEEP) ids.filter(id => !(log[id] && log[id].credited === false)).sort((a, b) => num(log[a].at) - num(log[b].at)).slice(0, ids.length - LOG_KEEP).forEach(id => { delete log[id]; });
+      return { ...cur, coins: coinsNow - cost, bought: spendBought(cur, cost), res: storedRes(res), log, updatedAt: nowMs };
+    });
+    const v = t2 && t2.snapshot && t2.snapshot.val();
+    if (v && v.log && v.log[purchaseId]) paid = v;
+  } catch (e) {
+    console.warn('my-island trade pay', e);
+    const v = await store.get(islandPath(buyer)).catch(() => null);
+    if (v && v.log && v.log[purchaseId]) paid = v;
+  }
+  if (!paid) {
+    await undoSale(store, seller, purchaseId, nowMs);
+    throw err(problem ? problemCode : 409, problem || 'Could not buy that. Try again.');
+  }
+  // 3. the seller gets the coins. If this fails, repairSales() pays him on his (or the next visitor's) next visit.
+  await settleSale(store, seller, purchaseId).catch(e => console.warn('my-island trade settle', e));
+  return { ok: true, kind: TRADE_KIND, resource: def.id, qty, cost, coins: cleanIsland(paid).coins, island: publicIsland(paid, nowMs),
+    forSale: forSale(islandRes(await store.get(islandPath(seller)), nowMs) || resOrFuture(null, seller, nowMs)) };
+}
+// Step 3: the seller gets the coins once (they are free coins on his island: they can never become points).
+async function settleSale(store, seller, purchaseId) {
+  await store.tx(islandPath(seller), cur => {
+    if (cur === null) return null;
+    const s = cur && cur.sold && cur.sold[purchaseId];
+    if (!s || s.paid) return;
+    const coins = Math.max(0, Math.floor(num(s.coins)));
+    const sold = { ...cur.sold, [purchaseId]: { ...s, paid: true } };
+    // Keep the newest sales; never drop one that is not paid yet.
+    const done = Object.keys(sold).filter(id => sold[id] && sold[id].paid === true).sort((a, b) => num(sold[b].at) - num(sold[a].at));
+    for (const id of done.slice(SALES_KEEP)) delete sold[id];
+    return { ...cur, coins: cleanIsland(cur).coins + coins, earned: Math.max(0, Math.floor(num(cur.earned))) + coins, sold };
+  });
+}
+// Step 2 could not happen: the stock goes back and the sale is removed (only a sale not paid yet).
+async function undoSale(store, seller, purchaseId, nowMs = Date.now()) {
+  await store.tx(islandPath(seller), cur => {
+    if (cur === null) return null;
+    const s = cur && cur.sold && cur.sold[purchaseId];
+    if (!s || s.paid) return;
+    const sold = { ...cur.sold }; delete sold[purchaseId];
+    const res = islandRes(cur, nowMs);
+    const next = { ...cur, sold: Object.keys(sold).length ? sold : null };
+    if (res && layout.resource(s.resource)) { res.stock[s.resource] = Math.min(layout.RES_CAP, res.stock[s.resource] + Math.floor(num(s.qty))); next.res = storedRes(res); }
+    return next;
+  });
+}
+// A sale left half-done by a crash (older than STALE_MS): the buyer paid -> pay the seller; he did not -> undo it.
+async function repairSales(store, seller, nowMs = Date.now(), raw) {
+  const island = raw === undefined ? await store.get(islandPath(seller)) : raw;
+  for (const [pid, s] of Object.entries(island && island.sold || {})) {
+    if (!key(pid) || !s || s.paid || nowMs - num(s.at) < STALE_MS || !key(String(s.buyer || ''))) continue;
+    if (await store.get(`${islandPath(s.buyer)}/log/${pid}`)) await settleSale(store, seller, pid);
+    else await undoSale(store, seller, pid, nowMs);
+  }
 }
 
 async function load(store, ctx) {
   const welcome = await grantWelcome(store, ctx.studentId, ctx.nowMs);
+  await ensureResources(store, ctx.studentId, ctx.nowMs || Date.now());
   const [catalog, island, student, settings] = await Promise.all([readCatalog(store), store.get(islandPath(ctx.studentId)),
     store.get(`${studentPath(ctx.studentId)}/rewardBalance`), readSettings(store)]);
   return { ok: true, catalog: Object.values(catalog).filter(i => !i.hidden).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
-    island: publicIsland(island), balance: Math.max(0, num(student)), coinsPerPoint: settings.coinsPerPoint,
+    island: publicIsland(island, ctx.nowMs || Date.now()), balance: Math.max(0, num(student)), coinsPerPoint: settings.coinsPerPoint,
     grid: { cols: layout.COLS, rows: layout.ROWS }, welcomeCoins: welcome.coins };
 }
 // For the Prize Store's "Island coins" card: his coins, his points and the rate.
@@ -676,4 +898,5 @@ async function saveItem(store, actor, raw, nowMs = Date.now()) {
 
 module.exports = { KIND, STALE_MS, historyReason, historyEntry, cleanItem, mergeCatalog, readCatalog, cleanIsland, publicIsland, quote, applyPurchase,
   charge, refund, repair, exchange, returnCoins, finishReturn, returnable, returnPlan, boughtBatches, RETURN_KIND, spend, place, saveAvatar, classmates, visit, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
-  DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS, WELCOME_COINS, grantWelcome };
+  DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS, WELCOME_COINS, grantWelcome,
+  TRADE_KIND, islandRes, ensureResources, trade, settleSale, undoSale, repairSales };

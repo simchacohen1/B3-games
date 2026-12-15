@@ -61,8 +61,16 @@
     state.catalog.forEach(function (i) { cat[i.id] = i; });
     function done(extra) { state.island.tiles = Object.keys(L.tilesFor(state.island.land)); state.island.coins = state.balance; return Object.assign({ ok: true, island: state.island, coins: state.balance }, extra || {}); }
     // Preview: one sample classmate with a small built island.
-    if (action === 'classmates') return { ok: true, classmates: [{ id: 'sample', name: 'Sample', look: { hair: 'curly', clothes: 'polo' }, land: 2 }] };
-    if (action === 'visit') return { ok: true, name: 'Sample', island: { land: 2, tiles: [], avatar: { look: { hair: 'curly', clothes: 'polo' }, owned: {} },
+    if (action === 'classmates') return { ok: true, classmates: [{ id: 'sample', name: 'Sample', look: { hair: 'curly', clothes: 'polo' }, land: 2, resources: ['stone', 'wool', 'clay'] }] };
+    if (action === 'trade') {
+      var home = state.home || state.island, r = L.resource(p.resource), lot = previewSale.filter(function (x) { return x.id === p.resource; })[0], cost = p.qty * r.price;
+      if (!lot || lot.left < p.qty) throw new Error('Only ' + (lot ? lot.left : 0) + ' ' + r.name + ' left on this island.');
+      if (state.balance < cost) throw new Error('You need ' + (cost - state.balance) + ' more coins for this.');
+      if ((home.res.stock[p.resource] || 0) + p.qty > L.RES_CAP) throw new Error('You can keep ' + L.RES_CAP + ' ' + r.name + ' at most.');
+      state.balance -= cost; lot.left -= p.qty; home.res.stock[p.resource] = (home.res.stock[p.resource] || 0) + p.qty; home.coins = state.balance;
+      return { ok: true, resource: p.resource, qty: p.qty, cost: cost, coins: state.balance, island: home, forSale: previewSale.map(function (x) { return Object.assign({}, x); }) };
+    }
+    if (action === 'visit') return { ok: true, id: 'sample', name: 'Sample', forSale: previewSale.map(function (x) { return Object.assign({}, x); }), island: { land: 2, tiles: [], avatar: { look: { hair: 'curly', clothes: 'polo' }, owned: {} },
       items: { v1: { itemId: 'house', level: 2, x: 2, y: 1 }, v2: { itemId: 'beis-chabad', level: 1, x: 5, y: 1 }, v3: { itemId: 'tree', level: 2, x: 4, y: 3 }, v4: { itemId: 'trampoline', level: 1, x: 6, y: 3 }, v5: { itemId: 'swings', level: 1, x: 7, y: 2 }, v6: { itemId: 'jump-block', level: 1, x: 3, y: 4 } } } };
     if (action === 'avatar') {
       var mine = avatar();
@@ -90,16 +98,23 @@
     if (action === 'buy') why = L.lockReason(state.island, cat[p.itemId], 'buy');
     if (action === 'upgrade') why = L.lockReason(state.island, cat[items[p.instanceId].itemId], 'upgrade', items[p.instanceId].level + 1);
     if (why) throw new Error(why);
+    var needs = action === 'buy' ? L.needsOf(cat[p.itemId], 1) : action === 'upgrade' ? L.needsOf(cat[items[p.instanceId].itemId], items[p.instanceId].level + 1) : {};
+    var miss = L.missingNeeds(state.island.res, needs);
+    if (miss.length) throw new Error('You need ' + miss.map(function (m) { return m.short + ' more ' + m.name; }).join(' and ') + ' for this.');
     if (action === 'land') { var land = cat.land; cost = land.levels[state.island.land].price; to = state.island.land + 1; }
     if (action === 'buy') { cost = cat[p.itemId].levels[0].price; to = 1; }
     if (action === 'upgrade') { var x = items[p.instanceId]; cost = cat[x.itemId].levels[x.level].price; to = x.level + 1; }
     if (state.balance < cost) { var e = new Error('You need ' + (cost - state.balance) + ' more coins for this.'); e.need = cost - state.balance; throw e; }
     state.balance -= cost;
+    Object.keys(needs).forEach(function (id) { state.island.res.stock[id] -= needs[id]; });
     if (action === 'land') state.island.land = to;
     if (action === 'buy') items[p.purchaseId] = { itemId: p.itemId, level: 1 };
     if (action === 'upgrade') items[p.instanceId].level = to;
     return done({ kind: action, cost: cost, toLevel: to, instanceId: action === 'buy' ? p.purchaseId : p.instanceId, itemId: p.itemId });
   }
+
+  // Preview: what the sample classmate's island sells.
+  var previewSale = [{ id: 'stone', name: 'Stone', icon: '🪨', price: 30, left: 7 }, { id: 'wool', name: 'Wool', icon: '🧶', price: 25, left: 4 }, { id: 'clay', name: 'Clay', icon: '🧱', price: 25, left: 9 }];
 
   // ---------- helpers ----------
   var statusTimer = 0;
@@ -508,6 +523,72 @@
     if (lock(it, 'buy')) return '<span class="chip price-locked">' + price + ' 🪙</span><span class="chip lock">🔒 ' + (it.id === 'beis-chabad' ? 'Goal first' : 'Island level ' + it.unlock) + '</span>';
     return state.balance >= price ? '<span class="chip">' + price + ' 🪙</span>' : '<span class="chip need">' + price + ' 🪙 · need ' + (price - state.balance) + '</span>';
   }
+  // ---------- natural resources ----------
+  // His own resources (also while visiting: state.home). null while the server has not given any (older server).
+  function myRes() { var i = state.home || state.island; return i && i.res && Array.isArray(i.res.list) ? i.res : null; }
+  function resIcon(id) { var r = L.resource(id); return r ? r.icon : ''; }
+  // What a buy or upgrade step needs, as small chips (red when he is short). '' when it needs nothing.
+  function needChips(needs) {
+    var res = myRes(), ids = Object.keys(needs || {});
+    if (!ids.length || !res) return '';
+    return '<span class="needs">' + ids.map(function (id) {
+      var r = L.resource(id), have = res.stock[id] || 0, ok = have >= needs[id];
+      return '<span class="need-chip' + (ok ? ' ok' : '') + '" title="' + esc(needs[id] + ' ' + r.name + ' (you have ' + have + ')') + '">' + r.icon + ' ' + needs[id] + '</span>';
+    }).join('') + '</span>';
+  }
+  function shortOf(needs) { return myRes() ? L.missingNeeds(myRes(), needs) : []; }
+  // The line under an item in the detail panel: what it needs, what he has, and where to get what he lacks.
+  function needsLine(needs) {
+    var res = myRes(), ids = Object.keys(needs || {});
+    if (!ids.length || !res) return '';
+    var miss = shortOf(needs), away = miss.filter(function (m) { return !m.makes; });
+    var parts = ids.map(function (id) {
+      var r = L.resource(id), have = res.stock[id] || 0;
+      return '<span class="need-chip' + (have >= needs[id] ? ' ok' : '') + '">' + r.icon + ' ' + needs[id] + ' ' + esc(r.name) + (have >= needs[id] ? ' ✓' : ' · you have ' + have) + '</span>';
+    });
+    var tip = away.length ? '<span class="need-tip">Your island does not make ' + esc(away.map(function (m) { return m.name; }).join(' or ')) + '. <button type="button" class="linkbtn" data-open-visit>⛵ Visit a classmate who has it</button></span>'
+      : miss.length ? '<span class="need-tip">It grows back on your island every day.</span>' : '';
+    return '<div class="needs-line"><b>Needs:</b> ' + parts.join(' ') + tip + '</div>';
+  }
+  function shortLabel(miss) { return 'Need ' + miss.map(function (m) { return m.short + ' more ' + m.name; }).join(' and '); }
+  // The resource bar at the top of the shop: what his island makes (grows back), what he bought, and his coins from trading.
+  function renderResBar() {
+    var bar = $('resBar'), res = myRes();
+    if (!res) { bar.hidden = true; return; }
+    bar.hidden = false;
+    var bought = L.RESOURCES.filter(function (r) { return res.list.indexOf(r.id) < 0 && (res.stock[r.id] || 0) > 0; });
+    var earned = Number((state.home || state.island).earned) || 0;
+    bar.innerHTML = '<button type="button" class="res-open" data-pick-res aria-label="My resources and coins from trading">' +
+      res.list.map(function (id) { var r = L.resource(id); return '<span class="res-chip mine" title="' + esc(r.name + ': your island makes it (' + (res.stock[id] || 0) + ' of ' + L.RES_CAP + ')') + '">' + r.icon + ' <b>' + (res.stock[id] || 0) + '</b><small>/' + L.RES_CAP + '</small></span>'; }).join('') +
+      bought.map(function (r) { return '<span class="res-chip" title="' + esc(r.name + ': bought from a classmate') + '">' + r.icon + ' <b>' + res.stock[r.id] + '</b></span>'; }).join('') +
+      '<span class="res-earned" title="Coins classmates paid you for your resources">🪙 +' + earned.toLocaleString('en-US') + ' from trading</span></button>';
+  }
+  function whenText(ms) {
+    var left = ms - Date.now();
+    if (!(left > 0)) return 'soon';
+    var h = Math.floor(left / 3600000), m = Math.ceil((left % 3600000) / 60000);
+    return h ? 'in ' + h + ' h' + (m && h < 3 ? ' ' + m + ' min' : '') : 'in ' + m + ' min';
+  }
+  function ago(at) {
+    var m = Math.floor((Date.now() - at) / 60000);
+    if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
+    var h = Math.floor(m / 60); if (h < 24) return h + ' h ago';
+    var d = Math.floor(h / 24); return d === 1 ? 'yesterday' : d + ' days ago';
+  }
+  function resDetail() {
+    var res = myRes(), isl = state.home || state.island, earned = Number(isl.earned) || 0, sales = isl.sales || [];
+    var bought = L.RESOURCES.filter(function (r) { return res.list.indexOf(r.id) < 0 && (res.stock[r.id] || 0) > 0; });
+    var next = res.nextAt ? 'Grows +' + (res.perDay || L.RES_PER_DAY) + ' each day, up to ' + L.RES_CAP + ' (next ' + whenText(res.nextAt) + ').' : 'All full (' + L.RES_CAP + ' is the most).';
+    return '<div class="res-detail"><h2>🏝️ My resources</h2>' +
+      '<div class="res-row"><span class="res-k">My island makes</span>' + res.list.map(function (id) { var r = L.resource(id); return '<span class="res-chip mine">' + r.icon + ' ' + esc(r.name) + ' <b>' + (res.stock[id] || 0) + '</b></span>'; }).join('') + '</div>' +
+      '<div class="res-note">' + next + ' Classmates can buy them when they visit.</div>' +
+      (bought.length ? '<div class="res-row"><span class="res-k">Bought</span>' + bought.map(function (r) { return '<span class="res-chip">' + r.icon + ' ' + esc(r.name) + ' <b>' + res.stock[r.id] + '</b></span>'; }).join('') + '</div>' : '') +
+      '<div class="res-row earn"><span class="res-k">Coins from trading</span><b class="earn-n">🪙 ' + earned.toLocaleString('en-US') + '</b></div>' +
+      (sales.length ? '<ul class="sales">' + sales.slice(0, 3).map(function (x) { return '<li>' + esc(x.name) + ' bought ' + x.qty + ' ' + resIcon(x.resource) + ' · <b>+' + x.coins + ' 🪙</b> <small>' + ago(x.at) + '</small></li>'; }).join('') + '</ul>'
+        : '<div class="res-note">No sales yet. When a classmate buys your resources, the coins come here by themselves.</div>') +
+      '</div>';
+  }
+
   function renderCards() {
     var html = '';
     if (state.tab === 'mine') {
@@ -525,7 +606,8 @@
       if (!list.length) html = '<div class="empty">New items coming soon!</div>';
       list.forEach(function (it) {
         var on = state.selected && state.selected.type === 'shop' && state.selected.id === it.id;
-        html += '<button type="button" class="card' + (on ? ' on' : '') + '" data-pick-shop="' + esc(it.id) + '"><span class="pic">' + pictureFor(it, it.category === 'land' ? 1 : 1) + '</span><span class="nm">' + esc(it.name) + '</span>' + priceChip(it) + '</button>';
+        var cardNeeds = it.category === 'land' || (!it.multi && owned(it.id).length) ? '' : needChips(L.needsOf(it, 1));
+        html += '<button type="button" class="card' + (on ? ' on' : '') + '" data-pick-shop="' + esc(it.id) + '"><span class="pic">' + pictureFor(it, it.category === 'land' ? 1 : 1) + '</span><span class="nm">' + esc(it.name) + '</span>' + priceChip(it) + cardNeeds + '</button>';
       });
     }
     $('cards').innerHTML = html;
@@ -548,19 +630,25 @@
         var sub = (it.levels.length > 1 ? 'Can grow to level ' + it.levels.length + '. ' : '') + (it.multi ? 'You can buy more than one.' : 'One per island.');
         if (!it.multi && mine.length) html = head(it, 1, 'You own this. Upgrade it from My things.') + '<div class="btns"><button class="plain" data-pick-thing="' + esc(mine[0]) + '">Show my ' + esc(it.name) + '</button></div>';
         else if (lock(it, 'buy')) html = head(it, 1, 'Costs ' + price + ' 🪙. ' + lock(it, 'buy')) + '<div class="btns"><button class="gold" disabled>🔒 Not yet</button></div>';
-        else html = head(it, 1, sub) + '<div class="btns"><button class="gold" data-act="buy" data-item="' + esc(it.id) + '" ' + (state.balance < price || state.busy ? 'disabled' : '') + '>' + (state.balance < price ? 'Need ' + (price - state.balance) + ' more coins' : 'Buy for ' + price + ' 🪙') + '</button></div>';
+        else {
+          var bn = L.needsOf(it, 1), bmiss = shortOf(bn);
+          html = head(it, 1, sub) + needsLine(bn) + '<div class="btns"><button class="gold" data-act="buy" data-item="' + esc(it.id) + '" ' + (state.balance < price || bmiss.length || state.busy ? 'disabled' : '') + '>' +
+            (state.balance < price ? 'Need ' + (price - state.balance) + ' more coins' : bmiss.length ? shortLabel(bmiss) : 'Buy for ' + price + ' 🪙') + '</button></div>';
+        }
       }
     } else if (sel && sel.type === 'thing') {
       var t = state.island.items[sel.id], c = t && item(t.itemId);
       if (c) {
         var top = t.level >= c.levels.length, next = top ? 0 : c.levels[t.level].price, placed = Number.isInteger(t.x);
         var why = top ? '' : lock(c, 'upgrade', t.level + 1);
-        html = head(c, t.level, why || ('Level ' + t.level + ' of ' + c.levels.length + (placed ? ' · on your island' : ' · not placed yet'))) + '<div class="btns">' +
-          (top ? '<button class="gold" disabled>Biggest level</button>' : why ? '<button class="gold" disabled>🔒 Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙</button>' : '<button class="gold" data-act="upgrade" data-inst="' + esc(sel.id) + '" ' + (state.balance < next || state.busy ? 'disabled' : '') + '>' + (state.balance < next ? 'Upgrade: need ' + (next - state.balance) + ' more coins' : 'Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙') + '</button>') +
+        var un = top || why ? {} : L.needsOf(c, t.level + 1), umiss = shortOf(un);
+        html = head(c, t.level, why || ('Level ' + t.level + ' of ' + c.levels.length + (placed ? ' · on your island' : ' · not placed yet'))) + needsLine(un) + '<div class="btns">' +
+          (top ? '<button class="gold" disabled>Biggest level</button>' : why ? '<button class="gold" disabled>🔒 Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙</button>' : '<button class="gold" data-act="upgrade" data-inst="' + esc(sel.id) + '" ' + (state.balance < next || umiss.length || state.busy ? 'disabled' : '') + '>' + (state.balance < next ? 'Upgrade: need ' + (next - state.balance) + ' more coins' : umiss.length ? shortLabel(umiss) : 'Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙') + '</button>') +
           '<button class="plain" data-act="move" data-inst="' + esc(sel.id) + '">' + (placed ? 'Move' : 'Place') + '</button>' +
           (placed ? '<button class="plain" data-act="away" data-inst="' + esc(sel.id) + '">Put away</button>' : '') + '</div>';
       }
     }
+    if (sel && sel.type === 'res' && myRes()) html = resDetail();
     if (!html) html = '<div class="row"><div class="big">' + ART.draw('starter:land', 1) + '</div><div><h2>Grow your island!</h2><div class="sub">Pick something in the shop. Get coins in the Prize Store with your Student Rewards points.</div></div></div>';
     d.innerHTML = html;
   }
@@ -630,11 +718,51 @@
     var built = Object.keys(counts).map(function (n) { return '<li>' + esc(n) + (counts[n] > 1 ? ' × ' + counts[n] : '') + '</li>'; }).join('');
     $('goal').innerHTML = '<span class="goal-title">⛵ ' + esc(name) + '’s Island</span><span class="goal-next">Island level ' + lv +
       (bc ? ' · Beis Chabad level ' + bc : ' · no Beis Chabad yet') + '</span>';
-    $('hintText').textContent = 'You are visiting. Tap the island to walk around. You can look, but not change anything.';
+    $('hintText').textContent = 'You are visiting. Tap the island to walk around. You can buy his resources, but not change his island.';
     $('hintCancel').hidden = true; $('hint').classList.remove('placing');
     var p = $('visitPanel'); p.hidden = false;
-    p.innerHTML = '<h2>⛵ Visiting ' + esc(name) + '</h2><p>' + (built ? 'On his island:' : 'He has not built anything yet.') + '</p>' + (built ? '<ul>' + built + '</ul>' : '') +
+    p.innerHTML = '<h2>⛵ Visiting ' + esc(name) + '</h2>' + marketHtml() +
+      '<details class="built"><summary>' + (built ? 'What he built' : 'He has not built anything yet') + '</summary>' + (built ? '<ul>' + built + '</ul>' : '') + '</details>' +
       '<div class="btns"><button type="button" class="gold" id="sailHome">🏝️ Sail home</button><button type="button" class="plain" id="visitOther">Visit someone else</button></div>';
+  }
+  // ---------- trading: buy the classmate's natural resources with island coins (the coins go to him) ----------
+  var qty = {};
+  function marketHtml() {
+    var sale = state.visiting.forSale || [], res = myRes();
+    if (!sale.length) return '';
+    return '<div class="market"><div class="market-head">🛒 For sale on his island <small>Price for each one. The coins go to ' + esc(state.visiting.name) + '.</small></div>' +
+      sale.map(function (x) {
+        var mine = res && L.makes(res, x.id), have = res ? res.stock[x.id] || 0 : 0, room = L.RES_CAP - have;
+        var max = Math.max(0, Math.min(x.left, room)), n = Math.max(1, Math.min(qty[x.id] || 1, max || 1)), cost = n * x.price;
+        qty[x.id] = n;
+        var btn;
+        if (mine) btn = '<span class="m-note">Your island makes this</span>';
+        else if (!x.left) btn = '<span class="m-note">None left today</span>';
+        else if (room <= 0) btn = '<span class="m-note">You have ' + L.RES_CAP + ' (the most)</span>';
+        else btn = '<span class="stepper"><button type="button" class="step" data-qty="' + esc(x.id) + '" data-d="-1" aria-label="One less"' + (n <= 1 ? ' disabled' : '') + '>−</button><b>' + n + '</b>' +
+          '<button type="button" class="step" data-qty="' + esc(x.id) + '" data-d="1" aria-label="One more"' + (n >= max ? ' disabled' : '') + '>+</button></span>' +
+          '<button type="button" class="gold m-buy" data-trade="' + esc(x.id) + '"' + (state.balance < cost || state.busy ? ' disabled' : '') + '>' + (state.balance < cost ? 'Need ' + (cost - state.balance) + ' more 🪙' : 'Buy · ' + cost + ' 🪙') + '</button>';
+        return '<div class="m-row"><span class="m-icon" aria-hidden="true">' + x.icon + '</span><span class="m-name"><b>' + esc(x.name) + ' <span class="m-price">' + x.price + ' 🪙</span></b><small>' + x.left + ' left' + (res && !mine ? ' · you have ' + have : '') + '</small></span>' + btn + '</div>';
+      }).join('') + '</div>';
+  }
+  async function trade(id) {
+    var x = (state.visiting.forSale || []).filter(function (s) { return s.id === id; })[0], n = qty[id] || 1;
+    if (!x || state.busy) return;
+    var cost = n * x.price;
+    if (!(await confirmBuy('<span class="confirm-icon">' + x.icon + '</span>', 'Buy ' + n + ' ' + x.name + ' from ' + state.visiting.name + ' for ' + cost + ' 🪙?', cost))) return;
+    state.busy = true; renderVisit();
+    try {
+      var r = await api('trade', { studentId: state.visiting.id, resource: id, qty: n, purchaseId: newId() });
+      if (r.repeated) await reload();
+      else { state.home = r.island; state.balance = r.coins; if (r.forSale) state.visiting.forSale = r.forSale; }
+      qty[id] = 1;
+      say('You bought ' + n + ' ' + x.name + '! ' + x.icon, 'good');
+    } catch (e) {
+      say(e.message, 'bad');
+      // Show what is really left now.
+      try { var v = await api('visit', { studentId: state.visiting.id }); state.visiting.forSale = v.forSale; } catch (_) { /* keep the old list */ }
+      await reload().catch(function () {});
+    } finally { state.busy = false; render(); }
   }
   async function openVisit() {
     if (state.busy) return;
@@ -643,7 +771,8 @@
     try {
       var r = await api('classmates');
       list.innerHTML = r.classmates.length ? r.classmates.map(function (c) {
-        return '<button type="button" data-visit="' + esc(c.id) + '"><span class="visit-face">' + AV.html(c.look) + '</span>' + esc(c.name) + '</button>';
+        var has = (c.resources || []).map(function (id) { var r = L.resource(id); return r ? '<span title="' + esc(r.name) + '">' + r.icon + '</span>' : ''; }).join('');
+        return '<button type="button" data-visit="' + esc(c.id) + '"><span class="visit-face">' + AV.html(c.look) + '</span>' + esc(c.name) + (has ? '<small class="visit-res" aria-label="Makes ' + esc((c.resources || []).map(function (id) { return (L.resource(id) || {}).name; }).join(', ')) + '">' + has + '</small>' : '') + '</button>';
       }).join('') : '<p class="visit-empty">No classmates to visit yet.</p>';
     } catch (e) { list.innerHTML = '<p class="visit-empty">' + esc(e.message) + '</p>'; }
   }
@@ -653,7 +782,7 @@
     try {
       var r = await api('visit', { studentId: id });
       if (!state.home) state.home = state.island;
-      state.island = r.island; state.visiting = { name: r.name };
+      state.island = r.island; state.visiting = { id: r.id || id, name: r.name, forSale: r.forSale || [] }; qty = {};
       if (state.homeTitle == null) state.homeTitle = $('islandName').textContent;
       $('islandName').textContent = 'Visiting ' + r.name;
       state.boy = null; state.placing = null; state.selected = null;
@@ -677,6 +806,7 @@
     renderReturn();
     $('avatarFace').innerHTML = boySvg();
     renderPeople();
+    renderResBar();
     if (state.visiting) { renderVisit(); renderIsland(); return; }
     renderTabs(); renderCards(); renderDetail(); renderHint(); renderGoal(); renderIsland();
   }
@@ -763,12 +893,18 @@
     if (state.visiting) {
       if (ev.target.closest('#sailHome')) { sailHome(); return; }
       if (ev.target.closest('#visitOther')) { openVisit(); return; }
+      var st = ev.target.closest('[data-qty]');
+      if (st && !st.disabled) { qty[st.dataset.qty] = (qty[st.dataset.qty] || 1) + Number(st.dataset.d); renderVisit(); return; }
+      var tb = ev.target.closest('[data-trade]');
+      if (tb && !tb.disabled) { trade(tb.dataset.trade); return; }
       var vt = ev.target.closest('.tile.free[data-c]');
       if (vt) walkTo(+vt.dataset.c, +vt.dataset.r);
       var vf = ev.target.closest('[data-thing]'), vit = vf && state.island.items[vf.dataset.thing];
       if (vit && L.funAction(item(vit.itemId))) walkTo(vit.x, vit.y);
       return;
     }
+    if (ev.target.closest('[data-open-visit]')) { openVisit(); return; }
+    if (ev.target.closest('[data-pick-res]')) { state.selected = { type: 'res' }; render(); return; }
     var t = ev.target.closest('[data-tab]');
     if (t) { state.tab = t.dataset.tab; state.selected = state.tab === 'land' ? { type: 'shop', id: 'land' } : null; render(); return; }
     var ps = ev.target.closest('[data-pick-shop]');
@@ -812,6 +948,10 @@
     state.catalog = r.catalog; state.balance = r.island.coins || 0;
     if (state.visiting) state.home = r.island; else state.island = r.island;
     state.points = r.balance; state.coinsPerPoint = r.coinsPerPoint || 10;
+    // Coins classmates paid him for his resources since he last looked: say so once.
+    var earned = Number(r.island.earned) || 0, seenKey = 'myIsland.earnedSeen.' + state.studentId, seen = null;
+    try { seen = localStorage.getItem(seenKey); localStorage.setItem(seenKey, String(earned)); } catch (_) { /* private mode */ }
+    if (seen != null && earned > Number(seen)) setTimeout(function () { say('🪙 Classmates bought your resources: +' + (earned - Number(seen)) + ' coins!', 'good'); }, 0);
     // Every boy's 500 free starting coins (given once, by the server): say so the one time they arrive.
     if (r.welcomeCoins > 0) setTimeout(function () { say('🎁 You got ' + r.welcomeCoins + ' free island coins!', 'good'); }, 0);
   }
@@ -846,7 +986,9 @@
       } else {
         state.preview = true;
         state.catalog = L.STARTER_CATALOG.map(function (i) { return Object.assign({}, i); }).sort(function (a, b) { return a.order - b.order; });
-        state.balance = 12000; state.island = { land: 0, items: {}, tiles: [], coins: 12000 };
+        state.balance = 12000; state.island = { land: 0, items: {}, tiles: [], coins: 12000, earned: 120,
+          res: { list: ['wood', 'fish'], stock: { wood: 6, stone: 0, fish: 6, wool: 0, clay: 0 }, cap: L.RES_CAP, perDay: L.RES_PER_DAY, nextAt: Date.now() + 5 * 3600000 },
+          sales: [{ name: 'Sample', resource: 'wood', qty: 3, coins: 60, at: Date.now() - 3600000 }, { name: 'Sample', resource: 'fish', qty: 4, coins: 60, at: Date.now() - 26 * 3600000 }] };
         $('islandName').textContent = 'Preview: sample coins, nothing is saved';
       }
       $('loading').hidden = true;

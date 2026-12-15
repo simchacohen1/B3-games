@@ -201,3 +201,50 @@ button{font:inherit;cursor:pointer}
 /* The Beis Chabad celebration */
 .celebrate .cele-burst{font-size:30px;letter-spacing:6px;animation:isl-cele 1s ease-in-out 3}
 @keyframes isl-cele{50%{transform:scale(1.25)}}
+
+/* Natural resources: the bar at the top of the shop (what his island makes, what he bought, coins from trading). */
+.res-bar{flex:none;padding:6px 10px 0}
+.res-bar[hidden]{display:none}
+.res-open{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;border:0;border-radius:12px;background:#fff;padding:5px 8px;box-shadow:0 1px 3px rgba(0,0,0,.1);color:var(--navy);text-align:left}
+.res-open:hover{box-shadow:0 0 0 2px #b9a6ff}
+.res-chip{display:inline-flex;align-items:center;gap:3px;font-weight:800;font-size:13.5px;padding:2px 8px;border-radius:999px;background:#eef1fb;color:#33405e;white-space:nowrap}
+.res-chip.mine{background:#dcf7e5;color:#0f6b33}
+.res-chip small{font-weight:700;opacity:.7}
+.res-earned{margin-left:auto;font-weight:800;font-size:13px;color:#7a5a00;background:#fff3c4;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.needs{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
+.need-chip{display:inline-flex;align-items:center;gap:2px;font-weight:800;font-size:12.5px;padding:1px 7px;border-radius:999px;background:#ffe1dd;color:#9b1c10;white-space:nowrap}
+.need-chip.ok{background:#dcf7e5;color:#0f6b33}
+.needs-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;color:var(--navy)}
+.need-tip{flex:1 1 100%;font-size:12.5px;font-weight:700;color:var(--muted)}
+.linkbtn{border:0;background:none;padding:0;color:#0e7490;font-weight:800;text-decoration:underline}
+.res-detail{display:flex;flex-direction:column;gap:5px}
+.res-detail h2{margin:0;font-size:17px}
+.res-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.res-k{font-size:12.5px;font-weight:800;color:var(--muted);margin-right:2px}
+.res-note{font-size:12.5px;font-weight:600;color:var(--muted)}
+.earn-n{font-size:16px;color:#7a5a00}
+.sales{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600}
+.sales small{color:var(--muted)}
+/* Trading on a classmate's island: his resources for sale, each with an amount and a Buy button. */
+.market{display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:14px;padding:10px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.market-head{font-weight:900;color:var(--navy);display:flex;flex-direction:column}
+.market-head small{font-weight:700;color:var(--muted);font-size:12.5px}
+.m-row{display:flex;align-items:center;gap:7px;border-top:1px solid #eef1f8;padding-top:6px}
+.m-icon{font-size:24px;width:28px;flex:none;text-align:center}
+.m-name{display:flex;flex-direction:column;flex:1;min-width:0}
+.m-name small{color:var(--muted);font-weight:700;font-size:12px}
+.m-note{font-size:12.5px;font-weight:800;color:var(--muted)}
+.stepper{display:inline-flex;align-items:center;gap:6px}
+.stepper b{min-width:16px;text-align:center}
+.visit-panel .step{width:28px;height:28px;padding:0;border-radius:8px;border:0;background:#eef1fb;color:var(--navy);font-weight:900;font-size:16px}
+.visit-panel .step:disabled{opacity:.4;cursor:default}
+.visit-panel .m-buy{padding:7px 9px;font-size:13.5px;white-space:nowrap;flex:none}
+.stepper{flex:none}
+.visit-panel details.built{color:#33405e;font-weight:700;font-size:14px}
+.visit-panel details.built summary{cursor:pointer}
+.visit-panel details.built ul{max-height:90px}
+.visit-res{display:flex;gap:2px;font-size:15px}
+.confirm-icon{font-size:64px;line-height:100px}
+.m-price{font-weight:800;font-size:12.5px;color:#7a5a00;white-space:nowrap}
+.m-name b,.m-name small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1100px){.m-icon{display:none}.visit-panel{padding:14px 12px}.market{padding:8px}.stepper{gap:3px}.visit-panel .step{width:24px;height:26px}}
