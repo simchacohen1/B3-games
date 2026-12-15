@@ -124,6 +124,82 @@ async function openReal(t: Page, mode: string) {
 }
 async function stop(t: Page) { await t.evaluate(() => (window as any).ClassPointerInteractive.stop()); await expect(t.locator('#cpInteractive')).toBeHidden({ timeout: 20000 }); await t.waitForTimeout(1500); }
 
+async function removeStandIns(t: Page) {
+  // Remove the stand-in files from the fictional teacher's My files.
+  await t.evaluate(async stamp => {
+    const fb = (window as any).firebase, uid = fb.auth().currentUser.uid, found = await fb.storage().ref((window as any).FTTSavedWorkCore.teacherPrefix(uid)).listAll();
+    for (const ref of found.items) { if (!ref.name.endsWith('.json')) continue; const m = await ref.getMetadata(); if (m.customMetadata?.kind === 'interactive' && String(m.customMetadata?.displayName || '').startsWith(stamp.trim())) await ref.delete(); }
+  }, STAMP);
+}
+
+// ---------- Words typed with the DRAW toolbar's Text tool ----------
+// The typed (red) words on the toolbar's drawing layer: their box in window pixels.
+const inkBox = (t: Page) => t.evaluate(() => {
+  const c = document.querySelector('#fttAnnotate .fa-ink') as HTMLCanvasElement, k = c.width / innerWidth, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let x1 = 1e9, y1 = 1e9, x2 = -1, y2 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i + 3] > 120 && d[i] > 150 && d[i + 1] < 90 && d[i + 2] < 90) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; } }
+  return x2 < 0 ? null : { x: x1 / k, y: y1 / k, w: (x2 - x1 + 1) / k, h: (y2 - y1 + 1) / k };
+});
+async function pickText(t: Page) {
+  await t.evaluate(() => { const a = (window as any).FTTAnnotate; if (a.state().mode !== 'open') a.open(); });
+  await t.locator('#fttAnnotate .fa-tool[data-tool="text"]').click();
+  await t.locator('#fttAnnotate .fa-sizes.fa-words .fa-size[data-px="16"]').click(); await t.waitForTimeout(1000);
+}
+// Where the words are: their left edge and top as a fraction of the workbook's page, and their width as a fraction of it.
+const onPage = async (t: Page) => { const i = await inkBox(t), r = (await tFrame(t).locator('#paper').boundingBox())!; return i ? { fx: (i.x - r.x) / r.width, fy: (i.y - r.y) / r.height, fw: i.w / r.width, page: r.width } : null; };
+// Scrolls the workbook until that spot of its page is in the middle of the screen (words scrolled away are not drawn).
+const bringBack = (t: Page, fy: number) => tFrame(t).locator('#paper').evaluate((e, at) => { const r = e.getBoundingClientRect(); window.scrollBy(0, r.top + r.height * at - innerHeight * .55); }, fy);
+async function staysPut(t: Page, was: { fx: number; fy: number; fw: number }, what: string, scroll = true) {
+  if (scroll) await bringBack(t, was.fy);
+  const off = async () => { const n = await onPage(t); return n ? Math.max(Math.abs(n.fx - was.fx), Math.abs(n.fy - was.fy), Math.abs(n.fw - was.fw)) : 9; };
+  await expect.poll(off, { message: what + ': the words are on the same spot of the page, and as big on it', timeout: 10000 }).toBeLessThan(.006);
+  await t.waitForTimeout(500); expect(await off(), what + ': and stay there').toBeLessThan(.006);
+}
+
+test('words typed with the Text tool land where he clicks on the enlarged workbook, in full screen at 1366x768 and 1920x1080', async ({ browser }) => {
+  const t = await newPage(1366, 768, browser); await relayStorageDownloads(t);
+  await openTeacher(t);
+  // Before: the workbook at its old size.
+  await t.route(BLOCK, r => r.abort()); await openReal(t, 'watch'); await setFull(t, true);
+  await tFrame(t).locator('#jump').selectOption('7'); await t.waitForTimeout(1500); await shot(t, 'BEFORE-text-tool-1366-full-screen');
+  await setFull(t, false); await stop(t); await t.unroute(BLOCK);
+
+  for (const file of ['stand-in', 'Chayei Sarah']) for (const [w, h] of [[1366, 768], [1920, 1080]]) {
+    const what = `${file}, ${w}x${h} full screen`, f = tFrame(t), name = (file === 'stand-in' ? 'standin-' : 'chayei-sarah-') + w;
+    await t.setViewportSize({ width: w, height: h });
+    if (file === 'stand-in') await openFile(t, 'watch'); else { await openReal(t, 'watch'); await f.locator('#jump').selectOption('7'); }
+    await setFull(t, true); await pickText(t);
+    await fills(t, f, HOLD, what + ': before typing');
+    // He clicks 20% across the page, in the middle of what is on the screen.
+    const page = (await f.locator('#paper').boundingBox())!, hold = (await t.locator('#cpInteractive iframe').boundingBox())!;
+    const zoom = hold.width / await f.locator('html').evaluate(() => innerWidth); expect(zoom, what + ': enlarged').toBeGreaterThan(1.3);
+    const x = page.x + page.width * .2, y = Math.max(page.y, hold.y) + (hold.y + hold.height - Math.max(page.y, hold.y)) * .6;
+    await t.mouse.click(x, y);
+    const editor = t.locator('#fttAnnotate .fa-editor'); await expect(editor).toBeVisible();
+    expect(Math.abs(await editor.evaluate(e => parseFloat(getComputedStyle(e).fontSize)) - 16 * zoom), what + ': as big as the worksheet\'s own words').toBeLessThan(.6);
+    await t.keyboard.type('HRivkah'); await shot(t, 'AFTER-text-tool-typing-' + name);
+    await t.keyboard.press('Enter'); await expect.poll(() => inkBox(t)).not.toBeNull(); await t.waitForTimeout(700);
+    const ink = (await inkBox(t))!;
+    expect(Math.abs(ink.x - x), what + ': starts where he clicked, across').toBeLessThan(5 * zoom);
+    expect(ink.y - y, what + ': not above the click').toBeGreaterThan(-3 * zoom); expect(ink.y - y, what + ': right at the click, down').toBeLessThan(9 * zoom);
+    const was = (await onPage(t))!; measured[what + ': typed words'] = { aimed: { x, y }, ink, zoom };
+    await shot(t, 'AFTER-text-tool-typed-' + name);
+
+    const by = await f.locator('html').evaluate(e => { const a = e.scrollTop; e.scrollTop += 40; return e.scrollTop - a; }); expect(by, 'it scrolls').toBe(40);
+    await staysPut(t, was, what + ', scrolled', false); await shot(t, 'AFTER-text-tool-scrolled-' + name);
+    await setFull(t, false); await staysPut(t, was, what + ', out of full screen');
+    await setFull(t, true); await staysPut(t, was, what + ', back in full screen');
+    await t.setViewportSize(w === 1366 ? { width: 1920, height: 1080 } : { width: 1366, height: 768 }); await t.waitForTimeout(1200);
+    await staysPut(t, was, what + ', the other screen size');
+    await t.setViewportSize({ width: w, height: h }); await t.waitForTimeout(1200);
+    await f.locator('#zoom').evaluate(e => (e as HTMLElement).click()); await t.waitForTimeout(1200); await staysPut(t, was, what + ', his Fit page');
+    await f.locator('#zoom').evaluate(e => (e as HTMLElement).click()); await fills(t, f, HOLD, what + ': Fit width'); await staysPut(t, was, what + ', Fit width again');
+    await t.locator('#fttAnnotate .fa-undo').click(); await expect.poll(() => inkBox(t), { message: what + ': Undo takes the words away' }).toBeNull(); await setFull(t, false); await stop(t);
+  }
+  fs.writeFileSync(path.join(SHOTS, 'measured-text.json'), JSON.stringify(measured, null, 2));
+  await removeStandIns(t);
+});
+
 test('an HTML workbook page fills the width for the teacher and the boys, in and out of full screen', async ({ browser }) => {
   const t = await newPage(1366, 768, browser); await relayStorageDownloads(t);
   const a = await newPage(1366, 768, browser), b = boys[1] && CI_CLASS ? await newPage(1920, 1080, browser) : null;
@@ -219,9 +295,5 @@ test('an HTML workbook page fills the width for the teacher and the boys, in and
   await setFull(t, false); await t.setViewportSize({ width: 1366, height: 768 }); await stop(t);
 
   fs.writeFileSync(path.join(SHOTS, 'measured.json'), JSON.stringify(measured, null, 2)); console.log(JSON.stringify(measured));
-  // Remove the stand-in files from the fictional teacher's My files.
-  await t.evaluate(async stamp => {
-    const fb = (window as any).firebase, uid = fb.auth().currentUser.uid, found = await fb.storage().ref((window as any).FTTSavedWorkCore.teacherPrefix(uid)).listAll();
-    for (const ref of found.items) { if (!ref.name.endsWith('.json')) continue; const m = await ref.getMetadata(); if (m.customMetadata?.kind === 'interactive' && String(m.customMetadata?.displayName || '').startsWith(stamp.trim())) await ref.delete(); }
-  }, STAMP);
+  await removeStandIns(t);
 });

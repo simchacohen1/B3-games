@@ -76,7 +76,7 @@ test('only clean numbers from the frame are used',()=>{
 });
 test('the teacher and the boy with his own copy both use it, and the frame is still locked',()=>{
   const mode=read('class-pointer-prototype/interactive-mode.js'),view=read('class-pointer-prototype/interactive-view.js'),fit=read('class-pointer-prototype/interactive-fit.js');
-  assert.match(mode,/Fit\.mount\(body,frame,id\)/);assert.match(mode,/agent:labsText\+fitText/);assert.match(mode,/agent:agentText\+fitText/);
+  assert.match(mode,/Fit\.mount\(body,frame,id\)/);assert.match(mode,/agent:labsText\+wordsCode\+fitText/);assert.match(mode,/agent:agentText\+wordsCode\+fitText/);
   assert.match(view,/ClassPointerInteractiveFit\.mount\(v\.host,frame,v\.id\)/);assert.match(view,/agent:labsText\+\(fitText\|\|''\)/);
   assert.match(fit,/event\.source!==frame\.contentWindow/);assert.match(fit,/d\.session!==session/);
   assert.doesNotMatch(fit,/sandbox|allow-/);

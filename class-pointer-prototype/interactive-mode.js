@@ -360,7 +360,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     frame.setAttribute('sandbox',Core.SANDBOX);
     frame.referrerPolicy='no-referrer';
     frame.setAttribute('allow','');
-    frame.srcdoc=ownMode?Core.buildSrcdoc(html,{agent:labsText+fitText,session:id}):Core.buildSrcdoc(html,{lib:libText,agent:agentText+fitText,session:id});
+    // His typed words stay on the activity's page when it is zoomed or scrolled (interactive-words.js).
+    const wordsCode=window.ClassPointerInteractiveWords?.frameCode()||'';
+    frame.srcdoc=ownMode?Core.buildSrcdoc(html,{agent:labsText+wordsCode+fitText,session:id}):Core.buildSrcdoc(html,{lib:libText,agent:agentText+wordsCode+fitText,session:id});
     if(Fit)Fit.mount(body,frame,id);else body.prepend(frame);
     box.hidden=false;noteLine.textContent='';
     document.body.classList.add('cp-interactive-on');

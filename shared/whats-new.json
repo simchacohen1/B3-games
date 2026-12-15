@@ -6,10 +6,10 @@
       "label": "Dec 15–21",
       "groups": [
         {
-          "title": "Class Pointer",
-          "icon": "📘",
+          "title": "Games",
+          "icon": "🎮",
           "items": [
-            "Interactive: workbook pages now fill the width of the screen, like a PDF, for you and for the boys. Full screen makes them bigger, so the words are easy to read."
+            "Playground games (Tag, Reverse Tag, Manhunt): the arrow keys and W A S D keep working after a click or a pop-up, also on a Hebrew keyboard. Boys on slower computers now run at full speed."
           ]
         },
         {
@@ -23,6 +23,7 @@
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
+            "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
             "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it."
           ]
         },
@@ -31,6 +32,25 @@
           "icon": "🔥",
           "items": [
             "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards.",
+            "With a PDF open, Send to students now has \"This PDF\": one tap and every boy gets his own copy.",
+            "Show to class: Stop now always closes it on every boy's screen, also for a boy with a slow connection.",
+            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom.",
+            "Interactive: workbook pages now fill the width of the screen, like a PDF, for you and for the boys. Full screen makes them bigger, so the words are easy to read."
+          ]
+        },
+        {
+          "title": "My Island",
+          "icon": "🏝️",
+          "items": [
+            "My Island: buildings now earn coins. A House earns 10 a day, a Bakery 25. They hold up to 2 days; the boy taps the building to collect.",
+            "My Island: the Beis Chabad brings a new person to the island every day (up to 4 for each level)."
           ]
         }
       ]
