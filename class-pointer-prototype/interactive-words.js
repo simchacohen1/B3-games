@@ -59,7 +59,7 @@
   const held=new Map();   // mark id -> {item, base (its letter size when it was placed), at}
   const frameEl=()=>document.querySelector('#cpInteractive:not([hidden]) iframe.cpia-frame');
   const isWords=item=>!!item&&item.tool==='text'&&Number.isFinite(item.px);
-  let rectKey='';
+  let rectKey='',heldIn=null;   // heldIn: the frame the held words sit on
   function tell(message){try{frameEl()?.contentWindow.postMessage(message,'*')}catch(_){}}
   // The marks on the screen changed: hold on to new words that sit on the activity, let go of words that are gone.
   function sync(list){
@@ -70,8 +70,9 @@
     for(const item of list){
       if(!isWords(item)||held.has(item.id))continue;
       const x=item.points[0].x*innerWidth-r.left,y=item.points[0].y*innerHeight-r.top;
-      if(x<0||y<0||x>r.width||y>r.height)continue;
-      held.set(item.id,{item,base:item.px,at:null});tell({type:'b3-words-pin',id:item.id,x,y});
+      // Dragged off the activity: the words are no longer cut at its edge.
+      if(x<0||y<0||x>r.width||y>r.height){delete item.clip;continue}
+      heldIn=f;held.set(item.id,{item,base:item.px,at:null});tell({type:'b3-words-pin',id:item.id,x,y});
     }
   }
   function place(entry,r){
@@ -86,7 +87,7 @@
     const r=f.getBoundingClientRect();for(const entry of held.values())place(entry,r);
     root.FTTAnnotate?.repaint?.();
   }
-  function letGo(){for(const entry of held.values())delete entry.item.clip;held.clear();rectKey=''}
+  function letGo(){for(const entry of held.values())delete entry.item.clip;held.clear();rectKey='';heldIn=null}
   if(typeof document!=='undefined'&&root.FTTAnnotate){
     root.FTTAnnotate.setWordsHolder?.(sync);
     root.addEventListener('message',event=>{
@@ -104,7 +105,8 @@
       const key=[r.left,r.top,r.width,r.height,innerWidth,innerHeight].map(Math.round).join();if(key!==rectKey){rectKey=key;placeAll()}
     },200);
     root.addEventListener('resize',placeAll);
-    document.addEventListener('classpointer:interactive',letGo);
+    // Another activity, or none: let go. Stop sharing / Show to students keeps the same one open, and the words keep following it.
+    document.addEventListener('classpointer:interactive',()=>{if(!heldIn||frameEl()!==heldIn)letGo()});
   }
   const api={frameAgent,frameCode:()=>';('+frameAgent.toString()+')();'};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerInteractiveWords=api;

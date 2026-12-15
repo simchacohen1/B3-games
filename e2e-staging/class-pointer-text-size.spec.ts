@@ -126,7 +126,10 @@ test('Interactive workbook: words start at 16 pixels, Small / Medium / Large is 
     await open();
     await textTool(t);
     await expect(sizeBtn(t, 16), 'Medium is the start').toHaveAttribute('aria-pressed', 'true');
-    const line = (await inside.locator('#page p').first().boundingBox())!;
+    // The toolbar makes room for itself: wait until the page has stopped moving.
+    const spot = async () => (await inside.locator('#page p').first().boundingBox())!;
+    let line = await spot();
+    await expect.poll(async () => { const was = line; await t.waitForTimeout(400); line = await spot(); return Math.abs(line.x - was.x) + Math.abs(line.y - was.y); }, { timeout: 15000 }).toBeLessThan(.5);
     await t.mouse.click(line.x + 20, line.y + 40);
     const editor = t.locator('#fttAnnotate .fa-editor');
     await expect(editor).toBeVisible();
@@ -157,6 +160,7 @@ test('Interactive workbook: words start at 16 pixels, Small / Medium / Large is 
 
     // Large, then Small; a reload remembers Small.
     await textTool(t); await sizeBtn(t, 24).click();
+    await t.waitForTimeout(800); line = await spot();
     await t.mouse.click(line.x + 20, line.y + 90); await expect(editor).toBeVisible();
     expect(await editor.evaluate(e => getComputedStyle(e).fontSize)).toBe('24px');
     await t.keyboard.type('Large'); await t.keyboard.press('Enter');
@@ -205,6 +209,7 @@ test('PDF workbook: words are as big as the worksheet\'s own 12 point words and 
   await shot(t, 'pdf-medium-fit-width');
   // Picked words take Small / Medium / Large too.
   await t.evaluate(() => (window as any).FTTAnnotate.select('select'));
+  await t.locator('#pdfInk text[data-text-mark]').first().evaluate(e => e.scrollIntoView({ block: 'center' })); await t.waitForTimeout(400);
   const mark = (await t.locator('#pdfInk text[data-text-mark]').first().boundingBox())!;
   await t.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
   await expect(sizeBtn(t, 24)).toBeVisible({ timeout: 5000 }); await sizeBtn(t, 24).click();

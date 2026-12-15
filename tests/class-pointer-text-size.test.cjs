@@ -113,3 +113,28 @@ test('the helper obeys only the teacher’s page, and letting go stops it',()=>{
   a.tell({type:'b3-words-pin',id:'m1',x:520,y:130});a.look();const n=a.sent.length;
   a.tell({type:'b3-words-drop',id:'m1'});a.page.rect={x:0,y:0,w:800,h:1040};a.look();assert.equal(a.sent.length,n);
 });
+
+// The teacher's page half, with a pretend frame.
+function teacherPage(){
+  const on={},told=[];let holder=null;
+  const mk=()=>({contentWindow:{postMessage:m=>told.push(m)},getBoundingClientRect:()=>({left:100,top:100,right:900,bottom:600,width:800,height:500})});
+  const page={frame:mk(),told,fire:(type,e)=>on[type](e)};
+  const listen={addEventListener:(t,f)=>{on[t]=f}};
+  const box={innerWidth:1000,innerHeight:1000,setInterval:()=>1,Map,Set,Array,Number,Math,...listen,
+    document:{...listen,hidden:false,querySelector:()=>page.frame},FTTAnnotate:{setWordsHolder:f=>{holder=f},repaint(){}}};
+  box.window=box;vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../class-pointer-prototype/interactive-words.js'),'utf8'),box);
+  page.sync=list=>holder(list);page.newFrame=()=>{page.frame=mk()};
+  page.reply=at=>on.message({source:page.frame.contentWindow,data:{type:'b3-words-at',list:[at]}});
+  return page;
+}
+test('Stop sharing / Show to students keeps the words on the zooming page; another activity lets go of them',()=>{
+  const p=teacherPage(),m={id:'m1',tool:'text',px:16,points:[{x:.3,y:.3}]};p.sync([m]);
+  p.fire('classpointer:interactive',{});
+  p.reply({id:'m1',x:400,y:300,k:1.5});assert.equal(m.px,24);assert.deepEqual({...m.points[0]},{x:.5,y:.4});
+  p.newFrame();p.fire('classpointer:interactive',{});
+  p.reply({id:'m1',x:10,y:10,k:3});assert.equal(m.px,24);assert.equal(m.clip,undefined);
+});
+test('words dragged off the activity are not cut at its edge',()=>{
+  const p=teacherPage(),m={id:'m2',tool:'text',px:16,points:[{x:.05,y:.05}],clip:{left:100,top:100,right:900,bottom:600}};
+  p.sync([m]);assert.equal(m.clip,undefined);assert.equal(p.told.length,0);
+});
