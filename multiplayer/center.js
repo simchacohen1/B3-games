@@ -308,7 +308,7 @@
         var box = document.createElement("div"); box.id = "recessStrip"; box.setAttribute("role", "status");
         var last = on.reduce(function (a, b) { return b.until > a.until ? b : a; }), count = Object.keys(recessCore.active(state.recess, schoolNow())).length;
         var text = document.createElement("span"), btn = document.createElement("button");
-        text.textContent = count ? "🕒 " + last.label + " is on until " + allowLabel(last.until) + ". " + count + (count === 1 ? " thing" : " things") + " opened by itself." : "🕒 " + last.label + " is stopped for now. It opens by itself again next time.";
+        text.textContent = count ? "🕒 " + last.label + " is on until " + allowLabel(last.until) + ". " + count + (count === 1 ? " thing opened by itself." : " things opened by themselves.") : "🕒 " + last.label + " is stopped for now. It opens by itself again next time.";
         if (count && state.gamesLocked === true) text.textContent += " Games are locked, so they stay closed.";
         else if (count && classLock.locked && cid !== "et" && cid !== "wt" || count && classLock.locked && classLock.site && recessCore.lockedByHand(cid, classLock.site)) text.textContent += " The class is locked, so the boys can't use it.";
         btn.type = "button"; btn.id = count ? "recessStopNow" : "recessResume"; btn.textContent = count ? "Stop recess now" : "Open recess again";
@@ -317,9 +317,9 @@
         return box;
       };
       var recessLink = function () {
-        var b = document.createElement("button"), n = recessCore ? recessCore.next(state.recess, schoolNow()) : null;
+        var b = document.createElement("button"), n = recessCore && !recessCore.onNow(state.recess, schoolNow()).length ? recessCore.next(state.recess, schoolNow()) : null;   // on now: the strip says so
         b.type = "button"; b.id = "recessTimesBtn"; b.className = "bp-recess";
-        b.textContent = "🕒 Recess times" + (n ? " · next " + (n.today ? "today" : n.tomorrow ? "tomorrow" : recessCore.DAY_SHORT[n.day]) + " " + recessCore.timeText(n.start) : "");
+        b.textContent = "🕒 Recess times" + (n ? " · " + (n.today ? "today" : n.tomorrow ? "tomorrow" : recessCore.DAY_SHORT[n.day]) + " " + recessCore.timeText(n.start) : "");
         b.addEventListener("click", openRecess);
         return b;
       };
@@ -436,7 +436,7 @@
         chooserBody.append.apply(chooserBody, top.concat(lockBar ? [lockBar] : [], recessBox ? [recessBox] : [], strip ? [strip] : [], [note, list, foot]));
         // Full page (?view=panel): the page always fits the screen (1366x768); only the list scrolls inside its own box
         // (while the class is locked the cards are two lines high, see .bp-locked).
-        if (pageMode) { fitPanelList = function () { var t = list.getBoundingClientRect().top + window.scrollY; list.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - t - foot.getBoundingClientRect().height - 6)) + "px"; }; requestAnimationFrame(fitPanelList); }
+        if (pageMode) { fitPanelList = function () { var t = list.getBoundingClientRect().top + window.scrollY; list.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - t - foot.getBoundingClientRect().height - 6)) + "px"; var over = document.documentElement.scrollHeight - window.innerHeight; if (over > 0) list.style.maxHeight = Math.max(220, parseFloat(list.style.maxHeight) - over) + "px"; }; requestAnimationFrame(fitPanelList); }
       };
       // While the class is locked: which items are let through right now, until when, and "Stop allowing all".
       var allowStrip = function () {
@@ -776,13 +776,13 @@
   // The games list is not drawn until the page knows who this is and which games are open (no-flash rule): until then one small
   // spinner. markCatalogReady() draws the real list once; every error path calls it too, so the real message shows.
   var catalogReady = false;
-  function markCatalogReady() { if (catalogReady) return; catalogReady = true; drawCategoryHome(); if (window.B3Loading) B3Loading.release("page"); }
+  function markCatalogReady() { if (catalogReady) return; catalogReady = true; drawCategoryHome(); fillOnlineGames(); if (window.B3Loading) B3Loading.release("page"); }
   function maybeCatalogReady() { if (!catalogReady && readyToPlay && (isTeacherView() || itemStateLoaded)) markCatalogReady(); }
   var redrawForItemState = function () {
     if (!catalogReady) { maybeCatalogReady(); return; }
     var keys = GAMES.filter(function (game) { return itemIsOpen(game.key); }).map(function (game) { return game.key + "|" + timeLeftLabel(game); }).join(",");
     if (keys === lastOpenKeys && categoriesEl.childNodes.length) return;
-    lastOpenKeys = keys; drawCategoryHome(); if (window.__lastRooms) renderRooms(window.__lastRooms);
+    lastOpenKeys = keys; drawCategoryHome(); fillOnlineGames(); if (window.__lastRooms) renderRooms(window.__lastRooms);
   };
   var gameVisible = function (game) { return isTeacherView() || itemIsOpen(game.key); };
   // Keep every game visible at its full app-tile size from the first render.

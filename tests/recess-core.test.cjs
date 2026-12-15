@@ -146,3 +146,8 @@ test('REGRESSION: a stuck or failed recess script never holds up a boy\'s page',
   assert.match(gate, /if\(!window\.B3Recess\)loadOneScript\(/);
   assert.doesNotMatch(gate, /await loadOneScript\(new URL\("recess-core/);
 });
+test('REGRESSION: "Game to play" (invite a friend) is filled again whenever what is open changes', () => {
+  const js = read('multiplayer/center.js');
+  assert.match(js, /catalogReady = true; drawCategoryHome\(\); fillOnlineGames\(\);/);
+  assert.match(js, /lastOpenKeys = keys; drawCategoryHome\(\); fillOnlineGames\(\);/);
+});

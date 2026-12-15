@@ -67,7 +67,7 @@ async function tidy(page: Page, inside: string) {
       const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
       if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) out.push(`${a.id || a.textContent} / ${b.id || b.textContent}`);
     }));
-    if (document.documentElement.scrollHeight > window.innerHeight + 1) out.push('the page scrolls');
+    if (document.documentElement.scrollHeight > window.innerHeight + 1) { const low = Array.from(document.body.querySelectorAll('*')).map(e => [Math.round(e.getBoundingClientRect().bottom + scrollY), e.tagName + '#' + e.id + '.' + String((e as HTMLElement).className)] as [number, string]).sort((a, b) => b[0] - a[0]).slice(0, 3); out.push(`the page scrolls: ${document.documentElement.scrollHeight} > ${innerHeight}, lowest ${JSON.stringify(low)}`); }
     return out;
   }, inside);
   expect(bad).toEqual([]);
@@ -115,6 +115,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   const groups = gamer.locator('#gameCategories button').first();
   await expect(groups).toBeVisible({ timeout: 45000 });
   expect(await create(gamer, GAME)).toBe('made');
+  await expect(gamer.locator('#onlineGame option')).toHaveText([/Connect 4/]);   // the list to invite a friend follows recess too
   expect(await create(gamer, 'bingo'), 'a game that was not picked').not.toBe('made');
   await expect(card('Bingo')).toHaveCount(0);
   await shot(gamer, 'boy-games-during-recess');
@@ -122,6 +123,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   // The panel shows it; closing one thing by hand holds until recess ends.
   await teacher.locator('#recessBack').click();
   await expect(teacher.locator('#recessStrip')).toContainText('Lunch is on until');
+  await expect(teacher.locator('#recessTimesBtn')).toHaveText('🕒 Recess times');
   await expect(teacher.locator(`[data-switch="${TOOL}"]`)).toHaveText('Open');
   await tidy(teacher, '#panelPage'); await shot(teacher, 'panel-recess-is-on');
   await teacher.locator(`[data-switch="${TOOL}"]`).click();
@@ -189,6 +191,7 @@ test('step by step from Teacher Home: where a teacher sets recess for his class'
   await panel.locator('#recessAdd').click();
   await expect(panel.locator('#recessStart')).toHaveValue('12:00'); await expect(panel.locator('#recessEnd')).toHaveValue('12:45');
   await panel.getByRole('checkbox', { name: 'Connect 4' }).check(); await panel.getByRole('checkbox', { name: 'Chayus Meter' }).check();
+  await panel.locator('.rc-items').evaluate(e => { e.scrollTop = 0; });
   await ring(panel.locator('.rc-form'), 'choose-days-times-and-games');
   // Friday is different: a second recess starts with the same games.
   await panel.locator('#recessAdd').click();
@@ -199,7 +202,9 @@ test('step by step from Teacher Home: where a teacher sets recess for his class'
   await expect(panel.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
   await ring(panel.locator('#recessBack'), 'saved-press-back');
   await panel.locator('#recessBack').click();
-  await expect(panel.locator('#recessTimesBtn')).toContainText('next');
+  await expect(panel.locator('#recessTimesBtn')).toHaveText(/· (today|tomorrow|[A-Z][a-z]{2}) \d+:\d\d [ap]m/);
+  // The footer stays on one line.
+  expect(Math.abs((await panel.locator('#recessTimesBtn').boundingBox())!.y - (await panel.getByText('Games & tools settings').last().boundingBox())!.y)).toBeLessThan(20);
   await ring(panel.locator('#recessTimesBtn'), 'done-the-button-shows-the-next-recess');
   const saved = (await stagingDb('GET', RECESS)).windows;
   expect([saved.r1.days, saved.r1.start, saved.r1.end]).toEqual([['mon', 'tue', 'wed', 'thu'], '12:00', '12:45']);
