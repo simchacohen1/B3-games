@@ -121,6 +121,8 @@ test('class locked: Allow now lets only that tool through, Stop allowing and unl
     await panelPage.locator(`[data-allow="${ALLOWED}"]`).click();
     await expect(strip).toContainText('Allowed during the lock: Chayus Meter', { timeout: 30000 });
     await expect(panelPage.locator(`[data-allow="${ALLOWED}"]`)).toHaveText('Stop allowing');
+    // The button changes at once; the save reaches the server a moment later.
+    await expect.poll(async () => Number((await itemAccess(teacher)).allowUntil?.[ALLOWED]) > 0, { timeout: 30000 }).toBe(true);
     const access = await itemAccess(teacher);
     const left = Number(access.allowUntil?.[ALLOWED]) - Date.now();
     expect(left).toBeGreaterThan(13 * 60000); expect(left).toBeLessThan(16 * 60000);

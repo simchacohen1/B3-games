@@ -13,7 +13,7 @@ const allLocked = () => Object.fromEntries(lockCore.FEATURES.map(f => [f.id, { l
 function home({ ids = {}, classLocked = true, emergency = false, grants = {} }) {
   const src = read('index.html'), from = src.indexOf('  let myAllowUntil=null,allowRedrawTimer=null;'), to = src.indexOf('  function renderStudentAccess(){');
   assert.ok(from > 0 && to > from);
-  const note = { textContent: 'Special access', links: [], append(a) { this.links.push(a.textContent); } };
+  const note = { only: false, classList: { toggle: (_c, v) => { note.only = v; } }, textContent: 'Special access', links: [], append(a) { this.links.push(a.textContent); } };
   const win = { B3LockAllowCore: allowCore, B3ArcadeOpen: policy, B3StudentTools: tools, dispatchEvent() {} };
   const defs = ['posuk-practice-scroll', 'shorashim', 'gematria', 'halacha', 'chayus-meter', 'class-activities', 'my-island', 'weekly-quiz', 'multiplayer-center'].map(id => ({ id }));
   const made = new Function('window', 'el', 'currentSettings', 'gameDefinitions', 'myClassRecord', 'document', 'T',
@@ -28,6 +28,9 @@ test('home: a locked class shows only the allowed tile', () => {
   assert.deepEqual(h.tiles, ['gematria']);
   assert.deepEqual(h.info, { locked: true, ids: ['gematria'] });
   assert.match(h.note.textContent, /only what you see here/);
+  assert.equal(h.note.only, true, 'the welcome heading makes room for the allowed tool');
+  assert.equal(home({ ids: { gematria: soon() }, grants: on, classLocked: false }).note.only, false);
+  assert.match(read('index.html'), /#gamesArea\.allow-only \.island-intro \{ display: none/);
 });
 test('home: nothing allowed, run out, class open, emergency lock: no tile from Allow now', () => {
   assert.deepEqual(home({ grants: on }).tiles, []);

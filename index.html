@@ -310,6 +310,8 @@ body > .subtitle::after {
 
 /* ---- Welcome ---- */
 .island-intro { background: none !important; border: none !important; box-shadow: none !important; padding: 8px 0 0 !important; }
+/* Class locked, only allowed tools showing: no welcome heading, so the tool is on the screen without scrolling. */
+#gamesArea.allow-only .island-intro { display: none !important; }
 .island-intro .island-sun { display: inline-block; animation: ftt-spin 18s linear infinite; }
 @keyframes ftt-spin { to { transform: rotate(360deg); } }
 .island-intro h2 { font-family: 'Fredoka', sans-serif !important; font-size: 40px !important; color: #0f3b5f !important; font-weight: 700 !important; }
@@ -1699,6 +1701,7 @@ document.addEventListener("DOMContentLoaded",function(){
   const ALLOW_LINKS={"word-bank":["Word Bank","word-bank/index.html"],"chavrusa":["Chavrusa of the Day","chavrusa/index.html"]};
   function renderAllowNote(ids){
     const note=el("specialAccessNote");if(!note)return;
+    el("gamesArea").classList.toggle("allow-only",ids.length>0);
     const links=ids.filter(id=>ALLOW_LINKS[id]);
     note.textContent=ids.length?"Your class is locked. Your teacher opened only what you see here.":specialAccessText;
     links.forEach(id=>{const a=document.createElement("a");a.href=ALLOW_LINKS[id][1];a.textContent=ALLOW_LINKS[id][0];a.dataset.allowLink=id;a.style.cssText="display:inline-block;margin:6px 0 0 10px;padding:8px 14px;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:700;text-decoration:none";note.append(a);});
