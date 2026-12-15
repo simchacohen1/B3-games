@@ -196,6 +196,9 @@ test('after the big LOCK: the boy reaches the one allowed tool from his home pag
     await expect.poll(() => homeTiles(boyPage), { timeout: 45000 }).toEqual([TOOL]);
     await expect(boyPage.locator('#lockedCard')).toBeHidden();
     await expect(boyPage.locator(`.game-card[data-game-id="${TOOL}"]`)).not.toHaveAttribute('data-teacher-locked', /.*/, { timeout: 15000 });
+    // Only its own group box is there (no empty boxes), and the tile is on the screen without scrolling.
+    expect(await boyPage.evaluate(() => [...document.querySelectorAll<HTMLElement>('#gamesArea .game-group')].filter(g => g.offsetParent !== null).length)).toBe(1);
+    await expect(boyPage.locator(`.game-card[data-game-id="${TOOL}"]`)).toBeInViewport({ ratio: 0.9 });
     await shot(boyPage, 'boy-home-only-gematria');
     await boyPage.locator(`.game-card[data-game-id="${TOOL}"]`).click();
     await boyPage.waitForURL(/\/gematria\//, { timeout: 45000 });

@@ -1437,7 +1437,9 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   function updateGameGroupVisibility(){
     document.querySelectorAll(".game-group").forEach(group=>{
-      const hasVisibleCard=Array.from(group.querySelectorAll(".game-card")).some(card=>!card.classList.contains("hidden"));
+      // A companion tile copies its main tile a moment later, so ask the main tile: no empty group boxes above an allowed tool.
+      const hidden=card=>card.classList.contains("hidden")||card.classList.contains("tile-locked-out");
+      const hasVisibleCard=Array.from(group.querySelectorAll(".game-card")).some(card=>!hidden(card)&&!(card.dataset.companionOf&&primaryGameCards.find(p=>p.dataset.gameId===card.dataset.companionOf)?.classList.contains("hidden")));
       group.classList.toggle("hidden",!hasVisibleCard);
     });
   }

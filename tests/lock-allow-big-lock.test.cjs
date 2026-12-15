@@ -44,6 +44,19 @@ test('home: an allowed tool with no tile gets a link', () => {
   const h = home({ ids: { 'word-bank': soon() } });
   assert.equal(h.shows, true); assert.deepEqual(h.note.links, ['Word Bank']);
 });
+test('home: a group with no visible tile is hidden, also when a companion tile has not caught up yet', () => {
+  const src = read('index.html'), from = src.indexOf('  function updateGameGroupVisibility(){'), to = src.indexOf('  let studentNudgeRotationTimer=null;');
+  const card = (gameId, classes, companionOf) => ({ dataset: { gameId, companionOf }, classList: { contains: c => classes.includes(c) } });
+  const run = cards => {
+    let hidden = null;
+    const group = { querySelectorAll: () => cards, classList: { toggle: (_c, v) => { hidden = v; } } };
+    new Function('document', 'primaryGameCards', src.slice(from, to) + ';updateGameGroupVisibility();')({ querySelectorAll: () => [group] }, cards.filter(c => !c.dataset.companionOf));
+    return hidden;
+  };
+  assert.equal(run([card('p', ['hidden']), card('p', [], 'p')]), true);
+  assert.equal(run([card('p', []), card('p', [], 'p')]), false);
+  assert.equal(run([card('p', ['tile-locked-out']), card('p', [], 'p')]), false, 'a starred companion tile keeps the group');
+});
 test('home: both class kinds use it', () => {
   const src = read('index.html');
   assert.match(src, /classLocked&&!anyStar&&!anyAllowed/);
