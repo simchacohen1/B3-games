@@ -25,7 +25,7 @@ test.setTimeout(6 * 60 * 1000);
 test.skip(!SITE || !FRESH || !teacherAccount || !ownerAccount, 'NOT VERIFIED: run it on GitHub with students=5');
 
 let n = 0;
-const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+const shot = async (page: Page, name: string) => { n += 1; await noStrip(page); await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [], watches: PageWatch[] = [];
 async function newPage(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -45,7 +45,10 @@ let boy: Page, boyArcade: Page, panel: Page, teacherHome: Page, owner: Page;
 let teacherUid = '', labId = '';
 const tile = (page: Page, key: string) => page.locator(`#gamesArea .game-card[data-tile-key="${key}"], #gamesArea .game-card[data-game-id="${key}"]:not([data-tile-key])`).first();
 const thTile = (key: string) => teacherHome.locator(`#thHome a.th-tile[data-tool="${key}"], a.th-tile[data-tool="${key}"]`).first();
+// The "Staging test site" strip is not on the live site: it is taken off before measuring and before the pictures.
+const noStrip = (page: Page) => page.evaluate(() => { document.querySelectorAll('body > *').forEach(e => { if (/^Staging test site/.test((e.textContent || '').trim()) && e.children.length === 0) e.remove(); }); });
 const noScroll = async (page: Page, what: string) => {
+  await noStrip(page);
   const r = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, h: innerHeight, sw: document.documentElement.scrollWidth, w: innerWidth }));
   expect(r.sh, what + ' does not scroll down at 1366x768').toBeLessThanOrEqual(r.h + 1);
   expect(r.sw, what + ' does not scroll sideways').toBeLessThanOrEqual(r.w + 1);

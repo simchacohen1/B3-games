@@ -91,3 +91,7 @@ test('the laptop layouts are on the pages, and the fixed corner buttons stay wit
   assert.match(read('index.html'), /home-fit\.css/); assert.match(read('multiplayer/index.html'), /center-fit\.css/);
   assert.match(read('home-fit.css'), /:is\(\.admin-button,\.home-class-bar,\.approval-button\)\{position:absolute\}/, 'else they cover a tile when the page is scrolled on a small window');
 });
+
+test('a closed tool never says "come and practice"', () => {
+  assert.match(read('shared/closed-marks.css'), /\.game-card\.b3-closed>\.student-nudge\{display:none!important\}/);
+});
