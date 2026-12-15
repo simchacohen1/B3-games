@@ -198,7 +198,8 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     const bookletPairs = new Map(booklet.map(e => [e.he, e.en] as [string, string]));
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await takeTest(s, bookletSet, 'booklet');
-    await expect(s.locator('#levelTitle')).toHaveText('3rd grade booklet');
+    await expect(s.locator('#levelTitle')).toHaveText('Level 1');   // the level is shown once (2026-12-13); the tab says which list
+    await expect(s.locator('.tab.on')).toContainText('Booklet');
     await noScroll(s, 'boy home on the booklet');
     const tile = await s.locator('#tiles .tile .he').allTextContents();
     expect(tile.length).toBe(10);

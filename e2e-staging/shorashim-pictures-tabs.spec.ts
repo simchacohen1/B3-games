@@ -68,6 +68,7 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
   const ownerDb = async (fn: string, args: any) => {
     const o = await ownerCtx.newPage();
     try {
+      await signInAdult(o, ownerAccount, SITE);
       await o.goto(SITE + '/', { waitUntil: 'load' });
       await o.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
       await o.waitForTimeout(1000);
@@ -75,6 +76,7 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
         const db = (window as any).firebase.database(), P = (x: string) => db.ref(x);
         if (f === 'clean') { for (const id of a.ids) await P(`shorashimPath/b3-2026/${a.cls}/students/${id}`).remove().catch(() => undefined); for (const w of a.words) { await P('shorashimPictures/approved/' + w).remove().catch(() => undefined); await P('shorashimPictures/proposed/' + w).remove().catch(() => undefined); } }
         if (f === 'seed') await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/profile`).update(a.profile);
+        if (f === 'whoami') return String((window as any).firebase.auth().currentUser?.email || 'none');
         if (f === 'approve') for (const [w, url] of Object.entries(a)) await P('shorashimPictures/approved/' + w).set({ url, at: Date.now() });
         if (f === 'approved') return JSON.stringify((await P('shorashimPictures/approved/' + a.word).once('value')).val());
         return 'ok';

@@ -122,8 +122,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await signInBoy(s, alef[0], CLASS);
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await t.locator('.slider').click();
-    await expect(t.locator('#status')).toHaveText('Saved');
+    // no on/off switch since 2026-12-14: the usual Shorashim open/close for the class decides
 
     // ---- placement: plain test, no feedback, no Next, moves on by itself; "Not sure" is here
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
