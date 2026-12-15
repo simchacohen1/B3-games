@@ -455,7 +455,9 @@ async function reconcilePrincipals(invites,classes){
  const root="b3Games/workspaces/"+WS;
  const ps=Object.entries(invites||{}).filter(([,p])=>B3PrincipalScope.principal(p));
  if(!ps.length)return;
- const linked=(await db.ref(root+"/teachers").once("value")).val()||{},updates={};
+ // Each principal's own record, one by one (some owner accounts may not read the whole teachers node).
+ const linked={},updates={};
+ await Promise.all(ps.map(async([,p])=>{if(/^[A-Za-z0-9_-]{1,128}$/.test(p.claimedUid||""))linked[p.claimedUid]=(await db.ref(root+"/teachers/"+p.claimedUid).once("value")).val();}));
  for(const [id,p] of ps){
    const scope=B3PrincipalScope.derive(invites,p,classes);
    const inviteBase=root+"/teacherInvites/"+id;
