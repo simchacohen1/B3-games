@@ -5,7 +5,7 @@ import { loadCredentials } from './staging-common';
 
 // 15 Dec 2026, B5 ET Morning: boys were held in an Interactive whose file the teacher had deleted. A teacher, the same teacher on
 // "another computer", and 2 fresh boys:
-//   1. the file is deleted in the My files tab: every boy's copy closes, and it does not come back when he refreshes;
+//   1. the file is deleted from My files, in the lesson and then on another computer: every boy's copy closes, and stays closed;
 //   2. Stop all on Teacher Home, on the other computer: the lesson ends, the boys are free, also after a refresh;
 //   3. the teacher starts another class: the old activity is not sent again.
 // Run on GitHub (Staging browser tests, students=5): FTT_STOPALL_PREVIEW / _BOYS / _CLASS / _SHOTS are filled in by the run.
@@ -61,7 +61,7 @@ test.afterAll(async () => {
   } finally { for (const c of contexts) await c.close().catch(() => undefined); }
 });
 
-test('1. deleting the file in the My files tab closes it on every boy, for good', async ({ browser }) => {
+test('1. deleting the file from My files closes it on every boy, for good', async ({ browser }) => {
   const mk = async () => { const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(ctx); const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
   t = await mk(); home = await mk(); a = await mk(); b = await mk();
   await signInTeacher(t);
@@ -73,17 +73,27 @@ test('1. deleting the file in the My files tab closes it on every boy, for good'
   await shot(a, 'boy-in-the-activity-before-the-file-is-deleted');
   const file = await t.evaluate(() => (window as any).ClassPointerInteractive.state().file);
   expect(file).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
-  const files = await t.context().newPage();
-  await files.goto(SITE + '/class-pointer-prototype/my-files.html', { waitUntil: 'domcontentloaded' });
-  await files.waitForFunction(() => !!(window as any).FTTSavedWork?.store && !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 60000 });
-  await files.evaluate(id => (window as any).FTTSavedWork.store.remove({ id, ext: 'json', kind: 'interactive' }), file);
-  await files.close();
+  // What My files in the lesson does when he presses Delete.
+  await t.evaluate(id => (window as any).FTTSavedWork.store.remove({ id, ext: 'json', kind: 'interactive' }), file);
   await free();
   await expect(t.locator('#cpInteractive')).toBeHidden();
   await shot(a, 'boy-free-after-the-file-was-deleted');
   await a.reload({ waitUntil: 'domcontentloaded' });
   await joined(); await a.waitForTimeout(8000);
   await free(1000);
+});
+
+test('1b. deleting the file on another computer closes it too', async () => {
+  await openOwnCopies();
+  const file = await t.evaluate(() => (window as any).ClassPointerInteractive.state().file);
+  await signInTeacher(home);
+  await home.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+  const token = await home.evaluate(() => (window as any).firebase.auth().currentUser?.getIdToken() || new Promise(r => { const off = (window as any).firebase.auth().onAuthStateChanged((u: any) => { if (u) { off(); r(u.getIdToken()); } }); }));
+  const where = await t.evaluate(id => { const C = (window as any).FTTSavedWorkCore, fb = (window as any).firebase, ref = fb.storage().ref(C.teacherPrefix(fb.auth().currentUser.uid) + C.objectName(id, 'json')); return { bucket: ref.bucket, path: ref.fullPath }; }, file);
+  const gone = await fetch(`https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(where.bucket)}/o/${encodeURIComponent(where.path)}`, { method: 'DELETE', headers: { Authorization: 'Firebase ' + token } });
+  expect(gone.status).toBeLessThan(300);
+  await free(60000);
+  await expect(t.locator('#cpInteractive')).toBeHidden();
 });
 
 test('2. Stop all on Teacher Home, on another computer, ends the lesson and frees the boys', async () => {
