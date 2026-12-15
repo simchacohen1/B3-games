@@ -184,7 +184,7 @@
         + "#allowStrip .bp-allow-text{flex:1 1 300px;min-width:0}#allowStrip button{border:0;border-radius:12px;background:#c2410c;color:#fff;font-weight:800;font-size:15px;padding:6px 14px;cursor:pointer}"
         + "#recessStrip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 16px 0;padding:6px 12px;border-radius:12px;background:#f0fdf4;border:1px solid #86efac;color:#14532d;font-weight:700;font-size:15px}#recessStrip span{flex:1 1 300px;min-width:0}"
         + "#recessStrip button,.bp-foot .bp-recess{border:1px solid #15803d;border-radius:10px;background:#fff;color:#166534;font:inherit;font-weight:700;font-size:15px;padding:5px 12px;cursor:pointer}"
-        + ".bp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:#e8f0fb;border-top:1px solid #cfdcee;font-weight:800}"
+        + ".bp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;background:#e8f0fb;border-top:1px solid #cfdcee;font-weight:800}"
         + ".bp-foot select,.bp-foot input{font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid #94a3b8;font-weight:700}"
         + ".bp-foot .bp-custom{display:inline-flex;align-items:center;gap:6px}.bp-foot .bp-custom[hidden]{display:none}.bp-foot .bp-custom input{width:5.5em}";
       document.head.appendChild(styleEl);
@@ -428,7 +428,7 @@
         if (recessCore && window.B3RecessEditor) foot.appendChild(recessLink());
         var settingsA = document.createElement("a");
         settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; if (embedded) settingsA.target = "_top"; settingsA.textContent = "Games & tools settings";
-        settingsA.style.cssText = "margin-left:auto;color:#1d4ed8;font-size:17px";
+        settingsA.style.cssText = "margin-left:auto;color:#1d4ed8;font-size:15px";
         foot.appendChild(settingsA);
         // In the teacher bar's pop-up the window already has the title and the one close button: no second header row.
         var top = embedded ? [] : [head];

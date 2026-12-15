@@ -151,3 +151,18 @@ test('REGRESSION: "Game to play" (invite a friend) is filled again whenever what
   assert.match(js, /catalogReady = true; drawCategoryHome\(\); fillOnlineGames\(\);/);
   assert.match(js, /lastOpenKeys = keys; drawCategoryHome\(\); fillOnlineGames\(\);/);
 });
+test('REGRESSION: the "N open" badge follows recess within 2 seconds when it starts and ends', (t) => {
+  const at = Date.parse('2026-12-15T17:00:00Z');   // Tuesday noon in New York
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: at - 3000 });
+  const had = globalThis.B3Recess; globalThis.B3Recess = require('../recess-core.js');
+  try {
+    const recess = { windows: { r1: { id: 'r1', name: 'Lunch', days: ['tue'], start: '12:00', end: '12:01', items: ['connect-four', 'chayus-meter'] } } };
+    const db = { ref: (path) => ({ on: (_e, ok) => ok({ val: () => (/\/locks\/recess$/.test(path) ? recess : null) }), off() {} }) };
+    const seen = [];
+    const stop = require('../boys-panel-status.js').watch(db, require('../arcade-open-policy.js'), 'w', 'c', (s) => seen.push(s.open));
+    const before = seen.at(-1);
+    t.mock.timers.tick(5000); assert.equal(seen.at(-1), before + 2, 'recess just started');
+    t.mock.timers.tick(60000); assert.equal(seen.at(-1), before, 'recess just ended');
+    stop();
+  } finally { if (had) globalThis.B3Recess = had; else delete globalThis.B3Recess; }
+});

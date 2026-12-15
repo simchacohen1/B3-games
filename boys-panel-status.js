@@ -59,7 +59,13 @@
     listen('multiplayerCenter/workspaces/' + workspace + '/gameGroups', function (v) { state.groups = v || {}; });
     listen('multiplayerCenter/workspaces/' + workspace + '/schoolDefaults', function (v) { state.school = v || {}; });
     listen('b3Games/workspaces/' + workspace + '/classes/' + classId + '/locks/recess', function (v) { state.recess = v; });
-    timer = setInterval(emit, 15000); // a timed opening ends by itself
+    // A timed opening ends by itself (every 15 seconds); recess starting or ending shows at once (looked at every 2 seconds).
+    var recessSig = '{}', ticks = 0;
+    timer = setInterval(function () {
+      var sig = root.B3Recess ? JSON.stringify(root.B3Recess.active(state.recess, schoolNow())) : '{}', changed = sig !== recessSig;
+      recessSig = sig; ticks += 1;
+      if (changed || ticks % 8 === 0) emit();
+    }, 2000);
     return function () { refs.forEach(function (stop) { stop(); }); clearInterval(timer); };
   }
   var api = { summarize: summarize, describe: describe, watch: watch, labIds: labIds };

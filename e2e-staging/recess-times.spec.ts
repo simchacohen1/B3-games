@@ -125,6 +125,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await expect(teacher.locator('#recessStrip')).toContainText('Lunch is on until');
   await expect(teacher.locator('#recessTimesBtn')).toHaveText('🕒 Recess times');
   await expect(teacher.locator(`[data-switch="${TOOL}"]`)).toHaveText('Open');
+  await expect(teacher.locator('[data-open]').filter({ visible: true }).first(), 'the badge at the top counts recess too').toHaveText('3 open', { timeout: 8000 });   // Class Pointer and the two of recess
   await tidy(teacher, '#panelPage'); await shot(teacher, 'panel-recess-is-on');
   await teacher.locator(`[data-switch="${TOOL}"]`).click();
   await expect(teacher.locator(`[data-switch="${TOOL}"]`)).toHaveText('Closed', { timeout: 20000 });
@@ -133,6 +134,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await teacher.locator('#recessStopNow').click();
   await expect(teacher.locator('#recessResume')).toBeVisible({ timeout: 20000 });
   await expect.poll(() => create(gamer, GAME), { timeout: 30000 }).not.toBe('made');
+  await expect(teacher.locator('[data-open]').filter({ visible: true }).first()).toHaveText('1 open', { timeout: 8000 });
   await shot(teacher, 'panel-recess-stopped');
   await teacher.locator('#recessResume').click();
   await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 });
