@@ -894,10 +894,12 @@
         // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
         // "Report a bug" pill picks its spot once the page settles).
         if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261213-allow1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(openState().itemAccess,schoolNow()).length)decide(lastSettings);},function(){});
-        if(!window.B3Recess)await loadOneScript(new URL("recess-core.js?v=20261215-recess1",rootBase).href).catch(function(){});
+        // Recess rules: also without waiting (a stuck download must never hang the page). Look again once they are here, if the class has recess.
+        if(!window.B3Recess)loadOneScript(new URL("recess-core.js?v=20261215-recess1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&arcadeState.recess)decide(lastSettings);},function(){});
         arcadeStudentId=studentId;
-        try{lastRecess={classId:studentClassId,value:await fetchJson(databaseUrl()+"/"+recessPath(studentClassId)+".json")};}catch(recessError){if(lastRecess.classId!==studentClassId)lastRecess={classId:studentClassId,value:null};}
+        var recessClass=studentClassId,recessRead=fetchJson(databaseUrl()+"/"+recessPath(recessClass)+".json").then(function(v){lastRecess={classId:recessClass,value:v};},function(){if(lastRecess.classId!==recessClass)lastRecess={classId:recessClass,value:null};});
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
+        await recessRead;
         arcadeState={recess:lastRecess.value};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
         // The owner's school-wide defaults (open by default, daily minutes) and this boy's play time today (daily minutes).
         try{arcadeState.school=await fetchJson(databaseUrl()+"/multiplayerCenter/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/schoolDefaults.json");}catch(schoolError){arcadeState.school=null;}

@@ -141,3 +141,8 @@ test('the copies are equal, and every check uses recess with the school clock', 
   const panel = read('multiplayer/center.js');
   assert.doesNotMatch(panel, /send\(policy\.closeWrites\((?!ids, schoolNow\(\)\)\); }, function)/, 'closing must also stop recess for that item');
 });
+test('REGRESSION: a stuck or failed recess script never holds up a boy\'s page', () => {
+  const gate = read('game-gate.js');
+  assert.match(gate, /if\(!window\.B3Recess\)loadOneScript\(/);
+  assert.doesNotMatch(gate, /await loadOneScript\(new URL\("recess-core/);
+});
