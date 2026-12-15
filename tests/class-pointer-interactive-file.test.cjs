@@ -71,3 +71,8 @@ test('teacher: a boy who could not download it is put on pieces at once; a page 
   assert.match(mode, /byFile=e=>!!fast\.link&&e\.parts===true&&!fast\.no\.has/);
   assert.match(mode, /until:copy\?Date\.now\(\)\+COPY_WAIT_MS:0/, 'the boys never wait for the copy longer than this');
 });
+
+test('teacher: My files is full: the copy the boys are downloading stays until the activity is closed', () => {
+  assert.match(mode, /if\(opts\.hold\|\|active\(\)&&state\.copyId===opts\.id\)orphans\.add\(opts\.id\);else dropCopy\(opts\.id\)/);
+  assert.match(mode, /if\(orphans\.delete\(state\.copyId\)\)dropCopy\(state\.copyId\);/);
+});

@@ -68,6 +68,10 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   await expect(t.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true);
 
+  // The shared test teacher's My files holds 200 files; this test takes its own away again (also when it starts, after a failed try).
+  const tidy = () => t.evaluate(async name => { const s = (window as any).FTTSavedWork.store; for (const f of await s.list()) if (f.name.startsWith(name)) await s.remove(f); }, 'Slow workbook ');
+  await tidy();
+
   const pages: Page[] = [];
   for (let i = 0; i < 3; i++) {
     const p = await mk();
@@ -102,19 +106,20 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   };
   const close = async () => { await t.locator('.cpia-bar .cpia-stop').click(); await expect(t.locator('#cpInteractive')).toBeHidden({ timeout: 30000 }); await t.waitForTimeout(3000); };
   const times: Record<string, number> = {};
+  const note = async (k: string, v: number) => { times[k] = v; console.log('TIME', k, v, JSON.stringify(await t.evaluate(() => (window as any).ClassPointerInteractive.state().copy)), JSON.stringify(files), await t.evaluate(() => document.querySelector('#status, #teacherStatus')?.textContent || '')); };
   // Pieces, with nine boys sharing the teacher's upload: each gets a ninth of it.
   await block(true); await t.evaluate(v => { (window as any).__slow = v; }, UP / 9);
-  times.piecesNineBoys = await until(300000, await choose('watch')); await close();
+  await note('piecesNineBoys', await until(300000, await choose('watch'))); await close();
   // The file: first time (it has to go up first), both modes.
   await block(false); await Promise.all(boyNet.map(c => net(c, SPEED, -1)));
   files.length = 0;
   const at = await choose('watch'); await t.waitForTimeout(6000); await shot(t, 'file-teacher-getting-ready');
-  times.fileFirstTimeWatch = await until(300000, at);
+  await note('fileFirstTimeWatch', await until(300000, at));
   expect(new Set(files.map(f => f.boy)).size, 'every boy downloaded the file').toBe(3);
   await expect(t.locator('#cpiaSee')).toHaveText('✓ 3/3 see it', { timeout: 15000 });
   for (const p of pages) expect(await p.evaluate(() => Array.from((document.querySelector('#cpIaView iframe') as HTMLIFrameElement).contentDocument!.querySelectorAll('img')).filter(i => (i.getAttribute('src') || '').length > 500000).length), 'all six pictures are back in his copy').toBe(6);
   await shot(pages[1], 'file-davening-boy-watching'); await close();
-  times.fileFirstTimeOwn = await until(300000, await choose('own'));
+  await note('fileFirstTimeOwn', await until(300000, await choose('own')));
   const id = await t.evaluate(() => (window as any).ClassPointerInteractive.state().file); expect(id).toBeTruthy(); await close();
   // The next lesson: the boys' pages are opened afresh and the same activity is opened from My files.
   await Promise.all(boyNet.map(c => net(c, -1, -1)));
@@ -126,7 +131,7 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   for (const mode of ['watch', 'own']) {
     await t.evaluate(([f, name]) => { void (window as any).ClassPointerInteractive.openSaved({ id: f, name, kind: 'interactive' }); }, [id, STAMP]);
     const pick = t.locator(`#cpiaChoose [data-mode="${mode}"]`); await expect(pick).toBeVisible({ timeout: 90000 }); await pick.click();
-    times[mode === 'own' ? 'fileNextLessonOwn' : 'fileNextLessonWatch'] = await until(300000, Date.now()); await close();
+    await note(mode === 'own' ? 'fileNextLessonOwn' : 'fileNextLessonWatch', await until(300000, Date.now())); await close();
   }
   const listed = await t.evaluate(() => (window as any).FTTSavedWork.store.list().then((l: any[]) => l.map(f => f.id)));
   expect(listed.some((x: string) => x.startsWith('ftt-copy-')), 'the copy is not a file in My files').toBe(false);
@@ -171,7 +176,7 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   // ---- A small activity for the rest ----
   const small = t.waitForEvent('filechooser');
   await t.locator('#openInteractive').evaluate((e: HTMLElement) => e.click());
-  await (await small).setFiles({ name: 'Small quiz.html', mimeType: 'text/html', buffer: Buffer.from('<!doctype html><html><body style="font:40px system-ui"><h1>Small quiz</h1><button>Beis</button></body></html>') });
+  await (await small).setFiles({ name: 'Slow workbook small quiz.html', mimeType: 'text/html', buffer: Buffer.from('<!doctype html><html><body style="font:40px system-ui"><h1>Small quiz</h1><button>Beis</button></body></html>') });
   await t.locator('#cpiaChoose [data-mode="watch"]').click();
   await expect(t.locator('#cpiaSee')).toHaveText('✓ 3/3 see it', { timeout: 90000 });
 
@@ -212,4 +217,5 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   await shot(pages[2], 'class-pointer-boy-show-to-class');
   await t.evaluate(() => (window as any).ClassPointerPresent.stop());
   await expect(pages[2].locator('#fttPresentOverlay')).toHaveCount(0, { timeout: 30000 });
+  await tidy();
 });

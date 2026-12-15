@@ -130,12 +130,12 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const newId=SWC()?SWC().newId():'',copy=fastCopy(newId,html);
     if(mode==='own'){
       // Own copies: it is kept in My files FIRST, because the boys' answers are saved against that file.
-      const id=await keep(name,html,{id:newId});
+      const id=await keep(name,html,{id:newId,hold:true});
       if(!id)say('The boys can use the activity, but their answers cannot be saved because it is not in My files.');
-      await open({html,name,mode,file:id||'',copy});
+      await open({html,name,mode,file:id||'',copy,copyId:newId});
       return;
     }
-    if(await open({html,name,copy}))void keep(name,html,{id:newId});else dropCopy(newId);
+    if(await open({html,name,copy,copyId:newId}))void keep(name,html,{id:newId});else dropCopy(newId);
   });
   // "How should the boys get this activity?" -> 'watch' | 'own' | null (Cancel / Escape). A real dialog: he must choose.
   function chooseMode(name){
@@ -231,19 +231,22 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       document.dispatchEvent(new CustomEvent('pointer-files-changed',{detail:{added:'interactive'}}));
       void fastCopy(id,html);
       return id;
-    }catch(error){if(opts&&opts.id)dropCopy(opts.id);if(strict)throw error;say('This activity is open, but it could not be kept in My files ('+(error&&error.message||'error')+').');return null}
+    }catch(error){if(opts&&opts.id){if(opts.hold||active()&&state.copyId===opts.id)orphans.add(opts.id);else dropCopy(opts.id)}if(strict)throw error;say('This activity is open, but it could not be kept in My files ('+(error&&error.message||'error')+').');return null}
   }
   // ---------- The copy the boys download (interactive-core.js "comes as a file") ----------
   // One compressed copy beside the activity, made once (when it is added, or the first time it is opened). -> {u,h,n} or null: a small
   // activity needs none, and when it cannot be made the boys get the activity in pieces. Its address has a long random key in it; only
   // the boys in the lesson are given it.
   const copies=new Map();
+  // Not kept in My files (it is full, say): the boys may be downloading the copy, so it goes only when the activity is closed.
+  const orphans=new Set();
   function fastCopy(id,html){
     if(!id||!SWC())return Promise.resolve(null);
     if(copies.has(id))return copies.get(id);
-    const job=makeCopy(id,html).catch(()=>{copies.delete(id);return null});
+    const job=makeCopy(id,html).catch(error=>{copies.delete(id);copyError=String(error&&(error.code||error.message)||'error').slice(0,80);return null});
     copies.set(id,job);return job;
   }
+  let copyError='';
   async function makeCopy(id,html){
     const packed=await packText(html);if(packed.c!==1||!Core.isBig(packed))return null;
     const who=await me(),h=await Core.fingerprint(html),ref=firebase.storage().ref(who.prefix+SWC().objectName(SWC().copyId(id),'json'));
@@ -388,7 +391,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     for(let i=0;i<50&&busy();i++)await new Promise(r=>setTimeout(r,100));
     return !busy();
   }
-  async function open({html,name,mode='watch',file='',copy=null}){
+  async function open({html,name,mode='watch',file='',copy=null,copyId=''}){
     const problem=Core.sizeProblem(html);if(problem){fail(problem);return false}
     if(!stage||openBtn.disabled&&!active()){fail('Start the lesson first.');return false}
     const ownMode=mode==='own';
@@ -399,7 +402,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const uid=window.firebase?.auth?.().currentUser?.uid||'';
     // Shared with the boys from the start (owner, 14 Dec: opening it IS sending it); ⏹ Stop sharing / ▶ Show to students in the
     // bottom bar, the same place and words as a whiteboard, take it away from the boys and bring it back.
-    state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:'',shared:true};
+    state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:'',shared:true,copyId};
     history=[];pending=[];rates.clear();lastRosterSig='';
     startFast(copy,html,id,ownMode);
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:setTimeout(()=>logSeen('start'),30000),last:null};
@@ -423,6 +426,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   function stop(quiet){
     if(!active())return;
     const id=state.id;
+    if(orphans.delete(state.copyId))dropCopy(state.copyId);
     stopOwn();dropLines();startFast(null);
     state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:'',shared:false};
     clearInterval(aliveTimer);clearInterval(rosterTimer);clearTimeout(flushTimer);flushTimer=0;
@@ -828,7 +832,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
 
   window.ClassPointerInteractive={active,open,openSaved,keep,stop,fromStudent,setController,guide,GUIDE_PROMPT,
     // For tests and the bar: who is in the lesson and who holds control.
-    state:()=>({active:state.active,name:state.name,controller:state.controller,mode:state.mode,file:state.file,shared:state.shared,boys:present.map(p=>p.name)}),
+    state:()=>({active:state.active,name:state.name,controller:state.controller,mode:state.mode,file:state.file,shared:state.shared,
+      copy:{ready:!!fast.link,up:fast.up,inPieces:fast.no.size,error:copyError},boys:present.map(p=>p.name)}),
     seeing:()=>seen.last,sendAgain,share,isShared:()=>active()&&state.shared,
     // For the bottom bar: redrawn when this changes.
     shareSig:()=>active()?(state.shared?'s':'p')+(seen.last?seen.last.seeing+'/'+seen.last.total:''):''};
