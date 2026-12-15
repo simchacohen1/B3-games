@@ -32,7 +32,10 @@ test('the island stays behind its loading screen until the teacher\'s locks are 
   await new Promise(r => setTimeout(r, 250)); assert.equal(done, false);
   window.B3StudentLock.ready = true; await wait; assert.equal(done, true);
   delete window.B3StudentLock; await locksKnown(); // no lock script: nothing to wait for
-  assert.match(read('student-lock.js'), /get ready\(\) \{ return lockReady \|\| readFailed; \}/);
+  // Only a real answer counts. On staging a refused first read was taken as one, and the island showed for 3 seconds until the next try.
+  const lock = read('student-lock.js'); assert.match(lock, /get ready\(\) \{ return locksRead; \}/);
+  const refused = lock.slice(lock.indexOf('  function attachLive(cid)'), lock.indexOf('  function refreshLocks()'));
+  assert.match(refused, /readFailed = true/); assert.doesNotMatch(refused, /locksRead/);
 });
 
 test('the loading screen is drawn on top of the island and hides it', () => {
