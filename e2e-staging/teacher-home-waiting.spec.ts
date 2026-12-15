@@ -64,6 +64,12 @@ async function allowHomework(page: Page) {
       await route.fulfill({ response: r, headers: { ...r.headers(), ...cors } });
     } catch { await route.abort().catch(() => undefined); } // the page moved on
   });
+  // The Homework page also refuses unknown preview addresses (staging-guard.js). Allow this one; it still insists on the staging project.
+  await page.context().route(/assignment-center\/staging-guard\.js/, async route => {
+    const r = await route.fetch(), body = await r.text();
+    if (!body.includes('var hostOk = ')) throw new Error('staging-guard.js changed');
+    await route.fulfill({ response: r, body: body.replace('var hostOk = ', 'var hostOk = true || ') });
+  });
 }
 // On every tile with a count: the picture is still there, and picture, count and name each have their own space inside the tile.
 const badTiles = (page: Page) => page.$$eval('.th-tile.has-wait', els => els.flatMap(t => {
