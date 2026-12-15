@@ -29,7 +29,7 @@
 // Natural resources and trading (my-island-layout.cjs RESOURCES): every island gets 2 or 3 resources once
 // (ensureResources, the ones fewest classmates have first), they regrow a little each day up to a cap, and some buildings
 // need them (taken in the same atomic write as the coins). A visitor buys a classmate's resources with island coins at
-// the fixed price (trade below); the coins go to the classmate. The visitor can never change the classmate's island:
+// the fixed price (trade below), or in his own island's Market at double the price (spend, kind 'market'); the coins go to the classmate. The visitor can never change the classmate's island:
 // only the server moves the resources and the coins.
 //
 // Catalog: myIsland/catalog/items/<id>. The starter items (my-island-layout.cjs) are the defaults; a saved item with the
@@ -205,7 +205,7 @@ function resProblem(res, needs) {
   if (!miss.length) return '';
   const words = miss.map(m => { const r = layout.resource(m.id); return `${m.short} more ${r.icon} ${r.name}`; });
   const own = miss.every(m => res.kinds.includes(m.id));
-  return `You need ${words.join(' and ')}. ` + (own ? 'It grows back every day, or buy some on a classmate\'s island.' : 'Sail ⛵ to a classmate\'s island to buy it.');
+  return `You need ${words.join(' and ')}. ` + (own ? 'It grows back every day, or buy some on a classmate\'s island or in the Market.' : 'Sail ⛵ to a classmate\'s island to buy it, or buy it in the Market.');
 }
 // How much the next step of a purchase costs, or why it cannot be bought. Pure, used by the page too (via the API answer).
 function quote(catalog, islandRaw, req, nowMs = Date.now()) {
@@ -242,6 +242,14 @@ function quote(catalog, islandRaw, req, nowMs = Date.now()) {
     const needs = layout.needsFor(item.id, it.level + 1);
     return { ok: true, kind, itemId: item.id, itemName: item.name, instanceId: iid, cost: item.levels[it.level].price, toLevel: it.level + 1, fromLevel: it.level, needs,
       resShort: resProblem(island.res, needs) };
+  }
+  if (kind === 'market') {
+    // His own island's Market: any resource, always, at the fixed Market price (the price comes from here, never the page).
+    const r = layout.resource(String(req.resource || '')), qty = Number(req.qty);
+    if (!r) return { ok: false, error: 'Choose something to buy.' };
+    if (!(Number.isInteger(qty) && qty >= 1 && qty <= layout.MAX_TRADE)) return { ok: false, error: `Buy from 1 to ${layout.MAX_TRADE} at a time.` };
+    if (island.res.have[r.id] + qty > layout.RES_CAP) return { ok: false, error: `You can hold up to ${layout.RES_CAP} ${r.name}. Use some first.` };
+    return { ok: true, kind, itemId: r.id, itemName: r.name, qty, cost: qty * layout.marketPrice(r.id) };
   }
   if (kind === 'avatar') {
     const part = String(req.part || ''), o = layout.avatarOption(part, String(req.optionId || ''));
@@ -288,6 +296,10 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
     // A bigger Beis Chabad keeps the people it brought and starts bringing the next ones from here.
     const came = it.itemId === 'beis-chabad' ? layout.newcomers(it, nowMs) : null;
     next.items[q.instanceId] = { ...cur.items[q.instanceId], level: q.toLevel, ...(came ? { people: came.people, peopleFrom: came.from } : {}) };
+  } else if (q.kind === 'market') {
+    const have = { ...island.res.have, [q.itemId]: island.res.have[q.itemId] + q.qty };
+    if (have[q.itemId] > layout.RES_CAP) return null;
+    next.res = { kinds: island.res.kinds, have, day: island.res.day };
   } else if (q.kind === 'avatar') {
     // Bought: his to keep, and he wears it right away.
     next.avatar = { look: { ...island.avatar.look, [q.part]: q.optionId }, owned: { ...island.avatar.owned, [`${q.part}:${q.optionId}`]: true } };
@@ -296,7 +308,7 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
     [purchaseId]: q.kind === 'coins'
       ? { kind: 'coins', itemId: 'coins', itemName: 'Island coins', points: q.cost, coins: q.coins, cost: q.cost, currency: 'points', at: nowMs }
       : { kind: q.kind, itemId: q.itemId, itemName: q.itemName || '', toLevel: q.toLevel, cost: q.cost, currency: 'coins', at: nowMs,
-        ...(Object.keys(needs).length ? { needs } : {}) } };
+        ...(q.kind === 'market' ? { qty: q.qty } : {}), ...(Object.keys(needs).length ? { needs } : {}) } };
   const ids = Object.keys(log);
   if (ids.length > LOG_KEEP) {
     // Oldest first, but never a coin return that still has points to give (repair needs it).

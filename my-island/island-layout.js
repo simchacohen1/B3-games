@@ -171,6 +171,10 @@
     'trampoline': [{ wool: 2 }],
     'swings': [{ wood: 2 }]
   };
+  // His own island's Market sells every resource, always, at MARKET_TIMES the classmate price, so nobody is ever stuck when
+  // few classmates have opened My Island. Sailing to a classmate stays the cheaper way (and the coins help the classmate).
+  var MARKET_TIMES = 2;
+  function marketPrice(id) { var r = resource(id); return r ? r.price * MARKET_TIMES : 0; }
   function resource(id) { return RESOURCES.filter(function (r) { return r.id === id; })[0] || null; }
   function needsFor(itemId, toLevel) {
     var list = RES_NEEDS[itemId], n = list && list[Math.max(1, Math.floor(Number(toLevel) || 1)) - 1], out = {};
@@ -365,7 +369,7 @@
     NEWCOMERS_PER_LEVEL: NEWCOMERS_PER_LEVEL, newcomers: newcomers,
     beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, thingZ: thingZ, figureZ: figureZ, coverShare: coverShare, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key,
     RESOURCES: RESOURCES, RES_START: RES_START, RES_REGROW: RES_REGROW, RES_CAP: RES_CAP, MAX_TRADE: MAX_TRADE, RES_NEEDS: RES_NEEDS,
-    resource: resource, needsFor: needsFor, dayNumber: dayNumber, cleanRes: cleanRes, missingFor: missingFor, needsText: needsText, chooseResources: chooseResources };
+    MARKET_TIMES: MARKET_TIMES, marketPrice: marketPrice, resource: resource, needsFor: needsFor, dayNumber: dayNumber, cleanRes: cleanRes, missingFor: missingFor, needsText: needsText, chooseResources: chooseResources };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.MyIslandLayout = api;
 })(typeof window !== 'undefined' ? window : null);

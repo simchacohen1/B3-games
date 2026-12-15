@@ -149,7 +149,7 @@ test('only the trade and the coin return touch points; coin spending never does'
   assert.doesNotMatch(spendSrc, /rewardBalance|charge\(|refund\(|studentPath/);
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
     const actions = [...read(f).matchAll(/action === '([a-z-]+)'/g)].map(m => m[1]).sort();
-    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'collect', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'return-coins', 'trade', 'upgrade', 'visit', 'buy'].sort(), f);
+    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'collect', 'exchange', 'land', 'load', 'market-buy', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'return-coins', 'trade', 'upgrade', 'visit', 'buy'].sort(), f);
   }
 });
 
@@ -1233,4 +1233,39 @@ test('trade: the connection drops right after the buyer paid: the purchase stand
   assert.equal(islandOf(s, 's1').coins, 500 - r.cost);
   assert.equal(islandOf(s, 's2').coins, 999 + r.cost);
   assert.equal(islandOf(s, 's2').res.have.wood, 4, 'the resources are not given back as well');
+});
+
+// ---------- the Market: always open, double the classmate price ----------
+const marketWorld = (c, have) => world(50, { coins: c, items: {}, res: { kinds: ['wood', 'fish'], have: { wood: 4, fish: 4, ...(have || {}) }, day: layout.dayNumber(NOW) } });
+test('the Market sells every resource at double the classmate price, with no classmates at all', async () => {
+  for (const r of layout.RESOURCES) {
+    assert.equal(layout.marketPrice(r.id), 2 * r.price);
+    const s = marketWorld(500), had = islandOf(s, 's1').res.have[r.id] || 0;
+    const out = await core.spend(s, ctx('m1'), { kind: 'market', resource: r.id, qty: 3, cost: 1, price: 1 });
+    assert.equal(out.cost, 6 * r.price, 'the page cannot choose the price');
+    assert.equal(out.coins, 500 - 6 * r.price);
+    assert.equal(out.island.res.have[r.id], had + 3);
+    assert.deepEqual(out.island.res.kinds, ['wood', 'fish'], 'a bought resource does not start growing');
+    assert.equal((await core.spend(s, ctx('m1'), { kind: 'market', resource: r.id, qty: 3 })).repeated, true);
+    assert.equal(coins(s), 500 - 6 * r.price, 'the same purchase twice is charged once');
+    assert.equal(balance(s), 50, 'points are never touched');
+  }
+});
+test('the Market refuses too few coins, too many, above the cap and things that are not resources; nothing changes', async () => {
+  const s = marketWorld(100, { stone: 9 });
+  let n = 0;
+  const buy = (resource, qty) => core.spend(s, ctx('mk' + ++n), { kind: 'market', resource, qty });
+  await assert.rejects(buy('wool', 2), e => e.code === 402 && e.need === 60);
+  for (const [r, q] of [['stone', 2], ['wheat', 0], ['wheat', -1], ['wheat', 1.5], ['wheat', 6], ['wheat', 'x'], ['gold', 1], ['__proto__', 1]]) await assert.rejects(buy(r, q), e => e.code === 409, r + q);
+  assert.equal(coins(s), 100);
+  assert.equal(islandOf(s, 's1').res.have.stone, 9);
+});
+test('a boy alone in My Island can still build: he buys the missing wheat and stone in the Market', async () => {
+  const s = world(0, { coins: 5000, items: { ...DONE }, res: { kinds: ['wood', 'fish'], have: { wood: 4, fish: 4 }, day: layout.dayNumber(NOW) } });
+  await assert.rejects(core.spend(s, ctx('b1'), { kind: 'buy', itemId: 'bakery' }), e => e.code === 409 && /Market/.test(e.message));
+  await core.spend(s, ctx('m1'), { kind: 'market', resource: 'wheat', qty: 3 });
+  await core.spend(s, ctx('m2'), { kind: 'market', resource: 'stone', qty: 2 });
+  const r = await core.spend(s, ctx('b2'), { kind: 'buy', itemId: 'bakery' });
+  assert.equal(r.island.res.have.wheat, 0);
+  assert.equal(r.coins, 5000 - 3 * 60 - 2 * 80 - 1500);
 });

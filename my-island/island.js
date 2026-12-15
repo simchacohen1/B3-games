@@ -73,6 +73,12 @@
     }
     // Preview: one sample classmate with a small built island.
     if (action === 'classmates') return { ok: true, classmates: [{ id: 'sample', name: 'Sample', look: { hair: 'curly', clothes: 'polo' }, land: 2, res: ['wheat', 'wool', 'fish'] }] };
+    if (action === 'market-buy') {
+      var mr = L.resource(p.resource), mc = L.marketPrice(p.resource) * p.qty, mh = state.island.res.have;
+      if (state.balance < mc) throw new Error('You need ' + (mc - state.balance) + ' more coins for this.');
+      if (mh[mr.id] + p.qty > L.RES_CAP) throw new Error('You can hold up to ' + L.RES_CAP + ' ' + mr.name + '. Use some first.');
+      state.balance -= mc; mh[mr.id] += p.qty; return done({ kind: 'market', cost: mc, itemId: mr.id });
+    }
     if (action === 'trade') {
       var rr = L.resource(p.resource), m = previewMarket.filter(function (x) { return x.id === p.resource; })[0], mine = state.home.res, qc = rr.price * p.qty;
       if (!m || m.left < p.qty) throw new Error('Only ' + (m ? m.left : 0) + ' ' + rr.name + ' left here.');
@@ -111,7 +117,7 @@
     if (why) throw new Error(why);
     var needs = action === 'buy' ? L.needsFor(p.itemId, 1) : action === 'upgrade' ? L.needsFor(items[p.instanceId].itemId, items[p.instanceId].level + 1) : {};
     var miss = L.missingFor(state.island.res, needs);
-    if (miss.length) throw new Error('You need ' + miss.map(function (m) { var x = L.resource(m.id); return m.short + ' more ' + x.icon + ' ' + x.name; }).join(' and ') + '. Sail ⛵ to a classmate\u2019s island to buy it.');
+    if (miss.length) throw new Error('You need ' + miss.map(function (m) { var x = L.resource(m.id); return m.short + ' more ' + x.icon + ' ' + x.name; }).join(' and ') + '. Sail ⛵ to a classmate\u2019s island to buy it, or buy it in the Market.');
     if (action === 'land') { var land = cat.land; cost = land.levels[state.island.land].price; to = state.island.land + 1; }
     if (action === 'buy') { cost = cat[p.itemId].levels[0].price; to = 1; }
     if (action === 'upgrade') { var x = items[p.instanceId]; cost = cat[x.itemId].levels[x.level].price; to = x.level + 1; }
@@ -158,7 +164,7 @@
     var miss = L.missingFor(myRes(), needs);
     return '<div class="needs-line"><span>Needs:</span>' + needsChips(needs) +
       (miss.length ? '<span class="needs-tip">' + esc(miss.map(function (m) { return 'need ' + m.short + ' more ' + L.resource(m.id).name; }).join(', ')) +
-        (miss.some(function (m) { return myRes().kinds.indexOf(m.id) < 0; }) ? ' · ⛵ buy on a classmate\u2019s island' : ' · grows back each day') + '</span>'
+        (miss.some(function (m) { return myRes().kinds.indexOf(m.id) < 0; }) ? ' · ⛵ buy on a classmate\u2019s island' : ' · grows back each day') + '</span><button type="button" class="mkt-open" data-market>🏪 Market</button>'
         : '<span class="needs-ok">✓ you have them</span>') + '</div>';
   }
   function missingText(needs) {
@@ -178,6 +184,7 @@
     var earned = Math.max(0, Math.floor(Number(isl && isl.earned) || 0)), sales = (isl && isl.sales) || [];
     $('resBar').innerHTML = '<span class="res-label">My resources</span>' + (own || '<span class="res-none">…</span>') +
       (r.kinds.length ? '<span class="res-grow">grow +' + (r.regrow || L.RES_REGROW) + ' a day</span>' : '') + extra +
+      (state.visiting ? '' : '<button type="button" class="mkt-open" data-market title="Buy any resource, any time">🏪 Market</button>') +
       '<button type="button" class="res-earn" id="earnBtn" title="Coins classmates paid you for your resources"' + (state.visiting ? ' disabled' : '') + '>🪙 Earned from trading: <b>' + earned.toLocaleString('en-US') + '</b>' +
       (sales.length ? ' · ' + sales.length + ' sale' + (sales.length === 1 ? '' : 's') : '') + '</button>';
   }
@@ -800,6 +807,17 @@
     }
   }
   // ---------- visiting a classmate ----------
+  // One row of a market (a classmate's, or his own island's): left = how many it can sell, note = the text before the price.
+  function marketRow(m, left, note) {
+    var r = L.resource(m.id), mine = myRes().have || {}; if (!r) return '';
+    var room = Math.max(0, L.RES_CAP - (mine[m.id] || 0)), most = Math.min(L.MAX_TRADE, left, room);
+    var q = Math.max(1, Math.min(most || 1, state.tradeQty[m.id] || 1)), cost = q * m.price;
+    var why = !left ? 'None left today' : !room ? 'You have ' + L.RES_CAP + ' (the most)' : state.balance < cost ? 'Need ' + (cost - state.balance) + ' more 🪙' : '';
+    return '<div class="mkt-row"><span class="mkt-ic" aria-hidden="true">' + r.icon + '</span><span class="mkt-nm"><b>' + esc(r.name) + '</b><small>' + note + m.price + ' 🪙 each</small></span>' +
+      '<span class="mkt-qty"><button type="button" class="plain" data-qty="' + m.id + '" data-d="-1" aria-label="One less"' + (q <= 1 ? ' disabled' : '') + '>−</button><b>' + q + '</b>' +
+      '<button type="button" class="plain" data-qty="' + m.id + '" data-d="1" aria-label="One more"' + (q >= most || why ? ' disabled' : '') + '>+</button></span>' +
+      '<button type="button" class="gold mkt-buy" data-trade="' + m.id + '" data-n="' + q + '"' + (why || state.busy ? ' disabled' : '') + '>' + (why || 'Buy · ' + cost + ' 🪙') + '</button></div>';
+  }
   function renderVisit() {
     var isl = state.island, name = state.visiting.name, lv = L.islandLevel(isl), bc = L.beisChabadLevel(isl), counts = {};
     Object.keys(isl.items).forEach(function (id) { var c = item(isl.items[id].itemId); if (c) counts[c.name] = (counts[c.name] || 0) + 1; });
@@ -809,17 +827,7 @@
     $('hintText').textContent = 'You are visiting. Tap the island to walk around. You can look, but not change anything.';
     $('hintCancel').hidden = true; $('hint').classList.remove('placing');
     var p = $('visitPanel'); p.hidden = false;
-    var mine = myRes().have || {};
-    var market = (state.visiting.market || []).map(function (m) {
-      var r = L.resource(m.id); if (!r) return '';
-      var room = Math.max(0, L.RES_CAP - (mine[m.id] || 0)), most = Math.min(L.MAX_TRADE, m.left, room);
-      var q = Math.max(1, Math.min(most || 1, state.tradeQty[m.id] || 1)), cost = q * m.price;
-      var why = !m.left ? 'None left today' : !room ? 'You have ' + L.RES_CAP + ' (the most)' : state.balance < cost ? 'Need ' + (cost - state.balance) + ' more 🪙' : '';
-      return '<div class="mkt-row"><span class="mkt-ic" aria-hidden="true">' + r.icon + '</span><span class="mkt-nm"><b>' + esc(r.name) + '</b><small>' + m.left + ' left · ' + m.price + ' 🪙 each</small></span>' +
-        '<span class="mkt-qty"><button type="button" class="plain" data-qty="' + m.id + '" data-d="-1" aria-label="One less"' + (q <= 1 || why ? ' disabled' : '') + '>−</button><b>' + q + '</b>' +
-        '<button type="button" class="plain" data-qty="' + m.id + '" data-d="1" aria-label="One more"' + (q >= most || why ? ' disabled' : '') + '>+</button></span>' +
-        '<button type="button" class="gold mkt-buy" data-trade="' + m.id + '" data-n="' + q + '"' + (why || state.busy ? ' disabled' : '') + '>' + (why || 'Buy · ' + cost + ' 🪙') + '</button></div>';
-    }).join('');
+    var market = (state.visiting.market || []).map(function (m) { return marketRow(m, m.left, m.left + ' left · '); }).join('');
     p.innerHTML = '<h2>⛵ Visiting ' + esc(name) + '</h2>' +
       '<div class="market"><h3>🛒 ' + esc(name) + '’s market</h3>' + (market || '<p>No resources here yet.</p>') + '<p class="mkt-note">The coins go to ' + esc(name) + '. You can buy, but not change his island.</p></div>' +
       '<p>' + (built ? 'On his island:' : 'He has not built anything yet.') + '</p>' + (built ? '<ul>' + built + '</ul>' : '') +
@@ -834,7 +842,7 @@
       list.innerHTML = r.classmates.length ? r.classmates.map(function (c) {
         return '<button type="button" data-visit="' + esc(c.id) + '"><span class="visit-face">' + AV.html(c.look) + '</span>' + esc(c.name) +
           '<small class="visit-res" title="Resources on his island">' + ((c.res || []).map(resIcon).join(' ') || '&nbsp;') + '</small></button>';
-      }).join('') : '<p class="visit-empty">No classmates to visit yet.</p>';
+      }).join('') : '<p class="visit-empty">No classmates to visit yet. You can buy resources in your own 🏪 Market.</p>';
     } catch (e) { list.innerHTML = '<p class="visit-empty">' + esc(e.message) + '</p>'; }
   }
   async function startVisit(id) {
@@ -851,6 +859,44 @@
       say('You sailed to ' + r.name + '’s island! ⛵', 'good');
     } catch (e) { say(e.message, 'bad'); }
     finally { state.busy = false; render(); }
+  }
+  // ---------- his own island's Market: every resource, always, at double the classmate price ----------
+  function renderMarket() {
+    $('marketCoins').textContent = state.balance.toLocaleString('en-US');
+    $('marketList').innerHTML = L.RESOURCES.map(function (r) {
+      return marketRow({ id: r.id, price: L.marketPrice(r.id) }, L.MAX_TRADE, 'you have ' + (myRes().have[r.id] || 0) + ' · ');
+    }).join('');
+  }
+  function marketSay(text, bad) { $('marketMsg').textContent = text || ''; $('marketMsg').className = 'mkt-msg' + (bad ? ' bad' : ''); }
+  function openMarket() {
+    if (state.visiting || state.busy) return;
+    state.tradeQty = {};
+    // Opened because a building lacks something: start with the amount he is short of.
+    var sel = state.selected, t = sel && sel.type === 'thing' && state.island.items[sel.id];
+    var needs = t ? L.needsFor(t.itemId, t.level + 1) : sel && sel.type === 'shop' ? L.needsFor(sel.id, 1) : {};
+    L.missingFor(myRes(), needs).forEach(function (m) { state.tradeQty[m.id] = m.short; });
+    marketSay(''); renderMarket(); $('marketDlg').showModal();
+  }
+  async function buyMarket(kind, qty) {
+    var r = L.resource(kind);
+    if (!r || state.busy) return;
+    var cost = qty * L.marketPrice(kind);
+    if (!(await confirmBuy('<div class="return-pic">' + r.icon + '</div>', 'Buy ' + qty + ' ' + r.icon + ' ' + r.name + ' for ' + cost + ' 🪙?', cost))) return;
+    state.busy = true; renderMarket();
+    try {
+      var res = await api('market-buy', { resource: kind, qty: qty, purchaseId: newId() });
+      if (res.repeated) await reload(); else { state.island = res.island; state.balance = res.coins; }
+      state.tradeQty[kind] = 1;
+      marketSay('You bought ' + qty + ' ' + r.icon + ' ' + r.name + '!');
+    } catch (e) { marketSay(e.message, true); await reload().catch(function () {}); }
+    finally { state.busy = false; render(); renderMarket(); }
+  }
+  function onMarketClick(ev) {
+    ev.stopPropagation(); // the page's own click handler is for the island and the shop
+    if (ev.target.closest('#marketClose')) { $('marketDlg').close(); return; }
+    var q = ev.target.closest('[data-qty]'), b = ev.target.closest('[data-trade]');
+    if (q && !q.disabled) { state.tradeQty[q.dataset.qty] = Math.max(1, (state.tradeQty[q.dataset.qty] || 1) + Number(q.dataset.d)); renderMarket(); }
+    if (b && !b.disabled) buyMarket(b.dataset.trade, Number(b.dataset.n) || 1);
   }
   async function buyResource(kind, qty) {
     var r = L.resource(kind), m = (state.visiting.market || []).filter(function (x) { return x.id === kind; })[0];
@@ -980,6 +1026,7 @@
       if (vit && L.funAction(item(vit.itemId))) walkTo(vit.x, vit.y);
       return;
     }
+    if (ev.target.closest('[data-market]')) { openMarket(); return; }
     if (ev.target.closest('#earnBtn')) { state.selected = { type: 'trade' }; render(); return; }
     var t = ev.target.closest('[data-tab]');
     if (t) { state.tab = t.dataset.tab; state.selected = state.tab === 'land' ? { type: 'shop', id: 'land' } : null; render(); return; }
@@ -1046,6 +1093,7 @@
     $('avatarBtn').addEventListener('click', openAvatar);
     $('avatarDlg').addEventListener('click', onAvatarClick);
     $('visitBtn').addEventListener('click', openVisit);
+    $('marketDlg').addEventListener('click', onMarketClick);
     $('returnBtn').addEventListener('click', openReturn);
     $('visitDlg').addEventListener('click', function (e) {
       var b = e.target.closest('[data-visit]');

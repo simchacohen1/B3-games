@@ -5,7 +5,7 @@
  * Boys:  Bearer = the Student Rewards sign-in token (studentRewardsLogin). Actions: load, coin-info, exchange (points ->
  *        island coins, one way), buy, upgrade, land, avatar-buy (paid in coins), collect (the coins a building earned), place, avatar (change the look),
  *        classmates, visit (read a classmate's island, same class only; nothing can be changed there), trade (buy a
- *        classmate's natural resources with island coins; the coins go to him). Everything except load and coin-info also
+ *        classmate's natural resources with island coins; the coins go to him), market-buy (any resource from his own Market). Everything except load and coin-info also
  *        needs My Island to be OPEN for the boy's class (closed by default, arcade-open-policy).
  * Owner: Bearer = the owner's Google sign-in (verified owner email, or an active b3Games/admins record).
  *        Actions: owner-catalog, owner-save, owner-picture, owner-settings (coins for 1 point).
@@ -134,6 +134,12 @@ exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, me
       // Buy a classmate's resources with island coins; the coins go to him. Same class only, his island stays his.
       const result = await core.trade(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { studentId: body.studentId, resource: body.resource, qty: body.qty });
       if (result.ok && !result.repeated) console.log('MY_ISLAND_TRADE', JSON.stringify({ studentId, seller: String(body.studentId || ''), resource: result.resource, qty: result.qty, coins: result.cost }));
+      return res.json(result);
+    }
+    if (action === 'market-buy') {
+      // His own island's Market: any resource, always, at double the classmate price. The coins go to nobody.
+      const result = await core.spend(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { kind: 'market', resource: body.resource, qty: body.qty });
+      if (result.ok && !result.repeated) console.log('MY_ISLAND_MARKET', JSON.stringify({ studentId, resource: result.itemId, qty: body.qty, coins: result.cost }));
       return res.json(result);
     }
     if (action === 'avatar-buy') {

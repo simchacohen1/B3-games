@@ -7,6 +7,7 @@ import { findOverlaps } from './helpers/overlap-detector';
 //  1. the resource bar shows his resources (own ones grow back, out of the cap) and his trading earnings, one screen;
 //  2. a building that needs resources shows them, and is refused while one is missing;
 //  3. on a classmate's island he sees the market, buys with coins, and the resources show in his bar;
+//     the island's own Market sells every resource at double the price, so he is never stuck;
 //  4. "Earned from trading" opens who bought what from him.
 // Every step is checked at 1366 x 768 with no page scrolling and nothing on top of anything else.
 test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enough for this page');
@@ -110,6 +111,30 @@ test('resources, a building\'s needs, buying on a classmate\'s island, and the e
   await expect(detail.locator('.res-need.short')).toHaveCount(1);
   await expect(detail).toContainText('grows back each day');
   await shot(page, info, '07-bakery-now-only-needs-stone');
+
+  // His own Market (no classmate needed): every resource at double the classmate price; it opens on what he is short of.
+  await detail.locator('[data-market]').click();
+  const market = page.locator('#marketDlg');
+  await expect(market).toBeVisible();
+  await expect(market.locator('.mkt-row')).toHaveCount(5);
+  await expect(market).toContainText('half the price');
+  await expect(market.locator('.mkt-row', { hasText: 'Wheat' })).toContainText('you have 3 · 60 🪙 each');
+  await expect(market.locator('[data-trade="stone"]')).toContainText('Buy · 80 🪙');
+  const box = await market.boundingBox();
+  expect(box!.y, 'the Market fits the screen').toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(768);
+  await shot(page, info, '07b-island-market');
+  const beforeMarket = Number(await page.locator('#points').textContent());
+  await market.locator('[data-trade="stone"]').click();
+  await expect(page.locator('#confirmQ')).toContainText('Buy 1 🪨 Stone for 80 🪙?');
+  await page.locator('#confirmYes').click();
+  await expect(market.locator('#marketMsg')).toContainText('You bought 1 🪨 Stone!');
+  await expect(page.locator('#points')).toHaveText(String(beforeMarket - 80));
+  await shot(page, info, '07c-bought-stone-in-the-market');
+  await market.locator('#marketClose').click();
+  await expect(detail.locator('.res-need.short')).toHaveCount(0);
+  await expect(detail.locator('[data-act="buy"]')).toBeEnabled();
+  await oneScreen(page); await noOverlap(page);
 
   // 4. his earnings: who bought what from him.
   await page.locator('#earnBtn').click();
