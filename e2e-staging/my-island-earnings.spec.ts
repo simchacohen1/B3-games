@@ -28,7 +28,12 @@ async function db(method: 'PUT' | 'DELETE' | 'GET', at: string, body?: unknown) 
   if (!r.ok) throw new Error(`${method} ${at}: ${r.status} ${await r.text()}`);
   return r.json();
 }
-test.afterAll(async () => { if (TOKEN) for (const id of ids) await db('DELETE', `myIsland/islands/${id}`).catch(() => undefined); });
+test.afterAll(async () => {
+  if (!TOKEN) return;
+  for (const id of ids) await db('DELETE', `myIsland/islands/${id}`).catch(() => undefined);
+  // Closed again, as a new class starts: my-island.spec.ts runs next in the same class and checks that.
+  if (CLASS) await db('DELETE', `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn/my-island`).catch(() => undefined);
+});
 test.skip(!SITE || !CLASS || !boy || !visitor || !ownerAccount || !TOKEN, 'NOT VERIFIED: needs the workflow with students=5 (preview, fresh boys, fictional staging accounts)');
 test.describe.configure({ mode: 'serial', retries: 0 });
 
@@ -54,12 +59,14 @@ async function openAs(page: Page, who: { name: string; passcode: string }) {
   await openIsland(page);
   await expect.poll(() => studentId, { timeout: 30000 }).not.toBe('');
   if (!ids.includes(studentId)) ids.push(studentId);
-  expect(apiUrl, 'the page talks to the staging server').toContain('fun-torah-tools-staging');
+  await expect.poll(() => apiUrl, { message: 'the page talks to the staging server', timeout: 30000 }).toContain('fun-torah-tools-staging');
   return { studentId, apiUrl };
 }
 async function openIsland(page: Page) {
   await page.goto(SITE + '/my-island/index.html', { waitUntil: 'domcontentloaded' });
   await page.addStyleTag({ content: HIDE });
+  // While the page checks the class locks everything is hidden, "Loading" too: wait for the island's name to show first.
+  await expect(page.locator('#islandName')).toBeVisible({ timeout: 60000 });
   await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
   await expect(page.locator('#islandName')).not.toContainText(/preview/i);
 }
