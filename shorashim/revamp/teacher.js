@@ -32,6 +32,7 @@
     const requested = (new URLSearchParams(location.search).get('class') || '').trim();
     if (requested && !SAFE.test(requested)) throw new Error('Invalid class in the link.');
     let classId = requested;
+    $('picLink').classList.toggle('hidden', s.access.role !== 'admin');   // the pictures page is owner only
     if (!classId) {
       const ids = ((s.access.classIds) || []).filter(id => SAFE.test(id));
       classId = ids.includes('wt') ? 'wt' : ids[0];

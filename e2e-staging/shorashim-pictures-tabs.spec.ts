@@ -30,9 +30,11 @@ const overlaps = (p: Page) => p.evaluate(() => {
     const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.closest('.hidden');
   }) as HTMLElement[];
   const bad: string[] = [];
+  // a card scrolled out of the words box is not on screen: only its visible part counts
+  const seen = (e: HTMLElement) => { const r = e.getBoundingClientRect(), g = e.closest('.p2grid')?.getBoundingClientRect(); return { left: r.left, right: r.right, top: g ? Math.max(r.top, g.top) : r.top, bottom: g ? Math.min(r.bottom, g.bottom) : r.bottom }; };
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i], b = els[j]; if (a.contains(b) || b.contains(a)) continue;
-    const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+    const x = seen(a), y = seen(b);
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
     if (w > 1 && h > 1) bad.push((a.className || a.tagName) + ' / ' + (b.className || b.tagName));
   }
@@ -103,6 +105,13 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
       expect(await overlaps(o), `nothing overlaps on the owner page at ${size.width}x${size.height}`).toEqual([]);
     }
     await o.setViewportSize(view);
+    expect(await o.evaluate(() => { const g = document.querySelector('#pGrid')!; return g.scrollHeight - g.clientHeight; }), 'all 12 words fit at 1366x768').toBeLessThanOrEqual(1);
+    await o.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    await expect(o.locator('#t-body')).toBeVisible({ timeout: 60000 });
+    await noScroll(o, 'teacher page'); expect(await overlaps(o), 'nothing overlaps on the teacher page').toEqual([]);
+    await shot(o, 'owner-teacher-page-link-to-pictures');
+    await o.locator('#picLink').click();
+    await expect(o.locator('.p2card')).toHaveCount(12, { timeout: 60000 });
     // House: approve the suggested house
     await o.locator('#pSearch').fill('House');
     const hCard = o.locator(`.p2card[data-id="${house.id}"]`);
