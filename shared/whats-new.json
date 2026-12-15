@@ -9,7 +9,8 @@
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
-            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it."
+            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it.",
+            "🕒 Class times: set when each of your classes meets, from Teacher Home. Classes with no times yet are named at the top."
           ]
         },
         {
