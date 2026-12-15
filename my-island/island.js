@@ -253,6 +253,8 @@
   // have their own layer above the buildings, so a building in front never hides one.
   function waiting(id) {
     var it = state.island.items[id];
+    // No island.now = a server that cannot collect yet (the page went live first): show nothing to tap.
+    if (!state.preview && !state.island.now) return { coins: 0 };
     return state.visiting || !it ? { coins: 0 } : L.earned(it, item(it.itemId), now());
   }
   function tagSpot(id) {
