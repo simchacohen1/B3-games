@@ -2,6 +2,19 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-15",
+      "label": "Dec 15–21",
+      "groups": [
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-08",
       "label": "Dec 8–14",
       "groups": [
