@@ -260,7 +260,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     const ownPairs = new Map(own.map(([h, e]) => [h!, e!] as [string, string]));
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await takeTest(s, ownSet, 'own list');
-    await expect(s.locator('#levelTitle')).toHaveText('Week 3 test');
+    await expect(s.locator('#levelTitle')).toHaveText('Level 1');   // the level is shown once (2026-12-13)
     await expect(s.locator('#tiles .tile')).toHaveCount(7);
     await noScroll(s, 'boy home on his teacher\'s own list');
     await shot(s, 'boy-home-on-the-teachers-own-list');

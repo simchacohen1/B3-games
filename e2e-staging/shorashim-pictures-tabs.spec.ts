@@ -12,12 +12,12 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const SHOTS = process.env.FTT_SHORASHIM_SHOTS || path.join('staging-results', 'shorashim-pictures-tabs-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const alef = credentials?.studentAccounts.filter(s => s.classId === 'TEST-ALEF') || [];
+const boyA2 = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && s.name === 'Test Student A2');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
-test.skip(!SITE || alef.length < 1 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
-const STUDENTS = ['test_student_alef'];
+test.skip(!SITE || !boyA2 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+const STUDENTS = ['test_student_alef2'];   // A2: the other Shorashim specs use A1 (a run may share one class)
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const noScroll = async (p: Page, what: string) => {
@@ -75,7 +75,7 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
       return await o.evaluate(async ([f, a]: any) => {
         const db = (window as any).firebase.database(), P = (x: string) => db.ref(x);
         if (f === 'clean') { for (const id of a.ids) await P(`shorashimPath/b3-2026/${a.cls}/students/${id}`).remove().catch(() => undefined); for (const w of a.words) { await P('shorashimPictures/approved/' + w).remove().catch(() => undefined); await P('shorashimPictures/proposed/' + w).remove().catch(() => undefined); } }
-        if (f === 'seed') await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/profile`).update(a.profile);
+        if (f === 'startAt') await P(`shorashimPath/b3-2026/${a.cls}/students/${a.id}/teacher`).set({ startLevel: a.level, updatedAt: Date.now() });   // as the teacher page does
         if (f === 'whoami') return String((window as any).firebase.auth().currentUser?.email || 'none');
         if (f === 'approve') for (const [w, url] of Object.entries(a)) await P('shorashimPictures/approved/' + w).set({ url, at: Date.now() });
         if (f === 'approved') return JSON.stringify((await P('shorashimPictures/approved/' + a.word).once('value')).val());
@@ -129,9 +129,9 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     const approveAll: Record<string, string> = {};
     for (const id of lv25) approveAll[id] = 'https://funtorahtools.com/shorashim/revamp/pics/emoji/' + Array.from(sug.words[id].p[0] as string).map(c => c.codePointAt(0)!.toString(16)).join('-');
     await ownerDb('approve', approveAll);
-    await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], profile: { start: 25, startBy: 'test', placedAt: Date.now(), level: 25, openLevels: [25], completed: [] } });
+    await ownerDb('startAt', { cls: CLASS, id: STUDENTS[0], level: 25 });
     const s = await sCtx.newPage();
-    await signInBoy(s, alef[0], CLASS);
+    await signInBoy(s, boyA2!, CLASS);
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await expect(s.locator('#lvlTag')).toHaveText('Level 25');
