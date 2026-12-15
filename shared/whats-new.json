@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Davening",
+          "icon": "🔥",
+          "items": [
+            "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        },
+        {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
