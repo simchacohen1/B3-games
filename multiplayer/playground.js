@@ -55,6 +55,20 @@
   var OBJECTS = [], SOLIDS = [], BUSHES = [], SAND = null, PAINT = [];   // BUSHES = hiding spots, SAND = the slow patch, PAINT = what is painted on the ground
   // Map scale for a round with n players: 1.5x (86 x 54) for two boys, +0.1 for each extra boy, at most 2.5x (135 x 90).
   function mapScaleFor(n) { return Math.min(2.5, Math.round((1.5 + 0.1 * Math.max(0, n - 2)) * 20) / 20); }
+  // Where boy number `index` of `total` starts: a ring around the middle of the map.
+  function startSpot(index, total) {
+    var a = (index / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
+    return { x: W / 2 + Math.cos(a) * 4.2 * SC, y: H * 0.375 + Math.sin(a) * 3.2 * SC };
+  }
+  // Nothing solid grows on a start spot of this map's number of boys. Not in the original playground: its map never changes.
+  function onStart(o, x, y) {
+    if (!o.solid || WORLD.id === WORLDS.DEFAULT) return false;
+    for (var n = Math.max(2, Math.round((SC - 1.5) * 10) + 2), i = 0; i < n; i++) {
+      var s = startSpot(i, n), gx = Math.abs(s.x - x) - (o.w ? o.w / 2 : o.r), gy = Math.abs(s.y - y) - (o.d ? o.d / 2 : o.r || 0.4);
+      if (gx < PR + 0.8 && gy < PR + 0.8) return true;
+    }
+    return false;
+  }
   function buildWorld(scale, worldId) {
     WORLD = WORLDS.get(worldId);
     SC = Math.max(1, Math.min(2.5, Number(scale) || 1));
@@ -68,7 +82,7 @@
     var place = function (proto, n, gap) {
       for (var made = 0, tries = 0; made < n && tries < 400; tries++) {
         var x = 4 + rnd() * (W - 8), y = 5 + rnd() * (H - 9);
-        if (!farFrom(x, y, gap) || WORLD.keepOff && WORLD.keepOff(proto, x, y, SC)) continue;
+        if (!farFrom(x, y, gap) || onStart(proto, x, y) || WORLD.keepOff && WORLD.keepOff(proto, x, y, SC)) continue;
         var o = {}; for (var k in proto) o[k] = proto[k]; o.x = Math.round(x * 10) / 10; o.y = Math.round(y * 10) / 10; OBJECTS.push(o); made++;
       }
     };
@@ -550,8 +564,8 @@
 
   // ---------- a round on this screen ----------
   function spawnPoint(index, total) {
-    var a = (index / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
-    return resolve(W / 2 + Math.cos(a) * 4.2 * SC, H * 0.375 + Math.sin(a) * 3.2 * SC);
+    var s = startSpot(index, total);
+    return resolve(s.x, s.y);
   }
   function beginRound(late) {
     buildWorld(M.map || 1, M.world); ground = null; camYaw = 0; noItSince = 0;   // every screen builds the same map for this round

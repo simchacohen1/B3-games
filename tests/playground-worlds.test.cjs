@@ -23,7 +23,7 @@ function grab(name) {
 // The page's own map builder, spawn points and collisions, run here.
 function builder() {
   const code = 'var BASE_W = 54, BASE_H = 36, W = 54, H = 36, SC = 1, PR = 0.45;\n' + js.slice(js.indexOf('var WORLDS = window'), js.indexOf('  buildWorld(1);')) + '\n' + grab('resolve') + '\n' + grab('spawnPoint')
-    + '\nreturn { buildWorld, resolve, spawnPoint, get W() { return W; }, get H() { return H; }, get SOLIDS() { return SOLIDS; }, get BUSHES() { return BUSHES; }, get OBJECTS() { return OBJECTS; }, get SAND() { return SAND; }, get PAINT() { return PAINT; } };';
+    + '\nreturn { buildWorld, resolve, spawnPoint, startSpot, get W() { return W; }, get H() { return H; }, get SOLIDS() { return SOLIDS; }, get BUSHES() { return BUSHES; }, get OBJECTS() { return OBJECTS; }, get SAND() { return SAND; }, get PAINT() { return PAINT; } };';
   return new Function('window', code)({ B3PlaygroundWorlds: worlds }); // the page's own code from this repo, not outside input
 }
 const SIZES = [1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.1, 2.2, 2.3, 2.4, 2.5]; // 2 to 12 boys (mapScaleFor)
@@ -73,6 +73,14 @@ for (const w of worlds.list) test(`${w.name}: a fair map for 2 to 12 boys`, () =
       assert.ok(seen[near(p)], `${at}: start spot ${i} is closed off`);
     }
     for (const b of c.BUSHES) assert.ok(c.SOLIDS.every(s => s.c ? Math.hypot(s.x - b.x, s.y - b.y) > s.r + 0.3 : Math.abs(s.x - b.x) > s.w / 2 || Math.abs(s.y - b.y) > s.d / 2), `${at}: hiding spot at ${b.x},${b.y} is inside something`);
+  }
+});
+
+test('new worlds: no boy starts pressed against something, for 2 to 12 boys', () => {
+  const c = builder();
+  for (const w of worlds.list.filter(x => x.id !== 'playground')) for (let n = 2; n <= 12; n++) {
+    c.buildWorld(Math.min(2.5, 1.5 + (n - 2) / 10), w.id);
+    for (let i = 0; i < n; i++) { const s = c.startSpot(i, n), p = c.spawnPoint(i, n); assert.ok(Math.hypot(p.x - s.x, p.y - s.y) < 1e-6, `${w.id}, ${n} boys: start spot ${i} is on something`); }
   }
 });
 
