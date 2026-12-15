@@ -127,14 +127,15 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const problem=Core.sizeProblem(html);if(problem){fail(problem);return}
     const name=Core.nameFromFile(file.name);
     const mode=await chooseMode(name);if(!mode)return;
+    const newId=SWC()?SWC().newId():'',copy=fastCopy(newId,html);
     if(mode==='own'){
       // Own copies: it is kept in My files FIRST, because the boys' answers are saved against that file.
-      const id=await keep(name,html);
+      const id=await keep(name,html,{id:newId});
       if(!id)say('The boys can use the activity, but their answers cannot be saved because it is not in My files.');
-      await open({html,name,mode,file:id||''});
+      await open({html,name,mode,file:id||'',copy});
       return;
     }
-    if(await open({html,name}))void keep(name,html);
+    if(await open({html,name,copy}))void keep(name,html,{id:newId});else dropCopy(newId);
   });
   // "How should the boys get this activity?" -> 'watch' | 'own' | null (Cancel / Escape). A real dialog: he must choose.
   function chooseMode(name){
@@ -221,16 +222,62 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const strict=!!(opts&&opts.strict);
     try{
       const problem=Core.sizeProblem(html);if(problem)throw Error(problem);
-      const who=await me(),id=SWC().newId(),blob=new Blob([Core.savedFile(name,html)],{type:'application/json'});
+      const who=await me(),id=opts&&opts.id||SWC().newId(),blob=new Blob([Core.savedFile(name,html)],{type:'application/json'});
       const found=await firebase.storage().ref(who.prefix).listAll();
       const limit=SWC().LIMITS.teacherBoards;
-      if(found.items.filter(ref=>!ref.name.endsWith('.png')&&ref.name!==SWC().PREFS_ID+'.json').length>=limit)throw Error('you already have '+limit+' files in My files');
+      if(found.items.filter(ref=>!ref.name.endsWith('.png')&&!SWC().isHidden(ref.name)).length>=limit)throw Error('you already have '+limit+' files in My files');
       await firebase.storage().ref(who.prefix+SWC().objectName(id,'json')).put(blob,{contentType:'application/json',customMetadata:{displayName:Core.cleanName(name)||'Interactive',kind:'interactive',savedAt:String(Date.now())}});
       try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'interactive'}}))}catch(_){}
       document.dispatchEvent(new CustomEvent('pointer-files-changed',{detail:{added:'interactive'}}));
+      void fastCopy(id,html);
       return id;
-    }catch(error){if(strict)throw error;say('This activity is open, but it could not be kept in My files ('+(error&&error.message||'error')+').');return null}
+    }catch(error){if(opts&&opts.id)dropCopy(opts.id);if(strict)throw error;say('This activity is open, but it could not be kept in My files ('+(error&&error.message||'error')+').');return null}
   }
+  // ---------- The copy the boys download (interactive-core.js "comes as a file") ----------
+  // One compressed copy beside the activity, made once (when it is added, or the first time it is opened). -> {u,h,n} or null: a small
+  // activity needs none, and when it cannot be made the boys get the activity in pieces. Its address has a long random key in it; only
+  // the boys in the lesson are given it.
+  const copies=new Map();
+  function fastCopy(id,html){
+    if(!id||!SWC())return Promise.resolve(null);
+    if(copies.has(id))return copies.get(id);
+    const job=makeCopy(id,html).catch(()=>{copies.delete(id);return null});
+    copies.set(id,job);return job;
+  }
+  async function makeCopy(id,html){
+    const packed=await packText(html);if(packed.c!==1||!Core.isBig(packed))return null;
+    const who=await me(),h=await Core.fingerprint(html),ref=firebase.storage().ref(who.prefix+SWC().objectName(SWC().copyId(id),'json'));
+    const meta=await ref.getMetadata().catch(()=>null);
+    let n=packed.d.byteLength;
+    if(meta&&meta.customMetadata&&meta.customMetadata.hash===h)n=Number(meta.size)||n;
+    else{
+      const up=ref.put(new Blob([packed.d],{type:'application/json'}),{contentType:'application/json',cacheControl:'private, max-age=31536000, immutable',customMetadata:{kind:'copy',hash:h}});
+      up.on('state_changed',s=>{fast.up=Math.floor(100*s.bytesTransferred/(s.totalBytes||1))},()=>{});
+      await up;
+    }
+    return Core.cleanLink({u:await ref.getDownloadURL(),h,n});
+  }
+  function dropCopy(id){
+    const job=copies.get(id);if(!job)return;copies.delete(id);
+    void job.then(async link=>{if(link){const who=await me();await firebase.storage().ref(who.prefix+SWC().objectName(SWC().copyId(id),'json')).delete()}}).catch(()=>{});
+  }
+  // This lesson's activity: link (null = none, send in pieces), pictures (watching), no: boys who could not download it.
+  const COPY_WAIT_MS=45000;
+  let fast={link:null,until:0,up:0,pictures:[],no:new Set(),by:new WeakMap()};
+  function startFast(copy,html,id,ownMode){
+    fast={link:null,until:copy?Date.now()+COPY_WAIT_MS:0,up:0,pictures:[],no:new Set(),by:new WeakMap()};
+    if(!copy)return;
+    const mine=fast;
+    void copy.then(link=>{
+      if(fast!==mine)return;
+      if(link&&!ownMode){mine.pictures=Core.picturesOf(html);if(mine.pictures.reduce((sum,p)=>sum+p.length,0)<2*Core.PART_BYTES)link=null}
+      mine.link=link;mine.until=0;
+      if(!active()||state.id!==id||!state.shared)return;
+      if(ownMode)syncOwn();else schedule();
+    });
+  }
+  const preparing=()=>fast.until>Date.now();
+  const byFile=e=>!!fast.link&&e.parts===true&&!fast.no.has(Core.studentKey(e));
   async function readSaved(file){
     const who=await me(),ref=firebase.storage().ref(who.prefix+SWC().objectName(file.id,'json'));
     const url='https://firebasestorage.googleapis.com/v0/b/'+encodeURIComponent(ref.bucket)+'/o/'+encodeURIComponent(ref.fullPath)+'?alt=media';
@@ -245,9 +292,10 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // My files "Open": file is a row from the teacher's My files list ({id,name,kind:'interactive'}).
   async function openSaved(file){
     const saved=await readSaved(file);
+    const copy=fastCopy(file.id,saved.html);
     const name=file.name||saved.name,mode=await chooseMode(name);
     if(!mode)return false;
-    return open({html:saved.html,name,mode,file:mode==='own'?file.id:''});
+    return open({html:saved.html,name,mode,file:mode==='own'?file.id:'',copy});
   }
 
   // ---------- The lesson area ----------
@@ -340,7 +388,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     for(let i=0;i<50&&busy();i++)await new Promise(r=>setTimeout(r,100));
     return !busy();
   }
-  async function open({html,name,mode='watch',file=''}){
+  async function open({html,name,mode='watch',file='',copy=null}){
     const problem=Core.sizeProblem(html);if(problem){fail(problem);return false}
     if(!stage||openBtn.disabled&&!active()){fail('Start the lesson first.');return false}
     const ownMode=mode==='own';
@@ -353,6 +401,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     // bottom bar, the same place and words as a whiteboard, take it away from the boys and bring it back.
     state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:'',shared:true};
     history=[];pending=[];rates.clear();lastRosterSig='';
+    startFast(copy,html,id,ownMode);
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:setTimeout(()=>logSeen('start'),30000),last:null};
     frame=h('iframe','cpia-frame');frame.title='Interactive: '+state.name;
     frame.setAttribute('sandbox',Core.SANDBOX);
@@ -374,7 +423,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   function stop(quiet){
     if(!active())return;
     const id=state.id;
-    stopOwn();dropLines();
+    stopOwn();dropLines();startFast(null);
     state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:'',shared:false};
     clearInterval(aliveTimer);clearInterval(rosterTimer);clearTimeout(flushTimer);flushTimer=0;
     pending=[];history=[];
@@ -421,6 +470,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   function getting(){
     const out={};
     for(const line of lines.values())if(line.total>1){const k=Core.studentKey(line.entry),pct=Math.floor(100*(line.total-line.list.length)/line.total);if(out[k]===undefined||pct>out[k])out[k]=pct}
+    // Downloading the file: his own page says how far he is.
+    for(const k of Object.keys(seen.reports)){const r=seen.reports[k];if(out[k]===undefined&&r.why==='loading'&&r.pct!==undefined&&Date.now()-r.at<=Core.REPORT_STALE_MS)out[k]=r.pct}
     return out;
   }
   function renderBar(){
@@ -475,6 +526,11 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       seePill.title='The boys do not see this Interactive now. Press ▶ Show to students (bottom bar) to show it to them.';
       seeNote.hidden=true;for(const b of names.children){b.classList.remove('cpia-nosee','cpia-sees');delete b.dataset.why;b.title=nameTitle(b,null);b.setAttribute('aria-label',b.title)}
       return;
+    }
+    // The copy they download is still going up (only the first time this activity is used).
+    if(preparing()){
+      seen.last=null;seePill.textContent='Getting it ready… '+fast.up+'%';seePill.classList.remove('cpia-see-warn');seePill.title='The activity goes up once, then every boy downloads it.';
+      seeNote.hidden=true;return;
     }
     // Just opened, or he just joined: it is about to go to him ("sending…"), so no reason is named in the first seconds.
     for(const p of present)if(!seen.sentAt[p.key])seen.sentAt[p.key]=Date.now();
@@ -581,25 +637,36 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     }
     return {c:0,d:text};
   }
+  // The same, for a boy who has the file: its pictures as short marks.
+  async function squeezed(list,id){return {...await packText(Core.squeeze(JSON.stringify(list),fast.pictures,id)),a:1}}
   function busy(entry){const ch=entry.connection&&entry.connection.dataChannel;return !!(ch&&ch.bufferedAmount>6000000)}
   function flush(){
     if(!active()||state.mode==='own')return;
     if(!state.shared){pending=[];return}
+    if(preparing()){pending=[];return}   // nobody has it yet; each boy starts from the full picture in history
     const batch=pending;pending=[];const hist=history.slice(),id=state.id;
     chain=chain.then(async()=>{
       if(state.id!==id)return;
       const targets=entries();
       const late=targets.filter(e=>synced.get(e.connection)!==id),current=targets.filter(e=>synced.get(e.connection)===id);
-      if(batch.length&&current.length)sendAll(current,await pack(batch),id);
+      if(batch.length&&current.length){
+        const viaFile=current.filter(e=>fast.by.get(e.connection)===id),whole=current.filter(e=>fast.by.get(e.connection)!==id);
+        if(whole.length)sendAll(whole,await pack(batch),id);
+        if(viaFile.length)sendAll(viaFile,await squeezed(batch,id),id);
+      }
       // No full picture to start a late boy from (yet): ask the frame for one; he is caught up on the next round.
       if(late.length&&Core.lastFull(hist)<0){askFresh();return}
       if(late.length&&hist.length){
-        const packed=await pack(hist);if(state.id!==id)return;
+        const link=fast.link;let small=null,packed=null;
+        for(const e of late){if(byFile(e))small=small||await squeezed(hist,id);else packed=packed||await pack(hist)}
+        if(state.id!==id||fast.link!==link)return;
         for(const e of late){
+          const viaFile=byFile(e);if(viaFile?!small:!packed)continue;   // changed meanwhile: the next round has him
           if(busy(e)||Core.waitsBehind(e,targets))continue;
           dropLine(e.connection);
-          send(e,{type:'ia-start',id,name:state.name,cls:classId,control:Core.controlFor(state,Core.studentKey(e))});
-          put(e,{type:'ia-data',id,...packed});
+          send(e,{type:'ia-start',id,name:state.name,cls:classId,control:Core.controlFor(state,Core.studentKey(e)),...(viaFile?{link}:{})});
+          if(viaFile)fast.by.set(e.connection,id);else fast.by.delete(e.connection);
+          put(e,{type:'ia-data',id,...(viaFile?small:packed)});
           synced.set(e.connection,id);seen.sentAt[Core.studentKey(e)]=Date.now();seen.again.delete(Core.studentKey(e));
         }
       }
@@ -623,7 +690,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       // Two tabs open: the one that shows it counts, not the one behind it.
       const prev=seen.reports[key];
       if(prev&&prev.why==='shown'&&why!=='shown'&&prev.from!==member.id&&Date.now()-prev.at<6000)return;
-      if(why&&key)seen.reports[key]={why,at:Date.now(),from:member.id};
+      if(why&&key)seen.reports[key]={why,at:Date.now(),from:member.id,...(Number.isInteger(message.pct)&&message.pct>=0&&message.pct<=100?{pct:message.pct}:{})};
       return;
     }
     if(message.type==='ia-page'){
@@ -635,8 +702,10 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     }
     if(message.type==='ia-resync'){
       if(!state.shared)return;
+      // He could not download the file: from now on he gets it in pieces.
+      const who=Core.studentKey(member),noFile=message.nofile===true&&!!who&&!fast.no.has(who);if(noFile)fast.no.add(who);
       // His copy broke (or he reloaded): send him the whole picture again.
-      const r=rates.get('resync:'+Core.studentKey(member))||0;if(Date.now()-r<5000)return;
+      const r=rates.get('resync:'+Core.studentKey(member))||0;if(!noFile&&Date.now()-r<5000)return;
       rates.set('resync:'+Core.studentKey(member),Date.now());dropLine(member.connection);synced.delete(member.connection);seen.again.add(Core.studentKey(member));schedule();return;
     }
     if(message.type!=='ia-tap')return;
@@ -705,13 +774,13 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // Every second: each boy in the lesson who has not got this activity yet (joined late, refreshed, reconnected) gets it now,
   // and then the Follow me state, so he lands on the teacher's page.
   function syncOwn(){
-    if(!active()||state.mode!=='own'||!own.packed||!state.shared)return;
+    if(!active()||state.mode!=='own'||!own.packed||!state.shared||preparing())return;
     const all=entries();
     for(const e of all){
       if(synced.get(e.connection)===state.id||busy(e)||Core.waitsBehind(e,all))continue;
       const k=Core.studentKey(e),again=seen.again.has(k);
       dropLine(e.connection);
-      if(!put(e,{type:'ia-own',id:state.id,name:state.name,cls:classId,teacher:state.teacher,file:state.file,...own.packed,...(again?{again:true}:{})}))continue;
+      if(!put(e,{type:'ia-own',id:state.id,name:state.name,cls:classId,teacher:state.teacher,file:state.file,...(byFile(e)?{link:fast.link}:own.packed),...(again?{again:true}:{})}))continue;
       synced.set(e.connection,state.id);seen.sentAt[k]=Date.now();seen.again.delete(k);
       if(own.state)put(e,followMessage());
     }

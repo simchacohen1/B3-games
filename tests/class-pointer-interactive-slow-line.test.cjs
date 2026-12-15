@@ -40,7 +40,7 @@ test('a missing piece, a piece of another sending, or junk is refused', () => {
 function sender() {
   const body = mode.slice(mode.indexOf('  function put(entry,message){'), mode.indexOf('  function renderBar(){'));
   assert.ok(body.length > 500);
-  const timers = [], sent = [], state = { active: true, id: 'a1' }, seen = { sentAt: {} }, lines = new Map();
+  const timers = [], sent = [], state = { active: true, id: 'a1' }, seen = { sentAt: {}, reports: {} }, lines = new Map();
   const channel = { bufferedAmount: 0 }, entry = { parts: true, studentId: 's1', connection: { open: true, dataChannel: channel } };
   const send = (e, m) => { sent.push(m); channel.bufferedAmount += m.d ? m.d.byteLength : 50; return true; };
   const api = new Function('Core', 'lines', 'state', 'seen', 'send', 'setTimeout', 'clearTimeout', 'let lineNo=0;const active=()=>state.active;' + body + ';return {put,dropLine,dropLines,getting}')(

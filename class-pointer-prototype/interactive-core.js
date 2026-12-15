@@ -252,6 +252,33 @@
     return {state:null,pct:100,message:{...s.head,d:all}};
   }
   // A boy's report -> 'shown' | other code | null (anything else is ignored).
+  // ---------- A big activity comes as a file (2026-12-15) ----------
+  // In pieces, the teacher's computer sends the whole activity once for EVERY boy. As a file it goes up once (a compressed copy beside the
+  // activity in the teacher's My files), each boy downloads it like any web page, and his browser keeps it for the next lesson. The boys
+  // get its address and fingerprint over the lesson; a boy who cannot download it gets it in pieces, as before.
+  // Watching, what is sent is the live page, not the file, but nearly all of its size is the same pictures: each picture that is in
+  // the file is sent as a short mark (squeeze) and put back on the boy's page (unsqueeze).
+  const FILE_START='https://firebasestorage.googleapis.com/v0/b/',MAX_FILE_BYTES=9*1024*1024;
+  function cleanLink(link){
+    if(!link||typeof link!=='object'||typeof link.u!=='string'||link.u.length>1500||!link.u.startsWith(FILE_START))return null;
+    if(typeof link.h!=='string'||!/^[0-9a-f]{64}$/.test(link.h)||!Number.isInteger(link.n)||link.n<1||link.n>MAX_FILE_BYTES)return null;
+    return {u:link.u,h:link.h,n:link.n};
+  }
+  const PICTURE=/data:[a-z0-9.+-]+\/[a-z0-9.+-]+(?:;[a-z0-9=.+-]+)*,[A-Za-z0-9+\/=%_-]{2000,}/gi;
+  const picturesOf=html=>Array.from(new Set(String(html).match(PICTURE)||[]));
+  const mark=(id,i)=>'b3pic:'+id+':'+i+':';
+  function squeeze(text,pictures,id){
+    const at=new Map(pictures.map((p,i)=>[p,i]));
+    return text.replace(PICTURE,m=>at.has(m)?mark(id,at.get(m)):m);
+  }
+  function unsqueeze(text,pictures,id){
+    if(!/^[A-Za-z0-9-]{1,80}$/.test(id))return text;
+    return text.replace(new RegExp('b3pic:'+id+':(\\d{1,5}):','g'),(m,i)=>pictures[i]===undefined?m:pictures[i]);
+  }
+  async function fingerprint(text){
+    const d=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)));
+    return Array.from(d,b=>b.toString(16).padStart(2,'0')).join('');
+  }
   function cleanShowReport(state,message){
     if(!state||!state.active||!message||message.type!=='ia-shown'||message.id!==state.id)return null;
     return SHOW_CODES.includes(message.why)?message.why:null;
@@ -283,6 +310,6 @@
   const api={MAX_HTML_BYTES,MAX_EVENTS,CSP,SANDBOX,TAP_GAP_MS,TAPS_PER_10S,cleanName,nameFromFile,isHtmlFile,sizeProblem,inlineScript,buildSrcdoc,
     studentKey,roster,giveControl,keepControl,cleanTap,controlFor,cleanEvents,lastFull,historyAfter,scrubEvents,parseSaved,savedFile,
     MODES,cleanOwnStart,cleanFollow,cleanPageReport,answersByBoy,answerText,
-    pageOf,waitsBehind,PART_BYTES,SEND_AHEAD,isBig,splitParts,joinPart,SHOW_CODES,WHY_TEXT,REPORT_STALE_MS,ANSWER_WAIT_MS,cleanShowReport,seeSummary,seeText};
+    pageOf,waitsBehind,PART_BYTES,SEND_AHEAD,isBig,splitParts,joinPart,cleanLink,picturesOf,squeeze,unsqueeze,fingerprint,SHOW_CODES,WHY_TEXT,REPORT_STALE_MS,ANSWER_WAIT_MS,cleanShowReport,seeSummary,seeText};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerInteractiveCore=api;
 })(typeof window==='undefined'?globalThis:window);

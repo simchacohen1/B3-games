@@ -1,4 +1,4 @@
-import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { test, expect, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -47,7 +47,7 @@ const slowUpload = (speed: number) => {
   Object.defineProperty(proto, 'bufferedAmount', { configurable: true, get() { return realAmount.get!.call(this) + (queues.get(this)?.bytes || 0); } });
   let last = performance.now();
   setInterval(() => {
-    const now = performance.now(), add = (now - last) / 1000 * speed; last = now;
+    const now = performance.now(), rate = (window as any).__slow || speed, add = (now - last) / 1000 * rate; last = now;
     for (const [channel, q] of queues) {
       if (channel.readyState !== 'open') { if (channel.readyState !== 'connecting') queues.delete(channel); continue; }
       q.credit = Math.min(q.credit + add, speed);
@@ -82,6 +82,61 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   await expect.poll(joined, { timeout: 300000 }).toBeGreaterThanOrEqual(3);
 
   await shot(pages[1], 'davening-boy-before-sharing');
+
+  // The same slow internet for both ways: the teacher uploads UP in all, each boy downloads at most SPEED.
+  // block: the boys cannot reach the file storage (a school filter), so they must get the activity in pieces over the lesson.
+  const UP = 270 * 1024, boyNet: CDPSession[] = [], files: { boy: number; cached: boolean }[] = [];
+  const net = (c: CDPSession, down: number, up: number) => c.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: down, uploadThroughput: up });
+  const teacherNet = await t.context().newCDPSession(t); await teacherNet.send('Network.enable'); await net(teacherNet, -1, UP);
+  for (let i = 0; i < 3; i++) {
+    const c = await pages[i].context().newCDPSession(pages[i]); await c.send('Network.enable'); boyNet.push(c);
+    c.on('Network.responseReceived', e => { if (e.response.url.includes('ftt-copy-')) files.push({ boy: i, cached: !!e.response.fromDiskCache }); });
+  }
+  const block = (on: boolean) => Promise.all(boyNet.map(c => c.send('Network.setBlockedURLs', { urls: on ? ['*ftt-copy-*'] : [] })));
+  const until = async (limit: number, from: number) => { let s: string[] = []; while (Date.now() - from < limit) { s = await Promise.all(pages.map(seen)); if (s.every(x => x === 'shown')) return Math.round((Date.now() - from) / 1000); await t.waitForTimeout(500); } return -1; };
+  const choose = async (mode: string) => {
+    const chooser = t.waitForEvent('filechooser');
+    await t.locator('#openInteractive').evaluate((e: HTMLElement) => e.click());
+    await (await chooser).setFiles({ name: STAMP + '.html', mimeType: 'text/html', buffer: Buffer.from(ACTIVITY) });
+    await t.locator(`#cpiaChoose [data-mode="${mode}"]`).click(); return Date.now();
+  };
+  const close = async () => { await t.locator('.cpia-bar .cpia-stop').click(); await expect(t.locator('#cpInteractive')).toBeHidden({ timeout: 30000 }); await t.waitForTimeout(3000); };
+  const times: Record<string, number> = {};
+  // Pieces, with nine boys sharing the teacher's upload: each gets a ninth of it.
+  await block(true); await t.evaluate(v => { (window as any).__slow = v; }, UP / 9);
+  times.piecesNineBoys = await until(300000, await choose('watch')); await close();
+  // The file: first time (it has to go up first), both modes.
+  await block(false); await Promise.all(boyNet.map(c => net(c, SPEED, -1)));
+  files.length = 0;
+  const at = await choose('watch'); await t.waitForTimeout(6000); await shot(t, 'file-teacher-getting-ready');
+  times.fileFirstTimeWatch = await until(300000, at);
+  expect(new Set(files.map(f => f.boy)).size, 'every boy downloaded the file').toBe(3);
+  await expect(t.locator('#cpiaSee')).toHaveText('✓ 3/3 see it', { timeout: 15000 });
+  for (const p of pages) expect(await p.evaluate(() => Array.from((document.querySelector('#cpIaView iframe') as HTMLIFrameElement).contentDocument!.querySelectorAll('img')).filter(i => (i.getAttribute('src') || '').length > 500000).length), 'all six pictures are back in his copy').toBe(6);
+  await shot(pages[1], 'file-davening-boy-watching'); await close();
+  times.fileFirstTimeOwn = await until(300000, await choose('own'));
+  const id = await t.evaluate(() => (window as any).ClassPointerInteractive.state().file); expect(id).toBeTruthy(); await close();
+  // The next lesson: the boys' pages are opened afresh and the same activity is opened from My files.
+  await Promise.all(boyNet.map(c => net(c, -1, -1)));
+  for (const p of pages) await p.reload({ waitUntil: 'domcontentloaded' });
+  await t.waitForTimeout(5000);
+  await expect.poll(() => t.evaluate(() => new Set(Array.from((window as any).ClassPointerBridge.presence().values()).filter((m: any) => m.connection?.open).map((m: any) => m.studentId)).size), { timeout: 180000 }).toBeGreaterThanOrEqual(3);
+  await t.waitForTimeout(25000);
+  await Promise.all(boyNet.map(c => net(c, SPEED, -1))); files.length = 0;
+  for (const mode of ['watch', 'own']) {
+    await t.evaluate(([f, name]) => { void (window as any).ClassPointerInteractive.openSaved({ id: f, name, kind: 'interactive' }); }, [id, STAMP]);
+    const pick = t.locator(`#cpiaChoose [data-mode="${mode}"]`); await expect(pick).toBeVisible({ timeout: 90000 }); await pick.click();
+    times[mode === 'own' ? 'fileNextLessonOwn' : 'fileNextLessonWatch'] = await until(300000, Date.now()); await close();
+  }
+  const listed = await t.evaluate(() => (window as any).FTTSavedWork.store.list().then((l: any[]) => l.map(f => f.id)));
+  expect(listed.some((x: string) => x.startsWith('ftt-copy-')), 'the copy is not a file in My files').toBe(false);
+  console.log('TIMES', JSON.stringify(times), 'FILES', JSON.stringify(files));
+  fs.writeFileSync(path.join(SHOTS, 'times.json'), JSON.stringify({ times, files }, null, 2));
+  for (const [k, v] of Object.entries(times)) expect.soft(v, k + ': all three boys see it').toBeGreaterThan(0);
+  expect.soft(times.fileNextLessonWatch, 'kept from last time, so nearly at once').toBeLessThan(15);
+  // From here on the boys cannot reach the file storage: everything below must still work, in pieces.
+  await Promise.all(boyNet.map(c => net(c, -1, -1))); await net(teacherNet, -1, -1); await block(true);
+  await t.evaluate(v => { (window as any).__slow = v; }, SPEED);
 
   const results: Record<string, unknown> = {};
   for (const mode of ['watch', 'own'] as const) {

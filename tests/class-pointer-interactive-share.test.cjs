@@ -17,7 +17,7 @@ test('opening an Interactive shares it with the boys at once', () => {
 
 test('nothing reaches a boy while it is not shared (picture stream, own copies, resync)', () => {
   assert.match(mode, /if\(!state\.shared\)\{pending=\[\];return\}/);
-  assert.match(mode, /!own\.packed\|\|!state\.shared\)return;/);
+  assert.match(mode, /!own\.packed\|\|!state\.shared\|\|preparing\(\)\)return;/);
   assert.match(mode, /if\(message\.type==='ia-resync'\)\{\r?\n\s*if\(!state\.shared\)return;/);
 });
 
