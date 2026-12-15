@@ -6,10 +6,10 @@
       "label": "Dec 15–21",
       "groups": [
         {
-          "title": "Class Pointer & lessons",
-          "icon": "👆",
+          "title": "Homework",
+          "icon": "📚",
           "items": [
-            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom."
+            "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once."
           ]
         },
         {
@@ -24,6 +24,13 @@
           "icon": "🔥",
           "items": [
             "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom."
           ]
         }
       ]
