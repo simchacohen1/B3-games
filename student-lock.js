@@ -351,6 +351,8 @@
       }
       return !!(states[id] && states[id].kind === 'scheduled-open');
     },
+    // The class's scheduled recess times (recess-core.js), followed live with the locks. null = none, or not known yet.
+    recess: function (classId) { var l = locksByClass[classId]; return l && l.recess || null; },
     onChange: function (fn) { listeners.push(fn); },
     get readFailed() { return readFailed; },
     // False until his teacher's locks were read once: a page can keep its own loading screen up until then.

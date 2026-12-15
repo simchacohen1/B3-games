@@ -575,6 +575,14 @@
   // for the class). arcadeState = { gamesLocked, itemAccess } read from the class's multiplayerCenter record.
   var arcadeState = null, arcadeTimer = null, arcadeWatch = { id: "", offs: [], timer: null };
   var ARCADE_LEAVES = ["gamesLocked", "itemAccess", "schedule"];
+  // Scheduled recess (recess-core.js): what is open right now = the class's list plus the recess that is on. lastRecess keeps the last
+  // answer, so one failed read never closes a recess that is on.
+  var lastRecess = { classId: "", value: null };
+  function recessPath(classId) { return "b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId) + "/locks/recess"; }
+  function openState() {
+    if (!window.B3Recess || !arcadeState || !arcadeState.recess) return arcadeState;
+    return Object.assign({}, arcadeState, { itemAccess: window.B3Recess.effective(arcadeState.itemAccess, arcadeState.recess, schoolNow(), { classId: studentClassId, settings: lastSettings }) });
+  }
   // Daily minutes: this boy's play time today per game (seconds), counted only while he is really playing (this page open, visible,
   // and touched within the last minute). Saved in small steps at multiplayerCenter/.../classes/<c>/gameTime/<day>/<studentId>/<game>.
   var arcadeStudentId = "", arcadeDay = "", arcadeUsage = {}, arcadePending = {}, arcadeClock = null, arcadeLastActive = Date.now(), arcadeLastVerdict = null;
@@ -634,6 +642,12 @@
         }, function () {});
         arcadeWatch.offs.push(function () { lessonRef.off("value", lessonCb); });
       }
+      var recessRef = db.ref(recessPath(classId)), recessFirst = true;
+      var recessCb = recessRef.on("value", function () {
+        if (recessFirst) { recessFirst = false; return; }
+        clearTimeout(arcadeWatch.timer); arcadeWatch.timer = setTimeout(checkNow, 150);
+      }, function () {});
+      arcadeWatch.offs.push(function () { recessRef.off("value", recessCb); });
       var schoolRef = db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/schoolDefaults"), schoolFirst = true;
       var schoolCb = schoolRef.on("value", function (snap) {
         if (arcadeState) arcadeState.school = snap.val();
@@ -670,7 +684,7 @@
   function canPlay(game) {
     var policy = window.B3ArcadeOpen, key = String(game || ""), yes = { open: true, message: "" };
     if (!studentActive || isGuestPreview() || !policy || !policy.isKnown(key) || !arcadeState || arcadeState.unreadable) return yes;
-    var r = policy.evaluateFor(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow());
+    var r = policy.evaluateFor(openState(), key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow());
     if (r.open) return yes;
     var name = policy.ITEMS.filter(function (i) { return i.id === key; })[0].name;
     if (r.reason === "time-used") return { open: false, message: "You've used your " + r.limitMinutes + (r.limitMinutes === 1 ? " minute" : " minutes") + " of " + name + " today. Pick another game." };
@@ -722,7 +736,7 @@
     if (key && !window.B3ArcadeOpen.isKnown(key)) return { open: true, reason: "not-gated" };
     if (key === "class-pointer" && lessonIsLive()) { clearTimeout(lessonTimer); lessonTimer = setTimeout(redecide, 30000); return { open: true, until: 0, reason: "lesson-live", key: key }; }
     if (!arcadeState || arcadeState.unreadable) return { open: false, reason: "unreadable" };
-    var r = key ? window.B3ArcadeOpen.evaluateFor(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow()) : { open: window.B3ArcadeOpen.anyGameOpen(arcadeState, schoolNow()), until: 0 };
+    var r = key ? window.B3ArcadeOpen.evaluateFor(openState(), key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow()) : { open: window.B3ArcadeOpen.anyGameOpen(openState(), schoolNow()), until: 0 };
     clearTimeout(arcadeTimer);
     // A timer ends by the clock: look again the moment it runs out.
     if (r.open && r.until > 0) arcadeTimer = setTimeout(redecide, Math.min(Math.max(r.until - schoolNow(), 0) + 300, 2147000000));
@@ -746,16 +760,16 @@
   function allowedDuringLock() {
     var core = window.B3LockAllowCore, now = schoolNow(), info = { locked: false, ids: [] }, through = false;
     if (core && studentActive && studentClassId && arcadeState && !arcadeState.unreadable && lastSettings) {
-      var emergency = lastSettings.siteEnabled === false;
+      var emergency = lastSettings.siteEnabled === false, openAccess = openState().itemAccess;
       var siteClass = studentClassId === "et" || studentClassId === "wt";
       var locked = siteClass ? !classIsOpen(lastSettings, studentClassId).open : core.platformLocked(assignedClass, now);
       info.locked = locked && !emergency;
-      info.ids = info.locked ? core.allowedIds(arcadeState.itemAccess, now) : [];
-      through = core.letsThrough({ locked: locked, emergency: emergency, itemAccess: arcadeState.itemAccess, key: itemKey(), now: now });
+      info.ids = info.locked ? core.allowedIds(openAccess, now) : [];
+      through = core.letsThrough({ locked: locked, emergency: emergency, itemAccess: openAccess, key: itemKey(), now: now });
       // An allowance ends by the clock: look again the moment the first one runs out.
       clearTimeout(allowTimer);
       if (info.ids.length) {
-        var soonest = core.allowedUntil(arcadeState.itemAccess, info.ids[0], now);
+        var soonest = core.allowedUntil(openAccess, info.ids[0], now);
         allowTimer = setTimeout(redecide, Math.min(Math.max(soonest - now, 0) + 300, 2147000000));
       }
     }
@@ -879,10 +893,12 @@
         // "Allow now" rules: loaded without waiting, so a slow or failed load never holds up the gate (no allowance until it is here).
         // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
         // "Report a bug" pill picks its spot once the page settles).
-        if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261213-allow1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(arcadeState.itemAccess,schoolNow()).length)decide(lastSettings);},function(){});
+        if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261213-allow1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(openState().itemAccess,schoolNow()).length)decide(lastSettings);},function(){});
+        if(!window.B3Recess)await loadOneScript(new URL("recess-core.js?v=20261215-recess1",rootBase).href).catch(function(){});
         arcadeStudentId=studentId;
+        try{lastRecess={classId:studentClassId,value:await fetchJson(databaseUrl()+"/"+recessPath(studentClassId)+".json")};}catch(recessError){if(lastRecess.classId!==studentClassId)lastRecess={classId:studentClassId,value:null};}
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
-        arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
+        arcadeState={recess:lastRecess.value};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
         // The owner's school-wide defaults (open by default, daily minutes) and this boy's play time today (daily minutes).
         try{arcadeState.school=await fetchJson(databaseUrl()+"/multiplayerCenter/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/schoolDefaults.json");}catch(schoolError){arcadeState.school=null;}
         try{arcadeDay=window.B3ArcadeOpen.dayKey(schoolNow());arcadeUsage=(await fetchJson(arcadeBase(studentClassId)+"/gameTime/"+arcadeDay+"/"+encodeURIComponent(studentId)+".json"))||{};}catch(usageError){arcadeUsage={};}

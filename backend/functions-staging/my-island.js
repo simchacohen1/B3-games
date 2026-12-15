@@ -20,6 +20,7 @@ const stagingCors = require('./staging-cors.cjs');
 const rtdb = admin.database();
 const core = require('./my-island-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
+const { withRecess } = require('./student-locks-core.cjs');
 const lockAllow = require('./lock-allow-server.cjs');
 
 const OWNER_EMAIL = 'owner@funtorahtools-staging.test';
@@ -61,8 +62,9 @@ async function isOwner(decoded) {
 async function isOpen(classId) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(classId || ''))) return false;
   const base = `multiplayerCenter/workspaces/${WORKSPACE}/classes/${classId}`;
-  const [flag, itemAccess, defaults, groups] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`),
+  const [flag, savedAccess, defaults, groups] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`),
     store.get(`multiplayerCenter/workspaces/${WORKSPACE}/schoolDefaults`).catch(() => null), store.get(`multiplayerCenter/workspaces/${WORKSPACE}/gameGroups`).catch(() => null)]);
+  const itemAccess = await withRecess(store, classId, savedAccess);   // scheduled recess
   const state = { gamesLocked: flag, itemAccess, school: { defaultOn: defaults?.defaultOn || {}, dailyMinutes: defaults?.dailyMinutes || {}, groups: groups || {} } };
   if (arcadeOpen.evaluate(state, 'my-island', Date.now()).open === true) return true;
   // "Allow now": the class is locked and the teacher let My Island through (only while locked; the emergency lock still wins).

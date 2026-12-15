@@ -452,7 +452,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="shared/redo-notice.js?v=20261203-grades" defer></script>
 <script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
-<script defer src="school-clock.js?v=20261215-1"></script>
+<script defer src="school-clock.js?v=20261215-1"></script><script defer src="recess-core.js?v=20261215-recess1"></script>
 <script defer src="student-lock.js?v=20261209-lesson1" data-feature="home"></script>
 <script src="/b3-loading.js?v=20261213-label" data-label="Loading…" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
@@ -1666,13 +1666,15 @@ document.addEventListener("DOMContentLoaded",function(){
   // The scheduled-open windows come from student-lock.js (it follows the class's locks live). Draw again the moment a window
   // starts or ends, so a page that is already open does not wait for the 15-second refresh.
   function scheduledOpenNow(gameId){try{return window.B3StudentLock?.scheduledOpen?.(gameId,myClassId)===true;}catch(e){return false;}}
+  // Scheduled recess (recess-core.js): its tiles stay on screen during the class's automatic lock hours.
+  function recessOpenNow(gameId){try{return window.B3Recess?.tileOpen(window.B3StudentLock?.recess?.(myClassId),gameId,schoolNow(),{classId:myClassId,settings:currentSettings})===true;}catch(e){return false;}}
   let scheduledOpenSig="",scheduledOpenWatching=false;
   function watchScheduledOpen(){
     const lock=window.B3StudentLock;
     if(scheduledOpenWatching||!lock||typeof lock.onChange!=="function")return;
     scheduledOpenWatching=true;
     lock.onChange(states=>{
-      const sig=Object.keys(states||{}).filter(id=>scheduledOpenNow(id)).sort().join(",");
+      const sig=Object.keys(states||{}).filter(id=>scheduledOpenNow(id)||recessOpenNow(id)).sort().join(",");
       if(sig!==scheduledOpenSig){scheduledOpenSig=sig;renderStudentAccess();}
     });
   }
@@ -1769,7 +1771,7 @@ document.addEventListener("DOMContentLoaded",function(){
       const classOpen=currentSettings.classGames?.[myClassId]?.[game.id]!==false;
       // A tool inside its own weekly open window (Locks panel, "Opens by itself": Davening / Chayus Meter) stays open while
       // the class lock hours are on, like a star. An activity switched off for the class or the site still wins (above).
-      const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId)||scheduledOpenNow(game.id);
+      const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId)||scheduledOpenNow(game.id)||recessOpenNow(game.id);
       const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&globallyActive&&(info.open||exceptionAllowed);
       const closed=show&&!classOpen;
 

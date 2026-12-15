@@ -39,9 +39,14 @@
   // Nothing is reported until ALL the places have answered once (a failed read counts as answered), so a half-loaded state
   // can never flash "All closed" before the real count (no-flash rule).
   function watch(db, policy, workspace, classId, cb) {
-    var state = {}, refs = [], timer = 0, any = false, waiting = 4;   // one per listen() below
+    var state = {}, refs = [], timer = 0, any = false, waiting = 5;   // one per listen() below
     var classPath = 'multiplayerCenter/workspaces/' + workspace + '/classes/' + classId;
-    function emit() { if (any) cb(summarize(policy, state, schoolNow()), describe(policy, state, schoolNow())); }
+    // Scheduled recess (recess-core.js) counts as open while it is on.
+    function current() {
+      if (!root.B3Recess || !state.recess) return state;
+      return Object.assign({}, state, { itemAccess: root.B3Recess.effective(state.itemAccess, state.recess, schoolNow(), { classId: classId }) });
+    }
+    function emit() { if (any) { var s = current(); cb(summarize(policy, s, schoolNow()), describe(policy, s, schoolNow())); } }
     function listen(path, apply) {
       var ref = db.ref(path);
       var answered = false;
@@ -53,6 +58,7 @@
     listen(classPath + '/itemAccess', function (v) { state.itemAccess = v; });
     listen('multiplayerCenter/workspaces/' + workspace + '/gameGroups', function (v) { state.groups = v || {}; });
     listen('multiplayerCenter/workspaces/' + workspace + '/schoolDefaults', function (v) { state.school = v || {}; });
+    listen('b3Games/workspaces/' + workspace + '/classes/' + classId + '/locks/recess', function (v) { state.recess = v; });
     timer = setInterval(emit, 15000); // a timed opening ends by itself
     return function () { refs.forEach(function (stop) { stop(); }); clearInterval(timer); };
   }
