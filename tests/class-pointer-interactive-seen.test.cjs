@@ -191,3 +191,12 @@ test('teacher: Send again with a list sends only to those boys', () => {
   assert.deepEqual([...keys(undefined)], ['a', 'b']);
   assert.deepEqual([...keys(['z'])], [], 'a boy who already sees it is not sent anything');
 });
+
+test('the bar wraps and the names take their own line, so 12 boys are not squeezed into one name per line under the count', () => {
+  // Staging 2026-12-15: in the tabs row the names box got ~40px, every name sat on its own line (bar 377px tall with 12 boys)
+  // and "✓ 12/12 see it" lay on top of them.
+  const mode = read('class-pointer-prototype/interactive-mode.js');
+  assert.match(mode, /\.cpia-bar\{flex-wrap:wrap;row-gap:4px\}/);
+  assert.match(mode, /\.cpia-names\{order:8;flex:1 1 260px;min-width:0;display:flex;flex-wrap:wrap/);
+  assert.match(mode, /\.cpia-bar>\.cpia-see\{order:9\}/);
+});

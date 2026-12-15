@@ -31,7 +31,11 @@
 .cpia-bar{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 8px;background:#14324f;color:#fff;font:600 14px system-ui,sans-serif;overflow:hidden}
 .cpia-title{flex:none;white-space:nowrap;font-weight:800}
 .cpia-title b{color:#fde68a}
-.cpia-names{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-content:center;gap:3px 4px;overflow:visible;padding:2px 0}
+/* The bar wraps: the names (with the small count after them) come last and take a line of their own when they do not fit beside
+   the controls, so with many boys they spread across the whole bar instead of being squeezed into one name per line. */
+.cpia-bar{flex-wrap:wrap;row-gap:4px}
+.cpia-names{order:8;flex:1 1 260px;min-width:0;display:flex;flex-wrap:wrap;align-content:center;gap:3px 4px;overflow:visible;padding:2px 0}
+.cpia-bar>.cpia-see{order:9}
 .cpia-names:empty::before{content:'No boys in the lesson yet';color:#c7d4e6;font-weight:600;white-space:nowrap;align-self:center}
 .cpia-bar button{flex:none;min-height:34px;padding:4px 12px;border-radius:999px;border:1px solid #8fb0d8;background:#21476f;color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .cpia-bar button:hover:not(:disabled){background:#2d5c8f}

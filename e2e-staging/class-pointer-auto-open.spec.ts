@@ -92,12 +92,14 @@ async function signInBoy(page: Page, boy: { name: string; passcode: string }) {
 const classMode = (page: Page, mode: 'locked' | 'open') => page.evaluate(async ({ cls, mode }) => {
   await (window as any).B3SiteSettings.manageClassAccessAction(cls, 'platform', { mode });
 }, { cls: CLASS, mode });
-// Close Class Pointer in "What can the boys use?" (no "open by default", no timed opening): the 🔒 panel's write.
-const closePointer = (page: Page) => page.evaluate(async cls => {
+// Close Class Pointer in "What can the boys use?" (no "open by default", no timed opening): the 🔒 panel's write. open: set it
+// open by default instead, so that in the locked round the class lock alone is what keeps it closed (the gate checks "What can
+// the boys use?" before the class lock, so a closed item would show "Closed right now" and hide the lock).
+const closePointer = (page: Page, open = false) => page.evaluate(async ({ cls, open }) => {
   const db = (window as any).firebase.database(), base = 'multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess';
-  await db.ref(base).update({ 'defaultOn/class-pointer': null, 'openUntil/class-pointer': null, 'allowUntil/class-pointer': null });
+  await db.ref(base).update({ 'defaultOn/class-pointer': open ? true : null, 'openUntil/class-pointer': null, 'allowUntil/class-pointer': null });
   return (await db.ref(base).once('value')).val() || {};
-}, CLASS);
+}, { cls: CLASS, open });
 const gateTitle = (p: Page) => p.locator('#b3-gate-overlay #b3GateTitle');
 // The Class Pointer page's own gate: open (no cover, and it stays away) or closed with the given title.
 async function pointerPage(p: Page, want: 'open' | RegExp, timeout = 90000) {
@@ -145,7 +147,7 @@ async function lessonRound(browser: Browser, locked: boolean) {
   const a = await newPage(browser), b = await newPage(browser, SIZES[0]);
   // The boys sign in while the class is open (a locked class keeps new sign-ins out); then it is locked for round 2.
   await signInBoy(a, boys[0]); await signInBoy(b, boys[1]);
-  const access = await closePointer(t);
+  const access = await closePointer(t, locked);
   console.log(tag + ': itemAccess after closing Class Pointer:', JSON.stringify(access));
   if (locked) await classMode(t, 'locked');
   try {
@@ -221,7 +223,7 @@ async function lessonRound(browser: Browser, locked: boolean) {
   } finally {
     // This round's boys leave, so the next round's lesson only counts its own two.
     await a.context().close().catch(() => undefined); await b.context().close().catch(() => undefined);
-    if (locked) { const p = await newPage(browser); await signInTeacher(p); await classMode(p, 'open').catch(() => undefined); await p.close(); }
+    if (locked) { const p = await newPage(browser); await signInTeacher(p); await classMode(p, 'open').catch(() => undefined); await closePointer(p).catch(() => undefined); await p.close(); }
   }
 }
 
