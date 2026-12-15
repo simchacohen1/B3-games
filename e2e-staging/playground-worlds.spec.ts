@@ -11,7 +11,7 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const FRESH = process.env.FTT_PGWORLDS_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_PGWORLDS_BOYS, 'utf8')) as { classId: string; className: string; boys: { name: string; passcode: string }[] } : null;
 const SHOTS = process.env.FTT_PGWORLDS_SHOTS || path.join('staging-results', 'playground-worlds-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
-test.skip(!SITE || !FRESH || FRESH.boys.length < 2, 'NOT VERIFIED: run on GitHub with students=5 (fresh boys) and the staging preview address.');
+test.skip(!SITE || !FRESH || FRESH.boys.length < 2 || !process.env.FTT_STAGING_ID_TOKEN, 'NOT VERIFIED: run on GitHub with students=5 (fresh boys) and the staging preview address.');
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(8 * 60 * 1000);
 
@@ -33,7 +33,16 @@ async function signedIn(browser: Browser, boy: { name: string; passcode: string 
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
   return page;
 }
-test.beforeAll(async ({ browser }) => { host = await signedIn(browser, FRESH!.boys[0], '2d'); guest = await signedIn(browser, FRESH!.boys[1], '3d'); });
+// Every game starts closed for a new class. The run's own fresh class gets the Playground games opened with the same record the
+// teacher's 🔒 panel writes (staging database only, signed in as the fictional staging owner of the GitHub run).
+async function openGames() {
+  if (!/^TEST-/.test(FRESH!.classId) || /^TEST-(ALEF|BEIS)$/.test(FRESH!.classId)) throw new Error('only the run\'s own fresh class');
+  for (const id of ['tag', 'manhunt']) {
+    const r = await fetch(`https://fun-torah-tools-staging-default-rtdb.firebaseio.com/multiplayerCenter/workspaces/b3-2026/classes/${FRESH!.classId}/itemAccess/defaultOn/${id}.json?auth=${encodeURIComponent(process.env.FTT_STAGING_ID_TOKEN || '')}`, { method: 'PUT', body: 'true' });
+    expect(r.ok, 'open ' + id + ': ' + r.status).toBe(true);
+  }
+}
+test.beforeAll(async ({ browser }) => { await openGames(); host = await signedIn(browser, FRESH!.boys[0], '2d'); guest = await signedIn(browser, FRESH!.boys[1], '3d'); });
 test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
 
 const state = (page: Page) => page.evaluate(() => (window as any).__pgDebug.state());
