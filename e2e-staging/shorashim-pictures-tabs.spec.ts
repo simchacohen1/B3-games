@@ -101,8 +101,9 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     await noScroll(o, 'owner pictures page'); expect(await overlaps(o), 'nothing overlaps on the owner page').toEqual([]);
     await shot(o, 'owner-pictures-page-each-word-with-its-picture');
     for (const size of [{ width: 1280, height: 720 }, { width: 1024, height: 768 }]) {
-      await o.setViewportSize(size); await o.waitForTimeout(300);
-      expect(await overlaps(o), `nothing overlaps on the owner page at ${size.width}x${size.height}`).toEqual([]);
+      await o.setViewportSize(size); await o.waitForTimeout(1000);   // the Report a bug button moves to its free spot just after a resize
+      await expect.poll(() => overlaps(o), { message: `nothing overlaps on the owner page at ${size.width}x${size.height}`, timeout: 6000 }).toEqual([]);
+      await shot(o, `owner-pictures-page-${size.width}x${size.height}`);
     }
     await o.setViewportSize(view);
     expect(await o.evaluate(() => { const g = document.querySelector('#pGrid')!; return g.scrollHeight - g.clientHeight; }), 'all 12 words fit at 1366x768').toBeLessThanOrEqual(1);
