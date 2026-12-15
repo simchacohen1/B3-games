@@ -16,6 +16,7 @@
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
+            "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
             "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it."
           ]
         },
@@ -31,6 +32,13 @@
           "icon": "🎮",
           "items": [
             "Playground Games: Tag, Reverse Tag and Manhunt can now be played in five worlds: Playground, Space, Desert, Underwater and City. The boy who starts the game picks the world."
+          ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards."
           ]
         }
       ]
