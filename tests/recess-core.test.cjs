@@ -166,3 +166,10 @@ test('REGRESSION: the "N open" badge follows recess within 2 seconds when it sta
     stop();
   } finally { if (had) globalThis.B3Recess = had; else delete globalThis.B3Recess; }
 });
+test('REGRESSION: on the full page the Recess times screen fills the window, and Report a bug keeps off the bottom bars', () => {
+  const js = read('multiplayer/center.js');
+  assert.match(js, /if \(pageMode\) \{ var screen = recessEditor; fitPanelList = /);
+  assert.match(js, /foot\.className = "bp-foot"; foot\.setAttribute\("data-bug-avoid"/);
+  assert.match(read('recess-editor.js'), /foot\.setAttribute\('data-bug-avoid'/);
+  assert.match(read('report-bug.js'), /hasAttribute\('data-bug-avoid'\)/);
+});

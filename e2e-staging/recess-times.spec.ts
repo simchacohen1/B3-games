@@ -57,6 +57,13 @@ const create = (page: Page, gameKey: string) => page.evaluate(async ({ gameKey, 
   try { await (window as any).firebase.app().functions('us-central1').httpsCallable('multiplayerGameAction')({ action: 'create', gameKey, workspaceId: 'b3-2026', classId, computerOpponent: true }); return 'made'; }
   catch (e: any) { return String(e.message); }
 }, { gameKey, classId: CLASS });
+// The Report a bug button moves to a free spot by itself (within a moment) and never stays on the bar at the bottom.
+const bugButtonClear = (page: Page, inside: string) => expect.poll(() => page.evaluate(sel => {
+  const r = document.querySelector('#b3-report-bug-root') as HTMLElement | null, foot = document.querySelector(`${sel} [data-bug-avoid]`);
+  if (!foot) return 'no bottom bar'; if (!r || getComputedStyle(r).display === 'none') return 'clear';
+  const a = r.getBoundingClientRect(), b = foot.getBoundingClientRect();
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? 'on the bar' : 'clear';
+}, inside), { timeout: 5000 }).toBe('clear');
 // Nothing on this screen covers anything else, and the page itself does not scroll.
 async function tidy(page: Page, inside: string) {
   const bad = await page.evaluate(sel => {
@@ -99,7 +106,9 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await teacher.getByRole('checkbox', { name: 'Connect 4' }).check(); await teacher.getByRole('checkbox', { name: 'Chayus Meter' }).check();
   await teacher.locator('#recessSave').click();
   await expect(teacher.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
-  await tidy(teacher, '#recessEditor'); await shot(teacher, 'recess-screen-saved');
+  // Full page: the list of games uses the room there is.
+  expect((await teacher.locator('.rc-items').boundingBox())!.height, 'the list fills the page').toBeGreaterThan(250);
+  await tidy(teacher, '#recessEditor'); await bugButtonClear(teacher, '#recessEditor'); await shot(teacher, 'recess-screen-saved');
   expect(Object.keys((await stagingDb('GET', RECESS)).windows)).toHaveLength(1);
   // Not yet: it waits for its time, also for the boy whose clock is 50 minutes ahead.
   if (Date.now() < start - 5000) await expect(gate(wrongClock)).toHaveText(/Closed right now/);
@@ -126,7 +135,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await expect(teacher.locator('#recessTimesBtn')).toHaveText('🕒 Recess times');
   await expect(teacher.locator(`[data-switch="${TOOL}"]`)).toHaveText('Open');
   await expect(teacher.locator('[data-open]').filter({ visible: true }).first(), 'the badge at the top counts recess too').toHaveText('3 open', { timeout: 8000 });   // Class Pointer and the two of recess
-  await tidy(teacher, '#panelPage'); await shot(teacher, 'panel-recess-is-on');
+  await tidy(teacher, '#panelPage'); await bugButtonClear(teacher, '#panelPage'); await shot(teacher, 'panel-recess-is-on');
   await teacher.locator(`[data-switch="${TOOL}"]`).click();
   await expect(teacher.locator(`[data-switch="${TOOL}"]`)).toHaveText('Closed', { timeout: 20000 });
   await expect(gate(wrongClock)).toHaveText(/Closed right now/, { timeout: 30000 });

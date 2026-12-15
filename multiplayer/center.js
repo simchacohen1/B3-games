@@ -337,7 +337,12 @@
           chooserBody.replaceChildren(wait); return;
         }
         // The recess screen is open: it looks after itself, so a live update never wipes what the teacher is typing.
-        if (recessEditor) { if (recessEditor.parentNode !== chooserBody) chooserBody.replaceChildren(recessEditor); return; }
+        if (recessEditor) {
+          if (recessEditor.parentNode !== chooserBody) chooserBody.replaceChildren(recessEditor);
+          // Full page: the screen fills the window, so the whole list of games is in view instead of in a small scrolling box.
+          if (pageMode) { var screen = recessEditor; fitPanelList = function () { screen.style.height = ""; if (window.innerWidth <= 700) return; var h = Math.max(320, Math.floor(window.innerHeight - screen.getBoundingClientRect().top - window.scrollY)); screen.style.flex = "none"; screen.style.height = h + "px"; var over = document.documentElement.scrollHeight - window.innerHeight; if (over > 0) screen.style.height = Math.max(320, h - over) + "px"; }; requestAnimationFrame(fitPanelList); }
+          return;
+        }
         chooserBody.replaceChildren();
         var head = document.createElement("div");
         head.style.cssText = "display:flex;align-items:center;gap:8px;padding:10px 16px 6px";
@@ -421,7 +426,7 @@
           return pair;
         });
         var foot = document.createElement("div");
-        foot.className = "bp-foot";
+        foot.className = "bp-foot"; foot.setAttribute("data-bug-avoid", "");   // Report a bug never sits on this bar
         var lab = document.createElement("label");
         lab.textContent = "Opened tools stay open: "; lab.setAttribute("for", "itemTimerDlg");
         foot.append(lab, timer.select, timer.custom);

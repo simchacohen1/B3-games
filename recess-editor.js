@@ -112,7 +112,7 @@
     backBtn = button('← Back', '', function () { if (!dirty || root.confirm('Leave without saving the recess times?')) o.back(); });
     backBtn.id = 'recessBack';
     head.append(backBtn, el('strong', '', 'Recess times'), el('span', '', 'What you pick opens and closes by itself' + (o.className ? ' for ' + o.className : '') + ', every week. New York time.'));
-    var body = el('div', 'rc-body'), foot = el('div', 'rc-foot'); body.append(side, form);
+    var body = el('div', 'rc-body'), foot = el('div', 'rc-foot'); body.append(side, form); foot.setAttribute('data-bug-avoid', '');   // Report a bug never sits on this bar
     saveBtn = button('Save', 'rc-main', function () {
       var clean; message = '';
       // Checked here first, so a mistake is named at once and the recess it is in is shown.
