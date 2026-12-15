@@ -2,6 +2,21 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-15",
+      "label": "Dec 15–21",
+      "groups": [
+        {
+          "title": "My Island",
+          "icon": "🏝️",
+          "items": [
+            "My Island: buildings now earn coins. A House earns 10 a day, a Bakery 25. They hold up to 2 days; the boy taps the building to collect.",
+            "My Island: the Beis Chabad brings a new person to the island every day (up to 4 for each level).",
+            "My Island: each island has 2 or 3 resources (wood, stone, fish...) that grow back daily. Some buildings need ones it lacks: boys buy them on a classmate's island, and the coins go to him."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-08",
       "label": "Dec 8–14",
       "groups": [
@@ -47,8 +62,7 @@
             "New: My Island. Boys trade points for island coins, build up their island and Beis Chabad, dress an avatar and visit classmates. It starts closed; open it from the panel.",
             "My Island: every boy gets 500 free island coins to start (once, no points used). Locked shop items now show their price, and Add to Gallery sits in the shop header so it covers nothing.",
             "My Island: every House brings a family of 4 who walk around the island, and the top bar counts the people. The Beis Chabad appears once 20 people live there.",
-            "My Island: a boy can return island coins he bought and has not used, and gets his points back at the same rate. The free coins stay coins.",
-            "My Island: each island has 2 or 3 resources (wood, stone, fish...) that grow back daily. Some buildings need ones it lacks: boys buy them on a classmate's island, and the coins go to him."
+            "My Island: a boy can return island coins he bought and has not used, and gets his points back at the same rate. The free coins stay coins."
           ]
         },
         {
