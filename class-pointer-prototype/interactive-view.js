@@ -16,7 +16,9 @@
   if(window.ClassPointerInteractiveView)return;
   const here=document.currentScript?.src||location.href;
   let Core=window.ClassPointerInteractiveCore;
-  const SILENT_MS=16000,MAX_MESSAGE=12000000,REPORT_MS=4000,VERSION='20261214-seen1';
+  // SILENT_MS: nothing from the teacher's page for this long = he is gone, close it. While it is still on its way to him a slow connection
+  // gets much longer (GETTING_MS): closing then threw away what had come and started it all again (B3 ET, 15 Dec 2026).
+  const SILENT_MS=16000,GETTING_MS=60000,MAX_MESSAGE=12000000,REPORT_MS=4000,VERSION='20261215-parts1';
   const LOG='https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth';
   const anon=(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('')}catch(_){return Math.random().toString(16).slice(2,14)}})();
   let view=null,libPromise=null;
@@ -33,7 +35,7 @@
   }
   function loadCore(){
     if(window.ClassPointerInteractiveCore)return Promise.resolve(window.ClassPointerInteractiveCore);
-    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261214-seen1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
+    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261215-parts1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
   }
   async function unpackText(message){
     if(message.c===1&&message.d){
@@ -52,6 +54,7 @@
   function status(v){
     if(v.failed)return v.failed;
     if(typeof document.hidden==='boolean'&&document.hidden)return 'tab-hidden';
+    if(v.parts&&!v.shown)return 'loading';
     if(!v.shown)return !v.own&&v.awaitFull&&Date.now()-v.startAt>10000?'no-picture':'loading';
     // Something on top of the copy (a lock screen, another full-screen layer) hides it from him.
     try{
@@ -96,8 +99,8 @@
     const catcher=document.createElement('div');catcher.className='cpia-catch';
     catcher.setAttribute('data-overlap-ok','invisible layer that takes the boy’s taps while it is his turn');
     catcher.style.cssText='position:absolute;inset:0;display:none;cursor:pointer;touch-action:manipulation';
-    const waiting=document.createElement('div');waiting.textContent='Loading your teacher’s activity…';
-    waiting.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 22px system-ui,sans-serif;color:#33465f';
+    const waiting=document.createElement('div');waiting.textContent='Your teacher is sharing. Loading…';
+    waiting.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font:800 clamp(24px,4vw,44px) system-ui,sans-serif;color:#14324f';
     stageBox.append(waiting,host,catcher);root.append(banner,stageBox);
     (document.body||document.documentElement).append(root);
     const v={id,name:String(name||'Interactive').slice(0,100),root,banner,host,catcher,waiting,replayer:null,frameRoot:null,w:0,h:0,pending:[],chain:Promise.resolve(),control:false,lastAt:Date.now(),ro:null,pics:null,awaitFull:true,
@@ -106,7 +109,7 @@
     catcher.addEventListener('pointerdown',event=>event.preventDefault());
     if(typeof ResizeObserver==='function'){v.ro=new ResizeObserver(()=>fit(v));v.ro.observe(stageBox)}
     paintBanner(v);
-    v.watch=setInterval(()=>{if(Date.now()-v.lastAt>SILENT_MS){close();return}report(v)},2000);
+    v.watch=setInterval(()=>{if(Date.now()-v.lastAt>(v.shown?SILENT_MS:GETTING_MS)){close();return}report(v)},2000);
     return v;
   }
   function paintBanner(v){
@@ -248,8 +251,9 @@
     const s=Core.cleanOwnStart(message);if(!s)return;
     // He still has this activity (his connection came back): keep his copy and what he typed in it.
     if(view&&view.id===s.id&&view.own&&message.again!==true){view.lastAt=Date.now();report(view,true);return}
+    const began=view&&view.id===s.id&&!view.own?view.startAt:0;
     close();
-    const v=build(s.id,s.name);view=v;
+    const v=build(s.id,s.name);view=v;if(began)v.startAt=began;
     Object.assign(v,{own:true,save:s.save,teacher:s.teacher,file:s.file,locked:false,paused:false,frame:null,bridge:null,follow:null,followCb:null,followState:null,cls:cleanCls(message.cls)});
     report(v,true);
     v.catcher.style.display='none';v.root.setAttribute('aria-label','Your own copy of your teacher’s activity');
@@ -292,12 +296,35 @@
       now:Date.now
     });
   }
+  // A big activity arrives in small pieces (interactive-core.js splitParts). Every piece shows that the line is alive, and he sees how
+  // much has come. The last one makes the whole message, which is then used exactly as if it had come in one.
+  function part(message,id){
+    if(!Core){void loadCore().then(c=>{Core=c}).catch(()=>{});return}
+    const head=message.i===0&&message.head&&typeof message.head==='object'?message.head:null;
+    if(head&&head.type==='ia-own'){
+      // He still has this activity (his connection came back): his copy and what he typed stay; the pieces are not needed.
+      if(view&&view.id===id&&view.own&&head.again!==true){view.lastAt=Date.now();view.skip=message.t;report(view,true);return}
+      close();view=build(id,Core.cleanName(head.name)||'Interactive');
+      view.cls=cleanCls(head.cls);view.banner.textContent='📘 '+view.name;
+    }
+    const v=view;
+    if(!v||v.id!==id){askAgain(id);return}
+    v.lastAt=Date.now();
+    if(v.skip===message.t)return;
+    const got=Core.joinPart(v.parts||null,message);
+    if(!got){v.parts=null;if(!v.shown||head)askAgain(id);return}
+    v.parts=got.state;
+    if(!v.shown)v.waiting.textContent='Your teacher is sharing “'+v.name+'” · '+got.pct+'%';
+    if(!got.message){report(v,message.i===0);return}
+    if(got.message.type==='ia-own')ownStart(got.message);else data(v,got.message);
+  }
   function fromTeacher(message){
     if(!message||typeof message!=='object'||typeof message.type!=='string'||!message.type.startsWith('ia-'))return false;
     const id=typeof message.id==='string'&&message.id.length<=80?message.id:'';
     if(!id)return true;
     if(message.type==='ia-stop'){if(view&&view.id===id)close();return true}
     if(message.type==='ia-own'){ownStart(message);return true}
+    if(message.type==='ia-part'){part(message,id);return true}
     if(message.type==='ia-start'){
       if(!view||view.id!==id){close();view=build(id,message.name)}
       view.lastAt=Date.now();view.control=message.control===true;view.cls=cleanCls(message.cls)||view.cls;paintBanner(view);

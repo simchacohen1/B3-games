@@ -110,4 +110,46 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
     await t.waitForTimeout(all ? 3000 : 45000);
   }
   fs.writeFileSync(path.join(SHOTS, 'findings.json'), JSON.stringify(results, null, 2));
+
+  // ---- A small activity for the rest ----
+  const small = t.waitForEvent('filechooser');
+  await t.locator('#openInteractive').evaluate((e: HTMLElement) => e.click());
+  await (await small).setFiles({ name: 'Small quiz.html', mimeType: 'text/html', buffer: Buffer.from('<!doctype html><html><body style="font:40px system-ui"><h1>Small quiz</h1><button>Beis</button></body></html>') });
+  await t.locator('#cpiaChoose [data-mode="watch"]').click();
+  await expect(t.locator('#cpiaSee')).toHaveText('✓ 3/3 see it', { timeout: 90000 });
+
+  // "on another page" instead of "no answer": the Davening boy's page is connected but never answers.
+  const davening = pages[1];
+  await davening.evaluate(() => { const v = (window as any).ClassPointerInteractiveView; v.reset(); v.fromTeacher = () => true; });
+  await expect(t.locator('#cpiaSeeText')).toContainText(boys[1].name + ' (on another page: Davening', { timeout: 60000 });
+  await shot(t, 'teacher-on-another-page');
+
+  // "Tap to join": the Davening page cannot connect at all (no WebRTC there), the Class Pointer page can.
+  await davening.addInitScript(() => { if (/davening/.test(location.pathname)) (window as any).RTCPeerConnection = function () { throw new Error('blocked for the test'); }; });
+  await davening.reload({ waitUntil: 'domcontentloaded' });
+  const card = davening.locator('#fttJoinCard');
+  await expect(card).toBeVisible({ timeout: 120000 });
+  await expect(card).toContainText(/Your teacher (is sharing|’s lesson is on)|Your teacher’s lesson is on/);
+  await shot(davening, 'davening-boy-tap-to-join');
+  await card.getByRole('button', { name: 'Close and stay on this page' }).click();
+  await davening.waitForTimeout(30000);
+  await expect(card, 'closed stays closed for this lesson').toHaveCount(0);
+  await davening.reload({ waitUntil: 'domcontentloaded' });
+  await expect(card).toBeVisible({ timeout: 120000 });
+  await davening.locator('#fttJoinGo').click();
+  await davening.waitForURL(/student-view\.html/, { timeout: 60000 });
+  await expect.poll(() => seen(davening), { timeout: 120000 }).toBe('shown');
+  await expect(t.locator('#cpiaSee')).toHaveText('✓ 3/3 see it', { timeout: 60000 });
+  await shot(davening, 'davening-boy-after-tapping-join'); await shot(t, 'teacher-3-of-3-after-join');
+  for (const p of [pages[0], pages[2]]) await expect(p.locator('#fttJoinCard'), 'a connected boy never gets the card').toHaveCount(0);
+  await t.locator('.cpia-bar .cpia-stop').click();
+  await expect(t.locator('#cpInteractive')).toBeHidden({ timeout: 30000 });
+
+  // Show to class reaches a boy who is on the Class Pointer page (it used to be left out).
+  await t.evaluate(name => { const w = window as any; const m = Array.from(w.ClassPointerBridge.presence().values()).find((x: any) => x.name === name); if (!w.ClassPointerPresent.start(m)) throw new Error('could not show him'); }, boys[0].name);
+  for (const p of [pages[1], pages[2]]) await expect(p.locator('#fttPresentOverlay')).toContainText(boys[0].name + ' is showing the class', { timeout: 60000 });
+  await pages[2].waitForTimeout(6000);
+  await shot(pages[2], 'class-pointer-boy-show-to-class');
+  await t.evaluate(() => (window as any).ClassPointerPresent.stop());
+  await expect(pages[2].locator('#fttPresentOverlay')).toHaveCount(0, { timeout: 30000 });
 });

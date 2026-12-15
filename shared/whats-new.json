@@ -2,6 +2,20 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-15",
+      "label": "Dec 15–21",
+      "groups": [
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is. While it is on its way, you and he see how much has come (for example 40%).",
+            "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-08",
       "label": "Dec 8–14",
       "groups": [
