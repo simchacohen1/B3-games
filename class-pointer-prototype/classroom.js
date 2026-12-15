@@ -319,6 +319,11 @@ document.addEventListener('class-pointer-taken-over',event=>{
   if(!isTeacher||!started&&!openingClass)return;
   takenOverNow=true;endClass();showTakenOver(event&&event.detail);
 });
+// Stop everything for this class was pressed, here or on another computer (class-stop-all.js).
+document.addEventListener('class-pointer-stop-all',()=>{
+  if(!isTeacher||!started&&!openingClass)return;
+  void endClass();
+});
 document.addEventListener('class-pointer-teacher-restored',()=>{
   if(!isTeacher)return;activityTeacherAuthorized=true;
   $('shareScreen').disabled=!started||!activityTeacherAuthorized;$('openBrowserTab').disabled=!started||!activityTeacherAuthorized;$('openWhiteboard').disabled=!started;
@@ -738,6 +743,8 @@ function endClass(){
   window.ClassPointerPoll?.reset();
   if(!isTeacher||closingClass)return endPromise;
   closingClass=true;window.ClassPointerTeacherTabs?.ownerEnded();
+  // The Interactive lives on this page, not in the lesson: left open it went to the boys again as soon as another class was started.
+  window.ClassPointerInteractive?.stop?.(true);
   window.ClassPointerActivityShares?.closeAll();
   window.ClassPointerBoards?.endClass();
   window.ClassPointerPdf?.close(true);

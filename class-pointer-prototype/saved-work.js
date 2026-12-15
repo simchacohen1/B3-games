@@ -188,6 +188,8 @@
       if(file.kind==='whiteboard')await folder.child(Core.objectName(file.id,'png')).delete().catch(()=>{});
       // The copy the boys download goes with it.
       if(file.kind==='interactive')await folder.child(Core.objectName(Core.copyId(file.id),'json')).delete().catch(()=>{});
+      // A lesson that has this activity open (here or in another tab) closes it for everyone (interactive-mode.js fileGone).
+      if(file.kind==='interactive')try{const channel=new BroadcastChannel('ftt-my-files');channel.postMessage({type:'deleted',id:file.id});channel.close()}catch(_){}
       // The other page pictures of a filled-in worksheet.
       if(file.worksheet){
         const found=await folder.listAll().catch(()=>({items:[]}));
