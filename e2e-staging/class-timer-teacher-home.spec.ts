@@ -43,6 +43,22 @@ async function signInBoy(page: Page, s: { name: string; passcode: string }) {
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
 
+// Teacher pages ask "Which class?" once (the page behind it is inert until answered); same as class-site-switch.spec.ts.
+async function answerClassQuestion(page: Page) {
+  const gate = page.locator('#b3ClassGate');
+  for (let i = 0; i < 24; i++) {
+    if (await gate.isVisible().catch(() => false)) {
+      await gate.locator('select').selectOption(CLASS);
+      await gate.getByRole('button', { name: 'Open this class' }).click();
+      await gate.waitFor({ state: 'detached', timeout: 30000 });
+      await page.waitForLoadState('domcontentloaded');
+      i = 12;   // it can come back once after the page reloads with the class: keep looking a little longer
+    }
+    await page.waitForTimeout(500);
+  }
+  await expect(gate).toHaveCount(0);
+}
+
 test('Teacher Home: the timer menu opens at any time, also at 0:00, and time\'s up clears after 1 minute', async ({ browser }) => {
   const contexts: BrowserContext[] = [];
   try {
@@ -57,10 +73,10 @@ test('Teacher Home: the timer menu opens at any time, also at 0:00, and time\'s 
 
     await signInAdult(teacher, teacherAccount!, SITE);
     await teacher.goto(`${SITE}/teacher-home.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
-    // Teacher Home may first ask "Which class?" (the teacher picks once).
-    const gate = teacher.locator('select').filter({ has: teacher.locator('option', { hasText: 'Choose a class…' }) }), openClass = teacher.getByRole('button', { name: 'Open this class' });
-    await openClass.waitFor({ state: 'visible', timeout: 30000 }).catch(() => undefined);
-    if (await openClass.isVisible()) { await gate.first().selectOption(CLASS); await openClass.click(); await expect(openClass).toBeHidden({ timeout: 30000 }); }
+    await answerClassQuestion(teacher);
+    const pick = teacher.locator('#homeClassPick');
+    await expect(pick.locator(`option[value="${CLASS}"]`)).toHaveCount(1, { timeout: 60000 });
+    await pick.selectOption(CLASS);
     const btn = teacher.locator('#fttQuickHost #fttTeacherQuickTimer'), digits = btn.locator('.ftt-timer-left');
     const panel = teacher.locator('#fttClassTimerPanel'), plus = teacher.locator('#fttClassTimerPlus'), stop = teacher.locator('#fttClassTimerStop');
     await expect(btn, 'the timer is in Teacher Home\'s class bar').toBeVisible({ timeout: 60000 });
