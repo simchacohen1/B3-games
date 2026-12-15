@@ -217,3 +217,30 @@ test('class open: Class Pointer opens by itself for the lesson, the workbook fil
 test('class locked: Class Pointer (only) gets through the lock for the lesson, closed again after', async ({ browser }) => {
   await lessonRound(browser, true);
 });
+// The Locks panel (every feature locked, as Class Access LOCK does): the "Locked by your teacher" cover on the Class Pointer page
+// goes away by itself while the lesson is live and comes back after. (Joining is not checked here: the lesson-ticket function on
+// staging is deployed separately and refuses a locked class until this PR's function change reaches it.)
+test('Locks panel: the "Locked by your teacher" cover lifts for the lesson and comes back after', async ({ browser }) => {
+  const t = await newPage(browser); await signInTeacher(t);
+  const b = await newPage(browser, SIZES[1]);
+  await signInBoy(b, boys[1]);
+  const setAll = (p: Page, locked: boolean) => p.evaluate(async ({ cls, locked }) => { await (window as any).B3SiteSettings.manageStudentLocks(cls, { action: 'setAll', locked }); }, { cls: CLASS, locked });
+  const cover = b.locator('#b3StudentLockCover');
+  try {
+    await setAll(t, true);
+    await b.goto(SITE + '/class-pointer-prototype/student-view.html', { waitUntil: 'domcontentloaded' });
+    await expect(cover).toBeVisible({ timeout: 60000 });
+    await shot(b, 'locks-boyB-Class-Pointer-covered-before-lesson');
+    await startLesson(t);
+    await noDialog(t, 'locks lesson start');
+    await expect(cover, 'the cover lifts while the lesson is live').toBeHidden({ timeout: 90000 });
+    await pointerPage(b, 'open');
+    await shot(b, 'locks-boyB-Class-Pointer-open-during-lesson');
+    await t.close();
+    await expect(cover, 'the cover is back after the lesson').toBeVisible({ timeout: 240000 });
+    await shot(b, 'locks-boyB-Class-Pointer-covered-again-after-lesson');
+  } finally {
+    const p = await newPage(browser); await signInTeacher(p); await setAll(p, false).catch(() => undefined); await p.close();
+    await b.context().close().catch(() => undefined);
+  }
+});
