@@ -47,7 +47,7 @@ const lockedByMorning = async () => {
   await expect(cover()).toBeVisible({ timeout: 100000 });
   await expect(cover().locator('#b3StudentLockClass')).toHaveText('Locked for class: ' + className(AM), { timeout: 30000 });
   await expect(cover().locator('#b3StudentLockHint')).toHaveText('This class is meeting now.');
-  expect(await signedInTo()).toBe(AM);
+  await expect.poll(signedInTo, { timeout: 45000 }).toBe(AM);   // the cover is up first, then his sign-in moves
 };
 async function changeClass(id: string) {
   await home();
@@ -102,6 +102,7 @@ test.afterAll(async () => {
     ? `NOT VERIFIED HERE: the staging rules refused the boy's read of his other class's times ${answeredForRule} times; this run answered as the new rule would. The rule is proven in the emulator test only.`
     : 'The staging rules themselves let the boy read his other class\'s times.';
   console.log(note); fs.writeFileSync(path.join(SHOTS, 'rule-note.txt'), note + '\n');
+  if (boy) await boy.unrouteAll({ behavior: 'ignoreErrors' });
   for (const c of [AM, PM]) if (c) { try { tempClass('delete', c); } catch (_) { console.error('Could not delete the temporary class ' + c); } }
   for (const c of contexts) await c.close().catch(() => undefined);
   for (const w of watches) expect(w.productionRequests, 'requests to production').toEqual([]);
