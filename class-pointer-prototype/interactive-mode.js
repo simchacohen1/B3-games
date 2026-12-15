@@ -354,8 +354,6 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     clearInterval(aliveTimer);aliveTimer=setInterval(alive,4000);
     clearInterval(rosterTimer);rosterTimer=setInterval(()=>{renderBar();if(state.mode==='own')syncOwn();else schedule()},1000);
     renderBar();
-    // Class Pointer closed for the boys (🔒 What can the boys use?): they would see nothing; ask him to open it (class-pointer-open-check.js).
-    void window.ClassPointerOpenCheck?.check?.('interactive');
     say(ownMode?'Every boy in the lesson gets his own copy. Turn on Follow me to keep them on your page.':'Interactive is open and every boy in the lesson sees it. Tap a boy’s name to give him a turn.');
     document.dispatchEvent(new CustomEvent('classpointer:interactive',{detail:{active:true}}));
     return true;
