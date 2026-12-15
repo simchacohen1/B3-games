@@ -333,8 +333,9 @@
     }
   }
 
-  // Which class closed or locked the page: most boys are in two or more classes, so the cover names it. The name is read only when a cover needs it (never while the gate is checking); until then the id's words show.
-  var classNames = {}, classNameAsked = {};
+  // Which class closed or locked the page. Only the class he is signed in to decides, and most boys are in two or more classes, so the
+  // cover names it. The name is read only when a cover needs it (never while the gate is checking); until then the id's words show.
+  var classNames = {}, classNameAsked = {}, studentClassCount = 0;
   function gateClassLabel(id) {
     if (classNames[id]) return classNames[id];
     if (id === "et" || id === "wt") return "B3 " + id.toUpperCase();
@@ -354,7 +355,7 @@
     // Not for "still checking", the owner's emergency lock (every class) or a boy's own used-up minutes.
     var byClass = isLock === true && !waiting && studentActive && studentClassId && !/^You.ve used your /.test(title) && title !== "Fun Torah Tools is closed";
     line.style.display = byClass ? "block" : "none";
-    line.textContent = byClass ? "Closed for class: " + gateClassLabel(studentClassId) : "";
+    line.textContent = byClass ? "Closed for class: " + gateClassLabel(studentClassId) + (studentClassCount > 1 ? ". In a different class now? Go back and press “Change class”." : "") : "";
   }
 
   var lastClosed = null;
@@ -846,6 +847,7 @@
     var profile=rows[0],memberships=rows[1]||{};
     if(profile && profile.active===false)return "";
     var valid=Object.values(memberships).filter(function(m){return m&&m.active!==false&&m.workspaceId===WORKSPACE_ID&&m.classId;});
+    studentClassCount=valid.length;
     var match=valid.find(function(m){return m.classId===storedClass;})||(valid.length===1?valid[0]:null);
     if(match)studentClassId=String(match.classId);
     else if(!Object.keys(memberships).length){

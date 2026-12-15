@@ -3,9 +3,9 @@
  *     <script defer src="../student-lock.js?v=..." data-feature="gematria"></script>
  * (data-feature="home" is the student home page: it never covers itself, it puts a lock on the locked tiles.)
  *
- * It follows the locks of ALL the student's classes (so of all his teachers) live. The class of the live lesson he is in decides, else
- * the class meeting now by its schedule, else a lock in ANY of his classes counts: the class he is signed in to never decides, or he
- * could escape a lock with "Change class". The cover names the class that locked it. The moment a feature is locked, even
+ * It follows the locks of ALL the student's classes (so of all his teachers) live, but only ONE class decides: the class of the live
+ * lesson he is in, else the class he is signed in to, else the class meeting now by its schedule. A lock in his other classes does
+ * not cover him, and the cover names the class that locked it. The moment a feature is locked, even
  * for a student already inside the page, the page is covered by "Locked by your teacher" (within about a second of the
  * change reaching the browser); when it opens again the cover goes away. The rules are in student-lock-core.js.
  *
@@ -28,7 +28,7 @@
   // The cache only covers the moment between two pages (the cover shows at once, before the network answers). It is short on purpose:
   // a locked picture that lives for half an hour keeps the whole site shut after the teacher has unlocked it.
   var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 90 * 1000;
-  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false, lockReady = false, followDb = null;
+  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false, lockReady = false, followDb = null, myClassIds = null;
 
   function load(url) {
     return new Promise(function (resolve, reject) {
@@ -41,6 +41,10 @@
   function openerClass() {
     if (feature !== 'class-pointer') return '';
     try { var id = new URLSearchParams(location.search).get('liveClass') || ''; return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : ''; } catch (e) { return ''; }
+  }
+  // The class he is signed in to in this tab (the same one the page gate and the server go by).
+  function signedInClass() {
+    try { var id = String(sessionStorage.getItem('b3Games_studentClass') || '').trim(); return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : ''; } catch (e) { return ''; }
   }
   // The name of the class that locked the page, for the cover. The rules let a boy read the name of the class he is signed in to; for
   // any other class (or until the name arrives) it is made from the id: b5_wt_afternoon -> "B5 WT Afternoon".
@@ -68,7 +72,8 @@
       var lock = document.createElement('div'); lock.textContent = '🔒'; lock.style.cssText = 'font-size:96px;line-height:1';
       var title = document.createElement('div'); title.textContent = lockedText; title.style.cssText = 'font-size:clamp(28px,6vw,52px);font-weight:800';
       var by = document.createElement('div'); by.id = 'b3StudentLockClass'; by.style.cssText = 'font-size:clamp(18px,3vw,26px);font-weight:700';
-      cover.append(lock, title, by);
+      var hint = document.createElement('div'); hint.id = 'b3StudentLockHint'; hint.style.cssText = 'font-size:18px;max-width:34em';
+      cover.append(lock, title, by, hint);
       if (feature !== 'home') {
         var back = document.createElement('a'); back.href = new URL('index.html', base).href; back.textContent = 'Back to home';
         back.style.cssText = 'margin-top:10px;padding:14px 26px;border-radius:14px;background:#fff;color:#1e3a8a;font-weight:800;font-size:20px;text-decoration:none';
@@ -76,8 +81,10 @@
       }
       document.documentElement.appendChild(cover);
     }
-    var byText = lockedBy ? 'Locked for class: ' + classLabel(lockedBy) : '', byEl = cover.querySelector('#b3StudentLockClass');
+    var byText = lockedBy ? 'Locked for class: ' + classLabel(lockedBy) : '', hintText = lockedBy && Object.keys(locksByClass).length > 1 ? 'In a different class now? Go back to home and press “Change class”.' : '';
+    var byEl = cover.querySelector('#b3StudentLockClass'), hintEl = cover.querySelector('#b3StudentLockHint');
     if (byEl && byEl.textContent !== byText) byEl.textContent = byText;
+    if (hintEl && hintEl.textContent !== hintText) hintEl.textContent = hintText;
     // showCover runs every second while locked: a cover that was deleted or hidden from the browser's tools is put straight back.
     if (!cover.isConnected) document.documentElement.appendChild(cover);
     cover.hidden = false; cover.style.display = 'flex'; cover.style.visibility = 'visible'; cover.style.opacity = '1'; cover.style.pointerEvents = 'auto';   // the inline display would otherwise beat the hidden attribute
@@ -155,11 +162,15 @@
   // ---------- deciding ----------
   function evaluate() {
     if (!core) return;
-    // The locks come from the class the student is in right now (live lesson's class, else the class in session);
-    // only when neither applies is a tool locked because ANY of his classes locks it. The class he is signed in to must never decide
-    // by itself: he picks it with "Change class", so that would let him out of a lock.
-    var now = Date.now(), live = String(window.ClassPointerLiveClass || openerClass()),
-      current = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
+    // The locks come from the class the student is in right now: the live lesson's class, else the class he is signed in to, else the
+    // class in session by its schedule. A lock in his OTHER classes does not count (most boys are in two or more classes, so one
+    // locked class used to cover them in all of them). Only when none of these is known is a tool locked because ANY class locks it.
+    var has = function (cid) { return !!cid && Object.prototype.hasOwnProperty.call(locksByClass, cid); };
+    var now = Date.now(), live = String(window.ClassPointerLiveClass || openerClass()), signedIn = signedInClass();
+    // His own class's locks are still on the way: wait for them (they are read again by themselves), never judge by another class.
+    if (!has(live) && signedIn && !has(signedIn) && (!myClassIds || myClassIds.indexOf(signedIn) >= 0)) return;
+    var meeting = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
+      current = !has(live) && has(signedIn) ? signedIn : meeting,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);
     // A live lesson opens Class Pointer for the class's boys by itself, through every lock (owner, 14 Dec 2026), like "Allow now"
@@ -168,8 +179,9 @@
     if (window.ClassPointerLiveClass && states['class-pointer'] && states['class-pointer'].locked) {
       states['class-pointer'] = Object.assign({}, states['class-pointer'], { locked: false, kind: 'lesson-live' });
     }
-    // Tell the home page which class he is in right now, so it can pick that class for him (see index.html).
-    var nowClass = current || '';
+    // Tell the home page which class is teaching right now (live lesson or schedule, not just the one he is signed in to), so it can
+    // sign him in to that class (see index.html).
+    var nowClass = meeting || '';
     if ((window.B3CurrentClassId || '') !== nowClass) {
       window.B3CurrentClassId = nowClass;
       try { window.dispatchEvent(new Event('b3:current-class')); } catch (e) { /* ignore */ }
@@ -266,7 +278,7 @@
   var wired = false, checkFails = 0, RETRY_MS = Number(window.B3LockRetryMs) || 3000, NOTICE_AFTER_FAILS = 3;   // B3LockRetryMs: tests only
   async function follow() {
     var db = await ensureFirebase(), ids = await classIdsOf(db);
-    followDb = db;
+    followDb = db; myClassIds = ids;
     startClassTimer(db);
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(attachLive);

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { loadCredentials, signInAdult, watchPage, type PageWatch } from './staging-common';
 
 // One fictional boy in two of this session's OWN temporary classes: the teacher locks one the way the big LOCK button does, the other is
-// open. He must not get out of the lock with "Change class", and the locked screen names the locked class. Set FTT_TWOCLASS_PREVIEW to the preview address.
+// open. Only the class the boy is signed in to decides, and the locked screen names it. Set FTT_TWOCLASS_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_TWOCLASS_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_TWOCLASS_PREVIEW must be a fun-torah-tools-staging address.');
 const SHOTS = process.env.FTT_TWOCLASS_SHOTS || path.join('staging-results', 'twoclass-shots');
@@ -79,29 +79,30 @@ test.afterAll(async () => {
   for (const w of watches) expect(w.productionRequests, 'requests to production').toEqual([]);
 });
 
-test('1. signed in to the OPEN class while his other class is locked: the games are locked and the other class is named', async () => {
+test('1. signed in to the OPEN class: the games open although his other class is locked', async () => {
   expect(await arcadeLocked(LOCKED), 'the other class really is locked').toBe(true);
   expect(await arcadeLocked(OPEN)).toBe(false);
-  await changeClass(OPEN); await openArcade(OPEN);
-  await expect(cover()).toBeVisible({ timeout: 60000 });
-  await expect(cover().locator('#b3StudentLockClass')).toHaveText('Locked for class: ' + LOCKED.replace(/-/g, ' '), { timeout: 30000 });
-  await shot('signed-in-to-open-class-still-locked-by-the-other');
+  await changeClass(OPEN); await openArcade(OPEN); await gamesShown();
+  await boy.waitForTimeout(12000);   // the locks of every class have been read several times by now
+  await gamesShown();
+  await shot('signed-in-to-open-class-games-open');
 });
-test('2. "Change class" to and fro never lets him out', async () => {
+test('2. signed in to the LOCKED class: the games are locked and the screen says which class', async () => {
   await changeClass(LOCKED); await openArcade(LOCKED);
   await expect(cover()).toBeVisible({ timeout: 60000 });
   await expect(cover().locator('#b3StudentLockClass')).toHaveText('Locked for class: ' + className(LOCKED), { timeout: 30000 });
+  await expect(cover().locator('#b3StudentLockHint')).toContainText('Change class');
   await shot('signed-in-to-locked-class-names-it');
-  await changeClass(OPEN); await openArcade(OPEN);
-  await expect(cover()).toBeVisible({ timeout: 60000 });
-  await boy.waitForTimeout(12000);
-  await expect(cover()).toBeVisible();
-  await shot('changed-class-still-locked');
 });
-test('3. the teacher opens the locked class: the games open by themselves', async () => {
-  await setAllLocks(LOCKED, false);
+test('3. "Change class" gets him in; the teacher then locks THAT class and it is covered by name; unlocking opens it', async () => {
+  await changeClass(OPEN); await openArcade(OPEN); await gamesShown();
+  await shot('changed-class-games-open-again');
+  await setAllLocks(OPEN, true);
+  await expect(cover()).toBeVisible({ timeout: 30000 });
+  await expect(cover().locator('#b3StudentLockClass')).toHaveText('Locked for class: ' + className(OPEN), { timeout: 30000 });
+  await shot('teacher-locks-the-open-class-it-is-named');
+  await setAllLocks(OPEN, false);
   await gamesShown();
-  await shot('teacher-unlocked-games-open');
 });
 test('4. games closed the normal way: the white "closed" screen names the class too', async () => {
   await teacher.evaluate(async cls => {

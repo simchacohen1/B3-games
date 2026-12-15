@@ -1,6 +1,7 @@
 'use strict';
-// Most boys are in two or more classes. A boy must not get out of a lock by pressing "Change class" (owner, 15 Dec 2026): the class he is
-// signed in to never decides by itself. The cover names the class that is locked. Runs the real student-lock.js.
+// Most boys are in two or more classes, and no class needs a schedule. A lock in one class used to cover its boys in ALL their classes
+// ("one boy is always blocked although his class is open"). Only the class he is signed in to right now decides (a live lesson's class
+// first; the class meeting now when he is signed in to none), and the cover names the class. Runs the real student-lock.js.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const core = require('../student-lock-core.js');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
@@ -44,52 +45,59 @@ async function boy({ classes, signedIn, names = {}, feature = 'multiplayer-cente
     covered: () => !!cover() && cover().hidden === false, text: () => cover() ? cover().children.map(c => c.textContent).join(' | ') : '' };
 }
 
-test('no escape: signed in to the open class, a lock in his other class still covers him and is named', async () => {
-  const b = await boy({ classes: { b5_et_morning: {}, b5_et_afternoon: locked() }, signedIn: 'b5_et_morning' });
-  assert.equal(b.covered(), true); assert.match(b.text(), /Games are locked right now \| Locked for class: B5 ET Afternoon/);
-  assert.equal(b.window.B3StudentLock.isLocked('gematria'), true);
+test('signed in to the open class: a lock in his other class does not cover him', async () => {
+  const b = await boy({ classes: { b5_et_morning: {}, b5_wt_afternoon: locked() }, signedIn: 'b5_et_morning' });
+  assert.equal(b.covered(), false);
+  assert.equal(b.window.B3StudentLock.isLocked('gematria'), false);
 });
-test('no escape: pressing "Change class" never takes the cover away, and the cover does not suggest it', async () => {
+test('signed in to the locked class: covered, and the cover names that class and how to change class', async () => {
+  const b = await boy({ classes: { b5_et_morning: {}, b5_wt_afternoon: locked() }, signedIn: 'b5_wt_afternoon', names: { b5_wt_afternoon: 'B5 WT - Rabbi Test' } });
+  assert.equal(b.covered(), true);
+  assert.match(b.text(), /Games are locked right now \| Locked for class: B5 WT - Rabbi Test \| In a different class now\?.*Change class/);
+});
+test('changing class opens or covers the page by itself within a second', async () => {
   const b = await boy({ classes: { one: {}, two: locked() }, signedIn: 'two' });
-  assert.equal(b.covered(), true); assert.doesNotMatch(b.text(), /Change class/);
-  b.store.b3Games_studentClass = 'one'; await b.secondPasses(); assert.equal(b.covered(), true);
+  assert.equal(b.covered(), true);
+  b.store.b3Games_studentClass = 'one'; await b.secondPasses(); assert.equal(b.covered(), false);
+  b.store.b3Games_studentClass = 'two'; await b.secondPasses(); assert.equal(b.covered(), true);
 });
-test('the real class name is used for the class he is signed in to', async () => {
-  const b = await boy({ classes: { one: {}, b5_wt_afternoon: locked() }, signedIn: 'b5_wt_afternoon', names: { b5_wt_afternoon: 'B5 WT - Rabbi Test' } });
-  assert.match(b.text(), /Locked for class: B5 WT - Rabbi Test/);
+test('his own class\'s locks have not arrived yet: he is not judged by another class', async () => {
+  const b = await boy({ classes: { one: undefined, two: locked() }, signedIn: 'one' });
+  assert.equal(b.covered(), false);
 });
-test('none of his classes locked: not covered', async () => {
-  assert.equal((await boy({ classes: { one: {}, two: {} }, signedIn: 'one' })).covered(), false);
-});
-test('a live lesson\'s class comes first, then the class in session, whatever class he is signed in to', async () => {
+test('a live lesson\'s class still comes first', async () => {
   const b = await boy({ classes: { one: {}, two: locked() }, signedIn: 'one', live: 'two' });
   assert.equal(b.covered(), true); assert.match(b.text(), /Locked for class: Two/);
-  assert.equal((await boy({ classes: { one: {}, two: locked() }, signedIn: 'two', live: 'one' })).covered(), false);
-  assert.equal((await boy({ classes: { one: { schedules: allDay }, two: locked() }, signedIn: 'two' })).covered(), false);
 });
-test('the home page is still told the class that is meeting now', async () => {
+test('signed in to no known class: the class meeting now decides; with none meeting, any lock still covers (and is named)', async () => {
+  assert.equal((await boy({ classes: { one: { schedules: allDay }, two: locked() }, signedIn: '' })).covered(), false);
+  const b = await boy({ classes: { one: {}, b5_wt_afternoon: locked() }, signedIn: '' });
+  assert.equal(b.covered(), true); assert.match(b.text(), /Locked for class: B5 WT Afternoon/);
+  assert.equal((await boy({ classes: { one: {}, two: locked() }, signedIn: 'not_his_class' })).covered(), true, 'a class he is not in cannot open the page');
+});
+test('the home page is still told the class that is meeting now, not just the signed-in one', async () => {
   const b = await boy({ classes: { one: {}, two: { schedules: allDay } }, signedIn: 'one', feature: 'home' });
   assert.equal(b.window.B3CurrentClassId, 'two'); assert.ok(b.events.includes('b3:current-class'));
 });
-test('one class only: locked is locked', async () => {
+test('one class only: locked is locked, with no "different class" hint', async () => {
   const b = await boy({ classes: { et: locked() }, signedIn: 'et' });
-  assert.equal(b.covered(), true); assert.match(b.text(), /Locked for class: B3 ET/);
+  assert.equal(b.covered(), true); assert.match(b.text(), /Locked for class: B3 ET/); assert.doesNotMatch(b.text(), /different class/);
 });
 
 test('the page gate\'s closed cover names the class; waiting, the emergency lock and used-up minutes do not', () => {
   const gate = read('game-gate.js'), body = gate.slice(gate.indexOf('  var classNames = {}, classNameAsked'), gate.indexOf('  var lastClosed = null;'));
-  const run = (title, isLock, waiting) => {
+  const run = (title, isLock, waiting, count) => {
     const line = { style: {}, textContent: '' };
-    new Function('overlay', 'fetchJson', 'databaseUrl', 'WORKSPACE_ID', 'lastClosed', 'studentActive', 'studentClassId', 'T', body + ';nameClosedClass(T.title,T.isLock,T.waiting);')(
-      { querySelector: () => line }, () => new Promise(() => {}), () => '', 'b3-2026', null, true, 'b5_wt_afternoon', { title, isLock, waiting });
+    new Function('overlay', 'fetchJson', 'databaseUrl', 'WORKSPACE_ID', 'lastClosed', 'studentActive', 'studentClassId', 'T', body + ';studentClassCount=T.count;nameClosedClass(T.title,T.isLock,T.waiting);')(
+      { querySelector: () => line }, () => new Promise(() => {}), () => '', 'b3-2026', null, true, 'b5_wt_afternoon', { title, isLock, waiting, count });
     return line;
   };
-  const closed = run('Games are closed right now', true, undefined);
-  assert.equal(closed.style.display, 'block'); assert.match(closed.textContent, /^Closed for class: B5 WT Afternoon$/);
-  assert.equal(run('Closed right now', true, undefined).textContent, 'Closed for class: B5 WT Afternoon');
-  assert.equal(run('Checking…', true, 'waiting').style.display, 'none');
-  assert.equal(run('Fun Torah Tools is closed', true, undefined).style.display, 'none');
-  assert.equal(run("You've used your 5 minutes of Chess today", true, undefined).style.display, 'none');
+  const closed = run('Games are closed right now', true, undefined, 2);
+  assert.equal(closed.style.display, 'block'); assert.match(closed.textContent, /^Closed for class: B5 WT Afternoon\. In a different class now\?/);
+  assert.equal(run('Closed right now', true, undefined, 1).textContent, 'Closed for class: B5 WT Afternoon');
+  assert.equal(run('Checking…', true, 'waiting', 2).style.display, 'none');
+  assert.equal(run('Fun Torah Tools is closed', true, undefined, 2).style.display, 'none');
+  assert.equal(run("You've used your 5 minutes of Chess today", true, undefined, 2).style.display, 'none');
   assert.match(gate, /nameClosedClass\(title, isLock, waiting\);\n  \}/);
 });
 test('the home page\'s locked card names the class', () => {
