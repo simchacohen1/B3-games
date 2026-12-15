@@ -6,14 +6,6 @@
       "label": "Dec 15–21",
       "groups": [
         {
-          "title": "Games and tools",
-          "icon": "🔒",
-          "items": [
-            "“Games are closed” now shows only when they really are. A boy with slow internet sees “Checking… (slow connection)” while the page keeps trying, then “Can’t reach the server”.",
-            "A lock now counts only for the class a boy is signed in to. A boy in two classes is no longer blocked by a lock in the other one, and the locked screen says which class is locked."
-          ]
-        },
-        {
           "title": "Games",
           "icon": "🎮",
           "items": [
@@ -38,6 +30,15 @@
           ]
         },
         {
+          "title": "Games and tools",
+          "icon": "🔒",
+          "items": [
+            "“Games are closed” now shows only when they really are. A boy with slow internet sees “Checking… (slow connection)” while the page keeps trying, then “Can’t reach the server”.",
+            "A lock now counts only for the class a boy is signed in to. A boy in two classes is no longer blocked by a lock in the other one, and the locked screen says which class is locked.",
+            "“Allow now” works after you lock the whole class: the boys’ home page shows just the tool you allowed, and it opens. Everything else stays locked."
+          ]
+        },
+        {
           "title": "Davening",
           "icon": "🔥",
           "items": [
@@ -50,7 +51,8 @@
           "items": [
             "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards.",
             "With a PDF open, Send to students now has \"This PDF\": one tap and every boy gets his own copy.",
-            "Show to class: Stop now always closes it on every boy's screen, also for a boy with a slow connection."
+            "Show to class: Stop now always closes it on every boy's screen, also for a boy with a slow connection.",
+            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom."
           ]
         },
         {
