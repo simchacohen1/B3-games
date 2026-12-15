@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Games",
+          "icon": "🎮",
+          "items": [
+            "Playground games (Tag, Reverse Tag, Manhunt): the arrow keys and W A S D keep working after a click or a pop-up, also on a Hebrew keyboard. Boys on slower computers now run at full speed."
+          ]
+        },
+        {
           "title": "Homework",
           "icon": "📚",
           "items": [
@@ -16,6 +23,7 @@
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
+            "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
             "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it."
           ]
         },
@@ -24,6 +32,13 @@
           "icon": "🔥",
           "items": [
             "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards."
           ]
         }
       ]
