@@ -6,11 +6,10 @@
       "label": "Dec 15–21",
       "groups": [
         {
-          "title": "My Island",
-          "icon": "🏝️",
+          "title": "Teacher Home",
+          "icon": "🏠",
           "items": [
-            "My Island: buildings now earn coins. A House earns 10 a day, a Bakery 25. They hold up to 2 days; the boy taps the building to collect.",
-            "My Island: the Beis Chabad brings a new person to the island every day (up to 4 for each level)."
+            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it."
           ]
         },
         {
@@ -18,6 +17,14 @@
           "icon": "🔥",
           "items": [
             "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        },
+        {
+          "title": "My Island",
+          "icon": "🏝️",
+          "items": [
+            "My Island: buildings now earn coins. A House earns 10 a day, a Bakery 25. They hold up to 2 days; the boy taps the building to collect.",
+            "My Island: the Beis Chabad brings a new person to the island every day (up to 4 for each level)."
           ]
         }
       ]
