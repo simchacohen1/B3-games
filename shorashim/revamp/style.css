@@ -507,7 +507,10 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .perekpick button{border:2px solid var(--line);background:#fff;border-radius:10px;padding:4px 10px;font-size:15px;font-weight:800;cursor:pointer;color:var(--ink)}
 .perekpick button.on{background:var(--primary);border-color:var(--primary);color:#fff;cursor:default}
 /* word pictures (owner-approved only): an emoji picture is big emoji text in the same spot an image would fill */
-.picemoji{display:grid;place-items:center;width:100%;height:100%;line-height:1;font-family:"Noto Color Emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif;letter-spacing:-.08em;white-space:nowrap}
+.picemoji{display:grid;place-items:center;width:100%;height:100%;line-height:1;font-family:"Noto Color Emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif;white-space:nowrap}
+.picemoji>span{display:block}
+.picemoji.n2>span{font-size:.56em}
+.picemoji.n3>span{font-size:.4em}
 .picspot .picemoji{font-size:44px}
 .wpic .picemoji{font-size:26px}
 .meetpic .picemoji{width:170px;height:170px;font-size:96px;border-radius:16px;border:1px solid var(--line);background:#fff}

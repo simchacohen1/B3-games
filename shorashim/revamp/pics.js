@@ -19,6 +19,8 @@
   // an emoji picture: 1 to 3 pictures, only emoji and the joiners that build them (no letters, no words)
   const EMOJI_TEXT = /^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|[0-9#*]️?⃣|\p{Regional_Indicator}|️|‍|[\u{1F3FB}-\u{1F3FF}]|⃣)+$/u;
 
+  /* how many pictures side by side (a joined emoji such as 👨‍👦 counts once, a keycap 1️⃣ once) */
+  const count = t => (String(t).replace(/\u200D\p{Extended_Pictographic}/gu, '').match(/\p{Extended_Pictographic}|[0-9#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}/gu) || []).length || 1;
   const isEmojiText = t => { const s = String(t || '').trim(); return !!s && s.length <= 24 && EMOJI_TEXT.test(s); };
   function emojiUrl(text) {
     const s = String(text || '').trim();
@@ -40,11 +42,12 @@
   function html(url, alt) {
     const p = parse(url);
     if (!p) return '';
-    if (p.emoji) return '<span class="picemoji" role="img" aria-label="' + escAttr(alt || 'picture') + '">' + escAttr(p.emoji) + '</span>';
+    // 2 or 3 emoji side by side are drawn smaller, so the whole picture fits its spot
+    if (p.emoji) return '<span class="picemoji n' + Math.min(3, count(p.emoji)) + '" role="img" aria-label="' + escAttr(alt || 'picture') + '"><span>' + escAttr(p.emoji) + '</span></span>';
     return '<img class="picimg" alt="' + escAttr(alt || '') + '" src="' + escAttr(p.src) + '" referrerpolicy="no-referrer" loading="lazy">';
   }
   /* the approved address of a word, or '' (only an approved https picture is ever shown to a boy) */
   const approvedOf = (approved, id) => { const p = approved && approved[id]; return p && parse(p.url) ? p.url : ''; };
 
-  return { HOME, EMOJI, NONE, HTTPS, isEmojiText, emojiUrl, parse, html, approvedOf };
+  return { HOME, EMOJI, NONE, HTTPS, count, isEmojiText, emojiUrl, parse, html, approvedOf };
 });

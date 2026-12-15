@@ -47,7 +47,8 @@ test('pictures: only https addresses; our emoji and drawings work on any site; "
   assert.deepEqual(P.parse('https://funtorahtools.com/shorashim/revamp/pics/tent.svg'), { src: '/shorashim/revamp/pics/tent.svg' });
   assert.deepEqual(P.parse('https://x.test/a.png'), { src: 'https://x.test/a.png' });
   assert.equal(P.emojiUrl('house'), ''); assert.equal(P.emojiUrl('<b>'), ''); assert.equal(P.emojiUrl(''), '');
-  assert.match(P.html(P.emojiUrl('🏠'), 'House"<'), /^<span class="picemoji" role="img" aria-label="House&quot;&lt;">🏠<\/span>$/);
+  assert.match(P.html(P.emojiUrl('🏠'), 'House"<'), /^<span class="picemoji n1" role="img" aria-label="House&quot;&lt;"><span>🏠<\/span><\/span>$/);
+  assert.deepEqual(['🏠', '⬆️🧱', '✉️➡️', '👨‍👦', '1️⃣0️⃣', '🐑🔥🪨'].map(P.count), [1, 2, 2, 1, 2, 3], 'two or three emoji are drawn smaller so they are never cut off');
   assert.match(P.html('https://x.test/a.png?a=1&b=2', 'a'), /src="https:\/\/x.test\/a.png\?a=1&amp;b=2"/);
   assert.equal(P.parse('https://x.test/a"onerror="x'), null, 'a quote never gets into a picture address');
 });
