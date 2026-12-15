@@ -56,7 +56,11 @@ test('a boy sees every teacher of his class in Messages and can write to them', 
 
     // A teacher who never signed in: named, but no message box.
     await notYet.click();
-    await expect(list).toContainText('This teacher has not signed in yet.');
+    const why = list.locator('.dm-thread').getByText('This teacher has not signed in yet.');
+    await expect(why).toBeInViewport();
+    await s.waitForTimeout(3000);   // it stays: no Loading…, no "Say hello" without a message box
+    await expect(why).toBeInViewport();
+    await expect(list).not.toContainText(/Loading|Say hello/);
     await expect(list.getByRole('textbox')).toBeHidden();
     await shot(s, '02-boy-teacher-not-signed-in-yet');
     await list.getByRole('button', { name: 'Back to contacts' }).click();

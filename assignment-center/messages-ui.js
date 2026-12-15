@@ -268,8 +268,7 @@
       var feedback = el('p', null, 'dm-feedback'); feedback.setAttribute('aria-live', 'polite');
       compose.append(chip, row, recBar, feedback);
       // Older messages to someone who is not the student's teacher: readable, no new sending.
-      if (c.readOnly) { row.style.display = 'none'; compose.append(el('p', c.pending ? 'This teacher has not signed in yet. You can send a message after they sign in for the first time.'
-        : 'You can read these messages. To send a new message, write to your teacher.', 'dm-feedback')); }
+      if (c.readOnly) { row.style.display = 'none'; if (!c.pending) compose.append(el('p', 'You can read these messages. To send a new message, write to your teacher.', 'dm-feedback')); }
       box.append(head, thread, compose);
       view = { thread: thread, input: input, action: action, row: row, recBar: recBar, clock: clock, meterBar: meterBar, meter: meter,
         cancel: cancel, sendRec: sendRec, feedback: feedback, chip: chip, chipText: chipText };
@@ -286,8 +285,11 @@
       action.onclick = function () { if (input.value.trim()) sendText(); else startRecording(); };
       cancel.onclick = function () { stopRecording(true); };
       sendRec.onclick = function () { stopRecording(false); };
-      loadThread(true);
       clearInterval(pollThread);
+      // A teacher who never signed in has no messages to load: say why, where the messages would be.
+      if (c.pending) { compose.hidden = true; compose.style.display = 'none';
+        thread.replaceChildren(el('div', 'This teacher has not signed in yet. You can send a message after they sign in for the first time.', 'dm-empty')); return; }
+      loadThread(true);
       pollThread = setInterval(function () { if (state.visible && !document.hidden && !rec) loadThread(false); }, POLL_THREAD_MS);
     }
     function groupName(c) { var g = (state.groups || []).find(function (x) { return x.id === c.classId; }); return g ? g.name : ''; }
