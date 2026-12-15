@@ -11,6 +11,13 @@
           "items": [
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute."
           ]
+        },
+        {
+          "title": "Davening",
+          "icon": "🔥",
+          "items": [
+            "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
         }
       ]
     },
