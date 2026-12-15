@@ -124,7 +124,7 @@ const fitInfo = (p: Page) => p.evaluate(() => {
       inner = { frame: [frame!.clientWidth, frame!.clientHeight], scroll: [de.scrollWidth, de.scrollHeight, doc.scrollingElement?.scrollLeft || 0, doc.scrollingElement?.scrollTop || 0], off };
     }
   } catch (e) { inner = { error: String(e) }; }
-  return { win: [innerWidth, innerHeight], view: r(v), banner: r(banner), host: r(host), wrapper: r(wrap), transform: (wrap as HTMLElement | null)?.style.transform || '', inner, page: (window as any).ClassPointerInteractiveView?.fitBox?.() || null };
+  return { win: [innerWidth, innerHeight], view: r(v), banner: r(banner), host: r(host), wrapper: r(wrap), copy: r(frame), transform: (wrap as HTMLElement | null)?.style.transform || '', inner, page: (window as any).ClassPointerInteractiveView?.fitBox?.() || null };
 });
 
 async function startLesson(t: Page) {
@@ -193,17 +193,17 @@ async function lessonRound(browser: Browser, locked: boolean) {
       console.log(tag + ' boy B ' + size.width + 'x' + size.height + ':', JSON.stringify(f));
       await shot(b, tag + '-boyB-Interactive-' + size.width + 'x' + size.height);
       expect.soft(f, 'the Interactive is on boy B\'s screen').not.toBeNull();
-      if (!f || !f.wrapper || !f.host) continue;
+      if (!f || !f.copy || !f.host) continue;
       const label = tag + ' ' + size.width + 'x' + size.height + ': ';
       // Nothing cut off: the copy sits inside his window (and inside the box under the banner).
-      expect.soft(f.wrapper.l, label + 'not cut off on the left').toBeGreaterThanOrEqual(f.host.l - 1);
-      expect.soft(f.wrapper.r, label + 'not cut off on the right').toBeLessThanOrEqual(f.host.r + 1);
-      expect.soft(f.wrapper.t, label + 'not cut off at the top').toBeGreaterThanOrEqual(f.host.t - 1);
-      expect.soft(f.wrapper.b, label + 'not cut off at the bottom').toBeLessThanOrEqual(f.host.b + 1);
+      expect.soft(f.copy.l, label + 'not cut off on the left').toBeGreaterThanOrEqual(f.host.l - 1);
+      expect.soft(f.copy.r, label + 'not cut off on the right').toBeLessThanOrEqual(f.host.r + 1);
+      expect.soft(f.copy.t, label + 'not cut off at the top').toBeGreaterThanOrEqual(f.host.t - 1);
+      expect.soft(f.copy.b, label + 'not cut off at the bottom').toBeLessThanOrEqual(f.host.b + 1);
       // It fills the window: the page reaches both sides or top and bottom (no half-empty screen).
-      const fillW = f.wrapper.w / f.host.w, fillH = f.wrapper.h / f.host.h;
+      const fillW = f.copy.w / f.host.w, fillH = f.copy.h / f.host.h;
       expect.soft(Math.max(fillW, fillH), label + 'it fills the window (width ' + fillW.toFixed(2) + ', height ' + fillH.toFixed(2) + ')').toBeGreaterThanOrEqual(0.97);
-      expect.soft(Math.min(fillW, fillH), label + 'no half-empty screen (width ' + fillW.toFixed(2) + ', height ' + fillH.toFixed(2) + ')').toBeGreaterThanOrEqual(0.6);
+      expect.soft(Math.min(fillW, fillH), label + 'it fills both ways, no empty part (width ' + fillW.toFixed(2) + ', height ' + fillH.toFixed(2) + ')').toBeGreaterThanOrEqual(0.97);
       // Inside the copy nothing sits past its left or right edge (the workbook's top bar was cut off on the left).
       expect.soft(f.inner?.off || [], label + 'nothing inside the copy is cut off at the sides').toEqual([]);
     }
