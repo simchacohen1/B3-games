@@ -336,10 +336,10 @@
   // Which class closed or locked the page. Only the class he is signed in to decides, and most boys are in two or more classes, so the
   // cover names it. The name is read only when a cover needs it (never while the gate is checking); until then the id's words show.
   var classNames = {}, classNameAsked = {}, studentClassCount = 0;
-  function gateClassLabel(id) {
+  function gateClassLabel(id, noRead) {
     if (classNames[id]) return classNames[id];
     if (id === "et" || id === "wt") return "B3 " + id.toUpperCase();
-    if (!classNameAsked[id]) {
+    if (!noRead && !classNameAsked[id]) {
       classNameAsked[id] = true;
       fetchJson(databaseUrl() + "/b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(id) + "/name.json").then(function (name) {
         if (!name) return;
@@ -355,9 +355,11 @@
     // Not for "still checking", the owner's emergency lock (every class) or a boy's own used-up minutes.
     var byClass = isLock === true && !waiting && studentActive && studentClassId && !/^You.ve used your /.test(title) && title !== "Fun Torah Tools is closed";
     line.style.display = byClass ? "block" : "none";
-    line.textContent = byClass ? "Closed for class: " + gateClassLabel(studentClassId) + (studentClassCount > 1 ? ". In a different class now? Go back and press “Change class”." : "") : "";
+    line.textContent = byClass ? "Closed for class: " + gateClassLabel(studentClassId) + (meetingNow === studentClassId ? ". It is meeting now." : studentClassCount > 1 ? ". In a different class now? Go back and press “Change class”." : "") : "";
   }
 
+  // The other class of his that is meeting now, while he is being moved into it; and the meeting class once he is in it.
+  var meetingMove = "", meetingResult = "", meetingNow = "";
   var lastClosed = null;
   function showClosed(title, message, isLock, waiting) {
     lastClosed = { title: title, message: message, isLock: isLock, waiting: waiting };
@@ -855,6 +857,21 @@
       if(legacy&&legacy.active!==false&&["et","wt"].includes(legacy.classId))studentClassId=legacy.classId;
     }
     if(!studentClassId)return "";
+    // The class that is meeting now decides, whatever class he picked (class-meeting.js): he is signed in to it and the page loads again.
+    meetingMove="";meetingNow="";
+    if(valid.length>1){
+      if(!window.B3ClassSchedule)await loadOneScript(new URL("class-schedule.js?v=20261209-schedule1",rootBase).href);
+      if(!window.B3ClassMeeting)await loadOneScript(new URL("class-meeting.js?v=20261215-meet1",rootBase).href);
+      await authReadyPromise;
+      var meeting=await window.B3ClassMeeting.current({studentId:studentId,signedIn:studentClassId,classIds:valid.map(function(m){return String(m.classId);}).filter(function(id,i,all){return all.indexOf(id)===i;}),
+        read:function(id){return fetchJson(arcadeBase(id)+"/schedule.json");}});
+      if(meeting&&meeting!==studentClassId){
+        meetingMove=meeting;studentClassId="";
+        void window.B3ClassMeeting.move(meeting).then(function(result){meetingResult=result;if(meetingMove&&lastSettings)decide(lastSettings);});
+        return "";
+      }
+      meetingNow=meeting;
+    }
     var classPath=databaseUrl()+"/b3Games/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/classes/"+encodeURIComponent(studentClassId);
     // The display name is not used to authorize tool access. Avoid a
     // redundant, occasionally slow Firebase read on every gate refresh.
@@ -1028,6 +1045,11 @@
       var teacherGrantId=gameId==="class-gallery"?"gallery":gameId;
       if(!teacherClassRecord||teacherClassRecord.active===false||(!arcadeOnlyItem()&&!window.B3StudentTools.granted(teacherClassRecord,teacherGrantId))){showClosed("Teacher class access", "This tool is not enabled for your assigned class.");return;}
       showOpen();return;
+    }
+    if(meetingMove){
+      stopWaiting();
+      showClosed("Your class is meeting now",meetingResult==="signin"?"Go back to Fun Torah Tools and sign in again to go into "+gateClassLabel(meetingMove,true)+".":"One moment, taking you into "+gateClassLabel(meetingMove,true)+"…",true,"waiting");
+      return;
     }
     if(!studentActive){
       // A missing student session is normal for teachers. Wait for the Firebase
