@@ -169,7 +169,8 @@ test('Stop students sharing and the ✕ on a tile, with a teacher and two boys',
     if (opened) await opened.waitForLoadState('domcontentloaded');
   }
   await expect(teacher.locator('#cpStopStudentsBtn')).toBeVisible({ timeout: 90000 });
-  await expect(teacher.locator('.board-stop-x:visible, .cp-screen-stop-x:visible').first()).toBeVisible({ timeout: 90000 });
+  // Both boys must be connected before counting: the second boy's sharing tab can still say "Connecting to teacher".
+  await expect.poll(() => teacher.locator('.board-stop-x:visible, .cp-screen-stop-x:visible').count(), { timeout: 90000, message: 'a ✕ on each of the two boys sharing' }).toBeGreaterThanOrEqual(2);
   await shot(teacher, 'teacher-two-boys-sharing-with-stop-buttons');
 
   // ✕ on one boy's tile stops just him.
