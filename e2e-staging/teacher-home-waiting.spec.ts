@@ -65,11 +65,15 @@ async function allowHomework(page: Page) {
     } catch { await route.abort().catch(() => undefined); } // the page moved on
   });
   // The Homework page also refuses unknown preview addresses (staging-guard.js). Allow this one; it still insists on the staging project.
-  await page.context().route(/assignment-center\/staging-guard\.js/, async route => {
+  // Both files keep their own copy of the address list; only this preview is let through, and only for the staging project.
+  const allow = async (file: RegExp, from: string, to: string) => page.context().route(file, async route => {
     const r = await route.fetch(), body = await r.text();
-    if (!body.includes('var hostOk = ')) throw new Error('staging-guard.js changed');
-    await route.fulfill({ response: r, body: body.replace('var hostOk = ', 'var hostOk = true || ') });
+    if (!body.includes(from)) throw new Error(String(file) + ' changed');
+    await route.fulfill({ response: r, body: body.replace(from, () => to) });
   });
+  const mine = JSON.stringify(new URL(SITE).hostname);
+  await allow(/assignment-center\/staging-guard\.js/, 'var hostOk = ', 'var hostOk = host === ' + mine + ' || ');
+  await allow(/assignment-center\/homework-common\.js/, '(host === STAGING_HOST ||', '(host === ' + mine + ' || host === STAGING_HOST ||');
 }
 // On every tile with a count: the picture is still there, and picture, count and name each have their own space inside the tile.
 const badTiles = (page: Page) => page.$$eval('.th-tile.has-wait', els => els.flatMap(t => {
