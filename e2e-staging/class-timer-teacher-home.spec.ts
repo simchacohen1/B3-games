@@ -27,6 +27,7 @@ async function newPage(browser: Browser, contexts: BrowserContext[]) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   contexts.push(ctx);
   const page = await ctx.newPage();
+  page.setDefaultTimeout(45000);   // a step that cannot be done fails by itself, not after the whole test's time
   page.on('dialog', d => d.accept().catch(() => undefined));
   return page;
 }
@@ -56,6 +57,10 @@ test('Teacher Home: the timer menu opens at any time, also at 0:00, and time\'s 
 
     await signInAdult(teacher, teacherAccount!, SITE);
     await teacher.goto(`${SITE}/teacher-home.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    // Teacher Home may first ask "Which class?" (the teacher picks once).
+    const gate = teacher.locator('select').filter({ has: teacher.locator('option', { hasText: 'Choose a class…' }) }), openClass = teacher.getByRole('button', { name: 'Open this class' });
+    await openClass.waitFor({ state: 'visible', timeout: 30000 }).catch(() => undefined);
+    if (await openClass.isVisible()) { await gate.first().selectOption(CLASS); await openClass.click(); await expect(openClass).toBeHidden({ timeout: 30000 }); }
     const btn = teacher.locator('#fttQuickHost #fttTeacherQuickTimer'), digits = btn.locator('.ftt-timer-left');
     const panel = teacher.locator('#fttClassTimerPanel'), plus = teacher.locator('#fttClassTimerPlus'), stop = teacher.locator('#fttClassTimerStop');
     await expect(btn, 'the timer is in Teacher Home\'s class bar').toBeVisible({ timeout: 60000 });
