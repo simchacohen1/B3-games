@@ -147,8 +147,8 @@ test('4. Open all Learning Games opens only the learning games', async () => {
   await expect(teacher.locator('#gameLockStatus')).toContainText('open', { timeout: 30000 });
   await hub(s1);
   await expect(cards(s1)).toHaveCount(learningInHub.length, { timeout: 30000 });
-  await expect(s1.locator('#gameCategories')).toContainText(/Shorashim/);
-  await expect(s1.locator('#gameCategories')).not.toContainText(/Tic Tac Toe/);
+  await expect(cards(s1).filter({ hasText: 'Shorashim' }).first()).toBeVisible();
+  await expect(cards(s1).filter({ hasText: 'Tic Tac Toe' })).toHaveCount(0);
   await shot(s1, 'boy-hub-learning-games-only');
   await shot(teacher, 'teacher-after-open-all-learning-10min');
   await s2.goto(`${SITE}/multiplayer/game.html?game=tic-tac-toe&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
@@ -192,7 +192,7 @@ test('6. panel: three sections with their own Open all, switch single items on',
   await expect(dialog).toBeHidden({ timeout: 30000 });
   await hub(s1);
   await expect(cards(s1)).toHaveCount(1, { timeout: 30000 });
-  await expect(s1.locator('#gameCategories')).toContainText(/Tic Tac Toe/);
+  await expect(cards(s1).filter({ hasText: 'Tic Tac Toe' }).first()).toBeVisible();
   await s2.goto(`${SITE}/halacha/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await s2.waitForTimeout(4000);
   await expect(s2.getByText(/closed right now/i)).toHaveCount(0);
@@ -305,10 +305,10 @@ test('11. daily minutes: a boy who plays up to the allowance is closed out of th
   await s2.goto(tagUrl, { waitUntil: 'domcontentloaded' });
   await s2.waitForTimeout(4000);
   await expect(s2.getByText(/used your|closed right now/i)).toHaveCount(0);
-  // the hub no longer lists Tag for the boy who used it up (other recess games remain)
+  // the hub no longer offers Tag to the boy who used it up (other recess games remain)
   await hub(s1);
-  await expect(s1.locator('#gameCategories')).not.toContainText(/Regular Tag/, { timeout: 30000 });
-  await expect(s1.locator('#gameCategories')).toContainText(/Checkers/);
+  await expect(cards(s1).filter({ hasText: 'Regular Tag' })).toHaveCount(0, { timeout: 30000 });
+  await expect(cards(s1).filter({ hasText: 'Checkers' }).first()).toBeVisible();
 });
 
 test('12. the teacher sees minutes used and gives one boy extra minutes; it opens for him again', async () => {
