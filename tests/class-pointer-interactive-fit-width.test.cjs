@@ -37,8 +37,10 @@ test('an activity that fits its own page to the window height is left alone (the
 });
 test('Fit page inside the workbook shows the whole page; Fit width fills the screen again',()=>{
   let s=play(Fit.fresh(),1366,640,capped);assert.equal(s.phase,'on');
-  s=play(s,1366,640,fitPage);assert.equal(s.z,1,'Fit page: as the workbook made it');
-  s=play(s,1366,640,capped);assert.equal(s.phase,'on');assert.ok(s.z>1.4);
+  assert.equal(Fit.wholePage(s),false);
+  s=play(s,1366,640,fitPage);assert.equal(s.z,1);assert.equal(Fit.wholePage(s),true,'Fit page: one whole page, as big as fits');
+  assert.equal(Fit.wholePage(Fit.resized(s,1920)),true,'also after going into full screen');
+  s=play(s,1366,640,capped);assert.equal(s.phase,'on');assert.ok(s.z>1.4);assert.equal(Fit.wholePage(s),false);
 });
 test('into and out of full screen: the page fills the new width each time',()=>{
   let s=play(Fit.fresh(),1250,560,capped);

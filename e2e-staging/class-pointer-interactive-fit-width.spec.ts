@@ -98,8 +98,8 @@ async function fills(p: Page, frame: FrameLocator, holder: string, what: string)
 const HOLD = '#cpInteractive', BOY = '#cpIaView';
 const lastTap = (f: FrameLocator) => f.locator('body').evaluate(() => (window as any).__taps.at(-1) || null);
 // Clicks a spot on the page (percent of the page) and checks that the workbook got exactly that spot.
-async function tapLands(p: Page, frame: FrameLocator, what: string) {
-  await frame.locator('html').evaluate(e => e.scrollTo(0, 0));
+async function tapLands(p: Page, frame: FrameLocator, what: string, toTop = true) {
+  if (toTop) await frame.locator('html').evaluate(e => e.scrollTo(0, 0));
   const r = (await frame.locator('#paper').boundingBox())!, top = r.y + r.height * .1;
   await p.mouse.click(r.x + r.width * .83, top);
   await expect.poll(() => lastTap(frame), { message: what + ': the tap arrived' }).not.toBeNull();
@@ -178,8 +178,12 @@ test('an HTML workbook page fills the width for the teacher and the boys, in and
       await tFrame(t).locator('html').evaluate(e => e.scrollTo(0, 0));
       await tFrame(t).locator('#zoom').click(); await t.waitForTimeout(1200);
       const whole = (await tFrame(t).locator('#paper').boundingBox())!, hold = (await t.locator('#cpInteractive iframe').boundingBox())!;
+      const bar = (await tFrame(t).locator('#controls').boundingBox())!;
       expect(whole.y + whole.height, what + ': Fit page shows the whole page').toBeLessThanOrEqual(hold.y + hold.height + 1);
-      if (mode === 'own') await shot(t, 'AFTER-teacher-fit-page-still-whole');
+      expect(whole.y, what + ': Fit page: its top is under the buttons').toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+      expect(whole.height / (hold.y + hold.height - bar.y - bar.height), what + ': Fit page is as big as the screen allows').toBeGreaterThan(0.93);
+      await tapLands(t, tFrame(t), what + ': teacher, Fit page', false);
+      if (mode === 'own') await shot(t, 'AFTER-teacher-fit-page-biggest-whole-page');
       await tFrame(t).locator('#zoom').click(); await fills(t, tFrame(t), HOLD, what + ': Fit width again');
     } else if (mode === 'own') {
       // The real file: type in a printed blank on page 7.
