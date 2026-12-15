@@ -333,6 +333,31 @@
     }
   }
 
+  // Which class closed or locked the page. Only the class he is signed in to decides, and most boys are in two or more classes, so the
+  // cover names it. The name is read only when a cover needs it (never while the gate is checking); until then the id's words show.
+  var classNames = {}, classNameAsked = {}, studentClassCount = 0;
+  function gateClassLabel(id) {
+    if (classNames[id]) return classNames[id];
+    if (id === "et" || id === "wt") return "B3 " + id.toUpperCase();
+    if (!classNameAsked[id]) {
+      classNameAsked[id] = true;
+      fetchJson(databaseUrl() + "/b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(id) + "/name.json").then(function (name) {
+        if (!name) return;
+        classNames[id] = String(name);
+        if (lastClosed && studentClassId === id) nameClosedClass(lastClosed.title, lastClosed.isLock, lastClosed.waiting);
+      }).catch(function () { classNameAsked[id] = false; });
+    }
+    return id.replace(/[_-]+/g, " ").replace(/[A-Za-z0-9]+/g, function (w) { return /^(et|wt|b?\d+|et\d+|wt\d+)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1); });
+  }
+  function nameClosedClass(title, isLock, waiting) {
+    var line = overlay && overlay.querySelector("#b3GateClass");
+    if (!line) return;
+    // Not for "still checking", the owner's emergency lock (every class) or a boy's own used-up minutes.
+    var byClass = isLock === true && !waiting && studentActive && studentClassId && !/^You.ve used your /.test(title) && title !== "Fun Torah Tools is closed";
+    line.style.display = byClass ? "block" : "none";
+    line.textContent = byClass ? "Closed for class: " + gateClassLabel(studentClassId) + (studentClassCount > 1 ? ". In a different class now? Go back and press “Change class”." : "") : "";
+  }
+
   var lastClosed = null;
   function showClosed(title, message, isLock, waiting) {
     lastClosed = { title: title, message: message, isLock: isLock, waiting: waiting };
@@ -359,6 +384,7 @@
           '<div id="b3GateIcon" style="font-size:58px;margin-bottom:14px">🔒</div>' +
           '<h1 id="b3GateTitle" style="margin:0 0 12px;font-size:32px"></h1>' +
           '<p id="b3GateMessage" style="margin:0 0 24px;font-size:18px;line-height:1.5;color:#4b5563"></p>' +
+          '<p id="b3GateClass" style="display:none;margin:-10px 0 24px;font-size:18px;line-height:1.5;font-weight:700;color:#1f2937"></p>' +
           '<a href="' + String(backHref).replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#1f2937;color:white;text-decoration:none;font-weight:700">Back to Fun Torah Tools</a>' +
           '<a id="b3GateHub" style="display:none;margin-left:10px;padding:12px 20px;border-radius:12px;background:#2563eb;color:white;text-decoration:none;font-weight:700">Back to the games</a>' +
         '</div>';
@@ -379,6 +405,7 @@
     }
     if (t) t.textContent = title || "Fun Torah Tools is locked";
     if (m) m.textContent = message || "Your class cannot use this activity right now.";
+    nameClosedClass(title, isLock, waiting);
   }
 
   // Direct Gallery links select from verified teacher assignments, never B3 defaults.
@@ -820,6 +847,7 @@
     var profile=rows[0],memberships=rows[1]||{};
     if(profile && profile.active===false)return "";
     var valid=Object.values(memberships).filter(function(m){return m&&m.active!==false&&m.workspaceId===WORKSPACE_ID&&m.classId;});
+    studentClassCount=valid.length;
     var match=valid.find(function(m){return m.classId===storedClass;})||(valid.length===1?valid[0]:null);
     if(match)studentClassId=String(match.classId);
     else if(!Object.keys(memberships).length){

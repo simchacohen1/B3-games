@@ -7,8 +7,6 @@ import { loadCredentials, signInAdult, watchPage, type PageWatch } from './stagi
 // A boy on a slow connection, in a class whose games are OPEN, must never read "Games are closed": he sees "Checking… (slow
 // connection)", then (no answer for 30 s) "Can't reach the server", and the Arcade opens by itself when the answer comes. "Closed"
 // shows only when the teacher really closed the games. One teacher and one fictional boy, in this session's OWN temporary class.
-// Run it on its own, not beside specs that lock classes: the fictional boy is in their classes too, and a lock in any of a boy's
-// classes covers him (student-lock.js).
 // Set FTT_SLOWGATE_PREVIEW to the preview address. Chromium only (the throttling uses its DevTools connection).
 const SITE = String(process.env.FTT_SLOWGATE_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_SLOWGATE_PREVIEW must be a fun-torah-tools-staging address.');
