@@ -6,12 +6,10 @@
       "label": "Dec 15–21",
       "groups": [
         {
-          "title": "Games and tools",
-          "icon": "🔒",
+          "title": "Homework",
+          "icon": "📚",
           "items": [
-            "“Games are closed” now shows only when they really are. A boy with slow internet sees “Checking… (slow connection)” while the page keeps trying, then “Can’t reach the server”.",
-            "A lock now counts only for the class a boy is signed in to. A boy in two classes is no longer blocked by a lock in the other one, and the locked screen says which class is locked.",
-            "“Allow now” works after you lock the whole class: the boys’ home page shows just the tool you allowed, and it opens. Everything else stays locked."
+            "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once."
           ]
         },
         {
@@ -26,6 +24,15 @@
           "icon": "🔥",
           "items": [
             "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        },
+        {
+          "title": "Games and tools",
+          "icon": "🔒",
+          "items": [
+            "“Games are closed” now shows only when they really are. A boy with slow internet sees “Checking… (slow connection)” while the page keeps trying, then “Can’t reach the server”.",
+            "A lock now counts only for the class a boy is signed in to. A boy in two classes is no longer blocked by a lock in the other one, and the locked screen says which class is locked.",
+            "“Allow now” works after you lock the whole class: the boys’ home page shows just the tool you allowed, and it opens. Everything else stays locked."
           ]
         }
       ]
