@@ -2,11 +2,12 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
+import { freshBoys, signInFreshBoy } from './fresh-boys';
 
 // Class Pointer: the slim bottom row (◀ page box ▶, zoom, Send to students, red Stop sharing, ⋯ menu), the top-bar
 // "Stop students sharing" button and the ✕ on each student's tile.
-// Runs on a preview channel of fun-torah-tools-staging with the fictional TEST-ALEF accounts only. Nothing here touches
-// real students or the live site.
+// Runs on a preview channel of fun-torah-tools-staging with fresh fictional boys in the run's own temporary class (Staging browser
+// tests, students=5). Nothing here touches real students or the live site.
 //   FTT_STOP_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
 //   FTT_STAGING_CREDENTIALS_FILE=<the ignored staging/test-credentials.local.json>
 const SITE = String(process.env.FTT_STOP_PREVIEW || '').replace(/\/$/, '');
@@ -14,10 +15,11 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const SHOTS = process.env.FTT_STOP_SHOTS || path.join('staging-results', 'stop-sharing-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const CLASS = 'TEST-ALEF';
-const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === CLASS);
-const studentAccounts = credentials?.studentAccounts.filter(a => a.classId === CLASS && (a.name === 'Test Student A1' || a.name === 'Test Student A2')) || [];
-test.skip(!SITE || !teacherAccount || studentAccounts.length < 2, 'Needs FTT_STOP_PREVIEW and the fictional staging credentials file.');
+const FRESH = freshBoys(process.env.FTT_STOP_BOYS);
+const CLASS = FRESH?.classId || '';
+const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
+const studentAccounts = FRESH ? FRESH.boys.slice(0, 2) : [];
+test.skip(!SITE || !teacherAccount || studentAccounts.length < 2, 'Needs FTT_STOP_PREVIEW, the fictional staging credentials file and 2 fresh boys (students=5).');
 test.describe.configure({ mode: 'default' }); // in order, but one failure must not hide the other test
 test.setTimeout(300000);
 
@@ -59,16 +61,17 @@ async function openTeacherClassroom(page: Page) {
   await expect(page.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
 }
 
-async function signInStudent(page: Page, account: { name: string; passcode: string }) {
-  await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
-  await page.locator('#studentNameInput').fill(account.name);
-  await page.locator('#classPinInput').fill(account.passcode);
-  await page.locator('#studentSignInBtn').click();
-  const pick = page.getByRole('button', { name: 'Test Class Alef' });
-  await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
-  if (await pick.isVisible()) await pick.click();
-  await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+// The staging sign-in function does not answer preview addresses since 2026-12-14 (see class-pointer-auto-open.spec.ts): relay only it.
+async function signInStudent(page: Page, boy: { id: string; name: string; passcode: string }) {
+  const origin = new URL(SITE).origin;
+  await page.route(/^https:\/\/us-central1-fun-torah-tools-staging\.cloudfunctions\.net\/funTorahStudentAuth/, async route => {
+    const req = route.request();
+    const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'POST, OPTIONS', vary: 'Origin' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const res = await route.fetch({ headers: { ...req.headers(), origin: 'https://fun-torah-tools-staging.web.app' } });
+    await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
+  });
+  await signInFreshBoy(page, SITE, FRESH!, boy);
 }
 
 const bar = (page: Page, id: string) => page.locator(`[data-action="${id}"]`);
@@ -102,11 +105,14 @@ test('bottom row: one slim row with a page number box, zoom, Send, red Stop shar
 
   // ⋯ holds Save, My files, Templates and Clear (a whiteboard has no two-page layout).
   await bar(teacher, 'quick-more').click();
-  for (const label of ['Save', 'My files', 'Templates', 'Add page', 'Clear whiteboard']) await expect(teacher.locator('#fttAnnotate').getByText(label, { exact: true }).first()).toBeVisible();
+  for (const label of ['Save', 'My files', 'Templates', 'Clear whiteboard']) await expect(teacher.locator('#fttAnnotate').getByText(label, { exact: true }).first()).toBeVisible();
   await shot(teacher, 'teacher-more-menu-open');
 
-  // Add a second page, then type a number in the box to jump.
-  await teacher.locator('#fttAnnotate').getByText('Add page', { exact: true }).first().click();
+  await bar(teacher, 'quick-more').click();
+
+  // Add a second slide (Slides menu), then type a number in the box to jump.
+  await teacher.getByRole('button', { name: 'Slides', exact: true }).first().click();
+  await teacher.getByRole('button', { name: 'Add slide' }).click();
   await expect(teacher.locator('.fa-pagebox .fa-pagetotal')).toHaveText('/ 2', { timeout: 15000 });
   await expect(teacher.locator('.fa-pagebox input')).toHaveValue('2');
   await teacher.locator('.fa-pagebox input').fill('1');
@@ -137,14 +143,15 @@ test('Stop students sharing and the ✕ on a tile, with a teacher and two boys',
 
   await expect(teacher.locator('#cpStopStudentsBtn')).toBeHidden();
   // Both boys have connected to the teacher's lesson.
-  await expect(teacher.getByText(/^[2-3] of 3 joined/)).toBeVisible({ timeout: 120000 });
+  await expect.poll(() => teacher.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 180000 }).toBeGreaterThanOrEqual(2);
   await teacher.getByRole('button', { name: /^Student Screens/ }).click();
   await shot(teacher, 'teacher-student-screens-open');
   await shot(s1, 'boy-1-student-screens-open');
-  // Each boy starts sharing his screen from his Pointer page.
+  // The teacher asks every boy to share; each presses Share on the prompt he gets.
+  await teacher.locator('#askAllShareScreen').click();
   for (const s of [s1, s2]) {
-    const share = s.locator('button:visible', { hasText: /Share My Screen/ }).first();
-    await expect(share).toBeVisible({ timeout: 60000 });
+    const share = s.locator('#fttAskShareDialog:visible').getByRole('button', { name: /Share my screen/i });
+    await expect(share).toBeEnabled({ timeout: 60000 });
     const popup = s.context().waitForEvent('page', { timeout: 15000 }).catch(() => null);
     await share.click();
     const opened = await popup;
