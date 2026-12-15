@@ -750,14 +750,18 @@
     colorBox.hidden=!drawing&&!isDelegate(s)&&st.tool!=='select';const words=choosesWords(s);sizeBox.hidden=(!drawing&&st.tool!=='select')||(st.tool==='text'&&!!s.ownTextSize&&!words);
     const sizes=sizesOf(s,st.tool);st.sizeIndex=Math.min(st.sizeIndex,sizes.length-1);
     sizeBox.classList.toggle('fa-words',words);sizeBox.setAttribute('aria-label',words?'Text size':'Size');
+    // Built again only when the choices change: pressing a size while typing finishes the words first, and a button replaced
+    // between the press and the release would lose the tap.
+    const sizeKey=words?'words':sizes.join(),newSizes=sizeBox.dataset.key!==sizeKey;sizeBox.dataset.key=sizeKey;
     if(words){
-      const now=wordsPxNow(s);
-      sizeBox.replaceChildren(...TEXT_PX.map((px,i)=>{const name=['Small','Medium','Large'][i],b=btn('fa-size',name[0],name+' words',()=>pickWordsSize(px));b.style.fontSize=(11+i*3)+'px';b.dataset.px=String(px);b.setAttribute('aria-pressed',String(Math.abs(now-px)<=1));return b}));
-    }else sizeBox.replaceChildren(...sizes.map((v,i)=>{const b=btn('fa-size','<i></i>',['Small','Medium','Large'][i]||'Size',()=>{
+      if(newSizes)sizeBox.replaceChildren(...TEXT_PX.map((px,i)=>{const name=['Small','Medium','Large'][i],b=btn('fa-size',name[0],name+' words',()=>pickWordsSize(px));b.style.fontSize=(11+i*3)+'px';b.dataset.px=String(px);return b}));
+      const now=wordsPxNow(s);for(const b of sizeBox.children)b.setAttribute('aria-pressed',String(Math.abs(now-Number(b.dataset.px))<=1));
+    }else{if(newSizes)sizeBox.replaceChildren(...sizes.map((v,i)=>{const b=btn('fa-size','<i></i>',['Small','Medium','Large'][i]||'Size',()=>{
         // Select: the size goes to the picked mark (thicker line, bigger words) and the tool stays Select.
         const now=surface();
         if(st.tool==='select'&&(isDelegate(now)?now.delegate.resize?.(v):resizeSelected(now,v))){st.sizeIndex=i;sync();return}
-        st.sizeIndex=i;applyDelegate();sync()});b.querySelector('i').style.setProperty('--d',(5+i*4)+'px');b.setAttribute('aria-pressed',String(i===st.sizeIndex));return b}));
+        st.sizeIndex=i;applyDelegate();sync()});b.querySelector('i').style.setProperty('--d',(5+i*4)+'px');return b}));
+      Array.from(sizeBox.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===st.sizeIndex)))}
     const mine=isDelegate(s)?null:itemsOf(s);
     undoBtn.disabled=isDelegate(s)?!s.delegate.undo:!(history.get(hk(s))||[]).length;
     clearBtn.disabled=isDelegate(s)?!(s.delegate.clear||s.delegate.clearMenu):!mine.length;

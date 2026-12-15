@@ -138,3 +138,20 @@ test('words dragged off the activity are not cut at its edge',()=>{
   const p=teacherPage(),m={id:'m2',tool:'text',px:16,points:[{x:.05,y:.05}],clip:{left:100,top:100,right:900,bottom:600}};
   p.sync([m]);assert.equal(m.clip,undefined);assert.equal(p.told.length,0);
 });
+
+test('a size button stays the same button when the toolbar refreshes, so a tap made while typing is not lost',()=>{
+  // Pressing S while typing finishes the words, which refreshes the toolbar before the mouse is let go.
+  const node=()=>({dataset:{},style:{setProperty(){}},attrs:{},setAttribute(k,v){this.attrs[k]=v},querySelector(){return node()}});
+  const sizeBox={dataset:{},children:[],replaceChildren(...list){this.children=list}};
+  const box={Array,Math,Number,String,sizeBox,TEXT_PX:[12,16,24],st:{tool:'text',sizeIndex:1},now:16,btn:(cls,html,title,on)=>Object.assign(node(),{on}),wordsPxNow:()=>box.now,pickWordsSize:px=>{box.now=px}};
+  vm.runInNewContext('this.refresh=(words,sizes)=>{const s={};'+between(toolbar,'    const sizeKey=','    const mine=')+'}',box);
+  const pressed=()=>sizeBox.children.map(b=>b.attrs['aria-pressed']).join();
+  box.refresh(true,[1,2,3]);const small=sizeBox.children[0];assert.equal(pressed(),'false,true,false');
+  box.refresh(true,[1,2,3]);assert.equal(sizeBox.children[0],small,'the same button after a refresh');
+  small.on();box.refresh(true,[1,2,3]);assert.equal(pressed(),'true,false,false');assert.equal(sizeBox.children[0],small);
+  // The thickness dots of the other tools: built again for other sizes, otherwise left alone.
+  box.refresh(false,[1,2,3]);const dot=sizeBox.children[0];assert.notEqual(dot,small);assert.equal(pressed(),'false,true,false');
+  box.st.sizeIndex=2;box.refresh(false,[1,2,3]);assert.equal(sizeBox.children[0],dot);assert.equal(pressed(),'false,false,true');
+  box.refresh(false,[4,5,6]);assert.notEqual(sizeBox.children[0],dot);
+  box.refresh(true,[4,5,6]);assert.equal(sizeBox.children[0].dataset.px,'12');
+});
