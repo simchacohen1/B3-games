@@ -691,6 +691,20 @@
     lastOpenKeys = keys; drawCategoryHome(); if (window.__lastRooms) renderRooms(window.__lastRooms);
   };
   var gameVisible = function (game) { return isTeacherView() || itemIsOpen(game.key); };
+  // A closed game stays on the page, greyed out with "🔒 Closed", so nobody has to tap to find out (shared/closed-marks.js has the
+  // wording). A boy cannot start it. The teacher sees the same mark for the class and can still play.
+  var teacherMarks = null;
+  function closedText(game) {
+    if (isTeacherView()) { var s = teacherMarks && teacherMarks.status(game.key); return s && !s.open ? s.text : ""; }
+    if (itemIsOpen(game.key)) return "";
+    var allow = window.B3LockAllow, used = window.B3ArcadeOpen && itemStateLoaded && !(allow && allow.locked) &&
+      window.B3ArcadeOpen.evaluateFor(itemState, game.key, sessionId, itemUsage[game.key] || 0, Date.now()).reason === "time-used";
+    return used ? "🔒 Time used up" : "🔒 Closed";
+  }
+  function watchTeacherMarks() {
+    if (!window.B3ClosedMarks || teacherMarks) return;
+    teacherMarks = window.B3ClosedMarks.watch({ db: db, workspaceId: classInfo.workspaceId, classId: classInfo.classId, onChange: function () { if (catalogReady) drawCategoryHome(); } });
+  }
   // Keep every game visible at its full app-tile size from the first render.
   var readyToPlay = false, gamesAreLocked = false, panelLocked = false;
   function applyLockToButtons() {
@@ -702,7 +716,10 @@
     var category = GAME_CATEGORIES[game.key];
     var card = make("article", "game game-" + category + " game-" + game.key + (disabledGames[game.key] ? " game-off" : ""));
     if (disabledGames[game.key]) card.appendChild(make("span", "game-off-badge", "Off for students"));
-    var button = make("button", "game-launch");
+    var closed = closedText(game), shut = !!closed && !isTeacherView();
+    if (closed) card.classList.add("game-closed");
+    card.setAttribute("data-game", game.key);
+    var button = make(shut ? "div" : "button", shut ? "game-shut" : "game-launch");
     var picture = make("span", "game-art");
     picture.setAttribute("aria-hidden", "true");
     picture.appendChild(gameIllustration(game));
@@ -710,9 +727,12 @@
     details.append(make("span", "game-name", game.name), make("span", "game-description", game.description));
     var timeLeft = timeLeftLabel(game);
     if (timeLeft) details.appendChild(make("span", "game-time-left", timeLeft));
+    if (closed) details.appendChild(make("span", "b3-closed-badge", closed));
     var footer = make("span", "game-launch-footer");
     footer.append(make("span", "game-type", CATEGORIES.find(function (c) { return c.key === category; }).label), make("span", "game-play-label", "Play  ›"));
     button.append(picture, details, footer);
+    if (shut) { card.appendChild(button); return card; }
+    if (closed) button.title = "Closed for the boys. You can still play it.";
     button.type = "button";
     button.disabled = !readyToPlay || gamesAreLocked || panelLocked;
     button.setAttribute("aria-label", "Start Game: " + game.name);
@@ -728,11 +748,15 @@
       categoriesEl.appendChild(wait); gameResultsSummary.textContent = ""; return;
     }
     var shown = GAMES.filter(gameVisible);
-    document.getElementById("gamesHeading").textContent = shown.length ? "All " + shown.length + " games, ready to play" : "No games are on right now";
+    var openCount = GAMES.filter(function (game) { return !closedText(game); }).length;
+    document.getElementById("gamesHeading").textContent = !shown.length ? "No games are on right now"
+      : openCount === GAMES.length ? "All " + openCount + " games, ready to play"
+      : openCount + (openCount === 1 ? " game is open" : " games are open") + (isTeacherView() ? " for the boys" : "") + ", " + (GAMES.length - openCount) + " closed";
     categoriesEl.replaceChildren();
     categoriesEl.className = "category-shelf";
     CATEGORIES.filter(function (category) { return category.key !== "all"; }).forEach(function (category) {
-      var games = GAMES.filter(function (game) { return GAME_CATEGORIES[game.key] === category.key && gameVisible(game); });
+      var games = GAMES.filter(function (game) { return GAME_CATEGORIES[game.key] === category.key; });
+      var openHere = games.filter(function (game) { return !closedText(game); }).length;
       if (!games.length) return;
       var group = make("section", "category-group category-" + category.key);
       var heading = make("h3", "category-heading");
@@ -741,7 +765,7 @@
       heading.id = "category-heading-" + category.key;
       heading.append(categoryMark(category),
         make("span", "category-title", category.label),
-        make("span", "category-count", games.length + " games"));
+        make("span", "category-count", openHere === games.length ? games.length + " games" : openHere ? openHere + " of " + games.length + " open" : "🔒 All closed"));
       gameGrid.id = groupId;
       gameGrid.setAttribute("role", "group");
       gameGrid.setAttribute("aria-labelledby", heading.id);
@@ -749,10 +773,10 @@
       group.append(heading, gameGrid);
       categoriesEl.appendChild(group);
     });
-    gameResultsSummary.textContent = shown.length ? "All " + shown.length + " games are ready to browse. Choose a game to play with your classmates."
+    gameResultsSummary.textContent = shown.length ? openCount + " games are open. Choose a game to play with your classmates."
       : "Your teacher has turned the games off for now. They will come back when your teacher turns them on.";
     if (!shown.length) categoriesEl.appendChild(make("p", "notice", "🎛️ Your teacher has turned the games off for now. They will show up here again when your teacher turns them on."));
-    applyLockToButtons();
+    applyLockToButtons(); fillOnlineGames(); // the invite list offers only the open games
   }
   function declinedRooms() {
     try { return new Set(JSON.parse(sessionStorage.getItem("fttMultiplayerDeclined:" + scopeKey) || "[]")); }
@@ -934,6 +958,7 @@
         readyToPlay = true;
         maybeCatalogReady();
         setupGameLock();
+        if (isTeacherView()) watchTeacherMarks();
         // The teacher's Locks panel (Arcade switch, schedules, temporary locks) and the site lock: also grey out the games.
         if (window.B3StudentLock && classInfo.role !== "teacher") {
           var applyPanelLock = function () {
@@ -959,6 +984,7 @@
   }
   window.addEventListener("pagehide", function () {
     clearInterval(roomsPollTimer); roomsPollTimer = null; roomsRequest += 1; clearInterval(onlineTimer);
+    if (teacherMarks) { teacherMarks.stop(); teacherMarks = null; }
     if (Array.isArray(lockListener)) { lockListener.forEach(function (off) { off(); }); lockListener = null; lockRef = null; }
     else if (lockRef && lockListener) { lockRef.off("value", lockListener); lockRef = null; lockListener = null; }
     if (switchesRef && switchesListener) { switchesRef.off("value", switchesListener); switchesRef = null; switchesListener = null; }

@@ -317,6 +317,14 @@
       b.title = count + ' ' + label;
       b.setAttribute('aria-label', count + ' ' + label);
     }
+    /* "🔒 Closed" on each tool that is closed for the boys of this class right now (shared/closed-marks.js). The teacher can still open it. */
+    function paintClosed() {
+      var M = root.B3ClosedMarks, on = M && st.closed && !st.edit && !st.overview;
+      if (!M) return;
+      var text = function (id) { var s = on ? st.closed(M.itemFor(id)) : null; return s && !s.open ? s.text : ''; };
+      o.inner.querySelectorAll('a.th-tile').forEach(function (t) { M.paint(t, text(t.getAttribute('data-tool')), 'Closed for the boys. You can still open it.'); });
+      o.side.querySelectorAll('[data-side="homework"]').forEach(function (a) { M.paint(a, text('homework'), 'Closed for the boys. You can still open it.'); });
+    }
     function paintWaiting() {
       var w = (!st.edit && !st.overview && st.wait) || { tiles: {}, side: {} };
       o.inner.querySelectorAll('a.th-tile').forEach(function (t) {
@@ -338,7 +346,7 @@
       }, 0), 'waiting for you');
     }
 
-    function draw() { doc.body.classList.toggle('editing', st.edit); drawSide(); drawEditBar(); drawHome(); drawDrawer(); paintWaiting(); fit(); }
+    function draw() { doc.body.classList.toggle('editing', st.edit); drawSide(); drawEditBar(); drawHome(); drawDrawer(); paintClosed(); paintWaiting(); fit(); }
 
     root.addEventListener('resize', fitSoon);
     /* Something above the tiles can appear or disappear later (the weekly-marks strip, a staging notice): refit when the room changes. */
@@ -347,7 +355,7 @@
     return {
       setOverview: function (cards) { st.overview = cards; st.edit = false; st.drawer = false; closePane(); draw(); },
       setClass: function (c) {
-        st.overview = null; st.wait = null;
+        st.overview = null; st.wait = null; st.closed = null;
         st.tiles = c.tiles || {}; st.side = c.sideItems || {}; st.canEdit = !!c.canEdit; st.admin = c.admin || null;
         if (c.layout !== undefined) st.raw = c.layout;
         if (!st.canEdit) { st.edit = false; st.drawer = false; }
@@ -355,6 +363,7 @@
         draw();
       },
       setWaiting: function (view) { st.wait = view || null; paintWaiting(); fitSoon(); },
+      setClosed: function (status) { st.closed = status || null; paintClosed(); fitSoon(); },
       setLayout: function (raw) { st.raw = raw; draw(); },
       openAdmin: function (id) { var it = st.admin && st.admin.items.filter(function (i) { return i.id === id; })[0]; if (it && it.__btn) openPane(it, it.__btn); return !!it; },
       destroy: function () { root.removeEventListener('resize', fitSoon); if (ro) ro.disconnect(); clearTimeout(saveTimer); clearTimeout(fitTimer); },

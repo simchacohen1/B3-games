@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Class Activities · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261203-activities1">
+<link rel="stylesheet" href="style.css?v=20261203-activities1"><link rel="stylesheet" href="../shared/closed-marks.css?v=20261215-marks1">
 </head>
 <body>
 <header class="top"><a href="../index.html" id="home">← Home</a><h1>🧩 Class Activities</h1></header>
@@ -39,7 +39,8 @@
       var card = el('button', { 'class': 'card', type: 'button' });
       card.appendChild(el('span', { 'class': 'ic', 'aria-hidden': 'true' }, a.icon || '🧩'));
       card.appendChild(el('span', { 'class': 'nm' }, a.name));
-      card.addEventListener('click', function () { location.href = 'view.html?id=' + encodeURIComponent(a.id); });
+      if (data.locked) { card.classList.add('b3-closed'); card.appendChild(el('span', { 'class': 'b3-closed-badge' }, '🔒 Closed')); }
+      card.addEventListener('click', function () { if (data.locked) return; location.href = 'view.html?id=' + encodeURIComponent(a.id); });
       cards.appendChild(card);
     });
     msg.hidden = true; cards.hidden = false;

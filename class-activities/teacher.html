@@ -101,7 +101,7 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
   #list{overflow:visible;flex:none}
 }
 </style>
-<script src="../site-class.js?v=20261203"></script><script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
+<link rel="stylesheet" href="../shared/closed-marks.css?v=20261215-marks1"><script src="../site-class.js?v=20261203"></script><script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
 <header class="top">
   <a href="../teacher-home.html" id="home">← Teacher Home</a>
@@ -123,6 +123,7 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
     <div class="banner">
       <div class="bi" id="bannerIcon" aria-hidden="true">📁</div>
       <h2 id="bannerName">All activities</h2>
+      <span class="b3-closed-badge" id="closedChip" title="Boys cannot open Class Activities until you open it in 🔒 What can the boys use?" hidden></span>
       <span class="sp"></span>
       <span id="status" role="status"></span>
       <button class="bbtn" id="renameFolder" type="button" hidden>Rename folder</button>
@@ -172,6 +173,7 @@ Write a restore(state) function that puts the student back where they were, and 
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261213-signin-fast"></script>
+<script src="../arcade-open-policy.js?v=20261211-labs"></script><script src="../shared/closed-marks.js?v=20261215-marks1"></script>
 <script src="common.js?v=20261203-activities5"></script>
 <script src="../usage-log.js?v=20261203-usage1"></script>
 <script src="teacher-preview.js?v=20261210-activities-redesign"></script>
@@ -296,7 +298,21 @@ Write a restore(state) function that puts the student back where they were, and 
     api.call(body).then(function () { say('Moved "' + a.name + '"'); return load(); }).catch(fail);
   }
 
+  // "🔒 Closed for the boys": the same mark the boys see on their Class Activities tile, live, for the class in the top bar.
+  var closedLive = null, closedClass = '';
+  function renderClosed() {
+    var cls = view.cls || (classes.length === 1 ? classes[0].id : '');
+    if (cls !== closedClass) {
+      if (closedLive) closedLive.stop();
+      closedClass = cls; closedLive = null;
+      if (cls && window.B3ClosedMarks) closedLive = window.B3ClosedMarks.watch({ db: firebase.database(), workspaceId: (window.B3_APP_CONTEXT && window.B3_APP_CONTEXT.workspaceId) || 'b3-2026', classId: cls, onChange: renderClosed });
+    }
+    var s = closedLive && closedLive.status('class-activities');
+    $('closedChip').hidden = !s || s.open; $('closedChip').textContent = s && !s.open ? '🔒 Closed for the boys' : '';
+  }
+
   function renderBanner() {
+    renderClosed();
     var f = folderById(view.folder), name = f ? f.name : view.folder === 'unsorted' ? 'Unsorted' : view.folder === 'archive' ? 'Archive' : 'All activities';
     $('bannerName').textContent = name;
     var icon = $('bannerIcon'); icon.textContent = '';

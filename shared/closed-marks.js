@@ -52,11 +52,11 @@
   }
 
   function watch(o) {
-    var P = policy(), state = {}, usage = {}, good = {}, stops = [], timers = [], stopped = false, usageDay = '', usageStop = null, last = '';
+    var P = policy(), state = {}, usage = {}, good = {}, stops = [], timers = [], stopped = false, usageDay = '', usageStop = null, last = '', begun = false;
     var base = 'multiplayerCenter/workspaces/' + o.workspaceId, cls = base + '/classes/' + o.classId;
     function ready() { return !!(good.gamesLocked && good.itemAccess && good.school); }
     function emit() {
-      if (stopped || !ready()) return;
+      if (stopped || !begun || !ready()) return;
       var now = clock(), sig = JSON.stringify([state, usage, P.ITEMS.map(function (i) { return api.status(i.id, now).open; })]);
       if (sig === last) return;
       last = sig;
@@ -98,6 +98,8 @@
     stops.push(listen(cls + '/itemAccess', function (v) { state.itemAccess = v; }, 'itemAccess'));
     stops.push(listen(base + '/schoolDefaults', function (v) { state.school = v || {}; }, 'school'));
     followUsage();
+    // Firebase can answer before this function has returned: the first report waits until the caller has the watcher in hand.
+    timers.push(setTimeout(function () { begun = true; emit(); }, 0));
     var tick = setInterval(function () { followUsage(); emit(); }, 1000); // a timed opening ends by itself, by the clock
     return api;
   }
