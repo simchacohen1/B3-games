@@ -86,7 +86,11 @@ async function pick(page: Page, id: string) {
   if ((await p.inputValue()) !== id) await p.selectOption(id);
   await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
 }
-const settled = (page: Page) => expect.poll(async () => /Checking|Could not check/.test(await page.locator('#thWaiting').innerText()) ? 'not yet' : await page.locator('#thWaiting').innerText(), { timeout: 70000, message: 'every count loads' }).not.toBe('not yet');
+// Every count has answered, and none of them failed.
+const settled = async (page: Page) => {
+  await expect(page.locator('#thWaiting')).toHaveAttribute('data-loading', '0', { timeout: 70000 });
+  await expect(page.locator('#thWaiting')).not.toContainText('Could not check');
+};
 const line = (page: Page) => page.$$eval('#thWaiting a', els => Object.fromEntries(els.map(e => [(e as HTMLElement).dataset.waiting, Number(e.querySelector('strong')!.textContent)])));
 const badge = async (page: Page, sel: string) => { const b = page.locator(sel); return (await b.count()) ? Number((await b.first().innerText()).replace(/\D/g, '')) : 0; };
 const tile = (page: Page, id: string) => badge(page, `.th-sec [data-tool="${id}"] > .th-badge`);

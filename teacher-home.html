@@ -119,7 +119,7 @@ let approvalsGeneration=0;
    The line keeps its own row from the start ("Checking…"), so the tiles do not jump when the numbers arrive. */
 let waiting=null,waitingUid='';
 function drawWaiting(v,classId){
- const box=q('thWaiting');box.replaceChildren();box.classList.toggle('hidden',!v);
+ const box=q('thWaiting');box.replaceChildren();box.classList.toggle('hidden',!v);box.dataset.loading=v&&v.loading?'1':'0';
  if(!v)return;
  const add=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;box.appendChild(e);return e;};
  if(v.line.length){
@@ -131,7 +131,7 @@ function drawWaiting(v,classId){
 function setWaitingClass(user,cur){
  const uid=!previewActive&&user&&user.uid||'';
  if(waiting&&waitingUid!==uid){waiting.destroy();waiting=null;}
- if(!waiting&&uid&&cur){waitingUid=uid;waiting=B3TeacherHomeWaiting.create({db,workspaceId:WS,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,owner:isOwnerUser(user),getToken:()=>user.getIdToken(),onChange:(v,id)=>{drawWaiting(v,id);ui&&ui.setWaiting(v);}});}
+ if(!waiting&&uid&&cur&&window.B3TeacherHomeWaiting){waitingUid=uid;waiting=B3TeacherHomeWaiting.create({db,workspaceId:WS,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,owner:isOwnerUser(user),getToken:()=>user.getIdToken(),onChange:(v,id)=>{drawWaiting(v,id);ui&&ui.setWaiting(v);}});}
  if(!cur||!waiting)drawWaiting(null);
  if(waiting)waiting.setClass(cur?{id:cur.id,grants:cur.row.toolGrants||{},only:!!homeState&&homeState.rows.length===1}:null);
 }
