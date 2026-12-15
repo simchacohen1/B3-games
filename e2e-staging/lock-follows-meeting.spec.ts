@@ -108,22 +108,44 @@ test.afterAll(async () => {
   for (const w of watches) expect(w.productionRequests, 'requests to production').toEqual([]);
 });
 
+// The teacher's own "Which class?" box, once per browser.
+async function pickTeacherClass(page: Page, id: string) {
+  const go = page.getByRole('button', { name: 'Open this class' });
+  await go.waitFor({ state: 'visible', timeout: 20000 }).catch(() => undefined);
+  if (!await go.isVisible()) return;
+  await page.locator('select:visible').filter({ hasText: 'Choose a class' }).first().selectOption(id);
+  await go.click();
+  await expect(go).toBeHidden({ timeout: 30000 });
+}
 test('1. no class is meeting: the class he is signed in to decides, although his other class is locked', async () => {
   await changeClass(PM); await openArcade(PM); await gamesShown();
   await shot(boy, 'boy-no-class-meeting-afternoon-games-open');
 });
 test('2. the teacher opens Class times from Teacher Home: one screen, classes with no times are named, no student names', async () => {
   await editor.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+  await pickTeacherClass(editor, AM);
   const link = editor.locator('[data-side="class-times"]').first();
   await expect(link).toBeVisible({ timeout: 60000 });
   await shot(editor, 'teacher-home-class-times-in-the-side-list');
-  await editor.goto(new URL((await link.getAttribute('href'))!, editor.url()).href, { waitUntil: 'domcontentloaded' });
+  const opened = editor.context().waitForEvent('page', { timeout: 8000 }).catch(() => null);
+  await link.click();   // a real click: nothing may lie over it
+  const tab = await opened;
+  if (tab) { watches.push(await watchPage(tab)); tab.on('dialog', d => d.accept().catch(() => undefined)); editor = tab; }
+  await expect(editor).toHaveURL(/class-schedule/, { timeout: 30000 });
   await expect(editor.locator('#missing')).toContainText(className(AM), { timeout: 60000 });
   await expect(editor.locator('#missing')).toContainText(className(PM));
   expect(await editor.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'page scroll at 1366x768').toBeLessThanOrEqual(0);
   expect(await editor.locator('body').innerText()).not.toContain(boyAccount!.name);
   await editor.locator(`#list button[data-class-id="${AM}"]`).click();
   await shot(editor, 'teacher-class-times-classes-without-times-named');
+});
+test('2b. the owner sees every class by name, also classes he does not teach', async () => {
+  await owner.goto(SITE + '/class-schedule.html', { waitUntil: 'domcontentloaded' });
+  await pickTeacherClass(owner, AM);
+  await owner.locator('#tabAll').click();
+  for (const id of [AM, PM]) await expect(owner.locator(`#list button[data-class-id="${id}"]`)).toBeVisible({ timeout: 60000 });
+  expect(await owner.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  await shot(owner, 'owner-class-times-every-class');
 });
 test('3. the teacher enters the morning class\'s times: while the boy plays in the afternoon class he is taken into the locked one', async () => {
   await editor.getByRole('button', { name: 'Add a meeting on ' + NAME[nyDow()], exact: true }).click();
