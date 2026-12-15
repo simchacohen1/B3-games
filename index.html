@@ -1733,7 +1733,7 @@ document.addEventListener("DOMContentLoaded",function(){
       const familyStar=gameId=>gameCards.some(card=>card.dataset.gameId===gameId&&starOpen(tileKeyOf(card)));
       const anyStar=classLocked&&gameDefinitions.some(game=>familyStar(game.id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id));
       if(myClassRecord?.active===false||(classLocked&&!anyStar)){
-        el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent="Your class is locked";el("lockedMessage").textContent=String(myClassRecord?.name||myClassId)+" is locked right now. Your teacher can reopen it."+(studentClassChoices.length>1?" In a different class now? Press “Change class” above.":"");return;
+        el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent="Your class is locked";el("lockedMessage").textContent=String(myClassRecord?.name||myClassId)+" is locked right now. Your teacher can reopen it.";return;
       }
       const grants=myClassRecord?.toolGrants||{};
       let visible=0;
