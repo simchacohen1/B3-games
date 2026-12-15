@@ -382,7 +382,10 @@
     var text = boysSummary ? boysSummary.text : '';
     [boysStatus, homeBoysStatus].forEach(function(node) {
       if (!node) return;
-      node.textContent = text; node.hidden = !text;
+      // In the strip its place is kept (empty) while the count of a chosen class is on its way.
+      var waiting = !text && node === boysStatus && authorized && classIsValid(currentClass()) && node.parentNode && node.parentNode.parentNode === strip;
+      node.setAttribute('data-waiting', waiting ? '1' : '');
+      node.textContent = text; node.hidden = !text && !waiting;
       node.setAttribute('data-open', boysSummary ? String(boysSummary.open) : '');
     });
     var title = 'What can the boys use? Open or close tools and games' + (text ? ' (' + text + ')' : '');
@@ -409,7 +412,7 @@
   // They never float over a page. On the Class Pointer page they live inside its dark top bar. Everywhere else they sit in
   // their own reserved strip at the very top of the page (in the page flow, so the page's content starts below it and
   // nothing can end up underneath them).
-  var strip = null;
+  var strip = null, timerSlot = null;
   function placeInStrip() {
     if (!bar || bar.classList.contains('docked')) return;
     // A page can reserve its own spot for the buttons (Teacher Home puts them in its top bar): no strip then.
@@ -454,7 +457,8 @@
     };
     if (window.FTTClassTimerTeacher) { go(); return; }
     var s = el('script'); s.src = new URL('class-timer-teacher.js?v=20261215-timer2', base).href;
-    s.onload = go; document.head.appendChild(s);
+    s.onload = go; s.onerror = function () { if (timerSlot) timerSlot.remove(); };
+    document.head.appendChild(s);
   }
   function setupUi() {
     if (bar) return;
@@ -480,6 +484,12 @@
       '#fttTeacherQuickBar label{font-size:13px;font-weight:800}',
       '.ftt-boys-status{font:800 12px Arial,sans-serif;white-space:nowrap;padding:3px 8px;border-radius:999px;background:#e2e8f0;color:#334155}.ftt-boys-status[data-open]:not([data-open="0"]):not([data-open=""]){background:#dcfce7;color:#166534}.ftt-boys-status[hidden]{display:none}',
       '#fttTeacherQuickBar.docked .ftt-boys-status{background:#ffffff26;color:#fff}',
+      // The bar is centered: what joins it late (the ⏱ button, the open count) has its place from the start, so 🔒 never slides away under a click.
+      '.ftt-timer-slot{display:none}',
+      '#fttTeacherQuickStrip .ftt-timer-slot{display:block;flex:none;width:34px;height:34px}',
+      '#fttTeacherQuickStrip #fttTeacherQuickBar:has(#fttTeacherQuickTimer) .ftt-timer-slot{display:none}',
+      '#fttTeacherQuickStrip .ftt-boys-status{box-sizing:border-box;min-width:84px;text-align:center}',
+      '#fttTeacherQuickStrip .ftt-boys-status[data-waiting="1"]{visibility:hidden}',
       '@media(max-width:620px){.ftt-boys-status{display:none}}',
       // The big class tag: its own colour per class (ET blue, WT green, others their own), one tap to switch.
       'body button#fttTeacherClassBtn{width:auto;height:42px;padding:0 16px;display:inline-flex;align-items:center;gap:9px;background:var(--ftt-class-colour,#475569);color:#fff;font:800 22px Arial,sans-serif;white-space:nowrap;border-radius:999px;box-shadow:0 2px 6px #0f172a40}',
@@ -541,7 +551,8 @@
     document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
     window.addEventListener('b3-class-changed', onClassChanged);
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
-    bar.append(classBtn, lock, boysStatus, pointer);
+    timerSlot = el('span','ftt-timer-slot'); timerSlot.setAttribute('aria-hidden','true');
+    bar.append(classBtn, lock, boysStatus, timerSlot, pointer);
     document.body.appendChild(classMenu);
     placeInStrip();
     setInterval(function () { dock(); placeInStrip(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);
@@ -614,6 +625,7 @@
       homeBoys = null; homeBoysStatus = null;
       bar.hidden = false;
       if (classBtn && classBtn.parentNode !== bar) bar.insertBefore(classBtn, bar.firstChild);
+      paintBoysStatus();
       syncPointerButtons();
       return;
     }
