@@ -167,7 +167,11 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
     expect(row.counts.waiting).toBe(0);
 
     // ---- it counts as done for the boy too ----
-    const s2 = await boyPage(browser, b2, classId); boyCtxs.push(s2.ctx);
+    // A spec running beside this one in the same class closes Homework when it finishes: open it again for this boy.
+    await t.evaluate(async ({ cls, until }) => {
+      await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').set(until);
+    }, { cls: classId, until: Date.now() + 60 * 60 * 1000 });
+    const s2 =await boyPage(browser, b2, classId); boyCtxs.push(s2.ctx);
     await s2.page.getByRole('tab', { name: /Finished/ }).click({ timeout: 45000 });
     await expect(s2.page.locator('[data-assignment-card="' + a1.id + '"]')).toBeVisible();
     await expect(s2.page.locator('[data-assignment-card="' + a1.id + '"]')).toContainText('Finished');
