@@ -997,3 +997,10 @@ test('a visit shows the people but never the waiting coins', async () => {
   assert.deepEqual(Object.keys(r.island.items.h).sort(), ['itemId', 'level', 'x', 'y']);
   assert.equal('coins' in r.island, false);
 });
+
+test('a full building\'s coin tag glows but never moves, so it can be tapped', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../my-island/island.css'), 'utf8');
+  const frames = css.match(/@keyframes isl-full\{(.*)\}/)[1];
+  assert.match(frames, /box-shadow/);
+  assert.doesNotMatch(frames, /transform|translate|top:|left:|margin|scale/);
+});

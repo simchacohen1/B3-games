@@ -31,7 +31,8 @@ async function db(method: 'PUT' | 'DELETE' | 'GET', at: string, body?: unknown) 
 test.afterAll(async () => {
   if (!TOKEN) return;
   for (const id of ids) await db('DELETE', `myIsland/islands/${id}`).catch(() => undefined);
-  // Closed again, as a new class starts: my-island.spec.ts runs next in the same class and checks that.
+  // Closed again, as a new class starts. Run this file and my-island.spec.ts in SEPARATE runs: one run gives both the same
+  // class at the same time, and that one checks that My Island starts closed.
   if (CLASS) await db('DELETE', `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn/my-island`).catch(() => undefined);
 });
 test.skip(!SITE || !CLASS || !boy || !visitor || !ownerAccount || !TOKEN, 'NOT VERIFIED: needs the workflow with students=5 (preview, fresh boys, fictional staging accounts)');
