@@ -27,7 +27,7 @@ async function watchFrames(page: Page) {
         const r = island.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         const hidden = getComputedStyle(document.documentElement).visibility === 'hidden';
         const cover = document.getElementById('b3-gate-overlay'), lock = document.getElementById('b3StudentLockCover'), loading = document.getElementById('loading');
-        const covered = hidden || !!cover || (lock && !lock.hidden) || (loading && !loading.hidden);
+        const covered = hidden || !!cover || (lock && !lock.hidden) || (loading && !loading.hidden && !!top && loading.contains(top)); // really on top, not only there
         if (!covered && top) { w.__seen++; w.__first = w.__first || Math.round(performance.now()); }
       }
       if (document.querySelector('dialog[open]') && (document.getElementById('b3-gate-overlay') || (document.getElementById('b3StudentLockCover') && !document.getElementById('b3StudentLockCover')!.hidden))) w.__dialogOnClosed = true;

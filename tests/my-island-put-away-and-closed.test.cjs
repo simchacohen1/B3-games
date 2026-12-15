@@ -35,6 +35,12 @@ test('the island stays behind its loading screen until the teacher\'s locks are 
   assert.match(read('student-lock.js'), /get ready\(\) \{ return lockReady \|\| readFailed; \}/);
 });
 
+test('the loading screen is drawn on top of the island and hides it', () => {
+  // Staging 15 Dec 2026: the buildings and the boy (z-index 100 and more) were drawn over "Loading your island…".
+  const rule = read('my-island/island.css').match(/\n\.loading\{[^}]*\}/)[0];
+  assert.ok(Number(/z-index:(\d+)/.exec(rule)[1]) >= 100000); assert.match(rule, /background:#0f6fc6/);
+});
+
 test('no pop-up of the island opens on top of the closed page', () => {
   const found = {}, document = { getElementById: id => found[id] || null };
   const covered = new Function('document', part('  function pageCovered()', '  function watchCover()') + 'return pageCovered;')(document);
