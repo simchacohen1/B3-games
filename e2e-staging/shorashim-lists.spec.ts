@@ -53,7 +53,8 @@ async function onlyListWords(p: Page, allowed: Set<string>, what: string) {
     const spoken = (window as any).__spoken; if (spoken) out.push(spoken);
     return out;
   });
-  const outside = texts.filter(t => t && !/^\d+$/.test(t) && !allowed.has(t));
+  const lower = new Set(Array.from(allowed, a => a.toLowerCase()));   // the Whack banner shows its word in capitals
+  const outside = texts.filter(t => t && !/^\d+$/.test(t) && !allowed.has(t) && !lower.has(t.toLowerCase()));
   expect(outside, what + ': words from outside the class list on screen').toEqual([]);
   return texts.length;
 }
