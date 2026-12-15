@@ -109,6 +109,13 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
     await expect(strip).toHaveCount(2);
     await expect(t.locator('#waitingStrip')).toContainText(b0.name);
     await expect(t.locator('#waitingStrip')).toContainText(b1.name);
+    // Name tags grouped by assignment (each assignment once, with its count); the box never scrolls; a tag opens his work.
+    await expect(t.locator('#waitingStrip .waiting-group-title')).toHaveCount(2);
+    await expect(t.locator('#waitingStrip [data-group="' + a2.id + '"] .waiting-chip')).toHaveText([b1.name]);
+    expect(await t.locator('#waitingStrip').evaluate((e: HTMLElement) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+    await t.locator('#waitingStrip [data-group="' + a2.id + '"] .waiting-chip').click();
+    await expect(t.locator('#boyPanel')).toContainText(b1.name);
+    await shot(t, '01b-waiting-name-tags-open-work');
     // Each assignment shows every boy, coloured by status, without opening it.
     const c1 = t.locator('[data-assignment-id="' + a1.id + '"]'), c2 = t.locator('[data-assignment-id="' + a2.id + '"]');
     const tile = (c: any, id: string) => c.locator('.track-tile[data-boy="' + id + '"]');
