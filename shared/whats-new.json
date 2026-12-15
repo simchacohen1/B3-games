@@ -11,6 +11,13 @@
           "items": [
             "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once."
           ]
+        },
+        {
+          "title": "Davening",
+          "icon": "🔥",
+          "items": [
+            "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
         }
       ]
     },
