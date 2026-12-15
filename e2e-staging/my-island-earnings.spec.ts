@@ -83,7 +83,7 @@ test('coins wait on the buildings, stop at 2 days, and a tap collects them once;
   const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   const { studentId, apiUrl } = await openAs(page, boy!);
-  await db('PUT', `myIsland/islands/${studentId}/land`, 4);
+  await db('PUT', `myIsland/islands/${studentId}/land`, 6);
   await db('PUT', `myIsland/islands/${studentId}/items`, items());
   await openIsland(page); await picturesLoaded(page);
   expect(await coins(page)).toBe(500);
