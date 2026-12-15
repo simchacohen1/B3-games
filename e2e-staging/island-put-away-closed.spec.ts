@@ -28,7 +28,7 @@ async function watchFrames(page: Page) {
         const hidden = getComputedStyle(document.documentElement).visibility === 'hidden';
         const cover = document.getElementById('b3-gate-overlay'), lock = document.getElementById('b3StudentLockCover'), loading = document.getElementById('loading');
         const covered = hidden || !!cover || (lock && !lock.hidden) || (loading && !loading.hidden && !!top && loading.contains(top)); // really on top, not only there
-        if (!covered && top) { w.__seen++; w.__first = w.__first || Math.round(performance.now()); }
+        if (!covered && top) { w.__seen++; w.__why = w.__why || { top: (top as HTMLElement).id || String((top as any).className?.baseVal ?? top.className) || top.tagName, loadingHidden: !loading || loading.hidden, lock: w.B3StudentLock ? w.B3StudentLock.ready : 'none', failed: w.B3StudentLock?.readFailed, core: !!w.B3StudentLockCore, name: document.getElementById('islandName')?.textContent }; w.__first = w.__first || Math.round(performance.now()); }
       }
       if (document.querySelector('dialog[open]') && (document.getElementById('b3-gate-overlay') || (document.getElementById('b3StudentLockCover') && !document.getElementById('b3StudentLockCover')!.hidden))) w.__dialogOnClosed = true;
       requestAnimationFrame(look);
@@ -62,12 +62,14 @@ test('My Island never flashes on the screen while it is closed', async ({ page }
   await shot(page, '2-locked-stays-covered');
   // A slow connection: the teacher's locks are known 5 seconds late. The page waits behind "Loading your island…".
   await page.route(/student-lock-core\.js/, async route => { await new Promise(done => setTimeout(done, 5000)); await route.continue(); });
-  await page.evaluate(() => sessionStorage.removeItem('b3StudentLockCache'));
-  await page.goto(URL_(), { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(4000); await shot(page, '2b-slow-connection-still-loading-not-the-island');
-  await expect(page.locator('#b3StudentLockCover')).toBeVisible({ timeout: 45000 });
-  await page.waitForTimeout(3000);
-  result.slow = await page.evaluate(() => [(window as any).__seen, (window as any).__first, (window as any).__frames]);
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate(() => sessionStorage.removeItem('b3StudentLockCache'));
+    await page.goto(URL_(), { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(4000); await shot(page, `2b-slow-connection-${i + 1}-still-loading-not-the-island`);
+    await expect(page.locator('#b3StudentLockCover')).toBeVisible({ timeout: 45000 });
+    await page.waitForTimeout(2000);
+    result['slow' + i] = await page.evaluate(() => [(window as any).__seen, (window as any).__first, (window as any).__frames, (window as any).__why || null]);
+  }
   // The teacher unlocks: it opens by itself.
   await stagingDb('PUT', locks(), null);
   await expect(page.locator('#b3StudentLockCover')).toBeHidden({ timeout: 30000 });
