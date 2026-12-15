@@ -138,7 +138,7 @@ test('4. the teacher really closes the games: a boy on a slow connection is told
   const setAll = (open: boolean) => teacher.evaluate(async ({ cls, open }) => {
     const w = window as any;
     if (!w.B3ArcadeOpen) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/arcade-open-policy.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-    const ids = w.B3ArcadeOpen.allIds();
+    const ids = w.B3ArcadeOpen.ITEMS.map((i: any) => i.id);
     await w.firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls).update(open ? w.B3ArcadeOpen.openWrites(ids, Date.now()) : w.B3ArcadeOpen.closeWrites(ids, Date.now()));
   }, { cls: CLASS, open });
   await setAll(false);
