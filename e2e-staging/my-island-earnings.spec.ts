@@ -66,8 +66,8 @@ async function openAs(page: Page, who: { name: string; passcode: string }) {
 async function openIsland(page: Page) {
   await page.goto(SITE + '/my-island/index.html', { waitUntil: 'domcontentloaded' });
   await page.addStyleTag({ content: HIDE });
-  // While the page checks the class locks everything is hidden, "Loading" too: wait for the island's name to show first.
-  await expect(page.locator('#islandName')).toBeVisible({ timeout: 60000 });
+  // While the page checks the class locks everything is hidden, "Loading" too: wait for the coin total to show first (small screens hide the island's name).
+  await expect(page.locator('#points')).toBeVisible({ timeout: 60000 });
   await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
   await expect(page.locator('#islandName')).not.toContainText(/preview/i);
 }
