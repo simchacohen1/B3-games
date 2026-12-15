@@ -5,7 +5,7 @@ test('every item is an icon + name + Open/Closed toggle (green / gray) that flip
   assert.match(c, /setAttribute\("data-switch", item\.id\)/);
   assert.match(c, /setAttribute\("role", "switch"\)/);
   assert.match(c, /isOpen \? "Open" : "Closed"/);
-  assert.match(c, /if \(isOpen\) send\(policy\.closeWrites\(\[item\.id\]/);
+  assert.match(c, /if \(isOpen\) closeItems\(\[item\.id\]\)/);
   assert.match(c, /else openFor\(\[item\.id\]\)/); assert.match(c, /send\(policy\.openWrites\(ids, schoolNow\(\), minutes\)\)/);
   assert.doesNotMatch(c, /"Tick all"|"Open selected"|"Close selected"/); assert.doesNotMatch(c, /className = "bp-item"[\s\S]{0,300}checkbox/);
 });
@@ -17,7 +17,7 @@ test('three coloured sections, each with its own Open all / Close all', () => {
 });
 test('the sections scroll inside the panel, the banner and the footer stay put', () => {
   assert.match(c, /overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0/);
-  assert.match(c, /top\.concat\(lockBar \? \[lockBar\] : \[\], strip \? \[strip\] : \[\], \[note, list, foot\]\)/);   // strip = "Allow now" list during a lock
+  assert.match(c, /top\.concat\(lockBar \? \[lockBar\] : \[\], recessBox \? \[recessBox\] : \[\], strip \? \[strip\] : \[\], \[note, list, foot\]\)/);   // strip = "Allow now" list during a lock
 });
 test('footer: "Opened tools stay open" with the timer, and a small Games & tools settings link', () => {
   assert.match(c, /Opened tools stay open: /); assert.match(c, /Games & tools settings/);
