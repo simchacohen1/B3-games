@@ -79,7 +79,7 @@ test('bottom row: one slim row with a page number box, zoom, Send, red Stop shar
   await shot(teacher, 'teacher-nothing-shared-yet');
   await expect(bar(teacher, 'quick-stop')).toHaveCount(0); // nothing is shared: no Stop button to hunt for
 
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await teacher.locator('[data-source="openWhiteboard"]').click();
   await expect(bar(teacher, 'quick-stop')).toBeVisible({ timeout: 30000 });
   await expect(bar(teacher, 'quick-stop')).toContainText('Stop sharing');
   await expect(bar(teacher, 'page-prev')).toBeVisible();
