@@ -11,7 +11,7 @@
    An activity that fits itself to the window (its own "Fit page"), or already fills the width, is left alone.
    Anything placed over the frame by position must divide by scaleOf(frame) to get a position inside the activity. */
 (function(root){
-  const MIN=.4,MAX=5;
+  const MIN=.4,MAX=5,PROBE=1.12;
 
   // ---------- Inside the activity ----------
   function frameAgent(){
@@ -33,7 +33,7 @@
     }
     const shown=(el,cs)=>cs.visibility!=='hidden'&&cs.position!=='fixed';
     function pick(){
-      if(page&&page.isConnected){const r=page.getBoundingClientRect();if(r.width>=100&&r.height>=100&&shown(page,getComputedStyle(page)))return page}
+      if(page&&page.isConnected){const r=page.getBoundingClientRect();if(r.width>=10&&r.height>=10&&shown(page,getComputedStyle(page)))return page}
       let best=null,score=0;
       const all=document.body?document.body.getElementsByTagName('*'):[];
       for(let i=0;i<all.length&&i<6000;i++){
@@ -111,7 +111,8 @@
   }
 
   // ---------- The decision (no browser needed; tests/class-pointer-interactive-fit-width.test.cjs) ----------
-  // phase: new = not decided; try = scaled, waiting to see that the page kept its size; on = scaled and right;
+  // phase: new = not decided; probe = the whole page is on the screen already: a slightly smaller window shows whether the activity
+  //        fits it there by itself (then it shrinks along), before anything big happens; try = scaled, waiting to see that the page kept its size; on = scaled and right;
   //        fills = nothing to do; own = the activity sizes its page by itself (Fit page), so it is left as it made it.
   const fresh=(keep)=>({z:1,phase:'new',base:0,ratio:0,need:0,natural:0,hold:0,tries:keep&&keep.tries||0,fixes:0});
   const clamp=z=>Math.max(MIN,Math.min(MAX,z));
@@ -126,28 +127,34 @@
   // s: the state now, m: what the frame measured, W: the width there is. -> the new state (the same object when nothing changes).
   function next(s,m,W){
     if(!m||!W||Math.abs(m.w-Math.round(W/s.z))>2)return s;   // measured before the last change of size
-    if(!m.page)return s;
+    // The page is gone while its window was made smaller: that did not suit this activity, so go back.
+    const back=base=>({...fresh(s),phase:'own',hold:base,tries:s.tries+1});
+    if(!m.page)return s.phase==='try'||s.phase==='probe'?back(s.base):s;
     const p=m.page.w,ratio=m.page.h/p,newShape=s.ratio&&Math.abs(ratio/s.ratio-1)>.05&&Math.abs(p/s.base-1)>.03;
     if(s.phase==='own'){
       // His own Fit page: until the page is back at its full size (or, if that was never seen, taller than the window).
-      const back=s.natural?p>=s.natural*.97:p>s.hold*1.03&&m.page.h>m.h&&s.tries<3;
-      if(!back)return s;
+      const again=s.natural?p>=s.natural*.97:p>s.hold*1.03&&m.page.h>m.h&&s.tries<3;
+      if(!again)return s;
     }else if(s.phase==='on'){
       if(p<s.base*.97&&m.page.h<=m.h&&!newShape)return {...fresh(s),phase:'own',natural:s.base,hold:p,ratio};
       return newShape?fresh(s):s;
     }else if(s.phase==='try'){
       // The page shrank with its window: the activity fits it by itself, so leave it as it was.
-      if(p<s.base*.97)return {...fresh(s),phase:'own',hold:s.base,ratio,tries:s.tries+1};
+      if(p<s.base*.97)return {...back(s.base),ratio};
       if(m.over>1.005&&s.fixes<3){const z=clamp(s.z/m.over);return near(z)?{...s,z:1,phase:'fills'}:{...s,z,need:W/z,fixes:s.fixes+1}}
       return {...s,phase:'on'};
+    }else if(s.phase==='probe'){
+      if(p<s.base*.97)return {...back(s.base),ratio};
+      return {...s,z:clamp(W/s.need),phase:'try'};
     }else if(s.phase==='fills'){
       return newShape?fresh(s):s;
     }
     const z=clamp(W/m.need);
-    return near(z)||(s.phase==='own'&&z<1)?{...fresh(s),phase:'fills',base:p,ratio}:{...fresh(s),z,phase:'try',base:p,ratio,need:m.need};
+    return near(z)||(s.phase==='own'&&z<1)?{...fresh(s),phase:'fills',base:p,ratio}:z>PROBE&&m.page.h<=m.h&&!s.natural?{...fresh(s),z:PROBE,phase:'probe',base:p,ratio,need:m.need}:{...fresh(s),z,phase:'try',base:p,ratio,need:m.need};
   }
   // The window around the frame got another width (full screen, the Answers list, a resized window).
   function resized(s,W){
+    if(s.phase==='probe')return fresh(s);
     if(s.phase==='on'||s.phase==='try'){const z=clamp(W/s.need);return near(z)?{...fresh(s)}:{...s,z}}
     return s.phase==='fills'?fresh(s):s;
   }

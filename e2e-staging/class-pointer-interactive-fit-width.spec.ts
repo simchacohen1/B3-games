@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
-import { wideWorkbook } from './fixtures/wide-workbook';
+import { selfFitWorkbook, wideWorkbook } from './fixtures/wide-workbook';
 
 // Owner, 15 Dec 2026: an HTML workbook's pages stayed small, also in full screen (the Chayei Sarah file limits its page to 840 px).
 // Now the page fills the width, like fit to width in a PDF, for the teacher and the boys (class-pointer-prototype/interactive-fit.js).
@@ -111,12 +111,12 @@ async function typeInBlank(p: Page, frame: FrameLocator, blank: string, text: st
   const r = (await el.boundingBox())!; await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await p.keyboard.type(text);
   await expect(el, what + ': typing lands in the blank').toHaveValue(text);
 }
-async function choose(t: Page, mode: string) { const d = t.locator('#cpiaChoose'); await expect(d).toBeVisible({ timeout: 45000 }); await d.locator(`[data-mode="${mode}"]`).click(); await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 60000 }); await expect(tFrame(t).locator('#paper')).toBeVisible({ timeout: 45000 }); }
-async function openFile(t: Page, mode: string) {
+async function choose(t: Page, mode: string, page = '#paper') { const d = t.locator('#cpiaChoose'); await expect(d).toBeVisible({ timeout: 45000 }); await d.locator(`[data-mode="${mode}"]`).click(); await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 60000 }); await expect(tFrame(t).locator(page)).toBeVisible({ timeout: 45000 }); }
+async function openFile(t: Page, mode: string, html = wideWorkbook(), page = '#paper') {
   const chooser = t.waitForEvent('filechooser');
   await t.evaluate(() => (document.getElementById('openInteractive') as HTMLButtonElement).click());
-  await (await chooser).setFiles({ name: STAMP + Date.now() + '.html', mimeType: 'text/html', buffer: Buffer.from(wideWorkbook()) });
-  await choose(t, mode);
+  await (await chooser).setFiles({ name: STAMP + Date.now() + '.html', mimeType: 'text/html', buffer: Buffer.from(html) });
+  await choose(t, mode, page);
 }
 async function openReal(t: Page, mode: string) {
   const opening = t.evaluate(f => (window as any).ClassPointerInteractive.openSaved(f).then(() => '', (e: Error) => e.message), REAL);
@@ -202,6 +202,22 @@ test('an HTML workbook page fills the width for the teacher and the boys, in and
     await fills(t, tFrame(t), HOLD, what + ': back to 1366');
     await stop(t);
   }
+  // ---------- A workbook that fits its own page to the window is left alone (the fit that was already live) ----------
+  await openFile(t, 'own', selfFitWorkbook, '#page');
+  for (const p of all) await expect(bFrame(p).locator('#page')).toBeVisible({ timeout: 90000 });
+  for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const full of [false, true]) {
+    await t.setViewportSize({ width: w, height: h }); await setFull(t, full); await t.waitForTimeout(1500);
+    const at = 'self-fitting workbook, ' + w + (full ? ' full screen' : ' window');
+    for (const [p, f, hold] of [[t, tFrame(t), '#cpInteractive iframe'], ...all.map(p => [p, bFrame(p), '#cpIaView iframe'])] as [Page, FrameLocator, string][]) {
+      const pg = (await f.locator('#page').boundingBox())!, area = (await f.locator('#area').boundingBox())!, fr = (await p.locator(hold).last().boundingBox())!;
+      expect(pg.y + pg.height, at + ': the whole page is on the screen').toBeLessThanOrEqual(fr.y + fr.height + 1);
+      expect(pg.height / area.height, at + ': as tall as it was').toBeGreaterThan(0.9);
+      expect(await f.locator('html').evaluate(() => innerWidth), at + ': not enlarged').toBe(Math.round(fr.width));
+    }
+    if (full) await shot(t, 'self-fitting-workbook-unchanged-' + w);
+  }
+  await setFull(t, false); await t.setViewportSize({ width: 1366, height: 768 }); await stop(t);
+
   fs.writeFileSync(path.join(SHOTS, 'measured.json'), JSON.stringify(measured, null, 2)); console.log(JSON.stringify(measured));
   // Remove the stand-in files from the fictional teacher's My files.
   await t.evaluate(async stamp => {

@@ -21,3 +21,25 @@ ink.addEventListener('pointerdown',function(e){var r=ink.getBoundingClientRect()
 if(window.SolsLab)SolsLab.onGoToPage(show);show(1);
 </script><!--${'x'.repeat(padKb * 1024)}--></body></html>`;
 }
+
+// A workbook that fits its own page to the window by itself (the same one as in class-pointer-interactive-fit.spec.ts): it must be left alone.
+export const selfFitWorkbook = `<!doctype html><html><head><meta charset="utf-8"><title>Workbook</title><style>
+html,body{margin:0;height:100%;font:15px system-ui,sans-serif}body{display:flex;flex-direction:column}
+#t{background:#1e3a8a;color:#fff;padding:8px 12px;font-weight:800}#tb{display:flex;gap:8px;padding:6px 12px;background:#e2e8f0}
+#tb button{padding:6px 12px}#hint{padding:3px 12px;background:#fef9c3;font-size:13px}
+#area{flex:1;min-height:0;overflow:auto;background:#64748b;display:flex;justify-content:center;align-items:flex-start}
+#page{background:#fff;border:10px solid #2563eb;box-sizing:border-box;position:relative;flex:none}
+#page b{position:absolute;left:0;right:0;text-align:center;font-size:28px}#top{top:8px}#bot{bottom:8px}
+</style></head><body><div id="t">Interactive Workbook · B3 ET</div>
+<div id="tb"><button id="prev">◀</button><span id="pg">Page 7</span><button id="next">▶</button><button id="out">−</button><button id="in">+</button><button id="fit">Fit page</button></div>
+<div id="hint">Tap an answer box to type. Use Fit page to see the whole page.</div>
+<div id="area"><div id="page"><b id="top">TOP of page 7</b><b id="bot">BOTTOM of page 7</b></div></div>
+<script>
+var z=1,mode='fit',area=document.getElementById('area'),page=document.getElementById('page');
+function fitSize(){var w=area.clientWidth-16,h=area.clientHeight-16;return Math.max(50,Math.min(w,h/(11/8.5)))}
+function draw(){var w=mode==='fit'?fitSize():fitSize()*z;page.style.width=w+'px';page.style.height=(w*11/8.5)+'px';page.style.margin='8px'}
+document.getElementById('fit').onclick=function(){mode='fit';z=1;draw();area.scrollTop=0};
+document.getElementById('in').onclick=function(){mode='zoom';z*=1.5;draw()};
+document.getElementById('out').onclick=function(){mode='zoom';z/=1.5;draw()};
+addEventListener('resize',function(){if(mode==='fit')draw()});draw();
+</script></body></html>`;

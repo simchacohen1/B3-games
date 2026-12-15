@@ -35,6 +35,18 @@ test('a page that already fills the width is left alone',()=>{
 test('an activity that fits its own page to the window height is left alone (the workbook fit that is already live)',()=>{
   for(const [W,H] of [[1366,640],[1920,950]]){const s=play(Fit.fresh(),W,H,fitPage);assert.equal(s.z,1);assert.equal(s.phase,'own')}
 });
+test('a self-fitting page is never blown up, not for a moment, and not when it gets too small to find (staging, 15 Dec)',()=>{
+  // Its page has no smallest size: in a much smaller window it is tiny, or the helper cannot see it at all.
+  for(const lost of [false,true])for(const [W,H] of [[1328,503],[1366,640],[1920,950]]){
+    let s=Fit.fresh(),most=1;
+    for(let i=0;i<12;i++){
+      const w=Math.round(W/s.z),h=H/s.z,p=Math.max(50,Math.min(w-16,(h-110)/(11/8.5))),seen=!(lost&&s.z>1);
+      const after=Fit.next(s,Fit.cleanMeasure({w,h,page:seen?{w:p,h:p*11/8.5}:null,need:seen?p+16:0,over:1}),W);
+      if(after===s)break;s=after;most=Math.max(most,s.z);
+    }
+    assert.equal(s.z,1);assert.equal(s.phase,'own');assert.ok(most<1.2,'largest size tried: '+most);
+  }
+});
 test('Fit page inside the workbook shows the whole page; Fit width fills the screen again',()=>{
   let s=play(Fit.fresh(),1366,640,capped);assert.equal(s.phase,'on');
   assert.equal(Fit.wholePage(s),false);
