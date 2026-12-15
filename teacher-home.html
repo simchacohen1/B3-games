@@ -313,7 +313,7 @@ async function render(user,access){
   const row=cur?cur.row:{},id=cur?cur.id:'';
   const cat=cur?classCatalog(id,row,siteSettings,user):{tiles:{},side:{}};
   home.setClass({tiles:cat.tiles,sideItems:cat.side,layout:first?layout:undefined,canEdit,admin:adminCfg,deepLink:first&&ownerHome?deepLink:null});
-  setWaitingClass(user,cur);setClosedMarks(cur);
+  setClosedMarks(cur);setWaitingClass(user,cur);
   first=false;
   const lock=q('thLock'),screens=q('thScreens');
   lock.href=R.withClass('admin.html?tab=access',id);screens.href=R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher&view=screens',id);

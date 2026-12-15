@@ -74,8 +74,8 @@ test('the marks are on every page: home, Arcade, Labs, Class Activities, Teacher
     assert.ok(h.indexOf('arcade-open-policy.js') > 0 && h.indexOf('arcade-open-policy.js') < h.indexOf('closed-marks.js'), p + ' loads the rule first');
   }
   assert.match(read('index.html'), /window\.B3ClosedMarksFor=\(\)=>isGuest\(\)\?null/);
-  assert.match(read('teacher-home.html'), /setWaitingClass\(user,cur\);setClosedMarks\(cur\);/);
-  assert.match(read('teacher-home-ui.js'), /paintClosed\(\); paintWaiting\(\); fit\(\);/, 'marked before the page is fitted, so it never scrolls');
+  assert.match(read('teacher-home.html'), /setClosedMarks\(cur\);setWaitingClass\(user,cur\);/);
+  assert.match(read('teacher-home-ui.js'), /drawHome\(\); paintClosed\(\);.*fit\(\);/, 'marked before the page is fitted, so it never scrolls');
   assert.match(read('labs/home-tiles.js'), /b3:items-changed/);
 });
 

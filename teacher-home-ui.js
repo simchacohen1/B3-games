@@ -346,7 +346,7 @@
       }, 0), 'waiting for you');
     }
 
-    function draw() { doc.body.classList.toggle('editing', st.edit); drawSide(); drawEditBar(); drawHome(); drawDrawer(); paintClosed(); paintWaiting(); fit(); }
+    function draw() { doc.body.classList.toggle('editing', st.edit); drawSide(); drawEditBar(); drawHome(); paintClosed(); drawDrawer(); paintWaiting(); fit(); }
 
     root.addEventListener('resize', fitSoon);
     /* Something above the tiles can appear or disappear later (the weekly-marks strip, a staging notice): refit when the room changes. */
