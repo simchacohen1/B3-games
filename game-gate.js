@@ -656,6 +656,16 @@
     playingNow = { key: key, known: known, counts: known && inRound === true };
     if ((!was || was.key !== key || was.known !== known)) redecide();
   }
+  // The game he is in has closed for him (its minutes are used up, or the teacher closed it). The page takes him out of that game
+  // itself and says why, instead of a cover that comes and goes; the other games on the page stay open to him. However it was
+  // noticed: this page's own count, the live copy of his minutes, or the regular check. True when the page did it (it has then
+  // told us through setPlaying, and that decided again).
+  function endedThatGame() {
+    var was = playingNow;
+    if (!was || !was.known) return false;
+    try { window.dispatchEvent(new CustomEvent("b3gate:time-up", { detail: canPlay(was.key) })); } catch (e) {}
+    return playingNow !== was;
+  }
   // May he start or join this game on this page right now? { open, message }. A game with no entry of its own is not stopped here.
   function canPlay(game) {
     var policy = window.B3ArcadeOpen, key = String(game || ""), yes = { open: true, message: "" };
@@ -786,8 +796,6 @@
       var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key], schoolNow());
       if (left !== null && left <= 0) {
         flush();
-        // The page takes him out of that game itself and says why; the other games on the page stay open to him.
-        if (playingNow) { try { window.dispatchEvent(new CustomEvent("b3gate:time-up", { detail: canPlay(key) })); } catch (e) {} }
         redecide();
       }
     }, 5000);
@@ -1053,6 +1061,7 @@
     // the class). A temporary unlock from the Locks panel is the teacher opening it too, and so is homework or an activity the
     // teacher is leading right now. Every other lock below still applies.
     var allowLock=allowedDuringLock();
+    if(!arcadeIsOpen()&&!allowLock&&!followActivityOpen&&!homeworkLink()&&(arcadeLastVerdict.reason==="time-used"||!teacherOverrideOpen())&&endedThatGame())return;
     if(!arcadeIsOpen()&&!allowLock&&arcadeLastVerdict&&arcadeLastVerdict.reason==="time-used"&&!followActivityOpen&&!homeworkLink()){
       var usedItem=window.B3ArcadeOpen.ITEMS.filter(function(i){return i.id===arcadeLastVerdict.key;})[0];
       showClosed("You've used your "+arcadeLastVerdict.limitMinutes+(arcadeLastVerdict.limitMinutes===1?" minute of ":" minutes of ")+(usedItem?usedItem.name:"this game")+" today","Your time is up for today. You can play again tomorrow, or ask your teacher for a little more time.",true);

@@ -20,11 +20,11 @@ function page(game, limits) {
     var gameId='multiplayer-center', studentActive=true, followActivityOpen=false, lastSettings={}, requestInFlight=false, WORKSPACE_ID='w';
     var arcadeState={itemAccess:{openUntil:open,dailyMinutes:limits}}, arcadeStudentId='s1', arcadeDay=policy.dayKey(Date.now()), arcadeUsage={}, arcadePending={}, arcadeClock=null, arcadeLastActive=Date.now(), arcadeLastVerdict=null, arcadeCountedAt=0, decisions=0;
     function isGuestPreview(){return false} function teacherOverrideOpen(){return false} function updateTimeTag(){} function schoolNow(){return Date.now()}
-    function decide(){decisions++;var k=itemKey();arcadeLastVerdict=policy.evaluateFor(arcadeState,k,'s1',arcadeUsage[k]||0,Date.now());arcadeLastVerdict.key=k}
+    function decide(){decisions++;var k=itemKey();arcadeLastVerdict=policy.evaluateFor(arcadeState,k,'s1',arcadeUsage[k]||0,Date.now());arcadeLastVerdict.key=k;if(!arcadeLastVerdict.open)endedThatGame()}
     ${cut('  function redecide()', '  // Homework a teacher gave stays reachable')}
     ${cut('  function startArcadeClock(classId)', '  function watchClassLive(')}
     decide(); startArcadeClock('c');
-    return {setPlaying,canPlay,usage:()=>arcadeUsage,key:itemKey,verdict:()=>arcadeLastVerdict};`;
+    return {setPlaying,canPlay,usage:()=>arcadeUsage,key:itemKey,redecide,verdict:()=>arcadeLastVerdict};`;
   const api = new Function('window', 'document', 'location', 'policy', 'open', 'limits', 'setInterval', 'CustomEvent', src)(
     window, document, { search: '?game=' + game }, policy, open, limits, fn => { tick = fn; return 1; }, class { constructor(t, o) { this.type = t; this.detail = o.detail; } });
   return { ...api, saved, events, play: seconds => { for (let i = 0; i < seconds; i += 5) tick(); } };
@@ -56,6 +56,16 @@ test('when Manhunt is used up he is told so, and Regular Tag is still open to hi
   assert.equal(p.canPlay('manhunt').open, false); assert.equal(p.canPlay('tag').open, true); assert.equal(p.canPlay('reverse').open, true);
   p.setPlaying('', false);
   assert.equal(p.key(), 'tag'); assert.equal(p.verdict().open, true);
+});
+
+test('REGRESSION: he is also told when the live copy of his minutes, or the teacher, closes the game first', () => {
+  // Staging 15 Dec 2026: the saved minutes came back before the page's own count, a cover came and went, and nothing told him why.
+  const p = page('tag', { manhunt: 1 });
+  p.setPlaying('manhunt', true); p.usage().manhunt = 60; p.redecide();
+  assert.equal(p.events.length, 1); assert.match(p.events[0].message, /used your 1 minute of Manhunt today/);
+  // The real check does the same before it shows any cover.
+  const decide = cut('  function decide(settings)', '  function checkNow()');
+  assert.ok(decide.indexOf('endedThatGame())return;') > 0 && decide.indexOf('endedThatGame())return;') < decide.indexOf("You've used your "));
 });
 
 test('a page with one game counts as before', () => {
