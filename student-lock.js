@@ -349,6 +349,8 @@
     },
     onChange: function (fn) { listeners.push(fn); },
     get readFailed() { return readFailed; },
+    // False until his teacher's locks were read once: a page can keep its own loading screen up until then.
+    get ready() { return lockReady || readFailed; },
     // For tests and support: how many tries in a row failed to start the check (0 = working).
     checkFailures: function () { return checkFails; }
   };
