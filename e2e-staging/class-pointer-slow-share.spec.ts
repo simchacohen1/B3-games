@@ -149,6 +149,7 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   fs.writeFileSync(path.join(SHOTS, 'times.json'), JSON.stringify({ times, files }, null, 2));
   for (const [k, v] of Object.entries(times)) expect.soft(v, k + ': all three boys see it').toBeGreaterThan(0);
   expect.soft(times.fileNextLessonWatch, 'kept from last time, so nearly at once').toBeLessThan(15);
+  expect.soft(files.length, 'the next lesson downloads nothing').toBe(0);
   // From here on the boys cannot reach the file storage: everything below must still work, in pieces.
   await Promise.all(boyNet.map(c => net(c, -1, -1))); await net(teacherNet, -1, -1); await block(true);
   await t.evaluate(v => { (window as any).__slow = v; }, SPEED);
@@ -157,7 +158,7 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   for (const mode of ['watch', 'own'] as const) {
     const chooser = t.waitForEvent('filechooser');
     await t.locator('#openInteractive').evaluate((e: HTMLElement) => e.click());
-    await (await chooser).setFiles({ name: STAMP + '.html', mimeType: 'text/html', buffer: Buffer.from(ACTIVITY) });
+    await (await chooser).setFiles({ name: STAMP + '.html', mimeType: 'text/html', buffer: Buffer.from(ACTIVITY + `<!-- changed for ${mode}: no boy has this one yet -->`) });
     const d = t.locator('#cpiaChoose'); await expect(d).toBeVisible({ timeout: 30000 });
     await d.locator(`[data-mode="${mode}"]`).click();
     await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 60000 });
@@ -171,6 +172,7 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
       if (!shots && Date.now() - started > 18000) { shots = 1; await shot(t, mode + '-teacher-at-18s'); await shot(pages[1], mode + '-davening-boy-at-18s'); }
       if (!all) await t.waitForTimeout(4000);
     }
+    expect.soft(await t.evaluate(() => (window as any).ClassPointerInteractive.state().copy.inPieces), mode + ': the download is blocked, so all three got it in pieces').toBe(3);
     results[mode] = { all, seconds: Math.round((Date.now() - started) / 1000), track };
     console.log(mode + ':', JSON.stringify(results[mode]));
     if (all) await expect(t.locator('#cpiaSee')).toHaveText('✓ 3/3 see it', { timeout: 15000 });

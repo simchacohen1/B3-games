@@ -54,8 +54,25 @@
 
   // ---------- The file ----------
   let kept=null;   // {h,text}: the last one, so showing it again on this page needs nothing
+  // His browser keeps the last few activities by their fingerprint, so the same one comes up at once in the next lesson, also when the
+  // teacher added it again. Only the teacher's activity is kept, nothing of the boy's.
+  const STORE='ftt-activities',KEEP=5,storeKey=h=>new URL('kept-activity/'+h,here).href;
+  async function fromStore(h){
+    try{
+      const r=await(await caches.open(STORE)).match(storeKey(h));if(!r)return null;
+      const text=await unpackText({c:1,d:new Uint8Array(await r.arrayBuffer())});
+      return typeof text==='string'&&await Core.fingerprint(text)===h?text:null;
+    }catch(_){return null}
+  }
+  async function toStore(h,bytes){
+    try{
+      const store=await caches.open(STORE);await store.put(storeKey(h),new Response(bytes));
+      const keys=await store.keys();for(const k of keys.slice(0,Math.max(0,keys.length-KEEP)))await store.delete(k);
+    }catch(_){}
+  }
   async function getFile(v,link){
     if(kept&&kept.h===link.h)return kept.text;
+    const had=await fromStore(link.h);if(had!=null){kept={h:link.h,text:had};return had}
     if(typeof DecompressionStream!=='function'||typeof AbortController!=='function'||!window.crypto||!crypto.subtle)throw Error('browser');
     const stop=new AbortController();let last=Date.now();
     const timer=setInterval(()=>{if(view!==v||Date.now()-last>STALL_MS)stop.abort()},500);
@@ -74,7 +91,7 @@
       const all=new Uint8Array(got);let at=0;for(const x of list){all.set(x,at);at+=x.byteLength}
       const text=await unpackText({c:1,d:all});
       if(typeof text!=='string'||await Core.fingerprint(text)!==link.h)throw Error('fingerprint');
-      kept={h:link.h,text};return text;
+      kept={h:link.h,text};void toStore(link.h,all);return text;
     }finally{clearInterval(timer);v.pct=undefined}
   }
   // No file for him: the teacher's page sends it over the lesson connection instead.

@@ -36,13 +36,13 @@ test('the copy never shows in My files, is not counted, and is deleted with its 
 });
 
 // The boy's real download code.
-async function boy(respond) {
+async function boy(respond, caches) {
   const asked = [], v = { id: 'a1', name: 'Workbook', shown: false, waiting: {}, lastAt: 0 };
   const from = view.indexOf('  async function unpackText('), a = view.slice(from, view.indexOf('  const sendTeacher=', from));
   const b = view.slice(view.indexOf('  // ---------- The file ----------'), view.indexOf('  // ---------- Does he really see it? ----------'));
   const online = { on: true };
   const box = vm.createContext({ Core, window: { crypto: globalThis.crypto }, crypto: globalThis.crypto, AbortController, DecompressionStream, Response, Blob, Uint8Array, Date, Math, Error, setInterval, clearInterval, setTimeout, clearTimeout, console,
-    fetch: respond, v, sendTeacher: m => { if (online.on) asked.push({ ...m }); return online.on; } });
+    fetch: respond, caches, here: 'https://sols.tools/class-pointer-prototype/interactive-view.js', URL, v, sendTeacher: m => { if (online.on) asked.push({ ...m }); return online.on; } });
   vm.runInContext("let view=v;const MAX_MESSAGE=12000000,STALL_MS=300;\n" + a + b + '\nglobalThis.api={getFile,noFile,askPieces}', box);
   return { v, asked, online, ...box.api };
 }
@@ -75,4 +75,16 @@ test('teacher: a boy who could not download it is put on pieces at once; a page 
 test('teacher: My files is full: the copy the boys are downloading stays until the activity is closed', () => {
   assert.match(mode, /if\(opts\.hold\|\|active\(\)&&state\.copyId===opts\.id\)orphans\.add\(opts\.id\);else dropCopy\(opts\.id\)/);
   assert.match(mode, /if\(orphans\.delete\(state\.copyId\)\)dropCopy\(state\.copyId\);/);
+});
+
+test('boy: the next lesson needs no download, wherever the same activity comes from; only the last few are kept', async () => {
+  const held = new Map(), caches = { open: async () => ({ match: async k => held.has(k) ? new Response(held.get(k)) : undefined, put: async (k, r) => { held.delete(k); held.set(k, new Uint8Array(await r.arrayBuffer())); }, keys: async () => [...held.keys()], delete: async k => held.delete(k) }) };
+  let n = 0; const serve = async () => { n++; return new Response(gz); }, h = await Core.fingerprint(html), later = () => new Promise(r => setTimeout(r, 20));
+  const first = await boy(serve, caches); await first.getFile(first.v, { u: good.u, h, n: gz.length }); await later();
+  const next = await boy(serve, caches); assert.equal(await next.getFile(next.v, { u: good.u + '&another=1', h, n: gz.length }), html); assert.equal(n, 1);
+  held.set([...held.keys()][0], new Uint8Array(zlib.gzipSync('spoiled')));
+  const spoiled = await boy(serve, caches); assert.equal(await spoiled.getFile(spoiled.v, { u: good.u, h, n: gz.length }), html); assert.equal(n, 2, 'a spoiled copy is not used');
+  await later();
+  for (let i = 0; i < 7; i++) { const x = 'activity ' + i, z = zlib.gzipSync(x), b = await boy(async () => new Response(z), caches); await b.getFile(b.v, { u: good.u, h: await Core.fingerprint(x), n: z.length }); await later(); }
+  assert.equal(held.size, 5);
 });
