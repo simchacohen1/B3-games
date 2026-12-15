@@ -80,7 +80,8 @@ test('an expired record is not a lesson on the boys’ pages', () => {
 
 test('the open lesson ends itself when Stop everything is pressed anywhere', () => {
   assert.match(read('class-pointer-prototype/dashboard-session.js'), /watchConnection\(context\);watchStopAll\(context\);/);
-  assert.match(read('class-pointer-prototype/classroom.js'), /'class-pointer-stop-all',\(\)=>\{\n  if\(!isTeacher\|\|!started&&!openingClass\)return;\n  void endClass\(\);/);
+  assert.match(read('class-pointer-prototype/classroom.js'), /'class-pointer-stop-all',\(\)=>\{\n  if\(!isTeacher\|\|!started&&!openingClass\)return;\n  void endClass\(\);showTakenOver\(\{stopped:true\}\);/);
+  assert.match(read('class-pointer-prototype/classroom.js'), /back\.textContent='Start the class again'/);
   assert.match(read('labs/view.html'), /B3StopAll\.watch\([^\n]*follow\.setOn\(false\)/);
 });
 

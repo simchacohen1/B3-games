@@ -131,10 +131,14 @@ test('2. Stop all on Teacher Home, on another computer, ends the lesson and free
 });
 
 test('3. the next lesson does not bring the old activity back', async () => {
-  await expect(t.locator('#startClass')).toBeEnabled({ timeout: 60000 });
-  await t.locator('#startClass').click();
+  // The lesson page says the class was stopped, and offers the way back.
+  const notice = t.locator('#cpTakenOverNotice');
+  await expect(notice).toContainText('This class was stopped');
+  await notice.getByRole('button', { name: 'Start the class again' }).click();
+  await expect(notice).toBeHidden({ timeout: 60000 });
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true);
   await joined(); await t.waitForTimeout(10000);
   await free(1000);
   expect(await t.evaluate(() => (window as any).ClassPointerInteractive.active())).toBe(false);
+  await shot(t, 'lesson-started-again-without-the-old-activity');
 });
