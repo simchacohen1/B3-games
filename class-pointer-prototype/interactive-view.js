@@ -64,8 +64,9 @@
       return typeof text==='string'&&await Core.fingerprint(text)===h?text:null;
     }catch(_){return null}
   }
-  async function toStore(h,bytes){
+  async function toStore(h,text){
     try{
+      const bytes=await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
       const store=await caches.open(STORE);await store.put(storeKey(h),new Response(bytes));
       const keys=await store.keys();for(const k of keys.slice(0,Math.max(0,keys.length-KEEP)))await store.delete(k);
     }catch(_){}
@@ -89,9 +90,9 @@
         if(pct!==v.pct){v.pct=pct;if(!v.shown)v.waiting.textContent='📺 Your teacher is sharing\n'+v.name+'\n'+pct+'%'}
       }
       const all=new Uint8Array(got);let at=0;for(const x of list){all.set(x,at);at+=x.byteLength}
-      const text=await unpackText({c:1,d:all});
+      const text=link.saved?(Core.parseSaved(new TextDecoder().decode(all))||{}).html:await unpackText({c:1,d:all});
       if(typeof text!=='string'||await Core.fingerprint(text)!==link.h)throw Error('fingerprint');
-      kept={h:link.h,text};void toStore(link.h,all);return text;
+      kept={h:link.h,text};void toStore(link.h,text);return text;
     }finally{clearInterval(timer);v.pct=undefined}
   }
   // No file for him: the teacher's page sends it over the lesson connection instead.

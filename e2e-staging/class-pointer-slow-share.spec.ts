@@ -104,9 +104,9 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   const teacherNet = await t.context().newCDPSession(t); await teacherNet.send('Network.enable'); await allow(teacherNet); await net(teacherNet, -1, UP);
   for (let i = 0; i < 3; i++) {
     const c = await pages[i].context().newCDPSession(pages[i]); await c.send('Network.enable'); await allow(c); boyNet.push(c);
-    c.on('Network.responseReceived', e => { if (e.response.url.includes('ftt-copy-')) files.push({ boy: i, cached: !!e.response.fromDiskCache }); });
+    c.on('Network.responseReceived', e => { if (e.response.url.includes('pointerWhiteboards')) files.push({ boy: i, cached: !!e.response.fromDiskCache }); });
   }
-  const block = (on: boolean) => Promise.all(boyNet.map(c => c.send('Network.setBlockedURLs', { urls: on ? ['*ftt-copy-*'] : [] })));
+  const block = (on: boolean) => Promise.all(boyNet.map(c => c.send('Network.setBlockedURLs', { urls: on ? ['*pointerWhiteboards*'] : [] })));
   const until = async (limit: number, from: number) => { let s: string[] = []; while (Date.now() - from < limit) { s = await Promise.all(pages.map(seen)); if (s.every(x => x === 'shown')) return Math.round((Date.now() - from) / 1000); await t.waitForTimeout(500); } return -1; };
   const choose = async (mode: string) => {
     const chooser = t.waitForEvent('filechooser');
@@ -131,6 +131,20 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   await shot(pages[1], 'file-davening-boy-watching'); await close();
   await note('fileFirstTimeOwn', await until(300000, await choose('own')));
   const id = await t.evaluate(() => (window as any).ClassPointerInteractive.state().file); expect(id).toBeTruthy(); await close();
+  // Already in My files from before (so with no compressed copy), and no boy has it yet: nothing may go up, they only download.
+  let ups = 0; teacherNet.on('Network.requestWillBeSent', e => { if (e.request.url.includes('firebasestorage') && /^(POST|PUT|PATCH)$/.test(e.request.method)) ups += 1; });
+  await net(teacherNet, -1, -1);
+  const old = await t.evaluate(async ([name, html]) => {
+    const w = window as any, id = w.FTTSavedWorkCore.newId(), uid = w.firebase.auth().currentUser.uid;
+    await w.firebase.storage().ref(w.FTTSavedWorkCore.teacherPrefix(uid) + id + '.json').put(new Blob([w.ClassPointerInteractiveCore.savedFile(name, html)], { type: 'application/json' }), { contentType: 'application/json', customMetadata: { displayName: name, kind: 'interactive', savedAt: String(Date.now()) } });
+    return id;
+  }, [STAMP + ' saved before', ACTIVITY + '<!-- saved before -->']);
+  await net(teacherNet, -1, UP); ups = 0; files.length = 0;
+  await t.evaluate(([f, name]) => { void (window as any).ClassPointerInteractive.openSaved({ id: f, name, kind: 'interactive' }); }, [old, STAMP]);
+  await expect(t.locator('#cpiaChoose [data-mode="watch"]')).toBeVisible({ timeout: 90000 }); await t.locator('#cpiaChoose [data-mode="watch"]').click();
+  await note('alreadyInMyFilesFirstShare', await until(300000, Date.now()));
+  expect.soft(ups, 'nothing was uploaded').toBe(0); expect.soft(new Set(files.map(f => f.boy)).size, 'every boy downloaded it from My files').toBe(3);
+  await close();
   // The next lesson: the boys' pages are opened afresh and the same activity is opened from My files.
   await Promise.all(boyNet.map(c => net(c, -1, -1)));
   for (const p of pages) await p.reload({ waitUntil: 'domcontentloaded' });

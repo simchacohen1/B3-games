@@ -41,7 +41,7 @@ async function boy(respond, caches) {
   const from = view.indexOf('  async function unpackText('), a = view.slice(from, view.indexOf('  const sendTeacher=', from));
   const b = view.slice(view.indexOf('  // ---------- The file ----------'), view.indexOf('  // ---------- Does he really see it? ----------'));
   const online = { on: true };
-  const box = vm.createContext({ Core, window: { crypto: globalThis.crypto }, crypto: globalThis.crypto, AbortController, DecompressionStream, Response, Blob, Uint8Array, Date, Math, Error, setInterval, clearInterval, setTimeout, clearTimeout, console,
+  const box = vm.createContext({ Core, window: { crypto: globalThis.crypto }, crypto: globalThis.crypto, AbortController, DecompressionStream, CompressionStream, TextDecoder, Response, Blob, Uint8Array, Date, Math, Error, setInterval, clearInterval, setTimeout, clearTimeout, console,
     fetch: respond, caches, here: 'https://sols.tools/class-pointer-prototype/interactive-view.js', URL, v, sendTeacher: m => { if (online.on) asked.push({ ...m }); return online.on; } });
   vm.runInContext("let view=v;const MAX_MESSAGE=12000000,STALL_MS=300;\n" + a + b + '\nglobalThis.api={getFile,noFile,askPieces}', box);
   return { v, asked, online, ...box.api };
@@ -87,4 +87,20 @@ test('boy: the next lesson needs no download, wherever the same activity comes f
   await later();
   for (let i = 0; i < 7; i++) { const x = 'activity ' + i, z = zlib.gzipSync(x), b = await boy(async () => new Response(z), caches); await b.getFile(b.v, { u: good.u, h: await Core.fingerprint(x), n: z.length }); await later(); }
   assert.equal(held.size, 5);
+});
+
+test('boy: the saved My files copy itself is used, checked the same way, and kept for the next lesson', async () => {
+  const file = Buffer.from(Core.savedFile('Workbook "א"', html)), h = await Core.fingerprint(html), link = Core.cleanLink({ u: good.u, h, n: file.length, saved: true });
+  assert.equal(link.saved, true);
+  const held = new Map(), caches = { open: async () => ({ match: async k => held.has(k) ? new Response(held.get(k)) : undefined, put: async (k, r) => { held.set(k, new Uint8Array(await r.arrayBuffer())); }, keys: async () => [...held.keys()], delete: async k => held.delete(k) }) };
+  const a = await boy(async () => new Response(file), caches); assert.equal(await a.getFile(a.v, link), html); await new Promise(r => setTimeout(r, 30));
+  const b = await boy(async () => { throw Error('no download needed'); }, caches); assert.equal(await b.getFile(b.v, link), html);
+  const bad = await boy(async () => new Response('{"version":1}')); await assert.rejects(bad.getFile(bad.v, link));
+});
+
+test('teacher: opening from My files uploads nothing', () => {
+  const fn = mode.slice(mode.indexOf('  async function savedLink('), mode.indexOf('  async function makeCopy('));
+  assert.match(fn, /getDownloadURL\(\)/); assert.doesNotMatch(fn, /\.put\(|updateMetadata|fastCopy|makeCopy/);
+  const open = mode.slice(mode.indexOf('  async function openSaved('), mode.indexOf('// ---------- The lesson area'));
+  assert.match(open, /copy=savedCopy\(file\.id,saved\.html\)/); assert.doesNotMatch(open, /fastCopy/);
 });

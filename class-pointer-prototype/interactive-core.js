@@ -253,8 +253,8 @@
   }
   // A boy's report -> 'shown' | other code | null (anything else is ignored).
   // ---------- A big activity comes as a file (2026-12-15) ----------
-  // In pieces, the teacher's computer sends the whole activity once for EVERY boy. As a file it goes up once (a compressed copy beside the
-  // activity in the teacher's My files), each boy downloads it like any web page, and his browser keeps it for the next lesson. The boys
+  // In pieces, the teacher's computer sends the whole activity once for EVERY boy. As a file it goes up once, or not at all: what is
+  // already in the teacher's My files is downloaded from there, and something new gets a compressed copy beside it. Each boy downloads it like any web page, and his browser keeps it for the next lesson. The boys
   // get its address and fingerprint over the lesson; a boy who cannot download it gets it in pieces, as before.
   // Watching, what is sent is the live page, not the file, but nearly all of its size is the same pictures: each picture that is in
   // the file is sent as a short mark (squeeze) and put back on the boy's page (unsqueeze).
@@ -262,7 +262,8 @@
   function cleanLink(link){
     if(!link||typeof link!=='object'||typeof link.u!=='string'||link.u.length>1500||!link.u.startsWith(FILE_START))return null;
     if(typeof link.h!=='string'||!/^[0-9a-f]{64}$/.test(link.h)||!Number.isInteger(link.n)||link.n<1||link.n>MAX_FILE_BYTES)return null;
-    return {u:link.u,h:link.h,n:link.n};
+    // saved: it is the teacher's My files copy itself (parseSaved), not the compressed one.
+    return {u:link.u,h:link.h,n:link.n,...(link.saved===true?{saved:true}:{})};
   }
   const PICTURE=/data:[a-z0-9.+-]+\/[a-z0-9.+-]+(?:;[a-z0-9=.+-]+)*,[A-Za-z0-9+\/=%_-]{2000,}/gi;
   const picturesOf=html=>Array.from(new Set(String(html).match(PICTURE)||[]));

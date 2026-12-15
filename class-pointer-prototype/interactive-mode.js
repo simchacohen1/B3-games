@@ -135,7 +135,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       await open({html,name,mode,file:id||'',copy,copyId:newId});
       return;
     }
-    if(await open({html,name,copy,copyId:newId}))void keep(name,html,{id:newId});else dropCopy(newId);
+    // The boys' copy goes up first, alone: keeping it in My files at the same time made them wait twice as long.
+    if(await open({html,name,copy,copyId:newId}))void copy.then(()=>keep(name,html,{id:newId}));else dropCopy(newId);
   });
   // "How should the boys get this activity?" -> 'watch' | 'own' | null (Cancel / Escape). A real dialog: he must choose.
   function chooseMode(name){
@@ -234,7 +235,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     }catch(error){if(opts&&opts.id){if(opts.hold||active()&&state.copyId===opts.id)orphans.add(opts.id);else dropCopy(opts.id)}if(strict)throw error;say('This activity is open, but it could not be kept in My files ('+(error&&error.message||'error')+').');return null}
   }
   // ---------- The copy the boys download (interactive-core.js "comes as a file") ----------
-  // One compressed copy beside the activity, made once (when it is added, or the first time it is opened). -> {u,h,n} or null: a small
+  // Opened from My files: nothing goes up. The boys download the compressed copy if it has one, else the saved file itself (savedLink).
+  // Something new: one compressed copy beside the activity, made once, when it is added. -> {u,h,n} or null: a small
   // activity needs none, and when it cannot be made the boys get the activity in pieces. Its address has a long random key in it; only
   // the boys in the lesson are given it.
   const copies=new Map();
@@ -247,6 +249,20 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     copies.set(id,job);return job;
   }
   let copyError='';
+  function savedCopy(id,html){
+    if(!id||!SWC())return Promise.resolve(null);
+    if(copies.has(id))return copies.get(id);
+    const job=savedLink(id,html).catch(error=>{copies.delete(id);copyError=String(error&&(error.code||error.message)||'error').slice(0,80);return null});
+    copies.set(id,job);return job;
+  }
+  async function savedLink(id,html){
+    if(html.length<=2*Core.PART_BYTES)return null;
+    const who=await me(),at=name=>firebase.storage().ref(who.prefix+SWC().objectName(name,'json'));
+    const [h,small]=await Promise.all([Core.fingerprint(html),at(SWC().copyId(id)).getMetadata().catch(()=>null)]);
+    if(small&&small.customMetadata&&small.customMetadata.hash===h)return Core.cleanLink({u:await at(SWC().copyId(id)).getDownloadURL(),h,n:Number(small.size)});
+    const [meta,u]=await Promise.all([at(id).getMetadata(),at(id).getDownloadURL()]);
+    return Core.cleanLink({u,h,n:Number(meta.size),saved:true});
+  }
   async function makeCopy(id,html){
     const packed=await packText(html);if(packed.c!==1||!Core.isBig(packed))return null;
     const who=await me(),h=await Core.fingerprint(html),ref=firebase.storage().ref(who.prefix+SWC().objectName(SWC().copyId(id),'json'));
@@ -295,7 +311,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // My files "Open": file is a row from the teacher's My files list ({id,name,kind:'interactive'}).
   async function openSaved(file){
     const saved=await readSaved(file);
-    const copy=fastCopy(file.id,saved.html);
+    const copy=savedCopy(file.id,saved.html);
     const name=file.name||saved.name,mode=await chooseMode(name);
     if(!mode)return false;
     return open({html:saved.html,name,mode,file:mode==='own'?file.id:'',copy});
