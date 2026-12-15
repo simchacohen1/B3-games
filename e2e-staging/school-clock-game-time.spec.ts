@@ -63,6 +63,7 @@ test('Playground: the lobby and Regular Tag do not use up Manhunt minutes, and M
   const timeOf = async (boy: Boy) => (await stagingDb('GET', `multiplayerCenter/workspaces/b3-2026/classes/${c}/gameTime/${nyDay()}/${boy.id}`)) || {};
   await openItem(c, 'tag'); await openItem(c, 'manhunt');
   await stagingDb('PUT', `${classAccess(c)}/dailyMinutes/manhunt`, 1);
+  await stagingDb('PUT', `${classAccess(c)}/dailyMinutes/tag`, 30); // only a game with a limit is counted
   const pages = [await boyAt(browser, a), await boyAt(browser, b)];
   const move = async (ms: number, done?: () => Promise<boolean>) => {
     const until = Date.now() + ms; let i = 0;
