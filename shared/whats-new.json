@@ -11,6 +11,13 @@
           "items": [
             "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
           ]
+        },
+        {
+          "title": "Multiplayer Arcade",
+          "icon": "🎮",
+          "items": [
+            "Playground Games: Tag, Reverse Tag and Manhunt can now be played in five worlds: Playground, Space, Desert, Underwater and City. The boy who starts the game picks the world."
+          ]
         }
       ]
     },
