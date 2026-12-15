@@ -2,6 +2,19 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-15",
+      "label": "Dec 15–21",
+      "groups": [
+        {
+          "title": "Games and tools",
+          "icon": "🔒",
+          "items": [
+            "“Games are closed” now shows only when they really are. A boy with slow internet sees “Checking… (slow connection)” while the page keeps trying, then “Can’t reach the server”."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-08",
       "label": "Dec 8–14",
       "groups": [
