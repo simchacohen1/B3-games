@@ -159,3 +159,50 @@ test('a teacher of another class can not change it, and a boy can not either', a
   expect(await stagingDb('GET', RECESS)).toBeNull();
   expect(await save(await teacherPage(browser, mine!))).toBe(200);
 });
+
+// The way there for a teacher, one picture per click, with a red ring on what to press. These pictures go to the owner.
+test('step by step from Teacher Home: where a teacher sets recess for his class', async ({ browser }) => {
+  await stagingDb('DELETE', RECESS);
+  const page = await teacherPage(browser, mine!);
+  let step = 0;
+  const ring = async (target: ReturnType<Page['locator']>, name: string) => {
+    await expect(target).toBeVisible({ timeout: 60000 });
+    await target.scrollIntoViewIfNeeded();
+    await target.evaluate(e => { (e as HTMLElement).style.outline = '5px solid #e11d48'; (e as HTMLElement).style.outlineOffset = '3px'; });
+    await page.screenshot({ path: path.join(SHOTS, `step-${++step}-${name}.png`) });
+    await target.evaluate(e => { (e as HTMLElement).style.outline = ''; (e as HTMLElement).style.outlineOffset = ''; });
+  };
+  await page.goto(`${SITE}/teacher-home.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  const lock = page.locator('#fttHomeBoysBtn:visible, #fttTeacherQuickLock:visible').first(), choose = page.getByLabel('Choose a class');
+  await choose.or(lock).first().waitFor({ timeout: 60000 });
+  // "Which class?" can come up a moment after the bar does.
+  for (let i = 0; i < 20; i++) {
+    if (await choose.isVisible().catch(() => false)) { await choose.selectOption(CLASS); await page.getByRole('button', { name: 'Open this class' }).click(); break; }
+    await page.waitForTimeout(250);
+  }
+  await ring(lock, 'teacher-home-press-the-lock');
+  await lock.click();
+  const panel = page.frameLocator('iframe[title="What can the boys use?"]');
+  await ring(panel.locator('#recessTimesBtn'), 'press-recess-times');
+  await panel.locator('#recessTimesBtn').click();
+  await ring(panel.locator('#recessAdd'), 'press-add-a-recess');
+  await panel.locator('#recessAdd').click();
+  await expect(panel.locator('#recessStart')).toHaveValue('12:00'); await expect(panel.locator('#recessEnd')).toHaveValue('12:45');
+  await panel.getByRole('checkbox', { name: 'Connect 4' }).check(); await panel.getByRole('checkbox', { name: 'Chayus Meter' }).check();
+  await ring(panel.locator('.rc-form'), 'choose-days-times-and-games');
+  // Friday is different: a second recess starts with the same games.
+  await panel.locator('#recessAdd').click();
+  await panel.locator('#recessName').fill('Friday recess'); await panel.locator('.rc-day[data-day="fri"]').click();
+  await panel.locator('#recessStart').fill('10:30'); await panel.locator('#recessEnd').fill('11:00');
+  await ring(panel.locator('#recessSave'), 'friday-different-press-save');
+  await panel.locator('#recessSave').click();
+  await expect(panel.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
+  await ring(panel.locator('#recessBack'), 'saved-press-back');
+  await panel.locator('#recessBack').click();
+  await expect(panel.locator('#recessTimesBtn')).toContainText('next');
+  await ring(panel.locator('#recessTimesBtn'), 'done-the-button-shows-the-next-recess');
+  const saved = (await stagingDb('GET', RECESS)).windows;
+  expect([saved.r1.days, saved.r1.start, saved.r1.end]).toEqual([['mon', 'tue', 'wed', 'thu'], '12:00', '12:45']);
+  expect([saved.r2.days, saved.r2.start, saved.r2.end]).toEqual([['fri'], '10:30', '11:00']);
+  expect(saved.r2.items.slice().sort()).toEqual([TOOL, GAME].sort());
+});
