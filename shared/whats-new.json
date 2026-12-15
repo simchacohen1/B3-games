@@ -6,6 +6,27 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Homework",
+          "icon": "📚",
+          "items": [
+            "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once."
+          ]
+        },
+        {
+          "title": "Teacher Home",
+          "icon": "🏠",
+          "items": [
+            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it."
+          ]
+        },
+        {
+          "title": "Davening",
+          "icon": "🔥",
+          "items": [
+            "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        },
+        {
           "title": "My Island",
           "icon": "🏝️",
           "items": [

@@ -1269,3 +1269,10 @@ test('a boy alone in My Island can still build: he buys the missing wheat and st
   assert.equal(r.island.res.have.wheat, 0);
   assert.equal(r.coins, 5000 - 3 * 60 - 2 * 80 - 1500);
 });
+
+test('a full building\'s coin tag glows but never moves, so it can be tapped', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../my-island/island.css'), 'utf8');
+  const frames = css.match(/@keyframes isl-full\{(.*)\}/)[1];
+  assert.match(frames, /box-shadow/);
+  assert.doesNotMatch(frames, /transform|translate|top:|left:|margin|scale/);
+});
