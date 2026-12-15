@@ -6,10 +6,10 @@
       "label": "Dec 15–21",
       "groups": [
         {
-          "title": "Class Pointer & lessons",
-          "icon": "👆",
+          "title": "Homework",
+          "icon": "📚",
           "items": [
-            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards."
+            "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once."
           ]
         },
         {
@@ -24,6 +24,13 @@
           "icon": "🔥",
           "items": [
             "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards."
           ]
         }
       ]
