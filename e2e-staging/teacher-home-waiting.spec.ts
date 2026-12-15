@@ -385,20 +385,30 @@ test('owner, the page as it is: only the classes on the owner\'s own list are co
   } finally { await ctx.close(); }
 });
 
-test('principal: the supervised teachers\' classes are not the principal\'s own, so none of their work is counted', async ({ browser }) => {
+test('principal: the supervised teachers\' classes are not the principal\'s own, so none of their work is counted; a class of the principal\'s own is', async ({ browser }) => {
   test.skip(!principal, 'NOT VERIFIED: no fictional principal in the credentials');
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   try {
+    // The fictional principal has two classes and supervises nobody. Here the page is told that TEST-ALEF comes from a supervised teacher.
+    await allowHomework(page);
+    await page.context().route(/\/teacher-home(\.html)?(\?|$)/, async route => {
+      const r = await route.fetch(), body = await r.text(), from = 'const principal=access.accountType==="principal";';
+      if (!body.includes(from)) throw new Error('teacher-home.html changed');
+      await route.fulfill({ response: r, body: body.replace(from, () => `access={...access,supervisedTeachers:{t1:{name:'Test Teacher',classIds:{'TEST-ALEF':true}}}};` + from) });
+    });
     await signInAdult(page, principal!, SITE);
     await page.goto(SITE + '/teacher-home.html?classes=1', { waitUntil: 'domcontentloaded' });
     const sel = page.getByLabel('Choose a class'), ready = page.locator('.th-sec, .th-ov').first();
     await sel.or(ready).first().waitFor({ timeout: 45000 });
     if (await sel.isVisible()) { await sel.selectOption({ index: 1 }); await page.getByRole('button', { name: 'Open this class' }).click(); }
     await expect(ready).toBeVisible({ timeout: 45000 });
-    await page.waitForTimeout(4000);
-    await expect(page.locator('#thWaiting')).toBeHidden();
-    expect(await page.locator('.th-badge').count()).toBe(0);
+    await page.locator('#homeClassPick').selectOption('all');
+    await settled(page);
+    expect(await page.$$eval('#thWaiting a[data-class]', els => els.map(e => (e as HTMLElement).dataset.class))).not.toContain('TEST-ALEF');
+    await expect(page.locator('.th-ov-card')).toHaveCount(2);
+    expect(await page.locator('.th-ov-card[data-class="TEST-ALEF"] .th-badge').count(), 'the supervised teacher\'s class').toBe(0);
+    expect(await page.locator('.th-ov-card:not([data-class="TEST-ALEF"]) .th-badge').count(), 'the principal\'s own class').toBeGreaterThan(0);
     await page.screenshot({ path: path.join(SHOTS, '16-principal-no-supervised-counts.png') });
   } finally { await ctx.close(); }
 });
