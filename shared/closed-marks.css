@@ -11,6 +11,10 @@
 /* Teacher Home: the same mark, sized with the tiles. The tool still opens for the teacher. */
 .th-tile>.b3-closed-badge{padding:1px calc(var(--th-s,1)*8px);font-size:max(10px,calc(var(--th-s,1)*12px));line-height:1.25}
 .th-tile.has-wait>.b3-closed-badge{grid-column:1/-1;grid-row:3}
+/* Teacher Home's side list: the mark sits under the name, inside the narrow column. */
+.th-nav.b3-closed{flex-wrap:wrap;row-gap:3px}
+.th-nav.b3-closed>.th-ni+span{flex:1 1 0;min-width:110px}
+.th-nav.b3-closed>.b3-closed-badge{order:9;margin-left:38px;padding:0 7px;font-size:11px}
 #closedChip[hidden]{display:none}
 .game-card.b3-closed>.student-nudge{display:none!important} /* never "come and practice" on a closed tool */
 /* One mark per tile: the older badges say the same thing. */

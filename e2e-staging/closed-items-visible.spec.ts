@@ -53,7 +53,16 @@ const noScroll = async (page: Page, what: string) => {
   expect(r.sh, what + ' does not scroll down at 1366x768').toBeLessThanOrEqual(r.h + 1);
   expect(r.sw, what + ' does not scroll sideways').toBeLessThanOrEqual(r.w + 1);
 };
-const noOverlap = async (page: Page, what: string) => expect(await findOverlaps(page), what + ': nothing overlaps').toEqual([]);
+// Every mark on the screen can be read whole: no corner of it is cut off or covered.
+const cutMarks = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.b3-closed-badge')].filter(b => {
+  const r = b.getBoundingClientRect();
+  if (!r.width || r.bottom > innerHeight || r.top < 0) return false;
+  return [[r.left + 8, r.top + 2], [r.right - 8, r.top + 2], [r.left + 8, r.bottom - 2], [r.right - 8, r.bottom - 2]].some(([x, y]) => { const e = document.elementFromPoint(x, y); return !e || !(b === e || b.contains(e)); });
+}).map(b => (b.parentElement?.textContent || '').trim()));
+const noOverlap = async (page: Page, what: string) => {
+  expect(await findOverlaps(page), what + ': nothing overlaps').toEqual([]);
+  expect(await cutMarks(page), what + ': no mark is cut off').toEqual([]);
+};
 // Every visible tile: its name and whether it carries the mark.
 const homeMarks = () => boy.locator('#gamesArea .game-card:visible').evaluateAll(els => els.map(e => ({ name: (e.querySelector('.card-title')?.textContent || '').trim(), closed: e.classList.contains('b3-closed'), word: (e.querySelector('.b3-closed-badge')?.textContent || '').trim() })));
 async function toggle(id: string, on: boolean) {
@@ -126,7 +135,7 @@ test('3. the teacher opens ONE tool: it turns open by itself on both pages, the 
   const open = (await homeMarks()).filter(t => !t.closed).map(t => t.name);
   expect(open).toEqual(['Chazara Chart']);
   await shot(boy, 'boy-home-one-tool-open'); await shot(teacherHome, 'teacher-home-one-tool-open');
-  await noScroll(boy, 'Home');
+  await noScroll(boy, 'Home'); await noOverlap(boy, 'Home with one tool open');
 });
 
 test('4. the teacher closes it again: marked again by itself, no reload', async () => {

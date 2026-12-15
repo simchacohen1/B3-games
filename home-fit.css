@@ -47,7 +47,8 @@
   #labToolsGroup.game-group{grid-column:1/-1!important;display:flex;align-items:center;gap:14px;margin-right:124px;padding:9px 12px 7px!important} /* the right side stays free for the Report a bug button */
   #labToolsGroup.hidden{display:none}
   #labToolsGroup .game-group-head{flex:none;margin:0!important}
-  #labToolsGroup .game-group-grid{flex:1;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;max-height:62px;overflow-y:auto}
+  #labToolsGroup .game-group-grid{flex:1;grid-template-columns:repeat(auto-fill,minmax(205px,1fr))!important;max-height:62px;overflow-y:auto}
+  #labToolsGroup .game-card>.card-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px!important} /* one line, so the mark under it is never cut */
   /* A teacher looking at this page: only one link (to Teacher Home) under the places, so it stays on the same screen. */
   .teacher-tools-section:has(>#teacherHomeLinkBox:not(.hidden)){margin:0 auto!important;padding:0!important;border:0!important;background:none!important}
   .teacher-tools-section:has(>#teacherHomeLinkBox:not(.hidden))>h2,#teacherHomeLinkBox>p{display:none}

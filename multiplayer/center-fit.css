@@ -45,7 +45,8 @@
   #gameCategories :is(.game-launch,.game-shut){min-height:100px;padding:5px 3px 4px}
   #gameCategories .game-art{--app-icon-size:46px;flex:0 0 46px;width:46px;height:46px;box-shadow:inset 0 0 0 2px #ffffffa8,0 3px 7px #18365330}
   #gameCategories .game-details{gap:3px;padding:4px 0 0}
-  #gameCategories .game-name{font-size:12px;line-height:1.08;letter-spacing:-.25px}
+  /* Up to three lines and a narrow font, so the longest name (Dreidel Championship) is never cut on any computer. */
+  #gameCategories .game-name{display:block;overflow:visible;-webkit-line-clamp:none;max-height:none;font-family:Arial,"Liberation Sans",sans-serif;font-weight:700;font-size:12px;line-height:1.08;letter-spacing:-.25px;overflow-wrap:anywhere}
   #gameCategories :is(.game-description,.game-launch-footer){display:none}
   #gameCategories .game-details :is(.game-time-left,.b3-closed-badge){margin:0;padding:1px 6px;font-size:10.5px;line-height:1.3}
   .game-off-badge{position:static;display:block;border-radius:8px 8px 0 0;padding:1px 4px;font-size:10px;text-align:center}
