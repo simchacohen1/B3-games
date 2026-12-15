@@ -322,6 +322,7 @@
       o.inner.querySelectorAll('a.th-tile').forEach(function (t) {
         var n = w.tiles[t.getAttribute('data-tool')] || 0;
         t.classList.toggle('has-wait', !!n);
+        t.style.setProperty('--badge-w', n > 99 ? '36px' : n > 9 ? '26px' : '22px'); // a fixed width: the tool's name must never squeeze the picture
         badge(t, 'tile', n, 'waiting for you');
       });
       o.side.querySelectorAll('[data-side]').forEach(function (a) {

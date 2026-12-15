@@ -54,7 +54,26 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { if (made.size) await patch(Object.fromEntries([...made].map(k => [k, null]))); });
 
+// The staging Homework server only accepts the main staging address, not preview addresses: pass its calls on to the same real server from there.
+async function allowHomework(page: Page) {
+  await page.context().route('https://us-central1-fun-torah-tools-staging.cloudfunctions.net/homeworkPortal', async route => {
+    const cors = { 'access-control-allow-origin': SITE, 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'POST' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    try {
+      const r = await route.fetch({ headers: { ...route.request().headers(), origin: 'https://fun-torah-tools-staging.web.app' } });
+      await route.fulfill({ response: r, headers: { ...r.headers(), ...cors } });
+    } catch { await route.abort().catch(() => undefined); } // the page moved on
+  });
+}
+// On every tile with a count: the picture is still there, and picture, count and name each have their own space inside the tile.
+const badTiles = (page: Page) => page.$$eval('.th-tile.has-wait', els => els.flatMap(t => {
+  const box = (s: string) => t.querySelector(s)!.getBoundingClientRect(), T = t.getBoundingClientRect(), I = box('.th-ic'), B = box('.th-badge'), N = box('.th-name');
+  const hit = (a: DOMRect, b: DOMRect) => a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5;
+  const out = [I, B, N].some(r => r.left < T.left - .5 || r.right > T.right + .5 || r.top < T.top - .5 || r.bottom > T.bottom + .5);
+  return I.width < 28 || hit(I, B) || hit(B, N) || hit(I, N) || out ? [(t as HTMLElement).dataset.tool + ' ' + JSON.stringify([I.width, I.height, hit(I, B), hit(B, N), hit(I, N), out])] : [];
+}));
 async function openHome(page: Page, account: { email: string; password: string }) {
+  await allowHomework(page);
   await signInAdult(page, account, SITE);
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   const sel = page.getByLabel('Choose a class'), ready = page.locator('.th-sec').first();
@@ -132,6 +151,10 @@ test('teacher: counts per class, live changes, class switch, links, one screen, 
     await page.waitForTimeout(600);
     expect(await noScroll(page), 'one screen at 1366x768').toBe(true);
     await page.screenshot({ path: path.join(SHOTS, '01-waiting-counts-1366x768.png') });
+    for (const [w, h] of [[1366, 768], [1280, 720], [1100, 700]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500);
+      expect(await badTiles(page), `tiles with a count at ${w}x${h}`).toEqual([]);
+    }
     const overlaps = await overlapsAtEverySize(page);
     expect(overlaps, overlaps.join(' | ')).toEqual([]);
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -204,6 +227,7 @@ test('owner: a refund request of this class counts on Student Rewards; small win
     await page.evaluate(() => document.documentElement.setAttribute('data-th-colors', 'dark'));
     await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(600);
     expect(await noScroll(page)).toBe(true);
+    expect(await badTiles(page)).toEqual([]);
     await page.screenshot({ path: path.join(SHOTS, '10-dark-look-1280x720.png') });
   } finally { await ctx.close(); }
 });

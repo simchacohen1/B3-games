@@ -155,3 +155,7 @@ test('Teacher Home wiring: one line with its own row, no second (all-classes) ba
   assert.match(css, /\.th-badge\{[^}]*background:#dc2626/);
   assert.match(css, /body\.th\.editing \.th-waiting\{display:none\}/);
 });
+
+test('a count never squeezes the picture: the count column has a fixed width, not one that grows with the tool name', () => {
+  assert.match(read('teacher-home.css'), /\.has-wait\{display:grid;grid-template-columns:[^;]*minmax\(var\(--badge-w,22px\),1fr\)/);
+});

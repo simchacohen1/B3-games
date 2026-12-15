@@ -277,7 +277,7 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .th-waiting .dot{color:#94a3b8}.th-waiting .quiet{color:#52607a;font-size:14px}
 .th-badge{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font:800 12px/1 Arial,sans-serif;white-space:nowrap}
 .th-nav:has(.th-badge){gap:6px}.th-nav:has(.th-badge)>span:not(.th-ni):not(.th-badge),.th-more:has(.th-badge)>span:not([aria-hidden]):not(.th-badge){flex:1 1 auto;min-width:0}
-.th-sec .th-tile.has-wait{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,calc(var(--th-s)*72px)) minmax(max-content,1fr);justify-items:center;align-content:center;align-items:center;column-gap:1px}
+.th-sec .th-tile.has-wait{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,calc(var(--th-s)*72px)) minmax(var(--badge-w,22px),1fr);justify-items:center;align-content:center;align-items:center;column-gap:1px}
 .th-tile.has-wait>.th-ic{grid-column:2;grid-row:1;max-width:100%}
 .th-tile.has-wait>.th-ic.photo{width:100%;height:auto;aspect-ratio:1}
 .th-tile.has-wait>.th-ic svg,.th-tile.has-wait>.th-ic img{max-width:100%}
