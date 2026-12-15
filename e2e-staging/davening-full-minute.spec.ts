@@ -50,11 +50,12 @@ test('a minute of davening with normal pauses counts as a minute, and silence ad
 
   const saved = async () => Number((await stagingDb('GET', `studentRewards/chayusDaily/${boy!.id}/${nyDay()}`))?.countedSeconds) || 0;
   await expect.poll(saved, { timeout: 60000, intervals: [3000] }).toBeGreaterThanOrEqual(54);
+  await page.waitForTimeout(32000); // the time is saved every 30 seconds: the last seconds of the minute come with the next save
   const total = await saved();
   expect(total).toBeLessThanOrEqual(real + 1);
   console.log(`REAL ${real.toFixed(1)} s, COUNTED ${total} s`);
 
   await page.waitForTimeout(45000); // silence: nothing is added
-  expect(await saved()).toBeLessThanOrEqual(total + 1);
+  expect(await saved()).toBe(total);
   await page.screenshot({ path: path.join(SHOTS, '2-silence-afterwards-adds-nothing.png') });
 });
