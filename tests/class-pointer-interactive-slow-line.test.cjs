@@ -85,6 +85,10 @@ test('boy: a copy still on its way is not closed after 16 seconds, and every pie
   assert.match(fn, /view\.own&&head\.again!==true/, 'his own copy and what he typed stay when his connection comes back');
 });
 
+test('bar: nobody is named with a reason in the first seconds after opening', () => {
+  assert.match(mode, /for\(const p of present\)if\(!seen\.sentAt\[p\.key\]\)seen\.sentAt\[p\.key\]=Date\.now\(\);/);
+});
+
 const avi = [{ key: 'id:a', name: 'Avi', page: 'Davening ET' }], now = 100000;
 test('bar: how much he has got, then "on another page" instead of "no answer"', () => {
   assert.deepEqual(Core.seeSummary(avi, {}, {}, now, { 'id:a': 40 }).notYet, [{ key: 'id:a', name: 'Avi', why: 'loading', text: 'getting it now, 40%' }]);

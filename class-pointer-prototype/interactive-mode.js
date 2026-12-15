@@ -476,6 +476,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       seeNote.hidden=true;for(const b of names.children){b.classList.remove('cpia-nosee','cpia-sees');delete b.dataset.why;b.title=nameTitle(b,null);b.setAttribute('aria-label',b.title)}
       return;
     }
+    // Just opened, or he just joined: it is about to go to him ("sending…"), so no reason is named in the first seconds.
+    for(const p of present)if(!seen.sentAt[p.key])seen.sentAt[p.key]=Date.now();
     const sum=Core.seeSummary(present,seen.reports,seen.sentAt,Date.now(),getting());seen.last=sum;
     seePill.textContent=sum.total?(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+'/'+sum.total+' see it':'';
     seePill.classList.toggle('cpia-see-warn',sum.notYet.length>0);

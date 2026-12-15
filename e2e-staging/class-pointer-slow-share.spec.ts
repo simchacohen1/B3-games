@@ -81,6 +81,8 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   const joined = () => t.evaluate(() => new Set(Array.from((window as any).ClassPointerBridge.presence().values()).map((m: any) => m.studentId)).size);
   await expect.poll(joined, { timeout: 300000 }).toBeGreaterThanOrEqual(3);
 
+  await shot(pages[1], 'davening-boy-before-sharing');
+
   const results: Record<string, unknown> = {};
   for (const mode of ['watch', 'own'] as const) {
     const chooser = t.waitForEvent('filechooser');
@@ -121,7 +123,9 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   // "on another page" instead of "no answer": the Davening boy's page is connected but never answers.
   const davening = pages[1];
   await davening.evaluate(() => { const v = (window as any).ClassPointerInteractiveView; v.reset(); v.fromTeacher = () => true; });
-  await expect(t.locator('#cpiaSeeText')).toContainText(boys[1].name + ' (on another page: Davening', { timeout: 60000 });
+  await expect(t.locator('#cpiaSee')).toHaveText('⚠ 2/3 see it', { timeout: 60000 });
+  await expect(t.locator('#cpiaSeeNote')).toBeVisible({ timeout: 30000 });
+  await expect(t.locator('#cpiaSeeText')).toHaveText('Not seeing it: ' + boys[1].name + ' (on another page: Davening ET)', { timeout: 30000 });
   await shot(t, 'teacher-on-another-page');
 
   // "Tap to join": the Davening page cannot connect at all (no WebRTC there), the Class Pointer page can.
@@ -132,6 +136,7 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   await expect(card).toContainText(/Your teacher (is sharing|’s lesson is on)|Your teacher’s lesson is on/);
   await shot(davening, 'davening-boy-tap-to-join');
   await card.getByRole('button', { name: 'Close and stay on this page' }).click();
+  await shot(davening, 'davening-boy-closed-the-card');
   await davening.waitForTimeout(30000);
   await expect(card, 'closed stays closed for this lesson').toHaveCount(0);
   await davening.reload({ waitUntil: 'domcontentloaded' });

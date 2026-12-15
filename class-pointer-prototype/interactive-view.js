@@ -99,8 +99,8 @@
     const catcher=document.createElement('div');catcher.className='cpia-catch';
     catcher.setAttribute('data-overlap-ok','invisible layer that takes the boy’s taps while it is his turn');
     catcher.style.cssText='position:absolute;inset:0;display:none;cursor:pointer;touch-action:manipulation';
-    const waiting=document.createElement('div');waiting.textContent='Your teacher is sharing. Loading…';
-    waiting.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font:800 clamp(24px,4vw,44px) system-ui,sans-serif;color:#14324f';
+    const waiting=document.createElement('div');waiting.textContent='📺 Your teacher is sharing\nLoading…';
+    waiting.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;line-height:1.5;padding:20px;font:800 clamp(24px,4vw,44px) system-ui,sans-serif;color:#14324f';
     stageBox.append(waiting,host,catcher);root.append(banner,stageBox);
     (document.body||document.documentElement).append(root);
     const v={id,name:String(name||'Interactive').slice(0,100),root,banner,host,catcher,waiting,replayer:null,frameRoot:null,w:0,h:0,pending:[],chain:Promise.resolve(),control:false,lastAt:Date.now(),ro:null,pics:null,awaitFull:true,
@@ -314,7 +314,7 @@
     const got=Core.joinPart(v.parts||null,message);
     if(!got){v.parts=null;if(!v.shown||head)askAgain(id);return}
     v.parts=got.state;
-    if(!v.shown)v.waiting.textContent='Your teacher is sharing “'+v.name+'” · '+got.pct+'%';
+    if(!v.shown)v.waiting.textContent='📺 Your teacher is sharing\n'+v.name+'\n'+got.pct+'%';
     if(!got.message){report(v,message.i===0);return}
     if(got.message.type==='ia-own')ownStart(got.message);else data(v,got.message);
   }
