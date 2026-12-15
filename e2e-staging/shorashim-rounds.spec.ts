@@ -272,14 +272,16 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     const o = await ownerCtx.newPage(); await signInAdult(o, ownerAccount, SITE);
     await o.goto(`${SITE}/shorashim/revamp/pictures.html`, { waitUntil: 'domcontentloaded' });
     await expect(o.locator('#p-body')).toBeVisible({ timeout: 60000 });
-    await expect(o.locator('#pApproved')).toContainText(firstWord.en);
+    await o.locator('[data-show="ok"]').click();
+    await o.locator('#pSearch').fill(firstWord.en);
+    await expect(o.locator('.p2card[data-id="cv-l1-001"]')).toContainText('Approved');
     await noScroll(o, 'owner pictures page'); await shot(o, 'owner-picture-approve-page');
     await o.close();
 
     // ---- teacher view still shows the list, the level and retake controls
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await expect(t.locator('#listName')).toContainText('Vocab Level 1');
+    await expect(t.locator('#listName')).toContainText('Vocab Levels 1-3');
     await expect(t.locator('table tr').filter({ hasText: 'Test Student A1' })).toHaveCount(1);
     await expect(t.locator('.startsel').first()).toBeVisible();
     await expect(t.locator('.retake').or(t.getByText('retake asked')).first()).toBeVisible();

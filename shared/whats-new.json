@@ -2,6 +2,21 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-15",
+      "label": "Dec 15–21",
+      "groups": [
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
+            "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
+            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-08",
       "label": "Dec 8–14",
       "groups": [

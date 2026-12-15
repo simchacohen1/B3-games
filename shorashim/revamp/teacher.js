@@ -23,8 +23,8 @@
   }
 
   async function main() {
-    const vocab = await (await fetch('bank.json?v=20261206-2')).json();
-    const builtin = ((await (await fetch('lists.json?v=20261207-lists')).json()).lists) || [];
+    const vocab = await (await fetch('bank.json?v=20261215-vocab3')).json();
+    const builtin = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists) || [];
     if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
     const s = await session();
     const db = firebase.database();
