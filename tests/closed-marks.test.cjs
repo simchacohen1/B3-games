@@ -86,3 +86,8 @@ test('Arcade: a closed game stays on the page but is no button for a boy; the te
   assert.match(c, /if \(shut\) \{ card\.appendChild\(button\); return card; \}/, 'no click handler on a closed game');
   assert.match(c, /return GAME_CATEGORIES\[game\.key\] === category\.key; \}\)/, 'closed games are not left out');
 });
+
+test('the laptop layouts are on the pages, and the fixed corner buttons stay with the top of the page', () => {
+  assert.match(read('index.html'), /home-fit\.css/); assert.match(read('multiplayer/index.html'), /center-fit\.css/);
+  assert.match(read('home-fit.css'), /:is\(\.admin-button,\.home-class-bar,\.approval-button\)\{position:absolute\}/, 'else they cover a tile when the page is scrolled on a small window');
+});

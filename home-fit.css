@@ -6,6 +6,10 @@
   body:has(#gamesArea:not(.hidden))>.subtitle{padding:0 16px 20px!important;font-size:13px!important}
   body:has(#gamesArea:not(.hidden))>.subtitle::after{height:15px}
   body:has(#gamesArea:not(.hidden)) #studentBar.student-bar{width:fit-content;max-width:min(1000px,94vw)!important;margin:-2px auto 6px!important;padding:5px 18px!important;gap:14px;align-items:center;min-height:0}
+  /* The tiles use the full width, so the buttons in the top corner stay with the top of the page and never ride over a tile. */
+  body:has(#gamesArea:not(.hidden))>:is(.admin-button,.home-class-bar,.approval-button){position:absolute}
+  body.has-home-class-bar:has(#gamesArea:not(.hidden))>.home-class-bar{left:12px;transform:none}
+  body.has-home-class-bar:has(#gamesArea:not(.hidden))>.approval-button{left:240px}
   #gamesArea:not(.hidden) .island-intro{display:none}
   #studentBar.student-bar>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
   #studentBar.student-bar>div br{display:none}
@@ -37,7 +41,10 @@
   #labToolsGroup.hidden{display:none}
   #labToolsGroup .game-group-head{flex:none;margin:0!important}
   #labToolsGroup .game-group-grid{flex:1;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;max-height:62px;overflow-y:auto}
-  .teacher-tools-section{margin:4px auto 12px!important;padding:10px!important}
+  /* A teacher looking at this page: only one link (to Teacher Home) under the places, so it stays on the same screen. */
+  .teacher-tools-section:has(>#teacherHomeLinkBox:not(.hidden)){margin:0 auto!important;padding:0!important;border:0!important;background:none!important}
+  .teacher-tools-section:has(>#teacherHomeLinkBox:not(.hidden))>h2,#teacherHomeLinkBox>p{display:none}
+  #teacherHomeLinkBox #teacherHomeLink{padding:6px 18px!important;font-size:15px!important}
 }
 @media(min-width:1000px) and (max-height:700px){
   .game-group .game-card,.game-group .student-card-shell>.game-card{min-height:52px!important}
