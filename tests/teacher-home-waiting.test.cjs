@@ -147,6 +147,7 @@ test('the Approvals pop-up uses the same Posuk and Rewards numbers as the badges
 
 test('Teacher Home wiring: one line with its own row, no second (all-classes) badges, nothing while viewing as another teacher', () => {
   const html = read('teacher-home.html'), css = read('teacher-home.css'), ui = read('teacher-home-ui.js');
+  assert.ok(ui.includes('[data-admin="bug-reports"]'), "the owner's Bug reports item in the Admin list gets its count too");
   assert.ok(html.indexOf('id="thWaiting"') < html.indexOf('id="weeklyMarksNote"') && html.includes('id="thWaiting"'));
   assert.ok(html.includes('Waiting for you:') && html.includes('setWaitingClass(user,cur);') && html.includes('setWaitingClass(user,null);'));
   assert.ok(html.includes("const uid=!previewActive&&user&&user.uid||'';"));

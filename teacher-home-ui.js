@@ -325,8 +325,8 @@
         t.style.setProperty('--badge-w', n > 99 ? '36px' : n > 9 ? '26px' : '22px'); // a fixed width: the tool's name must never squeeze the picture
         badge(t, 'tile', n, 'waiting for you');
       });
-      o.side.querySelectorAll('[data-side]').forEach(function (a) {
-        var list = w.side[a.getAttribute('data-side')] || [], by = {};
+      o.side.querySelectorAll('[data-side],[data-admin="bug-reports"]').forEach(function (a) {
+        var list = w.side[a.getAttribute('data-side') || a.getAttribute('data-admin')] || [], by = {};
         list.forEach(function (x) { by[x.key] = x.count; });
         a.querySelectorAll(':scope > .th-badge').forEach(function (b) { if (!by[b.getAttribute('data-wait')]) b.remove(); });
         list.forEach(function (x) { badge(a, x.key, x.count, x.key === 'messages' ? 'unread messages' : 'waiting for you', x.key === 'messages' ? '💬 ' : ''); });

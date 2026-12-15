@@ -232,6 +232,7 @@ test('owner: a refund request of this class counts on Student Rewards; small win
   try {
     await openHome(page, owner!);
     await settled(page);
+    expect(await badge(page, '[data-admin="bug-reports"] > .th-badge'), "the owner's own Bug reports item").toBe((await line(page)).bugs);
     const before = (await line(page)).rewards || 0;
     const enrolled = await read('studentRewards/enrollments/b3_' + CLASS);
     const rid = Object.keys(enrolled || {})[0];
