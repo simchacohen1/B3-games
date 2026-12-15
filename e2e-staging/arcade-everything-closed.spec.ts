@@ -66,7 +66,7 @@ async function studentSignIn(page: Page, s: { name: string; passcode: string }) 
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
 const hub = (page: Page) => page.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-const cards = (page: Page) => page.locator('#gameCategories article.game');
+const cards = (page: Page) => page.locator('#gameCategories article.game:not(.game-closed)'); // the OPEN games (closed ones stay on the page with 🔒 Closed)
 const closedMsg = (page: Page) => page.getByText(/closed right now/i).first();
 
 let s1: Page, s2: Page, teacher: Page, owner: Page;
