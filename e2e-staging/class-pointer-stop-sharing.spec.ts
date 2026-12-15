@@ -18,7 +18,7 @@ const CLASS = 'TEST-ALEF';
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === CLASS);
 const studentAccounts = credentials?.studentAccounts.filter(a => a.classId === CLASS && (a.name === 'Test Student A1' || a.name === 'Test Student A2')) || [];
 test.skip(!SITE || !teacherAccount || studentAccounts.length < 2, 'Needs FTT_STOP_PREVIEW and the fictional staging credentials file.');
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'default' }); // in order, but one failure must not hide the other test
 test.setTimeout(300000);
 
 let n = 0;
@@ -81,6 +81,8 @@ test('bottom row: one slim row with a page number box, zoom, Send, red Stop shar
 
   await teacher.locator('[data-source="openWhiteboard"]').click();
   await expect(bar(teacher, 'quick-stop')).toBeVisible({ timeout: 30000 });
+  await expect(bar(teacher, 'quick-stop')).toContainText('Show to students'); // a new whiteboard is private
+  await bar(teacher, 'quick-stop').click();
   await expect(bar(teacher, 'quick-stop')).toContainText('Stop sharing');
   await expect(bar(teacher, 'page-prev')).toBeVisible();
   await expect(bar(teacher, 'page-next')).toBeVisible();
@@ -115,7 +117,11 @@ test('bottom row: one slim row with a page number box, zoom, Send, red Stop shar
   await shot(teacher, 'teacher-typed-page-number');
 
   // One click on the red button stops what the boys are watching.
+  // The whiteboard itself stays open until Close whiteboard.
   await bar(teacher, 'quick-stop').click();
+  await expect(bar(teacher, 'quick-stop')).toContainText('Show to students', { timeout: 15000 });
+  await shot(teacher, 'teacher-stopped-board-still-open');
+  await teacher.locator('#cpStopBtn').click();
   await expect(bar(teacher, 'quick-stop')).toHaveCount(0, { timeout: 15000 });
   await expect(teacher.locator('#cpSourcePicker')).toBeVisible({ timeout: 15000 });
   await shot(teacher, 'teacher-after-stop-sharing');
