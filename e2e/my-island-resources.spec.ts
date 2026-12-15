@@ -26,7 +26,7 @@ async function noOverlap(page: Page) {
 }
 async function buy(page: Page, shopId: string, tab: string) {
   await page.locator(`[data-tab="${tab}"]`).click();
-  await page.locator(`[data-pick-shop="${shopId}"]`).click();
+  await page.locator(`#cards [data-pick-shop="${shopId}"]`).click();
   await page.locator('#detail [data-act]').first().click();
   await page.locator('#confirmYes').click();
   // Placing starts after a buy: put it in My things for now.
@@ -59,7 +59,7 @@ test('resources, a building\'s needs, buying on a classmate\'s island, and the e
   for (let i = 0; i < 4; i++) { await page.locator('[data-tab="land"]').click(); await page.locator('#detail [data-act="land"]').click(); await page.locator('#confirmYes').click(); }
   for (let i = 0; i < 5; i++) await buy(page, 'house', 'buildings');
   await page.locator('[data-tab="buildings"]').click();
-  await page.locator('[data-pick-shop="beis-chabad"]').click();
+  await page.locator('#cards [data-pick-shop="beis-chabad"]').click();
   await expect(page.locator('#detail .needs-line')).toContainText('you have them');
   await shot(page, info, '02-beis-chabad-needs-stone-and-wood');
   await buy(page, 'beis-chabad', 'buildings');
@@ -68,7 +68,7 @@ test('resources, a building\'s needs, buying on a classmate\'s island, and the e
 
   // The Bakery needs Wheat (not on his island) and more Stone: shown in red, the button refuses.
   await page.locator('[data-tab="buildings"]').click();
-  await page.locator('[data-pick-shop="bakery"]').click();
+  await page.locator('#cards [data-pick-shop="bakery"]').click();
   const detail = page.locator('#detail');
   await expect(detail.locator('.res-need.short')).toHaveCount(2);
   await expect(detail).toContainText('buy on a classmate');
@@ -106,7 +106,7 @@ test('resources, a building\'s needs, buying on a classmate\'s island, and the e
   // Home: the Bakery now lacks only Stone, his own resource, which grows back each day.
   await panel.locator('#sailHome').click();
   await page.locator('[data-tab="buildings"]').click();
-  await page.locator('[data-pick-shop="bakery"]').click();
+  await page.locator('#cards [data-pick-shop="bakery"]').click();
   await expect(detail.locator('.res-need.short')).toHaveCount(1);
   await expect(detail).toContainText('grows back each day');
   await shot(page, info, '07-bakery-now-only-needs-stone');
