@@ -12,8 +12,15 @@
             "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is, and you see how much has come (for example 40%). Next time it opens much faster.",
             "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on."
           ]
-          },
-          {
+        },
+        {
+          "title": "Homework",
+          "icon": "📚",
+          "items": [
+            "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once."
+          ]
+        },
+        {
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
