@@ -46,13 +46,11 @@
     return false;
   }
   var setOf = function (a) { var o = {}; (a || []).forEach(function (x) { if (x) o[x] = 1; }); return o; };
-  var sameSet = function (a, b) { var ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every(function (k) { return b[k]; }); };
   /* Who did a teacher action, one teacher at a time. A class lists its teachers by sign-in id (teacherIds).
      - A row with a sign-in id (usage log `by`, a saved lesson's teacherUid) counts for the teacher with that sign-in id, only when
        the class lists that sign-in id and the teacher is assigned to the class.
      - A row with only an email (Daily Points, Teacher Points) counts for the teacher with that email who is assigned to the class.
-     - A teacher whose sign-in id is not known to the page (the principal's view cannot read teacher records) gets one only when exactly one
-       sign-in id is listed on exactly the same classes as that teacher, and on no other teacher's.
+     - A teacher whose sign-in id is not known is never guessed from the class lists (that credited the owner's lessons to another teacher).
      - A Class Pointer lesson, or Class Activities opened by staff, whose sign-in id belongs to a known staff member (people: the owner, an
        admin, a principal, a teacher who covered the class or has since moved) counts for that person, also when the class is not his:
        the log only accepts a person's own sign-in id, so it says who really taught.
@@ -62,21 +60,14 @@
   function teacherMatcher(teachers, classes, people) {
     var staff = {};
     (people || []).forEach(function (p) { if (p && p.uid) staff[p.uid] = p.id; });
-    var classMap = {}, uidClasses = {}, byUid = {}, byEmail = {}, claimed = {};
-    (classes || []).forEach(function (c) { classMap[c.id] = setOf(c.teacherIds); Object.keys(classMap[c.id]).forEach(function (u) { (uidClasses[u] = uidClasses[u] || {})[c.id] = 1; }); });
+    var classMap = {}, byUid = {}, byEmail = {};
+    (classes || []).forEach(function (c) { classMap[c.id] = setOf(c.teacherIds); });
     var assigned = {};
     (teachers || []).forEach(function (t) {
       assigned[t.id] = setOf((t.classIds || []).filter(function (c) { return classMap[c]; }));
-      if (t.uid) { byUid[t.uid] = t.id; claimed[t.uid] = 1; }
+      if (t.uid) byUid[t.uid] = t.id;
       if (t.email) byEmail[String(t.email).trim().toLowerCase()] = t.id;
     });
-    var guess = {};
-    (teachers || []).forEach(function (t) {
-      if (t.uid || !Object.keys(assigned[t.id]).length) return;
-      var hits = Object.keys(uidClasses).filter(function (u) { return !claimed[u] && sameSet(uidClasses[u], assigned[t.id]); });
-      if (hits.length === 1) (guess[hits[0]] = guess[hits[0]] || []).push(t.id);
-    });
-    Object.keys(guess).forEach(function (u) { if (guess[u].length === 1) byUid[u] = guess[u][0]; });
     return function (r) {
       r = obj(r);
       if (!isTeacherRow(r) || !classMap[r.classId]) return '';
@@ -112,6 +103,12 @@
     Object.keys(invites).forEach(function (id) { var v = obj(invites[id]); if (typeof v.claimedUid === 'string') add(v.claimedUid, id, nameOf(id, v.name || v.email)); });
     Object.keys(records).forEach(function (uid) { var t = obj(records[uid]); add(uid, 'staff:' + uid, nameOf('', t.displayName || t.name || t.email)); });
     return Object.keys(out).map(function (uid) { return out[uid]; }).filter(function (p) { return p.name; });
+  }
+  /* The principal's version: signIns {invitation id: sign-in id} from the principal's own invitation (principal-scope.js signIns), names {id: name}. */
+  function staffFromSignIns(signIns, nameOf) {
+    signIns = obj(signIns);
+    return Object.keys(signIns).filter(function (id) { return typeof signIns[id] === 'string' && signIns[id]; })
+      .map(function (id) { return { id: id, uid: signIns[id], name: nameOf(id) }; }).filter(function (p) { return p.name; });
   }
   /* id -> name for everyone a lesson can be matched to. */
   function staffNames(teachers, people) {
@@ -676,7 +673,7 @@
   return { pointerUsage: pointerUsage, pointerStatus: pointerStatus, filterPointer: filterPointer, pointerCsv: pointerCsv,
     TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, RULES: RULES, SCORED: SCORED, isStudentTool: isStudentTool, periodRange: periodRange, gradeOf: gradeOf, gradeOrder: gradeOrder,
     classStatus: classStatus, usageSummary: usageSummary, compareRange: compareRange, filterClasses: filterClasses, toolGroups: toolGroups, toolClasses: toolClasses,
-    TOOL_GROUPS: TOOL_GROUPS, isTeacherRow: isTeacherRow, teacherMatcher: teacherMatcher, staffPeople: staffPeople, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
+    TOOL_GROUPS: TOOL_GROUPS, isTeacherRow: isTeacherRow, teacherMatcher: teacherMatcher, staffPeople: staffPeople, staffFromSignIns: staffFromSignIns, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
     prepare: prepare, usageLogRows: usageLogRows, inRange: inRange, bounds: bounds, weekBuckets: weekBuckets, trendOf: trendOf, usage: usage, progress: progress, studentDetail: studentDetail,
     toCsv: toCsv, usageCsv: usageCsv, lessonsCsv: lessonsCsv, lessonList: lessonList, gameBreakdown: gameBreakdown, isTestClass: isTestClass, isTestTeacher: isTestTeacher, showTestClasses: showTestClasses, looksTest: looksTest, LESSON_FEATURES: LESSON_FEATURES, gameLabel: gameLabel, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
 });

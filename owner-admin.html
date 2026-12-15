@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/owner.svg">
 
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script>
-<script src="principal-scope.js?v=20261025"></script>
+<script src="principal-scope.js?v=20261215-signins"></script>
 <script src="shorashim/units.js?v=20261106-units-1"></script>
 <script src="school-scope.js?v=20261107"></script>
 <script src="teacher-signin.js?v=20261122-one-signin"></script>
@@ -462,6 +462,10 @@ async function reconcilePrincipals(invites,classes){
    if(!sameMap(p.classIds,scope.classIds))updates[inviteBase+"/classIds"]=Object.keys(scope.classIds).length?scope.classIds:null;
    if(JSON.stringify(p.supervisedTeachers||{})!==JSON.stringify(scope.supervisedTeachers))updates[inviteBase+"/supervisedTeachers"]=Object.keys(scope.supervisedTeachers).length?scope.supervisedTeachers:null;
    if(p.active!==scope.active)updates[inviteBase+"/active"]=scope.active;
+   // Sign-in ids only, so the principal's usage report names who taught a lesson (a new teacher's id is added after his first sign-in).
+   const me=firebase.auth().currentUser,signIns=B3PrincipalScope.signIns(invites,id,p,isOwner(me)?{id:B3SchoolScope.inviteKey(B3SchoolScope.OWNER_EMAIL),uid:me.uid}:null);
+   const changed=isOwner(me)?Object.keys({...signIns,...(p.staffSignIns||{})}).some(k=>signIns[k]!==(p.staffSignIns||{})[k]):false;
+   if(changed){updates[inviteBase+"/staffSignIns"]=Object.keys(signIns).length?signIns:null;p.staffSignIns=signIns;}
    p.active=scope.active;p.classIds=scope.classIds;p.supervisedTeachers=scope.supervisedTeachers;
    const uid=p.claimedUid,record=uid&&linked[uid];
    if(!record||String(record.email||"").toLowerCase()!==String(p.email||"").toLowerCase())continue;

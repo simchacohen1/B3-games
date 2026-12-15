@@ -117,3 +117,15 @@ test('live principal record immediately denies removed, inactive, or empty scope
  ]) assert.deepEqual(accessFromPrincipalRecord(record),
    {authorized:false,role:'',accountType:'principal',classIds:[]});
 });
+
+test('signIns: sign-in ids (nothing else) of the supervised teachers, the principal and the owner; never other staff',()=>{
+ const {signIns}=require('../principal-scope.js');
+ const inv={a:{claimedUid:'uA',name:'A'},b:{name:'never signed in'},c:{claimedUid:'uC'},off:{claimedUid:'uOff',active:false},p2:{claimedUid:'uP2',accountType:'principal'}};
+ const p={claimedUid:'uP',supervisedTeacherIds:{a:true,b:true,off:true,p2:true,missing:true}};
+ assert.deepEqual(signIns(inv,'p1',p,{id:'own',uid:'uOwner'}),{a:'uA',p1:'uP',own:'uOwner'});
+ assert.deepEqual(signIns(inv,'p1',{supervisedTeacherIds:{}},null),{});
+});
+test('Owner Admin saves only the sign-in ids, in their own field, and only when they changed',()=>{
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','owner-admin.html'),'utf8');
+ assert.match(html,/if\(changed\)\{updates\[inviteBase\+"\/staffSignIns"\]=/);
+});

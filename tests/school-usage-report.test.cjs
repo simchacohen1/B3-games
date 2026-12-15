@@ -275,16 +275,16 @@ test('teachers are counted one by one: two teachers share a class, only the one 
   /* A teacher not assigned to the class does not count there. */
   assert.equal(C.teacherMatcher([{ id: 'x', uid: 'uidA', classIds: ['c9'] }], [{ id: 'c1', teacherIds: ['uidA'] }, { id: 'c9', teacherIds: ['uidA'] }])({ tool: 'pointer', classId: 'c1', teacherUid: 'uidA' }), '');
 });
-test('principal view (no sign-in ids known): a sign-in id is matched only when exactly one teacher has exactly its classes', () => {
-  const cls = [{ id: 'c1', teacherIds: ['uidA'] }, { id: 'c2', teacherIds: ['uidA', 'uidB'] }, { id: 'c3', teacherIds: ['uidB'] }, { id: 'c4', teacherIds: ['uidC', 'uidD'] }];
-  const ts = [{ id: 'A', classIds: ['c1', 'c2'] }, { id: 'B', classIds: ['c2', 'c3'] }, { id: 'C', classIds: ['c4'] }, { id: 'D', classIds: ['c4'] }];
-  const m = C.teacherMatcher(ts, cls);
-  assert.equal(m({ tool: 'pointer', classId: 'c2', teacherUid: 'uidA' }), 'A');
-  assert.equal(m({ tool: 'pointer', classId: 'c2', teacherUid: 'uidB' }), 'B');
-  assert.equal(m({ tool: 'pointer', classId: 'c4', teacherUid: 'uidC' }), '', 'two teachers with the same classes: cannot tell, left out');
-  assert.equal(m({ tool: 'pointer', classId: 'c4', teacherUid: 'uidD' }), '');
-  assert.equal(m({ tool: 'daily', classId: 'c1', teacherEmail: 'a@x.org' }), '', 'no email known in this view: left out');
-  assert.equal(m({ tool: 'games', classId: 'c1', teacherUid: 'uidA' }), '', 'games are a boy\'s action');
+test('principal view: a sign-in id is never guessed from the class lists (it credited the owner\'s lessons to another teacher)', () => {
+  const cls = [{ id: 'et', teacherIds: ['uOwner'] }, { id: 'wt', teacherIds: ['uOwner'] }];
+  const hall = { id: 'hall', name: 'Rabbi Hall', classIds: ['et', 'wt'] };
+  const lesson = { tool: 'pointer', classId: 'et', teacherUid: 'uOwner' };
+  assert.equal(C.teacherMatcher([hall], cls)(lesson), '', 'the only teacher with those classes is still not credited');
+  const people = C.staffFromSignIns({ hall: 'uHall', owner_x: 'uOwner', other: '' }, id => ({ hall: 'Rabbi Hall', owner_x: 'Rabbi Owner' })[id] || '');
+  assert.deepEqual(people.map(p => p.uid), ['uHall', 'uOwner']);
+  assert.equal(C.teacherMatcher([hall], cls, people)(lesson), 'owner_x');
+  assert.equal(C.teacherMatcher([Object.assign({ uid: 'uHall' }, hall)], cls, people)({ tool: 'pointer', classId: 'wt', teacherUid: 'uHall' }), 'hall');
+  assert.equal(C.teacherMatcher([hall], cls)({ tool: 'games', classId: 'et', teacherUid: 'uOwner' }), '', 'games are a boy\'s action');
 });
 test('summary card filters: classes active, need attention, teacher used it, one tool', () => {
   const list = [{ id: 'g', active: 9, total: 10, tools: { quiz: 2 } }, { id: 'y', active: 1, total: 10, tools: { games: 1 } }, { id: 'r', active: 0, total: 10, tools: { pointer: 1 }, teacherUsed: true }];
@@ -498,4 +498,9 @@ test('the report page loads every staff sign-in and gives it to every tab that n
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
   assert.match(html, /staffPeople=U\.staffPeople\(\{invites,records:recs,admins:adm,me:\{uid:user\.uid/);
   assert.equal((html.match(/teachers:loaded\.teachers/g) || []).length, (html.match(/teachers:loaded\.teachers,people:staffPeople/g) || []).length);
+});
+test('the principal page reads the sign-in ids from his own invitation only', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /get\(WSP\+'\/teacherInvites\/'\+inviteId\+'\/staffSignIns'\)/);
+  assert.match(html, /staffPeople=U\.staffFromSignIns\(signIns,/);
 });
