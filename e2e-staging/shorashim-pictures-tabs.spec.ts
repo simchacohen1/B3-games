@@ -26,7 +26,7 @@ const noScroll = async (p: Page, what: string) => {
   expect(r.w, `${what}: the page must not scroll sideways`).toBeLessThanOrEqual(r.iw + 1);
 };
 const overlaps = (p: Page) => p.evaluate(() => {
-  const els = Array.from(document.querySelectorAll('button, select, input, .tab, .p2card, .chip, h1, .status')).filter((e: any) => {
+  const els = Array.from(document.querySelectorAll('button, select, input, .tab, .p2card, .p2en, .p2he, .p2note, .chip, h1, .status')).filter((e: any) => {
     const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.closest('.hidden');
   }) as HTMLElement[];
   const bad: string[] = [];
@@ -34,7 +34,7 @@ const overlaps = (p: Page) => p.evaluate(() => {
     const a = els[i], b = els[j]; if (a.contains(b) || b.contains(a)) continue;
     const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
-    if (w > 3 && h > 3) bad.push((a.className || a.tagName) + ' / ' + (b.className || b.tagName));
+    if (w > 1 && h > 1) bad.push((a.className || a.tagName) + ' / ' + (b.className || b.tagName));
   }
   return bad;
 });
@@ -98,6 +98,11 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     await expect(o.locator('#pCount')).toContainText('of 1101 words have an approved picture');
     await noScroll(o, 'owner pictures page'); expect(await overlaps(o), 'nothing overlaps on the owner page').toEqual([]);
     await shot(o, 'owner-pictures-page-each-word-with-its-picture');
+    for (const size of [{ width: 1280, height: 720 }, { width: 1024, height: 768 }]) {
+      await o.setViewportSize(size); await o.waitForTimeout(300);
+      expect(await overlaps(o), `nothing overlaps on the owner page at ${size.width}x${size.height}`).toEqual([]);
+    }
+    await o.setViewportSize(view);
     // House: approve the suggested house
     await o.locator('#pSearch').fill('House');
     const hCard = o.locator(`.p2card[data-id="${house.id}"]`);

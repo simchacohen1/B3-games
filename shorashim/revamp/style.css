@@ -534,7 +534,8 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .p2none{color:#94a3b8;font-size:13px;text-align:center}
 .p2he{font-size:22px;font-weight:700}
 .p2en{font-size:14px;color:#334155;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.p2state{min-height:22px}
+.p2state{min-height:22px;line-height:1}
+.p2state .chip{display:inline-block;font-size:12px;line-height:16px;padding:2px 8px}
 .p2btns{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
 .p2pager{display:flex;gap:12px;align-items:center;justify-content:center}
 .p2dlg{position:fixed;inset:0;background:#0f172a80;display:grid;place-items:center;z-index:50}
