@@ -43,7 +43,21 @@ async function newPage(browser: Browser, size = { width: 1366, height: 768 }) {
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept().catch(() => undefined));
+  await relaySignIn(page);
   return page;
+}
+// The staging sign-in function (funTorahStudentAuth) was redeployed on 2026-12-14 23:25 UTC without the preview-address CORS that
+// main's copy has, so boys cannot sign in on ANY preview ("Sign-in connection is slow"). Until it is redeployed from main, this
+// relays only that call as if from the main staging address (the function and its checks are unchanged; nothing else is relayed).
+async function relaySignIn(page: Page) {
+  const origin = new URL(SITE).origin;
+  await page.route(/^https:\/\/us-central1-fun-torah-tools-staging\.cloudfunctions\.net\/funTorahStudentAuth/, async route => {
+    const req = route.request();
+    const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'POST, OPTIONS', vary: 'Origin' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const res = await route.fetch({ headers: { ...req.headers(), origin: 'https://fun-torah-tools-staging.web.app' } });
+    await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
+  });
 }
 // My files downloads on a preview address: the staging bucket allows only the main staging address (not a preview channel).
 async function relayStorageDownloads(page: Page) {
