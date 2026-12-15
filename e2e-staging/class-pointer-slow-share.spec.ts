@@ -91,9 +91,19 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   // block: the boys cannot reach the file storage (a school filter), so they must get the activity in pieces over the lesson.
   const UP = 270 * 1024, boyNet: CDPSession[] = [], files: { boy: number; cached: boolean }[] = [];
   const net = (c: CDPSession, down: number, up: number) => c.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: down, uploadThroughput: up });
-  const teacherNet = await t.context().newCDPSession(t); await teacherNet.send('Network.enable'); await net(teacherNet, -1, UP);
+  // The live file storage lets pages of sols.tools download (bucket CORS); the staging one lets the main staging address, not a preview
+  // address. So the test's browsers add that one permission header to the storage's answers. The files, the speed and the browser's own
+  // cache are real.
+  const allow = async (c: CDPSession) => {
+    c.on('Fetch.requestPaused', e => {
+      const headers = (e.responseHeaders || []).filter(h => h.name.toLowerCase() !== 'access-control-allow-origin');
+      void c.send('Fetch.continueResponse', e.responseStatusCode ? { requestId: e.requestId, responseCode: e.responseStatusCode, responseHeaders: [...headers, { name: 'Access-Control-Allow-Origin', value: SITE }] } : { requestId: e.requestId }).catch(() => undefined);
+    });
+    await c.send('Fetch.enable', { patterns: [{ urlPattern: 'https://firebasestorage.googleapis.com/*alt=media*', requestStage: 'Response' }] });
+  };
+  const teacherNet = await t.context().newCDPSession(t); await teacherNet.send('Network.enable'); await allow(teacherNet); await net(teacherNet, -1, UP);
   for (let i = 0; i < 3; i++) {
-    const c = await pages[i].context().newCDPSession(pages[i]); await c.send('Network.enable'); boyNet.push(c);
+    const c = await pages[i].context().newCDPSession(pages[i]); await c.send('Network.enable'); await allow(c); boyNet.push(c);
     c.on('Network.responseReceived', e => { if (e.response.url.includes('ftt-copy-')) files.push({ boy: i, cached: !!e.response.fromDiskCache }); });
   }
   const block = (on: boolean) => Promise.all(boyNet.map(c => c.send('Network.setBlockedURLs', { urls: on ? ['*ftt-copy-*'] : [] })));
