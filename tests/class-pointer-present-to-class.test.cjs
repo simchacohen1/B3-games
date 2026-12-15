@@ -121,16 +121,16 @@ test('the bar at the top of Student Screens shows only the boy being shown, with
 // ---------- the boy's page ----------
 function studentContext(opts={}){
   const calls=[],sent=[];
-  const html=fakeEl('html'),head=fakeEl('head');
+  const html=fakeEl('html'),head=fakeEl('head'),body=fakeEl('body');body.nudges=0;const append=body.appendChild.bind(body);body.appendChild=c=>{if(c.comment)body.nudges++;return append(c)};
   const LM={attach:(m,host,big)=>calls.push(['attach',m,host,big]),fromStudent:(m,msg)=>calls.push(['from',m,msg]),forget:m=>calls.push(['forget',m]),ready:()=>false};
   const window={ClassPointerLiveMirror:LM,addEventListener(){}};
-  const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/student-present.js'},documentElement:html,head,createElement:fakeEl,querySelector:sel=>sel==='#myBoard:not([hidden]) .boards-bar'?(opts.bar&&!opts.bar.closed?opts.bar:null):null};
+  const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/student-present.js'},documentElement:html,head,body,createElement:fakeEl,createComment:t=>Object.assign(fakeEl('#comment'),{comment:t}),querySelector:sel=>sel==='#myBoard:not([hidden]) .boards-bar'?(opts.bar&&!opts.bar.closed?opts.bar:null):null};
   const ticks=[];
   const ctx={window,document,URL,setTimeout,clearTimeout,setInterval:f=>{ticks.push(f);return ticks.length},clearInterval(){},Date,Number,String,Promise,Error,console,Array};
   vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/student-present.js'),ctx);
   const api=window.ClassPointerPresentStudent;
   const find=id=>html.children.find(c=>c.id===id);
-  return{api,calls,sent,html,head,find,tick:()=>ticks.forEach(f=>f()),send:m=>{sent.push(m);return true}};
+  return{api,calls,sent,html,head,body,find,tick:()=>ticks.forEach(f=>f()),send:m=>{sent.push(m);return true}};
 }
 
 test('the boy has no "I want to show" button and never sends a request',()=>{
@@ -206,8 +206,11 @@ test('the boy being shown sees "You are showing the class" (a tag, not a button)
   assert.equal(tag.parentNode,s.html,'back on the page when the whiteboard closes');
   assert.match(tag.style.cssText,/position:fixed/);
   assert.ok(s.head.children.some(c=>c.id==='fttPresentReserve'),'with its own strip, so it never covers the page');
+  const before=s.body.nudges;assert.ok(before>=2,'the Report a bug button is told to look again when the tag appears and moves');
+  assert.equal(s.body.children.length,0,'the nudge leaves nothing behind in the page');
   s.api.message({type:'present-stop'},s.send);
   assert.equal(tag.removed,true,'gone when the teacher stops');
+  assert.ok(s.body.nudges>before,'and again when it goes');
   assert.ok(!s.head.children.some(c=>c.id==='fttPresentReserve'),'and the strip is given back');
 });
 

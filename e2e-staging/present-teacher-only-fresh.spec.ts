@@ -78,6 +78,15 @@ test('boys cannot ask to be shown; only the teacher shows and stops a boy (Stude
   await expect(tagA).toHaveText(/You are showing the class/, { timeout: 30000 });
   expect(await tagA.evaluate(e => e.tagName), 'a tag, not a button').toBe('SPAN');
   await expect(B.locator('#fttPresentSelf')).toHaveCount(0);
+  // Nothing may overlap: the tag never sits on the 🐞 Report a bug button (it steps out of the tag's way).
+  const clash = () => A.evaluate(() => {
+    const a = document.querySelector('#fttPresentSelf')?.getBoundingClientRect(), r = document.querySelector('#b3-report-bug-root') as HTMLElement | null;
+    if (!a || !r || getComputedStyle(r).display === 'none' || getComputedStyle(r).visibility === 'hidden') return false;
+    const b = r.getBoundingClientRect();
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  });
+  await expect.poll(clash, { timeout: 15000, message: 'the tag does not overlap Report a bug' }).toBe(false);
+  await A.waitForTimeout(2000); expect(await clash()).toBe(false);
   await shot(B, 'boy-B-sees-boy-A-shown-by-teacher');
   await shot(A, 'boy-A-sees-You-are-showing-the-class-tag');
   await shot(t, 'teacher-bar-A-showing-with-Stop-only');

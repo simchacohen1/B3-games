@@ -45,20 +45,24 @@
       return bar&&bar.getClientRects().length?bar:null;
     }catch{return null}
   }
+  // Other floating helpers (the 🐞 Report a bug button) look for a free spot only when something inside <body> changes. The tag lives on
+  // <html>, so after it appears, moves or goes, a comment is added to <body> and taken out again: they look again and step out of its way.
+  // Staging 2026-12-15: without this the tag sat on top of Report a bug in the bottom-left corner.
+  function nudge(){try{const b=document.body;if(!b||typeof document.createComment!=='function')return;const c=document.createComment('ftt-present');b.appendChild(c);c.remove()}catch{}}
   function placePill(){
     if(!pill)return;
     const bar=boardBar();
     if(bar){
-      if(pill.parentNode!==bar){const back=Array.from(bar.children).find(b=>/Back to/i.test(b.textContent||''));bar.insertBefore(pill,back||null);pill.style.cssText=PILL_IN_BAR}
+      if(pill.parentNode!==bar){const back=Array.from(bar.children).find(b=>/Back to/i.test(b.textContent||''));bar.insertBefore(pill,back||null);pill.style.cssText=PILL_IN_BAR;nudge()}
       setReserve(false);
     }else{
-      if(pill.parentNode!==document.documentElement){document.documentElement.appendChild(pill);pill.style.cssText=PILL_FIXED}
+      if(pill.parentNode!==document.documentElement){document.documentElement.appendChild(pill);pill.style.cssText=PILL_FIXED;nudge()}
       setReserve(true);
     }
   }
   function renderPill(){
     const wanted=!!send&&!!(cur&&cur.self);   // only the boy the teacher is showing; nobody else gets anything to press
-    if(!wanted){if(pill){pill.remove();pill=null}clearInterval(placeTimer);placeTimer=0;setReserve(false);return}
+    if(!wanted){if(pill){pill.remove();pill=null;nudge()}clearInterval(placeTimer);placeTimer=0;setReserve(false);return}
     if(!pill){
       pill=el('span',PILL_FIXED);
       pill.id='fttPresentSelf';pill.className='rr-block ftt-mirror-hide';   // blanked in the boy's Live Screens picture, and hidden outright in every replay (live-mirror-teacher.js)
