@@ -26,6 +26,8 @@ const write = (p: Page, at: string, v: unknown) => p.evaluate(async ([a, val]) =
 test('the principal sees the owner named on the owner\'s lesson, not another teacher', async ({ browser }) => {
   const octx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), pctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const op = await octx.newPage(), pp = await pctx.newPage();
+  const notes: string[] = [];
+  op.on('console', m => { if (/warn|error/.test(m.type())) notes.push(m.text().slice(0, 300)); });
   op.on('dialog', d => d.accept().catch(() => undefined));
   let restore: (() => Promise<void>) | null = null;
   try {
@@ -42,14 +44,16 @@ test('the principal sees the owner named on the owner\'s lesson, not another tea
       await write(op, `${WS}/classes/${CLASS}/teacherIds/${pUid}`, null); await write(op, `${WS}/teacherInvites/${OTHER}`, null);
     };
     await write(op, `${WS}/teacherInvites/${OTHER}`, { name: 'Test Other Teacher', email: OTHER + '@funtorahtools-staging.test', active: true, role: 'teacher', schoolId: before.schoolId || 'test_school', classIds: { [CLASS]: true } });
-    await write(op, `${WS}/teacherInvites/${pid}/supervisedTeacherIds/${OTHER}`, true);
+    // The staging fixture marks only the principal's teacher record as a principal; on the live site the invitation is marked too.
+    await write(op, `${WS}/teacherInvites/${pid}`, { ...before, accountType: 'principal', claimedUid: pUid, supervisedTeacherIds: { [OTHER]: true } });
     await write(op, `${WS}/classes/${CLASS}/teacherIds/${ownerUid}`, true);
     await op.evaluate(async ([c, by]) => { const fb = (window as any).firebase; await fb.database().ref('b3UsageLog/b3-2026/' + c).push({ tool: 'class-pointer', by, at: fb.database.ServerValue.TIMESTAMP, s: 'spec_owner' }); }, [CLASS, ownerUid]);
 
     // Owner Admin saves the ids when it opens.
     await op.goto(`${SITE}/owner-admin.html`, { waitUntil: 'domcontentloaded' });
     await op.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 60000 });
-    await expect.poll(async () => Object.values((await read(op, `${WS}/teacherInvites/${pid}/staffSignIns`)) || {}), { timeout: 90000, intervals: [1500] }).toContain(ownerUid);
+    await expect.poll(async () => Object.values((await read(op, `${WS}/teacherInvites/${pid}/staffSignIns`)) || {}), { message: 'Owner Admin saved the ids', timeout: 90000, intervals: [1500] }).toContain(ownerUid);
+    console.log('Owner Admin notes: ' + notes.join(' | '));
     const after: any = await read(op, `${WS}/teacherInvites/${pid}`);
     for (const v of Object.values(after.staffSignIns)) expect(typeof v, 'ids only').toBe('string');
 
