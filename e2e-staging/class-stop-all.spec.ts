@@ -101,7 +101,14 @@ test('2. Stop all on Teacher Home, on another computer, ends the lesson and free
   await signInTeacher(home);
   await home.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   await expect(home.locator('#thShell:not(.hidden)')).toBeVisible({ timeout: 60000 });
-  await home.locator('#homeClassPick').selectOption(CLASS);
+  // "Which class?" is asked once on a new computer; he answers it.
+  const gate = home.locator('#b3ClassGate');
+  await gate.waitFor({ state: 'visible', timeout: 20000 }).catch(() => undefined);
+  if (await gate.isVisible()) {
+    await gate.locator('select').selectOption(CLASS);
+    await gate.getByRole('button', { name: /Open this class/ }).click();
+    await expect(gate).toBeHidden({ timeout: 30000 });
+  } else await home.locator('#homeClassPick').selectOption(CLASS);
   const stop = home.locator('#thStopAll');
   await expect(stop).toBeVisible({ timeout: 30000 });
   // It fits: the whole button is on screen and covers no other button of the top bar.
