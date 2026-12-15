@@ -12,6 +12,8 @@ const SHOTS = process.env.FTT_PUTAWAY_SHOTS || path.join('staging-results', 'put
 fs.mkdirSync(SHOTS, { recursive: true });
 test.skip(!SITE || !FRESH || !process.env.ACCESS_TOKEN, 'NOT VERIFIED: needs the workflow with students=5');
 test.setTimeout(300000);
+// Run this in its OWN run, not together with my-island-earnings.spec.ts: both use the same class, and that one opens My Island while this one
+// checks that it stays closed.
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
 const locks = () => `b3Games/workspaces/b3-2026/classes/${FRESH!.classId}/locks/features/my-island`;
 const URL_ = () => SITE + '/my-island/index.html';
