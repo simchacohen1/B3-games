@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { openItem, stagingDb } from './fresh-boys';
 
 // B3 ET, 15 Dec 2026: boys saw no teacher in Messages, because both teachers had only the owner's assignment (the owner
 // is an admin, the other teacher had never signed in) and no teacher record. On the REAL staging homework server:
@@ -17,11 +18,12 @@ const owner = loadCredentials()?.adultAccounts.find(a => a.role === 'owner');
 const boys: { classId: string; boys: { id: string; name: string; passcode: string }[] } | null =
   BOYS_FILE && fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')) : null;
 
-test.skip(!SITE || !owner || !boys || !boys.boys.length, 'NOT VERIFIED: needs FTT_DMTEACH_PREVIEW, fresh boys (students=5) and the fictional owner');
+test.skip(!SITE || !owner || !boys || !boys.boys.length || !process.env.ACCESS_TOKEN, 'NOT VERIFIED: needs FTT_DMTEACH_PREVIEW, fresh boys (students=5), the staging token and the fictional owner');
 test.setTimeout(240000);
 
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
-const write = (page: Page, updates: Record<string, unknown>) => page.evaluate(async u => { await (window as any).firebase.database().ref().update(u); }, updates);
+// Test data goes in with the runner's staging-only token: the fictional owner is not a teacher of this class yet.
+const seed = (updates: Record<string, unknown>) => stagingDb('PATCH', '', updates);
 
 test('a boy sees every teacher of his class in Messages and can write to them', async ({ browser }) => {
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -35,11 +37,11 @@ test('a boy sees every teacher of his class in Messages and can write to them', 
   try {
     await signInAdult(t, owner!, SITE);
     seeded = true;
-    await write(t, {
+    await seed({
       [ownInvite]: { active: true, role: 'teacher', name: 'Rabbi Owner Test', email: owner!.email, classIds: { [classId]: true } },
       [newInvite]: { active: true, role: 'teacher', name: 'Rabbi Not Yet Test', email: 'dmteach.' + run + '@example.org', classIds: { [classId]: true } },
-      ['multiplayerCenter/workspaces/b3-2026/classes/' + classId + '/itemAccess/openUntil/homework']: run + 60 * 60 * 1000,
     });
+    await openItem(classId, 'homework');
 
     // ---- the boy sees both teachers ----
     await signInStudent(s, { name: boy.name, passcode: boy.passcode, classId }, SITE);
@@ -90,9 +92,6 @@ test('a boy sees every teacher of his class in Messages and can write to them', 
     expect([...tw.productionRequests, ...sw.productionRequests]).toEqual([]);
     expect([...tw.pageErrors, ...sw.pageErrors]).toEqual([]);
   } finally {
-    if (seeded) {
-      // Teacher page or sign-in page: both have the signed-in owner's database.
-      await write(t, { [ownInvite]: null, [newInvite]: null });
-    }
+    if (seeded) await seed({ [ownInvite]: null, [newInvite]: null });
   }
 });
