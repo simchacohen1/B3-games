@@ -583,6 +583,8 @@
     window.B3PointerAssignedUI={allowsEvent(target){
       if(!sameStudent())return false;
       if(window.FTTAnnotate?.owns?.(target))return true;
+      // "Tap to join" and its ✕ also work on a page the teacher locked (it only opens Class Pointer; the page behind stays locked).
+      if(document.getElementById('fttJoinCard')?.contains?.(target))return true;
       if(holder.contains?.(target) && ((active && permissionReady && permission.screenSharingDenied!==true) || holderState?.open))return true;
       return admitted && ((lessonActive && lessonOverlay.contains?.(target)) ||
         document.getElementById('fttEmbeddedPointerStage')?.contains?.(target) ||
@@ -1300,7 +1302,7 @@
     // A boy whose page is connected sees whatever the teacher shares (Interactive, whiteboard, PDF, Show to class) right on the page he
     // is on. A boy whose page has not been able to connect for JOIN_CARD_MS would see nothing and know nothing: he gets one big card, on
     // any sols.tools page, that opens the Class Pointer page with a fresh connection. It goes away by itself when he is connected; ✕ keeps
-    // it away for the rest of this lesson.
+    // it away for this lesson on this page.
     const JOIN_CARD_MS=20000;
     let teacherSharing=false,joinCard=null,joinSince=0,joinClosed='';
     function noteSharing(message){
@@ -1312,8 +1314,9 @@
     function checkJoinCard(){
       const s=latestSession,connected=admitted&&presenceConn?.open;
       // Only a live lesson (the teacher's page stamped it in the last 3 minutes) that this page is trying to join and cannot.
-      const wanted=!connected&&!!s&&!!connectingSince&&sameStudent()&&Number.isFinite(s.lastSeenAt)&&serverNow()-s.lastSeenAt<180000&&!window.ClassPointerInteractiveView?.active?.();
-      if(!wanted){joinSince=0;if(connected||!s)closeJoinCard();return}
+      const live=!!s&&sameStudent()&&Number.isFinite(s.lastSeenAt)&&serverNow()-s.lastSeenAt<180000;
+      const wanted=!connected&&live&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.();
+      if(!wanted){joinSince=0;if(connected||!live)closeJoinCard();return}
       if(!joinSince)joinSince=Date.now();
       if(joinCard||joinClosed===s.roomId||Date.now()-joinSince<JOIN_CARD_MS)return;
       const say=teacherSharing?'Your teacher is sharing':'Your teacher’s lesson is on',room=s.roomId;

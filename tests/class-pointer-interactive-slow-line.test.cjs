@@ -109,10 +109,31 @@ test('the page he is on comes from the tab he is looking at; the Class Pointer p
 
 test('boy: "Tap to join" card: only in a live lesson he cannot connect to, can be closed, opens Class Pointer, which shows "Show to class" too', () => {
   const fn = share.slice(share.indexOf('function checkJoinCard()'), share.indexOf('function schedulePresence('));
-  assert.match(fn, /!connected&&!!s&&!!connectingSince&&sameStudent\(\)/);
+  assert.match(fn, /live=!!s&&sameStudent\(\)&&Number\.isFinite/); assert.match(fn, /wanted=!connected&&live&&!!connectingSince/); assert.match(fn, /if\(connected\|\|!live\)closeJoinCard\(\)/);
   assert.match(fn, /serverNow\(\)-s\.lastSeenAt<180000/);
   assert.match(fn, /joinClosed=room;closeJoinCard\(\)/);
   assert.match(fn, /class-pointer-prototype\/student-view\.html/);
   assert.match(fn, /!persistentShareWindow&&!presentationView/);
   assert.match(share, /if\(persistentShareWindow\|\|\(presentationView&&!message\)\|\|!conn\)return;/);
+});
+
+// Found on staging 15 Dec 2026: on a locked page the lock swallowed every press, so neither "Tap to join" nor ✕ did anything.
+test('"Tap to join" and its close button work on a locked page; the page behind stays locked', () => {
+  const gate = read('game-gate.js');
+  const from = gate.indexOf('  ["click","pointerdown","keydown","submit"].forEach'), blocker = gate.slice(from, gate.indexOf('  if (!isGuestPreview()) watchTeacherAccess();', from));
+  const a = share.indexOf('window.B3PointerAssignedUI={'), hook = share.slice(a, share.indexOf('}};', a) + 3);
+  const inCard = {}, inPage = {}, handlers = {};
+  const card = { contains: x => x === inCard };
+  let cardOn = true, same = true;
+  const document = { addEventListener: (type, fn) => { handlers[type] = fn; }, getElementById: id => (id === 'fttJoinCard' && cardOn ? card : null) };
+  const window = {}, none = { contains: () => false };
+  new Function('window', 'document', 'sameStudent', 'holder', 'active', 'permissionReady', 'permission', 'holderState', 'admitted', 'lessonActive', 'lessonOverlay', 'reopen', hook)(window, document, () => same, none, null, false, {}, null, false, false, none, none);
+  new Function('window', 'document', 'overlay', blocker)(window, document, none);
+  const blocked = (type, target) => { let stopped = false; handlers[type]({ target, preventDefault() {}, stopImmediatePropagation() { stopped = true; } }); return stopped; };
+  for (const type of ['click', 'pointerdown', 'keydown']) {
+    assert.equal(blocked(type, inCard), false, type + ' on the card gets through');
+    assert.equal(blocked(type, inPage), true, type + ' on the locked page does not');
+  }
+  same = false; assert.equal(blocked('click', inCard), true, 'not for another student');
+  same = true; cardOn = false; assert.equal(blocked('click', inCard), true);
 });
