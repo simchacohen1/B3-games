@@ -164,3 +164,27 @@ test('the resource bar and the market fit a small laptop and a Chromebook withou
     await oneScreen(page); await noOverlap(page);
   }
 });
+
+test('a long sale notice in a full top bar is never cut off', async ({ context }, info) => {
+  await wire(context, 'student');
+  await context.route(/\/game-gate\.js(\?|$)/, route => route.fulfill({ contentType: 'text/javascript', body: 'window.__b3GateStub=true;' }));
+  const page = await context.newPage();
+  await page.goto(BASE + '/my-island/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 15_000 });
+  for (const [w, h] of [[1280, 720], [1366, 768], [1536, 864]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const r = await page.evaluate(() => {
+      const $ = (id: string) => document.getElementById(id)!;
+      $('returnBtn').hidden = false; $('returnCount').textContent = '4650'; $('points').textContent = '4730';
+      $('people').innerHTML = '👥 <b>124</b> people live here';
+      const el = $('status'); el.className = 'status good'; el.textContent = '🪙 Menachem bought 5 🧶 from you: +200 coins!';
+      const bar = document.querySelector('header.top')!.getBoundingClientRect();
+      const kids = [...document.querySelectorAll('header.top > *')].map(e => e.getBoundingClientRect()).filter(b => b.width > 0);
+      const s = el.getBoundingClientRect();
+      return { whole: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1, inside: s.top >= bar.top && s.bottom <= bar.bottom,
+        fits: kids.every(b => b.right <= innerWidth + 1), apart: kids.every((b, i) => !i || b.left >= kids[i - 1].right - 1), w: s.width, h: s.height };
+    });
+    await shot(page, info, 'notice-' + w);
+    expect(r, w + ' ' + JSON.stringify(r)).toMatchObject({ whole: true, inside: true, fits: true, apart: true });
+  }
+});

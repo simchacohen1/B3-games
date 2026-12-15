@@ -586,6 +586,8 @@ test('trading: the classmate buys the first boy\'s resources with island coins; 
   await signInBoy(spage);
   await openIsland(spage);
   await expect(spage.locator('#status')).toContainText(`bought 2 ${icon} from you`, { timeout: 30000 });
+  // The whole notice can be read: it wraps in the top bar, never cut off.
+  expect(await spage.locator('#status').evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1), 'the sale notice is not cut off').toBe(true);
   await expect(spage.locator('#resBar')).toContainText(`Earned from trading: ${2 * price}`);
   await spage.locator('#earnBtn').click();
   await expect(spage.locator('#detail')).toContainText(`bought 2 ${icon} ${name}`);
