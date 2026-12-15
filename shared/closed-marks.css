@@ -1,0 +1,13 @@
+/* The "🔒 Closed" mark (shared/closed-marks.js). The badge is part of the tile's own layout, never on top of its words. */
+.b3-closed-badge{display:inline-block;box-sizing:border-box;max-width:100%;border-radius:999px;padding:2px 9px;background:#475569!important;color:#fff!important;font:800 12px/1.35 system-ui,Segoe UI,Arial,sans-serif;white-space:nowrap}
+.game-group .game-card.b3-closed{background:#eef1f5!important;border:2px dashed #b6c0cd!important;box-shadow:none!important;opacity:1!important;cursor:not-allowed}
+.b3-closed:is(.game-card,.th-tile)>:is(.card-icon,.th-ic){filter:grayscale(1)!important;opacity:.45}
+.game-group .game-card.b3-closed .card-title{color:#5b6675!important}
+.game-group .game-card.b3-closed:hover{transform:none!important;box-shadow:none!important}
+/* One mark per tile: the older badges say the same thing. */
+.b3-closed>:is(.activity-closed-badge,.b3-lock-badge),.b3-closed:has(>.activity-closed-note)>.b3-closed-badge{display:none!important}
+#homeworkStudentLink.b3-closed,#studentSavedFilesLink.b3-closed{background:#e6eaf0!important;color:#475569!important;cursor:not-allowed}
+:is(#homeworkStudentLink,#studentSavedFilesLink).b3-closed .b3-closed-badge{margin-left:7px}
+.b3-closed-shake{animation:b3-closed-shake .3s}
+@keyframes b3-closed-shake{25%{translate:-4px 0}75%{translate:4px 0}}
+@media(prefers-reduced-motion:reduce){.b3-closed-shake{animation:none}}

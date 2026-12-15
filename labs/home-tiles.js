@@ -1,7 +1,8 @@
 /* Teacher Labs on the home pages.
  *   • Student home (index.html): a "🧪 Lab tools" group with one tile per lab tool given to the boy's class. A tool the teacher
- *     has not opened in 🔒 What can the boys use? shows as "Closed right now" (every tool is closed by default).
- *     The server (teacherLabs forClass) decides which tools and whether each is open; it is asked again every 30 seconds.
+ *     has not opened in 🔒 What can the boys use? shows as "🔒 Closed" (every tool is closed by default).
+ *     The server (teacherLabs forClass) decides which tools and whether each is open; it is asked again every 30 seconds, and at once
+ *     when the teacher opens or closes something (shared/closed-marks.js, which also marks these tiles).
  *   • Teacher Home: a builder teacher gets a "🧪 My lab" button in the top bar.
  * Text from the server is shown as text only. Nothing here can open a tool by itself: the tile goes to labs/view.html,
  * which asks the server again. */
@@ -47,7 +48,7 @@
       a.appendChild(el('span', { 'class': 'card-title' }, t.name));
       if (closed) {
         a.setAttribute('aria-disabled', 'true');
-        a.appendChild(el('span', { 'class': 'activity-closed-badge' }, 'Closed right now'));
+        a.appendChild(el('span', { 'class': 'activity-closed-badge' }, '🔒 Closed'));
         a.addEventListener('click', function (e) { e.preventDefault(); });
       }
       grid.appendChild(a);
@@ -88,6 +89,7 @@
       if (!started && area && !area.classList.contains('hidden')) { started = true; student(); setInterval(student, REFRESH_MS); }
     }, 1500);
     document.addEventListener('visibilitychange', function () { if (started && !document.hidden) student(); });
+    window.addEventListener('b3:items-changed', function () { if (started) student(); });
   } else {
     try { firebase.auth().onAuthStateChanged(function (u) { if (u) teacher(); }); } catch (e) { teacher(); }
   }

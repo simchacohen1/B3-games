@@ -443,6 +443,8 @@ document.addEventListener("DOMContentLoaded",function(){
 });
 </script>
 <script src="shared/home-tool-registry.js?v=20261214-shorashim-teacher"></script>
+<link rel="stylesheet" href="shared/closed-marks.css?v=20261215-marks1"><link rel="stylesheet" href="home-fit.css?v=20261215-marks1">
+<script src="arcade-open-policy.js?v=20261211-labs" defer></script><script src="shared/closed-marks.js?v=20261215-marks1" defer></script>
 <script src="approval-queue.js?v=20261021-approvals" defer></script>
 <script src="student-roster-csv.js?v=20261118-roster1" defer></script>
 <script src="record_pesukim/grading-queue.js" defer></script>
@@ -2812,6 +2814,8 @@ document.addEventListener("DOMContentLoaded",function(){
   // The class is the one shared by every teacher page (saved for this account); the old home-only memory is just the fallback.
   const siteClassNow=()=>{try{return(window.B3ClassGate&&window.B3ClassGate.current&&window.B3ClassGate.current())||""}catch(e){return ""}};
   let homeClassId=siteClassNow()||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
+  // Who is looking, for the "🔒 Closed" marks on the tiles (shared/closed-marks.js). A teacher sees the marks of the class picked in the bar.
+  window.B3ClosedMarksFor=()=>isGuest()?null:isAuthorizedTeacher?{db,workspaceId,classId:homeClassId,teacher:true}:myStudentId&&myClassId&&!studentAccessRevoked?{db,workspaceId,classId:myClassId,studentId:myStudentId}:null;
   function homeClassAccessUrl(){return "admin.html?tab=access&embed=1&class="+encodeURIComponent(homeClassId);}
   function syncHomeClassAccess(){
     el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[homeClassId]||homeClassId);
@@ -2934,7 +2938,7 @@ document.addEventListener("DOMContentLoaded",function(){
 </script>
 <script defer src="class-pointer-prototype/activity-share.js?v=20261214-seen1"></script>
 <script src="owner-weekly-reminder.js?v=20261130-owner" defer></script>
-<script src="labs/labs-api.js?v=20261210-labs1" defer></script><script src="labs/home-tiles.js?v=20261210-labs1" defer></script></body>
+<script src="labs/labs-api.js?v=20261210-labs1" defer></script><script src="labs/home-tiles.js?v=20261215-marks1" defer></script></body>
 </html>
 
 

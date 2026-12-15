@@ -1,0 +1,45 @@
+/* The student home page fits one laptop screen (1366x768) without scrolling, with every place and every tile on it.
+   Only from 1000px wide: phones and narrow windows keep the big tiles. Loaded after the page's own styles. */
+@media(min-width:1000px){
+  body:has(#gamesArea:not(.hidden)){padding-bottom:0!important}
+  body:has(#gamesArea:not(.hidden))>h1{padding:24px 16px 0!important;font-size:30px!important;line-height:1.1!important}
+  body:has(#gamesArea:not(.hidden))>.subtitle{padding:0 16px 20px!important;font-size:13px!important}
+  body:has(#gamesArea:not(.hidden))>.subtitle::after{height:15px}
+  body:has(#gamesArea:not(.hidden)) #studentBar.student-bar{width:fit-content;max-width:min(1000px,94vw)!important;margin:-2px auto 6px!important;padding:5px 18px!important;gap:14px;align-items:center;min-height:0}
+  #gamesArea:not(.hidden) .island-intro{display:none}
+  #studentBar.student-bar>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
+  #studentBar.student-bar>div br{display:none}
+  #studentBar.student-bar button{padding:6px 12px;min-height:0}
+  #studentBar.student-bar #homeworkStudentLink{padding:6px 12px!important}
+  #gamesArea{max-width:1320px}
+  .game-container.island-map{max-width:1320px!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch;gap:14px!important;padding:2px 6px 12px!important}
+  .game-group.island-place{grid-column:auto!important;padding:12px 12px 10px!important;border-radius:20px!important;box-shadow:0 4px 0 var(--soft),0 8px 18px rgba(15,23,42,.07)!important}
+  .game-group.island-place::before{height:5px}
+  .game-group .game-group-head{gap:9px!important;margin-bottom:8px!important}
+  .game-group .game-group-icon{width:34px!important;height:34px!important;min-width:34px;font-size:22px!important;border-radius:11px}
+  .game-group .game-group-icon :is(img,svg){max-width:100%;max-height:100%}
+  .game-group .game-group-title{font-size:19px!important}
+  .game-group .game-group-subtitle{font-size:12px!important;margin-top:1px!important;line-height:1.2!important}
+  /* Each tile: picture on the left, its name and the "Closed" mark beside it. */
+  .game-group[data-game-group] .game-group-grid{max-width:none!important;margin:0!important;grid-auto-flow:row!important;grid-auto-columns:auto!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .game-group .game-card,.game-group .student-card-shell>.game-card{display:grid!important;grid-template-columns:38px minmax(0,1fr);grid-auto-rows:auto;column-gap:8px!important;row-gap:3px!important;align-content:center;align-items:center;justify-items:start;height:100%;min-height:62px!important;padding:5px 8px!important;border-radius:14px!important;text-align:left;box-shadow:0 3px 0 color-mix(in srgb,var(--c) 30%,transparent)!important}
+  .game-group .game-card>:is(.card-icon,.rashi-icon,.yiddish-icon){grid-column:1;grid-row:1/span 2;justify-self:center;width:38px!important;height:auto!important;font-size:30px!important;line-height:1;text-align:center}
+  .game-group .game-card>:is(.card-icon,.rashi-icon,.yiddish-icon) :is(img,svg),.game-group .game-card>img:is(.card-icon,.yiddish-icon){width:38px!important;height:38px!important;object-fit:contain}
+  .game-group .game-card>.card-title{grid-column:2;font-size:15.5px!important;line-height:1.12!important;text-align:left!important}
+  .game-group .game-card>:is(.b3-closed-badge,.activity-closed-badge,.activity-closed-note){grid-column:2;margin:0}
+  .game-group .game-card>.activity-closed-note{padding:2px 6px;font-size:11px;text-align:left}
+  .game-group .game-card:not(.b3-closed,.activity-closed)>.card-title{grid-row:1/span 2}
+  /* The class's Lab tools (when it has any) are one thin row under the places. More than one row scrolls inside its own box. */
+  .island-map:has(>#labToolsGroup) .game-card,.island-map:has(>#labToolsGroup) .student-card-shell>.game-card{min-height:50px!important;padding-block:2px!important}
+  .island-map:has(>#labToolsGroup){gap:10px!important;padding-bottom:8px!important}
+  .island-map:has(>#labToolsGroup) .game-group-head{margin-bottom:5px!important}
+  #labToolsGroup.game-group{grid-column:1/-1!important;display:flex;align-items:center;gap:14px;margin-right:124px;padding:9px 12px 7px!important} /* the right side stays free for the Report a bug button */
+  #labToolsGroup.hidden{display:none}
+  #labToolsGroup .game-group-head{flex:none;margin:0!important}
+  #labToolsGroup .game-group-grid{flex:1;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;max-height:62px;overflow-y:auto}
+  .teacher-tools-section{margin:4px auto 12px!important;padding:10px!important}
+}
+@media(min-width:1000px) and (max-height:700px){
+  .game-group .game-card,.game-group .student-card-shell>.game-card{min-height:52px!important}
+  .game-group .game-group-subtitle{display:none!important}
+}
