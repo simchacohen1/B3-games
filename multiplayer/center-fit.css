@@ -17,7 +17,7 @@
   #mcTopBar{grid-column:1/-1;grid-row:2}
   #arcadeGames{grid-column:1;grid-row:3;min-width:0}
   #arcadeSide{grid-column:2;grid-row:3;min-width:0;max-height:calc(100vh - 56px);overflow-y:auto;overscroll-behavior:contain;padding:2px 2px 8px}
-  main:has(>#mcTopBar) #arcadeSide{max-height:calc(100vh - 108px)}
+  main:has(>#mcTopBar) #arcadeSide{max-height:calc(100vh - 225px)}
   #arcadeSide>*{margin:0 0 9px}
   #arcadeSide .notice{padding:8px 11px;font-size:13px;line-height:1.35}
   #arcadeSide .class-leaderboard{padding:10px 12px;border-radius:14px}
@@ -31,14 +31,23 @@
   #arcadeSide .online-game-pick{font-size:13px;gap:5px}
   #arcadeSide form{gap:8px}#arcadeSide form input{width:108px;padding:7px 8px}
   #gamesHeading{font-size:17px;margin:4px 0 6px;line-height:1.2}
-  .category-shelf{gap:8px;margin:0;align-items:start}
+  /* No empty space: two small categories (up to 2 games) share half a row, a big one (6 games or more) gets a whole row. */
+  .category-shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-flow:row dense;gap:8px;margin:0;align-items:start}
+  .category-shelf>.category-group{grid-column:span 2!important}
+  .category-shelf>.category-group:not(:has(.game:nth-child(3))){grid-column:span 1!important}
+  .category-shelf>.category-group:has(.game:nth-child(6)){grid-column:1/-1!important}
   .category-group{padding:6px 7px 8px;border-radius:15px;box-shadow:0 3px 9px #173c6a14}
   .category-heading{min-height:28px;padding:2px 8px;border-radius:9px;gap:8px}
   .category-mark{flex-basis:23px;width:23px;height:23px;border-radius:7px;font-size:15px}
   .category-mark svg{width:20px;height:20px}
   .category-cards .category-mark{border-width:2px;font-size:6px;letter-spacing:-.4px}
   .category-title{font-size:15px}.category-count{padding:2px 8px;font-size:11.5px}
+  .category-shelf>.category-group:not(:has(.game:nth-child(3))) :is(.category-heading){gap:5px;padding:2px 5px}
+  .category-shelf>.category-group:not(:has(.game:nth-child(3))) .category-title{font-size:13px;letter-spacing:-.3px}
+  .category-shelf>.category-group:not(:has(.game:nth-child(3))) .category-count{padding:2px 6px;font-size:10.5px}
   #gameCategories .category-game-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px;margin-top:6px}
+  #gameCategories .category-group:not(:has(.game:nth-child(3))) .category-game-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #gameCategories .category-group:has(.game:nth-child(6)) .category-game-grid{grid-template-columns:repeat(10,minmax(0,1fr))!important}
   #gameCategories .category-game-grid>.game{grid-column:auto!important}
   #gameCategories .game{border-width:2px;border-radius:12px;box-shadow:0 3px 0 color-mix(in srgb,var(--a) 30%,#fff)}
   #gameCategories .game:hover{transform:translateY(-2px);box-shadow:0 5px 0 color-mix(in srgb,var(--a) 30%,#fff)}
