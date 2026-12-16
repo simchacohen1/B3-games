@@ -6,7 +6,8 @@ const test = require('node:test'), assert = require('node:assert/strict'), vm = 
 const policy = require('../arcade-open-policy.js');
 const manifest = require('./student-lock-pages.manifest.cjs');
 
-const NEW_TOOLS = ['chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'work-timer', 'class-activities'];
+// Work Timer is not here: it is teacher-only (see the Work Timer tests at the end), so a boy never gets in.
+const NEW_TOOLS = ['chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'class-activities'];
 const WS = '/b3Games/workspaces/b3-2026/classes/c1';
 
 function gate({ tool, search = '', pathname = '/', data = {}, homework = null, pin = '1234' }) {
@@ -22,7 +23,7 @@ function gate({ tool, search = '', pathname = '/', data = {}, homework = null, p
     if (!parent) return data[path] ?? null;
     return path.slice(parent.length + 1).split('/').reduce((v, k) => v && v[k], data[parent + '.json']);
   };
-  const win = { firebase, B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, addEventListener: noop };
+  const win = { firebase, B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, B3ClassSchedule: require('../class-schedule.js'), addEventListener: noop };
   if (homework) win.HomeworkCommon = { call: async body => { homework.calls.push(body); return homework.reply; } };
   const ctx = { document, window: win, firebase, location: { search, pathname }, sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, URL, URLSearchParams, AbortController, Intl, Date, console, setTimeout: () => 1, clearTimeout: noop, setInterval: noop, fetch: async url => ({ ok: true, json: async () => readRest(url) }) };
   let source = fs.readFileSync('game-gate.js', 'utf8').replace(/\r\n/g, '\n');
@@ -66,9 +67,14 @@ test('no student page skips the gate: every student page loads game-gate.js with
     if (page === 'index.html') continue; // the sign-in home page: it only holds the tiles
     if (page === 'class-pointer-prototype/classroom.html') continue; // the teacher's lesson page (students are held by the lock there and follow through the other Class Pointer pages)
     if (page === 'class-pointer-prototype/student-share-window.html') continue; // the share pop-up exists only inside a live lesson (which already opens Class Pointer) and must show only its Resume button
+    // Teacher Labs: every lab tool is its own 🔒 item (lab-<id>, made by the teacher), so these pages have no one fixed item to gate.
+    // The server decides per tool and per boy (labs/view.html asks again every 5 seconds and closes the tool), see teacher-labs-core.cjs openNow.
+    if (page === 'labs/index.html' || page === 'labs/view.html') continue;
+    // One class's own tool (Shakla v'Tarya): a fixed lab- item that the policy knows and starts closed, so it is in no other class's list.
+    if (page === 'shakla/index.html') { assert.match(fs.readFileSync(page, 'utf8'), /game-gate\.js[^>]*data-game-id="lab-shaklavtarya"/); assert.equal(policy.isArcadeOnly('lab-shaklavtarya'), true); continue; }
     const html = fs.readFileSync(page, 'utf8');
     const id = (html.match(/game-gate\.js[^>]*data-game-id=["']([^"']+)/) || [])[1];
-    if (!id || (id !== 'multiplayer-center' && !policy.ITEMS.some(i => i.id === id))) missing.push(page + ' -> ' + (id || 'no gate'));
+    if (!id || (id !== 'multiplayer-center' && !policy.ITEMS.some(i => i.id === id) && !policy.isTeacherOnly(id))) missing.push(page + ' -> ' + (id || 'no gate'));
   }
   assert.deepEqual(missing, []);
 });
@@ -152,4 +158,89 @@ test('Class Pointer closes when the lesson has ended, died or is not a real less
 test('a live Class Pointer lesson opens nothing else', async () => {
   assert.equal(await pointerCase(lesson(), 'chavrusa'), false);
   assert.equal(await pointerCase(lesson(), 'word-bank'), false);
+});
+
+// Work Timer: the owner's own client time tracker, NOT a student tool. It is in no teacher list and a boy can never open it.
+test('Work Timer is not in Student tools (or any list) and is always closed for boys, whatever the class record says', () => {
+  const status = require('../boys-panel-status.js');
+  assert.equal(policy.ITEMS.some(i => i.id === 'work-timer'), false, 'not in the 🔒 panel / settings / View as teacher lists');
+  assert.equal(policy.isKnown('work-timer'), true, 'still known, so even a cached gate keeps it closed');
+  assert.equal(policy.isTeacherOnly('work-timer'), true);
+  const now = Date.now();
+  for (const state of [{}, { itemAccess: { openUntil: { 'work-timer': nowPlus(3600000) } } }, { itemAccess: { defaultOn: { 'work-timer': true } } }, { school: { defaultOn: { 'work-timer': true } } }]) {
+    assert.deepEqual(policy.evaluate(state, 'work-timer', now), { open: false, reason: 'teacher-only', until: 0 });
+  }
+  assert.deepEqual(policy.openWrites(['work-timer'], now, 0), policy.openWrites([], now, 0), 'Open selected cannot open it');
+  assert.deepEqual(policy.defaultWrites('work-timer', true), {}, 'cannot be set to open by default');
+  assert.ok(!status.describe(policy, {}, now).some(i => i.id === 'work-timer'), 'not in View as teacher');
+  for (const file of ['backend/functions/arcade-open-policy.cjs', 'backend/functions-staging/arcade-open-policy.cjs']) {
+    assert.equal(require('../' + file).isTeacherOnly('work-timer'), true, file);
+  }
+});
+test('Work Timer: a boy sees "This is a teacher tool" even when the teacher opened it for the class', async () => {
+  for (const itemAccess of [null, { openUntil: { 'work-timer': nowPlus(3600000) } }, { defaultOn: { 'work-timer': true } }]) {
+    const g = gate({ tool: 'work-timer', data: world(itemAccess) });
+    await g.resolveStudentClass(); g.decide({});
+    assert.ok(g.overlay(), 'closed for a boy: ' + JSON.stringify(itemAccess));
+  }
+  const src = fs.readFileSync('game-gate.js', 'utf8');
+  assert.match(src, /TEACHER_ONLY_PAGES = \{ "work-timer": true \}/, 'the gate keeps its own copy, so a cached policy cannot open it');
+  assert.match(src, /showClosed\("This is a teacher tool"/);
+  assert.match(fs.readFileSync('work-timer/index.html', 'utf8'), /guest-mode\.js[^>]*data-guest="block"/, 'guests cannot open it either');
+});
+
+// A live lesson opens Class Pointer by itself THROUGH the class lock, the class's meeting times and "What can the boys use?"
+// (owner, 14 Dec 2026: like "Allow now" for Class Pointer only). The emergency lock, the class's Class Pointer switch and a boy's
+// own "turned off for you" still win; every other tool stays locked; when the lesson ends the lock is back.
+// sessions: null = no lesson record at all.
+async function lockedPointerCase({ sessions = lesson(), tool = 'class-pointer', classPatch = {}, settings = {}, grant = true, studentTools = null, schedule = null, classId = 'c1' } = {}) {
+  const data = world(null);
+  if (classId !== 'c1') {
+    data['/b3Games/students/child/memberships.json'] = { a: { workspaceId: 'b3-2026', classId, active: true } };
+    const path = '/b3Games/workspaces/b3-2026/classes/' + classId;
+    data[path + '.json'] = data[WS + '.json']; delete data[WS + '.json'];
+    data['/multiplayerCenter/workspaces/b3-2026/classes/' + classId + '.json'] = {};
+    if (sessions !== null) data[path + '/classPointerSessions.json'] = sessions;
+  } else if (sessions !== null) data[WS + '/classPointerSessions.json'] = sessions;
+  const cls = data['/b3Games/workspaces/b3-2026/classes/' + classId + '.json'];
+  Object.assign(cls, classPatch);
+  if (grant) cls.toolGrants['class-pointer'] = true;
+  cls.toolGrants['word-bank'] = true;
+  if (studentTools) cls.members.child.toolAccess = studentTools;
+  if (schedule) data['/multiplayerCenter/workspaces/b3-2026/classes/' + classId + '.json'] = { schedule };
+  const g = gate({ tool, data });
+  await g.resolveStudentClass(); g.decide(settings);
+  return g.overlay() === null;
+}
+const lockedClass = { siteEnabled: false, access: { mode: 'locked' } };
+test('class locked: a live lesson lets Class Pointer (only) through, and the lock is back when the lesson ends', async () => {
+  assert.equal(await lockedPointerCase({ sessions: null, classPatch: lockedClass }), false, 'locked, no lesson: closed');
+  assert.equal(await lockedPointerCase({ classPatch: lockedClass }), true, 'locked, live lesson: Class Pointer opens');
+  assert.equal(await lockedPointerCase({ classPatch: { access: { mode: 'locked' } } }), true, 'access/mode locked alone');
+  assert.equal(await lockedPointerCase({ classPatch: lockedClass, tool: 'word-bank' }), false, 'every other tool stays locked');
+  assert.equal(await lockedPointerCase({ classPatch: lockedClass, sessions: lesson({ lastSeenAt: Date.now() - 200000 }) }), false, 'lesson ended (no heartbeat): locked again');
+  assert.equal(await lockedPointerCase({ classPatch: lockedClass, sessions: lesson({ teacherOfflineAt: Date.now() - 130000 }) }), false, 'teacher gone: locked again');
+});
+test('B3 ET / WT locked: a live lesson lets Class Pointer through; the activity switch still wins', async () => {
+  const etLocked = { classAccess: { et: { mode: 'locked' } } };
+  assert.equal(await lockedPointerCase({ classId: 'et', sessions: null, settings: etLocked }), false, 'ET locked, no lesson');
+  assert.equal(await lockedPointerCase({ classId: 'et', settings: etLocked }), true, 'ET locked, live lesson');
+  assert.equal(await lockedPointerCase({ classId: 'et', settings: { ...etLocked, classGames: { et: { 'class-pointer': false } } } }), false, 'Class Pointer switched off for ET');
+});
+test('a live lesson does not beat the emergency lock, a class with Class Pointer switched off, or a boy turned off', async () => {
+  assert.equal(await lockedPointerCase({ settings: { siteEnabled: false } }), false, 'emergency lock');
+  assert.equal(await lockedPointerCase({ classPatch: lockedClass, grant: false }), false, 'no Class Pointer for the class');
+  assert.equal(await lockedPointerCase({ studentTools: { 'class-pointer': false } }), false, 'turned off for this boy');
+});
+test('outside the class meeting times a live lesson still opens Class Pointer (the teacher is teaching now)', async () => {
+  const never = { enabled: true, days: {} };   // a saved schedule with no meeting: the class is closed all the time
+  assert.equal(await lockedPointerCase({ schedule: never, sessions: null }), false, 'no lesson: closed by the schedule');
+  assert.equal(await lockedPointerCase({ schedule: never }), true, 'live lesson: open');
+  assert.equal(await lockedPointerCase({ schedule: never, tool: 'word-bank' }), false, 'other tools stay closed');
+});
+test('the teacher is never asked "Class Pointer is closed, open it?": the dialog is gone', () => {
+  assert.equal(fs.existsSync('class-pointer-prototype/class-pointer-open-check.js'), false);
+  const html = fs.readFileSync('class-pointer-prototype/classroom.html', 'utf8');
+  assert.doesNotMatch(html, /class-pointer-open-check/);
+  for (const f of ['class-pointer-prototype/interactive-mode.js', 'class-pointer-prototype/teacher-present.js']) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /ClassPointerOpenCheck/, f);
 });

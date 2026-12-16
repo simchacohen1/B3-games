@@ -573,10 +573,11 @@ async function requirePracticeStudent(req,source){
 }
 
 async function studentPointHistory(studentId){
-  const [requestsSnap,adjustmentsSnap,classContribSnap]=await Promise.all([
+  const [requestsSnap,adjustmentsSnap,classContribSnap,myIslandSnap]=await Promise.all([
     rtdb.ref(`${SR_ROOT}/pointRequests`).get(),
     rtdb.ref(`${SR_ROOT}/pointAdjustments`).get().catch(()=>null),
     rtdb.ref(`${SR_ROOT}/classRewardContributionsByStudent/${studentId}`).get().catch(()=>null),
+    rtdb.ref(`${SR_ROOT}/myIslandSpendsByStudent/${studentId}`).get().catch(()=>null),
   ]);
   const rows=[];
   requestsSnap.forEach(child=>{
@@ -621,6 +622,29 @@ async function studentPointHistory(studentId){
         modeNames:item.modeNames || null,
         refundedAt:item.refundedAt || null,
         refundedAmount:item.refundedAmount ?? null,
+        balanceAfter:item.balanceAfter ?? null,
+      });
+    });
+  }
+  // My Island: points spent on land, buildings and upgrades (written by myIslandAction), e.g. "My Island: Bakery" -150.
+  if(myIslandSnap){
+    myIslandSnap.forEach(child=>{
+      const item=child.val() || {};
+      // Island coins returned: points came back (+), e.g. "Island coins returned (−190 coins)" +19.
+      const back=item.kind==="coins-return";
+      const amount=Math.abs(Number(back ? (item.points ?? item.amount ?? 0) : (item.cost ?? item.amount ?? 0)));
+      if(!amount) return;
+      rows.push({
+        id:child.key,
+        source:"my-island",
+        ...(back ? {source:"my-island-return"} : {}),
+        reason:item.reason || "My Island",
+        actualAmount:back ? amount : -amount,
+        amount:back ? amount : -amount,
+        createdAt:item.createdAt || null,
+        reviewedAt:item.createdAt || null,
+        itemId:item.itemId || null,
+        itemName:item.itemName || null,
         balanceAfter:item.balanceAfter ?? null,
       });
     });

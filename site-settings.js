@@ -62,6 +62,7 @@
     "shorashim": true,
     "class-gallery": true,
     "class-activities": true,
+    "my-island": true,
     "game-show": true,
     "weekly-quiz": true,
     "multiplayer-center": true,
@@ -911,8 +912,14 @@
     return value > 0 ? value : 0;
   }
 
+  // Locks, stars and timers use the school's clock (school-clock.js, the server's time), never this computer's own clock.
+  function schoolDate() {
+    const clock = typeof window !== "undefined" && window.B3SchoolClock;
+    return clock ? new Date(clock.now()) : new Date();
+  }
+
   function activeLockedGameList(settings, classId, date) {
-    const nowMs = (date instanceof Date ? date : new Date()).getTime();
+    const nowMs = (date instanceof Date ? date : schoolDate()).getTime();
     const raw = settings && settings.classLockedGameOverride ? settings.classLockedGameOverride[classId] : "";
     return lockedGameList(raw).filter(function (id) {
       const until = lockedGameExpiry(settings, classId, id);
@@ -923,7 +930,7 @@
   // When a new star should switch itself off: at the end of the lock that is
   // happening now, or of the next lock later today; otherwise at midnight.
   function lockedGameExpiryFor(settings, classId, date) {
-    const d = date instanceof Date ? date : new Date();
+    const d = date instanceof Date ? date : schoolDate();
     const now = getNewYorkNow(d);
     const startOfMinute = d.getTime() - (d.getTime() % 60000);
     const at = function (minutesAhead) { return startOfMinute + minutesAhead * 60000; };
@@ -946,7 +953,7 @@
 
   // When a star on a new class switches itself off: the next New York midnight (a manual lock has no end time).
   function newYorkMidnightMs() {
-    const d = new Date(), now = getNewYorkNow(d);
+    const d = schoolDate(), now = getNewYorkNow(d);
     return d.getTime() - (d.getTime() % 60000) + (1440 - now.minutes) * 60000;
   }
 
@@ -957,7 +964,7 @@
 
   // Rewrites one class's stars: drops expired ones, then adds/removes gameId.
   function writeLockedGames(settings, classId, ids, addId) {
-    const date = new Date();
+    const date = schoolDate();
     settings.classLockedGameOverride = settings.classLockedGameOverride || { et: "", wt: "" };
     settings.classLockedGameOverrideUntil = settings.classLockedGameOverrideUntil || {};
     const oldUntil = settings.classLockedGameOverrideUntil[classId] || {};
@@ -1003,13 +1010,14 @@
     });
   }
 
-  // Timed unlock: the class is open for `minutes` (15/30/45), then goes back to whatever it was (locked, or the schedule).
+  // Timed unlock: the class is open for `minutes` (15/30/45/60, rest of today, or any custom number up to a whole day = 1440),
+  // then goes back to whatever it was (locked, or the schedule).
   // 0 ends it now. Same data for owner and teachers, so every student page reads one place.
   function updateClassTimedOpen(classId, minutes) {
     if (!["et", "wt"].includes(classId)) return Promise.reject(new Error("Unknown class."));
     minutes = Math.round(Number(minutes));
-    if (!(minutes >= 0 && minutes <= 180)) return Promise.reject(new Error("Choose 15, 30 or 45 minutes."));
-    const until = minutes ? Date.now() + minutes * 60000 : 0;
+    if (!(minutes >= 0 && minutes <= 1440)) return Promise.reject(new Error("Choose up to 1440 minutes (a whole day)."));
+    const until = minutes ? schoolDate().getTime() + minutes * 60000 : 0;
     if (currentAccess.role === "teacher") return saveTeacherClassAccess(classId,{action:"timedOpen",minutes:minutes});
     return readOnce().then(function (settings) {
       if (until) settings.classAccess[classId].openUntil = until; else delete settings.classAccess[classId].openUntil;
@@ -1040,7 +1048,7 @@
   }
 
   function getNewYorkNow(date) {
-    const d = date instanceof Date ? date : new Date();
+    const d = date instanceof Date ? date : schoolDate();
     const formatter = new Intl.DateTimeFormat("en-US", {
       timeZone: TIME_ZONE,
       weekday: "short",
@@ -1079,7 +1087,7 @@
     if (!["et", "wt"].includes(classId)) return false;
 
     const access = normalized.classAccess[classId];
-    if (access.openUntil && access.openUntil > (date instanceof Date ? date : new Date()).getTime()) return true;
+    if (access.openUntil && access.openUntil > (date instanceof Date ? date : schoolDate()).getTime()) return true;
     if (access.mode === "open") return true;
     if (access.mode === "locked") return false;
     return !isInLockedPeriod(access.lockWindows, date);
@@ -1091,11 +1099,119 @@
     if (!["et", "wt"].includes(classId)) return { open: false, reason: "Class not assigned" };
 
     const access = normalized.classAccess[classId];
-    if (access.openUntil && access.openUntil > (date instanceof Date ? date : new Date()).getTime()) return { open: true, reason: "Timed unlock", openUntil: access.openUntil };
+    if (access.openUntil && access.openUntil > (date instanceof Date ? date : schoolDate()).getTime()) return { open: true, reason: "Timed unlock", openUntil: access.openUntil };
     if (access.mode === "open") return { open: true, reason: "Manual override: OPEN" };
     if (access.mode === "locked") return { open: false, reason: "Manual override: LOCKED" };
     const locked = isInLockedPeriod(access.lockWindows, date);
     return { open: !locked, reason: locked ? "Automatic schedule: LOCKED period" : "Automatic schedule: open" };
+  }
+
+  // ---------------------------------------------------------------------
+  // Phones and tablets sign in by REDIRECT, not a pop-up.
+  // On an iPhone (Chrome or Safari) the Google pop-up opens as a new tab; after
+  // the teacher picks an account, the page that should hand the login back is
+  // blocked ("Pop-ups blocked on auth.sols.tools") and sols.tools waits forever.
+  // A redirect takes the whole tab to Google and back, which phones allow.
+  // auth.sols.tools is the same site as sols.tools, so the returning page can
+  // read the result. Computers keep the pop-up.
+  // ---------------------------------------------------------------------
+  const REDIRECT_PENDING_KEY = "b3GoogleRedirectSignIn";
+  const SIGNIN_ERROR_KEY = "b3GoogleSignInError";
+  // Waiting on Google's answer holds the whole page, so keep it short; and only
+  // a trip started in the last few minutes counts as "coming back from Google".
+  // (A tab opened from this one copies its sessionStorage, flag included.)
+  const REDIRECT_RESULT_TIMEOUT_MS = 8000;
+  const REDIRECT_PENDING_MAX_AGE_MS = 10 * 60 * 1000;
+  function prefersRedirectSignIn() {
+    try {
+      const nav = window.navigator || {};
+      const ua = String(nav.userAgent || "");
+      if (/iPhone|iPad|iPod|Android/i.test(ua)) return true;
+      if (/Macintosh/.test(ua) && Number(nav.maxTouchPoints) > 1) return true; // iPad asking for the desktop site
+      if (nav.userAgentData && nav.userAgentData.mobile === true) return true;
+    } catch (_) {}
+    return false;
+  }
+  function redirectSignInPending() {
+    try {
+      const raw = sessionStorage.getItem(REDIRECT_PENDING_KEY);
+      if (!raw) return false;
+      const age = Date.now() - Number(raw);
+      if (age >= 0 && age < REDIRECT_PENDING_MAX_AGE_MS) return true;
+      sessionStorage.removeItem(REDIRECT_PENDING_KEY); // left over from an old trip: forget it
+      return false;
+    } catch (_) { return false; }
+  }
+  function markRedirectSignIn(on) {
+    try {
+      if (on) { sessionStorage.setItem(REDIRECT_PENDING_KEY, String(Date.now())); sessionStorage.removeItem(SIGNIN_ERROR_KEY); }
+      else sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+    } catch (_) {}
+  }
+  function saveSignInError(message) {
+    try { sessionStorage.setItem(SIGNIN_ERROR_KEY, message); } catch (_) {}
+    try { window.dispatchEvent(new CustomEvent("b3-google-signin-error", { detail: { message: message } })); } catch (_) {}
+  }
+  // Pages show this next to their Google button after a redirect sign-in failed.
+  function takeGoogleSignInError() {
+    try {
+      const message = sessionStorage.getItem(SIGNIN_ERROR_KEY) || "";
+      sessionStorage.removeItem(SIGNIN_ERROR_KEY);
+      return message;
+    } catch (_) { return ""; }
+  }
+  function startRedirectSignIn(savedAuth, provider) {
+    markRedirectSignIn(true);
+    return savedAuth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL)
+      .then(function () { return savedAuth.signInWithRedirect(provider); })
+      .then(function () { return null; }, function (error) { markRedirectSignIn(false); throw error; });
+  }
+
+  // Runs once when the tab comes back from Google. Copies the login into this
+  // tab, checks it is a real teacher, and if not signs it out again and keeps
+  // a plain message for the page, instead of leaving the page blank.
+  let redirectFinish = null;
+  function finishRedirectSignIn() {
+    if (!redirectSignInPending()) return Promise.resolve(null);
+    if (redirectFinish) return redirectFinish;
+    redirectFinish = (async function () {
+      const services = ensureFirebase();
+      if (!services || !services.auth) { markRedirectSignIn(false); return null; }
+      const savedAuth = getRememberedTeacherAuth();
+      let result = null;
+      try {
+        // Firebase finishes the redirect while it loads the saved login, so a
+        // login that is already there is the one Google sent back: use it at
+        // once. Only ask Google (and wait) when there is none, to learn why.
+        await withTimeout(Promise.resolve(waitForAuthState(savedAuth)), REDIRECT_RESULT_TIMEOUT_MS, "Google sign-in did not come back in time.");
+        if (!savedAuth.currentUser) result = await withTimeout(savedAuth.getRedirectResult(), REDIRECT_RESULT_TIMEOUT_MS, "Google sign-in did not come back in time.");
+      } catch (error) {
+        markRedirectSignIn(false);
+        console.warn("Google redirect sign-in failed:", error);
+        saveSignInError("Google sign-in did not finish (" + ((error && (error.code || error.message)) || "unknown error") + "). Please try again.");
+        return null;
+      }
+      markRedirectSignIn(false);
+      const user = (result && result.user) || savedAuth.currentUser;
+      if (!user) {
+        saveSignInError("Google sign-in did not finish. Please tap Sign in with Google again.");
+        return null;
+      }
+      await services.auth.setPersistence(window.firebase.auth.Auth.Persistence.SESSION);
+      if (services.auth.currentUser !== user) await services.auth.updateCurrentUser(user);
+      const access = await readUserAccess(user);
+      currentAccess = access;
+      if (!access.authorized) {
+        await savedAuth.signOut().catch(function () {});
+        await services.auth.signOut().catch(function () {});
+        saveSignInError(access.checkFailed
+          ? "We could not check your account just now. Please wait a minute and sign in again."
+          : "This Google account" + (user.email ? " (" + user.email + ")" : "") + " is not set up as a Fun Torah Tools teacher. Sign in with the email your school gave you.");
+        return null;
+      }
+      return user;
+    })().finally(function () { redirectFinish = null; });
+    return redirectFinish;
   }
 
   function signInWithGoogle() {
@@ -1106,11 +1222,12 @@
 
     try { sessionStorage.removeItem(NO_RESTORE_KEY); } catch (_) {}
     const savedAuth = getRememberedTeacherAuth();
+    if (prefersRedirectSignIn()) return startRedirectSignIn(savedAuth, provider);
     return savedAuth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL)
       .then(function () { return savedAuth.signInWithPopup(provider); }).catch(function (error) {
       const code = error && error.code ? error.code : "";
       if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request" || code === "auth/operation-not-supported-in-this-environment") {
-        return savedAuth.signInWithRedirect(provider).then(function () { return null; });
+        return startRedirectSignIn(savedAuth, provider);
       }
       throw error;
     }).then(function (result) {
@@ -1213,6 +1330,13 @@
       return function unsubscribe() {};
     }
     return services.auth.onAuthStateChanged(async function (user) {
+      // Back from Google's sign-in page (phones): finish that first. If it
+      // put a new login into this tab, the next auth event handles it.
+      if (redirectSignInPending()) {
+        try { await finishRedirectSignIn(); }
+        catch (error) { console.warn("Could not finish Google sign-in:", error); markRedirectSignIn(false); }
+        if (services.auth.currentUser !== user) return;
+      }
       // A student identity sitting in a non-student tab is not this tab's
       // identity: let the remembered teacher replace it.
       if (user && !isGoogleUser(user) && !isStudentTab() && !teacherRestoreBlocked()) {
@@ -1767,6 +1891,8 @@
     isClassOpen: isClassOpen,
     describeClassAccess: describeClassAccess,
     signInWithGoogle: signInWithGoogle,
+    takeGoogleSignInError: takeGoogleSignInError,
+    prefersRedirectSignIn: prefersRedirectSignIn,
     signOut: signOut,
     onAuthStateChanged: onAuthStateChanged,
     isAuthorizedUser: isAuthorizedUser,

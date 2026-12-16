@@ -49,10 +49,26 @@
     if(node.node)openFrames(node.node,depth+1);
     if(node.data&&typeof node.data==='object'){openFrames(node.data.node,depth+1);if(Array.isArray(node.data.adds))for(const a of node.data.adds)openFrames(a&&a.node,depth+1)}
   }
+  // A replay is always SILENT. When a boy plays a recording on his own screen, rrweb would play the same file here too, so his voice
+  // came out of the teacher's computer with nobody pressing Play. The picture is unchanged; every sound in it is muted.
+  function silence(node,depth){
+    if(!node||typeof node!=='object'||depth>400)return;
+    if(Array.isArray(node)){for(const x of node)silence(x,depth+1);return}
+    const tag=String(node.tagName||'').toLowerCase();
+    if((tag==='audio'||tag==='video')&&node.attributes&&typeof node.attributes==='object')node.attributes.rr_mediaMuted=true;
+    if(Array.isArray(node.childNodes))for(const c of node.childNodes)silence(c,depth+1);
+  }
+  function silenceEvent(e){
+    const d=e.data;if(!d||typeof d!=='object')return;
+    if(e.type===2){silence(d.node,0);return}
+    if(d.source===7)d.muted=true;                                              // he pressed play / pause / changed the volume
+    if(Array.isArray(d.adds))for(const a of d.adds)silence(a&&a.node,0);
+    if(Array.isArray(d.attributes))for(const a of d.attributes)if(a&&a.attributes&&typeof a.attributes==='object'&&'rr_mediaMuted' in a.attributes)a.attributes.rr_mediaMuted=true;
+  }
   function clean(list){
     if(!Array.isArray(list)||list.length>MAX_EVENTS)return [];
     const out=list.filter(e=>e&&typeof e==='object'&&Number.isInteger(e.type)&&e.type>=0&&e.type<=6&&Number.isFinite(e.timestamp));
-    for(const e of out)if(e.type===2||e.type===3)openFrames(e,0);
+    for(const e of out)if(e.type===2||e.type===3){openFrames(e,0);silenceEvent(e)}
     return out;
   }
   // ---- The boy's pointer and his open dropdown / date / color picker, drawn over his replay ----
@@ -220,7 +236,7 @@
     const root=document.createElement('div');root.className='lm-root';
     root.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;background:#fff;visibility:hidden';
     s.host.appendChild(root);
-    const replayer=new window.rrweb.Replayer([],{root,liveMode:true,mouseTail:false,showWarning:false,UNSAFE_replayCanvas:true,triggerFocus:false,speed:1});
+    const replayer=new window.rrweb.Replayer([],{root,liveMode:true,insertStyleRules:['.ftt-mirror-hide{display:none!important}'],mouseTail:false,showWarning:false,UNSAFE_replayCanvas:true,triggerFocus:false,speed:1});
     // Every event is re-stamped with this computer's own clock when it arrives, so the replayer plays it right away and a
     // clock difference between the two computers can never delay anything.
     const base=Date.now();replayer.startLive(base);

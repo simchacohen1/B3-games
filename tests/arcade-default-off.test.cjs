@@ -158,16 +158,16 @@ test('every game in the Games hub is in the list, and every item has a name', ()
 
 test('student gate: closed unless open, friendly message, homework stays reachable, still behind the other locks (static)', () => {
   const gate = read('game-gate.js');
-  assert.match(gate, /if\(!arcadeIsOpen\(\)&&!teacherOverrideOpen\(\)&&!followActivityOpen&&!homeworkLink\(\)\)/);
+  assert.match(gate, /if\(!arcadeIsOpen\(\)&&!allowLock&&!teacherOverrideOpen\(\)&&!followActivityOpen&&!homeworkLink\(\)\)/);   // allowLock = "Allow now" during a class lock (lock-allow-core.js)
   assert.match(gate, /Games are closed right now/);
   assert.match(gate, /Your teacher can open them/);
   assert.match(gate, /Your teacher can open it/);
-  assert.match(gate, /arcadeState=\{unreadable:true\}/); // unreadable data is closed
+  assert.match(gate, /if \(!arcadeState \|\| arcadeState\.unreadable\) return \{ open: false/); // no data never opens anything (a failed read shows "Checking…", tests/game-gate-slow-connection.test.cjs)
   const decide = gate.slice(gate.indexOf('function decide('));
   assert.ok(decide.indexOf('arcadeIsOpen()') > 0 && decide.indexOf('arcadeIsOpen()') < decide.indexOf('Your class is locked'));
   assert.ok(decide.indexOf('Fun Torah Tools is closed') > 0 && decide.indexOf('Your class is locked') > 0);
   assert.match(gate, /arcadeTimer = setTimeout/); // a timer ends by the clock
-  assert.match(gate, /ARCADE_LEAVES = \["gamesLocked", "itemAccess"\]/);
+  assert.match(gate, /ARCADE_LEAVES = \["gamesLocked", "itemAccess", "schedule"]/);
   assert.match(gate, /get\("game"\)/); // game.html?game=x is judged by its own game
   assert.match(gate, /"hwItem"/);
 });
@@ -175,7 +175,7 @@ test('student gate: closed unless open, friendly message, homework stays reachab
 test('teacher panel: Open/Closed switches, Open all, Close all, timers, per-item defaults', () => {
   const center = read('multiplayer/center.js');
   for (const id of ['whatBoysBtn', 'data-switch', 'itemChooser', 'itemTimerDlg', 'chooserSettingsLink', 'data-item']) assert.ok(center.includes(id), id);
-  assert.match(center, /\["10", "10 min"\], \["20", "20 min"\], \["30", "30 min"\]/);
+  for (const m of ["5", "10", "15", "20", "30"]) assert.ok(center.includes(`["${m}", "${m} min"]`), m + " min"); assert.ok(center.includes(`["custom", "Custom…"]`));
   for (const fn of ['openWrites', 'closeWrites']) assert.ok(center.includes('policy.' + fn), fn);
   assert.match(center, /games-tools-settings\.html/);
   const html = read('multiplayer/index.html');

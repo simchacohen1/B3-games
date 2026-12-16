@@ -14,15 +14,35 @@
   let webMode=false,opening=0,docLabel='webpage';
   // How the teacher's current PDF / webpage / tab picture was opened, and what was set aside when the teacher left My screen (suspend / resumeHeld).
   let lastOpen=null,held=null;
-  // A whiteboard is shown whole: at 100% all of it fits in the lesson area, with nothing to scroll. A PDF or a
-  // webpage fits the width, as before. Students are told which with every view the teacher sends (whole).
-  let fitWhole=false,navWatched=false;
+  // A whiteboard is shown whole: at 100% all of it fits in the lesson area, with nothing to scroll. A PDF (a workbook)
+  // opens with the whole page showing (fitMode 'page'), on the teacher's screen and on every boy's own screen; a
+  // webpage fits the width, as before. Students are told about a whiteboard with every view the teacher sends (whole).
+  let fitWhole=false,navWatched=false,toolsWatched=false,resizeWatched=false;
   // While a whiteboard is shown whole, the bar of buttons sits below the board (slim), not on top of it: the
   // lesson area is told how much room the bar needs.
+  const fitMode=()=>fitWhole?'whole':webMode?'width':'page';
+  // The room the bars of buttons take at the bottom of the lesson, so a page shown whole ends above them (the bars keep
+  // their normal size): the PDF bar (hidden on the teacher dashboard), and the dashboard's bottom toolbar when it floats over
+  // the lesson (full screen; in a normal window it sits below the lesson and needs no room).
+  function navRoom(){
+    const box=stage.getBoundingClientRect();let room=0;
+    const over=bar=>bar&&bar.width>0&&bar.height>0&&bar.top<box.bottom&&bar.bottom>box.top+box.height/2&&bar.right>box.left&&bar.left<box.right;
+    if(nav&&!nav.hidden&&nav.offsetHeight>0&&!nav.classList.contains('near-selection'))room=Math.max(0,Math.ceil(box.bottom-nav.getBoundingClientRect().top+6));
+    const actions=window.FTTAnnotate?.actionsRect?.();
+    if(over(actions))room=Math.max(room,Math.ceil(box.bottom-actions.top+6));
+    return room;
+  }
   function syncFit(){
+    const pageFit=!!lay&&fitMode()==='page';
+    stage.classList.toggle('page-fit',pageFit);
+    stage.style.setProperty('--pdf-page-nav-h',(pageFit?navRoom():0)+'px');
     stage.classList.toggle('board-whole',fitWhole);
     stage.style.setProperty('--pdf-nav-h',(fitWhole&&nav&&!nav.hidden&&nav.offsetHeight>0&&!nav.classList.contains('near-selection')?nav.offsetHeight+8:0)+'px');
     if(nav&&!navWatched&&typeof ResizeObserver==='function'){navWatched=true;new ResizeObserver(syncFit).observe(nav)}
+    // The dashboard's bottom toolbar can grow (a second row) or move (full screen): refit the page when it does.
+    const tools=document.getElementById('fttAnnotate');
+    if(tools&&!toolsWatched&&typeof ResizeObserver==='function'){toolsWatched=true;new ResizeObserver(()=>{if(lay&&fitMode()==='page')syncFit()}).observe(tools)}
+    if(!resizeWatched){resizeWatched=true;window.addEventListener('resize',()=>setTimeout(()=>{if(lay&&fitMode()==='page')syncFit()},120))}
   }
   // The shape (height / width) a new whiteboard should have to fill the lesson area: the room that is left in the
   // window under the tabs, less the bar below the board. Kept between a wide strip and a 4:3 page.
@@ -88,12 +108,23 @@
   // line that only wrapped is marked soft, so a smaller size or a wider box lets the lines join up again.
   const TEXT_MIN=C.TEXT_MIN||.003,TEXT_MAX=C.TEXT_MAX||.08;
   // Letter sizes the teacher picks from, named like sizes in a word processor: the number is the height of the
-  // letters in pixels on a board 1280 wide. New words start at 24.
+  // letters in pixels on a board 1280 wide. New words start at 16, or at the teacher's Small / Medium / Large (applyTextChoice).
   const TEXT_LABELS=[12,14,16,18,20,24,28,32,40,48,64,80,96,120,144,200],TEXT_REF=1280,TEXT_FLOOR=16,MIN_LABEL=10,MAX_LABEL=200;
   // Pasted words always come in the board's black, whatever color is chosen for drawing.
   const PASTE_INK='#1f2937';
-  const sizeOfLabel=label=>Math.round(label/(TEXT_SCALE*TEXT_REF)*1e4)/1e4,labelOfSize=size=>Math.round(size*TEXT_SCALE*TEXT_REF);
-  let textSize=sizeOfLabel(24),textSizeBox=null,textSizeValue=null,textSizeLabel=null,textColorBox=null,textColorInput=null,textBold=false,boldBtn=null,textFont='sans',fontSelect=null,shapeFill=false,textAlign='',alignBtns=[],arrangeBox=null;
+  // The teacher's Small / Medium / Large (pixels, annotation-toolbar.js) as a mark size, so that Medium matches the page's own words:
+  // on a PDF 16 pixels is 12 points of the real page; on a webpage 16 of its own pixels; on a whiteboard 16 on a board 1280 wide.
+  function pagePixels(){
+    if(lay&&!webMode&&pagePoints)return pagePoints*(4/3)/(lay.widths[0]||1);
+    return lay&&webMode&&!boardSize?Web.WIDTH:TEXT_REF;
+  }
+  const sizeOfPx=px=>Math.max(TEXT_MIN,Math.min(TEXT_MAX,Math.round(px/(TEXT_SCALE*pagePixels())*1e4)/1e4)),pxOfSize=size=>size*TEXT_SCALE*pagePixels();
+  // The number beside A- and A+ counts in the same pixels.
+  const sizeOfLabel=sizeOfPx,labelOfSize=size=>Math.round(pxOfSize(size));
+  // textPicked: he set a size of his own with A- / A+ or the number box; it stays until he picks Small, Medium or Large again.
+  let pagePoints=0,textPicked=false;
+  function applyTextChoice(){if(isTeacher&&!textPicked)textSize=sizeOfPx(window.FTTAnnotate?.textPx?.()||16)}
+  let textSize=sizeOfLabel(16),textSizeBox=null,textSizeValue=null,textSizeLabel=null,textColorBox=null,textColorInput=null,textBold=false,boldBtn=null,textFont='sans',fontSelect=null,shapeFill=false,textAlign='',alignBtns=[],arrangeBox=null;
   const LAYER_CHOICES=[['front','To front','Bring to front: above everything else'],['forward','Forward','Bring forward: one layer up'],['backward','Backward','Send backward: one layer down'],['back','To back','Send to back: below everything else']];
   // What the size control works on: the words being typed, the picked words, or the next new words (Text tool).
   function textTarget(){
@@ -107,7 +138,7 @@
     const target=textTarget();if(!target)return;
     // Words picked inside the typing box: only those words change, as a multiple of the box's own size.
     if(target.kind==='typing'&&target.partial){styleSelected({s:Math.round(Math.max(C.RUN.MIN,Math.min(C.RUN.MAX_SIZE,size/inlineEdit.size))*100)/100});return}
-    size=Math.max(TEXT_MIN,Math.min(TEXT_MAX,size));textSize=size;
+    size=Math.max(TEXT_MIN,Math.min(TEXT_MAX,size));textSize=size;textPicked=true;
     if(target.kind==='typing'){inlineEdit.size=size;if(inlineEdit.create)inlineEdit.create.size=size;sizeInline()}
     else if(target.kind==='picked')resizeSelected(size);
     syncTextSize();
@@ -185,6 +216,7 @@
   }
   // The control shows only while there are words to size, with their size.
   function syncTextSize(){
+    applyTextChoice();
     syncArrange();
     if(!textSizeBox)return;const target=textTarget();
     textSizeBox.hidden=!target;if(target){if(document.activeElement!==textSizeValue)textSizeValue.value=String(labelOfSize(target.size));boldBtn?.setAttribute('aria-pressed',String(target.bold===true));if(fontSelect)fontSelect.value=target.font||'sans';if(textSizeLabel)textSizeLabel.textContent=target.partial?'Picked words':'Text size';if(textColorBox)textColorBox.hidden=!(target.kind==='typing'||target.kind==='picked');if(textColorInput&&target.color&&document.activeElement!==textColorInput)textColorInput.value=target.color;const effective=target.align||(target.rtl?'right':'left');for(const b of alignBtns)b.setAttribute('aria-pressed',String(b.dataset.align===effective))}
@@ -427,7 +459,7 @@
   }
 
   // ---------- Teacher controls (inside the lesson so they also work in full screen) ----------
-  let nav=null,pageInput=null,pageTotal=null,zoomLabel=null,twoBtn=null,flipBtn=null,shiftBtn=null,movePicturesBtn=null;
+  let fitWidthBtn=null,nav=null,pageInput=null,pageTotal=null,zoomLabel=null,twoBtn=null,flipBtn=null,shiftBtn=null,movePicturesBtn=null;
   let boardSize=null,boardPictures=[],pictureEdits=[],pictureBar=null,boardUpdate=Promise.resolve();
   // Whiteboard pages (slides). wbPages lists the pages of the open whiteboard; the page being shown (wbPages[wbAt]) lives
   // in boardPictures and the lesson marks, and is copied back into the list when the teacher changes page or saves.
@@ -642,7 +674,8 @@
     button('－','Zoom out',()=>setZoom(P.nextZoom(zoom,-1)),'pdf-btn pdf-zoom');
     zoomLabel=el('span',null,'pdf-zoom-label','100%');nav.appendChild(zoomLabel);
     button('＋','Zoom in',()=>setZoom(P.nextZoom(zoom,1)),'pdf-btn pdf-zoom');
-    button('↔ Fit width','Fit the page to the width of the lesson. A whiteboard is shown whole.',()=>setZoom(1,true));
+    button('⤢ Whole page','Fit the page: show the whole page in the lesson. A whiteboard is shown whole.',()=>setZoom(1,true));
+    fitWidthBtn=button('↔ Fit width','Fit width: make the page as wide as the lesson (scroll down for the rest of it)',()=>setZoom(widthZoom(),true),'pdf-btn pdf-fit-width');
     nav.appendChild(el('span',null,'pdf-sep'));
     twoBtn=button('⧉ Two pages','Show two pages side by side (drawings are cleared when you switch)',()=>changeLayout({spread:!layoutOpts.spread,shift:!layoutOpts.spread}),'pdf-btn pdf-two');
     flipBtn=button('⇄ Flip sides','Swap which side the first page of each pair is on',()=>changeLayout({rtl:!layoutOpts.rtl}),'pdf-btn pdf-spread-only');
@@ -651,7 +684,7 @@
     // Text size: A− 24 A+. It shows while the Text tool is chosen, words are picked, or words are being typed.
     textSizeBox=el('span',null,'pdf-textsize');textSizeBox.hidden=true;textSizeBox.setAttribute('role','group');textSizeBox.setAttribute('aria-label','Text size');
     // The size is a number box: step with A- and A+, or type any size from 10 to 200.
-    textSizeValue=el('input',null,'pdf-textsize-value');textSizeValue.type='number';textSizeValue.min=String(MIN_LABEL);textSizeValue.max=String(MAX_LABEL);textSizeValue.step='1';textSizeValue.inputMode='numeric';textSizeValue.value='24';
+    textSizeValue=el('input',null,'pdf-textsize-value');textSizeValue.type='number';textSizeValue.min=String(MIN_LABEL);textSizeValue.max=String(MAX_LABEL);textSizeValue.step='1';textSizeValue.inputMode='numeric';textSizeValue.value='16';
     textSizeValue.setAttribute('aria-label','Text size in pixels, 10 to 200');textSizeValue.title='Type any size from 10 to 200';
     const applyTypedSize=()=>{
       const typed=Number(textSizeValue.value);
@@ -749,9 +782,10 @@
   }
   function relayout(){
     if(notReady())return;
+    syncFit(); // the room for the bar first, so the page fits above it
     const cw=Math.max(80,scroller.clientWidth),ch=Math.max(80,scroller.clientHeight);
-    // 100% is the full width of the lesson area, or, for a whiteboard, the biggest size at which all of it shows.
-    const base=fitWhole&&lay.total>0?Math.min(cw,Math.floor(ch/lay.total)):cw;
+    // 100% is the biggest size at which one whole page (a PDF), or all of it (a whiteboard), shows; a webpage fills the width.
+    const base=P.fitBase(lay,cw,ch,fitMode());
     W=base*zoom;H=W*lay.total;
     content.style.width=W+'px';content.style.height=H+'px';
     pageEls.forEach((node,i)=>{node.style.top=(lay.tops[i]*W)+'px';node.style.height=(lay.heights[i]*W)+'px';node.style.left=(lay.lefts[i]*W)+'px';node.style.width=(lay.widths[i]*W)+'px'});
@@ -770,13 +804,20 @@
     afterMove();
     focusMyZone();
   }
+  // Fit width: the zoom at which a page fills the width of the lesson (100% is the whole page).
+  function widthZoom(){
+    if(notReady())return 1;
+    const cw=Math.max(80,scroller.clientWidth),base=P.fitBase(lay,cw,scroller.clientHeight,fitMode());
+    return base>0?Math.round(cw/base*1000)/1000:1;
+  }
   function setZoom(next,reset){
     if(notReady())return;next=P.clamp(next,P.MIN_ZOOM,P.MAX_ZOOM);
     const cw=Math.max(80,scroller.clientWidth),ch=scroller.clientHeight;
     const midY=(scroller.scrollTop+ch/2)/H,midX=W>cw?(scroller.scrollLeft+cw/2)/W:0.5;
-    const topKeep=scroller.scrollTop/H;
+    const topKeep=scroller.scrollTop/H,pageKeep=currentPage();
     quietUntil=Date.now()+150;zoom=next;relayout();
-    scroller.scrollTop=reset?topKeep*H:midY*H-ch/2;
+    // Fit on a PDF shows the whole page he is on (not the zoomed spot, which would leave the page half off the screen).
+    scroller.scrollTop=reset&&fitMode()==='page'?lay.tops[pageKeep]*W:reset?topKeep*H:midY*H-ch/2;
     scroller.scrollLeft=reset||W<=cw?0:midX*W-cw/2;
     afterMove(true);
   }
@@ -801,6 +842,7 @@
     pageTotal.textContent=' of '+lay.count;pageInput.max=String(lay.count);
     if(document.activeElement!==pageInput)pageInput.value=String(currentPage()+1);
     zoomLabel.textContent=Math.round(zoom*100)+'%';
+    if(fitWidthBtn)fitWidthBtn.hidden=fitMode()!=='page'||widthZoom()<=1.001;
     twoBtn.textContent=layoutOpts.spread?'⧉ Two pages: on':'⧉ Two pages';twoBtn.classList.toggle('on',layoutOpts.spread);
     flipBtn.hidden=shiftBtn.hidden=webMode||!layoutOpts.spread;
     flipBtn.textContent=layoutOpts.rtl?'⇄ Page 1 on right':'⇄ Page 1 on left';
@@ -1127,6 +1169,10 @@
     if(!changeMarks([[stroke.id,{...stroke,size}]]))B.status('That size cannot be used for this mark.');
     return true;
   }
+  // The picked words' letter size in the toolbar's pixels (0 when no words are picked), and a new one for them.
+  function pickedTextPx(){const stroke=isTeacher&&selecting()?selectedStroke():null;return stroke?.tool==='text'?pxOfSize(stroke.size):0}
+  function resizePickedText(px){return pickedTextPx()?resizeSelected(sizeOfPx(px)):false}
+  if(isTeacher)document.addEventListener('ftt-text-size',()=>{textPicked=false;syncTextSize()});
   // Arrow keys with a picked mark or picture: one step of `px` screen pixels, as a fraction of the board.
   const NUDGE={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   let pictureNudgeTimer=0;
@@ -1288,20 +1334,22 @@
 
   // ---------- Opening and closing ----------
   async function loadDoc(data,noCopy){
-    if(isTeacher){fitWhole=false;syncFit()} // a PDF fits the width
+    if(isTeacher){fitWhole=false;syncFit()} // a PDF opens with the whole page showing
     if(!pdfjs)throw new Error('The PDF reader could not load. Refresh the page and try again.');
     pdfjs.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=3.11.174';
     const token=++loadToken;unload(false);loadToken=token;
     // pdf.js takes ownership of the bytes it is given, so give it a copy.
     const task=pdfjs.getDocument({data:noCopy?data:data.slice(),isEvalSupported:false,enableXfa:false});
     const loaded=await task.promise;if(token!==loadToken){loaded.destroy();return false}
-    const ratios=[];
+    const ratios=[];let points=0;
     for(let i=1;i<=loaded.numPages;i++){
       const page=await loaded.getPage(i),v=page.getViewport({scale:1});
+      // The real width of the page. A scan saved at an odd size (a page meters wide) counts as ordinary paper.
+      if(i===1)points=v.width>=350&&v.width<=1300?v.width:v.height<v.width?792:612;
       ratios.push(Math.round((v.height/v.width)*10000)/10000);
       if(token!==loadToken){loaded.destroy();return false}
     }
-    doc=loaded;ratiosList=ratios;lay=P.layout(ratios,layoutOpts);zoom=1;
+    pagePoints=points;doc=loaded;ratiosList=ratios;lay=P.layout(ratios,layoutOpts);zoom=1;
     scroller.setAttribute('aria-label','Lesson PDF');
     pageEls=ratios.map(()=>{const node=el('div',null,'pdf-page');content.insertBefore(node,ink);return node});
     scroller.hidden=false;stage.classList.add('pdf-open');$('placeholder').hidden=true;
@@ -2639,6 +2687,7 @@
     parkBoard,restoreParkedBoard,hasParkedBoard:()=>!!parkedBoard,
     suspend:suspendDoc,resumeHeld,hasHeld:()=>!!held,discardHeld:()=>{held=null},
     active:()=>!!lay&&!scroller.hidden,box,normalized,handleMessage,setStrokes,activityPoint,activityTextScale,activityBoardBox,activityMarks,recolorSelected,resizeSelected,setFill,fillSelected,pickedShape,
+    pickedTextPx,resizePickedText,newTextPx:()=>{applyTextChoice();return pxOfSize(textSize)},
     openFile,currentPage,goToPage,
     getLayout:()=>({spread:layoutOpts.spread,rtl:layoutOpts.rtl,shift:layoutOpts.shift}),
     setLayout:opts=>changeLayout(opts),

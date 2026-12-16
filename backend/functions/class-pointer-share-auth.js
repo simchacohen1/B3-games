@@ -9,6 +9,14 @@ const {featureLockedForClass}=require('./student-locks-core.cjs');
 if(!admin.apps.length)admin.initializeApp();
 const validRoom=s=>typeof s==='string'&&/^class-pointer-[a-f0-9-]{36}$/.test(s);
 const validId=s=>key(s);
+// Is this lesson record live right now? Not older than 4 hours, teacher's heartbeat within 3 minutes, teacher not offline for 2+
+// minutes (game-gate.js lessonIsLive uses the same numbers).
+function lessonLive(row,now){
+ if(!row||typeof row!=='object'||!Number.isFinite(row.createdAt)||now-row.createdAt>=14400000)return false;
+ if(Number.isFinite(row.teacherOfflineAt)&&now-row.teacherOfflineAt>=120000)return false;
+ if(Number.isFinite(row.lastSeenAt)&&now-row.lastSeenAt>=180000)return false;
+ return true;
+}
 const error=(code,message)=>{throw Object.assign(new Error(message),{code})};
 // Only these values are ever stored from a failure-log record; anything else is dropped. Mirrors class-pointer-prototype/link-log.js.
 const LINK_CODES=['no-internet','sign-in-rejected','not-in-class','lesson-list-blocked','lesson-list-error','relay-unreachable','teacher-unreachable','peer-error','ticket-401','ticket-403','ticket-429','ticket-5xx','ticket-other','removed','elsewhere','full','teacher-refused','dropped','lesson-moved','joining','other'];
@@ -31,6 +39,28 @@ function cleanLinkLog(b){
  };
 }
 exports.cleanLinkLog=cleanLinkLog;
+// Interactive "who really sees it" log (2026-12-14): a boy's page says whether the teacher's activity came up on his screen, how long
+// it took, or the first reason it did not; the teacher's page sends counts only. Never a name or a student id. Mirrors
+// class-pointer-prototype/interactive-core.js SHOW_CODES.
+const IA_CODES=['shown','loading','no-picture','unpack-failed','load-failed','old-browser','too-big','covered','tab-hidden','no-answer','sending'];
+function cleanIaLog(b){
+ const int=(v,max)=>Number.isFinite(Number(v))?Math.min(max,Math.max(0,Math.round(Number(v)))):null;
+ if(!b||!['boy','teacher'].includes(b.who)||!['watch','own'].includes(b.mode))return null;
+ const base={who:b.who,mode:b.mode,
+  cls:typeof b.cls==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(b.cls)?b.cls:'unknown',
+  v:typeof b.v==='string'?b.v.replace(/[^A-Za-z0-9._-]/g,'').slice(0,24):''};
+ if(b.who==='boy'){
+  const ms=int(b.ms,3600000);
+  if(ms===null||!IA_CODES.includes(b.why))return null;
+  return {...base,why:b.why,ms,anon:typeof b.anon==='string'&&/^[a-f0-9]{1,16}$/.test(b.anon)?b.anon:''};
+ }
+ const total=int(b.total,200),seeing=int(b.seeing,200);
+ if(total===null||seeing===null||seeing>total)return null;
+ const codes={};
+ if(b.codes&&typeof b.codes==='object')for(const code of Object.keys(b.codes).slice(0,12)){if(IA_CODES.includes(code)){const n=int(b.codes[code],200);if(n)codes[code]=n}}
+ return {...base,when:['start','again'].includes(b.when)?b.when:'start',total,seeing,codes};
+}
+exports.cleanIaLog=cleanIaLog;
 exports.classPointerShareAuth=onRequest({
  region:'us-central1',
  cors:['https://sols.tools','https://www.sols.tools','https://simchacohen1.github.io'],
@@ -43,8 +73,9 @@ exports.classPointerShareAuth=onRequest({
   // Failure log from a boy's page: which reason stopped him connecting, and for how long. Anonymous on purpose: nothing that
   // names the boy is stored. The network origin is only used (hashed, never stored as is) to limit how many records one origin can write.
   // It needs no class lesson, because the problem it records is often that there is none he can reach.
-  if(req.body&&req.body.action==='linkLog'){
-   const rec=cleanLinkLog(req.body);
+  if(req.body&&(req.body.action==='linkLog'||req.body.action==='iaLog')){
+   const ia=req.body.action==='iaLog';
+   const rec=ia?cleanIaLog(req.body):cleanLinkLog(req.body);
    if(!rec)return res.status(400).json({error:'Invalid.'});
    const db=admin.database();
    const addr='b3Private/classPointerLinkLogLimits/i_'+crypto.createHash('sha256').update(String(req.ip||'unknown')).digest('hex').slice(0,32);
@@ -56,7 +87,7 @@ exports.classPointerShareAuth=onRequest({
    });
    if(busy)return res.status(429).json({error:'Too many.'});
    const day=new Date().toISOString().slice(0,10).replace(/-/g,'');
-   await db.ref('b3Private/classPointerLinkLog/'+day).push(Object.assign({at:admin.database.ServerValue.TIMESTAMP},rec));
+   await db.ref('b3Private/'+(ia?'classPointerIaLog/':'classPointerLinkLog/')+day).push(Object.assign({at:admin.database.ServerValue.TIMESTAMP},rec));
    return res.json({ok:true});
   }
   const db=admin.database(),body=req.body||{},action=body.action;
@@ -64,7 +95,9 @@ exports.classPointerShareAuth=onRequest({
   if(!validRoom(room)||!validId(classId))error(400,'Invalid class session.');
   const base='b3Games/workspaces/'+workspaceId+'/classes/'+classId;
   // The class locks from the teacher's Locks panel: while Class Pointer is locked a student gets no join or sharing ticket.
-  const pointerLocked=async()=>(await featureLockedForClass({get:async path=>(await db.ref(path).once('value')).val()},classId,'class-pointer',Date.now(),workspaceId)).locked;
+  // A live lesson opens Class Pointer for the class's boys by itself, through every lock (owner, 14 Dec 2026), like "Allow now"
+  // for Class Pointer only. When the lesson ends (or goes stale) the lock counts again. Same "live" test as the boys' pages.
+  const pointerLocked=async()=>!lessonLive(session,Date.now())&&(await featureLockedForClass({get:async path=>(await db.ref(path).once('value')).val()},classId,'class-pointer',Date.now(),workspaceId)).locked;
   const [classSnap,sessionSnap]=await Promise.all([db.ref(base).once('value'),db.ref(base+'/classPointerSessions/'+room).once('value')]);
   const cls=classSnap.val(),session=sessionSnap.val();
   if(!cls||cls.active===false||!session||session.roomId!==room||Date.now()-session.createdAt>14400000||session.createdAt>Date.now()+60000)error(403,'Class Pointer is not active for this class.');

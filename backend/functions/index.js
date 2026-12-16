@@ -2925,6 +2925,7 @@ const studentRewardsFunctions = require("./student-rewards-functions");
 exports.studentRewardsLogin = studentRewardsFunctions.studentRewardsLogin;
 exports.studentRewardsRedeem = studentRewardsFunctions.studentRewardsRedeem;
 exports.studentRewardsCancel = studentRewardsFunctions.studentRewardsCancel;
+exports.myIslandAction = require('./my-island').myIslandAction;
 exports.studentRewardsAutoAward = require("./student-rewards-auto-award").studentRewardsAutoAward;
 exports.classGalleryPowerPurchase = require('./class-gallery-powers').classGalleryPowerPurchase;
 
@@ -2987,4 +2988,5 @@ exports.mishnayosAnswerKey = mishnayosPractice.mishnayosAnswerKey;
 exports.regenerateMishnahQuestions = mishnayosPractice.regenerateMishnahQuestions;
 exports.classActivities=require('./class-activities').classActivities;
 exports.classActivityServe=require('./class-activities').classActivityServe;
+exports.teacherLabs=require('./teacher-labs').teacherLabs;
 exports.bugReport=require('./bug-report').bugReport;

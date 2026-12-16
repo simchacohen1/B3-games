@@ -74,6 +74,7 @@ body.th>.b3-staging-notice{flex:none;margin:4px auto;padding:3px 12px;width:min(
 .th-empty{padding:30px;text-align:center;color:#64748b;font-weight:700}
 
 body.th.editing .th-strip{display:none}
+body.th.editing .th-waiting{display:none}
 /* ---- sections ---- */
 .th-sec{--bg1:#e6f2ff;--bg2:#cfe6fb;--ink:#1d4ed8;border-radius:22px;padding:calc(var(--th-s)*8px) calc(var(--th-s)*12px) calc(var(--th-s)*12px);background:linear-gradient(180deg,var(--bg1),var(--bg2));border:1px solid rgba(0,0,0,.06);box-shadow:0 3px 10px rgba(30,60,110,.1);min-width:0;display:flex;flex-direction:column;gap:calc(var(--th-s)*6px)}
 .th-sec.c-blue{--bg1:#eaf4ff;--bg2:#cfe5fb;--ink:#1456b8}
@@ -139,6 +140,9 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .approvals-card{width:min(460px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:20px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
 .approvals-card h2{margin:0 0 4px;color:#26364a}.approvals-card p{margin:0 0 12px;color:#64748b;font-size:14px}
 .approvals-card a{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #e2e8f0;border-radius:14px;margin:8px 0;text-decoration:none;color:#1f2937;font-weight:800}
+.approvals-card a .ap-icon{flex:0 0 1.6em;text-align:center}.approvals-card a .rashi-icon{font-family:'Noto Rashi Hebrew',serif;font-size:15px}
+.approvals-card a[data-loading]{color:#475569}
+.approvals-card a.is-empty{background:#f8fafc;color:#94a3b8;border-color:#e5e7eb;font-weight:700}.approvals-card a.is-empty .ap-icon{filter:grayscale(1);opacity:.6}
 .approvals-card button{margin-top:8px;border:0;border-radius:10px;padding:10px 14px;background:#26364a;color:#fff;font:inherit;font-weight:800;cursor:pointer}
 #b3ViewAsDialog{border:0;border-radius:14px;padding:20px 22px;max-width:min(440px,92vw);width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35);font:600 15px/1.4 system-ui,sans-serif;color:#0f172a}
 #b3ViewAsDialog::backdrop{background:rgba(15,23,42,.55)}
@@ -237,3 +241,64 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 /* one row per section, tiles stretch to fill it (min 4 columns so a small section is not huge) */
 .th-grid{grid-template-columns:repeat(var(--cols,4),minmax(0,1fr))}
 .th-tile .th-name{hyphens:none;overflow-wrap:normal;word-break:normal}
+
+/* "Boys can use the site: ON / OFF" (class-site-switch.js): one big switch on the class bar, in its own space beside the
+   class controls. Green ON / red OFF; the small line under the words says why (schedule, timed unlock, emergency lock).
+   The bar must fit at 1366 wide with everything in it: the class name shrinks (with …) instead of pushing over the logo or
+   the buttons on the right, and the switch never shrinks. */
+.th-mid>.th-classpick{flex:0 1 auto;min-width:90px}
+.th-classpick select{max-width:100%;text-overflow:ellipsis}
+.th-site-switch{display:flex;align-items:center;flex:none}
+.th-site-switch[hidden],.th-site-switch.hidden{display:none}
+.csw{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:14px;padding:4px 5px 4px 10px;background:#fff;color:#0b2a5b;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.2);font:800 13px 'Fredoka',Arial,sans-serif;line-height:1.1;text-align:left}
+.csw:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+.csw-label{display:flex;flex-direction:column;min-width:0}
+.csw-label b{white-space:nowrap}
+.csw-sub{font:700 10px Arial,sans-serif;color:#475569;white-space:nowrap;min-height:12px}
+.csw-pill{display:inline-flex;align-items:center;justify-content:space-between;gap:4px;width:70px;height:34px;border-radius:999px;background:#dc2626;color:#fff;font:900 16px Arial,sans-serif;padding:0 9px 0 4px;box-sizing:border-box;transition:background .2s}
+.csw-knob{flex:none;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.csw[data-state=on] .csw-pill{background:#16a34a;flex-direction:row-reverse;padding:0 4px 0 10px}
+.csw[data-state=loading] .csw-pill{background:#94a3b8;justify-content:center}
+.csw[data-state=loading] .csw-knob{display:none}
+.csw:disabled{cursor:default}
+.csw:disabled:not([data-state=loading]) .csw-pill{opacity:.85}
+@media(max-width:1440px){.th-top .th-btn{padding:7px 10px}.th-top{gap:10px}.th-classpick select{max-width:150px}}
+@media(max-width:1300px){.csw-long,.csw-sub{display:none}.csw{padding-left:8px}}
+/* Chromebook widths: the buttons on the right show just their icons (their names stay in the tooltip and for screen readers). */
+@media(max-width:1100px) and (min-width:761px){.th-actions{gap:6px}.th-actions .th-btn{font-size:0;gap:0;padding:7px 9px}.th-actions .th-btn>span[aria-hidden]{font-size:18px}.th-classpick select{max-width:110px}}
+
+/* "Waiting for you" line + red counts (shared/teacher-home-waiting.js). Every count has its own space: on a tile it is a small
+   column beside the picture (the picture gives way when the tile is narrow), in the menu it sits after the name. */
+.th-waiting{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:26px;padding:0 12px;font:700 15px/1.3 'Nunito',sans-serif;color:#1f2a44}
+.th-waiting b{font:700 16px 'Fredoka',sans-serif;color:#b91c1c;white-space:nowrap}
+.th-waiting a{color:#12407a;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;border-radius:6px;padding:2px 3px}
+.th-waiting a strong{color:#b91c1c;font-weight:900}
+.th-waiting .wi{display:inline-flex;align-items:center;gap:0 4px;min-width:0;max-width:100%;padding:0 8px;border:1px solid #d5deec;border-radius:999px;background:#fff;white-space:nowrap}
+.th-waiting .wi i{font-style:normal}
+.th-waiting .wi a{display:inline-flex;gap:4px;min-width:0}
+.th-waiting .wi .wt{overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.th-waiting button{border:0;background:none;font:inherit;color:#12407a;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 3px;border-radius:6px}
+.th-waiting button strong{color:#b91c1c;font-weight:900}.th-waiting button:hover{background:#e0ecff}
+.th-waiting a:hover{background:#e0ecff}.th-waiting a:focus-visible{outline:3px solid #1d6fd6}
+.th-waiting .dot{color:#94a3b8}.th-waiting .quiet{color:#52607a;font-size:14px}
+.th-badge{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font:800 12px/1 Arial,sans-serif;white-space:nowrap}
+.th-nav:has(.th-badge){gap:6px}.th-nav:has(.th-badge)>span:not(.th-ni):not(.th-badge),.th-more:has(.th-badge)>span:not([aria-hidden]):not(.th-badge){flex:1 1 auto;min-width:0}
+.th-sec .th-tile.has-wait{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,calc(var(--th-s)*72px)) minmax(var(--badge-w,22px),1fr);justify-items:center;align-content:center;align-items:center;column-gap:1px}
+.th-tile.has-wait>.th-ic{grid-column:2;grid-row:1;max-width:100%}
+.th-tile.has-wait>.th-ic.photo{width:100%;height:auto;aspect-ratio:1}
+.th-tile.has-wait>.th-ic svg,.th-tile.has-wait>.th-ic img{max-width:100%}
+.th-tile.has-wait>.th-badge{grid-column:3;grid-row:1;align-self:start;justify-self:start}
+.th-tile.has-wait>.th-name{grid-column:1/-1;grid-row:2}
+html[data-th-colors=dark] .th-waiting{color:#e6ecf8}
+html[data-th-colors=dark] .th-waiting b,html[data-th-colors=dark] .th-waiting a strong{color:#ffa3a8}
+html[data-th-colors=dark] .th-waiting a{color:#a9cdff}html[data-th-colors=dark] .th-waiting a:hover{background:#1b2740}
+html[data-th-colors=dark] .th-waiting .quiet{color:#a8b6d2}
+html[data-th-colors=dark] .th-waiting .wi{background:#16213a;border-color:#34456b}
+html[data-th-colors=dark] .th-waiting button{color:#a9cdff}html[data-th-colors=dark] .th-waiting button strong{color:#ffa3a8}html[data-th-colors=dark] .th-waiting button:hover{background:#1b2740}
+/* "Which class?" (work waits in another class too) and the class tabs of Approvals: the same card as Approvals. */
+.approvals-card a .ap-title{flex:1 1 auto;min-width:0}.approvals-card a .th-badge{height:22px;min-width:22px}.approvals-card a small{font-weight:600;color:#64748b}
+.ap-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.ap-tabs:empty{display:none}
+.approvals-card .ap-tabs button{display:inline-flex;align-items:center;gap:6px;margin:0;padding:7px 12px;border:2px solid #bcd0ee;border-radius:999px;background:#eef4ff;color:#12407f;font-size:14px}
+.approvals-card .ap-tabs button[aria-pressed=true]{background:#12407f;border-color:#12407f;color:#fff}
+.th-ov-open:has(.th-badge),.th-ov-more:has(.th-badge){display:inline-flex;align-items:center;gap:6px}
+.th-ov-chip>span:not(.th-ic):not(.th-badge){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

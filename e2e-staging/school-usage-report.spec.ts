@@ -5,6 +5,7 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // School usage report (owner + principal), on the session's own temporary class. Staging only.
+// Test classes are hidden in the report; the full-page steps open it with ?showTestClasses=1 (works on staging addresses only).
 //   node scripts/staging-test-class.mjs create --student test_student_alef --student test_student_alef2
 //   FTT_USAGE_PREVIEW=<preview url> FTT_USAGE_CLASS=<class id> FTT_STAGING_CREDENTIALS_FILE=<fictional creds> -> run this spec
 // The spec seeds Posuk Practice tries for the first student, attaches the temporary class to the fictional Alef teacher's
@@ -35,6 +36,9 @@ async function patch(values: Record<string, unknown>) {
 }
 const INVITE_ROOT = INVITE.replace(/\/classIds\/.*$/, '');
 let madeInvite = false;
+// One Class Pointer lesson in the spec's own class (usage log: who / when / which class only), for tab 1.
+const LESSON = `b3UsageLog/b3-2026/${CLASS}/zz_spec_cp_lesson`;
+let lessonMatched = false;
 async function read(p: string) {
   const token = process.env.ACCESS_TOKEN || execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
   const r = await fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(token)}`);
@@ -45,13 +49,17 @@ test.beforeAll(async () => {
   const inv: any = await read(INVITE_ROOT);
   const v: Record<string, unknown> = { [INVITE]: true };
   if (!inv || !inv.name) { madeInvite = true; v[INVITE_ROOT + '/name'] = 'Test Teacher Alef'; v[INVITE_ROOT + '/schoolId'] = 'test_school'; }
+  // The lesson is taught by the Alef teacher's sign-in when his invitation has one, so it can be matched to him; otherwise it shows as "teacher not recorded".
+  const uid = inv && typeof inv.claimedUid === 'string' ? inv.claimedUid : '';
+  lessonMatched = !!uid;
+  v[LESSON] = { tool: 'class-pointer', by: uid || 'spec_unknown_teacher', at: Date.now() - 60000, s: 'spec_cp_1' };
   keys.forEach((k, i) => {
     const when = Date.now() - (i % 3) * 86400000 - Math.floor(i / 3) * 3600000;
     v[attemptPath(k)] = { timestamp: when, hebrewScore: 70 + i * 3, translationScore: 80, comprehensionScore: 60 + i * 4 };
   });
   await patch(v);
 });
-test.afterAll(async () => { await patch(Object.fromEntries([[madeInvite ? INVITE_ROOT : INVITE, null], ...keys.map(k => [attemptPath(k), null])])); });
+test.afterAll(async () => { await patch(Object.fromEntries([[madeInvite ? INVITE_ROOT : INVITE, null], [LESSON, null], ...keys.map(k => [attemptPath(k), null])])); });
 
 const open = async (page: Page, url: string) => { await page.goto(url, { waitUntil: 'domcontentloaded' }); };
 
@@ -80,14 +88,35 @@ test('owner: school picker, three tabs, charts, flags and CSV downloads', async 
   p.on('pageerror', e => errors.push(String(e)));
   try {
     await signInAdult(p, owner!, SITE);
-    await open(p, `${SITE}/school-usage-report/index.html`);
+    // The report hides every test class (TEST-..., "Temp Test"); this staging-only switch shows them, so the spec's own class appears.
+    await open(p, `${SITE}/school-usage-report/index.html?showTestClasses=1`);
     await expect(p.locator('#app')).toBeVisible({ timeout: 90000 });
     await p.locator('#fSchool').selectOption({ label: 'Test School' });
     await p.locator('#periods button[data-p="month"]').click();
     await expect(p.locator('#status')).toContainText(/classes, \d+ students/, { timeout: 180000 });
-    await expect(p.locator('#panel')).toContainText(/Tools used \(all classes\)/);
-    await expect(p.locator('#panel')).toContainText('Temp Test');
-    await expect(p.locator('#panel .brow').first()).toBeVisible();
+    // Tab 1 · Class Pointer opens first: the seeded lesson makes the spec's own class yellow (1 lesson), with who taught it.
+    await expect(p.locator('.tabs button[data-t="cp"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(p.locator('#kpTeachers')).toContainText(/Teachers who used Class Pointer this month\s*\d+ \/ \d+/);
+    await expect(p.locator('#kpLessons')).toContainText(/Class Pointer lessons\s*\d+/);
+    await expect(p.locator('#kpClasses')).toContainText(/\d+ \/ \d+/);
+    const cpCard = p.locator('#kpGrid .ccard', { hasText: 'Temp Test' });
+    await expect(cpCard).toContainText('1 lesson this month');
+    await expect(cpCard).toHaveClass(/\byellow\b/);
+    await expect(cpCard).toContainText(lessonMatched ? '👨‍🏫' : 'teacher not recorded');
+    await expect(p.locator('#kpIdle')).toBeVisible();
+    await cpCard.click();
+    await expect(p.locator('#kpSide .cphead h3')).toContainText('Temp Test');
+    await expect(p.locator('#kpSide')).toContainText('Lessons');
+    await expect(p.locator('#kpSide .lsn')).toHaveCount(1);
+    await expect(p.locator('#panel')).not.toContainText('Test Student');
+    await p.screenshot({ path: path.join(SHOTS, '2a-class-pointer-tab-own-class.png') });
+    // The Usage tab (redesigned, now 2 · Boys & games): tools grouped on the right, a card per class.
+    await p.locator('.tabs button[data-t="usage"]').click();
+    await expect(p.locator('#panel')).toContainText(/Tools used this month/);
+    await expect(p.locator('#uvSide .tgh').first()).toBeVisible();
+    await expect(p.locator('#uvGrid .ccard', { hasText: 'Temp Test' })).toBeVisible();
+    // The seeded Posuk tries make the spec's own class active (a boy did something), so it is not red.
+    await expect(p.locator('#uvGrid .ccard', { hasText: 'Temp Test' })).not.toHaveClass(/\bred\b/);
     // Usage tab has no student names.
     await expect(p.locator('#panel')).not.toContainText('Test Student A1');
     await p.screenshot({ path: path.join(SHOTS, '2-usage-tab-charts-and-tables.png'), fullPage: true });
@@ -106,8 +135,12 @@ test('owner: school picker, three tabs, charts, flags and CSV downloads', async 
     file = await dl; expect(file.suggestedFilename()).toContain('progress');
 
     await p.locator('.tabs button[data-t="students"]').click();
-    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A1' }).filter({ hasText: 'Temp Test' })).toContainText('Posuk Practice');
-    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A2' }).filter({ hasText: 'Temp Test' })).not.toContainText('Posuk Practice');
+    const a1 = p.locator('#panel tbody tr', { hasText: 'Test Student A1' }).filter({ hasText: 'Temp Test' });
+    await expect(a1).toContainText('Posuk Practice');
+    // A1 has at least the 10 Posuk tries this spec seeded (Activities column). A2 is a shared fictional boy that other
+    // sessions' tests also use, so his row is only checked to be there, not to be empty.
+    expect(Number((await a1.locator('td.n').innerText()).trim()), 'A1 activities include the 10 seeded tries').toBeGreaterThanOrEqual(10);
+    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A2' }).filter({ hasText: 'Temp Test' })).toBeVisible();
     await p.screenshot({ path: path.join(SHOTS, '4-student-detail-tab.png'), fullPage: true });
     dl = p.waitForEvent('download'); await p.locator('#dl').click();
     file = await dl; expect(file.suggestedFilename()).toContain('students');

@@ -95,16 +95,18 @@ body.cp-simple.teacher-view .cp-tabs-row .cp-workspace-tabs{margin:0}
 .cp-topbar-btn,.cp-topbar-logo{display:inline-flex;align-items:center;gap:8px}
 
 /* ---------- Source picker in the empty stage ---------- */
-#stage .cp-source-picker{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;background:#fff;cursor:default;overflow:auto}
+#stage .cp-source-picker{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:20px;background:#fff;cursor:default;overflow:auto}
 #stage .cp-source-picker h2{margin:0;font-size:26px;color:var(--cp-navy);text-align:center}
-.cp-source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;width:100%;max-width:1040px}
-.cp-source-picker .cp-recent{max-width:1040px}
-.cp-source-tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border-radius:14px;border:2px solid var(--cp-line);background:#f7f9fc;color:var(--cp-navy);text-align:left;margin:0}
+/* Seven choices (with Interactive) stay on one row on a laptop. */
+.cp-source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:12px;width:100%;max-width:1100px}
+.cp-source-picker .cp-recent{max-width:1100px}
+.cp-source-tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px;border-radius:14px;border:2px solid var(--cp-line);background:#f7f9fc;color:var(--cp-navy);text-align:left;margin:0}
 .cp-source-tile:hover:not(:disabled){border-color:var(--cp-blue);background:#fff}
 .cp-source-tile:focus-visible,.cp-source-link:focus-visible{outline:3px solid var(--cp-blue);outline-offset:2px}
 .cp-source-icon{display:flex;height:32px}
 .cp-source-sep{color:var(--cp-muted);margin:0 6px}
 .cp-source-note{margin:0;font-size:14px;color:var(--cp-muted);text-align:center}
+.cp-ia-guide{margin-left:6px;padding:3px 12px;border-radius:999px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font:700 14px system-ui,sans-serif;cursor:pointer;vertical-align:middle}
 .cp-source-name{font-size:17px;font-weight:700}
 .cp-source-desc{font-size:14px;font-weight:400;color:var(--cp-muted)}
 .cp-source-foot{margin:0;text-align:center}
@@ -198,7 +200,8 @@ body.cp-simple #stage:has(.cp-source-picker:not([hidden])){aspect-ratio:auto;min
 
 /* Classroom Pointer cleanup: the Students drawer owns participant controls.
    Keep the actual live screen/whiteboard tiles visible, not a duplicate toolbar. */
-body.teacher-view.cp-simple .boards-view > .boards-bar:first-child{display:none!important}
+/* The Students toolbar (Choose students, Ask all to share screen) always stays visible. */
+body.teacher-view.cp-simple .boards-view > .boards-bar:first-child:not(.boards-students-bar){display:none!important}
 /* Give the floating full-screen Students drawer a larger, readable surface.
    The teacher can resize it (bottom-right corner) without affecting permissions.
    Width/height deliberately avoid !important: the browser's resize handle writes
@@ -440,3 +443,19 @@ html[data-b3-held="1"] body.teacher-view .cp-topbar .pointer-class-picker select
 .cp-topbar .cp-boys-pill{margin-left:6px;padding:1px 7px;border-radius:999px;background:#ffffff26;font:800 11px Arial,sans-serif;white-space:nowrap}
 .cp-topbar .cp-boys-pill[hidden]{display:none}
 @media(max-width:1499px){.cp-topbar .cp-boys-pill{display:none}}
+/* The top bar fits on one line at every window size (classroom-annotate.js fitTopBar steps down only as far as needed). */
+body.teacher-view .cp-topbar.cp-fit1{gap:3px;padding:6px 6px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-topbar-btn{padding:0 5px;font-size:12px;gap:4px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-students-toggle{padding:2px 6px;gap:4px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-students-text strong{font-size:12px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-topbar-brand{font-size:13px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-topbar-title h1{font-size:12px;padding:3px 7px}
+body.teacher-view .cp-topbar.cp-fit1 .pointer-class-picker select{min-width:84px;max-width:110px;font-size:12px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-joined{min-width:48px;font-size:11px}
+body.teacher-view .cp-topbar.cp-fit2 .cp-topbar-btn{padding:0 4px;font-size:11px;gap:3px}
+body.teacher-view .cp-topbar.cp-fit2 .cp-students-text strong{font-size:11px}
+body.teacher-view .cp-topbar.cp-fit2 .cp-topbar-btn svg{width:14px;height:14px}
+body.teacher-view .cp-topbar.cp-fit2 .cp-boys-pill{font-size:10px;padding:1px 4px}
+body.teacher-view .cp-topbar.cp-fit3 .cp-topbar-btn{flex-direction:column;justify-content:center;gap:1px;line-height:1.05;padding:2px 4px;min-height:38px;font-size:10.5px}
+body.teacher-view .cp-topbar.cp-fit3 .cp-students-text{text-align:center}
+body.teacher-view .cp-topbar.cp-fit3 .cp-students-text strong{font-size:10.5px}

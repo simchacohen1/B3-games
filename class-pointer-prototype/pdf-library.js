@@ -40,13 +40,14 @@
   const MAX_PDF_BYTES=500*1024*1024;
   // The little window that asks before a worksheet is sent: an optional subject (so each student's copy is marked with it) and
   // "Mark as important" (every student's copy arrives starred; they can unstar it). Resolves {subject,important}, or null.
-  function askSend(title){
+  // many: the number of files when several go together (title then says what they are, without quotes).
+  function askSend(title,many){
     return new Promise(async resolve=>{
       const box=document.createElement('dialog');box.className='pointer-library-dialog';box.id='pointerSendDialog';
       box.style.cssText='width:min(480px,94vw);border:1px solid #c9d4e4;border-radius:16px;padding:18px;box-shadow:0 15px 60px #10223a66;color:#172d49;background:#fff;font:16px system-ui,sans-serif';
       let finished=false;const done=value=>{if(finished)return;finished=true;try{box.close()}catch(_){}box.remove();resolve(value)};
       const head=document.createElement('h2');head.textContent='Send to the class?';
-      const intro=document.createElement('p');intro.textContent='Send "'+title+'" to every student in this class. Each student gets their own copy to fill in (write, type, highlight) and saves it in their My files. You can see their copies in My files, then Student files.';
+      const intro=document.createElement('p');intro.textContent=(many?'Send these '+many+' files to every student in this class.':'Send "'+title+'" to every student in this class.')+' Each student gets their own copy to fill in (write, type, highlight) and saves it in their My files. You can see their copies in My files, then Student files.';
       const subjectLabel=document.createElement('label');subjectLabel.style.cssText='display:block;margin:12px 0 4px;font-weight:700';subjectLabel.textContent='Subject (optional, for example Chumash)';
       const subject=document.createElement('input');subject.type='text';subject.maxLength=40;subject.style.cssText='width:100%;box-sizing:border-box;min-height:40px;padding:6px 10px;border:1px solid #9fb0c9;border-radius:10px;font:16px system-ui,sans-serif';
       const list=document.createElement('datalist');list.id='pointerSendSubjects';subject.setAttribute('list',list.id);
@@ -167,6 +168,22 @@
     const sent=await api.send(pdfId,title,choice);say('Sent "'+sent.name+'" to the class.');
     return true;
   }
+  // Several saved PDFs to the class with ONE question (subject, important) for all of them. list: [{id,name}].
+  // Returns how many were sent (0 when the teacher said Cancel). Throws only when none could be sent.
+  async function doSendMany(list){
+    const api=window.FTTSavedWork?.worksheets;
+    if(!api)throw Error('Sending is not ready on this page yet. Refresh the page and try again.');
+    if(!list||!list.length)return 0;
+    const choice=await askSend(list.length===1?list[0].name:'',list.length===1?0:list.length);
+    if(!choice)return 0;
+    let sent=0,lastError=null;
+    for(const item of list){
+      try{await api.send(item.id,item.name,choice);sent+=1}catch(error){lastError=error}
+    }
+    if(!sent&&lastError)throw lastError;
+    say('Sent '+sent+' file'+(sent===1?'':'s')+' to the class.'+(sent<list.length?' '+(list.length-sent)+' could not be sent.':''));
+    return sent;
+  }
   // A worksheet is a saved PDF with its answer boxes inside it. Saved files cannot be overwritten (the rules only allow
   // new files and detail changes), so saving makes a new file and removes the old one.
   async function storeWorksheet({bytes,fields,name},oldId){
@@ -242,6 +259,32 @@
     }catch(e){say(errorText(e));return false}
     finally{saving=false;notify()}
   }
+  // "Send to students" while a PDF is open: this PDF goes to the class right away. It is kept in My files first when it is not there yet
+  // (the server sends only files from the teacher's own library). Before, the teacher had to find it again in the library list.
+  const MAX_SEND_BYTES=25*1024*1024;
+  let sendingCurrent=false;
+  async function sendCurrentPdf(){
+    const file=currentFile;
+    if(!file){say('Open a PDF first, then send it.');return false}
+    if(file.size>MAX_SEND_BYTES){say('This PDF is too big to send to students. The limit is 25 MB.');return false}
+    if(sendingCurrent)return false;
+    sendingCurrent=true;
+    try{
+      const api=window.FTTSavedWork?.worksheets;
+      if(!api)throw Error('Sending is not ready on this page yet. Refresh the page and try again.');
+      const name=(file.name.replace(/\.pdf$/i,'').trim()||'PDF').slice(0,100),choice=await askSend(name);
+      if(!choice)return false;
+      for(let i=0;saving&&i<240;i++)await new Promise(done=>setTimeout(done,500));   // it is being kept in My files right now
+      if(currentFile!==file)throw Error('That PDF is not open any more, so it was not sent.');
+      if(!activeId&&!await saveCurrentPdf())return false;   // it already said why
+      const id=activeId;
+      if(currentFile!==file||!id)throw Error('That PDF is not open any more, so it was not sent.');
+      say('Sending "'+name+'" to the class…');
+      const sent=await api.send(id,name,choice);say('Sent "'+sent.name+'" to the class. It is in every student\'s My files.');
+      return true;
+    }catch(e){say('Not sent: '+errorText(e));return false}
+    finally{sendingCurrent=false}
+  }
   trigger.onclick=()=>openFiles();
   let pageTimer,pendingSave=null;
   // Remember where the teacher is (page) and how it is laid out (one or two pages) for the next time.
@@ -268,10 +311,10 @@
     openForSend:()=>openFiles({view:'pdf',hint:'Choose a PDF, then use ⋯ and Send to class.'}),
     openWorksheets:()=>openFiles({view:'worksheet',hint:'Pick a PDF and use ⋯ then Add answer boxes, or upload a new PDF to start one.',worksheetStart:true}),
     // Used by My files (teacher-files.js).
-    list,openById,rename,remove,send:doSend,editBoxes,upload,blob:blobOf,newWorksheetFile,chooseAndOpen,chooseWorksheet,errorText,
+    list,openById,rename,remove,send:doSend,sendMany:doSendMany,editBoxes,upload,blob:blobOf,newWorksheetFile,chooseAndOpen,chooseWorksheet,errorText,
     onOpened(file){flushSave();currentFile=file;activeId=null;notify()},
     onClosed(){flushSave();currentFile=null;activeId=null;notify()},
-    saveCurrent:saveCurrentPdf,
+    saveCurrent:saveCurrentPdf,sendCurrent:sendCurrentPdf,hasCurrent:()=>!!currentFile,
     onPageChanged(page){openedPage=page;scheduleSave(page)},
     onLayoutChanged(){scheduleSave(window.ClassPointerPdf.currentPage()+1)}
   };

@@ -120,6 +120,10 @@
       recolor:color=>!!window.ClassPointerPdf?.recolorSelected?.(color),
       // Select: a size click makes the picked mark (words too) smaller or bigger.
       resize:size=>!!window.ClassPointerPdf?.resizeSelected?.(size),
+      // Words: Small, Medium, Large under the colors, for the next words or the picked ones (teacher).
+      pickedText:()=>!!window.ClassPointerPdf?.pickedTextPx?.(),
+      textPx:()=>window.ClassPointerPdf?.pickedTextPx?.()||(window.ClassPointerPdf?.isOpen?.()?window.ClassPointerPdf.newTextPx?.():0)||0,
+      resizeText:px=>!!window.ClassPointerPdf?.resizePickedText?.(px),
       // Select: a picked shape can be an outline or filled (the same two icons as in the Shapes menu). null when no shape is picked.
       shapeStyle:()=>{const p=window.ClassPointerPdf?.pickedShape?.();if(!p)return null;return{outline:shapeNamed(p.tool,false)?.[1]||'▭',filled:shapeNamed(p.tool,true)?.[1]||'▬',filledNow:p.filled}},
       setShapeStyle:filled=>!!window.ClassPointerPdf?.fillSelected?.(filled),
@@ -169,7 +173,7 @@
   FA.setHidePencil?.(true);
   const live=()=>hasClass('cp-is-live');
   const stopLabel=()=>$('cpStopBtn')?.textContent.trim()||'Stop';
-  const SOURCES=[['shareScreen','🖥','Share my screen'],['openBrowserTab','📷','Share a still picture instead'],['openWhiteboard','📝','Whiteboard'],['openPdf','📄','PDF'],['pointerPdfLibrary','📚','My library'],['pointerWorksheet','📝','Fill-in worksheet'],['openWebpage','🌐','Webpage']];
+  const SOURCES=[['shareScreen','🖥','Share my screen'],['openBrowserTab','📷','Share a still picture instead'],['openWhiteboard','📝','Whiteboard'],['openPdf','📄','PDF'],['pointerPdfLibrary','📚','My library'],['pointerWorksheet','📝','Fill-in worksheet'],['openWebpage','🌐','Webpage'],['openInteractive','👆','Interactive']];
   // While a screen is shared, viewport.js adds these buttons (kept hidden in #tbViewSlot).
   const VIEW=[['viewChooseArea','✂️','Choose the part to share'],['viewShareFull','🖥','Share the whole screen'],['viewZoomIn','➕','Zoom in',true],['viewZoomOut','➖','Zoom out',true],['viewMove','✋','Move the zoomed view',true]];
   function lessonItems(){
@@ -183,6 +187,11 @@
     return out;
   }
   function sendItems(){
+    // A PDF is open: send this PDF itself. (There is no whiteboard then: "This whiteboard" only said to open one first.)
+    if(window.ClassPointerPdf?.active?.()&&!isBoard()&&window.PointerPdfLibrary?.hasCurrent?.())return [
+      {icon:'📄',label:'This PDF',onClick:()=>void window.PointerPdfLibrary.sendCurrent()},
+      {icon:'📚',label:'Another PDF from my library',onClick:()=>window.PointerPdfLibrary.openForSend?.()}
+    ];
     // A whiteboard with several pages: send the page on the screen (one picture, as always) or every page (one page each).
     const pages=window.ClassPointerPdf?.pagesInfo?.(),send=window.FTTSavedWork?.sendCurrent;
     const board=pages&&pages.count>1?[
@@ -301,14 +310,15 @@
   }
   // Text: change the words added last.
   function textExtras(){return [tile(navBtn('Change the words you added last'),{icon:'✏️',label:'Edit latest text'})].filter(Boolean)}
-  // Zoom: − / Fit / + (the page layouts moved into the ⋯ menu).
+  // Zoom: − / Whole page / Fit width / + (the page layouts moved into the ⋯ menu).
   function zoomItems(){
     const api=pdfApi();
     if(!api?.isOpen?.())return[];
     const out=[];
     const add=(prefix,extra)=>{const t=tile(navBtn(prefix),{...extra});if(t)out.push(t)};
     add('Zoom out',{icon:'－',label:'Zoom out',id:'zoom-out'});
-    add('Fit the page',{icon:'↔',label:'Fit',id:'zoom-fit'});
+    add('Fit the page',{icon:'⤢',label:'Whole page',id:'zoom-fit'});
+    add('Fit width',{icon:'↔',label:'Fit width',id:'zoom-fit-width'});
     add('Zoom in',{icon:'＋',label:'Zoom in',id:'zoom-in'});
     return out;
   }
@@ -319,6 +329,24 @@
     if(stop){stop.click();return}
     if(pdfApi()?.isOpen?.())pdfApi().close?.();
     click('stopScreen');
+  }
+  // An Interactive is open: the same Share place as a whiteboard. Whether the boys see it (and how many really do), Send to students
+  // (to every boy who does not have it yet) and ⏹ Stop sharing / ▶ Show to students (owner, 14 Dec 2026).
+  const ia=()=>!!window.ClassPointerInteractive?.active?.();
+  function iaItems(){
+    const I=window.ClassPointerInteractive,on=!!I?.isShared?.(),sum=on?I?.seeing?.():null;
+    const text=on?('📡 Shared with the boys'+(sum&&sum.total?' · '+(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+'/'+sum.total+' see it':'')):'🔒 Only you see it';
+    return [
+      {id:'ia-share-state',label:text,render(){
+        const tag=document.createElement('span');tag.className='fa-sharestate'+(on?' fa-shared':' fa-private');tag.id='cpiaShareState';
+        tag.setAttribute('role','status');tag.textContent=text;tag.title=on?'The boys in the lesson see this Interactive.':'The boys do not see this Interactive now.';
+        tag.style.cssText='display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font:700 13px system-ui,sans-serif;white-space:nowrap;'+(on?'background:#dcfce7;color:#166534':'background:#fee2e2;color:#991b1b');
+        return tag;
+      }},
+      {id:'quick-send',icon:'📤',label:'Send to students',title:on?'Send the Interactive again to every boy who does not see it yet':'Show the Interactive to every boy in the lesson',cls:'fa-main',onClick:()=>{if(on)I?.sendAgain?.();else I?.share?.(true)}},
+      on?{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing the Interactive to the boys. It stays open for you.',danger:true,onClick:()=>I?.share?.(false)}
+        :{id:'quick-stop',icon:'▶',label:'Show to students',title:'Start showing the Interactive to the whole class. Right now only you can see it.',cls:'fa-main fa-go',onClick:()=>I?.share?.(true)}
+    ];
   }
   // The ⋯ menu: layouts, saving, templates and clearing.
   function moreItems(){
@@ -369,12 +397,13 @@
       ...(pageItems().length?[{spacer:true,cls:'fa-divider'}]:[]),
       ...zoomItems(),
       {spacer:true},
+      ...(ia()?iaItems():[
       {id:'quick-send',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
       ...(boardShare()==='private'
         ?[{id:'quick-stop',icon:'▶',label:'Show to students',title:'Start showing this to the whole class. Right now only you can see it.',cls:'fa-main fa-go',hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(true)}]
         :boardShare()==='shared'
         ?[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing this to the students. It stays open for you with all your work.',danger:true,hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(false)}]
-        :[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, webpage or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()}]),
+        :[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, webpage or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()}])]),
       {id:'quick-stop-students',icon:'⏹',label:'Stop students sharing',title:'Stop every student’s screen or whiteboard share at once',danger:true,hidden:!(full&&window.ClassPointerBoards?.anyStudentSharing?.()),onClick:()=>window.ClassPointerBoards?.stopAllStudentShares?.()},
       {id:'quick-more',icon:'⋯',label:'More',title:'Two pages, Flip sides, Page 1 alone, Save, My files, Templates and Clear',items:moreItems},
       // Full screen hides the top bar, so its buttons come along here.
@@ -431,7 +460,27 @@
         pill.hidden=!pill.textContent;if(b.title!==spec.title)b.title=spec.title;
       }
     }
+    fitTopBar(bar);
   }
+  // The top bar must show every button whole on one line (owner, 13 Dec: at 1366 wide "⋯ Menu" was cut off and Full screen
+  // was off the screen). If the last button does not fit, step down: cp-fit1 smaller text, cp-fit2 smaller still, cp-fit3
+  // the icon above its label. Labels are never dropped. Measured again only when the window width or the buttons change.
+  let topFitKey='';
+  function topBarOverflows(bar){
+    const box=bar.getBoundingClientRect(),pad=parseFloat(getComputedStyle(bar).paddingRight)||0;
+    const kids=Array.from(bar.children).filter(k=>k.offsetWidth>0);
+    const last=kids[kids.length-1];
+    return bar.scrollWidth>bar.clientWidth+1||(!!last&&last.getBoundingClientRect().right>box.right-pad+1);
+  }
+  function fitTopBar(bar){
+    if(!bar||!bar.offsetWidth)return;
+    const key=window.innerWidth+'|'+Array.from(bar.querySelectorAll('button,a,select,.cp-joined')).filter(k=>k.offsetWidth>0||k.classList.contains('cp-topbar-btn')).map(k=>(k.hidden?'h':'')+k.textContent).join('~');
+    if(key===topFitKey)return;topFitKey=key;
+    const levels=['cp-fit1','cp-fit2','cp-fit3'];
+    bar.classList.remove(...levels);
+    for(const level of levels){if(!topBarOverflows(bar))break;bar.classList.add(level)}
+  }
+  window.addEventListener('resize',()=>{topFitKey='';const bar=document.querySelector?.('.cp-topbar');if(bar)fitTopBar(bar)});
   // The board fills the room between the tabs and the bottom bar: its height is what is left of the window under its top edge.
   let fill=0;
   function fillStage(on){
@@ -457,13 +506,25 @@
   function boardShare(){const api=window.ClassPointerPdf;return api?.isDocOpen?.()?(api.isBoardShared?.()?'shared':'private'):''}
   function signature(){
     const panel=window.ClassPointerStudentsPanel,api=window.ClassPointerPdf;
-    return [JSON.stringify(window.ClassPointerPdf?.pickedShape?.()||null),B.lessonKind?.()||'',boardShare(),expanded(),live(),stopLabel(),!!panel,!!panel?.isOpen?.(),panel?.waiting?.()||0,!!$('spotlight')?.checked,!!window.FTTSavedWork,!!api?.openUpload,!!window.PointerPdfLibrary?.openForSend,
+    return [JSON.stringify(window.ClassPointerPdf?.pickedShape?.()||null),B.lessonKind?.()||'',Math.round(window.ClassPointerPdf?.pickedTextPx?.()||0),boardShare(),window.ClassPointerInteractive?.shareSig?.()||'',expanded(),live(),stopLabel(),!!panel,!!panel?.isOpen?.(),panel?.waiting?.()||0,!!$('spotlight')?.checked,!!window.FTTSavedWork,!!api?.openUpload,!!window.PointerPdfLibrary?.openForSend,
       !!window.ClassPointerBoards?.groups?.available?.(),!!window.ClassPointerBoards?.groups?.active?.(),window.ClassPointerZoneTools?.signature?.()||'',
       JSON.stringify(api?.pageNav?.()||null),!!api?.pagesPanelOpen?.(),usable('shareScreen'),
       navButtons().map(b=>(b.hidden?'h':'')+(b.disabled?'d':'')+b.textContent).join('~'),document.getElementById('pdfNav')?.querySelector('.pdf-zoom-label')?.textContent||'',
       SOURCES.map(s=>$(s[0])?usable(s[0]):'-').join(),VIEW.map(v=>$(v[0])?usable(v[0]):'-').join(),$('viewZoomLabel')?.textContent||'',$('viewMove')?.getAttribute('aria-pressed')||''].join('|');
   }
 
+  // Full screen: the bottom toolbar floats over the lesson. --cp-float-bottom is the room it takes, so an Interactive
+  // (and its own "Fit page") ends above the toolbar instead of under it (owner, 13 Dec: the workbook page was cut off).
+  let floatRoom=-1;
+  function placeFloatRoom(){
+    let room=0;
+    if(expanded()){
+      const r=FA.actionsRect?.(),box=stage.getBoundingClientRect();
+      if(r&&r.width>0&&r.height>0&&r.top<box.bottom&&r.bottom>box.top+box.height/2&&r.right>box.left&&r.left<box.right)room=Math.max(0,Math.ceil(box.bottom-r.top+6));
+    }
+    if(room!==floatRoom){floatRoom=room;stage.style.setProperty('--cp-float-bottom',room+'px')}
+  }
+  window.addEventListener('resize',()=>placeFloatRoom());
   // The toolbar gets its own strip on the left: the page (in full screen: the lesson) is made a little narrower
   // instead of being covered. The lesson itself moves, not the things inside it, so pointers and drawings stay
   // exactly where they are. If the teacher drags the toolbar away from the left edge, the full width comes back.
@@ -515,11 +576,14 @@
     wasExpanded=full;
     const sig=signature();
     if(sig!==lastSig){lastSig=sig;FA.refresh()}
-    placeStatus(!!kind);
-    placeGutter();placeRow();
+    // An Interactive in a window puts its control line in the tabs row, so the message line shares that row too (no row of its own).
+    placeStatus(!!kind||document.body.classList.contains('cp-ia-inline'));
+    placeGutter();placeRow();placeFloatRoom();
     // Hand = the lesson's mouse mode. A key press there turns it off, so keep it on while Hand is chosen.
     const s=FA.state();
     if(pushed&&s.surface==='classroom'&&s.mode==='open'&&arrow(s.tool)&&!B.navigating?.())B.setNavigation?.(true,s.tool==='pointer');
   }
   setInterval(()=>{if(!document.hidden)check()},400);check();
+  // An Interactive's "x/y see it" changed: the bottom bar says it now, not on the next check.
+  document.addEventListener('classpointer:interactive-seen',()=>check());
 })();

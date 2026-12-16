@@ -28,6 +28,11 @@ Sessions of the owner and Shmully run in parallel. To stop them undoing each oth
 ## Live Cloud Functions: only from main, only by the Action
 Live Cloud Functions are deployed ONLY from `main`, never from a branch. After a PR that changes `backend/functions` merges, the Action `deploy-functions-from-main.yml` deploys the changed functions automatically, one at a time. Never run a live function deploy yourself (no `firebase deploy` or `gcloud functions deploy` against `b3-games`, and do not dispatch that workflow). If the Action fails or lists changes as needing the owner, tell him. Do not deploy by hand. See [AGENTS.md](AGENTS.md) and `docs/LIVE-FUNCTIONS-DEPLOY.md`.
 
+## Staging Cloud Functions: only from code that includes the latest main
+Deploy staging functions only from your own checkout after merging the latest `origin/main`, and only with
+`firebase --config firebase.staging.json` (never the live `backend/functions` folder, never the shared main folder).
+`scripts/functions-deploy-guard.cjs` refuses anything else; never get around it. See [AGENTS.md](AGENTS.md).
+
 ## Worktrees: one per session, cleaned up after merge (disk space rule)
 Each copy of B3-games is about 0.5 GB and his C: drive is nearly full. Every coding assistant (Claude, Codex, anyone else) must:
 - Every new session must create its own task branch and its own git worktree from current `origin/main` (fetch first) before changing any code. Never edit, commit, or switch branches in the main folder or any other shared checkout.
@@ -62,6 +67,11 @@ the current week (Sunday–Saturday). Internal/tech-only PRs add nothing. Full r
 Avoid page scrolling. Every page should fit on one screen at 1366x768 where possible: put the most important things on
 top, use compact layouts, side-by-side sections, tabs or "More" panels, and let only long lists or tables scroll inside
 their own box. Check this in screenshots before asking for review. See [AGENTS.md](AGENTS.md).
+
+## No long lists (design rule)
+Never make a teacher or boy scroll a long list: the important information must be visible at a glance. Use tabs,
+filters, search, "Show more", or a summary with click-to-open details instead of long lists, and make wide grids fit
+without side-scrolling (show what needs attention, with "Show all"). No page scrolling at 1366x768. See [AGENTS.md](AGENTS.md).
 
 ## Test it yourself in real browsers before saying it is ready
 He often cannot test, so "ready" means you already tested it. For every fix or feature:

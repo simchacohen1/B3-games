@@ -20,6 +20,7 @@ Not video. The boys click nothing and get no share prompt.
 ## Privacy
 - Only sols.tools pages run it (it is part of the lesson connection code), never the desktop.
 - Class Activities run in a sandboxed frame (no same-origin, no network). The server adds the same recorder (`class-activities-mirror.cjs`: rrweb + `live-mirror-frame.js`, inline) to the served page. It is silent until the boy's page asks by `postMessage` (`b3-mirror-ask`), uses the same masking rules (a test compares them), and sends its changes up to the boy's page by `postMessage`, where rrweb's cross-origin-iframe support merges them into his stream. The sandbox and CSP are unchanged.
+- An Interactive with own copies runs in the same kind of locked frame. The boy's page (`interactive-view.js`, `mirrorText`) puts the same recorder into his copy. A frame's own file (`srcdoc`) is never sent.
 - Other pages: PDFs/worksheets and whiteboards drawn on canvas are recorded as canvas pictures; lesson web-page frames are same-origin so rrweb records them directly; My files (`my-files.html`) now joins the lesson so its tile shows too.
 - Masked on the boy's computer before sending: password fields, fields named or labelled passcode / PIN / e-mail / phone / address / secret / token,
   anything marked `data-private` or `.rr-mask`. Blocked entirely: login boxes, the passcode and PIN inputs, `.rr-block`.
@@ -33,3 +34,21 @@ Stays. It is for a boy to show something outside sols.tools. A boy who shares hi
 - Pages still on the old `activity-share.js` (version `20261020-pointer-lifecycle3`) do not mirror.
 - The teacher cannot yet point or draw on a mirrored page (that still works on a shared video screen).
 - Images the boy uploaded privately (blob/data) may not show; same-site images and canvases do.
+
+## Show to class (teacher shows one boy to every boy)
+- **📺 Show** on each boy's tile (Student Screens and Student Whiteboards, `student-boards.js`) shows that boy's live page large on every other boy's
+  page, with his name on top, until the teacher presses **Stop** (the tile button, or the bar at the top of Student Screens). Only one boy at a time;
+  showing another boy replaces the first. Only the teacher can start or stop it: a boy's page never sends the start or stop messages.
+- Boys cannot ask to be shown (owner, 2026-12-15): there is no "I want to show" button, no Approve / Not now bar and no Approve badge on the
+  tiles. Only the teacher picks a boy. `classroom.js` drops a `present-request` / `present-cancel` from an old cached boy's page. The boy being
+  shown sees a small **📺 You are showing the class** tag (not a button; its own bottom strip, or in his whiteboard's top bar).
+- It reuses the Live Screens stream. The presenter's page is asked to stream (`mirror-ctl`, light, full if opened large, even when the grid is closed).
+  The teacher's page does NOT decode his messages: `classroom.js` hands each `mirror-data/ptr/menu` message to `ClassPointerPresent.relay`, which
+  forwards the bytes untouched as `present-data/ptr/menu` (plus an `epoch`) over the lesson connections that already exist, never back to the
+  presenter. A boy whose connection is backed up is skipped and everybody gets a fresh full picture instead (a gap would corrupt a replay).
+  Each boy's page replays it with `live-mirror-teacher.js` at the light rate (about 3 updates a second), so watching is cheap.
+- A new full picture ("epoch") is asked for when somebody joins, the presenter opens another page, or a boy's page reports it has no picture yet
+  (`present-need`), at most every 4 seconds. Nothing is stored. The overlay and tag are `.rr-block`, so they are never recorded into a Live Screens tile.
+- The presenter sees "You are showing the class" instead of his own page. If the teacher's page goes quiet for 20 seconds, the boys' overlay closes by itself.
+- Limit: only boys on a sols.tools page connected to the lesson (the "presence" connection) can be shown. A boy who is only sharing his whole screen
+  by video, or has the classroom page itself open, has no Show button.

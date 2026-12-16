@@ -38,6 +38,8 @@
   /* The teacher card follows the student card and disappears whenever the student card does (signed in, checking, picking a class, still loading). */
   #loginCard.hidden~#teacherSignInCard,#loginCard.checking~#teacherSignInCard,#loginCard.picking~#teacherSignInCard{display:none!important}
   html.b3-home-auth-pending #teacherSignInCard{display:none!important}
+  /* Someone is signed in (a boy, or a teacher: the name bar is showing): never offer the teacher sign-in card. */
+  #studentBar:not(.hidden)~#signInCards #teacherSignInCard,#teacherSignInCard.signed-in{display:none!important}
   .teacher-signin-card button{background:#fff!important;color:#26364a!important;border:1px solid #cbd5e1!important}
   .teacher-signin-card .login-msg{min-height:20px}
   @media (max-width:700px){.sign-in-cards{flex-direction:column;flex-wrap:nowrap;align-items:stretch}.sign-in-cards>.login-card{flex:0 0 auto;max-width:none;width:100%}}
@@ -308,6 +310,8 @@ body > .subtitle::after {
 
 /* ---- Welcome ---- */
 .island-intro { background: none !important; border: none !important; box-shadow: none !important; padding: 8px 0 0 !important; }
+/* Class locked, only allowed tools showing: no welcome heading, so the tool is on the screen without scrolling. */
+#gamesArea.allow-only .island-intro { display: none !important; }
 .island-intro .island-sun { display: inline-block; animation: ftt-spin 18s linear infinite; }
 @keyframes ftt-spin { to { transform: rotate(360deg); } }
 .island-intro h2 { font-family: 'Fredoka', sans-serif !important; font-size: 40px !important; color: #0f3b5f !important; font-weight: 700 !important; }
@@ -418,10 +422,11 @@ body > .subtitle::after {
 <script src="test-login-link.js?v=20261107-testword"></script>
 <script src="student-tool-controls.js" defer></script>
 <script defer src="assignment-center/home-link.js?v=20261027-staging"></script>
-<script src="follow-teacher/core.js?v=20261020-follow-pointer1" defer></script>
+<script src="follow-teacher/core.js?v=20261214-shorashim-new" defer></script>
 <script src="follow-teacher/student.js?v=20261206-follow-reattach1" defer></script>
 <script src="guest-mode.js?v=20261011-guest" defer></script>
-<script src="site-settings.js?v=20261206-keep-class-names" defer></script>
+<script src="shared/signin-network-help.js?v=20261214-filter-help2" defer></script>
+<script src="site-settings.js?v=20261213-signin-fast" defer></script>
 <script src="school-scope.js?v=20261107" defer></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass" defer></script>
 <script>
@@ -439,7 +444,7 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 });
 </script>
-<script src="shared/home-tool-registry.js?v=20261203-activities-link"></script>
+<script src="shared/home-tool-registry.js?v=20261216-shakla1"></script>
 <script src="approval-queue.js?v=20261021-approvals" defer></script>
 <script src="student-roster-csv.js?v=20261118-roster1" defer></script>
 <script src="record_pesukim/grading-queue.js" defer></script>
@@ -449,12 +454,13 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="shared/redo-notice.js?v=20261203-grades" defer></script>
 <script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
-<script defer src="student-lock.js?v=20261209-lesson1" data-feature="home"></script>
-<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
+<script defer src="school-clock.js?v=20261215-1"></script>
+<script defer src="student-lock.js?v=20261215-allow1" data-feature="home"></script>
+<script src="/b3-loading.js?v=20261213-label" data-label="Loading…" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
   <h1>Fun Torah Tools</h1>
   <div class="subtitle">Learning games and practice tools</div>
-  <div id="homeAuthLoading" role="status" aria-live="polite" aria-label="Loading"><span class="b3-spinner"></span></div>
+  <div id="homeAuthLoading" role="status" aria-live="polite"><span class="b3-spinner" aria-hidden="true"></span> Loading…</div>
 
   <div id="studentBar" class="student-bar hidden">
     <div><strong id="studentNameLabel"></strong><br><span id="studentClassLabel"></span><br><a id="studentSavedFilesLink" class="student-saved-files hidden" href="class-pointer-prototype/my-files.html" aria-label="Open your saved whiteboards and PDFs">📂 My files</a></div>
@@ -767,7 +773,7 @@ document.addEventListener("DOMContentLoaded",function(){
     "rashi-letters":"rashi-letters/teacher.html",
     "gematria":"gematria/teacher.html",
     "daily-checklist":"daily-checklist/teacher.html",
-    "shorashim":"shorashim/teacher.html?v=20260917-correct-dashboard",
+    "shorashim":"shorashim/revamp/teacher.html",
     "chazara":"chazara/teacher.html",
     "game-show":"game-show/teacher.html",
     "student-rewards":"student-rewards/teacher.html",
@@ -1400,7 +1406,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(typeof settingsApi.classHasLockedGameOverride==="function")return settingsApi.classHasLockedGameOverride(currentSettings,classId,gameId);
     if(!String(currentSettings.classLockedGameOverride?.[classId]||"").split(",").map(v=>v.trim()).includes(String(gameId)))return false;
     const until=Number(currentSettings.classLockedGameOverrideUntil?.[classId]?.[gameId])||0;
-    return !(until>0&&until<=Date.now());
+    return !(until>0&&until<=schoolNow());
   }
 
   function studentNudgeVisitKey(gameId){
@@ -1434,7 +1440,9 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   function updateGameGroupVisibility(){
     document.querySelectorAll(".game-group").forEach(group=>{
-      const hasVisibleCard=Array.from(group.querySelectorAll(".game-card")).some(card=>!card.classList.contains("hidden"));
+      // A companion tile copies its main tile a moment later, so ask the main tile: no empty group boxes above an allowed tool.
+      const hidden=card=>card.classList.contains("hidden")||card.classList.contains("tile-locked-out");
+      const hasVisibleCard=Array.from(group.querySelectorAll(".game-card")).some(card=>!hidden(card)&&!(card.dataset.companionOf&&primaryGameCards.find(p=>p.dataset.gameId===card.dataset.companionOf)?.classList.contains("hidden")));
       group.classList.toggle("hidden",!hasVisibleCard);
     });
   }
@@ -1581,6 +1589,8 @@ document.addEventListener("DOMContentLoaded",function(){
     "halacha/index.html":"Teachers teach a Halacha lesson together with the class.",
     "halacha/teacher.html":"Teachers review the Halacha work students handed in.",
     "chavrusa/index.html":"Teachers pick a chavrusa (learning partner) for each student each day.",
+    "my-island/index.html":"Boys grow their own island with their Student Rewards points: land, buildings and upgrades.",
+    "my-island/add-item.html":"Owner page: add and edit the items in the My Island shop.",
     "name-picker/index.html":"Teachers spin a wheel to pick a student fairly."
   };
   function renderGuest(){
@@ -1597,6 +1607,7 @@ document.addEventListener("DOMContentLoaded",function(){
     el("disabledMessage").classList.add("hidden");
     gameDefinitions.forEach(game=>{
       game.element.classList.remove("hidden","activity-closed");
+      if(B3HomeToolRegistry.classTile(game.id))game.element.classList.add("hidden"); // one class's own tile is not for guests
       game.element.querySelector(".activity-closed-badge")?.remove();
     });
     updateGameGroupVisibility();
@@ -1653,6 +1664,10 @@ document.addEventListener("DOMContentLoaded",function(){
   }
 
 
+  // Open, closed and timers use the school's clock (school-clock.js, the server's time), never this computer's own clock.
+  function schoolNow(){return window.B3SchoolClock?window.B3SchoolClock.now():Date.now();}
+  window.addEventListener("b3:school-clock",()=>renderStudentAccess());
+
   // The scheduled-open windows come from student-lock.js (it follows the class's locks live). Draw again the moment a window
   // starts or ends, so a page that is already open does not wait for the 15-second refresh.
   function scheduledOpenNow(gameId){try{return window.B3StudentLock?.scheduledOpen?.(gameId,myClassId)===true;}catch(e){return false;}}
@@ -1666,6 +1681,43 @@ document.addEventListener("DOMContentLoaded",function(){
       if(sig!==scheduledOpenSig){scheduledOpenSig=sig;renderStudentAccess();}
     });
   }
+
+  // "Allow now" (lock-allow-core.js): while the class is LOCKED its teacher lets a tool or game through for a while. The home page
+  // shows just those tiles instead of "Your class is locked", or a boy has no way to reach the tool. Same rules as the page gate:
+  // only while the class is locked, never in the emergency lock. window.B3LockAllow also tells student-lock.js (the padlocks).
+  let myAllowUntil=null,allowRedrawTimer=null;
+  const specialAccessText=el("specialAccessNote")?.textContent||"";
+  function allowedDuringLock(classLocked){
+    const core=window.B3LockAllowCore,policy=window.B3ArcadeOpen,now=schoolNow();
+    const on=!!(core&&policy&&classLocked&&currentSettings.siteEnabled!==false);
+    const ids=on?core.allowedIds({allowUntil:myAllowUntil},now).filter(id=>!policy.isTeacherOnly(id)):[];
+    clearTimeout(allowRedrawTimer);
+    // An allowance ends by the clock: draw again the moment the first one runs out.
+    if(ids.length)allowRedrawTimer=setTimeout(()=>{if(myStudentId&&!isAuthorizedTeacher)renderStudentAccess();},Math.min(Math.max(Number(myAllowUntil[ids[0]])-now,0)+300,2147000000));
+    const info={locked:on,ids};
+    if(JSON.stringify(info)!==JSON.stringify(window.B3LockAllow||null)){window.B3LockAllow=info;queueMicrotask(()=>window.dispatchEvent(new Event("b3lock:allow")));}
+    const hasTile=id=>gameDefinitions.some(game=>game.id===id);
+    return{ids,tile:id=>{
+      if(id==="multiplayer-center")return ids.some(x=>policy.isGame(x)&&!hasTile(x));
+      if(id==="chayus-meter")return ids.includes("chayus-meter")||ids.includes("davening");
+      return ids.includes(id);
+    },granted:id=>B3HomeToolRegistry.classHasTile(id,myClassId)&&(window.B3StudentTools.granted(myClassRecord,id)||(id!=="class-activities"&&policy?.isArcadeOnly(id)===true))};
+  }
+  // Allowed tools with no tile of their own on this page get a plain link. (Homework has its link in the bar at the top.)
+  const ALLOW_LINKS={"word-bank":["Word Bank","word-bank/index.html"],"chavrusa":["Chavrusa of the Day","chavrusa/index.html"]};
+  function renderAllowNote(ids){
+    const note=el("specialAccessNote");if(!note)return;
+    el("gamesArea").classList.toggle("allow-only",ids.length>0);
+    const links=ids.filter(id=>ALLOW_LINKS[id]);
+    note.textContent=ids.length?"Your class is locked. Your teacher opened only what you see here.":specialAccessText;
+    links.forEach(id=>{const a=document.createElement("a");a.href=ALLOW_LINKS[id][1];a.textContent=ALLOW_LINKS[id][0];a.dataset.allowLink=id;a.style.cssText="display:inline-block;margin:6px 0 0 10px;padding:8px 14px;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:700;text-decoration:none";note.append(a);});
+  }
+  // The Davening tile opens the Davening page; when only the Chayus Meter itself is allowed it opens that page instead.
+  function daveningTileFor(ids){
+    if(ids.includes("chayus-meter")&&!ids.includes("davening"))document.querySelectorAll('.game-card[data-game-id="chayus-meter"]').forEach(a=>a.setAttribute("href","chayus-meter/index.html"));
+  }
+  // Can he see something for this allowance on the home page (a tile, a link, or a lab tile drawn by labs/home-tiles.js)?
+  function allowShows(allow){return allow.ids.some(id=>ALLOW_LINKS[id]||/^lab-/.test(id)||id==="homework");}
 
   function renderStudentAccess(){
     el("classPointerStudentLink").classList.add("hidden"); // Student Pointer is now embedded in their activities.
@@ -1690,6 +1742,7 @@ document.addEventListener("DOMContentLoaded",function(){
       document.querySelector("#teacherToolsSection .teacher-tools-subtitle").classList.add("hidden");
       gameDefinitions.forEach(game=>{
         game.element.classList.remove("hidden","activity-closed");
+        if(B3HomeToolRegistry.classTile(game.id))game.element.classList.add("hidden"); // one class's own tile: opened from Teacher Home
         game.element.querySelector(".activity-closed-badge")?.remove();
       });
       updateGameGroupVisibility();
@@ -1699,6 +1752,8 @@ document.addEventListener("DOMContentLoaded",function(){
 
     if(isGuest()){renderGuest();return;}
     el("teacherToolsSection").classList.add("hidden");
+    // A boy whose saved sign-in is still being opened is not signed out: never show him the sign-in form meanwhile.
+    if(!myStudentId&&globalThis.__b3RestoringStudent)return;
     if(studentAccessRevoked||!myStudentId||!myClassId){showLogin();return;}
     el("loginCard").classList.add("hidden");
     el("studentBar").classList.remove("hidden");
@@ -1708,11 +1763,18 @@ document.addEventListener("DOMContentLoaded",function(){
     {const kind=myClassId==="wt"||(myClassId!=="et"&&/WT/i.test(String(myClassRecord?.name||"")))?"wt":"et";
       document.querySelectorAll('.game-card[data-game-id="chayus-meter"][data-class-href-'+kind+']').forEach(a=>a.setAttribute("href",a.getAttribute("data-class-href-"+kind)));}
 
+    // The class's meeting times (class-schedule.js): outside them the whole class is closed to its boys, with a friendly line.
+    if(window.B3ClassSchedule&&myClassScheduleLoaded&&window.B3ClassSchedule.closedNow(myClassSchedule,schoolNow())){
+      el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");
+      el("lockedTitle").textContent=window.B3ClassSchedule.status(myClassSchedule,schoolNow()).text;
+      el("lockedMessage").textContent="Your tools open again when your class meets. You can come back then!";
+      return;
+    }
     const legacyB3Class=["et","wt"].includes(myClassId);
     if(!legacyB3Class){
       // A timed unlock (access/openUntil) opens a locked class until it runs out; a starred tool (access/stars/<tool> = the time the
       // star ends) stays open while the class is locked. Same rules as the shared page gate.
-      const accessNow=myClassRecord?.access||{},nowMs=Date.now();
+      const accessNow=myClassRecord?.access||{},nowMs=schoolNow();
       const timedOpen=Number(accessNow.openUntil)>nowMs;
       const classLocked=!timedOpen&&(myClassRecord?.siteEnabled===false||accessNow.mode==="locked");
       const starOpen=id=>Number((accessNow.stars||{})[id==="class-gallery"?"gallery":id])>nowMs;
@@ -1720,40 +1782,48 @@ document.addEventListener("DOMContentLoaded",function(){
       const tileKeyOf=card=>card.dataset.tileKey||card.dataset.gameId;
       const familyStar=gameId=>gameCards.some(card=>card.dataset.gameId===gameId&&starOpen(tileKeyOf(card)));
       const anyStar=classLocked&&gameDefinitions.some(game=>familyStar(game.id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id));
-      if(myClassRecord?.active===false||(classLocked&&!anyStar)){
-        el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent="Your class is locked";el("lockedMessage").textContent="Your teacher can reopen your class.";return;
+      const allow=allowedDuringLock(classLocked),allowTile=id=>allow.tile(id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,id)&&allow.granted(id);
+      const anyAllowed=allow.ids.length>0&&(allowShows(allow)||gameDefinitions.some(game=>allowTile(game.id)));
+      if(myClassRecord?.active===false||(classLocked&&!anyStar&&!anyAllowed)){
+        el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent="Your class is locked";el("lockedMessage").textContent=String(myClassRecord?.name||myClassId)+" is locked right now. Your teacher can reopen it."+(studentClassChoices.length>1?" In a different class now? Press “Change class” above.":"");return;
       }
       const grants=myClassRecord?.toolGrants||{};
+      // A tile for one class only (Shakla v'Tarya) goes by the class itself, not by a tool grant.
+      const hasTool=id=>B3HomeToolRegistry.classTile(id)?B3HomeToolRegistry.classHasTile(id,myClassId):window.B3StudentTools.granted(myClassRecord,id);
       let visible=0;
       gameDefinitions.forEach(game=>{
-        const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id)&&(!classLocked||familyStar(game.id));
+        const show=allowTile(game.id)||(window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&hasTool(game.id)&&(!classLocked||familyStar(game.id)));
         game.element.classList.toggle("hidden",!show);
         game.element.classList.remove("activity-closed");
         game.element.querySelector(".activity-closed-badge")?.remove();
         if(show)visible++;
       });
       // While locked, only the tiles with their own star stay (the other tiles of the same tool are hidden individually).
-      gameCards.forEach(card=>card.classList.toggle("tile-locked-out",classLocked&&!starOpen(tileKeyOf(card))));
+      gameCards.forEach(card=>card.classList.toggle("tile-locked-out",classLocked&&!starOpen(tileKeyOf(card))&&!allowTile(card.dataset.gameId)));
+      daveningTileFor(allow.ids);
       updateGameGroupVisibility();
       const className=String(myClassRecord?.name||myClassId||"Class");
       el("studentClassLabel").textContent=className;
       el("lockedCard").classList.add("hidden");
       el("gamesArea").classList.remove("hidden");
-      el("specialAccessNote")?.classList.add("hidden");
-      el("disabledMessage").classList.toggle("hidden",visible!==0);
+      renderAllowNote(allow.ids);
+      el("specialAccessNote")?.classList.toggle("hidden",!anyAllowed);
+      el("disabledMessage").classList.toggle("hidden",visible!==0||anyAllowed);
       return;
     }
 
-    const info=settingsApi.describeClassAccess(currentSettings,myClassId,new Date());
+    const info=settingsApi.describeClassAccess(currentSettings,myClassId,new Date(schoolNow()));
     watchScheduledOpen();
+    const allow=allowedDuringLock(!info.open);
+    renderAllowNote(allow.ids);daveningTileFor(allow.ids);
     let visible=0;
     gameDefinitions.forEach(game=>{
       const globallyActive=currentSettings.games?.[game.id]!==false;
       const classOpen=currentSettings.classGames?.[myClassId]?.[game.id]!==false;
       // A tool inside its own weekly open window (Locks panel, "Opens by itself": Davening / Chayus Meter) stays open while
       // the class lock hours are on, like a star. An activity switched off for the class or the site still wins (above).
-      const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId)||scheduledOpenNow(game.id);
-      const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&globallyActive&&(info.open||exceptionAllowed);
+      const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId)||scheduledOpenNow(game.id)||allow.tile(game.id);
+      const show=B3HomeToolRegistry.classHasTile(game.id,myClassId)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&globallyActive&&(info.open||exceptionAllowed);
       const closed=show&&!classOpen;
 
       game.element.classList.toggle("hidden",!show);
@@ -1780,7 +1850,7 @@ document.addEventListener("DOMContentLoaded",function(){
       return;
     }
 
-    if(visible>0){
+    if(visible>0||allowShows(allow)){
       el("studentClassLabel").textContent=classLabels[myClassId]+" · special activity access";
       el("lockedCard").classList.add("hidden");
       el("gamesArea").classList.remove("hidden");
@@ -1804,11 +1874,11 @@ document.addEventListener("DOMContentLoaded",function(){
     if(stagingProject==='fun-torah-tools-staging'||stagingHost)return `https://us-central1-${stagingProject||'fun-torah-tools-staging'}.cloudfunctions.net/funTorahStudentAuth`;
     return "https://us-central1-b3-games.cloudfunctions.net/funTorahStudentAuth";
   }
-  async function studentAuthCall(body){
+  async function studentAuthCall(body,timeoutMs=30000){
     // Retry temporary function failures, never rejected credentials.
     for(let attempt=0;attempt<2;attempt++){
       try{
-        const response=await fetch(studentAuthUrl(),{method:"POST",signal:AbortSignal.timeout(30000),headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        const response=await fetch(studentAuthUrl(),{method:"POST",signal:AbortSignal.timeout(timeoutMs),headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
         const data=await response.json().catch(()=>({}));
         if(!response.ok){
           const error=Object.assign(new Error(data.error||(response.status>=500?"Sign-in service is temporarily unavailable. Please try again.":"Could not check your login. Try again.")),{status:response.status});
@@ -1848,6 +1918,8 @@ document.addEventListener("DOMContentLoaded",function(){
   }
 
   let studentClassWatch=null,studentProfileWatch=null,studentMembershipWatch=null;
+  let myClassSchedule=null,myClassScheduleLoaded=false;
+  setInterval(()=>{if(myClassScheduleLoaded&&window.B3ClassSchedule?.isActive(myClassSchedule)&&myStudentId&&!isAuthorizedTeacher)renderStudentAccess();},20000);
   let studentAccessRevoked=false;
   // A boy in one class sees no class control at all. A boy in several is put in the class that is teaching now
   // (live lesson, else the class whose schedule covers now) and gets a small "Change class" link, not a dropdown.
@@ -1900,24 +1972,27 @@ document.addEventListener("DOMContentLoaded",function(){
         try{await firebase.auth().signInWithCustomToken(customToken);}
         catch(retryError){
           if(retryError?.code==="auth/network-request-failed"){
-            throw new Error("Your passcode was accepted, but Firebase sign-in was interrupted. Please try again.");
+            throw new Error(window.FTTSignInNetworkHelp?.studentMessage()||"Your passcode is right, but this computer could not reach Google's sign-in service. Reload and try again, or ask your internet filter to allow identitytoolkit.googleapis.com and securetoken.googleapis.com.");
           }
           throw retryError;
         }
       }
     }
+    // Read the class before anything on the page changes. Without it the page cannot know what is open, so a failed read is
+    // reported (and tried again when his saved sign-in is being opened), never shown as a half-empty page.
+    let classRecord;
+    try{
+      const classPath="b3Games/workspaces/"+workspaceId+"/classes/"+r.classId;
+      const fields=["name","active","siteEnabled","access","toolGrants"];
+      const snapshots=await Promise.all([...fields.map(field=>readOnce(classPath+"/"+field,8000)),readOnce(classPath+"/members/"+r.id,8000)]);
+      classRecord=Object.fromEntries(fields.map((field,i)=>[field,snapshots[i].val()]));
+      classRecord.members={[r.id]:snapshots[fields.length].val()};
+    }catch(e){console.warn("Could not read the class",e);throw new Error("Your internet is slow, so your class could not open. Please try again.");}
     if(studentClassWatch)studentClassWatch.off();
     if(studentProfileWatch)studentProfileWatch.off();
     if(studentMembershipWatch)studentMembershipWatch.off();
     studentAccessRevoked=false;
-    myStudentId=r.id;myStudentName=r.name;myClassId=r.classId;myClassRecord=null;
-    try{
-      const classPath="b3Games/workspaces/"+workspaceId+"/classes/"+myClassId;
-      const fields=["name","active","siteEnabled","access","toolGrants"];
-      const snapshots=await Promise.all([...fields.map(field=>readOnce(classPath+"/"+field,8000)),readOnce(classPath+"/members/"+myStudentId,8000)]);
-      myClassRecord=Object.fromEntries(fields.map((field,i)=>[field,snapshots[i].val()]));
-      myClassRecord.members={[myStudentId]:snapshots[fields.length].val()};
-    }catch(e){}
+    myStudentId=r.id;myStudentName=r.name;myClassId=r.classId;myClassRecord=classRecord;
     if(!isStudentPreview){
       sessionStorage.setItem("b3Games_studentId",myStudentId);
       sessionStorage.setItem("b3Games_studentName",myStudentName);
@@ -1941,6 +2016,19 @@ document.addEventListener("DOMContentLoaded",function(){
       if(myClassRecord.active===false||!myClassRecord.members?.[myStudentId]||myClassRecord.members[myStudentId].active===false){studentAccessRevoked=true;showLogin();return;}
       renderStudentAccess();
     }));
+    // The class's meeting times (read-only here; the page re-checks every 20 seconds so a meeting starting or ending shows by itself).
+    myClassSchedule=null;myClassScheduleLoaded=false;
+    if(!window.B3ClassSchedule){const sc=document.createElement("script");sc.src="class-schedule.js?v=20261209-schedule1";sc.onload=()=>renderStudentAccess();document.head.appendChild(sc);}
+    {const schedRef=db.ref("multiplayerCenter/workspaces/"+workspaceId+"/classes/"+myClassId+"/schedule");
+      studentClassWatch=((prev)=>({off(){prev.off();schedRef.off();}}))(studentClassWatch);
+      schedRef.on("value",snap=>{myClassSchedule=snap.val();myClassScheduleLoaded=true;renderStudentAccess();},()=>{myClassSchedule={enabled:true};myClassScheduleLoaded=true;renderStudentAccess();});}
+    // "Allow now" for this class, live (the rules let a boy read it for the class he is signed in to).
+    myAllowUntil=null;
+    [["B3ArcadeOpen","arcade-open-policy.js?v=20261211-labs"],["B3LockAllowCore","lock-allow-core.js?v=20261213-allow1"]].forEach(([name,src])=>{
+      if(window[name])return;const sc=document.createElement("script");sc.src=src;sc.onload=()=>renderStudentAccess();document.head.appendChild(sc);});
+    {const allowRef=db.ref("multiplayerCenter/workspaces/"+workspaceId+"/classes/"+myClassId+"/itemAccess/allowUntil");
+      studentClassWatch=((prev)=>({off(){prev.off();allowRef.off();}}))(studentClassWatch);
+      allowRef.on("value",snap=>{myAllowUntil=snap.val();renderStudentAccess();},()=>{myAllowUntil=null;});}
     studentProfileWatch=db.ref("b3Games/students/"+myStudentId+"/profile");
     let seenPasscodeUpdate;
     studentProfileWatch.on("value",async snap=>{const v=snap.val();if(v?.active===false){studentAccessRevoked=true;showLogin();return;}
@@ -2046,6 +2134,7 @@ document.addEventListener("DOMContentLoaded",function(){
   let actingStudentRestoreInFlight=false;
   async function restoreStudent(){
     if(isAuthorizedTeacher)return;
+    clearTimeout(globalThis.__b3RestoreRetry);globalThis.__b3RestoreRetry=0;
     if(isGuest()&&!isStudentPreview){renderStudentAccess();return;}
     const actingStudent=settingsApi.getActingStudent?.();
     const id=isStudentPreview?previewStudentId:(actingStudent?.id||sessionStorage.getItem("b3Games_studentId")||sessionStorage.getItem("posukPractice_studentId"));
@@ -2077,6 +2166,8 @@ document.addEventListener("DOMContentLoaded",function(){
         return;
         } finally { actingStudentRestoreInFlight=false; }
       }
+      // A boy coming back to this page: one server call checks his saved passcode, his access and his class, and returns his sign-in.
+      if(!actingStudent&&!isStudentPreview){await restoreSavedStudent(id);return;}
       let snap=await db.ref("b3Games/students/"+id+"/profile").once("value");
       let d=snap.val()||{};
       if(!snap.exists()){
@@ -2098,19 +2189,6 @@ document.addEventListener("DOMContentLoaded",function(){
         await enterStudent({id,name:String(d.name||actingStudent.name),classId});
         return;
       }
-      // Every activity reuses the passcode saved at homepage sign-in. If it is
-      // missing or out of date, ask once here instead of inside each activity.
-      if(!isStudentPreview){
-        const saved=String(sessionStorage.getItem("b3Games_classPin")||"").trim();
-        let stale=!saved;
-        if(saved){try{const verified=await studentAuthCall({action:"verify",studentId:id,pin:saved});stale=false;}catch(e){stale=e.status===401||e.status===403;}}
-        if(isAuthorizedTeacher)return;
-        if(stale){
-          sessionStorage.removeItem("b3Games_classPin");
-          el("studentNameInput").value=d.name?String(d.name):"";
-          showLogin();setLoginMsg("Please sign in once more so all your activities open automatically.");return;
-        }
-      }
       const identity=await studentAuthCall({action:"login",name:d.name||sessionStorage.getItem("b3Games_studentName")||id,pin:String(sessionStorage.getItem("b3Games_classPin")||"")});
       studentClassChoices=Array.isArray(identity.classChoices)?identity.classChoices:[];
       const storedClassId=sessionStorage.getItem("b3Games_studentClass");
@@ -2119,6 +2197,49 @@ document.addEventListener("DOMContentLoaded",function(){
       if(!restoredClassId){showLogin();return;}
       await enterStudent({id:id,name:d.name?String(d.name):(sessionStorage.getItem("b3Games_studentName")||"Student"),classId:restoredClassId});
     }catch(e){console.warn(e);showLogin();}
+  }
+  // Opens the sign-in saved in this tab. It always ends in one of three ways: he is in, he is asked for his passcode (only when the
+  // server really refused it), or he is told the connection failed, with a Try again button and automatic retries.
+  async function restoreSavedStudent(id){
+    const pin=String(sessionStorage.getItem("b3Games_classPin")||"").trim();
+    const savedName=sessionStorage.getItem("b3Games_studentName")||"";
+    const askAgain=()=>{
+      if(isAuthorizedTeacher)return;
+      sessionStorage.removeItem("b3Games_classPin");
+      el("studentNameInput").value=savedName;
+      showLogin();setLoginMsg("Please sign in once more so all your activities open automatically.");
+    };
+    if(!pin){askAgain();return;}
+    globalThis.__b3RestoringStudent=true;
+    // The plain "Loading…" is enough for a few seconds. After that, say what is happening.
+    const slowNote=setTimeout(()=>{if(isAuthorizedTeacher)return;setLoginMsg("Your internet is slow. Please wait, you do not need to sign in again.");document.documentElement.classList.remove("b3-home-auth-pending");},5000);
+    try{
+      const stored=sessionStorage.getItem("b3Games_studentClass")||"";
+      // His id is used as the name: it stays right when a teacher corrects the spelling of his name.
+      const login=classId=>studentAuthCall({action:"login",name:id,pin,...(classId?{classId}:{})},12000);
+      let identity;
+      try{identity=await login(stored);}
+      catch(e){if(e.status!==403||!stored)throw e;identity=await login("");} // moved out of the saved class: start in one he is still in
+      if(isAuthorizedTeacher)return;
+      if(identity.id!==id||!identity.classId){askAgain();return;}
+      studentClassChoices=Array.isArray(identity.classChoices)&&identity.classChoices.length?identity.classChoices:[{id:identity.classId,name:identity.classId}];
+      await enterStudent({id,name:String(identity.name||savedName||"Student"),classId:identity.classId,customToken:identity.customToken});
+    }catch(e){
+      console.warn("Could not open the saved sign-in",e);
+      if(isAuthorizedTeacher)return;
+      if(e.status===401||e.status===403){askAgain();return;}
+      showReconnect(e.status===429?60000:8000,/identitytoolkit/.test(String(e.message))?e.message:"");
+    }finally{clearTimeout(slowNote);if(!globalThis.__b3RestoreRetry)globalThis.__b3RestoringStudent=false;}
+  }
+  function showReconnect(waitMs,reason){
+    showChecking();
+    el("loginCard").querySelector("h2").textContent="Can't reach the server";
+    setLoginMsg(reason||"Check your internet. This page keeps trying by itself, and you do not need to sign in again.");
+    const again=document.createElement("button");again.type="button";again.id="restoreRetryBtn";again.textContent="Try again";
+    const retry=()=>{clearTimeout(globalThis.__b3RestoreRetry);globalThis.__b3RestoreRetry=0;restoreStudent();};
+    again.onclick=retry;el("loginMsg").appendChild(again);
+    document.documentElement.classList.remove("b3-home-auth-pending");
+    globalThis.__b3RestoreRetry=setTimeout(retry,waitMs);
   }
 
   async function switchStudent(){
@@ -2180,7 +2301,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   function classCardHtml(classId){
     const access=currentSettings.classAccess[classId];
-    const info=settingsApi.describeClassAccess(currentSettings,classId,new Date());
+    const info=settingsApi.describeClassAccess(currentSettings,classId,new Date(schoolNow()));
     const editableDays=["mon","tue","wed","thu","fri"];
     const rows=editableDays.map(day=>{
       const ranges=Array.isArray(access.lockWindows[day])?access.lockWindows[day]:[];
@@ -2628,21 +2749,36 @@ document.addEventListener("DOMContentLoaded",function(){
     btn.disabled=true;msg.textContent="Signing in…";msg.style.color="#475569";
     // If the browser has to use a redirect instead of a popup, this page reloads; the flag lets us finish the trip.
     try{sessionStorage.setItem(TEACHER_CARD_FLAG,"1");}catch(e){}
+    let signedInUser=null;
     try{
-      await settingsApi.signInWithGoogle();
+      signedInUser=await settingsApi.signInWithGoogle();
     }catch(e){
       try{sessionStorage.removeItem(TEACHER_CARD_FLAG);}catch(_){}
       const code=e&&e.code;
       msg.style.color="#b91c1c";
-      msg.textContent=code==="auth/popup-closed-by-user"||code==="auth/cancelled-popup-request"?"Sign-in was cancelled. Please try again.":((e&&e.message)||"Could not sign in. Please try again.");
+      msg.textContent=code==="auth/popup-closed-by-user"||code==="auth/cancelled-popup-request"?"Sign-in was cancelled. Please try again.":window.FTTSignInNetworkHelp?.isTeacherSignInBlocked(e)?window.FTTSignInNetworkHelp.teacherMessage():((e&&e.message)||"Could not sign in. Please try again.");
       console.error(e);
       btn.disabled=false;
       return;
     }
+    // Phones sign in by redirect: the whole page goes to Google and comes back here.
+    if(!signedInUser){msg.textContent="Opening Google sign-in…";return;}
     // Signed in. The sign-in listener below sends an authorized teacher to teacher home; wait for it.
     msg.textContent="Signed in. Opening teacher home…";
     setTimeout(()=>{if(document.visibilityState==="visible"){btn.disabled=false;if(isAuthorizedTeacher)goToTeacherHome();}},4000);
   });
+  // A phone sign-in that came back from Google but failed (wrong account, network) says why here.
+  function showGoogleSignInError(){
+    const raw=settingsApi.takeGoogleSignInError&&settingsApi.takeGoogleSignInError();
+    if(!raw)return;
+    const help=window.FTTSignInNetworkHelp;
+    const text=help&&help.isTeacherSignInBlocked({message:raw})?help.teacherMessage():raw;
+    try{sessionStorage.removeItem(TEACHER_CARD_FLAG);}catch(e){}
+    const msg=el("teacherSignInMsg");msg.style.color="#b91c1c";msg.textContent=text;
+    el("teacherGoogleSignInBtn").disabled=false;
+  }
+  window.addEventListener("b3-google-signin-error",showGoogleSignInError);
+  showGoogleSignInError();
 
   el("adminPasswordButton").addEventListener("click",unlockAdminPassword);
   el("manageClassSelect").addEventListener("change",loadClassManagement);
@@ -2862,6 +2998,8 @@ document.addEventListener("DOMContentLoaded",function(){
     currentAccess=access||{authorized:false,role:"",classIds:[]};
     isAuthorizedTeacher=Boolean(authorized&&currentAccess.authorized);
     isAuthorizedAdmin=isAuthorizedTeacher&&currentAccess.role==="admin";
+    // A signed-in teacher, or a boy's tab (his sign-in or his saved name), never sees the teacher sign-in card.
+    try{el("teacherSignInCard").classList.toggle("signed-in",isAuthorizedTeacher||Boolean(user&&(sessionStorage.getItem("b3Games_studentId")||currentAccess.actingAsStudent)));}catch(e){}
     renderHomeClassBar();
     homepageTeacherChecked=true;
     finishHomepageBootstrap();
@@ -2895,9 +3033,9 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 },{once:true});
 </script>
-<script defer src="class-pointer-prototype/activity-share.js?v=20261209-askdlg1"></script>
+<script defer src="class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 <script src="owner-weekly-reminder.js?v=20261130-owner" defer></script>
-</body>
+<script src="labs/labs-api.js?v=20261210-labs1" defer></script><script src="labs/home-tiles.js?v=20261210-labs1" defer></script></body>
 </html>
 
 

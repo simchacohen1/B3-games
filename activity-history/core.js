@@ -12,7 +12,7 @@
   var TOOLS = [
     { id: 'posuk', label: 'Posuk Practice', icon: '📜', page: 'record_pesukim/teacher.html' },
     { id: 'chazara', label: 'Chazara', icon: '🔁', page: 'chazara/teacher.html' },
-    { id: 'shorashim', label: 'Shorashim', icon: '🌳', page: 'shorashim/teacher.html' },
+    { id: 'shorashim', label: 'Shorashim', icon: '🌳', page: 'shorashim/revamp/teacher.html' },
     { id: 'rashi', label: 'Rashi Letters', icon: 'אב', page: 'rashi-letters/teacher.html' },
     { id: 'chayus', label: 'Chayus Meter', icon: '🔥', page: 'chayus-meter/teacher.html' },
     { id: 'daily', label: 'Daily Points', icon: '✅', page: 'student-rewards/teacher.html?tab=Daily%20Points' },
@@ -275,7 +275,9 @@
           var who = who2(sid, cid, null); if (!who) return;
           var when = timeOf(obj(award).savedAt) || Date.parse(date + 'T12:00:00') || 0;
           dailyParts(award).forEach(function (p) {
-            out.push(mk(who, 'daily', when, p.category ? p.category + (p.rating ? ' — ' + p.rating : '') : 'Daily Points', starText(p.points), 'Posted', { key: date + ':' + p.category, points: p.points }));
+            var dr = mk(who, 'daily', when, p.category ? p.category + (p.rating ? ' — ' + p.rating : '') : 'Daily Points', starText(p.points), 'Posted', { key: date + ':' + p.category, points: p.points });
+            if (obj(award).teacherEmail) dr.teacherEmail = String(award.teacherEmail);
+            out.push(dr);
           });
         });
       });
@@ -295,7 +297,9 @@
       var item = obj(r.pointAdjustments[id]);
       var who = who2(item.studentId, item.classId, item); if (!who) return;
       var amount = Number(item.amount || 0); if (!amount) return;
-      out.push(mk(who, 'points', timeOf(item.createdAt), String(item.reason || 'Teacher adjustment'), starText(amount), item.undoneBy ? 'Undone' : 'Posted', { key: id, points: item.undoneBy ? 0 : amount }));
+      var pr = mk(who, 'points', timeOf(item.createdAt), String(item.reason || 'Teacher adjustment'), starText(amount), item.undoneBy ? 'Undone' : 'Posted', { key: id, points: item.undoneBy ? 0 : amount });
+      if (item.teacherEmail) pr.teacherEmail = String(item.teacherEmail);
+      out.push(pr);
     });
     Object.keys(obj(r.redemptionsByStudent)).forEach(function (sid) {
       Object.keys(obj(r.redemptionsByStudent[sid])).forEach(function (key) {

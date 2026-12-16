@@ -83,6 +83,14 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
   branch with current main, so staging always matches live plus the new change.
   Never deploy an old branch to staging.
 - Keep staging-only settings (Storage rules, CORS, test accounts) in place.
+- Staging Cloud Functions: deploy only from a checkout that includes the latest `origin/main`, and only with a staging
+  config (`firebase --config firebase.staging.json deploy --only functions:<name> --project fun-torah-tools-staging`, source
+  `backend/functions-staging`). Never deploy the live folder `backend/functions` (plain `firebase.json`) to staging: its
+  `funTorahStudentAuth` has no preview addresses, so boys cannot sign in on any preview (this happened 3 times on 14 Dec 2026).
+  Never deploy from the shared main folder (it is far behind). `scripts/functions-deploy-guard.cjs` runs before every
+  functions deploy and refuses both; never get around it (no `gcloud functions deploy`, no editing the predeploy hook).
+- Staging Cloud Functions: deploy only your own function by name (`--only functions:<codebase>:<name>`), never a whole
+  functions folder. Sign-in on staging (`funTorahStudentAuth`) comes only from `backend/functions-staging`.
 - Sessions may always read `staging/test-credentials.local.json` (fictional staging accounts only) to run staging tests. Never use it for real accounts, and never commit or post its values.
 - Every session that deploys for testing must use its own Firebase Hosting
   preview channel on `fun-torah-tools-staging`, named after its branch (for
@@ -132,8 +140,8 @@ to them (GitHub's machines, fictional staging accounts only).
   is never given to the browser tests, only to the deploy step and the test-data helpers. It only ever deploys a preview channel named after the branch, never the live staging address, and
   never functions or rules. Never reuse that key for anything else.
 - Specs that name their own `FTT_*_PREVIEW`, `*_SITE`, `*_CLASS` or `*_SHOTS` variables
-  get them from the run automatically. `students` (2 to 6, default 2) sets how many test boys the run
-  gets. 2 to 4: the fixed fictional boys A1, A2, A3, B1 (in that order). 5 to 6: that many fresh fictional boys with
+  get them from the run automatically. `students` (2 to 12, default 2) sets how many test boys the run
+  gets. 2 to 4: the fixed fictional boys A1, A2, A3, B1 (in that order). 5 to 12: that many fresh fictional boys with
   their own passcodes, made for this run in its own class `TEST-CI...-STABILITY` and deleted after (they are added to
   the credentials the specs read, as TEST-ALEF boys, and passed as the boys file to specs with a `*_BOYS` variable).
   A spec that needs other data or settings must set them up itself or be run locally.
@@ -202,6 +210,17 @@ run from inside the repo folder); use it for the Playwright lock instead of writ
 Avoid page scrolling. Every page should fit on one screen at 1366x768 where possible: put the most important things
 on top, use compact layouts, side-by-side sections, tabs or "More" panels, and let only long lists or tables scroll
 inside their own box. Check this in screenshots before asking for review.
+
+## No long lists (design rule)
+
+Never make a teacher or a boy scroll through a long list to find what matters. The important information must be
+visible at a glance.
+- Put the most important thing first (for example: who is waiting to be marked), then the rest.
+- Instead of a long list, use tabs, filters, search, a "Show more" button, or a short summary with click-to-open
+  details (a list of names on one side, the chosen item's details on the other).
+- Wide grids must fit the screen without side-scrolling: show only what needs attention (for example a boy's weak
+  letters) with a "Show all" option, rather than every column at once.
+- No page scrolling at 1366x768. If a list can still grow long, it scrolls inside its own box, below its filters.
 
 ## Workspace and disk space
 

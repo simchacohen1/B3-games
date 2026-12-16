@@ -10,6 +10,11 @@ const STUDENT_PAGES = {
   "class-activities/index.html": "class-activities",
   "class-activities/view.html": "class-activities",
   "class-gallery/index.html": "class-gallery",
+  // Teacher Labs: a lab tool is teacher-made content like a Class Activity, so the Class Activities lock covers it too.
+  "labs/index.html": "class-activities",
+  "labs/view.html": "class-activities",
+  // The door to Rabbi Litvin's separate site (Shakla v'Tarya, B5 ET Morning only): one class's own tool, like a lab tool.
+  "shakla/index.html": "class-activities",
   "class-pointer-prototype/classroom.html": "class-pointer",
   "class-pointer-prototype/index.html": "class-pointer",
   "class-pointer-prototype/my-files.html": "class-pointer",
@@ -37,6 +42,7 @@ const STUDENT_PAGES = {
   "sefer-hamitzvos/index.html": "sefer-hamitzvos",
   "shorashim/backup-before-review-categories-20260906-001156/index.html": "shorashim",
   "shorashim/index.html": "shorashim",
+  "shorashim/revamp/index.html": "shorashim",
   "student-rewards/index.html": "student-rewards",
   "student-rewards/student.html": "student-rewards",
   "weekly-quiz/chossid-lamdan.html": "weekly-quiz",
@@ -44,6 +50,7 @@ const STUDENT_PAGES = {
   "weekly-quiz/practice.html": "weekly-quiz",
   "word-bank/index.html": "word-bank",
   "work-timer/index.html": "work-timer",
+  "my-island/index.html": "my-island",
   "work_timer_v4/index.html": "work-timer",
   "yiddish/index-library.html": "yiddish",
   "yiddish/index.html": "yiddish",
@@ -55,8 +62,10 @@ const EXEMPT_PAGES = {
   "_apps-host/a/ad_selftest01/index.html": "separate add-ons address: sandbox self-test page (staging only), no student data",
   "addon-view.html": "add-on viewer prototype (step 2, staging only, not linked from any tile); Class Activities uses class-activities/view.html with the lock",
   "404.html": "error page",
+  "my-island/add-item.html": "owner page behind teacher-page-guard: edits the My Island shop catalog; boys never open it",
   "admin.html": "teacher/admin",
   "games-tools-settings.html": "teacher/owner settings page (teacher or owner sign-in only, no student data)",
+  "class-schedule.html": "teacher/owner class schedule editor (teacher or owner sign-in only, no student data)",
   "all-pages.html": "index of every page (links only)",
   "davening_student_app/index.html": "old Davening address: only forwards to the home page",
   "assignment-center/prototype.html": "design prototype",
@@ -69,6 +78,9 @@ const EXEMPT_PAGES = {
   "class-pointer-prototype/dashboard.html": "teacher dashboard",
   "comment-log/b3-comment-log.html": "teacher tool",
   "class-activities/teacher.html": "teacher",
+  "labs/manage.html": "teacher (a builder teacher uploads his own lab tools)",
+  "labs/guide.html": "teacher guide (plain text, no student data)",
+  "labs/samples/follow-me-sample.html": "teacher sample file to download (runs only as a Labs tool inside its locked box; no student data)",
   "daily-checklist/teacher.html": "teacher",
   "follow-teacher/teacher.html": "teacher",
   "game-show/teacher.html": "teacher",
@@ -83,6 +95,8 @@ const EXEMPT_PAGES = {
   "record-mishnayos/teacher.html": "teacher",
   "record_pesukim/teacher.html": "teacher",
   "shorashim/teacher.html": "teacher",
+  "shorashim/revamp/pictures.html": "teacher",
+  "shorashim/revamp/teacher.html": "teacher",
   "activity-history/index.html": "teacher activity history (teacher sign-in)",
   "school-usage-report/index.html": "school usage report (owner and principal sign-in)",
   "bug-reports/index.html": "bug report inbox (teacher and owner sign-in)",
@@ -106,5 +120,5 @@ const QUIZ_FEATURES = {
   "record_pesukim/student.html": "chumash-quiz",
   "record-mishnayos/student.html": "record-mishnayos-quiz"
 };
-const GATE_IS_TOOL_GRANT = { "record-mishnayos/student.html": "posuk-practice-scroll", "davening_student_app_et/index.html": "davening", "davening_student_app_wt/index.html": "davening" };
+const GATE_IS_TOOL_GRANT = { "shakla/index.html": "lab-shaklavtarya", "record-mishnayos/student.html": "posuk-practice-scroll", "davening_student_app_et/index.html": "davening", "davening_student_app_wt/index.html": "davening" };
 module.exports = { STUDENT_PAGES, EXEMPT_PAGES, IGNORED_DIRS, QUIZ_FEATURES, GATE_IS_TOOL_GRANT };

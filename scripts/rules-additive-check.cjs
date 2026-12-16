@@ -66,6 +66,10 @@ const ALLOWED_NEW = [
   // readable by signed-in users, proposed ones and all writes by the owner/admins/teachers only). Both are brand-new nodes.
   ['shorashimPath'],
   ['shorashimPictures'],
+  // My Island (#1329, HIGH RISK rules, owner deploys): island records and the catalog are written only by the myIslandAction
+  // function; a boy reads only his own island and own spend history, the owner/admins read all. Two brand-new nodes, nothing existing changes.
+  ['myIsland'],
+  ['studentRewards', 'myIslandSpendsByStudent'],
   // 2026-12-08 (owner deployed, rules #1264 + #1255 + #1253 + Class Activities progress): these nodes are LIVE now. Listed so this check keeps passing against main's file.
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'gameGroups'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'schoolDefaults'],
@@ -80,6 +84,16 @@ const ALLOWED_NEW = [
   // Class Activities saved progress (PENDING OWNER REVIEW, HIGH RISK rules): one record per boy per activity (classActivityProgress/<ws>/<class>/<activity>/<student>).
   // A boy reads and writes only his own record while an active member of that class (no deletes, 100 KB cap, fixed fields). Teachers and admins have no browser access; the server clears it.
   ['classActivityProgress'],
+  // Teacher Labs saved work (PENDING OWNER REVIEW, HIGH RISK rules): labWork/<ws>/<class>/<tool>/<boy>/<key>. A boy reads and writes only his own
+  // records while an active member of the class, and only for a lab tool given to his class (teacherLabs/byClass); no deletes, 100 KB cap,
+  // fixed fields. A teacher of the class (and the owner / admins) reads the class's lab work; nobody else.
+  ['labWork'],
+  // Allow now during a class lock (#1358, HIGH RISK, owner deploys): itemAccess/allowUntil/<item> = a time. Same validate as
+  // closedUntil; who may write it is the existing itemAccess write rule (teachers of the class, owner, admins).
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'itemAccess', 'allowUntil'],
+  // Class timer (PENDING OWNER REVIEW, HIGH RISK rules, 2026-12-14): classTimer/<ws>/<class> = one countdown record. Only a teacher of THAT
+  // class (and the owner / admins) writes or removes it; the class's active boys and its teachers read it; nobody else. Fixed fields.
+  ['classTimer'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';

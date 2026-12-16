@@ -10,6 +10,13 @@
   // teacherHref = teacher page (teacher-home opens this one); companion = extra
   // tile shown whenever its parent tool is on; studentHome:false = not on the
   // student grid of index.html.
+  // classes = a tile for ONLY these classes (every other class, guests and the owner admin never see it). Its id is a "lab-" item id:
+  // arcade-open-policy.js, the server and the database rules already treat those as one class's own tool, closed until the teacher
+  // opens it, so it is in no other class's list.
+  // Shakla v'Tarya is Rabbi Litvin's separate site (own address, own sign-in, own data). Its tile opens shakla/index.html, which asks
+  // the gate first. TEST-B5-ET-MORNING… are the temporary staging classes of e2e-staging/shakla-tile.spec.ts.
+  var SHAKLA_SITE="https://b5etm.sols.tools/";
+  var SHAKLA_CLASSES=["b5_et_morning",/^TEST-B5-ET-MORNING(-|$)/];
   var groups=[
     {id:"learn",icon:REBBE,title:"Chumash Cheder",subtitle:"Learn your posuk, then review it",extra:" island-main",tiles:[
       {id:"posuk-practice-scroll",title:"Posuk Practice Scroll",icon:"📜",href:"record_pesukim/student.html",teacherHref:"record_pesukim/teacher.html"},
@@ -18,7 +25,7 @@
       {id:"posuk-practice-scroll",key:"record-mishnayos-quiz",companion:true,title:"Mishnayos חידון",icon:"🧠",href:"record-mishnayos/student.html?mode=quiz"},
       {id:"chazara",title:"Chazara Chart",icon:"🔁",href:"chazara/index.html",teacherHref:"chazara/teacher.html"}]},
     {id:"roots",icon:"🌳",title:"Shorashim Grove",subtitle:"Grow your Hebrew word skills",extra:" island-main island-roots",tiles:[
-      {id:"shorashim",title:"Shorashim",icon:"🌳",href:"shorashim/index.html",teacherHref:"shorashim/teacher.html"}]},
+      {id:"shorashim",title:"Shorashim",icon:"🌳",href:"shorashim/revamp/index.html",teacherHref:"shorashim/revamp/teacher.html"}]},
     {id:"skills",icon:"📚",title:"Skills Library",subtitle:"Rashi letters, Yiddish, and Gematria",extra:"",tiles:[
       {id:"rashi-letters",title:"Rashi Letters",icon:"אב",iconKind:"rashi",href:"rashi-letters/student.html",teacherHref:"rashi-letters/teacher.html"},
       {id:"yiddish",title:"Yiddish",icon:YIDDISH,iconKind:"img",href:"yiddish/index.html",teacherHref:"yiddish/teacher.html"},
@@ -27,12 +34,14 @@
       {id:"halacha",title:"Halacha",icon:"📔",href:"halacha/index.html?v=20261007-teacher-sync",teacherHref:"halacha/teacher.html"},
       {id:"sefer-hamitzvos",title:"Sefer HaMitzvos",icon:"📖",href:"sefer-hamitzvos/index.html"},
       {id:"chayus-meter",title:"Chayus Meter",studentTitle:"Davening",icon:"🔥",href:"chayus-meter/index.html",teacherHref:"chayus-meter/teacher.html",classHref:{et:"davening_student_app_et/index.html",wt:"davening_student_app_wt/index.html"}},
+      {id:"lab-shaklavtarya",key:"shakla-vtarya",classes:SHAKLA_CLASSES,title:"Shakla v'Tarya",icon:"📜",href:"shakla/index.html"},
       {id:"mishnayos-practice",title:"Mishnayos Practice (classic)",icon:"🕍",href:"mishnayos/student.html",teacherHref:"mishnayos/teacher.html",studentHome:false}]},
     {id:"class",icon:"🏡",title:"Class Village",subtitle:"Your gallery and rewards",extra:"",tiles:[
       {id:"class-gallery",title:"Class Gallery",icon:"🖼️",href:"class-gallery/index.html"},
       {id:"class-activities",title:"Class Activities",icon:"🧩",href:"class-activities/index.html",teacherHref:"class-activities/teacher.html"},
       {id:"gallery",title:"Gallery",icon:"🖼️",href:"class-gallery/index.html",studentHome:false},
       {id:"student-rewards",title:"Student Rewards",icon:"🌟",href:"student-rewards/student.html",teacherHref:"student-rewards/teacher.html"},
+      {id:"my-island",title:"My Island",icon:"🏝️",href:"my-island/index.html",teacherHref:"my-island/index.html"},
       {id:"daily-points",title:"Daily Points",icon:"✅",href:"student-rewards/student.html",teacherHref:"student-rewards/teacher.html?tab=Daily%20Points",studentHome:false},
       {id:"daily-checklist",title:"Daily Checklist",icon:"☑️",href:"daily-checklist/index.html",teacherHref:"daily-checklist/teacher.html"},
       {id:"tag",title:"Tag Game",icon:"🏃",href:"class-gallery/index.html",studentHome:false}]},
@@ -56,11 +65,12 @@
     {id:"game-show-host",icon:"🏆",title:"Game Show — Host",href:"game-show/teacher.html",audiences:["admin"]},
     {id:"posuk-dash",icon:"📜",title:"Posuk Practice Scroll — Teacher Dashboard",href:"record_pesukim/teacher.html",audiences:["admin"]},
     {id:"mishnayos-dash",icon:"📖",title:"Mishnayos Practice — Teacher Dashboard",href:"record-mishnayos/teacher.html",audiences:["admin"]},
-    {id:"shorashim-dash",icon:"🌳",title:"Shorashim — Teacher Dashboard",href:"shorashim/teacher.html?v=20260917-correct-dashboard",audiences:["admin"]},
+    {id:"shorashim-dash",icon:"🌳",title:"Shorashim — Teacher Dashboard",href:"shorashim/revamp/teacher.html",audiences:["admin"]},
     {id:"chazara-dash",icon:"🔁",title:"Chazara — Teacher Dashboard",href:"chazara/teacher.html",audiences:["admin"]},
     {id:"rashi-dash",icon:"אב",iconKind:"rashi",title:"Rashi Letters — Teacher Dashboard",href:"rashi-letters/teacher.html",audiences:["admin"]},
     {id:"checklist-dash",icon:"☑️",title:"Daily Checklist — Teacher View",href:"daily-checklist/teacher.html",audiences:["admin"]},
     {id:"gematria-dash",icon:"🔢",title:"Gematria — Teacher Dashboard",href:"gematria/teacher.html",audiences:["admin"]},
+    {id:"my-island-shop",icon:"🏝️",title:"My Island — shop items",href:"my-island/add-item.html",audiences:["admin"]},
     {id:"rewards-dash",icon:"🏅",title:"Student Rewards — Teacher",href:"student-rewards/teacher.html",audiences:["admin"]},
     {id:"quiz-dash",icon:"📝",title:"Quiz Center — Teacher",href:"weekly-quiz/teacher.html",audiences:["admin"]},
     {id:"halacha-lesson",icon:"📔",title:"Halacha — Teacher Lesson",href:"halacha/index.html?teacher=1&v=20261007-teacher-sync",audiences:["admin"]},
@@ -77,6 +87,18 @@
     {id:"davening-et",icon:"📖",iconLabel:"Siddur",title:"Davening Player — ET",href:"davening_student_app_et/index.html",audiences:["admin"]},
     {id:"davening-wt",icon:"📖",iconLabel:"Siddur",title:"Davening Player — WT",href:"davening_student_app_wt/index.html",audiences:["admin"]}
   ];
+  function classTile(id){var hit=null;groups.forEach(function(g){g.tiles.forEach(function(t){if(t.id===id&&t.classes)hit=t;});});return hit;}
+  // May this class see this tile? Always true for a normal tile (its tool grant decides); a one-class tile only for its own classes.
+  function classHasTile(id,classId){
+    var t=classTile(id);classId=String(classId||"");
+    return !t||t.classes.some(function(c){return typeof c==="string"?c===classId:c.test(classId);});
+  }
+  // The one-class tools of this class, as items for the 🔒 "What can the boys use?" panel and the settings page.
+  function classItems(classId){
+    var out=[];
+    groups.forEach(function(g){g.tiles.forEach(function(t){if(t.classes&&classHasTile(t.id,classId))out.push({id:t.id,name:t.title,icon:t.icon,group:"tool",lab:true});});});
+    return out;
+  }
   function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
   function iconHtml(t,where){
     if(t.iconKind==="img")return where==="student"
@@ -99,7 +121,7 @@
     opts=opts||{};
     var teacher=opts.audience==="teacher",html="";
     groups.forEach(function(g){
-      var tiles=g.tiles.filter(function(t){return teacher?opts.isOn(t.id):t.studentHome!==false;});
+      var tiles=g.tiles.filter(function(t){return teacher?(t.classes?classHasTile(t.id,opts.classId):opts.isOn(t.id)):t.studentHome!==false;});
       if(!tiles.length)return;
       var cards=tiles.map(function(t){
         var href=opts.hrefFor?opts.hrefFor(t):t.href;
@@ -136,10 +158,11 @@
   // Review queues a teacher can open from the Approvals button on teacher-home.
   var approvalLinks=[
     {grant:"chazara",title:"Chazara recordings",icon:"🔁",href:"chazara/teacher.html"},
-    {grant:"shorashim",title:"Shorashim recordings",icon:"🌳",href:"shorashim/teacher.html"},
+    {grant:"shorashim",title:"Shorashim recordings",icon:"🌳",href:"shorashim/teacher.html?tab=recordings"},
     {grant:"posuk-practice-scroll",title:"Posuk recordings",icon:"📜",href:"record_pesukim/teacher.html"},
+    {grant:"rashi-letters",title:"Rashi recordings",icon:"אב",iconKind:"rashi",href:"rashi-letters/teacher.html?tab=recordings"},
     {grant:"student-rewards",title:"Point requests & prize purchases",icon:"🌟",href:"student-rewards/teacher.html"},
     {grant:"homework",title:"Homework to review",icon:"📚",href:"assignment-center/teacher.html"}
   ];
-  root.B3HomeToolRegistry=Object.freeze({groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,classKind:classKind,teacherTileHref:teacherTileHref,esc:esc});
+  root.B3HomeToolRegistry=Object.freeze({SHAKLA_SITE:SHAKLA_SITE,classTile:classTile,classHasTile:classHasTile,classItems:classItems,groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,classKind:classKind,teacherTileHref:teacherTileHref,esc:esc});
 })(typeof window!=="undefined"?window:globalThis);

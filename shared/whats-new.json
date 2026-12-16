@@ -2,6 +2,143 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-15",
+      "label": "Dec 15–21",
+      "groups": [
+        {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "New first tab, “Who did it?”: one grid of which boys did which pesukim. A red ✗ means most of the class recorded that pasuk and he did not. Tap a square to hear it, tap a boy for his list.",
+            "“Needs attention” now goes by those missing pesukim, not by how many days went by."
+          ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is, and you see how much has come (for example 40%). Next time it opens much faster.",
+            "⏹ Stop all on Teacher Home (and “Stop everything for this class” in the Class Pointer menu) ends the lesson and frees the boys, also when it is open on another computer. Locks stay as they are.",
+            "Deleting an Interactive from My files, or ending the lesson, now closes it on every boy’s screen.",
+            "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on.",
+            "Interactive: a boy with two tabs open now counts as seeing it when the workbook is in front of him. His name is red only when none of his tabs shows it.",
+            "Student Screens: when every boy has his own copy of a workbook, his tile now shows the workbook and follows him from page to page."
+          ]
+        },
+        {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "Posuk Marking: a recording plays only when you press Play or are in Start marking, never by itself. Student Screens stay silent when a boy listens to his own recording."
+          ]
+        },
+        {
+          "title": "Yiddish Library",
+          "icon": "📚",
+          "items": [
+            "Story Detective fits on one screen, so the boys no longer scroll down to find the Next button.",
+            "“Allow now” works for Yiddish while your class is locked: the boys can open it and practice, and everything else stays locked."
+          ]
+        },
+        {
+          "title": "Games",
+          "icon": "🎮",
+          "items": [
+            "Playground games (Tag, Reverse Tag, Manhunt): the arrow keys and W A S D keep working after a click or a pop-up, also on a Hebrew keyboard. Boys on slower computers now run at full speed.",
+            "Each Playground game now uses up only its own daily minutes. Waiting in the lobby or playing Regular Tag no longer uses up Manhunt time."
+          ]
+        },
+        {
+          "title": "Student Report",
+          "icon": "📈",
+          "items": [
+            "Time period now has Today and Yesterday. The class table, a boy’s report, the CSV files and the quiz PDFs all show just that day."
+          ]
+        },
+        {
+          "title": "Homework",
+          "icon": "📚",
+          "items": [
+            "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once.",
+            "Homework: a boy can send more photos any time, also after his homework is marked done. He stays done, and you see the new photo waiting for you until you press Seen.",
+            "Assignments: ↩ Send back returns a boy’s work with your note. He fixes it and hands it in again. You still see his earlier work, and his name is orange until then."
+          ]
+        },
+        {
+          "title": "Teacher Home",
+          "icon": "🏠",
+          "items": [
+            "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
+            "👁 Peek: in the class box at the top, press Peek to look at another class in one tab only. Your other tabs stay on your class. Press Back, or close the tab, when you are done.",
+            "Teacher Home shows what is waiting for you in all of your classes, whichever class is picked: red numbers on the tools, and a line on top like Posuk ET 3 · WT 1. Tap one to open that class.",
+            "Shakla v'Tarya: B5 ET Morning has a tile for Rabbi Litvin's Gemara site. It starts closed; open it in 🔒 What can the boys use?",
+            "🕒 Class times: set when each of your classes meets, from Teacher Home. Classes with no times yet are named at the top."
+          ]
+        },
+        {
+          "title": "Games and tools",
+          "icon": "🔒",
+          "items": [
+            "“Games are closed” now shows only when they really are. A boy with slow internet sees “Checking… (slow connection)” while the page keeps trying, then “Can’t reach the server”.",
+            "A lock now counts only for the class a boy is signed in to. A boy in two classes is no longer blocked by a lock in the other one, and the locked screen says which class is locked.",
+            "“Allow now” works after you lock the whole class: the boys’ home page shows just the tool you allowed, and it opens. Everything else stays locked."
+          ]
+        },
+        {
+          "title": "Davening",
+          "icon": "🔥",
+          "items": [
+            "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        },
+        {
+          "title": "Multiplayer Arcade",
+          "icon": "🎮",
+          "items": [
+            "Playground Games: Tag, Reverse Tag and Manhunt can now be played in five worlds: Playground, Space, Desert, Underwater and City. The boy who starts the game picks the world."
+          ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards.",
+            "With a PDF open, Send to students now has \"This PDF\": one tap and every boy gets his own copy.",
+            "Show to class: Stop now always closes it on every boy's screen, also for a boy with a slow connection.",
+            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom."
+          ]
+        },
+        {
+          "title": "My Island",
+          "icon": "🏝️",
+          "items": [
+            "My Island: buildings now earn coins. A House earns 10 a day, a Bakery 25. They hold up to 2 days; the boy taps the building to collect.",
+            "My Island: the Beis Chabad brings a new person to the island every day (up to 4 for each level).",
+            "My Island: each island has 2 or 3 resources (wood, stone, fish...) that grow back daily. Some buildings need ones it lacks: boys buy them on a classmate's island, and the coins go to him.",
+            "My Island: the new 🏪 Market sells every resource at any time, at double the classmate price, so no boy gets stuck.",
+            "Put away now asks \"Are you sure?\" first, so a building is not taken off the island by mistake. He always keeps it in My things."
+          ]
+        },
+        {
+          "title": "For every class",
+          "icon": "🏫",
+          "items": [
+            "Home page: a boy who is already signed in gets in faster. If his internet is slow or drops, the page tells him and keeps trying, and he does not have to sign in again.",
+            "Opening and closing now always follow New York school time, even when a boy's computer clock is wrong, so a tool you open really opens for him."
+          ]
+        },
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
+            "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
+            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-08",
       "label": "Dec 8–14",
       "groups": [
@@ -9,11 +146,45 @@
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
-            "Teacher Home has a fresh new look, with big picture tiles for every tool. Customizing it (rename sections, drag tools around, hide ones you do not use) is coming soon.",
+            "If a school or home internet filter blocks sign-in, the boy (or teacher) now sees exactly which addresses to ask the filter to allow, instead of a technical error.",
+            "Teacher sign-in now works on phones and iPads: Google opens in the same tab and brings you back signed in. A wrong account is named in the message.",
+            "Pages open straight into your account again, with a short Loading… instead of the sign-in cards. Signed-in boys no longer see the Teacher Sign In card.",
+            "Teacher Home has a fresh new look, with big picture tiles for every tool.",
+            "✏️ Edit home now works: move, hide and pin your tiles and rename sections. It is saved to your account, on any computer.",
             "Student Screens in the top bar now opens Class Pointer right on your students’ screens, with a green Send everyone to share screen button at the top.",
             "Vocabulary Progress is no longer in the Teacher Home menu (the Word Bank page and the saved words are untouched).",
             "The Davening Player tile on Teacher Home now opens the Davening page for your class (Eastern or Western time).",
-            "New 🎨 Look button in the top bar: pick Bright, Soft, Calm or Dark colors, and Playful, Clean or Bold icons. It remembers your choice on this computer."
+            "New 🎨 Look button in the top bar: pick Bright, Soft, Calm or Dark colors, and Playful, Clean or Bold icons. It remembers your choice on this computer.",
+            "The Approvals button now includes Rashi recordings, shows how many are waiting next to each item (for example Posuk recordings · 3), and greys out the ones with nothing waiting.",
+            "Posuk Practice has a new Sefer Torah picture on Teacher Home when the Bold icons are picked in 🎨 Look.",
+            "New big switch on the Teacher Home class bar: Boys can use the site ON (green) or OFF (red). One tap locks or unlocks your class right away, and it always matches 🔒 What can the boys use?",
+            "The 👣 Follow the Teacher button is gone from the class bar at the top of teacher pages. The 🔒 and 👆 buttons stay."
+          ]
+        },
+        {
+          "title": "Teacher Labs",
+          "icon": "🧪",
+          "items": [
+            "New 🧪 My lab for builder teachers: upload your own tools for your own classes. Boys see them on their home page once you open them in 🔒.",
+            "New Follow me switch in your lab tools: turn it on and every boy's copy shows the page you are on, and moves when you move. You see how many boys are with you."
+          ]
+        },
+        {
+          "title": "Quiz Center",
+          "icon": "📝",
+          "items": [
+            "Quiz Center has a new look: a picture on every quiz, one-screen Give quiz page, and Quiz control shows 10 questions at a time. Tick Select questions to open, lock or reveal several questions at once.",
+            "New Home: create options in one row; tabs Ready to Give, Assigned, Archived. One short line per quiz with a subject tag and picker. Assigned shows who finished and the average. Rename from ⋯."
+          ]
+        },
+        {
+          "title": "My Island",
+          "icon": "🏝️",
+          "items": [
+            "New: My Island. Boys trade points for island coins, build up their island and Beis Chabad, dress an avatar and visit classmates. It starts closed; open it from the panel.",
+            "My Island: every boy gets 500 free island coins to start (once, no points used). Locked shop items now show their price, and Add to Gallery sits in the shop header so it covers nothing.",
+            "My Island: every House brings a family of 4 who walk around the island, and the top bar counts the people. The Beis Chabad appears once 20 people live there.",
+            "My Island: a boy can return island coins he bought and has not used, and gets his points back at the same rate. The free coins stay coins."
           ]
         },
         {
@@ -21,6 +192,13 @@
           "icon": "🧩",
           "items": [
             "Class Activities has a new look: folders on the left, a picture on each activity, a Shown/Hidden switch and a ⋯ menu. Archive hides without deleting."
+          ]
+        },
+        {
+          "title": "Rashi Letters",
+          "icon": "אב",
+          "items": [
+            "The Rashi Letters teacher page fits on one screen: tabs To mark (one recording at a time, with Next), Boys and Letter scores (weak letters first)."
           ]
         },
         {
@@ -40,6 +218,17 @@
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "New ⏱ class timer in the teacher bar: pick the minutes and a short note, and every boy in the class sees the countdown at the top of his page.",
+            "Class Pointer opens for your boys by itself when you start a lesson, even in a locked class (only Class Pointer). After the lesson it goes back to how it was.",
+            "Class Pointer Interactive: a boy watching your Interactive in a small window (for example with Zoom beside it) now sees it fill his whole window, with nothing cut off.",
+            "Class Pointer Interactive: the bar shows each boy’s name, green with ✓ when he really sees it and red when not (point at it to see why). Tap a red name to send it again to just him.",
+            "Class Pointer Interactive: Share works like the whiteboard (Stop sharing / Show to students in the bottom bar), with how many boys really see it and why not.",
+            "Student Screens: the green Send everyone button is now a small Ask all to share screen button next to Choose students. Point at it to see what it does.",
+            "Interactive: the workbook page now fits whole in full screen, and its controls share one thin line with the tabs, so the page is bigger.",
+            "Class Pointer: a PDF now opens with the whole page showing, also in full screen. Zoom in, Fit width and Whole page buttons; the top bar fits on a laptop.",
+            "New in Class Pointer: Interactive. Open an HTML activity and every boy sees it live. Tap a boy’s name to give him a turn: everyone sees what he taps.",
+            "👆 Interactive has a new choice: give each boy his own copy. They all answer at the same time, their answers are saved (see them under 📋 Answers), and Follow me keeps everyone on your page.",
+            "📘 How to make an Interactive (next to the Class Pointer choices) gives you a ready note for ChatGPT, so your activity works both ways.",
             "Pages no longer flash an old or wrong screen first. You see one small spinner until the page is ready.",
             "Tidier pages: Word Bank and Chazara teacher pages show one Back button instead of two or three, and Class Pointer's menu no longer repeats Class Activities (it is in Teacher Tools).",
             "Class Pointer now opens by itself for your class whenever you start a lesson, and closes when the lesson ends, so the boys can always follow you without you opening anything first.",
@@ -52,19 +241,24 @@
             "Student Screens: a boy with two tabs now always has just one tile, and his tile no longer stays blank. The “Ask to share” button no longer covers the extra-minutes button.",
             "Pages boys leave open all day now check for a new version every 2 minutes, so everyone ends up on the same page.",
             "Student Screens: a boy's tile now switches to the page he just opened within seconds, and canvas games show their picture instead of a black box.",
-            "When you press Ask to share, the boy now sees a clear box on whatever page he is on, with a Share my screen button. It also works from a Student Screens window."
+            "When you press Ask to share, the boy now sees a clear box on whatever page he is on, with a Share my screen button. It also works from a Student Screens window.",
+            "Class Pointer My files: click anywhere on a file to open it (no more Open button), with bigger pictures. Tick boxes let you pick several files to delete, move to a folder or send to the class at once.",
+            "Show to class: press “📺 Show” on a boy’s tile and his page shows large on every boy’s screen, with his name, until you press Stop. A boy can press “I want to show” to ask; you say yes or no."
           ]
         },
         {
           "title": "For every class",
           "icon": "🏫",
           "items": [
+            "New Class schedule in Games & tools settings: outside your class times your boys see “This class meets at 1:00 pm”, so a morning class can't play during the afternoon class.",
+            "Sefer HaMitzvos has new coloring pictures for Monday and Tuesday of Vayigash (December 14–15).",
             "The 🔒 button on every teacher page now opens “What can the boys use?” as a pop-up, with “3 open” or “All closed” beside it.",
             "Posuk Practice, Pesukim & Students tab: the page now says you can choose any sefer, Bereishis through Devarim, when you open pesukim for your class.",
             "The 🔒 panel now starts with the class lock: see when the lock ends, unlock now for 15 to 60 minutes, lock now, or follow the schedule.",
             "The 🔒 panel can now close things too: every tool and game has an Open / Closed switch that saves when you tap it, plus Close all, Close selected, and Close all Learning / Recess.",
             "The 🔒 pop-up now opens straight to the panel, with no flash of the old arcade page.",
             "The 🔒 panel has real icons for more tools, Class Activities moved to Student tools, and View as teacher shows the same panel (read-only).",
+            "Work Timer is no longer in Student tools in 🔒 “What can the boys use?”. It is a teacher’s own time tracker, so boys can no longer open it.",
             "Games & tools settings has a new look: colored sections, an icon and Open / Closed button for each item, a daily limit box, and a Boys today panel with +5 min.",
             "The 🔒 panel has a new look: a big lock banner on top, colored sections for tools, learning and recess games, and an icon with an Open / Closed button for each item.",
             "Your class now stays put: opening a page, Davening or an old link no longer switches you to another class. Only you switching classes changes it.",
@@ -72,7 +266,57 @@
             "Home page: tapping a tile you have closed now says “Your teacher has closed this for now” instead of doing nothing.",
             "Add to Gallery: if the connection is weak, the picture is sent again by itself and, if it still fails, tells the boy plainly what to do. His picture stays in the box.",
             "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did.",
-            "Student information is more private: each teacher now sees only his own classes and boys, and boys see only their own work."
+            "Student information is more private: each teacher now sees only his own classes and boys, and boys see only their own work.",
+            "Davening player: Az Yashir now has a second, full recording (3:42) right after the usual one. Pick either one; Next and Continue automatically play only one of them.",
+            "Boys already inside a tool no longer see a \"Having trouble checking access\" screen when the internet blinks for a moment; the tool stays open.",
+            "In 🔒 What can the boys use?, Opened tools stay open now also has 5 min, 15 min and Custom, where you type any number of minutes.",
+            "Class locked but want one tool open? Press Allow now on it in 🔒 What can the boys use?. Only that one opens, for the time you pick; your usual list stays as it is.",
+            "In 🔒 What can the boys use?, Unlock class for now also has Until I lock it, Rest of today and Custom, where you type any number of minutes."
+          ]
+        },
+        {
+          "title": "School usage report",
+          "icon": "📊",
+          "items": [
+            "School usage report has a new look: big numbers on top, a green, yellow or red card per class, top tools on the right. Click a class for its day-by-day activity.",
+            "School usage report and Principal Center: B3 ET and B3 WT now show Rabbi Simcha Cohen and Rabbi Akiva Hall as teachers, instead of “Me”.",
+            "School usage report: class colors count boys only (red = no boys). A 👨‍🏫 mark shows the teacher used it, and ▲/▼ compares with last week.",
+            "School usage report: new Teachers active number, click a top number to show just those classes, and tools are grouped into Teaching, Learning and Games & rewards.",
+            "School usage report opens on Class Pointer: teachers who used it, lessons, and who taught each class. Boys active and games are on tab 2."
+          ]
+        },
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Shorashim (new version, coming soon): a level is done only when all 10 words are mastered, with a celebration and a level map; each new shoresh is taught first; quick word reviews.",
+            "Shorashim (new version, coming soon): new words come 5 at a time, and a boy can tap \"Words I know\" to add words he knows to his games (he still masters them the normal way).",
+            "The boys' Shorashim button now opens the new Shorashim. It opens and closes for your class the same way as before (no separate switch).",
+            "The Shorashim tile on Teacher Home now opens the new Shorashim teacher page. Shorashim recordings and word approvals still open from Approvals."
+          ]
+        },
+        {
+          "title": "Games",
+          "icon": "🎮",
+          "items": [
+            "Playground Tag and Manhunt: other players move smoothly, a tag counts when the catcher touches you on his screen, and a small Internet dot shows each boy if his own connection is slow."
+          ]
+        },
+        {
+          "title": "Yiddish Library",
+          "icon": "📚",
+          "items": [
+            "Yiddish Story 2 (Living Dream) is here in 8 steps. Each step stays closed until you open it on the Yiddish teacher page, and a boy starts Story 2 after he finishes Story 1."
+          ]
+        },
+        {
+          "title": "Homework",
+          "icon": "📚",
+          "items": [
+            "Homework has one Assignments page: work waiting for your check is on top, and each boy shows green (handed in), yellow (started) or grey (not yet).",
+            "Tap a boy to check his work, or press Mark done (with a short note) if he gave it in another way. It counts as done everywhere.",
+            "Waiting for your check shows every waiting boy at once as a name tag, grouped by assignment. Tap a name to open his work.",
+            "Boys can send photos and PDFs with any homework (📎 Upload photos/files). You see them on the homework page for each boy."
           ]
         }
       ]

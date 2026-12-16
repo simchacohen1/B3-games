@@ -10,7 +10,7 @@
   window.__b3PrizeAlerts = true;
   var API = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsTeacher';
   var STORE_URL = new URL('student-rewards/teacher.html?tab=Prize%20Store', new URL('./', (document.currentScript && document.currentScript.src) || location.href)).href;
-  var POLL_MS = 60000, stopped = false, timer = null, busy = false, last = { count: 0, items: [] };
+  var POLL_MS = 60000, stopped = false, timer = null, busy = false, last = { count: 0, items: [], loaded: false };
 
   function auth() { try { return window.firebase && firebase.apps.length && firebase.auth(); } catch (e) { return null; } }
   function lsGet(k, session) { try { return (session ? sessionStorage : localStorage).getItem(k) || ''; } catch (e) { return ''; } }
@@ -31,12 +31,15 @@
 
   // A badge on every link that opens the Prize Store.
   function paintBadges(count) {
+    // Teacher Home counts per class (shared/teacher-home-waiting.js): no second badge with every class added together.
+    if (window.B3TeacherHomeWaiting) return;
     css();
     var links = document.querySelectorAll('a[href*="student-rewards/teacher.html"],[data-prize-badge-host]');
-    // The Prize Store page has its own count in its menu; the pop-up's Review button never gets one.
+    // The Prize Store page has its own count in its menu; the pop-up's Review button never gets one, and neither does the
+    // Teacher Home Approvals list, which shows its own "· n" count.
     var onStorePage = /student-rewards\/teacher\.html/.test(location.pathname);
     Array.prototype.forEach.call(links, function (a) {
-      if (a.closest('#b3PrizePop') || (onStorePage && !a.hasAttribute('data-prize-badge-host'))) return;
+      if (a.closest('#b3PrizePop') || a.closest('#approvalsModal') || (onStorePage && !a.hasAttribute('data-prize-badge-host'))) return;
       var b = a.querySelector(':scope > .b3-prize-badge');
       if (!b) { b = document.createElement('span'); b.className = 'b3-prize-badge'; b.setAttribute('role', 'status'); a.appendChild(b); }
       // Write only when a value really changed: every write is a page change that wakes the observer below,
@@ -78,7 +81,7 @@
       if (res.status === 401 || res.status === 403) { stopped = true; try { sessionStorage.setItem('b3PrizeAlertsOff:' + u.uid, '1'); } catch (e) {} return; } // not a Student Rewards teacher: stay quiet
       if (!res.ok) return;
       var data = await res.json();
-      last = { count: Number(data.count) || 0, items: data.items || [] };
+      last = { count: Number(data.count) || 0, items: data.items || [], loaded: true };
       paintBadges(last.count);
       window.dispatchEvent(new CustomEvent('b3-prize-pending', { detail: last }));
       var key = 'b3PrizeSeen:' + u.uid, seen = Number(lsGet(key)) || 0;

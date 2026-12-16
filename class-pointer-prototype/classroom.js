@@ -312,12 +312,23 @@ function showTakenOver(detail){
   const ownerBack=detail&&detail.byLead===true&&detail.mineLead===false;
   takenOverNotice.querySelector('h2').textContent=ownerBack?'The class’s own teacher started their lesson':'This lesson was taken over';
   takenOverNotice.querySelector('.cp-taken-text').textContent=ownerBack?'Students always see their own teacher’s lesson, so your lesson in this class has ended and nothing you share reaches them. You can open it again after the teacher ends their lesson.':'Another Class Pointer window (or teacher) opened this class after you, so the students moved to that lesson and this one has ended. Only one lesson can be live for a class at a time.';
-  takenOverNotice.querySelector('button').hidden=ownerBack;
+  const back=takenOverNotice.querySelector('button');back.hidden=ownerBack;back.textContent='Take this class back';
+  // Stop everything: "Start another class" is inside the closed Students panel, so the way back is offered here.
+  if(detail&&detail.stopped){
+    takenOverNotice.querySelector('h2').textContent='This class was stopped';
+    takenOverNotice.querySelector('.cp-taken-text').textContent='“Stop everything for this class” was pressed. The lesson has ended and the boys are free.';
+    back.textContent='Start the class again';
+  }
   takenOverNotice.hidden=false;
 }
 document.addEventListener('class-pointer-taken-over',event=>{
   if(!isTeacher||!started&&!openingClass)return;
   takenOverNow=true;endClass();showTakenOver(event&&event.detail);
+});
+// Stop everything for this class was pressed, here or on another computer (class-stop-all.js).
+document.addEventListener('class-pointer-stop-all',()=>{
+  if(!isTeacher||!started&&!openingClass)return;
+  void endClass();showTakenOver({stopped:true});
 });
 document.addEventListener('class-pointer-teacher-restored',()=>{
   if(!isTeacher)return;activityTeacherAuthorized=true;
@@ -366,7 +377,7 @@ function receiveStudent(connection){
         send(duplicate.connection,{type:'replaced'});
         setTimeout(()=>duplicate.connection.close(),300);
       }
-      clearTimeout(handshake);member={id:'student:'+connection.peer,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);try{window.B3UsageLog?.join(member.studentId||String(name).toLowerCase())}catch{}publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);return;
+      clearTimeout(handshake);member={id:'student:'+connection.peer,parts:message.parts===true,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);try{window.B3UsageLog?.join(member.studentId||String(name).toLowerCase())}catch{}publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);return;
   };
   let joinPending=false;
   connection.on('data',message=>{
@@ -389,7 +400,12 @@ function receiveStudent(connection){
       if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
       if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
       // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
-      if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){window.ClassPointerLiveMirror?.fromStudent(member,message);return}
+      // Show to class: boys cannot ask to be shown, so an old cached page's present-request / present-cancel is dropped here.
+      if(message.type==='present-request'||message.type==='present-cancel')return;
+      if(message.type==='present-need'){window.ClassPointerPresent?.fromStudent(member,message);return}
+      if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){try{window.ClassPointerPresent?.relay(member,message)}catch{}window.ClassPointerLiveMirror?.fromStudent(member,message);return}
+      // Interactive: a tap from the boy holding control (interactive-mode.js checks that it is his turn), or a request to resend the picture.
+      if(message.type==='ia-tap'||message.type==='ia-resync'||message.type==='ia-page'||message.type==='ia-shown'){window.ClassPointerInteractive?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
       // The same authenticated, permission-checked drawing pipeline serves embedded students.
       if(!['point','pointer-hide','highlight','edit-highlights'].includes(message.type))return;
@@ -401,7 +417,7 @@ function receiveStudent(connection){
         // Background connection from another Fun Torah Tools page. Always needs a server-verified ticket.
         if(!gate?.required||joinPending){connection.close();return}
         joinPending=true;
-        gate.verify(message.ticket,connection.peer).then(verified=>{joinPending=false;if(!verified||member||!connection.open||!started){console.info('[Class Pointer] teacher: ticket for '+tag+' rejected or connection gone ('+(!verified?'not verified':!connection.open?'closed':'other')+')');connection.close();return}clearTimeout(handshake);member=admitPresence(connection,verified,message.activity)}).catch(()=>{joinPending=false;connection.close()});
+        gate.verify(message.ticket,connection.peer).then(verified=>{joinPending=false;if(!verified||member||!connection.open||!started){console.info('[Class Pointer] teacher: ticket for '+tag+' rejected or connection gone ('+(!verified?'not verified':!connection.open?'closed':'other')+')');connection.close();return}clearTimeout(handshake);member=admitPresence(connection,verified,message.activity,message.parts===true)}).catch(()=>{joinPending=false;connection.close()});
         return;
       }
       if(gate&&gate.required){
@@ -418,6 +434,7 @@ function receiveStudent(connection){
     }
     if(!member||(member.presence?presence.get(member.id):members.get(member.id))!==member)return;
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
+    if((message.type==='ia-tap'||message.type==='ia-resync'||message.type==='ia-page'||message.type==='ia-shown')&&member.admitted){window.ClassPointerInteractive?.fromStudent(member,message);return}
     if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
     if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
@@ -450,15 +467,15 @@ function noteScriptFailures(member,message){
   member.scriptsFailed=list.length?list:null;roster();
 }
 function cleanActivity(value){return String(typeof value==='string'?value:'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,40)}
-function admitPresence(connection,verified,activity){
+function admitPresence(connection,verified,activity,parts){
   const studentId=verified.studentId,name=C.cleanName(verified.studentName)||'Student';
   if(removedStudents.has(studentId)){send(connection,{type:'removed'});setTimeout(()=>connection.close(),300);return null}
   // A boy may have several tabs open: each keeps its own connection (closing one never disconnects
   // the others), and the Students panel still lists him once.
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
-  const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now()};
+  const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now(),parts:parts===true};
   applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
-  sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);roster();
+  sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);window.ClassPointerPresent?.joined();roster();
   return entry;
 }
 function dropPresence(entry,notice){
@@ -734,6 +751,8 @@ function endClass(){
   window.ClassPointerPoll?.reset();
   if(!isTeacher||closingClass)return endPromise;
   closingClass=true;window.ClassPointerTeacherTabs?.ownerEnded();
+  // The Interactive lives on this page, not in the lesson: left open it went to the boys again as soon as another class was started.
+  window.ClassPointerInteractive?.stop?.(true);
   window.ClassPointerActivityShares?.closeAll();
   window.ClassPointerBoards?.endClass();
   window.ClassPointerPdf?.close(true);
@@ -766,7 +785,7 @@ function endClass(){
 }
 function clearStudentVideo(){const oldCall=mediaCall;mediaCall=null;oldCall?.close();$('lesson').srcObject=null;$('placeholder').hidden=false;drawPointers()}
 function leaveClass(){
-  window.ClassPointerPoll?.reset();window.ClassPointerBoards?.reset();window.ClassPointerPdf?.reset();cancelHover();highlighter?.cancel();highlighter?.receive([]);clearTimeout(joinTimer);joining=false;admitted=false;clearStudentVideo();const oldConnection=teacherConnection;teacherConnection=null;oldConnection?.close();const oldPeer=peer;peer=null;oldPeer?.destroy();
+  window.ClassPointerPoll?.reset();window.ClassPointerInteractiveView?.reset();window.ClassPointerBoards?.reset();window.ClassPointerPdf?.reset();cancelHover();highlighter?.cancel();highlighter?.receive([]);clearTimeout(joinTimer);joining=false;admitted=false;clearStudentVideo();const oldConnection=teacherConnection;teacherConnection=null;oldConnection?.close();const oldPeer=peer;peer=null;oldPeer?.destroy();
   state={sharing:false,mode:'selected',tools:{pointer:false,highlight:false,pen:false,select:false},members:[],points:{}};$('joinForm').hidden=autoJoin;$('joinClass').disabled=false;$('leaveClass').hidden=true;$('pointerLayer').replaceChildren();$('permissionText').textContent=autoJoin?'Connecting to your class.':'Enter your name to join your class.';status(autoJoin?'Connecting to your class…':'Not connected.');
 }
 function joinSucceeded(){
@@ -818,10 +837,12 @@ function joinClass(event){
         // Network trouble: try again. A real refusal (not in this class, signed out): stop and explain.
         if(autoJoin&&!(error.status>=400&&error.status<500)){scheduleReconnect();return}
         stopReconnecting=true;leaveClass();fail(error.message||'The school could not confirm you for this class.')}return}}
-      if(teacherConnection!==connection)return;send(connection,{type:'join',name,studentId,ticket})});
+      if(teacherConnection!==connection)return;send(connection,{type:'join',name,studentId,ticket,parts:true})});
     connection.on('data',message=>{
       if(teacherConnection!==connection||!message)return;
       if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
+      // Interactive: the teacher's live activity (ia-start / ia-data / ia-control / ia-alive / ia-stop).
+      if(typeof message.type==='string'&&message.type.startsWith('ia-')){if(admitted)window.ClassPointerInteractiveView?.fromTeacher(message);return}
       if(window.ClassPointerBoards?.fromTeacher(message))return;
       if(message.type==='lesson-zones'){window.ClassPointerPdf?.setStudentZones?.(message);return}
       if(message.type==='lesson-zone-denied'){status('That part of the board is locked for you. Write inside your own box.');return}

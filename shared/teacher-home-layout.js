@@ -27,6 +27,7 @@
     { id: 'sefer-hamitzvos', section: 'learning' },
     { id: 'chayus-meter', section: 'learning' },
     { id: 'davening', section: 'learning' },
+    { id: 'shakla-vtarya', section: 'learning' },
     { id: 'chumash-quiz', section: 'learning', hidden: true },
     { id: 'record-mishnayos-quiz', section: 'learning', hidden: true },
     { id: 'mishnayos-practice', section: 'learning', hidden: true },
@@ -37,6 +38,7 @@
     { id: 'student-rewards', section: 'class' },
     { id: 'weekly-quiz', section: 'class' },
     { id: 'class-activities', section: 'class' },
+    { id: 'my-island', section: 'class' },
     { id: 'class-gallery', section: 'class' },
     { id: 'multiplayer-center', section: 'class' },
     { id: 'daily-points', section: 'class', hidden: true },
@@ -51,9 +53,9 @@
     { id: 'class', title: 'Class' },
     { id: 'reports', title: 'Reports' }
   ];
-  // Sidebar items (not tiles). The first four are pinned on top by default; the rest fold under "More".
-  var SIDE = ['manage-class', 'homework', 'approvals', 'follow-teacher', 'act-as-student', 'student-report', 'bug-reports', 'nigri-sync'];
-  var DEFAULT_PINNED = ['manage-class', 'homework', 'approvals', 'follow-teacher'];
+  // Sidebar items (not tiles). The first five are pinned on top by default; the rest fold under "More".
+  var SIDE = ['manage-class', 'homework', 'approvals', 'follow-teacher', 'class-times', 'act-as-student', 'student-report', 'bug-reports', 'nigri-sync'];
+  var DEFAULT_PINNED = ['manage-class', 'homework', 'approvals', 'follow-teacher', 'class-times'];
   var COLORS = ['blue', 'green', 'rose', 'amber', 'violet', 'teal', 'orange', 'slate'];
   var DEFAULT_COLOR = { live: 'blue', learning: 'green', 'class': 'rose', reports: 'amber' };
 
