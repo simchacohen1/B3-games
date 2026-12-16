@@ -374,3 +374,22 @@ test('staging runner clears only the test boys\' Chazara day counter, on staging
   assert.match(fs.readFileSync('e2e-staging/chazara-cycle.spec.ts', 'utf8'), /ci:reset-chazara-today/);
   assert.equal(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.UTC(2026, 11, 11, 3))), '2026-12-10');
 });
+test('a noise now and then is not reading: pauses never count for more time than his voice was really heard', () => {
+  const c = CC.speakCounter(); c.mark(0);
+  for (let t = 200; t <= 120000; t += 200) c.sample(t, t % 4000 === 0); // one short noise every 4 seconds
+  assert.ok(c.seconds() < 20, 'two minutes of coughs must not pay a point: ' + c.seconds());
+});
+test('a slow computer: readings that come late (1.5 s apart) while he reads still count the full time', () => {
+  const c = CC.speakCounter(); c.mark(0);
+  for (let t = 200; t <= 30000; t += 200) c.sample(t, true);
+  for (let t = 31500; t <= 36000; t += 1500) c.sample(t, true);
+  for (let t = 36200; t <= 60000; t += 200) c.sample(t, true);
+  assert.equal(c.seconds(), 60);
+});
+test('the page loads the same shared scripts as the old Chazara page (never an older lock or share script)', () => {
+  const now = fs.readFileSync('chazara-cycle/index.html', 'utf8'), old = fs.readFileSync('chazara/index.html', 'utf8');
+  for (const f of ['game-gate', 'student-lock', 'activity-share', 'guest-mode']) {
+    const v = html => (new RegExp(f + '\\.js\\?v=([\\w-]+)').exec(html) || [])[1];
+    assert.ok(v(now), f); assert.equal(v(now), v(old), f);
+  }
+});

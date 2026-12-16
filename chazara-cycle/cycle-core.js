@@ -263,19 +263,26 @@
   // Speaking time for points. The Chayus Meter says, reading by reading, whether a voice is heard now. A boy reading
   // aloud breathes and pauses between words; those short pauses count as speaking once his voice comes back within
   // PAUSE_BRIDGE_MS. A longer silence counts nothing, and a pause he never comes back from counts nothing.
+  // Like the Chayus Meter (15 Dec 2026): pauses never count for more time than he was really heard since the last ones, so
+  // a cough or a noise every few seconds is not reading; and a late reading on a slow computer is a pause, not lost time.
   const PAUSE_BRIDGE_MS = 5000; // owner, 2026-12-10: a pause up to 5 seconds counts as speaking
   const MAX_READING_GAP_MS = 600;
   function speakCounter() {
-    let counted = 0, pending = 0, last = null; // pending: quiet time since Start or since his voice was last heard
+    let counted = 0, last = null;
+    let pending = 0; // quiet time since Start or since his voice was last heard
+    let credit = PAUSE_BRIDGE_MS; // pause time his heard voice has earned (full at Start: getting ready counts)
     return {
       // A new time base (session start, resume after a pause): the time in between never counts.
-      mark(now) { last = now; pending = 0; },
+      mark(now) { last = now; pending = 0; credit = PAUSE_BRIDGE_MS; },
       sample(now, heard) {
         if (last === null || !Number.isFinite(now) || now < last) { last = now; return; }
-        const dt = Math.min(MAX_READING_GAP_MS, now - last); last = now;
+        const gap = now - last, dt = Math.min(MAX_READING_GAP_MS, gap); last = now;
         // Getting ready at Start counts like any short pause: only once his voice is heard, and only up to 5 seconds.
-        if (heard) { if (pending <= PAUSE_BRIDGE_MS) counted += pending; pending = 0; counted += dt; }
-        else { pending += dt; }
+        pending += heard ? gap - dt : gap;
+        if (!heard) return;
+        const bridged = pending <= PAUSE_BRIDGE_MS ? Math.min(pending, credit) : 0;
+        counted += bridged + dt; pending = 0;
+        credit = Math.min(PAUSE_BRIDGE_MS, credit - bridged + dt);
       },
       seconds() { return Math.round(counted) / 1000; }
     };
