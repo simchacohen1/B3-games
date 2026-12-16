@@ -650,7 +650,8 @@
   }
   // A timer ran out or the game changed: decide again with what is known. While a check is reading (it starts by forgetting who he
   // is) nothing is decided here, that check decides when it is done: deciding in between covered an open page for a moment.
-  function redecide() { if (lastSettings && !requestInFlight) decide(lastSettings); }
+  // The same while "Checking… (slow connection)" is up (waitingSince): only a real answer may replace it.
+  function redecide() { if (lastSettings && !requestInFlight && !waitingSince) decide(lastSettings); }
   // One page can hold several games (the Playground: Regular Tag, Reverse Tag, Manhunt). It says which game he is really in, and
   // when a round is going: only that game's own daily minutes run, and only during its rounds. The lobby, waiting for players and
   // the other games on the page never use up a game's minutes. Pages that never say anything count as before.
