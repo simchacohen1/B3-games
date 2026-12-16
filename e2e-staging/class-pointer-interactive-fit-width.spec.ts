@@ -124,6 +124,16 @@ async function openReal(t: Page, mode: string) {
 }
 async function stop(t: Page) { await t.evaluate(() => (window as any).ClassPointerInteractive.stop()); await expect(t.locator('#cpInteractive')).toBeHidden({ timeout: 20000 }); await t.waitForTimeout(1500); }
 
+// The workbook's own Fit page button (the same one brings Fit width back). -> the page it shows; the whole page must be on the screen.
+const pressFit = async (p: Page, f: FrameLocator) => { await f.locator('#zoom').evaluate(e => (e as HTMLElement).click()); await p.waitForTimeout(1500); };
+async function fitPage(p: Page, f: FrameLocator, frame: string, what: string) {
+  await f.locator('html').evaluate(e => e.scrollTo(0, 0)); await pressFit(p, f);
+  const r = (await f.locator('#paper').boundingBox())!, box = (await p.locator(frame).last().boundingBox())!;
+  measured[what] = { width: Math.round(r.width), height: Math.round(r.height), room: Math.round(box.height) };
+  expect(r.y + r.height, what + ': the whole page is on the screen').toBeLessThanOrEqual(box.y + box.height + 1);
+  return r.width;
+}
+
 async function removeStandIns(t: Page) {
   // Remove the stand-in files from the fictional teacher's My files.
   await t.evaluate(async stamp => {
@@ -210,6 +220,7 @@ test('an HTML workbook page fills the width for the teacher and the boys, in and
 
   // ---------- Before: the same workbook without interactive-fit.js ----------
   for (const p of [t, ...all]) await p.route(BLOCK, r => r.abort());
+  const oldFit: Record<number, number> = {}, TF = '#cpInteractive iframe', BF = '#cpIaView iframe';
   for (const mode of ['own', 'watch']) {
     await openReal(t, mode);
     for (const p of all) await expect(bFrame(p).locator('#paper')).toBeVisible({ timeout: 90000 });
@@ -217,6 +228,10 @@ test('an HTML workbook page fills the width for the teacher and the boys, in and
     await setFull(t, true);
     measured['before ' + mode] = await fill(t, tFrame(t), HOLD);
     if (mode === 'own') await shot(t, 'BEFORE-teacher-1366-full-screen');
+    if (mode === 'own') for (const [w, h] of [[1920, 1080], [1366, 768]]) {
+      await t.setViewportSize({ width: w, height: h }); await t.waitForTimeout(1200);
+      oldFit[w] = await fitPage(t, tFrame(t), TF, 'before, Fit page ' + w); await shot(t, 'BEFORE-fit-page-button-teacher-' + w); await pressFit(t, tFrame(t));
+    }
     await shot(a, 'BEFORE-boy-1366-' + mode);
     if (mode === 'own') { await t.setViewportSize({ width: 1920, height: 1080 }); await t.waitForTimeout(1200); await shot(t, 'BEFORE-teacher-1920-full-screen'); if (b) await shot(b, 'BEFORE-boy-1920-own'); await t.setViewportSize({ width: 1366, height: 768 }); }
     await setFull(t, false); await stop(t);
@@ -267,6 +282,15 @@ test('an HTML workbook page fills the width for the teacher and the boys, in and
       await fills(t, tFrame(t), HOLD, what + ': page 7'); await shot(t, 'AFTER-teacher-typed-on-page-7');
       await bFrame(a).locator('#jump').selectOption('7'); await typeInBlank(a, bFrame(a), '#overlay input', 'Efron', what + ': boy'); await shot(a, 'AFTER-boy-typed-on-page-7');
       await bFrame(a).locator('#overlay input').first().fill('');
+      // Its own Fit page button, in full screen: one whole page as big as the screen allows, never the old small size.
+      for (const [w, h] of [[1920, 1080], [1366, 768]]) {
+        await t.setViewportSize({ width: w, height: h }); await t.waitForTimeout(1500);
+        const now = await fitPage(t, tFrame(t), TF, what + ': Fit page ' + w); await shot(t, 'AFTER-fit-page-button-teacher-' + w);
+        expect(now / oldFit[w], what + ': Fit page ' + w + ' is bigger than the old small size').toBeGreaterThan(1.05);
+        await pressFit(t, tFrame(t)); await fills(t, tFrame(t), HOLD, what + ': Fit width again ' + w); await shot(t, 'AFTER-fit-width-button-again-teacher-' + w);
+      }
+      await fitPage(a, bFrame(a), BF, what + ': boy, Fit page'); await shot(a, 'AFTER-fit-page-button-boy-1366');
+      await pressFit(a, bFrame(a)); await fills(a, bFrame(a), BOY, what + ': boy, Fit width again');
     }
 
     await t.setViewportSize({ width: 1920, height: 1080 }); await t.waitForTimeout(1500);

@@ -144,7 +144,7 @@ test('Interactive workbook: words start at 16 pixels, Small / Medium / Large is 
     await expect.poll(() => inkBox(t)).not.toBeNull();
     await t.waitForTimeout(400);
     // Where the words are on the workbook's page, as a fraction of the page.
-    const onPage = async () => { const ink = (await inkBox(t))!, page = (await inside.locator('#page').boundingBox())!; return { w: ink.w, h: ink.h, y: ink.y, fx: (ink.x - page.x) / page.width, fy: (ink.y - page.y) / page.height }; };
+    const onPage = async () => { const ink = (await inkBox(t))!, page = (await inside.locator('#page').boundingBox())!; return { w: ink.w, part: ink.w / page.width, page: page.width, h: ink.h, y: ink.y, fx: (ink.x - page.x) / page.width, fy: (ink.y - page.y) / page.height }; };
     const before = await onPage();
     expect(before.h, '16 pixel letters, top of H to the tail of y/g').toBeGreaterThan(10 * big); expect(before.h).toBeLessThan(20 * big);
     await shot(t, 'interactive-medium-next-to-the-worksheet-words');
@@ -175,7 +175,9 @@ test('Interactive workbook: words start at 16 pixels, Small / Medium / Large is 
     await inside.locator('#area').evaluate(e => { e.scrollTop = 40; });
     await expect.poll(async () => Math.round(zoomed.y - ((await inkBox(t))?.y ?? 0)), { timeout: 8000 }).toBeGreaterThan(36 * big);
     await inside.locator('#fit').click();
-    await expect.poll(async () => Math.abs((await inkBox(t))!.w - before.w), { timeout: 8000 }).toBeLessThan(3);
+    // The Text tool's colors and sizes make the toolbar wider, so with the pointer the workbook has a little more room and is shown a
+    // little bigger, words and all: the words keep their share of the page, within 3 pixels.
+    await expect.poll(async () => { const now = await onPage(); return Math.abs(now.part - before.part) * now.page; }, { timeout: 8000 }).toBeLessThan(3);
 
     // Large, then Small; a reload remembers Small.
     await textTool(t); await sizeBtn(t, 24).click();
