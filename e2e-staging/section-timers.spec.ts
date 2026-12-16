@@ -4,8 +4,8 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // Timed Open all / Close all for each section of 🔒 "What can the boys use?". A test teacher, the test owner and one test boy, in the
-// run's own fresh class (students=5). The 10 minutes are really waited, so this takes about 15 minutes. ci:owner-teaches
-//   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="section-timers.spec.ts" -f students=2
+// run's own fresh class. The 10 minutes are really waited, so this takes about 15 minutes. ci:owner-teaches
+//   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="section-timers.spec.ts" -f students=3
 const SITE = String(process.env.FTT_SECTIONS_PREVIEW || '').replace(/\/$/, '');
 const CLASS = String(process.env.FTT_SECTIONS_CLASS || '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_SECTIONS_PREVIEW must be a fun-torah-tools-staging address.');
@@ -13,7 +13,8 @@ if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].inc
 const SHOTS = process.env.FTT_SECTIONS_SHOTS || path.join('staging-results', 'section-timers');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const boy = (credentials?.studentAccounts || []).filter(s => s.classId === 'TEST-ALEF')[0];
+// A3: A1 and A2 are in most other runs, and another teacher sharing to them would cover this boy's screen during the 10 minutes.
+const boy = (credentials?.studentAccounts || []).find(s => s.classId === 'TEST-ALEF' && s.name === 'Test Student A3');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 test.describe.configure({ mode: 'serial' });
