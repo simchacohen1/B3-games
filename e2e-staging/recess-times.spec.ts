@@ -152,7 +152,8 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
 
   // A class time starts: the class is closed, recess too. The class is over: recess is on again.
   await stagingDb('PUT', TIMES, { days: { [nyDay()]: { a: { start: nyTime(Date.now() - 120000), end: nyTime(Date.now() + 20 * 60000) } } } });
-  await expect(gate(wrongClock)).toHaveText(/class time/, { timeout: 45000 });
+  await expect(gate(wrongClock)).toHaveText(/Closed right now|class time/, { timeout: 45000 });   // a tool that is not switched on simply says closed
+  await expect(teacher.getByText(/Class time: everything is closed/)).toBeVisible({ timeout: 30000 });
   await expect.poll(() => create(gamer, GAME), { timeout: 30000 }).not.toBe('made');
   await expect(teacher.locator('#recessStrip')).toHaveCount(0, { timeout: 30000 });
   await shot(wrongClock, 'boy-class-time-closes-recess');
