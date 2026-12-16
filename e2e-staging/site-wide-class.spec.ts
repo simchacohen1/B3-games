@@ -60,7 +60,8 @@ async function switchTo(page: Page, id: string) {
 
 test('the class chosen once is used by every teacher page, in every open tab, and kept', async ({ browser }) => {
   const { ctx, first } = await teacherContext(browser);
-  // Tab A: a teacher page opened on class A (an explicit choice) makes A the class for the whole site.
+  // The teacher's shared class is A (a ?class= link alone no longer sets it: tests/class-never-changes-by-itself.test.cjs).
+  await first.evaluate(id => { const u = (window as any).firebase.auth().currentUser.uid; for (const k of [u, '*']) { localStorage.setItem('b3TeacherClass:' + k, id); localStorage.setItem('b3TeacherClassLast:' + k, id); } }, CLS_A);
   const a = await open(ctx, `/weekly-quiz/teacher.html?class=${CLS_A}`);
   await expectTag(a, CLS_A);
   await expect(a.locator('#fttTeacherClassBtn')).toBeVisible();
@@ -69,7 +70,7 @@ test('the class chosen once is used by every teacher page, in every open tab, an
   // Other teacher pages, opened with NO class in the link, land on A, never on the first class or ET.
   const posuk = await open(ctx, '/record_pesukim/teacher.html');
   const history = await open(ctx, '/activity-history/index.html');
-  const multiplayer = await open(ctx, '/multiplayer/index.html');
+  const multiplayer = await open(ctx, '/multiplayer/index.html?class=' + CLS_A);   // as Teacher Home links it; without a class the page asks
   const showTeacher = await open(ctx, '/game-show/teacher.html');
   await expectTag(posuk, CLS_A); await expectTag(history, CLS_A); await expectTag(multiplayer, CLS_A); await expectTag(showTeacher, CLS_A);
   await expect(multiplayer.locator('#status, .notice').first()).toContainText(NAME(CLS_A), { timeout: 45000 });

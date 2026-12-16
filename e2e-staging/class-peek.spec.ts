@@ -74,7 +74,7 @@ async function open(ctx: BrowserContext, url: string) {
 
 test('Peek from the class tag: only this tab switches, the tag shows, Back ends it, normal picking moves both tabs', async ({ browser }) => {
   const ctx = await teacherContext(browser);
-  const one = await open(ctx, '/activity-history/index.html'), two = await open(ctx, '/multiplayer/index.html');
+  const one = await open(ctx, '/activity-history/index.html'), two = await open(ctx, '/multiplayer/index.html?class=' + CLS_A);   // as Teacher Home links it
   await onShared(one, CLS_A); await onShared(two, CLS_A);
   await shot(two, 'tab-2-before-on-shared-class');
   await mark(two);
@@ -93,7 +93,7 @@ test('Peek from the class tag: only this tab switches, the tag shows, Back ends 
 
   // It lasts in this tab: a refresh and another page. A new tab starts on the shared class.
   await one.reload({ waitUntil: 'domcontentloaded' }); await peeks(one, CLS_B);
-  await one.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' }); await peeks(one, CLS_B);
+  await one.goto(SITE + '/multiplayer/index.html?class=' + CLS_B, { waitUntil: 'domcontentloaded' }); await peeks(one, CLS_B);
   await expect(one.locator('#status, .notice').first()).toContainText(NAME(CLS_B), { timeout: 45000 });
   const three = await open(ctx, '/activity-history/index.html'); await onShared(three, CLS_A); await three.close();
 

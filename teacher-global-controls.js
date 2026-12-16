@@ -583,6 +583,7 @@
       '@media(max-width:620px){.ftt-boys-status{display:none}}',
       // The big class tag: its own colour per class (ET blue, WT green, others their own), one tap to switch.
       'body button#fttTeacherClassBtn{width:auto;height:42px;padding:0 16px;display:inline-flex;align-items:center;gap:9px;background:var(--ftt-class-colour,#475569);color:#fff;font:800 22px Arial,sans-serif;white-space:nowrap;border-radius:999px;box-shadow:0 2px 6px #0f172a40}',
+      'body #fttTeacherQuickBar button#fttTeacherClassBtn[aria-expanded=true]{background:var(--ftt-class-colour,#475569)}',   // readable while its menu is open
       'body button#fttTeacherClassBtn .ftt-class-label{font:800 11px Arial,sans-serif;letter-spacing:.08em;opacity:.9}',
       'body button#fttTeacherClassBtn .ftt-class-caret{font-size:15px;opacity:.9}',
       'body #fttTeacherQuickBar.docked #fttTeacherClassBtn{background:var(--ftt-class-colour,#475569);height:34px;font-size:17px;padding:0 12px;box-shadow:0 0 0 2px #ffffffaa}',
