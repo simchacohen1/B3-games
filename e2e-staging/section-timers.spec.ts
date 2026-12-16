@@ -55,7 +55,7 @@ async function start(p: Page, sid: string, what: 'Open' | 'Close', choice: strin
 }
 const card = (name: string) => hub.locator('#gameCategories article.game', { hasText: name }).first();
 const covered = () => game.locator('#b3-gate-overlay');
-// The page fits the screen, and no button of the panel lies on another one.
+// The panel's own page fits the screen (the Arcade page behind the plain pop-up is longer), and no button of the panel lies on another one.
 const layout = (p: Page) => p.evaluate(() => {
   const list = document.getElementById('chooserList')!.getBoundingClientRect(), bad: string[] = [];
   const els = [...document.querySelectorAll('#chooserList h3 button, .bp-timer button, .bp-timer .bp-left, .bp-ask > *, .bp-foot > *, .bp-nm, .bp-sw')].map(e => ({ e, r: e.getBoundingClientRect() }))
@@ -65,7 +65,7 @@ const layout = (p: Page) => p.evaluate(() => {
     if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(els[i].e.textContent + ' / ' + els[j].e.textContent);
   }
   const off = els.filter(x => x.r.right > innerWidth + 1 || x.r.left < -1).map(x => x.e.textContent);
-  return { bad, off, scrolls: document.documentElement.scrollHeight > innerHeight + 1 };
+  return { bad, off, scrolls: /boys-panel-(page|embed)/.test(document.documentElement.className) && document.documentElement.scrollHeight > innerHeight + 1 };
 });
 const fits = async (p: Page) => expect(await layout(p)).toEqual({ bad: [], off: [], scrolls: false });
 
