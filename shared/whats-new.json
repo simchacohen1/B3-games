@@ -50,6 +50,13 @@
           "title": "My Island",
           "icon": "🏝️",
           "items": [
+            "Put away now asks \"Are you sure?\" first, so a building is not taken off the island by mistake. He always keeps it in My things."
+          ]
+        },
+        {
+          "title": "My Island",
+          "icon": "🏝️",
+          "items": [
             "My Island: buildings now earn coins. A House earns 10 a day, a Bakery 25. They hold up to 2 days; the boy taps the building to collect.",
             "My Island: the Beis Chabad brings a new person to the island every day (up to 4 for each level)."
           ]
