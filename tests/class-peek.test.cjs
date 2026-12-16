@@ -85,7 +85,7 @@ test('a browser that blocks tab storage does not pretend to peek', () => {
 
 test('the teacher bar: a Peek button per class, a "Peeking" tag with Back, and Peek groups in the two page pickers', () => {
   const s = read('teacher-global-controls.js');
-  assert.match(s, /'👁 Peek'\)/); assert.match(s, /'👁 Peeking:'/); assert.match(s, /'← Back'/);
+  assert.match(s, /'👁 Peek'\)/); assert.match(s, /'Peeking:'/); assert.match(s, /'← Back'/);
   assert.match(s, /PEEK_SELECTS = \['homeClassPick', 'pointerClassChoice'\]/);
   assert.match(s, /window\.addEventListener\('change', onPeekPicked, true\)/, 'before any page handler sees the choice');
   assert.match(s, /if \(isPeeking\(\)\) return;\s+\/\/ a peek is this tab's only/, 'the quick panels do not write the shared memory while peeking');

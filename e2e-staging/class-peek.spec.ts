@@ -47,6 +47,9 @@ async function tagIsClear(p: Page) {
       if (t.contains(x)) return; const b = x.getBoundingClientRect(); if (!b.width || !b.height || getComputedStyle(x).visibility === 'hidden') return;
       if (b.left < r.right - 1 && b.right > r.left + 1 && b.top < r.bottom - 1 && b.bottom > r.top + 1) out.push(x.id || x.textContent!.trim());
     });
+    // The tag may not push any other button of the bar out of the window, or make the page wider than it.
+    if (root !== document.body) root.querySelectorAll('button,a,select').forEach(x => { const b = x.getBoundingClientRect(); if (b.width && b.height && getComputedStyle(x).visibility !== 'hidden' && b.right > innerWidth + 1) out.push('pushed out: ' + (x.id || x.textContent!.trim())); });
+    if (document.documentElement.scrollWidth > innerWidth + 1) out.push('page wider than the window: ' + document.documentElement.scrollWidth);
     const kids = [...t.children].map(c => c.getBoundingClientRect());
     kids.forEach((k, i) => { if (k.right > r.right + 1 || (i && k.left < kids[i - 1].right - 1)) out.push('its own parts'); });
     return out;
