@@ -94,7 +94,7 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await db('PUT', OPEN, true);
   await db('PUT', GRANT, true);
 
-  // ON: the boy has the tile, his island and its 500 coins.
+  // ON: the boy has the tile, his island and his coins.
   const boyPage = await newPage(browser);
   boyPage.on('response', async r => { if (/\/studentRewardsLogin/.test(r.url()) && r.ok()) { const j = await r.json().catch(() => ({})); if (j.studentId) islandId = String(j.studentId); } });
   await boyPage.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
@@ -111,8 +111,9 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await expect(boyPage.locator('#points')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => islandId, { timeout: 30000 }).not.toBe('');
   await db('PUT', `myIsland/islands/${islandId}/items`, { h1: { itemId: 'house', level: 1, x: 2, y: 1, boughtAt: Date.now() - 86400000 } });
+  await db('PUT', `myIsland/islands/${islandId}/coins`, 430);   // a new boy's coins are only written once he buys something
   const saved = await db('GET', `myIsland/islands/${islandId}`);
-  expect(saved?.coins).toBe(500);
+  expect(saved?.coins).toBe(430);
 
   const teacher = await newPage(browser);
   await signInAdult(teacher, teacherAccount!, SITE);
@@ -185,8 +186,8 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await boyHome(boyPage);
   await expect(islandTile(boyPage).first()).toBeVisible({ timeout: 45000 });
   await openIslandPage(boyPage);
-  await expect(boyPage.locator('#points')).toContainText('500', { timeout: 60000 });
-  await shot(boyPage, 'boy-island-back-with-his-500-coins');
+  await expect(boyPage.locator('#points')).toContainText('430', { timeout: 60000 });
+  await shot(boyPage, 'boy-island-back-with-his-430-coins');
   await teacherHome(teacher);
   await expect(islandTile(teacher).first()).toBeVisible({ timeout: 45000 });
 });
