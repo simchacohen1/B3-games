@@ -112,7 +112,7 @@ test(`Student Screens shows ${HOW_MANY} boys' sols.tools pages live, masked, lig
   expect(note, 'the boy sees the small note while the teacher is viewing').not.toBeNull();
   await shot(pages[0], 'boy-sees-note-while-viewed');
   const notes = await Promise.all(pages.map(p => p.locator('#cpMirrorNote').textContent()));
-  expect(notes.every(x => /Your teacher can see your sols.tools screen/.test(x || ''))).toBe(true);
+  expect(notes.every(x => /Your teacher or principal can see your sols.tools screen/.test(x || ''))).toBe(true);
 
   // Privacy: the secret strings are nowhere in the teacher's replay.
   const leaked = await t.evaluate(() => {
