@@ -156,3 +156,18 @@ test('8. Class times page: one clear explanation, no extra box, one screen', asy
   expect(await panel.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   await shot(panel, 'class-times-page');
 });
+test('9. Master Schedule: one tap fills in the times, nothing is saved before "Save times", then the class has them', async () => {
+  const saved = () => teacher.evaluate(async cls => (await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/schedule/days').once('value')).val() || {}, CLASS);
+  const before = JSON.stringify(await saved());
+  await panel.locator('#masterClass').selectOption('b2-et'); await panel.locator('#masterPart').selectOption('first');
+  await panel.locator('#masterFill').click();
+  await expect(panel.locator('#status')).toContainText('Not saved yet'); await expect(panel.locator('#now')).toContainText('Mon 8:45 am – 10:15 am');
+  expect(JSON.stringify(await saved())).toBe(before);
+  expect(await panel.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  // Three times on every day is the fullest week a class can have: no row may push another out of the box.
+  expect(await panel.evaluate(() => { const b = document.getElementById('box')!; return Math.max(b.scrollHeight - b.clientHeight, b.scrollWidth - b.clientWidth); })).toBeLessThanOrEqual(0);
+  await shot(panel, 'master-schedule-filled-in-not-saved');
+  await panel.locator('#save').click(); await expect(panel.locator('#status')).toHaveText('Saved.', { timeout: 30000 });
+  expect((await saved() as any).mon).toEqual({ a: { start: '08:45', end: '10:15' }, b: { start: '10:25', end: '11:10' }, c: { start: '11:20', end: '12:00' } });
+  await shot(panel, 'master-schedule-saved');
+});
