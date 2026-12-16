@@ -110,3 +110,10 @@ test('OFF: the island page itself never calls the server for a boy; ON again rel
   for (const v of [true, null]) { p = on(); send(v); assert.equal(await p, true); }
   assert.equal(reloads, 1);
 });
+
+test('the panel keeps a class\'s own tools (Shakla v\'Tarya) when the owner\'s ON/OFF settings arrive', () => {
+  const center = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'multiplayer/center.js'), 'utf8');
+  const lists = center.match(/allIds = shownItems\(\)[^;]*;/g) || [];
+  assert.equal(lists.length, 2);
+  for (const l of lists) assert.match(l, /\.concat\(classOnly\)/);
+});
