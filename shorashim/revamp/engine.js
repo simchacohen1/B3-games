@@ -207,7 +207,7 @@
     const tl = Math.round(Number(t.startLevel) || 0), tu = Number(t.updatedAt) || 0;
     if (tl >= 1 && tl <= (maxLevel || 500) && tu > placedAt) { if (p.start !== tl || p.startBy !== 'teacher' || p.placedAt !== tu) changed = true; p.start = tl; p.startBy = 'teacher'; p.placedAt = tu; }
     // a later test he asked for himself only ever moves him up; a newer level or retake from the teacher (a newer placedAt) counts over it
-    const up = retests(unlocked).filter(r => r.to && r.at > (Number(p.placedAt) || 0)).reduce((m, r) => Math.max(m, r.to), 0);
+    const up = retests(unlocked).filter(r => r.up > 0 && r.at > (Number(p.placedAt) || 0)).reduce((m, r) => Math.max(m, r.to), 0);
     const needTest = !(Number(p.start) >= 1) || (Number(t.retakeAt) || 0) > (Number(p.placedAt) || 0);
     return { profile: raiseStart(p, Math.min(up, maxLevel || 500)), needTest, changed };
   }

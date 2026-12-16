@@ -96,7 +96,7 @@ test('Test my level again: level 10 to level 30, once a day, nothing lost, never
     await s.locator('.tab[data-tab="booklet"]').click(); await expect(s.locator('.tab.on')).toContainText('Booklet'); await expect(s.locator('#retestBtn')).toBeHidden();
     await s.locator('.tab[data-tab="vocab1"]').click(); await expect(s.locator('#lvlTag')).toHaveText('Level 10');
     await s.locator('#retestBtn').click(); await expect(s.locator('#v-rintro')).toBeVisible(); await expect(s.locator('#rintroLvl')).toHaveText('Level 10');
-    await noScroll(s, 'retest intro'); expect(await overlaps(s), 'retest intro').toEqual([]); await shot(s, 'boy-before-the-test');
+    await noScroll(s, 'retest intro'); expect(await s.evaluate(() => document.querySelector('#rstartBtn')!.getBoundingClientRect().top - document.querySelector('#v-rintro .rule')!.getBoundingClientRect().bottom), 'room between the note and the button').toBeGreaterThanOrEqual(10); expect(await overlaps(s), 'retest intro').toEqual([]); await shot(s, 'boy-before-the-test');
     await s.locator('#rbackBtn').click(); await expect(s.locator('#retestBtn')).toBeEnabled();   // looking at it does not use up the day
     await s.locator('#retestBtn').click(); await s.locator('#rstartBtn').click();
     const asked = await takeTest(s, bank, 30, 'boy-test-question');
@@ -131,6 +131,7 @@ test('Test my level again: level 10 to level 30, once a day, nothing lost, never
     const r1 = t.locator(`tr[data-sid="${A1}"]`), r2 = t.locator(`tr[data-sid="${A2}"]`);
     await expect(r1.locator('.retested')).toContainText('Up 20 levels'); await expect(r1.locator('.retested')).toContainText('today: 10 → 30');
     await expect(r2.locator('.retested')).toContainText('No change'); await expect(r2.locator('.retested')).toContainText('today');
+    await expect(r2.locator('.startcell'), 'a test that did not move him up leaves his start as it was').toContainText('from the test'); await expect(r2.locator('.startsel')).toHaveValue('1');
     for (const size of SIZES) {
       await t.setViewportSize(size); await t.waitForTimeout(400); await noScroll(t, `teacher ${size.width}x${size.height}`); expect(await overlaps(t), `teacher ${size.width}x${size.height}`).toEqual([]);
       if (size.width > 1200) expect(await t.evaluate(() => { const g = document.querySelector('.tstudents .scrollbox')!; return g.scrollWidth - g.clientWidth; }), `the boys table fits without side-scrolling at ${size.width}`).toBeLessThanOrEqual(1);

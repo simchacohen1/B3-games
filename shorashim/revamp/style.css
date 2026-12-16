@@ -483,6 +483,7 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 @media (max-height:760px){.home .start{gap:8px}.home .start .mascot{width:70px;height:76px}body.boy .home .scrolltitle .he{font-size:32px}.homeacts .act{min-height:40px}}
 .homeacts .act.wide{grid-column:1/-1}
 .homeacts .act b{font-weight:inherit;line-height:1.1}
+#v-rintro .rule{margin:0 0 14px}#v-rintro .row{align-items:center}
 .retested{white-space:nowrap}#boys th,#boys td{padding:8px 6px}#boys .startsel{max-width:92px}#boys .retake{padding-left:8px;padding-right:8px}
 @media (max-width:1320px){#boys{font-size:14px}#boys th{font-size:12px}#boys th,#boys td{padding:8px 4px}}
 .retested b{color:var(--green)}

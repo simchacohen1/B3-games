@@ -617,7 +617,7 @@ test('retest: the raised level comes back when he opens the page, the saved star
   assert.ok(bank.levels[29].ids.includes(next.id), 'his next new word is from level 30');
   assert.equal(JSON.stringify(words), before);
   // a retest that did not move him, or was not finished, changes nothing
-  assert.equal(E.resolvePlacement(saved, {}, 70, { [E.retestKey('2026-12-16', 10, 10)]: 2000, [E.retestKey('2026-12-17', 10)]: 3000 }).profile.start, 10);
+  assert.equal(E.resolvePlacement(saved, {}, 70, { [E.retestKey('2026-12-16', 10, 10)]: 2000, [E.retestKey('2026-12-17', 10)]: 3000 }).profile.start, 1);
   assert.equal(E.raiseStart({ start: 40 }, 30).start, 40, 'never down');
 });
 
