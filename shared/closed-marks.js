@@ -154,12 +154,17 @@
     // A closed tile does nothing for a boy except a small shake: it already says "Closed". A teacher can open everything.
     doc.addEventListener('click', function (e) {
       var el = e.target.closest && e.target.closest('.b3-closed');
-      if (!el || teacher || el.classList.contains('activity-closed') || el.hasAttribute('data-teacher-locked')) return; // those two answer for themselves
+      if (!el || teacher) return;
+      marks(); // opened a moment ago? Then this tap opens it.
+      if (!el.classList.contains('b3-closed') || el.classList.contains('activity-closed') || el.hasAttribute('data-teacher-locked')) return; // those two answer for themselves
       e.preventDefault(); e.stopPropagation();
       el.classList.remove('b3-closed-shake'); void el.offsetWidth; el.classList.add('b3-closed-shake');
     }, true);
     var area = doc.getElementById('gamesArea');
     new MutationObserver(follow).observe(area, { attributes: true, attributeFilter: ['class'] });
+    // A padlock or an older "closed" put on or taken off one tile, and "Allow now": the mark follows at once, not a second later.
+    new MutationObserver(marks).observe(area, { subtree: true, attributes: true, attributeFilter: ['data-teacher-locked'] });
+    root.addEventListener('b3lock:allow', function () { setTimeout(marks, 0); });
     setInterval(follow, 1000);
     follow();
   }

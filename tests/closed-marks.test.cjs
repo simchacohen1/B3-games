@@ -110,3 +110,9 @@ test('the compact home layout never shows a tile the page has hidden', () => {
   const hide = css.indexOf('.game-group .student-card-shell>.game-card:is(.hidden,.tile-locked-out){display:none!important}');
   assert.ok(show > 0 && hide > show, 'hidden and locked-out tiles are hidden again after the grid rule');
 });
+
+test('"Allow now" on the home page: the mark goes at once, and a tap is checked again before it is blocked', () => {
+  const js = read('shared/closed-marks.js');
+  assert.match(js, /attributeFilter: \['data-teacher-locked'\]/); assert.match(js, /addEventListener\('b3lock:allow'/);
+  assert.match(js, /marks\(\); \/\/ opened a moment ago/);
+});

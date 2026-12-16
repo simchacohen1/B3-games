@@ -201,6 +201,7 @@ test('after the big LOCK: the boy reaches the one allowed tool from his home pag
     // Only its own group box is there (no empty boxes), and the tile is on the screen without scrolling.
     expect(await boyPage.evaluate(() => [...document.querySelectorAll<HTMLElement>('#gamesArea .game-group')].filter(g => g.offsetParent !== null).length)).toBe(1);
     await expect(boyPage.locator(`.game-card[data-game-id="${TOOL}"]`)).toBeInViewport({ ratio: 0.9 });
+    await expect(boyPage.locator(`.game-card[data-game-id="${TOOL}"] .b3-closed-badge`), 'an allowed tool never says Closed').toHaveCount(0, { timeout: 500 });
     await shot(boyPage, 'boy-home-only-gematria');
     await boyPage.locator(`.game-card[data-game-id="${TOOL}"]`).click();
     await boyPage.waitForURL(/\/gematria\//, { timeout: 45000 });
