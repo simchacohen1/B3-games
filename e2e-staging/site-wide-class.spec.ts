@@ -26,7 +26,7 @@ const shot = async (page: Page, name: string) => { n += 1; await page.screenshot
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
 const make = (name: string) => helper('create', '--name', name, '--student', 'test_student_alef', '--teacher', teacher!.uid!).split(/\s+/).pop()!;
 const contexts: BrowserContext[] = [];
-test.beforeAll(() => { CLS_A = make('siteclass-a'); CLS_B = make('siteclass-b'); });
+test.beforeAll(() => { const run = Date.now().toString(36); CLS_A = make('siteclass-a-' + run); CLS_B = make('siteclass-b-' + run); });
 test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
   for (const id of [CLS_A, CLS_B]) if (id) { try { helper('delete', id); } catch { console.error('Could not delete the temporary class ' + id); } }
