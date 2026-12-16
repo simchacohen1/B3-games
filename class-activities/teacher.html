@@ -23,6 +23,7 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;background:
 button.up{min-height:42px;padding:0 18px;border:2px solid #fff;border-radius:14px;background:linear-gradient(180deg,#2c8ff0,#1767c4);color:#fff;font:800 16px system-ui;cursor:pointer;white-space:nowrap}
 #app{flex:1;min-height:0;display:grid;grid-template-columns:232px minmax(0,1fr);gap:14px;padding:14px 16px}
 .side{display:flex;flex-direction:column;min-height:0;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:10px}
+@media(min-width:901px){.side{margin-bottom:30px}} /* the Report a bug button has this corner to itself */
 .side h2{margin:4px 8px 6px;font-size:19px;flex:none}
 .flist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px}
 .fbtn{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:6px 10px;border:2px solid transparent;border-radius:12px;background:transparent;color:var(--ink);font:700 15px system-ui;text-align:left;cursor:pointer}
@@ -173,7 +174,7 @@ Write a restore(state) function that puts the student back where they were, and 
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261213-signin-fast"></script>
-<script src="../arcade-open-policy.js?v=20261211-labs"></script><script src="../shared/closed-marks.js?v=20261215-marks1"></script>
+<script src="../arcade-open-policy.js?v=20261211-labs"></script><script src="../shared/closed-marks.js?v=20261215-marks2"></script>
 <script src="common.js?v=20261203-activities5"></script>
 <script src="../usage-log.js?v=20261203-usage1"></script>
 <script src="teacher-preview.js?v=20261210-activities-redesign"></script>

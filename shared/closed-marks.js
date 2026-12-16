@@ -43,6 +43,12 @@
     return { open: r.open === true, text: r.open ? '' : r.reason === 'time-used' ? USED : CLOSED };
   }
 
+  // The school's clock (school-clock.js), never this computer's own: pages that do not have it yet get it here.
+  if (root.document && root.document.currentScript && !root.B3SchoolClock) {
+    var clockTag = root.document.createElement('script');
+    clockTag.src = new URL('../school-clock.js?v=20261215-1', root.document.currentScript.src).href;
+    root.document.head.appendChild(clockTag);
+  }
   function clock() { return root.B3SchoolClock && root.B3SchoolClock.now ? root.B3SchoolClock.now() : Date.now(); }
   // Scheduled recess (recess-core.js, when this site has it) opens games like the teacher's own "Open".
   function withRecess(state, classId, now) {

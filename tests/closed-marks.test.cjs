@@ -95,3 +95,12 @@ test('the laptop layouts are on the pages, and the fixed corner buttons stay wit
 test('a closed tool never says "come and practice"', () => {
   assert.match(read('shared/closed-marks.css'), /\.game-card\.b3-closed>\.student-nudge\{display:none!important\}/);
 });
+
+test('Class Activities (teacher): the folder column leaves the bottom corner to the Report a bug button', () => {
+  assert.match(read('class-activities/teacher.html'), /@media\(min-width:901px\)\{\.side\{margin-bottom:30px\}\}/);
+});
+
+test('the marks go by the school clock, not the computer\'s own', () => {
+  assert.match(read('shared/closed-marks.js'), /school-clock\.js\?v=/);
+  assert.match(read('multiplayer/center.js'), /evaluateFor\(itemState, game\.key, sessionId, itemUsage\[game\.key\] \|\| 0, schoolNow\(\)\)\.reason === "time-used"/);
+});
