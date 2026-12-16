@@ -13,7 +13,13 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const SHOTS = process.env.FTT_SLOWGATE_SHOTS || path.join('staging-results', 'slowgate-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const boyAccount = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+// On GitHub (students=5) this run has its OWN fresh boy and its own class names: the shared test boy is used by every session's runs at the
+// same time, and another run can put him in its class or send a page to his screen in the middle of this test.
+type TestBoy = { id: string; name: string; passcode: string };
+const freshBoy: TestBoy | null = process.env.FTT_SLOWGATE_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_SLOWGATE_BOYS!, 'utf8')).boys[2] : null;
+const RUN = process.env.GITHUB_RUN_ID ? '-' + process.env.GITHUB_RUN_ID : '';
+const sharedBoy = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+const boyAccount: TestBoy | undefined = freshBoy || (sharedBoy && { id: 'test_student_alef', name: sharedBoy.name, passcode: sharedBoy.passcode });
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 let CLASS = '', ownerToken = '';
@@ -57,8 +63,8 @@ const gamesShown = async (timeout: number) => {
 
 test.beforeAll(async ({ browser }) => {
   await getOwnerToken();
-  try { tempClass('delete', 'TEST-SLOWGATE'); } catch (_) { /* nothing left over */ }
-  CLASS = tempClass('create', '--name', 'slowgate', '--student', 'test_student_alef', '--teacher', teacherAccount.uid);
+  try { tempClass('delete', 'TEST-SLOWGATE' + RUN); } catch (_) { /* nothing left over */ }
+  CLASS = tempClass('create', '--name', 'slowgate' + RUN, '--student', boyAccount!.id, '--teacher', teacherAccount.uid);
   boy = await newPage(browser);
   // Every title the cover ever shows on a page, so a "closed" that flashes by is caught too.
   await boy.addInitScript(() => {
