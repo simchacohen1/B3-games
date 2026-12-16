@@ -355,8 +355,9 @@
         // In the teacher bar's pop-up the window already has the title and the one close button: no second header row.
         var top = embedded ? [] : [head];
         var strip = allowStrip();
-        var oldLock = lockBar && !(schoolBar && schoolBar.followsSchedule()) ? [lockBar] : [];
-        chooserBody.append.apply(chooserBody, top.concat(schoolBar ? [schoolBar] : [], oldLock, strip ? [strip] : [], [note, list, foot]));
+        chooserBody.append.apply(chooserBody, top.concat(lockBar ? [lockBar] : [], strip ? [strip] : [], [note, list, foot]));
+        // The school schedule bar goes above the old lock banner (it hides that banner itself while the class follows the schedule).
+        if (schoolBar) chooserBody.insertBefore(schoolBar, lockBar || strip || note);
         // Full page (?view=panel): the page always fits the screen (1366x768); only the list scrolls inside its own box
         // (while the class is locked the cards are two lines high, see .bp-locked).
         if (pageMode) { fitPanelList = function () { var t = list.getBoundingClientRect().top + window.scrollY; list.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - t - foot.getBoundingClientRect().height - 6)) + "px"; }; requestAnimationFrame(fitPanelList); }

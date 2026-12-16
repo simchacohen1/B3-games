@@ -1141,6 +1141,7 @@
           if(ss.isGame&&ss.key&&window.B3ArcadeOpen&&window.B3ArcadeOpen.limitMinutes(arcadeState,ss.key)){
             var ssLeft=window.B3ArcadeOpen.timeLeftSeconds(arcadeState,ss.key,arcadeStudentId,arcadeUsage[ss.key]||0,schoolNow());
             if(ssLeft!==null&&ssLeft<=0&&!followActivityOpen&&!homeworkLink()){
+              if(endedThatGame())return;
               var ssItem=window.B3ArcadeOpen.ITEMS.filter(function(i){return i.id===ss.key;})[0],ssMin=window.B3ArcadeOpen.limitMinutes(arcadeState,ss.key);
               arcadeLastVerdict={open:false,reason:"time-used",key:ss.key,limitMinutes:ssMin};
               showClosed("You've used your "+ssMin+(ssMin===1?" minute of ":" minutes of ")+(ssItem?ssItem.name:"this game")+" today","Your time is up for today. You can play again tomorrow, or ask your teacher for a little more time.",true);return;
@@ -1151,6 +1152,8 @@
         }
         arcadeLastVerdict={open:false,reason:"school-"+ss.reason,until:ss.until,key:ss.key};
         if(followActivityOpen||homeworkLink()){showOpen();return;}
+        // A boy in the middle of a game when recess ends: the game page ends it itself and tells him why (same as the old rules).
+        if(ss.isGame&&endedThatGame())return;
         var ssAt=ss.until?localTime(ss.until):"";
         if(ss.reason==="teacher-closed")showClosed(ss.isGame?"Games are closed right now":"Closed right now",ssAt?"Your teacher closed it until recess at "+ssAt+".":"Your teacher closed it for now.",true);
         else showClosed("Class time"+(ss.label&&ss.label!=="Class time"?": "+ss.label:""),ss.isGame?(ssAt?"Games open at recess, at "+ssAt+".":"Games open at recess."):(ssAt?"This opens at recess, at "+ssAt+".":"This opens at recess."),true);
