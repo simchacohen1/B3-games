@@ -94,6 +94,18 @@ test('opening a tile large draws his last picture again (a moved frame is emptie
   assert.equal(made.length,2);assert.deepEqual(made[1].events,[4,2,3]);
   assert.equal(LM.pictureFrom(m),'p1','it is still known to be the old page\'s picture');
 });
+test('opened large and a fresh picture right after: no old picture is left behind under the new one',async()=>{
+  const node=()=>({style:{},className:'',children:[],appendChild(c){if(c.parent)c.parent.children=c.parent.children.filter(x=>x!==c);c.parent=this;this.children.push(c)},remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);this.parent=null},setAttribute(){},clientWidth:200,clientHeight:112});
+  class Replayer{constructor(){this.wrapper={style:{}}}startLive(){}on(){}addEvent(){}}
+  const window={rrweb:{Replayer}},document={currentScript:{src:'https://sols.tools/a.js'},createElement:node,head:node(),hidden:false,dispatchEvent(){}};
+  const ctx={window,document,URL,JSON,Event:function(){},setTimeout,clearTimeout,Promise,Uint8Array,Number,Array,Date,Math};
+  vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/live-mirror-teacher.js'),ctx);
+  const LM=window.ClassPointerLiveMirror,m={id:'p1',studentId:'a'},tile=node(),large=node(),roots=h=>h.children.filter(c=>c.className==='lm-root').length;
+  const fresh=()=>LM.fromStudent(m,{type:'mirror-data',c:0,d:JSON.stringify([{type:4,timestamp:1,data:{}},{type:2,timestamp:2,data:{}}])});
+  LM.attach(m,tile,false);fresh();await sleep(600);
+  LM.attach(m,large,true);fresh();await sleep(600);
+  assert.equal(roots(large),1);assert.equal(roots(tile),0);
+});
 test('a second teacher tab is told which tab each boy is looking at',()=>{
   const tabs=read('class-pointer-prototype/teacher-tabs.js');
   for(const k of ['lookAt','lookedAt','lookExact','tabVisible','lastPing']){assert.match(tabs,new RegExp(k+':m\\.'+k),'sent: '+k);assert.match(tabs,new RegExp(k+':row\\.'+k),'kept: '+k)}

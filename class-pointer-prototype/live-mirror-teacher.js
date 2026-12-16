@@ -209,6 +209,7 @@
   }
   function reset(s){
     if(s.root){s.root.remove()}
+    for(const x of s.old||[])x.remove();s.old=[];
     s.root=null;s.replayer=null;s.log=null;s.pending=[];s.shown=false;s.awaitFull=false;
     if(s.layer){s.layer.remove();s.layer=null;s.dot=null;s.menu=null}s.ptr=null;s.menuState=null;
   }
@@ -243,10 +244,11 @@
     replayer.on('custom-event',ev=>{if(s.replayer===replayer)onCustom(s,ev)});
     replayer.on('resize',size=>{if(s.replayer===replayer&&size&&size.width&&size.height){s.w=size.width;s.h=size.height;fit(s)}});
     for(const e of events){e.timestamp=base;replayer.addEvent(e)}
-    const old=s.root;
+    // Two redraws can come within the 120 ms below (opened large, then his fresh picture): every earlier picture is remembered, so none stays behind.
+    if(s.root)(s.old=s.old||[]).push(s.root);
     s.root=root;s.replayer=replayer;s.log=events;s.picId=picId||s.connId;   // which of his pages (connections) this picture came from
     // Show the new picture, then remove the old one, so the tile never flashes empty.
-    setTimeout(()=>{if(s.root===root){root.style.visibility='visible';s.shown=true;fit(s);applyPics(s);if(old)old.remove();document.dispatchEvent(new Event('classpointer:mirror-ready'))}else root.remove()},120);
+    setTimeout(()=>{if(s.root===root){root.style.visibility='visible';s.shown=true;fit(s);applyPics(s);for(const x of s.old||[])x.remove();s.old=[];document.dispatchEvent(new Event('classpointer:mirror-ready'))}else root.remove()},120);
   }
   function fit(s){
     if(!s.replayer||!s.host||!s.w||!s.h)return;
