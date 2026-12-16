@@ -21,27 +21,28 @@
     + '.rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:2px 10px;margin-bottom:8px}.rc-grid label{display:flex;align-items:center;gap:7px;font-size:14px;padding:3px 0}.rc-grid input{width:17px;height:17px;flex:none}'
     + '.rc-warn{background:#fffbeb;border:1px solid #fcd34d;color:#78350f;border-radius:8px;padding:5px 10px;font-size:14px}.rc-warn[hidden]{display:none}'
     + '.rc-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid #dbe4f0}.rc-status{flex:1;min-width:160px;font-size:14px;font-weight:700;color:#166534}.rc-status.bad{color:#b91c1c}'
+    + '.rc-gaps{font-size:14px;font-weight:700}.rc-gaps[hidden]{display:none}.rc .rc-gap{padding:4px 10px;font-size:14px}.rc .rc-gap[aria-pressed=true]{background:#15803d;border-color:#15803d;color:#fff}'
     + '.rc-empty{color:#475569;font-size:15px;margin:auto;max-width:360px;text-align:center}'
     + '@media(max-width:700px){.rc{overflow:auto}.rc-body{display:block;flex:none}.rc-list{border-right:0}.rc-items{max-height:50vh}}';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function button(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
 
-  // o: { core, className, sections:[{name, items:[{id,name}]}], now(), recess(), warn(window) -> text, save(windows, basedOn) -> Promise, back() }
+  // o: { core, className, sections:[{name, items:[{id,name}]}], now(), recess(), times() -> the class times by day, row() -> what class-day.js needs, save(breaks, basedOn) -> Promise }
   function create(o) {
     var core = o.core, box = el('div', 'rc'), list = [], pick = -1, basedOn = 0, dirty = false, busy = false, message = '', bad = false;
     box.id = 'recessEditor';
     if (!document.getElementById('rcStyle')) { var st = el('style', '', CSS); st.id = 'rcStyle'; document.head.appendChild(st); }
     function load() {
       var saved = o.recess() || {};
-      list = core.windowsOf(saved).map(function (w) { return { label: w.label, days: w.days.slice(), start: w.start, end: w.end, items: w.items.slice() }; });
+      list = core.breaksOf(saved).map(function (w) { return { label: w.label, days: w.days.slice(), start: w.start, end: w.end, items: w.items.slice() }; });
       basedOn = Number(saved.updatedAt) || 0; dirty = false;
       if (pick >= list.length || pick < 0) pick = list.length ? 0 : -1;
     }
     function touched() { dirty = true; message = ''; paintFoot(); paintList(); paintWarn(); }
-    var side = el('div', 'rc-list'), form = el('div', 'rc-form'), warn = el('div', 'rc-warn'), status = el('span', 'rc-status'), saveBtn, undoBtn, backBtn;
+    var side = el('div', 'rc-list'), form = el('div', 'rc-form'), warn = el('div', 'rc-warn'), status = el('span', 'rc-status'), gapRow = el('div', 'rc-row rc-gaps'), saveBtn, undoBtn;
     status.setAttribute('role', 'status');
     function paintList() {
-      var onNow = dirty ? [] : core.onNow(o.recess(), o.now()).map(function (w) { return w.id; });
+      var onNow = dirty || !o.row ? [] : core.onNow(o.recess(), o.now(), o.row()).map(function (w) { return w.id; });
       var top = side.scrollTop;
       side.replaceChildren();
       list.forEach(function (w, i) {
@@ -49,7 +50,7 @@
         c.setAttribute('aria-pressed', i === pick ? 'true' : 'false');
         c.append(el('b', '', w.label || 'Recess'), el('div', '', core.daysText(w.days) || 'No days yet'),
           el('div', '', (core.timeText(w.start) || '?') + ' – ' + (core.timeText(w.end) || '?')), el('div', '', w.items.length + (w.items.length === 1 ? ' thing opens' : ' things open')));
-        if (onNow.indexOf('r' + (i + 1)) >= 0) c.appendChild(el('div', 'rc-on', 'On right now'));
+        if (onNow.indexOf('b' + (i + 1)) >= 0) c.appendChild(el('div', 'rc-on', 'On right now'));
         side.appendChild(c);
       });
       var add = button('+ Add a recess', '', function () {
@@ -59,12 +60,30 @@
           : { label: 'Lunch', days: ['mon', 'tue', 'wed', 'thu'], start: '12:00', end: '12:45', items: [] });
         pick = list.length - 1; touched(); draw();
       });
-      add.id = 'recessAdd'; add.disabled = busy || list.length >= core.MAX_WINDOWS;
+      add.id = 'recessAdd'; add.disabled = busy || list.length >= core.MAX_BREAKS;
       side.appendChild(add); side.scrollTop = top;
     }
-    function paintWarn() { var t = pick >= 0 ? o.warn(list[pick]) : ''; warn.textContent = t; warn.hidden = !t; }
+    // Part of it in a class time: said plainly, it stays closed then (the class times always win).
+    function paintWarn() {
+      var w = list[pick], days = w ? core.inClass(w, o.times()) : [];
+      warn.hidden = !days.length;
+      warn.textContent = days.length ? 'Part of this is during class time on ' + core.daysText(days) + '. It stays closed until that class is over.' : '';
+      paintGaps();
+    }
+    // One tap for a break between two class times that all of the chosen days have.
+    function paintGaps() {
+      var w = list[pick], found = w ? core.gaps(o.times(), w.days) : [];
+      gapRow.replaceChildren(); gapRow.hidden = !found.length;
+      if (!found.length) return;
+      gapRow.appendChild(el('span', '', 'Between classes:'));
+      found.forEach(function (g) {
+        var b = button(core.timeText(g.start) + ' – ' + core.timeText(g.end), 'rc-gap', function () { w.start = g.start; w.end = g.end; touched(); drawForm(); });
+        b.setAttribute('data-gap', g.start + '-' + g.end); b.setAttribute('aria-pressed', w.start === g.start && w.end === g.end ? 'true' : 'false');
+        gapRow.appendChild(b);
+      });
+    }
     function paintFoot() {
-      saveBtn.disabled = busy || !dirty; undoBtn.hidden = !dirty; undoBtn.disabled = busy; backBtn.disabled = busy;
+      saveBtn.disabled = busy || !dirty; undoBtn.hidden = !dirty; undoBtn.disabled = busy;
       status.textContent = message || (dirty ? 'Not saved yet.' : ''); status.className = 'rc-status' + (bad && message ? ' bad' : '');
     }
     function drawForm() {
@@ -105,13 +124,11 @@
         });
         label(); h.appendChild(all); items.append(h, grid);
       });
-      form.append(row, days, warn, items);
+      form.append(row, days, gapRow, warn, items);
     }
     function draw() { paintList(); drawForm(); paintWarn(); paintFoot(); }
     var head = el('div', 'rc-head');
-    backBtn = button('← Back', '', function () { if (!dirty || root.confirm('Leave without saving the recess times?')) o.back(); });
-    backBtn.id = 'recessBack';
-    head.append(backBtn, el('strong', '', 'Recess times'), el('span', '', 'What you pick opens and closes by itself' + (o.className ? ' for ' + o.className : '') + ', every week. New York time.'));
+    head.append(el('span', '', 'At a break the boys have what you switched on. What you pick here opens as well, by itself, and closes again at the end. Every week, New York time.'));
     var body = el('div', 'rc-body'), foot = el('div', 'rc-foot'); body.append(side, form); foot.setAttribute('data-bug-avoid', '');   // Report a bug never sits on this bar
     saveBtn = button('Save', 'rc-main', function () {
       var clean; message = '';
@@ -131,8 +148,54 @@
     box.append(head, body, foot);
     load(); draw();
     // New data from the server: shown, unless the teacher is in the middle of a change (the server refuses to overwrite the newer one).
+    box.dirty = function () { return dirty; };
     box.refresh = function () { if (dirty || busy) return; load(); draw(); };
     return box;
   }
-  root.B3RecessEditor = { create: create };
+
+  // The Recess tab of the Class times screen (class-schedule.html): one class at a time. o: { db, wid, core, policy, now(), times(), row(), signedInUser() }
+  function page(host, o) {
+    var editor = null, offs = [], turn = 0;
+    function say(text) { host.replaceChildren(el('p', 'rc-empty', text)); }
+    function post(fn, body) {
+      var user = o.signedInUser();
+      if (!user) return Promise.reject(new Error('Please sign in again.'));
+      return user.getIdToken().then(function (token) {
+        return fetch(fn, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+      }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'That did not save. Please try again.'); return d; }); });
+    }
+    function once(path) { return o.db.ref(path).once('value').then(function (s) { return s.val(); }).catch(function () { return null; }); }
+    function sections(groups, own, labs) {
+      var P = o.policy, out = P.GROUPS.slice().reverse().map(function (g) {
+        return { name: g.name, items: P.ITEMS.filter(function (i) { return (i.group === 'game' || i.category) && P.groupOf(i.id, groups || {}, own || {}) === g.id; }) };
+      });
+      out.push({ name: 'Student tools', items: P.ITEMS.filter(function (i) { return i.group === 'tool' && !i.exempt && !i.category; }) });
+      if (labs.length) out.push({ name: 'Lab tools', items: labs });
+      return out.filter(function (s) { return s.items.length; });
+    }
+    function choose(id) {
+      var mine = ++turn, recess = null, first = true;
+      offs.splice(0).forEach(function (off) { off(); }); editor = null; say('Loading…');
+      var center = 'multiplayerCenter/workspaces/' + o.wid;
+      var labs = Promise.race([post('https://us-central1-b3-games.cloudfunctions.net/teacherLabs', { action: 'forClass', classId: id }).then(function (d) {
+        return (d.tools || []).filter(function (t) { return o.policy.isLabItem(t.item); }).map(function (t) { return { id: t.item, name: String(t.name || 'Lab tool') }; });
+      }), new Promise(function (done) { setTimeout(done, 5000, []); })]).catch(function () { return []; });
+      var rest = Promise.all([once(center + '/gameGroups'), once(center + '/classes/' + id + '/itemAccess/group'), labs]);
+      var ref = o.db.ref('b3Games/workspaces/' + o.wid + '/classes/' + id + '/locks/recess');
+      var cb = ref.on('value', function (snap) {
+        recess = snap.val();
+        if (!first) { if (editor) editor.refresh(); return; }
+        first = false;
+        rest.then(function (r) {
+          if (mine !== turn) return;
+          editor = create({ core: o.core, policy: o.policy, sections: sections(r[0], r[1], r[2]), now: o.now, recess: function () { return recess; }, times: o.times, row: o.row,
+            save: function (breaks, basedOn) { return post('https://us-central1-b3-games.cloudfunctions.net/studentLocks', { action: 'saveRecess', classId: id, breaks: breaks, basedOn: basedOn }); } });
+          host.replaceChildren(editor);
+        });
+      }, function () { if (mine === turn) { editor = null; say('This class’s recess can’t be shown right now. Try again in a minute.'); } });
+      offs.push(function () { ref.off('value', cb); });
+    }
+    return { choose: choose, dirty: function () { return !!editor && editor.dirty(); }, refresh: function () { if (editor) editor.refresh(); } };
+  }
+  root.B3RecessEditor = { create: create, page: page };
 })(typeof window !== 'undefined' ? window : globalThis);

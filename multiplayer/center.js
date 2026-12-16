@@ -136,11 +136,13 @@
         document.body.appendChild(pageEl);
         document.documentElement.classList.add("boys-panel-page");
       } else document.body.appendChild(dialog);
+      // What class-day.js needs to know about this class (its times, and Keep to schedule / Locked / Open).
+      var dayRow = function () { return { classId: cid, settings: classLock.site || {}, access: classLock.row.access, siteEnabled: classLock.row.siteEnabled, schedule: classLock.row.schedule }; };
       // Scheduled recess (recess-core.js): view() = what is open right now, with the recess that is on filled in. "state" stays as saved.
       var recessCore = window.B3Recess;
       var view = function () {
-        if (!recessCore || !state.recess) return state;
-        return Object.assign({}, state, { itemAccess: recessCore.effective(state.itemAccess, state.recess, schoolNow(), { classId: cid, settings: classLock.site }) });
+        if (!recessCore || !state.recess || !classLock.known) return state;
+        return Object.assign({}, state, { itemAccess: recessCore.effective(state.itemAccess, state.recess, schoolNow(), dayRow()) });
       };
       var recessCall = function (payload) {
         var user = window.firebase && firebase.auth && firebase.auth().currentUser;
@@ -157,11 +159,10 @@
       };
       // Closing something recess opened: it stays closed until this recess ends (the plain "closed for today" alone does not beat recess).
       var stopRecess = function (ids) {
-        var on = recessCore ? recessCore.active(state.recess, schoolNow()) : {};
+        var on = recessCore && classLock.known ? recessCore.active(state.recess, schoolNow(), dayRow()) : {};
         var hit = (ids || Object.keys(on)).filter(function (id) { return on[id]; });
         return hit.length ? recessCall({ action: "recessStop", items: hit }).catch(function (e) { sayNote("Could not close it. " + e.message); throw e; }) : Promise.resolve();
       };
-      var closeItems = function (ids) { stopRecess(ids).then(function () { send(policy.closeWrites(ids, schoolNow())); }, function () {}); };
       var itemOpen = function (id) { return policy.evaluate(view(), id, schoolNow()).open; };
       var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "my-island": "🏝️", "game-show": "🎤", "shorashim": "🌱", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
       var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery","chayus-meter","davening","homework","chavrusa","word-bank","work-timer","class-activities","my-island"];
@@ -183,7 +184,7 @@
         + "#allowStrip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 16px 0;padding:6px 12px;border-radius:12px;background:#fff7ed;border:2px solid #fdba74;color:#7c2d12;font-weight:800;font-size:15px}"
         + "#allowStrip .bp-allow-text{flex:1 1 300px;min-width:0}#allowStrip button{border:0;border-radius:12px;background:#c2410c;color:#fff;font-weight:800;font-size:15px;padding:6px 14px;cursor:pointer}"
         + "#recessStrip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 16px 0;padding:6px 12px;border-radius:12px;background:#f0fdf4;border:1px solid #86efac;color:#14532d;font-weight:700;font-size:15px}#recessStrip span{flex:1 1 300px;min-width:0}"
-        + "#recessStrip button,.bp-foot .bp-recess{border:1px solid #15803d;border-radius:10px;background:#fff;color:#166534;font:inherit;font-weight:700;font-size:15px;padding:5px 12px;cursor:pointer}"
+        + "#recessStrip button,.bp-foot .bp-recess{text-decoration:none;border:1px solid #15803d;border-radius:10px;background:#fff;color:#166534;font:inherit;font-weight:700;font-size:15px;padding:5px 12px;cursor:pointer}"
         + ".bp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;background:#e8f0fb;border-top:1px solid #cfdcee;font-weight:800}"
         + ".bp-foot select,.bp-foot input{font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid #94a3b8;font-weight:700}"
         + ".bp-foot .bp-custom{display:inline-flex;align-items:center;gap:6px}.bp-foot .bp-custom[hidden]{display:none}.bp-foot .bp-custom input{width:5.5em}";
@@ -240,20 +241,19 @@
       // "Allow now" (lock-allow-core.js): while the class is LOCKED the teacher lets one tool or game (or a few) through for the
       // "Opened tools stay open" time, without changing the normal open/closed list. B3 ET / WT: the site-wide lock (same summary as
       // the lock bar above). Other classes: their own class lock (b3Games/.../classes/<c>/access, siteEnabled).
-      var allowCore = window.B3LockAllowCore;
-      var classLock = { known: false, locked: false, was: null, site: null, row: {} };
+      // Open or closed, and until when: the one timetable and the one choice of the class (class-day.js).
+      var allowCore = window.B3LockAllowCore, dayRules = window.B3ClassDay;
+      var classLock = { known: false, locked: false, inClass: false, was: null, site: null, row: {} };
+      // Everything left open closes when the next class time starts.
+      var closesAt = function () { return dayRules ? dayRules.nextStart(dayRules.timesOf(cid, { settings: classLock.site, schedule: classLock.row.schedule }), schoolNow()) : 0; };
       var recomputeClassLock = function () {
-        var locked = false, known = false;
-        if (cid === "et" || cid === "wt") {
-          if (classLock.site && window.B3ClassLockBar) {
-            var sum = window.B3ClassLockBar.summarize(classLock.site, cid, schoolNow());
-            known = sum.state !== "unknown"; locked = known && !sum.open && sum.state !== "site-off";
-          }
-        } else if (allowCore && classLock.row.answered >= 2) {
-          known = true; locked = allowCore.platformLocked({ siteEnabled: classLock.row.siteEnabled, access: classLock.row.access }, schoolNow());
+        var locked = false, known = false, inClass = false, b3 = cid === "et" || cid === "wt";
+        if (dayRules && (b3 ? classLock.site : classLock.row.answered >= 3)) {
+          var st = dayRules.status({ classId: cid, settings: b3 ? classLock.site : null, access: classLock.row.access, siteEnabled: classLock.row.siteEnabled, schedule: classLock.row.schedule }, schoolNow());
+          known = true; locked = !st.open && st.reason !== "emergency"; inClass = st.reason === "class";
         }
-        var changed = known !== classLock.known || locked !== classLock.locked;
-        classLock.known = known; classLock.locked = locked;
+        var changed = known !== classLock.known || locked !== classLock.locked || inClass !== classLock.inClass;
+        classLock.known = known; classLock.locked = locked; classLock.inClass = inClass;
         // Unlocking the class goes back to the normal list: the allowances are removed (the boys' pages ignore them while open anyway).
         if (known && classLock.was === true && !locked && allowCore && allowCore.allowedIds(state.itemAccess, schoolNow()).length) send(allowCore.stopAllWrites(state.itemAccess));
         if (known) classLock.was = locked;
@@ -271,77 +271,50 @@
         } else {
           var rowPath = "b3Games/workspaces/" + wid + "/classes/" + cid + "/";
           classLock.row.answered = 0;
-          ["access", "siteEnabled"].forEach(function (leaf) {
+          ["access", "siteEnabled", "schedule"].forEach(function (leaf) {
             var first = true;
             var answered = function () { if (first) { first = false; classLock.row.answered++; } recomputeClassLock(); };
-            db.ref(rowPath + leaf).on("value", function (snap) { classLock.row[leaf] = snap.val(); answered(); }, answered);
+            db.ref(leaf === "schedule" ? "multiplayerCenter/workspaces/" + wid + "/classes/" + cid + "/schedule" : rowPath + leaf).on("value", function (snap) { classLock.row[leaf] = snap.val(); answered(); }, answered);
           });
         }
         setInterval(recomputeClassLock, 15000);   // a scheduled lock and a timed unlock end by the clock
       })();
       var allowedUntilOf = function (id) { return allowCore ? allowCore.allowedUntil(view().itemAccess, id, schoolNow()) : 0; };
       var allowLabel = function (ms) { return new Date(ms).toLocaleTimeString([], { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }); };
-      var recessEditor = null, meetingTimes = null;
-      var panelSections = function () {
-        var sections = [];
-        policy.GROUPS.slice().reverse().forEach(function (g) {
-          sections.push({ name: g.name, items: policy.ITEMS.filter(function (item) { return (item.group === "game" || item.category) && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
-        });
-        sections.push({ name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt && !item.category; }) });
-        if (labItems.length) sections.push({ name: "Lab tools", items: labItems });
-        return sections;
-      };
-      var openRecess = function () {
-        if (!recessCore || !window.B3RecessEditor) return;
-        recessEditor = window.B3RecessEditor.create({
-          core: recessCore, policy: policy, className: classInfo.className || "", sections: panelSections(), now: schoolNow, recess: function () { return state.recess; },
-          warn: function (w) { return recessCore.outsideMeetings(w, meetingTimes, window.B3ClassSchedule) ? "Part of this is outside your class's meeting times. Everything stays closed then, recess too. Change the meeting times under Games & tools settings." : ""; },
-          save: function (windows, basedOn) { return recessCall({ action: "saveRecess", windows: windows, basedOn: basedOn }); },
-          back: function () { recessEditor = null; drawChooser(); }
-        });
-        drawChooser();
-      };
       // Recess that is on right now: what it is, until when, and one button to stop it (or to open it again).
       var recessStrip = function () {
-        var on = recessCore ? recessCore.onNow(state.recess, schoolNow()) : [];
+        var on = recessCore && classLock.known ? recessCore.onNow(state.recess, schoolNow(), dayRow()) : [];
         if (!on.length) return null;
         var box = document.createElement("div"); box.id = "recessStrip"; box.setAttribute("role", "status");
-        var last = on.reduce(function (a, b) { return b.until > a.until ? b : a; }), count = Object.keys(recessCore.active(state.recess, schoolNow())).length;
+        var last = on.reduce(function (a, b) { return b.until > a.until ? b : a; }), count = Object.keys(recessCore.active(state.recess, schoolNow(), dayRow())).length;
         var text = document.createElement("span"), btn = document.createElement("button");
         text.textContent = count ? "🕒 " + last.label + " is on until " + allowLabel(last.until) + ". " + count + (count === 1 ? " thing opened by itself." : " things opened by themselves.") : "🕒 " + last.label + " is stopped for now. It opens by itself again next time.";
         if (count && state.gamesLocked === true) text.textContent += " Games are locked, so they stay closed.";
-        else if (count && classLock.locked && cid !== "et" && cid !== "wt" || count && classLock.locked && classLock.site && recessCore.lockedByHand(cid, classLock.site)) text.textContent += " The class is locked, so the boys can't use it.";
         btn.type = "button"; btn.id = count ? "recessStopNow" : "recessResume"; btn.textContent = count ? "Stop recess now" : "Open recess again";
         btn.addEventListener("click", function () { btn.disabled = true; recessCall({ action: count ? "recessStop" : "recessResume" }).catch(function (e) { btn.disabled = false; sayNote(e.message); }); });
         box.append(text, btn);
         return box;
       };
+      // The times and the picked games are set in one place: the class's schedule (class-schedule.html, the Recess tab).
       var recessLink = function () {
-        var b = document.createElement("button"), n = recessCore && !recessCore.onNow(state.recess, schoolNow()).length ? recessCore.next(state.recess, schoolNow()) : null;   // on now: the strip says so
-        b.type = "button"; b.id = "recessTimesBtn"; b.className = "bp-recess";
-        b.textContent = "🕒 Recess times" + (n ? " · " + (n.today ? "today" : n.tomorrow ? "tomorrow" : recessCore.DAY_SHORT[n.day]) + " " + recessCore.timeText(n.start) : "");
-        b.addEventListener("click", openRecess);
-        return b;
+        var a = document.createElement("a"), n = recessCore && !(classLock.known && recessCore.onNow(state.recess, schoolNow(), dayRow()).length) ? recessCore.next(state.recess, schoolNow()) : null;   // on now: the strip says so
+        a.id = "recessTimesBtn"; a.className = "bp-recess"; a.href = "../class-schedule.html?class=" + encodeURIComponent(cid) + "&workspace=" + encodeURIComponent(wid) + "&tab=recess";
+        if (document.documentElement.classList.contains("boys-panel-embed")) a.target = "_top";
+        a.textContent = "🕒 Recess times" + (n ? " · " + (n.today ? "today" : n.tomorrow ? "tomorrow" : recessCore.DAY_SHORT[n.day]) + " " + recessCore.timeText(n.start) : "");
+        return a;
       };
       // Recess starts and ends by the clock: draw again at that moment.
       var recessSig = "";
       setInterval(function () {
         if (!recessCore || !panelDataReady()) return;
-        var sig = JSON.stringify(recessCore.active(state.recess, schoolNow()));
+        var sig = JSON.stringify(classLock.known ? recessCore.onNow(state.recess, schoolNow(), dayRow()) : []);
         if (sig === recessSig) return; recessSig = sig;
-        if (recessEditor) recessEditor.refresh(); else if (panelShown()) drawChooser();
+        if (panelShown()) drawChooser();
       }, 2000);
       var drawChooser = function () {
         if (!panelDataReady()) {
           var wait = document.createElement("div"); wait.style.cssText = "padding:40px;text-align:center"; wait.innerHTML = window.B3Loading ? B3Loading.spinnerHTML() : "";
           chooserBody.replaceChildren(wait); return;
-        }
-        // The recess screen is open: it looks after itself, so a live update never wipes what the teacher is typing.
-        if (recessEditor) {
-          if (recessEditor.parentNode !== chooserBody) chooserBody.replaceChildren(recessEditor);
-          // Full page: the screen fills the window, so the whole list of games is in view instead of in a small scrolling box.
-          if (pageMode) { var screen = recessEditor; fitPanelList = function () { screen.style.height = ""; if (window.innerWidth <= 700) return; var h = Math.max(320, Math.floor(window.innerHeight - screen.getBoundingClientRect().top - window.scrollY)); screen.style.flex = "none"; screen.style.height = h + "px"; var over = document.documentElement.scrollHeight - window.innerHeight; if (over > 0) screen.style.height = Math.max(320, h - over) + "px"; }; requestAnimationFrame(fitPanelList); }
-          return;
         }
         chooserBody.replaceChildren();
         var head = document.createElement("div");
@@ -373,10 +346,19 @@
           var minutes = timerMinutes();
           if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
           note.textContent = "";
-          send(policy.openWrites(ids, schoolNow(), minutes));
+          var writes = policy.openWrites(ids, schoolNow(), minutes, closesAt());
+          // During class time the class itself is closed: a tool the teacher opens is let through as well, for the same time.
+          if (classLock.inClass && allowCore) Object.assign(writes, allowCore.allowWrites(ids, schoolNow(), minutes, closesAt()));
+          send(writes);
+        };
+        var closeNow = function (ids) {
+          var writes = policy.closeWrites(ids, schoolNow());
+          if (classLock.inClass && allowCore) Object.assign(writes, allowCore.stopWrites(ids));
+          stopRecess(ids).then(function () { send(writes); }, function () {});
         };
         var list = groupBlocks(function (item) {
-          var isOpen = itemOpen(item.id);
+          // During class time a tool is open only when the teacher opened it for class.
+          var isOpen = classLock.inClass && allowCore ? allowedUntilOf(item.id) > 0 : itemOpen(item.id);
           var card = document.createElement("div");
           card.className = "bp-item"; card.setAttribute("data-item", item.id);
           var ic = document.createElement("span"); ic.className = "bp-ic"; ic.setAttribute("aria-hidden", "true");
@@ -389,11 +371,11 @@
           sw.style.background = isOpen ? "#16a34a" : "#8b95a5";
           sw.addEventListener("click", function () {
             note.textContent = "";
-            if (isOpen) closeItems([item.id]);
+            if (isOpen) closeNow([item.id]);
             else openFor([item.id]);
           });
           card.append(ic, nm);
-          if (classLock.locked && allowCore) {
+          if (classLock.locked && !classLock.inClass && allowCore) {
             card.classList.add("bp-locked");
             var allowedTill = allowedUntilOf(item.id);
             var al = document.createElement("button");
@@ -403,10 +385,10 @@
             if (allowedTill) { card.classList.add("bp-allowed"); card.title = "Allowed during the lock until " + allowLabel(allowedTill); }
             al.addEventListener("click", function () {
               note.textContent = "";
-              if (allowedTill) { stopRecess([item.id]).then(function () { send(allowCore.stopWrites([item.id])); }, function () {}); return; }
+              if (allowedTill) { send(allowCore.stopWrites([item.id])); return; }
               var minutes = timerMinutes();
               if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
-              send(allowCore.allowWrites([item.id], schoolNow(), minutes));
+              send(allowCore.allowWrites([item.id], schoolNow(), minutes, closesAt()));
             });
             card.appendChild(al);
           }
@@ -421,7 +403,7 @@
           o.addEventListener("click", function () { openFor(ids); });
           var c = document.createElement("button");
           c.type = "button"; c.id = "chooserCloseGroup-" + sec.sid; c.textContent = "Close all"; c.setAttribute("aria-label", "Close all " + sec.name);
-          c.addEventListener("click", function () { closeItems(ids); });
+          c.addEventListener("click", function () { closeNow(ids); });
           pair.append(o, c);
           return pair;
         });
@@ -430,7 +412,7 @@
         var lab = document.createElement("label");
         lab.textContent = "Opened tools stay open: "; lab.setAttribute("for", "itemTimerDlg");
         foot.append(lab, timer.select, timer.custom);
-        if (recessCore && window.B3RecessEditor) foot.appendChild(recessLink());
+        if (recessCore) foot.appendChild(recessLink());
         var settingsA = document.createElement("a");
         settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; if (embedded) settingsA.target = "_top"; settingsA.textContent = "Games & tools settings";
         settingsA.style.cssText = "margin-left:auto;color:#1d4ed8;font-size:15px";
@@ -450,18 +432,18 @@
         box.id = "allowStrip"; box.setAttribute("role", "status");
         var ids = allowCore.allowedIds(view().itemAccess, schoolNow());
         var text = document.createElement("span"); text.className = "bp-allow-text";
+        if (!ids.length && classLock.inClass) { text.textContent = "\uD83D\uDD52 Class time: everything is closed. Tap a tool to open only that one for class."; box.appendChild(text); return box; }
         if (!ids.length) { text.textContent = "\uD83D\uDD12 Class is locked. Press \u201cAllow now\u201d on a tool or game to let only that one through (for the time below)."; box.appendChild(text); return box; }
         var nameOf = function (id) { var hit = policy.ITEMS.concat(labItems).filter(function (i) { return i.id === id; })[0]; return hit ? hit.name : id; };
-        text.textContent = "\u2705 Allowed during the lock: " + ids.map(function (id) { return nameOf(id) + " (until " + allowLabel(allowedUntilOf(id)) + ")"; }).join(", ") + ". Everything else stays locked.";
+        text.textContent = (classLock.inClass ? "\u2705 Open during class: " : "\u2705 Allowed during the lock: ") + ids.map(function (id) { return nameOf(id) + " (until " + allowLabel(allowedUntilOf(id)) + ")"; }).join(", ") + ". Everything else stays " + (classLock.inClass ? "closed." : "locked.");
         var stopAll = document.createElement("button");
         stopAll.type = "button"; stopAll.id = "allowStopAll"; stopAll.textContent = ids.length > 1 ? "Stop allowing all" : "Stop allowing";
-        stopAll.addEventListener("click", function () { stopRecess().then(function () { var w = allowCore.stopAllWrites(state.itemAccess); if (Object.keys(w).length) send(w); }, function () {}); });
+        stopAll.addEventListener("click", function () { var w = allowCore.stopAllWrites(state.itemAccess); if (Object.keys(w).length) send(w); });
         box.append(text, stopAll);
         return box;
       };
       var fitPanelList = function () {};
       window.addEventListener("resize", function () { fitPanelList(); });
-      dialog.addEventListener("close", function () { recessEditor = null; });
       var openChooser = function () {
         drawChooser();
         if (pageMode) return;
@@ -471,6 +453,11 @@
       var clock = function (ms) { return new Date(ms).toLocaleTimeString([], { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }); };
       var applyTeacherLockUI = function () {
         if (!panelDataReady()) { lockStatus.textContent = ""; return; }
+        if (classLock.inClass) {
+          var inUse = allowCore ? allowCore.allowedIds(state.itemAccess, schoolNow()).length : 0;
+          lockStatus.textContent = inUse ? "🟢 Class time: " + inUse + " open" : "🕒 Class time: everything is closed.";
+          lockStatus.style.color = inUse ? "#166534" : "#991b1b"; return;
+        }
         var openIds = allIds.filter(itemOpen), soonest = 0;
         openIds.forEach(function (id) { var r = policy.evaluate(view(), id, schoolNow()); if (r.until > 0 && (!soonest || r.until < soonest)) soonest = r.until; });
         var text = "🔴 Everything is closed. Boys see “closed right now”.";
@@ -496,9 +483,8 @@
       });
       db.ref("b3Games/workspaces/" + wid + "/classes/" + cid + "/locks/recess").on("value", function (snap) {
         state.recess = snap.val(); panelAnswer("recess"); applyTeacherLockUI();
-        if (recessEditor) recessEditor.refresh(); else if (panelShown()) drawChooser();
+        if (panelShown()) drawChooser();
       }, function () { panelAnswer("recess"); });
-      db.ref(classPath + "/schedule").on("value", function (snap) { meetingTimes = snap.val(); if (recessEditor) recessEditor.refresh(); }, function () {});
       (function () {
         var gref = db.ref("multiplayerCenter/workspaces/" + wid + "/gameGroups");
         gref.on("value", function (snap) { groupMap = snap.val() || {}; if (panelShown()) drawChooser(); }, function () {});
@@ -762,7 +748,8 @@
   var itemState = {}, itemUsage = {}, itemStateLoaded = false, lastOpenKeys = "";
   // Scheduled recess (recess-core.js) is open like the teacher's own "Open". During a lock the gate's answer (below) decides.
   var openItemState = function () {
-    return window.B3Recess && itemState.recess ? Object.assign({}, itemState, { itemAccess: window.B3Recess.effective(itemState.itemAccess, itemState.recess, schoolNow(), { classId: classInfo && classInfo.classId }) }) : itemState;
+    var row = window.B3GameGate && window.B3GameGate.classRow ? window.B3GameGate.classRow() : null;   // recess follows the class times
+    return window.B3Recess && itemState.recess && row ? Object.assign({}, itemState, { itemAccess: window.B3Recess.effective(itemState.itemAccess, itemState.recess, schoolNow(), row) }) : itemState;
   };
   var itemIsOpen = function (key) {
     // "Allow now": while the class is locked, only the games the teacher let through are shown (the gate tells us which).

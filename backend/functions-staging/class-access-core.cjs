@@ -1,6 +1,7 @@
 'use strict';
 const submissionOpen=require('./submission-open-core.cjs');
 const rashiRecording=require('./rashi-recording-core.cjs');
+const classDay=require('./class-day.cjs');
 // A Rashi item may be one section, or a whole Vayeira perek / all of Vayeira (a prefix of the passage ids).
 const rashiRuleOk=id=>rashiRecording.isSection(id)||Object.keys(rashiRecording.PASSAGES).some(key=>key.startsWith(id+'-'));
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code})};
@@ -36,6 +37,9 @@ async function manageClassAccess(store,identity,body,now=Date.now()){
  if(!isAdmin&&!assigned)fail(403,'You are not assigned to this class.');
  if(!cls||cls.active===false)fail(404,'This class is unavailable.');
  const action=body.action,root=`b3Games/workspaces/b3-2026/classes/${classId}`;
+ const arcade=`multiplayerCenter/workspaces/b3-2026/classes/${classId}`;
+ // Choosing Locked closes what was let through a lock before ("Allow now"); the teacher can let a tool through again after it.
+ const closeAllowed=()=>store.update({[`${arcade}/itemAccess/allowUntil`]:null});
  if(['mode','lockWindows','game','star','timedOpen'].includes(action)){
   if(!store.updateSettings)fail(503,'Class access settings are unavailable.');
   if(action==='mode'&&!['auto','open','locked'].includes(body.mode))fail(400,'Choose Automatic, Open, or Locked.');
@@ -47,13 +51,17 @@ async function manageClassAccess(store,identity,body,now=Date.now()){
   const result=await store.updateSettings(current=>{
    const updated=structuredClone(current||{});
    if(action==='mode'){
-    const row=updated.classAccess?.[classId];if(!row)return null;row.mode=body.mode;delete row.openUntil;
+    const row=updated.classAccess?.[classId];if(!row)return null;row.mode=body.mode;delete row.openUntil;delete row.modeUntil;
+    // Locked and Open last until the next class time starts, then the class keeps to its schedule again.
+    const next=classDay.nextStart(classDay.timesOf(classId,{settings:updated}),now);
+    if(body.mode!=='auto'&&next)row.modeUntil=next;
    }else if(action==='timedOpen'){
     const row=updated.classAccess?.[classId];if(!row)return null;
-    if(body.minutes)row.openUntil=now+body.minutes*60000;else delete row.openUntil;
+    if(body.minutes)row.openUntil=classDay.cap(now+body.minutes*60000,classDay.timesOf(classId,{settings:updated}),now);else delete row.openUntil;
    }else if(action==='lockWindows'){
     if(!updated.classAccess?.[classId])return null;
-    updated.classAccess[classId].lockWindows=body.lockWindows;
+    // The database does not keep an empty day, so a day with no class is saved as a word.
+    updated.classAccess[classId].lockWindows=Object.fromEntries(DAYS.map(day=>[day,body.lockWindows[day].length?body.lockWindows[day]:'none']));
    }else if(action==='game'){
     updated.classGames??={};updated.classGames[classId]??={};updated.classGames[classId][body.gameId]=body.enabled;
    }else{
@@ -62,28 +70,31 @@ async function manageClassAccess(store,identity,body,now=Date.now()){
     updated.classLockedGameOverride??={};updated.classLockedGameOverride[classId]=games.join(',');
     updated.classLockedGameOverrideUntil??={};updated.classLockedGameOverrideUntil[classId]??={};
     if(!body.keepOpen)delete updated.classLockedGameOverrideUntil[classId][body.gameId];
-    else updated.classLockedGameOverrideUntil[classId][body.gameId]=Number(body.expiresAt)||now+86400000;
+    else updated.classLockedGameOverrideUntil[classId][body.gameId]=classDay.cap(Number(body.expiresAt)||now+86400000,classDay.timesOf(classId,{settings:updated}),now);
    }
    return updated;
   });
   if(!result.committed)fail(400,'Schedule is missing for this class.');
+  if(action==='mode'&&body.mode==='locked')await closeAllowed();
   return {ok:true};
  }
+ const days=['platform','platformStar','platformTimedOpen'].includes(action)?classDay.timesOf(classId,{schedule:await store.get(`${arcade}/schedule`)}):{};
  if(action==='platform'){
-  if(!['open','locked'].includes(body.mode))fail(400,'Choose Open or Locked.');
-  await store.update({[`${root}/access/mode`]:body.mode,[`${root}/siteEnabled`]:body.mode==='open',[`${root}/access/openUntil`]:null,...(body.mode==='open'?{[`${root}/access/stars`]:null}:{})});
+  if(!['auto','open','locked'].includes(body.mode))fail(400,'Choose Keep to schedule, Open or Locked.');
+  await store.update({[`${root}/access/mode`]:body.mode,[`${root}/access/modeUntil`]:body.mode==='auto'?null:classDay.nextStart(days,now)||null,[`${root}/siteEnabled`]:true,[`${root}/access/openUntil`]:null,...(body.mode==='locked'?{}:{[`${root}/access/stars`]:null})});
+  if(body.mode==='locked')await closeAllowed();
   return {ok:true};
  }
  if(action==='platformStar'){
   // A starred tool stays open while the class is locked; it switches itself off at expiresAt (at most 24 hours ahead).
   if(!(CLASS_TOOL_GRANT_SET.has(body.toolId)||STAR_TILE_KEYS.has(body.toolId))||typeof body.keepOpen!=='boolean')fail(400,'Invalid star setting.');
-  const until=Math.min(Number(body.expiresAt)||now+86400000,now+86400000+60000);
+  const until=classDay.cap(Math.min(Number(body.expiresAt)||now+86400000,now+86400000+60000),days,now);
   await store.update({[`${root}/access/stars/${body.toolId}`]:body.keepOpen&&until>now?until:null});
   return {ok:true};
  }
  if(action==='platformTimedOpen'){
   if(!(Number.isInteger(body.minutes)&&body.minutes>=0&&body.minutes<=180))fail(400,'Choose 15, 30 or 45 minutes.');
-  await store.update({[`${root}/access/openUntil`]:body.minutes?now+body.minutes*60000:null});
+  await store.update({[`${root}/access/openUntil`]:body.minutes?classDay.cap(now+body.minutes*60000,days,now):null});
   return {ok:true};
  }
  if(action==='grant'){

@@ -3,18 +3,16 @@
 // through for a while (multiplayerCenter/.../classes/<c>/itemAccess/allowUntil/<item> = ms). It counts ONLY while the class is
 // locked; the owner's emergency lock (siteEnabled false) and the tool switches still win. With the class open, the normal
 // open/closed list decides as before. backend/functions-staging/lock-allow-server.cjs is an identical copy (a test checks).
-const { scheduledOpen } = require('./multiplayer-lock-policy.cjs');
+const { classOpen } = require('./multiplayer-lock-policy.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
 
 const ITEM = /^[a-z0-9-]{1,40}$/;
 
 // Is the class locked right now (Class Access for B3 ET / WT, the class's own lock for every other class)?
-// settings = b3Games/siteSettings, classRow = { access, siteEnabled } of b3Games/workspaces/<w>/classes/<c>.
+// settings = b3Games/siteSettings, classRow = { access, siteEnabled } of b3Games/workspaces/<w>/classes/<c>, plus the class's
+// own `schedule` (its class times).
 function classLocked({ classId, settings = {}, classRow = {}, date = new Date() }) {
-  if (classId === 'et' || classId === 'wt') return !scheduledOpen(settings || {}, classId, date);
-  const access = (classRow && classRow.access) || {};
-  if (Number(access.openUntil) > date.getTime()) return false;
-  return !!classRow && (classRow.siteEnabled === false || access.mode === 'locked');
+  return !classOpen({ classId, settings, classRow, date });
 }
 function allowedIds(itemAccess, now) {
   const map = itemAccess && typeof itemAccess.allowUntil === 'object' && itemAccess.allowUntil ? itemAccess.allowUntil : {};

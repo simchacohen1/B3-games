@@ -4,6 +4,7 @@
 const lockCore = require('./student-lock-core.js');
 const recessCore = require('./recess-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
+const classDay = require('./class-day.cjs');
 
 const WS = 'b3-2026';
 const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
@@ -115,24 +116,24 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
     return { ok: true, rules };
   }
 
-  // Scheduled recess (recess-core.cjs): the class's weekly times when the picked games and tools open by themselves.
+  // Scheduled recess (recess-core.cjs): the breaks of the class's schedule at which the picked games and tools open by themselves.
   // Same people as everything here: a teacher of THIS class, or an admin.
   if (action === 'saveRecess') {
     const had = locks.recess || {};
     // Two teachers of one class: never silently overwrite what the other one just saved.
     if ((Number(body.basedOn) || 0) !== (Number(had.updatedAt) || 0)) fail(409, 'The recess times were just changed on another screen. Look at them again, then save.');
-    let windows;
-    try { windows = recessCore.normalize(body.windows || [], arcadeOpen); } catch (error) { fail(400, error.message); }
-    await store.update({ [`${root}/recess`]: { ...(Object.keys(windows).length ? { windows } : {}), updatedAt: now, by: identity.uid, byName: auth.name } });
+    let breaks;
+    try { breaks = recessCore.normalize(body.breaks || [], arcadeOpen); } catch (error) { fail(400, error.message); }
+    await store.update({ [`${root}/recess`]: { ...(Object.keys(breaks).length ? { breaks } : {}), updatedAt: now, by: identity.uid, byName: auth.name } });
     return { ok: true, updatedAt: now };
   }
   // Closing by hand during recess: the item stays closed until this recess ends, and opens again at the next one.
   // No items = everything in the recess that is on now. recessResume takes that back.
   if (action === 'recessStop' || action === 'recessResume') {
-    const on = recessCore.active(locks.recess, now, true), updates = {};
+    const row = await recessRow(store, classId), updates = {};
     for (const [id, until] of Object.entries(locks.recess?.stopped || {})) if (!(Number(until) > now)) updates[`${root}/recess/stopped/${id}`] = null;
-    const ids = Array.isArray(body.items) ? Object.keys(on).filter(id => body.items.includes(id)) : Object.keys(on);
-    for (const id of ids) updates[`${root}/recess/stopped/${id}`] = action === 'recessStop' ? on[id] : null;
+    const marks = recessCore.stopMarks(locks.recess, now, row, Array.isArray(body.items) ? body.items : null), ids = Object.keys(marks);
+    for (const id of ids) updates[`${root}/recess/stopped/${id}`] = action === 'recessStop' ? marks[id] : null;
     if (Object.keys(updates).length) await store.update(updates);
     return { ok: true, items: ids };
   }
@@ -175,6 +176,12 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
       if (!Number.isFinite(minutes) || minutes < MIN_OVERRIDE_MINUTES || minutes > MAX_OVERRIDE_MINUTES) fail(400, `Choose between ${MIN_OVERRIDE_MINUTES} and ${MAX_OVERRIDE_MINUTES} minutes.`);
       until = now + Math.round(minutes) * 60000; label = `${Math.round(minutes)} min`;
     }
+    // Everything a teacher opened closes again when the next class time starts (class-day.cjs).
+    if (body.state === 'open') {
+      const [settings, schedule] = await Promise.all([store.get('b3Games/siteSettings'), store.get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/schedule`)]);
+      const ends = classDay.cap(until, classDay.timesOf(classId, { settings, schedule }), now);
+      if (ends < until) { until = ends; label = 'until the next class starts'; }
+    }
     const names = await teacherNames(store, [identity.uid]);
     for (const t of targets) updates[`${root}/overrides/${t}`] = { state: body.state, until, by: identity.uid, byName: names[0].name || auth.name, label, at: now };
     await store.update(updates);
@@ -194,14 +201,22 @@ async function featureLockedForClass(store, classId, featureId, now = Date.now()
   return { locked: state.locked === true, state, message: state.locked ? 'Locked by your teacher.' : '' };
 }
 
-// For other functions: the class's itemAccess with the recess that is on right now filled in (see recess-core.cjs).
-// A failed read opens nothing. settings = b3Games/siteSettings when the caller already has it.
-async function withRecess(store, classId, itemAccess, { settings, now = Date.now(), workspaceId = WS } = {}) {
+// What class-day.cjs needs to know about a class. B3 ET / WT keep their times and lock in the site settings.
+async function recessRow(store, classId, workspaceId = WS) {
+  const base = `b3Games/workspaces/${workspaceId}/classes/${classId}`;
+  const [settings, schedule, access, siteEnabled] = await Promise.all([store.get('b3Games/siteSettings'), store.get(`multiplayerCenter/workspaces/${workspaceId}/classes/${classId}/schedule`),
+    store.get(`${base}/access`), store.get(`${base}/siteEnabled`)]);
+  return { classId, settings: settings || {}, schedule, access, siteEnabled };
+}
+// For other functions: the class's itemAccess with what recess opens right now filled in (see recess-core.cjs). A failed read opens
+// nothing. row = { settings, schedule, access, siteEnabled } when the caller already has them.
+async function withRecess(store, classId, itemAccess, { row, now = Date.now(), workspaceId = WS } = {}) {
   if (!validId(classId) || !validId(workspaceId)) return itemAccess;
-  const recess = await Promise.resolve(store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}/locks/recess`)).catch(() => null);
-  if (!recess || !Object.keys(recessCore.active(recess, now)).length) return itemAccess;
-  const site = settings !== undefined || (classId !== 'et' && classId !== 'wt') ? settings : await store.get('b3Games/siteSettings');
-  return recessCore.effective(itemAccess, recess, now, { classId, settings: site || {} });
+  try {
+    const recess = await store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}/locks/recess`);
+    if (!recess || !recess.breaks) return itemAccess;
+    return recessCore.effective(itemAccess, recess, now, row ? { ...row, classId } : await recessRow(store, classId, workspaceId));
+  } catch (error) { return itemAccess; }
 }
 
 module.exports = { manageLocks, featureLockedForClass, withRecess, authorize, liveOverrides, MAX_OVERRIDE_MINUTES, OPENED_THROTTLE_MS };

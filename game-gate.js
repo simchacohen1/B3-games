@@ -57,6 +57,11 @@
   var FIRST_LOAD_FAILSAFE_MS = 5500;
   var FAILED_CHECK_RETRY_MS = 4000;
   var failedCheckRetryTimer = null;
+  // A slow or failed check is NOT a "closed" answer. The boy sees "Checking… (slow connection)" while the page keeps trying; after
+  // this long without an answer he is told the server cannot be reached. "Closed" only ever comes from a real answer (decide()).
+  var SLOW_CHECK_LIMIT_MS = 30000;
+  var waitingSince = 0, waitingTimer = null, lastCheckRefused = false;
+  var signInSetupFailed = false;  // Firebase's scripts did not load: the next retry loads them again
   var authReadyResolve;
   var authReadyPromise = new Promise(function (resolve) { authReadyResolve = resolve; });
   // Other student clients share this initialization instead of loading a second SDK.
@@ -112,57 +117,7 @@
 
   // Student rosters are intentionally not embedded in application code.
 
-  // Master Schedule 5787 / 2026-2027.
-  // B3 Games is open by default and is automatically locked during class time.
-  // ET opens 2 minutes after each 10-minute recess starts; WT opens immediately.
-  var DEFAULT_LOCKS = {
-    et: {
-      mon: [{start:"08:45",end:"10:17"},{start:"10:25",end:"11:07"},{start:"11:15",end:"12:00"},{start:"12:45",end:"13:32"},{start:"13:40",end:"14:27"},{start:"14:35",end:"15:15"}],
-      tue: [{start:"08:45",end:"10:17"},{start:"10:25",end:"11:07"},{start:"11:15",end:"12:00"},{start:"12:45",end:"13:32"},{start:"13:40",end:"14:27"},{start:"14:35",end:"15:15"}],
-      wed: [{start:"08:45",end:"10:17"},{start:"10:25",end:"11:07"},{start:"11:15",end:"12:00"},{start:"12:45",end:"13:32"},{start:"13:40",end:"14:27"},{start:"14:35",end:"15:15"}],
-      thu: [{start:"08:45",end:"10:17"},{start:"10:25",end:"11:07"},{start:"11:15",end:"12:00"},{start:"12:45",end:"13:32"},{start:"13:40",end:"14:27"},{start:"14:35",end:"15:15"}],
-      fri: [{start:"08:45",end:"10:17"},{start:"10:25",end:"11:07"},{start:"11:15",end:"12:00"}], sat: [], sun: []
-    },
-    wt: {
-      mon: [{start:"12:20",end:"13:50"},{start:"14:00",end:"14:45"},{start:"14:55",end:"15:35"},{start:"16:15",end:"17:00"},{start:"17:10",end:"17:55"},{start:"18:05",end:"18:45"}],
-      tue: [{start:"12:20",end:"13:50"},{start:"14:00",end:"14:45"},{start:"14:55",end:"15:35"},{start:"16:15",end:"17:00"},{start:"17:10",end:"17:55"},{start:"18:05",end:"18:45"}],
-      wed: [{start:"12:20",end:"13:50"},{start:"14:00",end:"14:45"},{start:"14:55",end:"15:35"},{start:"16:15",end:"17:00"},{start:"17:10",end:"17:55"},{start:"18:05",end:"18:45"}],
-      thu: [{start:"12:20",end:"13:50"},{start:"14:00",end:"14:45"},{start:"14:55",end:"15:35"},{start:"16:15",end:"17:00"},{start:"17:10",end:"17:55"},{start:"18:05",end:"18:45"}],
-      fri: [{start:"11:00",end:"12:30"},{start:"12:40",end:"13:25"},{start:"13:35",end:"14:15"}], sat: [], sun: []
-    }
-  };
-
-  // Previous untouched defaults, used only for automatic migration. If the
-  // teacher customized the old schedule, those custom times remain respected.
-  var PREVIOUS_DEFAULT_LOCKS = {
-    et: {
-      mon: [{start:"08:45",end:"12:00"},{start:"12:45",end:"15:15"}],
-      tue: [{start:"08:45",end:"12:00"},{start:"12:45",end:"15:15"}],
-      wed: [{start:"08:45",end:"12:00"},{start:"12:45",end:"15:15"}],
-      thu: [{start:"08:45",end:"12:00"},{start:"12:45",end:"15:15"}],
-      fri: [], sat: [], sun: []
-    },
-    wt: {
-      mon: [{start:"12:20",end:"15:35"},{start:"16:15",end:"18:45"}],
-      tue: [{start:"12:20",end:"15:35"},{start:"16:15",end:"18:45"}],
-      wed: [{start:"12:20",end:"15:35"},{start:"16:15",end:"18:45"}],
-      thu: [{start:"12:20",end:"15:35"},{start:"16:15",end:"18:45"}],
-      fri: [], sat: [], sun: []
-    }
-  };
-
-  function lockSchedulesEqual(a, b) {
-    var days = ["sun","mon","tue","wed","thu","fri","sat"];
-    return days.every(function (day) {
-      var aa = a && Array.isArray(a[day]) ? a[day] : [];
-      var bb = b && Array.isArray(b[day]) ? b[day] : [];
-      if (aa.length !== bb.length) return false;
-      return aa.every(function (r, i) {
-        return r && bb[i] && r.start === bb[i].start && r.end === bb[i].end;
-      });
-    });
-  }
-
+  // The class times and the class's lock (Keep to schedule / Locked / Open) are worked out in one file for every page: class-day.js.
 
   var hideStyle = document.createElement("style");
   hideStyle.id = "b3-gate-hide-style";
@@ -187,11 +142,9 @@
   var firstLoadFailsafe = setTimeout(function () {
     if (firstDecisionMade) return;
     console.warn("B3 game gate: first access check is taking too long.");
-    showClosed(
-      "Still checking access…",
-      "The access check is taking longer than expected. This page will keep trying automatically."
-    );
+    showWaiting();
   }, FIRST_LOAD_FAILSAFE_MS);
+  var gateStartedAt = Date.now();
 
   function reveal() {
     var el = document.getElementById("b3-gate-hide-style");
@@ -221,7 +174,7 @@
     gateLocked = value;
     try { window.dispatchEvent(new CustomEvent("b3gate:state", { detail: { locked: gateLocked, gameId: gameId } })); } catch (err) {}
   }
-  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; }, setPlaying: setPlaying, canPlay: canPlay };
+  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; }, setPlaying: setPlaying, canPlay: canPlay, classRow: function () { return studentActive && studentClassId && lastSettings ? classRow(lastSettings, studentClassId) : null; } };
 
   // Usage log (see usage-log.js): one tiny who/when/which-class record when a STUDENT opens a game or Class Activities.
   // Best effort: it runs after the page is already open, never waits for anything, shows nothing and swallows every error.
@@ -246,6 +199,7 @@
 
   function showOpen() {
     lastClosed = null;
+    stopWaiting();
     setGateLocked(false);
     markFirstDecision();
     reveal();
@@ -324,9 +278,53 @@
     timeWarnTimer = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 9000);
   }
 
+  // No answer yet: cover the page (nothing opens without a real answer), but never call it "closed".
+  function stopWaiting() { waitingSince = 0; clearTimeout(waitingTimer); waitingTimer = null; }
+  function showWaiting() {
+    if (!waitingSince) waitingSince = firstDecisionMade ? Date.now() : gateStartedAt;
+    var left = waitingSince + SLOW_CHECK_LIMIT_MS - Date.now();
+    clearTimeout(waitingTimer);
+    if (left > 0) {
+      waitingTimer = setTimeout(showWaiting, left);
+      showClosed("Checking… (slow connection)", "We are still checking if this is open for you. Please wait, this page keeps trying by itself.", gateLocked, "waiting");
+    } else if (lastCheckRefused) {
+      // The server did answer: it does not accept this sign-in. His internet is fine, so do not send him to check it.
+      showClosed("Please sign in again", "The server did not accept your sign-in. Go back to Fun Torah Tools, sign out, and sign in again.", gateLocked, "waiting");
+    } else {
+      showClosed("Can't reach the server", "Check your internet. This page keeps trying and opens by itself when the connection is back.", gateLocked, "waiting");
+    }
+  }
+
+  // Which class closed or locked the page. Only the class he is signed in to decides, and most boys are in two or more classes, so the
+  // cover names it. The name is read only when a cover needs it (never while the gate is checking); until then the id's words show.
+  var classNames = {}, classNameAsked = {}, studentClassCount = 0;
+  function gateClassLabel(id, noRead) {
+    if (classNames[id]) return classNames[id];
+    if (id === "et" || id === "wt") return "B3 " + id.toUpperCase();
+    if (!noRead && !classNameAsked[id]) {
+      classNameAsked[id] = true;
+      fetchJson(databaseUrl() + "/b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(id) + "/name.json").then(function (name) {
+        if (!name) return;
+        classNames[id] = String(name);
+        if (lastClosed && studentClassId === id) nameClosedClass(lastClosed.title, lastClosed.isLock, lastClosed.waiting);
+      }).catch(function () { classNameAsked[id] = false; });
+    }
+    return id.replace(/[_-]+/g, " ").replace(/[A-Za-z0-9]+/g, function (w) { return /^(et|wt|b?\d+|et\d+|wt\d+)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1); });
+  }
+  function nameClosedClass(title, isLock, waiting) {
+    var line = overlay && overlay.querySelector("#b3GateClass");
+    if (!line) return;
+    // Not for "still checking", the owner's emergency lock (every class) or a boy's own used-up minutes.
+    var byClass = isLock === true && !waiting && studentActive && studentClassId && !/^You.ve used your /.test(title) && title !== "Fun Torah Tools is closed";
+    line.style.display = byClass ? "block" : "none";
+    line.textContent = byClass ? "Closed for class: " + gateClassLabel(studentClassId) + (meetingNow === studentClassId ? ". It is meeting now." : studentClassCount > 1 ? ". In a different class now? Go back and press “Change class”." : "") : "";
+  }
+
+  // The other class of his that is meeting now, while he is being moved into it; and the meeting class once he is in it.
+  var meetingMove = "", meetingResult = "", meetingNow = "";
   var lastClosed = null;
-  function showClosed(title, message, isLock) {
-    lastClosed = { title: title, message: message, isLock: isLock };
+  function showClosed(title, message, isLock, waiting) {
+    lastClosed = { title: title, message: message, isLock: isLock, waiting: waiting };
     removeTimeTag();
     // The independently authenticated Pointer lesson remains usable above a
     // locked activity. Closing that activity must not freeze the teacher video.
@@ -335,6 +333,7 @@
       try{media.pause();}catch(error){}
     });
     markFirstDecision();
+    if (!waiting) stopWaiting();
     setGateLocked(isLock === true);
     reveal();
     if (!overlay) {
@@ -346,9 +345,10 @@
         "text-align:center;padding:24px;color:#1f2937;";
       overlay.innerHTML =
         '<div style="max-width:560px;background:white;border-radius:22px;padding:38px 32px;box-shadow:0 18px 45px rgba(0,0,0,.16)">' +
-          '<div style="font-size:58px;margin-bottom:14px">🔒</div>' +
+          '<div id="b3GateIcon" style="font-size:58px;margin-bottom:14px">🔒</div>' +
           '<h1 id="b3GateTitle" style="margin:0 0 12px;font-size:32px"></h1>' +
           '<p id="b3GateMessage" style="margin:0 0 24px;font-size:18px;line-height:1.5;color:#4b5563"></p>' +
+          '<p id="b3GateClass" style="display:none;margin:-10px 0 24px;font-size:18px;line-height:1.5;font-weight:700;color:#1f2937"></p>' +
           '<a href="' + String(backHref).replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#1f2937;color:white;text-decoration:none;font-weight:700">Back to Fun Torah Tools</a>' +
           '<a id="b3GateHub" style="display:none;margin-left:10px;padding:12px 20px;border-radius:12px;background:#2563eb;color:white;text-decoration:none;font-weight:700">Back to the games</a>' +
         '</div>';
@@ -356,8 +356,10 @@
     }
     var t = overlay.querySelector("#b3GateTitle");
     var m = overlay.querySelector("#b3GateMessage");
+    var icon = overlay.querySelector("#b3GateIcon");
+    if (icon) icon.textContent = waiting ? "⏳" : "🔒";
     // The Arcade says one thing whichever lock caused it (site lock, class lock, schedule, game switched off).
-    if (isLock === true && gameId === "multiplayer-center" && title !== "Games are closed right now" && !/^You.ve used your /.test(title) && !/^This class /.test(title)) title = "Games are locked right now";
+    if (isLock === true && !waiting && gameId === "multiplayer-center" && title !== "Games are closed right now" && !/^You.ve used your /.test(title) && !/^This class /.test(title)) title = "Games are locked right now";
     // A single game's page (game.html, playground.html): the way back to the games hub stays on the screen, nothing sends him there by itself.
     var hub = overlay.querySelector("#b3GateHub");
     if (hub) {
@@ -367,6 +369,7 @@
     }
     if (t) t.textContent = title || "Fun Torah Tools is locked";
     if (m) m.textContent = message || "Your class cannot use this activity right now.";
+    nameClosedClass(title, isLock, waiting);
   }
 
   // Direct Gallery links select from verified teacher assignments, never B3 defaults.
@@ -457,6 +460,7 @@
     });
   }
   async function watchTeacherAccess() {
+    signInSetupFailed = false;
     try {
       // Let the page's own Firebase scripts finish before supplying missing ones.
       if(document.readyState === "loading") await new Promise(function(resolve){document.addEventListener("DOMContentLoaded",resolve,{once:true});});
@@ -470,7 +474,7 @@
       if(!window.firebase.database) await loadAuthScript(base+"database"+suffix);
       if(!window.B3_FIREBASE_CONFIG) await loadAuthScript(new URL("firebase-config.js",rootBase).href);
       if(!window.firebase.apps.length) window.firebase.initializeApp(window.B3_FIREBASE_CONFIG);
-      if(!window.B3SiteSettings) await loadAuthScript(new URL("site-settings.js?v=20261008-owner-demo",rootBase).href);
+      if(!window.B3SiteSettings) await loadAuthScript(new URL("site-settings.js?v=20261215-day1",rootBase).href);
       await waitForFirebaseAuthState(window.firebase.auth());
       markAuthReady();
       window.B3SiteSettings.onAuthStateChanged(function(user,authorized,access){
@@ -482,6 +486,7 @@
       });
     } catch(error){
       markAuthReady();
+      signInSetupFailed=true;
       teacherCheckPending=false;
       console.warn("Teacher access could not be verified",error);
       checkNow();
@@ -581,7 +586,7 @@
   function recessPath(classId) { return "b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId) + "/locks/recess"; }
   function openState() {
     if (!window.B3Recess || !arcadeState || !arcadeState.recess) return arcadeState;
-    return Object.assign({}, arcadeState, { itemAccess: window.B3Recess.effective(arcadeState.itemAccess, arcadeState.recess, schoolNow(), { classId: studentClassId, settings: lastSettings }) });
+    return Object.assign({}, arcadeState, { itemAccess: window.B3Recess.effective(arcadeState.itemAccess, arcadeState.recess, schoolNow(), classRow(lastSettings, studentClassId)) });
   }
   // Daily minutes: this boy's play time today per game (seconds), counted only while he is really playing (this page open, visible,
   // and touched within the last minute). Saved in small steps at multiplayerCenter/.../classes/<c>/gameTime/<day>/<studentId>/<game>.
@@ -659,7 +664,8 @@
   }
   // A timer ran out or the game changed: decide again with what is known. While a check is reading (it starts by forgetting who he
   // is) nothing is decided here, that check decides when it is done: deciding in between covered an open page for a moment.
-  function redecide() { if (lastSettings && !requestInFlight) decide(lastSettings); }
+  // The same while "Checking… (slow connection)" is up (waitingSince): only a real answer may replace it.
+  function redecide() { if (lastSettings && !requestInFlight && !waitingSince) decide(lastSettings); }
   // One page can hold several games (the Playground: Regular Tag, Reverse Tag, Manhunt). It says which game he is really in, and
   // when a round is going: only that game's own daily minutes run, and only during its rounds. The lobby, waiting for players and
   // the other games on the page never use up a game's minutes. Pages that never say anything count as before.
@@ -743,11 +749,29 @@
     r.key = key;
     return r;
   }
-  // Is this boy's class outside its meeting times right now? Not loaded or unreadable data is handled by arcadeVerdict (closed).
-  function scheduleVerdict() {
-    if (!window.B3ClassSchedule || !arcadeState || arcadeState.unreadable) return { closed: false };
-    var s = window.B3ClassSchedule.status(arcadeState.schedule, schoolNow());
-    return s.restricted && !s.inSession ? { closed: true, title: s.text } : { closed: false };
+  // Is this boy's class open right now (class-day.js)? ET and WT from the site settings, every other class from its own lock and times.
+  function classStatus(settings, classId) {
+    var day = window.B3ClassDay;
+    if (!day) return { open: false, reason: "unknown", until: 0, next: 0 };
+    return day.status(classRow(settings, classId), schoolNow());
+  }
+  // What class-day.js needs to know about his class. The Games hub asks for it too (recess follows the class times).
+  function classRow(settings, classId) {
+    return { classId: classId, settings: { classAccess: settings && settings.classAccess, siteEnabled: settings && settings.siteEnabled }, access: assignedClass && assignedClass.access,
+      siteEnabled: assignedClass ? assignedClass.siteEnabled : undefined, schedule: arcadeState && arcadeState.schedule };
+  }
+  // A class time starting or ending, or a choice running out, happens by the clock: look again at that moment.
+  var classTimer = null;
+  function watchClassClock() {
+    clearTimeout(classTimer);
+    if (!window.B3ClassDay || !studentActive || !studentClassId) return;
+    var s = classStatus(lastSettings, studentClassId), at = [s.until, s.next].filter(function (t) { return t > schoolNow(); }).sort(function (a, b) { return a - b; })[0];
+    if (at) classTimer = setTimeout(redecide, Math.min(at - schoolNow() + 300, 2147000000));
+  }
+  function classClosedText(s) {
+    if (s.reason === "class") return ["It’s class time", "Your tools open again at " + window.B3ClassDay.clock(s.until) + ". Your teacher can open a tool for you during class."];
+    if (studentClassId === "et" || studentClassId === "wt") return [(studentClassId === "et" ? "B3 ET" : "B3 WT") + " is locked right now", "Your teacher can open your class. This page checks again every few seconds."];
+    return ["Your class is locked", "Your teacher can reopen your class."];
   }
   // Pages with no class tool switch of their own (Chayus Meter, Davening, Homework, Chavrusa, Name Picker, Word Bank): only the teacher's open/closed counts.
   // A teacher-only page (Work Timer) needs no class tool switch either: a teacher always gets in.
@@ -760,16 +784,15 @@
   function allowedDuringLock() {
     var core = window.B3LockAllowCore, now = schoolNow(), info = { locked: false, ids: [] }, through = false;
     if (core && studentActive && studentClassId && arcadeState && !arcadeState.unreadable && lastSettings) {
-      var emergency = lastSettings.siteEnabled === false, openAccess = openState().itemAccess;
-      var siteClass = studentClassId === "et" || studentClassId === "wt";
-      var locked = siteClass ? !classIsOpen(lastSettings, studentClassId).open : core.platformLocked(assignedClass, now);
+      var emergency = lastSettings.siteEnabled === false;
+      var locked = !classStatus(lastSettings, studentClassId).open;
       info.locked = locked && !emergency;
-      info.ids = info.locked ? core.allowedIds(openAccess, now) : [];
-      through = core.letsThrough({ locked: locked, emergency: emergency, itemAccess: openAccess, key: itemKey(), now: now });
+      info.ids = info.locked ? core.allowedIds(arcadeState.itemAccess, now) : [];
+      through = core.letsThrough({ locked: locked, emergency: emergency, itemAccess: arcadeState.itemAccess, key: itemKey(), now: now });
       // An allowance ends by the clock: look again the moment the first one runs out.
       clearTimeout(allowTimer);
       if (info.ids.length) {
-        var soonest = core.allowedUntil(openAccess, info.ids[0], now);
+        var soonest = core.allowedUntil(arcadeState.itemAccess, info.ids[0], now);
         allowTimer = setTimeout(redecide, Math.min(Math.max(soonest - now, 0) + 300, 2147000000));
       }
     }
@@ -861,6 +884,7 @@
     var profile=rows[0],memberships=rows[1]||{};
     if(profile && profile.active===false)return "";
     var valid=Object.values(memberships).filter(function(m){return m&&m.active!==false&&m.workspaceId===WORKSPACE_ID&&m.classId;});
+    studentClassCount=valid.length;
     var match=valid.find(function(m){return m.classId===storedClass;})||(valid.length===1?valid[0]:null);
     if(match)studentClassId=String(match.classId);
     else if(!Object.keys(memberships).length){
@@ -868,6 +892,21 @@
       if(legacy&&legacy.active!==false&&["et","wt"].includes(legacy.classId))studentClassId=legacy.classId;
     }
     if(!studentClassId)return "";
+    // The class that is meeting now decides, whatever class he picked (class-meeting.js): he is signed in to it and the page loads again.
+    meetingMove="";meetingNow="";
+    if(valid.length>1){
+      if(!window.B3ClassDay)await loadOneScript(new URL("class-day.js?v=20261215-day1",rootBase).href);
+      if(!window.B3ClassMeeting)await loadOneScript(new URL("class-meeting.js?v=20261215-day1",rootBase).href);
+      await authReadyPromise;
+      var meeting=await window.B3ClassMeeting.current({studentId:studentId,signedIn:studentClassId,classIds:valid.map(function(m){return String(m.classId);}).filter(function(id,i,all){return all.indexOf(id)===i;}),
+        read:function(id,path){return fetchJson(databaseUrl()+"/"+path+".json");}});
+      if(meeting&&meeting!==studentClassId){
+        meetingMove=meeting;studentClassId="";
+        void window.B3ClassMeeting.move(meeting).then(function(result){meetingResult=result;if(meetingMove&&lastSettings)decide(lastSettings);});
+        return "";
+      }
+      meetingNow=meeting;
+    }
     var classPath=databaseUrl()+"/b3Games/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/classes/"+encodeURIComponent(studentClassId);
     // The display name is not used to authorize tool access. Avoid a
     // redundant, occasionally slow Firebase read on every gate refresh.
@@ -888,14 +927,14 @@
     studentActive=true;
     {
       try{
-        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261211-labs",rootBase).href);
-        if(!window.B3ClassSchedule)await loadOneScript(new URL("class-schedule.js?v=20261209-schedule1",rootBase).href);
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261215-day1",rootBase).href);
+        if(!window.B3ClassDay)await loadOneScript(new URL("class-day.js?v=20261215-day1",rootBase).href);
         // "Allow now" rules: loaded without waiting, so a slow or failed load never holds up the gate (no allowance until it is here).
         // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
         // "Report a bug" pill picks its spot once the page settles).
-        if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261213-allow1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(openState().itemAccess,schoolNow()).length)decide(lastSettings);},function(){});
+        if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261215-day1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(arcadeState.itemAccess,schoolNow()).length)decide(lastSettings);},function(){});
         // Recess rules: also without waiting (a stuck download must never hang the page). Look again once they are here, if the class has recess.
-        if(!window.B3Recess)loadOneScript(new URL("recess-core.js?v=20261215-recess1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&arcadeState.recess)decide(lastSettings);},function(){});
+        if(!window.B3Recess)loadOneScript(new URL("recess-core.js?v=20261215-day1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&arcadeState.recess)decide(lastSettings);},function(){});
         arcadeStudentId=studentId;
         var recessClass=studentClassId,recessRead=fetchJson(databaseUrl()+"/"+recessPath(recessClass)+".json").then(function(v){lastRecess={classId:recessClass,value:v};},function(){if(lastRecess.classId!==recessClass)lastRecess={classId:recessClass,value:null};});
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
@@ -907,7 +946,11 @@
         if(gameId==="class-pointer"){try{lessonRows=await fetchJson(databaseUrl()+"/"+lessonPath(studentClassId)+".json");}catch(lessonError){lessonRows=null;}}
         watchArcadeLive(studentClassId);
         startArcadeClock(studentClassId);
-      }catch(arcadeError){arcadeState={unreadable:true};}
+      }catch(arcadeError){
+        // No answer about what is open is not "closed": checkNow keeps the last good answer, or shows "Checking…" and tries again.
+        studentActive=false;
+        throw arcadeError;
+      }
       await verifyHomework(studentId);
     }
     watchClassLive(watchedClassId, classPath);
@@ -915,50 +958,6 @@
     // It starts only after the shared gate has resolved an active student.
     void startFollowTeacherListener(studentClassId, studentId);
     return studentClassId;
-  }
-
-  function timeToMinutes(value) {
-    var p = String(value || "").split(":");
-    return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0);
-  }
-
-  function nyNow() {
-    var f = new Intl.DateTimeFormat("en-US", {
-      timeZone: TIME_ZONE,
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23"
-    });
-    var parts = {};
-    f.formatToParts(new Date(schoolNow())).forEach(function (p) { if (p.type !== "literal") parts[p.type] = p.value; });
-    var map = {Sun:"sun",Mon:"mon",Tue:"tue",Wed:"wed",Thu:"thu",Fri:"fri",Sat:"sat"};
-    return { day: map[parts.weekday] || "sun", minutes: (Number(parts.hour)||0)*60 + (Number(parts.minute)||0) };
-  }
-
-  function inRange(minutes, r) {
-    if (!r || !r.start || !r.end) return false;
-    var s = timeToMinutes(r.start), e = timeToMinutes(r.end);
-    if (s === e) return true;
-    return s < e ? (minutes >= s && minutes < e) : (minutes >= s || minutes < e);
-  }
-
-  function classIsOpen(settings, classId) {
-    var access = settings && settings.classAccess && settings.classAccess[classId] ? settings.classAccess[classId] : null;
-    var mode = access && (access.mode === "open" || access.mode === "locked" || access.mode === "auto") ? access.mode : "auto";
-
-    if (access && Number(access.openUntil) > schoolNow()) return { open:true, reason:"Timed unlock" };
-    if (mode === "open") return { open:true, reason:"Manual override: OPEN" };
-    if (mode === "locked") return { open:false, reason:"Manual override: LOCKED" };
-
-    var locks = access && access.lockWindows ? access.lockWindows : DEFAULT_LOCKS[classId];
-    if (lockSchedulesEqual(locks, PREVIOUS_DEFAULT_LOCKS[classId])) {
-      locks = DEFAULT_LOCKS[classId];
-    }
-    var now = nyNow();
-    var ranges = locks && Array.isArray(locks[now.day]) ? locks[now.day] : [];
-    var locked = ranges.some(function (r) { return inRange(now.minutes, r); });
-    return { open:!locked, reason:locked ? "Automatic schedule: LOCKED" : "Automatic schedule: open" };
   }
 
   function studentHasGameOverride(settings) {
@@ -1042,6 +1041,11 @@
       if(!teacherClassRecord||teacherClassRecord.active===false||(!arcadeOnlyItem()&&!window.B3StudentTools.granted(teacherClassRecord,teacherGrantId))){showClosed("Teacher class access", "This tool is not enabled for your assigned class.");return;}
       showOpen();return;
     }
+    if(meetingMove){
+      stopWaiting();
+      showClosed("Your class is meeting now",meetingResult==="signin"?"Go back to Fun Torah Tools and sign in again to go into "+gateClassLabel(meetingMove,true)+".":"One moment, taking you into "+gateClassLabel(meetingMove,true)+"…",true,"waiting");
+      return;
+    }
     if(!studentActive){
       // A missing student session is normal for teachers. Wait for the Firebase
       // teacher check before displaying a misleading "sign in again" message.
@@ -1066,15 +1070,7 @@
       clearTimeout(lessonTimer);lessonTimer=setTimeout(redecide,30000);
       showOpen();return;
     }
-    // The class's own meeting times (class-schedule.js): outside them the class is fully closed to its boys, every tool and game,
-    // even ones set open by default or a Locks-panel unlock. Only homework links and an activity the class's own teacher has open
-    // in Class Pointer still open. Inside the meeting the normal rules below apply. No saved schedule = nothing changes.
-    {
-      var sched=scheduleVerdict();
-      if(sched.closed&&!followActivityOpen&&!homeworkLink()){
-        showClosed(sched.title,"Your tools open again when your class meets. You can come back then!",true);return;
-      }
-    }
+    watchClassClock();
     // Everything is CLOSED until the teacher opens it (Open selected, Open all, a timer, or that item set to open by default for
     // the class). A temporary unlock from the Locks panel is the teacher opening it too, and so is homework or an activity the
     // teacher is leading right now. Every other lock below still applies.
@@ -1105,7 +1101,7 @@
         starKey=mishTile?(quizTile?"record-mishnayos-quiz":"record-mishnayos"):(quizTile?"chumash-quiz":"posuk-practice-scroll");
       }
       var starOpen=Number(assignedClass.access&&assignedClass.access.stars&&assignedClass.access.stars[starKey])>schoolNow();
-      if(!allowLock&&!starOpen&&!followActivityOpen&&!teacherOverrideOpen()&&!(Number(assignedClass.access&&assignedClass.access.openUntil)>schoolNow())&&(assignedClass.siteEnabled===false||assignedClass.access?.mode==="locked")){showClosed("Your class is locked", "Your teacher can reopen your class.", true);return;}
+      if(!allowLock&&!starOpen&&!followActivityOpen&&!teacherOverrideOpen()){var own=classStatus(lastSettings,studentClassId);if(!own.open){var said=classClosedText(own);showClosed(said[0],said[1],true);return;}}
       showOpen();return;
     }
 
@@ -1172,11 +1168,12 @@
     // The teacher unlocked this activity for a set time from the Locks panel: the class lock hours do not apply to it.
     // (The owner's emergency lock above is checked first and still wins.)
     if (teacherOverrideOpen()) { showOpen(); return; }
-    var info = classIsOpen(lastSettings, studentClassId);
+    var info = classStatus(lastSettings, studentClassId);
     if (info.open) {
       showOpen();
     } else {
-      showClosed((studentClassId === "et" ? "B3 ET" : "B3 WT") + " is locked right now", "Your teacher can press Unlock Now for your class. This page checks again every few seconds.", true);
+      var words = classClosedText(info);
+      showClosed(words[0], words[1], true);
     }
   }
 
@@ -1227,14 +1224,14 @@
       if (lastSettings && studentActive && !recheckPending) decide(lastSettings);
       else {
         // Do not leave the page blank and do not bypass the teacher's access
-        // controls. Show a useful message and retry automatically.
-        showClosed(
-          "Having trouble checking access",
-          "We could not reach the Fun Torah Tools access settings yet. This page will try again automatically in a few seconds."
-        );
+        // controls: stay covered, say what is really happening, and retry.
+        lastCheckRefused = !signInSetupFailed && /^HTTP 40[13]$/.test(String(err && err.message));
+        showWaiting();
         // The 30 second poll is too slow for this message; retry soon (checkNow ignores a call while one is in flight).
         clearTimeout(failedCheckRetryTimer);
         failedCheckRetryTimer = setTimeout(checkNow, FAILED_CHECK_RETRY_MS);
+        // Without Firebase's sign-in scripts every retry would be refused: load them again too (it runs its own check when done).
+        if (signInSetupFailed) { signInSetupFailed = false; setTimeout(watchTeacherAccess, FAILED_CHECK_RETRY_MS); }
       }
     }).finally(function () {
       requestInFlight = false;
@@ -1257,7 +1254,7 @@
   setInterval(function () {
     if (lastClosed && !coverIntact()) {
       removeOverlay();
-      showClosed(lastClosed.title, lastClosed.message, lastClosed.isLock);
+      showClosed(lastClosed.title, lastClosed.message, lastClosed.isLock, lastClosed.waiting);
     }
   }, 400);
   ["click","pointerdown","keydown","submit"].forEach(function(type){
@@ -1325,7 +1322,9 @@
     if (!restored || isGuestPreview() || storedTeacherBypass()) return;
     recheckPending = true;
     requestInFlight = false; refreshRequested = false;           // a read that was in flight when the page was frozen never finishes
-    showClosed("Checking access…", "One moment while we check that this activity is open for your class.", gateLocked);
+    stopWaiting(); waitingSince = Date.now();
+    waitingTimer = setTimeout(showWaiting, FIRST_LOAD_FAILSAFE_MS);
+    showClosed("Checking access…", "One moment while we check that this activity is open for your class.", gateLocked, "waiting");
     settingsLive.close(); closeClassWatch();
     if (document.visibilityState !== "hidden") settingsLive.open();
     checkNow();

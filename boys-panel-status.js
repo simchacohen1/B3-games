@@ -39,12 +39,13 @@
   // Nothing is reported until ALL the places have answered once (a failed read counts as answered), so a half-loaded state
   // can never flash "All closed" before the real count (no-flash rule).
   function watch(db, policy, workspace, classId, cb) {
-    var state = {}, refs = [], timer = 0, any = false, waiting = 5;   // one per listen() below
+    var state = {}, refs = [], timer = 0, any = false, waiting = /^(et|wt)$/.test(classId) ? 7 : 8;   // one per listen() below
     var classPath = 'multiplayerCenter/workspaces/' + workspace + '/classes/' + classId;
-    // Scheduled recess (recess-core.js) counts as open while it is on.
+    // Scheduled recess (recess-core.js) counts as open while it is on: never in class time, so the class's times and lock are read too.
+    var row = { classId: classId, settings: {} }, classRow = 'b3Games/workspaces/' + workspace + '/classes/' + classId;
     function current() {
       if (!root.B3Recess || !state.recess) return state;
-      return Object.assign({}, state, { itemAccess: root.B3Recess.effective(state.itemAccess, state.recess, schoolNow(), { classId: classId }) });
+      return Object.assign({}, state, { itemAccess: root.B3Recess.effective(state.itemAccess, state.recess, schoolNow(), row) });
     }
     function emit() { if (any) { var s = current(); cb(summarize(policy, s, schoolNow()), describe(policy, s, schoolNow())); } }
     function listen(path, apply) {
@@ -59,10 +60,13 @@
     listen('multiplayerCenter/workspaces/' + workspace + '/gameGroups', function (v) { state.groups = v || {}; });
     listen('multiplayerCenter/workspaces/' + workspace + '/schoolDefaults', function (v) { state.school = v || {}; });
     listen('b3Games/workspaces/' + workspace + '/classes/' + classId + '/locks/recess', function (v) { state.recess = v; });
+    listen(classPath + '/schedule', function (v) { row.schedule = v; });
+    if (/^(et|wt)$/.test(classId)) listen('b3Games/siteSettings/classAccess/' + classId, function (v) { row.settings = { classAccess: {} }; row.settings.classAccess[classId] = v; });
+    else { listen(classRow + '/access', function (v) { row.access = v; }); listen(classRow + '/siteEnabled', function (v) { row.siteEnabled = v; }); }
     // A timed opening ends by itself (every 15 seconds); recess starting or ending shows at once (looked at every 2 seconds).
     var recessSig = '{}', ticks = 0;
     timer = setInterval(function () {
-      var sig = root.B3Recess ? JSON.stringify(root.B3Recess.active(state.recess, schoolNow())) : '{}', changed = sig !== recessSig;
+      var sig = root.B3Recess ? JSON.stringify(root.B3Recess.active(state.recess, schoolNow(), row)) : '{}', changed = sig !== recessSig;
       recessSig = sig; ticks += 1;
       if (changed || ticks % 8 === 0) emit();
     }, 2000);

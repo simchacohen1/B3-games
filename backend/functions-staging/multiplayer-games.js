@@ -12,7 +12,6 @@ const { allowsMultiplayer } = require('./multiplayer-lock-policy.cjs');
 const lockAllow = require('./lock-allow-server.cjs');
 const { featureLockedForClass, withRecess } = require('./student-locks-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
-const classSchedule = require('./class-schedule.cjs');
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -124,20 +123,21 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
       featureLockedForClass(store, classId, 'multiplayer-center', Date.now(), workspaceId),
       store.get(`${arcadeBase}/schedule`),
     ]);
-    // Outside the class's own meeting times (class-schedule.cjs) the Arcade is closed for its boys, whatever else is open.
-    if (classSchedule.closedNow(schedule, Date.now())) return true;
-    // Scheduled recess: the games the teacher picked are open for now (recess-core.cjs).
-    const itemAccess = await withRecess(store, classId, savedAccess, { settings: siteSettings || {}, workspaceId });
+    // The class times (class-day.cjs): in class the class is locked, in the breaks it is open.
+    const lockRow = { ...(row || {}), schedule };
+    // Scheduled recess: the games the teacher picked are open at this break (recess-core.cjs).
+    const itemAccess = await withRecess(store, classId, savedAccess, { row: { ...lockRow, settings: siteSettings || {} }, workspaceId });
     // Every game is CLOSED by default every day (arcade-open-policy.cjs); the Arcade is open when the teacher has opened at least one
     // game (one tap, a timer, or a game set to open by default). The old hard lock and the Locks-panel lock still close it; a temporary unlock from the Locks panel
     // is the teacher opening it, so it counts as open.
     const state = { gamesLocked: flag, itemAccess, school };
-    if (flag === true || lock.locked) return true;
+    if (flag === true) return true;
     // "Allow now": the class is locked but the teacher let a game through, so the Arcade is reachable (assertGameOn keeps
-    // every other game closed).
-    if (lockAllow.anyGameThrough({ classId, settings: siteSettings || {}, classRow: row || {}, itemAccess, date: new Date() })) return false;
+    // every other game closed). Before the Locks-panel lock, because the big LOCK button locks the class AND every tool there.
+    if (lockAllow.anyGameThrough({ classId, settings: siteSettings || {}, classRow: lockRow, itemAccess, date: new Date() })) return false;
+    if (lock.locked) return true;
     if (!arcadeOpen.anyGameOpen(state, Date.now()) && lock.state?.kind !== 'override-open') return true;
-    return !allowsMultiplayer({ actorRole: 'student', classId, studentId, settings: siteSettings || {}, classRow: row || {} });
+    return !allowsMultiplayer({ actorRole: 'student', classId, studentId, settings: siteSettings || {}, classRow: lockRow });
   } catch (error) { return true; }
 }
 
@@ -214,9 +214,11 @@ async function authorizeActor(request, db, requestedWorkspace, requestedClassId)
   if (!centerEnabled || actorRole === 'student' && member?.toolAccess?.['multiplayer-center'] === false) {
     throw new HttpsError('permission-denied', 'Ask your teacher to turn on Multiplayer Center.');
   }
+  // The class times belong to the class's lock (class-day.cjs): everything that asks "is the class locked?" gets them with the class.
+  const classTimes = (await db.ref(`multiplayerCenter/workspaces/${requestedWorkspace}/classes/${classId}/schedule`).get())?.val?.() ?? null;
   const lobby = await resolveLobby(db, requestedWorkspace, classId);
   return { studentId: participantId, participantId, actorRole, classId, workspaceId: requestedWorkspace, name,
-    lockSettings: legacySettings, classRow: cls, className: safeName(cls.name || classId),
+    lockSettings: legacySettings, classRow: { ...cls, schedule: classTimes }, className: safeName(cls.name || classId),
     scope: lobby.scope, lobbyId: lobby.lobbyId, lobbyClassIds: lobby.classIds, ownerMode: ownerFlag, teacherUid };
 }
 
@@ -640,12 +642,9 @@ async function assertGameOn(db, actor, gameKey) {
   // Every game is closed by default: this game must be open for the class right now (a Locks-panel temporary unlock counts as open).
   const base = `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
   const store = { get: async path => (await db.ref(path).get()).val() };
-  const [flag, savedAccess, school, schedule] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`), readSchoolDefaults(store, actor.workspaceId), store.get(`${base}/schedule`)]);
-  // Outside the class's own meeting times (class-schedule.cjs) no game opens, not even one set open by default or a Locks-panel unlock.
-  const scheduleNow = classSchedule.status(schedule, Date.now());
-  if (scheduleNow.restricted && !scheduleNow.inSession) throw new HttpsError('permission-denied', `${scheduleNow.text}. Games open again when your class meets.`);
+  const [flag, savedAccess, school] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`), readSchoolDefaults(store, actor.workspaceId)]);
   const at = Date.now();
-  const itemAccess = await withRecess(store, actor.classId, savedAccess, { settings: actor.lockSettings || {}, now: at, workspaceId: actor.workspaceId });
+  const itemAccess = await withRecess(store, actor.classId, savedAccess, { row: { ...(actor.classRow || {}), settings: actor.lockSettings || {} }, now: at, workspaceId: actor.workspaceId });
   const state = { gamesLocked: flag, itemAccess, school };
   // "Allow now" during a class lock: only the games the teacher let through can be opened, whatever the normal list says.
   const through = lockAllow.verdict({ classId: actor.classId, settings: actor.lockSettings || {}, classRow: actor.classRow || {}, itemAccess, date: new Date(at) });
@@ -1197,8 +1196,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
       actorRole: actor.actorRole, classId: actor.classId, studentId: actor.studentId,
       settings: actor.lockSettings, classRow: actor.classRow,
     }) && !lockAllow.anyGameThrough({ classId: actor.classId, settings: actor.lockSettings || {}, classRow: actor.classRow || {},
-      itemAccess: SAFE_ID.test(String(actor.classId || '')) ? await withRecess({ get: async path => (await db.ref(path).get()).val() }, actor.classId,
-        (await db.ref(`multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}/itemAccess`).get()).val(), { settings: actor.lockSettings || {}, workspaceId: actor.workspaceId }) : null })) {
+      itemAccess: SAFE_ID.test(String(actor.classId || '')) ? (await db.ref(`multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}/itemAccess`).get()).val() : null })) {
       throw new HttpsError('permission-denied', 'Multiplayer Arcade is locked for your class. Ask your teacher to unlock it.');
     }
     // Every lock a teacher or the school can set (site lock, Class Access, the Arcade's own "Lock Games" button, the older Locks

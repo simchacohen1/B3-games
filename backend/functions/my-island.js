@@ -63,9 +63,9 @@ async function isOpen(classId) {
   if (arcadeOpen.evaluate(state, 'my-island', Date.now()).open === true) return true;
   // "Allow now": the class is locked and the teacher let My Island through (only while locked; the emergency lock still wins).
   if (!itemAccess || !itemAccess.allowUntil || !itemAccess.allowUntil['my-island']) return false;
-  const [settings, access, siteEnabled] = await Promise.all([store.get('b3Games/siteSettings'), store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/access`),
-    store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/siteEnabled`)]);
-  return lockAllow.allowedThroughLock({ item: 'my-island', classId, settings: settings || {}, classRow: { access: access || {}, siteEnabled }, itemAccess });
+  const [settings, access, siteEnabled, schedule] = await Promise.all([store.get('b3Games/siteSettings'), store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/access`),
+    store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/siteEnabled`), store.get(`${base}/schedule`)]);
+  return lockAllow.allowedThroughLock({ item: 'my-island', classId, settings: settings || {}, classRow: { access: access || {}, siteEnabled, schedule }, itemAccess });
 }
 async function assertOpen(classId) {
   if (!await isOpen(classId)) throw fail(403, 'Your teacher has not opened My Island yet.');

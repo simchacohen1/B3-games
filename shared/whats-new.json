@@ -17,7 +17,8 @@
           "title": "Homework",
           "icon": "📚",
           "items": [
-            "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once."
+            "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once.",
+            "Homework: a boy can send more photos any time, also after his homework is marked done. He stays done, and you see the new photo waiting for you until you press Seen."
           ]
         },
         {
@@ -25,7 +26,18 @@
           "icon": "🏠",
           "items": [
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
-            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it."
+            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it.",
+            "New on Teacher Home: one choice for each class. Keep to schedule (closed during class, open in the breaks), Locked, or Open. Locked and Open last until the next class time starts. It replaces the ON/OFF switch. A boy in two classes follows the one that is in class.",
+            "🕒 Class times: set when each of your classes is in class, from Teacher Home. Everything you left open closes by itself when a class time starts; during class you can still open single tools in 🔒."
+          ]
+        },
+        {
+          "title": "Games and tools",
+          "icon": "🔒",
+          "items": [
+            "“Games are closed” now shows only when they really are. A boy with slow internet sees “Checking… (slow connection)” while the page keeps trying, then “Can’t reach the server”.",
+            "A lock now counts only for the class a boy is signed in to. A boy in two classes is no longer blocked by a lock in the other one, and the locked screen says which class is locked.",
+            "“Allow now” works after you lock the whole class: the boys’ home page shows just the tool you allowed, and it opens. Everything else stays locked."
           ]
         },
         {
@@ -65,7 +77,7 @@
           "icon": "🏫",
           "items": [
             "Opening and closing now always follow New York school time, even when a boy's computer clock is wrong, so a tool you open really opens for him.",
-            "Recess times: in What can the boys use?, press Recess times to choose days, times and games. They open by themselves for your class and close again at the end, every week. Friday can be different."
+            "Recess is part of your class schedule: on the Class times page, press Recess and pick extra games or tools for a break. They open by themselves and close again at the end, every week. They never open during class time."
           ]
         }
       ]
