@@ -156,7 +156,7 @@ test('the copies are equal, and every check uses recess with the school clock', 
   const gate = read('game-gate.js');
   assert.match(gate, /B3Recess\.effective\(arcadeState\.itemAccess, arcadeState\.recess, schoolNow\(\)/);
   assert.doesNotMatch(gate, /evaluateFor\(arcadeState,|anyGameOpen\(arcadeState,/, 'no check may skip recess');
-  assert.match(read('boys-panel-status.js'), /B3Recess\.effective\(state\.itemAccess, state\.recess, schoolNow\(\), row\)/);
+  assert.match(read('boys-panel-status.js'), /B3Recess\.effective\(state\.itemAccess, state\.recess, schoolNow\(\), state\.lock\)/);
   assert.doesNotMatch(read('recess-core.js'), /Date\.now\(\)|new Date\(\)/, 'the time is always passed in');
   const panel = read('multiplayer/center.js');
   assert.match(panel, /stopRecess\(ids\)\.then\(function \(\) \{ send\(writes\); \}, function \(\) \{\}\);/, 'closing must also stop recess for that item');
