@@ -26,13 +26,17 @@
   // The cache only covers the moment between two pages (the cover shows at once, before the network answers). It is short on purpose:
   // a locked picture that lives for half an hour keeps the whole site shut after the teacher has unlocked it.
   var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 90 * 1000;
-  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false, lockReady = false;
+  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false, lockReady = false, locksRead = false;
 
   function load(url) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script'); s.src = url; s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
     });
   }
+  // The school's clock (school-clock.js): locks, stars and timed openings follow the server's time, never this computer's own clock.
+  if (!window.B3SchoolClock && !document.querySelector('script[src*="school-clock.js"]')) load(new URL('school-clock.js?v=20261215-1', base).href).catch(function () { /* own clock */ });
+  function schoolNow() { return window.B3SchoolClock ? window.B3SchoolClock.now() : Date.now(); }
+  window.addEventListener('b3:school-clock', function () { if (core && lockReady) evaluate(); });
   // My files opens in a new tab, where no lesson is running, so that tab does not know which class the boy is in right now. The page
   // that opens it adds ?liveClass=<class> (saved-work.js) and the lock check uses that class, as the lesson page does. Without it a
   // boy in several classes was covered by "Locked by your teacher" when ANY other class had Class Pointer locked.
@@ -140,7 +144,7 @@
     if (!core) return;
     // The locks come from the class the student is in right now (live lesson's class, else the class in session);
     // only when neither applies is a tool locked because ANY of his classes locks it.
-    var now = Date.now(), live = String(window.ClassPointerLiveClass || openerClass()),
+    var now = schoolNow(), live = String(window.ClassPointerLiveClass || openerClass()),
       current = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);
@@ -220,7 +224,7 @@
   var followDb = null, attached = {};
   function lockPath(cid) { return 'b3Games/workspaces/' + WS + '/classes/' + cid + '/locks'; }
   function applyLocks(cid, snap) {
-    readFailed = false; lockReady = true;
+    readFailed = false; lockReady = true; locksRead = true;
     locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {});
     remember(); evaluate();
   }
@@ -249,7 +253,7 @@
     startClassTimer(db);
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(attachLive);
-    if (!ids.length) lockReady = true;
+    if (!ids.length) { lockReady = true; locksRead = true; }
     evaluate();
     if (wired) return;   // a retry must not stack a second set of timers and listeners
     wired = true;
@@ -290,7 +294,7 @@
       // What was known on the previous page: covers at once, before the network answers.
       try {
         var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-        if (core && c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; lockReady = true; evaluate(); }
+        if (core && c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; lockReady = true; locksRead = true; evaluate(); }
       } catch (e) { /* no cache */ }
     } catch (error) { console.warn('Student lock rules did not load yet; trying again.', error); }
     setInterval(evaluate, 1000);   // schedules and overrides start and end by the clock
@@ -343,12 +347,15 @@
     scheduledOpen: function (id, classId) {
       if (classId && core && locksByClass[classId] && core.FEATURES) {
         var f = core.FEATURES.filter(function (x) { return x.id === id; })[0];
-        return !!f && core.featureState(locksByClass[classId], f, Date.now()).kind === 'scheduled-open';
+        return !!f && core.featureState(locksByClass[classId], f, schoolNow()).kind === 'scheduled-open';
       }
       return !!(states[id] && states[id].kind === 'scheduled-open');
     },
     onChange: function (fn) { listeners.push(fn); },
     get readFailed() { return readFailed; },
+    // False until his teacher's locks were really read once: a page can keep its own loading screen up until then. A read that was
+    // refused is not an answer (a page that signs him in again cuts off the first read; it is tried again 3 seconds later).
+    get ready() { return locksRead; },
     // For tests and support: how many tries in a row failed to start the check (0 = working).
     checkFailures: function () { return checkFails; }
   };
