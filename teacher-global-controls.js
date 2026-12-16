@@ -609,10 +609,10 @@
       '#fttPeekTag #fttPeekName{flex:0 1 auto;min-width:56px;max-width:260px;overflow:hidden;text-overflow:ellipsis;background:var(--ftt-class-colour,#475569)}#fttPeekTag #fttPeekBack{flex:none;background:#78350f}',
       '#fttPeekTag button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}',
       '.cp-topbar #fttPeekTag{gap:4px;padding:2px 3px 2px 7px;font-size:12px}.cp-topbar #fttPeekTag #fttPeekName,.cp-topbar #fttPeekTag #fttPeekBack{height:28px;padding:0 8px;font-size:12px}.cp-topbar #fttPeekTag #fttPeekName{max-width:110px}',
-      '@media(max-width:1600px){html[data-b3-peek="1"] .csw-long,html[data-b3-peek="1"] .csw-sub{display:none}.th-mid #fttPeekTag{font-size:14px;padding-left:9px;gap:5px}.th-mid #fttPeekTag button{font-size:14px!important;padding:0 10px!important}.th-mid #fttPeekTag #fttPeekName{max-width:84px}html[data-b3-peek="1"] .th-mid .ftt-boys-status{display:none}}',
+      '@media(max-width:1600px){html[data-b3-peek="1"] .csw-long,html[data-b3-peek="1"] .csw-sub{display:none}.th-mid #fttPeekTag{font-size:14px;padding-left:9px;gap:5px}.th-mid #fttPeekTag button{font-size:14px!important;padding:0 10px!important}.th-mid #fttPeekTag #fttPeekName{max-width:140px}html[data-b3-peek="1"] .th-mid .ftt-boys-status{display:none}}',
       // The tag is wider than the class box it replaces: on smaller screens the bar gives up words, never a button.
       '@media(max-width:1600px) and (min-width:761px){html[data-b3-peek="1"] .th-actions .th-btn{font-size:0;gap:0;padding:7px 9px}html[data-b3-peek="1"] .th-actions .th-btn>span[aria-hidden]{font-size:18px}}',
-      '@media(max-width:1600px){.cp-topbar #fttPeekTag #fttPeekName{max-width:72px}html[data-b3-peek="1"] .cp-topbar .cp-topbar-title h1{display:none}}',
+      '@media(max-width:1600px){html[data-b3-peek="1"] .cp-topbar .cp-topbar-title h1{display:none}}@media(max-width:1100px){.cp-topbar #fttPeekTag #fttPeekName{max-width:72px}}',
       '#fttTeacherQuickBar select{max-width:170px;min-width:130px;border:1px solid #cbd5e1;border-radius:999px;padding:6px 10px;color:#1e293b;background:#fff;font:700 14px Arial}',
       '#fttTeacherQuickBar button,.ftt-home-follow{border:0;border-radius:999px;width:34px;height:34px;padding:0;background:#f0ebff;color:#5c4592;font:800 18px Arial;cursor:pointer;white-space:nowrap;display:inline-grid;place-items:center}',
       '#fttTeacherQuickBar #fttTeacherQuickLock{background:#1f2937;color:white}',
