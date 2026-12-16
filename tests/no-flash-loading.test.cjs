@@ -141,7 +141,7 @@ test('🔒 status ("46 open" / "All closed"): nothing is reported until all the 
   const policy = { ITEMS: [{ id: 'a' }, { id: 'b' }], evaluate: (st, id) => ({ open: !!(st.itemAccess && st.itemAccess[id] === 'open') }) };
   const stop = status.watch(db, policy, 'w', 'c', s => calls.push(s.text));
   const paths = Object.keys(handlers);
-  assert.equal(paths.length, 8, 'with the class times and the class lock, which recess follows'); assert.match(paths[4], /locks\/recess$/);
+  assert.equal(paths.length, 9, 'with the class times and the class lock, which recess follows'); assert.match(paths[4], /locks\/recess$/);
   handlers[paths[0]].ok({ val: () => false });          // gamesLocked answers first: still nothing to say
   assert.deepEqual(calls, []);
   handlers[paths[1]].ok({ val: () => ({ a: 'open', b: 'open' }) });   // itemAccess answers: still waiting for the rest
