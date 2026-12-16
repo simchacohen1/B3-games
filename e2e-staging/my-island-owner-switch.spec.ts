@@ -123,7 +123,8 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   // The owner's switch, in Owner Admin.
   const owner = await newPage(browser);
   await signInAdult(owner, ownerAccount!, SITE);
-  await owner.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+  await owner.goto(`${SITE}/teacher-home.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+  await answerClassQuestion(owner);
   await expect(owner.locator('#b3OwnerSidebar')).toHaveCount(1, { timeout: 60000 });
   await owner.locator('#b3OwnerSidebar button', { hasText: 'Owner Admin' }).first().click();
   const admin = owner.frameLocator('#b3OwnerPane iframe');
