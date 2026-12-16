@@ -181,13 +181,15 @@ test('Interactive workbook: words start at 16 pixels, Small / Medium / Large is 
 
     // Large, then Small; a reload remembers Small.
     await textTool(t); await sizeBtn(t, 24).click();
-    await t.waitForTimeout(800); line = await spot();
-    await t.mouse.click(line.x + 20, line.y + 90); await expect(editor).toBeVisible();
+    await t.waitForTimeout(800); await settled(1, 'before the Large words'); line = await spot();
+    // Well clear of the first words: they are enlarged too, and a click within 13 pixels of them opens them again.
+    await t.mouse.click(line.x + 20, line.y + 40 + 50 * big); await expect(editor).toBeVisible();
+    expect(await editor.inputValue(), 'a new box, not the first words again').toBe('');
     expect(Math.abs(await typing() - 24 * big)).toBeLessThan(.5);
     // Straight from typing to S, with no Enter: the words are finished and the tap still counts.
     await t.keyboard.type('Large');
     await sizeBtn(t, 12).click(); await expect(sizeBtn(t, 12)).toHaveAttribute('aria-pressed', 'true');
-    await t.mouse.click(line.x + 20, line.y + 90 + 50 * big); /* below the Large words, which are enlarged too */ await expect(editor).toBeVisible();
+    await t.mouse.click(line.x + 20, line.y + 40 + 105 * big); /* below the Large words, which are enlarged too */ await expect(editor).toBeVisible();
     expect(Math.abs(await typing() - 12 * big)).toBeLessThan(.5);
     await t.keyboard.type('Small'); await t.keyboard.press('Enter');
     await t.waitForTimeout(300); await shot(t, 'interactive-medium-large-small');
