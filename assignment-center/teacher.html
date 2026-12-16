@@ -367,13 +367,21 @@ button.waiting-group-title.open{box-shadow:0 0 0 3px var(--navy)}
 .mark-box p{margin:0 0 4px;font-weight:700}
 .status-line{display:inline-block;border-radius:20px;padding:3px 10px;font-size:13px;font-weight:800;margin:0 0 6px}
 .status-line.k-done{background:#d5f3e1;color:#0f5c32}.status-line.k-handed{background:var(--orange-bg);color:#9a5f00}.status-line.k-started{background:var(--yellow-bg);color:#7b5700}.status-line.k-returned{background:#ffdfbf;color:#8a3f00}.status-line.k-not{background:#eef1f5;color:#4d5b6b}
+/* Mark done and Send back side by side; the open Send back form takes its own full row under them. */
+.check-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.check-row button,.review-actions button.send-back-open{margin:0}
+.check-row>.send-back,.review-actions>.send-back{flex:1 1 100%;margin:0;min-width:0}
+.mark-box .msg:empty,.review-actions .msg:empty,.send-back .msg:empty{display:none}
+.side-panel .home-files{padding:8px 12px;margin:8px 0}
+.side-panel .home-files .hwf-sub{margin-top:0}
+.side-panel .review-body{padding:0}
 /* Send back: a small form under Mark done (quick picks, a typed note, or a voice note). */
 .send-back{border:1.5px solid #ef8a2b;background:#fff6ec;border-radius:12px;padding:10px 12px;margin:10px 0}
 button.send-back-open{background:#fff;color:#8a3f00;border:1.5px solid #ef8a2b}
 button.send-back-open:hover{background:#ffeeda;border-color:#c96a12}
 .send-back p{margin:0 0 6px;font-weight:800;color:#8a3f00;font-size:14px}
 .quick-picks{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-.quick-picks button{margin:0;padding:6px 12px;font-size:13px;border-radius:999px;background:#fff;color:#8a3f00;border:1.5px solid #ef8a2b}
+.quick-picks button{transition:none;margin:0;padding:6px 12px;font-size:13px;border-radius:999px;background:#fff;color:#8a3f00;border:1.5px solid #ef8a2b}
 .quick-picks button.on{background:#c25a00;color:#fff;border-color:#c25a00}
 .side-panel .send-back textarea{min-height:48px;padding:8px 10px;font-size:14px}
 .send-back audio{display:block;width:100%;height:36px;margin:6px 0}
@@ -783,11 +791,12 @@ function boyPanel(a,id){var s=a.students[id],k=kindOf(a,s),box=el('div',null,'ca
   if(isOverdue(a,s))box.append(el('p','Overdue: it was due '+H.when(a.dueAt)+'.','track-overdue-note'));
   var earlier=historyBox(a,id),round=(s.handIns||[]).length;
   if(round&&isWaiting(a,s))box.append(el('p',H.nth(round+1)+' hand-in. You sent it back before.','side-sub'));
-  if(s.status==='submitted'){box.append(reviewPanel(a,id,earlier));return box}
-  var sent=isWaiting(a,s);if(sent)box.append(el('p',s.newFiles?'He was already done and sent something new. Look at it, then press Seen.':'He sent his work. Look at it, then press Mark done, or Send back with a note.','side-sub'),workBox(a,id));
-  if(k==='returned'&&earlier)box.append(earlier);
-  box.append(markDoneBox(a,id));
-  if(sent&&canSendBack(a,s))box.append(sendBackBox(a,id));
+  // A simple assignment that comes back a second time is checked exactly like the first time.
+  if(s.status==='submitted'&&!(a.autoDone&&round)){box.append(reviewPanel(a,id,earlier));return box}
+  var sent=isWaiting(a,s);// Waiting work: the buttons come first, side by side, so they are always in sight however many photos he sent.
+  if(sent){if(s.newFiles)box.append(el('p','He was already done and sent something new. Look at it, then press Seen.','side-sub'));else if(!round)box.append(el('p','He sent his work. Mark it done or send it back.','side-sub'));
+    box.append(markDoneBox(a,id,canSendBack(a,s)?sendBackBox(a,id):null),workBox(a,id))}
+  else{if(k==='returned'&&earlier)box.append(earlier);box.append(markDoneBox(a,id))}
   if(k!=='returned'&&earlier)box.append(earlier);
   var msg=el('div',null,'msg');msg.setAttribute('role','status');
   if((a.items||[]).length)box.append(el('h3','Parts'));
@@ -808,7 +817,7 @@ function workBox(a,id){var s=a.students[id],w=el('div'),now=H.handIns(s);
   var pics=HF.gallery({studentName:s.name,files:now.files,read:function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:id,fileId:fileId})}});if(pics)w.append(pics);
   return w}
 // Mark done: the boy handed it in another way (on paper, in class). Stored as Done, so it counts as done everywhere.
-function markDoneBox(a,id){var s=a.students[id],wrap=el('div',null,'mark-box'),msg=el('div',null,'msg');msg.setAttribute('role','status');
+function markDoneBox(a,id,sendBack){var s=a.students[id],wrap=el('div',null,'mark-box'),msg=el('div',null,'msg');msg.setAttribute('role','status');
   if(s.status==='approved'&&!s.newFiles){wrap.classList.add('is-done');
     if(s.teacherDone){wrap.append(el('p','✓ You marked this done'+(s.teacherDone.at?' on '+H.when(s.teacherDone.at):'')+'.'));if(s.teacherDone.note)wrap.append(el('p','Note: '+s.teacherDone.note,'muted'));
       var undo=el('button','Undo Mark done','sec');undo.type='button';undo.onclick=async function(){undo.disabled=true;try{await api({action:'markComplete',assignmentId:a.id,studentId:id,done:false});notice('Undone. '+s.name+' is back to where he was.',true);await load()}catch(e){say(msg,e.message);undo.disabled=false}};wrap.append(undo,msg)}
@@ -822,7 +831,8 @@ function markDoneBox(a,id){var s=a.students[id],wrap=el('div',null,'mark-box'),m
     // Going down the waiting list: the next boy who is waiting opens by himself.
     if(wasWaiting){var nx=waitingList().filter(function(x){return !(x.a.id===a.id&&x.id===id)});if(nx.length)state.sel={kind:'boy',aid:nx[0].a.id,sid:nx[0].id}}notice(s.newFiles?'Seen. '+s.name+' stays done on “'+a.title+'”.':'Marked '+s.name+' done on “'+a.title+'”.',true);await load()}catch(e){say(msg,e.message);b.disabled=false}};
   note.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();b.click()}});
-  if(s.newFiles)wrap.append(b,msg);else wrap.append(lab,note,b,msg);return wrap}
+  var row=el('div',null,'check-row');row.append(b);if(sendBack)row.append(sendBack);
+  if(s.newFiles)wrap.append(row,msg);else wrap.append(lab,note,row,msg);return wrap}
 // Send back: what he handed in needs fixing. A short note goes with it (quick picks, typed, or a voice note), and it is on
 // his list again. What is picked, typed or recorded is kept while the page redraws.
 var QUICK_PICKS=['Missing pages','Not neat enough','Incomplete'];
@@ -877,7 +887,7 @@ function reviewPanel(a,sid,earlier){var s=a.students[sid],now=H.handIns(s),key=a
   function next(text){delete state.reviewDrafts[key];var w=waitingList().filter(function(x){return !(x.a.id===a.id&&x.id===sid)});state.sel=w.length?{kind:'boy',aid:w[0].a.id,sid:w[0].id}:null;notice(text,true)}
   approve.onclick=async function(){busy(true);say(msg,'Approving…',true);
     try{await api({action:'approve',assignmentId:a.id,studentId:sid,feedback:fb.value,stars:stars.value});next('Approved '+s.name+'’s work on “'+a.title+'”.');await load()}catch(e){say(msg,e.message);busy(false)}};
-  var actions=el('div',null,'review-actions');actions.append(approve,msg);c.append(actions,sendBackBox(a,sid));if(earlier)c.append(earlier);
+  var actions=el('div',null,'review-actions');actions.append(approve,sendBackBox(a,sid),msg);c.append(actions);if(earlier)c.append(earlier);
   c.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+sid,title:'Notes with '+s.name,messages:s.messages||[],
     send:function(body){return api(Object.assign({assignmentId:a.id,studentId:sid},body))},onSent:load,onRead:function(){markSeen(s)}}));
   return c}

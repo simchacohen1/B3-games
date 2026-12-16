@@ -76,6 +76,7 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
     await expect(tile()).toHaveClass(/k-handed/);
     await tile().click();
     await expect(panel.locator('[data-file-id] img')).toBeVisible({ timeout: 30000 });
+    await expect(panel.getByRole('button', { name: 'Send back to ' + boy.name })).toBeInViewport({ ratio: 1 });
     await shot(t, '01-teacher-checks-first-hand-in');
     await panel.getByRole('button', { name: 'Send back to ' + boy.name }).click();
     await panel.getByRole('button', { name: 'Missing pages' }).click();
@@ -118,7 +119,7 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
     await tile().click();
     await expect(panel).toContainText('2nd hand-in. You sent it back before.');
     await expect(panel).toContainText('I added page 13.');
-    await expect(panel.locator('.review-body > .home-files [data-file-id] img')).toHaveCount(1, { timeout: 30000 });
+    await expect(panel.locator('.home-files.teacher [data-file-id] img').first()).toBeVisible({ timeout: 30000 });
     expect(await fits(t)).toBe(true);
     await shot(t, '09-teacher-second-hand-in');
     await panel.locator('.hand-in summary').click();
@@ -127,7 +128,7 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
     await expect(panel.locator('.hand-in [data-file-id] img')).toHaveCount(1, { timeout: 30000 });
     await panel.locator('.hand-in').evaluate(e => e.scrollIntoView({ block: 'end' }));
     await shot(t, '10-teacher-first-hand-in-and-note');
-    await panel.getByRole('button', { name: 'Mark done: approve work by ' + boy.name }).click();
+    await panel.getByRole('button', { name: 'Mark done for ' + boy.name }).click();
     await expect(tile()).toHaveClass(/k-done/, { timeout: 30000 });
     await tile().click();
     await expect(panel.locator('.hand-in')).toHaveCount(1);

@@ -174,6 +174,8 @@ test('Send back: quick picks and a note, the orange state with its legend and co
   await tile.click();
   await panel.getByRole('button', { name: 'Send back to Fictional Boy D' }).click();
   const send = panel.getByRole('button', { name: 'Send back to Fictional Boy D with this note' });
+  // Mark done stays in sight next to it.
+  await expect(panel.getByRole('button', { name: 'Mark done for Fictional Boy D' })).toBeInViewport();
   // A note is needed.
   await send.click();
   await expect(panel).toContainText('Pick or write a short note');
@@ -210,7 +212,7 @@ test('Send back: quick picks and a note, the orange state with its legend and co
   await expect(tile).toContainText('📎 1');
   await tile.click();
   await expect(panel).toContainText('2nd hand-in. You sent it back before.');
-  await expect(panel.locator('.review-body > .home-files [data-file-id]')).toHaveCount(1);
+  await expect(panel.locator('.home-files [data-file-id="f2"]')).toHaveCount(1);
   await expect(panel.locator('.hand-in')).toHaveCount(1);
   expect(await fitsOneScreen(page)).toBe(true);
   expect(await overlapsAtEverySize(page)).toEqual([]);
