@@ -102,7 +102,7 @@ test('free time opens every game except what the teacher closed', () => {
 // ---------- every reader and writer uses it: a later session must not bring a second timetable back ----------
 test('the pages and the server ask class-day.js, and no second timetable is left', () => {
   const gate = read('game-gate.js'), home = read('index.html');
-  assert.match(gate, /class-day\.js\?v=/); assert.match(gate, /day\.status\(classRow\(settings, classId\), schoolNow\(\)\)/);
+  assert.match(gate, /class-day\.js\?v=/); assert.match(gate, /day\.status\(Object\.assign\(classRow\(settings, classId\), \{ game: closesInClass\(\)/);
   for (const gone of [/DEFAULT_LOCKS/, /scheduleVerdict/, /B3ClassSchedule/]) { assert.doesNotMatch(gate, gone); assert.doesNotMatch(home, gone); }
   assert.match(home, /dayRules\.status\(\{classId:myClassId/);
   for (const dir of ['functions', 'functions-staging']) {

@@ -79,6 +79,30 @@ test('Locked beats recess, Open keeps it, and B3 uses its own timetable', () => 
   // Opened for the afternoon while a class time runs: the picks are for breaks only.
   assert.equal(Object.keys(recess.active(LUNCH, now, { classId: 'X1', access: { mode: 'open', modeUntil: ny(MON, 13) }, schedule: { days: { mon: { a: { start: '12:00', end: '12:30' } } } } })).length, 0);
 });
+test('in class recess opens nothing, learning tools too, also when the caller asks about a learning tool', () => {
+  const r = { breaks: { b1: { label: 'Lunch', days: ['mon'], start: '11:50', end: '12:45', items: ['checkers', 'chazara'] } } };
+  for (const extra of [{}, { game: false }, { game: true }, { access: { wholeSite: true } }]) {
+    const row = { classId: 'X1', schedule: TIMES, ...extra };
+    assert.deepEqual(recess.active(r, ny(MON, 11, 55), row), {});
+    assert.deepEqual(recess.active(r, ny(MON, 12, 10), row), { checkers: ny(MON, 12, 30), chazara: ny(MON, 12, 30) });
+  }
+});
+test('a free evening: everything is open except what the teacher closed, and a recess then still opens what was picked', () => {
+  const row = { classId: 'X1', schedule: TIMES }, now = ny(MON, 20), closed = { closedUntil: { checkers: ny(15, 0), bingo: ny(15, 0) } };
+  const r = { breaks: { b1: { label: 'Evening', days: ['mon'], start: '19:30', end: '20:30', items: ['checkers'] } } };
+  const free = day.status(row, now).free, see = (id, at) => policy.evaluate({ free, itemAccess: recess.effective(closed, r, at, row) }, id, at).open;
+  assert.equal(free, true);
+  assert.equal(see('chazara', now), true); assert.equal(see('bingo', now), false);
+  assert.equal(see('checkers', now), true); assert.equal(see('checkers', ny(MON, 20, 31)), false);
+});
+test('REGRESSION: every page and the server use recess AND the free evening together', () => {
+  assert.match(read('game-gate.js'), /function listNow\(\) \{ return Object\.assign\(\{\}, openState\(\), \{ free:/);
+  assert.match(read('multiplayer/center.js'), /evaluateFor\(Object\.assign\(\{\}, openItemState\(\), \{ free:/);
+  for (const dir of ['backend/functions', 'backend/functions-staging']) for (const f of ['my-island.js', 'multiplayer-games.js']) {
+    const js = read(dir + '/' + f); assert.match(js, /withRecess\(store,/); assert.match(js, /const state = \{ gamesLocked: flag, itemAccess,[^\n]*free:/);
+  }
+  assert.match(read('class-schedule.html'), /body\.recess #masterRow/);
+});
 test('the form: the breaks between classes, and a plain warning for a break in class time', () => {
   assert.deepEqual(recess.gaps(TIMES.days, ['mon']), [{ start: '12:00', end: '12:30' }]);
   assert.deepEqual(recess.gaps(TIMES.days, ['mon', 'tue']), [], 'only breaks that every chosen day has');

@@ -100,7 +100,7 @@ test('timed unlock opens a locked class until it runs out (server rules, game ga
  assert.equal(open(undefined),false);
  assert.equal(open(t.getTime()+60000),true,'timed unlock opens a manually locked class');
  assert.equal(open(t.getTime()-60000),false,'and it locks again when the time is up');
- assert.match(fs.readFileSync(__dirname+'/../game-gate.js','utf8'),/day\.status\(classRow\(settings, classId\), schoolNow\(\)\)/);
+ assert.match(fs.readFileSync(__dirname+'/../game-gate.js','utf8'),/day\.status\(Object\.assign\(classRow\(settings, classId\), \{ game: closesInClass\(\)/);
  assert.match(fs.readFileSync(__dirname+'/../site-settings.js','utf8'),/openUntil > \(date instanceof Date/);
 });
 test('platformStar saves and clears a star under access/stars, and opening the class clears every star',async()=>{
