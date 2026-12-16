@@ -2020,7 +2020,7 @@ document.addEventListener("DOMContentLoaded",function(){
       schedRef.on("value",snap=>{myClassSchedule=snap.val();myClassScheduleLoaded=true;renderStudentAccess();},()=>{myClassSchedule={enabled:true};myClassScheduleLoaded=true;renderStudentAccess();});}
     // "Allow now" for this class, live (the rules let a boy read it for the class he is signed in to).
     myAllowUntil=null;
-    [["B3ArcadeOpen","arcade-open-policy.js?v=20261211-labs"],["B3LockAllowCore","lock-allow-core.js?v=20261213-allow1"]].forEach(([name,src])=>{
+    [["B3ArcadeOpen","arcade-open-policy.js?v=20261215-sections"],["B3LockAllowCore","lock-allow-core.js?v=20261213-allow1"]].forEach(([name,src])=>{
       if(window[name])return;const sc=document.createElement("script");sc.src=src;sc.onload=()=>renderStudentAccess();document.head.appendChild(sc);});
     {const allowRef=db.ref("multiplayerCenter/workspaces/"+workspaceId+"/classes/"+myClassId+"/itemAccess/allowUntil");
       studentClassWatch=((prev)=>({off(){prev.off();allowRef.off();}}))(studentClassWatch);

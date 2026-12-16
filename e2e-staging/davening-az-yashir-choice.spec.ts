@@ -95,7 +95,7 @@ test('teacher picks either Az Yashir; boys follow; Next goes on to Yishtabach', 
   await access.locator('#whatBoysBtn').click({ timeout: 45000 });
   const openAll = access.locator('[id^="chooserOpenGroup-"]');
   await expect(openAll.first()).toBeVisible({ timeout: 30000 });
-  for (let k = 0; k < await openAll.count(); k++) await openAll.nth(k).click();
+  for (let k = 0; k < await openAll.count(); k++) { await openAll.nth(k).click(); await access.locator('[data-section-ask] [data-for="today"]').click(); }
   await access.locator('#chooserCloseBtn').click();
   await expect(access.locator('#gameLockStatus')).toContainText('open', { timeout: 30000 });
   await access.close();

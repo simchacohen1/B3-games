@@ -89,7 +89,7 @@ test('1. the menu lists Rest of today, 5, 10, 15, 20, 30 min and Custom; the min
   // The run's temporary class may start with things open: close every section first, so each Open below really opens.
   for (const sid of ['tool', 'learning', 'recess']) {
     const close = dialog.locator('#chooserCloseGroup-' + sid);
-    if (await close.count()) await close.click();
+    if (await close.count()) { await close.click(); await dialog.locator('[data-section-ask] [data-for="today"]').click(); }
   }
   for (const id of ['tic-tac-toe', 'halacha']) await expect(dialog.locator(`[data-switch="${id}"]`)).toHaveAttribute('aria-checked', 'false', { timeout: 30000 });
   const timer = dialog.locator('#itemTimerDlg');

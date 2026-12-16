@@ -155,3 +155,11 @@ test('both copies of the Arcade function read school defaults and enforce the da
     assert.match(src, /You have used your \$\{result\.limitMinutes\} minutes of \$\{name\} today\./);
   }
 });
+test('section timer: the server lets a boy into a game of a section that is open for now, and refuses when it has run out or the section is closed', async () => {
+  const on = (open, ms) => { const d = seed(null, {}); d.multiplayerCenter.workspaces[WS].classes.grade3.itemAccess = { [open ? 'openUntil' : 'closedUntil']: { 'sec-recess': Date.now() + ms }, ...(open ? {} : { defaultOn: { checkers: true, yiddish: true } }) }; return d; };
+  await notRefusedForTime(tryJoin(on(true, 600000)));
+  await assert.rejects(tryJoin(on(true, -1000)), /locked by your teacher|not opened this game/i);
+  await assert.rejects(tryJoin(on(false, 600000)), /not opened this game/i);
+  const moved = on(true, 600000); moved.multiplayerCenter.workspaces[WS].gameGroups = { checkers: 'learning' };
+  await assert.rejects(tryJoin(moved), /not opened this game/i, 'the school moved it out of the open section');
+});

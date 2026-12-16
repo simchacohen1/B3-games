@@ -182,11 +182,15 @@
           var grid = document.createElement("div");
           grid.className = "bp-grid";
           sec.items.forEach(function (item) { grid.appendChild(render(item)); });
-          box.append(heading, grid);
+          box.appendChild(heading);
+          if (groupButton) sectionTimers.rows(sec).forEach(function (row) { box.appendChild(row); });   // its timer, and "for how long?"
+          box.appendChild(grid);
           wrap.appendChild(box);
         });
         return wrap;
       };
+      // Timed Open all / Close all for each section (section-timers.js).
+      var sectionTimers = window.B3SectionTimers.create({ policy: policy, state: function () { return state; }, send: send, now: schoolNow, redraw: function () { if (panelShown() && panelDataReady()) drawChooser(); } });
       // Whole-class lock banner (state + Unlock class for N min / Lock / Follow the schedule); one element, re-attached on every redraw.
       var lockBar = window.B3ClassLockBarUI ? window.B3ClassLockBarUI.create(cid) : null;
       // The panel (and the lock status) show nothing until all three places have answered once, so it never shows everything
@@ -258,6 +262,9 @@
           var wait = document.createElement("div"); wait.style.cssText = "padding:40px;text-align:center"; wait.innerHTML = window.B3Loading ? B3Loading.spinnerHTML() : "";
           chooserBody.replaceChildren(wait); return;
         }
+        // A redraw keeps the teacher where he was: the same scroll place, and typing in the same box.
+        var oldList = document.getElementById("chooserList"), keepTop = oldList ? oldList.scrollTop : 0;
+        var keepFocus = document.activeElement && chooserBody.contains(document.activeElement) ? document.activeElement.id : "";
         chooserBody.replaceChildren();
         var head = document.createElement("div");
         head.style.cssText = "display:flex;align-items:center;gap:8px;padding:10px 16px 6px";
@@ -288,7 +295,10 @@
           var minutes = timerMinutes();
           if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
           note.textContent = "";
-          send(policy.openWrites(ids, schoolNow(), minutes));
+          var writes = policy.openWrites(ids, schoolNow(), minutes);
+          // Tapped while its section is on a timer: this one tap wins over the section.
+          ids.forEach(function (id) { Object.assign(writes, policy.pickWrites(state, id, schoolNow())); });
+          send(writes);
         };
         var list = groupBlocks(function (item) {
           var isOpen = itemOpen(item.id);
@@ -304,7 +314,7 @@
           sw.style.background = isOpen ? "#16a34a" : "#8b95a5";
           sw.addEventListener("click", function () {
             note.textContent = "";
-            if (isOpen) send(policy.closeWrites([item.id], schoolNow()));
+            if (isOpen) send(Object.assign(policy.closeWrites([item.id], schoolNow()), policy.pickWrites(state, item.id, schoolNow())));
             else openFor([item.id]);
           });
           card.append(ic, nm);
@@ -327,19 +337,8 @@
           }
           card.appendChild(sw);
           return card;
-        }, function (sec) {
-          var ids = sec.items.map(function (item) { return item.id; });
-          var pair = document.createElement("span");
-          pair.className = "bp-btns";
-          var o = document.createElement("button");
-          o.type = "button"; o.id = "chooserOpenGroup-" + sec.sid; o.textContent = "Open all"; o.setAttribute("aria-label", "Open all " + sec.name);
-          o.addEventListener("click", function () { openFor(ids); });
-          var c = document.createElement("button");
-          c.type = "button"; c.id = "chooserCloseGroup-" + sec.sid; c.textContent = "Close all"; c.setAttribute("aria-label", "Close all " + sec.name);
-          c.addEventListener("click", function () { send(policy.closeWrites(ids, schoolNow())); });
-          pair.append(o, c);
-          return pair;
-        });
+        }, sectionTimers.buttons);
+        list.id = "chooserList";
         var foot = document.createElement("div");
         foot.className = "bp-foot";
         var lab = document.createElement("label");
@@ -353,9 +352,11 @@
         var top = embedded ? [] : [head];
         var strip = allowStrip();
         chooserBody.append.apply(chooserBody, top.concat(lockBar ? [lockBar] : [], strip ? [strip] : [], [note, list, foot]));
+        if (keepFocus) { var again = document.getElementById(keepFocus); if (again && again !== document.activeElement) again.focus({ preventScroll: true }); }
         // Full page (?view=panel): the page always fits the screen (1366x768); only the list scrolls inside its own box
         // (while the class is locked the cards are two lines high, see .bp-locked).
-        if (pageMode) { fitPanelList = function () { var t = list.getBoundingClientRect().top + window.scrollY; list.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - t - foot.getBoundingClientRect().height - 6)) + "px"; }; requestAnimationFrame(fitPanelList); }
+        if (pageMode) { fitPanelList = function () { var t = list.getBoundingClientRect().top + window.scrollY; list.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - t - foot.getBoundingClientRect().height - 6)) + "px"; }; fitPanelList(); requestAnimationFrame(fitPanelList); }
+        list.scrollTop = keepTop;   // after the list has its height, or the full page loses his place
       };
       // While the class is locked: which items are let through right now, until when, and "Stop allowing all".
       var allowStrip = function () {
@@ -409,11 +410,12 @@
       });
       (function () {
         var gref = db.ref("multiplayerCenter/workspaces/" + wid + "/gameGroups");
-        gref.on("value", function (snap) { groupMap = snap.val() || {}; if (panelShown()) drawChooser(); }, function () {});
+        gref.on("value", function (snap) { groupMap = snap.val() || {}; state.groups = groupMap; applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () {});
         db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; panelAnswer("school"); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () { panelAnswer("school"); });
       })();
       setTimeout(function () { ["gamesLocked", "itemAccess", "school"].forEach(panelAnswer); }, 8000);
       setInterval(applyTeacherLockUI, 1000);
+      setInterval(function () { if (panelShown() && panelDataReady()) sectionTimers.tick(); }, 1000);
       applyTeacherLockUI();
       // Embedded in the teacher quick bar's pop-up (?embed=boys-panel): show only this panel, and tell the page when it closes.
       if (new URLSearchParams(location.search).get("embed") === "boys-panel") {
@@ -458,11 +460,13 @@
       // Nothing is decided until all three answers are in (a failed read counts as answered), so a half-loaded state never shows
       // "No games are on right now" or a wrong list first (no-flash rule).
       var itemAnswered = {};
-      var answerItem = function (leaf) { itemAnswered[leaf] = true; if (itemAnswered.gamesLocked && itemAnswered.itemAccess && itemAnswered.school) itemStateLoaded = true; redrawForItemState(); };
+      var answerItem = function (leaf) { itemAnswered[leaf] = true; if (itemAnswered.gamesLocked && itemAnswered.itemAccess && itemAnswered.school && itemAnswered.groups) itemStateLoaded = true; redrawForItemState(); };
       ["gamesLocked", "itemAccess"].forEach(function (leaf) {
         db.ref(studentBase + "/" + leaf).on("value", function (snap) { itemState[leaf] = snap.val(); answerItem(leaf); }, function () { answerItem(leaf); });
       });
       db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { itemState.school = snap.val() || {}; answerItem("school"); }, function () { answerItem("school"); });
+      // The school's categories: they say which section a game is in, so which section timer it follows.
+      db.ref("multiplayerCenter/workspaces/" + wid + "/gameGroups").on("value", function (snap) { itemState.groups = snap.val() || {}; answerItem("groups"); }, function () { answerItem("groups"); });
       (function watchUsage() {
         var day = window.B3ArcadeOpen.dayKey(schoolNow());
         db.ref(studentBase + "/gameTime/" + day + "/" + sessionId).on("value", function (snap) { itemUsage = snap.val() || {}; redrawForItemState(); }, function () {});

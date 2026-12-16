@@ -5,14 +5,15 @@ test('every item is an icon + name + Open/Closed toggle (green / gray) that flip
   assert.match(c, /setAttribute\("data-switch", item\.id\)/);
   assert.match(c, /setAttribute\("role", "switch"\)/);
   assert.match(c, /isOpen \? "Open" : "Closed"/);
-  assert.match(c, /if \(isOpen\) send\(policy\.closeWrites\(\[item\.id\]/);
-  assert.match(c, /else openFor\(\[item\.id\]\)/); assert.match(c, /send\(policy\.openWrites\(ids, schoolNow\(\), minutes\)\)/);
+  assert.match(c, /if \(isOpen\) send\(Object\.assign\(policy\.closeWrites\(\[item\.id\]/);
+  assert.match(c, /else openFor\(\[item\.id\]\)/); assert.match(c, /policy\.openWrites\(ids, schoolNow\(\), minutes\)/);
   assert.doesNotMatch(c, /"Tick all"|"Open selected"|"Close selected"/); assert.doesNotMatch(c, /className = "bp-item"[\s\S]{0,300}checkbox/);
 });
 test('three coloured sections, each with its own Open all / Close all', () => {
   assert.match(c, /sectionColors = \{ tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447", lab: "#7c3aed" \}/);
-  assert.match(c, /"chooserOpenGroup-" \+ sec\.sid/); assert.match(c, /"chooserCloseGroup-" \+ sec\.sid/);
-  assert.match(c, /"Open all"/); assert.match(c, /"Close all"/);
+  // Drawn by section-timers.js: each asks for how long.
+  const t = fs.readFileSync('multiplayer/section-timers.js', 'utf8');
+  assert.match(c, /sectionTimers\.buttons\)/); assert.match(t, /'Open all', 'chooserOpenGroup-'/); assert.match(t, /'Close all', 'chooserCloseGroup-'/);
   assert.match(c, /sid: "tool", name: "Student tools"/);
 });
 test('the sections scroll inside the panel, the banner and the footer stay put', () => {
@@ -33,7 +34,7 @@ test('"Opened tools stay open" offers Rest of today, 5, 10, 15, 20, 30 min and C
   // Custom with nothing typed never opens: it asks for the minutes.
   assert.match(c, /if \(isNaN\(minutes\)\) \{ note\.textContent = "Type how many minutes \(Custom\) first\."/);
   // Every Open goes through the chosen time, never the raw select value.
-  assert.equal((c.match(/openFor\(\[item\.id\]\)|openFor\(ids\)/g) || []).length, 2);
+  assert.equal((c.match(/openFor\(\[item\.id\]\)/g) || []).length, 1);
   assert.doesNotMatch(c, /Number\(timer\.value\)/);
 });
 test('the chosen time survives the panel redrawing (it used to fall back to Rest of today after each open)', () => {

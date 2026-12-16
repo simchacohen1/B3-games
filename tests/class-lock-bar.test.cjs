@@ -78,6 +78,6 @@ test('a timed unlock may last up to a whole day (1440 min), on the page and in t
   assert.match(fs.readFileSync('multiplayer/index.html', 'utf8'), /class-lock-bar\.js\?v=20261215-clock/);
 });
 test('the items below are untouched: the chooser still builds the same list and buttons', () => {
-  const c = fs.readFileSync('multiplayer/center.js', 'utf8');
+  const c = fs.readFileSync('multiplayer/center.js', 'utf8') + fs.readFileSync('multiplayer/section-timers.js', 'utf8');
   for (const id of ['whatBoysBtn', 'chooserOpenGroup-', 'chooserCloseGroup-', 'chooserNote']) assert.ok(c.includes(id), id);
 });
