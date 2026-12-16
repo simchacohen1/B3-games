@@ -177,6 +177,7 @@ test('boy 1: ticking the next pasuk moves his place; another pasuk is extra prac
   await expect(boy1.locator('#reviewList .row').first().locator('.pnum b')).toHaveText('א׳');
   await boy1.locator('#reviewList .row').nth(0).click();
   await boy1.locator('#reviewList .row').nth(2).click();
+  expect(await boy1.evaluate(() => document.querySelector('.save-row + .muted')!.getBoundingClientRect().top - document.getElementById('saveReviewed')!.getBoundingClientRect().bottom), 'gap under Save').toBeGreaterThanOrEqual(6);
   await shot(boy1, 'boy1-which-pesukim-ticked-1-and-3');
   await boy1.locator('#saveReviewed').click();
   await expect(boy1.locator('#start')).toBeVisible();
@@ -185,6 +186,7 @@ test('boy 1: ticking the next pasuk moves his place; another pasuk is extra prac
   await expect(boy1.locator('#notice')).toContainText('moved forward 1 pasuk');
   // Both ticked pesukim count as reviewed (cycle and extra practice): his totals at the top of the page.
   await expect(boy1.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 2 this week · 2 all-time');
+  expect(await boy1.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('reviewStats')!); return document.querySelector('.cycle-text')!.getBoundingClientRect().right - r.getBoundingClientRect().right; }), 'review totals end before the divider').toBeGreaterThanOrEqual(4);
   await shot(boy1, 'boy1-start-place-moved-1-of-3');
   const saved = await readCycle(boy1);
   expect(saved.next).toBe('Bereishis_1_2');

@@ -166,6 +166,8 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await page.locator('#reviewList .row').nth(0).click();
   await page.locator('#reviewList .row').nth(1).click();
   await page.locator('#reviewList .row').nth(4).click();
+  // The note under Save is clear of the button and its 4 px lower edge.
+  expect(await page.evaluate(() => { const b = document.getElementById('saveReviewed')!.getBoundingClientRect(), n = document.querySelector('.save-row + .muted')!.getBoundingClientRect(); return n.top - b.bottom; }), 'gap under Save').toBeGreaterThanOrEqual(6);
   await check(page, '06-which-pesukim');
   await page.locator('#saveReviewed').click();
   await expect(page.locator('#start')).toBeVisible();
@@ -174,5 +176,7 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ה׳');
   await expect(page.locator('#notice')).toContainText('moved forward 2 pesukim');
   await expect(page.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 3 this week · 3 all-time');
+  // "Pesukim reviewed" stays inside its own column, left of the divider (it used to run through it).
+  expect(await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('reviewStats')!); return document.querySelector('.cycle-text')!.getBoundingClientRect().right - r.getBoundingClientRect().right; }), 'review totals end before the divider').toBeGreaterThanOrEqual(4);
   await check(page, '07-start-after-save');
 });
