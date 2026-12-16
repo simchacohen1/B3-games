@@ -7,6 +7,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 // Two boys each build their own cycle in My pesukim (any order, kept in Torah order), run a short live session with a fake
 // microphone, then tick "Which pesukim did you review?": ticking the next pasuk moves the place, anything else is extra practice;
 // at the end of the cycle it starts again. The teacher report lists each boy. The tool is closed when the class has no grant.
+// Run the workflow with -f students=3: boy 1 is Test Student A3, so the run's class needs three boys (A1, A2, A3).
 //   FTT_CHAZARA_CYCLE_PREVIEW = the preview address, FTT_CHAZARA_CYCLE_CLASS = the temporary class (TEST-...).
 // Points and the teacher report need the staging studentRewardsAutoAward function with the chazara-live actions; until it has
 // them those parts are reported NOT VERIFIED (annotation) instead of failing or passing.
