@@ -163,11 +163,18 @@ async function staysPut(t: Page, was: { fx: number; fy: number; fw: number }, wh
   if (scroll) await bringBack(t, was.fy);
   const off = async () => { const n = await onPage(t); return n ? Math.max(Math.abs(n.fx - was.fx), Math.abs(n.fy - was.fy), Math.abs(n.fw - was.fw)) : 9; };
   await expect.poll(off, { message: what + ': the words are on the same spot of the page, and as big on it', timeout: 10000 }).toBeLessThan(.006);
-  await t.waitForTimeout(500); expect(await off(), what + ': and stay there').toBeLessThan(.006);
+  // A notice that opens above the workbook moves it; the words follow within a moment (a 200 ms look). Words that really drift never come back.
+  await t.waitForTimeout(500); await expect.poll(off, { message: what + ': and stay there', timeout: 1500, intervals: [100] }).toBeLessThan(.006);
 }
 
 test('words typed with the Text tool land where he clicks on the enlarged workbook, in full screen at 1366x768 and 1920x1080', async ({ browser }) => {
   const t = await newPage(1366, 768, browser); await relayStorageDownloads(t);
+  // What closed the typing box, what was in it, and where the cursor was: told when the words do not arrive.
+  await t.addInitScript(() => {
+    const real = Element.prototype.remove, seen: unknown[] = []; (window as any).__boxes = seen;
+    Element.prototype.remove = function () { if (this.classList?.contains('fa-editor')) { const a = document.activeElement; seen.push({ text: (this as HTMLTextAreaElement).value, cursor: a ? a.tagName + '.' + a.className : '', focus: document.hasFocus(), by: String(new Error().stack).split('\n').slice(2, 8).map(l => l.trim()).join(' | ') }); } return real.call(this); };
+  });
+  const closed = () => t.evaluate(() => JSON.stringify((window as any).__boxes.slice(-2)));
   await openTeacher(t);
   // Before: the workbook at its old size.
   await t.route(BLOCK, r => r.abort()); await openReal(t, 'watch'); await setFull(t, true);
@@ -188,10 +195,19 @@ test('words typed with the Text tool land where he clicks on the enlarged workbo
     const editor = t.locator('#fttAnnotate .fa-editor'); await expect(editor).toBeVisible();
     expect(Math.abs(await editor.evaluate(e => parseFloat(getComputedStyle(e).fontSize)) - 16 * zoom), what + ': as big as the worksheet\'s own words').toBeLessThan(.6);
     await t.keyboard.type('HRivkah'); await shot(t, 'AFTER-text-tool-typing-' + name);
-    await t.keyboard.press('Enter'); await expect.poll(() => inkBox(t)).not.toBeNull(); await t.waitForTimeout(700);
+    await t.keyboard.press('Enter');
+    await expect.poll(() => inkBox(t)).not.toBeNull().catch(async () => { throw new Error(what + ': the typed words did not arrive. The typing box: ' + await closed()); });
+    await t.waitForTimeout(700);
     const ink = (await inkBox(t))!;
     expect(Math.abs(ink.x - x), what + ': starts where he clicked, across').toBeLessThan(5 * zoom);
     expect(ink.y - y, what + ': not above the click').toBeGreaterThan(-3 * zoom); expect(ink.y - y, what + ': right at the click, down').toBeLessThan(9 * zoom);
+    // Again and again, quickly: the words always arrive.
+    for (let round = 1; round <= 6; round++) {
+      await t.locator('#fttAnnotate .fa-undo').click(); await expect.poll(() => inkBox(t)).toBeNull();
+      await t.mouse.click(x, y); await expect(editor).toBeVisible(); await t.keyboard.type('HRivkah'); await t.keyboard.press('Enter');
+      await expect.poll(() => inkBox(t)).not.toBeNull().catch(async () => { throw new Error(what + ', round ' + round + ': the typed words did not arrive. The typing box: ' + await closed()); });
+    }
+    await t.waitForTimeout(700);
     const was = (await onPage(t))!; measured[what + ': typed words'] = { aimed: { x, y }, ink, zoom };
     await shot(t, 'AFTER-text-tool-typed-' + name);
 
