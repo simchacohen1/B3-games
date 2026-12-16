@@ -19,7 +19,8 @@
           "title": "Yiddish Library",
           "icon": "📚",
           "items": [
-            "Story Detective fits on one screen, so the boys no longer scroll down to find the Next button."
+            "Story Detective fits on one screen, so the boys no longer scroll down to find the Next button.",
+            "“Allow now” works for Yiddish while your class is locked: the boys can open it and practice, and everything else stays locked."
           ]
         },
         {
@@ -28,6 +29,13 @@
           "items": [
             "Playground games (Tag, Reverse Tag, Manhunt): the arrow keys and W A S D keep working after a click or a pop-up, also on a Hebrew keyboard. Boys on slower computers now run at full speed.",
             "Each Playground game now uses up only its own daily minutes. Waiting in the lobby or playing Regular Tag no longer uses up Manhunt time."
+          ]
+        },
+        {
+          "title": "Student Report",
+          "icon": "📈",
+          "items": [
+            "Time period now has Today and Yesterday. The class table, a boy’s report, the CSV files and the quiz PDFs all show just that day."
           ]
         },
         {
