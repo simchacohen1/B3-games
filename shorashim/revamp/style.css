@@ -482,6 +482,8 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .homeacts .act span{font-size:22px}
 @media (max-height:760px){.home .start{gap:8px}.home .start .mascot{width:70px;height:76px}body.boy .home .scrolltitle .he{font-size:32px}.homeacts .act{min-height:40px}}
 .homeacts .act.wide{grid-column:1/-1}
+.homeacts .act b{font-weight:inherit;line-height:1.1}.homeacts .act.used{font-size:14px;opacity:1;color:var(--muted)}
+.retested{white-space:nowrap}.retested b{color:var(--green)}
 /* Words I know: a level picker and that level's ten words as cards, all on one screen */
 .knowcard{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:10px;min-height:0;height:100%}
 .knowhelp{margin:0;font-weight:700;color:var(--muted)}
