@@ -47,6 +47,8 @@ test.beforeAll(async () => {
   for (const c of [CLASS, CLASS2]) for (const [k, on] of Object.entries(grants)) v[`${WS}/classes/${c}/toolGrants/${k}`] = on;
   v[`${WS}/classes/${CLASS}/name`] = 'B3 ET Test'; v[`${WS}/classes/${CLASS2}/name`] = 'B3 WT Test';
   await patch(v); // part of the temporary classes, deleted with them
+  const lists = await read(`${WS}/teachers`) || {};
+  console.log(new Date().toISOString(), 'start: accounts listing this run\'s class:', Object.values(lists).filter((t: any) => t?.classIds?.[CLASS]).length);
   rashiBefore = await read(`rashiLetters/recordings/${BOY2}/${RASHI_SECTION}`);
   const now = Date.now();
   await seed({
@@ -113,10 +115,14 @@ async function openHome(page: Page, account: { email: string; password: string }
   await allowHomework(page);
   if (two) await onlyMyTwo(page);
   await signInAdult(page, account, SITE);
-  // The accounts are shared with other runs: say so plainly when one of them took this run's classes off the account.
+  // The accounts are shared with other runs, and the owner's class list was found emptied in the middle of a run (2026-12-15): put this run's
+  // own two temporary classes back when they are gone (they leave the list again when the classes are deleted), and say so in the log.
   const uid = await (await page.waitForFunction(() => (window as any).firebase?.auth?.().currentUser?.uid, null, { timeout: 30000 })).jsonValue();
-  const listed = Object.keys(await read(`${WS}/teachers/${uid}/classIds`) || {});
-  expect(listed, 'staging setup: the run\'s two classes are on the account\'s class list').toEqual(expect.arrayContaining([CLASS, CLASS2]));
+  const list = async () => Object.keys(await read(`${WS}/teachers/${uid}/classIds`) || {}), listed = await list();
+  const gone = [CLASS, CLASS2].filter(c => !listed.includes(c));
+  console.log(new Date().toISOString(), account === owner ? 'owner' : 'teacher', 'class list:', listed.length, gone.length ? 'PUT BACK ' + gone.join() : 'has both');
+  if (gone.length) await patch(Object.fromEntries(gone.flatMap(c => [[`${WS}/teachers/${uid}/classIds/${c}`, true], [`${WS}/classes/${c}/teacherIds/${uid}`, true]])));
+  expect(await list(), 'staging setup: the run\'s two classes are on the account\'s class list').toEqual(expect.arrayContaining([CLASS, CLASS2]));
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   const sel = page.getByLabel('Choose a class'), ready = page.locator('.th-sec').first();
   await sel.or(ready).or(page.locator('.th-ov')).first().waitFor({ timeout: 45000 });
