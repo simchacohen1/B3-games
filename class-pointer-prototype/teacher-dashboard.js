@@ -108,12 +108,20 @@ function init(){
  shareScreenBtn.addEventListener('click',()=>{const real=$('shareScreen');if(real&&!real.disabled)real.click()});
  function syncShareScreen(){const real=$('shareScreen');shareScreenBtn.hidden=!real||real.disabled}
  setInterval(()=>{if(!document.hidden)syncShareScreen()},600);syncShareScreen();
+ /* Sound switch (screen-sound.js): when on, the next screen share also sends the tab's or screen's sound. */
+ const SoundApi=window.ClassPointerScreenSound;
+ const soundBtn=el('button','cp-topbar-btn cp-sharesound-btn');soundBtn.type='button';soundBtn.id='cpShareSoundBtn';
+ function paintSound(){const on=!!SoundApi?.wanted();soundBtn.textContent=on?'🔊 Sound: on':'🔇 Sound: off';soundBtn.setAttribute('aria-pressed',on?'true':'false');
+  soundBtn.title=on?'Your next screen share sends sound too. Share a Chrome tab and turn on "Also share tab audio".':'Turn on to send sound (a video, audio) with your next screen share'}
+ soundBtn.addEventListener('click',()=>{if(!SoundApi)return;SoundApi.setWanted(!SoundApi.wanted());paintSound();
+  const sharing=!!$('stopScreen')&&!$('stopScreen').disabled;if(sharing){const st=$('connectionStatus');if(st)st.textContent='Sound changes on your next share: stop sharing and share again.'}});
+ soundBtn.hidden=!SoundApi;paintSound();
  /* My files: always in the top bar, so the teacher can reach whiteboards, PDFs and worksheets from anywhere in Class Pointer. */
  const myFilesBtn=el('button','cp-topbar-btn cp-myfiles-btn');myFilesBtn.type='button';myFilesBtn.id='cpMyFilesBtn';
  myFilesBtn.append(icon('files',22),el('span',null,'My files'));
  myFilesBtn.title='Your saved whiteboards, PDFs and worksheets';
  myFilesBtn.addEventListener('click',()=>{if(window.FTTTeacherFiles?.open)void window.FTTTeacherFiles.open()});
- topbar.append(myFilesBtn,shareScreenBtn,studentsWrap);
+ topbar.append(myFilesBtn,shareScreenBtn,studentsWrap);shareScreenBtn.after(soundBtn);
  const HINT_KEY='classPointerStudentsHintSeen';
  let hintSeen=false;try{hintSeen=localStorage.getItem(HINT_KEY)==='1'}catch{}
  function dismissHint(){studentsHint.hidden=true;if(hintSeen)return;hintSeen=true;try{localStorage.setItem(HINT_KEY,'1')}catch{}}
