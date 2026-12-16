@@ -42,6 +42,18 @@ async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls:
   await pick.or(p.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(p.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+  // The home page moves a boy to whichever of his classes has a live lesson. The shared test boy is also in other runs' classes,
+  // so make sure he is in THIS run's class (Change class is a choice the home page keeps).
+  const classNow = () => p.evaluate(() => sessionStorage.getItem('b3Games_studentClass') || '');
+  await p.waitForTimeout(4000);
+  for (let i = 0; i < 3 && await classNow() !== cls; i++) {
+    console.log('the boy was moved to ' + await classNow() + ', back to ' + cls);
+    await p.locator('#changeClassLink').click();
+    await p.locator(`#changeClassList [data-class-id="${cls}"]`).click();
+    await expect.poll(classNow, { timeout: 30000 }).toBe(cls);
+    await p.waitForTimeout(3000);
+  }
+  expect(await classNow(), 'the boy is signed in to the class of this run').toBe(cls);
 }
 
 /* every word on the question screen (Hebrew, English, answer choices, match game) must be a word of the class list */
