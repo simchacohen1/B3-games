@@ -107,7 +107,7 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
     await expect(card()).toContainText('Your teacher sent this back');
     await expect(card().locator('[data-files-box] [data-file-remove]')).toHaveCount(0); // what was checked stays
     // Everything he needs is on one screen: the note, the photo button and Hand In Again.
-    const oneScreen = async () => { expect(await fits(s)).toBe(true);
+    const oneScreen = async () => { await s.waitForTimeout(1000); expect(await fits(s)).toBe(true); // settled, not mid-opening
       for (const x of [card().locator('.note'), card().locator('.fix-work textarea'), card().getByRole('button', { name: 'Hand In Again' })]) await expect(x).toBeInViewport({ ratio: 1 }); };
     await oneScreen();
     await shot(s, '06-boy-opens-it');
