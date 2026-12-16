@@ -11,7 +11,13 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const SHOTS = process.env.FTT_TWOCLASS_SHOTS || path.join('staging-results', 'twoclass-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const boyAccount = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+// On GitHub (students=5) this run has its OWN fresh boy and its own class names: the shared test boy is used by every session's runs at the
+// same time, and another run can put him in its class or send a page to his screen in the middle of this test.
+type TestBoy = { id: string; name: string; passcode: string };
+const freshBoy: TestBoy | null = process.env.FTT_TWOCLASS_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_TWOCLASS_BOYS!, 'utf8')).boys[1] : null;
+const RUN = process.env.GITHUB_RUN_ID ? '-' + process.env.GITHUB_RUN_ID : '';
+const sharedBoy = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+const boyAccount: TestBoy | undefined = freshBoy || (sharedBoy && { id: 'test_student_alef', name: sharedBoy.name, passcode: sharedBoy.passcode });
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 let OPEN = '', LOCKED = '', ownerToken = '';
@@ -56,9 +62,9 @@ test.beforeAll(async ({ browser }) => {
   };
   owner = await page(); await signInAdult(owner, ownerAccount, SITE);
   ownerToken = await owner.evaluate(() => (window as any).firebase.auth().currentUser.getIdToken());
-  for (const c of ['TEST-TWO-OPEN', 'TEST-TWO-LOCKED']) { try { tempClass('delete', c); } catch (_) { /* nothing left over */ } }
-  OPEN = tempClass('create', '--name', 'two-open', '--student', 'test_student_alef', '--teacher', teacherAccount.uid);
-  LOCKED = tempClass('create', '--name', 'two-locked', '--student', 'test_student_alef', '--teacher', teacherAccount.uid);
+  for (const c of ['TEST-TWO-OPEN' + RUN, 'TEST-TWO-LOCKED' + RUN]) { try { tempClass('delete', c); } catch (_) { /* nothing left over */ } }
+  OPEN = tempClass('create', '--name', 'two-open' + RUN, '--student', boyAccount!.id, '--teacher', teacherAccount.uid);
+  LOCKED = tempClass('create', '--name', 'two-locked' + RUN, '--student', boyAccount!.id, '--teacher', teacherAccount.uid);
   teacher = await page(); await signInAdult(teacher, teacherAccount, SITE);
   await teacher.waitForFunction(() => !!(window as any).B3SiteSettings?.manageStudentLocks, null, { timeout: 60000 });
   await setAllLocks(LOCKED, true);
