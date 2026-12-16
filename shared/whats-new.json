@@ -21,7 +21,16 @@
             "⏹ Stop all on Teacher Home (and “Stop everything for this class” in the Class Pointer menu) ends the lesson and frees the boys, also when it is open on another computer. Locks stay as they are.",
             "Deleting an Interactive from My files, or ending the lesson, now closes it on every boy’s screen.",
             "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on.",
+            "Interactive: a boy with two tabs open now counts as seeing it when the workbook is in front of him. His name is red only when none of his tabs shows it.",
+            "Student Screens: when every boy has his own copy of a workbook, his tile now shows the workbook and follows him from page to page.",
             "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”)."
+          ]
+        },
+        {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "Posuk Marking: a recording plays only when you press Play or are in Start marking, never by itself. Student Screens stay silent when a boy listens to his own recording."
           ]
         },
         {
@@ -62,6 +71,7 @@
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
             "👁 Peek: in the class box at the top, press Peek to look at another class in one tab only. Your other tabs stay on your class. Press Back, or close the tab, when you are done.",
             "Teacher Home shows what is waiting for you in all of your classes, whichever class is picked: red numbers on the tools, and a line on top like Posuk ET 3 · WT 1. Tap one to open that class.",
+            "Shakla v'Tarya: B5 ET Morning has a tile for Rabbi Litvin's Gemara site. It starts closed; open it in 🔒 What can the boys use?",
             "🕒 Class times: set when each of your classes meets, from Teacher Home. Classes with no times yet are named at the top."
           ]
         },
