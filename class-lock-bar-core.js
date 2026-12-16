@@ -30,8 +30,9 @@
     else if (st.reason === 'timed') { out.headline = '🔓 Open until ' + till; out.detail = 'Unlocked by a teacher for a while.'; }
     else if (st.reason === 'open') { out.headline = '🔓 Open (opened by a teacher)'; out.detail = till ? 'Until the next class time (' + till + '), then it keeps to the schedule.' : 'Stays open until you change it.'; }
     else if (st.reason === 'locked') { out.headline = '🔒 Locked by a teacher'; out.detail = till ? 'Until the next class time (' + till + '), then it keeps to the schedule.' : 'Stays locked until you unlock it.'; }
-    else if (st.reason === 'class') { out.headline = '🔒 Class time until ' + till; out.detail = 'They open again at ' + till + '. You can still open single tools below.'; }
-    else { out.headline = '🔓 Open (the schedule has it open now)'; out.detail = till ? 'Next class time: ' + till + '. Everything closes again then.' : 'This class has no class times.'; }
+    else if (st.reason === 'class' && st.wholeSite) { out.headline = '🔒 Class time until ' + till; out.detail = 'They open again at ' + till + '. You can still open single tools below.'; }
+    else if (st.reason === 'class') { out.headline = '🕒 Class time until ' + till + ': games are closed'; out.detail = 'Learning tools you opened stay open. You can still open single games below.'; }
+    else { out.headline = '🔓 Open (the schedule has it open now)'; out.detail = till ? 'Next class time: ' + till + '. ' + (st.wholeSite ? 'Everything closes' : 'Games close') + ' again then.' : 'This class has no class times.'; }
     return out;
   }
 

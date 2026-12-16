@@ -42,7 +42,7 @@
   .explain{font-size:14px;color:var(--mut);margin:0 0 8px}
   .master{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:14px}
   .master select{font:inherit;font-size:14px;padding:3px 6px;border:1px solid #94a3b8;border-radius:8px;background:#fff}
-  .master select[hidden]{display:none}
+  .master[hidden],.master select[hidden]{display:none}
   table{border-collapse:collapse;width:100%;font-size:14px}
   td{padding:4px 6px;border-top:1px solid #e2e8f0;vertical-align:middle;height:42px}
   td.day{width:100px;font-weight:600}
@@ -77,7 +77,7 @@
   <section class="box" id="box">
     <h2 id="title">Class times</h2>
     <p class="explain" id="explain"></p>
-    <div class="master"><b>📅 Master Schedule</b>
+    <div class="master" id="masterRow"><b>📅 Master Schedule</b>
       <select id="masterClass" aria-label="Class in the Master Schedule"></select><select id="masterPart" aria-label="Part of the day" hidden></select>
       <button type="button" id="masterFill" class="small" disabled>Fill in these times</button></div>
     <table id="grid" aria-label="Meeting days and times"><tbody id="rows"></tbody></table>
@@ -91,6 +91,6 @@
   </section>
 </main>
 <script src="master-schedule.js?v=20261216-1"></script>
-<script src="class-schedule-editor.js?v=20261216-master1"></script>
+<script src="class-schedule-editor.js?v=20261216-one1"></script>
 </body>
 </html>

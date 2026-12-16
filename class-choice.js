@@ -25,10 +25,20 @@
     var foot = doc.createElement('p'); foot.className = 'cch-now';
     var now = doc.createElement('span'); now.id = 'classChoiceNow'; now.setAttribute('role', 'status'); now.setAttribute('aria-live', 'polite');
     var times = doc.createElement('a'); times.id = 'classChoiceTimes'; times.textContent = 'Class times';
-    foot.append(now, times);
+    // The class's one switch (during class: only the games, or the whole site), and "Close until recess".
+    var whole = doc.createElement('label'), wholeBox = doc.createElement('input'), recess = doc.createElement('button');
+    whole.className = 'cch-whole'; wholeBox.type = 'checkbox'; wholeBox.id = 'classWholeSite';
+    whole.append(wholeBox, 'During class, close the whole site (not just games)');
+    recess.type = 'button'; recess.id = 'classUntilRecess'; recess.className = 'cch-recess'; recess.textContent = '🔒 Close until recess';
+    wholeBox.addEventListener('change', function () {
+      var on = wholeBox.checked; if (!usable()) { paint(); return; }
+      store('whole', function (id) { return root.B3SiteSettings.setClassWholeSite(id, on); }, on);
+    });
+    recess.addEventListener('click', function () { if (usable()) store('locked', function (id) { return root.B3SiteSettings.setClassChoice(id, 'locked', 'recess'); }); });
+    foot.append(now, recess, whole, times);
     host.append(group, foot);
 
-    var classId = '', settings = null, rec = {}, got = {}, stops = [], busy = '', alive = true, failedUntil = 0;
+    var classId = '', settings = null, rec = {}, got = {}, stops = [], busy = '', wanted = false, alive = true, failedUntil = 0;
 
     function ws() { return root.B3SiteSettings.workspaceId || 'b3-2026'; }
     function ready() { return !!(root.firebase && root.firebase.auth && root.firebase.auth().currentUser && root.B3SiteSettings); }
@@ -54,7 +64,7 @@
       if (!alive) return;
       host.hidden = !classId; host.classList.toggle('hidden', !classId);
       if (!classId) return;
-      var st = known() ? current() : null, at = schoolNow(), shown = busy || (st ? st.choice : '');
+      var st = known() ? current() : null, at = schoolNow(), shown = (busy !== 'whole' && busy) || (st ? st.choice : '');
       D.CHOICES.forEach(function (c) {
         var b = buttons[c.id], on = shown === c.id;
         b.setAttribute('aria-checked', String(on)); b.disabled = !st || !!busy || st.reason === 'emergency';
@@ -64,19 +74,27 @@
       var text = !st ? 'Checking…' : busy ? 'Saving…' : at < failedUntil ? 'That did not save. Please try again.' : D.words(st, at);
       if (now.textContent !== text) now.textContent = text;
       now.className = at < failedUntil && !busy ? 'bad' : '';
+      whole.hidden = recess.hidden = !st || !st.times;   // without class times there is no class and no recess
+      wholeBox.disabled = recess.disabled = !st || !!busy || st.reason === 'emergency';
+      wholeBox.checked = busy === 'whole' ? wanted : !!st && st.wholeSite;
       times.href = opts.timesHref ? opts.timesHref(classId) : 'class-schedule.html?class=' + encodeURIComponent(classId);
       times.textContent = st && !st.times ? 'Set class times' : 'Class times';
     }
-    function choose(choice) {
-      if (busy || !classId || !known()) return;
-      var id = classId, st = current();
-      // Pressing the choice that is already on again renews it ("Locked" until the next class time from now), except for the schedule.
-      if (choice === 'auto' && st.choice === 'auto' && st.reason !== 'timed') return;
-      busy = choice; failedUntil = 0; paint();
-      root.B3SiteSettings.setClassChoice(id, choice).then(function () { if (id === classId) { busy = ''; paint(); } }, function (e) {
+    function usable() { return !busy && !!classId && known(); }
+    function store(what, write, value) {
+      var id = classId;
+      busy = what; wanted = value === true; failedUntil = 0; paint();
+      write(id).then(function () { if (id === classId) { busy = ''; paint(); } }, function (e) {
         console.warn('The class choice did not save', e);
         if (id === classId) { busy = ''; failedUntil = schoolNow() + 6000; paint(); }
       });
+    }
+    function choose(choice) {
+      if (!usable()) return;
+      var st = current();
+      // Pressing the choice that is already on again renews it ("Locked" until the next class time from now), except for the schedule.
+      if (choice === 'auto' && st.choice === 'auto' && st.reason !== 'timed') return;
+      store(choice, function (id) { return root.B3SiteSettings.setClassChoice(id, choice); });
     }
     // Arrow keys move between the three, as in any radio group; Space or Enter chooses.
     group.addEventListener('keydown', function (e) {

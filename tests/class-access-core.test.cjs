@@ -129,6 +129,22 @@ test('the three choices last until the next class time starts, for B3 and for ev
   }
  }
 });
+test('"Close until recess" ends when the next recess starts, and the whole-site switch is kept by every other change',async()=>{
+ const inClass=Date.parse('2026-12-14T09:00:00-05:00'),recess=Date.parse('2026-12-14T10:17:00-05:00'),root='b3Games/workspaces/b3-2026/classes/et/access/';
+ for(const dir of ['functions','functions-staging']){
+  const {manageClassAccess:m}=require(`../backend/${dir}/class-access-core.cjs`),s=store(),row=()=>s.data.settings.classAccess.et;
+  row().lockWindows={};
+  await m(s,identity,{classId:'et',action:'wholeSite',enabled:true},inClass);assert.equal(row().wholeSite,true);
+  await m(s,identity,{classId:'et',action:'mode',mode:'locked',until:'recess'},inClass);
+  assert.deepEqual([row().mode,row().modeUntil,row().wholeSite],['locked',recess,true],dir);
+  await m(s,identity,{classId:'et',action:'wholeSite',enabled:false},inClass);assert.equal('wholeSite' in row(),false);
+  await assert.rejects(m(s,identity,{classId:'et',action:'wholeSite',enabled:'yes'},inClass),{code:400});
+  await assert.rejects(m(s,identity,{classId:'wt',action:'wholeSite',enabled:true},inClass),{code:403});
+  const prior=s.get;s.get=async p=>p.endsWith('/classes/et/schedule')?{enabled:false,days:{mon:{a:{start:'08:45',end:'10:17'}}}}:prior(p);
+  await m(s,identity,{classId:'et',action:'platform',mode:'locked',until:'recess'},inClass);
+  assert.equal(s.data.writes.filter(x=>root+'mode' in x).at(-1)[root+'modeUntil'],recess,dir);
+ }
+});
 test('invalid schedule and action are rejected without writes',async()=>{
  const s=store();await assert.rejects(manageClassAccess(s,identity,{classId:'et',action:'lockWindows',lockWindows:{mon:[{start:'99:99',end:'10:00'}]}}),{code:400});
  await assert.rejects(manageClassAccess(s,identity,{classId:'et',action:'wat'}),{code:400});assert.equal(s.data.writes.length,0);

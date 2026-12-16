@@ -40,6 +40,17 @@ async function manageClassAccess(store,identity,body,now=Date.now()){
  const arcade=`multiplayerCenter/workspaces/b3-2026/classes/${classId}`;
  // Choosing Locked closes what was let through a lock before ("Allow now"); the teacher can let a tool through again after it.
  const closeAllowed=()=>store.update({[`${arcade}/itemAccess/allowUntil`]:null});
+ // The class's one switch: in class close the whole site (true) or only the games (false, the default). Works for every class.
+ if(action==='wholeSite'){
+  if(typeof body.enabled!=='boolean')fail(400,'Choose the whole site or only the games.');
+  if(!['et','wt'].includes(classId)){await store.update({[`${root}/access/wholeSite`]:body.enabled||null});return {ok:true};}
+  if(!store.updateSettings)fail(503,'Class access settings are unavailable.');
+  const result=await store.updateSettings(current=>{const updated=structuredClone(current||{}),row=updated.classAccess?.[classId];if(!row)return null;if(body.enabled)row.wholeSite=true;else delete row.wholeSite;return updated;});
+  if(!result.committed)fail(400,'Schedule is missing for this class.');
+  return {ok:true};
+ }
+ // "Close until recess": Locked that ends when the next recess starts. Otherwise Locked and Open last until the next class time starts.
+ const choiceEnd=times=>body.mode==='locked'&&body.until==='recess'?classDay.nextBreak(times,now):classDay.nextStart(times,now);
  if(['mode','lockWindows','game','star','timedOpen'].includes(action)){
   if(!store.updateSettings)fail(503,'Class access settings are unavailable.');
   if(action==='mode'&&!['auto','open','locked'].includes(body.mode))fail(400,'Choose Automatic, Open, or Locked.');
@@ -53,7 +64,7 @@ async function manageClassAccess(store,identity,body,now=Date.now()){
    if(action==='mode'){
     const row=updated.classAccess?.[classId];if(!row)return null;row.mode=body.mode;delete row.openUntil;delete row.modeUntil;
     // Locked and Open last until the next class time starts, then the class keeps to its schedule again.
-    const next=classDay.nextStart(classDay.timesOf(classId,{settings:updated}),now);
+    const next=choiceEnd(classDay.timesOf(classId,{settings:updated}));
     if(body.mode!=='auto'&&next)row.modeUntil=next;
    }else if(action==='timedOpen'){
     const row=updated.classAccess?.[classId];if(!row)return null;
@@ -81,7 +92,7 @@ async function manageClassAccess(store,identity,body,now=Date.now()){
  const days=['platform','platformStar','platformTimedOpen'].includes(action)?classDay.timesOf(classId,{schedule:await store.get(`${arcade}/schedule`)}):{};
  if(action==='platform'){
   if(!['auto','open','locked'].includes(body.mode))fail(400,'Choose Keep to schedule, Open or Locked.');
-  await store.update({[`${root}/access/mode`]:body.mode,[`${root}/access/modeUntil`]:body.mode==='auto'?null:classDay.nextStart(days,now)||null,[`${root}/siteEnabled`]:true,[`${root}/access/openUntil`]:null,...(body.mode==='locked'?{}:{[`${root}/access/stars`]:null})});
+  await store.update({[`${root}/access/mode`]:body.mode,[`${root}/access/modeUntil`]:body.mode==='auto'?null:choiceEnd(days)||null,[`${root}/siteEnabled`]:true,[`${root}/access/openUntil`]:null,...(body.mode==='locked'?{}:{[`${root}/access/stars`]:null})});
   if(body.mode==='locked')await closeAllowed();
   return {ok:true};
  }

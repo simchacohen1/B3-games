@@ -5,8 +5,10 @@
  * The timetable = the class's own class times, New York time:
  *   B3 ET and B3 WT   b3Games/siteSettings/classAccess/<et|wt>/lockWindows   { mon:[{start,end}, ...] }   (the timetable they always had)
  *   every other class multiplayerCenter/.../classes/<c>/schedule/days        { mon:{ a:{start,end}, ... } } (the Class times page)
- * During a class time the class is closed; in the breaks, before and after school it is open. "Open" means the boys can use what
- * their teacher has switched on for them (every tool keeps its own switch), never more than that.
+ * During a class time the GAMES are closed and the learning tools stay open; with the class's "whole site" switch on (wholeSite, saved
+ * beside the choice) everything is closed. At recess the boys can use what their teacher has switched on. Before and after the school
+ * day and on a day off (out.free) everything is open except what the teacher closed. Owner, 16 Dec 2026.
+ * A caller says what it asks about: o.game = true (a game) or false (a learning tool). Without it the answer is the strict one (a game).
  *
  * The choice, saved as { mode, modeUntil } beside the class's lock (classAccess/<et|wt>, or classes/<c>/access):
  *   'auto'    Keep to schedule
@@ -25,7 +27,7 @@
   var DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   var NAMES = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
   var CHOICES = [
-    { id: 'auto', name: 'Keep to schedule', icon: '🕒', line: 'Closed during class time, open in the breaks. Everything closes again when a class starts.' },
+    { id: 'auto', name: 'Keep to schedule', icon: '🕒', line: 'Games close during class and open again in the breaks, by themselves.' },
     { id: 'locked', name: 'Locked', icon: '🔒', line: 'Closed, whatever the schedule says, until the next class time starts.' },
     { id: 'open', name: 'Open', icon: '🔓', line: 'Open, whatever the schedule says, until the next class time starts.' }
   ];
@@ -115,6 +117,32 @@
     }
     return 0;
   }
+  // When the next recess starts: the end of the class time running now, or of the next one (ms), 0 = no class times.
+  function nextBreak(days, now) {
+    var run = running(days, now), from = run ? 0 : nextStart(days, now);
+    if (!run && !from) return 0;
+    var at = run || running(days, from);
+    // Two class times with nothing between them are one.
+    for (var i = 0, next; at && i < 12 && (next = running(days, at.until)); i++) at = next;
+    return at ? at.until : 0;
+  }
+  // The school day around a class's own times. Most classes are only a morning or only an afternoon; the other half of the day is still
+  // school, or a boy could pick his other class at recess and find every game open. Which half it is shows in when it starts.
+  var SCHOOL = { et: { week: [525, 915], fri: [525, 720] }, wt: { week: [735, 1125], fri: [660, 855] } };
+  function schoolHours(days, day) {
+    var list = dayTimes(days, day), first = 0;
+    DAYS.slice(1, 6).some(function (d) { var l = dayTimes(days, d); if (l.length) first = l[0].start; return l.length > 0; });
+    var own = list.length ? [list[0].start, Math.max.apply(null, list.map(function (w) { return w.end > w.start ? w.end : 1440; }))] : null;
+    if (day === 'sat' || day === 'sun' || !first) return own;
+    var coast = first < 660 || (first >= 760 && first < 960) ? SCHOOL.et : SCHOOL.wt, usual = coast[day === 'fri' ? 'fri' : 'week'];
+    return own ? [Math.min(own[0], usual[0]), Math.max(own[1], usual[1])] : usual;
+  }
+  // Outside the school day: the evening, before school, or a day off. A class with no class times has no school day to be outside of.
+  function offHours(days, now) {
+    if (!hasTimes(days) || running(days, now)) return false;
+    var p = parts(now), h = schoolHours(days, DAYS[p.dow]);
+    return !h || p.minutes < h[0] || p.minutes >= h[1];
+  }
   // An end time, never later than the start of the next class time. 0 (no end) becomes that start.
   function cap(until, days, now) {
     var next = nextStart(days, now);
@@ -138,18 +166,19 @@
   // -> { open, choice, reason, until, times, next }
   //    reason: 'emergency' | 'timed' (a timed unlock) | 'locked' | 'open' | 'class' (a class time is running) | 'break' | 'no-times'
   //    until: when this ends by itself (ms), 0 = it does not
+  //    inClass: a class time is running; free: outside the school day; wholeSite: the class's switch
   function status(o, now) {
     o = o || {}; now = Number(now) || Date.now();
     var id = o.classId, settings = o.settings || {};
     var access = (isB3(id) ? settings.classAccess && settings.classAccess[id] : o.access) || {};
     var days = timesOf(id, o), choice = choiceOf(id, access, o.siteEnabled, days, now), run = running(days, now);
-    var out = { open: true, choice: choice, reason: 'no-times', until: 0, times: hasTimes(days), next: nextStart(days, now) };
+    var out = { open: true, choice: choice, reason: 'no-times', until: 0, times: hasTimes(days), next: nextStart(days, now), inClass: !!run, free: offHours(days, now), wholeSite: access.wholeSite === true };
     function be(open, reason, until) { out.open = open; out.reason = reason; out.until = until || 0; return out; }
     if (settings.siteEnabled === false) return be(false, 'emergency');
     if (Number(access.openUntil) > now) return be(true, 'timed', Number(access.openUntil));
     if (choice === 'locked') return be(false, 'locked', Number(access.modeUntil));
     if (choice === 'open') return be(true, 'open', Number(access.modeUntil));
-    if (run) return be(false, 'class', run.until);
+    if (run) return be(o.game === false && !out.wholeSite, 'class', run.until);
     return out.times ? be(true, 'break', out.next) : out;
   }
   function isOpen(o, now) { return status(o, now).open; }
@@ -170,13 +199,13 @@
     if (st.reason === 'timed') return 'Open' + till + ' (a timed unlock).';
     if (st.reason === 'locked') return 'Closed' + till + '.';
     if (st.reason === 'open') return 'Open' + till + '.';
-    if (st.reason === 'class') return 'Closed now: class time' + till + '.';
+    if (st.reason === 'class') return (st.wholeSite ? 'Closed now: class time' : 'Class time: games are closed') + till + '.';
     if (st.reason === 'break') return 'Open now' + till + ', when class starts.';
     return 'Open. This class has no class times yet.';
   }
 
   var api = { DAYS: DAYS, CHOICES: CHOICES, B3_TIMES: B3_TIMES, isB3: isB3, dayTimes: dayTimes, hasTimes: hasTimes, timesOf: timesOf, running: running,
-    nextStart: nextStart, cap: cap, choiceOf: choiceOf, status: status, isOpen: isOpen, clock: clock, words: words };
+    nextStart: nextStart, nextBreak: nextBreak, offHours: offHours, cap: cap, choiceOf: choiceOf, status: status, isOpen: isOpen, clock: clock, words: words };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.B3ClassDay = api;
 })(typeof window !== 'undefined' ? window : globalThis);

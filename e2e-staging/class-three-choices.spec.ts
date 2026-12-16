@@ -27,6 +27,8 @@ const ny = (ms: number) => {
 };
 const today = () => ny(Date.now()).day, tomorrow = () => DAY[(DAY.indexOf(today()) + 1) % 7];
 const IN_CLASS = () => ({ enabled: false, days: { [today()]: { a: { start: '00:00', end: '23:59' } } } });
+// Times on a weekend day only: on every other day the class has no school at all, so it is free time (like an evening).
+const DAY_OFF = () => ({ enabled: false, days: { [today() === 'sun' ? 'sat' : 'sun']: { a: { start: '09:00', end: '10:00' } } } });
 const BREAK = () => ({ enabled: false, days: { [tomorrow()]: { a: { start: '09:00', end: '12:00' } } } });
 
 test.describe.configure({ mode: 'serial' });
@@ -43,6 +45,8 @@ const choice = (id: string) => home.locator(`#thClassChoice [data-choice="${id}"
 const choose = async (id: string) => { await choice(id).click(); await expect(choice(id)).toHaveAttribute('aria-checked', 'true'); await expect(home.locator('#classChoiceNow')).not.toHaveText(/Saving|Checking|did not save/, { timeout: 45000 }); await expect(choice(id)).toHaveAttribute('aria-checked', 'true'); };
 const gateTitle = () => boy.locator('#b3-gate-overlay #b3GateTitle');
 const openTool = () => boy.goto(`${SITE}/halacha/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+const openGame = () => boy.goto(`${SITE}/multiplayer/game.html?game=connect-four&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+const tile = (id: string) => boy.locator(`.game-card[data-game-id="${id}"]`).first();
 const inTool = async () => { await expect(boy.locator('#b3-gate-overlay')).toHaveCount(0, { timeout: 90000 }); await boy.waitForTimeout(3000); await expect(boy.locator('#b3-gate-overlay')).toHaveCount(0); };
 const closedOut = (text: RegExp) => expect(gateTitle()).toHaveText(text, { timeout: 90000 });
 async function pickTeacherClass(page: Page) {
@@ -103,25 +107,74 @@ test('1. Teacher Home shows the three choices with a line under each, the curren
   await home.setViewportSize({ width: 1366, height: 768 });
 });
 test('2. Keep to schedule in a break: the boy can use what the teacher has switched on', async () => { await openTool(); await inTool(); await shot(boy, 'boy-in-a-break-tool-open'); });
-test('3. class time starts: the tool closes by itself and says when it opens again', async () => {
+test('3. class time starts: the games close by themselves and say when they open again; the learning tool stays open', async () => {
+  await openGame(); await inTool(); await shot(boy, 'boy-in-a-break-game-open');
   await setTimes(IN_CLASS());
-  await closedOut(/class time/); await shot(boy, 'boy-in-class-time-closed');
+  await closedOut(/class time/); await expect(boy.locator('#b3-gate-overlay')).toContainText('Games open again at'); await shot(boy, 'boy-in-class-game-closed');
+  await openTool(); await inTool(); await shot(boy, 'boy-in-class-learning-tool-stays-open');
+  await expect(home.locator('#classChoiceNow')).toContainText('Class time: games are closed until', { timeout: 30000 });
+  await shot(home, 'teacher-home-in-class-games-closed');
+  await boy.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await expect(boy.locator('#specialAccessNote')).toContainText('games open again at', { timeout: 45000 });
+  await expect(tile('halacha')).toBeVisible(); await expect(tile('multiplayer-center')).toBeHidden(); await expect(tile('gematria')).toBeHidden();
+  await shot(boy, 'boy-home-in-class-tools-only');
+});
+test('4. the one switch "close the whole site": everything closes in class, and a tool the teacher opens is let through', async () => {
+  await home.locator('#classWholeSite').check();
+  await expect.poll(async () => (await access()).wholeSite, { timeout: 45000 }).toBe(true);
   await expect(home.locator('#classChoiceNow')).toContainText('Closed now: class time until', { timeout: 30000 });
   await expect(home.getByText('All closed', { exact: true }).first(), 'the count on the class bar').toBeVisible({ timeout: 30000 });
-  await shot(home, 'teacher-home-keep-to-schedule-in-class');
-  await boy.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
-  await expect(boy.locator('#lockedTitle')).toHaveText(/class time/, { timeout: 45000 }); await shot(boy, 'boy-home-in-class-time');
-});
-test('4. during class the teacher opens one tool in the panel: that one opens, the others stay closed', async () => {
+  await shot(home, 'teacher-home-whole-site-closed-in-class');
+  await expect(boy.locator('#lockedTitle')).toHaveText(/class time/, { timeout: 45000 }); await shot(boy, 'boy-home-whole-site-closed');
+  await openTool(); await closedOut(/class time/);
   await panel.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}&view=panel`, { waitUntil: 'domcontentloaded' });
   await pickTeacherClass(panel);
   const sw = panel.locator('[data-switch="halacha"]');
-  await expect(panel.locator('#allowStrip')).toContainText('Class time', { timeout: 60000 });
-  await expect(sw).toHaveAttribute('aria-checked', 'false'); await shot(panel, 'panel-in-class-everything-closed');
+  await expect(panel.locator('#allowStrip')).toContainText('everything is closed', { timeout: 60000 });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
   await sw.click(); await expect(sw).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
-  await expect(panel.locator('#allowStrip')).toContainText('Open during class: Halacha'); await expect(home.getByText('1 open', { exact: true }).first()).toBeVisible({ timeout: 30000 }); await shot(panel, 'panel-in-class-one-tool-opened');
-  await openTool(); await inTool(); await shot(boy, 'boy-in-class-the-one-opened-tool');
+  await expect(panel.locator('#allowStrip')).toContainText('Open during class: Halacha'); await expect(home.getByText('1 open', { exact: true }).first()).toBeVisible({ timeout: 30000 });
+  await inTool(); await shot(panel, 'panel-whole-site-one-tool-opened');
   await boy.goto(`${SITE}/gematria/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await closedOut(/class time|closed right now/i);
+  await panel.locator('#allowStopAll').click();
+  await home.locator('#classWholeSite').uncheck();
+  await expect.poll(async () => (await access()).wholeSite ?? null, { timeout: 45000 }).toBe(null);
+  await openTool(); await inTool();
+});
+test('4b. only games closed: the teacher opens one game for class, the other games stay closed', async () => {
+  const sw = panel.locator('[data-switch="connect-four"]');
+  await expect(panel.locator('#allowStrip')).toContainText('games are closed', { timeout: 60000 });
+  await expect(sw).toHaveAttribute('aria-checked', 'false'); await expect(panel.locator('[data-switch="halacha"]')).toHaveAttribute('aria-checked', 'true');
+  await shot(panel, 'panel-in-class-games-closed');
+  await sw.click(); await expect(panel.locator('#allowStrip')).toContainText('Open during class: Connect 4', { timeout: 30000 });
+  await openGame(); await inTool(); await shot(boy, 'boy-in-class-the-one-opened-game');
+  await boy.goto(`${SITE}/multiplayer/game.html?game=checkers&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await closedOut(/class time|closed right now/i);
+  await panel.locator('#allowStopAll').click();
+});
+test('4c. Close until recess: everything closes at once, also the learning tools, and opens by itself when recess starts', async () => {
+  const recess = Math.ceil(Date.now() / 60000) * 60000 + 2 * 60000;
+  test.skip(ny(recess).day !== today() || ny(recess).time >= '23:50' || ny(recess).time < '00:05', 'NOT VERIFIED: too close to midnight');
+  await setTimes({ enabled: false, days: { [today()]: { a: { start: '00:00', end: ny(recess).time } } } });
+  await openTool(); await inTool();
+  await home.locator('#classUntilRecess').click();
+  await expect.poll(async () => { const a = await access(); return [a.mode, a.modeUntil]; }, { timeout: 45000 }).toEqual(['locked', recess]);
+  await closedOut(/locked/i); await shot(boy, 'boy-closed-until-recess'); await expect(choice('locked')).toHaveAttribute('aria-checked', 'true'); await shot(home, 'teacher-home-closed-until-recess');
+  await boy.waitForTimeout(Math.max(0, recess - Date.now()));
+  await inTool(); await shot(boy, 'boy-recess-started-open-by-itself');
+  await expect(choice('auto')).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
+});
+test('4d. evening or a day off: a game nobody switched on is open too, until the teacher closes it', async () => {
+  const set = (leaf: string, value: unknown) => teacher.evaluate(async ({ cls, leaf, value }) => { await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/' + leaf).set(value); }, { cls: CLASS, leaf, value });
+  await set('openUntil/connect-four', null); await set('defaultOn/connect-four', null);
+  await setTimes(BREAK());
+  if (DAY.slice(1, 6).includes(today()) && ny(Date.now()).time >= '08:45' && ny(Date.now()).time < '15:15') { await openGame(); await closedOut(/closed right now/i); await shot(boy, 'boy-recess-game-not-switched-on'); }
+  await setTimes(DAY_OFF());
+  await openGame(); await inTool(); await shot(boy, 'boy-day-off-game-open');
+  const sw = panel.locator('[data-switch="connect-four"]');
+  await expect(sw).toHaveAttribute('aria-checked', 'true', { timeout: 60000 }); await shot(panel, 'panel-day-off-open');
+  await sw.click(); await closedOut(/closed right now/i); await shot(boy, 'boy-day-off-teacher-closed-the-game');
+  await set('closedUntil/connect-four', null); await set('defaultOn/connect-four', true);
+  await setTimes(IN_CLASS());
 });
 test('5. Open during class: the boy is in, whatever the schedule says', async () => {
   await choose('open'); await shot(home, 'teacher-home-open');
@@ -133,25 +186,25 @@ test('6. Locked in a break: the boy is out, whatever the schedule says', async (
   await closedOut(/locked/i); await shot(boy, 'boy-class-set-to-locked');
   await choose('auto'); await inTool();
 });
-test('7. at the start of the next class time everything goes back by itself: Open ends and the tool left open closes', async () => {
+test('7. at the start of the next class time everything goes back by itself: Open ends and the game left open closes', async () => {
   const start = Math.ceil(Date.now() / 60000) * 60000 + 2 * 60000;
   test.skip(ny(start).day !== today() || ny(start).time >= '23:50', 'NOT VERIFIED: too close to midnight');
   await setTimes({ enabled: false, days: { [today()]: { a: { start: ny(start).time, end: '23:59' } } } });
   await choose('open');
   expect((await access()).modeUntil).toBe(start);
-  const sw = panel.locator('[data-switch="halacha"]');   // a tool another teacher left open
+  const sw = panel.locator('[data-switch="gematria"]');   // a game another teacher left open
   if (await sw.getAttribute('aria-checked') === 'true') { await sw.click(); await expect(sw).toHaveAttribute('aria-checked', 'false', { timeout: 30000 }); }
   await sw.click(); await expect(sw).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
-  await openTool(); await inTool(); await shot(boy, 'boy-just-before-class-starts-open'); await shot(home, 'teacher-home-open-until-class-starts');
+  await boy.goto(`${SITE}/gematria/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await inTool(); await shot(boy, 'boy-just-before-class-starts-open'); await shot(home, 'teacher-home-open-until-class-starts');
   await boy.waitForTimeout(Math.max(0, start - Date.now()));
   await closedOut(/class time|closed right now/i); await shot(boy, 'boy-class-started-closed-by-itself');
   await expect(choice('auto')).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
-  await expect(home.locator('#classChoiceNow')).toContainText('Closed now: class time'); await shot(home, 'teacher-home-class-started-back-to-schedule');
+  await expect(home.locator('#classChoiceNow')).toContainText('Class time: games are closed'); await shot(home, 'teacher-home-class-started-back-to-schedule');
   await expect(sw).toHaveAttribute('aria-checked', 'false', { timeout: 30000 });
 });
 test('8. Class times page: one clear explanation, no extra box, one screen', async () => {
   await panel.goto(`${SITE}/class-schedule.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await pickTeacherClass(panel);
-  await expect(panel.locator('#explain')).toContainText('closed during these times', { timeout: 60000 });
+  await expect(panel.locator('#explain')).toContainText('games are closed during these times', { timeout: 60000 });
   await expect(panel.locator('input[type=checkbox]')).toHaveCount(0);
   expect(await panel.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   await shot(panel, 'class-times-page');

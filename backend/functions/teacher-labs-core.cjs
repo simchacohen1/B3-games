@@ -27,7 +27,7 @@
 // The same file is kept, byte for byte, in backend/functions and backend/functions-staging (a test checks that).
 const crypto=require('node:crypto');
 const {authorize,validId,roster}=require('./teacher-student-files-core.cjs');
-const {allowsTool}=require('./multiplayer-lock-policy.cjs');
+const {allowsTool,dayStatus}=require('./multiplayer-lock-policy.cjs');
 const lockAllow=require('./lock-allow-server.cjs');
 const arcadeOpen=require('./arcade-open-policy.cjs');
 const {checkHtml,cleanText}=require('./class-activities-core.cjs');
@@ -111,7 +111,8 @@ function openNow(state,{classId,studentId,id,now}){
   const ok=allowsTool({tool:'labs',actorRole:'student',classId,studentId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled===false?false:undefined,schedule:state.schedule},date:new Date(now())});
   // "Allow now": while the class is locked only the tools the teacher let through are open (whatever the normal list says).
   if(!ok)return lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled,schedule:state.schedule},itemAccess:state.itemAccess,date:new Date(now())});
-  return arcadeOpen.evaluate({itemAccess:state.itemAccess,school:state.school},itemOf(id),now()).open===true;
+  const free=dayStatus({classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled,schedule:state.schedule},game:false,date:new Date(now())}).free;
+  return arcadeOpen.evaluate({itemAccess:state.itemAccess,school:state.school,free},itemOf(id),now()).open===true;
 }
 async function authorizeStudent(get,identity){
   const classId=String(identity.b3ClassId||''),studentId=String(identity.b3StudentId||'');

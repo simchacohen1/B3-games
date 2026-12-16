@@ -345,6 +345,8 @@ function cpStatus(id){
   const row=cpRecords[id]||{};
   return B3ClassDay.status({classId:id,settings:cpSettings||{},access:row.access,siteEnabled:row.siteEnabled,schedule:["et","wt"].includes(id)?null:cpWatchTimes(id)},Date.now());
 }
+// In class only the games close, unless the class closes its whole site.
+const cpGamesOnly=st=>st.reason==="class"&&!st.wholeSite;
 const CP_CHOICE_DONE={auto:" keeps to its schedule ✓",open:" is open ✓",locked:" is locked ✓"};
 function cpEsc(v){const d=document.createElement("div");d.textContent=String(v==null?"":v);return d.innerHTML}
 function startOwnerControl(){
@@ -373,7 +375,7 @@ function renderOwnerControl(){
     const open=s.classGames?.[cls]?.[g.id]!==false,starred=stars.includes(g.id);
     // What students really get right now: the class lock beats a game's own switch (a starred game stays open during the lock).
     // The tool list must never say "Open" while the banner above says the class is locked.
-    const eff=open&&(info.open||starred),lockedNow=open&&!eff;
+    const eff=open&&(info.open||starred||(cpGamesOnly(st)&&!B3ArcadeOpen.closesInClass(g.id))),lockedNow=open&&!eff;
     const note=lockedNow?"Switched on, but "+cls.toUpperCase()+" is locked right now":starred?(info.open?"⭐ stays open during lock":"⭐ open now even though class is locked")+starUntil(g.id):"";
     return '<div class="cp-row"><button type="button" class="cp-star'+(starred?" on":"")+'" data-cp-star="'+cpEsc(g.id)+'" title="'+(starred?"Remove "+CL+" star":"Keep this game open for "+CL+" while "+CL+" is locked")+'" aria-label="Star '+cpEsc(g.name)+' for '+CL+'"'+(cpBusy?" disabled":"")+'>⭐</button>'
       +'<div class="cp-name">'+badge+cpEsc(g.name)+(note?'<small>'+note+'</small>':"")+'</div>'
@@ -381,7 +383,7 @@ function renderOwnerControl(){
   }).join("");
   panel.innerHTML='<div class="cp-wrap cls-'+cls+'"><div class="cp-switch">'+tabsHtml+'</div>'
     +(s.siteEnabled===false?'<div class="cp-emergency"><span>🚨 Emergency lock is ON — every class is locked.</span><button type="button" id="cpEmergencyOff">Turn emergency lock off</button></div>':"")
-    +'<div class="cp-status '+(info.open?"open":"locked")+'"><div>'+(info.open?"✅ "+cls.toUpperCase()+" is OPEN":"🔒 "+cls.toUpperCase()+" is LOCKED")+'<small>'+cpEsc(detail)+'</small></div></div>'
+    +'<div class="cp-status '+(info.open?"open":"locked")+'"><div>'+(info.open?"✅ "+cls.toUpperCase()+" is OPEN":cpGamesOnly(st)?"🕒 "+cls.toUpperCase()+" is in class":"🔒 "+cls.toUpperCase()+" is LOCKED")+'<small>'+cpEsc(detail)+'</small></div></div>'
     +'<div class="cp-modes">'+modes+'</div>'
     +'<div class="cp-modes cp-timed"><span class="cp-timed-label">⏱ Unlock '+CL+' for</span>'+[15,30,45].map(m=>'<button type="button" data-cp-timed="'+m+'"'+(cpBusy?" disabled":"")+'>'+m+' min</button>').join("")+(info.openUntil?'<button type="button" data-cp-timed="0"'+(cpBusy?" disabled":"")+'>End now</button>':"")+'</div>'
     +'<div class="cp-games"><div class="cp-games-head">Games for '+cls.toUpperCase()+'<span>Tap to open/close · ⭐ = stays open during lock (turns itself off when the lock ends)</span></div>'+(games.length?'<div class="cp-bulk"><button type="button" class="all-open" data-cp-all="open"'+(cpBusy?" disabled":"")+'>✅ Open ALL</button><button type="button" class="all-closed" data-cp-all="closed"'+(cpBusy?" disabled":"")+'>⛔ Close ALL</button></div>':"")+(rows||'<div class="cp-row"><div></div><div class="cp-name">No games yet.</div><div></div></div>')+'</div>'
@@ -493,7 +495,7 @@ function renderOwnerPlatformClass(panel){
  }).join("");
  panel.innerHTML='<div class="cp-wrap"><div class="cp-switch">'+cpClassTabs()+'</div>'
   +(cpSettings?.siteEnabled===false&&!teacherMode?'<div class="cp-emergency">🚨 The global emergency lock is on for all classes. <button type="button" id="cpEmergencyOffNew">Turn emergency lock off</button></div>':"")
-  +'<div class="cp-status '+(bigState==="open"?"open":"locked")+'"><div>'+(bigState==="open"?"✅ ":bigState==="mixed"?"⚠️ ":"🔒 ")+cpEsc(name)+(bigState==="open"?" is OPEN":bigState==="mixed"?" is PARTLY LOCKED":" is LOCKED")+'<small>'+cpEsc(B3ClassDay.words(st,Date.now()))+' '+(mixed?'Class is open but '+(lockedFeatures?lockedFeatures+' feature'+(lockedFeatures===1?' is':'s are')+' still locked':'a timed feature lock is active')+' — press OPEN to clear it. ':'Only this class is affected by the controls below. ')+(starCount&&!isOpen?'⭐ '+starCount+' starred tool'+(starCount===1?' is':'s are')+' open while locked. ':'')+(lockSchedules?lockSchedules+' weekly lock schedule(s) from a teacher still apply (that teacher clears it). ':'')+'</small></div></div>'
+  +'<div class="cp-status '+(bigState==="open"?"open":"locked")+'"><div>'+(bigState==="open"?"✅ ":bigState==="mixed"?"⚠️ ":cpGamesOnly(st)?"🕒 ":"🔒 ")+cpEsc(name)+(bigState==="open"?" is OPEN":bigState==="mixed"?" is PARTLY LOCKED":cpGamesOnly(st)?" is in class":" is LOCKED")+'<small>'+cpEsc(B3ClassDay.words(st,Date.now()))+' '+(mixed?'Class is open but '+(lockedFeatures?lockedFeatures+' feature'+(lockedFeatures===1?' is':'s are')+' still locked':'a timed feature lock is active')+' — press OPEN to clear it. ':'Only this class is affected by the controls below. ')+(starCount&&!isOpen?'⭐ '+starCount+' starred tool'+(starCount===1?' is':'s are')+' open while locked. ':'')+(lockSchedules?lockSchedules+' weekly lock schedule(s) from a teacher still apply (that teacher clears it). ':'')+'</small></div></div>'
   +'<div class="cp-bigswitch">'+B3ClassDay.CHOICES.map(c=>'<button type="button" data-cp-big="'+c.id+'" class="'+(c.id==="locked"?"lock":c.id)+(st.choice===c.id?" on":"")+'"'+(cpBusy?" disabled":"")+'>'+c.icon+' '+c.name+'<small>'+c.line+'</small></button>').join("")+'</div>'
   +'<div class="cp-modes cp-timed"><span class="cp-timed-label">⏱ Unlock this class for'+(openUntil>Date.now()?' · open until '+new Date(openUntil).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"}):'')+'</span>'+[15,30,45].map(m=>'<button type="button" data-cp-new-timed="'+m+'"'+(cpBusy?" disabled":"")+'>'+m+' min</button>').join("")+(openUntil>Date.now()?'<button type="button" data-cp-new-timed="0"'+(cpBusy?" disabled":"")+'>End now</button>':"")+'</div>'
   +'<div class="cp-games"><div class="cp-games-head">Tools for '+cpEsc(name)+'<span>Each tool is enabled or disabled for this class independently. Only enabled tools are available to students and teachers.</span></div>'
@@ -735,7 +737,7 @@ frame.addEventListener("load",()=>{
 #teacherPreviewPicker{width:min(520px,92vw);border:1px solid #d7deeb;border-radius:18px;padding:24px;color:#202b42;box-shadow:0 20px 60px #17203340}#teacherPreviewPicker::backdrop{background:#17203380}#teacherPreviewPicker h2{font-size:24px;margin:0}#teacherPreviewPicker p{color:#58677e;line-height:1.5}.teacher-preview-choice{display:flex;flex-direction:column;gap:5px;width:100%;padding:16px;margin:10px 0;border:1px solid #cbd5e1;border-radius:12px;background:#f4f6fc;color:#263e78;text-align:left;cursor:pointer;font:inherit}.teacher-preview-choice:hover{background:#e8edfb}.teacher-preview-choice span{font-size:14px;color:#58677e}
 </style>
 <dialog id="teacherPreviewPicker" aria-labelledby="teacherPreviewPickerTitle"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="teacherPreviewPickerTitle">View as teacher</h2><button id="closeTeacherPreviewPicker" type="button">Close</button></div><p>Preview a teacher’s classes and tools. You stay signed in as the owner; this preview is read-only.</p><div id="teacherPreviewList"></div></dialog>
-<script src="arcade-open-policy.js?v=20261209-allitems"></script><script src="admin-game-groups.js?v=20261209-groups"></script><script src="admin-class-schedules.js?v=20261215-times1"></script>
+<script src="arcade-open-policy.js?v=20261215-day1"></script><script src="admin-game-groups.js?v=20261209-groups"></script><script src="admin-class-schedules.js?v=20261215-times1"></script>
 <script src="owner-teacher-view.js?v=20261110-switch"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="admin-teacher-preview.js?v=20261206-school3"></script>
