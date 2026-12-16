@@ -1,0 +1,26 @@
+/* The "🔒 Closed" mark (shared/closed-marks.js). The badge is part of the tile's own layout, never on top of its words. */
+.b3-closed-badge{display:inline-block;box-sizing:border-box;max-width:100%;border-radius:999px;padding:2px 9px;background:#475569!important;color:#fff!important;font:800 12px/1.35 system-ui,Segoe UI,Arial,sans-serif;white-space:nowrap}
+.game-group .game-card.b3-closed{background:#eef1f5!important;border:2px dashed #b6c0cd!important;box-shadow:none!important;opacity:1!important;cursor:not-allowed}
+.b3-closed:is(.game-card,.th-tile)>:is(.card-icon,.th-ic){filter:grayscale(1)!important;opacity:.45}
+.game-group .game-card.b3-closed .card-title{color:#5b6675!important}
+.game-group .game-card.b3-closed:hover{transform:none!important;box-shadow:none!important}
+/* Cards on the Labs and Class Activities pages. */
+.card.b3-closed,.card.closed:has(.b3-closed-badge){opacity:1;background:#eef1f5;border:2px dashed #b6c0cd}
+:is(.card.b3-closed,.card.closed) .ic{filter:grayscale(1);opacity:.45}
+:is(.card.b3-closed,.card.closed) .nm{color:#5b6675}
+/* Teacher Home: the same mark, sized with the tiles. The tool still opens for the teacher. */
+.th-tile>.b3-closed-badge{padding:1px calc(var(--th-s,1)*8px);font-size:max(10px,calc(var(--th-s,1)*12px));line-height:1.25}
+.th-tile.has-wait>.b3-closed-badge{grid-column:1/-1;grid-row:3}
+/* Teacher Home's side list: the mark sits under the name, inside the narrow column. */
+.th-nav.b3-closed{flex-wrap:wrap;row-gap:3px}
+.th-nav.b3-closed>.th-ni+span{flex:1 1 0;min-width:110px}
+.th-nav.b3-closed>.b3-closed-badge{order:9;margin-left:38px;padding:0 7px;font-size:11px}
+#closedChip[hidden]{display:none}
+.game-card.b3-closed>.student-nudge{display:none!important} /* never "come and practice" on a closed tool */
+/* One mark per tile: the older badges say the same thing. */
+.b3-closed>:is(.activity-closed-badge,.b3-lock-badge),.b3-closed:has(>.activity-closed-note)>.b3-closed-badge{display:none!important}
+#homeworkStudentLink.b3-closed,#studentSavedFilesLink.b3-closed{background:#e6eaf0!important;color:#475569!important;cursor:not-allowed}
+:is(#homeworkStudentLink,#studentSavedFilesLink).b3-closed .b3-closed-badge{margin-left:7px}
+.b3-closed-shake{animation:b3-closed-shake .3s}
+@keyframes b3-closed-shake{25%{translate:-4px 0}75%{translate:4px 0}}
+@media(prefers-reduced-motion:reduce){.b3-closed-shake{animation:none}}

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lab · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261211-limits">
+<link rel="stylesheet" href="style.css?v=20261211-limits"><link rel="stylesheet" href="../shared/closed-marks.css?v=20261215-marks1">
 </head>
 <body>
 <header class="top"><a href="../index.html" id="home">← Home</a><h1 id="title">🧪 Lab</h1><span class="lab-name" id="labName" hidden></span><a href="manage.html" id="manage" hidden>⚙ Manage my lab</a></header>
@@ -21,6 +21,7 @@
 <script src="../site-settings.js?v=20261213-signin-fast"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../guest-mode.js?v=20261011-guest"></script>
+<script src="../arcade-open-policy.js?v=20261211-labs"></script><script src="../site-class.js?v=20261203"></script><script src="../shared/closed-marks.js?v=20261215-marks3"></script>
 <script src="labs-api.js?v=20261210-labs1"></script>
 <script>
 (function () {
@@ -57,7 +58,7 @@
         var card = el('button', { 'class': 'card' + (closed ? ' closed' : ''), type: 'button', 'data-tool': t.id });
         card.appendChild(el('span', { 'class': 'ic', 'aria-hidden': 'true' }, t.icon || '🧪'));
         card.appendChild(el('span', { 'class': 'nm' }, t.name));
-        if (closed) card.appendChild(el('span', { 'class': 'st' }, 'Closed right now'));
+        if (closed) card.appendChild(el('span', { 'class': 'b3-closed-badge' }, '🔒 Closed'));
         else if (t.disabled) card.appendChild(el('span', { 'class': 'st' }, 'Switched off by the office'));
         if (closed) card.setAttribute('aria-disabled', 'true');
         card.addEventListener('click', function () {
@@ -68,9 +69,39 @@
         });
         $('cards').appendChild(card);
       });
+      followLive(data);
       $('msg').hidden = true; $('cards').hidden = false;
     }).catch(function (e) { note(e.status === 401 ? 'Please sign in first, then open this lab again.' : (e.message || 'This lab could not load.')); });
   }
+  // Live, without a reload: a boy's cards are asked again the moment something changes; a teacher gets the marks of the class
+  // chosen for the site (or the tool's first class), and can still open everything.
+  var live = null, liveClass = '';
+  function followLive(data) {
+    var rows = data.tools || [], M = window.B3ClosedMarks, boy = data.role === 'student', cls = '';
+    if (boy) { try { cls = sessionStorage.getItem('b3Games_studentClass') || ''; } catch (e) { /* the 20-second check below still works */ } }
+    else { cls = window.B3SiteClass.get(); if (!rows.some(function (t) { return (t.classIds || []).indexOf(cls) > -1; })) cls = ((rows.filter(function (t) { return (t.classIds || []).length; })[0] || {}).classIds || [])[0] || ''; }
+    function paint() {
+      if (!live) return;
+      if (boy) {
+        var changed = rows.some(function (t) { var s = live.status(M.labItem(t.id)), card = document.querySelector('[data-tool="' + t.id + '"]'); return s && card && card.classList.contains('closed') === s.open; });
+        if (changed) load();
+        return;
+      }
+      rows.forEach(function (t) {
+        var card = document.querySelector('[data-tool="' + t.id + '"]'), s = (t.classIds || []).indexOf(cls) > -1 ? live.status(M.labItem(t.id)) : null;
+        if (card) M.paint(card, s && !s.open ? s.text : '', 'Closed for the boys. You can still open it.');
+      });
+    }
+    if (!cls || !M) return;
+    if (cls !== liveClass) {
+      if (live) live.stop();
+      liveClass = cls; live = null;
+      var ws = (window.B3_APP_CONTEXT && window.B3_APP_CONTEXT.workspaceId) || 'b3-2026';
+      live = M.watch({ db: firebase.database(), workspaceId: ws, classId: cls, onChange: function () { followNow(); } });
+    }
+    followNow = paint; if (!boy) paint();
+  }
+  var followNow = function () {};
   load();
   // Boys: when the teacher opens or closes a tool, the cards update by themselves.
   setInterval(function () { if (!document.hidden && api.LAB.test(lab)) api.call({ action: 'lab', lab: lab }).then(function (d) {

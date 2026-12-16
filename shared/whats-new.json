@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "What can the boys use?",
+          "icon": "🔒",
+          "items": [
+            "Boys see right away what is closed: every closed tool and game is grey with 🔒 Closed, no tapping needed. It changes by itself when you open or close something. You see the same marks."
+          ]
+        },
+        {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [

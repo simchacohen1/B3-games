@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f0f5ff">
 <title>Arcade · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/arcade.svg">
-<link rel="stylesheet" href="center.css?v=timeleft-20261209d">
+<link rel="stylesheet" href="center.css?v=timeleft-20261209d"><link rel="stylesheet" href="../shared/closed-marks.css?v=20261215-marks1"><link rel="stylesheet" href="center-fit.css?v=20261215-marks1">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -22,12 +22,13 @@
 <script src="../game-gate.js?v=20261215-slow1" data-game-id="multiplayer-center"></script>
 <script src="../student-class.js"></script>
 <script src="../arcade-open-policy.js?v=20261211-labs"></script>
+<script src="../shared/closed-marks.js?v=20261215-marks3"></script>
 <script src="identity.js?v=siteclass-20261203"></script>
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../b3-race.js"></script>
 <script src="art.js?v=dreidel-20261202-1"></script>
 <script src="../class-lock-bar-core.js?v=20261209-lockbar"></script><script src="../class-lock-bar.js?v=20261215-clock"></script>
-<script src="../lock-allow-core.js?v=20261213-allow1"></script><script defer src="center.js?v=20261215-clock"></script>
+<script src="../lock-allow-core.js?v=20261213-allow1"></script><script defer src="center.js?v=20261215-marks2"></script>
 <script defer src="../student-lock.js?v=20261215-allow1" data-feature="multiplayer-center"></script>
 </head>
 <body>
@@ -35,6 +36,7 @@
   <header><strong>🎲 Fun Torah Tools</strong><a href="../index.html">← Back to Fun Torah Tools</a></header>
   <h1>🎮 Multiplayer Arcade</h1>
   <p class="intro">All the games are ready to browse. Choose a game from its category and invite your classmates to play.</p>
+  <div id="arcadeSide">
   <section id="accountStatus" class="notice" role="status" aria-live="polite">Checking your Fun Torah Tools sign-in…</section>
   <section id="invitationSection" aria-labelledby="invitationHeading" hidden>
     <h2 id="invitationHeading">Friends waiting to play</h2>
@@ -72,7 +74,8 @@
     </form>
     <p id="linkedClassesStatus" role="status" aria-live="polite"></p>
   </section>
-  <section aria-labelledby="gamesHeading">
+  </div>
+  <section id="arcadeGames" aria-labelledby="gamesHeading">
     <h2 id="gamesHeading" tabindex="-1">All games, ready to play</h2>
     <div id="gameCategories" class="category-shelf" role="group" aria-label="Game categories"></div>
     <p id="gameResultsSummary" class="visually-hidden" role="status" aria-live="polite"></p>

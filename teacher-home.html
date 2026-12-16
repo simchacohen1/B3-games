@@ -17,10 +17,11 @@
 <script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/approval-counts.js?v=20261215-waiting"></script><script src="shared/teacher-home-waiting.js?v=20261215-waiting"></script>
 <script src="shared/teacher-home-icons.js?v=20261215-times1"></script><script src="shared/teacher-home-layout.js?v=20261215-times1"></script>
 <script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
-<script src="teacher-home-ui.js?v=20261215-waiting"></script>
+<script src="teacher-home-ui.js?v=20261215-marks2"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-site-switch.js?v=20261215-clock"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
+<link rel="stylesheet" href="shared/closed-marks.css?v=20261215-marks1"><script src="arcade-open-policy.js?v=20261211-labs"></script><script src="shared/closed-marks.js?v=20261215-marks3"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script><script src="class-schedule.js?v=20261209-schedule1"></script>
 <script src="class-stop-all.js?v=20261215-stop1"></script>
 <script src="shared/whats-new-core.js?v=20261207-wn"></script>
@@ -139,6 +140,13 @@ function setWaitingClass(user,cur){
  if(!waiting&&uid&&cur&&window.B3TeacherHomeWaiting){waitingUid=uid;waiting=B3TeacherHomeWaiting.create({db,workspaceId:WS,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,owner:isOwnerUser(user),getToken:()=>user.getIdToken(),onChange:(v,id)=>{drawWaiting(v,id);ui&&ui.setWaiting(v);}});}
  if(!cur||!waiting)drawWaiting(null);
  if(waiting)waiting.setClass(cur?{id:cur.id,grants:cur.row.toolGrants||{},only:!!homeState&&homeState.rows.length===1}:null);
+}
+/* The "🔒 Closed" marks: what the boys of the chosen class cannot open right now, live. */
+let closedMarks=null;
+function setClosedMarks(cur){
+ if(closedMarks){closedMarks.stop();closedMarks=null;}
+ if(!cur||!window.B3ClosedMarks)return;
+ closedMarks=B3ClosedMarks.watch({db,workspaceId:WS,classId:cur.id,onChange:w=>{if(w===closedMarks&&ui)ui.setClosed(w.status);}});
 }
 function openApprovals(){
  const cur=homeState&&homeState.current();if(!cur)return;
@@ -301,7 +309,7 @@ async function render(user,access){
  const onClass=(cur,initial)=>{
   if(!cur&&homeState&&homeState.rows.length>1&&q('homeClassPick').value==='all'){
    // "All classes": one card per class, each opening that class. The sidebar keeps only the Admin side (owner) until a class is opened.
-   setWaitingClass(user,null);
+   setWaitingClass(user,null);setClosedMarks(null);
    home.setClass({tiles:{},sideItems:previewActive?{}:{'class-times':classTimesItem('')},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
    home.setOverview(homeState.rows.map(x=>{const cat=classCatalog(x.id,x.row,siteSettings,user);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
    q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher&view=screens';q('thStopAll').hidden=true;
@@ -310,7 +318,7 @@ async function render(user,access){
   const row=cur?cur.row:{},id=cur?cur.id:'';
   const cat=cur?classCatalog(id,row,siteSettings,user):{tiles:{},side:{}};
   home.setClass({tiles:cat.tiles,sideItems:cat.side,layout:first?layout:undefined,canEdit,admin:adminCfg,deepLink:first&&ownerHome?deepLink:null});
-  setWaitingClass(user,cur);
+  setClosedMarks(cur);setWaitingClass(user,cur);
   first=false;
   const lock=q('thLock'),screens=q('thScreens');
   lock.href=R.withClass('admin.html?tab=access',id);screens.href=R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher&view=screens',id);
@@ -370,4 +378,4 @@ api.onAuthStateChanged((user,authorized,access)=>{
   if(data&&W&&dot&&W.hasUnseen(data,W.readSeen()))dot.classList.remove('hidden');
  }).catch(()=>{});
 }catch(e){}})();
-</script><script>window.B3TeacherHomeLook&&window.B3TeacherHomeLook.mount(document.getElementById("thLook"));</script><script src="prize-alerts.js?v=20261215-waiting" defer></script><script src="labs/labs-api.js?v=20261210-labs1" defer></script><script src="labs/home-tiles.js?v=20261210-labs1" defer></script></body></html>
+</script><script>window.B3TeacherHomeLook&&window.B3TeacherHomeLook.mount(document.getElementById("thLook"));</script><script src="prize-alerts.js?v=20261215-waiting" defer></script><script src="labs/labs-api.js?v=20261210-labs1" defer></script><script src="labs/home-tiles.js?v=20261215-marks1" defer></script></body></html>

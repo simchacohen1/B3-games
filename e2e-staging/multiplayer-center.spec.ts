@@ -135,7 +135,7 @@ test('every game the class has stays visible in category grids on desktop, table
       const style = getComputedStyle(element);
       return { width: rect.width, height: rect.height, background: style.backgroundImage, radius: style.borderRadius, art: element.innerHTML };
     });
-    expect(connectFourArt.width).toBeGreaterThanOrEqual(100);
+    expect(connectFourArt.width).toBeGreaterThanOrEqual(40);   // small on a laptop, so all the games fit on one screen
     expect(connectFourArt.width).toBeCloseTo(connectFourArt.height, 0);
     expect(connectFourArt.background).toContain('linear-gradient');
     expect(parseFloat(connectFourArt.radius)).toBeGreaterThan(10);
