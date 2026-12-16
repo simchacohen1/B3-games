@@ -6,7 +6,7 @@ import { loadCredentials } from './staging-common';
 // Student Screens while an Interactive is open, with the owner's real Chayei Sarah workbook (4.3 MB; only in the fictional staging
 // teacher's My files). Owner, 16 Dec 2026: with own copies every boy's tile stayed on "Connecting to their page…" for ever.
 // Two fresh boys, one tab each, both modes: every tile gets a live picture WITH the workbook in it, not an empty box under the
-// banner; with own copies, a boy who turns to page 2 is seen on page 2 in his tile.
+// banner; with own copies, a boy who turns a page is seen there in his tile. Also prints how much each boy's page sends.
 // Run on GitHub (Staging browser tests, students=5): FTT_IASCREENS_PREVIEW / _BOYS / _CLASS / _SHOTS are filled in by the run.
 const SITE = String(process.env.FTT_IASCREENS_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_IASCREENS_PREVIEW must be a fun-torah-tools-staging address.');
@@ -76,9 +76,12 @@ async function relayStorageDownloads(page: Page) {
 const picture = (screens: Page, name: string) => screens.evaluate(who => {
   const tile = Array.from(document.querySelectorAll('.board-tile')).find(x => (x.textContent || '').includes(who));
   const frame = tile?.querySelector('.board-mirror .replayer-wrapper iframe') as HTMLIFrameElement | null;
-  if (!frame?.contentDocument) return { live: false, text: '' };
+  if (!frame?.contentDocument) return { live: false, text: '', pictures: 0 };
+  const inner = Array.from(frame.contentDocument.querySelectorAll('iframe')).map(f => { try { return f.contentDocument; } catch { return null; } });
+  // Pictures of the workbook that are really drawn (not a broken picture or an empty box).
+  const pictures = inner.flatMap(x => x ? Array.from(x.querySelectorAll('img')) : []).filter(i => i.naturalWidth > 200).length;
   const read = (d: Document, depth: number): string => (d.body?.innerText || '') + (depth > 4 ? '' : Array.from(d.querySelectorAll('iframe')).map(f => { try { return f.contentDocument ? ' [frame] ' + read(f.contentDocument, depth + 1) : ' [closed frame]'; } catch { return ' [closed frame]'; } }).join(''));
-  return { live: true, text: read(frame.contentDocument, 0).replace(/\s+/g, ' ') };
+  return { live: true, pictures, text: read(frame.contentDocument, 0).replace(/\s+/g, ' ') };
 }, name);
 
 test('Student Screens shows the workbook on every boy’s tile, watching and with own copies', async ({ browser }) => {
@@ -91,7 +94,10 @@ test('Student Screens shows the workbook on every boy’s tile, watching and wit
   await expect(t.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true);
   const pages: Page[] = [];
-  for (const boy of boys) { const p = await newPage(browser); await relayStorageDownloads(p); await signInBoy(p, boy); pages.push(p); }
+  for (const boy of boys) { const p = await newPage(browser); await relayStorageDownloads(p);
+    // Counts what this boy's page sends over the lesson connection (a class shares one internet line).
+    await p.addInitScript(() => { const w = window as any, real = RTCDataChannel.prototype.send; w.__sent = 0; RTCDataChannel.prototype.send = function (this: RTCDataChannel, d: any) { w.__sent += d?.byteLength || d?.size || d?.length || 0; return real.call(this, d); }; });
+    await signInBoy(p, boy); pages.push(p); }
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 300000, message: 'both boys join' }).toBeGreaterThanOrEqual(2);
 
   for (const mode of ['own', 'watch'] as const) {
@@ -108,24 +114,33 @@ test('Student Screens shows the workbook on every boy’s tile, watching and wit
       await screens.getByRole('button', { name: /^Student Screens/ }).click({ timeout: 5000 });
       await expect(screens.locator('.board-tile').first()).toBeVisible({ timeout: 5000 });
     }).toPass({ timeout: 90000 });
-    const opened = Date.now();
+    const opened = Date.now(), before = await Promise.all(pages.map(p => p.evaluate(() => (window as any).__sent as number)));
     await screens.waitForTimeout(20000);
     await shot(screens, mode + '-student-screens-after-20-seconds');
     for (const boy of boys) {
       const p = await picture(screens, boy.name);
-      console.log(mode, boy.name, JSON.stringify({ live: p.live, text: p.text.slice(0, 400) }));
+      console.log(mode, boy.name, JSON.stringify({ live: p.live, pictures: p.pictures, text: p.text.slice(-300) }));
       expect.soft(p.live, `${mode}: ${boy.name} has a live picture, not "Connecting…"`).toBe(true);
       expect.soft(p.text, `${mode}: ${boy.name}'s picture holds the workbook`).toMatch(/Interactive Workbook/);
+      expect.soft(p.pictures, `${mode}: ${boy.name}'s workbook page is drawn, not an empty box`).toBeGreaterThan(0);
     }
     if (mode === 'own') {
+      // His copy remembers his page, so the page he starts on is read first.
+      const at = async () => Number((await pages[0].frameLocator('#cpIaOwnFrame').locator('body').innerText()).match(/(\d+) ?\/ ?79/)?.[1] || 0);
+      const from = await at(); expect(from, 'his page number is readable').toBeGreaterThan(0);
       await pages[0].frameLocator('#cpIaOwnFrame').getByRole('button', { name: /Next/ }).click();
-      await expect.configure({ soft: true }).poll(async () => (await picture(screens, boys[0].name)).text, { timeout: 30000, message: 'own: his tile follows him to page 2' }).toMatch(/2 ?\/ ?79/);
-      await shot(pages[0], 'own-boy1-on-page-2'); await shot(screens, 'own-student-screens-boy1-on-page-2');
+      await expect.poll(at, { timeout: 10000 }).toBe(from + 1);
+      await expect.configure({ soft: true }).poll(async () => (await picture(screens, boys[0].name)).text, { timeout: 30000, message: 'own: his tile follows him to the next page' }).toMatch(new RegExp('(^|\\D)' + (from + 1) + ' ?/ ?79'));
+      await screens.waitForTimeout(2000);
+      expect.soft((await picture(screens, boys[0].name)).pictures, 'own: the next page is drawn').toBeGreaterThan(0);
+      await shot(pages[0], 'own-boy1-on-next-page'); await shot(screens, 'own-student-screens-boy1-on-next-page');
     }
     await screens.locator('.board-tile').filter({ hasText: boys[0].name }).locator('.board-mirror').click({ timeout: 10000 }).catch(() => undefined);
     await screens.waitForTimeout(6000);
     await shot(screens, mode + '-student-screens-boy1-opened-large');
     console.log(mode, 'seconds', Math.round((Date.now() - opened) / 1000), JSON.stringify(await screens.evaluate(() => (window as any).ClassPointerLiveMirror?.stats?.())));
+    const after = await Promise.all(pages.map(p => p.evaluate(() => (window as any).__sent as number)));
+    console.log(mode, 'KB sent by each boy', JSON.stringify(after.map((x, i) => Math.round((x - before[i]) / 1024))));
     await screens.close();
     await t.locator('.cpia-bar .cpia-stop').click();
     await expect(t.locator('#cpInteractive')).toBeHidden({ timeout: 30000 });
