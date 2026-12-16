@@ -427,7 +427,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     frame.setAttribute('sandbox',Core.SANDBOX);
     frame.referrerPolicy='no-referrer';
     frame.setAttribute('allow','');
-    frame.srcdoc=ownMode?Core.buildSrcdoc(html,{agent:labsText,session:id}):Core.buildSrcdoc(html,{lib:libText,agent:agentText,session:id});
+    // His typed words stay on the activity's page when it is zoomed or scrolled (interactive-words.js).
+    const wordsCode=window.ClassPointerInteractiveWords?.frameCode()||'';
+    frame.srcdoc=ownMode?Core.buildSrcdoc(html,{agent:labsText+wordsCode,session:id}):Core.buildSrcdoc(html,{lib:libText,agent:agentText+wordsCode,session:id});
     body.prepend(frame);box.hidden=false;noteLine.textContent='';
     document.body.classList.add('cp-interactive-on');
     // Boys watching from their own activity pages were shown the lesson as a video; that video stops (they get this instead).
@@ -474,6 +476,18 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     catch(error){if(error&&error.code==='storage/object-not-found')fileGone(file)}
   }
   try{new BroadcastChannel('ftt-my-files').addEventListener('message',event=>{if(event.data&&event.data.type==='deleted')fileGone(String(event.data.id||''))})}catch(_){}
+  // Every way of deleting a file in My files ends in store.remove: a lesson that has this activity open, here or in another tab, hears it.
+  function tellWhenDeleted(){
+    const store=window.FTTSavedWork?.store,remove=store?.remove;if(!remove||remove.tells)return;
+    store.remove=async function(file){
+      const done=await remove.apply(this,arguments);
+      if(file&&file.kind==='interactive')try{const channel=new BroadcastChannel('ftt-my-files');channel.postMessage({type:'deleted',id:file.id});channel.close()}catch(_){}
+      return done;
+    };
+    store.remove.tells=true;
+  }
+  // saved-work.js is loaded after this file; by DOMContentLoaded every script of the page has run.
+  document.addEventListener('DOMContentLoaded',tellWhenDeleted,{once:true});
 
   // ---------- Boys in the lesson ----------
   function entries(){

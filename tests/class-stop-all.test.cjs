@@ -94,12 +94,13 @@ test('End Class closes the Interactive, before the boys are disconnected', () =>
 // fileGone and checkFile, run for real with a stand-in for the page around them.
 function fileWatch(getMetadata) {
   const part = mode.slice(mode.indexOf('  const FILE_CHECK_MS'), mode.indexOf('  // ---------- Boys in the lesson'));
-  const heard = [];
-  class Channel { addEventListener(_, f) { heard.push(f); } }
-  const box = new Function('firebase', 'BroadcastChannel', `let state={active:true,saved:'f1'},stops=0;const active=()=>state.active,say=()=>{},
+  const heard = [], removed = [];
+  class Channel { addEventListener(_, f) { heard.push(f); } postMessage(data) { heard.forEach(f => f({ data })); } close() {} }
+  const window = { FTTSavedWork: { store: { remove: async f => { if (f.id === 'refused') throw new Error('no'); removed.push(f.id); } } } };
+  const box = new Function('firebase', 'BroadcastChannel', 'window', 'document', `let state={active:true,saved:'f1'},stops=0;const active=()=>state.active,say=()=>{},
     stop=()=>{stops++;state={active:false}},me=async()=>({prefix:'p/'}),SWC=()=>({objectName:id=>id+'.json'});${part}
-    return {checkFile,stops:()=>stops}`)({ storage: () => ({ ref: () => ({ getMetadata }) }) }, Channel);
-  return { ...box, heard };
+    return {checkFile,stops:()=>stops}`)({ storage: () => ({ ref: () => ({ getMetadata }) }) }, Channel, window, { addEventListener: (type, f) => { assert.equal(type, 'DOMContentLoaded'); f(); } });
+  return { ...box, heard, removed, store: window.FTTSavedWork.store };
 }
 test('a deleted file ends the activity; a lost connection or another file does not', async () => {
   const fail = code => async () => { throw Object.assign(new Error(code), { code }); };
@@ -120,8 +121,17 @@ test('a deleted file ends the activity; a lost connection or another file does n
   assert.equal(here.stops(), 1);
 });
 
-test('every way of deleting an Interactive goes through store.remove, which tells the lesson', () => {
-  assert.match(read('class-pointer-prototype/saved-work.js'), /if\(file\.kind==='interactive'\)try\{const channel=new BroadcastChannel\('ftt-my-files'\)/);
+test('every way of deleting an Interactive goes through store.remove, which tells the lesson', async () => {
+  const w = fileWatch(async () => ({}));
+  await w.store.remove({ id: 'f1', kind: 'board' });
+  assert.equal(w.stops(), 0, 'another kind of file');
+  await assert.rejects(w.store.remove({ id: 'refused', kind: 'interactive' }));
+  assert.equal(w.stops(), 0, 'nothing was deleted');
+  await w.store.remove({ id: 'f1', kind: 'interactive' });
+  assert.equal(w.stops(), 1);
+  assert.deepEqual(w.removed, ['f1', 'f1']);
+  const html = read('class-pointer-prototype/classroom.html');
+  for (const file of ['saved-work', 'interactive-mode']) assert.match(html, new RegExp('<script defer src="' + file + '\\.js'), 'deferred: run before DOMContentLoaded');
   const files = read('class-pointer-prototype/teacher-files.js');
   assert.match(files.slice(files.indexOf('async function deletePicked')), /item\.source==='board'\|\|item\.source==='interactive'\)\{await SW\(\)\.store\.remove/);
 });

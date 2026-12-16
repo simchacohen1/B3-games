@@ -22,7 +22,7 @@ test('the game card shows "X min left today" for a boy only when the game has a 
   assert.match(hub, /var timeLeftLabel = function \(game\)/);
   assert.match(hub, /if \(isTeacherView\(\)[^)]*\) return "";/);
   assert.match(hub, /left today/);
-  assert.match(hub, /timeLeftSeconds\(itemState, game\.key, sessionId, itemUsage\[game\.key\] \|\| 0, Date\.now\(\)\)/);
+  assert.match(hub, /timeLeftSeconds\(itemState, game\.key, sessionId, itemUsage\[game\.key\] \|\| 0, schoolNow\(\)\)/);
   assert.match(hub, /game\.key \+ "\|" \+ timeLeftLabel\(game\)/, 'the redraw key includes the label, so +5 and the passing minutes update the card');
   assert.match(hub, /make\("span", "game-time-left", timeLeft\)/);
   assert.match(css, /\.game-time-left\{/);
@@ -38,6 +38,6 @@ test('in the game: a corner countdown and a 1-minute warning, in their own reser
   assert.match(gate, /data-overlap-ok/);
   // shown when the game is open, hidden when the closed screen shows, refreshed with every counting step
   assert.match(gate, /updateTimeTag\(\);\s*recordUsage\(\);/);
-  assert.match(gate, /function showClosed\(title, message, isLock\) \{\s*lastClosed = [^;]*;\s*removeTimeTag\(\);/);
+  assert.match(gate, /function showClosed\(title, message, isLock, waiting\) \{\s*lastClosed = [^;]*;\s*removeTimeTag\(\);/);
   assert.match(gate, /arcadeCountedAt = Date\.now\(\);\s*updateTimeTag\(\);/);
 });
