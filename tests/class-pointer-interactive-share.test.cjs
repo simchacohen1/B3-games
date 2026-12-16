@@ -12,12 +12,12 @@ const annotate = read('class-pointer-prototype/classroom-annotate.js');
 const html = read('class-pointer-prototype/classroom.html');
 
 test('opening an Interactive shares it with the boys at once', () => {
-  assert.match(mode, /teacher:ownMode&&file\?uid:'',shared:true\};/);
+  assert.match(mode, /teacher:ownMode&&file\?uid:'',shared:true,copyId\};/);
 });
 
 test('nothing reaches a boy while it is not shared (picture stream, own copies, resync)', () => {
   assert.match(mode, /if\(!state\.shared\)\{pending=\[\];return\}/);
-  assert.match(mode, /!own\.packed\|\|!state\.shared\)return;/);
+  assert.match(mode, /!own\.packed\|\|!state\.shared\|\|preparing\(\)\)return;/);
   assert.match(mode, /if\(message\.type==='ia-resync'\)\{\r?\n\s*if\(!state\.shared\)return;/);
 });
 
@@ -60,7 +60,7 @@ test('the top bar does not say "nothing shown" while an Interactive is shared, a
   assert.match(dash, /function interactiveShared\(\)\{const I=window\.ClassPointerInteractive;return !!I\?\.active\?\.\(\)&&/);
   assert.match(dash, /document\.addEventListener\('classpointer:interactive',\(\)=>setTimeout\(\(\)=>\{try\{syncLive\(\);syncJoined\(\)\}catch\{\}\},0\)\)/);
   assert.match(dash, /isIa\?\(interactiveShared\(\)\?'Live: Interactive':'Private interactive'\)/);
-  assert.match(html, /teacher-dashboard\.js\?v=20261214-share1/);
+  assert.match(html, /teacher-dashboard\.js\?v=(20261214-share1|20261215-stopall1)/);
 });
 
 test('the bottom bar’s "x/y see it" updates as soon as the count changes (it showed 0/2 while the boys saw it)', () => {
