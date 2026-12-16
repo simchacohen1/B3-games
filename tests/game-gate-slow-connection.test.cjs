@@ -12,7 +12,7 @@ const CHECKING = 'Checking… (slow connection)', NO_SERVER = "Can't reach the s
 
 // net(path) → 'ok' | 'hang' | 'fail' | 401. open = a game is open for the class.
 function boot({ net, open = true, sdk = () => true, signedIn = true }) {
-  let now = 1800000000000, seq = 0; const start = now, timers = new Map(), titles = [], noop = () => {};
+  let now = 1800000000000, seq = 0; const start = now, timers = new Map(), titles = [], handlers = {}, noop = () => {};
   const set = (fn, ms, every) => { timers.set(++seq, { at: now + (ms || 0), fn, every }); return seq; };
   class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } }
   const storage = new Map(Object.entries({ b3Games_studentId: 'child', b3Games_studentClass: 'c1' }));
@@ -40,7 +40,7 @@ function boot({ net, open = true, sdk = () => true, signedIn = true }) {
     [ARC + '/itemAccess']: open ? { openUntil: { checkers: now + 36e5 } } : {}, '/b3Games/siteSettings': {}
   };
   win = { B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, B3LockAllowCore: allowCore, B3ClassSchedule: require('../class-schedule.js'), B3_FIREBASE_CONFIG: {}, B3SiteSettings: { onAuthStateChanged: cb => cb(null, false, null) },
-    B3UsageLog: { record: noop }, FTTFollowStudent: { start: noop, allowsLockedActivity: async () => false }, addEventListener: noop, dispatchEvent: noop };
+    B3UsageLog: { record: noop }, FTTFollowStudent: { start: noop, allowsLockedActivity: async () => false }, addEventListener: (type, fn) => { handlers[type] = fn; }, dispatchEvent: noop };
   if (sdk(0)) win.firebase = firebase;
   const fetch = (url, opts) => new Promise((resolve, reject) => {
     const u = new URL(url), p = u.pathname.replace(/\.json$/, ''), authed = u.searchParams.has('auth');
@@ -66,7 +66,8 @@ function boot({ net, open = true, sdk = () => true, signedIn = true }) {
     }
     now = start + ms;
   };
-  return { until, titles, title: () => shown ? shown.querySelector('#b3GateTitle').textContent : null, locked: () => win.B3GameGate.isLocked(), decided: () => win.B3LockAllow !== undefined, loads: () => loads };
+  return { until, titles, title: () => shown ? shown.querySelector('#b3GateTitle').textContent : null, locked: () => win.B3GameGate.isLocked(), decided: () => win.B3LockAllow !== undefined, loads: () => loads,
+    back: () => handlers.pageshow({ persisted: true }), playing: game => win.B3GameGate.setPlaying(game, true) };
 }
 const itemsOnly = how => p => p.startsWith(ARC) ? how : 'ok';
 
@@ -111,6 +112,14 @@ test('a boy already inside stays inside when the open list stops answering for a
   const g = boot({ net: (p, t) => p.startsWith(ARC) && t > 5000 ? 'fail' : 'ok' });
   await g.until(60000);
   assert.deepEqual(g.titles, []); assert.equal(g.title(), null); assert.equal(g.locked(), false);
+});
+
+test('while it is still checking, a game change on the page never decides from the old answer (no cover lifted, no "sign in again")', async () => {
+  const g = boot({ net: (p, t) => t > 5000 ? 'fail' : 'ok' });
+  await g.until(4900); assert.equal(g.title(), null);
+  await g.until(6000); g.back();                       // Back to this page: covered until a fresh answer comes, and none comes
+  await g.until(16000); assert.equal(g.title(), CHECKING);
+  for (const [i, game] of ['tag', 'manhunt', 'checkers'].entries()) { g.playing(game); await g.until(16500 + i * 500); assert.equal(g.title(), CHECKING, game); }
 });
 
 test('a refused sign-in is named, not blamed on the teacher or the internet', async () => {
