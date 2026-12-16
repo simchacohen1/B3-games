@@ -48,7 +48,7 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
     await shot(page, 'panel-top-scheduled-lock-with-end-time');
 
     await page.locator('#classLockMinutes').selectOption('30');
-    await page.locator('#classLockUnlock').click();
+    await page.locator('#classLockUnlock > span').click();
     await expect(page.locator('#classLockState')).toContainText('Class is open until', { timeout: 30000 });
     const timed = await readWt(page);
     expect(Number(timed.openUntil) - Date.now()).toBeGreaterThan(25 * 60000);
@@ -64,7 +64,7 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
     await relock();
     await page.locator('#classLockMinutes').selectOption('today');
     await expect(page.locator('#classLockCustom')).toBeHidden();
-    await page.locator('#classLockUnlock').click();
+    await page.locator('#classLockUnlock > span').click();
     await expect(page.locator('#classLockState')).toContainText('Class is open until', { timeout: 30000 });
     await expect(page.locator('#classLockMsg')).toContainText('rest of today');
     await expect(page.locator('#classLockState')).toContainText('Class is open until midnight');
@@ -75,7 +75,7 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
     await relock();
     await page.locator('#classLockMinutes').selectOption('custom');
     await expect(page.locator('#classLockCustomMinutes')).toBeVisible();
-    await page.locator('#classLockUnlock').click();          // nothing typed: asks for the minutes, does not unlock
+    await page.locator('#classLockUnlock > span').click();          // nothing typed: asks for the minutes, does not unlock
     await expect(page.locator('#classLockMsg')).toContainText('Type how many minutes');
     expect((await readWt(page)).mode).toBe('locked');
     await page.locator('#classLockCustomMinutes').fill('200');
@@ -90,7 +90,7 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
 
     await relock();
     await page.locator('#classLockMinutes').selectOption('keep');
-    await page.locator('#classLockUnlock').click();
+    await page.locator('#classLockUnlock > span').click();
     await expect(page.locator('#classLockSub')).toContainText('Until the next class time', { timeout: 30000 });
     const kept = await readWt(page);
     expect(kept.mode).toBe('open');
