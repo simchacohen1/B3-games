@@ -114,9 +114,10 @@ async function onlyMyTwo(page: Page) {
 async function openHome(page: Page, account: { email: string; password: string }, two = true) {
   await allowHomework(page);
   if (two) await onlyMyTwo(page);
+  await page.context().addInitScript(() => { try { localStorage.setItem('b3Games_workspaceSeedAt', String(Date.now())); } catch { /* no storage on this page */ } });
   await signInAdult(page, account, SITE);
-  // The accounts are shared with other runs, and the owner's class list was found emptied in the middle of a run (2026-12-15): put this run's
-  // own two temporary classes back when they are gone (they leave the list again when the classes are deleted), and say so in the log.
+  // The once-a-day school setup at the owner's sign-in (migrateWorkspaceData) replaces the owner's teacher record and so empties the class list.
+  // Here it counts as already done today (below); other runs' sign-ins can still do it, so this run's own two temporary classes are put back when gone.
   const uid = await (await page.waitForFunction(() => (window as any).firebase?.auth?.().currentUser?.uid, null, { timeout: 30000 })).jsonValue();
   const list = async () => Object.keys(await read(`${WS}/teachers/${uid}/classIds`) || {}), listed = await list();
   const gone = [CLASS, CLASS2].filter(c => !listed.includes(c));
