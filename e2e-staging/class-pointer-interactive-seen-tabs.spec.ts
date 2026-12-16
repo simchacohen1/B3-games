@@ -130,7 +130,10 @@ test('two tabs: the workbook in front counts, whatever the tab behind says', asy
     const wrong: string[] = []; const start = Date.now(); let shotDone = false;
     while (Date.now() - start < 40000) {
       const s = Math.floor((Date.now() - start) / 1000);
-      await front.evaluate(q => { (window as any).__quiet = q; }, s % 12 < 9);
+      await front.evaluate(q => {
+        const w = window as any, was = w.__quiet; w.__quiet = q;
+        if (was && !q) document.dispatchEvent(new Event('visibilitychange'));   // the line is back: his page reports at once
+      }, s % 12 < 9);
       const now = await t.evaluate(() => ({ pill: document.querySelector('#cpiaSee')?.textContent || '', red: document.querySelectorAll('.cpia-names .cpia-nosee').length, note: (document.querySelector('#cpiaSeeNote') as HTMLElement)?.hidden ? '' : document.querySelector('#cpiaSeeNote')?.textContent || '' }));
       if (now.pill !== '✓ 2/2 see it' || now.red) { wrong.push(s + 's: ' + now.pill + ' ' + now.note); if (!shotDone) { shotDone = true; await shot(t, mode + '-WRONG-teacher-red-while-workbook-in-front'); } }
       await t.waitForTimeout(300);
