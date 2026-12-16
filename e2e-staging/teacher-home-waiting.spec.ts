@@ -113,6 +113,10 @@ async function openHome(page: Page, account: { email: string; password: string }
   await allowHomework(page);
   if (two) await onlyMyTwo(page);
   await signInAdult(page, account, SITE);
+  // The accounts are shared with other runs: say so plainly when one of them took this run's classes off the account.
+  const uid = await (await page.waitForFunction(() => (window as any).firebase?.auth?.().currentUser?.uid, null, { timeout: 30000 })).jsonValue();
+  const listed = Object.keys(await read(`${WS}/teachers/${uid}/classIds`) || {});
+  expect(listed, 'staging setup: the run\'s two classes are on the account\'s class list').toEqual(expect.arrayContaining([CLASS, CLASS2]));
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   const sel = page.getByLabel('Choose a class'), ready = page.locator('.th-sec').first();
   await sel.or(ready).or(page.locator('.th-ov')).first().waitFor({ timeout: 45000 });
