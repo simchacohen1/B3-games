@@ -187,7 +187,7 @@ test('Interactive workbook: words start at 16 pixels, Small / Medium / Large is 
     // Straight from typing to S, with no Enter: the words are finished and the tap still counts.
     await t.keyboard.type('Large');
     await sizeBtn(t, 12).click(); await expect(sizeBtn(t, 12)).toHaveAttribute('aria-pressed', 'true');
-    await t.mouse.click(line.x + 20, line.y + 140); await expect(editor).toBeVisible();
+    await t.mouse.click(line.x + 20, line.y + 90 + 50 * big); /* below the Large words, which are enlarged too */ await expect(editor).toBeVisible();
     expect(Math.abs(await typing() - 12 * big)).toBeLessThan(.5);
     await t.keyboard.type('Small'); await t.keyboard.press('Enter');
     await t.waitForTimeout(300); await shot(t, 'interactive-medium-large-small');
