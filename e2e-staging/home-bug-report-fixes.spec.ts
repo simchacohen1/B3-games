@@ -50,10 +50,9 @@ test('home: wrong passcode message, closed tile message, no pointless Rashi 403'
     await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
     const tile = page.locator('a.game-card[data-game-id="gematria"]');
     await expect(tile).toBeVisible({ timeout: 45000 });
-    await tile.evaluate(el => { el.classList.add('activity-closed'); const b = document.createElement('span'); b.className = 'activity-closed-badge'; b.textContent = 'Closed right now'; el.appendChild(b); });
-    await shot(page, 'closed-tile-before-tap');
     const before = page.url();
-    await tile.click({ force: true });
+    // Closed and tapped in one step: the page redraws its tiles whenever the class record arrives, which would take the pretend state off again.
+    await tile.evaluate(el => { el.classList.add('activity-closed'); const b = document.createElement('span'); b.className = 'activity-closed-badge'; b.textContent = 'Closed right now'; el.appendChild(b); (el as HTMLElement).click(); });
     const note = tile.locator('.activity-closed-note');
     await expect(note).toHaveText('Your teacher has closed this for now');
     expect(page.url()).toBe(before);                         // still on the home page
