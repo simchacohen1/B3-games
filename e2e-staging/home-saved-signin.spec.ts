@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInStudent } from './staging-common';
+import { loadCredentials, signInStudent, chooseClassIfAsked } from './staging-common';
 
 // Home page stuck on "Loading…" for boys who are already signed in (bug reports of 14-15 Dec 2026).
 // One fictional staging boy: a normal return to Home uses ONE sign-in call; a slow connection says so; no connection shows
@@ -54,4 +54,43 @@ test('a signed-in boy comes back to Home: one call, a slow message, and a retry'
   await expect(bar).toBeVisible({ timeout: 40000 });
   await expect(form).toBeHidden();
   await shot(page, '4-in-after-try-again');
+});
+
+test('a brand-new passcode sign-in from scratch: wrong passcode refused, right one gets in, and a tool opens', async ({ browser }) => {
+  test.setTimeout(180000);
+  const boy = loadCredentials()?.studentAccounts?.[0];
+  test.skip(!boy, 'No staging student credentials.');
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }); // nothing saved from any earlier visit
+  const page = await context.newPage();
+  await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#restoreRetryBtn')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('b3Games_studentId'))).toBeNull();
+  await shot(page, '5-new-sign-in-form');
+
+  await page.locator('#studentNameInput').fill(boy!.name);
+  await page.locator('#classPinInput').fill('wrong-' + Date.now());
+  await page.locator('#studentSignInBtn').click();
+  await expect(page.locator('#loginMsg')).toContainText('Name or passcode is wrong', { timeout: 45000 });
+  await expect(page.locator('#studentBar')).toBeHidden();
+  await page.locator('#classPinInput').fill('');
+  await shot(page, '6-wrong-passcode-refused');
+
+  await page.locator('#classPinInput').fill(boy!.passcode);
+  await page.locator('#studentSignInBtn').click();
+  await chooseClassIfAsked(page, boy!.classId);
+  await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#studentNameLabel')).toContainText(boy!.name);
+  // His class was really read: he sees his tools or a clear locked card, never an empty page.
+  await expect(page.locator('#gamesArea:not(.hidden) .game-card:not(.hidden), #lockedCard:not(.hidden)').first()).toBeVisible({ timeout: 20000 });
+  await shot(page, '7-new-sign-in-done');
+
+  // Another page of the site accepts the same sign-in, and Home still knows him when he comes back.
+  await page.goto(SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#tab-todo')).toBeVisible({ timeout: 45000 });
+  await shot(page, '8-homework-opens');
+  await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#studentNameInput')).toBeHidden();
+  await context.close();
 });
