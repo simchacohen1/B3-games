@@ -46,7 +46,7 @@ test('shape: enabled boolean, days sun..sat, slots a/b/c with HH:MM start and en
   assert.equal(day.$slot.end['.validate'], day.$slot.start['.validate']);
   assert.equal(day.$slot.$other['.validate'], false);
   assert.equal(node.$other['.validate'], false);
-  assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.') && !k.startsWith('$')).sort(), ['days', 'enabled']);
+  assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.') && !k.startsWith('$')).sort(), ['days', 'enabled', 'override', 'school', 'site']);
 });
 
 test('nothing else in the class record changed: the neighbours are exactly as before', () => {

@@ -189,6 +189,9 @@
       };
       // Whole-class lock banner (state + Unlock class for N min / Lock / Follow the schedule); one element, re-attached on every redraw.
       var lockBar = window.B3ClassLockBarUI ? window.B3ClassLockBarUI.create(cid) : null;
+      // The school schedule bar (school-schedule-bar.js): which Master Schedule class this class follows, the whole-site switch, and
+      // open/close until the next recess. While the class follows the schedule, the old lock banner is not shown: the schedule decides.
+      var schoolBar = window.B3SchoolScheduleBar ? window.B3SchoolScheduleBar.create(db, wid, cid) : null;
       // The panel (and the lock status) show nothing until all three places have answered once, so it never shows everything
       // "Closed" for a moment before the real answers arrive (no-flash rule). A failed read counts as answered.
       var panelAnswered = {};
@@ -353,6 +356,8 @@
         var top = embedded ? [] : [head];
         var strip = allowStrip();
         chooserBody.append.apply(chooserBody, top.concat(lockBar ? [lockBar] : [], strip ? [strip] : [], [note, list, foot]));
+        // The school schedule bar goes above the old lock banner (it hides that banner itself while the class follows the schedule).
+        if (schoolBar) chooserBody.insertBefore(schoolBar, lockBar || strip || note);
         // Full page (?view=panel): the page always fits the screen (1366x768); only the list scrolls inside its own box
         // (while the class is locked the cards are two lines high, see .bp-locked).
         if (pageMode) { fitPanelList = function () { var t = list.getBoundingClientRect().top + window.scrollY; list.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - t - foot.getBoundingClientRect().height - 6)) + "px"; }; requestAnimationFrame(fitPanelList); }
@@ -402,7 +407,8 @@
           if (document.documentElement.classList.contains("boys-panel-embed")) requestAnimationFrame(function () { try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {} });
         }
       };
-      lockListener = ["gamesLocked", "itemAccess"].map(function (leaf) {
+      // "schedule" too: for a class on the school schedule the shared check (arcade-open-policy.js) follows it, so the cards show what the boys get.
+      lockListener = ["gamesLocked", "itemAccess", "schedule"].map(function (leaf) {
         var ref = db.ref(classPath + "/" + leaf);
         var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); panelAnswer(leaf); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () { panelAnswer(leaf); });
         return function () { ref.off("value", cb); };
@@ -458,8 +464,9 @@
       // Nothing is decided until all three answers are in (a failed read counts as answered), so a half-loaded state never shows
       // "No games are on right now" or a wrong list first (no-flash rule).
       var itemAnswered = {};
-      var answerItem = function (leaf) { itemAnswered[leaf] = true; if (itemAnswered.gamesLocked && itemAnswered.itemAccess && itemAnswered.school) itemStateLoaded = true; redrawForItemState(); };
-      ["gamesLocked", "itemAccess"].forEach(function (leaf) {
+      var answerItem = function (leaf) { itemAnswered[leaf] = true; if (itemAnswered.gamesLocked && itemAnswered.itemAccess && itemAnswered.school && itemAnswered.schedule) itemStateLoaded = true; redrawForItemState(); };
+      // "schedule": a class on the school schedule opens its games at recess by itself (school-schedule.js via arcade-open-policy.js).
+      ["gamesLocked", "itemAccess", "schedule"].forEach(function (leaf) {
         db.ref(studentBase + "/" + leaf).on("value", function (snap) { itemState[leaf] = snap.val(); answerItem(leaf); }, function () { answerItem(leaf); });
       });
       db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { itemState.school = snap.val() || {}; answerItem("school"); }, function () { answerItem("school"); });

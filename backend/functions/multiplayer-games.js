@@ -13,6 +13,7 @@ const lockAllow = require('./lock-allow-server.cjs');
 const { featureLockedForClass } = require('./student-locks-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
 const classSchedule = require('./class-schedule.cjs');
+const schoolSchedule = require('./school-schedule.cjs');
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -124,6 +125,9 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
       featureLockedForClass(store, classId, 'multiplayer-center', Date.now(), workspaceId),
       store.get(`${arcadeBase}/schedule`),
     ]);
+    // A class that follows the school schedule (school-schedule.cjs): only the emergency lock and the schedule decide.
+    const schoolNow = schoolSchedule.decide({ key: schedule?.school, site: schedule?.site === true, override: schedule?.override, isGame: true, now: Date.now() });
+    if (schoolNow) return (siteSettings || {}).siteEnabled === false || !schoolNow.open;
     // Outside the class's own meeting times (class-schedule.cjs) the Arcade is closed for its boys, whatever else is open.
     if (classSchedule.closedNow(schedule, Date.now())) return true;
     // Every game is CLOSED by default every day (arcade-open-policy.cjs); the Arcade is open when the teacher has opened at least one
@@ -640,6 +644,20 @@ async function assertGameOn(db, actor, gameKey) {
   const base = `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
   const store = { get: async path => (await db.ref(path).get()).val() };
   const [flag, itemAccess, school, schedule] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`), readSchoolDefaults(store, actor.workspaceId), store.get(`${base}/schedule`)]);
+  // A class that follows the school schedule (school-schedule.cjs): the schedule (and the teacher's one change until the next
+  // recess) decides, after the owner's emergency lock; then only daily minutes.
+  const schoolNow = schoolSchedule.decide({ key: schedule?.school, site: schedule?.site === true, override: schedule?.override, isGame: true, now: Date.now() });
+  if (schoolNow) {
+    if ((actor.lockSettings || {}).siteEnabled === false) throw new HttpsError('permission-denied', 'Fun Torah Tools is closed right now.');
+    if (!schoolNow.open) throw new HttpsError('permission-denied', 'Class time. Games open at recess.');
+    const at = Date.now(), studentId = String(actor.studentId || ''), state = { gamesLocked: flag, itemAccess, school, schedule };
+    if (!SAFE_ID.test(studentId) || !(arcadeOpen.limitMinutes(state, gameKey) > 0)) return;
+    const used = Number(await store.get(`${base}/gameTime/${arcadeOpen.dayKey(at)}/${studentId}/${gameKey}`)) || 0;
+    const left = arcadeOpen.timeLeftSeconds(state, gameKey, studentId, used, at);
+    if (left === null || left > 0) return;
+    const name = arcadeOpen.ITEMS.find(item => item.id === gameKey)?.name || 'this game';
+    throw new HttpsError('permission-denied', `You have used your ${arcadeOpen.limitMinutes(state, gameKey)} minutes of ${name} today.`);
+  }
   // Outside the class's own meeting times (class-schedule.cjs) no game opens, not even one set open by default or a Locks-panel unlock.
   const scheduleNow = classSchedule.status(schedule, Date.now());
   if (scheduleNow.restricted && !scheduleNow.inSession) throw new HttpsError('permission-denied', `${scheduleNow.text}. Games open again when your class meets.`);

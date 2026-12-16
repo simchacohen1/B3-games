@@ -783,6 +783,21 @@
     r.key = key;
     return r;
   }
+  // The school schedule (school-schedule.js): the class's own schedule record names its Master Schedule class (schedule.school).
+  // Returns null when the class does not follow it (then every old rule below decides, unchanged).
+  function schoolVerdict() {
+    if (!window.B3SchoolSchedule || !arcadeState || arcadeState.unreadable) return null;
+    var sc = arcadeState.schedule && typeof arcadeState.schedule === "object" ? arcadeState.schedule : null;
+    if (!sc || !window.B3SchoolSchedule.known(sc.school)) return null;
+    var key = itemKey();
+    var isGame = gameId === "multiplayer-center" || !!(key ? window.B3ArcadeOpen && window.B3ArcadeOpen.isGame(key) : window.B3ArcadeOpen && window.B3ArcadeOpen.isGame(gameId));
+    var v = window.B3SchoolSchedule.decide({ key: sc.school, site: sc.site === true, override: sc.override, isGame: isGame, now: schoolNow() });
+    if (!v) return null;
+    v.isGame = isGame; v.key = key;
+    return v;
+  }
+  // A time for a boy, in his own time zone (the schedule itself is New York time).
+  function localTime(ms) { try { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
   // Is this boy's class outside its meeting times right now? Not loaded or unreadable data is handled by arcadeVerdict (closed).
   function scheduleVerdict() {
     if (!window.B3ClassSchedule || !arcadeState || arcadeState.unreadable) return { closed: false };
@@ -929,8 +944,9 @@
     studentActive=true;
     {
       try{
-        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261211-labs",rootBase).href);
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261216-school1",rootBase).href);
         if(!window.B3ClassSchedule)await loadOneScript(new URL("class-schedule.js?v=20261209-schedule1",rootBase).href);
+        if(!window.B3SchoolSchedule)await loadOneScript(new URL("school-schedule.js?v=20261216-school1",rootBase).href);
         // "Allow now" rules: loaded without waiting, so a slow or failed load never holds up the gate (no allowance until it is here).
         // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
         // "Report a bug" pill picks its spot once the page settles).
@@ -1106,6 +1122,43 @@
     if(lessonOpensPointer()){
       clearTimeout(lessonTimer);lessonTimer=setTimeout(redecide,30000);
       showOpen();return;
+    }
+    // The school schedule (owner, 15 Dec 2026). A class that follows its Master Schedule class is decided here, and the old
+    // controls below (meeting times, "What can the boys use?", Allow now, stars, the class lock and its lock times) do not apply
+    // to it: games open at recess and close in class, the "whole site" switch decides the other tools in class, and the teacher's
+    // one change lasts until the next recess. Still first: the emergency lock, a tool switched off for the class, daily minutes.
+    {
+      var ss=schoolVerdict();
+      if(ss){
+        if(lastSettings.siteEnabled===false){showClosed("Fun Torah Tools is closed","The administrator has activated the emergency lock.",true);return;}
+        var ssGrant=gameId==="class-gallery"?"gallery":gameId;
+        if(studentClassId==="et"||studentClassId==="wt"){
+          if(!gameIsEnabledForClass(lastSettings,studentClassId)){showClosed("This activity is turned off","This activity is disabled for your class in Teacher Tools.",true);return;}
+        }else if(!assignedClass||(!arcadeOnlyItem()&&!window.B3StudentTools.granted(assignedClass,ssGrant))){showClosed("This activity is turned off","Your teacher has not enabled this tool for your class.");return;}
+        clearTimeout(arcadeTimer);
+        if(ss.until>0)arcadeTimer=setTimeout(redecide,Math.min(Math.max(ss.until-schoolNow(),0)+300,2147000000));
+        if(ss.open){
+          if(ss.isGame&&ss.key&&window.B3ArcadeOpen&&window.B3ArcadeOpen.limitMinutes(arcadeState,ss.key)){
+            var ssLeft=window.B3ArcadeOpen.timeLeftSeconds(arcadeState,ss.key,arcadeStudentId,arcadeUsage[ss.key]||0,schoolNow());
+            if(ssLeft!==null&&ssLeft<=0&&!followActivityOpen&&!homeworkLink()){
+              if(endedThatGame())return;
+              var ssItem=window.B3ArcadeOpen.ITEMS.filter(function(i){return i.id===ss.key;})[0],ssMin=window.B3ArcadeOpen.limitMinutes(arcadeState,ss.key);
+              arcadeLastVerdict={open:false,reason:"time-used",key:ss.key,limitMinutes:ssMin};
+              showClosed("You've used your "+ssMin+(ssMin===1?" minute of ":" minutes of ")+(ssItem?ssItem.name:"this game")+" today","Your time is up for today. You can play again tomorrow, or ask your teacher for a little more time.",true);return;
+            }
+          }
+          arcadeLastVerdict={open:true,reason:"school-"+ss.reason,until:ss.until,key:ss.key};
+          showOpen();return;
+        }
+        arcadeLastVerdict={open:false,reason:"school-"+ss.reason,until:ss.until,key:ss.key};
+        if(followActivityOpen||homeworkLink()){showOpen();return;}
+        // A boy in the middle of a game when recess ends: the game page ends it itself and tells him why (same as the old rules).
+        if(ss.isGame&&endedThatGame())return;
+        var ssAt=ss.until?localTime(ss.until):"";
+        if(ss.reason==="teacher-closed")showClosed(ss.isGame?"Games are closed right now":"Closed right now",ssAt?"Your teacher closed it until recess at "+ssAt+".":"Your teacher closed it for now.",true);
+        else showClosed("Class time"+(ss.label&&ss.label!=="Class time"?": "+ss.label:""),ss.isGame?(ssAt?"Games open at recess, at "+ssAt+".":"Games open at recess."):(ssAt?"This opens at recess, at "+ssAt+".":"This opens at recess."),true);
+        return;
+      }
     }
     // The class's own meeting times (class-schedule.js): outside them the class is fully closed to its boys, every tool and game,
     // even ones set open by default or a Locks-panel unlock. Only homework links and an activity the class's own teacher has open
