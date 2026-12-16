@@ -36,6 +36,9 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
   const classId = boys!.classId, boy = boys!.boys[4];
   const tCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), sCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const t = await tCtx.newPage(), s = await sCtx.newPage();
+  // A made-up microphone (a tone), for the teacher's voice note.
+  await t.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(); await c.resume();
+    const o = c.createOscillator(), g = c.createGain(), d = c.createMediaStreamDestination(); g.gain.value = 0.1; o.connect(g); g.connect(d); o.start(); return d.stream; }; });
   const tw = await watchPage(t), sw = await watchPage(s);
   let id = '', opened = false;
   const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId, ...body });
@@ -103,10 +106,14 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
     await card().locator('summary').first().click();
     await expect(card()).toContainText('Your teacher sent this back');
     await expect(card().locator('[data-files-box] [data-file-remove]')).toHaveCount(0); // what was checked stays
+    // Everything he needs is on one screen: the note, the photo button and Hand In Again.
+    const oneScreen = async () => { expect(await fits(s)).toBe(true);
+      for (const x of [card().locator('.note'), card().locator('.fix-work textarea'), card().getByRole('button', { name: 'Hand In Again' })]) await expect(x).toBeInViewport({ ratio: 1 }); };
+    await oneScreen();
     await shot(s, '06-boy-opens-it');
     await sendPhoto('Workbook page 13');
-    await card().locator('.fold-body > textarea').fill('I added page 13.');
-    await card().getByRole('button', { name: 'Hand In Again' }).scrollIntoViewIfNeeded();
+    await card().locator('.fix-work textarea').fill('I added page 13.');
+    await oneScreen();
     await shot(s, '07-boy-hands-in-again');
     await card().getByRole('button', { name: 'Hand In Again' }).click();
     await expect(s.locator('.flash')).toContainText('is handed in', { timeout: 30000 });
@@ -128,10 +135,35 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
     await expect(panel.locator('.hand-in [data-file-id] img')).toHaveCount(1, { timeout: 30000 });
     await panel.locator('.hand-in').evaluate(e => e.scrollIntoView({ block: 'end' }));
     await shot(t, '10-teacher-first-hand-in-and-note');
+
+    // ---- sent back once more, with only a voice note; the boy plays it and hands it in a third time ----
+    await panel.getByRole('button', { name: 'Send back to ' + boy.name }).click();
+    await panel.getByRole('button', { name: /Voice note/ }).click();
+    await t.waitForTimeout(2000);
+    await panel.locator('.send-back-row').getByRole('button', { name: /Stop/ }).click();
+    await expect(panel.locator('.send-back audio')).toBeVisible({ timeout: 15000 });
+    await shot(t, '13-teacher-voice-note');
+    await panel.getByRole('button', { name: 'Send back to ' + boy.name + ' with this note' }).click();
+    await expect(tile()).toHaveClass(/k-returned/, { timeout: 30000 });
+    await openBoy();
+    await expect(card().locator('.fold-note')).toContainText('Open to hear what to fix');
+    await card().locator('summary').first().click();
+    const listen = card().locator('.note .instruction-play');
+    await listen.click();
+    await expect(listen).toHaveText(/Stop|Listen again/, { timeout: 30000 }); // it really plays
+    await oneScreen();
+    await shot(s, '14-boy-voice-note');
+    await card().locator('.fix-work textarea').fill('I fixed it again.');
+    await card().getByRole('button', { name: 'Hand In Again' }).click();
+    await expect(s.locator('.flash')).toContainText('is handed in', { timeout: 30000 });
+    await openTeacher();
+    await tile().click();
+    await expect(panel).toContainText('3rd hand-in');
+    await expect(panel.locator('.hand-in')).toHaveCount(2);
     await panel.getByRole('button', { name: 'Mark done for ' + boy.name }).click();
     await expect(tile()).toHaveClass(/k-done/, { timeout: 30000 });
     await tile().click();
-    await expect(panel.locator('.hand-in')).toHaveCount(1);
+    await expect(panel.locator('.hand-in')).toHaveCount(2);
     await shot(t, '11-teacher-done-history-kept');
     await s.goto(SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
     await s.getByRole('tab', { name: /Finished/ }).click({ timeout: 45000 });

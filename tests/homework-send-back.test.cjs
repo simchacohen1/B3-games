@@ -174,3 +174,10 @@ test('the pages: Send back with quick picks, the orange state, its legend and th
   assert.match(t, /\.track-tile\.k-returned\{/);
   assert.ok(s.includes('Sent back by your teacher'));
 });
+
+test('the boy’s page: a sent-back homework opens as one screen (note beside Hand In Again), one at a time', () => {
+  const s = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'student.html'), 'utf8');
+  assert.ok(s.includes("'fold-note'));twoSides(body)}"));
+  assert.match(s, /\.home-fold\.sent-back\[open\] \.fold-body\{display:grid;[^}]*height:calc\(100vh/);
+  assert.ok(s.includes('onlyOne(d)'));
+});

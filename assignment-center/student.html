@@ -200,6 +200,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .filter-section{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 /* One screen on a laptop: less empty space above the list. */
 @media(min-width:800px){main{margin-top:14px}.home-intro{padding:14px 22px;margin-bottom:12px}.home-tabs{padding-bottom:12px}.home-tabs button{min-height:56px}}
+/* A sent-back homework opens as one screen: the note on the left, his photos and Hand In Again on the right. Each side scrolls by itself. */
+.fix-top>*:first-child,.fix-side>*:first-child{margin-top:0}.fix-side .note{margin-bottom:10px}
+.fold-body .badge.sent-back{display:none}
+@media(min-width:1000px) and (min-height:600px){
+  main:has(.home-section:not([hidden]) .sent-back[open]){max-width:1010px;padding-bottom:12px;margin-bottom:0}
+  main:has(.home-section:not([hidden]) .sent-back[open]) :is(.home-intro,.filter-bar,.home-section>h2,.home-card:not([open])){display:none}
+  .home-fold.sent-back[open]{margin-bottom:0}
+  .home-fold.sent-back[open] .fold-sum{padding:10px 18px 8px}
+  .home-fold.sent-back[open] .fold-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;height:calc(100vh - var(--fix-top,290px) - var(--fix-foot,16px));padding-bottom:14px}
+  .sent-back .fix-side{overflow-y:auto;min-height:0;padding-right:4px}
+  .sent-back .fix-work{display:flex;flex-direction:column;min-height:0}
+  .sent-back .fix-top{flex:1;overflow-y:auto;min-height:0}
+  .sent-back .fix-work label{margin-top:10px}
+  .sent-back .fix-work textarea{min-height:60px;height:60px;resize:none}
+}
+@media(min-width:1000px) and (max-width:1359px) and (min-height:600px){.home-fold.sent-back{--fix-foot:54px}} /* room for Report a bug */
 </style><script src="../game-gate.js?v=20261215-slow1" data-game-id="homework" data-back-href="../index.html"></script><script defer src="../student-lock.js?v=20261215-allow1" data-feature="homework"></script>
 </head><body>
 <header><strong>📚 My Homework</strong><span><span id="who"></span> <a href="../index.html">Back to games</a></span></header>
@@ -333,13 +349,26 @@ var openCards={},typedMins={}; // typedMins keeps unsaved minutes when the list 
 function card(a){
   var body=cardBody(a),bucket=a.status==='approved'?'finished':a.status==='submitted'?'handed':'todo';
   var d=el('details',null,'card home-card home-fold '+bucket),sum=el('summary',null,'fold-sum');d.setAttribute('data-assignment-card',a.id);
-  d.open=!!openCards[a.id];d.addEventListener('toggle',function(){if(d.open)openCards[a.id]=1;else delete openCards[a.id]});
+  d.open=!!openCards[a.id];d.addEventListener('toggle',function(){if(d.open){openCards[a.id]=1;onlyOne(d)}else delete openCards[a.id]});
   var head=body.firstChild,meta=head&&head.nextSibling;body.removeChild(head);
   var tags=el('span',null,'fold-tags');if(meta){var first=meta.firstChild;if(first)tags.append(first.cloneNode(true));Array.prototype.forEach.call(meta.children,function(x){if(/Due|Late/.test(x.textContent))tags.append(x.cloneNode(true))})}if(a.items&&a.items.length)tags.append(HI.progressTag(a,a));
   var fresh=H.unreadCount(a.messages,'student');if(fresh)tags.append(el('span','💬 '+fresh+' new from your teacher','badge new-msg'));
   sum.append(el('span',a.title,'fold-title'),tags);
-  var sentBack=a.status==='returned';if(sentBack){d.classList.add('sent-back');sum.append(el('span','↩ '+(a.feedback||'🎤 Open to hear what to fix.'),'fold-note'))}
+  var sentBack=a.status==='returned';if(sentBack){d.classList.add('sent-back');sum.append(el('span','↩ '+(a.feedback||'🎤 Open to hear what to fix.'),'fold-note'));twoSides(body)}
   body.className='fold-body';d.append(sum,body);return d;
+}
+// A sent-back homework has the screen to itself, so opening it closes the others (and opening another closes it).
+function onlyOne(d){listBox.querySelectorAll('.home-fold[open]').forEach(function(o){if(o!==d&&(d.classList.contains('sent-back')||o.classList.contains('sent-back')))o.open=false});fitFix()}
+// It uses exactly the height left under the top bars, also when a banner appears later.
+function fitFix(){var b=listBox.querySelector('.home-fold.sent-back[open] .fix-side');if(!b)return;b=b.parentNode;var top=Math.round(b.getBoundingClientRect().top+window.scrollY);if(top>0)b.style.setProperty('--fix-top',top+'px')}
+if(window.ResizeObserver)new ResizeObserver(function(){requestAnimationFrame(fitFix)}).observe(document.body);
+// Left: what to fix and what he sent before. Right: his new photos, what he fixed, and Hand In Again.
+function twoSides(body){
+  var side=el('div',null,'fix-side'),work=el('div',null,'fix-work'),top=el('div',null,'fix-top'),answering=false;
+  Array.prototype.slice.call(body.children).forEach(function(x){
+    if(x.tagName==='LABEL')answering=true;
+    if(answering)work.append(x);else if(x.matches('[data-files-box]'))top.append(x);else if(x.matches('.note'))side.prepend(x);else side.append(x)});
+  work.prepend(top);body.append(side,work);
 }
 function cardBody(a){
   var send=function(body){return call(Object.assign({assignmentId:a.id},body))},now=H.handIns(a),last=now.past[now.past.length-1];
