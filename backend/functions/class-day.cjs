@@ -159,7 +159,9 @@
     var t = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).format(new Date(ms)).toLowerCase().replace(/\s/g, ' ');
     if (!now) return t;
     var day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
-    return day.format(new Date(ms)) === day.format(new Date(now)) ? t : NAMES[DAYS[parts(ms).dow]] + ' ' + t;
+    var name = NAMES[DAYS[parts(ms).dow]];
+    // The same weekday, but not today: a class that meets once a week.
+    return day.format(new Date(ms)) === day.format(new Date(now)) ? t : (parts(ms).dow === parts(now).dow ? 'next ' : '') + name + ' ' + t;
   }
   // One plain line for the teacher: what is the class doing now, and until when.
   function words(st, now) {
