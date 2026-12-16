@@ -6,12 +6,18 @@
       "label": "Dec 15–21",
       "groups": [
         {
-          "title": "Shorashim",
-          "icon": "🌱",
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
           "items": [
-            "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
-            "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
-            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page."
+            "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is, and you see how much has come (for example 40%). Next time it opens much faster.",
+            "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on."
+          ]
+        },
+        {
+          "title": "Yiddish Library",
+          "icon": "📚",
+          "items": [
+            "Story Detective fits on one screen, so the boys no longer scroll down to find the Next button."
           ]
         },
         {
@@ -85,6 +91,15 @@
           "icon": "🏫",
           "items": [
             "Opening and closing now always follow New York school time, even when a boy's computer clock is wrong, so a tool you open really opens for him."
+          ]
+        },
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
+            "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
+            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page."
           ]
         }
       ]
