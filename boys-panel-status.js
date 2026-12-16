@@ -18,14 +18,18 @@
     });
     return Object.keys(seen);
   }
-  // During class time, or while the class is locked, only what the teacher let through is open (class-day.js, lock-allow-core.js).
+  // During class time (games; everything when the class closes the whole site), or while the class is locked, only what the teacher let through is open (class-day.js, lock-allow-core.js).
   // state.lock = { classId, access, siteEnabled, schedule, settings }; without it, or without those files, the lists alone count.
   function isOpen(policy, state, id, now) {
     state = state || {};
     var day = root.B3ClassDay, allow = root.B3LockAllowCore;
-    if (state.lock && day && !day.isOpen(state.lock, now)) {
-      if (state.lock.settings && state.lock.settings.siteEnabled === false) return false;
-      return !!allow && allow.allowedUntil(state.itemAccess, id, now) > 0;
+    if (state.lock && day) {
+      var st = day.status(Object.assign({ game: policy.closesInClass ? policy.closesInClass(id) : undefined }, state.lock), now);
+      if (!st.open) {
+        if (st.reason === 'emergency') return false;
+        return !!allow && allow.allowedUntil(state.itemAccess, id, now) > 0;
+      }
+      return !!policy.evaluate(Object.assign({}, state, { free: st.free }), id, now).open;
     }
     return !!policy.evaluate(state, id, now).open;
   }

@@ -44,9 +44,11 @@
           "items": [
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
             "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it.",
-            "New on Teacher Home, one choice for each class: Keep to schedule (closed during class, open in the breaks), Locked, or Open. Locked and Open last until the next class time starts.",
+            "New on Teacher Home, one choice for each class: Keep to schedule (games close in class, open at recess), Locked, or Open. Locked and Open last until the next class time starts.",
+            "🕒 During class only the games close. To close everything, tick “close the whole site” on Teacher Home, or press Close until recess. Evenings and days off are open unless you close them.",
             "🔒 A boy in two classes follows the one that is in class right now, even if he picks his other class.",
-            "🕒 Class times: set when each of your classes is in class, from Teacher Home. Everything you left open closes by itself when a class time starts; during class you can still open single tools in 🔒."
+            "🕒 Class times: set when each of your classes is in class, from Teacher Home. Games close by themselves when a class time starts; during class you can still open single games in 🔒.",
+            "🕒 Class times can be filled in from the Master Schedule with one tap. Check them, then press Save times."
           ]
         },
         {
@@ -100,6 +102,15 @@
             "Home page: a boy who is already signed in gets in faster. If his internet is slow or drops, the page tells him and keeps trying, and he does not have to sign in again.",
             "Opening and closing now always follow New York school time, even when a boy's computer clock is wrong, so a tool you open really opens for him.",
             "New: on the Class times page, press Recess to pick extra games or tools for a break. They open and close by themselves every week, and never open during class time."
+          ]
+        },
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
+            "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
+            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page."
           ]
         }
       ]

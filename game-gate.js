@@ -690,7 +690,7 @@
   function canPlay(game) {
     var policy = window.B3ArcadeOpen, key = String(game || ""), yes = { open: true, message: "" };
     if (!studentActive || isGuestPreview() || !policy || !policy.isKnown(key) || !arcadeState || arcadeState.unreadable) return yes;
-    var r = policy.evaluateFor(openState(), key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow());
+    var r = policy.evaluateFor(listNow(), key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow());
     if (r.open) return yes;
     var name = policy.ITEMS.filter(function (i) { return i.id === key; })[0].name;
     if (r.reason === "time-used") return { open: false, message: "You've used your " + r.limitMinutes + (r.limitMinutes === 1 ? " minute" : " minutes") + " of " + name + " today. Pick another game." };
@@ -742,18 +742,23 @@
     if (key && !window.B3ArcadeOpen.isKnown(key)) return { open: true, reason: "not-gated" };
     if (key === "class-pointer" && lessonIsLive()) { clearTimeout(lessonTimer); lessonTimer = setTimeout(redecide, 30000); return { open: true, until: 0, reason: "lesson-live", key: key }; }
     if (!arcadeState || arcadeState.unreadable) return { open: false, reason: "unreadable" };
-    var r = key ? window.B3ArcadeOpen.evaluateFor(openState(), key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow()) : { open: window.B3ArcadeOpen.anyGameOpen(openState(), schoolNow()), until: 0 };
+    var r = key ? window.B3ArcadeOpen.evaluateFor(listNow(), key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow()) : { open: window.B3ArcadeOpen.anyGameOpen(listNow(), schoolNow()), until: 0 };
     clearTimeout(arcadeTimer);
     // A timer ends by the clock: look again the moment it runs out.
     if (r.open && r.until > 0) arcadeTimer = setTimeout(redecide, Math.min(Math.max(r.until - schoolNow(), 0) + 300, 2147000000));
     r.key = key;
     return r;
   }
-  // Is this boy's class open right now (class-day.js)? ET and WT from the site settings, every other class from its own lock and times.
+  // In class only the games close (arcade-open-policy.js closesInClass), unless the class closes the whole site (class-day.js).
+  function closesInClass() { var p = window.B3ArcadeOpen; return p && p.closesInClass ? p.closesInClass(gameId) : gameId === "multiplayer-center" || gameId === "my-island"; }
+  // The class's open/closed list as it counts right now: outside the school day everything is open except what the teacher closed.
+  function listNow() { return Object.assign({}, openState(), { free: !!lastSettings && classStatus(lastSettings, studentClassId).free === true }); }
+  // Is this page open for this boy's class right now (class-day.js)? ET and WT from the site settings, every other class from its own lock and times.
   function classStatus(settings, classId) {
     var day = window.B3ClassDay;
     if (!day) return { open: false, reason: "unknown", until: 0, next: 0 };
-    return day.status(classRow(settings, classId), schoolNow());
+    // The emergency lock has its own message, so it is not asked here.
+    return day.status(Object.assign(classRow(settings, classId), { game: closesInClass(), settings: { classAccess: settings && settings.classAccess } }), schoolNow());
   }
   // What class-day.js needs to know about his class. The Games hub asks for it too (recess follows the class times).
   function classRow(settings, classId) {
@@ -769,6 +774,7 @@
     if (at) classTimer = setTimeout(redecide, Math.min(at - schoolNow() + 300, 2147000000));
   }
   function classClosedText(s) {
+    if (s.reason === "class" && !s.wholeSite) return ["It’s class time", "Games open again at " + window.B3ClassDay.clock(s.until) + ". Your teacher can open a game for you during class."];
     if (s.reason === "class") return ["It’s class time", "Your tools open again at " + window.B3ClassDay.clock(s.until) + ". Your teacher can open a tool for you during class."];
     if (studentClassId === "et" || studentClassId === "wt") return [(studentClassId === "et" ? "B3 ET" : "B3 WT") + " is locked right now", "Your teacher can open your class. This page checks again every few seconds."];
     return ["Your class is locked", "Your teacher can reopen your class."];
@@ -782,10 +788,11 @@
   // Also tells the Games hub which games are let through (window.B3LockAllow + the "b3lock:allow" event).
   var allowTimer = null;
   function allowedDuringLock() {
-    var core = window.B3LockAllowCore, now = schoolNow(), info = { locked: false, ids: [] }, through = false;
+    var core = window.B3LockAllowCore, now = schoolNow(), info = { locked: false, ids: [], free: false }, through = false;
     if (core && studentActive && studentClassId && arcadeState && !arcadeState.unreadable && lastSettings) {
       var emergency = lastSettings.siteEnabled === false;
-      var locked = !classStatus(lastSettings, studentClassId).open;
+      var mine = classStatus(lastSettings, studentClassId), locked = !mine.open;
+      info.free = mine.free === true;   // the Games hub shows its list by this
       info.locked = locked && !emergency;
       info.ids = info.locked ? core.allowedIds(arcadeState.itemAccess, now) : [];
       through = core.letsThrough({ locked: locked, emergency: emergency, itemAccess: arcadeState.itemAccess, key: itemKey(), now: now });

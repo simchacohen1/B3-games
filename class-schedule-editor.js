@@ -7,7 +7,7 @@
    every other class in multiplayerCenter/workspaces/<w>/classes/<c>/schedule (class-schedule.js, up to 3 a day). */
 (function () {
   'use strict';
-  var S = window.B3ClassSchedule, D = window.B3ClassDay;
+  var S = window.B3ClassSchedule, D = window.B3ClassDay, M = window.B3MasterSchedule;
   var params = new URLSearchParams(location.search);
   var embedded = params.get('embedded') === '1';
   if (embedded) document.body.classList.add('embedded');
@@ -83,8 +83,9 @@
     if (!c) return;
     cid = id; dirty = false; say('');
     watchLock(id); showPart();
-    $('explain').textContent = 'When this class is in class, New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” its boys’ tools are closed during these times and open in the breaks and after class. Everything left open closes again when a class time starts. A boy in two classes follows the one that is in class.';
-    show(c, true); drawList();
+    $('explain').textContent = 'When this class is in class, New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” its boys’ games are closed during these times and open again at recess. In the evening, before school and on days off everything is open unless you close it. A boy in two classes follows the one that is in class.';
+    $('masterRow').hidden = D.isB3(id);   // B3 ET and B3 WT keep their own times (owner, 16 Dec 2026)
+    masterFor(c); show(c, true); drawList();
   }
   // What is saved for the chosen class, unless something is being typed.
   function show(c, force) {
@@ -96,6 +97,38 @@
     else if (c.state === 'loading') say('Loading…');
     else if ($('status').textContent === 'Loading…') say('');
   }
+
+  // ---------- the Master Schedule (master-schedule.js): fills in the week below; nothing is saved before "Save times" ----------
+  function option(value, text) { var o = document.createElement('option'); o.value = value; o.textContent = text; return o; }
+  function masterFor(c) {
+    var found = M.suggest(c.name), pick = $('masterClass');
+    pick.textContent = '';
+    pick.appendChild(option('', 'Pick one'));
+    Object.keys(M.CLASSES).forEach(function (key) { pick.appendChild(option(key, M.CLASSES[key].name)); });
+    pick.value = found ? found.key : '';
+    masterParts(found && found.part);
+  }
+  function masterParts(wanted) {
+    var parts = M.partsOf($('masterClass').value, perDay(cid)), pick = $('masterPart');
+    pick.textContent = '';
+    parts.forEach(function (p) { pick.appendChild(option(p.id, p.name)); });
+    pick.value = (parts.filter(function (p) { return p.id === wanted; })[0] || parts[0] || { id: '' }).id;
+    masterState();
+  }
+  function plain(days) { return JSON.stringify(ORDER.map(function (d) { return (days[d] || []).map(function (w) { return w.start + '-' + w.end; }); })); }
+  function masterState() {
+    var key = $('masterClass').value, times = M.timesOf(key, $('masterPart').value), same = !!key && plain(times) === plain(draft.days);
+    $('masterPart').hidden = !key;
+    $('masterFill').disabled = !ready || saving || !key || same;
+    $('masterFill').textContent = same ? '✓ Filled in' : 'Fill in these times';
+  }
+  $('masterClass').addEventListener('change', function () { masterParts($('masterPart').value); });
+  $('masterPart').addEventListener('change', masterState);
+  $('masterFill').addEventListener('click', function () {
+    if (!ready || saving || !$('masterClass').value) return;
+    draft.days = M.timesOf($('masterClass').value, $('masterPart').value);
+    changed(); render(); say('Not saved yet. Check the times, then press “Save times”.');
+  });
 
   // ---------- the week ----------
   function render() {
@@ -139,6 +172,7 @@
     var bad = S.problem(draft, perDay(cid)), line = $('now');
     line.className = bad ? 'bad' : '';
     line.textContent = bad || S.summary(draft, perDay(cid));
+    masterState();
   }
   // Saves one class's times where that class keeps them; no times at all = nothing to keep. Gives back what is saved now.
   function store(id) {
@@ -167,11 +201,11 @@
       saving = false;
       var c = classOf(id); if (c) { c.schedule = value; c.state = hasTimes(value) ? 'times' : 'none'; }
       drawList();
-      if (id === cid) { $('save').disabled = !dirty; say('Saved.'); }
+      if (id === cid) { $('save').disabled = !dirty; masterState(); say('Saved.'); }
     }, function (e) {
       saving = false;
       if (id !== cid) return;
-      dirty = true; $('save').disabled = false;
+      dirty = true; $('save').disabled = false; masterState();
       say('Could not save. ' + (/permission/i.test(String(e && (e.code || e.message))) ? 'Your account cannot change this class’s times yet.' : 'Try again.'), true);
     });
   });

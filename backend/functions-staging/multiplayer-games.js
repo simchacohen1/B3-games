@@ -8,7 +8,7 @@ const matchmaking = require('./multiplayer-matchmaking-core.cjs');
 const pointsCore = require('./multiplayer-game-points-core.cjs');
 const switchesCore = require('./multiplayer-game-switches-core.cjs');
 const gameCenter = require('./game-center-balance-core.cjs'); // game points live in the Game Center balance only, never Student Rewards
-const { allowsMultiplayer } = require('./multiplayer-lock-policy.cjs');
+const { allowsMultiplayer, dayStatus } = require('./multiplayer-lock-policy.cjs');
 const lockAllow = require('./lock-allow-server.cjs');
 const { featureLockedForClass, withRecess } = require('./student-locks-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
@@ -130,7 +130,8 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
     // Every game is CLOSED by default every day (arcade-open-policy.cjs); the Arcade is open when the teacher has opened at least one
     // game (one tap, a timer, or a game set to open by default). The old hard lock and the Locks-panel lock still close it; a temporary unlock from the Locks panel
     // is the teacher opening it, so it counts as open.
-    const state = { gamesLocked: flag, itemAccess, school };
+    // Outside the school day every game is open except what the teacher closed.
+    const state = { gamesLocked: flag, itemAccess, school, free: dayStatus({ classId, settings: siteSettings || {}, classRow: lockRow, game: true }).free };
     if (flag === true) return true;
     // "Allow now": the class is locked but the teacher let a game through, so the Arcade is reachable (assertGameOn keeps
     // every other game closed). Before the Locks-panel lock, because the big LOCK button locks the class AND every tool there.
@@ -645,7 +646,7 @@ async function assertGameOn(db, actor, gameKey) {
   const [flag, savedAccess, school] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`), readSchoolDefaults(store, actor.workspaceId)]);
   const at = Date.now();
   const itemAccess = await withRecess(store, actor.classId, savedAccess, { row: { ...(actor.classRow || {}), settings: actor.lockSettings || {} }, now: at, workspaceId: actor.workspaceId });
-  const state = { gamesLocked: flag, itemAccess, school };
+  const state = { gamesLocked: flag, itemAccess, school, free: dayStatus({ classId: actor.classId, settings: actor.lockSettings || {}, classRow: actor.classRow || {}, game: true, date: new Date(at) }).free };
   // "Allow now" during a class lock: only the games the teacher let through can be opened, whatever the normal list says.
   const through = lockAllow.verdict({ classId: actor.classId, settings: actor.lockSettings || {}, classRow: actor.classRow || {}, itemAccess, date: new Date(at) });
   if (flag !== true && through.locked && !through.emergency && through.ids.length) {

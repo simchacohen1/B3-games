@@ -61,10 +61,42 @@ test('New York time, also across both clock changes', () => {
   assert.equal(D.nextStart(sunday, Date.parse('2027-03-14T03:00:00Z')), Date.parse('2027-03-14T13:00:00Z'), 'clocks go forward');
 });
 test('the words say what is happening and until when', () => {
-  assert.equal(D.words(D.status(et(), ny('09:00')), ny('09:00')), 'Closed now: class time until 10:17 am.');
+  assert.equal(D.words(D.status(et(), ny('09:00')), ny('09:00')), 'Class time: games are closed until 10:17 am.');
+  assert.equal(D.words(D.status(et({ wholeSite: true }), ny('09:00')), ny('09:00')), 'Closed now: class time until 10:17 am.');
   assert.equal(D.words(D.status(et(), ny('10:20')), ny('10:20')), 'Open now until 10:25 am, when class starts.');
   assert.equal(D.words(D.status(et({ mode: 'locked', modeUntil: ny('08:45', '15') }), ny('20:00')), ny('20:00')), 'Closed until Tuesday 8:45 am.');
   assert.equal(D.CHOICES.length, 3); for (const c of D.CHOICES) assert.ok(c.line.length > 20);
+});
+
+test('in class only the games close; with the "whole site" switch the learning tools close too', () => {
+  for (const make of [a => et(a), a => other(a)]) {
+    const ask = (game, a, t = '09:30') => D.isOpen({ ...make(a), game }, ny(t));
+    assert.deepEqual([ask(true, {}), ask(false, {}), ask(undefined, {})], [false, true, false]);
+    assert.equal(ask(false, { wholeSite: true }), false);
+    assert.equal(ask(false, { mode: 'locked' }), false, 'Locked closes everything');
+    assert.equal(D.isOpen({ ...make({}), game: false, settings: { siteEnabled: false, classAccess: {} } }, ny('09:30')), false, 'emergency');
+  }
+});
+test('"Close until recess" ends when the next recess starts, also when it is pressed at recess', () => {
+  const days = D.timesOf('c1', { schedule: TIMES });
+  assert.equal(D.nextBreak(days, ny('09:30')), ny('10:00')); assert.equal(D.nextBreak(days, ny('10:05')), ny('11:00'));
+  assert.equal(D.nextBreak(days, ny('12:00')), ny('10:00', '21')); assert.equal(D.nextBreak({}, ny('12:00')), 0);
+  assert.equal(D.nextBreak({ mon: [{ start: '09:00', end: '10:00' }, { start: '10:00', end: '11:00' }] }, ny('09:30')), ny('11:00'), 'no recess between them');
+});
+test('evenings, before school and days off are free time; recess is not, also seen from the other half of the day', () => {
+  const M = require('../master-schedule.js'), free = (key, part, t, day) => D.status({ classId: 'x', access: {}, schedule: { days: M.timesOf(key, part) } }, ny(t, day)).free;
+  for (const part of ['first', 'second']) {
+    for (const t of ['10:35', '12:20', '13:50']) assert.equal(free('b5-et', part, t), false, 'ET ' + part + ' ' + t);
+    for (const t of ['14:05', '15:45', '17:20']) assert.equal(free('b5-wt', part, t), false, 'WT ' + part + ' ' + t);
+    for (const [key, t] of [['b5-et', '07:30'], ['b5-et', '15:30'], ['b5-wt', '10:30'], ['b5-wt', '19:00']]) assert.equal(free(key, part, t), true, key + part + t);
+    assert.equal(free('b5-et', part, '10:35', '18'), false, 'Friday recess'); assert.equal(free('b5-et', part, '11:00', '20'), true, 'Sunday');
+  }
+  assert.equal(D.status({ classId: 'x', access: {} }, ny('22:00')).free, false, 'no class times: today\'s rules stay');
+});
+test('free time opens every game except what the teacher closed', () => {
+  const P = require('../arcade-open-policy.js'), now = ny('20:00'), open = s => P.evaluate({ free: true, ...s }, 'checkers', now).open;
+  assert.equal(P.evaluate({}, 'checkers', now).open, false); assert.equal(open({}), true);
+  assert.equal(open({ itemAccess: { closedUntil: { checkers: now + 1 } } }), false); assert.equal(open({ gamesLocked: true }), false);
 });
 
 // ---------- every reader and writer uses it: a later session must not bring a second timetable back ----------
@@ -94,7 +126,28 @@ test('opening one tool: never past the next class time, and in class it is let t
   const w = open.openWrites(['halacha'], ny('09:30'), 0, ny('10:15')), a = allow.allowWrites(['halacha'], ny('09:30'), 0, ny('10:15'));
   assert.equal(w['itemAccess/openUntil/halacha'], ny('10:15')); assert.equal(a['itemAccess/allowUntil/halacha'], ny('10:15'));
   const c = read('multiplayer/center.js');
-  assert.match(c, /if \(classLock\.inClass && allowCore\) Object\.assign\(writes, allowCore\.allowWrites\(ids, schoolNow\(\), minutes, closesAt\(\)\)\)/);
+  assert.match(c, /if \(classLock\.inClass && allowCore\) Object\.assign\(writes, allowCore\.allowWrites\(ids\.filter\(shutInClass\), schoolNow\(\), minutes, closesAt\(\)\)\)/);
+  // A learning tool outlasts the class times when only the games close; a game never does.
+  const only = open.openWrites(['halacha', 'checkers', 'my-island'], ny('09:30'), 0, ny('10:15'), false);
+  assert.ok(only['itemAccess/openUntil/halacha'] > ny('23:00'));
+  for (const id of ['checkers', 'my-island']) assert.equal(only['itemAccess/openUntil/' + id], ny('10:15'), id);
+  assert.match(c, /openWrites\(ids, schoolNow\(\), minutes, closesAt\(\), classLock\.whole\)/);
+});
+test('the server: in class a learning tool works, a game and My Island do not; the whole-site switch closes all', () => {
+  for (const dir of ['functions', 'functions-staging']) {
+    const { allowsTool } = require('../backend/' + dir + '/multiplayer-lock-policy.cjs');
+    const ask = (tool, access, t = '09:30') => allowsTool({ tool, actorRole: 'student', classId: 'c1', studentId: 'x', settings: { siteEnabled: true }, classRow: { access, schedule: TIMES, siteEnabled: true }, date: new Date(ny(t)) });
+    const row = a => ['halacha', 'labs', 'class-activities', 'multiplayer-center', 'checkers', 'my-island'].map(t => ask(t, a));
+    assert.deepEqual(row({}), [true, true, true, false, false, false], dir);
+    assert.deepEqual(row({ wholeSite: true }), [false, false, false, false, false, false], dir);
+    assert.deepEqual(row({ mode: 'locked' }), [false, false, false, false, false, false], dir);
+  }
+});
+test('the whole-site switch and "Close until recess" on Teacher Home, and the times of B3 stay theirs', () => {
+  const js = read('class-choice.js'), settings = read('site-settings.js');
+  assert.match(js, /setClassWholeSite\(id, on\)/); assert.match(js, /setClassChoice\(id, 'locked', 'recess'\)/);
+  assert.match(settings, /if \(source\.wholeSite === true\) result\.wholeSite = true/, 'saving any other setting must not drop the switch');
+  assert.match(read('class-schedule-editor.js'), /\$\('masterRow'\)\.hidden = D\.isB3\(id\)/);
 });
 test('Teacher Home: three choices in their own row, with the current one marked; not in the crowded top bar', () => {
   const html = read('teacher-home.html'), js = read('class-choice.js'), css = read('teacher-home.css');
@@ -110,8 +163,10 @@ test('the "N open" count on the class bar: in class time, or locked, only what w
   const bar = require('../boys-panel-status.js'), policy = require('../arcade-open-policy.js');
   const at = (t, access, itemAccess = {}) => bar.summarize(policy, { itemAccess: { openUntil: { halacha: ny('23:00'), gematria: ny('23:00') }, ...itemAccess }, lock: { classId: 'c1', access, schedule: TIMES, settings: {} } }, ny(t)).text;
   assert.equal(at('10:05', { mode: 'auto' }), '2 open');
-  assert.equal(at('09:30', { mode: 'auto' }), 'All closed');
-  assert.equal(at('09:30', { mode: 'auto' }, { allowUntil: { halacha: ny('10:00') } }), '1 open');
+  assert.equal(at('09:30', { mode: 'auto' }), '1 open', 'Halacha (a tool) stays open in class, Gematria (a learning GAME on the panel) closes');
+  assert.equal(at('09:30', { mode: 'auto' }, { openUntil: { checkers: ny('23:00') } }), 'All closed', 'a game does not');
+  assert.equal(at('09:30', { mode: 'auto', wholeSite: true }), 'All closed');
+  assert.equal(at('09:30', { mode: 'auto', wholeSite: true }, { allowUntil: { halacha: ny('10:00') } }), '1 open');
   assert.equal(at('10:05', { mode: 'locked', modeUntil: ny('10:15') }), 'All closed');
   assert.match(read('teacher-global-controls.js'), /\['B3ClassDay','class-day\.js'\],\['B3LockAllowCore','lock-allow-core\.js'\]/);
 });

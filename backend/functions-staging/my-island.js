@@ -22,6 +22,7 @@ const rtdb = admin.database();
 const core = require('./my-island-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
 const { withRecess } = require('./student-locks-core.cjs');
+const { dayStatus } = require('./multiplayer-lock-policy.cjs');
 const lockAllow = require('./lock-allow-server.cjs');
 
 const OWNER_EMAIL = 'owner@funtorahtools-staging.test';
@@ -65,14 +66,15 @@ async function isOpen(classId) {
   const base = `multiplayerCenter/workspaces/${WORKSPACE}/classes/${classId}`;
   const [flag, savedAccess, defaults, groups] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`),
     store.get(`multiplayerCenter/workspaces/${WORKSPACE}/schoolDefaults`).catch(() => null), store.get(`multiplayerCenter/workspaces/${WORKSPACE}/gameGroups`).catch(() => null)]);
-  const itemAccess = await withRecess(store, classId, savedAccess);   // scheduled recess
-  const state = { gamesLocked: flag, itemAccess, school: { defaultOn: defaults?.defaultOn || {}, dailyMinutes: defaults?.dailyMinutes || {}, groups: groups || {} } };
-  if (arcadeOpen.evaluate(state, 'my-island', Date.now()).open === true) return true;
-  // "Allow now": the class is locked and the teacher let My Island through (only while locked; the emergency lock still wins).
-  if (!itemAccess || !itemAccess.allowUntil || !itemAccess.allowUntil['my-island']) return false;
   const [settings, access, siteEnabled, schedule] = await Promise.all([store.get('b3Games/siteSettings'), store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/access`),
     store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/siteEnabled`), store.get(`${base}/schedule`)]);
-  return lockAllow.allowedThroughLock({ item: 'my-island', classId, settings: settings || {}, classRow: { access: access || {}, siteEnabled, schedule }, itemAccess });
+  if ((settings || {}).siteEnabled === false) return false;
+  // My Island closes in class like a game. Then, or while the class is locked, only "Allow now" opens it.
+  const classRow = { access: access || {}, siteEnabled, schedule }, day = dayStatus({ classId, settings: settings || {}, classRow, game: true });
+  const itemAccess = await withRecess(store, classId, savedAccess, { row: { ...classRow, settings: settings || {} } });   // scheduled recess
+  if (!day.open) return lockAllow.allowedThroughLock({ item: 'my-island', classId, settings: settings || {}, classRow, itemAccess });
+  const state = { gamesLocked: flag, itemAccess, free: day.free, school: { defaultOn: defaults?.defaultOn || {}, dailyMinutes: defaults?.dailyMinutes || {}, groups: groups || {} } };
+  return arcadeOpen.evaluate(state, 'my-island', Date.now()).open === true;
 }
 async function assertOpen(classId) {
   if (!await isOpen(classId)) throw fail(403, 'Your teacher has not opened My Island yet.');

@@ -1704,11 +1704,13 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   // Allowed tools with no tile of their own on this page get a plain link. (Homework has its link in the bar at the top.)
   const ALLOW_LINKS={"word-bank":["Word Bank","word-bank/index.html"],"chavrusa":["Chavrusa of the Day","chavrusa/index.html"]};
-  function renderAllowNote(ids){
+  const gamesClosedText=s=>"It’s class time: games open again at "+window.B3ClassDay.clock(s.until)+".";
+  // gamesText = in class with only the games closed: every learning tool stays on the page and the note says when the games come back.
+  function renderAllowNote(ids,gamesText=""){
     const note=el("specialAccessNote");if(!note)return;
-    el("gamesArea").classList.toggle("allow-only",ids.length>0);
+    el("gamesArea").classList.toggle("allow-only",ids.length>0&&!gamesText);
     const links=ids.filter(id=>ALLOW_LINKS[id]);
-    note.textContent=ids.length?"Your class is locked. Your teacher opened only what you see here.":specialAccessText;
+    note.textContent=gamesText?gamesText:ids.length?"Your class is locked. Your teacher opened only what you see here.":specialAccessText;
     links.forEach(id=>{const a=document.createElement("a");a.href=ALLOW_LINKS[id][1];a.textContent=ALLOW_LINKS[id][0];a.dataset.allowLink=id;a.style.cssText="display:inline-block;margin:6px 0 0 10px;padding:8px 14px;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:700;text-decoration:none";note.append(a);});
   }
   // The Davening tile opens the Davening page; when only the Chayus Meter itself is allowed it opens that page instead.
@@ -1764,7 +1766,10 @@ document.addEventListener("DOMContentLoaded",function(){
     // Open or closed right now: one timetable and one choice per class (class-day.js). It is still loading for a moment: nothing yet.
     const dayRules=window.B3ClassDay;
     if(!dayRules||!myClassScheduleLoaded)return;
-    const dayNow=dayRules.status({classId:myClassId,settings:{classAccess:currentSettings.classAccess},access:myClassRecord?.access,siteEnabled:myClassRecord?.siteEnabled,schedule:myClassSchedule},schoolNow());
+    const dayOf=game=>dayRules.status({classId:myClassId,game,settings:{classAccess:currentSettings.classAccess},access:myClassRecord?.access,siteEnabled:myClassRecord?.siteEnabled,schedule:myClassSchedule},schoolNow());
+    // In class only the games close; the learning tools close too when the class closes its whole site.
+    const dayNow=dayOf(true),toolsOpen=dayOf(false).open,closesInClass=id=>window.B3ArcadeOpen?.closesInClass?window.B3ArcadeOpen.closesInClass(id):id==="multiplayer-center"||id==="my-island";
+    const openNow=id=>closesInClass(id)?dayNow.open:toolsOpen,onlyGamesClosed=toolsOpen&&!dayNow.open;
     watchClassClock(dayNow);
     const inClassText=dayNow.reason==="class"?"Your tools open again at "+dayRules.clock(dayNow.until)+". Your teacher can open a tool for you during class.":"";
     const legacyB3Class=["et","wt"].includes(myClassId);
@@ -1772,13 +1777,13 @@ document.addEventListener("DOMContentLoaded",function(){
       // A timed unlock (access/openUntil) opens a locked class until it runs out; a starred tool (access/stars/<tool> = the time the
       // star ends) stays open while the class is locked. Same rules as the shared page gate.
       const accessNow=myClassRecord?.access||{},nowMs=schoolNow();
-      const classLocked=!dayNow.open;
+      const classLocked=!toolsOpen;
       const starOpen=id=>Number((accessNow.stars||{})[id==="class-gallery"?"gallery":id])>nowMs;
       // Tiles that share one tool (Chumash Cheder has four) each keep their own star, under their own tile key.
       const tileKeyOf=card=>card.dataset.tileKey||card.dataset.gameId;
       const familyStar=gameId=>gameCards.some(card=>card.dataset.gameId===gameId&&starOpen(tileKeyOf(card)));
-      const anyStar=classLocked&&gameDefinitions.some(game=>familyStar(game.id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id));
-      const allow=allowedDuringLock(classLocked),allowTile=id=>allow.tile(id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,id)&&allow.granted(id);
+      const anyStar=!dayNow.open&&gameDefinitions.some(game=>familyStar(game.id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id));
+      const allow=allowedDuringLock(!dayNow.open),allowTile=id=>allow.tile(id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,id)&&allow.granted(id);
       const anyAllowed=allow.ids.length>0&&(allowShows(allow)||gameDefinitions.some(game=>allowTile(game.id)));
       if(myClassRecord?.active===false||(classLocked&&!anyStar&&!anyAllowed)){
         el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent=inClassText?"It’s class time":"Your class is locked";el("lockedMessage").textContent=(inClassText||String(myClassRecord?.name||myClassId)+" is locked right now. Your teacher can reopen it.")+(meetingClassNow()?(inClassText?"":" It is meeting now."):studentClassChoices.length>1?" In a different class now? Press “Change class” above.":"");return;
@@ -1786,30 +1791,30 @@ document.addEventListener("DOMContentLoaded",function(){
       const grants=myClassRecord?.toolGrants||{};
       let visible=0;
       gameDefinitions.forEach(game=>{
-        const show=allowTile(game.id)||(window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id)&&(!classLocked||familyStar(game.id)));
+        const show=allowTile(game.id)||(window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id)&&(openNow(game.id)||familyStar(game.id)));
         game.element.classList.toggle("hidden",!show);
         game.element.classList.remove("activity-closed");
         game.element.querySelector(".activity-closed-badge")?.remove();
         if(show)visible++;
       });
       // While locked, only the tiles with their own star stay (the other tiles of the same tool are hidden individually).
-      gameCards.forEach(card=>card.classList.toggle("tile-locked-out",classLocked&&!starOpen(tileKeyOf(card))&&!allowTile(card.dataset.gameId)));
+      gameCards.forEach(card=>card.classList.toggle("tile-locked-out",!openNow(card.dataset.gameId)&&!starOpen(tileKeyOf(card))&&!allowTile(card.dataset.gameId)));
       daveningTileFor(allow.ids);
       updateGameGroupVisibility();
       const className=String(myClassRecord?.name||myClassId||"Class");
       el("studentClassLabel").textContent=className;
       el("lockedCard").classList.add("hidden");
       el("gamesArea").classList.remove("hidden");
-      renderAllowNote(allow.ids);
-      el("specialAccessNote")?.classList.toggle("hidden",!anyAllowed);
+      renderAllowNote(allow.ids,onlyGamesClosed?gamesClosedText(dayNow):"");
+      el("specialAccessNote")?.classList.toggle("hidden",!anyAllowed&&!onlyGamesClosed);
       el("disabledMessage").classList.toggle("hidden",visible!==0||anyAllowed);
       return;
     }
 
-    const info={open:currentSettings.siteEnabled!==false&&dayNow.open};
+    const siteOn=currentSettings.siteEnabled!==false,info={open:siteOn&&toolsOpen},gamesNote=siteOn&&onlyGamesClosed?gamesClosedText(dayNow):"";
     watchScheduledOpen();
-    const allow=allowedDuringLock(!info.open);
-    renderAllowNote(allow.ids);daveningTileFor(allow.ids);
+    const allow=allowedDuringLock(!(siteOn&&dayNow.open));
+    renderAllowNote(allow.ids,gamesNote);daveningTileFor(allow.ids);
     let visible=0;
     gameDefinitions.forEach(game=>{
       const globallyActive=currentSettings.games?.[game.id]!==false;
@@ -1817,7 +1822,7 @@ document.addEventListener("DOMContentLoaded",function(){
       // A tool inside its own weekly open window (Locks panel, "Opens by itself": Davening / Chayus Meter) stays open while
       // the class lock hours are on, like a star. An activity switched off for the class or the site still wins (above).
       const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId)||scheduledOpenNow(game.id)||allow.tile(game.id);
-      const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&globallyActive&&(info.open||exceptionAllowed);
+      const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&globallyActive&&((siteOn&&openNow(game.id))||exceptionAllowed);
       const closed=show&&!classOpen;
 
       game.element.classList.toggle("hidden",!show);
@@ -1839,7 +1844,7 @@ document.addEventListener("DOMContentLoaded",function(){
       el("studentClassLabel").textContent=classLabels[myClassId]+" · access follows your class schedule";
       el("lockedCard").classList.add("hidden");
       el("gamesArea").classList.remove("hidden");
-      el("specialAccessNote")?.classList.add("hidden");
+      el("specialAccessNote")?.classList.toggle("hidden",!gamesNote);
       el("disabledMessage").classList.toggle("hidden",visible!==0);
       return;
     }

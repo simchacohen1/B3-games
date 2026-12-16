@@ -243,17 +243,19 @@
       // the lock bar above). Other classes: their own class lock (b3Games/.../classes/<c>/access, siteEnabled).
       // Open or closed, and until when: the one timetable and the one choice of the class (class-day.js).
       var allowCore = window.B3LockAllowCore, dayRules = window.B3ClassDay;
-      var classLock = { known: false, locked: false, inClass: false, was: null, site: null, row: {} };
-      // Everything left open closes when the next class time starts.
+      var classLock = { known: false, locked: false, inClass: false, whole: false, was: null, site: null, row: {} };
+      // Closed by itself right now because a class time is running: the games, or everything when the class closes the whole site.
+      var shutInClass = function (id) { return classLock.inClass && (classLock.whole || policy.closesInClass(id)); };
+      // Games left open close when the next class time starts (everything does, when the class closes the whole site).
       var closesAt = function () { return dayRules ? dayRules.nextStart(dayRules.timesOf(cid, { settings: classLock.site, schedule: classLock.row.schedule }), schoolNow()) : 0; };
       var recomputeClassLock = function () {
-        var locked = false, known = false, inClass = false, b3 = cid === "et" || cid === "wt";
+        var locked = false, known = false, inClass = false, whole = false, free = false, b3 = cid === "et" || cid === "wt";
         if (dayRules && (b3 ? classLock.site : classLock.row.answered >= 3)) {
           var st = dayRules.status({ classId: cid, settings: b3 ? classLock.site : null, access: classLock.row.access, siteEnabled: classLock.row.siteEnabled, schedule: classLock.row.schedule }, schoolNow());
-          known = true; locked = !st.open && st.reason !== "emergency"; inClass = st.reason === "class";
+          known = true; locked = !st.open && st.reason !== "emergency"; inClass = st.reason === "class"; whole = st.wholeSite; free = st.free;
         }
-        var changed = known !== classLock.known || locked !== classLock.locked || inClass !== classLock.inClass;
-        classLock.known = known; classLock.locked = locked; classLock.inClass = inClass;
+        var changed = known !== classLock.known || locked !== classLock.locked || inClass !== classLock.inClass || whole !== classLock.whole || free !== (state.free === true);
+        classLock.known = known; classLock.locked = locked; classLock.inClass = inClass; classLock.whole = whole; state.free = free;
         // Unlocking the class goes back to the normal list: the allowances are removed (the boys' pages ignore them while open anyway).
         if (known && classLock.was === true && !locked && allowCore && allowCore.allowedIds(state.itemAccess, schoolNow()).length) send(allowCore.stopAllWrites(state.itemAccess));
         if (known) classLock.was = locked;
@@ -346,9 +348,9 @@
           var minutes = timerMinutes();
           if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
           note.textContent = "";
-          var writes = policy.openWrites(ids, schoolNow(), minutes, closesAt());
-          // During class time the class itself is closed: a tool the teacher opens is let through as well, for the same time.
-          if (classLock.inClass && allowCore) Object.assign(writes, allowCore.allowWrites(ids, schoolNow(), minutes, closesAt()));
+          var writes = policy.openWrites(ids, schoolNow(), minutes, closesAt(), classLock.whole);
+          // What is closed by the class time is let through as well when the teacher opens it, for the same time.
+          if (classLock.inClass && allowCore) Object.assign(writes, allowCore.allowWrites(ids.filter(shutInClass), schoolNow(), minutes, closesAt()));
           send(writes);
         };
         var closeNow = function (ids) {
@@ -357,8 +359,8 @@
           stopRecess(ids).then(function () { send(writes); }, function () {});
         };
         var list = groupBlocks(function (item) {
-          // During class time a tool is open only when the teacher opened it for class.
-          var isOpen = classLock.inClass && allowCore ? allowedUntilOf(item.id) > 0 : itemOpen(item.id);
+          // A game (or tool) the class time closed is open only when the teacher opened it for class.
+          var isOpen = shutInClass(item.id) && allowCore ? allowedUntilOf(item.id) > 0 : itemOpen(item.id);
           var card = document.createElement("div");
           card.className = "bp-item"; card.setAttribute("data-item", item.id);
           var ic = document.createElement("span"); ic.className = "bp-ic"; ic.setAttribute("aria-hidden", "true");
@@ -432,10 +434,10 @@
         box.id = "allowStrip"; box.setAttribute("role", "status");
         var ids = allowCore.allowedIds(view().itemAccess, schoolNow());
         var text = document.createElement("span"); text.className = "bp-allow-text";
-        if (!ids.length && classLock.inClass) { text.textContent = "\uD83D\uDD52 Class time: everything is closed. Tap a tool to open only that one for class."; box.appendChild(text); return box; }
+        if (!ids.length && classLock.inClass) { text.textContent = classLock.whole ? "\uD83D\uDD52 Class time: everything is closed. Tap a tool to open only that one for class." : "\uD83D\uDD52 Class time: games are closed, learning tools work as you set them. Tap a game to open only that one for class."; box.appendChild(text); return box; }
         if (!ids.length) { text.textContent = "\uD83D\uDD12 Class is locked. Press \u201cAllow now\u201d on a tool or game to let only that one through (for the time below)."; box.appendChild(text); return box; }
         var nameOf = function (id) { var hit = policy.ITEMS.concat(labItems).filter(function (i) { return i.id === id; })[0]; return hit ? hit.name : id; };
-        text.textContent = (classLock.inClass ? "\u2705 Open during class: " : "\u2705 Allowed during the lock: ") + ids.map(function (id) { return nameOf(id) + " (until " + allowLabel(allowedUntilOf(id)) + ")"; }).join(", ") + ". Everything else stays " + (classLock.inClass ? "closed." : "locked.");
+        text.textContent = (classLock.inClass ? "\u2705 Open during class: " : "\u2705 Allowed during the lock: ") + ids.map(function (id) { return nameOf(id) + " (until " + allowLabel(allowedUntilOf(id)) + ")"; }).join(", ") + ". " + (!classLock.inClass ? "Everything else stays locked." : classLock.whole ? "Everything else stays closed." : "The other games stay closed.");
         var stopAll = document.createElement("button");
         stopAll.type = "button"; stopAll.id = "allowStopAll"; stopAll.textContent = ids.length > 1 ? "Stop allowing all" : "Stop allowing";
         stopAll.addEventListener("click", function () { var w = allowCore.stopAllWrites(state.itemAccess); if (Object.keys(w).length) send(w); });
@@ -455,7 +457,7 @@
         if (!panelDataReady()) { lockStatus.textContent = ""; return; }
         if (classLock.inClass) {
           var inUse = allowCore ? allowCore.allowedIds(state.itemAccess, schoolNow()).length : 0;
-          lockStatus.textContent = inUse ? "🟢 Class time: " + inUse + " open" : "🕒 Class time: everything is closed.";
+          lockStatus.textContent = inUse ? "🟢 Class time: " + inUse + " open" : classLock.whole ? "🕒 Class time: everything is closed." : "🕒 Class time: games are closed.";
           lockStatus.style.color = inUse ? "#166534" : "#991b1b"; return;
         }
         var openIds = allIds.filter(itemOpen), soonest = 0;
@@ -755,7 +757,7 @@
     // "Allow now": while the class is locked, only the games the teacher let through are shown (the gate tells us which).
     var allow = window.B3LockAllow;
     if (allow && allow.locked) return allow.ids.indexOf(key) > -1;
-    return !!(window.B3ArcadeOpen && itemStateLoaded && window.B3ArcadeOpen.evaluateFor(openItemState(), key, sessionId, itemUsage[key] || 0, schoolNow()).open);
+    return !!(window.B3ArcadeOpen && itemStateLoaded && window.B3ArcadeOpen.evaluateFor(Object.assign({}, openItemState(), { free: !!(allow && allow.free) }), key, sessionId, itemUsage[key] || 0, schoolNow()).open);
   };
   window.addEventListener("b3lock:allow", function () { if (!isTeacherView()) redrawForItemState(); });
   // "⏱ 12 min left today": shown on a boy's game card when the game has a daily limit (the teacher's +5 minutes counts too).

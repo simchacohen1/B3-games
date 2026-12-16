@@ -314,6 +314,7 @@
     if (openUntil > 0) result.openUntil = openUntil; // a timed unlock: open until this moment (ms), whatever the mode says
     const modeUntil = Number(source.modeUntil);
     if (modeUntil > 0) result.modeUntil = modeUntil; // Locked / Open last until this moment, then the class keeps to its schedule (class-day.js)
+    if (source.wholeSite === true) result.wholeSite = true; // in class the whole site closes, not only the games (class-day.js)
     return result;
   }
 
@@ -1015,20 +1016,25 @@
     });
   }
 
-  function updateClassMode(classId, mode) {
+  function updateClassMode(classId, mode, until) {
     if (!["et", "wt"].includes(classId)) return Promise.reject(new Error("Unknown class."));
     if (!["auto", "open", "locked"].includes(mode)) return Promise.reject(new Error("Unknown access mode."));
-    if (currentAccess.role === "teacher") return saveTeacherClassAccess(classId,{action:"mode",mode:mode});
+    if (currentAccess.role === "teacher") return saveTeacherClassAccess(classId,{action:"mode",mode:mode,until:until});
     return Promise.all([readOnce(), classDay()]).then(function (got) {
       const settings = got[0], day = got[1], access = settings.classAccess[classId];
       access.mode = mode;
       delete access.openUntil; // choosing a mode ends any timed unlock
       delete access.modeUntil;
       // Locked and Open last until the next class time starts, then the class keeps to its schedule again.
-      const next = day.nextStart(day.timesOf(classId, { settings: settings }), schoolDate().getTime());
+      const next = choiceEnd(day, day.timesOf(classId, { settings: settings }), mode, until);
       if (mode !== "auto" && next) access.modeUntil = next;
       return save(settings);
     }).then(function (saved) { return mode === "locked" ? closeAllowed(classId).then(function () { return saved; }) : saved; });
+  }
+
+  // Locked "until recess" ends when the next recess starts; otherwise Locked and Open last until the next class time starts.
+  function choiceEnd(day, days, mode, until) {
+    return day[mode === "locked" && until === "recess" ? "nextBreak" : "nextStart"](days, schoolDate().getTime());
   }
 
   // The one timetable per class (class-day.js), loaded when a teacher first changes something.
@@ -1052,16 +1058,17 @@
   }
 
   // Teacher Home's three choices, for any class: "auto" = Keep to schedule, "locked", "open" (see class-day.js).
-  function setClassChoice(classId, choice) {
+  // until = "recess" with "locked": "Close until recess".
+  function setClassChoice(classId, choice, until) {
     if (typeof classId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(classId)) return Promise.reject(new Error("Choose a class."));
     if (!["auto", "open", "locked"].includes(choice)) return Promise.reject(new Error("Unknown choice."));
     let saved;
-    if (["et", "wt"].includes(classId)) saved = updateClassMode(classId, choice);
-    else if (currentAccess.role === "teacher") saved = manageClassAccessAction(classId, "platform", { mode: choice });
+    if (["et", "wt"].includes(classId)) saved = updateClassMode(classId, choice, until);
+    else if (currentAccess.role === "teacher") saved = manageClassAccessAction(classId, "platform", { mode: choice, until: until });
     else {
       const db = ensureFirebase().db, base = "b3Games/workspaces/" + WORKSPACE_ID + "/classes/" + classId;
       saved = Promise.all([classDay(), db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/classes/" + classId + "/schedule").once("value")]).then(function (got) {
-        const next = got[0].nextStart(got[0].timesOf(classId, { schedule: got[1].val() }), schoolDate().getTime()), updates = {};
+        const next = choiceEnd(got[0], got[0].timesOf(classId, { schedule: got[1].val() }), choice, until), updates = {};
         updates[base + "/access/mode"] = choice;
         updates[base + "/access/modeUntil"] = choice !== "auto" && next ? next : null;
         updates[base + "/access/openUntil"] = null;
@@ -1074,6 +1081,11 @@
     return saved.then(function (result) {
       return choice === "locked" ? result : manageStudentLocks(classId, { action: "setAll", locked: false }).then(function () { return result; });
     });
+  }
+
+  // The class's one switch: during class close the whole site (true) or only the games (false). Saved by the class access server function.
+  function setClassWholeSite(classId, on) {
+    return saveTeacherClassAccess(classId, { action: "wholeSite", enabled: on === true, actorMode: currentAccess.role === "teacher" ? "teacher" : "owner" });
   }
 
   // Timed unlock: the class is open for `minutes` (15/30/45/60, rest of today, or any custom number up to a whole day = 1440),
@@ -1155,7 +1167,8 @@
     return access.modeUntil && access.modeUntil <= now ? "auto" : access.mode;
   }
 
-  function isClassOpen(settings, classId, date) {
+  // game = false asks about a learning tool, which stays open in class unless the class closes the whole site.
+  function isClassOpen(settings, classId, date, game) {
     const normalized = normalizeSettings(settings);
     if (normalized.siteEnabled === false) return false;
     if (!["et", "wt"].includes(classId)) return false;
@@ -1164,7 +1177,7 @@
     if (access.openUntil && access.openUntil > (date instanceof Date ? date : schoolDate()).getTime()) return true;
     if (modeNow(access, date) === "open") return true;
     if (modeNow(access, date) === "locked") return false;
-    return !isInLockedPeriod(access.lockWindows, date);
+    return !isInLockedPeriod(access.lockWindows, date) || (game === false && access.wholeSite !== true);
   }
 
   function describeClassAccess(settings, classId, date) {
@@ -1957,6 +1970,7 @@
     lockedGameList: lockedGameList,
     updateClassMode: updateClassMode,
     setClassChoice: setClassChoice,
+    setClassWholeSite: setClassWholeSite,
     classDay: classDay,
     updateClassTimedOpen: updateClassTimedOpen,
     updateClassLockWindows: updateClassLockWindows,
