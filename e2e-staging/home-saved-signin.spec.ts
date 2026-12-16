@@ -59,12 +59,34 @@ test('a signed-in boy comes back to Home: one call, a slow message, and a retry'
   await shot(page, '4-in-after-try-again');
 });
 
+// The Homework page refuses unknown preview addresses (assignment-center/staging-guard.js) and then starts no Firebase at all. As in
+// teacher-home-waiting.spec.ts: only in this test browser, only this preview is let through; the page still insists on the staging project.
+async function allowHomework(page: Page) {
+  const mine = JSON.stringify(new URL(SITE).hostname);
+  const allow = (file: RegExp, from: string, to: string) => page.context().route(file, async route => {
+    const r = await route.fetch(), body = await r.text();
+    if (!body.includes(from)) throw new Error(String(file) + ' changed');
+    await route.fulfill({ response: r, body: body.replace(from, () => to) });
+  });
+  await allow(/assignment-center\/staging-guard\.js/, 'var hostOk = ', 'var hostOk = host === ' + mine + ' || ');
+  await allow(/assignment-center\/homework-common\.js/, '(host === STAGING_HOST ||', '(host === ' + mine + ' || host === STAGING_HOST ||');
+  await page.context().route('https://us-central1-fun-torah-tools-staging.cloudfunctions.net/homeworkPortal', async route => {
+    const cors = { 'access-control-allow-origin': SITE, 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'POST' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    try {
+      const r = await route.fetch({ headers: { ...route.request().headers(), origin: 'https://fun-torah-tools-staging.web.app' } });
+      await route.fulfill({ response: r, headers: { ...r.headers(), ...cors } });
+    } catch { await route.abort().catch(() => undefined); }
+  });
+}
+
 test('a brand-new passcode sign-in from scratch: wrong passcode refused, right one gets in, and a tool opens', async ({ browser }) => {
   test.setTimeout(180000);
-  const boy = loadCredentials()?.studentAccounts?.[0];
+  const boy = loadCredentials()?.studentAccounts?.find(b => b.classId === 'TEST-ALEF');
   test.skip(!boy, 'No staging student credentials.');
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } }); // nothing saved from any earlier visit
   const page = await context.newPage();
+  await allowHomework(page);
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('#restoreRetryBtn')).toHaveCount(0);
@@ -89,8 +111,16 @@ test('a brand-new passcode sign-in from scratch: wrong passcode refused, right o
   await shot(page, '7-new-sign-in-done');
 
   // Another page of the site accepts the same sign-in, and Home still knows him when he comes back.
+  const studentId = await page.evaluate(() => sessionStorage.getItem('b3Games_studentId'));
+  const profileRead = page.waitForResponse(r => r.url().includes('/b3Games/students/' + studentId + '/profile.json') && r.status() === 200, { timeout: 45000 });
   await page.goto(SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#tab-todo')).toBeVisible({ timeout: 45000 });
+  await profileRead; // the database accepts his sign-in here too
+  expect(await page.evaluate(async () => (await (window as any).firebase.auth().currentUser?.getIdTokenResult())?.claims?.b3StudentId)).toBe(studentId);
+  // Homework may be open or closed for this class; either is a real answer. "Can't reach" or "sign in" is not.
+  const tabs = page.locator('#tab-todo'), closed = page.getByText(/closed|locked|not open/i).first();
+  await expect(tabs.or(closed).first()).toBeVisible({ timeout: 45000 });
+  await expect(page.getByText(/Can't reach the server|sign in again|Please sign in/i)).toHaveCount(0);
+  console.log('Homework: ' + (await tabs.count() ? 'open' : 'closed for this class'));
   await shot(page, '8-homework-opens');
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
