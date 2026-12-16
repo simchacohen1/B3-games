@@ -143,6 +143,16 @@
                 ".write": "(auth != null && auth.uid != null && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && ((root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'teacher' && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true) || (root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/teacherIds/' + auth.uid).val() == true) || (auth != null && auth.uid != null && root.child('b3Games/admins/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId).exists())",
                 ".validate": "newData.hasChild('enabled') && newData.child('enabled').isBoolean()",
                 "enabled": { ".validate": "newData.isBoolean()" },
+                "school": { ".validate": "newData.isString() && newData.val().matches(/^b[1-8]-(et|wt)(-[12])?$/)" },
+                "site": { ".validate": "newData.isBoolean()" },
+                "override": {
+                  ".validate": "newData.hasChildren(['state', 'scope', 'at', 'until'])",
+                  "state": { ".validate": "newData.val() == 'open' || newData.val() == 'closed'" },
+                  "scope": { ".validate": "newData.val() == 'games' || newData.val() == 'all'" },
+                  "at": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+                  "until": { ".validate": "newData.isNumber() && newData.val() > newData.parent().child('at').val() && newData.val() <= newData.parent().child('at').val() + 691200000" },
+                  "$other": { ".validate": false }
+                },
                 "days": {
                   "$day": {
                     ".validate": "$day.matches(/^(sun|mon|tue|wed|thu|fri|sat)$/)",

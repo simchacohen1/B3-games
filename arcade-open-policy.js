@@ -144,7 +144,26 @@
   function isTeacherOnly(id) { return known(id) && entry(id).teacherOnly === true; }
   function isGame(id) { return known(id) && entry(id).group === 'game'; }
 
-  // state: { gamesLocked, itemAccess: { openUntil:{}, closedUntil:{}, defaultOn:{} } } (any part may be missing)
+  // The school schedule (school-schedule.js): when the class's schedule record names a Master Schedule class (state.schedule.school),
+  // that schedule decides and the class's own open/closed list, "Lock Games" and defaults do not. Browser: window.B3SchoolSchedule
+  // (loaded before this is asked); server: the copy next to this file. Missing module = the old rules.
+  function schoolSchedule() {
+    if (root.B3SchoolSchedule) return root.B3SchoolSchedule;
+    if (typeof require === 'function') {
+      try { return require('./school-schedule.cjs'); } catch (e) { /* not next to it */ }
+      try { return require('./school-schedule.js'); } catch (e) { /* not in node */ }
+    }
+    return null;
+  }
+  function schoolVerdict(state, id, now) {
+    var sc = state && state.schedule && typeof state.schedule === 'object' ? state.schedule : null;
+    var S = sc && sc.school ? schoolSchedule() : null;
+    if (!S || !S.known(sc.school)) return null;
+    var v = S.decide({ key: sc.school, site: sc.site === true, override: sc.override, isGame: isGame(id), now: now });
+    return v ? { open: v.open, reason: 'school-' + v.reason, until: v.until || 0 } : null;
+  }
+
+  // state: { gamesLocked, itemAccess: { openUntil:{}, closedUntil:{}, defaultOn:{} }, schedule? } (any part may be missing)
   function evaluate(state, id, now) {
     state = state || {};
     now = Number(now) || Date.now();
@@ -152,6 +171,8 @@
     if (!known(id)) return { open: false, reason: 'unknown', until: 0 };
     if (entry(id).exempt) return { open: true, reason: 'exempt', until: 0 };
     if (entry(id).teacherOnly) return { open: false, reason: 'teacher-only', until: 0 };
+    var school = schoolVerdict(state, id, now);
+    if (school) return school;
     if (state.gamesLocked === true && isGame(id)) return { open: false, reason: 'locked', until: 0 };
     var access = state.itemAccess || {};
     var openUntil = num(own(access.openUntil, id));
