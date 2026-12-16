@@ -78,6 +78,7 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   // ---- no lesson yet ----
   await pr.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   await expect(pr.locator('a#phWatch')).toBeVisible({ timeout: 60000 });
+  await expect(pr.getByText('Loading your school').first()).toBeHidden({ timeout: 60000 });
   await shot(pr, 'principal-home-has-Live-classes');
   await pr.goto(SITE + '/principal-watch/index.html', { waitUntil: 'domcontentloaded' });
   await expect(pr.locator('#classes .quiet')).toContainText(/no lesson|has a lesson/, { timeout: 60000 });
@@ -119,6 +120,8 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   await mark(A, 'WATCH-MARK-A-4417'); await mark(B, 'WATCH-MARK-B-9062');
   await expect.poll(() => mirrored(pr), { timeout: 90000 }).toMatch(/WATCH-MARK-A-4417/);
   await expect.poll(() => mirrored(pr), { timeout: 90000 }).toMatch(/WATCH-MARK-B-9062/);
+  await expect(pr.locator('.tile .wait:visible'), 'both pictures are on show').toHaveCount(0, { timeout: 30000 });
+  await expect(pr.locator('#fttTeacherQuickBar'), 'no teacher controls on the watch page').toHaveCount(0);
   await shot(pr, 'principal-sees-both-boys-live');
   await shot(t, 'teacher-sees-Principal-is-viewing');
   await shot(A, 'boy-sees-the-note');
@@ -134,12 +137,16 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
         const o = e.getBoundingClientRect(); if (!o.width || !o.height || getComputedStyle(e).visibility === 'hidden' || !e.checkVisibility()) return;
         if (Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1) bad.push(e.tagName + ' ' + (e.id || e.textContent || '').slice(0, 30));
       });
+      // Every button of the top bar is still whole and inside the window.
+      const bar = document.querySelector('.cp-topbar')!, edge = bar.getBoundingClientRect().right;
+      bar.querySelectorAll('button').forEach(b => { const o = b.getBoundingClientRect(); if (o.width && b.checkVisibility() && o.right > edge + 1) bad.push('cut off: ' + (b.textContent || '').trim().slice(0, 30)); });
       return bad;
     });
     expect(hit, `the tag at ${s.width}x${s.height}`).toEqual([]);
     expect(await pr.evaluate(() => { const d = document.documentElement, g = document.getElementById('grid')!; return d.scrollHeight <= innerHeight && d.scrollWidth <= innerWidth && g.scrollHeight <= g.clientHeight + 1; }), `the watch page fits ${s.width}x${s.height}`).toBe(true);
     const note = await A.locator('#cpMirrorNote').boundingBox();
     expect(note!.x >= 0 && note!.x + note!.width <= s.width && note!.height < 26, `the boys' note is one line at ${s.width}`).toBe(true);
+    if (s.width === 1366) await shot(t, 'teacher-tag-all-buttons-fit');
     if (s.width === 1024) { await shot(t, 'teacher-tag-small-window'); await shot(pr, 'principal-small-window'); }
   }
   for (const p of [t, pr, A]) await p.setViewportSize({ width: 1366, height: 768 });
@@ -156,7 +163,8 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   // ---- the teacher's own Live Screens still work while he is being watched ----
   await t.getByRole('button', { name: /^Student Screens/ }).click();
   await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(2);
-  await expect.poll(() => t.evaluate(() => Array.from(document.querySelectorAll('.board-tile iframe')).map(f => { try { return (f as HTMLIFrameElement).contentDocument?.body?.innerText || ''; } catch { return ''; } }).join('|')), { timeout: 90000 }).toMatch(/WATCH-MARK-A-4417[\s\S]*|WATCH-MARK-B-9062[\s\S]*/);
+  await expect.poll(() => t.evaluate(() => Array.from(document.querySelectorAll('.board-tile iframe')).map(f => { try { return (f as HTMLIFrameElement).contentDocument?.body?.innerText || ''; } catch { return ''; } }).join('|')), { timeout: 90000 }).toMatch(/WATCH-MARK-A-4417[\s\S]*WATCH-MARK-B-9062|WATCH-MARK-B-9062[\s\S]*WATCH-MARK-A-4417/);
+  await t.waitForTimeout(1000);
   await shot(t, 'teacher-own-Student-Screens-still-work');
 
   // ---- refused: another school's class, the teacher himself, a made-up pass ----
@@ -185,6 +193,7 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   await db('PUT', `${W}/classes/${CLASS}/schoolId`, 'other_test_school');   // put() above already put the old value on the undo list
   await expect(pr.locator('#status')).toContainText('You can no longer watch this class', { timeout: 100000 });
   await expect(pr.locator('.tile')).toHaveCount(0);
+  await expect(button, 'and the class leaves his list').toHaveCount(0);
   await expect(t.locator('#cpWatchTag')).toHaveCount(0);
   await shot(pr, 'access-taken-away-while-watching');
   expect(errors, errors.join('\n')).toEqual([]);

@@ -129,14 +129,21 @@
   function endClass(){for(const w of Array.from(watchers.values())){tell(w.connection,{type:'watch-ended',reason:'ended'});try{w.connection.close()}catch{}}watchers.clear();snaps.clear();clearInterval(timer);timer=0;render()}
 
   // ---- The small tag in the teacher's top bar, in its own place right after "3 of 12 joined" ----
+  // The bar must still show every button whole: after the tag comes or goes the bar is measured again (fitTopBar in classroom-annotate.js, on
+  // resize). When the bar is at its tightest the tag takes two short lines, and in a small window it takes the place of the page's name.
+  const CSS='#cpWatchTag{flex:0 0 auto;white-space:nowrap;font:700 12px/1.4 system-ui,sans-serif;color:#172033;background:#fde68a;border-radius:999px;padding:2px 9px}'
+    +'.cp-topbar.cp-fit3 #cpWatchTag{white-space:normal;width:82px;box-sizing:border-box;font-size:10.5px;line-height:1.15;text-align:center;border-radius:10px;padding:3px 4px}'
+    +'@media(max-width:1300px){.cp-topbar.cp-fit3:has(#cpWatchTag) .cp-topbar-title h1{display:none}}';
+  let styled=false;
+  function refit(){try{window.dispatchEvent(new Event('resize'))}catch{}}
   function showTag(on){
+    if(on&&!styled&&document.head){styled=true;const css=document.createElement('style');css.textContent=CSS;document.head.append(css)}
     if(on&&!tag){
       const after=document.querySelector('.cp-topbar .cp-joined');if(!after)return;
       tag=document.createElement('span');tag.id='cpWatchTag';tag.setAttribute('role','status');tag.title='Your principal is looking at the students’ sols.tools screens. Watch only: nothing in your lesson changes.';
       tag.textContent='👁 Principal is viewing';
-      tag.style.cssText='flex:0 0 auto;white-space:nowrap;font:700 12px/1.4 system-ui,sans-serif;color:#172033;background:#fde68a;border-radius:999px;padding:2px 9px';
-      after.after(tag);
-    }else if(!on&&tag){tag.remove();tag=null}
+      after.after(tag);refit();
+    }else if(!on&&tag){tag.remove();tag=null;refit()}
   }
   function render(){
     const on=looking().length>0;showTag(on);

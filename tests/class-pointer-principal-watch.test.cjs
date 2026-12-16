@@ -150,6 +150,10 @@ test('the page and its tile: principals only, not in view-as, writes nothing; th
   const js=read('principal-watch/watch.js'),html=read('principal-watch/index.html'),home=read('teacher-home.html');
   assert.match(js,/access\.accountType==='principal'/);assert.doesNotMatch(js,/\.(set|update|push|remove|transaction)\(\{|\.ref\([^)]*\)\.(set|update|push|remove)\(/);
   assert.match(html,/teacher-page-guard\.js/);
+  assert.match(html,/__fttGlobalTeacherControls=true/,'no lock, timer or pointer buttons on a watch-only page');
+  const tw=read('class-pointer-prototype/teacher-watch.js');
+  assert.equal((tw.match(/refit\(\)/g)||[]).length,3,'the top bar is measured again when the tag comes and when it goes');
+  assert.match(read('class-pointer-prototype/classroom-annotate.js'),/addEventListener\('resize',\(\)=>\{topFitKey=''/,'a resize event measures the top bar again');
   assert.match(home,/previewActive\?'<span class="ph-tile off" id="phWatch" aria-disabled="true">/);assert.match(home,/<a class="ph-tile" id="phWatch" href="principal-watch\/index\.html">/);
   assert.match(read('class-pointer-prototype/live-mirror-student.js'),/Your teacher or principal can see your sols\.tools screen/);
 });

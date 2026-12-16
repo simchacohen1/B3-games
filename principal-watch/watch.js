@@ -56,8 +56,8 @@
     const rest=classes.length-on.length,q=document.createElement('span');q.className='quiet';
     q.textContent=!classes.length?'':rest===0?'':on.length?rest+(rest===1?' other class has':' other classes have')+' no lesson right now.':'None of your '+classes.length+' classes has a lesson right now. A class appears here by itself when its teacher starts.';
     box.append(q);
-    if(!selected&&on.length&&!/has ended/.test($('status').textContent))status('Choose a class to see the students’ screens.');
-    else if(!selected&&!on.length&&!/has ended/.test($('status').textContent))status('');
+    if(!selected&&on.length&&!/has ended|no longer/.test($('status').textContent))status('Choose a class to see the students’ screens.');
+    else if(!selected&&!on.length&&!/has ended|no longer/.test($('status').textContent))status('');
   }
   function choose(id){
     disconnect();selected=id;focus='';refused='';tries=0;setBoys([]);renderClasses();
@@ -112,7 +112,7 @@
     if(message.type==='watch-roster'){setBoys(Array.isArray(message.list)?message.list.filter(b=>b&&typeof b.id==='string'&&typeof b.sid==='string').slice(0,120):[]);say();return}
     if(message.type==='watch-data'&&typeof message.id==='string'&&typeof message.sid==='string'&&message.m){const m=members.get(message.sid);if(m&&m.id===message.id)LM()?.fromStudent(m,message.m);return}
     if(message.type==='watch-ended'){
-      if(message.reason==='removed'){const id=selected;disconnect();refused=id;room=(lessons.get(id)||{}).roomId||'';setBoys([]);status('You can no longer watch this class.')}
+      if(message.reason==='removed'){const id=selected;classes=classes.filter(c=>c.id!==id);lessons.delete(id);choose('');status('You can no longer watch this class.')}
       else again('The lesson has ended.');
     }
   }
