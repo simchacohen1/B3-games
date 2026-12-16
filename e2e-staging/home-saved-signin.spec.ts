@@ -23,13 +23,16 @@ test('a signed-in boy comes back to Home: one call, a slow message, and a retry'
   await signInStudent(page, boy!, SITE);
   const bar = page.locator('#studentBar'), msg = page.locator('#loginMsg'), form = page.locator('#studentNameInput');
 
-  let calls = 0;
-  page.on('request', r => { if (AUTH.test(r.url()) && r.method() === 'POST') calls++; });
+  // Home signs him in once (it was: verify, login, login). The Class Pointer script on this page makes one 'verify' of its own in the
+  // background (activity-share.js); Home does not wait for it.
+  const calls: string[] = [];
+  page.on('request', r => { if (AUTH.test(r.url()) && r.method() === 'POST') calls.push(String(JSON.parse(r.postData() || '{}').action)); });
   const started = Date.now();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(bar).toBeVisible({ timeout: 30000 });
-  console.log('Back on Home after ' + (Date.now() - started) + ' ms, sign-in calls: ' + calls);
-  expect(calls).toBe(1);
+  console.log('Back on Home after ' + (Date.now() - started) + ' ms, sign-in calls: ' + calls.join(', '));
+  expect(calls.filter(a => a === 'login')).toHaveLength(1);
+  expect(calls.filter(a => a !== 'login').length).toBeLessThanOrEqual(1);
   await shot(page, '1-back-on-home');
 
   const slow = async (route: Route) => { await new Promise(r => setTimeout(r, 9000)); await route.continue().catch(() => undefined); };
