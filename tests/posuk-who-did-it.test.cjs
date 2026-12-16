@@ -40,6 +40,8 @@ test('the newest recording of a pasuk decides its square; deleted ones do not co
 test('a whole perek fits across a 1366 screen (also the longest one, 67 pesukim); longer ranges scroll sideways instead', () => {
   const inner = 1366 - 32 - 24 - 4;
   for (const n of [18, 38, 57, 67]) assert.ok(W.sizes(inner, 480, 20, n, true, 24).width <= inner, n + ' pesukim fit');
+  assert.ok(W.sizes(inner, 440, 20, 38, true, 24).row * 20 + 24 <= 440, '20 boys fit without scrolling down');
+  assert.equal(W.sizes(inner, 440, 20, 38, true, 24, 180).name, 180, 'a long name is shown in full');
   const parsha = W.sizes(inner, 480, 20, 146, false, 44);
   assert.equal(parsha.col, 30); assert.ok(parsha.width > inner);
 });

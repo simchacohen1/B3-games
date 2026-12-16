@@ -55,8 +55,11 @@ test.beforeAll(async () => {
   });
   await patch(v);
 });
+// A full-size class for the last check: 14 more fictional boys, only in this run's own class.
+const MORE = ['Aharon', 'Boruch', 'Dovid', 'Efraim', 'Gershon', 'Hershel', 'Levi', 'Menachem', 'Nosson', 'Pinchas', 'Shmuel', 'Tzvi', 'Yehoshua', 'Zalman'].map((n, i) => ({ id: `zzwdi_${CLASS.replace(/[^A-Za-z0-9]/g, '').slice(-24)}_${i}`, name: 'Fictional ' + n }));
 test.afterAll(async () => {
   const v: Record<string, null> = {};
+  for (const b of MORE) for (const k of [`b3Games/students/${b.id}`, `${WS}/members/${b.id}`, `posukPractice/submissions/${b.id}`]) v[k] = null;
   for (const b of boys) for (const k of ['submissions', 'reviews', 'attempts', 'students']) v[`posukPractice/${k}/${b.id}`] = null;
   if (TOKEN && boys.length) await patch(v);
 });
@@ -142,6 +145,7 @@ test('a boy sends a pasuk; the teacher sees who did what, who is missing, and he
   const fit = await box(tp);
   expect(fit.x, 'a perek needs no sideways scrolling').toBeLessThanOrEqual(0);
   expect(fit.y).toBeLessThanOrEqual(0);
+  expect(await tp.locator('[data-boyname]').evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent)), 'names are shown in full').toEqual([]);
   expect(await noPageScroll(tp)).toBe(true);
   const cell = (boy: number, p: number) => tp.locator(`[data-sid="${boys[boy].id}"][data-play="Vayigash_44_${p}"]`);
   await expect(cell(0, REAL)).toContainText('⏳');
@@ -210,5 +214,28 @@ test('a boy sends a pasuk; the teacher sees who did what, who is missing, and he
   await expect(tp.locator('.wdi-t thead .wdi-groups')).toBeVisible();
   expect(await overlapsAtEverySize(tp), 'this parsha').toEqual([]);
   await tp.setViewportSize({ width: 1366, height: 768 });
+
+  // ---- A full-size class (22 boys): one perek still fits on one screen ----
+  const v: Record<string, unknown> = {};
+  MORE.forEach((b, i) => {
+    v[`b3Games/students/${b.id}/profile`] = { id: b.id, name: b.name, active: true, classId: CLASS };
+    v[`${WS}/members/${b.id}`] = { active: true, name: b.name, studentId: b.id };
+    for (let p = 1; p <= 34 - i; p++) v[`posukPractice/submissions/${b.id}/zzwdi_${p}`] = { id: 'zzwdi_' + p, studentId: b.id, classId: CLASS, selectionKey: `x_44_${p}`, posukKeys: [`${p < 18 ? 'Mikeitz' : 'Vayigash'}_44_${p}`],
+      sefer: 'Bereishis', perek: 44, startPosuk: p, endPosuk: p, submittedAt: now - p * 1000, ...(p > 28 ? { status: 'pending' } : { status: 'gold', score: 10 - (p + i) % 4 }) };
+  });
+  await patch(v);
+  await tp.reload({ waitUntil: 'domcontentloaded' });
+  await tp.addStyleTag({ content: '.b3-staging-notice{display:none!important}' });   // only on staging, never on the real site
+  await tp.locator('#whoTabBtn').click();
+  await expect(tp.locator('.wdi-t tbody tr')).toHaveCount(22, { timeout: 90000 });
+  await tp.locator('[data-perek]').selectOption('44');
+  await expect(tp.locator('.wdi-t .wdi-nums th')).toHaveCount(34 + 2);
+  await tp.waitForTimeout(400);
+  await shot(tp, '11-full-class-22-boys-one-perek');
+  const full = await box(tp);
+  expect(full.x, '22 boys: no sideways scrolling').toBeLessThanOrEqual(0);
+  expect(full.y, '22 boys: no scrolling down').toBeLessThanOrEqual(0);
+  expect(await noPageScroll(tp)).toBe(true);
+  expect(await overlapsAtEverySize(tp), '22 boys').toEqual([]);
   expect(problems, 'no script errors').toEqual([]);
 });

@@ -41,10 +41,13 @@
     return shown + (columns.length > n ? ' +' + (columns.length - n) + ' more' : '');
   }
   /* One perek always fits across the screen. Longer ranges keep a comfortable square and scroll sideways in their own box. */
-  function sizes(width, height, boys, columns, fit, headH){
-    const name = 132, miss = 86, share = Math.floor((width - name - miss - 2) / Math.max(1, columns));
-    const col = Math.max(fit ? 14 : 30, Math.min(46, share)), total = name + miss + columns * col;
-    const row = Math.max(25, Math.min(40, Math.floor((height - headH - (total > width ? 16 : 2)) / Math.max(1, boys))));
+  // longest = the width the longest name needs: names are shown in full, unless a very long perek needs the room.
+  function sizes(width, height, boys, columns, fit, headH, longest){
+    const miss = 86, n = Math.max(1, columns), need = Math.max(90, Math.min(210, longest || 132));
+    const share = name => Math.floor((width - name - miss - 2) / n);
+    const name = fit && share(need) < 16 ? Math.min(need, 132) : need;
+    const col = Math.max(fit ? 14 : 30, Math.min(46, share(name))), total = name + miss + columns * col;
+    const row = Math.max(20, Math.min(40, Math.floor((height - headH - (total > width ? 16 : 2)) / Math.max(1, boys))));
     return { name, miss, col, row, width:total };
   }
 
@@ -252,15 +255,20 @@
         '<span class="wdi-sp"></span><button type="button" class="wdi-link" data-open="' + esc(sid) + '">📈 Open his progress</button><button type="button" class="wdi-link" data-close aria-label="Close his list">✕</button>');
       mark();
     }
+    function longestName(t){
+      const b = t.querySelector('[data-boyname]'), pen = document.createElement('canvas').getContext('2d');
+      pen.font = getComputedStyle(b).font;
+      return Math.ceil(Math.max(...st.tally.rows.map(r => pen.measureText(r.name).width))) + 20;
+    }
     function layout(){
       const box = host && host.querySelector('.wdi-grid'), t = box && box.querySelector('table');
       if(!t) return;
-      const s = sizes(box.clientWidth, box.clientHeight, st.tally.rows.length, st.columns.length, st.range.mode === 'perek', t.tHead.offsetHeight);
+      const s = sizes(box.clientWidth, box.clientHeight, st.tally.rows.length, st.columns.length, st.range.mode === 'perek', t.tHead.offsetHeight, longestName(t));
       t.style.width = s.width + 'px';
       t.querySelector('.wdi-cn').style.width = s.name + 'px'; t.querySelector('.wdi-cm').style.width = s.miss + 'px';
       t.querySelectorAll('.wdi-cp').forEach(c => { c.style.width = s.col + 'px'; });
       t.style.setProperty('--rh', s.row + 'px');
-      t.classList.toggle('tight', s.col < 26);
+      t.classList.toggle('tight', s.col < 26); t.classList.toggle('tiny', s.col < 19); t.classList.toggle('short', s.row < 25);
       // A longer range slides sideways under the names and the Missing column, which stay put on purpose (solid background).
       const slides = s.width > box.clientWidth;
       t.querySelectorAll('.wdi-n,.wdi-m').forEach(x => { if(slides) x.dataset.overlapOk = 'names and totals stay put while the pesukim scroll sideways'; else delete x.dataset.overlapOk; });
