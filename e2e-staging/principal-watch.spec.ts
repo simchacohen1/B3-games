@@ -58,12 +58,18 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   const uid = await pr.evaluate(() => (window as any).firebase.auth().currentUser.uid);
   const record = await db('GET', `${W}/teachers/${uid}`);
   expect(record?.accountType, 'the fictional principal has a principal record').toBe('principal');
-  expect(record?.inviteId, 'and it names the invitation').toBeTruthy();
-  const invite = await db('GET', `${W}/teacherInvites/${record.inviteId}`);
-  expect(invite?.schoolId, 'and the invitation has a school').toBeTruthy();
+  // A real principal's record gets its invitation link when he signs in with Google (teacher-claim-core.cjs). The fictional one signs in with a
+  // password, so he never got it: give him the same link for this run (put back afterwards).
+  const inviteId = record.inviteId || 'principal_funtorahtools_staging_test';
+  const invite = await db('GET', `${W}/teacherInvites/${inviteId}`);
+  expect(invite?.email, 'the invitation is the fictional principal\'s').toBe(principal!.email);
+  expect(invite?.schoolId, 'and it has a school').toBeTruthy();
+  await put(`${W}/teachers/${uid}/inviteId`, inviteId);
+  await put(`${W}/teacherInvites/${inviteId}/claimedUid`, uid);
+  await put(`${W}/teacherInvites/${inviteId}/accountType`, 'principal');
   for (const id of [CLASS, OTHER]) {
     await put(`${W}/teachers/${uid}/classIds/${id}`, true);
-    await put(`${W}/teacherInvites/${record.inviteId}/classIds/${id}`, true);
+    await put(`${W}/teacherInvites/${inviteId}/classIds/${id}`, true);
     await put(`${W}/classes/${id}/toolGrants/class-pointer`, true);
   }
   await put(`${W}/classes/${CLASS}/schoolId`, invite.schoolId);
