@@ -42,6 +42,7 @@ test('owner signs in with a fresh browser: the class list and the other saved fi
   const q = await quietOwner(browser);
   const list = `${WS}/teachers/${q.uid}/classIds`, lesson = `b3Games/teachers/${q.uid}/halacha/${CLASS}`, note = `b3Games/admins/${q.uid}/${CLASS}`;
   try {
+    // Run this spec on its own: owner-teacher-home-classes.spec.ts takes the same class off the list when it ends.
     // Runs of other branches share this fictional owner, and one still on the old code can empty the list meanwhile.
     // The old code empties it on EVERY fresh sign-in, so one clean round out of three is real proof; three bad ones fail.
     let last: any = null, kept = false;
@@ -54,12 +55,19 @@ test('owner signs in with a fresh browser: the class list and the other saved fi
       try {
         const page = await ctx.newPage(), warnings: string[] = [];
         page.on('console', m => { if (/Could not (migrate|seed|mirror)/.test(m.text())) warnings.push(m.text().slice(0, 300)); });
+        // What THIS browser sends to the database, so a change made by somebody else's run cannot be mistaken for ours.
+        let sent = '';
+        page.on('websocket', ws => ws.on('framesent', f => { sent += String(f.payload); }));
         await signInAdult(page, owner!, SITE);
         await expect.poll(() => q.read(`b3Games/teachers/${q.uid}/updatedAt`), { message: 'the setup step ran and the database rules allowed it', timeout: 60000 }).not.toBe(stampBefore);
         expect(warnings, 'the setup step reported no refusal').toEqual([]);
         expect(await q.read(`${WS}/teachers/${q.uid}/role`)).toBe('owner');
+        for (const record of [`${WS}/teachers/${q.uid}`, `b3Games/teachers/${q.uid}`, `b3Games/admins/${q.uid}`]) {
+          expect(sent, `the setup step wrote single fields of ${record.replace(q.uid, '<owner>')}`).toContain(`"${record}/role":`);
+          expect(sent.includes(`"${record}":`), `this browser never replaces the whole record ${record.replace(q.uid, '<owner>')}`).toBe(false);
+        }
         last = { before, after: await q.read(list), lesson: await q.read(lesson), note: await q.read(note) };
-        console.log(`round ${round}: classes before ${Object.keys(before || {}).length}, after ${Object.keys(last.after || {}).length}`);
+        console.log(`round ${round}: classes before ${Object.keys(before || {}).length}, after ${Object.keys(last.after || {}).length}; Halacha area ${last.lesson ? 'kept' : 'LOST'}, admin field ${last.note ? 'kept' : 'LOST'}`);
         kept = JSON.stringify(last) === JSON.stringify({ before, after: before, lesson: { round }, note: { round } });
         if (kept) {
           await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
