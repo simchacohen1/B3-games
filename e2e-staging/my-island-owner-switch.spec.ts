@@ -125,9 +125,9 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await signInAdult(owner, ownerAccount!, SITE);
   await owner.goto(`${SITE}/teacher-home.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
   await answerClassQuestion(owner);
-  await expect(owner.locator('#b3OwnerSidebar')).toHaveCount(1, { timeout: 60000 });
-  await owner.locator('#b3OwnerSidebar button', { hasText: 'Owner Admin' }).first().click();
-  const admin = owner.frameLocator('#b3OwnerPane iframe');
+  await expect(owner.locator('#thSide')).toBeVisible({ timeout: 60000 });
+  await owner.locator('#thSide [data-admin="owner-admin"]').click();
+  const admin = owner.frameLocator('#thPaneFrame');
   await admin.getByRole('button', { name: /Tools ON \/ OFF/ }).click({ timeout: 60000 });
   const sw = admin.locator('[data-school-tool="my-island"]');
   await expect(sw).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
