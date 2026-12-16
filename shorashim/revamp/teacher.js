@@ -64,12 +64,12 @@
     const missedTotals = {};
     const levelOptions = sel => '<option value="">-</option>' + bank.levels.map(l => `<option value="${l.n}"${sel === l.n ? ' selected' : ''}>Level ${l.n}</option>`).join('');
     const agoText = n => (n <= 0 ? 'today' : (n === 1 ? 'yesterday' : n + ' days ago'));
-    const moved = t => (!t.to ? 'did not finish' : (t.up ? 'up ' + t.up + (t.up === 1 ? ' level' : ' levels') : 'no change'));
+    const moved = t => (!t.to ? 'Not finished' : (t.up ? 'Up ' + t.up + (t.up === 1 ? ' level' : ' levels') : 'No change'));
     /* "Test my level again": his last one (when, and how many levels he moved up); the earlier ones show when the mouse rests on it */
     const retestCell = data => {
       const all = E.retests((data.points || {}).unlocked), t = all[all.length - 1]; if (!t) return '-';
       const hist = all.slice(-5).reverse().map(x => x.day + ': ' + (x.to ? 'Level ' + x.from + ' to ' + x.to + ', ' : 'from Level ' + x.from + ', ') + moved(x)).join('\n');
-      return `<span class="retested" title="${esc(hist)}">${t.up ? `<b>▲ ${moved(t)}</b>` : moved(t)}<small>${agoText(E.diffDays(day, t.day))}${t.up ? `, Level ${t.from} → ${t.to}` : ''}</small></span>`;
+      return `<span class="retested" title="${esc(hist)}">${t.up ? `<b>▲ ${moved(t)}</b>` : moved(t)}<small>${agoText(E.diffDays(day, t.day))}${t.up ? `: ${t.from} → ${t.to}` : ''}</small></span>`;
     };
     const renderBoys = () => {
       $('boysBody').innerHTML = rows.map(r => {
@@ -83,7 +83,7 @@
         const ago = last ? E.diffDays(day, S.schoolDay(new Date(last))) : null;
         const lastTxt = ago == null ? 'never' : agoText(ago);
         const start = Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
-        const startNote = !start ? '<small>not tested yet</small>' : `<small>${prof.startSaved ? 'from his new test' : (prof.startBy === 'teacher' ? 'set by you' : 'from the test')}</small>`;
+        const startNote = !start ? '<small>not tested yet</small>' : `<small>${prof.startSaved ? 'his new test' : (prof.startBy === 'teacher' ? 'set by you' : 'from the test')}</small>`;
         const pending = !start && Number(note.startLevel) ? Number(note.startLevel) : 0;
         return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? (eff.changed ? start : Math.max(start, sm.level)) : '-'}</td><td>${retestCell(r.data)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
       }).join('') || '<tr><td colspan="10">No boys in this class yet.</td></tr>';

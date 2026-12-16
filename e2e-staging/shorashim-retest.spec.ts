@@ -5,6 +5,7 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 // Shorashim "Test my level again" (owner 2026-12-16): a boy on level 10 asks for a new test, knows everything up to level 29 and moves to level 30.
 // He keeps what he mastered, can do it once a day, and the teacher sees when and how many levels. A boy who misses never moves down.
+// Run it alone: the other Shorashim specs use the same two boys and clear their data.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_SHORASHIM_PREVIEW must be a fun-torah-tools-staging address.');
@@ -128,8 +129,8 @@ test('Test my level again: level 10 to level 30, once a day, nothing lost, never
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     const r1 = t.locator(`tr[data-sid="${A1}"]`), r2 = t.locator(`tr[data-sid="${A2}"]`);
-    await expect(r1.locator('.retested')).toContainText('up 20 levels'); await expect(r1.locator('.retested')).toContainText('today, Level 10 → 30');
-    await expect(r2.locator('.retested')).toContainText('no change'); await expect(r2.locator('.retested')).toContainText('today');
+    await expect(r1.locator('.retested')).toContainText('Up 20 levels'); await expect(r1.locator('.retested')).toContainText('today: 10 → 30');
+    await expect(r2.locator('.retested')).toContainText('No change'); await expect(r2.locator('.retested')).toContainText('today');
     for (const size of SIZES) {
       await t.setViewportSize(size); await t.waitForTimeout(400); await noScroll(t, `teacher ${size.width}x${size.height}`); expect(await overlaps(t), `teacher ${size.width}x${size.height}`).toEqual([]);
       if (size.width > 1200) expect(await t.evaluate(() => { const g = document.querySelector('.tstudents .scrollbox')!; return g.scrollWidth - g.clientWidth; }), `the boys table fits without side-scrolling at ${size.width}`).toBeLessThanOrEqual(1);
