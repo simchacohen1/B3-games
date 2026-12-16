@@ -35,6 +35,10 @@
       var s = document.createElement('script'); s.src = url; s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
     });
   }
+  // The school's clock (school-clock.js): locks, stars and timed openings follow the server's time, never this computer's own clock.
+  if (!window.B3SchoolClock && !document.querySelector('script[src*="school-clock.js"]')) load(new URL('school-clock.js?v=20261215-1', base).href).catch(function () { /* own clock */ });
+  function schoolNow() { return window.B3SchoolClock ? window.B3SchoolClock.now() : Date.now(); }
+  window.addEventListener('b3:school-clock', function () { if (core && lockReady) evaluate(); });
   // My files opens in a new tab, where no lesson is running, so that tab does not know which class the boy is in right now. The page
   // that opens it adds ?liveClass=<class> (saved-work.js) and the lock check uses that class, as the lesson page does. Without it a
   // boy in several classes was covered by "Locked by your teacher" when ANY other class had Class Pointer locked.
@@ -166,7 +170,7 @@
     // class in session by its schedule. A lock in his OTHER classes does not count (most boys are in two or more classes, so one
     // locked class used to cover them in all of them). Only when none of these is known is a tool locked because ANY class locks it.
     var has = function (cid) { return !!cid && Object.prototype.hasOwnProperty.call(locksByClass, cid); };
-    var now = Date.now(), live = String(window.ClassPointerLiveClass || openerClass()), signedIn = signedInClass();
+    var now = schoolNow(), live = String(window.ClassPointerLiveClass || openerClass()), signedIn = signedInClass();
     // His own class's locks are still on the way: wait for them (they are read again by themselves), never judge by another class.
     if (!has(live) && signedIn && !has(signedIn) && (!myClassIds || myClassIds.indexOf(signedIn) >= 0)) return;
     var meeting = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
@@ -376,7 +380,7 @@
     scheduledOpen: function (id, classId) {
       if (classId && core && locksByClass[classId] && core.FEATURES) {
         var f = core.FEATURES.filter(function (x) { return x.id === id; })[0];
-        return !!f && core.featureState(locksByClass[classId], f, Date.now()).kind === 'scheduled-open';
+        return !!f && core.featureState(locksByClass[classId], f, schoolNow()).kind === 'scheduled-open';
       }
       return !!(states[id] && states[id].kind === 'scheduled-open');
     },
