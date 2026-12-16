@@ -85,6 +85,11 @@ async function spySound(page: Page) {
 }
 const plays = (page: Page) => page.evaluate(() => (window as any).__plays.length as number);
 const FIRST = 21, SECOND = 22, THIRD = 23;
+// The fictional boy's recordings of these three posukim, also ones left waiting by a run that failed.
+async function removeRecordings(page: Page) {
+  await expect(page.locator('#gradeWaiting')).toBeVisible({ timeout: 60000 });
+  log('removed: ' + await page.evaluate(`(async () => { let n = 0; for (const s of gradeData.items.filter(x => x.sid === 'test_student_alef' && x.status === 'pending' && [${[FIRST, SECOND, THIRD]}].includes(Number(x.startPosuk)))) { await postGradeAction({ action: 'posuk-delete', studentId: s.sid, submissionId: s.id }); n++; } return n; })()`));
+}
 
 test('recordings arrive while the teacher page is open: silent; only Play and Start marking make sound', async ({ browser }) => {
   test.setTimeout(540000);
@@ -96,6 +101,8 @@ test('recordings arrive while the teacher page is open: silent; only Play and St
   await expect(tp.locator('#gradeTabBtn')).toBeVisible({ timeout: 60000 });
   expect(await tp.evaluate(async cls => { try { await (window as any).B3SiteSettings.manageClassAccessAction(cls, 'submissionOpenChange', { op: 'open', rule: 'p:Bereishis_1' }); return true; } catch (_e) { return false; } }, CLASS)).toBe(true);
   expect(await tp.evaluate(async cls => { try { await (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + cls + '/posukPracticeLimit').set({ startSefer: 'Bereishis', startPerek: 1, startPosuk: 1, endSefer: 'Bereishis', endPerek: 1, endPosuk: 31 }); return true; } catch (_e) { return false; } }, CLASS)).toBe(true);
+  await tp.locator('#gradeTabBtn').click();
+  await removeRecordings(tp);
 
   const sp = await (await browser.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
   await signInStudent(sp);
@@ -168,7 +175,7 @@ test('recordings arrive while the teacher page is open: silent; only Play and St
   // clean up: the boy's test recordings
   await tp.locator('#gradeTabBtn').click();
   await expect(card(FIRST)).toBeVisible({ timeout: 60000 });
-  console.log('cleaned: ' + await tp.evaluate(`(async () => { let n = 0; for (const s of gradeData.items.filter(x => x.sid === 'test_student_alef' && x.status === 'pending' && [${[FIRST, SECOND, THIRD]}].includes(Number(x.startPosuk)))) { try { await postGradeAction({ action: 'posuk-delete', studentId: s.sid, submissionId: s.id }); n++; } catch (_e) {} } return n; })()`));
+  await removeRecordings(tp);
 });
 
 test('live Student Screens: a boy playing his own recording is silent on the teacher computer', async ({ page }) => {
