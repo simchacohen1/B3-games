@@ -150,7 +150,11 @@ test('two tabs: the workbook in front counts, whatever the tab behind says', asy
     const screens = await t.context().newPage(); screens.on('dialog', x => x.accept().catch(() => undefined));
     await screens.goto(classroom, { waitUntil: 'domcontentloaded' });
     await expect.poll(() => screens.evaluate(() => (window as any).ClassPointerTeacherTabs?.isCompanion?.()), { timeout: 60000 }).toBe(true);
-    await screens.getByRole('button', { name: /^Student Screens/ }).click();
+    // The button starts working a moment after the page has connected: click until the tiles are there.
+    await expect(async () => {
+      await screens.getByRole('button', { name: /^Student Screens/ }).click({ timeout: 5000 });
+      await expect(screens.locator('.board-tile').first()).toBeVisible({ timeout: 5000 });
+    }).toPass({ timeout: 90000 });
     const tile = screens.locator('.board-tile').filter({ hasText: boyA.name });
     await expect(tile).toContainText('2 tabs open', { timeout: 60000 });
     await expect.poll(() => tile.locator('.board-mirror .replayer-wrapper').count(), { timeout: 120000 }).toBeGreaterThan(0);
