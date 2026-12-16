@@ -162,9 +162,9 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await expect(teacher.locator('[data-switch="my-island"]')).toHaveCount(0);
   await shot(teacher, 'teacher-what-can-boys-use-no-my-island');
   await teacher.goto(`${SITE}/games-tools-settings.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(teacher.locator('body')).toContainText('Word Bank', { timeout: 60000 });
+  await expect(teacher.locator('[data-item-row="word-bank"]')).toBeVisible({ timeout: 60000 });
   await teacher.waitForTimeout(2000);
-  await expect(teacher.locator('body')).not.toContainText('My Island');
+  await expect(teacher.locator('[data-item-row="my-island"]')).toHaveCount(0);
   await seesComingSoon(teacher);
   await shot(teacher, 'teacher-opens-page-coming-soon');
 
