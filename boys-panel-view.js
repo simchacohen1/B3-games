@@ -58,6 +58,8 @@
       if (!list.length) return;
       var box = el('section'); box.className = 'bpv-sec';
       var h = el('h3', sec[1]); h.style.background = sec[2]; h.setAttribute('data-section', sec[0]); box.appendChild(h);
+      var t = list[0].timer;   // the section is on a timer (timed Open all / Close all)
+      if (t) h.appendChild(el('span', ' ⏱ ' + (t.open ? 'Open' : 'Closed') + (t.forever ? ' until the teacher stops it' : ' until ' + new Date(t.until).toLocaleTimeString([], { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })), 'font-size:15px;margin-left:10px'));
       var grid = el('div'); grid.className = 'bpv-grid';
       list.forEach(function (item) {
         var card = el('div'); card.className = 'bpv-item'; card.setAttribute('data-item', item.id); card.setAttribute('data-open', item.open ? '1' : '0');

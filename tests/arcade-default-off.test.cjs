@@ -238,7 +238,7 @@ test('Open all Learning Games opens only the learning games and leaves everythin
 
 test('teacher panel and Admin wiring for categories', () => {
   const center = read('multiplayer/center.js');
-  assert.ok(center.includes('"chooserOpenGroup-"'));
+  assert.match(center, /sectionTimers\.buttons/); assert.ok(read('multiplayer/section-timers.js').includes("'chooserOpenGroup-'"));
   assert.match(center, /policy\.GROUPS\.forEach/);
   assert.match(center, /policy\.groupOf\(item\.id, groupMap, /);
   assert.match(center, /"\/gameGroups"/);

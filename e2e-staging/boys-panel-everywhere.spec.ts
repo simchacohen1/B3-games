@@ -114,7 +114,7 @@ test('2. switching something on in the pop-up changes the status at once; the po
   // Close it all again from the Multiplayer Center's own top button (the same panel).
   await go(teacher, '/multiplayer/index.html');
   await teacher.locator('#whatBoysBtn').click();
-  for (const sid of ['tool', 'learning', 'recess']) await teacher.locator('#chooserCloseGroup-' + sid).click();
+  for (const sid of ['tool', 'learning', 'recess']) { await teacher.locator('#chooserCloseGroup-' + sid).click(); await teacher.locator('[data-section-ask="' + sid + '"] [data-for="today"]').click(); }
   await teacher.locator('#chooserCloseBtn').click();
   await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
   await expect(teacher.locator('#gameLockStatus')).toContainText(/closed/i);
@@ -181,14 +181,14 @@ test('5. panel matches the mockup: banner, three sections, icon + name + toggle,
   await sw(first).click();
   await expect(sw(first)).toHaveAttribute('aria-checked', 'false', { timeout: 30000 });
   await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
-  await f.locator('#chooserOpenGroup-recess').click();
+  await f.locator('#chooserOpenGroup-recess').click(); await f.locator('[data-section-ask="recess"] [data-for="today"]').click();
   await expect(teacher.locator('#fttBoysStatus')).not.toHaveText('All closed', { timeout: 30000 });
   await shot(teacher, 'recess-open-all');
-  await f.locator('#chooserCloseGroup-recess').click();
+  await f.locator('#chooserCloseGroup-recess').click(); await f.locator('[data-section-ask="recess"] [data-for="today"]').click();
   await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
-  await f.locator('#chooserOpenGroup-tool').click();
+  await f.locator('#chooserOpenGroup-tool').click(); await f.locator('[data-section-ask="tool"] [data-for="today"]').click();
   await expect(teacher.locator('#fttBoysStatus')).not.toHaveText('All closed', { timeout: 30000 });
-  await f.locator('#chooserCloseGroup-tool').click();
+  await f.locator('#chooserCloseGroup-tool').click(); await f.locator('[data-section-ask="tool"] [data-for="today"]').click();
   await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
   await shot(teacher, 'all-closed-again');
 });

@@ -142,7 +142,7 @@ test('3. teacher panel: everything closed, category buttons, one screen at 1366x
 test('4. Open all Learning Games opens only the learning games', async () => {
   await teacher.locator('#whatBoysBtn').click();
   await teacher.locator('#itemTimerDlg').selectOption('10');
-  await teacher.locator('#chooserOpenGroup-learning').click();
+  await teacher.locator('#chooserOpenGroup-learning').click(); await teacher.locator('[data-section-ask="learning"] [data-for="today"]').click();
   await teacher.locator('#chooserCloseBtn').click();
   await expect(teacher.locator('#gameLockStatus')).toContainText('open', { timeout: 30000 });
   await hub(s1);
@@ -160,13 +160,13 @@ test('4. Open all Learning Games opens only the learning games', async () => {
 test('5. Open all Recess Games adds recess without closing learning; Close all closes everything', async () => {
   await teacher.locator('#whatBoysBtn').click();
   await teacher.locator('#itemTimerDlg').selectOption('0');
-  await teacher.locator('#chooserOpenGroup-recess').click();
+  await teacher.locator('#chooserOpenGroup-recess').click(); await teacher.locator('[data-section-ask="recess"] [data-for="today"]').click();
   await teacher.locator('#chooserCloseBtn').click();
   await hub(s1);
   await expect(cards(s1)).toHaveCount(learningInHub.length + recessInHub.length, { timeout: 30000 });
   await shot(s1, 'boy-hub-learning-and-recess');
   await teacher.locator('#whatBoysBtn').click();
-  for (const sid of ['tool', 'learning', 'recess']) await teacher.locator('#chooserCloseGroup-' + sid).click();
+  for (const sid of ['tool', 'learning', 'recess']) { await teacher.locator('#chooserCloseGroup-' + sid).click(); await teacher.locator('[data-section-ask="' + sid + '"] [data-for="today"]').click(); }
   await teacher.locator('#chooserCloseBtn').click();
   await expect(teacher.locator('#gameLockStatus')).toContainText('Everything is closed', { timeout: 30000 });
   await expect(cards(s1)).toHaveCount(0, { timeout: 30000 });
@@ -293,7 +293,7 @@ test('11. daily minutes: a boy who plays up to the allowance is closed out of th
   await hub(teacher);
   await teacher.locator('#whatBoysBtn').click();
   await teacher.locator('#itemTimerDlg').selectOption('0');
-  await teacher.locator('#chooserOpenGroup-recess').click();
+  await teacher.locator('#chooserOpenGroup-recess').click(); await teacher.locator('[data-section-ask="recess"] [data-for="today"]').click();
   await teacher.locator('#chooserCloseBtn').click();
   await s1.goto(tagUrl, { waitUntil: 'domcontentloaded' });
   await expect(s1.getByText(/closed right now|used your/i)).toHaveCount(0, { timeout: 20000 });

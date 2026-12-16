@@ -31,7 +31,8 @@
     return ((policy && policy.ITEMS) || []).filter(function (item) { return !item.exempt; }).map(function (item) {
       var tool = item.group !== 'game' && !item.category;
       var section = tool ? 'tool' : policy.groupOf(item.id, (state || {}).groups || {}, ((state || {}).itemAccess || {}).group);
-      return { id: item.id, name: item.name || item.id, section: section, open: !!policy.evaluate(state || {}, item.id, now || schoolNow()).open };
+      var timer = policy.sectionTimer ? policy.sectionTimer(state, section, now || schoolNow()) : null;   // the section's timer, if one is running
+      return { id: item.id, name: item.name || item.id, section: section, timer: timer, open: !!policy.evaluate(state || {}, item.id, now || schoolNow()).open };
     });
   }
   // Listens to the class's lock state (the same three places the Multiplayer Center panel reads) and calls cb(summary).

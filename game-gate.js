@@ -694,6 +694,13 @@
         clearTimeout(arcadeWatch.timer); arcadeWatch.timer = setTimeout(checkNow, 150);
       }, function () {});
       arcadeWatch.offs.push(function () { schoolRef.off("value", schoolCb); });
+      var groupsRef = db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/gameGroups"), groupsFirst = true;
+      var groupsCb = groupsRef.on("value", function (snap) {
+        if (arcadeState) arcadeState.groups = snap.val();
+        if (groupsFirst) { groupsFirst = false; return; }
+        clearTimeout(arcadeWatch.timer); arcadeWatch.timer = setTimeout(checkNow, 150);
+      }, function () {});
+      arcadeWatch.offs.push(function () { groupsRef.off("value", groupsCb); });
     } catch (e) { arcadeWatch.id = ""; }
   }
   // A timer ran out or the game changed: decide again with what is known. While a check is reading (it starts by forgetting who he
@@ -778,8 +785,8 @@
     if (!arcadeState || arcadeState.unreadable) return { open: false, reason: "unreadable" };
     var r = key ? window.B3ArcadeOpen.evaluateFor(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow()) : { open: window.B3ArcadeOpen.anyGameOpen(arcadeState, schoolNow()), until: 0 };
     clearTimeout(arcadeTimer);
-    // A timer ends by the clock: look again the moment it runs out.
-    if (r.open && r.until > 0) arcadeTimer = setTimeout(redecide, Math.min(Math.max(r.until - schoolNow(), 0) + 300, 2147000000));
+    // A timer ends by the clock: look again the moment it runs out (a section closed for a while opens again by itself too).
+    if (r.until > 0) arcadeTimer = setTimeout(redecide, Math.min(Math.max(r.until - schoolNow(), 0) + 300, 2147000000));
     r.key = key;
     return r;
   }
@@ -929,7 +936,7 @@
     studentActive=true;
     {
       try{
-        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261211-labs",rootBase).href);
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261215-sections",rootBase).href);
         if(!window.B3ClassSchedule)await loadOneScript(new URL("class-schedule.js?v=20261209-schedule1",rootBase).href);
         // "Allow now" rules: loaded without waiting, so a slow or failed load never holds up the gate (no allowance until it is here).
         // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
@@ -939,7 +946,10 @@
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
         // The owner's school-wide defaults (open by default, daily minutes) and this boy's play time today (daily minutes).
-        try{arcadeState.school=await fetchJson(databaseUrl()+"/multiplayerCenter/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/schoolDefaults.json");}catch(schoolError){arcadeState.school=null;}
+        // gameGroups = the school's game categories: they say which section (and so which section timer) a game follows.
+        var schoolBase=databaseUrl()+"/multiplayerCenter/workspaces/"+encodeURIComponent(WORKSPACE_ID);
+        var schoolRows=await Promise.all(["schoolDefaults","gameGroups"].map(function(leaf){return fetchJson(schoolBase+"/"+leaf+".json").catch(function(){return null;});}));
+        arcadeState.school=schoolRows[0];arcadeState.groups=schoolRows[1];
         try{arcadeDay=window.B3ArcadeOpen.dayKey(schoolNow());arcadeUsage=(await fetchJson(arcadeBase(studentClassId)+"/gameTime/"+arcadeDay+"/"+encodeURIComponent(studentId)+".json"))||{};}catch(usageError){arcadeUsage={};}
         if(gameId==="class-pointer"){try{lessonRows=await fetchJson(databaseUrl()+"/"+lessonPath(studentClassId)+".json");}catch(lessonError){lessonRows=null;}}
         watchArcadeLive(studentClassId);

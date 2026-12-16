@@ -20,6 +20,13 @@ Read by: `site-settings.js`, `game-gate.js`, `backend/functions*/multiplayer-loc
 `backend/functions/yiddish-service/site-policy.js`. Teachers write it through the `funTorahClassAccess` function
 (`timedOpen` action in `class-access-core.cjs`).
 
+## Timed Open all / Close all for a section
+Each section of 🔒 "What can the boys use?" has a timed **Open all** and **Close all** (`multiplayer/section-timers.js`): 10 min, 15 min, rest of
+today, until I close it, or custom. One time is saved for the whole section, `itemAccess/openUntil/sec-<section>` or
+`itemAccess/closedUntil/sec-<section>`, and lies on top of the single items (`arcade-open-policy.js`, SECTION TIMERS). Nothing underneath is
+changed, so when it ends or is stopped the section is as it was. A game that moves to another section follows that section. The class lock and
+Lock Games still win, and so does a single item the teacher taps while the timer runs.
+
 ## How fast a student is locked
 `game-gate.js` re-reads the settings on a 30 s poll, **and** now holds a live Firebase stream of `siteSettings`, so a lock
 reaches a student already inside a tool within a few seconds.
