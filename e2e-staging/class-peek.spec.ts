@@ -140,7 +140,7 @@ test('Teacher Home and Class Pointer: Peek is in their own class box, and the ta
   await mark(two);
   await home.locator('#homeClassPick').selectOption('peek:' + CLS_B);
   await peeks(home, CLS_B); await expect(home.locator('#homeClassPick')).toHaveValue(CLS_B); await expect(home.locator('.th-classpick')).toBeHidden();
-  for (const [w, h] of [[1366, 768], [1280, 720], [1024, 768]]) {
+  for (const [w, h] of [[1536, 864], [1440, 900], [1366, 768], [1280, 720], [1024, 768]]) {
     await home.setViewportSize({ width: w, height: h }); await home.waitForTimeout(700); await tagIsClear(home); await shot(home, 'teacher-home-peeking-' + w);
   }
   await untouched(two, 'the other Teacher Home did not refresh'); await expect(two.locator('#homeClassPick')).toHaveValue(CLS_A); await expect(peekTag(two)).toHaveCount(0);
@@ -149,7 +149,7 @@ test('Teacher Home and Class Pointer: Peek is in their own class box, and the ta
   // Class Pointer opened in the peeking tab: the tag takes the place of its class box.
   await home.goto(SITE + '/class-pointer-prototype/classroom.html?dashboard=teacher&class=' + CLS_B, { waitUntil: 'domcontentloaded' });
   await peeks(home, CLS_B);
-  for (const [w, h] of [[1366, 768], [1280, 720], [1024, 768]]) {
+  for (const [w, h] of [[1536, 864], [1440, 900], [1366, 768], [1280, 720], [1024, 768]]) {
     await home.setViewportSize({ width: w, height: h }); await home.waitForTimeout(1500); await tagIsClear(home); await shot(home, 'class-pointer-peeking-' + w);
   }
   await home.locator('#fttPeekBack').click();
