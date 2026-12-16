@@ -6,7 +6,7 @@ test('every item is an icon + name + Open/Closed toggle (green / gray) that flip
   assert.match(c, /setAttribute\("role", "switch"\)/);
   assert.match(c, /isOpen \? "Open" : "Closed"/);
   assert.match(c, /if \(isOpen\) closeNow\(\[item\.id\]\)/); assert.match(c, /var writes = policy\.closeWrites\(ids, schoolNow\(\)\);/);
-  assert.match(c, /else openFor\(\[item\.id\]\)/); assert.match(c, /var writes = policy\.openWrites\(ids, schoolNow\(\), minutes, closesAt\(\)\);/);   // never past the start of the next class time
+  assert.match(c, /else openFor\(\[item\.id\]\)/); assert.match(c, /var writes = policy\.openWrites\(ids, schoolNow\(\), minutes, closesAt\(\), classLock\.whole\);/);   // a game never past the start of the next class time; a tool too when the whole site closes
   assert.doesNotMatch(c, /"Tick all"|"Open selected"|"Close selected"/); assert.doesNotMatch(c, /className = "bp-item"[\s\S]{0,300}checkbox/);
 });
 test('three coloured sections, each with its own Open all / Close all', () => {

@@ -14,7 +14,9 @@ test('Class Access panel uses the whole width: panel mode makes the shell ONE co
 test('Class Access tool list agrees with the banner: a locked class never shows its tools as Open', () => {
   const html = read('admin.html');
   // The effective state: the game's own switch AND (class open, or the game is starred to stay open during the lock).
-  assert.match(html, /const eff=open&&\(info\.open\|\|starred\),lockedNow=open&&!eff;/);
+  // In class only the games are closed: a learning tool still shows Open then, unless the class closes the whole site.
+  assert.match(html, /const eff=open&&\(info\.open\|\|starred\|\|\(cpGamesOnly\(st\)&&!B3ArcadeOpen\.closesInClass\(g\.id\)\)\),lockedNow=open&&!eff;/);
+  assert.match(html, /const cpGamesOnly=st=>st\.reason==="class"&&!st\.wholeSite;/);
   const row = html.match(/class="cp-toggle '\+\(eff\?"open":"closed"\)\+'"/);
   assert.ok(row, 'the toggle colour follows the effective state, not the raw switch');
   assert.match(html, /\(eff\?"✅ "\+CL\+" Open":lockedNow\?"🔒 "\+CL\+" Locked":"⛔ "\+CL\+" Closed"\)/);
