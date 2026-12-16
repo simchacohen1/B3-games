@@ -81,8 +81,10 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   await expect(pr.getByText('Loading your school').first()).toBeHidden({ timeout: 60000 });
   await shot(pr, 'principal-home-has-Live-classes');
   await pr.goto(SITE + '/principal-watch/index.html', { waitUntil: 'domcontentloaded' });
-  await expect(pr.locator('#classes .quiet')).toContainText(/no lesson|has a lesson/, { timeout: 60000 });
-  await expect(pr.locator(`.cls[data-cls="${CLASS}"]`)).toHaveCount(0);
+  if (test.info().retry === 0) {   // on a retry the first try's lesson may still count as running
+    await expect(pr.locator('#classes .quiet')).toContainText(/no lesson|has a lesson/, { timeout: 60000 });
+    await expect(pr.locator(`.cls[data-cls="${CLASS}"]`)).toHaveCount(0);
+  }
 
   // ---- the teacher starts a lesson and two boys come in ----
   const t = await mk();
@@ -109,14 +111,17 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   const button = pr.locator(`.cls[data-cls="${CLASS}"]`);
   await expect(button).toBeVisible({ timeout: 60000 });
   await expect(pr.locator(`.cls[data-cls="${OTHER}"]`)).toHaveCount(0);
-  const before = await size();
   await button.click();
   await expect(pr.locator('.tile')).toHaveCount(2, { timeout: 90000 });
 
   // ---- the teacher's tag and the boys' note; he is not counted as a student ----
   await expect(t.locator('#cpWatchTag')).toHaveText(/Principal is viewing/, { timeout: 30000 });
   for (const p of [A, B]) await expect(p.locator('#cpMirrorNote')).toHaveText('Your teacher or principal can see your sols.tools screen', { timeout: 60000 });
-  expect(await size()).toBe(before);
+  // A boy whose page reloads has two connections for a moment, so count boys, not connections.
+  const inLesson = await t.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).map((p: any) => ({ boy: p.studentId, peer: String(p.connection?.peer || '') })));
+  expect(new Set(inLesson.map(x => x.boy)).size, 'two boys, and the principal is not one of them').toBe(2);
+  expect(inLesson.filter(x => x.peer.startsWith('class-pointer-watch-'))).toEqual([]);
+  await expect(t.locator('.cp-joined')).toContainText('2 of 2');
   await mark(A, 'WATCH-MARK-A-4417'); await mark(B, 'WATCH-MARK-B-9062');
   await expect.poll(() => mirrored(pr), { timeout: 90000 }).toMatch(/WATCH-MARK-A-4417/);
   await expect.poll(() => mirrored(pr), { timeout: 90000 }).toMatch(/WATCH-MARK-B-9062/);

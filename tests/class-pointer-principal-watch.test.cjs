@@ -150,6 +150,8 @@ test('the page and its tile: principals only, not in view-as, writes nothing; th
   const js=read('principal-watch/watch.js'),html=read('principal-watch/index.html'),home=read('teacher-home.html');
   assert.match(js,/access\.accountType==='principal'/);assert.doesNotMatch(js,/\.(set|update|push|remove|transaction)\(\{|\.ref\([^)]*\)\.(set|update|push|remove)\(/);
   assert.match(html,/teacher-page-guard\.js/);
+  const player=s=>s.match(/live-mirror-teacher\.js\?v=[\w-]+/)[0];
+  assert.equal(player(html),player(read('class-pointer-prototype/classroom.html')),'the principal gets the same picture player version as the teacher');
   assert.match(html,/__fttGlobalTeacherControls=true/,'no lock, timer or pointer buttons on a watch-only page');
   const tw=read('class-pointer-prototype/teacher-watch.js');
   assert.equal((tw.match(/refit\(\)/g)||[]).length,3,'the top bar is measured again when the tag comes and when it goes');

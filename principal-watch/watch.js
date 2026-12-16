@@ -54,7 +54,7 @@
       b.addEventListener('click',()=>choose(c.id===selected?'':c.id));box.append(b);if(had===c.id)b.focus();
     }
     const rest=classes.length-on.length,q=document.createElement('span');q.className='quiet';
-    q.textContent=!classes.length?'':rest===0?'':on.length?rest+(rest===1?' other class has':' other classes have')+' no lesson right now.':'None of your '+classes.length+' classes has a lesson right now. A class appears here by itself when its teacher starts.';
+    q.textContent=!classes.length?'':rest===0?'':on.length?rest+(rest===1?' other class has':' other classes have')+' no lesson right now.':(classes.length===1?'Your class has no lesson':'None of your '+classes.length+' classes has a lesson')+' right now. A class appears here by itself when its teacher starts.';
     box.append(q);
     if(!selected&&on.length&&!/has ended|no longer/.test($('status').textContent))status('Choose a class to see the students’ screens.');
     else if(!selected&&!on.length&&!/has ended|no longer/.test($('status').textContent))status('');
