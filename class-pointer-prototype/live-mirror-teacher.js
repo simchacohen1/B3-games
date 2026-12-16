@@ -5,7 +5,7 @@
 (function(){
   if(window.ClassPointerLiveMirror)return;
   const here=document.currentScript?.src||'';
-  const GAP_MS={light:350,full:45},MAX_PENDING=6000,MAX_MESSAGE=6000000,MAX_EVENTS=3000;
+  const GAP_MS={light:350,full:45},MAX_PENDING=6000,MAX_MESSAGE=6000000,MAX_EVENTS=5000;   // more than a boy's page ever sends at once (MAX_BUFFER there), or a whole batch would be thrown away
   const sessions=new Map(); // student id -> session
   let libPromise=null;
 
@@ -228,7 +228,7 @@
     replayer.on('resize',size=>{if(s.replayer===replayer&&size&&size.width&&size.height){s.w=size.width;s.h=size.height;fit(s)}});
     for(const e of events){e.timestamp=base;replayer.addEvent(e)}
     const old=s.root;
-    s.root=root;s.replayer=replayer;
+    s.root=root;s.replayer=replayer;s.picId=s.connId;   // which of his pages (connections) this picture came from
     // Show the new picture, then remove the old one, so the tile never flashes empty.
     setTimeout(()=>{if(s.root===root){root.style.visibility='visible';s.shown=true;fit(s);applyPics(s);if(old)old.remove();document.dispatchEvent(new Event('classpointer:mirror-ready'))}else root.remove()},120);
   }
@@ -260,10 +260,13 @@
     if(s.ro){s.ro.disconnect();s.ro=null}
     s.host=null;
   }
+  // The connection (one page in one tab) the picture on show came from, or '' when there is none. Student Screens compares it with the
+  // tab the boy is looking at: when they differ, the picture is old and the tile says so.
+  function pictureFrom(m){const s=sessionOf(m,false);return s&&s.shown?s.picId||'':''}
   function ready(m){const s=sessionOf(m,false);return !!(s&&s.shown)}
   function forget(m){const s=sessionOf(m,false);if(!s)return;detach(m);reset(s);clearTimeout(s.timer);sessions.delete(s.key)}
   function forgetAll(){for(const s of Array.from(sessions.values())){if(s.ro)s.ro.disconnect();reset(s);clearTimeout(s.timer)}sessions.clear()}
   // Start loading the library as soon as Live Screens is about to be used.
   function preload(){return loadLib().catch(()=>{})}
-  window.ClassPointerLiveMirror={fromStudent,setRep,attach,detach,ready,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
+  window.ClassPointerLiveMirror={fromStudent,setRep,attach,detach,ready,pictureFrom,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
 })();

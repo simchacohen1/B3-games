@@ -1,7 +1,9 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { loadCredentials } from './staging-common';
+import { classAccess, stagingDb } from './fresh-boys';
 
 // Student Screens must follow the boy (owner, 2026-12-16): the tiles kept showing Davening after the boys had moved on, and a boy
 // with two tabs could show the wrong one. A fictional boy walks through his pages, then works with two tabs open, and the teacher's
@@ -17,7 +19,7 @@ const made = process.env.FTT_FOLLOW_BOYS ? JSON.parse(fs.readFileSync(process.en
 const boys: { id: string; name: string; passcode: string }[] = made?.boys || [];
 const CLASS = made?.classId || '';
 if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use the temporary class only.');
-test.skip(!SITE || !teacher?.email || boys.length < 2, 'NOT VERIFIED: needs FTT_FOLLOW_PREVIEW, the staging credentials and the run\'s fictional boys (students=5).');
+test.skip(!SITE || !teacher?.email || boys.length < 2 || !process.env.ACCESS_TOKEN, 'NOT VERIFIED: needs FTT_FOLLOW_PREVIEW, the staging credentials and the run\'s fictional boys (students=5).');
 test.setTimeout(1500000);
 test.use({ actionTimeout: 60000 });
 
@@ -29,6 +31,12 @@ const PAGE_WAIT_MS = 25000;   // how long the test waits before it calls a tile 
 const contexts: BrowserContext[] = [];
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+// Everything is opened for the temporary class, so the boy sees the real pages and not "Closed right now".
+test.beforeAll(async () => {
+  const policy = createRequire(path.resolve('package.json'))('./arcade-open-policy.js'), open: Record<string, boolean> = {};
+  for (const item of policy.ITEMS) if (!item.exempt) open[item.id] = true;
+  await stagingDb('PUT', `${classAccess(CLASS)}/defaultOn`, open);
+});
 test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
 
 // Runs on every boy page: a hidden marker with the page's address (it travels with the picture, so the test can read which page a tile
@@ -108,8 +116,31 @@ test('the tile follows the boy from page to page and from tab to tab', async ({ 
     const r = await follow(t, boys[0].name, landed);
     const size = await one.evaluate(() => ({ fullPictures: (window as any).__full.slice(0, 6), conn: (window as any).ClassPointerConn?.state?.() || null })).catch(() => null);
     note('page ' + where + (landed === where ? '' : ' (went to ' + landed + ')'), { ...r, ...size });
-    if (!r.ok || where === DAVENING || where === '/chazara/index.html') await shot(t, 'one-tab-' + (where.split('/')[1] || 'home') + (r.ok ? '' : '-STUCK'));
+    if (!r.ok || where === DAVENING || ['/chazara/index.html', '/halacha/index.html', '/chayus-meter/index.html'].includes(where)) await shot(t, 'one-tab-' + (where.split('/')[1] || 'home') + (r.ok ? '' : '-STUCK'));
   }
+
+  await one.goBack({ waitUntil: 'domcontentloaded' });
+  note('the Back button', await follow(t, boys[0].name, await one.evaluate(() => location.pathname)));
+
+  // ---- The picture is old and says so: he looks at something else, then opens a page that cannot send its picture ----
+  const says = async (view: Page, words: RegExp, wait: number) => { let text = ''; for (const end = Date.now() + wait; Date.now() < end;) { text = (await tileOf(view, boys[0].name)).text; if (words.test(text)) return { ok: true, shows: '', text }; await view.waitForTimeout(500); } return { ok: false, shows: '(label)', text }; };
+  await one.goto(SITE + DAVENING, { waitUntil: 'domcontentloaded' }); await follow(t, boys[0].name, DAVENING);
+  await look(one, false);
+  note('he is on another tab or app', await says(t, /On another tab or app · \d+ sec ago/, 30000));
+  await shot(t, 'label-on-another-tab-or-app');
+  await look(one, true);
+  await one.context().route('**/rrweb.umd.min.js*', r => r.abort());
+  await one.goto(SITE + '/chazara/index.html', { waitUntil: 'domcontentloaded' });
+  note('old picture, seconds', await says(t, /Old picture · \d+ sec ago/, 60000));
+  note('old picture, minutes', await says(t, /Old picture · [1-9] min ago/, 150000));
+  await shot(t, 'label-old-picture-minutes');
+  await t.locator('.board-tile', { hasText: boys[0].name }).click();
+  await expect(t.locator('.board-age-large')).toContainText(/Old picture · \d+ min ago/);
+  await shot(t, 'label-old-picture-opened-large');
+  await t.getByRole('button', { name: /Back to gallery/ }).click();
+  await one.context().unroute('**/rrweb.umd.min.js*');
+  await one.goto(SITE + '/halacha/index.html', { waitUntil: 'domcontentloaded' });
+  note('the label goes away on the next page', await (async () => { const r = await follow(t, boys[0].name, '/halacha/index.html'); await t.waitForTimeout(1500); const { text } = await tileOf(t, boys[0].name); return { ...r, ok: r.ok && !/Old picture|another tab/.test(text), text }; })());
 
   // ---- 2. Two tabs: the tile shows the one he is looking at (lesson tab, then a second Student Screens tab) ----
   const CHAZARA = '/chazara/index.html';
@@ -135,9 +166,11 @@ test('the tile follows the boy from page to page and from tab to tab', async ({ 
   await b.goto(classroom, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => b.evaluate(() => (window as any).ClassPointerTeacherTabs?.isCompanion?.()), { timeout: 60000 }).toBe(true);
   await expect.poll(() => b.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 30000 }).toBeGreaterThanOrEqual(2);
-  await b.getByRole('button', { name: /^Student Screens/ }).click();
+  await expect.poll(async () => { if (!(await b.locator('.board-tile').count())) await b.getByRole('button', { name: /^Student Screens/ }).click(); await b.waitForTimeout(1500); return b.locator('.board-tile').count(); }, { timeout: 60000 }).toBe(2);
   await twoTabs(b, 'second teacher tab');
 
   fs.writeFileSync(path.join(SHOTS, 'follow-log.json'), JSON.stringify(log, null, 1));
+  // Real classes: a page change must show within a few seconds (the limit allows for GitHub's slow machines).
+  for (const r of log) if (r.secs > 12 && r.ok) problems.push(r.step + ': took ' + r.secs + ' seconds');
   expect(problems, 'every tile showed the page the boy was looking at').toEqual([]);
 });
