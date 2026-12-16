@@ -393,3 +393,30 @@ test('the page loads the same shared scripts as the old Chazara page (never an o
     assert.ok(v(now), f); assert.equal(v(now), v(old), f);
   }
 });
+test('the timer runs out while he takes a breath: 2:00 of reading still pays 2 points (staging counted 119.8 s = 1 point)', () => {
+  for (const breath of [200, 1000, 3000]) {
+    const c = CC.speakCounter(); c.mark(0);
+    for (let t = 200; t <= 120000; t += 200) c.sample(t, t <= 120000 - breath);
+    assert.ok(c.seconds() < 120, 'not counted before the timer ends');
+    c.settle();
+    assert.equal(Math.floor(c.seconds() / 60), 2, breath + ' ms: ' + c.seconds());
+  }
+  // A long silence at the end still counts nothing, and silence alone never pays.
+  const s = CC.speakCounter(); s.mark(0);
+  for (let t = 200; t <= 60000; t += 200) s.sample(t, t <= 50000);
+  s.settle(); assert.equal(s.seconds(), 50);
+  const quiet = CC.speakCounter(); quiet.mark(0);
+  for (let t = 200; t <= 60000; t += 200) quiet.sample(t, false);
+  quiet.settle(); assert.equal(quiet.seconds(), 0);
+});
+test('pausing again and again never earns silent time', () => {
+  const c = CC.speakCounter(); let t = 0;
+  for (let i = 0; i < 20; i++) { c.mark(t); for (let k = 0; k < 20; k++) { t += 200; c.sample(t, false); } c.settle(); }
+  assert.ok(c.seconds() <= 5, String(c.seconds()));
+});
+test('the page settles the last breath at time up and at Pause, and sends the total again when the server is a moment behind', () => {
+  const app = fs.readFileSync('chazara-cycle/app.js', 'utf8');
+  assert.match(app, /if \(why === 'time'\) live\.speak\.settle\(\);/);
+  assert.match(app, /live\.speak\.settle\(\);\s*live\.paused = true;/);
+  assert.match(app, /Number\(r\.sessionCountedSeconds\) < finishedMinutes/);
+});

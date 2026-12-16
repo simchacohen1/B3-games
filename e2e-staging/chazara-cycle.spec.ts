@@ -43,7 +43,7 @@ async function newPage(browser: Browser, mic = false) {
         const ctx = new AudioContext(); await ctx.resume();
         const osc = ctx.createOscillator(); const gain = ctx.createGain(); const dest = ctx.createMediaStreamDestination();
         osc.type = 'sawtooth'; osc.frequency.value = 180; gain.gain.value = 0; osc.connect(gain); gain.connect(dest); osc.start();
-        let tick = 0; setInterval(() => { gain.gain.value = (tick++ % 5 === 4) ? 0 : 0.25; osc.frequency.value = 150 + (tick % 7) * 12; }, 100);
+        let tick = 0; setInterval(() => { gain.gain.value = (window as any).__silentBoy || (tick++ % 5 === 4) ? 0 : 0.25; osc.frequency.value = 150 + (tick % 7) * 12; }, 100);
         return dest.stream;
       };
     });
@@ -223,6 +223,24 @@ test('boy 2: his own cycle; at the end of the cycle it starts again', async () =
   await shot(boy2, 'boy2-cycle-finished-starts-again');
   // Boy 1's cycle was not touched by boy 2 (still where he chose to start: 2 of 3).
   await boy1.reload(); await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 3', { timeout: 45000 });
+});
+
+test('boy 2: the mic is on but he says nothing for a whole minute: no points, his place stays', async () => {
+  test.skip(!serverReady, 'NOT VERIFIED: the staging server does not have the chazara-live actions');
+  await boy2.reload(); await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1', { timeout: 45000 });
+  await boy2.evaluate(() => { (window as any).__silentBoy = true; });
+  await boy2.locator('#micBtn').click();
+  await expect(boy2.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
+  await boy2.locator('#minuteButtons .chip', { hasText: /^1 minute/ }).click();
+  await boy2.locator('#startBtn').click();
+  await expect(boy2.locator('#after')).toBeVisible({ timeout: 120000 });
+  await expect(boy2.locator('#sumTime')).toHaveText('01:00');
+  await expect(boy2.locator('#sumSoundText')).toHaveText('No sound detected');
+  await expect(boy2.locator('#sumPoints')).toHaveText('0 points earned');
+  await shot(boy2, 'boy2-silent-minute-no-points');
+  await boy2.locator('#saveReviewed').click();
+  await boy2.locator('#confirmYes').click();
+  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
 });
 
 test('teacher report: each boy\'s cycle size, place, minutes and points this week', async ({ browser }) => {

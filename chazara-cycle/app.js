@@ -401,7 +401,10 @@
     }
   }
   function pauseLive(why) {
-    const live = state.live; if (!live || live.paused) return;
+    const live = state.live; if (!live || live.paused || live.finished) return;
+    tickLive(); sampleLive(); // count right up to the pause
+    if (live.finished || live.ending) return; // the timer ran out at this very moment
+    live.speak.settle();
     live.paused = true; live.pausedBy = why || 'button';
     live.meter.pause(performance.now());
     $('live').dataset.paused = '1';
@@ -429,6 +432,7 @@
     live.ending = true; // tickLive below must not call finishLive again
     tickLive();
     sampleLive(); // Count right up to the end, not only to the last 200 ms sample.
+    if (why === 'time') live.speak.settle(); // the timer stopped him in the middle of a breath
     live.finished = true;
     clearInterval(live.sampler); clearInterval(live.ticker);
     live.meter.pause(performance.now());
@@ -439,7 +443,14 @@
       // Wait for a report already on its way, then send the final total.
       if (live.reportBusy) await live.reportPromise.catch(() => {});
       live.reportBusy = false; live.reportAgain = false;
-      await report();
+      let r = await report();
+      // The server never counts more than real time since it heard "start". When that message was slow it can be a moment
+      // behind at the end: wait that moment and send the total again, so a finished minute is never lost.
+      const finishedMinutes = Math.floor(seconds / 60) * 60;
+      for (let i = 0; i < 3 && r && r.ok && !r.capped && !r.paused && Number(r.sessionCountedSeconds) < finishedMinutes; i++) {
+        await new Promise(done => setTimeout(done, Math.min(5000, (finishedMinutes - Number(r.sessionCountedSeconds)) * 1000 + 300)));
+        r = await report();
+      }
     }
     $('finishBtn').disabled = false;
     state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, viewed: [...live.viewed], keys: live.keys.slice(), timeUp: why === 'time' };

@@ -273,7 +273,7 @@
     let credit = PAUSE_BRIDGE_MS; // pause time his heard voice has earned (full at Start: getting ready counts)
     return {
       // A new time base (session start, resume after a pause): the time in between never counts.
-      mark(now) { last = now; pending = 0; credit = PAUSE_BRIDGE_MS; },
+      mark(now) { last = now; pending = 0; },
       sample(now, heard) {
         if (last === null || !Number.isFinite(now) || now < last) { last = now; return; }
         const gap = now - last, dt = Math.min(MAX_READING_GAP_MS, gap); last = now;
@@ -284,6 +284,9 @@
         counted += bridged + dt; pending = 0;
         credit = Math.min(PAUSE_BRIDGE_MS, credit - bridged + dt);
       },
+      // The timer ran out (or he pressed Pause) in the middle of a breath: that short pause counts like any other. Without it
+      // a boy who read for all of 2:00 was counted 1:59.8 and lost the whole second point (staging, 16 Dec 2026).
+      settle() { if (pending <= PAUSE_BRIDGE_MS) { const b = Math.min(pending, credit); counted += b; credit -= b; } pending = 0; },
       seconds() { return Math.round(counted) / 1000; }
     };
   }
