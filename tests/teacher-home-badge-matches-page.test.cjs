@@ -137,16 +137,20 @@ test('Student Rewards: the Prize Store number and its list, for the class, also 
 
 test('Homework: the server count on the badge is the "waiting" list on the page', async () => {
   const work = [
-    { id: 'a1', publicationState: 'published', students: { s1: { status: 'submitted' }, s2: { status: 'approved' }, s3: { status: 'assigned' } } },
+    { id: 'a1', publicationState: 'published', students: { s1: { status: 'submitted' }, s2: { status: 'approved' }, s3: { status: 'assigned' }, s4: { status: 'approved', checkedAt: 5, approvedAt: 5, files: [{ id: 'f', at: 9, createdAt: 9, uploadedAt: 9 }] } } },
     { id: 'a2', publicationState: 'draft', students: { s1: { status: 'submitted' } } },
     { id: 'a3', publicationState: 'published', autoDone: true, students: { s1: { status: 'in_progress', files: [{ id: 'f' }] }, s2: { status: 'approved', files: [{ id: 'f' }] }, s3: { status: 'assigned' } } }];
+  // A photo sent after he was Done waits too; the server tells the page so with newFiles.
+  const HF = require('../backend/functions/homework-files-core.cjs');
+  work.forEach(a => Object.values(a.students).forEach(s => { s.newFiles = HF.newFilesSinceDone(s); }));
+  assert.equal(work[0].students.s4.newFiles, true);
   const server = {}, html = read('assignment-center/teacher.html');
-  vm.createContext(server); vm.runInContext(cut(read('backend/functions/homework-core.cjs'), 'const isWaiting = ', '// Simple assignments (def.autoDone)'), Object.assign(server, { publicationState: a => a.publicationState, sentWork: r => (r.files || []).length > 0 }));
+  vm.createContext(server); vm.runInContext(cut(read('backend/functions/homework-core.cjs'), 'const isWaiting = ', '// Simple assignments (def.autoDone)'), Object.assign(server, { HF, publicationState: a => a.publicationState, sentWork: r => (r.files || []).length > 0 }));
   const assignments = work.map(a => ({ ...a, counts: { waiting: vm.runInContext('(a => Object.values(a.students).filter(s => isWaiting(a, s)).length)', server)(a) } }));
   const line = n => html.split('\n').find(l => l.startsWith('function ' + n + '('));
   const page = run(['pubOf', 'isWaiting', 'sentAt', 'sentWork'].map(line).filter(Boolean).join('\n') + '\n' + cut(html, 'function waitingList(){', 'function drawWaitingCount'), { state: { data: { assignments: work } } })('waitingList().length');
   const h = await home({ classes: ['A'], grants: { homework: true }, functions: { teacherList: () => ({ assignments }), dmUnread: () => ({ unread: 0 }) } });
-  assert.equal(h.of('homework', 'A'), page); assert.equal(page, 2);
+  assert.equal(h.of('homework', 'A'), page); assert.equal(page, 3);
 });
 
 test('Messages: chats and older class messages, only the owner\'s own classes', async () => {
