@@ -127,3 +127,9 @@ test('every place that decides "open now" knows the school\'s categories, and th
   assert.equal(status.summarize(policy, s, NOW).open, recess.length);
   assert.equal(status.describe(policy, s, NOW).find(i => i.id === 'tag').timer.open, true);
 });
+
+test('a redraw of the full page keeps the scroll place: the list gets its height before the place is put back', () => {
+  const center = fs.readFileSync('multiplayer/center.js', 'utf8');
+  const fit = center.indexOf('fitPanelList(); requestAnimationFrame(fitPanelList);'), back = center.indexOf('list.scrollTop = keepTop;');
+  assert.ok(fit > 0 && back > fit);
+});

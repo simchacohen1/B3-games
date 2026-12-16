@@ -107,7 +107,7 @@ test('1. Recess games open for 10 minutes: panel, separate window and boy all fo
   await expect(timer(win, 'recess')).toContainText(/Open for (10:00|9:\d\d) more/);
   await expect(timer(teacher, 'recess')).toContainText(/Open for/);
   await isOn(win, 'tag', true); await isOn(win, 'yiddish', false);
-  await timer(win, 'recess').scrollIntoViewIfNeeded(); await fits(win); await fits(teacher);
+  await win.evaluate(() => document.querySelector('[data-section-timer="recess"]')?.scrollIntoView({ block: 'nearest' })); await fits(win); await fits(teacher);
   await shot(win, 'popup-recess-open-10-min'); await shot(teacher, 'window-recess-open-10-min');
   await expect(card('Tic Tac Toe')).toBeVisible({ timeout: 45000 });   // no reload
   await expect(covered()).toBeHidden({ timeout: 45000 });

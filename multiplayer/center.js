@@ -352,11 +352,11 @@
         var top = embedded ? [] : [head];
         var strip = allowStrip();
         chooserBody.append.apply(chooserBody, top.concat(lockBar ? [lockBar] : [], strip ? [strip] : [], [note, list, foot]));
-        list.scrollTop = keepTop;
         if (keepFocus) { var again = document.getElementById(keepFocus); if (again && again !== document.activeElement) again.focus({ preventScroll: true }); }
         // Full page (?view=panel): the page always fits the screen (1366x768); only the list scrolls inside its own box
         // (while the class is locked the cards are two lines high, see .bp-locked).
-        if (pageMode) { fitPanelList = function () { var t = list.getBoundingClientRect().top + window.scrollY; list.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - t - foot.getBoundingClientRect().height - 6)) + "px"; }; requestAnimationFrame(fitPanelList); }
+        if (pageMode) { fitPanelList = function () { var t = list.getBoundingClientRect().top + window.scrollY; list.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - t - foot.getBoundingClientRect().height - 6)) + "px"; }; fitPanelList(); requestAnimationFrame(fitPanelList); }
+        list.scrollTop = keepTop;   // after the list has its height, or the full page loses his place
       };
       // While the class is locked: which items are let through right now, until when, and "Stop allowing all".
       var allowStrip = function () {
