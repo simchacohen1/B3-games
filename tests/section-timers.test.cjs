@@ -72,6 +72,13 @@ test('one tap during a section timer wins for that item, and moving the item or 
   assert.deepEqual(policy.pickWrites({}, 'tag', NOW), {}, 'no timer: nothing extra is written');
 });
 
+test('setting an item to open every day while its section is closed for now opens it at once (the newest choice wins)', () => {
+  let s = apply({}, policy.sectionWrites({}, 'tool', false, NOW + 60 * MIN, NOW));
+  s = apply(s, { ...policy.settingWrites('defaultOn', 'chazara', true), ...policy.pickWrites(s, 'chazara', NOW) });
+  assert.ok(open(s, 'chazara')); assert.ok(!open(s, 'halacha'));
+  assert.match(fs.readFileSync('games-tools-settings.js', 'utf8'), /wantOpen \? policy\.pickWrites\(policyState\(\), id, schoolNow\(\)\)/);
+});
+
 test('student tools and lab tools are sections of their own, and daily minutes still count', () => {
   const s = apply({}, policy.sectionWrites({}, 'tool', true, NOW + 10 * MIN, NOW));
   assert.ok(open(s, 'chazara')); assert.ok(!open(s, 'lab-abcdefgh12')); assert.ok(!open(s, 'tag'));

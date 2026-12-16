@@ -94,7 +94,8 @@
       b.addEventListener('click', function () {
         var wantOpen = o[0] === 'open';
         if (SCHOOL) write(policy.schoolSettingWrites('defaultOn', id, wantOpen ? true : null));
-        else write(policy.settingWrites('defaultOn', id, wantOpen));
+        // The newest choice wins: set to open while its section is on a timer, the item opens now too.
+        else write(Object.assign(policy.settingWrites('defaultOn', id, wantOpen), wantOpen ? policy.pickWrites(policyState(), id, schoolNow()) : {}));
       });
       seg.appendChild(b);
     });
