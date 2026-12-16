@@ -43,11 +43,13 @@
   /* One perek always fits across the screen. Longer ranges keep a comfortable square and scroll sideways in their own box. */
   // longest = the width the longest name needs: names are shown in full, unless a very long perek needs the room.
   function sizes(width, height, boys, columns, fit, headH, longest){
-    const miss = 86, n = Math.max(1, columns), need = Math.max(90, Math.min(210, longest || 132));
+    const miss = 98, n = Math.max(1, columns), need = Math.max(90, Math.min(210, longest || 132));
     const share = name => Math.floor((width - name - miss - 2) / n);
-    const name = fit && share(need) < 16 ? Math.min(need, 132) : need;
-    const col = Math.max(fit ? 14 : 30, Math.min(46, share(name))), total = name + miss + columns * col;
-    const row = Math.max(20, Math.min(40, Math.floor((height - headH - (total > width ? 16 : 2)) / Math.max(1, boys))));
+    let name = fit && share(need) < 16 ? Math.min(need, 120) : need;
+    const col = Math.max(fit ? 14 : 30, Math.min(46, share(name)));
+    name = Math.max(name, Math.min(need, width - miss - columns * col - 2));   // pixels left over go to the names
+    const total = name + miss + columns * col;
+    const row = Math.max(19, Math.min(40, Math.floor((height - headH - (total > width ? 16 : 2)) / Math.max(1, boys))));
     return { name, miss, col, row, width:total };
   }
 

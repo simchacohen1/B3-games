@@ -237,6 +237,7 @@ test('a boy sends a pasuk; the teacher sees who did what, who is missing, and he
   const full = await box(tp);
   expect(full.x, '22 boys: no sideways scrolling').toBeLessThanOrEqual(0);
   expect(full.y, '22 boys: no scrolling down').toBeLessThanOrEqual(0);
+  expect(await tp.locator('td.wdi-m, .wdi-t td button').evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth + 1).length), 'nothing is cut off').toBe(0);
   expect(await noPageScroll(tp)).toBe(true);
   expect(await overlapsAtEverySize(tp), '22 boys').toEqual([]);
   expect(problems, 'no script errors').toEqual([]);
