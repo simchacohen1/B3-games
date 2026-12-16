@@ -237,9 +237,11 @@ test('typed words never leave their spot when the workbook is pushed down or up,
     // The top of the painted words (or of the typing box), measured from the top of the workbook's frame.
     w.__gap = () => ink() - frame().top;
     w.__boxGap = () => (document.querySelector('#fttAnnotate .fa-editor') as HTMLElement).getBoundingClientRect().top - frame().top;
-    const painted = () => new Promise<void>(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); requestAnimationFrame(() => c.port2.postMessage(0)); });
+    // What is about to be drawn: a size watcher started in a frame runs after every other change in it, right before the drawing. (Looking
+    // any later can catch a page that a timer has moved but that is not drawn yet, which nobody ever sees.)
+    const drawn = (look: () => void) => new Promise<void>(r => requestAnimationFrame(() => { const e = document.createElement('i'); e.style.cssText = 'position:fixed;width:1px;height:1px'; document.body.append(e); const ro = new ResizeObserver(() => { ro.disconnect(); e.remove(); look(); r(); }); ro.observe(e); }));
     // Looks after every painting: how far were the words ever from their spot, and how far did the workbook move?
-    w.__watch = async (go: (() => void) | null, ms: number) => { const g = w.__gap(), top = frame().top; let worst = 0, moved = 0, looks = 0; if (go) go(); for (const s = performance.now(); performance.now() - s < ms;) { await painted(); looks += 1; const n = Math.abs(w.__gap() - g); worst = Math.max(worst, Number.isFinite(n) ? n : 999); moved = Math.max(moved, Math.abs(frame().top - top)); } return { worst, moved, looks }; };
+    w.__watch = async (go: (() => void) | null, ms: number) => { const g = w.__gap(), top = frame().top; let worst = 0, moved = 0, looks = 0, wrong = 0; if (go) go(); for (const s = performance.now(); performance.now() - s < ms;) await drawn(() => { looks += 1; const n = Math.abs(w.__gap() - g); if (!(n <= 2)) wrong += 1; worst = Math.max(worst, Number.isFinite(n) ? n : 999); moved = Math.max(moved, Math.abs(frame().top - top)); }); return { worst, moved, looks, wrong }; };
     // A row above the workbook opens or closes: the Interactive's own notice line.
     w.__row = (on: boolean) => { document.querySelector('#cpInteractive .cpia-note')!.textContent = on ? 'A notice above the workbook' : ''; };
   });
@@ -281,11 +283,11 @@ test('typed words never leave their spot when the workbook is pushed down or up,
   const hold = (await t.locator('#cpInteractive iframe').boundingBox())!, x = hold.x + hold.width * .4, y = hold.y + hold.height * .6;
   await t.mouse.click(x, y); await t.keyboard.type('HRivkah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); const rest = await gap();
   const a = await newPage(1366, 768, browser); await a.route(/interactive-view\.js/, r => r.abort()); await signInBoy(a, boys[0]);
-  const seen = { worst: 0, moved: 0 };
-  for (const until = Date.now() + 120000; Date.now() < until;) { const r = await t.evaluate(() => (window as any).__watch(null, 2000)); seen.worst = Math.max(seen.worst, r.worst); seen.moved = Math.max(seen.moved, r.moved); if (await t.locator('#cpiaSeeNote').isVisible()) break; }
+  const seen = { worst: 0, moved: 0, looks: 0, wrong: 0, notice: false };
+  for (const until = Date.now() + 120000; Date.now() < until;) { const r = await t.evaluate(() => (window as any).__watch(null, 2000)); seen.worst = Math.max(seen.worst, r.worst); seen.moved = Math.max(seen.moved, r.moved); seen.looks += r.looks; seen.wrong += r.wrong; if (await t.locator('#cpiaSeeNote').isVisible()) { seen.notice = true; break; } }
   report['a boy joins'] = { ...seen, down: (await t.locator('#cpInteractive iframe').boundingBox())!.y - hold.y }; await shot(t, 'words-stay-a-boy-joined');
   console.log(JSON.stringify(report)); fs.writeFileSync(path.join(SHOTS, 'measured-words-stay.json'), JSON.stringify(report, null, 2));
-  await expect(t.locator('#cpiaSeeNote'), 'the row for a boy who does not see it').toBeVisible();
+  expect(seen.notice, 'the row for a boy who does not see it opened').toBe(true); expect(Math.abs((report['a boy joins'] as any).down), 'and pushed the workbook down').toBeGreaterThan(10);
   expect(seen.worst, 'a boy joins: the words were never off their spot').toBeLessThanOrEqual(2); expect(Math.abs(await gap() - rest)).toBeLessThanOrEqual(2);
   await stop(t); await removeStandIns(t);
 });
