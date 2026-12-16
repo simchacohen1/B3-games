@@ -1180,6 +1180,8 @@
     ta.addEventListener('blur',()=>setTimeout(()=>{if(editor&&editor.ta===ta&&!textbar.contains(document.activeElement))finishEditor(true)},0));
     for(const type of ['pointerdown','click'])ta.addEventListener(type,e=>e.stopPropagation());
     editor={ta,s,item,at,size,px,color,align,bold,font};root.append(ta);grow();
+    // The cursor goes in at once: on a slow computer, letters typed before the timer below would be lost.
+    try{ta.focus({preventScroll:true})}catch{}
     if(item){selected=null;scheduleRender()}
     setTimeout(()=>{try{ta.focus({preventScroll:true})}catch{ta.focus()}},0);
     sync();

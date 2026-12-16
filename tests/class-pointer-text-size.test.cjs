@@ -177,3 +177,11 @@ test('a size button stays the same button when the toolbar refreshes, so a tap m
   box.refresh(false,[4,5,6]);assert.notEqual(sizeBox.children[0],dot);
   box.refresh(true,[4,5,6]);assert.equal(sizeBox.children[0].dataset.px,'12');
 });
+
+test('the typing box takes the cursor as it opens: letters typed right away on a slow computer are not lost',()=>{
+  // Waiting for a timer lost the first letters (staging, 15 Dec 2026; 12 of 12 times in a browser slowed down 20 times, 0 of 12 now).
+  const open=between(toolbar,'function startEditor(','function finishEditor(');
+  const shown=open.indexOf('root.append(ta)'),cursor=open.indexOf('ta.focus('),timer=open.indexOf('setTimeout(()=>{try{ta.focus(');
+  assert.ok(shown>0&&cursor>shown,'it is on the page first');
+  assert.ok(timer<0||cursor<timer,'and the cursor goes in before any timer');
+});
