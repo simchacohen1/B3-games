@@ -148,7 +148,7 @@ test('🔒 status ("46 open" / "All closed"): nothing is reported until all the 
   assert.deepEqual(calls, []);
   handlers[paths[2]].ok({ val: () => null });
   assert.deepEqual(calls, []);
-  handlers[paths[4]].ok({ val: () => null });
+  for (const at of paths.slice(4)) handlers[at].ok({ val: () => null });   // recess, the class times and the class lock
   assert.deepEqual(calls, []);
   handlers[paths[3]].err();                              // a failed read counts as answered
   assert.deepEqual(calls, ['2 open']);                   // never "All closed" first

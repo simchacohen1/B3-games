@@ -40,7 +40,7 @@ test('recess opens and closes My Island, a Lab tool and Class Activities, on the
   for (const at of ['my-island', 'class-activities']) { await page.goto(`${SITE}/${at}/index.html`, { waitUntil: 'domcontentloaded' }); await expect(gate(page)).toHaveText(/Closed right now/, { timeout: 45000 }); }
 
   const now = Date.now(), end = now + 30 * 60000, day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(now).toLowerCase();
-  await stagingDb('PUT', RECESS, { windows: { r1: { label: 'Lunch', days: [day], start: ny(now), end: ny(end), items } }, updatedAt: now });
+  await stagingDb('PUT', RECESS, { breaks: { b1: { label: 'Lunch', days: [day], start: ny(now), end: ny(end), items } }, updatedAt: now });
   expect(await lab()).toEqual({ status: 200, open: true });
   await expect(gate(page)).toBeHidden({ timeout: 45000 });
   await page.screenshot({ path: path.join(SHOTS, 'tools-1-class-activities-open-in-recess.png') });

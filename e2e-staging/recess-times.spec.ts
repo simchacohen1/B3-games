@@ -4,7 +4,7 @@ import path from 'node:path';
 import { loadCredentials } from './staging-common';
 import { freshBoys, signInFreshBoy, stagingDb, stagingSite, type Boy } from './fresh-boys';
 
-// Scheduled recess. A teacher sets it in 🔒 What can the boys use? > Recess times; it opens the picked things by itself at the
+// Scheduled recess: part of the class's one schedule (Class times page > Recess). At a break it opens the picked things by itself at the
 // start and closes them by itself at the end, for two boys (one whose computer clock is 50 minutes wrong, in another time zone).
 // He can stop it, it survives an earlier "closed for today", and a teacher of another class can not touch it.
 // Run with the workflow input students=5 (fresh fictional boys in a temporary class of their own).
@@ -18,12 +18,12 @@ test.skip(!SITE || !FRESH || !mine || !other || !process.env.ACCESS_TOKEN, 'NOT 
 test.setTimeout(12 * 60 * 1000);
 
 const CLASS = FRESH?.classId || '', DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const RECESS = `b3Games/workspaces/b3-2026/classes/${CLASS}/locks/recess`, ACCESS = `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess`;
+const RECESS = `b3Games/workspaces/b3-2026/classes/${CLASS}/locks/recess`, ACCESS = `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess`, TIMES = `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/schedule`;
 const TOOL = 'chayus-meter', GAME = 'connect-four';
 const nyTime = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
 const nyDay = (ms = Date.now()) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(ms).toLowerCase();
 const contexts: BrowserContext[] = [];
-test.afterEach(async () => { for (const c of contexts.splice(0)) await c.close().catch(() => undefined); await stagingDb('DELETE', RECESS).catch(() => undefined); });
+test.afterEach(async () => { for (const c of contexts.splice(0)) await c.close().catch(() => undefined); await stagingDb('DELETE', RECESS).catch(() => undefined); await stagingDb('DELETE', TIMES).catch(() => undefined); });
 let n = 0;
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, `${String(++n).padStart(2, '0')}-${name}.png`) });
 
@@ -94,7 +94,9 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
 
   // The teacher adds it on the screen.
   await teacher.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}&view=panel`, { waitUntil: 'domcontentloaded' });
+  const panelUrl = teacher.url();
   await teacher.locator('#recessTimesBtn').click({ timeout: 60000 });
+  await expect(teacher.locator('#recessAdd')).toBeVisible({ timeout: 60000 });
   await shot(teacher, 'recess-screen-empty');
   await teacher.locator('#recessAdd').click();
   for (const d of DAYS) { const b = teacher.locator(`.rc-day[data-day="${d}"]`); if ((await b.getAttribute('aria-pressed') === 'true') !== (d === nyDay())) await b.click(); }
@@ -108,8 +110,8 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await expect(teacher.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
   // Full page: the list of games uses the room there is.
   expect((await teacher.locator('.rc-items').boundingBox())!.height, 'the list fills the page').toBeGreaterThan(250);
-  await tidy(teacher, '#recessEditor'); await bugButtonClear(teacher, '#recessEditor'); await shot(teacher, 'recess-screen-saved');
-  expect(Object.keys((await stagingDb('GET', RECESS)).windows)).toHaveLength(1);
+  await tidy(teacher, '#box'); await bugButtonClear(teacher, '#recessBox'); await shot(teacher, 'recess-screen-saved');
+  expect(Object.keys((await stagingDb('GET', RECESS)).breaks)).toHaveLength(1);
   // Not yet: it waits for its time, also for the boy whose clock is 50 minutes ahead.
   if (Date.now() < start - 5000) await expect(gate(wrongClock)).toHaveText(/Closed right now/);
   await shot(wrongClock, 'boy-before-recess-closed');
@@ -130,8 +132,8 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await shot(gamer, 'boy-games-during-recess');
 
   // The panel shows it; closing one thing by hand holds until recess ends.
-  await teacher.locator('#recessBack').click();
-  await expect(teacher.locator('#recessStrip')).toContainText('Lunch is on until');
+  await teacher.goto(panelUrl, { waitUntil: 'domcontentloaded' });
+  await expect(teacher.locator('#recessStrip')).toContainText('Lunch is on until', { timeout: 60000 });
   await expect(teacher.locator('#recessTimesBtn')).toHaveText('🕒 Recess times');
   await expect(teacher.locator(`[data-switch="${TOOL}"]`)).toHaveText('Open');
   await expect(teacher.locator('[data-open]').filter({ visible: true }).first(), 'the badge at the top counts recess too').toHaveText('3 open', { timeout: 8000 });   // Class Pointer and the two of recess
@@ -148,8 +150,18 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await teacher.locator('#recessResume').click();
   await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 });
 
+  // A class time starts: the class is closed, recess too. The class is over: recess is on again.
+  await stagingDb('PUT', TIMES, { days: { [nyDay()]: { a: { start: nyTime(Date.now() - 120000), end: nyTime(Date.now() + 20 * 60000) } } } });
+  await expect(gate(wrongClock)).toHaveText(/class time/, { timeout: 45000 });
+  await expect.poll(() => create(gamer, GAME), { timeout: 30000 }).not.toBe('made');
+  await expect(teacher.locator('#recessStrip')).toHaveCount(0, { timeout: 30000 });
+  await shot(wrongClock, 'boy-class-time-closes-recess');
+  await stagingDb('DELETE', TIMES);
+  await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 });
+
   // It closes by itself at the end.
   await teacher.locator('#recessTimesBtn').click();
+  await expect(teacher.locator('#recessEnd')).toBeVisible({ timeout: 60000 });
   const soon = Math.ceil((Date.now() + 45000) / 60000) * 60000;
   await teacher.locator('#recessEnd').fill(nyTime(soon)); await teacher.locator('#recessSave').click();
   await expect(teacher.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
@@ -164,7 +176,7 @@ test('a teacher of another class can not change it, and a boy can not either', a
   const save = (page: Page) => page.evaluate(async classId => {
     const token = await (window as any).firebase.auth().currentUser.getIdToken();
     const r = await fetch('https://us-central1-fun-torah-tools-staging.cloudfunctions.net/studentLocks', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ action: 'saveRecess', classId, windows: [{ label: 'X', days: ['mon'], start: '12:00', end: '12:30', items: ['bingo'] }] }) });
+      body: JSON.stringify({ action: 'saveRecess', classId, breaks: [{ label: 'X', days: ['mon'], start: '12:00', end: '12:30', items: ['bingo'] }] }) });
     return r.status;
   }, CLASS);
   expect(await save(await teacherPage(browser, other!))).toBe(403);
@@ -176,6 +188,9 @@ test('a teacher of another class can not change it, and a boy can not either', a
 // The way there for a teacher, one picture per click, with a red ring on what to press. These pictures go to the owner.
 test('step by step from Teacher Home: where a teacher sets recess for his class', async ({ browser }) => {
   await stagingDb('DELETE', RECESS);
+  // His class times: Monday-Thursday 9:00-12:00 and 12:45-2:30, Friday 9:00-10:30 and 11:00-12:00.
+  const week = { a: { start: '09:00', end: '12:00' }, b: { start: '12:45', end: '14:30' } };
+  await stagingDb('PUT', TIMES, { days: { mon: week, tue: week, wed: week, thu: week, fri: { a: { start: '09:00', end: '10:30' }, b: { start: '11:00', end: '12:00' } } } });
   const page = await teacherPage(browser, mine!);
   let step = 0;
   const ring = async (target: ReturnType<Page['locator']>, name: string) => {
@@ -198,27 +213,34 @@ test('step by step from Teacher Home: where a teacher sets recess for his class'
   const panel = page.frameLocator('iframe[title="What can the boys use?"]');
   await ring(panel.locator('#recessTimesBtn'), 'press-recess-times');
   await panel.locator('#recessTimesBtn').click();
-  await ring(panel.locator('#recessAdd'), 'press-add-a-recess');
-  await panel.locator('#recessAdd').click();
-  await expect(panel.locator('#recessStart')).toHaveValue('12:00'); await expect(panel.locator('#recessEnd')).toHaveValue('12:45');
-  await panel.getByRole('checkbox', { name: 'Connect 4' }).check(); await panel.getByRole('checkbox', { name: 'Chayus Meter' }).check();
-  await panel.locator('.rc-items').evaluate(e => { e.scrollTop = 0; });
-  await ring(panel.locator('.rc-form'), 'choose-days-times-and-games');
+  await ring(page.locator('#recessAdd'), 'the-class-schedule-press-add-a-recess');
+  await page.locator('#recessAdd').click();
+  await page.locator('[data-gap="12:00-12:45"]').click();   // the break between his two classes, one tap
+  await expect(page.locator('#recessStart')).toHaveValue('12:00'); await expect(page.locator('#recessEnd')).toHaveValue('12:45');
+  await page.getByRole('checkbox', { name: 'Connect 4' }).check(); await page.getByRole('checkbox', { name: 'Chayus Meter' }).check();
+  await page.locator('.rc-items').evaluate(e => { e.scrollTop = 0; });
+  await ring(page.locator('.rc-form'), 'choose-days-times-and-games');
   // Friday is different: a second recess starts with the same games.
-  await panel.locator('#recessAdd').click();
-  await panel.locator('#recessName').fill('Friday recess'); await panel.locator('.rc-day[data-day="fri"]').click();
-  await panel.locator('#recessStart').fill('10:30'); await panel.locator('#recessEnd').fill('11:00');
-  await ring(panel.locator('#recessSave'), 'friday-different-press-save');
-  await panel.locator('#recessSave').click();
-  await expect(panel.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
-  await ring(panel.locator('#recessBack'), 'saved-press-back');
-  await panel.locator('#recessBack').click();
-  await expect(panel.locator('#recessTimesBtn')).toHaveText(/· (today|tomorrow|[A-Z][a-z]{2}) \d+:\d\d [ap]m/);
+  await page.locator('#recessAdd').click();
+  await page.locator('#recessName').fill('Friday recess');
+  for (const d of DAYS) { const b = page.locator(`.rc-day[data-day="${d}"]`); if ((await b.getAttribute('aria-pressed') === 'true') !== (d === 'fri')) await b.click(); }
+  await page.locator('[data-gap="10:30-11:00"]').click();
+  await tidy(page, '#box');
+  await ring(page.locator('#recessSave'), 'friday-different-press-save');
+  await page.locator('#recessSave').click();
+  await expect(page.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
+  await ring(page.locator('#partTimes'), 'saved-class-times-are-on-the-same-page');
+  await page.locator('#partTimes').click();
+  await expect(page.locator('#grid')).toBeVisible(); await tidy(page, '#box');
+  await ring(page.locator('#back'), 'the-class-times-of-the-same-schedule');
+  await page.locator('#back').click();
+  await lock.click({ timeout: 60000 });
+  await expect(panel.locator('#recessTimesBtn')).toHaveText(/· (today|tomorrow|[A-Z][a-z]{2}) \d+:\d\d [ap]m/, { timeout: 60000 });
   // The footer stays on one line.
   expect(Math.abs((await panel.locator('#recessTimesBtn').boundingBox())!.y - (await panel.getByText('Games & tools settings').last().boundingBox())!.y)).toBeLessThan(20);
   await ring(panel.locator('#recessTimesBtn'), 'done-the-button-shows-the-next-recess');
-  const saved = (await stagingDb('GET', RECESS)).windows;
-  expect([saved.r1.days, saved.r1.start, saved.r1.end]).toEqual([['mon', 'tue', 'wed', 'thu'], '12:00', '12:45']);
-  expect([saved.r2.days, saved.r2.start, saved.r2.end]).toEqual([['fri'], '10:30', '11:00']);
-  expect(saved.r2.items.slice().sort()).toEqual([TOOL, GAME].sort());
+  const saved = (await stagingDb('GET', RECESS)).breaks;
+  expect([saved.b1.days, saved.b1.start, saved.b1.end]).toEqual([['mon', 'tue', 'wed', 'thu'], '12:00', '12:45']);
+  expect([saved.b2.days, saved.b2.start, saved.b2.end]).toEqual([['fri'], '10:30', '11:00']);
+  expect(saved.b2.items.slice().sort()).toEqual([TOOL, GAME].sort());
 });
