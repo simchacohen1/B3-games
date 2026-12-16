@@ -6,6 +6,7 @@ const M = require('../class-meeting.js'), core = require('../student-lock-core.j
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const settle = async () => { for (let i = 0; i < 40; i++) await new Promise(r => setTimeout(r, 0)); };
 const ny = t => Date.parse('2026-12-14T' + t + ':00-05:00');   // a Monday
+const D = require('../class-day.js');
 const mon = (start, end, enabled = false) => ({ enabled, days: { mon: { a: { start, end } } } });
 const MORNING = mon('08:45', '12:00'), AFTERNOON = mon('13:00', '15:35');
 const allDay = { enabled: false, days: Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(d => [d, { a: { start: '00:00', end: '23:59' } }])) };
@@ -17,13 +18,22 @@ test('the meeting class wins over the class he picked; between meetings nobody w
   assert.equal(M.pick(both, 'pm', ny('12:30')), '', 'lunch: the signed-in class decides, as before');
   assert.equal(M.pick(both, 'pm', ny('20:00')), '');
 });
-test('the times count with and without "close outside these times"; no times or broken times are never a meeting', () => {
+test('the old "close outside these times" box makes no difference; no times or broken times are never a meeting', () => {
   assert.equal(M.pick({ am: mon('08:45', '12:00', true), x: null }, 'x', ny('09:00')), 'am');
   for (const bad of [null, {}, 'text', { enabled: true }, { enabled: true, days: { mon: { a: { start: 'x', end: 'y' } } } }]) assert.equal(M.pick({ one: bad, two: null }, 'two', ny('09:00')), '');
 });
 test('two classes meeting at once: his own pick if it is one of them, else the one that began last', () => {
   const two = { a: mon('09:00', '11:00'), b: mon('10:00', '11:00'), c: null };
   assert.equal(M.pick(two, 'a', ny('10:30')), 'a'); assert.equal(M.pick(two, 'c', ny('10:30')), 'b');
+});
+test('B3 ET and WT meet by their own timetable in the site settings, every other class by its Class times', async () => {
+  const asked = [], at = ny('13:00');   // Monday 1 pm: ET 12:45-1:30 and WT 12:20-1:52 both run
+  M.reset();
+  await M.refresh(['et', 'c1'], async (id, path) => { asked.push(path); return id === 'et' ? { mode: 'auto', lockWindows: { mon: [{ start: '00:00', end: '23:59' }], tue: [{ start: '00:00', end: '23:59' }], wed: [{ start: '00:00', end: '23:59' }], thu: [{ start: '00:00', end: '23:59' }], fri: [{ start: '00:00', end: '23:59' }], sat: [{ start: '00:00', end: '23:59' }], sun: [{ start: '00:00', end: '23:59' }] } } : null; });
+  assert.deepEqual(asked.sort(), ['b3Games/siteSettings/classAccess/et', 'multiplayerCenter/workspaces/b3-2026/classes/c1/schedule']);
+  assert.equal(M.known(['et', 'c1'], 'c1'), 'et');
+  assert.ok(D.running(D.timesOf('wt', {}), at));
+  M.reset();
 });
 test('times he may not read change nothing; no answer at all is an error, never "no meeting"', async () => {
   M.reset();
@@ -45,7 +55,7 @@ test('the address follows him into the class', () => {
 function page({ store, claims = { b3StudentRole: 'student', b3StudentId: 'boy1' }, answer = { ok: true, status: 200 } }) {
   const log = { calls: [], signedIn: [], went: [] };
   const auth = Object.assign(() => ({ currentUser: { getIdTokenResult: async () => ({ claims }), getIdToken: async () => 't' }, setPersistence: async () => {}, signInWithCustomToken: async t => { log.signedIn.push(t); } }), { Auth: { Persistence: { SESSION: 's' } } });
-  const window = { B3ClassSchedule: require('../class-schedule.js'), firebase: { auth, app: () => ({ options: { projectId: 'p', databaseURL: 'https://db.test' } }) } };
+  const window = { B3ClassDay: require('../class-day.js'), firebase: { auth, app: () => ({ options: { projectId: 'p', databaseURL: 'https://db.test' } }) } };
   const sessionStorage = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); } };
   vm.runInNewContext(read('class-meeting.js'), { window, sessionStorage, URL, AbortSignal, console: { warn() {} }, setTimeout: () => 0, Date, JSON, encodeURIComponent,
     location: { href: 'https://x.test/h/index.html?class=a', replace: u => log.went.push(u), reload: () => log.went.push('reload') },
@@ -78,7 +88,7 @@ async function lockPage({ times, feature = 'gematria' }) {
   const value = p => p.endsWith('/memberships') ? Object.fromEntries(['a', 'b'].map(c => [c, { workspaceId: 'b3-2026', classId: c, active: true }])) : (m => m ? locks[m[1]] : null)(/classes\/([^/]+)\/locks/.exec(p));
   const db = { ref: p => ({ once: async () => ({ val: () => value(p) }), off() {}, on: (_e, cb) => { setTimeout(() => cb({ val: () => value(p) }), 0); return cb; } }) };
   M.reset(); await M.refresh(['a', 'b'], async id => times[id] || null);
-  const window = { B3ClassSchedule: require('../class-schedule.js'), B3ClassMeeting: { ...M, isBoy: async () => true, refresh: async () => {}, move: async id => { moves.push(id); return 'moved'; } }, B3StudentLockCore: core, B3ClassTimerStudent: { start() {} }, FTTArcadeInvites: { start() {} }, B3_FIREBASE_CONFIG: {}, addEventListener() {}, dispatchEvent() {} };
+  const window = { B3ClassDay: require('../class-day.js'), B3ClassMeeting: { ...M, isBoy: async () => true, refresh: async () => {}, move: async id => { moves.push(id); return 'moved'; } }, B3StudentLockCore: core, B3ClassTimerStudent: { start() {} }, FTTArcadeInvites: { start() {} }, B3_FIREBASE_CONFIG: {}, addEventListener() {}, dispatchEvent() {} };
   window.top = window; window.firebase = { apps: [{}], database: () => db, auth: () => ({}) };
   const document = { currentScript: { src: 'https://x.test/student-lock.js', getAttribute: a => a === 'data-feature' ? feature : '' }, documentElement: root, head: root, body: Object.assign(el(), { inert: false }), visibilityState: 'visible', createElement: el, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
   vm.runInNewContext(read('student-lock.js'), { window, document, firebase: window.firebase, sessionStorage: { getItem: k => store[k] ?? null, setItem() {} }, location: { href: 'https://x.test/', search: '' }, URL, URLSearchParams, Event, CustomEvent, console, setTimeout, clearTimeout, setInterval: f => intervals.push(f), clearInterval() {}, MutationObserver: class { observe() {} }, Intl, Date });

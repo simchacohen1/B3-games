@@ -62,6 +62,7 @@ const schedulePath = (id: string) => 'multiplayerCenter/workspaces/b3-2026/class
 const savedTimes = (id: string) => teacher.evaluate(async p => (await (window as any).firebase.database().ref(p).once('value')).val(), schedulePath(id));
 const setTimes = (id: string, value: unknown) => teacher.evaluate(async ({ p, value }) => { await (window as any).firebase.database().ref(p).set(value); }, { p: schedulePath(id), value });
 const setAllLocks = (id: string, locked: boolean) => teacher.evaluate(async ({ id, locked }) => { await (window as any).B3SiteSettings.manageStudentLocks(id, { action: 'setAll', locked }); }, { id, locked });
+const setChoice = (id: string, choice: string) => teacher.evaluate(async ({ id, choice }) => { await (window as any).B3SiteSettings.setClassChoice(id, choice); }, { id, choice });
 async function asTheNewRule(route: Route) {
   const id = [AM, PM].find(c => c && route.request().url().includes('/classes/' + c + '/schedule.json'));
   const real = await route.fetch().catch(() => null);
@@ -184,10 +185,11 @@ test('5. a fresh sign-in that picks the afternoon class ends in the morning clas
   await shot(boy, 'boy-new-sign-in-picked-afternoon-still-locked');
 });
 test('6. the meeting class unlocked: he plays in it', async () => {
-  await setAllLocks(AM, false); await openArcade(AM); await gamesShown();
+  // In class everything is closed on "Keep to schedule": the teacher opens the class for this one.
+  await setAllLocks(AM, false); await setChoice(AM, 'open'); await openArcade(AM); await gamesShown();
   expect(await signedInTo()).toBe(AM);
   await shot(boy, 'boy-meeting-class-unlocked-games-open');
-  await setAllLocks(AM, true); await lockedByMorning();
+  await setChoice(AM, 'auto'); await setAllLocks(AM, true); await lockedByMorning();
 });
 test('7. outside the meeting time today\'s rule is back: he changes class and the games open', async () => {
   await setTimes(AM, TOMORROW());

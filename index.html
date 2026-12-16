@@ -1687,7 +1687,7 @@ document.addEventListener("DOMContentLoaded",function(){
   let myAllowUntil=null,allowRedrawTimer=null;
   const specialAccessText=el("specialAccessNote")?.textContent||"";
   function allowedDuringLock(classLocked){
-    const core=window.B3LockAllowCore,policy=window.B3ArcadeOpen,now=Date.now();
+    const core=window.B3LockAllowCore,policy=window.B3ArcadeOpen,now=schoolNow();
     const on=!!(core&&policy&&classLocked&&currentSettings.siteEnabled!==false);
     const ids=on?core.allowedIds({allowUntil:myAllowUntil},now).filter(id=>!policy.isTeacherOnly(id)):[];
     clearTimeout(allowRedrawTimer);
