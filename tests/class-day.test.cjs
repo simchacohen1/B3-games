@@ -143,6 +143,12 @@ test('the server: in class a learning tool works, a game and My Island do not; t
     assert.deepEqual(row({ mode: 'locked' }), [false, false, false, false, false, false], dir);
   }
 });
+test('a game closed by class time says so and when it opens, not "Games are locked right now"', () => {
+  const gate = read('game-gate.js'), line = gate.split('\n').find(l => l.includes('title = "Games are locked right now"'));
+  const said = gate.match(/return \["(It’s class time)", "Games open again at /)[1];
+  const named = title => new Function('isLock', 'waiting', 'gameId', 'title', line + '\nreturn title;')(true, false, 'multiplayer-center', title);
+  assert.equal(named(said), said); assert.equal(named('Your class is locked'), 'Games are locked right now');
+});
 test('the whole-site switch and "Close until recess" on Teacher Home, and the times of B3 stay theirs', () => {
   const js = read('class-choice.js'), settings = read('site-settings.js');
   assert.match(js, /setClassWholeSite\(id, on\)/); assert.match(js, /setClassChoice\(id, 'locked', 'recess'\)/);
