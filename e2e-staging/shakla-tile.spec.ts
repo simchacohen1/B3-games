@@ -87,6 +87,14 @@ async function go(page: Page, classId: string, url: string, readySelector = '#ft
   }
 }
 
+// Teacher Home keeps its own class (the picker at the top), whatever the address says.
+async function homeOf(page: Page, classId: string) {
+  await go(page, classId, '/teacher-home.html');
+  await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
+  await page.locator('#homeClassPick').selectOption(classId);
+  await expect(page.locator('#homeClassPick')).toHaveValue(classId);
+  await expect(page.locator('a.th-tile[data-tool="class-activities"]')).toBeVisible({ timeout: 30000 });
+}
 const panel = (page: Page, classId: string) => go(page, classId, '/multiplayer/index.html', '#whatBoysBtn').then(() => page.locator('#whatBoysBtn').click());
 
 let boy: Page, other: Page, teacher: Page;
@@ -119,6 +127,9 @@ test('1. the B5 ET Morning boy has the tile; a boy in another class and a signed
   await expect(tile(other)).toBeHidden();
   await other.waitForTimeout(3000);
   await expect(tile(other)).toBeHidden();
+  await other.locator('.game-card[data-game-id="halacha"]').scrollIntoViewIfNeeded();
+  await other.mouse.wheel(0, 250);
+  await other.waitForTimeout(500);
   await shot(other, 'boy-in-another-class-no-tile');
   const visitor = await newPage(browser, 'visitor');
   await visitor.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
@@ -137,13 +148,12 @@ test('2. it starts closed: the tile shows "closed right now" and never goes on t
 
 test('3. the teacher has the tile and the 🔒 switch for B5 ET Morning only', async () => {
   const home = teacher.locator('a.th-tile[data-tool="shakla-vtarya"]');
-  await go(teacher, AFTERNOON, '/teacher-home.html');
-  await expect(teacher.locator('a.th-tile[data-tool="class-activities"]')).toBeVisible({ timeout: 30000 });
+  await homeOf(teacher, AFTERNOON);
   await expect(home).toHaveCount(0);
   await panel(teacher, AFTERNOON);
   await expect(teacher.locator('#itemChooser [data-switch="halacha"]')).toBeVisible({ timeout: 30000 });
   await expect(teacher.locator('#itemChooser [data-switch="' + ID + '"]')).toHaveCount(0);
-  await go(teacher, MORNING, '/teacher-home.html');
+  await homeOf(teacher, MORNING);
   await expect(home).toBeVisible({ timeout: 30000 });
   await home.scrollIntoViewIfNeeded();
   await shot(teacher, 'teacher-home-b5-et-morning-tile');
@@ -189,7 +199,7 @@ test('6. the teacher closes it again: the tile is closed right away', async () =
 });
 
 test('7. the teacher\'s own tile opens the site too', async () => {
-  await go(teacher, MORNING, '/teacher-home.html');
+  await homeOf(teacher, MORNING);
   await teacher.locator('a.th-tile[data-tool="shakla-vtarya"]').click();
   await teacher.waitForURL('https://b5etm.sols.tools/', { timeout: 60000 });
 });
