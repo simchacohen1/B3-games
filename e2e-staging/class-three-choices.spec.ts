@@ -11,7 +11,10 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const SHOTS = process.env.FTT_CHOICE_SHOTS || path.join('staging-results', 'choice-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const boyAccount = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+// On GitHub (students=5) the run has its own fresh boy: the shared one is led and signed in by every session's runs at the same time.
+const freshBoy = process.env.FTT_CHOICE_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_CHOICE_BOYS!, 'utf8')).boys[2] as { id: string; name: string; passcode: string } : null;
+const boyAccount = freshBoy || credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+const boyId = freshBoy ? freshBoy.id : 'test_student_alef';
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 let CLASS = '', ownerToken = '';
@@ -58,7 +61,7 @@ test.beforeAll(async ({ browser }) => {
   const owner = await page(); await signInAdult(owner, ownerAccount, SITE);
   ownerToken = await owner.evaluate(() => (window as any).firebase.auth().currentUser.getIdToken());
   try { tempClass('delete', 'TEST-THREE-CHOICES'); } catch (_) { /* nothing left over */ }
-  CLASS = tempClass('create', '--name', 'three-choices', '--student', 'test_student_alef', '--teacher', teacherAccount.uid);
+  CLASS = tempClass('create', '--name', 'three-choices', '--student', boyId, '--teacher', teacherAccount.uid);
   teacher = await page(); await signInAdult(teacher, teacherAccount, SITE);
   await teacher.waitForFunction(() => !!(window as any).B3SiteSettings?.setClassChoice, null, { timeout: 60000 });
   await setTimes(BREAK());

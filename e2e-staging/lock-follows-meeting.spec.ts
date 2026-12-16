@@ -15,7 +15,10 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const SHOTS = process.env.FTT_MEETLOCK_SHOTS || path.join('staging-results', 'meetlock-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const boyAccount = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+// On GitHub (students=5) the run has its own fresh boy: the shared one is led and signed in by every session's runs at the same time.
+const freshBoy = process.env.FTT_MEETLOCK_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_MEETLOCK_BOYS!, 'utf8')).boys[3] as { id: string; name: string; passcode: string } : null;
+const boyAccount = freshBoy || credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+const boyId = freshBoy ? freshBoy.id : 'test_student_alef';
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 let AM = '', PM = '', ownerToken = '', answeredForRule = 0;
@@ -80,8 +83,8 @@ test.beforeAll(async ({ browser }) => {
   owner = await page(); await signInAdult(owner, ownerAccount, SITE);
   ownerToken = await owner.evaluate(() => (window as any).firebase.auth().currentUser.getIdToken());
   for (const c of ['TEST-MEET-MORNING', 'TEST-MEET-AFTERNOON']) { try { tempClass('delete', c); } catch (_) { /* nothing left over */ } }
-  AM = tempClass('create', '--name', 'meet-morning', '--student', 'test_student_alef', '--teacher', teacherAccount.uid);
-  PM = tempClass('create', '--name', 'meet-afternoon', '--student', 'test_student_alef', '--teacher', teacherAccount.uid);
+  AM = tempClass('create', '--name', 'meet-morning', '--student', boyId, '--teacher', teacherAccount.uid);
+  PM = tempClass('create', '--name', 'meet-afternoon', '--student', boyId, '--teacher', teacherAccount.uid);
   teacher = await page(); await signInAdult(teacher, teacherAccount, SITE);
   await teacher.waitForFunction(() => !!(window as any).B3SiteSettings?.manageStudentLocks, null, { timeout: 60000 });
   editor = await teacher.context().newPage(); editor.on('dialog', d => d.accept().catch(() => undefined)); watches.push(await watchPage(editor));

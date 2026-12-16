@@ -10,16 +10,16 @@ const soon = () => Date.now() + 600000;
 const allLocked = () => Object.fromEntries(lockCore.FEATURES.map(f => [f.id, { locked: true, at: 1 }]));
 
 // ---- the boys' home page ----
-function home({ ids = {}, classLocked = true, emergency = false, grants = {} }) {
+function home({ ids = {}, classLocked = true, emergency = false, grants = {}, school = Date.now() }) {
   const src = read('index.html'), from = src.indexOf('  let myAllowUntil=null,allowRedrawTimer=null;'), to = src.indexOf('  function renderStudentAccess(){');
   assert.ok(from > 0 && to > from);
   const note = { only: false, classList: { toggle: (_c, v) => { note.only = v; } }, textContent: 'Special access', links: [], append(a) { this.links.push(a.textContent); } };
   const win = { B3LockAllowCore: allowCore, B3ArcadeOpen: policy, B3StudentTools: tools, dispatchEvent() {} };
   const defs = ['posuk-practice-scroll', 'shorashim', 'gematria', 'halacha', 'chayus-meter', 'class-activities', 'my-island', 'weekly-quiz', 'multiplayer-center'].map(id => ({ id }));
   const made = new Function('window', 'el', 'currentSettings', 'gameDefinitions', 'myClassRecord', 'document', 'T',
-    'const myStudentId="b",isAuthorizedTeacher=false,setTimeout=()=>1,clearTimeout=()=>{},renderStudentAccess=()=>{};' + src.slice(from, to) +
+    'const myStudentId="b",isAuthorizedTeacher=false,setTimeout=()=>1,clearTimeout=()=>{},renderStudentAccess=()=>{},schoolNow=()=>T.school;' + src.slice(from, to) +
     ';myAllowUntil=T.ids;const allow=allowedDuringLock(T.locked);renderAllowNote(allow.ids);return{allow,shows:allowShows(allow)};')(
-    win, () => note, { siteEnabled: !emergency }, defs, { toolGrants: grants }, { createElement: () => ({ style: {}, dataset: {} }), querySelectorAll: () => [] }, { ids, locked: classLocked });
+    win, () => note, { siteEnabled: !emergency }, defs, { toolGrants: grants }, { createElement: () => ({ style: {}, dataset: {} }), querySelectorAll: () => [] }, { ids, locked: classLocked, school });
   return { tiles: defs.map(d => d.id).filter(id => made.allow.tile(id) && made.allow.granted(id)), note, shows: made.shows, info: win.B3LockAllow };
 }
 const on = Object.fromEntries(['gematria', 'halacha', 'multiplayer-center', 'class-activities', 'posuk-practice-scroll'].map(k => [k, true]));
@@ -31,6 +31,11 @@ test('home: a locked class shows only the allowed tile', () => {
   assert.equal(h.note.only, true, 'the welcome heading makes room for the allowed tool');
   assert.equal(home({ ids: { gematria: soon() }, grants: on, classLocked: false }).note.only, false);
   assert.match(read('index.html'), /#gamesArea\.allow-only \.island-intro \{ display: none/);
+});
+test('home: the school\'s clock decides, not the clock of the computer he sits at', () => {
+  const ids = { gematria: Date.now() + 600000 };
+  assert.deepEqual(home({ ids, grants: on, school: ids.gematria + 1000 }).tiles, [], 'run out by the school\'s time');
+  assert.deepEqual(home({ ids: { gematria: Date.now() - 600000 }, grants: on, school: Date.now() - 1200000 }).tiles, ['gematria'], 'still running by the school\'s time');
 });
 test('home: nothing allowed, run out, class open, emergency lock: no tile from Allow now', () => {
   assert.deepEqual(home({ grants: on }).tiles, []);
