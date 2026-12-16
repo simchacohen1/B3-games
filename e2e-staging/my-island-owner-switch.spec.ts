@@ -104,6 +104,8 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   // ON: the boy has the tile, his island and his coins.
   const boyPage = await newPage(browser);
   boyPage.on('response', async r => { if (/\/studentRewardsLogin/.test(r.url()) && r.ok()) { const j = await r.json().catch(() => ({})); if (j.studentId) islandId = String(j.studentId); } });
+  let islandCalls = 0;
+  boyPage.on('request', r => { if (r.method() === 'POST' && /\/myIslandAction/.test(r.url())) islandCalls++; });
   await boyPage.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await expect(boyPage.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
   await boyPage.locator('#studentNameInput').fill(boy!.name);
@@ -114,7 +116,9 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   if (await pick.isVisible()) await pick.click();
   await expect(boyPage.locator('#studentBar')).toBeVisible({ timeout: 45000 });
   await expect(islandTile(boyPage).first(), 'the tile is there while it is ON').toBeVisible({ timeout: 45000 });
+  const loaded = boyPage.waitForResponse(r => r.request().method() === 'POST' && /\/myIslandAction/.test(r.url()), { timeout: 60000 });
   await openIslandPage(boyPage);
+  await loaded;   // the first visit may write (welcome coins), so the saved copy is taken after it
   await expect(boyPage.locator('#points')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => islandId, { timeout: 30000 }).not.toBe('');
   await db('PUT', `myIsland/islands/${islandId}/items`, { h1: { itemId: 'house', level: 1, x: 2, y: 1, boughtAt: Date.now() - 86400000 } });
@@ -151,6 +155,7 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   expect(fits).toEqual({ inside: true, overlap: false });
 
   // Boy: no tile, "Coming soon", no Island coins in the Prize Store.
+  islandCalls = 0;
   await boyHome(boyPage);
   await expect(islandTile(boyPage)).toHaveCount(0);
   await shot(boyPage, 'boy-home-no-my-island');
@@ -188,7 +193,8 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await shot(island, 'owner-still-opens-my-island');
   await island.close();
 
-  // Nothing saved has changed.
+  // Nothing saved has changed, and the boy's pages never called the island server while it was OFF.
+  expect(islandCalls).toBe(0);
   expect(await db('GET', `myIsland/islands/${islandId}`)).toEqual(saved);
 
   // ON again: everything is back.

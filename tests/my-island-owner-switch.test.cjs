@@ -96,3 +96,17 @@ test('every list that shows My Island reads the same switch', () => {
   assert.match(admin, /function cpHiddenByOwner\(id\)\{return id==="my-island"&&/);
   assert.match(home, /const hiddenByOwner=id=>id==="my-island"&&\(!siteSettingsLoaded\|\|currentSettings\.games\?\.\[id\]===false\);/);
 });
+test('OFF: the island page itself never calls the server for a boy; ON again reloads it', async () => {
+  const src = read('my-island/island.js').replace(/\r/g, '');
+  assert.match(src, /signedIn = boySignedIn\(\) && await ownerSwitchOn\(\) && await signIn\(\)/, 'the switch is read before signing him in');
+  assert.match(src, /return previewApi\(action, payload \|\| \{\}\);\n    if \(switchedOff\) throw/, 'switched OFF while he plays: no more calls');
+  const part = src.match(/  var switchedOff = false;\n  function ownerSwitchOn\(\) \{[\s\S]*?\n  \}\n/)[0];
+  let send, path, reloads = 0;
+  const on = vm.runInNewContext(part + 'ownerSwitchOn', { Promise, Error, setTimeout: () => 1, location: { reload: () => reloads++ },
+    app: () => ({ database: () => ({ ref: p => { path = p; return { on: (_, cb) => { send = v => cb({ val: () => v }); } }; } }) }) });
+  let p = on(); send(false); assert.equal(await p, false);
+  assert.equal(path, 'b3Games/siteSettings/games/my-island');
+  send(true); assert.equal(reloads, 1);
+  for (const v of [true, null]) { p = on(); send(v); assert.equal(await p, true); }
+  assert.equal(reloads, 1);
+});
