@@ -71,10 +71,11 @@ const layout = (p: Page) => p.evaluate(() => {
 const fits = async (p: Page) => expect(await layout(p)).toEqual({ bad: [], off: [], scrolls: false });
 
 test.beforeAll(async ({ browser }) => {
-  const t = await context(browser), b = await context(browser);
+  const t = await context(browser), b = await context(browser), g = await context(browser);
   teacher = await newPage(t, 'teacher'); win = await newPage(t, 'teacher window');
-  hub = await newPage(b, 'boy hub');
+  hub = await newPage(b, 'boy hub'); game = await newPage(g, 'boy game');
   await Promise.all([signInAdult(teacher, teacherAccount!, SITE), signInStudent(hub)]);
+  await signInStudent(game);
   // Start with every section closed underneath, except Checkers (open every day): "how it was".
   await teacher.goto(url('&view=panel'), { waitUntil: 'domcontentloaded' });
   await expect(sw(teacher, 'tag')).toBeVisible({ timeout: 60000 });
@@ -93,9 +94,9 @@ test('1. Recess games open for 10 minutes: panel, separate window and boy all fo
   await hub.goto(url(), { waitUntil: 'domcontentloaded' });
   await expect(card('Checkers')).toBeVisible({ timeout: 60000 }); await expect(card('Tic Tac Toe')).toHaveCount(0);
   await shot(hub, 'boy-before-only-checkers-open');
-  // His game opens in a tab from his own page, so it keeps his sign-in.
-  [game] = await Promise.all([hub.waitForEvent('popup'), hub.evaluate(u => { window.open(u); }, `${SITE}/multiplayer/game.html?game=tic-tac-toe&classId=${CLASS}&class=${CLASS}`)]);
-  game.on('pageerror', e => errors.push('boy game: ' + String(e).slice(0, 300)));
+  // His game page is in its own browser: a headless browser calls every tab visible, and two visible tabs hold all six database
+  // connections a browser gives one site (a real hidden tab lets its own go).
+  await game.goto(`${SITE}/multiplayer/game.html?game=tic-tac-toe&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(covered()).toContainText('Games are closed right now', { timeout: 45000 });
 
   await win.locator('#chooserOpenGroup-recess').click();
