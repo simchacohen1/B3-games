@@ -18,8 +18,10 @@ const SHOTS = process.env.FTT_IAWIDTH_SHOTS || path.join('staging-results', 'int
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
-const boys = ['Test Student A1', 'Test Student A2'].map(n => credentials?.studentAccounts.find((a: any) => a.classId === 'TEST-ALEF' && a.name === n) as any);
-const CI_CLASS = String(process.env.FTT_IAWIDTH_CLASS || '');
+// With students=5 the run makes its own boys; the usual fictional ones can turn up in this class from another run at the same time.
+const FRESH = process.env.FTT_IAWIDTH_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_IAWIDTH_BOYS, 'utf8')) as { classId: string; boys: { name: string; passcode: string }[] } : null;
+const boys: any[] = FRESH ? FRESH.boys.slice(0, 2) : ['Test Student A1', 'Test Student A2'].map(n => credentials?.studentAccounts.find((a: any) => a.classId === 'TEST-ALEF' && a.name === n) as any);
+const CI_CLASS = String(FRESH?.classId || process.env.FTT_IAWIDTH_CLASS || '');
 test.skip(!SITE || !teacher?.uid || !boys[0] || (!!CI_CLASS && !boys[1]), 'Needs FTT_IAWIDTH_PREVIEW and the fictional staging credentials file.');
 test.setTimeout(900000);
 test.use({ actionTimeout: 45000 });
@@ -28,6 +30,8 @@ let CLASS = CI_CLASS;
 const contexts: BrowserContext[] = [];
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
 test.beforeAll(() => { if (!CI_CLASS) CLASS = helper('create', '--name', 'ia-width', '--student', 'test_student_alef', '--teacher', teacher.uid).split(/\s+/).pop()!; });
+// Each test closes its pages: a teacher left open from the test before would still be in the class.
+test.afterEach(async () => { for (const c of contexts.splice(0)) await c.close().catch(() => undefined); });
 test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
   if (CLASS && !CI_CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
@@ -40,7 +44,12 @@ const BLOCK = /interactive-fit\.js/;
 
 async function newPage(width: number, height: number, browser: any) {
   const ctx = await browser.newContext({ viewport: { width, height } }); contexts.push(ctx);
-  const p = await ctx.newPage(); p.on('dialog', (d: any) => d.accept().catch(() => undefined)); return p as Page;
+  const p = await ctx.newPage(); p.on('dialog', (d: any) => d.accept().catch(() => undefined));
+  // Another run with the same fictional teacher can take the lesson over: then the log says so, with the lessons of the class.
+  p.on('console', (m: any) => { if (m.text().startsWith('TAKEN OVER')) console.log(m.text()); });
+  await p.addInitScript(() => document.addEventListener('class-pointer-taken-over', e => { const w = window as any, id = new URLSearchParams(location.search).get('class'); console.log('TAKEN OVER ' + JSON.stringify((e as CustomEvent).detail)); w.firebase.database().ref('b3Games/workspaces/' + w.B3_APP_CONTEXT.workspaceId + '/classes/' + id + '/classPointerSessions').once('value').then((x: any) => console.log('TAKEN OVER, lessons: ' + JSON.stringify(x.val()))).catch((err: Error) => console.log('TAKEN OVER, lessons not readable: ' + err.message)); }));
+  // Boys download a big activity from storage too; live storage lets the site do that, the staging one only its main address.
+  await relayStorageDownloads(p as Page); return p as Page;
 }
 // A preview address is not on the staging Storage CORS list; the test passes My files downloads along (as in class-pointer-real-workbook).
 async function relayStorageDownloads(page: Page) {
@@ -168,7 +177,7 @@ async function staysPut(t: Page, was: { fx: number; fy: number; fw: number }, wh
 }
 
 test('words typed with the Text tool land where he clicks on the enlarged workbook, in full screen at 1366x768 and 1920x1080', async ({ browser }) => {
-  const t = await newPage(1366, 768, browser); await relayStorageDownloads(t);
+  const t = await newPage(1366, 768, browser);
   // What closed the typing box, what was in it, and where the cursor was: told when the words do not arrive.
   await t.addInitScript(() => {
     const real = Element.prototype.remove, seen: unknown[] = []; (window as any).__boxes = seen;
@@ -229,13 +238,15 @@ test('words typed with the Text tool land where he clicks on the enlarged workbo
 // Owner, 15 Dec 2026: words reopened 30 pixels lower than they were. A row above the workbook (a boy who joined and does not see it yet)
 // pushed the workbook down, and the words followed late or, while being typed, not at all.
 test('typed words never leave their spot when the workbook is pushed down or up, in full screen and out, at 1366x768 and 1920x1080', async ({ browser }) => {
-  const t = await newPage(1366, 768, browser); await relayStorageDownloads(t); await openTeacher(t);
+  const t = await newPage(1366, 768, browser); await openTeacher(t);
   const editor = t.locator('#fttAnnotate .fa-editor'), f = tFrame(t), report: Record<string, unknown> = {};
   await t.evaluate(() => {
     const w = window as any, frame = () => document.querySelector('#cpInteractive iframe')!.getBoundingClientRect();
     const ink = () => { const c = document.querySelector('#fttAnnotate .fa-ink') as HTMLCanvasElement, k = c.width / innerWidth, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i + 3] > 120 && d[i] > 150 && d[i + 1] < 90 && d[i + 2] < 90) return y / k; } return NaN; };
     // The top of the painted words (or of the typing box), measured from the top of the workbook's frame.
     w.__gap = () => ink() - frame().top;
+    // Where the last press on the drawing layer came down, measured the same way.
+    document.addEventListener('pointerdown', e => { if ((e.target as Element).closest?.('.fa-capture')) w.__press = e.clientY - frame().top; }, true);
     w.__boxGap = () => (document.querySelector('#fttAnnotate .fa-editor') as HTMLElement).getBoundingClientRect().top - frame().top;
     // What is about to be drawn: a size watcher started in a frame runs after every other change in it, right before the drawing. (Looking
     // any later can catch a page that a timer has moved but that is not drawn yet, which nobody ever sees.)
@@ -247,45 +258,47 @@ test('typed words never leave their spot when the workbook is pushed down or up,
   });
   const row = (on: boolean) => t.evaluate(v => (window as any).__row(v), on);
   const gap = () => t.evaluate(() => (window as any).__gap() as number), boxGap = () => t.evaluate(() => (window as any).__boxGap() as number);
+  // Presses a spot of the workbook: the page can be pushed up or down at any time (boys come and go), so it is measured each time.
+  const frameBox = async () => (await t.locator('#cpInteractive iframe').boundingBox())!;
+  const pressAt = async (right: number, down: number) => { const b = await frameBox(); await t.mouse.click(b.x + right, b.y + down); await expect(editor).toBeVisible(); return t.evaluate(() => (window as any).__press as number); };
   const undo = async () => { await t.locator('#fttAnnotate .fa-undo').click(); await t.waitForTimeout(150); };
 
   for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const full of [false, true]) {
     const what = w + 'x' + h + (full ? ' full screen' : ' window'), out: Record<string, unknown> = report[what] = {} as any;
     await t.setViewportSize({ width: w, height: h }); await openFile(t, 'watch'); await setFull(t, full); await pickText(t); await fills(t, f, HOLD, what);
-    const hold = (await t.locator('#cpInteractive iframe').boundingBox())!, x = hold.x + hold.width * .4, y = hold.y + hold.height * .6;
+    const hold = await frameBox(), right = hold.width * .4, down = hold.height * .6;
     // Finished words, and the row opens and closes: right in every painted frame.
-    await t.mouse.click(x, y); await t.keyboard.type('HRivkah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); const rest = await gap();
+    const first = await pressAt(right, down); await t.keyboard.type('HRivkah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); const rest = await gap();
     for (const on of [true, false]) {
       const r = await t.evaluate(v => (window as any).__watch(() => (window as any).__row(v), 700), on); out['row ' + (on ? 'opens' : 'closes')] = r;
       expect(r.moved, what + ': the workbook really moved').toBeGreaterThan(10); expect(r.looks).toBeGreaterThan(3);
       expect(r.worst, what + ': the words were never off their spot').toBeLessThanOrEqual(2);
     }
     // The words are opened again right after a move: the box is on the words, and what is saved is where they were.
-    await t.mouse.click(x + 10, y + 12); await expect(editor).toHaveValue('HRivkah'); const box = await boxGap(); await t.keyboard.press('Escape');
-    await row(true); const top = (await t.locator('#cpInteractive iframe').boundingBox())!.y; await t.mouse.click(x + 10, y + 12 + top - hold.y); await expect(editor).toHaveValue('HRivkah');
+    await pressAt(right + 10, rest + 6); await expect(editor).toHaveValue('HRivkah'); const box = await boxGap(); await t.keyboard.press('Escape');
+    await row(true); await pressAt(right + 10, rest + 6); await expect(editor).toHaveValue('HRivkah');
     out['opened again'] = { still: box, moved: await boxGap() }; expect(Math.abs(await boxGap() - box), what + ': opened again on its own spot').toBeLessThanOrEqual(1);
     await t.keyboard.press('End'); await t.keyboard.type('x'); await row(false); await t.waitForTimeout(300); expect(Math.abs(await boxGap() - box), what + ': the typing box goes along').toBeLessThanOrEqual(1);
     await t.keyboard.press('Enter'); await t.waitForTimeout(400); expect(Math.abs(await gap() - rest), what + ': edited words').toBeLessThanOrEqual(2); await undo();
     // Undo takes the words away, the row opens while he types new ones: saved exactly where he clicked on the page.
     await undo(); expect(await gap()).toBeNaN();
-    await t.mouse.click(x, y); await t.keyboard.type('HRiv'); await row(true); await t.waitForTimeout(400); if (w === 1366) await shot(t, 'words-stay-row-opened-while-typing-' + (full ? 'full' : 'window'));
-    await t.keyboard.type('kah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); out['row opened while typing'] = await gap() - rest;
+    const again = await pressAt(right, down); await t.keyboard.type('HRiv'); await row(true); await t.waitForTimeout(400); if (w === 1366) await shot(t, 'words-stay-row-opened-while-typing-' + (full ? 'full' : 'window'));
+    await t.keyboard.type('kah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); const off = (await gap() - again) - (rest - first); out['row opened while typing'] = off;
     if (w === 1366) await shot(t, 'words-stay-saved-' + (full ? 'full' : 'window'));
-    expect(Math.abs(await gap() - rest), what + ': typed while the row opened').toBeLessThanOrEqual(2);
+    expect(Math.abs(off), what + ': typed while the row opened').toBeLessThanOrEqual(2); const saved = await gap();
     // Cleared, the row closes, and Undo: back on the same spot.
     await t.locator('#fttAnnotate .fa-clear').click(); await expect.poll(gap).toBeNaN(); await row(false); await t.waitForTimeout(400); await undo();
-    out['Undo after a move'] = await gap() - rest; expect(Math.abs(await gap() - rest), what + ': Undo after a move').toBeLessThanOrEqual(2);
+    out['Undo after a move'] = await gap() - saved; expect(Math.abs(await gap() - saved), what + ': Undo after a move').toBeLessThanOrEqual(2);
     await undo(); await setFull(t, false); await stop(t);
   }
 
   // The real thing: a boy joins while the teacher types, and his page does not show the workbook, so the "Not seeing it" row opens.
   await t.setViewportSize({ width: 1366, height: 768 }); await openFile(t, 'watch'); await pickText(t);
-  const hold = (await t.locator('#cpInteractive iframe').boundingBox())!, x = hold.x + hold.width * .4, y = hold.y + hold.height * .6;
-  await t.mouse.click(x, y); await t.keyboard.type('HRivkah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); const rest = await gap();
+  const hold = await frameBox(); await pressAt(hold.width * .4, hold.height * .6); await t.keyboard.type('HRivkah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); const rest = await gap(), was = (await frameBox()).y;
   const a = await newPage(1366, 768, browser); await a.route(/interactive-view\.js/, r => r.abort()); await signInBoy(a, boys[0]);
   const seen = { worst: 0, moved: 0, looks: 0, wrong: 0, notice: false };
   for (const until = Date.now() + 120000; Date.now() < until;) { const r = await t.evaluate(() => (window as any).__watch(null, 2000)); seen.worst = Math.max(seen.worst, r.worst); seen.moved = Math.max(seen.moved, r.moved); seen.looks += r.looks; seen.wrong += r.wrong; if (await t.locator('#cpiaSeeNote').isVisible()) { seen.notice = true; break; } }
-  report['a boy joins'] = { ...seen, down: (await t.locator('#cpInteractive iframe').boundingBox())!.y - hold.y }; await shot(t, 'words-stay-a-boy-joined');
+  report['a boy joins'] = { ...seen, down: (await frameBox()).y - was }; await shot(t, 'words-stay-a-boy-joined');
   console.log(JSON.stringify(report)); fs.writeFileSync(path.join(SHOTS, 'measured-words-stay.json'), JSON.stringify(report, null, 2));
   expect(seen.notice, 'the row for a boy who does not see it opened').toBe(true); expect(Math.abs((report['a boy joins'] as any).down), 'and pushed the workbook down').toBeGreaterThan(10);
   expect(seen.worst, 'a boy joins: the words were never off their spot').toBeLessThanOrEqual(2); expect(Math.abs(await gap() - rest)).toBeLessThanOrEqual(2);
@@ -293,7 +306,7 @@ test('typed words never leave their spot when the workbook is pushed down or up,
 });
 
 test('an HTML workbook page fills the width for the teacher and the boys, in and out of full screen', async ({ browser }) => {
-  const t = await newPage(1366, 768, browser); await relayStorageDownloads(t);
+  const t = await newPage(1366, 768, browser);
   const a = await newPage(1366, 768, browser), b = boys[1] && CI_CLASS ? await newPage(1920, 1080, browser) : null;
   const all = [a, ...(b ? [b] : [])];
   await openTeacher(t);
