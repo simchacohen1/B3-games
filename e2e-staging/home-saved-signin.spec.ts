@@ -120,8 +120,8 @@ test('a brand-new passcode sign-in from scratch: wrong passcode refused, right o
   const tabs = page.locator('#tab-todo'), closed = page.getByText(/closed|locked|not open/i).first();
   await expect(tabs.or(closed).first()).toBeVisible({ timeout: 45000 });
   await expect(page.getByText(/Can't reach the server|sign in again|Please sign in/i)).toHaveCount(0);
-  console.log('Homework: ' + (await tabs.count() ? 'open' : 'closed for this class'));
-  await shot(page, '8-homework-opens');
+  console.log('Homework: ' + (await closed.isVisible() ? 'closed for this class' : 'open'));
+  await shot(page, '8-homework-accepts-sign-in');
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
   await expect(page.locator('#studentNameInput')).toBeHidden();
