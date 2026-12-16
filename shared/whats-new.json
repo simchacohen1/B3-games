@@ -10,6 +10,8 @@
           "icon": "👆",
           "items": [
             "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is, and you see how much has come (for example 40%). Next time it opens much faster.",
+            "⏹ Stop all on Teacher Home (and “Stop everything for this class” in the Class Pointer menu) ends the lesson and frees the boys, also when it is open on another computer. Locks stay as they are.",
+            "Deleting an Interactive from My files, or ending the lesson, now closes it on every boy’s screen.",
             "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on."
           ]
         },
@@ -26,6 +28,13 @@
           "items": [
             "Playground games (Tag, Reverse Tag, Manhunt): the arrow keys and W A S D keep working after a click or a pop-up, also on a Hebrew keyboard. Boys on slower computers now run at full speed.",
             "Each Playground game now uses up only its own daily minutes. Waiting in the lobby or playing Regular Tag no longer uses up Manhunt time."
+          ]
+        },
+        {
+          "title": "Student Report",
+          "icon": "📈",
+          "items": [
+            "Time period now has Today and Yesterday. The class table, a boy’s report, the CSV files and the quiz PDFs all show just that day."
           ]
         },
         {
@@ -94,7 +103,17 @@
           "title": "For every class",
           "icon": "🏫",
           "items": [
+            "Home page: a boy who is already signed in gets in faster. If his internet is slow or drops, the page tells him and keeps trying, and he does not have to sign in again.",
             "Opening and closing now always follow New York school time, even when a boy's computer clock is wrong, so a tool you open really opens for him."
+          ]
+        },
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
+            "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
+            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page."
           ]
         }
       ]
