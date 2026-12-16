@@ -132,6 +132,10 @@ test('a live Class Pointer lesson keeps its class, then follows the shared choic
   expect(new URL(lesson.url()).searchParams.get('class')).toBe(CLS_A);
   await shot(lesson, 'lesson-ended-follows-A');
 
+  // The first tab has moved to A and opens A's lesson by itself. A second tab on A would then only be its Student Screens
+  // window (teacher-tabs.js: one lesson per class), never a live lesson of its own, so close the first tab before opening it.
+  await lesson.close();
+
   // Switching on the live lesson's own tab is the one way to move it (it asks first and ends that lesson).
   const lesson2 = await open(ctx, '/class-pointer-prototype/classroom.html?dashboard=teacher&class=' + CLS_A);
   await expectPicker(lesson2, CLS_A);
