@@ -203,3 +203,33 @@ test('7. Class Activities: marked on the boy\'s home page and on the teacher\'s 
   await expect(teacherHome.locator('#closedChip')).toBeVisible({ timeout: 10000 });
   await expect(tile(boy, 'class-activities')).toHaveClass(/b3-closed/, { timeout: 10000 });
 });
+
+// The open games really work from the new Arcade page: a boy starts one, a classmate sees the invitation, joins, and both play.
+for (const game of [{ id: 'gematria', name: 'Gematria Race', box: '#raceBox' }, { id: 'yiddish', name: 'Yiddish Race', box: '#yiFriendsBox' }]) {
+  test(`8. ${game.name}: opened by the teacher, started by one boy, joined and played by another`, async ({ browser }) => {
+    await toggle(game.id, true);
+    const friend = await newPage(browser);
+    await friend.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    await friend.locator('#studentNameInput').fill(FRESH!.boys[1].name);
+    await friend.locator('#classPinInput').fill(FRESH!.boys[1].passcode);
+    await friend.locator('#studentSignInBtn').click();
+    await expect(friend.locator('#gamesArea')).toBeVisible({ timeout: 60000 });
+    await boyArcade.goto(`${SITE}/multiplayer/index.html`, { waitUntil: 'domcontentloaded' });
+    await boyArcade.getByRole('button', { name: `Start Game: ${game.name}`, exact: true }).click({ timeout: 60000 });
+    await expect(boyArcade.locator(game.box)).toContainText('Waiting for friends to join', { timeout: 60000 });
+    await friend.goto(`${SITE}/multiplayer/index.html`, { waitUntil: 'domcontentloaded' });
+    const invite = friend.locator('.invite').filter({ hasText: FRESH!.boys[0].name }).filter({ hasText: game.name }).last();
+    await expect(invite).toBeVisible({ timeout: 45000 });
+    await shot(friend, `boy-arcade-invitation-${game.id}`);
+    await noScroll(friend, 'Arcade with an invitation'); await noOverlap(friend, 'Arcade with an invitation');
+    await invite.getByRole('button', { name: 'Join Game' }).click();
+    await expect(friend.locator(game.box)).toContainText('Waiting for', { timeout: 45000 });
+    await boyArcade.locator(game.box).getByRole('button', { name: /Start the race/ }).click({ timeout: 30000 });
+    for (const p of [boyArcade, friend]) {
+      await expect(p.locator(game.box)).toContainText('Question 1 of', { timeout: 45000 });
+      await p.locator(game.box).locator('.b3r-choices button').first().click();
+      await expect(p.locator(game.box)).toContainText('Question 2 of', { timeout: 20000 });
+    }
+    await shot(friend, `boys-playing-${game.id}`);
+  });
+}
