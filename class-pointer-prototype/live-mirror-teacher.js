@@ -193,7 +193,7 @@
   }
   function reset(s){
     if(s.root){s.root.remove()}
-    s.root=null;s.replayer=null;s.pending=[];s.shown=false;s.awaitFull=false;
+    s.root=null;s.replayer=null;s.log=null;s.pending=[];s.shown=false;s.awaitFull=false;
     if(s.layer){s.layer.remove();s.layer=null;s.dot=null;s.menu=null}s.ptr=null;s.menuState=null;
   }
   function schedule(s){
@@ -212,11 +212,11 @@
     }
     try{
       if(at>=0){rebuild(s,list.slice(at))}   // a fresh full picture: start the replay over from it (also drops old history)
-      else if(s.replayer){{const now=Math.max(Date.now(),s.lastStamp||0);s.lastStamp=now;for(const e of list){e.timestamp=now;s.replayer.addEvent(e);s.stat.added++}applyPics(s)}}
+      else if(s.replayer){{const now=Math.max(Date.now(),s.lastStamp||0);s.lastStamp=now;for(const e of list){e.timestamp=now;s.replayer.addEvent(e);s.log.push(e);s.stat.added++}applyPics(s)}}
       else s.pending=list.slice(-MAX_PENDING);  // no full picture yet
     }catch(err){s.stat.err=String(err&&err.message||err);reset(s)}
   }
-  function rebuild(s,events){s.stat.rebuilds++;
+  function rebuild(s,events,picId){s.stat.rebuilds++;
     const root=document.createElement('div');root.className='lm-root';
     root.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;background:#fff;visibility:hidden';
     s.host.appendChild(root);
@@ -228,7 +228,7 @@
     replayer.on('resize',size=>{if(s.replayer===replayer&&size&&size.width&&size.height){s.w=size.width;s.h=size.height;fit(s)}});
     for(const e of events){e.timestamp=base;replayer.addEvent(e)}
     const old=s.root;
-    s.root=root;s.replayer=replayer;s.picId=s.connId;   // which of his pages (connections) this picture came from
+    s.root=root;s.replayer=replayer;s.log=events;s.picId=picId||s.connId;   // which of his pages (connections) this picture came from
     // Show the new picture, then remove the old one, so the tile never flashes empty.
     setTimeout(()=>{if(s.root===root){root.style.visibility='visible';s.shown=true;fit(s);applyPics(s);if(old)old.remove();document.dispatchEvent(new Event('classpointer:mirror-ready'))}else root.remove()},120);
   }
@@ -249,7 +249,12 @@
       s.host=host;
       if(s.ro){s.ro.disconnect();s.ro=null}
       if(typeof ResizeObserver==='function'){s.ro=new ResizeObserver(()=>fit(s));s.ro.observe(host)}
-      if(s.root){host.appendChild(s.root);fit(s)}
+      if(s.root&&(s.root.parentNode||s.root.parent)!==host){
+        // A browser empties a frame that moves to another place on the page. Opening a tile large (or going back) therefore draws his
+        // last picture again from what already came; before, a boy whose page sent nothing new showed a blank page.
+        host.appendChild(s.root);fit(s);
+        if(s.log&&window.rrweb&&window.rrweb.Replayer)try{rebuild(s,s.log,s.picId)}catch(err){s.stat.err=String(err&&err.message||err);reset(s)}
+      }
       if(s.layer)host.appendChild(s.layer);
     }
     if(s.pending.length)schedule(s);

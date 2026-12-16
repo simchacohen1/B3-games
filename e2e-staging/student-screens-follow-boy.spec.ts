@@ -136,13 +136,16 @@ test('the tile follows the boy from page to page and from tab to tab', async ({ 
   await shot(t, 'label-old-picture-minutes');
   await t.locator('.board-tile', { hasText: boys[0].name }).click();
   await expect(t.locator('.board-age-large')).toContainText(/Old picture · \d+ min ago/);
+  await t.waitForTimeout(1500);
+  const large = await t.evaluate(() => { const roots = Array.from(document.querySelectorAll('.board-mirror-large .lm-root')) as HTMLElement[]; return roots.map(r => r.querySelector('iframe')?.contentDocument?.getElementById('fttWhere')?.getAttribute('data-where')).filter(Boolean).pop() || '(blank)'; });
+  note('opened large, his last picture is still there', { ok: large === DAVENING, shows: large, text: '' });
   await shot(t, 'label-old-picture-opened-large');
   await t.getByRole('button', { name: /Back to gallery/ }).click();
   await one.context().unroute('**/rrweb.umd.min.js*');
   await one.goto(SITE + '/halacha/index.html', { waitUntil: 'domcontentloaded' });
   note('the label goes away on the next page', await (async () => { const r = await follow(t, boys[0].name, '/halacha/index.html'); await t.waitForTimeout(1500); const { text } = await tileOf(t, boys[0].name); return { ...r, ok: r.ok && !/Old picture|another tab/.test(text), text }; })());
 
-  // ---- 2. Two tabs: the tile shows the one he is looking at (lesson tab, then a second Student Screens tab) ----
+  // ---- 2. Two tabs (the teacher's first tab keeps showing Student Screens, so the second one joins while the boys are already streaming): the tile shows the one he is looking at (lesson tab, then a second Student Screens tab) ----
   const CHAZARA = '/chazara/index.html';
   const openTab = async (from: Page, where: string) => { const [p] = await Promise.all([from.context().waitForEvent('page'), from.evaluate(u => { window.open(u); }, SITE + where)]); await p.waitForLoadState('domcontentloaded'); await look(from, false); return p; };
   const back = await openTab(two, CHAZARA);

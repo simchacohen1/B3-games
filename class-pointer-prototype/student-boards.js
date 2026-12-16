@@ -2405,7 +2405,7 @@
   // A boy sharing from Shorashim (or another activity) connected, changed or stopped: refresh the tiles and the large viewer.
   document.addEventListener('classpointer:activity-screens',()=>{if(on){syncTiles();dirtyAll()}syncQuality()});
   // A boy's page has just appeared in his tile: drop the 'Connecting to their page…' words.
-  document.addEventListener('classpointer:mirror-ready',()=>{if(on)dirtyAll()});
+  document.addEventListener('classpointer:mirror-ready',()=>{if(on){dirtyAll();showAges()}});
   window.ClassPointerPresent?.onChange(()=>{if(on)dirtyAll()});window.ClassPointerPresent?.render?.();
   toggle?.addEventListener('click',()=>setOn(!on));
   // ---------- Light grid: ask each student's computer to send less ----------

@@ -22,6 +22,7 @@
   let chan=null,companion=false,leftIt=false,hb=0,rosterTimer=0,owner='',rosterKey='';
   const companions=new Map(); // owner side: companion tab -> last heartbeat
   const levels=new Map();     // owner side: boy id -> {level,at} asked for by a companion
+  const fed=new Set();        // owner side: companion tab + boy -> it already has his whole picture
   const proxies=new Map();    // companion side: boy id -> stand-in for his connection
   const waiting=[];           // probe resolvers
   const B=()=>window.ClassPointerBridge;
@@ -46,10 +47,17 @@
     const b=B();
     // Each heartbeat is answered with the boys' list, so the second tab also knows which of his tabs each boy is looking at and who has gone quiet.
     if(m.t==='attach'||m.t==='hb'){companions.set(m.from,Date.now());pushRoster(true);return}
-    if(m.t==='detach'){companions.delete(m.from);if(!companions.size)levels.clear();return}
+    if(m.t==='detach'){companions.delete(m.from);for(const k of fed)if(k.startsWith(m.from+'|'))fed.delete(k);if(!companions.size)levels.clear();return}
     if(!companions.has(m.from))return;
     if(m.t==='send'&&m.msg&&typeof m.msg==='object'&&SEND_OK(m.msg.type)){
       const entry=find(m.id);if(!entry||!entry.admitted||!entry.connection)return;
+      if(m.msg.type==='mirror-ctl'){
+        // A boy who is already streaming (to this tab, or to another one) sends only changes. A second tab that starts watching him needs a
+        // whole picture first, or its tile stays on "Connecting to their page…": off and on again makes his page send one.
+        const k=m.from+'|'+entry.id,start=['light','full'].includes(m.msg.level);
+        if(start&&!fed.has(k)&&(companionWant(entry.id)||entry.mirrorLevel&&entry.mirrorLevel!=='off'))b.send(entry.connection,{type:'mirror-ctl',level:'off'});
+        if(start)fed.add(k);else fed.delete(k);
+      }
       if(m.msg.type==='mirror-ctl')levels.set(entry.id,{level:['light','full'].includes(m.msg.level)?m.msg.level:'off',at:Date.now()});
       b.send(entry.connection,m.msg);return;
     }

@@ -80,10 +80,37 @@ test('an old picture says how old it is; a current one says nothing',()=>{
   assert.match(age('new',{...tile,heldAt:now+130000},m,now+190000),/^🔄 Reconnecting… · 1 min ago$/);
 });
 
+test('opening a tile large draws his last picture again (a moved frame is emptied by the browser)',async()=>{
+  const made=[],node=()=>({style:{},children:[],appendChild(c){c.parent=this;this.children.push(c)},remove(){},setAttribute(){},clientWidth:200,clientHeight:112});
+  class Replayer{constructor(){this.events=[];this.wrapper={style:{}};made.push(this)}startLive(){}on(){}addEvent(e){this.events.push(e.type)}}
+  const window={rrweb:{Replayer}},document={currentScript:{src:'https://sols.tools/a.js'},createElement:node,head:node(),hidden:false,dispatchEvent(){}};
+  const ctx={window,document,URL,JSON,Event:function(){},setTimeout,clearTimeout,Promise,Uint8Array,Number,Array,Date,Math};
+  vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/live-mirror-teacher.js'),ctx);
+  const LM=window.ClassPointerLiveMirror,m={id:'p1',studentId:'a'},tile=node(),large=node();
+  LM.attach(m,tile,false);
+  LM.fromStudent(m,{type:'mirror-data',c:0,d:JSON.stringify([{type:4,timestamp:1,data:{}},{type:2,timestamp:2,data:{}}])});await sleep(600);
+  LM.fromStudent(m,{type:'mirror-data',c:0,d:JSON.stringify([{type:3,timestamp:3,data:{source:0}}])});await sleep(600);
+  LM.attach({id:'p2',studentId:'a'},large,true);
+  assert.equal(made.length,2);assert.deepEqual(made[1].events,[4,2,3]);
+  assert.equal(LM.pictureFrom(m),'p1','it is still known to be the old page\'s picture');
+});
 test('a second teacher tab is told which tab each boy is looking at',()=>{
   const tabs=read('class-pointer-prototype/teacher-tabs.js');
   for(const k of ['lookAt','lookedAt','lookExact','tabVisible','lastPing']){assert.match(tabs,new RegExp(k+':m\\.'+k),'sent: '+k);assert.match(tabs,new RegExp(k+':row\\.'+k),'kept: '+k)}
   assert.match(tabs,/m\.t==='hb'\)\{companions\.set\(m\.from,Date\.now\(\)\);pushRoster\(true\)/,'refreshed with every heartbeat');
+});
+test('a second teacher tab that starts watching a boy who is already streaming gets a whole picture first, once',async()=>{
+  const all=[];
+  class Channel{constructor(){all.push(this)}postMessage(d){const c=structuredClone(d);for(const x of all)if(x!==this)x.onmessage?.({data:c})}}
+  const sent=[],entry={id:'presence:a',studentId:'a',name:'A',admitted:true,mirrorLevel:'light',connection:{open:true}};
+  const window={addEventListener(){},ClassPointerBridge:{started:()=>true,presence:()=>new Map([[entry.id,entry]]),members:()=>new Map(),send:(c,m)=>sent.push(m.level)}};
+  const ctx={window,document:{dispatchEvent(){}},location:{href:'https://sols.tools/x?class=C1'},URL,BroadcastChannel:Channel,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},CustomEvent:function(){},Event:function(){},Date,Math,Map,Set,JSON,Array,Object,String,Number,Promise};
+  vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/teacher-tabs.js'),ctx);
+  const tab=new Channel(),ask=level=>tab.postMessage({t:'send',from:'t2',id:entry.id,msg:{type:'mirror-ctl',level}});
+  tab.postMessage({t:'attach',from:'t2'});
+  ask('light');assert.deepEqual(sent,['off','light']);
+  ask('light');assert.deepEqual(sent,['off','light','light'],'the repeated ask does not start him over');
+  ask('off');ask('light');assert.deepEqual(sent.slice(3),['off','off','light'],'watching again: a fresh picture again');
 });
 test('his page repeats which tab he is looking at with every heartbeat',()=>{
   const share=read('class-pointer-prototype/activity-share.js');
