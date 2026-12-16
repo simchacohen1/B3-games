@@ -163,7 +163,7 @@ async function staysPut(t: Page, was: { fx: number; fy: number; fw: number }, wh
   if (scroll) await bringBack(t, was.fy);
   const off = async () => { const n = await onPage(t); return n ? Math.max(Math.abs(n.fx - was.fx), Math.abs(n.fy - was.fy), Math.abs(n.fw - was.fw)) : 9; };
   await expect.poll(off, { message: what + ': the words are on the same spot of the page, and as big on it', timeout: 10000 }).toBeLessThan(.006);
-  // A notice that opens above the workbook moves it; the words follow within a moment (a 200 ms look). Words that really drift never come back.
+  // A notice that opens above the workbook moves it; this only allows for a move between the two measurements (the next test checks every painted frame).
   await t.waitForTimeout(500); await expect.poll(off, { message: what + ': and stay there', timeout: 1500, intervals: [100] }).toBeLessThan(.006);
 }
 
@@ -224,6 +224,70 @@ test('words typed with the Text tool land where he clicks on the enlarged workbo
   }
   fs.writeFileSync(path.join(SHOTS, 'measured-text.json'), JSON.stringify(measured, null, 2));
   await removeStandIns(t);
+});
+
+// Owner, 15 Dec 2026: words reopened 30 pixels lower than they were. A row above the workbook (a boy who joined and does not see it yet)
+// pushed the workbook down, and the words followed late or, while being typed, not at all.
+test('typed words never leave their spot when the workbook is pushed down or up, in full screen and out, at 1366x768 and 1920x1080', async ({ browser }) => {
+  const t = await newPage(1366, 768, browser); await relayStorageDownloads(t); await openTeacher(t);
+  const editor = t.locator('#fttAnnotate .fa-editor'), f = tFrame(t), report: Record<string, unknown> = {};
+  await t.evaluate(() => {
+    const w = window as any, frame = () => document.querySelector('#cpInteractive iframe')!.getBoundingClientRect();
+    const ink = () => { const c = document.querySelector('#fttAnnotate .fa-ink') as HTMLCanvasElement, k = c.width / innerWidth, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i + 3] > 120 && d[i] > 150 && d[i + 1] < 90 && d[i + 2] < 90) return y / k; } return NaN; };
+    // The top of the painted words (or of the typing box), measured from the top of the workbook's frame.
+    w.__gap = () => ink() - frame().top;
+    w.__boxGap = () => (document.querySelector('#fttAnnotate .fa-editor') as HTMLElement).getBoundingClientRect().top - frame().top;
+    const painted = () => new Promise<void>(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); requestAnimationFrame(() => c.port2.postMessage(0)); });
+    // Looks after every painting: how far were the words ever from their spot, and how far did the workbook move?
+    w.__watch = async (go: (() => void) | null, ms: number) => { const g = w.__gap(), top = frame().top; let worst = 0, moved = 0, looks = 0; if (go) go(); for (const s = performance.now(); performance.now() - s < ms;) { await painted(); looks += 1; const n = Math.abs(w.__gap() - g); worst = Math.max(worst, Number.isFinite(n) ? n : 999); moved = Math.max(moved, Math.abs(frame().top - top)); } return { worst, moved, looks }; };
+    // A row above the workbook opens or closes: the Interactive's own notice line.
+    w.__row = (on: boolean) => { document.querySelector('#cpInteractive .cpia-note')!.textContent = on ? 'A notice above the workbook' : ''; };
+  });
+  const row = (on: boolean) => t.evaluate(v => (window as any).__row(v), on);
+  const gap = () => t.evaluate(() => (window as any).__gap() as number), boxGap = () => t.evaluate(() => (window as any).__boxGap() as number);
+  const undo = async () => { await t.locator('#fttAnnotate .fa-undo').click(); await t.waitForTimeout(150); };
+
+  for (const [w, h] of [[1366, 768], [1920, 1080]]) for (const full of [false, true]) {
+    const what = w + 'x' + h + (full ? ' full screen' : ' window'), out: Record<string, unknown> = report[what] = {} as any;
+    await t.setViewportSize({ width: w, height: h }); await openFile(t, 'watch'); await setFull(t, full); await pickText(t); await fills(t, f, HOLD, what);
+    const hold = (await t.locator('#cpInteractive iframe').boundingBox())!, x = hold.x + hold.width * .4, y = hold.y + hold.height * .6;
+    // Finished words, and the row opens and closes: right in every painted frame.
+    await t.mouse.click(x, y); await t.keyboard.type('HRivkah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); const rest = await gap();
+    for (const on of [true, false]) {
+      const r = await t.evaluate(v => (window as any).__watch(() => (window as any).__row(v), 700), on); out['row ' + (on ? 'opens' : 'closes')] = r;
+      expect(r.moved, what + ': the workbook really moved').toBeGreaterThan(10); expect(r.looks).toBeGreaterThan(3);
+      expect(r.worst, what + ': the words were never off their spot').toBeLessThanOrEqual(2);
+    }
+    // The words are opened again right after a move: the box is on the words, and what is saved is where they were.
+    await t.mouse.click(x + 10, y + 12); await expect(editor).toHaveValue('HRivkah'); const box = await boxGap(); await t.keyboard.press('Escape');
+    await row(true); const top = (await t.locator('#cpInteractive iframe').boundingBox())!.y; await t.mouse.click(x + 10, y + 12 + top - hold.y); await expect(editor).toHaveValue('HRivkah');
+    out['opened again'] = { still: box, moved: await boxGap() }; expect(Math.abs(await boxGap() - box), what + ': opened again on its own spot').toBeLessThanOrEqual(1);
+    await t.keyboard.press('End'); await t.keyboard.type('x'); await row(false); await t.waitForTimeout(300); expect(Math.abs(await boxGap() - box), what + ': the typing box goes along').toBeLessThanOrEqual(1);
+    await t.keyboard.press('Enter'); await t.waitForTimeout(400); expect(Math.abs(await gap() - rest), what + ': edited words').toBeLessThanOrEqual(2); await undo();
+    // Undo takes the words away, the row opens while he types new ones: saved exactly where he clicked on the page.
+    await undo(); expect(await gap()).toBeNaN();
+    await t.mouse.click(x, y); await t.keyboard.type('HRiv'); await row(true); await t.waitForTimeout(400); if (w === 1366) await shot(t, 'words-stay-row-opened-while-typing-' + (full ? 'full' : 'window'));
+    await t.keyboard.type('kah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); out['row opened while typing'] = await gap() - rest;
+    if (w === 1366) await shot(t, 'words-stay-saved-' + (full ? 'full' : 'window'));
+    expect(Math.abs(await gap() - rest), what + ': typed while the row opened').toBeLessThanOrEqual(2);
+    // Cleared, the row closes, and Undo: back on the same spot.
+    await t.locator('#fttAnnotate .fa-clear').click(); await expect.poll(gap).toBeNaN(); await row(false); await t.waitForTimeout(400); await undo();
+    out['Undo after a move'] = await gap() - rest; expect(Math.abs(await gap() - rest), what + ': Undo after a move').toBeLessThanOrEqual(2);
+    await undo(); await setFull(t, false); await stop(t);
+  }
+
+  // The real thing: a boy joins while the teacher types, and his page does not show the workbook, so the "Not seeing it" row opens.
+  await t.setViewportSize({ width: 1366, height: 768 }); await openFile(t, 'watch'); await pickText(t);
+  const hold = (await t.locator('#cpInteractive iframe').boundingBox())!, x = hold.x + hold.width * .4, y = hold.y + hold.height * .6;
+  await t.mouse.click(x, y); await t.keyboard.type('HRivkah'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); const rest = await gap();
+  const a = await newPage(1366, 768, browser); await a.route(/interactive-view\.js/, r => r.abort()); await signInBoy(a, boys[0]);
+  const seen = { worst: 0, moved: 0 };
+  for (const until = Date.now() + 120000; Date.now() < until;) { const r = await t.evaluate(() => (window as any).__watch(null, 2000)); seen.worst = Math.max(seen.worst, r.worst); seen.moved = Math.max(seen.moved, r.moved); if (await t.locator('#cpiaSeeNote').isVisible()) break; }
+  report['a boy joins'] = { ...seen, down: (await t.locator('#cpInteractive iframe').boundingBox())!.y - hold.y }; await shot(t, 'words-stay-a-boy-joined');
+  console.log(JSON.stringify(report)); fs.writeFileSync(path.join(SHOTS, 'measured-words-stay.json'), JSON.stringify(report, null, 2));
+  await expect(t.locator('#cpiaSeeNote'), 'the row for a boy who does not see it').toBeVisible();
+  expect(seen.worst, 'a boy joins: the words were never off their spot').toBeLessThanOrEqual(2); expect(Math.abs(await gap() - rest)).toBeLessThanOrEqual(2);
+  await stop(t); await removeStandIns(t);
 });
 
 test('an HTML workbook page fills the width for the teacher and the boys, in and out of full screen', async ({ browser }) => {

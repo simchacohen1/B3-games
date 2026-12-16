@@ -285,7 +285,9 @@
     get hideUnused(){return role!=='teacher'&&!ownDrawing()},
     label:()=>role==='teacher'?'Drawing on your screen.':'Drawing on your screen. Your teacher sees it while you share.',
     rect:()=>({left:0,top:0,width:window.innerWidth,height:window.innerHeight}),
-    getItems(){return this.items},setItems(list){this.items=list;try{wordsHolder?.(list)}catch(e){console.warn('Drawing tools:',e)}}};
+    getItems(){return this.items},setItems(list){this.items=list;holdWords()}};
+  // The words being typed are held to the page too: a notice that pushes the page down while he types must not leave them behind.
+  function holdWords(){try{wordsHolder?.(editor?.anchor?viewport.items.concat([editor.anchor]):viewport.items)}catch(e){console.warn('Drawing tools:',e)}}
 
   function surface(){
     for(let i=stack.length-1;i>=0;i--){const s=stack[i];let r=null;try{r=s.rect()}catch{}if(r&&r.width>4&&r.height>4)return s}
@@ -1179,15 +1181,25 @@
     // Leaving for the text strip (a size, font or color choice) does not finish the words.
     ta.addEventListener('blur',()=>setTimeout(()=>{if(editor&&editor.ta===ta&&!textbar.contains(document.activeElement))finishEditor(true)},0));
     for(const type of ['pointerdown','click'])ta.addEventListener(type,e=>e.stopPropagation());
-    editor={ta,s,item,at,size,px,color,align,bold,font};root.append(ta);grow();
+    editor={ta,s,item,at,size,px,color,align,bold,font,grow,anchor:px&&s===viewport?{id:newId('typing'),typing:true,tool:'text',px,points:[{x:at.x,y:at.y}]}:null};root.append(ta);grow();
+    if(editor.anchor)holdWords();
     // The cursor goes in at once: on a slow computer, letters typed before the timer below would be lost.
     try{ta.focus({preventScroll:true})}catch{}
     if(item){selected=null;scheduleRender()}
     setTimeout(()=>{try{ta.focus({preventScroll:true})}catch{ta.focus()}},0);
     sync();
   }
+  // The page under the typing box moved or was enlarged: the box goes with it.
+  function moveEditor(){
+    const a=editor&&editor.anchor;if(!a)return;const p=a.points[0];
+    if(p.x===editor.at.x&&p.y===editor.at.y&&a.px===editor.px)return;
+    const x=p.x*window.innerWidth,bigger=a.px!==editor.px;editor.at={x:p.x,y:p.y};editor.px=a.px;
+    Object.assign(editor.ta.style,{left:(x-6)+'px',top:(p.y*window.innerHeight-4)+'px',fontSize:a.px+'px',maxWidth:Math.max(140,window.innerWidth-x)+'px'});
+    if(bigger)editor.grow();
+  }
   function finishEditor(save){
-    if(!editor)return;const {ta,s,item,at,size,px,color,align,bold,font}=editor;editor=null;
+    if(!editor)return;if(editor.anchor){holdWords();moveEditor()}
+    const {ta,s,item,at,size,px,color,align,bold,font,anchor}=editor;editor=null;if(anchor)holdWords();
     const text=ta.value.replace(/\r/g,'').split('\n').slice(0,8).join('\n').slice(0,MAX_TEXT);ta.remove();
     if(!save){scheduleRender();sync();return}
     const items=itemsOf(s);
@@ -1398,6 +1410,7 @@
   function scheduleRender(){if(!frame)frame=requestAnimationFrame(render)}
   function render(){
     frame=0;if(root.hidden)return;
+    moveEditor();
     placeTextbar();   // the text strip follows what is typed or picked
     const w=window.innerWidth,h=window.innerHeight,dpr=Math.min(window.devicePixelRatio||1,2);
     if(ink.width!==Math.round(w*dpr)||ink.height!==Math.round(h*dpr)){ink.width=Math.round(w*dpr);ink.height=Math.round(h*dpr)}
@@ -1448,7 +1461,7 @@
     TEXT_PX,textPx,
     // fn(list) hears every change to the marks on the page; it may move a mark that has px. repaint() shows the change.
     // scaleAt(x,y): how enlarged the page under a spot of the window is (1: not).
-    setWordsHolder(fn,scaleAt){wordsHolder=typeof fn==='function'?fn:null;wordsScale=typeof scaleAt==='function'?scaleAt:null},repaint(){scheduleRender()},
+    setWordsHolder(fn,scaleAt){wordsHolder=typeof fn==='function'?fn:null;wordsScale=typeof scaleAt==='function'?scaleAt:null},repaint(now){if(now){cancelAnimationFrame(frame);render()}else scheduleRender()},
     PALETTE,SIZE_SETS,KINDS,ALIGNS,cleanItem,drawItem,reorder,
     // role: 'teacher' shows the pencil everywhere. Anything else: only while a reason is on.
     setRole(next){

@@ -116,12 +116,12 @@ test('the helper obeys only the teacher’s page, and letting go stops it',()=>{
 
 // The teacher's page half, with a pretend frame.
 function teacherPage(){
-  const on={},told=[];let holder=null,scaleAt=null,tick=null;
-  const mk=()=>({contentWindow:{postMessage:m=>told.push(m)},getBoundingClientRect:()=>({left:100,top:100,right:900,bottom:600,width:800,height:500})});
-  const page={zoom:1,tick:()=>tick(),scaleAt:(x,y)=>scaleAt(x,y),frame:mk(),told,fire:(type,e)=>on[type](e)};
+  const on={},told=[];let holder=null,scaleAt=null,tick=null,paint=null;
+  const mk=()=>({contentWindow:{postMessage:m=>told.push(m)},getBoundingClientRect:()=>({left:100,top:100+page.down,right:900,bottom:600,width:800,height:500-page.down})});
+  const page={zoom:1,down:0,painted:[],frames:()=>{const f=paint;paint=null;if(f)f()},tick:()=>tick(),scaleAt:(x,y)=>scaleAt(x,y),frame:mk(),told,fire:(type,e)=>on[type](e)};
   const listen={addEventListener:(t,f)=>{on[t]=f}};
-  const box={innerWidth:1000,innerHeight:1000,setInterval:f=>{tick=f;return 1},ClassPointerInteractiveFit:{scaleOf:()=>page.zoom},Map,Set,Array,Number,Math,...listen,
-    document:{...listen,hidden:false,querySelector:()=>page.frame},FTTAnnotate:{setWordsHolder:(f,at)=>{holder=f;scaleAt=at},repaint(){}}};
+  const box={innerWidth:1000,innerHeight:1000,setInterval:f=>{tick=f;return 1},requestAnimationFrame:f=>{paint=f;return 1},ClassPointerInteractiveFit:{scaleOf:()=>page.zoom},Map,Set,Array,Number,Math,...listen,
+    document:{...listen,hidden:false,querySelector:()=>page.frame},FTTAnnotate:{setWordsHolder:(f,at)=>{holder=f;scaleAt=at},repaint(now){page.painted.push(now)}}};
   box.window=box;vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../class-pointer-prototype/interactive-words.js'),'utf8'),box);
   page.sync=list=>holder(list);page.newFrame=()=>{page.frame=mk()};
   page.reply=at=>on.message({source:page.frame.contentWindow,data:{type:'b3-words-at',list:[at]}});
@@ -155,6 +155,35 @@ test('Small / Medium / Large follow the enlargement, so Medium stays the size of
   const s={pagePixels:true,rect:()=>({left:0,top:0,width:1000,height:500})};
   assert.equal(box.wordsZoom(s,{x:.25,y:.2}),1.6);assert.equal(box.wordsZoom(s,{x:.5,y:.2}),1);assert.equal(box.wordsZoom({...s,pagePixels:false},{x:.25,y:.2}),1);
   assert.match(toolbar,/textPx\(\)\*wordsZoom\(s,at\)/);assert.match(toolbar,/px\*wordsZoom\(s,item\.points\[0\]\)/);
+});
+// Owner, 15 Dec 2026: typed words reopened 30 pixels too low. A row that opens above the workbook ("Not seeing it: ...", when a boy joins)
+// pushes it down; the words followed up to 200 ms later, and words being typed at that moment stayed behind for good.
+test('a row that opens above the workbook: the words move with it before the next painting, not some time later',()=>{
+  const p=teacherPage(),m={id:'m1',tool:'text',px:16,points:[{x:.3,y:.3}]};p.sync([m]);p.reply({id:'m1',x:200,y:200,k:1});p.frames();
+  p.painted.length=0;p.down=30;p.frames();   // no timer has run
+  assert.equal(Math.round(m.points[0].y*1000),330);assert.deepEqual(p.painted,[true],'and they are painted at once');
+  p.frames();assert.equal(p.painted.length,1,'nothing moved: nothing is painted again');
+  p.down=0;p.frames();assert.equal(Math.round(m.points[0].y*1000),300);
+});
+test('words being typed are held to the page too, and their helper is let go when he is done',()=>{
+  const p=teacherPage(),typing={id:'t1',typing:true,tool:'text',px:16,points:[{x:.3,y:.3}]};p.sync([typing]);p.reply({id:'t1',x:200,y:200,k:1});
+  p.down=30;p.frames();assert.equal(Math.round(typing.points[0].y*1000),330);
+  p.sync([]);assert.equal(p.told.at(-1).type,'b3-words-drop');assert.equal(p.told.at(-1).id,'t1');
+  // The toolbar: the box opens with that helper, follows it, and the words are saved where it is.
+  const box={Math,Object,window:{innerWidth:1000,innerHeight:1000},editor:{at:{x:.3,y:.3},px:16,ta:{style:{}},grow(){this.grew=true},anchor:{px:24,points:[{x:.3,y:.33}]}}};
+  vm.runInNewContext(between(toolbar,'  function moveEditor(','  function finishEditor(')+';moveEditor();',box);
+  assert.deepEqual([box.editor.ta.style.left,box.editor.ta.style.top,box.editor.ta.style.fontSize,box.editor.at.y,box.editor.px,box.editor.grew],['294px','326px','24px',.33,24,true]);
+  const finish=between(toolbar,'function finishEditor(','const items=itemsOf(s);');
+  assert.ok(finish.indexOf('moveEditor()')>0&&finish.indexOf('moveEditor()')<finish.indexOf('=editor;'),'the last move counts');
+  assert.match(toolbar,/anchor:px&&s===viewport\?/);assert.match(toolbar,/frame=0;if\(root\.hidden\)return;\s+moveEditor\(\);/);
+});
+test('Undo after the workbook moved: the erased words come back on their spot of the page',()=>{
+  const p=teacherPage(),m={id:'m1',tool:'text',px:16,points:[{x:.3,y:.3}]};p.sync([m]);p.reply({id:'m1',x:200,y:200,k:1});
+  p.sync([]);assert.equal(p.told.some(t=>t.type==='b3-words-drop'),false,'still followed');
+  p.down=30;p.frames();p.sync([m]);assert.equal(Math.round(m.points[0].y*1000),330);
+  // Not forever: at most 60 erased words.
+  const many=Array.from({length:70},(_,i)=>({id:'e'+i,tool:'text',px:16,points:[{x:.3,y:.3}]}));p.sync([m,...many]);p.sync([m]);
+  assert.equal(p.told.filter(t=>t.type==='b3-words-drop').length,10);
 });
 test('words dragged off the activity are not cut at its edge',()=>{
   const p=teacherPage(),m={id:'m2',tool:'text',px:16,points:[{x:.05,y:.05}],clip:{left:100,top:100,right:900,bottom:600}};
