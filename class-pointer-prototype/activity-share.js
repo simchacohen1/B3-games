@@ -240,7 +240,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261214-askall1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261215-noask1',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -252,14 +252,14 @@
     // Shared drawing toolbar: shown only while this student shares his screen or has his whiteboard open.
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
     await loadRetry(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261203-geo1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261215-textsize1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261208-retry1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261214-seen1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261214-fill1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261214-askall1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261215-noask1',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});
@@ -1240,12 +1240,12 @@
       if(lessonId!==message.id||!lessonActive){closeLessonCall();lessonId=message.id;lessonActive=true;setPresenting(true);userClosed=false;idleDismissed=false;if(smallMode)applySmall(false);lessonRetries=0;cancelLater(lessonRetryTimer);lessonRetryTimer=null;lessonReceiveTimer=later(retryLesson,15000);lessonStatus.textContent='Connecting to your teacher…';lessonOverlay.style.display='flex';watchWaiting();reopen.style.display='none'}
       if(pendingLessonCall?.metadata?.presentationId===lessonId){const waiting=pendingLessonCall;pendingLessonCall=null;cancelLater(pendingLessonTimer);acceptLesson(waiting)}
     }
-    // Show to class (see student-present.js): the "I want to show" button, and the boy the teacher is showing, drawn large on this page.
+    // Show to class (see student-present.js): the boy the teacher is showing, drawn large on this page (boys cannot ask to be shown).
     // Never on the sharing window, the classroom page or the teacher's own presentation view.
     async function presentStudent(message,conn){
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261213-hidepill1',root).href);
+        if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261215-stop2',root).href);
         const api=window.ClassPointerPresentStudent;if(!api||presenceConn!==conn)return;
         const sendFn=m=>{if(presenceConn===conn&&conn.open){conn.send(m);return true}return false};
         if(message)api.message(message,sendFn);else api.connect(sendFn);

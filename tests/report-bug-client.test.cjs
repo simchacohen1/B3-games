@@ -114,6 +114,17 @@ test('the tiny student sharing window opts out (its tests expect only the sharin
   assert.match(read('class-pointer-prototype/student-share-window.html').split('\n')[1], /<html[^>]*data-no-report-bug/);
 });
 
+test('a place check that is due sooner is never pushed back by other page changes (the button must not stay on "Edit home" after a resize)', () => {
+  const src = read('report-bug.js'), fn = src.slice(src.indexOf('  var placeDue = 0;'), src.indexOf('  var CSS = '));
+  let now = 0; const set = [], cleared = [];
+  const win = { setTimeout: (f, d) => { set.push(now + d); return set.length; }, clearTimeout: id => cleared.push(id) };
+  const s = new Function('win', 'Date', 'place', 'var placeTimer = 0;' + fn + 'return schedulePlace;')(win, { now: () => now }, () => {});
+  s(100); now = 50; s(300); s(300);
+  assert.deepEqual([set, cleared], [[100], []], 'the resize check still runs at 100 ms');
+  s(10);
+  assert.deepEqual([set, cleared], [[100, 60], [1]], 'a sooner one takes over');
+});
+
 test('a tap never records visible text, aria-label or title (they carry names): only kind, id and type/role', () => {
   const ask = fake('button', { id: 'askShare', 'aria-label': 'Ask Moshe Levi to share his screen', title: 'Moshe Levi' }, 'Ask Moshe Levi to share');
   assert.equal(R.describeTarget(ask), 'button#askShare');
@@ -125,4 +136,14 @@ test('a tap never records visible text, aria-label or title (they carry names): 
   assert.equal(R.describeTarget(name), 'input#studentNameInput[text]');
   const odd = fake('a', { id: 'x "Moshe Levi"' }, 'Moshe Levi');
   assert.equal(R.describeTarget(odd), 'a');
+});
+
+test('REGRESSION: while the access check hides the page, the button picks no spot (every spot looked free, and it landed on the home button)', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'report-bug.js'), 'utf8').replace(/\r\n/g, '\n');
+  const a = src.indexOf('  function place() {'), body = src.slice(a, src.indexOf('\n  }\n', a) + 4), again = [], picked = [];
+  let visibility = 'hidden';
+  const place = new Function('win', 'doc', 'schedulePlace', 'pickSpot', `let placeTimer=0,dialogOpen=false,spot=null,textRectCache=null;const SIZES=[],isFree=()=>true,btn={},root_={style:{}},allowed=()=>true;${body}return place;`)(
+    { getComputedStyle: () => ({ visibility }), innerWidth: 1366, innerHeight: 768 }, { documentElement: {} }, ms => again.push(ms), () => { picked.push(1); return { x: 1, y: 1, w: 9, h: 9 }; });
+  place(); assert.deepEqual([again.length, picked.length], [1, 0]);
+  visibility = 'visible'; place(); assert.deepEqual([again.length, picked.length], [1, 1]);
 });

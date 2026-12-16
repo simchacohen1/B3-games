@@ -255,6 +255,9 @@
   function place() {
     placeTimer = 0;
     if (!root_ || dialogOpen || !allowed()) return;
+    // The page is hidden while the access check runs (game-gate.js): nothing can be found at any spot then, so every spot looks free
+    // and the button landed on the page's own home button. Choose a spot when the page is really shown.
+    if (win.getComputedStyle(doc.documentElement).visibility === 'hidden') { schedulePlace(100); return; }
     textRectCache = new WeakMap();
     var vw = win.innerWidth, vh = win.innerHeight;
     // Stay where we are while that spot is still free.
@@ -274,8 +277,13 @@
     btn.textContent = next.compact ? '🐞' : '🐞 Report a bug';
     root_.style.visibility = '';
   }
+  var placeDue = 0;
+  // A check that is due sooner is never pushed back: other changes on the page must not leave the button
+  // sitting on something after the window was resized.
   function schedulePlace(delay) {
-    if (placeTimer) win.clearTimeout(placeTimer);
+    var due = Date.now() + delay;
+    if (placeTimer) { if (placeDue <= due) return; win.clearTimeout(placeTimer); }
+    placeDue = due;
     placeTimer = win.setTimeout(place, delay);
   }
 
