@@ -40,7 +40,7 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
   await t.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(); await c.resume();
     const o = c.createOscillator(), g = c.createGain(), d = c.createMediaStreamDestination(); g.gain.value = 0.1; o.connect(g); g.connect(d); o.start(); return d.stream; }; });
   const tw = await watchPage(t), sw = await watchPage(s);
-  let id = '', opened = false;
+  let id = '';
   const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId, ...body });
   const tile = () => t.locator('[data-assignment-id="' + id + '"] .track-tile[data-boy="' + boy.id + '"]'), panel = t.locator('#boyPanel');
   const openTeacher = async () => {
@@ -66,7 +66,6 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
       items: [{ type: 'other', note: 'Send a photo of pages 12 and 13' }], autoDone: true, publishNow: true })).id;
     await t.evaluate(async ({ cls, until }) => { await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').set(until); },
       { cls: classId, until: Date.now() + 60 * 60 * 1000 });
-    opened = true;
 
     // ---- first hand-in ----
     await signInStudent(s, { name: boy.name, passcode: boy.passcode, classId }, SITE);
@@ -174,7 +173,7 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
     expect(tw.pageErrors).toEqual([]); expect(sw.pageErrors).toEqual([]);
   } finally {
     if (id) await api({ action: 'deletePermanently', assignmentId: id, confirm: true }).catch(() => undefined);
-    if (opened) await t.evaluate(async cls => { await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').remove(); }, classId).catch(() => undefined);
+    // Homework stays open: another spec may be running in this same temporary class, which is deleted after the run.
     await tCtx.close(); await sCtx.close();
   }
 });
