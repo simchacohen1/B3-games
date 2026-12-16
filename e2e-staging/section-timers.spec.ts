@@ -72,7 +72,7 @@ const fits = async (p: Page) => expect(await layout(p)).toEqual({ bad: [], off: 
 test.beforeAll(async ({ browser }) => {
   const t = await context(browser), b = await context(browser);
   teacher = await newPage(t, 'teacher'); win = await newPage(t, 'teacher window');
-  hub = await newPage(b, 'boy hub'); game = await newPage(b, 'boy game');
+  hub = await newPage(b, 'boy hub');
   await Promise.all([signInAdult(teacher, teacherAccount!, SITE), signInStudent(hub)]);
   // Start with every section closed underneath, except Checkers (open every day): "how it was".
   await teacher.goto(url('&view=panel'), { waitUntil: 'domcontentloaded' });
@@ -92,8 +92,10 @@ test('1. Recess games open for 10 minutes: panel, separate window and boy all fo
   await hub.goto(url(), { waitUntil: 'domcontentloaded' });
   await expect(card('Checkers')).toBeVisible({ timeout: 60000 }); await expect(card('Tic Tac Toe')).toHaveCount(0);
   await shot(hub, 'boy-before-only-checkers-open');
-  await game.goto(`${SITE}/multiplayer/game.html?game=tic-tac-toe&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(covered()).toBeVisible({ timeout: 45000 });
+  // His game opens in a tab from his own page, so it keeps his sign-in.
+  [game] = await Promise.all([hub.waitForEvent('popup'), hub.evaluate(u => { window.open(u); }, `${SITE}/multiplayer/game.html?game=tic-tac-toe&classId=${CLASS}&class=${CLASS}`)]);
+  game.on('pageerror', e => errors.push('boy game: ' + String(e).slice(0, 300)));
+  await expect(covered()).toContainText('Games are closed right now', { timeout: 45000 });
 
   await win.locator('#chooserOpenGroup-recess').click();
   await expect(win.locator('[data-section-ask="recess"] [data-for]')).toHaveText(['10 min', '15 min', 'Rest of today', 'Until I close it', 'Custom…']);
@@ -115,7 +117,7 @@ test('1. Recess games open for 10 minutes: panel, separate window and boy all fo
   await expect(timer(win, 'recess')).toHaveCount(0, { timeout: 60000 });
   expect(Date.now() - began).toBeGreaterThan(9.8 * 60000); expect(Date.now() - began).toBeLessThan(10.5 * 60000);
   await isOn(win, 'tag', false); await isOn(win, 'checkers', true); await expect(timer(teacher, 'recess')).toHaveCount(0);
-  await expect(covered()).toBeVisible({ timeout: 15000 });
+  await expect(covered()).toContainText('Games are closed right now', { timeout: 15000 });
   await expect(card('Tic Tac Toe')).toHaveCount(0, { timeout: 15000 }); await expect(card('Checkers')).toBeVisible();
   await shot(win, 'popup-closed-by-itself-checkers-still-open'); await shot(hub, 'boy-closed-by-itself-checkers-still-open'); await shot(game, 'boy-tic-tac-toe-page-closed-by-itself');
 });
@@ -171,7 +173,7 @@ test('4. locking the whole class beats an open section', async () => {
   await expect(covered()).toBeHidden({ timeout: 45000 });
   try {
     await lock('locked');
-    await expect(covered()).toBeVisible({ timeout: 60000 }); await expect(timer(teacher, 'recess')).toBeVisible();
+    await expect(covered()).toContainText(/locked/i, { timeout: 60000 }); await expect(timer(teacher, 'recess')).toBeVisible();
     await expect(teacher.locator('#allowStrip')).toContainText('Class is locked', { timeout: 45000 });
     await fits(teacher); await shot(teacher, 'window-class-locked-timer-still-shown'); await shot(game, 'boy-class-locked-beats-open-section');
   } finally { await lock('open'); }
