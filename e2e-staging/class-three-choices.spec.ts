@@ -48,6 +48,8 @@ const openTool = () => boy.goto(`${SITE}/halacha/index.html?class=${CLASS}`, { w
 const openGame = () => boy.goto(`${SITE}/multiplayer/game.html?game=connect-four&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
 const tile = (id: string) => boy.locator(`.game-card[data-game-id="${id}"]`).first();
 const inTool = async () => { await expect(boy.locator('#b3-gate-overlay')).toHaveCount(0, { timeout: 90000 }); await boy.waitForTimeout(3000); await expect(boy.locator('#b3-gate-overlay')).toHaveCount(0); };
+// The page AND the game server let him in: the server makes his room.
+const gameStarts = async () => { await inTool(); await expect(boy.getByText(/Room ready/).first()).toBeVisible({ timeout: 45000 }); await expect(boy.getByText(/has not opened this game/)).toHaveCount(0); };
 const closedOut = (text: RegExp) => expect(gateTitle()).toHaveText(text, { timeout: 90000 });
 async function pickTeacherClass(page: Page) {
   const go = page.getByRole('button', { name: 'Open this class' });
@@ -108,7 +110,7 @@ test('1. Teacher Home shows the three choices with a line under each, the curren
 });
 test('2. Keep to schedule in a break: the boy can use what the teacher has switched on', async () => { await openTool(); await inTool(); await shot(boy, 'boy-in-a-break-tool-open'); });
 test('3. class time starts: the games close by themselves and say when they open again; the learning tool stays open', async () => {
-  await openGame(); await inTool(); await shot(boy, 'boy-in-a-break-game-open');
+  await openGame(); await gameStarts(); await shot(boy, 'boy-in-a-break-game-open');
   await setTimes(IN_CLASS());
   await closedOut(/class time/); await expect(boy.locator('#b3-gate-overlay')).toContainText('Games open again at'); await shot(boy, 'boy-in-class-game-closed');
   await openTool(); await inTool(); await shot(boy, 'boy-in-class-learning-tool-stays-open');
@@ -147,7 +149,7 @@ test('4b. only games closed: the teacher opens one game for class, the other gam
   await expect(sw).toHaveAttribute('aria-checked', 'false'); await expect(panel.locator('[data-switch="halacha"]')).toHaveAttribute('aria-checked', 'true');
   await shot(panel, 'panel-in-class-games-closed');
   await sw.click(); await expect(panel.locator('#allowStrip')).toContainText('Open during class: Connect 4', { timeout: 30000 });
-  await openGame(); await inTool(); await shot(boy, 'boy-in-class-the-one-opened-game');
+  await openGame(); await gameStarts(); await shot(boy, 'boy-in-class-the-one-opened-game');
   await boy.goto(`${SITE}/multiplayer/game.html?game=checkers&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await closedOut(/class time|closed right now/i);
   await panel.locator('#allowStopAll').click();
 });
@@ -169,7 +171,7 @@ test('4d. evening or a day off: a game nobody switched on is open too, until the
   await setTimes(BREAK());
   if (DAY.slice(1, 6).includes(today()) && ny(Date.now()).time >= '08:45' && ny(Date.now()).time < '15:15') { await openGame(); await closedOut(/closed right now/i); await shot(boy, 'boy-recess-game-not-switched-on'); }
   await setTimes(DAY_OFF());
-  await openGame(); await inTool(); await shot(boy, 'boy-day-off-game-open');
+  await openGame(); await gameStarts(); await shot(boy, 'boy-day-off-game-open');
   const sw = panel.locator('[data-switch="connect-four"]');
   await expect(sw).toHaveAttribute('aria-checked', 'true', { timeout: 60000 }); await shot(panel, 'panel-day-off-open');
   await sw.click(); await closedOut(/closed right now/i); await shot(boy, 'boy-day-off-teacher-closed-the-game');
