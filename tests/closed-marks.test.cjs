@@ -104,3 +104,9 @@ test('the marks go by the school clock, not the computer\'s own', () => {
   assert.match(read('shared/closed-marks.js'), /school-clock\.js\?v=/);
   assert.match(read('multiplayer/center.js'), /evaluateFor\(itemState, game\.key, sessionId, itemUsage\[game\.key\] \|\| 0, schoolNow\(\)\)\.reason === "time-used"/);
 });
+
+test('the compact home layout never shows a tile the page has hidden', () => {
+  const css = read('home-fit.css'), show = css.indexOf('.game-group .student-card-shell>.game-card{display:grid!important');
+  const hide = css.indexOf('.game-group .student-card-shell>.game-card:is(.hidden,.tile-locked-out){display:none!important}');
+  assert.ok(show > 0 && hide > show, 'hidden and locked-out tiles are hidden again after the grid rule');
+});

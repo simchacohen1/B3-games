@@ -106,6 +106,8 @@ test('1. All closed: every tile on the boy\'s home page says "🔒 Closed" befor
   const all = await homeMarks();
   expect(all.length).toBeGreaterThan(10);
   for (const t of all) expect(t.word, t.name).toBe('🔒 Closed');
+  // Tools this class does not have stay off the page: the compact layout must never bring a hidden tile back.
+  expect(await boy.locator('#gamesArea .game-card:is(.hidden,.tile-locked-out):visible').count()).toBe(0);
   await shot(boy, 'boy-home-all-closed');
   await noScroll(boy, 'Home'); await noOverlap(boy, 'Home');
   // Tapping a closed tile stays on the page.
