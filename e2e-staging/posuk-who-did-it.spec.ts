@@ -226,6 +226,8 @@ test('a boy sends a pasuk; the teacher sees who did what, who is missing, and he
   await patch(v);
   await tp.reload({ waitUntil: 'domcontentloaded' });
   await tp.addStyleTag({ content: '.b3-staging-notice{display:none!important}' });   // only on staging, never on the real site
+  await expect(tp.locator('#gradeTabBtn')).toHaveClass(/active/, { timeout: 90000 });   // recordings wait, so the page opens on Marking by itself first
+  await expect(tp.locator('#gradeWaiting')).toBeVisible({ timeout: 60000 });
   await tp.locator('#whoTabBtn').click();
   await expect(tp.locator('.wdi-t tbody tr')).toHaveCount(22, { timeout: 90000 });
   await tp.locator('[data-perek]').selectOption('44');
