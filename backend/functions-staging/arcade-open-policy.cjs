@@ -20,7 +20,15 @@
  * Daily minutes: a boy's play time for the day is counted only while he is really playing (multiplayerCenter/.../classes/<c>/gameTime/
  *   <day>/<studentId>/<game> = seconds). When it reaches the allowance (plus any extra minutes) that game is closed for him until
  *   the next New York day, even when games are open. No allowance = no limit.
- * Order for one item: hard lock (games only) -> open timer -> closed-today -> class default -> school default -> CLOSED.
+ * SECTION TIMERS (the panel's timed Open all / Close all on a section): one time for the whole section, kept beside the items:
+ *   itemAccess/openUntil/sec-<section>    ms   the section is OPEN until then    (FOREVER = until the teacher stops it)
+ *   itemAccess/closedUntil/sec-<section>  ms   the section is CLOSED until then
+ *   itemAccess/closedUntil/p-<item>       ms   the teacher tapped this one item while its section was on a timer: until then the
+ *                                              item's own open/closed answer counts, not the section's.
+ *   A section timer lies on top of the items and changes none of them, so when it ends (or is stopped) the section is exactly as it
+ *   was. Which section an item is in is looked up each time (sectionOf), so an item that moves follows its new section's timer.
+ *   The school's categories (gameGroups) are needed for that: pass them as state.groups or state.school.groups.
+ * Order for one item: hard lock (games only) -> its section's timer -> open timer -> closed-today -> class default -> school default -> CLOSED.
  * Every written time ends by itself and is never longer than the end of the New York day, so each new day starts again from the
  * defaults. Unreadable or missing data means CLOSED. The item ids are the gate ids (data-game-id) and the arcade game keys.
  */
@@ -109,6 +117,58 @@
     return ITEMS.filter(function (item) { return (item.group === 'game' || !!item.category) && groupOf(item.id, schoolGroups, classGroups) === group; }).map(function (item) { return item.id; });
   }
 
+  // ---- Section timers (see the top of this file) ----
+  var FOREVER = 4102444800000;   // 1 Jan 2100: "until I close it"
+  var SECTION_ID = /^[a-z0-9-]{1,36}$/;
+  function sectionOf(id, state) {
+    state = state || {};
+    if (isLabItem(id)) return 'lab';
+    if (!known(id)) return '';
+    if (entry(id).group === 'tool' && !entry(id).category) return 'tool';
+    return groupOf(id, state.groups || (state.school || {}).groups, (state.itemAccess || {}).group);
+  }
+  // The timer running on a section right now: { open, until, forever } or null.
+  function sectionTimer(state, section, now) {
+    var access = (state || {}).itemAccess || {}, key = 'sec-' + section;
+    now = Number(now) || Date.now();
+    var opened = num(own(access.openUntil, key)), closed = num(own(access.closedUntil, key));
+    if (opened > now) return { open: true, until: opened, forever: opened >= FOREVER };
+    if (closed > now) return { open: false, until: closed, forever: closed >= FOREVER };
+    return null;
+  }
+  // Start a timer on a section (Open all / Close all). It replaces the section's earlier timer and the single taps made during it.
+  function sectionWrites(state, section, open, until, now) {
+    var w = {}, key = 'sec-' + section;
+    now = Number(now) || Date.now(); until = num(until);
+    if (!SECTION_ID.test(String(section)) || !(until > now)) return w;
+    w['itemAccess/openUntil/' + key] = open ? until : null;
+    w['itemAccess/closedUntil/' + key] = open ? null : until;
+    clearPicks(state, section, w);
+    if (open && ITEMS.some(function (item) { return isGame(item.id) && sectionOf(item.id, state) === section; })) w.gamesLocked = false;
+    return w;
+  }
+  // "Stop": the section goes back to how it was.
+  function sectionStopWrites(state, section) {
+    var w = {}, key = 'sec-' + section;
+    if (!SECTION_ID.test(String(section))) return w;
+    w['itemAccess/openUntil/' + key] = null;
+    w['itemAccess/closedUntil/' + key] = null;
+    clearPicks(state, section, w);
+    return w;
+  }
+  function clearPicks(state, section, w) {
+    var closed = ((state || {}).itemAccess || {}).closedUntil;
+    Object.keys(closed && typeof closed === 'object' ? closed : {}).forEach(function (k) {
+      if (k.indexOf('p-') === 0 && sectionOf(k.slice(2), state) === section) w['itemAccess/closedUntil/' + k] = null;
+    });
+  }
+  // One item tapped while its section is on a timer: add this to the item's own open/close writes, so the tap wins.
+  function pickWrites(state, id, now) {
+    var w = {}, t = known(id) ? sectionTimer(state, sectionOf(id, state), now) : null;
+    if (t) w['itemAccess/closedUntil/p-' + id] = t.until;
+    return w;
+  }
+
   function nyParts(ms) {
     var f = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' });
     var p = {};
@@ -154,6 +214,8 @@
     if (entry(id).teacherOnly) return { open: false, reason: 'teacher-only', until: 0 };
     if (state.gamesLocked === true && isGame(id)) return { open: false, reason: 'locked', until: 0 };
     var access = state.itemAccess || {};
+    var onTimer = sectionTimer(state, sectionOf(id, state), now);
+    if (onTimer && !(num(own(access.closedUntil, 'p-' + id)) > now)) return { open: onTimer.open, reason: onTimer.open ? 'section-open' : 'section-closed', until: onTimer.forever ? 0 : onTimer.until };
     var openUntil = num(own(access.openUntil, id));
     if (openUntil > now) return { open: true, reason: 'timer', until: openUntil };
     var closedUntil = num(own(access.closedUntil, id));
@@ -286,6 +348,7 @@
     if (!KINDS[kind] || !known(id) || entry(id).exempt || entry(id).teacherOnly || !validValue(kind, value)) return w;
     if ((kind === 'dailyMinutes' || kind === 'group') && !isGame(id)) return w;
     w['itemAccess/' + kind + '/' + id] = value;
+    if (kind === 'group') w['itemAccess/closedUntil/p-' + id] = null;   // a moved game follows its new section's timer
     // The teacher's newest choice wins: making an item open by default clears an earlier "Close all" of today.
     if (kind === 'defaultOn' && value === true) w['itemAccess/closedUntil/' + id] = null;
     return w;
@@ -320,6 +383,7 @@
   }
 
   var api = {
+    FOREVER: FOREVER, sectionOf: sectionOf, sectionTimer: sectionTimer, sectionWrites: sectionWrites, sectionStopWrites: sectionStopWrites, pickWrites: pickWrites,
     ITEMS: ITEMS, GROUPS: GROUPS, isLabItem: isLabItem, SUGGESTED: SUGGESTED, groupOf: groupOf, idsInGroup: idsInGroup, evaluate: evaluate, anyGameOpen: anyGameOpen, isKnown: known, isGame: isGame, isArcadeOnly: isArcadeOnly, isTeacherOnly: isTeacherOnly,
     openWrites: openWrites, closeWrites: closeWrites, openOnlyWrites: openOnlyWrites, defaultWrites: defaultWrites,
     presetWrites: presetWrites, endOfNewYorkDay: endOfNewYorkDay,
