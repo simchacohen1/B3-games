@@ -10,6 +10,8 @@
           "icon": "👆",
           "items": [
             "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is, and you see how much has come (for example 40%). Next time it opens much faster.",
+            "⏹ Stop all on Teacher Home (and “Stop everything for this class” in the Class Pointer menu) ends the lesson and frees the boys, also when it is open on another computer. Locks stay as they are.",
+            "Deleting an Interactive from My files, or ending the lesson, now closes it on every boy’s screen.",
             "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on."
           ]
         },
@@ -94,6 +96,7 @@
           "title": "For every class",
           "icon": "🏫",
           "items": [
+            "Home page: a boy who is already signed in gets in faster. If his internet is slow or drops, the page tells him and keeps trying, and he does not have to sign in again.",
             "Opening and closing now always follow New York school time, even when a boy's computer clock is wrong, so a tool you open really opens for him."
           ]
         }
