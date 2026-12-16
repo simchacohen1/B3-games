@@ -18,11 +18,22 @@
     });
     return Object.keys(seen);
   }
+  // During class time, or while the class is locked, only what the teacher let through is open (class-day.js, lock-allow-core.js).
+  // state.lock = { classId, access, siteEnabled, schedule, settings }; without it, or without those files, the lists alone count.
+  function isOpen(policy, state, id, now) {
+    state = state || {};
+    var day = root.B3ClassDay, allow = root.B3LockAllowCore;
+    if (state.lock && day && !day.isOpen(state.lock, now)) {
+      if (state.lock.settings && state.lock.settings.siteEnabled === false) return false;
+      return !!allow && allow.allowedUntil(state.itemAccess, id, now) > 0;
+    }
+    return !!policy.evaluate(state, id, now).open;
+  }
   // state: { gamesLocked, itemAccess, school } as stored for the class. Returns { open, total, text }.
   function summarize(policy, state, now) {
     var ids = ((policy && policy.ITEMS) || []).filter(function (item) { return !item.exempt; }).map(function (item) { return item.id; });
     ids = ids.concat(labIds(policy, state));
-    var open = ids.filter(function (id) { return policy.evaluate(state || {}, id, now || schoolNow()).open; }).length;
+    var open = ids.filter(function (id) { return isOpen(policy, state, id, now || schoolNow()); }).length;
     var text = open ? open + ' open' : 'All closed';
     return { open: open, total: ids.length, text: text };
   }
@@ -31,7 +42,7 @@
     return ((policy && policy.ITEMS) || []).filter(function (item) { return !item.exempt; }).map(function (item) {
       var tool = item.group !== 'game' && !item.category;
       var section = tool ? 'tool' : policy.groupOf(item.id, (state || {}).groups || {}, ((state || {}).itemAccess || {}).group);
-      return { id: item.id, name: item.name || item.id, section: section, open: !!policy.evaluate(state || {}, item.id, now || schoolNow()).open };
+      return { id: item.id, name: item.name || item.id, section: section, open: isOpen(policy, state, item.id, now || schoolNow()) };
     });
   }
   // Listens to the class's lock state (the same three places the Multiplayer Center panel reads) and calls cb(summary).
@@ -39,13 +50,13 @@
   // Nothing is reported until ALL the places have answered once (a failed read counts as answered), so a half-loaded state
   // can never flash "All closed" before the real count (no-flash rule).
   function watch(db, policy, workspace, classId, cb) {
-    var state = {}, refs = [], timer = 0, any = false, waiting = /^(et|wt)$/.test(classId) ? 7 : 8;   // one per listen() below
+    var b3 = classId === 'et' || classId === 'wt';
+    var state = { lock: { classId: classId } }, refs = [], timer = 0, any = false, waiting = b3 ? 6 : 9;   // one per listen() below
     var classPath = 'multiplayerCenter/workspaces/' + workspace + '/classes/' + classId;
-    // Scheduled recess (recess-core.js) counts as open while it is on: never in class time, so the class's times and lock are read too.
-    var row = { classId: classId, settings: {} }, classRow = 'b3Games/workspaces/' + workspace + '/classes/' + classId;
+    // Scheduled recess (recess-core.js) counts as open while it is on; it follows the same class times and lock (state.lock).
     function current() {
       if (!root.B3Recess || !state.recess) return state;
-      return Object.assign({}, state, { itemAccess: root.B3Recess.effective(state.itemAccess, state.recess, schoolNow(), row) });
+      return Object.assign({}, state, { itemAccess: root.B3Recess.effective(state.itemAccess, state.recess, schoolNow(), state.lock) });
     }
     function emit() { if (any) { var s = current(); cb(summarize(policy, s, schoolNow()), describe(policy, s, schoolNow())); } }
     function listen(path, apply) {
@@ -60,13 +71,17 @@
     listen('multiplayerCenter/workspaces/' + workspace + '/gameGroups', function (v) { state.groups = v || {}; });
     listen('multiplayerCenter/workspaces/' + workspace + '/schoolDefaults', function (v) { state.school = v || {}; });
     listen('b3Games/workspaces/' + workspace + '/classes/' + classId + '/locks/recess', function (v) { state.recess = v; });
-    listen(classPath + '/schedule', function (v) { row.schedule = v; });
-    if (/^(et|wt)$/.test(classId)) listen('b3Games/siteSettings/classAccess/' + classId, function (v) { row.settings = { classAccess: {} }; row.settings.classAccess[classId] = v; });
-    else { listen(classRow + '/access', function (v) { row.access = v; }); listen(classRow + '/siteEnabled', function (v) { row.siteEnabled = v; }); }
+    // The class's own lock and times.
+    listen('b3Games/siteSettings', function (v) { state.lock.settings = v || {}; });
+    if (!b3) {
+      listen('b3Games/workspaces/' + workspace + '/classes/' + classId + '/access', function (v) { state.lock.access = v || {}; });
+      listen('b3Games/workspaces/' + workspace + '/classes/' + classId + '/siteEnabled', function (v) { state.lock.siteEnabled = v === null ? undefined : v; });
+      listen(classPath + '/schedule', function (v) { state.lock.schedule = v; });
+    }
     // A timed opening ends by itself (every 15 seconds); recess starting or ending shows at once (looked at every 2 seconds).
     var recessSig = '{}', ticks = 0;
     timer = setInterval(function () {
-      var sig = root.B3Recess ? JSON.stringify(root.B3Recess.active(state.recess, schoolNow(), row)) : '{}', changed = sig !== recessSig;
+      var sig = root.B3Recess ? JSON.stringify(root.B3Recess.active(state.recess, schoolNow(), state.lock)) : '{}', changed = sig !== recessSig;
       recessSig = sig; ticks += 1;
       if (changed || ticks % 8 === 0) emit();
     }, 2000);

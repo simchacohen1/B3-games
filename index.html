@@ -1779,7 +1779,7 @@ document.addEventListener("DOMContentLoaded",function(){
       const allow=allowedDuringLock(classLocked),allowTile=id=>allow.tile(id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,id)&&allow.granted(id);
       const anyAllowed=allow.ids.length>0&&(allowShows(allow)||gameDefinitions.some(game=>allowTile(game.id)));
       if(myClassRecord?.active===false||(classLocked&&!anyStar&&!anyAllowed)){
-        el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent=inClassText?"It’s class time":"Your class is locked";el("lockedMessage").textContent=(inClassText||String(myClassRecord?.name||myClassId)+" is locked right now. Your teacher can reopen it.")+(meetingClassNow()?" It is meeting now.":studentClassChoices.length>1?" In a different class now? Press “Change class” above.":"");return;
+        el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent=inClassText?"It’s class time":"Your class is locked";el("lockedMessage").textContent=(inClassText||String(myClassRecord?.name||myClassId)+" is locked right now. Your teacher can reopen it.")+(meetingClassNow()?(inClassText?"":" It is meeting now."):studentClassChoices.length>1?" In a different class now? Press “Change class” above.":"");return;
       }
       const grants=myClassRecord?.toolGrants||{};
       let visible=0;

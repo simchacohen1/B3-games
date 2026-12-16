@@ -399,7 +399,7 @@
     if (boysStop) { boysStop(); boysStop = null; }
     boysWatched = id; boysSummary = null; paintBoysStatus();
     if (!id) return;
-    if (!window.B3BoysPanelStatus || !window.B3ArcadeOpen || !window.firebase) { boysWatched = ''; return; }   // scripts still loading: try again
+    if (!window.B3BoysPanelStatus || !window.B3ArcadeOpen || !window.B3ClassDay || !window.B3LockAllowCore || !window.firebase) { boysWatched = ''; return; }   // scripts still loading: try again
     try {
       boysStop = window.B3BoysPanelStatus.watch(firebase.database(), window.B3ArcadeOpen, workspace, id, function(summary, items) {
         if (id !== boysWatched) return;
@@ -800,9 +800,9 @@
       document.head.appendChild(script);
     }
     // The open/closed rule and the status counter for the "What can the boys use?" button.
-    [['B3ArcadeOpen','arcade-open-policy.js'],['B3Recess','recess-core.js'],['B3BoysPanelStatus','boys-panel-status.js'],['B3ClassLockBar','class-lock-bar-core.js'],['B3BoysPanelView','boys-panel-view.js']].forEach(function(pair){
+    [['B3ArcadeOpen','arcade-open-policy.js'],['B3Recess','recess-core.js'],['B3BoysPanelStatus','boys-panel-status.js'],['B3ClassDay','class-day.js'],['B3LockAllowCore','lock-allow-core.js'],['B3ClassLockBar','class-lock-bar-core.js'],['B3BoysPanelView','boys-panel-view.js']].forEach(function(pair){
       if (window[pair[0]] || Array.from(document.scripts).some(function(s){return (s.src||'').indexOf(pair[1])!==-1;})) return;
-      var ls=el('script');ls.src=new URL(pair[1]+'?v=20261211-labs',base).href;document.head.appendChild(ls);
+      var ls=el('script');ls.src=new URL(pair[1]+'?v=20261215-day1',base).href;document.head.appendChild(ls);
     });
     // The shared class gate holds the site-wide class; load it where the page has not.
     if (!window.B3ClassGate && !Array.from(document.scripts).some(function(s){return /(?:^|\/)class-confirm-gate\.js(?:\?|$)/.test(s.src||'');})) {

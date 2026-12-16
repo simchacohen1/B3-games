@@ -105,3 +105,17 @@ test('Teacher Home: three choices in their own row, with the current one marked;
   assert.match(js, /'role', 'radio'/); assert.match(js, /setClassChoice\(id, choice\)/); assert.doesNotMatch(js, /confirm\(|alert\(/);
   assert.doesNotMatch(css.slice(css.indexOf('.th-choice'), css.indexOf('.cch-now a')), /position:(fixed|absolute)|z-index/);
 });
+test('the "N open" count on the class bar: in class time, or locked, only what was let through is counted', () => {
+  global.B3ClassDay = require('../class-day.js'); global.B3LockAllowCore = require('../lock-allow-core.js');
+  const bar = require('../boys-panel-status.js'), policy = require('../arcade-open-policy.js');
+  const at = (t, access, itemAccess = {}) => bar.summarize(policy, { itemAccess: { openUntil: { halacha: ny('23:00'), gematria: ny('23:00') }, ...itemAccess }, lock: { classId: 'c1', access, schedule: TIMES, settings: {} } }, ny(t)).text;
+  assert.equal(at('10:05', { mode: 'auto' }), '2 open');
+  assert.equal(at('09:30', { mode: 'auto' }), 'All closed');
+  assert.equal(at('09:30', { mode: 'auto' }, { allowUntil: { halacha: ny('10:00') } }), '1 open');
+  assert.equal(at('10:05', { mode: 'locked', modeUntil: ny('10:15') }), 'All closed');
+  assert.match(read('teacher-global-controls.js'), /\['B3ClassDay','class-day\.js'\],\['B3LockAllowCore','lock-allow-core\.js'\]/);
+});
+test('a class that meets once a week: its next class time is said as "next Tuesday", not "Tuesday"', () => {
+  const now = ny('10:05');
+  assert.match(D.clock(now + 7 * 86400000, now), /^next [A-Z][a-z]+day /); assert.doesNotMatch(D.clock(now + 86400000, now), /next|^\d/);
+});

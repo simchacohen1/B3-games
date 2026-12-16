@@ -92,6 +92,7 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
     await page.locator('#classLockMinutes').selectOption('keep');
     await page.locator('#classLockUnlock > span').click();
     await expect(page.locator('#classLockSub')).toContainText('Until the next class time', { timeout: 30000 });
+    await expect(page.locator('#classLockState')).toHaveText('Class is open', { timeout: 30000 });
     const kept = await readWt(page);
     expect(kept.mode).toBe('open');
     expect(kept.openUntil || 0).toBe(0);

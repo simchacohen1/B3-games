@@ -107,6 +107,7 @@ test('3. class time starts: the tool closes by itself and says when it opens aga
   await setTimes(IN_CLASS());
   await closedOut(/class time/); await shot(boy, 'boy-in-class-time-closed');
   await expect(home.locator('#classChoiceNow')).toContainText('Closed now: class time until', { timeout: 30000 });
+  await expect(home.getByText('All closed', { exact: true }).first(), 'the count on the class bar').toBeVisible({ timeout: 30000 });
   await shot(home, 'teacher-home-keep-to-schedule-in-class');
   await boy.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await expect(boy.locator('#lockedTitle')).toHaveText(/class time/, { timeout: 45000 }); await shot(boy, 'boy-home-in-class-time');
@@ -118,7 +119,7 @@ test('4. during class the teacher opens one tool in the panel: that one opens, t
   await expect(panel.locator('#allowStrip')).toContainText('Class time', { timeout: 60000 });
   await expect(sw).toHaveAttribute('aria-checked', 'false'); await shot(panel, 'panel-in-class-everything-closed');
   await sw.click(); await expect(sw).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
-  await expect(panel.locator('#allowStrip')).toContainText('Open during class: Halacha'); await shot(panel, 'panel-in-class-one-tool-opened');
+  await expect(panel.locator('#allowStrip')).toContainText('Open during class: Halacha'); await expect(home.getByText('1 open', { exact: true }).first()).toBeVisible({ timeout: 30000 }); await shot(panel, 'panel-in-class-one-tool-opened');
   await openTool(); await inTool(); await shot(boy, 'boy-in-class-the-one-opened-tool');
   await boy.goto(`${SITE}/gematria/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await closedOut(/class time|closed right now/i);
 });
