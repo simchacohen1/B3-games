@@ -27,7 +27,8 @@
           "items": [
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
             "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it.",
-            "New on Teacher Home: one choice for each class. Keep to schedule (closed during class, open in the breaks), Locked, or Open. Locked and Open last until the next class time starts. It replaces the ON/OFF switch. A boy in two classes follows the one that is in class.",
+            "New on Teacher Home, one choice for each class: Keep to schedule (closed during class, open in the breaks), Locked, or Open. Locked and Open last until the next class time starts.",
+            "🔒 A boy in two classes follows the one that is in class right now, even if he picks his other class.",
             "🕒 Class times: set when each of your classes is in class, from Teacher Home. Everything you left open closes by itself when a class time starts; during class you can still open single tools in 🔒."
           ]
         },

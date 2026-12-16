@@ -18,7 +18,7 @@ function home({ ids = {}, classLocked = true, emergency = false, grants = {} }) 
   const defs = ['posuk-practice-scroll', 'shorashim', 'gematria', 'halacha', 'chayus-meter', 'class-activities', 'my-island', 'weekly-quiz', 'multiplayer-center'].map(id => ({ id }));
   const made = new Function('window', 'el', 'currentSettings', 'gameDefinitions', 'myClassRecord', 'document', 'T',
     'const myStudentId="b",isAuthorizedTeacher=false,setTimeout=()=>1,clearTimeout=()=>{},renderStudentAccess=()=>{};' + src.slice(from, to) +
-    ';myAllowUntil=T.ids;const allow=allowedDuringLock(T.locked);renderAllowNote(allow.ids);return{allow,shows:allowShows(allow)};')(
+    ';const schoolNow=()=>Date.now();myAllowUntil=T.ids;const allow=allowedDuringLock(T.locked);renderAllowNote(allow.ids);return{allow,shows:allowShows(allow)};')(
     win, () => note, { siteEnabled: !emergency }, defs, { toolGrants: grants }, { createElement: () => ({ style: {}, dataset: {} }), querySelectorAll: () => [] }, { ids, locked: classLocked });
   return { tiles: defs.map(d => d.id).filter(id => made.allow.tile(id) && made.allow.granted(id)), note, shows: made.shows, info: win.B3LockAllow };
 }
