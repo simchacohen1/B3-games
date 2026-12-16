@@ -125,7 +125,7 @@ test('recordings arrive while the teacher page is open: silent; only Play and St
   soundDelay = 5000;
   await card(FIRST).locator('[data-playopen]').click();
   await expect(card(FIRST)).toHaveClass(/is-open/);
-  await expect(card(FIRST).locator('[data-clock]')).toHaveText('Loading…');
+  await expect.soft(card(FIRST).locator('[data-clock]')).toHaveText('Loading…');
   await shot(tp, 'selfplay-2-play-pressed-slow-connection-loading');
   await card(FIRST).locator('[data-row]').first().click();
   await expect(card(FIRST)).not.toHaveClass(/is-open/);
