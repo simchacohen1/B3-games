@@ -204,8 +204,8 @@ test('Send back: quick picks and a note, the orange state with its legend and co
   const s = w.assignments[0].students.b3;
   Object.assign(s, { status: 'submitted', submittedAt: Date.now(), answer: 'Here is page 13' });
   s.files.push({ id: 'f2', name: 'Page 13.jpg', type: 'image/jpeg', size: 1000, createdAt: Date.now() });
-  await page.locator('#viewStudents').click();
-  await page.locator('#viewAssignments').click();
+  await page.locator('#screenAssignments .backHome').click();
+  await page.locator('#openAssignments').click(); // opening it fetches fresh data
   await expect(tile).toHaveClass(/k-handed/);
   await expect(tile).toContainText('📎 1');
   await tile.click();
