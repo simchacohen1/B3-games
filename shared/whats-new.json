@@ -6,6 +6,14 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "New first tab, “Who did it?”: one grid of which boys did which pesukim. A red ✗ means most of the class recorded that pasuk and he did not. Tap a square to hear it, tap a boy for his list.",
+            "“Needs attention” now goes by those missing pesukim, not by how many days went by."
+          ]
+        },
+        {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
@@ -20,7 +28,8 @@
           "title": "Yiddish Library",
           "icon": "📚",
           "items": [
-            "Story Detective fits on one screen, so the boys no longer scroll down to find the Next button."
+            "Story Detective fits on one screen, so the boys no longer scroll down to find the Next button.",
+            "“Allow now” works for Yiddish while your class is locked: the boys can open it and practice, and everything else stays locked."
           ]
         },
         {
@@ -51,7 +60,8 @@
           "icon": "🏠",
           "items": [
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
-            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it.",
+            "👁 Peek: in the class box at the top, press Peek to look at another class in one tab only. Your other tabs stay on your class. Press Back, or close the tab, when you are done.",
+            "Teacher Home shows what is waiting for you in all of your classes, whichever class is picked: red numbers on the tools, and a line on top like Posuk ET 3 · WT 1. Tap one to open that class.",
             "🕒 Class times: set when each of your classes meets, from Teacher Home. Classes with no times yet are named at the top."
           ]
         },
