@@ -21,6 +21,7 @@
             "⏹ Stop all on Teacher Home (and “Stop everything for this class” in the Class Pointer menu) ends the lesson and frees the boys, also when it is open on another computer. Locks stay as they are.",
             "Deleting an Interactive from My files, or ending the lesson, now closes it on every boy’s screen.",
             "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on.",
+            "👁 A principal can watch the boys’ sols.tools screens in his own school’s live lessons. Watch only: you see a “Principal is viewing” tag, and the boys’ note now says “Your teacher or principal”.",
             "Interactive: a boy with two tabs open now counts as seeing it when the workbook is in front of him. His name is red only when none of his tabs shows it.",
             "Student Screens: when every boy has his own copy of a workbook, his tile now shows the workbook and follows him from page to page.",
             "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”)."
@@ -61,7 +62,8 @@
           "icon": "📚",
           "items": [
             "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once.",
-            "Homework: a boy can send more photos any time, also after his homework is marked done. He stays done, and you see the new photo waiting for you until you press Seen."
+            "Homework: a boy can send more photos any time, also after his homework is marked done. He stays done, and you see the new photo waiting for you until you press Seen.",
+            "Assignments: ↩ Send back returns a boy’s work with your note. He fixes it and hands it in again. You still see his earlier work, and his name is orange until then."
           ]
         },
         {
