@@ -367,8 +367,8 @@
   function nameClosedClass(title, isLock, waiting) {
     var line = overlay && overlay.querySelector("#b3GateClass");
     if (!line) return;
-    // Not for "still checking", the owner's emergency lock (every class) or a boy's own used-up minutes.
-    var byClass = isLock === true && !waiting && studentActive && studentClassId && !/^You.ve used your /.test(title) && title !== "Fun Torah Tools is closed";
+    // Not for "still checking", the owner's emergency lock or "Coming soon" (every class) or a boy's own used-up minutes.
+    var byClass = isLock === true && !waiting && studentActive && studentClassId && !/^You.ve used your /.test(title) && title !== "Fun Torah Tools is closed" && title !== "Coming soon";
     line.style.display = byClass ? "block" : "none";
     line.textContent = byClass ? "Closed for class: " + gateClassLabel(studentClassId) + (studentClassCount > 1 ? ". In a different class now? Go back and press “Change class”." : "") : "";
   }

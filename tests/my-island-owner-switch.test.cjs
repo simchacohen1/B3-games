@@ -34,7 +34,7 @@ function gate(tool, { classId = 'c1', teacher = null, pending = false } = {}) {
   vm.runInNewContext(source.replace(start, '  window.t={resolveStudentClass,decide,ready:markAuthReady,overlay:()=>overlay,set:(a,c,p)=>{verifiedTeacherAccess=a;teacherClassRecord=c;teacherCheckPending=p;}};'), ctx);
   win.t.ready();
   win.t.set(teacher, teacher && { active: true, toolGrants: {} }, pending);
-  return { ...win.t, popups, title: () => win.t.overlay() ? parts['#b3GateTitle'].textContent : 'open' };
+  return { ...win.t, popups, classLine: () => (parts['#b3GateClass'] || {}).textContent, title: () => win.t.overlay() ? parts['#b3GateTitle'].textContent : 'open' };
 }
 
 test('OFF: a boy whose class has My Island open sees "Coming soon", in ET / WT and in every other class', async () => {
@@ -42,6 +42,7 @@ test('OFF: a boy whose class has My Island open sees "Coming soon", in ET / WT a
     const g = gate('my-island', { classId });
     await g.resolveStudentClass(); g.decide(OFF);
     assert.equal(g.title(), 'Coming soon', classId);
+    assert.ok(!g.classLine(), 'it is hidden for everyone, so it never says "Closed for class"');
     assert.ok(g.popups[0].closed > 0, 'a pop-up of the page cannot sit above the cover');
   }
 });

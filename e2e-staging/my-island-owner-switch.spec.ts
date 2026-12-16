@@ -18,6 +18,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const adults = loadCredentials()?.adultAccounts;
 const ownerAccount = adults?.find(a => a.role === 'owner'), teacherAccount = adults?.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const boy = FRESH?.boys[0];
+const REWARDS = `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn/student-rewards`;
 const FLAG = 'b3Games/siteSettings/games/my-island', OPEN = `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn/my-island`, GRANT = `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants/my-island`;
 test.skip(!SITE || !CLASS || !boy || !ownerAccount || !teacherAccount || !TOKEN, 'NOT VERIFIED: needs the workflow with students=5 (preview, fresh boys, fictional staging accounts)');
 test.describe.configure({ mode: 'serial', retries: 0 });
@@ -35,6 +36,7 @@ test.afterAll(async () => {
   if (before === null) await db('DELETE', FLAG); else await db('PUT', FLAG, before === false ? false : true);
   if (islandId) await db('DELETE', `myIsland/islands/${islandId}`).catch(() => undefined);
   await db('DELETE', OPEN).catch(() => undefined);
+  await db('DELETE', REWARDS).catch(() => undefined);
   await db('DELETE', GRANT).catch(() => undefined);
 });
 
@@ -85,6 +87,10 @@ const boyHome = async (page: Page) => {
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 60000 });
   await page.waitForTimeout(4000);
 };
+async function openPrizeStore(page: Page) {
+  await page.goto(`${SITE}/student-rewards/student.html?class=${CLASS}&tab=Rewards`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.reward-store-section.class-store')).toBeVisible({ timeout: 60000 });
+}
 const islandTile = (page: Page) => page.locator('a[href*="my-island/index.html"]:visible');
 
 test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, nothing saved changes; ON brings it back', async ({ browser }) => {
@@ -93,6 +99,7 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await db('PUT', FLAG, true);
   await db('PUT', OPEN, true);
   await db('PUT', GRANT, true);
+  await db('PUT', REWARDS, true);   // the Prize Store itself is open the whole time
 
   // ON: the boy has the tile, his island and his coins.
   const boyPage = await newPage(browser);
@@ -114,6 +121,9 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await db('PUT', `myIsland/islands/${islandId}/coins`, 430);   // a new boy's coins are only written once he buys something
   const saved = await db('GET', `myIsland/islands/${islandId}`);
   expect(saved?.coins).toBe(430);
+
+  await openPrizeStore(boyPage);
+  await expect(boyPage.locator('#islandCoins'), 'the Prize Store sells Island coins while it is ON').toBeVisible({ timeout: 45000 });
 
   const teacher = await newPage(browser);
   await signInAdult(teacher, teacherAccount!, SITE);
@@ -145,10 +155,11 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await expect(islandTile(boyPage)).toHaveCount(0);
   await shot(boyPage, 'boy-home-no-my-island');
   await seesComingSoon(boyPage);
+  await expect(boyPage.locator('#b3-gate-overlay')).not.toContainText('Closed for class');
   await shot(boyPage, 'boy-opens-page-coming-soon');
-  await boyPage.goto(`${SITE}/student-rewards/student.html?class=${CLASS}&tab=Rewards`, { waitUntil: 'domcontentloaded' });
-  await expect(boyPage.locator('.reward-store-section, .store-empty, .reward-store').first()).toBeVisible({ timeout: 60000 });
+  await openPrizeStore(boyPage);
   await boyPage.waitForTimeout(6000);
+  await expect(boyPage.locator('#b3-gate-overlay'), 'the Prize Store is open, not covered').toHaveCount(0);
   await expect(boyPage.locator('#islandCoins')).toHaveCount(0);
   await shot(boyPage, 'boy-prize-store-no-island-coins');
 
