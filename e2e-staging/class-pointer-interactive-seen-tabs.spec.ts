@@ -120,7 +120,7 @@ test('two tabs: the workbook in front counts, whatever the tab behind says', asy
     // 1. Boy A opens a second tab; the first one is now behind it.
     const front = await first.context().newPage(); await relaySignIn(front); await relayStorageDownloads(front);
     await behind(first, true);
-    await front.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    await signInBoy(front, boyA);   // every new tab asks him to sign in
     await expect.poll(() => seen(front), { timeout: 120000, message: mode + ': the workbook comes up in the new tab' }).toBe('shown');
     expect(await seen(first), mode + ': the first tab is behind').toBe('tab-hidden');
     await expect(pill(t)).toHaveText('✓ 2/2 see it', { timeout: 30000 });
