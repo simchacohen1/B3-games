@@ -212,20 +212,19 @@
       // "Allow now" (lock-allow-core.js): while the class is LOCKED the teacher lets one tool or game (or a few) through for the
       // "Opened tools stay open" time, without changing the normal open/closed list. B3 ET / WT: the site-wide lock (same summary as
       // the lock bar above). Other classes: their own class lock (b3Games/.../classes/<c>/access, siteEnabled).
-      var allowCore = window.B3LockAllowCore;
-      var classLock = { known: false, locked: false, was: null, site: null, row: {} };
+      // Open or closed, and until when: the one timetable and the one choice of the class (class-day.js).
+      var allowCore = window.B3LockAllowCore, dayRules = window.B3ClassDay;
+      var classLock = { known: false, locked: false, inClass: false, was: null, site: null, row: {} };
+      // Everything left open closes when the next class time starts.
+      var closesAt = function () { return dayRules ? dayRules.nextStart(dayRules.timesOf(cid, { settings: classLock.site, schedule: classLock.row.schedule }), schoolNow()) : 0; };
       var recomputeClassLock = function () {
-        var locked = false, known = false;
-        if (cid === "et" || cid === "wt") {
-          if (classLock.site && window.B3ClassLockBar) {
-            var sum = window.B3ClassLockBar.summarize(classLock.site, cid, schoolNow());
-            known = sum.state !== "unknown"; locked = known && !sum.open && sum.state !== "site-off";
-          }
-        } else if (allowCore && classLock.row.answered >= 2) {
-          known = true; locked = allowCore.platformLocked({ siteEnabled: classLock.row.siteEnabled, access: classLock.row.access }, schoolNow());
+        var locked = false, known = false, inClass = false, b3 = cid === "et" || cid === "wt";
+        if (dayRules && (b3 ? classLock.site : classLock.row.answered >= 3)) {
+          var st = dayRules.status({ classId: cid, settings: b3 ? classLock.site : null, access: classLock.row.access, siteEnabled: classLock.row.siteEnabled, schedule: classLock.row.schedule }, schoolNow());
+          known = true; locked = !st.open && st.reason !== "emergency"; inClass = st.reason === "class";
         }
-        var changed = known !== classLock.known || locked !== classLock.locked;
-        classLock.known = known; classLock.locked = locked;
+        var changed = known !== classLock.known || locked !== classLock.locked || inClass !== classLock.inClass;
+        classLock.known = known; classLock.locked = locked; classLock.inClass = inClass;
         // Unlocking the class goes back to the normal list: the allowances are removed (the boys' pages ignore them while open anyway).
         if (known && classLock.was === true && !locked && allowCore && allowCore.allowedIds(state.itemAccess, schoolNow()).length) send(allowCore.stopAllWrites(state.itemAccess));
         if (known) classLock.was = locked;
@@ -243,10 +242,10 @@
         } else {
           var rowPath = "b3Games/workspaces/" + wid + "/classes/" + cid + "/";
           classLock.row.answered = 0;
-          ["access", "siteEnabled"].forEach(function (leaf) {
+          ["access", "siteEnabled", "schedule"].forEach(function (leaf) {
             var first = true;
             var answered = function () { if (first) { first = false; classLock.row.answered++; } recomputeClassLock(); };
-            db.ref(rowPath + leaf).on("value", function (snap) { classLock.row[leaf] = snap.val(); answered(); }, answered);
+            db.ref(leaf === "schedule" ? "multiplayerCenter/workspaces/" + wid + "/classes/" + cid + "/schedule" : rowPath + leaf).on("value", function (snap) { classLock.row[leaf] = snap.val(); answered(); }, answered);
           });
         }
         setInterval(recomputeClassLock, 15000);   // a scheduled lock and a timed unlock end by the clock
@@ -288,10 +287,19 @@
           var minutes = timerMinutes();
           if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
           note.textContent = "";
-          send(policy.openWrites(ids, schoolNow(), minutes));
+          var writes = policy.openWrites(ids, schoolNow(), minutes, closesAt());
+          // During class time the class itself is closed: a tool the teacher opens is let through as well, for the same time.
+          if (classLock.inClass && allowCore) Object.assign(writes, allowCore.allowWrites(ids, schoolNow(), minutes, closesAt()));
+          send(writes);
+        };
+        var closeNow = function (ids) {
+          var writes = policy.closeWrites(ids, schoolNow());
+          if (classLock.inClass && allowCore) Object.assign(writes, allowCore.stopWrites(ids));
+          send(writes);
         };
         var list = groupBlocks(function (item) {
-          var isOpen = itemOpen(item.id);
+          // During class time a tool is open only when the teacher opened it for class.
+          var isOpen = classLock.inClass && allowCore ? allowedUntilOf(item.id) > 0 : itemOpen(item.id);
           var card = document.createElement("div");
           card.className = "bp-item"; card.setAttribute("data-item", item.id);
           var ic = document.createElement("span"); ic.className = "bp-ic"; ic.setAttribute("aria-hidden", "true");
@@ -304,11 +312,11 @@
           sw.style.background = isOpen ? "#16a34a" : "#8b95a5";
           sw.addEventListener("click", function () {
             note.textContent = "";
-            if (isOpen) send(policy.closeWrites([item.id], schoolNow()));
+            if (isOpen) closeNow([item.id]);
             else openFor([item.id]);
           });
           card.append(ic, nm);
-          if (classLock.locked && allowCore) {
+          if (classLock.locked && !classLock.inClass && allowCore) {
             card.classList.add("bp-locked");
             var allowedTill = allowedUntilOf(item.id);
             var al = document.createElement("button");
@@ -321,7 +329,7 @@
               if (allowedTill) { send(allowCore.stopWrites([item.id])); return; }
               var minutes = timerMinutes();
               if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
-              send(allowCore.allowWrites([item.id], schoolNow(), minutes));
+              send(allowCore.allowWrites([item.id], schoolNow(), minutes, closesAt()));
             });
             card.appendChild(al);
           }
@@ -336,7 +344,7 @@
           o.addEventListener("click", function () { openFor(ids); });
           var c = document.createElement("button");
           c.type = "button"; c.id = "chooserCloseGroup-" + sec.sid; c.textContent = "Close all"; c.setAttribute("aria-label", "Close all " + sec.name);
-          c.addEventListener("click", function () { send(policy.closeWrites(ids, schoolNow())); });
+          c.addEventListener("click", function () { closeNow(ids); });
           pair.append(o, c);
           return pair;
         });
@@ -364,9 +372,10 @@
         box.id = "allowStrip"; box.setAttribute("role", "status");
         var ids = allowCore.allowedIds(state.itemAccess, schoolNow());
         var text = document.createElement("span"); text.className = "bp-allow-text";
+        if (!ids.length && classLock.inClass) { text.textContent = "\uD83D\uDD52 Class time: everything is closed. Tap a tool to open only that one for class."; box.appendChild(text); return box; }
         if (!ids.length) { text.textContent = "\uD83D\uDD12 Class is locked. Press \u201cAllow now\u201d on a tool or game to let only that one through (for the time below)."; box.appendChild(text); return box; }
         var nameOf = function (id) { var hit = policy.ITEMS.concat(labItems).filter(function (i) { return i.id === id; })[0]; return hit ? hit.name : id; };
-        text.textContent = "\u2705 Allowed during the lock: " + ids.map(function (id) { return nameOf(id) + " (until " + allowLabel(allowedUntilOf(id)) + ")"; }).join(", ") + ". Everything else stays locked.";
+        text.textContent = (classLock.inClass ? "\u2705 Open during class: " : "\u2705 Allowed during the lock: ") + ids.map(function (id) { return nameOf(id) + " (until " + allowLabel(allowedUntilOf(id)) + ")"; }).join(", ") + ". Everything else stays " + (classLock.inClass ? "closed." : "locked.");
         var stopAll = document.createElement("button");
         stopAll.type = "button"; stopAll.id = "allowStopAll"; stopAll.textContent = ids.length > 1 ? "Stop allowing all" : "Stop allowing";
         stopAll.addEventListener("click", function () { send(allowCore.stopAllWrites(state.itemAccess)); });
@@ -384,6 +393,11 @@
       var clock = function (ms) { return new Date(ms).toLocaleTimeString([], { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }); };
       var applyTeacherLockUI = function () {
         if (!panelDataReady()) { lockStatus.textContent = ""; return; }
+        if (classLock.inClass) {
+          var inUse = allowCore ? allowCore.allowedIds(state.itemAccess, schoolNow()).length : 0;
+          lockStatus.textContent = inUse ? "🟢 Class time: " + inUse + " open" : "🕒 Class time: everything is closed.";
+          lockStatus.style.color = inUse ? "#166534" : "#991b1b"; return;
+        }
         var openIds = allIds.filter(itemOpen), soonest = 0;
         openIds.forEach(function (id) { var r = policy.evaluate(state, id, schoolNow()); if (r.until > 0 && (!soonest || r.until < soonest)) soonest = r.until; });
         var text = "🔴 Everything is closed. Boys see “closed right now”.";

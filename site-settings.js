@@ -229,6 +229,7 @@
   }
 
   function normalizeDayLockWindows(value, fallback) {
+    if (value === "none") return []; // a day whose times were all removed (see forDatabase)
     if (!Array.isArray(value)) return deepClone(fallback || []);
     return value.map(normalizeRange).filter(Boolean).slice(0, 6);
   }
@@ -311,6 +312,8 @@
     const result = { mode: mode, lockWindows: lockWindows };
     const openUntil = Number(source.openUntil);
     if (openUntil > 0) result.openUntil = openUntil; // a timed unlock: open until this moment (ms), whatever the mode says
+    const modeUntil = Number(source.modeUntil);
+    if (modeUntil > 0) result.modeUntil = modeUntil; // Locked / Open last until this moment, then the class keeps to its schedule (class-day.js)
     return result;
   }
 
@@ -762,6 +765,16 @@
     });
   }
 
+  // The database does not keep an empty list, so a day with no class is saved as a word (else it came back as the standard day).
+  function forDatabase(normalized) {
+    const copy = deepClone(normalized);
+    ["et", "wt"].forEach(function (classId) {
+      const windows = copy.classAccess[classId].lockWindows;
+      DAY_KEYS.forEach(function (day) { if (!windows[day].length) windows[day] = "none"; });
+    });
+    return copy;
+  }
+
   function save(settings) {
     const normalized = normalizeSettings(settings);
     const services = ensureFirebase();
@@ -774,7 +787,7 @@
     return requireAuthorizedUser()
       .then(function () {
         if(currentAccess.role !== "admin") throw new Error("Only an administrator can change global site settings.");
-        return services.db.ref(SETTINGS_KEY).set(normalized).then(function () {
+        return services.db.ref(SETTINGS_KEY).set(forDatabase(normalized)).then(function () {
           return mirrorWorkspaceSettings(services, normalized);
         });
       })
@@ -934,10 +947,14 @@
     const now = getNewYorkNow(d);
     const startOfMinute = d.getTime() - (d.getTime() % 60000);
     const at = function (minutesAhead) { return startOfMinute + minutesAhead * 60000; };
-    const midnight = at(1440 - now.minutes);
     const normalized = normalizeSettings(settings);
     const access = normalized.classAccess[classId];
-    if (normalized.siteEnabled === false || !access || access.mode === "locked") return midnight;
+    // Everything left open closes when the next class time starts, a star too.
+    const midnight = (access ? access.lockWindows[now.day] : []).reduce(function (first, range) {
+      const start = timeToMinutes(range.start);
+      return start > now.minutes && start !== timeToMinutes(range.end) ? Math.min(first, at(start - now.minutes)) : first;
+    }, at(1440 - now.minutes));
+    if (normalized.siteEnabled === false || !access || modeNow(access, d) === "locked") return midnight;
     const ranges = Array.isArray(access.lockWindows[now.day]) ? access.lockWindows[now.day] : [];
     let best = 0;
     ranges.forEach(function (range) {
@@ -945,10 +962,9 @@
       if (start === end) return; // all-day lock: midnight
       let ahead = null;
       if (minuteIsInRange(now.minutes, range)) ahead = (end - now.minutes + 1440) % 1440;
-      else if (start > now.minutes && start < end) ahead = end - now.minutes;
       if (ahead !== null && ahead > 0 && (!best || ahead < best)) best = ahead;
     });
-    return best ? at(best) : midnight;
+    return best ? Math.min(at(best), midnight) : midnight;
   }
 
   // When a star on a new class switches itself off: the next New York midnight (a manual lock has no end time).
@@ -1003,10 +1019,60 @@
     if (!["et", "wt"].includes(classId)) return Promise.reject(new Error("Unknown class."));
     if (!["auto", "open", "locked"].includes(mode)) return Promise.reject(new Error("Unknown access mode."));
     if (currentAccess.role === "teacher") return saveTeacherClassAccess(classId,{action:"mode",mode:mode});
-    return readOnce().then(function (settings) {
-      settings.classAccess[classId].mode = mode;
-      delete settings.classAccess[classId].openUntil; // choosing a mode ends any timed unlock
+    return Promise.all([readOnce(), classDay()]).then(function (got) {
+      const settings = got[0], day = got[1], access = settings.classAccess[classId];
+      access.mode = mode;
+      delete access.openUntil; // choosing a mode ends any timed unlock
+      delete access.modeUntil;
+      // Locked and Open last until the next class time starts, then the class keeps to its schedule again.
+      const next = day.nextStart(day.timesOf(classId, { settings: settings }), schoolDate().getTime());
+      if (mode !== "auto" && next) access.modeUntil = next;
       return save(settings);
+    }).then(function (saved) { return mode === "locked" ? closeAllowed(classId).then(function () { return saved; }) : saved; });
+  }
+
+  // The one timetable per class (class-day.js), loaded when a teacher first changes something.
+  let classDayLoad = null;
+  const settingsScriptSrc = typeof document !== "undefined" && document.currentScript ? document.currentScript.src : "";
+  function classDay() {
+    if (window.B3ClassDay) return Promise.resolve(window.B3ClassDay);
+    if (!classDayLoad) classDayLoad = new Promise(function (resolve, reject) {
+      const script = document.createElement("script");
+      script.src = new URL("class-day.js?v=20261215-day1", settingsScriptSrc || location.href).href;
+      script.onload = function () { resolve(window.B3ClassDay); };
+      script.onerror = function () { classDayLoad = null; reject(new Error("The class times could not load. Please try again.")); };
+      document.head.appendChild(script);
+    });
+    return classDayLoad;
+  }
+
+  // Choosing Locked closes what was let through a lock before ("Allow now"); the teacher can let a tool through again after it.
+  function closeAllowed(classId) {
+    return ensureFirebase().db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/classes/" + classId + "/itemAccess/allowUntil").set(null);
+  }
+
+  // Teacher Home's three choices, for any class: "auto" = Keep to schedule, "locked", "open" (see class-day.js).
+  function setClassChoice(classId, choice) {
+    if (typeof classId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(classId)) return Promise.reject(new Error("Choose a class."));
+    if (!["auto", "open", "locked"].includes(choice)) return Promise.reject(new Error("Unknown choice."));
+    let saved;
+    if (["et", "wt"].includes(classId)) saved = updateClassMode(classId, choice);
+    else if (currentAccess.role === "teacher") saved = manageClassAccessAction(classId, "platform", { mode: choice });
+    else {
+      const db = ensureFirebase().db, base = "b3Games/workspaces/" + WORKSPACE_ID + "/classes/" + classId;
+      saved = Promise.all([classDay(), db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/classes/" + classId + "/schedule").once("value")]).then(function (got) {
+        const next = got[0].nextStart(got[0].timesOf(classId, { schedule: got[1].val() }), schoolDate().getTime()), updates = {};
+        updates[base + "/access/mode"] = choice;
+        updates[base + "/access/modeUntil"] = choice !== "auto" && next ? next : null;
+        updates[base + "/access/openUntil"] = null;
+        updates[base + "/siteEnabled"] = true;
+        if (choice !== "locked") updates[base + "/access/stars"] = null;
+        return db.ref().update(updates);
+      }).then(function () { return choice === "locked" ? closeAllowed(classId) : null; });
+    }
+    // The older LOCK button also locked every tool one by one. Clear those, or the boys stay out while the class says it is open.
+    return saved.then(function (result) {
+      return choice === "locked" ? result : manageStudentLocks(classId, { action: "setAll", locked: false }).then(function () { return result; });
     });
   }
 
@@ -1017,9 +1083,11 @@
     if (!["et", "wt"].includes(classId)) return Promise.reject(new Error("Unknown class."));
     minutes = Math.round(Number(minutes));
     if (!(minutes >= 0 && minutes <= 1440)) return Promise.reject(new Error("Choose up to 1440 minutes (a whole day)."));
-    const until = minutes ? schoolDate().getTime() + minutes * 60000 : 0;
     if (currentAccess.role === "teacher") return saveTeacherClassAccess(classId,{action:"timedOpen",minutes:minutes});
-    return readOnce().then(function (settings) {
+    return Promise.all([readOnce(), classDay()]).then(function (got) {
+      const settings = got[0], now = schoolDate().getTime();
+      // Never past the start of the next class time: everything closes again then.
+      const until = minutes ? got[1].cap(now + minutes * 60000, got[1].timesOf(classId, { settings: settings }), now) : 0;
       if (until) settings.classAccess[classId].openUntil = until; else delete settings.classAccess[classId].openUntil;
       return save(settings);
     });
@@ -1081,6 +1149,12 @@
     return ranges.some(function (range) { return minuteIsInRange(now.minutes, range); });
   }
 
+  // "open" / "locked" until their end time, then "auto" (Keep to schedule). The same rule as class-day.js.
+  function modeNow(access, date) {
+    const now = (date instanceof Date ? date : schoolDate()).getTime();
+    return access.modeUntil && access.modeUntil <= now ? "auto" : access.mode;
+  }
+
   function isClassOpen(settings, classId, date) {
     const normalized = normalizeSettings(settings);
     if (normalized.siteEnabled === false) return false;
@@ -1088,8 +1162,8 @@
 
     const access = normalized.classAccess[classId];
     if (access.openUntil && access.openUntil > (date instanceof Date ? date : schoolDate()).getTime()) return true;
-    if (access.mode === "open") return true;
-    if (access.mode === "locked") return false;
+    if (modeNow(access, date) === "open") return true;
+    if (modeNow(access, date) === "locked") return false;
     return !isInLockedPeriod(access.lockWindows, date);
   }
 
@@ -1100,8 +1174,8 @@
 
     const access = normalized.classAccess[classId];
     if (access.openUntil && access.openUntil > (date instanceof Date ? date : schoolDate()).getTime()) return { open: true, reason: "Timed unlock", openUntil: access.openUntil };
-    if (access.mode === "open") return { open: true, reason: "Manual override: OPEN" };
-    if (access.mode === "locked") return { open: false, reason: "Manual override: LOCKED" };
+    if (modeNow(access, date) === "open") return { open: true, reason: "Manual override: OPEN" };
+    if (modeNow(access, date) === "locked") return { open: false, reason: "Manual override: LOCKED" };
     const locked = isInLockedPeriod(access.lockWindows, date);
     return { open: !locked, reason: locked ? "Automatic schedule: LOCKED period" : "Automatic schedule: open" };
   }
@@ -1882,6 +1956,8 @@
     setClassLockedGame: setClassLockedGame,
     lockedGameList: lockedGameList,
     updateClassMode: updateClassMode,
+    setClassChoice: setClassChoice,
+    classDay: classDay,
     updateClassTimedOpen: updateClassTimedOpen,
     updateClassLockWindows: updateClassLockWindows,
     getDefaultClassLockWindows: function (classId) {

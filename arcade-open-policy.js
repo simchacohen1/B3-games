@@ -219,9 +219,10 @@
 
   // What "Open selected" / "Open all" write (a flat update at the class path). minutes = 0 (or none) means: open until the
   // end of the day. Opening any game also clears the old "Lock Games" flag, because the teacher is choosing to open it.
-  function openWrites(ids, now, minutes) {
+  // closesAt (ms) = when the class's next class time starts (class-day.js): everything left open closes then.
+  function openWrites(ids, now, minutes, closesAt) {
     now = Number(now) || Date.now();
-    var day = endOfNewYorkDay(now);
+    var day = closesAt > now ? Math.min(endOfNewYorkDay(now), closesAt) : endOfNewYorkDay(now);
     var until = minutes > 0 ? Math.min(now + Math.round(minutes) * 60000, day) : day;
     var w = {};
     clean(ids).forEach(function (id) {

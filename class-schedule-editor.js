@@ -2,22 +2,26 @@
    times yet are named first), the chosen class's week on the right.
    Who sees which classes: a teacher or principal sees the classes of their own account, the owner and admins see every class. The
    database rules decide who may really save. Class names only: no student is ever read here.
-   Saves multiplayerCenter/workspaces/<w>/classes/<c>/schedule (class-schedule.js has the shape and the rules it follows):
-   days = when the class meets; enabled = "also close the class outside these times". */
+   These times ARE the class's schedule: closed during them, open in the breaks and after (class-day.js). Saved in one place per class:
+   B3 ET / WT in b3Games/siteSettings classAccess/<et|wt>/lockWindows (up to 6 a day, through B3SiteSettings.updateClassLockWindows),
+   every other class in multiplayerCenter/workspaces/<w>/classes/<c>/schedule (class-schedule.js, up to 3 a day). */
 (function () {
   'use strict';
-  var S = window.B3ClassSchedule;
+  var S = window.B3ClassSchedule, D = window.B3ClassDay;
   var params = new URLSearchParams(location.search);
   var embedded = params.get('embedded') === '1';
   if (embedded) document.body.classList.add('embedded');
   var $ = function (id) { return document.getElementById(id); };
   var say = function (text, bad) { var s = $('status'); s.textContent = text; s.className = bad ? 'bad' : ''; };
   var VALID = /^[A-Za-z0-9_-]{1,100}$/;
-  var db = null, wid = params.get('workspace') || 'b3-2026', cid = '', draft = { enabled: false, days: {} };
+  var db = null, wid = params.get('workspace') || 'b3-2026', cid = '', draft = { days: {} };
   var classes = [];            // [{ id, name, state: 'loading'|'times'|'none'|'hidden', schedule }]
   var tab = 'all', dirty = false, ready = false, saving = false;
   var ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-  var path = function (id) { return 'multiplayerCenter/workspaces/' + wid + '/classes/' + id + '/schedule'; };
+  var perDay = function (id) { return D.isB3(id) ? 6 : 3; };
+  // B3's times come from the site settings, in the same { days } shape as every other class.
+  var timesFrom = function (id, value) { if (!D.isB3(id)) return value; var access = {}; access[id] = value; return { days: D.timesOf(id, { settings: { classAccess: access } }) }; };
+  var path = function (id) { return D.isB3(id) ? 'b3Games/siteSettings/classAccess/' + id : 'multiplayerCenter/workspaces/' + wid + '/classes/' + id + '/schedule'; };
   var hasTimes = function (schedule) { return Object.keys(S.toDraft(schedule).days).length > 0; };
   var classOf = function (id) { return classes.filter(function (c) { return c.id === id; })[0] || null; };
   var label = function (id, name) { return id === 'et' ? 'B3 ET' : id === 'wt' ? 'B3 WT' : String(name || id).slice(0, 60); };
@@ -59,13 +63,14 @@
     if (!c) return;
     cid = id; dirty = false; say('');
     $('title').textContent = 'Class times · ' + c.name;
+    $('explain').textContent = 'When this class is in class, New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” its boys’ tools are closed during these times and open in the breaks and after class. Everything left open closes again when a class time starts. A boy in two classes follows the one that is in class.';
     show(c, true); drawList();
   }
   // What is saved for the chosen class, unless something is being typed.
   function show(c, force) {
     if (!force && (dirty || saving)) return;
     ready = c.state === 'times' || c.state === 'none';
-    draft = S.toDraft(c.schedule);
+    draft = S.toDraft(c.schedule, perDay(c.id));
     render();
     if (c.state === 'hidden') say('This class’s times can’t be shown yet, so they can’t be changed here. Ask the owner.', true);
     else if (c.state === 'loading') say('Loading…');
@@ -74,8 +79,6 @@
 
   // ---------- the week ----------
   function render() {
-    $('enabled').checked = draft.enabled === true;
-    $('enabled').disabled = !ready;
     $('save').disabled = !ready || !dirty || saving;
     var rows = $('rows');
     rows.textContent = '';
@@ -95,7 +98,7 @@
         slot.append(from, document.createTextNode(' to '), to, del);
         cell.appendChild(slot);
       });
-      if (list.length < 3) {
+      if (list.length < perDay(cid)) {
         var add = document.createElement('button'); add.type = 'button'; add.className = 'small' + (list.length ? ' light' : ''); add.textContent = list.length ? '＋ Another' : '＋ Add a time';
         add.disabled = !ready;
         add.setAttribute('aria-label', 'Add a meeting on ' + S.DAY_NAMES[day]);
@@ -113,25 +116,36 @@
   }
   function changed() { dirty = true; $('save').disabled = !ready || saving; say(''); preview(); }
   function preview() {
-    var bad = S.problem(draft), line = $('now'), any = Object.keys(draft.days).length > 0;
+    var bad = S.problem(draft, perDay(cid)), line = $('now');
     line.className = bad ? 'bad' : '';
-    line.textContent = bad || (!any ? 'No times yet for this class.' : S.summary({ enabled: true, days: draft.days }));
+    line.textContent = bad || S.summary(draft, perDay(cid));
   }
-  // No times at all = nothing to keep (never a class that is "closed all week" because the box was ticked with no times).
-  function record() { return Object.keys(draft.days).length ? S.toRecord(draft) : null; }
-  $('enabled').addEventListener('change', function () { draft.enabled = $('enabled').checked; changed(); });
+  // Saves one class's times where that class keeps them; no times at all = nothing to keep. Gives back what is saved now.
+  function store(id) {
+    if (!D.isB3(id)) { var value = S.toRecord(draft); return (value ? db.ref(path(id)).set(value) : db.ref(path(id)).remove()).then(function () { return value; }); }
+    var week = {};
+    S.DAYS.forEach(function (day) { week[day] = (draft.days[day] || []).map(function (w) { return { start: w.start, end: w.end }; }); });
+    return signedIn().then(function () { return window.B3SiteSettings.updateClassLockWindows(id, week); }).then(function () { return { days: week }; });
+  }
+  // site-settings.js works out by itself who is signed in; a save waits for that.
+  function signedIn() {
+    return new Promise(function (ok, no) {
+      var tries = 0;
+      (function look() { if (window.B3SiteSettings && window.B3SiteSettings.getCurrentAccess().authorized) ok(); else if (++tries > 40) no(new Error('permission')); else setTimeout(look, 250); })();
+    });
+  }
   $('save').addEventListener('click', function () {
     if (!ready || saving) { say('One moment, still finding your class.', true); return; }
-    var bad = S.problem(draft), id = cid, value;
+    var bad = S.problem(draft, perDay(cid)), id = cid, saved;
     if (bad) { say(bad, true); return; }
-    try { value = record(); } catch (e) { say(e.message, true); return; }
     if (!VALID.test(id)) { say('Choose a class first.', true); return; }
     saving = true; $('save').disabled = true; say('Saving…');
     // What is typed while it saves stays unsaved: "dirty" is cleared now and set again by the next change.
     dirty = false;
-    (value ? db.ref(path(id)).set(value) : db.ref(path(id)).remove()).then(function () {
+    try { saved = store(id); } catch (e) { saved = Promise.reject(e); }
+    saved.then(function (value) {
       saving = false;
-      var c = classOf(id); if (c) { c.schedule = value; c.state = value ? 'times' : 'none'; }
+      var c = classOf(id); if (c) { c.schedule = value; c.state = hasTimes(value) ? 'times' : 'none'; }
       drawList();
       if (id === cid) { $('save').disabled = !dirty; say('Saved.'); }
     }, function (e) {
@@ -174,7 +188,7 @@
     await Promise.all(classes.map(function (c) {
       return new Promise(function (done) {
         db.ref(path(c.id)).on('value', function (snap) {
-          c.schedule = snap.val(); c.state = hasTimes(c.schedule) ? 'times' : 'none';
+          c.schedule = timesFrom(c.id, snap.val()); c.state = hasTimes(c.schedule) ? 'times' : 'none';
           drawList(); if (c.id === cid) show(c); done();
         }, function () { c.state = 'hidden'; drawList(); if (c.id === cid) show(c); done(); });
       });

@@ -34,11 +34,22 @@
   // ---------- the timetable ----------
   function rows(list) { return list.map(function (r) { return { start: r[0], end: r[1] }; }); }
   function week(regular, friday) { return { sun: [], mon: rows(regular), tue: rows(regular), wed: rows(regular), thu: rows(regular), fri: rows(friday), sat: [] }; }
-  // Master Schedule 5787, the same times as the page gate and the server's lock policy (a test compares them).
+  // Master Schedule 5787: the same times the owner's own schedule editor shows (a test compares them).
   var B3_TIMES = {
-    et: week([['08:45', '10:17'], ['10:25', '11:07'], ['11:15', '12:00'], ['12:45', '13:32'], ['13:40', '14:27'], ['14:35', '15:15']], [['08:45', '10:17'], ['10:25', '11:07'], ['11:15', '12:00']]),
-    wt: week([['12:20', '13:50'], ['14:00', '14:45'], ['14:55', '15:35'], ['16:15', '17:00'], ['17:10', '17:55'], ['18:05', '18:45']], [['11:00', '12:30'], ['12:40', '13:25'], ['13:35', '14:15']])
+    et: week([['08:45', '10:17'], ['10:25', '11:07'], ['11:15', '12:00'], ['12:45', '13:30'], ['13:40', '14:25'], ['14:35', '15:15']], [['08:45', '10:17'], ['10:25', '11:07'], ['11:15', '12:00']]),
+    wt: week([['12:20', '13:52'], ['14:00', '14:47'], ['14:55', '15:35'], ['16:15', '17:00'], ['17:10', '17:55'], ['18:05', '18:45']], [['11:00', '12:30'], ['12:40', '13:25'], ['13:35', '14:15']])
   };
+  // Older standard days. A saved day that is still exactly one of these was never changed by hand, so it gets today's times.
+  var OLD_B3_DAYS = {
+    et: ['08:45-12:00 12:45-15:15', '08:45-10:17 10:25-11:07 11:15-12:00 12:45-13:32 13:40-14:27 14:35-15:15'],
+    wt: ['12:20-15:35 16:15-18:45', '12:20-13:50 14:00-14:45 14:55-15:35 16:15-17:00 17:10-17:55 18:05-18:45']
+  };
+  function b3Day(id, day, saved) {
+    if (saved === 'none') return [];                              // a day whose times were all removed
+    if (!Array.isArray(saved)) return B3_TIMES[id][day];          // never saved: the standard day
+    var text = saved.map(function (w) { return w && w.start + '-' + w.end; }).join(' ');
+    return day !== 'fri' && OLD_B3_DAYS[id].indexOf(text) >= 0 ? B3_TIMES[id][day] : saved;
+  }
   function toMinutes(value) {
     var m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(value == null ? '' : value).trim());
     return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
@@ -60,7 +71,7 @@
       var a = o.settings && o.settings.classAccess && o.settings.classAccess[classId], w = a && a.lockWindows;
       if (!w || typeof w !== 'object') return B3_TIMES[classId];
       var out = {};
-      DAYS.forEach(function (d) { out[d] = w[d] || []; });   // the database does not keep an empty day
+      DAYS.forEach(function (d) { out[d] = b3Day(classId, d, w[d]); });
       return out;
     }
     return o.schedule && typeof o.schedule === 'object' && o.schedule.days && typeof o.schedule.days === 'object' ? o.schedule.days : {};

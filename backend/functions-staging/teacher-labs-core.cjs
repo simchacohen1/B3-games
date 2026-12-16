@@ -103,14 +103,14 @@ async function live(get,tool){return!!tool&&!tool.disabled&&!!await builderOf(ge
 
 async function classState(get,classId){
   const arcade=`multiplayerCenter/workspaces/${WS}/classes/${classId}`;
-  const [settings,access,siteEnabled,itemAccess,defaults]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`${arcade}/itemAccess`),get(`multiplayerCenter/workspaces/${WS}/schoolDefaults`)]);
-  return{settings:settings||{},access:access||{},siteEnabled,itemAccess:itemAccess||{},school:{defaultOn:(defaults&&defaults.defaultOn)||{}}};
+  const [settings,access,siteEnabled,itemAccess,defaults,schedule]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`${arcade}/itemAccess`),get(`multiplayerCenter/workspaces/${WS}/schoolDefaults`),get(`${arcade}/schedule`)]);
+  return{settings:settings||{},access:access||{},siteEnabled,schedule,itemAccess:itemAccess||{},school:{defaultOn:(defaults&&defaults.defaultOn)||{}}};
 }
 // Is this tool open for this boy right now? The site / class lock (Class Access), then the teacher's 🔒 panel switch for the tool.
 function openNow(state,{classId,studentId,id,now}){
-  const ok=allowsTool({tool:'labs',actorRole:'student',classId,studentId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled===false?false:undefined},date:new Date(now())});
+  const ok=allowsTool({tool:'labs',actorRole:'student',classId,studentId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled===false?false:undefined,schedule:state.schedule},date:new Date(now())});
   // "Allow now": while the class is locked only the tools the teacher let through are open (whatever the normal list says).
-  if(!ok)return lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled},itemAccess:state.itemAccess,date:new Date(now())});
+  if(!ok)return lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled,schedule:state.schedule},itemAccess:state.itemAccess,date:new Date(now())});
   return arcadeOpen.evaluate({itemAccess:state.itemAccess,school:state.school},itemOf(id),now()).open===true;
 }
 async function authorizeStudent(get,identity){
@@ -429,7 +429,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       const state=await classState(get,classId);
       const ok=!!tool&&tool.classIds[classId]===true&&await live(get,tool)&&openNow(state,{classId,studentId,id,now});
       // Open only by "Allow now" during a class lock: the tool's page then also lifts the per-tool lock the big LOCK button set.
-      const allowed=ok&&lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled},itemAccess:state.itemAccess,date:new Date(now())});
+      const allowed=ok&&lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled,schedule:state.schedule},itemAccess:state.itemAccess,date:new Date(now())});
       if(action==='check')return allowed?{open:ok,allowed}:{open:ok};
       if(!ok)throw fail(tool&&tool.classIds[classId]===true?'Your teacher has not opened this tool right now.':'That tool is not available.',tool?403:404);
       const profile=await get(`b3Games/students/${studentId}/profile`);

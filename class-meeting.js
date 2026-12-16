@@ -2,9 +2,8 @@
  * The class that is meeting NOW decides a boy's locks, whatever class he picked (owner, 15 Dec 2026). Most boys are in a morning and an
  * afternoon class, and "Change class" used to get them around a lock.
  *
- * Meeting times are the class's saved `days` (class-schedule.js). They count here also when the class does not close outside them
- * (`enabled` false): that box is only about closing. Outside every meeting time nothing here applies: the class he is signed in to
- * decides, as before.
+ * Meeting = inside a class time of the class's one timetable (class-day.js): B3's own times for ET and WT, the Class times page for
+ * every other class. Outside every class time nothing here applies: the class he is signed in to decides, as before.
  *
  * On a boy's page the answer is carried out by signing him in to the meeting class (the same sign-in "Change class" does) and loading the
  * page again, so the page gate, the server and the saved work all see that one class. Used by game-gate.js, student-lock.js and the home page.
@@ -15,16 +14,13 @@
 (function (root) {
   'use strict';
   var WS = 'b3-2026', FRESH_MS = 60 * 1000, REFUSED_MS = 5 * 60 * 1000;
-  var schedules = function () { return root.B3ClassSchedule || (typeof require === 'function' ? require('./class-schedule.js') : null); };
+  var day = function () { return root.B3ClassDay || (typeof require === 'function' ? require('./class-day.js') : null); };
   // The school's clock when the page has it (school-clock.js), so a boy's own computer clock cannot hide a meeting.
   function now() { return root.B3SchoolClock && typeof root.B3SchoolClock.now === 'function' ? root.B3SchoolClock.now() : Date.now(); }
 
   // ---------- the rule (no page, no network) ----------
   function meetingOf(schedule, at) {
-    var S = schedules();
-    if (!S || !schedule || typeof schedule !== 'object' || !schedule.days) return null;
-    var s = S.status({ enabled: true, days: schedule.days }, at);
-    return s.inSession === true && s.start ? { start: s.start, until: s.until } : null;
+    return day() && schedule && typeof schedule === 'object' && schedule.days ? day().running(schedule.days, at) : null;
   }
   // Which class is meeting now: '' when none. Two at once: the one he is signed in to if it is one of them, else the one that began last.
   function pick(byClass, signedIn, at) {
@@ -37,9 +33,16 @@
   // ---------- reading the times ----------
   var saved = {};   // classId -> { at, schedule, refused }
   function refusedBy(error) { return /HTTP 40[13]\b|permission.denied/i.test(String(error && (error.code || error.message) || error)); }
-  async function read(classId) {
+  // Where a class's times are, and the same { days } shape from both places.
+  function pathOf(classId) { return day().isB3(classId) ? 'b3Games/siteSettings/classAccess/' + classId : 'multiplayerCenter/workspaces/' + WS + '/classes/' + encodeURIComponent(classId) + '/schedule'; }
+  function timesFrom(classId, value) {
+    if (!day().isB3(classId)) return value;
+    var access = {}; access[classId] = value;
+    return { days: day().timesOf(classId, { settings: { classAccess: access } }) };
+  }
+  async function read(classId, path) {
     var app = root.firebase.app(), user = root.firebase.auth().currentUser, url = new URL(app.options.databaseURL), ns = url.searchParams.get('ns');
-    var r = await fetch(url.origin + '/multiplayerCenter/workspaces/' + WS + '/classes/' + encodeURIComponent(classId) + '/schedule.json?auth=' + encodeURIComponent(await user.getIdToken()) + (ns ? '&ns=' + encodeURIComponent(ns) : ''), { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    var r = await fetch(url.origin + '/' + path + '.json?auth=' + encodeURIComponent(await user.getIdToken()) + (ns ? '&ns=' + encodeURIComponent(ns) : ''), { cache: 'no-store', signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   }
@@ -49,7 +52,7 @@
     await Promise.all(classIds.map(async function (id) {
       var have = saved[id];
       if (have && Date.now() - have.at < (have.refused ? REFUSED_MS : FRESH_MS)) return;
-      try { saved[id] = { at: Date.now(), schedule: await (reader || read)(id) }; }
+      try { saved[id] = { at: Date.now(), schedule: timesFrom(id, await (reader || read)(id, pathOf(id))) }; }
       catch (error) {
         if (refusedBy(error)) saved[id] = { at: Date.now(), schedule: null, refused: true };
         else if (!have) failed = error;
