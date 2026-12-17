@@ -5,7 +5,8 @@ import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
 // Student Screens in its own teacher tab comes back by itself (live bug 17 Dec 2026: tiles stuck on "Reconnecting… 4 min ago" until a refresh):
-//  1. the Student Screens tab sleeps for over a minute (really frozen, through the browser's own debugging channel), then wakes;
+//  1. the Student Screens tab is in the background for over two minutes. A headless browser never slows or freezes a tab, so the test does what a
+//     real browser does to a hidden tab: the page reads as hidden and its repeating timers run only once in 64 seconds;
 //  2. the lesson tab is refreshed, so there is a new lesson.
 // After each, every boy's tile must be live again and the Student Screens tab is never reloaded.
 //   FTT_WAKE_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
@@ -37,8 +38,7 @@ test.afterAll(async () => {
   try { node('scripts/staging-test-boys.mjs', 'delete', '--prefix', 'wake'); } catch { console.error('Could not delete the temporary boys'); }
 });
 
-test('Student Screens tab wakes up, and follows a refreshed lesson tab, with no refresh', async ({ browser, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Freezing a tab needs Chromium.');
+test('Student Screens tab wakes up, and follows a refreshed lesson tab, with no refresh', async ({ browser }) => {
   const mk = async (w: number, h: number) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx); const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
   const classroom = `${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`;
 
@@ -70,6 +70,15 @@ test('Student Screens tab wakes up, and follows a refreshed lesson tab, with no 
 
   // ---- Teacher tab B: a second Class Pointer tab for the same class ----
   const b = await a.context().newPage();
+  await b.addInitScript(() => {
+    const w = window as any, real = window.setInterval.bind(window), due = new Set<() => void>();
+    let woke = 0; w.__wakes = 0;
+    w.setInterval = (fn: any, ms: number, ...args: any[]) => { const run = () => fn(...args); return real(() => { if (w.__background) due.add(run); else run(); }, ms); };
+    real(() => { if (!w.__background || Date.now() - woke < 64000) return; woke = Date.now(); w.__wakes += 1; const list = Array.from(due); due.clear(); for (const run of list) { try { run(); } catch (e) { console.error(e); } } }, 250);
+    w.__setBackground = (on: boolean) => { w.__background = on; woke = Date.now(); document.dispatchEvent(new Event('visibilitychange')); };
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => !!w.__background });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (w.__background ? 'hidden' : 'visible') });
+  });
   await b.goto(classroom, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => b.evaluate(() => (window as any).ClassPointerTeacherTabs?.isCompanion?.()), { timeout: 60000 }).toBe(true);
   await b.waitForTimeout(4000);
@@ -89,7 +98,7 @@ test('Student Screens tab wakes up, and follows a refreshed lesson tab, with no 
 
 
   // This tab must never be reloaded from here on.
-  await b.evaluate(() => { const w = window as any; w.__same = true; w.__gap = 0; let last = Date.now(); setInterval(() => { w.__gap = Math.max(w.__gap, Date.now() - last); last = Date.now(); }, 500); });
+  await b.evaluate(() => { const w = window as any; w.__same = true; });
   const tags = () => b.locator('.board-tile').evaluateAll(list => list.map(t => (t as HTMLElement).innerText.replace(/\s+/g, ' ')));
   const allLive = async (why: string) => {
     await expect.poll(() => presenceOf(b), { timeout: 60000, message: why + ': both boys are in the list' }).toBeGreaterThanOrEqual(2);
@@ -99,19 +108,16 @@ test('Student Screens tab wakes up, and follows a refreshed lesson tab, with no 
   };
   await allLive('before');
 
-  // ---- 1. The Student Screens tab sleeps 80 seconds ----
-  const cdp = await b.context().newCDPSession(b);
-  await a.bringToFront();
-  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
-  await a.waitForTimeout(80000);
-  await cdp.send('Page.setWebLifecycleState', { state: 'active' });
-  await b.bringToFront();
-  await b.waitForTimeout(7000);   // longer than the 5-second sweep that used to drop everybody
-  const gap = await b.evaluate(() => (window as any).__gap);
-  console.log('the tab slept for', gap, 'ms; tiles:', JSON.stringify(await tags()));
-  expect(gap, 'the tab really slept for over a minute').toBeGreaterThan(60000);
-  await shot(b, 'student-screens-7-seconds-after-waking');
-  await allLive('after sleeping');
+  // ---- 1. The Student Screens tab is in the background for over two minutes ----
+  await b.evaluate(() => (window as any).__setBackground(true));
+  await a.waitForTimeout(140000);
+  const wakes = await b.evaluate(() => (window as any).__wakes), kept = await presenceOf(b);
+  await b.evaluate(() => (window as any).__setBackground(false));
+  await b.waitForTimeout(7000);
+  console.log('slow timer rounds:', wakes, '; boys in the list while in the background:', kept, '; tiles 7 s after coming back:', JSON.stringify(await tags()));
+  expect(wakes, 'the timers really were slowed').toBe(2);
+  await shot(b, 'student-screens-7-seconds-after-coming-back');
+  await allLive('after being in the background');
   // Still live: a boy's page change reaches the tile.
   await pages[0].goto(SITE + '/chazara/index.html', { waitUntil: 'domcontentloaded' });
   await b.waitForTimeout(8000);
