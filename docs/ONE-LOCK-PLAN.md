@@ -1,6 +1,6 @@
 # One simple lock for sols.tools: the plan
 
-Plan only, 17 Dec 2026. No code, rules, or live settings change with this document.
+Plan only, 17 Dec 2026, with the owner's decisions. No code, rules, or live settings change with this document.
 
 ## The new system in one minute
 
@@ -8,23 +8,24 @@ Plan only, 17 Dec 2026. No code, rules, or live settings change with this docume
 
 **For a teacher:** one page for his class.
 
-| | Davening 8:45–9:15 | Class 9:15–10:15 | Recess 10:15–10:30 |
-|---|---|---|---|
-| Davening | open | | |
-| Tools | | open, except Chazara | |
-| Learning games | | | open |
-| Recess games | | | open, except Checkers |
+| | Davening 8:45–9:15 | Class 9:15–10:15 | Recess 10:15–10:30 | Evening 5:00–8:00 |
+|---|---|---|---|---|
+| Davening | open | | | |
+| Tools | | open, except Chazara | | only Homework |
+| Learning games | | | open | |
+| Recess games | | | open, except Checkers | |
 
 - He sets a **whole category** for a time slot with one tap.
 - He can make an **exception** for any single item, both ways: "all recess games except Checkers", or "no learning games, only Gematria".
 - An empty box means locked.
-- He also has one column for free time: after all of a boy's classes are done, and days off.
-- **Open now:** he picks one or two items and how long. It works at any time in his own hours, even when everything is locked.
+- **Set once, stays until he changes it.** Slots repeat every day, and nothing has to be redone. A day that is different, such as Friday, can have its own slots.
+- **After-school slots** work the same way: "Homework open in the evening" is set once. They start only when all of a boy's classes are done. Days off can have their own slots too.
+- **Open now:** he picks one or two items, for the whole class, one boy or a few boys. It works even when everything is locked, but not during another class's hours. It is the only thing that runs out: it ends when the slot ends.
 
 **How the site decides, in this order:**
 1. Owner's emergency lock on? Locked.
 2. Class Pointer? Open.
-3. Opened with Open now? Open until the time he picked.
+3. Opened with Open now, for his class or for him? Open until the slot ends.
 4. Is there an exception for this item in this slot? Follow it.
 5. Is its category open in this slot? Open.
 6. Anything else: locked.
@@ -44,17 +45,17 @@ One shared piece of code answers this for the home page, the Arcade, every tool 
 | The Arcade's own lock ("Lock Games") and "What can the boys use?" | Replaced by the new page. |
 | "Starts the day open" settings, class and school | Removed. |
 | Recess opening by itself (PR 1398, not live) | Not needed. Recess is a time slot. |
-| 15-minute unlock, "Close until recess" | Removed. Open now does this. |
+| 15-minute unlock, "Close until recess" | Removed. Open now replaces it. |
 | Allow now | Becomes Open now. |
 | Teacher bar lock button | Becomes one Open now button, with a line saying what is open and until when. |
-| My Island ON/OFF switch | Removed. My Island becomes a normal item (question 8). |
+| My Island ON/OFF switch | Removed. My Island becomes a normal item (decision 8). |
 | Switches for which tools a class has | No longer a lock. They become the owner's list of what appears on a teacher's page. |
-| Special passes for one boy | Removed (question 7). |
+| Special passes for one boy | Replaced by Open now for one boy or a few boys. Unlike today, it can't get past the emergency lock. |
 | Older Locks system, with built-in Chayus Meter times for B3 | Removed. Chayus Meter follows the slots. |
 | "Closed right now" pages, grey tiles, padlocks | Removed. A boy with an old link goes quietly to his home page. |
 | Emergency lock | Stays, and gets stronger. Today, for B3 ET and WT, stars and one-boy passes get past it. |
 
-**Not locks, so they stay:** daily minutes for games, a tool turned off for one boy, and choices inside a tool (which perek, which siman, what is open for sending).
+**Not locks, so they stay:** daily minutes for games, a tool turned off for one boy (Open now doesn't turn it back on), and choices inside a tool (which perek, which siman, what is open for sending).
 
 ## Day one
 
@@ -65,7 +66,7 @@ One shared piece of code answers this for the home page, the Arcade, every tool 
 5. **Way back:** the same switch returns to the old system for the first week. Only one system ever works at a time.
 6. Old settings are not deleted.
 
-**Warn teachers and parents first:** B3 ET and B3 WT are open in the evening by themselves today, and other classes may have tools left open. From switch day boys have nothing at home, not even homework, until a teacher opens it.
+**Warn teachers and parents first:** B3 ET and B3 WT are open in the evening by themselves today, and other classes may have tools left open. From switch day boys have nothing at home, not even homework, unless a teacher has set an after-school slot. He sets it once and it stays. The new page reminds a teacher who has none.
 
 ## Open PRs
 
@@ -88,9 +89,9 @@ Steps 1–6 change nothing for boys.
 
 | Step | Small PR | What it needs |
 |---|---|---|
-| 1 | The one piece of code that decides open or locked. Nothing uses it yet. | Your answers below. Tests for every rule here. |
+| 1 | The one piece of code that decides open or locked. Nothing uses it yet. | Nothing more from you except a go-ahead. Tests for every rule here. |
 | 2 | **HIGH RISK, rules only:** a new place to save slots. Boys can read their own classes. Only the server can write. | Your OK to merge and deploy. |
-| 3 | **HIGH RISK, server:** saves slots and Open now, checks whose hours it is, sends the clash warning, records who changed what. | Step 2 live. Your OK. |
+| 3 | **HIGH RISK, server:** saves slots and Open now (class, one boy or a few), checks whose hours it is, sends the clash warning, records who changed what. | Step 2 live. Your OK. |
 | 4 | The teacher's page, marked "Not in use yet". | Steps 1 and 3. You judge how it looks. |
 | 5 | **HIGH RISK, server:** games, My Island, Yiddish, Labs and Class Activities can follow the new lock. Switch off. | Step 1. Your OK. |
 | 6 | **HIGH RISK, boys' pages and teacher bar:** home, Arcade and tool pages can follow the new lock. Switch off. | Steps 4 and 5. Full staging test. Your OK. |
@@ -98,28 +99,28 @@ Steps 1–6 change nothing for boys.
 | 8 | Remove the old controls and code. | One good week. Your OK. |
 | 9 | **HIGH RISK, rules only:** close the old saving places. | Step 8 live. Your OK. |
 
-- **Staging test before step 7:** two teachers and three boys, one of them in both classes. It covers every slot change, Open now, the clash warning, old links and the emergency lock.
+- **Staging test before step 7:** two teachers and three boys, one of them in both classes. It covers every slot change, slots repeating the next day, Open now for the class and for one boy, the clash warning, old links and the emergency lock.
 - **Old tests:** many of today's tests protect the old lock behavior. Step 8 replaces them. Approving this plan approves that.
 - **A limit that stays:** some tools are only hidden by the page, not refused by the server, the same as today. Games, My Island, Yiddish, Labs and Class Activities are checked on the server too.
 
-## Clashes and open questions
+## Decisions
 
-**Clashes in the rules, and how I read them:**
-- **"No automatic opening" and time slots:** slots do open by the clock. I read it as: only what a teacher set himself.
-- **"Class Pointer always works" and "the emergency lock beats everything":** I let the emergency lock win.
-- **"Teacher tools" locked for boys:** pages made for teachers are never offered to open. Boys can never see them.
+**How the rules fit together:**
+- **"No automatic opening" and time slots:** slots open by the clock, but only what a teacher set himself.
+- **Class Pointer and the emergency lock:** the emergency lock wins.
+- **Pages made for teachers:** never offered to open. Boys can never see them.
 - **Chess:** it is not on the site today. Checkers is the closest, so the examples use that.
 
-**Please decide. My suggestion is in bold:**
-1. **Two classes at the same hour.** B3 ET runs until 3:15 and B3 WT starts at 12:20. If a boy is in two classes that overlap, who decides? **An item opens only if both classes opened it.**
-2. **Time between a boy's two classes,** such as lunch. It is in neither class's hours, and not yet "after school". **Treat it as free time, with the clash warning.**
-3. **Breaks inside a class's day,** such as 10:15–10:30. **They belong to that class: its hours run from its first slot to its last.**
-4. **What is a real clash?** Everything starts locked, so "he never opened it" can't count. **Warn only if another teacher chose to open or close that item for a time that isn't over. If he says yes, the newest choice wins, only for boys in both classes.**
-5. **Two teachers in one class.** **They share one page, which shows who changed it last.**
-6. **Homework and activities the teacher leads.** Today both can open a locked tool. **An activity he is leading opens only while he leads it. Homework opens only its own task, and only while Homework is open.**
-7. **Opening something for one boy only.** **Leave it out at first.**
-8. **Hiding an unfinished tool from the whole school,** as My Island's switch does today. **Keep this on the owner's list of tools, so teachers never see it as a lock.**
-9. **A new game added later.** **It follows its category, so teachers don't have to set each one.**
-10. **When a slot ends in the middle of a game or recording.** **Give a one-minute warning, save his work, then go to his home page.**
-11. **How long Open now lasts.** **The teacher picks. It starts at "until this slot ends" and can't pass the end of his own hours. In free time, it can't pass midnight.**
-12. **Days off and snow days.** Weekly slots would still run. **Add a "No school today" button that uses the class's free-time settings.**
+**The 12 questions, decided by the owner on 17 Dec 2026:**
+1. **A boy's two classes overlap:** an item opens only if both classes opened it.
+2. **Time between his two classes, such as lunch:** free time, with the clash warning.
+3. **Breaks inside a class's day:** they belong to that class. Its hours run from its first slot to its last. After-school slots don't count as class hours.
+4. **A real clash:** another teacher chose to open or close that item at that time, in a slot that is still in use or an Open now that hasn't ended. If he says yes, the newest choice wins, only for boys in both classes.
+5. **Two teachers in one class:** they share one page, which shows who changed it last.
+6. **Homework and activities the teacher leads:** a led activity opens only while he leads it. Homework opens only its own task, and only while Homework is open.
+7. **One boy or a few boys:** yes, from the start, even when the class is locked. It uses Open now, so it ends with the slot.
+8. **Hiding an unfinished tool from the whole school:** on the owner's list of tools, so teachers never see it as a lock.
+9. **A new game added later:** it follows its category.
+10. **A slot ends in the middle of a game or recording:** one-minute warning, save his work, then his home page.
+11. **How long Open now lasts:** until the slot ends. If no slot is running, until the next one starts or his class hours end. In free time with no slot, until midnight.
+12. **Days off and snow days:** a "No school today" button uses the class's slots for days off. It lasts that one day.
