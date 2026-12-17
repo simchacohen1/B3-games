@@ -90,7 +90,7 @@ async function tidy(page: Page, inside: string) {
 test('a teacher sets recess: it opens by itself, closes by itself, and he can stop it', async ({ browser }) => {
   await stagingDb('DELETE', RECESS);
   // Earlier today the teacher closed both for the day (what "Close all" writes), and nothing is open by default.
-  for (const id of [TOOL, GAME, 'bingo']) { await stagingDb('PUT', `${ACCESS}/closedUntil/${id}`, Date.now() + 3600000); await stagingDb('PUT', `${ACCESS}/openUntil/${id}`, null); await stagingDb('PUT', `${ACCESS}/defaultOn/${id}`, null); }
+  for (const id of [TOOL, GAME, 'tic-tac-toe']) { await stagingDb('PUT', `${ACCESS}/closedUntil/${id}`, Date.now() + 3600000); await stagingDb('PUT', `${ACCESS}/openUntil/${id}`, null); await stagingDb('PUT', `${ACCESS}/defaultOn/${id}`, null); }
   const teacher = await teacherPage(browser, mine!);
   const [wrongClock, gamer] = [await boyPage(browser, FRESH!.boys[0], 50 * 60000, 'Asia/Tokyo'), await boyPage(browser, FRESH!.boys[1])];
   await wrongClock.goto(`${SITE}/chayus-meter/index.html`, { waitUntil: 'domcontentloaded' });
@@ -115,7 +115,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   // Every game is open without ticking anything. He keeps one closed, and lets one tool open too.
   await expect(teacher.getByRole('checkbox', { name: 'Connect 4' })).toBeChecked(); await expect(teacher.getByRole('checkbox', { name: 'Chayus Meter' })).not.toBeChecked();
   await expect(teacher.locator('[data-recess="b1"]')).toContainText('All games open');
-  await teacher.getByRole('checkbox', { name: 'Bingo' }).uncheck(); await teacher.getByRole('checkbox', { name: 'Chayus Meter' }).check();
+  await teacher.getByRole('checkbox', { name: 'Tic Tac Toe' }).uncheck(); await teacher.getByRole('checkbox', { name: 'Chayus Meter' }).check();
   await teacher.locator('#recessSave').click();
   await expect(teacher.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
   // Full page: the list of games uses the room there is.
@@ -137,8 +137,8 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await expect(groups).toBeVisible({ timeout: 45000 });
   expect(await create(gamer, GAME)).toBe('made');
   await expect(gamer.locator('#onlineGame option')).toContainText(['Connect 4']);   // the list to invite a friend follows recess too
-  expect(await create(gamer, 'bingo'), 'the game he keeps closed').not.toBe('made');
-  await expect(card('Bingo')).toHaveCount(0);
+  expect(await create(gamer, 'tic-tac-toe'), 'the game he keeps closed').not.toBe('made');
+  await expect(card('Tic Tac Toe')).toHaveCount(0);
   await shot(gamer, 'boy-games-during-recess');
 
   // The panel shows it; closing one thing by hand holds until recess ends.
@@ -288,7 +288,7 @@ test('the Recess list follows the owner\'s My Island ON/OFF switch', async ({ br
 test('no setup: in the break between two class times all games open by themselves, and close when class starts', async ({ browser }) => {
   test.setTimeout(18 * 60 * 1000);
   await stagingDb('DELETE', RECESS);
-  for (const leaf of ['closedUntil', 'openUntil', 'defaultOn']) for (const id of [TOOL, GAME, 'bingo', 'shorashim']) await stagingDb('PUT', `${ACCESS}/${leaf}/${id}`, null);
+  for (const leaf of ['closedUntil', 'openUntil', 'defaultOn']) for (const id of [TOOL, GAME, 'tic-tac-toe', 'shorashim']) await stagingDb('PUT', `${ACCESS}/${leaf}/${id}`, null);
   const start = Math.ceil((Date.now() + 60000) / 60000) * 60000, end = start + 10 * 60000;   // a shorter break is no recess
   expect(nyDay(end + 40 * 60000), 'run this test at least an hour before midnight').toBe(nyDay());
   expect(nyDay(start - 40 * 60000), 'and an hour after it').toBe(nyDay());
@@ -300,7 +300,7 @@ test('no setup: in the break between two class times all games open by themselve
   await shot(gamer, 'no-setup-boy-in-class-games-closed');
   await gamer.waitForTimeout(Math.max(0, start - Date.now()));
   await expect(gate(gamer)).toBeHidden({ timeout: 45000 });
-  await expect.poll(() => create(gamer, GAME), { timeout: 20000 }).toBe('made'); await expect.poll(() => create(gamer, 'bingo'), { timeout: 20000 }).toBe('made');
+  await expect.poll(() => create(gamer, GAME), { timeout: 20000 }).toBe('made'); await expect.poll(() => create(gamer, 'tic-tac-toe'), { timeout: 20000 }).toBe('made');
   expect(await stagingDb('GET', RECESS), 'nothing was set').toBeNull();
   await gamer.reload({ waitUntil: 'domcontentloaded' }); await expect(gamer.locator('#gameCategories button').first()).toBeVisible({ timeout: 45000 });
   await shot(gamer, 'no-setup-boy-in-the-break-games-open');
@@ -311,9 +311,9 @@ test('no setup: in the break between two class times all games open by themselve
   // He keeps one game closed for recess.
   await teacher.locator('#recessTimesBtn').click();
   await teacher.locator('[data-recess="between"]').click({ timeout: 60000 });
-  await teacher.getByRole('checkbox', { name: 'Bingo' }).uncheck(); await teacher.locator('#recessSave').click();
+  await teacher.getByRole('checkbox', { name: 'Tic Tac Toe' }).uncheck(); await teacher.locator('#recessSave').click();
   await expect(teacher.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
-  if (Date.now() < end - 15000) { expect(await create(gamer, 'bingo')).not.toBe('made'); expect(await create(gamer, GAME)).toBe('made'); }
+  if (Date.now() < end - 15000) { expect(await create(gamer, 'tic-tac-toe')).not.toBe('made'); expect(await create(gamer, GAME)).toBe('made'); }
   await gamer.waitForTimeout(Math.max(0, end - Date.now()));
   await expect(gate(gamer)).toHaveText(/class time/i, { timeout: 45000 });
   await expect.poll(() => create(gamer, GAME), { timeout: 20000 }).not.toBe('made');
