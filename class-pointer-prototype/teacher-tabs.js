@@ -43,11 +43,13 @@
   }
 
   // ---------- owner side ----------
+  // A second tab that left or went quiet missed part of every boy's picture: when it is back it gets whole pictures again.
+  function dropCompanion(k){companions.delete(k);for(const f of fed)if(f.startsWith(k+'|'))fed.delete(f)}
   function onOwner(m){
     const b=B();
     // Each heartbeat is answered with the boys' list, so the second tab also knows which of his tabs each boy is looking at and who has gone quiet.
     if(m.t==='attach'||m.t==='hb'){companions.set(m.from,Date.now());pushRoster(true);return}
-    if(m.t==='detach'){companions.delete(m.from);for(const k of fed)if(k.startsWith(m.from+'|'))fed.delete(k);if(!companions.size)levels.clear();return}
+    if(m.t==='detach'){dropCompanion(m.from);if(!companions.size)levels.clear();return}
     if(!companions.has(m.from))return;
     if(m.t==='send'&&m.msg&&typeof m.msg==='object'&&SEND_OK(m.msg.type)){
       const entry=find(m.id);if(!entry||!entry.admitted||!entry.connection)return;
@@ -99,7 +101,7 @@
   function ownerEnded(){if(companions.size)post({t:'owner-gone'});companions.clear();levels.clear()}
   if(typeof setInterval==='function')setInterval(()=>{
     const now=Date.now();
-    for(const [k,at] of companions)if(now-at>GONE_MS)companions.delete(k);
+    for(const [k,at] of companions)if(now-at>GONE_MS)dropCompanion(k);
     if(!companions.size&&levels.size)levels.clear();
   },HB_MS);
 
@@ -122,7 +124,8 @@
       if(!row||typeof row.id!=='string')continue;
       seen.add(row.id);
       const known=proxies.has(row.id),p=proxyFor(row);
-      if(!known){map.set(p.id,p);try{window.ClassPointerBoards?.studentJoined(p)}catch{}}
+      // The list from the teaching tab decides who is here: a boy on it is always shown, also if this tab had lost him (17 Dec 2026).
+      if(!known||map.get(p.id)!==p){map.set(p.id,p);try{window.ClassPointerBoards?.studentJoined(p)}catch{}}
     }
     for(const [id,p] of Array.from(proxies)){
       if(seen.has(id))continue;
@@ -133,7 +136,7 @@
     if(key!==rosterKey){rosterKey=key;document.dispatchEvent(new CustomEvent('classpointer:roster'))}
   }
   function onCompanion(m){
-    if(m.t==='roster'){applyRoster(m.list);window.ClassPointerWatchers?.showTag(m.watched===true);return}
+    if(m.t==='roster'){heard();applyRoster(m.list);window.ClassPointerWatchers?.showTag(m.watched===true);return}
     if(m.t==='from'){
       const p=proxies.get(m.id);if(!p||!m.msg||typeof m.msg!=='object'||!RELAY_UP(m.msg.type))return;
       if(/^mirror-/.test(m.msg.type))window.ClassPointerLiveMirror?.fromStudent(p,m.msg);
@@ -142,10 +145,30 @@
     }
     if(m.t==='owner-gone')ownerGone();
   }
+  // The teaching tab closed or was refreshed. This tab keeps asking (every heartbeat): as soon as a lesson for this class is open again in
+  // any tab, it answers with the boys' list and the tiles come back by themselves. Nobody has to refresh this tab.
   function ownerGone(){
-    clearInterval(hb);hb=0;
+    lost=true;
     applyRoster([]);
-    const b=B();if(b)b.status('The tab that was teaching has closed. Reload this tab to start the lesson here.');
+    const b=B();if(b)b.status('The tab that was teaching has closed. Open the lesson again and this window reconnects by itself, or reload this tab to teach from here.');
+  }
+  let lost=false,heardAt=0;
+  function heard(){
+    heardAt=Date.now();if(!lost)return;
+    lost=false;const b=B();if(b)b.status('Student Screens window: connected to your lesson again.');
+  }
+  function beat(){
+    if(!companion||leftIt)return;
+    if(!lost&&heardAt&&Date.now()-heardAt>GONE_MS&&!document.hidden){lost=true;const b=B();if(b)b.status('Your lesson tab is not answering. Reconnecting by itself…')}
+    post({t:'hb'});
+  }
+  // Back on this tab (it was hidden, asleep, or the browser kept it aside): ask for the list now. A browser slows a hidden tab's timers to
+  // once a minute, so its list can be a minute old.
+  function back(event){
+    if(!companion)return;
+    if(event&&event.type==='visibilitychange'&&document.hidden)return;
+    if(leftIt){if(!(event&&event.type==='pageshow'&&event.persisted))return;leftIt=false;clearInterval(hb);hb=setInterval(beat,HB_MS)}
+    heardAt=Date.now();beat();
   }
   // Is another tab of this teacher already running the lesson for this class? Asked once, quickly.
   function probe(){
@@ -162,13 +185,15 @@
     // The few class-record changes Student Screens makes are done by the owner tab (this tab has no lesson record of its own).
     const d=window.ClassPointerDashboard;
     if(d)for(const fn of DASH_OK)if(typeof d[fn]==='function')d[fn]=(...args)=>{post({t:'dash',fn,args});return Promise.resolve()};
-    post({t:'attach'});
-    hb=setInterval(()=>post({t:'hb'}),HB_MS);
+    heardAt=Date.now();post({t:'attach'});
+    hb=setInterval(beat,HB_MS);
     const b=B();if(b)b.status('Student Screens window: connected to your lesson in your other tab. Teach and share there; watch your students here.');
     document.dispatchEvent(new Event('classpointer:companion'));
   }
   function leave(){if(leftIt)return;leftIt=true;clearInterval(hb);hb=0;if(companion)post({t:'detach'})}
   window.addEventListener('pagehide',leave);
+  for(const type of ['focus','online','pageshow'])window.addEventListener(type,back);
+  for(const type of ['visibilitychange','resume'])document.addEventListener?.(type,back);
   window.ClassPointerTeacherTabs={probe,becomeCompanion,isCompanion:()=>companion,leave,pushRoster,fromStudent,companionWant,ownerEnded,channelName:NAME,
     state:()=>({companion,owner:isOwner(),companions:companions.size,proxies:proxies.size})};
   open();
