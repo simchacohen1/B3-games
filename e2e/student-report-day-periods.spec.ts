@@ -118,6 +118,8 @@ test('class view and class CSV follow Today, then Yesterday', async ({ page }) =
   await page.locator('#period').selectOption('0');
   await expect(cells('Ari').nth(5)).toContainText('Unit 3 / 9');
   await page.locator('#period').selectOption('7');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  expect(await page.locator('#classView .tablebox').evaluate(b => b.scrollWidth - b.clientWidth), 'the class table fits without side-scrolling').toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

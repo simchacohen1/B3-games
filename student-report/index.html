@@ -72,6 +72,7 @@ td.none{color:#cbd5e1}
 .linkbtn{background:none;border:0;color:#1d4ed8;font-weight:700;cursor:pointer;padding:0;font:inherit;white-space:nowrap}
 .linkbtn:hover{text-decoration:underline}
 .note{font-size:12px;color:#64748b;margin-top:3px;display:block}
+#classView table{min-width:0}#classView td,#classView th{white-space:normal;padding-left:8px;padding-right:8px}#classView td .m{overflow-wrap:break-word}
 .alltime{margin-top:10px;padding-top:8px;border-top:1px dashed #e2e8f0;color:#64748b}.alltime b{color:#475569}.alltime>b{font-size:12px}.alltime li{font-size:13px}
 body.quiz-only-view #report>.attn,body.quiz-only-view #report>.good,body.quiz-only-view #report>.rgrid{display:none}
 body.quiz-only-view #report>.qsec{margin-top:18px}
@@ -380,7 +381,7 @@ function periodCell(k,s,R){
  if(k==='shorashim'){
   if(!x)return nothing;
   if(x.use==='unknown')return '<td title="'+esc(UNKNOWN_NOTE)+'">Not known '+esc(pl)+'<span class="m">all time: '+esc(totalText.shorashim(x))+'</span></td>';
-  const learned=[x.mastered?plural(x.mastered,'word','words')+' mastered':'',x.recent||!x.mastered?plural(x.recent,'new card','new cards'):''].filter(Boolean).join(', ');
+  const learned=[x.mastered?plural(x.mastered,'word','words')+' mastered':'',x.recent||!x.mastered&&x.all.cards?plural(x.recent,'new card','new cards'):x.mastered?'':'0 words mastered'].filter(Boolean).join(', ');
   return '<td>'+learned+' '+esc(pl)+'<span class="m">'+[x.answers?plural(x.answers,'answer','answers'):'',x.secs?mins(x.secs)+' min':''].filter(Boolean).join(' · ')+'</span>'+allTime+'</td>';
  }
  if(k==='rewards')return s.rew?'<td>'+s.rew.balance+'<span class="m">total now</span></td>':none;
@@ -473,14 +474,14 @@ const periodRows={
  chazara:(x,R)=>['<b>'+x.inPeriod+'</b> '+(x.inPeriod===1?'chazara':'chazaras')+' '+esc(R.phrase)+' on '+plural(x.reviewed,'posuk','pesukim')],
  shorashim:(x,R)=>x.use==='unknown'?useRows(x,R):['<b>'+plural(mins(x.secs),'minute','minutes')+'</b> of practice '+esc(R.phrase),
   x.answers?plural(x.answers,'answer','answers')+', '+x.right+' right':'',
-  [x.mastered?plural(x.mastered,'word','words')+' mastered':'',x.recent||!x.mastered?plural(x.recent,'card','cards')+' learned':''].filter(Boolean).join(' · ')+' '+esc(R.phrase)],
+  [x.mastered?plural(x.mastered,'word','words')+' mastered':'',x.recent||!x.mastered&&x.all.cards?plural(x.recent,'card','cards')+' learned':x.mastered?'':'0 words mastered'].filter(Boolean).join(' · ')+' '+esc(R.phrase)],
  rashi:useRows,gematria:useRows,yiddish:useRows,halacha:useRows
 };
 /* Overall progress. Shown alone for "All time", else under the words "All time". */
 const allRows={
  posuk:x=>['<b>'+x.mastered+'</b> of '+x.pesukim+' pesukim read at 100% (older results, before one recording)',x.trans100+' translated at 100% (older) · '+x.comp100+' comprehension questions at 100%','Average best reading score: '+(x.avgRead===null?'—':x.avgRead+'%'),plural(x.tries,'try','tries')],
  chazara:x=>['<b>'+x.total+'</b> '+(x.total===1?'chazara':'chazaras'),x.reviewed+' pesukim reviewed · '+x.atGoal+' at goal',x.due?x.due+' due for review':'Nothing overdue'],
- shorashim:x=>[x.mastered?'<b>'+x.mastered+'</b> '+(x.mastered===1?'word':'words')+' mastered':'',x.cards||!x.mastered?'<b>'+x.cards+'</b> '+(x.cards===1?'card':'cards')+' learned':'',plural(x.games,'game','games')+' played on the older page',plural(mins(x.secs),'minute','minutes')+' of practice'],
+ shorashim:x=>[x.mastered?'<b>'+x.mastered+'</b> '+(x.mastered===1?'word':'words')+' mastered':'',x.cards?'<b>'+x.cards+'</b> '+(x.cards===1?'card':'cards')+' learned':'',x.games?plural(x.games,'game','games')+' played on the older page':'',plural(mins(x.secs),'minute','minutes')+' of practice'],
  rashi:x=>['On unit <b>'+x.unit+'</b> of '+x.of,'Accuracy: <span class="'+tone(x.acc)+'">'+(x.acc===null?'—':x.acc+'%')+'</span> over '+x.attempts+' answers',x.weak.length?'Tricky: <span class="he">'+esc(x.weak.join(' '))+'</span>':''],
  gematria:x=>['⭐ <b>'+x.stars+'</b> stars · level '+x.level,'Accuracy: <span class="'+tone(x.acc)+'">'+(x.acc===null?'—':x.acc+'%')+'</span>',x.tricky.length?'Misses most: <span class="he">'+esc(x.tricky.join(' '))+'</span>':''],
  yiddish:x=>['<b>'+x.learned+'</b> words learned',x.practicing+' words still practicing'],

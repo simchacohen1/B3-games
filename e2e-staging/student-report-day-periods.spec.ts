@@ -103,6 +103,7 @@ test('Today and Yesterday: class table, one boy, CSV and PDF', async ({ page }) 
     await page.locator('#period').selectOption('7');
     await expect(row(b.name)).toContainText('tools used last 7 days');
     await noOverflow();
+    expect(await page.locator('#classView .tablebox').evaluate(b => b.scrollWidth - b.clientWidth), 'the class table fits without side-scrolling').toBeLessThanOrEqual(1);
     await page.screenshot({ path: path.join(SHOTS, '5-class-last-7-days.png') });
     const card = page.locator('#report .tool', { hasText: 'Shorashim' });
     await page.getByRole('button', { name: b.name }).click();
