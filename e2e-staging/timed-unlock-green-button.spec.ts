@@ -22,6 +22,7 @@ test.skip(!SITE || !FRESH || !HAS_TOKEN || !teacherAccount?.uid, 'NOT VERIFIED: 
 
 const CLASS = 'et', WS = 'b3-2026', W = `b3Games/workspaces/${WS}`, ARCADE = `multiplayerCenter/workspaces/${WS}/classes/${CLASS}`;
 const contexts: BrowserContext[] = [], watches: PageWatch[] = [], before: Record<string, unknown> = {};
+const notes: string[] = [];
 let teacher: Page, boy: Page, friend: Page, n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 // Remember what was there, then write; afterAll puts every remembered record back.
@@ -49,7 +50,13 @@ test.beforeAll(async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'America/New_York' }); contexts.push(ctx);
     const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); watches.push(await watchPage(p)); return p;
   };
-  teacher = await page(); await signInAdult(teacher, teacherAccount, SITE);
+  teacher = await page();
+  // What happened on the teacher's page, printed when a click does not do what it should.
+  teacher.on('console', m => { if (['error', 'warning'].includes(m.type())) notes.push(m.type() + ': ' + m.text().slice(0, 300)); });
+  teacher.on('pageerror', e => notes.push('page error: ' + String(e).slice(0, 300)));
+  teacher.on('response', r => { if (/cloudfunctions/.test(r.url())) notes.push(r.status() + ' ' + new URL(r.url()).pathname); });
+  teacher.on('requestfailed', r => notes.push('failed: ' + new URL(r.url()).host + new URL(r.url()).pathname));
+  await signInAdult(teacher, teacherAccount, SITE);
   boy = await page(); await signInFreshBoy(boy, SITE, FRESH!, boyOf(3));
   friend = await page(); await signInFreshBoy(friend, SITE, FRESH!, boyOf(4));
 });
@@ -71,8 +78,11 @@ test('1. class time: the games are closed for the boy, and the teacher sees the 
   await shot(teacher, 'teacher-panel-green-button');
 });
 test('2. the teacher clicks "Unlock class for 15 min": his panel says open and shows the games open', async () => {
+  const seen = () => teacher.evaluate(() => ({ role: (window as any).B3SiteSettings?.getCurrentAccess?.().role, said: document.getElementById('classLockMsg')?.textContent, off: (document.getElementById('classLockUnlock') as HTMLButtonElement)?.disabled }));
+  notes.push('before the click: ' + JSON.stringify(await seen()));
   await teacher.locator('#classLockUnlock > span').click();
-  await expect(teacher.locator('#classLockState')).toContainText('Class is open until', { timeout: 45000 });
+  for (const ms of [200, 2000, 8000]) { await teacher.waitForTimeout(ms); notes.push('after the click: ' + JSON.stringify(await seen())); }
+  await expect(teacher.locator('#classLockState'), notes.join('\n')).toContainText('Class is open until', { timeout: 45000 });
   await expect(teacher.locator('#classLockSub')).toHaveText('Everything is open for the boys, except what you close below.');
   const left = Number((await stagingDb('GET', `b3Games/siteSettings/classAccess/${CLASS}/openUntil`))) - Date.now();
   expect(left).toBeGreaterThan(13 * 60000); expect(left).toBeLessThan(16 * 60000);
