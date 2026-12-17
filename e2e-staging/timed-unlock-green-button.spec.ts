@@ -110,7 +110,7 @@ test('5. multiplayer: a classmate joins from his invitation and they play', asyn
   await invite.getByRole('button', { name: 'Join Game' }).click();
   await inTool(friend);
   await boy.getByRole('button', { name: /^Start game/i }).click({ timeout: 60000 });
-  await expect(boy.getByText(/turn/i).first()).toBeVisible({ timeout: 45000 }); await expect(friend.getByText(/turn/i).first()).toBeVisible({ timeout: 45000 });
+  await expect(boy.getByText(/Your turn!|is taking a turn/).first()).toBeVisible({ timeout: 45000 }); await expect(friend.getByText(/Your turn!|is taking a turn/).first()).toBeVisible({ timeout: 45000 });
   await shot(boy, 'boy-playing-connect-4'); await shot(friend, 'classmate-playing-connect-4');
 });
 test('6. the teacher clicks "Lock class now": the boy is out', async () => {
