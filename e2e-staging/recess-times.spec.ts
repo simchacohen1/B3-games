@@ -4,6 +4,7 @@ import path from 'node:path';
 import { loadCredentials } from './staging-common';
 import { freshBoys, signInFreshBoy, stagingDb, stagingSite, type Boy } from './fresh-boys';
 
+// Run this file in its OWN workflow run: recess-tools.spec.ts writes the same class's recess, and two files in one run go at the same time.
 // Scheduled recess: part of the class's one schedule (Class times page > Recess). At a break it opens the picked things by itself at the
 // start and closes them by itself at the end, for two boys (one whose computer clock is 50 minutes wrong, in another time zone).
 // He can stop it, it survives an earlier "closed for today", and a teacher of another class can not touch it.
@@ -157,6 +158,10 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await expect.poll(() => create(gamer, GAME), { timeout: 30000 }).not.toBe('made');
   await expect(teacher.locator('#recessStrip')).toHaveCount(0, { timeout: 30000 });
   await shot(wrongClock, 'boy-class-time-closes-recess');
+  // The class does not keep to its schedule: the same saved class time does nothing, so recess is on again while it runs.
+  await stagingDb('PUT', `${TIMES}/enabled`, false);
+  await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => create(gamer, GAME), { timeout: 30000 }).toBe('made');
   await stagingDb('DELETE', TIMES);
   await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 });
 

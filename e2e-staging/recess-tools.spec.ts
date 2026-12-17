@@ -5,6 +5,7 @@ import { classAccess, freshBoys, signInFreshBoy, stagingDb, stagingSite } from '
 
 // Scheduled recess for the tools whose own server function decides what is open: My Island (myIslandAction), a tool a teacher made
 // (teacherLabs), and the Class Activities page. Staging must have this branch's version of those two functions.
+// Run this file in its OWN workflow run: recess-times.spec.ts writes the same class's recess, and two files in one run go at the same time.
 // Run with the workflow input students=5. The lab tool here belongs to a made-up teacher and is deleted afterwards.
 const SITE = stagingSite(process.env.FTT_RECESS_PREVIEW), FRESH = freshBoys(process.env.FTT_RECESS_BOYS);
 const SHOTS = process.env.FTT_RECESS_SHOTS || path.join('staging-results', 'recess-shots');
