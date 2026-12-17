@@ -430,6 +430,7 @@ button.send-back-go:hover{background:#a04a00}
     <div class="create-field"><span class="question-number" aria-hidden="true">3</span><div><label for="due">Due date <span class="muted" style="font-weight:400;font-size:14px">(optional)</span></label><input id="due" type="date"></div></div>
     <div class="create-field" id="noteField"><span class="question-number" aria-hidden="true">4</span><div><label for="note">A note for the boys <span class="muted" style="font-weight:400;font-size:14px">(optional)</span></label><textarea id="note" maxlength="1000" placeholder="Type a note, or record one below."></textarea>
       <div id="voiceField" hidden><p class="field-help">Or record your note. Boys who find reading hard can press play and listen.</p><div id="voiceControls" class="voice-controls"></div><p id="voiceMsg" class="field-help" role="status" aria-live="polite"></p></div></div></div>
+    <div class="create-field" id="attachField"><span class="question-number" aria-hidden="true">5</span><div><label>A PDF or picture for the boys <span class="muted" style="font-weight:400;font-size:14px">(optional)</span></label><div id="attachHost"></div></div></div>
     <div class="create-preview" id="createPreview"><strong>Name (filled in for you)</strong><p id="autoName" class="auto-name">Tap an activity to start.</p>
       <details class="optional-settings"><summary>Change the name or instructions</summary><label for="title">Name</label><input id="title" maxlength="120"><label for="details">Instructions the boys see</label><textarea id="details" maxlength="1200"></textarea><label for="subject">Subject</label><input id="subject" maxlength="60" placeholder="e.g. Chumash"></details></div>
     <div class="create-actions"><button class="sec backHome">Cancel</button><button class="sec" id="cancelEdit" style="display:none">Cancel edit</button><button id="publishNow" class="primary-action">Send</button></div>
@@ -463,6 +464,7 @@ button.send-back-go:hover{background:#a04a00}
 <script src="messages-ui.js?v=a73e5a32"></script>
 <script src="homework-items.js?v=e1609ebf"></script>
 <script src="homework-files.js?v=5aa8d1fc"></script>
+<script src="homework-attachments.js?v=4eee973a"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,el=H.el,$=function(i){return document.getElementById(i)};
@@ -478,6 +480,9 @@ function voiceSupported(){return !!(state.data&&state.data.features&&state.data.
 function hasVoice(){return !!(voice.pending||(voice.existing&&!voice.remove))}
 function resetVoice(a){if(voice.recorder)voice.recorder.cancel();voice={pending:null,remove:false,existing:!!(a&&a.instructionVoice),owned:!a||a.ownedByMe===true,assignmentId:a?a.id:null,recorder:null};$('voiceMsg').textContent='';renderVoiceField()}
 function readInstructions(id){return function(){return api({action:'instructionVoiceRead',assignmentId:id})}}
+// A PDF or picture for the boys to work on (homework-attachments.js): chosen on the form, added once the assignment is saved.
+var attach=window.HomeworkAttachments&&$('attachHost')?HomeworkAttachments.picker({host:$('attachHost')}):null;
+function readAttachment(id){return function(fileId){return api({action:'attachmentRead',assignmentId:id,fileId:fileId})}}
 function renderVoiceField(){var box=$('voiceControls');$('voiceField').hidden=!voiceSupported();box.replaceChildren();
   if(!voice.owned){box.append(el('p','Only the teacher who created this assignment can add or change its recorded instructions.','muted'));if(voice.existing)box.append(H.instructionPlayer(readInstructions(voice.assignmentId),{label:'🔊 Play recorded instructions'}));return}
   if(voice.pending){var player=el('audio');player.controls=true;player.src=voice.pending;box.append(el('strong','New recording ready. It is saved when you save the assignment.'),player)}
@@ -605,7 +610,7 @@ function buildPick(){
 }
 function today(){var d=new Date(),p=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 function resetForm(){state.editing=null;state.editingPublication=null;$('formTitle').textContent='New assignment';$('publishNow').textContent='Send';$('cancelEdit').style.display='none';
-  ['title','details','subject','due','note'].forEach(function(i){$(i).value=''});dirty={title:false,details:false,subject:false};document.querySelector('input[name=aud][value=all]').checked=true;$('studentPick').style.display='none';$('studentPick').querySelectorAll('input').forEach(function(c){c.checked=false});document.querySelector('.optional-settings').open=false;itemsBox.set([]);resetVoice(null);syncEdit();updatePreview()}
+  ['title','details','subject','due','note'].forEach(function(i){$(i).value=''});dirty={title:false,details:false,subject:false};document.querySelector('input[name=aud][value=all]').checked=true;$('studentPick').style.display='none';$('studentPick').querySelectorAll('input').forEach(function(c){c.checked=false});document.querySelector('.optional-settings').open=false;itemsBox.set([]);resetVoice(null);if(attach)attach.reset();syncEdit();updatePreview()}
 $('cancelEdit').onclick=resetForm;
 async function submitForm(){
   var ip=itemsProblem();if(ip){say($('formMsg'),ip);return}
@@ -613,23 +618,28 @@ async function submitForm(){
   if(!wasEditing&&!items.length){if(note)items=[{type:'other',details:{},note:note.slice(0,200)}];else{say($('formMsg'),'Tap an activity to choose what to do.');return}}
   if(!wasEditing&&document.querySelector('input[name=aud]:checked').value==='some'&&!$('studentPick').querySelector('input:checked')){say($('formMsg'),'Pick at least one boy, or choose the whole class.');$('studentPick').scrollIntoView({block:'center'});return}
   if($('due').value&&$('due').value<today()){say($('formMsg'),'The due date can’t be in the past.');$('due').focus();return}
-  var button=$('publishNow');button.disabled=true;
+  var button=$('publishNow'),buttonText=button.textContent,attachProblem='';button.disabled=true;
   try{
     if(wasEditing){
       await api({action:'edit',assignmentId:state.editing,title:titleValue(),details:$('details').value,subject:$('subject').value.trim(),items:items,dueAt:H.dueFromInput($('due').value),
         voiceDataURL:voice.owned&&voice.pending?voice.pending:undefined,removeVoice:voice.owned&&!voice.pending&&voice.remove?true:undefined});
+      if(attach){var editFailed=await HomeworkAttachments.upload(api,editedId,attach.get(),attach.removed());if(editFailed.length)attachProblem='Saved, but not everything changed: '+editFailed.join(', ')+'.'}
     }else{
       var body={action:'create',type:items[0].type,items:items,autoDone:true,publishNow:true,title:titleValue(),details:$('details').value,subject:$('subject').value.trim(),
         assignedAt:H.assignedFromInput(today()),dueAt:H.dueFromInput($('due').value)};
       if(voice.pending)body.voiceDataURL=voice.pending;
       if(document.querySelector('input[name=aud]:checked').value==='some')body.studentIds=Array.prototype.map.call($('studentPick').querySelectorAll('input:checked'),function(c){return c.value});
+      var files=attach?attach.get():[];if(files.length)body.publishNow=false;
       var created=await api(body);state.openAssignmentId=created.id;
+      if(files.length){button.textContent='Adding the PDF or picture…';var failed=await HomeworkAttachments.upload(api,created.id,files,[]);
+        await api({action:'publish',assignmentId:created.id});
+        if(failed.length)attachProblem='Sent, but this could not be added: '+failed.join(', ')+'. Open the assignment, press Change and add it again.'}
     }
     resetForm();await load();
     if(!wasEditing)state.openAssignmentId=state.openAssignmentId;
-    notice(wasEditing?'Changes saved.':'Sent. The boys can see it now.',true);
+    notice(attachProblem||(wasEditing?'Changes saved.':'Sent. The boys can see it now.'),!attachProblem);
     if(state.openAssignmentId&&!wasEditing)openAssignment(state.openAssignmentId);else if(wasEditing&&editedId)openAssignment(editedId);else openAssignmentsView()
-  }catch(e){say($('formMsg'),e.message||'Could not save. Please try again.')}finally{button.disabled=false}
+  }catch(e){say($('formMsg'),e.message||'Could not save. Please try again.')}finally{button.disabled=false;if(button.textContent!==buttonText&&!state.editing)button.textContent=buttonText}
 }
 $('publishNow').onclick=function(){submitForm()};
 // ---------- Assignments (one view) ----------
@@ -764,7 +774,7 @@ $('viewAssignments').onclick=function(){state.reportView='assignments';renderRep
 $('viewStudents').onclick=function(){state.reportView='students';renderReports()};
 $('reportSort').onchange=function(){state.reportSort=$('reportSort').value;renderReports()};
 $('asgCreate').onclick=function(){resetForm();$('formMsg').textContent='';showScreen('screenCreate')};
-function startEdit(a){var p=pubOf(a);resetForm();state.editing=a.id;state.editingPublication=p;$('formTitle').textContent='Change this assignment';$('publishNow').textContent='Save changes';$('cancelEdit').style.display='';$('title').value=a.title;$('details').value=a.details;$('subject').value=a.subject||'';$('due').value=H.inputFromDue(a.dueAt);dirty={title:true,details:true,subject:true};itemsBox.set(a.items||[]);resetVoice(a);syncEdit();updatePreview();showScreen('screenCreate')}
+function startEdit(a){var p=pubOf(a);resetForm();state.editing=a.id;state.editingPublication=p;$('formTitle').textContent='Change this assignment';$('publishNow').textContent='Save changes';$('cancelEdit').style.display='';$('title').value=a.title;$('details').value=a.details;$('subject').value=a.subject||'';$('due').value=H.inputFromDue(a.dueAt);dirty={title:true,details:true,subject:true};itemsBox.set(a.items||[]);resetVoice(a);if(attach)attach.setExisting(a.attachments||[],a.ownedByMe===true);syncEdit();updatePreview();showScreen('screenCreate')}
 // ---------- Side panel ----------
 function renderSide(){var side=$('sidePanel');side.replaceChildren();var sel=state.sel,a=sel&&findAssignment(sel.aid);
   try{
@@ -783,6 +793,7 @@ function assignmentPanel(a){var root=el('div');root.id='oneAssignment';var p=pub
   if(a.details)root.append(el('p',a.details,'detail-instructions'));
   (a.items||[]).forEach(function(item){var d=HI.describe(item);root.append(el('p',(HI.TYPES[item.type]?HI.TYPES[item.type].icon+' ':'')+HI.title(item)+(d?' · '+d:'')+(item.note?' · '+item.note:''),'count-detail'))});
   if(a.instructionVoice)root.append(H.instructionPlayer(readInstructions(a.id),{label:'🔊 Play recorded instructions'}));
+  if(window.HomeworkAttachments&&a.attachments&&a.attachments.length){var att=HomeworkAttachments.list({attachments:a.attachments,read:readAttachment(a.id),title:'📄 PDF or picture for the boys'});if(att)root.append(att)}
   var ed=el('button','Edit','sec');ed.disabled=p==='archived';ed.onclick=function(){startEdit(a)};
   var pub=el('button',p==='published'?'Unpublish':'Send to boys',p==='published'?'sec':'');pub.disabled=p==='archived';var actMsg=el('div',null,'msg');actMsg.setAttribute('role','status');pub.onclick=async function(){pub.disabled=true;try{await api({action:p==='published'?'unpublish':'publish',assignmentId:a.id});await load();notice(p==='published'?'Unpublished. Students can no longer see “'+a.title+'”.':'Sent. Students can see “'+a.title+'” now.',true)}catch(e){say(actMsg,e.message);pub.disabled=false}};
   var arc=el('button',p==='archived'?'Archived':'Archive','sec');arc.disabled=p==='archived';arc.onclick=async function(){if(!confirm('Archive "'+a.title+'"? Student work will be kept.'))return;arc.disabled=true;try{await api({action:'archive',assignmentId:a.id});await load();notice('Archived “'+a.title+'”. Student work is kept.',true)}catch(e){say(actMsg,e.message);arc.disabled=false}};
