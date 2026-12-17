@@ -23,8 +23,7 @@ test('a guest sees the teacher tools preview without "My Island — shop items"'
   await expect(tools.locator('a[href^="my-island/"]')).toHaveCount(1);
   await expect(tools.locator('a[href^="my-island/"]')).toBeHidden();
   await expect(tools.getByText('My Island', { exact: false }).filter({ visible: true })).toHaveCount(0);
-  await tools.locator('a[href^="gematria/teacher.html"]').evaluate(e => e.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(600);
-  await page.screenshot({ path: path.join(SHOTS, '01-guest-teacher-tools-no-shop-items.png') });
+  await tools.screenshot({ path: path.join(SHOTS, '01-guest-teacher-tools-no-shop-items.png') });
   await context.close();
 });
