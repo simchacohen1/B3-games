@@ -51,6 +51,10 @@ test('an uploaded picture is proposed, never approved by the upload', () => {
   assert.doesNotMatch(use, /approveUrl|approvePicture/);
 });
 
+test('Ctrl+V is caught on the whole page while the Replace window is open', () => {
+  assert.match(js, /document\.addEventListener\('paste'[\s\S]{0,200}if \(!ui\.dlg\) return;/);
+});
+
 test('the page loads storage and the uploader before its own script; the boy page loads neither', () => {
   const at = s => { const i = html.indexOf(s); assert.ok(i > 0, s); return i; };
   assert.ok(at('firebase-storage-compat.js') < at('teacher-screenshot.js?v=') && at('teacher-screenshot.js?v=') < at('<script src="pictures.js?v='));

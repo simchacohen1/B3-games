@@ -168,7 +168,8 @@
     if (U) $('pUpFile').accept = U.INPUT_TYPES.join(',');
     $('pUpBtn').onclick = () => $('pUpFile').click();
     $('pUpFile').onchange = () => { const f = $('pUpFile').files[0]; $('pUpFile').value = ''; chooseFile(f); };
-    $('pDlg').addEventListener('paste', ev => {
+    document.addEventListener('paste', ev => {   // on the page: with no text box focused, the browser does not send the paste to the window
+      if (!ui.dlg) return;
       const it = Array.from(ev.clipboardData && ev.clipboardData.items || []).find(x => x.kind === 'file' && x.type.startsWith('image/'));
       if (it) { ev.preventDefault(); chooseFile(it.getAsFile()); }
     });

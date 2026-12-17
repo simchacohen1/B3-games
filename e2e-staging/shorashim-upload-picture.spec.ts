@@ -116,3 +116,59 @@ test('owner uploads a picture; it waits for Approve; a boy sees it only after Ap
     await Promise.all([oCtx, sCtx].map(c => c.close().catch(() => undefined)));
   }
 });
+
+test('Ctrl+V pastes a picture into the Replace window, with and without a text box focused', async ({ browser }) => {
+  test.setTimeout(4 * 60 * 1000);
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const o = await ctx.newPage();
+  const bank = await (await fetch(SITE + '/shorashim/revamp/bank.json?v=' + Date.now())).json();
+  const word = bank.entries.find((e: any) => e.level === 60);
+  const A = 'shorashimPictures/approved/' + word.id, P = 'shorashimPictures/proposed/' + word.id;
+  let before: any = null;
+  // a real picture on the clipboard, then a real Ctrl+V
+  const copyPicture = (color: string) => o.evaluate(async c => {
+    const k = document.createElement('canvas'); k.width = k.height = 500; const x = k.getContext('2d')!; x.fillStyle = c; x.fillRect(0, 0, 500, 500); x.fillStyle = '#fff'; x.fillRect(150, 150, 200, 200);
+    const b = await new Promise<Blob>(r => k.toBlob(z => r(z!), 'image/png')); await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]);
+  }, color);
+  try {
+    await signInAdult(o, owner, SITE);
+    await o.goto(`${SITE}/shorashim/revamp/pictures.html`, { waitUntil: 'domcontentloaded' });
+    await expect(o.locator('#p-body')).toBeVisible({ timeout: 60000 });
+    before = { A: await db(o, 'get', A), P: await db(o, 'get', P) };
+    await db(o, 'set', A, null); await db(o, 'set', P, null);
+    await o.reload({ waitUntil: 'domcontentloaded' });
+    await expect(o.locator('#p-body')).toBeVisible({ timeout: 60000 });
+    await o.locator('[data-show="all"]').click();
+    await o.locator('#pSearch').fill(word.he);
+    const card = o.locator(`.p2card[data-id="${word.id}"]`);
+    // the window just opened: no text box is focused
+    await card.getByRole('button', { name: 'Replace' }).click();
+    await copyPicture('#7c3aed'); await o.keyboard.press('Control+V');
+    await expect(o.locator('#pUpImg')).toBeVisible({ timeout: 10000 });
+    await o.locator('#pCancel').click();
+    expect(await db(o, 'get', P), 'Cancel saves nothing').toBeNull();
+    // with the link box focused
+    await card.getByRole('button', { name: 'Replace' }).click();
+    await expect(o.locator('#pUpImg')).toBeHidden();
+    await o.locator('#pUrl').click();
+    await copyPicture('#0d9488'); await o.keyboard.press('Control+V');
+    await expect(o.locator('#pUpImg')).toBeVisible({ timeout: 10000 });
+    await shot(o, 'owner-ctrl-v-pasted-picture');
+    await o.locator('#pUse').click();
+    await expect(o.locator('#pDlg')).toBeHidden({ timeout: 30000 });
+    await expect(card.getByRole('button', { name: 'Approve' })).toBeVisible();
+    await expect.poll(() => card.locator('.picimg').evaluate((i: HTMLImageElement) => i.naturalWidth), { timeout: 20000 }).toBe(500);
+    expect((await db(o, 'get', P) as any).url).toContain('/o/shorashim-teacher-pictures%2F');
+    expect(await db(o, 'get', A), 'a pasted picture also waits for Approve').toBeNull();
+    await shot(o, 'owner-ctrl-v-picture-waits-for-approve');
+    // ordinary text still pastes as text
+    await card.getByRole('button', { name: 'Replace' }).click();
+    await o.evaluate(() => navigator.clipboard.writeText('https://example.test/a.png'));
+    await o.locator('#pUrl').click(); await o.keyboard.press('Control+V');
+    await expect(o.locator('#pUrl')).toHaveValue('https://example.test/a.png');
+    await expect(o.locator('#pUpImg')).toBeHidden();
+  } finally {
+    if (before) { await db(o, 'set', A, before.A).catch(e => console.warn('put back failed', e)); await db(o, 'set', P, before.P).catch(e => console.warn('put back failed', e)); }
+    await ctx.close().catch(() => undefined);
+  }
+});
