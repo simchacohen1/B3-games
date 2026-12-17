@@ -235,6 +235,29 @@ test('6. 📋 Answers shows both boys\' answers to the teacher', async () => {
   }
   await expectFits(t);
   await shot(t, 'teacher-Answers-panel-both-boys');
+  let workReads = 0;
+  const countWork = (req: import('@playwright/test').Request) => {
+    if (req.url() === FN && req.method() === 'POST' && req.postDataJSON()?.action === 'iaWork') workReads++;
+  };
+  const setHidden = (hidden: boolean) => t.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await setHidden(true);
+  t.on('request', countWork);
+  try {
+    await t.waitForTimeout(11000); // at least one normal 10 s Answers refresh would have fired
+    expect(workReads).toBe(0);
+    const nextRead = t.waitForRequest(req => req.url() === FN && req.method() === 'POST'
+      && req.postDataJSON()?.action === 'iaWork', { timeout: 4000 });
+    await setHidden(false);
+    await nextRead;
+    expect(workReads).toBe(1);
+    await shot(t, 'teacher-Answers-resumed-after-return');
+  } finally {
+    t.off('request', countWork);
+    await t.evaluate(() => { Reflect.deleteProperty(document, 'hidden'); });
+  }
   await t.locator('#cpiaAnswers [aria-label="Close Answers"]').click();
   await expect(panel).toBeHidden();
 });
