@@ -129,8 +129,8 @@ test('Multiplayer Center: games list and panel wait for all the answers before d
   assert.doesNotMatch(js, /snap.val\(\); itemStateLoaded = true;/);   // the old "first answer is enough"
   // every error path still shows the real message
   assert.ok((js.match(/markCatalogReady\(\);/g) || []).length >= 5);
-  // the teacher panel and its status text wait for the three answers
-  assert.match(js, /var panelDataReady = function \(\) \{ return !!\(panelAnswered\.gamesLocked && panelAnswered\.itemAccess && panelAnswered\.school\); \};/);
+  // the teacher panel and its status text wait for all the answers
+  assert.match(js, /var panelDataReady = function \(\) \{ return !!\(panelAnswered\.gamesLocked && panelAnswered\.itemAccess && panelAnswered\.school && panelAnswered\.schoolTools\); \};/);
   assert.match(js, /if \(!panelDataReady\(\)\) \{ lockStatus\.textContent = ""; return; \}/);
   assert.match(js, /B3Loading\.release\("panel"\)/);
 });
