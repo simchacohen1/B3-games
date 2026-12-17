@@ -642,7 +642,11 @@ async function startClass(){
 function openStudentScreensTab(tries=0){
   // The Student Screens button turns on a moment after the lesson starts, so keep trying until the tab is really selected.
   const tab=document.querySelector('.cp-workspace-tab[data-workspace="screens"]');
-  if(tab&&(started||window.ClassPointerTeacherTabs?.isCompanion?.())){tab.click();if(tab.getAttribute('aria-selected')==='true')return}
+  if(tab&&(started||window.ClassPointerTeacherTabs?.isCompanion?.())){
+    // Really open, not only marked: after a lesson ended here the button still looks selected, with nothing open behind it.
+    const open=window.ClassPointerBoards?.workspace;
+    tab.click();if(tab.getAttribute('aria-selected')==='true'&&(!open||open()==='screens'))return;
+  }
   if(tries<120)setTimeout(()=>openStudentScreensTab(tries+1),250);
 }
 async function requestEveryoneToShare(){

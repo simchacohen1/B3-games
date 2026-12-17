@@ -101,6 +101,14 @@ test('wiring: classroom.js starts, ends and watches on these events, and an Inte
   for(const fn of ['async function openSaved(file){','async function open(opts){'])assert.match(mode.slice(mode.indexOf(fn),mode.indexOf(fn)+260),/ClassPointerTeachHere\?\.ask\(\(\)=>void open/,fn);
 });
 
+test('the tab that gave the lesson away really opens Student Screens, also when its button still looks selected from before',async()=>{
+  const js=read('classroom.js'),fn=js.slice(js.indexOf('function openStudentScreensTab'),js.indexOf('async function requestEveryoneToShare'));
+  let ready=false,open=null,clicks=0;const button={getAttribute:()=>'true',click(){clicks++;if(ready)open='screens'}};
+  vm.runInNewContext(fn+';openStudentScreensTab()',{started:false,window:{ClassPointerTeacherTabs:{isCompanion:()=>true},ClassPointerBoards:{workspace:()=>open}},document:{querySelector:()=>button},setTimeout:f=>setTimeout(f,5)});
+  await sleep(40);assert.equal(open,null);ready=true;await until(()=>open==='screens');
+  await sleep(30);const at=clicks;await sleep(40);assert.equal(clicks,at,'and then it stops');
+});
+
 // ---------- "Not seeing it" named Shorashim and My Island although they were closed ----------
 test('a boy behind the lock is named as behind the lock, not as if he was in the activity',()=>{
   const Core=require('../class-pointer-prototype/interactive-core.js');
