@@ -83,7 +83,8 @@
     if (!c) return;
     cid = id; dirty = false; say('');
     watchLock(id); showPart();
-    $('explain').textContent = 'When this class is in class, New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” its boys’ games are closed during these times and ' + (D.isB3(id) ? 'open again at recess' : 'all games open by themselves in the breaks of 10 minutes or more') + '. In the evening, before school and on days off everything is open unless you close it. A boy in two classes follows the one that is in class.';
+    $('explain').textContent = D.isB3(id) ? 'When this class is in class, New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” its boys’ games are closed during these times and open again at recess. In the evening, before school and on days off everything is open unless you close it. A boy in two classes follows the one that is in class.'
+      : 'New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” games close during these times and all open by themselves in breaks of 10 minutes or more. Before and after school and on days off everything is open unless you close it. A boy in two classes follows the one that is in class.';
     $('masterRow').hidden = D.isB3(id);   // B3 ET and B3 WT keep their own times (owner, 16 Dec 2026)
     masterFor(c); show(c, true); drawList();
   }
