@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
-// Live bug 17 Dec 2026: the teacher taught from his SECOND Class Pointer tab, and no boy saw the whiteboard or the Interactive ("0/9 see it").
-//   1. second tab: Whiteboard asks first; "Teach from this tab" moves the lesson, and both boys follow without touching anything;
-//   2. both boys see the whiteboard he opens there, then the Interactive (2/2 see it);
-//   3. the first tab says the lesson moved, and can be used as the Student Screens window;
+// Live bug 17 Dec 2026: the teacher shared from a Class Pointer tab that only watches, and no boy saw the whiteboard or the Interactive
+// ("0/9 see it"). The rule: the tab that SHARES runs the lesson, the other one shows Student Screens, whichever was opened first.
+//   1. Student Screens is opened first. Whiteboard in the second tab: no question, the lesson moves there, both boys see the board, and the
+//      first tab goes on showing Student Screens;
+//   2. the Interactive there: 2/2 see it, while the first tab leaves Student Screens, opens it again and is refreshed: never less than 2/2;
+//   3. Whiteboard in the watching tab while the other shares: he is asked, and Cancel changes nothing;
 //   4. a boy on a closed activity sees the lock, and the teacher's page knows it is closed.
 // Run on GitHub (Staging browser tests): FTT_TEACHHERE_PREVIEW / _BOYS / _CLASS / _SHOTS are filled in by the run.
 const SITE = String(process.env.FTT_TEACHHERE_PREVIEW || '').replace(/\/$/, '');
@@ -62,57 +64,68 @@ const joined = (p: Page) => p.evaluate(() => new Set(Array.from((window as any).
 // The teacher's picture is really on the boy's screen: the lesson is up and its video has a picture.
 const seesLesson = (p: Page) => p.evaluate(() => { const o = document.getElementById('fttTeacherLessonOverlay'), v = o?.querySelector('video'); return !!o && o.getBoundingClientRect().width > 0 && !!v && v.videoWidth > 0; }).catch(() => false);
 
-test('teaching from the second tab: the lesson moves there and every boy sees it', async ({ browser }) => {
-  const a = await newPage(browser);
-  await a.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
-  await a.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
-  await a.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacher.email, password: teacher.password });
+test('one tab shares, the other shows Student Screens, and the boys follow the one that shares', async ({ browser }) => {
+  const screens = await newPage(browser);
+  await screens.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
+  await screens.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
+  await screens.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacher.email, password: teacher.password });
   const classroom = `${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`;
-  await a.goto(classroom, { waitUntil: 'domcontentloaded' });
-  await expect.poll(() => owns(a), { timeout: 180000 }).toBe(true);
+  const live = () => screens.locator('.board-tile .board-mirror .replayer-wrapper').count();
+
+  // 1. Student Screens first, as Teacher Home opens it; then a second tab to share from.
+  await screens.goto(classroom + '&view=screens', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => owns(screens), { timeout: 180000 }).toBe(true);
   const kids: Page[] = [];
   for (const boy of boys) { const s = await newPage(browser, { width: 1280, height: 720 }); await signInBoy(s, boy); kids.push(s); }
-  await expect.poll(() => joined(a), { timeout: 300000, message: 'both boys join' }).toBe(2);
-
-  // 1. The second tab, opened as Teacher Home's Student Screens button opens it.
-  const b = await a.context().newPage(); b.on('dialog', d => d.accept().catch(() => undefined));
-  await b.goto(classroom + '&view=screens', { waitUntil: 'domcontentloaded' });
-  await expect.poll(() => companion(b), { timeout: 60000 }).toBe(true);
-  await expect.poll(() => joined(b), { timeout: 60000 }).toBe(2);
-  const ask = b.locator('#cpTeachHere');
-  await b.locator('[data-source="openWhiteboard"]').click();
-  await expect(ask).toBeVisible();
-  await shot(b, 'second-tab-asks-before-teaching');
-  await ask.getByRole('button', { name: 'Cancel' }).click();
-  await expect(ask).toHaveCount(0);
-  expect(await owns(a), 'Cancel: the first tab goes on teaching').toBe(true);
-  await b.locator('[data-source="openWhiteboard"]').click();
-  await b.locator('#cpTeachHereYes').click();
-  await expect.poll(() => owns(b), { timeout: 60000, message: 'the second tab teaches now' }).toBe(true);
-  await expect(a.locator('#cpTakenOverNotice')).toContainText('Your lesson moved to your other tab');
-  await shot(a, 'first-tab-says-the-lesson-moved');
+  await expect.poll(() => joined(screens), { timeout: 300000, message: 'both boys join' }).toBe(2);
+  await expect.poll(live, { timeout: 120000 }).toBe(2);
+  const share = await screens.context().newPage(); share.on('dialog', d => d.accept().catch(() => undefined));
+  await share.goto(classroom, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => companion(share), { timeout: 60000 }).toBe(true);
   const from = Date.now();
-  await expect.poll(() => joined(b), { timeout: 120000, message: 'both boys follow by themselves' }).toBe(2);
-  console.log('both boys followed after', Math.round((Date.now() - from) / 1000), 'seconds');
-
-  // 2. What he opens here now reaches both boys.
-  await b.locator('[data-source="openWhiteboard"]').click();
-  await b.getByRole('button', { name: /Show to students/ }).first().click();
+  await share.locator('[data-source="openWhiteboard"]').click();
+  await expect.poll(() => owns(share), { timeout: 60000, message: 'the sharing tab runs the lesson' }).toBe(true);
+  await expect(share.locator('#cpTeachHere'), 'no question').toHaveCount(0);
+  await expect.poll(() => joined(share), { timeout: 120000, message: 'both boys follow by themselves' }).toBe(2);
+  console.log('both boys followed', Math.round((Date.now() - from) / 1000), 'seconds after the click');
+  await share.getByRole('button', { name: /Show to students/ }).first().click();
   for (const [i, s] of kids.entries()) await expect.poll(() => seesLesson(s), { timeout: 90000, message: 'boy ' + (i + 1) + ' sees the whiteboard' }).toBe(true);
-  await shot(b, 'second-tab-teaching-whiteboard'); await shot(kids[0], 'boy1-sees-the-whiteboard'); await shot(kids[1], 'boy2-sees-the-whiteboard');
-  await b.evaluate(() => { void (window as any).ClassPointerInteractive.open({ html: '<!doctype html><title>Pesukim</title><body><h1>Parsha workbook test page</h1><button>Next</button></body>', name: 'Workbook test', mode: 'own' }); });
-  await expect(b.locator('#cpiaSee')).toHaveText('✓ 2/2 see it', { timeout: 120000 });
-  await shot(b, 'second-tab-interactive-2-of-2-see-it'); await shot(kids[0], 'boy1-sees-the-interactive');
+  await expect.poll(() => companion(screens), { timeout: 60000, message: 'the first tab only watches now' }).toBe(true);
+  await expect.poll(live, { timeout: 120000, message: 'Student Screens is live there again' }).toBe(2);
+  await expect(screens.locator('#cpTakenOverNotice:visible')).toHaveCount(0);
+  for (const [i, s] of kids.entries()) expect(await seesLesson(s), 'boy ' + (i + 1) + ' still sees the whiteboard').toBe(true);
+  await screens.waitForTimeout(2000);
+  await shot(share, 'sharing-tab-whiteboard'); await shot(screens, 'other-tab-student-screens-same-moment'); await shot(kids[0], 'boy1-sees-the-whiteboard'); await shot(kids[1], 'boy2-sees-the-whiteboard');
 
-  // 3. The first tab becomes the Student Screens window of the lesson.
-  await a.getByRole('button', { name: 'Use this tab for Student Screens' }).click();
-  await expect.poll(() => companion(a), { timeout: 60000 }).toBe(true);
-  expect(await owns(b), 'the lesson stays in the second tab').toBe(true);
+  // 2. The Interactive, with the watching tab doing everything it can.
+  await share.evaluate(() => { void (window as any).ClassPointerInteractive.open({ html: '<!doctype html><title>Pesukim</title><body><h1>Parsha workbook test page</h1><button>Next</button></body>', name: 'Workbook test', mode: 'own' }); });
+  const pill = share.locator('#cpiaSee');
+  await expect(pill).toHaveText('✓ 2/2 see it', { timeout: 120000 });
+  const tabButton = (name: string) => screens.locator(`.cp-workspace-tab[data-workspace="${name}"]`);
+  const steady = async (what: string) => {
+    for (let i = 0; i < 16; i++) { expect(await pill.textContent(), what + ': the boys keep seeing it').toBe('✓ 2/2 see it'); await share.waitForTimeout(500); }
+    expect(await owns(share), what + ': the sharing tab stays in charge').toBe(true);
+  };
+  await tabButton('teach').click(); await steady('left Student Screens');
+  await tabButton('screens').click(); await steady('opened Student Screens');
+  await screens.goto(classroom + '&view=screens', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => companion(screens), { timeout: 60000 }).toBe(true);
+  await expect.poll(live, { timeout: 120000, message: 'after a refresh it opens on Student Screens by itself' }).toBe(2);
+  await steady('refreshed');
+  await shot(share, 'sharing-tab-interactive-2-of-2'); await shot(screens, 'other-tab-student-screens-during-interactive'); await shot(kids[0], 'boy1-sees-the-interactive');
+
+  // 3. Sharing from the watching tab while the other one shares: asked first.
+  await tabButton('teach').click();
+  await screens.locator('[data-source="openWhiteboard"]').click();
+  await expect(screens.locator('#cpTeachHere')).toBeVisible();
+  await shot(screens, 'watching-tab-is-asked-first');
+  await screens.locator('#cpTeachHere').getByRole('button', { name: 'Cancel' }).click();
+  await steady('Cancel');
 
   // 4. An activity that is closed for the class: the boy is behind the lock and the teacher's page knows.
-  await b.evaluate(() => (window as any).ClassPointerInteractive.stop(true));
+  await share.evaluate(() => (window as any).ClassPointerInteractive.stop(true));
   await kids[0].goto(SITE + '/shorashim/index.html', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => kids[0].evaluate(() => (window as any).B3GameGate?.isLocked?.()), { timeout: 60000, message: 'Shorashim is closed for this class' }).toBe(true);
-  await expect.poll(() => b.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).some((m: any) => m.closed === true && /Shorashim/i.test(m.activity))), { timeout: 60000 }).toBe(true);
+  await expect.poll(() => share.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).some((m: any) => m.closed === true && /Shorashim/i.test(m.activity))), { timeout: 60000 }).toBe(true);
   await shot(kids[0], 'boy1-closed-shorashim-shows-the-lock');
 });

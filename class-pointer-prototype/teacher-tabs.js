@@ -51,6 +51,8 @@
     if(!companions.has(m.from))return;
     if(m.t==='send'&&m.msg&&typeof m.msg==='object'&&SEND_OK(m.msg.type)){
       const entry=find(m.id);if(!entry||!entry.admitted||!entry.connection)return;
+      // This tab has the boys' own whiteboards open: a tab that only watches (Student Screens opened or closed there) never takes them away.
+      if(m.msg.type==='board-mode'&&(m.msg.on!==true||m.msg.mode==='screens')&&window.ClassPointerBoards?.workspace?.()==='boards')return;
       if(m.msg.type==='mirror-ctl'){
         // A boy who is already streaming (to this tab, or to another one) sends only changes. A second tab that starts watching him needs a
         // whole picture first, or its tile stays on "Connecting to their page…": off and on again makes his page send one.
@@ -104,6 +106,11 @@
   },HB_MS);
 
   // ---------- companion side ----------
+  // This tab takes the lesson (teach-here.js): it is no Student Screens window any more, and the copies of the other tab's boys go.
+  function stopCompanion(){
+    if(!companion)return;
+    post({t:'detach'});clearInterval(hb);hb=0;applyRoster([]);companion=false;
+  }
   function proxyFor(row){
     let p=proxies.get(row.id);
     if(!p){
@@ -170,6 +177,6 @@
   function leave(){if(leftIt)return;leftIt=true;clearInterval(hb);hb=0;if(companion)post({t:'detach'})}
   window.addEventListener('pagehide',leave);
   window.ClassPointerTeacherTabs={probe,becomeCompanion,isCompanion:()=>companion,leave,pushRoster,fromStudent,companionWant,ownerEnded,channelName:NAME,
-    state:()=>({companion,owner:isOwner(),companions:companions.size,proxies:proxies.size})};
+    stopCompanion,state:()=>({companion,owner:isOwner(),companions:companions.size,proxies:proxies.size})};
   open();
 })();

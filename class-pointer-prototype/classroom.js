@@ -329,7 +329,14 @@ function showTakenOver(detail){
 }
 document.addEventListener('class-pointer-taken-over',event=>{
   if(!isTeacher||!started&&!openingClass)return;
-  takenOverNow=true;const ended=endClass();showTakenOver(event&&event.detail);event?.detail?.ended?.(ended);
+  takenOverNow=true;const ended=endClass();if(event?.detail?.quiet!==true)showTakenOver(event&&event.detail);event?.detail?.ended?.(ended);
+});
+// His two tabs (teach-here.js): this one takes the lesson because he shares from it, or gave it away and only shows Student Screens now.
+document.addEventListener('class-pointer-teach-here',()=>{if(isTeacher)void startClass()});
+document.addEventListener('class-pointer-watch-only',event=>{
+  if(!isTeacher||started)return;
+  if(event.detail?.ok!==true){showTakenOver({movedHere:true});return}
+  takenOverNow=false;void endPromise.then(()=>startClass()).then(()=>{if(window.ClassPointerTeacherTabs?.isCompanion?.())openStudentScreensTab()});
 });
 // Stop everything for this class was pressed, here or on another computer (class-stop-all.js).
 document.addEventListener('class-pointer-stop-all',()=>{
@@ -597,7 +604,7 @@ async function startClass(){
   clearError();status('Opening your classroom automatically…');
   // Another tab of this teacher already runs the lesson for this class: this tab is a Student Screens window for it
   // (it must NOT open a second lesson, which would take the first one over and drop the boys). See teacher-tabs.js.
-  if(window.ClassPointerTeacherTabs&&await window.ClassPointerTeacherTabs.probe()){openingClass=false;startButton.hidden=true;window.ClassPointerTeacherTabs.becomeCompanion();return}
+  if(window.ClassPointerTeacherTabs&&await window.ClassPointerTeacherTabs.probe()){openingClass=false;startButton.hidden=true;if(new URL(location.href).searchParams.get('view')==='screens')openStudentScreensTab();window.ClassPointerTeacherTabs.becomeCompanion();return}
   try{
     // Wait for Firebase to delete the old room before creating another one.
     await endPromise;
@@ -635,7 +642,7 @@ async function startClass(){
 function openStudentScreensTab(tries=0){
   // The Student Screens button turns on a moment after the lesson starts, so keep trying until the tab is really selected.
   const tab=document.querySelector('.cp-workspace-tab[data-workspace="screens"]');
-  if(tab&&started){tab.click();if(tab.getAttribute('aria-selected')==='true')return}
+  if(tab&&(started||window.ClassPointerTeacherTabs?.isCompanion?.())){tab.click();if(tab.getAttribute('aria-selected')==='true')return}
   if(tries<120)setTimeout(()=>openStudentScreensTab(tries+1),250);
 }
 async function requestEveryoneToShare(){
