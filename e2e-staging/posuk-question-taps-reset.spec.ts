@@ -83,8 +83,8 @@ test('a boy taps words on a long posuk, goes to a shorter one, and his answer th
   await page.locator('#questionWordChoices').scrollIntoViewIfNeeded();
   await shot(page, 'taps-1-long-posuk-two-words-tapped-near-the-end');
 
-  // Short posuk, on the same page (no reload).
-  await page.locator('#posukSelect').selectOption('1');
+  // He presses Prev Posuk, to the short posuk, on the same page (no reload).
+  await page.locator('#prevPosukBtn').click();
   await expect(page.locator('#questionText')).toHaveText('Test: what did Hashem do?', { timeout: 60000 });
   expect(await words.count()).toBe(7);
   await expect(page.locator('#questionWordChoices .word-choice.selected')).toHaveCount(0);
