@@ -315,7 +315,7 @@ test('no setup: in the break between two class times all games open by themselve
   await expect(teacher.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
   if (Date.now() < end - 15000) { expect(await create(gamer, 'tic-tac-toe')).not.toBe('made'); expect(await create(gamer, GAME)).toBe('made'); }
   await gamer.waitForTimeout(Math.max(0, end - Date.now()));
-  await expect(gate(gamer)).toHaveText(/class time/i, { timeout: 45000 });
+  await expect(gate(gamer)).toHaveText(/class time|closed/i, { timeout: 45000 });   // "Games are closed right now" when no game is switched on
   await expect.poll(() => create(gamer, GAME), { timeout: 20000 }).not.toBe('made');
   await shot(gamer, 'no-setup-boy-class-started-games-closed');
 });
