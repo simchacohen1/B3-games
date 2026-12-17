@@ -119,6 +119,7 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
   // Scheduled recess (recess-core.cjs): the breaks of the class's schedule at which the picked games and tools open by themselves.
   // Same people as everything here: a teacher of THIS class, or an admin.
   if (action === 'saveRecess') {
+    if (!recessCore.applies(classId)) fail(400, 'B3 ET and B3 WT keep their own settings for when games open.');
     const had = locks.recess || {};
     // Two teachers of one class: never silently overwrite what the other one just saved.
     if ((Number(body.basedOn) || 0) !== (Number(had.updatedAt) || 0)) fail(409, 'The recess times were just changed on another screen. Look at them again, then save.');

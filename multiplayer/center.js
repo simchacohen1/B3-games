@@ -419,7 +419,7 @@
         var lab = document.createElement("label");
         lab.textContent = "Opened tools stay open: "; lab.setAttribute("for", "itemTimerDlg");
         foot.append(lab, timer.select, timer.custom);
-        if (recessCore) foot.appendChild(recessLink());
+        if (recessCore && recessCore.applies(cid)) foot.appendChild(recessLink());   // B3 ET / WT keep their own settings
         var settingsA = document.createElement("a");
         settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; if (embedded) settingsA.target = "_top"; settingsA.textContent = "Games & tools settings";
         settingsA.style.cssText = "margin-left:auto;color:#1d4ed8;font-size:15px";

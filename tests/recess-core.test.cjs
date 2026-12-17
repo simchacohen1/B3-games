@@ -70,15 +70,15 @@ test('the class times win: nothing opens in class, and recess ends when the next
   const stopped = { ...r, stopped: { checkers: ny(MON, 12, 45) } };
   assert.equal(open('checkers', ny(MON, 12, 40), stopped, {}, { classId: 'X1', schedule: {} }), false, 'removing the class times mid-break does not open it again');
 });
-test('Locked beats recess, Open keeps it, and B3 uses its own timetable', () => {
+test('Locked beats recess, Open keeps it, and B3 is left alone', () => {
   const now = ny(MON, 12, 10), on = row => Object.keys(only(recess.active(LUNCH, now, row), 'checkers', 'chazara')).length;
   assert.equal(on({ classId: 'X1', access: { mode: 'locked' } }), 0);
   assert.equal(on({ classId: 'X1', access: { mode: 'open' } }), 2);
   assert.equal(on({ classId: 'X1', settings: { siteEnabled: false } }), 0, 'emergency lock');
-  assert.equal(on({ classId: 'et' }), 2, 'ET is at lunch 12:00-12:45');
+  assert.equal(on({ classId: 'et' }), 0, 'B3 ET keeps its own settings');
   assert.equal(recess.active({ breaks: { b1: { days: ['mon'], start: '10:00', end: '10:30', items: ['checkers'] } } }, ny(MON, 10, 5), { classId: 'et' }).checkers, undefined, 'ET is in class at 10:05');
   assert.equal(on({ classId: 'et', settings: { classAccess: { et: { mode: 'locked' } } } }), 0);
-  assert.equal(on({ classId: 'et', settings: { classAccess: { et: { mode: 'open' } } } }), 2);
+  assert.equal(on({ classId: 'et', settings: { classAccess: { et: { mode: 'open' } } } }), 0);
   assert.equal(on(null), 0, 'a class we know nothing about opens nothing');
   // Opened for the afternoon while a class time runs: the picks are for breaks only.
   assert.equal(Object.keys(recess.active(LUNCH, now, { classId: 'X1', access: { mode: 'open', modeUntil: ny(MON, 13) }, schedule: { enabled: true, days: { mon: { a: { start: '12:00', end: '12:30' } } } } })).length, 0);
@@ -112,7 +112,7 @@ test('REGRESSION: recess never brings back what the owner switched off for the w
   const now = ny(MON, 12, 10), row = flag => ({ classId: 'X1', settings: { games: { 'my-island': flag } } });
   const two = map => Object.keys(only(map, 'my-island', 'checkers')).sort();
   assert.deepEqual(two(recess.active(r, now, row(false))), ['checkers']);
-  assert.deepEqual(two(recess.active({}, now, { classId: 'et', settings: { games: { checkers: false } } })), [], 'a game he switched off for the school stays closed too, and My Island is never open by itself');
+  assert.deepEqual(two(recess.active({}, now, { classId: 'X1', schedule: TIMES, settings: { games: { checkers: false } } })), [], 'a game he switched off for the school stays closed too, and My Island is never open by itself');
   assert.deepEqual(recess.onNow(r, now, row(false)).map(w => w.label), ['Lunch'], 'a recess with only My Island is not shown as on');
   assert.deepEqual(two(recess.active(r, now, row(true))), ['checkers', 'my-island']);
   assert.deepEqual(r.breaks.b1.items, ['my-island'], 'the saved picks are kept for when it is on again');
@@ -133,7 +133,6 @@ test('REGRESSION: every page and the server use recess AND the free evening toge
 test('the form: the breaks between classes, and a plain warning for a break in class time', () => {
   assert.deepEqual(recess.gaps(TIMES.days, ['mon']), [{ start: '12:00', end: '12:30' }]);
   assert.deepEqual(recess.gaps(TIMES.days, ['mon', 'tue']), [], 'only breaks that every chosen day has');
-  assert.ok(recess.gaps(day.B3_TIMES.et, ['mon', 'tue', 'wed', 'thu']).some(g => g.start === '12:00' && g.end === '12:45'));
   assert.deepEqual(recess.inClass({ days: ['mon', 'tue'], start: '11:30', end: '12:30' }, TIMES.days), ['mon']);
   assert.deepEqual(recess.inClass({ days: ['mon'], start: '12:00', end: '12:30' }, TIMES.days), []);
 });
@@ -142,13 +141,32 @@ test('NO SETUP: in the breaks between class times all games open by themselves, 
   assert.deepEqual(ids(recess.active(null, ny(MON, 12, 10), KEEPS)), ALL, 'nothing saved');
   assert.equal(recess.active(null, ny(MON, 12, 10), KEEPS).checkers, ny(MON, 12, 30), 'until the next class time');
   for (const [h, m, what] of [[8, 30, 'before school'], [11, 55, 'in class'], [12, 30, 'class started'], [14, 0, 'after the last class']]) assert.deepEqual(recess.active(null, ny(MON, h, m), KEEPS), {}, what);
-  assert.deepEqual(ids(recess.active(null, ny(MON, 12, 10), { classId: 'et' })), ALL, 'B3 always keeps to its times');
-  assert.deepEqual(ids(recess.active(null, ny(MON, 10, 20), { classId: 'et' })), ALL, 'the short breaks too');
   assert.deepEqual(recess.active(null, ny(MON, 12, 10), { classId: 'X1', schedule: { ...TIMES, enabled: false } }), {}, 'a class that did not choose Keep to schedule');
   assert.deepEqual(recess.active(null, ny(MON, 12, 10), { ...KEEPS, access: { mode: 'locked' } }), {}, 'Locked wins');
   assert.equal(open('checkers', ny(MON, 12, 10), null, {}, KEEPS, { gamesLocked: true }), false, 'Lock Games wins');
   const get = v => ({ get: async () => v });
   assert.deepEqual(ids((await withRecess(get(null), 'X1', null, { row: KEEPS, now: ny(MON, 12, 10) })).openUntil), ALL, 'the server too');
+});
+test('a break under 10 minutes is no recess; 10 minutes is', () => {
+  const row = next => ({ classId: 'X1', schedule: { enabled: true, days: { mon: { a: { start: '09:00', end: '10:00' }, b: { start: next, end: '11:00' } } } } });
+  assert.deepEqual(recess.active(null, ny(MON, 10, 2), row('10:09')), {}); assert.deepEqual(recess.gaps(row('10:09').schedule.days, ['mon']), []);
+  assert.deepEqual(ids(recess.active(null, ny(MON, 10, 2), row('10:10'))), ALL);
+});
+test('REGRESSION: B3 ET and B3 WT work exactly as before, every minute of the week, whatever is saved for recess', async () => {
+  const saved = [null, {}, LUNCH, { between: { items: ['chazara'] }, breaks: { b1: { days: day.DAYS, start: '00:00', end: '23:59', items: ['chazara'] } } }];
+  const access = { openUntil: { checkers: ny(MON, 23) }, closedUntil: { bingo: ny(MON, 23) } };
+  for (const classId of ['et', 'wt']) for (const r of saved) for (let m = 0; m < 7 * 1440; m++) {
+    if (recess.effective(access, r, ny(MON, 0, m), { classId }) !== access) assert.fail(`${classId}, minute ${m}: recess changed something`);
+  }
+  const store = { get: async () => LUNCH }, now = ny(MON, 12, 10);
+  for (const classId of ['et', 'wt']) {
+    assert.equal(await withRecess(store, classId, access, { row: {}, now }), access, 'the server too');
+    assert.deepEqual(recess.stopMarks(LUNCH, now, { classId }), {});
+  }
+  const db = fakeDb(); db.data['b3Games/workspaces/b3-2026/classes/et'] = { active: true, teacherIds: { boss: true } };
+  await assert.rejects(manageLocks(db, { uid: 'boss' }, { classId: 'et', action: 'saveRecess', breaks: WIN }, {}, now), e => e.code === 400 && /B3 ET/.test(e.message));
+  assert.match(read('multiplayer/center.js'), /recessCore && recessCore\.applies\(cid\)\) foot\.appendChild/);
+  assert.match(read('recess-editor.js'), /if \(!o\.core\.applies\(id\)\)/);
 });
 test('a game the teacher keeps closed stays closed in the breaks, a tool he picked opens, and a recess time of his own has its own choices', () => {
   const r = { between: { closed: ['checkers'], items: ['chazara'] }, breaks: { b1: { label: 'Short', days: ['mon'], start: '12:00', end: '12:15', closed: ['bingo'] } } };

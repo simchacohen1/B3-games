@@ -72,7 +72,7 @@
       list.forEach(function (w, i) {
         var c = button('', 'rc-card', function () { pick = i; draw(); });
         c.setAttribute('aria-pressed', i === pick ? 'true' : 'false');
-        if (w.between) c.append(el('b', '', 'Between classes'), el('div', '', keeps() ? (gapLines().length ? 'Every break in the class times' : 'No breaks in the class times') : 'Off until you choose Keep to schedule'), el('div', '', things(w)));
+        if (w.between) c.append(el('b', '', 'Between classes'), el('div', '', keeps() ? (gapLines().length ? 'Every break of 10 minutes or more' : 'No break of 10 minutes or more') : 'Off until you choose Keep to schedule'), el('div', '', things(w)));
         else c.append(el('b', '', w.label || 'Recess'), el('div', '', core.daysText(w.days) || 'No days yet'),
           el('div', '', (core.timeText(w.start) || '?') + ' – ' + (core.timeText(w.end) || '?')), el('div', '', things(w)));
         c.setAttribute('data-recess', w.between ? 'between' : 'b' + i);
@@ -119,7 +119,7 @@
         var when = el('p', 'rc-when'), lines = gapLines(); when.id = 'recessBetween';
         when.append(el('b', '', 'The breaks between this class’s class times'));
         if (!keeps()) when.append(el('span', '', 'Off for now. They start when you choose Keep to schedule on Teacher Home.'));
-        else if (!lines.length) when.append(el('span', '', 'There is no break yet: add a second class time on the same day, under Class times.'));
+        else if (!lines.length) when.append(el('span', '', 'There is no break of 10 minutes or more between two class times on the same day. You can change them under Class times.'));
         lines.forEach(function (t) { when.append(el('span', '', t)); });
         form.append(when, itemsBox(w)); return;
       }
@@ -213,7 +213,9 @@
     }
     function choose(id) {
       var mine = ++turn, recess = null, first = true;
-      offs.splice(0).forEach(function (off) { off(); }); editor = null; say('Loading…');
+      offs.splice(0).forEach(function (off) { off(); }); editor = null;
+      if (!o.core.applies(id)) { say('B3 ET and B3 WT keep their own settings for when games open. Recess here is for the other classes.'); return; }
+      say('Loading…');
       var center = 'multiplayerCenter/workspaces/' + o.wid;
       var labs = Promise.race([post('https://us-central1-b3-games.cloudfunctions.net/teacherLabs', { action: 'forClass', classId: id }).then(function (d) {
         return (d.tools || []).filter(function (t) { return o.policy.isLabItem(t.item); }).map(function (t) { return { id: t.item, name: String(t.name || 'Lab tool') }; });

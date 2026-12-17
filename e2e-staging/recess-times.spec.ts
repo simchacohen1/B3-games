@@ -317,3 +317,18 @@ test('no setup: in the break between two class times all games open by themselve
   await expect.poll(() => create(gamer, GAME), { timeout: 20000 }).not.toBe('made');
   await shot(gamer, 'no-setup-boy-class-started-games-closed');
 });
+
+test('B3 ET and B3 WT keep their own settings: no recess to set, and nothing about recess in their panel', async ({ browser }) => {
+  const owner = adults.find(a => a.role === 'owner');
+  test.skip(!owner, 'NOT VERIFIED: no staging owner account');
+  const page = await teacherPage(browser, owner!);   // only looks, changes nothing in these shared classes
+  for (const id of ['et', 'wt']) {
+    await page.goto(`${SITE}/class-schedule.html?class=${id}&tab=recess`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#recessBox')).toContainText('keep their own settings for when games open', { timeout: 60000 });
+    await expect(page.locator('#recessAdd')).toHaveCount(0);
+    await shot(page, `b3-${id}-keeps-its-own-settings`);
+    await page.goto(`${SITE}/multiplayer/index.html?classId=${id}&class=${id}&view=panel`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#panelPage [data-switch]').first()).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('#recessTimesBtn')).toHaveCount(0); await expect(page.locator('#recessStrip')).toHaveCount(0);
+  }
+});

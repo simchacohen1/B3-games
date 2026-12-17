@@ -3,8 +3,10 @@
  * setup; a teacher may keep single games closed and may let tools open too (owner and Rabbi Litvin, 17 Dec 2026). Always New York
  * school time. Callers pass the time in: the school clock in the browser, the server's clock in the functions.
  * Recess is:
- *   1. every break between two class times of a day, for a class that keeps to its class times (B3 always). Nothing has to be saved.
+ *   1. every break between two class times of a day, of 10 minutes or more, for a class on "Keep to schedule". Nothing has to be saved.
  *   2. a recess time a teacher added. While it is on, its own choices count and not those of the break it lies in.
+ *
+ * NOT for B3 ET and B3 WT: they keep their own settings for when games open, and nothing here ever changes them (owner, 17 Dec 2026).
  *
  * Saved in b3Games/workspaces/<w>/classes/<c>/locks/recess, written ONLY by the studentLocks function (a class's own teacher, or
  * an admin); the class's boys and teachers can read it:
@@ -32,7 +34,8 @@
   var TZ = 'America/New_York';
   var DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   var DAY_SHORT = { sun: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
-  var MAX_BREAKS = 12, ITEM = /^[a-z0-9-]{1,40}$/;
+  var MAX_BREAKS = 12, SHORTEST = 10,   // minutes: a shorter break between two class times is no recess
+     ITEM = /^[a-z0-9-]{1,40}$/;
 
   function minutesOf(value) {
     var m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ''));
@@ -72,6 +75,8 @@
     return all.filter(function (id) { return closed.indexOf(id) < 0; }).concat(tools);
   }
   function betweenOf(recess) { var b = recess && typeof recess === 'object' && recess.between || {}; return { closed: listOf(b.closed), items: listOf(b.items) }; }
+  // Every class but B3 ET and B3 WT.
+  function applies(classId) { var day = dayRules(); return !!day && !!classId && !day.isB3(classId); }
   function breaksOf(recess) {
     var w = recess && typeof recess === 'object' && recess.breaks;
     if (!w || typeof w !== 'object') return [];
@@ -89,7 +94,7 @@
   // long a stop by hand holds (the break's own end; to the end of the break between classes it lies in).
   function onNow(recess, now, row) {
     var day = dayRules(), p = nyParts(now);
-    if (recess === undefined || !day || !row || !row.classId) return [];
+    if (recess === undefined || !row || !applies(row.classId)) return [];
     var times = day.timesOf(row.classId, row), gap = gapAt(times, p), between = betweenOf(recess);
     var list = breaksOf(recess).filter(function (w) {
       var s = minutesOf(w.start), e = minutesOf(w.end);
@@ -175,18 +180,18 @@
     w = w && typeof w === 'object' ? w : {};
     return { closed: clean(w.closed, true), items: clean(w.items, false) };
   }
-  // The breaks between two class times that every one of these days has: [{ start, end }], to pick with one tap.
+  // The breaks (10 minutes or more) between two class times that every one of these days has: [{ start, end }], to pick with one tap.
   function gaps(times, days) {
     var day = dayRules(), found = null;
     if (!day) return [];
     listOf(days).forEach(function (d) {
       var list = day.dayTimes(times, d), mine = [];
-      for (var i = 0; i + 1 < list.length; i++) if (list[i].end > list[i].start && list[i + 1].start > list[i].end) mine.push(textOf(list[i].end) + '-' + textOf(list[i + 1].start));
+      for (var i = 0; i + 1 < list.length; i++) if (list[i].end > list[i].start && list[i + 1].start - list[i].end >= SHORTEST) mine.push(textOf(list[i].end) + '-' + textOf(list[i + 1].start));
       found = found ? found.filter(function (g) { return mine.indexOf(g) >= 0; }) : mine;
     });
     return (found || []).map(function (g) { return { start: g.slice(0, 5), end: g.slice(6) }; });
   }
-  // Does the class keep to its class times? B3 always; any other class once "Keep to schedule" was chosen. Without it saved class times
+  // Does the class keep to its class times? A class outside B3 does once "Keep to schedule" was chosen. Without it saved class times
   // do nothing (owner, 16 Dec 2026), so recess goes by its own times only.
   function keepsTimes(row) { var day = dayRules(); return !!(day && row && day.follows(row.classId, row.schedule)); }
   // The days on which part of this break is during a class time (closed then, when the class keeps to its times).
@@ -196,7 +201,7 @@
     return listOf(w.days).filter(function (d) { return day.dayTimes(times, d).some(function (c) { return c.start < e && (c.end > s || c.end <= c.start); }); });
   }
 
-  var api = { DAYS: DAYS, DAY_SHORT: DAY_SHORT, MAX_BREAKS: MAX_BREAKS, isGame: isGame, opens: opens, betweenOf: betweenOf, breaksOf: breaksOf, onNow: onNow, active: active, stopMarks: stopMarks, effective: effective,
+  var api = { DAYS: DAYS, DAY_SHORT: DAY_SHORT, MAX_BREAKS: MAX_BREAKS, applies: applies, isGame: isGame, opens: opens, betweenOf: betweenOf, breaksOf: breaksOf, onNow: onNow, active: active, stopMarks: stopMarks, effective: effective,
     next: next, normalize: normalize, normalizeBetween: normalizeBetween, timeText: timeText, daysText: daysText, gaps: gaps, inClass: inClass, keepsTimes: keepsTimes };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.B3Recess = api;
