@@ -311,6 +311,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   }
   // My files "Open": file is a row from the teacher's My files list ({id,name,kind:'interactive'}).
   async function openSaved(file){
+    if(window.ClassPointerTeachHere?.ask())return null;   // a second tab has no boys to show it to (teach-here.js)
     const saved=await readSaved(file);
     const copy=savedCopy(file.id,saved.html);
     const name=file.name||saved.name,mode=await chooseMode(name);
@@ -412,6 +413,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     return !busy();
   }
   async function open({html,name,mode='watch',file='',copy=null,copyId='',saved=''}){
+    if(window.ClassPointerTeachHere?.ask())return false;
     const problem=Core.sizeProblem(html);if(problem){fail(problem);return false}
     if(!stage||openBtn.disabled&&!active()){fail('Start the lesson first.');return false}
     const ownMode=mode==='own';

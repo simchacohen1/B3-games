@@ -313,6 +313,12 @@ function showTakenOver(detail){
   takenOverNotice.querySelector('h2').textContent=ownerBack?'The class’s own teacher started their lesson':'This lesson was taken over';
   takenOverNotice.querySelector('.cp-taken-text').textContent=ownerBack?'Students always see their own teacher’s lesson, so your lesson in this class has ended and nothing you share reaches them. You can open it again after the teacher ends their lesson.':'Another Class Pointer window (or teacher) opened this class after you, so the students moved to that lesson and this one has ended. Only one lesson can be live for a class at a time.';
   const back=takenOverNotice.querySelector('button');back.hidden=ownerBack;back.textContent='Take this class back';
+  // He moved the lesson to his other tab (teach-here.js). Opening this one again makes it his Student Screens window.
+  if(detail&&detail.movedHere){
+    takenOverNotice.querySelector('h2').textContent='Your lesson moved to your other tab';
+    takenOverNotice.querySelector('.cp-taken-text').textContent='The boys follow that tab now. You can close this one, or use it to watch Student Screens.';
+    back.textContent='Use this tab for Student Screens';
+  }
   // Stop everything: "Start another class" is inside the closed Students panel, so the way back is offered here.
   if(detail&&detail.stopped){
     takenOverNotice.querySelector('h2').textContent='This class was stopped';
@@ -323,7 +329,7 @@ function showTakenOver(detail){
 }
 document.addEventListener('class-pointer-taken-over',event=>{
   if(!isTeacher||!started&&!openingClass)return;
-  takenOverNow=true;endClass();showTakenOver(event&&event.detail);
+  takenOverNow=true;const ended=endClass();showTakenOver(event&&event.detail);event?.detail?.ended?.(ended);
 });
 // Stop everything for this class was pressed, here or on another computer (class-stop-all.js).
 document.addEventListener('class-pointer-stop-all',()=>{
@@ -332,7 +338,7 @@ document.addEventListener('class-pointer-stop-all',()=>{
 });
 document.addEventListener('class-pointer-teacher-restored',()=>{
   if(!isTeacher)return;activityTeacherAuthorized=true;
-  $('shareScreen').disabled=!started||!activityTeacherAuthorized;$('openBrowserTab').disabled=!started||!activityTeacherAuthorized;$('openWhiteboard').disabled=!started;
+  $('shareScreen').disabled=!started||!activityTeacherAuthorized;$('openBrowserTab').disabled=!started||!activityTeacherAuthorized;$('openWhiteboard').disabled=!started&&!window.ClassPointerTeacherTabs?.isCompanion?.();
 });
 document.addEventListener('class-pointer-document-presentation',event=>{if(isTeacher)setActivityLesson(event.detail?.stream||null)});
 document.addEventListener('class-pointer-workspace',event=>{
@@ -480,7 +486,7 @@ function noteTabLook(member,message){
   const since=v=>Number.isFinite(v)&&v>=0?Date.now()-Math.min(v,86400000):0,ago=since(message.ago),visible=message.visible===true,was=member.tabVisible;
   if(visible&&ago){member.lookAt=ago;member.lookExact=true}
   member.lookedAt=visible?Date.now():(since(message.left)||(was===true?Date.now():member.lookedAt||0));
-  member.tabVisible=visible;
+  member.tabVisible=visible;member.closed=message.closed===true;
   if(was!==visible||visible&&message.focused===true&&member.tabFocused!==true)window.ClassPointerTeacherTabs?.pushRoster();
   member.tabFocused=message.focused===true;
 }
