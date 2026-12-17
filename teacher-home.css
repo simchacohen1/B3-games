@@ -313,3 +313,7 @@ html[data-th-colors=dark] .th-waiting button{color:#a9cdff}html[data-th-colors=d
 .approvals-card .ap-tabs button[aria-pressed=true]{background:#12407f;border-color:#12407f;color:#fff}
 .th-ov-open:has(.th-badge),.th-ov-more:has(.th-badge){display:inline-flex;align-items:center;gap:6px}
 .th-ov-chip>span:not(.th-ic):not(.th-badge){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* "Also apply my changes to" (class-also.js): tick the classes taught at the same time. */
+.th-also{margin:6px 0 10px}.th-also .also-apply{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 12px;border:1px dashed #94a3b8;border-radius:10px;background:#f8fafc}
+.th-also label{display:inline-flex;align-items:center;gap:4px;font-weight:600;cursor:pointer}.th-also small{flex-basis:100%;color:#475569}
