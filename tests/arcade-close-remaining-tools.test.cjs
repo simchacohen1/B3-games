@@ -23,7 +23,7 @@ function gate({ tool, search = '', pathname = '/', data = {}, homework = null, p
     if (!parent) return data[path] ?? null;
     return path.slice(parent.length + 1).split('/').reduce((v, k) => v && v[k], data[parent + '.json']);
   };
-  const win = { firebase, B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, B3ClassSchedule: require('../class-schedule.js'), addEventListener: noop };
+  const win = { firebase, B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, B3ClassDay: require('../class-day.js'), addEventListener: noop };
   if (homework) win.HomeworkCommon = { call: async body => { homework.calls.push(body); return homework.reply; } };
   const ctx = { document, window: win, firebase, location: { search, pathname }, sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, URL, URLSearchParams, AbortController, Intl, Date, console, setTimeout: () => 1, clearTimeout: noop, setInterval: noop, fetch: async url => ({ ok: true, json: async () => readRest(url) }) };
   let source = fs.readFileSync('game-gate.js', 'utf8').replace(/\r\n/g, '\n');
@@ -53,7 +53,8 @@ test('the new tools are in the catalog, closed by default, and feed the teacher 
     assert.equal(policy.isArcadeOnly(id), true);
   }
   // The checklist (multiplayer/center.js) and the settings page (games-tools-settings.js) build their rows from policy.ITEMS.
-  assert.match(fs.readFileSync('multiplayer/center.js', 'utf8'), /policy\.ITEMS\.filter\(function \(item\) \{ return item\.group === "tool"/);
+  assert.match(fs.readFileSync('multiplayer/center.js', 'utf8'), /shownItems\(\)\.filter\(function \(item\) \{ return item\.group === "tool"/);
+  assert.match(fs.readFileSync('multiplayer/center.js', 'utf8'), /shownItems = function \(\) \{ return policy\.ITEMS\.filter/);
   assert.match(fs.readFileSync('games-tools-settings.js', 'utf8'), /policy\.ITEMS\.filter/);
 });
 test('backend copies of the policy stay equal', () => {
@@ -70,6 +71,8 @@ test('no student page skips the gate: every student page loads game-gate.js with
     // Teacher Labs: every lab tool is its own 🔒 item (lab-<id>, made by the teacher), so these pages have no one fixed item to gate.
     // The server decides per tool and per boy (labs/view.html asks again every 5 seconds and closes the tool), see teacher-labs-core.cjs openNow.
     if (page === 'labs/index.html' || page === 'labs/view.html') continue;
+    // One class's own tool (Shakla v'Tarya): a fixed lab- item that the policy knows and starts closed, so it is in no other class's list.
+    if (page === 'shakla/index.html') { assert.match(fs.readFileSync(page, 'utf8'), /game-gate\.js[^>]*data-game-id="lab-shaklavtarya"/); assert.equal(policy.isArcadeOnly('lab-shaklavtarya'), true); continue; }
     const html = fs.readFileSync(page, 'utf8');
     const id = (html.match(/game-gate\.js[^>]*data-game-id=["']([^"']+)/) || [])[1];
     if (!id || (id !== 'multiplayer-center' && !policy.ITEMS.some(i => i.id === id) && !policy.isTeacherOnly(id))) missing.push(page + ' -> ' + (id || 'no gate'));

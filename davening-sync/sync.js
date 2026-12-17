@@ -243,7 +243,7 @@
     }
     // A teacher or admin signs in with Google; the site's own settings say what the account may do.
     try {
-      await load(abs('../site-settings.js?v=20261020-demo-student'), () => root.B3SiteSettings);
+      await load(abs('../site-settings.js?v=20261215-day1'), () => root.B3SiteSettings);
       const result = await new Promise(resolve => {
         let done = false;
         const finish = v => { if (!done) { done = true; resolve(v); } };
@@ -384,7 +384,7 @@
     const base = 'b3Games/workspaces/' + WS + '/classes';
     // Start sharing at once, from what is already known (the shared class, else this page's own class). The full class list
     // is loaded in the background: for the owner it is the whole classes tree (about 1 MB), and sharing must never wait for it.
-    let shared = ''; try { shared = (window.B3ClassGate && window.B3ClassGate.current && window.B3ClassGate.current()) || localStorage.getItem('b3TeacherClass:*') || localStorage.getItem('b3ControlClass') || ''; if (shared === 'all') shared = localStorage.getItem('b3TeacherClassLast:*') || ''; } catch (_) { /* optional */ }
+    let shared = ''; try { shared = sessionStorage.getItem('b3PeekClass') || (window.B3ClassGate && window.B3ClassGate.current && window.B3ClassGate.current()) || localStorage.getItem('b3TeacherClass:*') || localStorage.getItem('b3ControlClass') || ''; if (shared === 'all') shared = localStorage.getItem('b3TeacherClassLast:*') || ''; } catch (_) { /* optional */ }
     const isAdmin = who.access.role === 'admin';
     const myIds = [...new Set(who.access.classIds || [])].filter(id => SAFE_ID.test(id));
     if (!isAdmin && !myIds.length) { note.textContent = 'No classes are assigned to this teacher, so nothing is shared.'; return; }

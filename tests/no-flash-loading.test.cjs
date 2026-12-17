@@ -67,7 +67,7 @@ test('every teacher / admin / student page that waits for sign-in loads the load
   const pages = ['index.html', 'teacher-home.html', 'admin.html', 'owner-admin.html', 'multiplayer/index.html', 'weekly-quiz/index.html', 'weekly-quiz/teacher.html', 'game-show/teacher.html',
     'class-dashboard/index.html', 'class-pointer-prototype/dashboard.html', 'class-pointer-prototype/classroom.html', 'class-activities/teacher.html', 'student-rewards/teacher.html',
     'chazara/teacher.html', 'gematria/teacher.html', 'halacha/teacher.html', 'record_pesukim/teacher.html', 'record_pesukim/progress.html', 'rashi-letters/teacher.html',
-    'shorashim/teacher.html', 'word-bank/teacher.html', 'yiddish/teacher.html', 'follow-teacher/teacher.html', 'student-report/index.html', 'school-usage-report/index.html',
+    'shorashim/teacher.html', 'word-bank/teacher.html', 'yiddish/teacher.html', 'follow-teacher/teacher.html', 'student-report/index.html', 'school-usage-report/index.html', 'principal-watch/index.html',
     'bug-reports/index.html', 'teacher-student-split.html', 'teacher-preview-tool.html', 'whats-new/index.html', 'name-picker/index.html', 'work-timer/index.html',
     'davening_student_app_et/index.html', 'davening_student_app_wt/index.html', 'assignment-center/teacher.html', 'sync-to-nigri/index.html', 'class-gallery/index.html',
     'activity-history/index.html', 'daily-checklist/index.html', 'chavrusa/index.html', 'chayus-meter/index.html', 'kriah-assessment/index.html', 'sefer-hamitzvos/index.html',
@@ -129,26 +129,28 @@ test('Multiplayer Center: games list and panel wait for all the answers before d
   assert.doesNotMatch(js, /snap.val\(\); itemStateLoaded = true;/);   // the old "first answer is enough"
   // every error path still shows the real message
   assert.ok((js.match(/markCatalogReady\(\);/g) || []).length >= 5);
-  // the teacher panel and its status text wait for the three answers
-  assert.match(js, /var panelDataReady = function \(\) \{ return !!\(panelAnswered\.gamesLocked && panelAnswered\.itemAccess && panelAnswered\.school\); \};/);
+  // the teacher panel and its status text wait for all the answers
+  assert.match(js, /var panelDataReady = function \(\) \{ return !!\(panelAnswered\.gamesLocked && panelAnswered\.itemAccess && panelAnswered\.school && panelAnswered\.schoolTools\); \};/);
   assert.match(js, /if \(!panelDataReady\(\)\) \{ lockStatus\.textContent = ""; return; \}/);
   assert.match(js, /B3Loading\.release\("panel"\)/);
 });
 
-test('🔒 status ("46 open" / "All closed"): nothing is reported until all three places have answered', () => {
+test('🔒 status ("46 open" / "All closed"): nothing is reported until every place has answered', () => {
   const calls = [], handlers = {};
   const db = { ref: p => ({ on: (ev, ok, err) => { handlers[p] = { ok, err }; return ok; }, off: () => {} }) };
   const policy = { ITEMS: [{ id: 'a' }, { id: 'b' }], evaluate: (st, id) => ({ open: !!(st.itemAccess && st.itemAccess[id] === 'open') }) };
   const stop = status.watch(db, policy, 'w', 'c', s => calls.push(s.text));
   const paths = Object.keys(handlers);
-  assert.equal(paths.length, 4);
+  assert.equal(paths.length, 8);                         // 4 for what is switched on, 4 for the class's own lock and times
   handlers[paths[0]].ok({ val: () => false });          // gamesLocked answers first: still nothing to say
   assert.deepEqual(calls, []);
   handlers[paths[1]].ok({ val: () => ({ a: 'open', b: 'open' }) });   // itemAccess answers: still waiting for the rest
   assert.deepEqual(calls, []);
   handlers[paths[2]].ok({ val: () => null });
   assert.deepEqual(calls, []);
-  handlers[paths[3]].err();                              // a failed read counts as answered
+  for (const p of paths.slice(3, 7)) handlers[p].ok({ val: () => null });
+  assert.deepEqual(calls, []);
+  handlers[paths[7]].err();                              // a failed read counts as answered
   assert.deepEqual(calls, ['2 open']);                   // never "All closed" first
   stop();
 });

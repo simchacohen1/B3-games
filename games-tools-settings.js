@@ -17,7 +17,11 @@
   var db = null, wid = params.get('workspace') || 'b3-2026', cid = '', className = '';
   var school = {}, groups = {}, access = {}, usage = {}, members = {}, picked = '';
   var items = policy.ITEMS.filter(function (i) { return !i.exempt; });
+  // Tools the owner hid from everyone (Owner Admin > Tools ON / OFF) are not listed for teachers. The owner's own page keeps them.
+  var schoolTools = {}, schoolToolsKnown = false;
+  function isHidden(id) { return !SCHOOL && (schoolTools[id] === false || (id === 'my-island' && !schoolToolsKnown)); }
   var NAME = {}; policy.ITEMS.forEach(function (i) { NAME[i.id] = i.name; });
+  var classIcon = {};   // tools only this class has (Shakla v'Tarya for B5 ET Morning): added once the class is known
   var base = function () { return 'multiplayerCenter/workspaces/' + wid; };
   var classPath = function () { return base() + '/classes/' + cid; };
   var policyState = function () { return { itemAccess: access, school: { defaultOn: school.defaultOn, dailyMinutes: school.dailyMinutes, groups: groups } }; };
@@ -39,6 +43,7 @@
   function hasOwn(id) { return own(access.defaultOn, id) !== undefined || own(access.dailyMinutes, id) !== undefined || own(access.group, id) !== undefined; }
 
   function passesFilters(item) {
+    if (isHidden(item.id)) return false;
     var q = $('fSearch').value.trim().toLowerCase();
     return !q || item.name.toLowerCase().indexOf(q) >= 0 || item.id.indexOf(q) >= 0;
   }
@@ -56,7 +61,7 @@
   function icon(id) {
     var d = el('span', null, 'ic');
     if (IMG.indexOf(id) >= 0) { var im = el('img'); im.src = 'assets/item-icons/' + id + '.webp'; im.alt = ''; im.width = 40; im.height = 40; d.appendChild(im); }
-    else d.textContent = ICONS[id] || '🎮';
+    else d.textContent = ICONS[id] || classIcon[id] || '🎮';
     return d;
   }
   function sectionOf(item) { return (item.group !== 'game' && !item.category) ? 'tool' : policy.groupOf(item.id, groups, SCHOOL ? null : access.group); }
@@ -179,6 +184,7 @@
         $('resetAll').style.display = 'none'; $('back').style.display = 'none'; $('scheduleLink').style.display = 'none'; document.body.classList.add('school');
         $('side').style.display = 'none';
       } else {
+        if (window.B3HomeToolRegistry) window.B3HomeToolRegistry.classItems(cid).forEach(function (i) { items.push(i); NAME[i.id] = i.name; classIcon[i.id] = i.icon; });
         $('title').textContent = 'Games & tools settings · ' + (className || cid);
         $('back').href = 'multiplayer/index.html?classId=' + encodeURIComponent(cid);
         var sched = $('scheduleLink'); if (sched) sched.href = 'class-schedule.html?class=' + encodeURIComponent(cid) + '&workspace=' + encodeURIComponent(wid);
@@ -190,6 +196,7 @@
         db.ref(classPath() + '/itemAccess').on('value', function (s) { access = s.val() || {}; renderAll(); }, function () { say('Could not read this class’s settings.'); });
         db.ref(classPath() + '/gameTime/' + policy.dayKey(schoolNow())).on('value', function (s) { usage = s.val() || {}; renderBoys(); }, function () {});
       }
+      db.ref('b3Games/siteSettings/games').on('value', function (s) { schoolTools = s.val() || {}; schoolToolsKnown = true; renderAll(); }, function () { schoolToolsKnown = true; renderAll(); });
       db.ref(base() + '/schoolDefaults').on('value', function (s) { school = s.val() || {}; renderAll(); }, function () { say('Could not read the school defaults.'); });
       db.ref(base() + '/gameGroups').on('value', function (s) { groups = s.val() || {}; renderAll(); }, function () {});
       renderAll();

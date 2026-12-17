@@ -10,19 +10,25 @@ const soon = () => Date.now() + 600000;
 const allLocked = () => Object.fromEntries(lockCore.FEATURES.map(f => [f.id, { locked: true, at: 1 }]));
 
 // ---- the boys' home page ----
-function home({ ids = {}, classLocked = true, emergency = false, grants = {}, school = Date.now() }) {
+require('../shared/home-tool-registry.js');
+function home({ ids = {}, classLocked = true, emergency = false, grants = {}, school = Date.now(), classId = 'et' }) {
   const src = read('index.html'), from = src.indexOf('  let myAllowUntil=null,allowRedrawTimer=null;'), to = src.indexOf('  function renderStudentAccess(){');
   assert.ok(from > 0 && to > from);
   const note = { only: false, classList: { toggle: (_c, v) => { note.only = v; } }, textContent: 'Special access', links: [], append(a) { this.links.push(a.textContent); } };
   const win = { B3LockAllowCore: allowCore, B3ArcadeOpen: policy, B3StudentTools: tools, dispatchEvent() {} };
-  const defs = ['posuk-practice-scroll', 'shorashim', 'gematria', 'halacha', 'chayus-meter', 'class-activities', 'my-island', 'weekly-quiz', 'multiplayer-center'].map(id => ({ id }));
-  const made = new Function('window', 'el', 'currentSettings', 'gameDefinitions', 'myClassRecord', 'document', 'T',
-    'const myStudentId="b",isAuthorizedTeacher=false,setTimeout=()=>1,clearTimeout=()=>{},renderStudentAccess=()=>{},schoolNow=()=>T.school;' + src.slice(from, to) +
+  const defs = ['posuk-practice-scroll', 'shorashim', 'gematria', 'halacha', 'chayus-meter', 'class-activities', 'my-island', 'weekly-quiz', 'multiplayer-center', 'lab-shaklavtarya'].map(id => ({ id }));
+  const made = new Function('window', 'el', 'currentSettings', 'gameDefinitions', 'myClassRecord', 'document', 'T', 'B3HomeToolRegistry',
+    'const myStudentId="b",myClassId=T.classId,isAuthorizedTeacher=false,setTimeout=()=>1,clearTimeout=()=>{},renderStudentAccess=()=>{},schoolNow=()=>T.school;' + src.slice(from, to) +
     ';myAllowUntil=T.ids;const allow=allowedDuringLock(T.locked);renderAllowNote(allow.ids);return{allow,shows:allowShows(allow)};')(
-    win, () => note, { siteEnabled: !emergency }, defs, { toolGrants: grants }, { createElement: () => ({ style: {}, dataset: {} }), querySelectorAll: () => [] }, { ids, locked: classLocked, school });
+    win, () => note, { siteEnabled: !emergency }, defs, { toolGrants: grants }, { createElement: () => ({ style: {}, dataset: {} }), querySelectorAll: () => [] }, { ids, locked: classLocked, school, classId }, globalThis.B3HomeToolRegistry);
   return { tiles: defs.map(d => d.id).filter(id => made.allow.tile(id) && made.allow.granted(id)), note, shows: made.shows, info: win.B3LockAllow };
 }
 const on = Object.fromEntries(['gematria', 'halacha', 'multiplayer-center', 'class-activities', 'posuk-practice-scroll'].map(k => [k, true]));
+test('home: Shakla v\'Tarya allowed during the lock shows for B5 ET Morning and for no other class', () => {
+  const ids = { 'lab-shaklavtarya': soon() };
+  assert.deepEqual(home({ ids, classId: 'b5_et_morning' }).tiles, ['lab-shaklavtarya']);
+  assert.deepEqual(home({ ids, classId: 'b5_et_afternoon' }).tiles, []);
+});
 test('home: a locked class shows only the allowed tile', () => {
   const h = home({ ids: { gematria: soon() }, grants: on });
   assert.deepEqual(h.tiles, ['gematria']);
@@ -85,8 +91,8 @@ for (const dir of ['backend/functions', 'backend/functions-staging']) {
   test(dir + ': the Arcade opens for an allowed game after the big LOCK, not otherwise', async () => {
     const src = read(dir + '/multiplayer-games.js'), from = src.indexOf('async function classGamesLocked('), to = src.indexOf('// Classes of the actor\'s lobby');
     const r = n => require(`../${dir}/${n}`);
-    const locked = new Function('SAFE_ID', 'readSchoolDefaults', 'featureLockedForClass', 'classSchedule', 'arcadeOpen', 'lockAllow', 'allowsMultiplayer', src.slice(from, to) + ';return classGamesLocked;')(
-      /^[A-Za-z0-9_-]+$/, async () => ({ defaultOn: {}, dailyMinutes: {}, groups: {} }), r('student-locks-core.cjs').featureLockedForClass, r('class-schedule.cjs'), r('arcade-open-policy.cjs'), r('lock-allow-server.cjs'), () => false);
+    const locked = new Function('SAFE_ID', 'readSchoolDefaults', 'featureLockedForClass', 'arcadeOpen', 'lockAllow', 'allowsMultiplayer', 'dayStatus', src.slice(from, to) + ';return classGamesLocked;')(
+      /^[A-Za-z0-9_-]+$/, async () => ({ defaultOn: {}, dailyMinutes: {}, groups: {} }), r('student-locks-core.cjs').featureLockedForClass, r('arcade-open-policy.cjs'), r('lock-allow-server.cjs'), () => false, r('multiplayer-lock-policy.cjs').dayStatus);
     const ask = opt => { const get = store('c1', opt); return locked({ ref: p => ({ get: async () => { const v = await get(p); return { val: () => v }; } }) }, 'b3-2026', 'c1'); };
     assert.equal(await ask({ allow: { 'connect-four': soon() } }), false);
     assert.equal(await ask({}), true);
