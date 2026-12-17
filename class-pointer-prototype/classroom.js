@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded',openFollowWhiteboard,{once:true});
 let reconnectTimer=null,reconnectAttempts=0,stopReconnecting=false,replacedHere=false,waitingSince=0;
 const TEACHER_GONE_MS=10*60*1000;   // a boy keeps waiting this long for a teacher who dropped before going back to his dashboard
 let peer=null,teacherConnection=null,screen=null,mediaCall=null,viewportController=null,state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false,select:false},members:[],points:{}},started=false,openingClass=false,admitted=false,joining=false,joinTimer=null;
+let lessonSound=null;
 let closingClass=false,endPromise=Promise.resolve();
 let captureControl=null,tabScrollOn=false;
 let generation=0,colorIndex=0,pendingPoint=null,hoverTimer=null,lastHover=0;
@@ -741,7 +742,9 @@ async function shareScreen(preferTab=false){
     const displayOptions={video:{width:{ideal:2560},height:{ideal:1440},frameRate:{ideal:8,max:10}},audio:false};
     if(captureController)displayOptions.controller=captureController;
     if(preferTab){displayOptions.preferCurrentTab=false;displayOptions.selfBrowserSurface='exclude';displayOptions.surfaceSwitching='include';}
-    captured=await navigator.mediaDevices.getDisplayMedia(displayOptions);
+    // Sound: the teacher's 🔊 switch (screen-sound.js) adds the tab's or screen's sound to the share.
+    const Sound=window.ClassPointerScreenSound,wantSound=!!Sound?.wanted();
+    captured=await navigator.mediaDevices.getDisplayMedia(Sound?Sound.displayOptions(displayOptions,wantSound):displayOptions);
     if(preferTab&&captured.getVideoTracks()[0]?.getSettings?.().displaySurface!=='browser'){
       captured.getTracks().forEach(track=>track.stop());captured=null;
       fail('Choose a browser tab in the sharing picker, not a window or entire screen.');
@@ -753,10 +756,12 @@ async function shareScreen(preferTab=false){
       if(peer!==currentPeer||!started||!activityTeacherAuthorized||captureEpoch!==activityTeacherEpoch){processor?.stop();captured?.getTracks().forEach(track=>track.stop());return}
       viewportController=processor;outgoing=processor.stream||captured;
     }else outgoing=captured;
+    // The 🔍 View step sends a redrawn picture with no sound: put the captured sound back with it.
+    if(Sound)outgoing=Sound.withSound(outgoing,captured);
     screen=outgoing;generation++;state.sharing=true;state.points={};$('lesson').srcObject=screen;$('placeholder').hidden=true;$('stopScreen').disabled=false;
     setupTabControls(captureController,captured);captured.getVideoTracks()[0]?.addEventListener('ended',()=>{if(screen===outgoing)stopSharing()},{once:true});
-    await $('lesson').play();if(screen!==outgoing)return;document.dispatchEvent(new Event('class-pointer-capture-ready'));setActivityLesson(screen);publish();for(const member of members.values())if(member.admitted)callStudent(member);
-    status(preferTab?'Browser tab is sharing. Use Scroll tab and Tab A−/A+ when supported; hold Shift to navigate without marking.':viewportController?.active?'Your screen is shared. Use 🔍 View to zoom in or show only part of it.':'Teaching screen is sharing. Move your mouse over the picture to point as Teacher.');
+    await $('lesson').play();if(screen!==outgoing)return;document.dispatchEvent(new Event('class-pointer-capture-ready'));setActivityLesson(Sound?.hasSound(screen)&&typeof MediaStream==='function'?new MediaStream(screen.getVideoTracks()):screen);publish();for(const member of members.values())if(member.admitted)callStudent(member);
+    status((preferTab?'Browser tab is sharing. Use Scroll tab and Tab A−/A+ when supported; hold Shift to navigate without marking.':viewportController?.active?'Your screen is shared. Use 🔍 View to zoom in or show only part of it.':'Teaching screen is sharing. Move your mouse over the picture to point as Teacher.')+(Sound?Sound.soundNote(wantSound,captured):''));
   }catch(error){
     if(peer!==currentPeer||(error.name==='AbortError'&&!screen)){processor?.stop();captured?.getTracks().forEach(track=>track.stop());return}
     processor?.stop();if(viewportController===processor)viewportController=null;captured?.getTracks().forEach(track=>track.stop());stopSharing();
@@ -801,7 +806,7 @@ function endClass(){
   });
   return endPromise;
 }
-function clearStudentVideo(){const oldCall=mediaCall;mediaCall=null;oldCall?.close();$('lesson').srcObject=null;$('placeholder').hidden=false;drawPointers()}
+function clearStudentVideo(){const oldCall=mediaCall;mediaCall=null;oldCall?.close();lessonSound?.clear();$('lesson').srcObject=null;$('placeholder').hidden=false;drawPointers()}
 function leaveClass(){
   window.ClassPointerPoll?.reset();window.ClassPointerInteractiveView?.reset();window.ClassPointerBoards?.reset();window.ClassPointerPdf?.reset();cancelHover();highlighter?.cancel();highlighter?.receive([]);clearTimeout(joinTimer);joining=false;admitted=false;clearStudentVideo();const oldConnection=teacherConnection;teacherConnection=null;oldConnection?.close();const oldPeer=peer;peer=null;oldPeer?.destroy();
   state={sharing:false,mode:'selected',tools:{pointer:false,highlight:false,pen:false,select:false},members:[],points:{}};$('joinForm').hidden=autoJoin;$('joinClass').disabled=false;$('leaveClass').hidden=true;$('pointerLayer').replaceChildren();$('permissionText').textContent=autoJoin?'Connecting to your class.':'Enter your name to join your class.';status(autoJoin?'Connecting to your class…':'Not connected.');
@@ -891,8 +896,8 @@ function joinClass(event){
   peer.on('call',call=>{
     if(call.peer!==room||!teacherConnection?.open){call.close();return}
     mediaCall?.close();mediaCall=call;call.answer();
-    call.on('stream',incoming=>{if(mediaCall!==call)return;$('lesson').srcObject=incoming;$('placeholder').hidden=true;$('lesson').play().catch(error=>{if(mediaCall===call&&error.name!=='AbortError')fail('Click the lesson to resume video playback.')});send(teacherConnection,{type:'video-ready'});status('Live teaching screen received.');drawPointers()});
-    call.on('close',()=>{if(mediaCall===call){mediaCall=null;$('lesson').srcObject=null;$('placeholder').hidden=false;status('Waiting for your teacher…');drawPointers()}});
+    call.on('stream',incoming=>{if(mediaCall!==call)return;$('lesson').srcObject=incoming;$('placeholder').hidden=true;(lessonSound?lessonSound.attach(incoming):$('lesson').play()).catch(error=>{if(mediaCall===call&&error.name!=='AbortError')fail('Click the lesson to resume video playback.')});send(teacherConnection,{type:'video-ready'});status('Live teaching screen received.');drawPointers()});
+    call.on('close',()=>{if(mediaCall===call){mediaCall=null;lessonSound?.clear();$('lesson').srcObject=null;$('placeholder').hidden=false;status('Waiting for your teacher…');drawPointers()}});
     call.on('error',()=>fail('Could not receive the teaching screen. Leave and rejoin, or try another network.'));
   });
   peer.on('connection',connection=>connection.close());
@@ -991,6 +996,8 @@ $('clearTeacher').addEventListener('click',()=>{cancelHover();delete state.point
 $('clearAll').addEventListener('click',()=>{cancelHover();state.points={};publish()});
 $('copyLink').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('joinLink').value);status('Join link copied. Send it to your students.')}catch{$('joinLink').select();status('Select and copy the student join link.')}});
 $('sendEveryoneShare')?.addEventListener('click',requestEveryoneToShare);
+// Boy's lesson sound: plays the teacher's shared sound, with a Tap for sound / mute button on the stage.
+lessonSound=window.ClassPointerScreenSound&&$('lessonSound')?window.ClassPointerScreenSound.createListener($('lesson'),$('lessonSound')):null;
  $('startClass').addEventListener('click',startClass);$('endClass').addEventListener('click',endClass);$('shareScreen').addEventListener('click',()=>shareScreen(false));$('openBrowserTab').addEventListener('click',captureBrowserTab);$('stopScreen').addEventListener('click',stopSharing);
 if($('tabScroll')){$('tabScroll').addEventListener('click',toggleTabScroll);$('tabZoomIn').addEventListener('click',()=>zoomTab(1));$('tabZoomOut').addEventListener('click',()=>zoomTab(-1))}
 $('joinForm').addEventListener('submit',joinClass);$('leaveClass').addEventListener('click',leaveClass);

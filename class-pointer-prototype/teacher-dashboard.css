@@ -335,7 +335,7 @@ body.teacher-view .cp-topbar #fttTeacherQuickBar,body.teacher-view .cp-topbar #f
 .cp-topbar-btn[hidden]{display:none}
 .cp-top-class .cp-ico{font-size:18px;line-height:1}
 .cp-top-class[aria-pressed="true"]{background:#2563eb;border-color:#93c5fd}
-.cp-sharescreen-btn,.cp-myfiles-btn{border-radius:10px;border:1px solid #3b4d74;font-weight:600}
+.cp-sharescreen-btn,.cp-myfiles-btn,.cp-sharesound-btn{border-radius:10px;border:1px solid #3b4d74;font-weight:600}
 .cp-topmenu-wrap{position:relative;display:inline-flex}
 .cp-topmenu-btn{border-radius:10px}
 .cp-menu-dots{font-size:22px;line-height:1}
@@ -459,3 +459,5 @@ body.teacher-view .cp-topbar.cp-fit2 .cp-boys-pill{font-size:10px;padding:1px 4p
 body.teacher-view .cp-topbar.cp-fit3 .cp-topbar-btn{flex-direction:column;justify-content:center;gap:1px;line-height:1.05;padding:2px 4px;min-height:38px;font-size:10.5px}
 body.teacher-view .cp-topbar.cp-fit3 .cp-students-text{text-align:center}
 body.teacher-view .cp-topbar.cp-fit3 .cp-students-text strong{font-size:10.5px}
+
+.cp-sharesound-btn[aria-pressed="true"]{background:#14532d;border-color:#22c55e}

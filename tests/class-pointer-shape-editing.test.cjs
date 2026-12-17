@@ -197,7 +197,7 @@ test('a block of words is edited and removed as one piece',()=>{
 test('the bar under the lesson is as wide as its buttons, so Edit latest text is not pushed off the screen',()=>{
  const css=read('class-pointer-prototype/classroom.css');
  assert.match(css,/#pdfNav\{position:absolute;z-index:6;left:50%;bottom:12px;transform:translateX\(-50%\);width:max-content;display:flex;flex-wrap:wrap;[^}]*max-width:calc\(100% - 24px\)/);
- assert.match(html,/classroom\.css\?v=20261213-pagefit1/);
+ assert.match(html,/classroom\.css\?v=(20261213-pagefit1|20261216-sound1)/);
 });
 
 test('words are drawn in the font they are measured in, so a wrapped line stays on the board',()=>{
