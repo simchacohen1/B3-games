@@ -6,7 +6,7 @@
  *   B3 ET and B3 WT   b3Games/siteSettings/classAccess/<et|wt>/lockWindows   { mon:[{start,end}, ...] }   (the timetable they always had)
  *   every other class multiplayerCenter/.../classes/<c>/schedule/days        { mon:{ a:{start,end}, ... } } (the Class times page)
  * During a class time the GAMES are closed and the learning tools stay open; with the class's "whole site" switch on (wholeSite, saved
- * beside the choice) everything is closed. At recess the boys can use what their teacher has switched on. Before and after the school
+ * beside the choice) everything is closed. In the breaks between them all games open by themselves (recess-core.js). Before and after the school
  * day and on a day off (out.free) everything is open except what the teacher closed. Owner, 16 Dec 2026.
  * A caller says what it asks about: o.game = true (a game) or false (a learning tool). Without it the answer is the strict one (a game).
  *

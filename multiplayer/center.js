@@ -146,7 +146,7 @@
       // Scheduled recess (recess-core.js): view() = what is open right now, with the recess that is on filled in. "state" stays as saved.
       var recessCore = window.B3Recess;
       var view = function () {
-        if (!recessCore || !state.recess || !classLock.known) return state;
+        if (!recessCore || state.recess === undefined || !classLock.known) return state;
         return Object.assign({}, state, { itemAccess: recessCore.effective(state.itemAccess, state.recess, schoolNow(), dayRow()) });
       };
       var recessCall = function (payload) {
@@ -295,7 +295,7 @@
         var box = document.createElement("div"); box.id = "recessStrip"; box.setAttribute("role", "status");
         var last = on.reduce(function (a, b) { return b.until > a.until ? b : a; }), count = Object.keys(recessCore.active(state.recess, schoolNow(), dayRow())).length;
         var text = document.createElement("span"), btn = document.createElement("button");
-        text.textContent = count ? "🕒 " + last.label + " is on until " + allowLabel(last.until) + ". " + count + (count === 1 ? " thing opened by itself." : " things opened by themselves.") : "🕒 " + last.label + " is stopped for now. It opens by itself again next time.";
+        text.textContent = count ? "🕒 " + last.label + " is on until " + allowLabel(last.until) + ". " + count + (count === 1 ? " game or tool opened by itself." : " games and tools opened by themselves.") : "🕒 " + last.label + " is stopped for now. It opens by itself again next time.";
         if (count && state.gamesLocked === true) text.textContent += " Games are locked, so they stay closed.";
         btn.type = "button"; btn.id = count ? "recessStopNow" : "recessResume"; btn.textContent = count ? "Stop recess now" : "Open recess again";
         btn.addEventListener("click", function () { btn.disabled = true; recessCall({ action: count ? "recessStop" : "recessResume" }).catch(function (e) { btn.disabled = false; sayNote(e.message); }); });
@@ -304,7 +304,7 @@
       };
       // The times and the picked games are set in one place: the class's schedule (class-schedule.html, the Recess tab).
       var recessLink = function () {
-        var a = document.createElement("a"), n = recessCore && !(classLock.known && recessCore.onNow(state.recess, schoolNow(), dayRow()).length) ? recessCore.next(state.recess, schoolNow()) : null;   // on now: the strip says so
+        var a = document.createElement("a"), n = recessCore && !(classLock.known && recessCore.onNow(state.recess, schoolNow(), dayRow()).length) ? recessCore.next(state.recess, schoolNow(), dayRules && classLock.known ? dayRules.timesOf(cid, dayRow()) : null) : null;   // on now: the strip says so
         a.id = "recessTimesBtn"; a.className = "bp-recess"; a.href = "../class-schedule.html?class=" + encodeURIComponent(cid) + "&workspace=" + encodeURIComponent(wid) + "&tab=recess";
         if (document.documentElement.classList.contains("boys-panel-embed")) a.target = "_top";
         a.textContent = "🕒 Recess times" + (n ? " · " + (n.today ? "today" : n.tomorrow ? "tomorrow" : recessCore.DAY_SHORT[n.day]) + " " + recessCore.timeText(n.start) : "");
@@ -757,7 +757,7 @@
   // Scheduled recess (recess-core.js) is open like the teacher's own "Open". During a lock the gate's answer (below) decides.
   var openItemState = function () {
     var row = window.B3GameGate && window.B3GameGate.classRow ? window.B3GameGate.classRow() : null;   // recess follows the class times
-    return window.B3Recess && itemState.recess && row ? Object.assign({}, itemState, { itemAccess: window.B3Recess.effective(itemState.itemAccess, itemState.recess, schoolNow(), row) }) : itemState;
+    return window.B3Recess && itemState.recess !== undefined && row ? Object.assign({}, itemState, { itemAccess: window.B3Recess.effective(itemState.itemAccess, itemState.recess, schoolNow(), row) }) : itemState;
   };
   var itemIsOpen = function (key) {
     // "Allow now": while the class is locked, only the games the teacher let through are shown (the gate tells us which).

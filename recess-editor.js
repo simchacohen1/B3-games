@@ -1,7 +1,8 @@
 /*
- * "Recess times" inside the 🔒 "What can the boys use?" panel (multiplayer/center.js): a teacher sets the weekly times when the
- * games and tools he picks open by themselves for his class, and close again. New York school time. The rules are in
- * recess-core.js; saving goes through the studentLocks function, which checks that he teaches this class.
+ * The Recess tab of the Class times page. All games open by themselves at recess, with nothing to set up: here a teacher can keep
+ * single games closed, let tools open too, and add a recess time of his own. The first card is the breaks between the class times; it
+ * is always there. New York school time. The rules are in recess-core.js; saving goes through the studentLocks function, which checks
+ * that he teaches this class.
  */
 (function (root) {
   'use strict';
@@ -22,24 +23,45 @@
     + '.rc-warn{background:#fffbeb;border:1px solid #fcd34d;color:#78350f;border-radius:8px;padding:5px 10px;font-size:14px}.rc-warn[hidden]{display:none}'
     + '.rc-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid #dbe4f0}.rc-status{flex:1;min-width:160px;font-size:14px;font-weight:700;color:#166534}.rc-status.bad{color:#b91c1c}'
     + '.rc-gaps{font-size:14px;font-weight:700}.rc-gaps[hidden]{display:none}.rc .rc-gap{padding:4px 10px;font-size:14px}.rc .rc-gap[aria-pressed=true]{background:#15803d;border-color:#15803d;color:#fff}'
+    + '.rc-when{margin:0;font-size:14px;line-height:1.45}.rc-when b{font-size:16px}.rc-when span{display:block}'
     + '.rc-empty{color:#475569;font-size:15px;margin:auto;max-width:360px;text-align:center}'
     + '@media(max-width:700px){.rc{overflow:auto}.rc-body{display:block;flex:none}.rc-list{border-right:0}.rc-items{max-height:50vh}}';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function button(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
 
   // hidden(id): the owner switched it off for the whole school: not shown or counted, but a saved pick is kept for when it is on again.
-  // o: { core, className, hidden, sections:[{name, items:[{id,name}]}], now(), recess(), times() -> the class times by day, row() -> what class-day.js needs, save(breaks, basedOn) -> Promise }
+  // o: { core, className, hidden, sections:[{name, items:[{id,name}]}], now(), recess(), times() -> the class times by day, row() -> what class-day.js needs, save({ between, breaks }, basedOn) -> Promise }
+  // list[0] = the breaks between classes ({ between: true, closed, items }), then the recess times he added (breaks b1, b2, ..).
+  // closed = games kept closed, items = tools that open too.
   function create(o) {
     var core = o.core, box = el('div', 'rc'), list = [], pick = -1, basedOn = 0, dirty = false, busy = false, message = '', bad = false;
     box.id = 'recessEditor';
     if (!document.getElementById('rcStyle')) { var st = el('style', '', CSS); st.id = 'rcStyle'; document.head.appendChild(st); }
     function load() {
       var saved = o.recess() || {};
-      list = core.breaksOf(saved).map(function (w) { return { label: w.label, days: w.days.slice(), start: w.start, end: w.end, items: w.items.slice() }; });
+      var between = core.betweenOf(saved);
+      list = [{ between: true, closed: between.closed.slice(), items: between.items.slice() }].concat(core.breaksOf(saved).map(function (w) { return { label: w.label, days: w.days.slice(), start: w.start, end: w.end, closed: w.closed.slice(), items: w.items.slice() }; }));
       basedOn = Number(saved.updatedAt) || 0; dirty = false;
-      if (pick >= list.length || pick < 0) pick = list.length ? 0 : -1;
+      // A class that does not keep to class times starts on its own recess time, if it has one.
+      if (pick < 0) pick = list.length > 1 && !keeps() ? 1 : 0;
+      if (pick >= list.length) pick = 0;
     }
-    function things(w) { var n = w.items.filter(function (id) { return !o.hidden || !o.hidden(id); }).length; return n + (n === 1 ? ' thing opens' : ' things open'); }
+    function keeps() { return !o.row || core.keepsTimes(o.row()); }
+    function things(w) {
+      var shown = core.opens(w).filter(function (id) { return !o.hidden || !o.hidden(id); }), n = shown.filter(core.isGame).length, t = shown.length - n;
+      return (!w.closed.length ? 'All games open' : n ? n + (n === 1 ? ' game opens' : ' games open') : 'Games stay closed') + (t ? ', and ' + t + (t === 1 ? ' tool' : ' tools') : '');
+    }
+    // The breaks of the class times in words: ['Mon–Thu: 10:17 am – 10:25 am, ...', 'Fri: ...'].
+    function gapLines() {
+      var groups = [];
+      WEEK.forEach(function (d) {
+        var text = core.gaps(o.times(), [d]).map(function (g) { return core.timeText(g.start) + ' – ' + core.timeText(g.end); }).join(', ');
+        if (!text) return;
+        var same = groups.filter(function (g) { return g.text === text; })[0];
+        if (same) same.days.push(d); else groups.push({ text: text, days: [d] });
+      });
+      return groups.map(function (g) { return core.daysText(g.days) + ': ' + g.text; });
+    }
     function touched() { dirty = true; message = ''; paintFoot(); paintList(); paintWarn(); }
     var side = el('div', 'rc-list'), form = el('div', 'rc-form'), warn = el('div', 'rc-warn'), status = el('span', 'rc-status'), gapRow = el('div', 'rc-row rc-gaps'), saveBtn, undoBtn;
     status.setAttribute('role', 'status');
@@ -50,31 +72,33 @@
       list.forEach(function (w, i) {
         var c = button('', 'rc-card', function () { pick = i; draw(); });
         c.setAttribute('aria-pressed', i === pick ? 'true' : 'false');
-        c.append(el('b', '', w.label || 'Recess'), el('div', '', core.daysText(w.days) || 'No days yet'),
+        if (w.between) c.append(el('b', '', 'Between classes'), el('div', '', keeps() ? (gapLines().length ? 'Every break in the class times' : 'No breaks in the class times') : 'Off until you choose Keep to schedule'), el('div', '', things(w)));
+        else c.append(el('b', '', w.label || 'Recess'), el('div', '', core.daysText(w.days) || 'No days yet'),
           el('div', '', (core.timeText(w.start) || '?') + ' – ' + (core.timeText(w.end) || '?')), el('div', '', things(w)));
-        if (onNow.indexOf('b' + (i + 1)) >= 0) c.appendChild(el('div', 'rc-on', 'On right now'));
+        c.setAttribute('data-recess', w.between ? 'between' : 'b' + i);
+        if (onNow.indexOf(w.between ? 'between' : 'b' + i) >= 0) c.appendChild(el('div', 'rc-on', 'On right now'));
         side.appendChild(c);
       });
-      var add = button('+ Add a recess', '', function () {
-        // A second one starts with the same games: usually only the days or times differ (Friday).
+      var add = button('+ Add a recess time', '', function () {
+        // A new one starts with the same choices: usually only the days or times differ (Friday).
         var last = list[list.length - 1];
-        list.push(last ? { label: last.label, days: [], start: last.start, end: last.end, items: last.items.slice() }
-          : { label: 'Lunch', days: ['mon', 'tue', 'wed', 'thu'], start: '12:00', end: '12:45', items: [] });
+        list.push(last.between ? { label: 'Lunch', days: ['mon', 'tue', 'wed', 'thu'], start: '12:00', end: '12:45', closed: last.closed.slice(), items: last.items.slice() }
+          : { label: last.label, days: [], start: last.start, end: last.end, closed: last.closed.slice(), items: last.items.slice() });
         pick = list.length - 1; touched(); draw();
       });
-      add.id = 'recessAdd'; add.disabled = busy || list.length >= core.MAX_BREAKS;
+      add.id = 'recessAdd'; add.disabled = busy || list.length > core.MAX_BREAKS;
       side.appendChild(add); side.scrollTop = top;
     }
     // Part of it in a class time: said plainly. It stays closed then, unless the class does not keep to its class times yet.
     function paintWarn() {
-      var w = list[pick], days = w ? core.inClass(w, o.times()) : [];
+      var w = list[pick], days = w && !w.between ? core.inClass(w, o.times()) : [];
       warn.hidden = !days.length;
       warn.textContent = days.length ? 'Part of this is during class time on ' + core.daysText(days) + (!o.row || core.keepsTimes(o.row()) ? '. It stays closed until that class is over.' : '. It opens anyway, until you choose Keep to schedule on Teacher Home.') : '';
       paintGaps();
     }
     // One tap for a break between two class times that all of the chosen days have.
     function paintGaps() {
-      var w = list[pick], found = w ? core.gaps(o.times(), w.days) : [];
+      var w = list[pick], found = w && !w.between ? core.gaps(o.times(), w.days) : [];
       gapRow.replaceChildren(); gapRow.hidden = !found.length;
       if (!found.length) return;
       gapRow.appendChild(el('span', '', 'Between classes:'));
@@ -91,7 +115,14 @@
     function drawForm() {
       form.replaceChildren();
       var w = list[pick];
-      if (!w) { form.appendChild(el('p', 'rc-empty', 'No recess times yet. Press “Add a recess” to choose the days, the time and what opens by itself.')); return; }
+      if (w.between) {
+        var when = el('p', 'rc-when'), lines = gapLines(); when.id = 'recessBetween';
+        when.append(el('b', '', 'The breaks between this class’s class times'));
+        if (!keeps()) when.append(el('span', '', 'Off for now. They start when you choose Keep to schedule on Teacher Home.'));
+        else if (!lines.length) when.append(el('span', '', 'There is no break yet: add a second class time on the same day, under Class times.'));
+        lines.forEach(function (t) { when.append(el('span', '', t)); });
+        form.append(when, itemsBox(w)); return;
+      }
       var row = el('div', 'rc-row'), name = el('input'), from = el('input'), to = el('input');
       name.type = 'text'; name.maxLength = 40; name.value = w.label; name.id = 'recessName';
       from.type = to.type = 'time'; from.value = w.start; to.value = w.end; from.id = 'recessStart'; to.id = 'recessEnd';
@@ -109,7 +140,12 @@
         });
         b.setAttribute('data-day', d); b.setAttribute('aria-pressed', w.days.indexOf(d) >= 0 ? 'true' : 'false'); days.appendChild(b);
       });
+      form.append(row, days, gapRow, warn, itemsBox(w));
+    }
+    // Games are ticked unless he keeps them closed; tools only when he picked them.
+    function itemsBox(w) {
       var items = el('div', 'rc-items');
+      function isOn(id) { return core.isGame(id) ? w.closed.indexOf(id) < 0 : w.items.indexOf(id) >= 0; }
       o.sections.forEach(function (sec) {
         var h = el('h4', '', sec.name), grid = el('div', 'rc-grid'), boxes = [];
         var all = button('', '', function () {
@@ -117,28 +153,28 @@
           boxes.forEach(function (c) { if (c.checked !== on) { c.checked = on; set(c.value, on); } });
           touched(); label();
         });
-        function set(id, on) { var at = w.items.indexOf(id); if (on && at < 0) w.items.push(id); if (!on && at >= 0) w.items.splice(at, 1); }
-        function label() { all.textContent = boxes.some(function (c) { return !c.checked; }) ? 'Pick all' : 'Clear'; all.setAttribute('aria-label', all.textContent + ' ' + sec.name); }
+        function set(id, on) { var game = core.isGame(id), to = game ? w.closed : w.items, at = to.indexOf(id), put = game ? !on : on; if (put && at < 0) to.push(id); if (!put && at >= 0) to.splice(at, 1); }
+        function label() { all.textContent = boxes.some(function (c) { return !c.checked; }) ? 'Open all' : 'Close all'; all.setAttribute('aria-label', all.textContent + ' ' + sec.name); }
         sec.items.forEach(function (item) {
-          var l = el('label'), c = el('input'); c.type = 'checkbox'; c.value = item.id; c.checked = w.items.indexOf(item.id) >= 0;
+          var l = el('label'), c = el('input'); c.type = 'checkbox'; c.value = item.id; c.checked = isOn(item.id);
           c.addEventListener('change', function () { set(item.id, c.checked); touched(); label(); });
           boxes.push(c); l.append(c, el('span', '', item.name)); grid.appendChild(l);
         });
         label(); h.appendChild(all); items.append(h, grid);
       });
-      form.append(row, days, gapRow, warn, items);
+      return items;
     }
     function draw() { paintList(); drawForm(); paintWarn(); paintFoot(); }
     var head = el('div', 'rc-head');
-    head.append(el('span', '', 'At a break the boys have what you switched on. What you pick here opens as well, by itself, and closes again at the end. Every week, New York time.'));
+    head.append(el('span', '', 'At recess all games open by themselves and close again at the end. You don’t have to set anything. Untick a game to keep it closed at recess; tick a tool to open it too. New York time.'));
     var body = el('div', 'rc-body'), foot = el('div', 'rc-foot'); body.append(side, form); foot.setAttribute('data-bug-avoid', '');   // Report a bug never sits on this bar
     saveBtn = button('Save', 'rc-main', function () {
       var clean; message = '';
       // Checked here first, so a mistake is named at once and the recess it is in is shown.
-      for (var i = 0; i < list.length; i++) {
+      for (var i = 1; i < list.length; i++) {
         try { core.normalize([list[i]], o.policy); } catch (e) { bad = true; message = e.message; pick = i; draw(); return; }
       }
-      clean = list; busy = true; paintFoot(); paintList();
+      clean = { between: { closed: list[0].closed, items: list[0].items }, breaks: list.slice(1) }; busy = true; paintFoot(); paintList();
       o.save(clean, basedOn).then(function (r) { basedOn = Number(r && r.updatedAt) || basedOn; dirty = false; bad = false; message = 'Saved.'; },
         function (e) { bad = true; message = (e && e.message) || 'That did not save. Please try again.'; })
         .then(function () { busy = false; paintFoot(); paintList(); });
@@ -194,7 +230,7 @@
           if (mine !== turn) return;
           editor = create({ core: o.core, policy: o.policy, sections: sections(r[0], r[1], r[2], r[3]), hidden: function (id) { return r[3][id] === false; }, now: o.now, recess: function () { return recess; }, times: o.times,
             row: function () { var row = o.row(); row.settings = Object.assign({}, row.settings, { games: r[3] }); return row; },
-            save: function (breaks, basedOn) { return post('https://us-central1-b3-games.cloudfunctions.net/studentLocks', { action: 'saveRecess', classId: id, breaks: breaks, basedOn: basedOn }); } });
+            save: function (what, basedOn) { return post('https://us-central1-b3-games.cloudfunctions.net/studentLocks', { action: 'saveRecess', classId: id, between: what.between, breaks: what.breaks, basedOn: basedOn }); } });
           host.replaceChildren(editor);
         });
       }, function () { if (mine === turn) { editor = null; say('This class’s recess can’t be shown right now. Try again in a minute.'); } });

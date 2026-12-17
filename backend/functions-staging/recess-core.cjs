@@ -1,11 +1,16 @@
 /*
- * SCHEDULED RECESS: part of a class's ONE schedule (class-day.js). At a break, the extra games and tools the teacher picked open by
- * themselves, and close again at the end. Always New York school time. Callers pass the time in: the school clock in the browser,
- * the server's clock in the functions.
+ * RECESS: part of a class's ONE schedule (class-day.js). At recess ALL GAMES open by themselves and close again at the end, with no
+ * setup; a teacher may keep single games closed and may let tools open too (owner and Rabbi Litvin, 17 Dec 2026). Always New York
+ * school time. Callers pass the time in: the school clock in the browser, the server's clock in the functions.
+ * Recess is:
+ *   1. every break between two class times of a day, for a class that keeps to its class times (B3 always). Nothing has to be saved.
+ *   2. a recess time a teacher added. While it is on, its own choices count and not those of the break it lies in.
  *
  * Saved in b3Games/workspaces/<w>/classes/<c>/locks/recess, written ONLY by the studentLocks function (a class's own teacher, or
  * an admin); the class's boys and teachers can read it:
- *   { breaks: { b1: { label, days: ['mon',..], start: '12:00', end: '12:45', items: ['checkers', ..] } },
+ *   { between: { closed: ['checkers', ..], items: ['chazara', ..] },      the breaks between class times
+ *     breaks: { b1: { label, days: ['mon',..], start: '12:00', end: '12:45', closed: [..], items: [..] } },
+ *                                  closed = games that stay closed; items = tools that open too. Missing = all games, no tools.
  *     stopped: { <item>: ms },     a teacher closed this item by hand at a break: it stays closed until that break's own end
  *     updatedAt, by, byName }
  *
@@ -16,7 +21,8 @@
  * Nor anything the owner switched off for the whole school (siteSettings.games), so every caller passes settings.games too.
  * effective() turns what is on into openUntil/<item>, which every page and the server already understand (arcade-open-policy.js).
  * It beats the normal "closed" and an earlier "closed for today". It never beats a locked class, "Lock Games", the emergency lock, a
- * tool switched off or daily minutes: those are checked around it, as before. Missing or unreadable data opens nothing.
+ * tool switched off or daily minutes: those are checked around it, as before. Nothing saved (null) = all games; not read yet or
+ * unreadable (undefined) opens nothing, so a game a teacher keeps closed never opens by a failed read. My Island is a tool here.
  *
  * backend/functions/recess-core.cjs and backend/functions-staging/recess-core.cjs are copies; tests/recess-core.test.cjs keeps
  * them equal.
@@ -52,27 +58,49 @@
     if (typeof module !== 'object' || typeof require !== 'function') return null;
     try { return require('./class-day.cjs'); } catch (e) { try { return require('./class-day.js'); } catch (e2) { return null; } }
   }
+  // The list of games and tools (arcade-open-policy.js): the same way.
+  function policyRules() {
+    if (root.B3ArcadeOpen) return root.B3ArcadeOpen;
+    if (typeof module !== 'object' || typeof require !== 'function') return null;
+    try { return require('./arcade-open-policy.cjs'); } catch (e) { try { return require('./arcade-open-policy.js'); } catch (e2) { return null; } }
+  }
+  function games() { var p = policyRules(); return p ? p.ITEMS.filter(function (i) { return i.group === 'game' || !!i.category; }).map(function (i) { return i.id; }) : []; }
+  function isGame(id) { return games().indexOf(id) >= 0; }
+  // What one recess opens: every game it does not keep closed, and the tools it names.
+  function opens(w) {
+    var all = games(), closed = listOf(w && w.closed), tools = listOf(w && w.items).filter(function (id, i, a) { return all.indexOf(id) < 0 && a.indexOf(id) === i; });
+    return all.filter(function (id) { return closed.indexOf(id) < 0; }).concat(tools);
+  }
+  function betweenOf(recess) { var b = recess && typeof recess === 'object' && recess.between || {}; return { closed: listOf(b.closed), items: listOf(b.items) }; }
   function breaksOf(recess) {
     var w = recess && typeof recess === 'object' && recess.breaks;
     if (!w || typeof w !== 'object') return [];
     return Object.keys(w).filter(function (id) { return w[id] && typeof w[id] === 'object'; }).map(function (id) {
-      return { id: id, label: String(w[id].label || ''), days: listOf(w[id].days), start: w[id].start, end: w[id].end, items: listOf(w[id].items) };
+      return { id: id, label: String(w[id].label || ''), days: listOf(w[id].days), start: w[id].start, end: w[id].end, closed: listOf(w[id].closed), items: listOf(w[id].items) };
     });
   }
   // Switched off for the whole school by the owner (siteSettings.games.<id> = false, for example My Island): recess never opens it.
   function schoolOff(row, id) { var g = row && row.settings && row.settings.games; return !!g && g[id] === false; }
-  // The breaks that are on right now: ends = the break's own end (ms), until = when it really closes (never past the next class start).
+  // The break between two class times that day that now is in: { start, end } as text, or null.
+  function gapAt(times, p) {
+    return gaps(times, [p.day]).filter(function (g) { return p.minutes >= minutesOf(g.start) && p.minutes < minutesOf(g.end); })[0] || null;
+  }
+  // The recess that is on right now: items = what it opens, until = when it really closes (never past the next class start), ends = how
+  // long a stop by hand holds (the break's own end; to the end of the break between classes it lies in).
   function onNow(recess, now, row) {
     var day = dayRules(), p = nyParts(now);
+    if (recess === undefined || !day || !row || !row.classId) return [];
+    var times = day.timesOf(row.classId, row), gap = gapAt(times, p), between = betweenOf(recess);
     var list = breaksOf(recess).filter(function (w) {
       var s = minutesOf(w.start), e = minutesOf(w.end);
       return s >= 0 && e > s && w.days.indexOf(p.day) >= 0 && p.minutes >= s && p.minutes < e;
     });
-    if (!list.length || !day || !row || !row.classId) return [];
-    var times = day.timesOf(row.classId, row);
+    if (!list.length && gap) list = [{ id: 'between', label: 'Break', days: [p.day], start: gap.start, end: gap.end, closed: between.closed, items: between.items }];
+    if (!list.length) return [];
     if (!day.status(row, now).open || day.running(times, now)) return [];
-    list.forEach(function (w) { w.items = w.items.filter(function (id) { return !schoolOff(row, id); }); });
-    return list.filter(function (w) { return w.items.length; }).map(function (w) { w.ends = now - (now % 60000) + (minutesOf(w.end) - p.minutes) * 60000; w.until = day.cap(w.ends, times, now); return w; });
+    list.forEach(function (w) { w.items = opens(w).filter(function (id) { return !schoolOff(row, id); }); });
+    return list.filter(function (w) { return w.items.length; }).map(function (w) { var end = now - (now % 60000) + (minutesOf(w.end) - p.minutes) * 60000; w.until = day.cap(end, times, now);
+      w.ends = gap ? Math.max(end, now - (now % 60000) + (minutesOf(gap.end) - p.minutes) * 60000) : end; return w; });
   }
   // { item: ms it closes } for everything that is open by recess right now. all = also the items closed by hand.
   function active(recess, now, row, all) {
@@ -85,7 +113,7 @@
     });
     return out;
   }
-  // Stopping by hand: { item: the break's OWN end }, so changing the class times during a break never opens it again.
+  // Stopping by hand: { item: w.ends }, so changing the class times during a break never opens it again.
   function stopMarks(recess, now, row, items) {
     var out = {};
     onNow(recess, now, row).forEach(function (w) {
@@ -102,9 +130,11 @@
     return out;
   }
   // The next recess that starts later (up to a week ahead): { label, day, start, end, today, tomorrow } or null.
-  function next(recess, now) {
-    var p = nyParts(now), today = DAYS.indexOf(p.day), best = null;
-    breaksOf(recess).forEach(function (w) {
+  // times = the class times the class keeps to: the breaks between them count too.
+  function next(recess, now, times) {
+    var p = nyParts(now), today = DAYS.indexOf(p.day), best = null, list = breaksOf(recess);
+    if (recess !== undefined && times && opens(betweenOf(recess)).length) DAYS.forEach(function (d) { gaps(times, [d]).forEach(function (g) { list.push({ label: 'Break', days: [d], start: g.start, end: g.end }); }); });
+    list.forEach(function (w) {
       var s = minutesOf(w.start); if (s < 0 || minutesOf(w.end) <= s) return;
       w.days.forEach(function (day) {
         var d = DAYS.indexOf(day); if (d < 0) return;
@@ -133,11 +163,17 @@
       var s = minutesOf(w.start), e = minutesOf(w.end);
       if (s < 0 || e < 0) throw new Error(label + ': fill in a start and an end time.');
       if (e <= s) throw new Error(label + ': it must end after it starts.');
-      var items = listOf(w.items).map(String).filter(function (id, k, a) { return a.indexOf(id) === k && ITEM.test(id) && policy.isKnown(id) && !policy.isTeacherOnly(id); });
-      if (!items.length) throw new Error(label + ': pick at least one game or tool.');
-      out['b' + (i + 1)] = { label: label, days: days, start: w.start, end: w.end, items: items };
+      var what = normalizeBetween(w, policy);
+      if (!opens(what).length) throw new Error(label + ': leave at least one game or tool open.');
+      out['b' + (i + 1)] = { label: label, days: days, start: w.start, end: w.end, closed: what.closed, items: what.items };
     });
     return out;
+  }
+  // closed = known games only, items = known tools only. Everything closed is allowed: then the breaks between classes open nothing.
+  function normalizeBetween(w, policy) {
+    function clean(v, game) { return listOf(v).map(String).filter(function (id, k, a) { return a.indexOf(id) === k && ITEM.test(id) && policy.isKnown(id) && !policy.isTeacherOnly(id) && isGame(id) === game; }); }
+    w = w && typeof w === 'object' ? w : {};
+    return { closed: clean(w.closed, true), items: clean(w.items, false) };
   }
   // The breaks between two class times that every one of these days has: [{ start, end }], to pick with one tap.
   function gaps(times, days) {
@@ -160,8 +196,8 @@
     return listOf(w.days).filter(function (d) { return day.dayTimes(times, d).some(function (c) { return c.start < e && (c.end > s || c.end <= c.start); }); });
   }
 
-  var api = { DAYS: DAYS, DAY_SHORT: DAY_SHORT, MAX_BREAKS: MAX_BREAKS, breaksOf: breaksOf, onNow: onNow, active: active, stopMarks: stopMarks, effective: effective,
-    next: next, normalize: normalize, timeText: timeText, daysText: daysText, gaps: gaps, inClass: inClass, keepsTimes: keepsTimes };
+  var api = { DAYS: DAYS, DAY_SHORT: DAY_SHORT, MAX_BREAKS: MAX_BREAKS, isGame: isGame, opens: opens, betweenOf: betweenOf, breaksOf: breaksOf, onNow: onNow, active: active, stopMarks: stopMarks, effective: effective,
+    next: next, normalize: normalize, normalizeBetween: normalizeBetween, timeText: timeText, daysText: daysText, gaps: gaps, inClass: inClass, keepsTimes: keepsTimes };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.B3Recess = api;
 })(typeof window !== 'undefined' ? window : globalThis);

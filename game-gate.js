@@ -615,10 +615,10 @@
   var ARCADE_LEAVES = ["gamesLocked", "itemAccess", "schedule"];
   // Scheduled recess (recess-core.js): what is open right now = the class's list plus the recess that is on. lastRecess keeps the last
   // answer, so one failed read never closes a recess that is on.
-  var lastRecess = { classId: "", value: null };
+  var lastRecess = { classId: "", value: undefined };   // null = nothing saved (all games at recess); undefined = not read (opens nothing)
   function recessPath(classId) { return "b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId) + "/locks/recess"; }
   function openState() {
-    if (!window.B3Recess || !arcadeState || !arcadeState.recess) return arcadeState;
+    if (!window.B3Recess || !arcadeState || arcadeState.recess === undefined) return arcadeState;
     return Object.assign({}, arcadeState, { itemAccess: window.B3Recess.effective(arcadeState.itemAccess, arcadeState.recess, schoolNow(), classRow(lastSettings, studentClassId)) });
   }
   // Daily minutes: this boy's play time today per game (seconds), counted only while he is really playing (this page open, visible,
@@ -973,10 +973,10 @@
         // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
         // "Report a bug" pill picks its spot once the page settles).
         if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261215-day1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(arcadeState.itemAccess,schoolNow()).length)decide(lastSettings);},function(){});
-        // Recess rules: also without waiting (a stuck download must never hang the page). Look again once they are here, if the class has recess.
-        if(!window.B3Recess)loadOneScript(new URL("recess-core.js?v=20261216-switch1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&arcadeState.recess)decide(lastSettings);},function(){});
+        // Recess rules: also without waiting (a stuck download must never hang the page). Look again once they are here.
+        if(!window.B3Recess)loadOneScript(new URL("recess-core.js?v=20261217-all1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&arcadeState.recess!==undefined)decide(lastSettings);},function(){});
         arcadeStudentId=studentId;
-        var recessClass=studentClassId,recessRead=fetchJson(databaseUrl()+"/"+recessPath(recessClass)+".json").then(function(v){lastRecess={classId:recessClass,value:v};},function(){if(lastRecess.classId!==recessClass)lastRecess={classId:recessClass,value:null};});
+        var recessClass=studentClassId,recessRead=fetchJson(databaseUrl()+"/"+recessPath(recessClass)+".json").then(function(v){lastRecess={classId:recessClass,value:v};},function(){if(lastRecess.classId!==recessClass)lastRecess={classId:recessClass,value:undefined};});
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         await recessRead;
         arcadeState={recess:lastRecess.value};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});

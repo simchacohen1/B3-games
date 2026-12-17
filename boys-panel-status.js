@@ -64,7 +64,7 @@
     var classPath = 'multiplayerCenter/workspaces/' + workspace + '/classes/' + classId;
     // Scheduled recess (recess-core.js) counts as open while it is on; it follows the same class times and lock (state.lock).
     function current() {
-      if (!root.B3Recess || !state.recess) return state;
+      if (!root.B3Recess || state.recess === undefined) return state;
       return Object.assign({}, state, { itemAccess: root.B3Recess.effective(state.itemAccess, state.recess, schoolNow(), state.lock) });
     }
     function emit() { if (any) { var s = current(); cb(summarize(policy, s, schoolNow()), describe(policy, s, schoolNow())); } }

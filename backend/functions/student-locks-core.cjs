@@ -123,8 +123,9 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
     // Two teachers of one class: never silently overwrite what the other one just saved.
     if ((Number(body.basedOn) || 0) !== (Number(had.updatedAt) || 0)) fail(409, 'The recess times were just changed on another screen. Look at them again, then save.');
     let breaks;
+    const between = recessCore.normalizeBetween(body.between === undefined ? had.between : body.between, arcadeOpen);   // the breaks between class times
     try { breaks = recessCore.normalize(body.breaks || [], arcadeOpen); } catch (error) { fail(400, error.message); }
-    await store.update({ [`${root}/recess`]: { ...(Object.keys(breaks).length ? { breaks } : {}), updatedAt: now, by: identity.uid, byName: auth.name } });
+    await store.update({ [`${root}/recess`]: { between, ...(Object.keys(breaks).length ? { breaks } : {}), updatedAt: now, by: identity.uid, byName: auth.name } });
     return { ok: true, updatedAt: now };
   }
   // Closing by hand during recess: the item stays closed until this recess ends, and opens again at the next one.
@@ -214,8 +215,8 @@ async function recessRow(store, classId, workspaceId = WS) {
 async function withRecess(store, classId, itemAccess, { row, now = Date.now(), workspaceId = WS } = {}) {
   if (!validId(classId) || !validId(workspaceId)) return itemAccess;
   try {
-    const recess = await store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}/locks/recess`);
-    if (!recess || !recess.breaks) return itemAccess;
+    const recess = (await store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}/locks/recess`)) ?? null;
+    // Nothing saved = all games at recess. undefined = not read: opens nothing.
     return recessCore.effective(itemAccess, recess, now, row ? { ...row, classId } : await recessRow(store, classId, workspaceId));
   } catch (error) { return itemAccess; }
 }
