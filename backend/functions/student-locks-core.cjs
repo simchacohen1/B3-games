@@ -130,8 +130,9 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
   // Closing by hand during recess: the item stays closed until this recess ends, and opens again at the next one.
   // No items = everything in the recess that is on now. recessResume takes that back.
   if (action === 'recessStop' || action === 'recessResume') {
-    const row = await recessRow(store, classId), updates = {};
-    for (const [id, until] of Object.entries(locks.recess?.stopped || {})) if (!(Number(until) > now)) updates[`${root}/recess/stopped/${id}`] = null;
+    const row = await recessRow(store, classId), updates = {}, resumeAll = action === 'recessResume' && !Array.isArray(body.items);
+    // Opening everything again takes back every stop, also when a class time starts at that same moment (nothing is "on" then).
+    for (const [id, until] of Object.entries(locks.recess?.stopped || {})) if (resumeAll || !(Number(until) > now)) updates[`${root}/recess/stopped/${id}`] = null;
     const marks = recessCore.stopMarks(locks.recess, now, row, Array.isArray(body.items) ? body.items : null), ids = Object.keys(marks);
     for (const id of ids) updates[`${root}/recess/stopped/${id}`] = action === 'recessStop' ? marks[id] : null;
     if (Object.keys(updates).length) await store.update(updates);

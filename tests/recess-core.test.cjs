@@ -185,6 +185,12 @@ test('stop and open again: only what is in the recess that is on now', async () 
   await as(db, 'mine', { action: 'recessStop' }, ny(MON, 14));
   assert.equal(db.writes.length, 3, 'nothing is on at 2 pm');
 });
+test('REGRESSION: "Open recess again" is never lost, also when a class time starts at that moment', async () => {
+  const at = 'b3Games/workspaces/b3-2026/classes/X1/locks/recess/stopped/', db = fakeDb({ recess: { ...LUNCH, stopped: { checkers: ny(MON, 12, 45), chazara: ny(MON, 12, 45) } } });
+  db.data['multiplayerCenter/workspaces/b3-2026/classes/X1/schedule'] = { enabled: true, days: { mon: { a: { start: '12:05', end: '12:30' } } } };
+  await as(db, 'mine', { action: 'recessResume' });
+  assert.deepEqual(db.writes, [{ [at + 'checkers']: null, [at + 'chazara']: null }]);
+});
 test('the server opens the same things, and a failed read opens nothing', async () => {
   const now = ny(MON, 12, 10);
   assert.equal((await withRecess(fakeDb({ recess: LUNCH }), 'X1', null, { now })).openUntil.checkers, ny(MON, 12, 45));

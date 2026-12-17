@@ -57,7 +57,8 @@ async function boyPage(browser: Browser, boy: Boy, wrongBy = 0, zone?: string) {
   await signInFreshBoy(page, SITE, FRESH!, boy);
   return page;
 }
-const toolOpen = (page: Page) => page.getByRole('button', { name: /Turn on My Chayus Meter/ });
+// Really open: the page's own button is there under the closed screen too, so the closed screen has to be gone.
+const expectToolOpen = async (page: Page, timeout = 45000) => { await expect(gate(page)).toBeHidden({ timeout }); await expect(page.getByRole('button', { name: /Turn on My Chayus Meter/ })).toBeVisible({ timeout }); };
 const gate = (page: Page) => page.locator('#b3GateTitle');
 const create = (page: Page, gameKey: string) => page.evaluate(async ({ gameKey, classId }) => {
   try { await (window as any).firebase.app().functions('us-central1').httpsCallable('multiplayerGameAction')({ action: 'create', gameKey, workspaceId: 'b3-2026', classId, computerOpponent: true }); return 'made'; }
@@ -124,7 +125,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
 
   // It opens by itself while the boys are looking at the closed page.
   await wrongClock.waitForTimeout(Math.max(0, start - Date.now()));
-  await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 }); await expect(gate(wrongClock)).toBeHidden();
+  await expectToolOpen(wrongClock); await expect(gate(wrongClock)).toBeHidden();
   expect(Date.now()).toBeGreaterThanOrEqual(start);
   await shot(wrongClock, 'boy-with-wrong-clock-recess-opened-by-itself');
   const card = (name: string) => gamer.getByRole('button', { name: 'Start Game: ' + name });
@@ -154,7 +155,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await expect(teacher.locator('[data-open]').filter({ visible: true }).first()).toHaveText('1 open', { timeout: 8000 });
   await shot(teacher, 'panel-recess-stopped');
   await teacher.locator('#recessResume').click();
-  await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 });
+  await expectToolOpen(wrongClock);
 
   // A class time starts: the class is closed, recess too. The class is over: recess is on again.
   await stagingDb('PUT', TIMES, { enabled: true, days: { [nyDay()]: { a: { start: nyTime(Date.now() - 120000), end: nyTime(Date.now() + 20 * 60000) } } } });
@@ -165,10 +166,10 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await shot(wrongClock, 'boy-class-time-closes-recess');
   // The class does not keep to its schedule: the same saved class time does nothing, so recess is on again while it runs.
   await stagingDb('PUT', `${TIMES}/enabled`, false);
-  await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 });
+  await expectToolOpen(wrongClock);
   await expect.poll(() => create(gamer, GAME), { timeout: 30000 }).toBe('made');
   await stagingDb('DELETE', TIMES);
-  await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 });
+  await expectToolOpen(wrongClock);
 
   // It closes by itself at the end.
   await teacher.locator('#recessTimesBtn').click();
@@ -176,7 +177,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   const soon = Math.ceil((Date.now() + 45000) / 60000) * 60000;
   await teacher.locator('#recessEnd').fill(nyTime(soon)); await teacher.locator('#recessSave').click();
   await expect(teacher.locator('.rc-status')).toHaveText('Saved.', { timeout: 30000 });
-  if (Date.now() < soon - 8000) await expect(toolOpen(wrongClock)).toBeVisible();
+  if (Date.now() < soon - 8000) await expectToolOpen(wrongClock, 5000);
   await wrongClock.waitForTimeout(Math.max(0, soon - Date.now()));
   await expect(gate(wrongClock)).toHaveText(/Closed right now/, { timeout: 20000 });
   await expect.poll(() => create(gamer, GAME), { timeout: 20000 }).not.toBe('made');
