@@ -1104,12 +1104,23 @@ window.addEventListener('pagehide',()=>{if(isTeacher)endClass();else leaveClass(
 // A student whose tab or computer vanished without saying goodbye stops pinging (every 4 seconds). The browser can take
 // a long time to notice the dead link, so the teacher drops anyone silent for a minute (a student still there reconnects by himself).
 const SILENT_MS=60000;
+// A Student Screens window (teacher-tabs.js) never drops anybody: its boys are copies of the teaching tab's list, and that tab decides. It used to
+// drop every boy for good after a minute in the background, and his tile stayed "Reconnecting…" until the teacher refreshed (17 Dec 2026).
+let linkDownSweeps=0;
+// The link to the connection service, looked at every 5 s and not only when the teacher comes back to this tab: while it is down, a boy who
+// changes page cannot get in. Two looks in a row, so a reconnect that is under way is left alone.
+function checkTeacherLink(){
+  const sock=peer&&peer.socket&&peer.socket._socket,down=started&&!!peer&&!peer.destroyed&&(peer.disconnected||!!sock&&sock.readyState>1);
+  linkDownSweeps=down?linkDownSweeps+1:0;
+  if(linkDownSweeps>=2){linkDownSweeps=0;teacherReconnectNow(false)}
+}
 if(isTeacher&&typeof setInterval==='function')setInterval(()=>{
+  if(window.ClassPointerTeacherTabs?.isCompanion?.())return;
   const now=Date.now();
   // This timer runs every 5 s. A much longer gap means this whole page was asleep (laptop lid, frozen tab): wake up properly
   // first, so the boys are not dropped for the silence that happened while the teacher was away.
   if(now-lastSweepAt>12000)teacherWoke();
-  lastSweepAt=now;
+  lastSweepAt=now;checkTeacherLink();
   for(const m of Array.from(presence.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){sweepDrops++;try{m.connection.close()}catch{}dropPresence(m)}
   for(const m of Array.from(members.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){sweepDrops++;try{m.connection.close()}catch{}removeMember(m)}
 },5000);

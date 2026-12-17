@@ -9,7 +9,9 @@ import { loadCredentials } from './staging-common';
 //      first tab goes on showing Student Screens;
 //   2. the Interactive there: 2/2 see it, while the first tab leaves Student Screens, opens it again and is refreshed: never less than 2/2;
 //   3. Whiteboard in the watching tab while the other shares: he is asked, and Cancel changes nothing;
-//   4. a boy on a closed activity sees the lock, and the teacher's page knows it is closed.
+//   4. the sharing tab is refreshed: the boys come back and Student Screens reconnects by itself (with PR 1437);
+//   5. the teaching tab is CLOSED and only the watching tab is left (what happened live at 11:19): sharing there reaches both boys;
+//   6. a boy on a closed activity sees the lock, and the teacher's page knows it is closed.
 // Run on GitHub (Staging browser tests): FTT_TEACHHERE_PREVIEW / _BOYS / _CLASS / _SHOTS are filled in by the run.
 const SITE = String(process.env.FTT_TEACHHERE_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_TEACHHERE_PREVIEW must be a fun-torah-tools-staging address.');
@@ -122,10 +124,37 @@ test('one tab shares, the other shows Student Screens, and the boys follow the o
   await screens.locator('#cpTeachHere').getByRole('button', { name: 'Cancel' }).click();
   await steady('Cancel');
 
-  // 4. An activity that is closed for the class: the boy is behind the lock and the teacher's page knows.
-  await share.evaluate(() => (window as any).ClassPointerInteractive.stop(true));
+  // 4. The SHARING tab is refreshed: it runs the lesson again, the boys come back, and Student Screens reconnects with nobody touching it.
+  await tabButton('screens').click();
+  await expect.poll(live, { timeout: 60000 }).toBe(2);
+  await screens.evaluate(() => { (window as any).__same = true; });
+  await share.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => owns(share), { timeout: 90000, message: 'the refreshed tab runs the lesson again' }).toBe(true);
+  await expect.poll(() => joined(share), { timeout: 120000, message: 'both boys are back' }).toBe(2);
+  await expect.poll(() => joined(screens), { timeout: 60000, message: 'Student Screens has both boys again' }).toBe(2);
+  await expect.poll(async () => { const t = await screens.locator('.board-tile').allInnerTexts(); return t.length === 2 && !t.some(x => /Reconnecting|another tab or app|Old picture/.test(x)); }, { timeout: 90000, message: 'both tiles are live again' }).toBe(true);
+  expect(await screens.evaluate(() => (window as any).__same), 'the Student Screens tab was not refreshed').toBe(true);
+  expect(await companion(screens), 'and it still only watches').toBe(true);
+  await shot(screens, 'student-screens-back-after-sharing-tab-was-refreshed');
+
+  // 5. The teaching tab is closed. One Class Pointer tab is left, and it was only watching: what he shares there reaches the boys.
+  await share.close();
+  await expect.poll(() => joined(screens), { timeout: 30000 }).toBe(0);
+  await tabButton('teach').click();
+  await screens.evaluate(() => { void (window as any).ClassPointerInteractive.open({ html: '<!doctype html><title>Pesukim</title><body><h1>Parsha workbook test page</h1></body>', name: 'Workbook test', mode: 'own' }); });
+  await expect.poll(() => owns(screens), { timeout: 30000, message: 'the only tab left runs the lesson' }).toBe(true);
+  await expect(screens.locator('#cpTeachHere'), 'no question').toHaveCount(0);
+  await expect(screens.locator('#cpiaSee')).toHaveText('✓ 2/2 see it', { timeout: 120000 });
+  await shot(screens, 'only-one-tab-left-interactive-2-of-2'); await shot(kids[0], 'boy1-sees-it-from-the-only-tab');
+  await screens.evaluate(() => (window as any).ClassPointerInteractive.stop?.(true));
+  await screens.locator('[data-source="openWhiteboard"]').click();
+  await screens.getByRole('button', { name: /Show to students/ }).first().click();
+  for (const [i, s] of kids.entries()) await expect.poll(() => seesLesson(s), { timeout: 90000, message: 'boy ' + (i + 1) + ' sees the whiteboard from the only tab' }).toBe(true);
+  await shot(screens, 'only-one-tab-left-whiteboard'); await shot(kids[1], 'boy2-sees-the-whiteboard-from-the-only-tab');
+
+  // 6. An activity that is closed for the class: the boy is behind the lock and the teacher's page knows.
   await kids[0].goto(SITE + '/shorashim/index.html', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => kids[0].evaluate(() => (window as any).B3GameGate?.isLocked?.()), { timeout: 60000, message: 'Shorashim is closed for this class' }).toBe(true);
-  await expect.poll(() => share.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).some((m: any) => m.closed === true && /Shorashim/i.test(m.activity))), { timeout: 60000 }).toBe(true);
+  await expect.poll(() => screens.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).some((m: any) => m.closed === true && /Shorashim/i.test(m.activity))), { timeout: 60000 }).toBe(true);
   await shot(kids[0], 'boy1-closed-shorashim-shows-the-lock');
 });

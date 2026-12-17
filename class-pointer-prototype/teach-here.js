@@ -4,6 +4,7 @@
    opened his Interactive in such a tab: "0/9 see it", and no word about why.
    The rule now: the tab that SHARES runs the lesson, whichever tab was opened first.
    - He starts to share in a tab that only watches, and the other tab shows nothing: the lesson moves here by itself, with no question.
+   - The teaching tab was closed and this is the one that is left: the same, at once (live 17 Dec 2026: the last tab went on watching nobody).
    - The other tab is showing something (or has the boys' whiteboards open): it stays in charge, and he is asked first.
    The tab that gave the lesson away becomes the Student Screens window. The boys' pages follow by themselves in a few seconds, and what he
    opened is sent to each boy as he arrives. A tab that only watches never asks for the lesson.
@@ -60,12 +61,13 @@
   if(classId&&typeof BroadcastChannel==='function'){try{chan=new BroadcastChannel(NAME);chan.onmessage=event=>onMessage(event.data)}catch{chan=null}}
 
   // ---------- the tab that wants to share ----------
-  async function take(run,needsLesson){
+  async function take(run,needsLesson,alone){
     const clicked=Date.now();
     window.ClassPointerBridge?.status?.('Moving your lesson to this tab…');
     // Off Student Screens first: while that is open, a lesson is not shown to the boys.
     if(window.ClassPointerBoards?.workspace?.())document.querySelector('.cp-workspace-tab[data-workspace="teach"]')?.click();
-    const given=answer('given',ANSWER_MS);post({t:'take'});
+    // No tab answers: there is nobody to wait for. A stuck one gives way by itself, because the newest lesson of a class wins.
+    const given=alone?null:answer('given',ANSWER_MS);post({t:'take'});
     const from=(await given)?.from;
     tabs()?.stopCompanion?.();
     if(dash)Object.assign(dash,ownDash);
@@ -84,7 +86,8 @@
     try{
       const reply=answer('used',USED_MS);post({t:'used?'});
       const other=await reply;
-      if(other&&other.used===false||await question(!other))await take(run,needsLesson);
+      if(other?other.used===false:tabs()?.ownerClosed?.()===true)await take(run,needsLesson,!other);
+      else if(await question(!other))await take(run,needsLesson,!other);
     }finally{busy=false}
   }
   function question(silent){

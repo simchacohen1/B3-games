@@ -121,3 +121,22 @@ test('a boy behind the lock is named as behind the lock, not as if he was in the
   assert.match(read('activity-share.js'),/type:'tab-state'[^\n]*closed:window\.B3GameGate\?\.isLocked\?\.\(\)===true/);
   assert.match(read('classroom.js'),/member\.closed=message\.closed===true/);
 });
+test('the teaching tab was closed and only the watching tab is left: sharing there starts the lesson at once, with no question',async()=>{
+  // Live 17 Dec 2026, 11:19: the lesson's tab was closed, the one tab left kept watching, and what he shared there reached nobody.
+  const Hub=makeHub(),log=[],one=tab(Hub,A,log,'one'),two=tab(Hub,A,log,'two');
+  await one.start();one.shows('whiteboard');await two.start();await sleep(20);
+  one.document.dispatchEvent({type:'class-pointer-taken-over',detail:{quiet:true,ended(){}}});   // the tab closes: its lesson ends
+  await until(()=>two.tabs.ownerClosed());log.length=0;
+  assert.ok(two.watches(),'it still only watches until he shares');
+  const from=Date.now();two.click();
+  await until(()=>two.owns()&&log.includes('two opens whiteboard'),4000);
+  assert.ok(Date.now()-from<4000,'nobody is waited for');
+  assert.equal(two.dialog(),null,'no question');
+});
+test('the teaching tab was only refreshed: the watching tab does not take over, and it is no longer "closed" once the lesson is back',async()=>{
+  const Hub=makeHub(),log=[],one=tab(Hub,A,log,'one'),two=tab(Hub,B,log,'two');
+  await one.start();await two.start();await sleep(20);one.tabs.ownerEnded();await until(()=>two.tabs.ownerClosed());
+  assert.ok(two.watches());
+  new Hub(two.tabs.channelName).postMessage({t:'roster',from:'lesson tab again',list:[]});
+  await until(()=>!two.tabs.ownerClosed());assert.ok(two.watches());
+});
