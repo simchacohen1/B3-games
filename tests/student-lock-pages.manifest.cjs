@@ -13,6 +13,8 @@ const STUDENT_PAGES = {
   // Teacher Labs: a lab tool is teacher-made content like a Class Activity, so the Class Activities lock covers it too.
   "labs/index.html": "class-activities",
   "labs/view.html": "class-activities",
+  // The door to Rabbi Litvin's separate site (Shakla v'Tarya, B5 ET Morning only): one class's own tool, like a lab tool.
+  "shakla/index.html": "class-activities",
   "class-pointer-prototype/classroom.html": "class-pointer",
   "class-pointer-prototype/index.html": "class-pointer",
   "class-pointer-prototype/my-files.html": "class-pointer",
@@ -95,6 +97,7 @@ const EXEMPT_PAGES = {
   "shorashim/revamp/teacher.html": "teacher",
   "activity-history/index.html": "teacher activity history (teacher sign-in)",
   "school-usage-report/index.html": "school usage report (owner and principal sign-in)",
+  "principal-watch/index.html": "principal watch-only view of live lessons (principal sign-in)",
   "bug-reports/index.html": "bug report inbox (teacher and owner sign-in)",
   "whats-new/index.html": "what's new for teachers (teacher, principal and owner sign-in)",
   "student-report/index.html": "teacher report (teacher sign-in)",
@@ -116,5 +119,5 @@ const QUIZ_FEATURES = {
   "record_pesukim/student.html": "chumash-quiz",
   "record-mishnayos/student.html": "record-mishnayos-quiz"
 };
-const GATE_IS_TOOL_GRANT = { "record-mishnayos/student.html": "posuk-practice-scroll", "davening_student_app_et/index.html": "davening", "davening_student_app_wt/index.html": "davening" };
+const GATE_IS_TOOL_GRANT = { "shakla/index.html": "lab-shaklavtarya", "record-mishnayos/student.html": "posuk-practice-scroll", "davening_student_app_et/index.html": "davening", "davening_student_app_wt/index.html": "davening" };
 module.exports = { STUDENT_PAGES, EXEMPT_PAGES, IGNORED_DIRS, QUIZ_FEATURES, GATE_IS_TOOL_GRANT };
