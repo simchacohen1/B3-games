@@ -127,9 +127,12 @@ test('the three choices last until the next class time starts, for B3 and for ev
   const press=async mode=>{await m(s,identity,{classId:'et',action:'platform',mode},monday);return s.data.writes.filter(x=>root+'mode' in x).at(-1);};
   for(const [mode,until] of [['locked',next],['open',next],['auto',null]]){const w=await press(mode);assert.equal(w[root+'mode'],mode);assert.equal(w[root+'modeUntil'],until,dir+' '+mode);}
   // Times that are only saved do nothing: Open and Locked stay until changed, and only "Keep to schedule" starts them (owner, 16 Dec 2026).
-  schedule={enabled:false,days};
-  for(const mode of ['locked','open']){const w=await press(mode);assert.equal(w[root+'modeUntil'],null,dir+' '+mode);assert.equal(flag in w,false,dir+' '+mode);}
-  assert.equal((await press('auto'))[flag],true,dir);
+  // A class outside B3: B3 ET and WT always keep to their times.
+  const o=store({assigned:['c1']}),c1=k=>k.replace('/classes/et/','/classes/c1/');o.data.classes.c1={active:true};
+  const own=o.get;o.get=async p=>p.endsWith('/classes/c1/schedule')?{enabled:false,days}:own(p);
+  const pick=async mode=>{await m(o,identity,{classId:'c1',action:'platform',mode},monday);return o.data.writes.filter(x=>c1(root)+'mode' in x).at(-1);};
+  for(const mode of ['locked','open']){const w=await pick(mode);assert.equal(w[c1(root)+'modeUntil'],null,dir+' '+mode);assert.equal(c1(flag) in w,false,dir+' '+mode);}
+  assert.equal((await pick('auto'))[c1(flag)],true,dir);
  }
 });
 test('"Close until recess" ends when the next recess starts, and the whole-site switch is kept by every other change',async()=>{
