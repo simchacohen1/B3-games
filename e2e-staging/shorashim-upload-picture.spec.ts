@@ -10,11 +10,11 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const SHOTS = process.env.FTT_SHORASHIM_UPLOAD_SHOTS || path.join('staging-results', 'shorashim-upload-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const creds = loadCredentials();
-const boy = creds?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && s.name === 'Test Student A2');
+const boy = creds?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && s.name === 'Test Student A1');
 const teacher = creds?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const owner = creds?.adultAccounts.find(a => a.role === 'owner') as any;
 test.skip(!SITE || !boy || !teacher || !owner, 'NOT VERIFIED: set FTT_SHORASHIM_UPLOAD_PREVIEW and the fictional staging credentials');
-const BOY_ID = 'test_student_alef2', LEVEL = 41;
+const BOY_ID = 'test_student_alef', LEVEL = 41;   // A1: shorashim-pictures-tabs uses (and cleans up) A2 in the same run
 const tempClass = (...a: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...a], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 let n = 0;
 const shot = (p: Page, name: string) => p.screenshot({ path: path.join(SHOTS, String(++n).padStart(2, '0') + '-' + name + '.png') });
