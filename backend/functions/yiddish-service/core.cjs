@@ -79,10 +79,12 @@ async function identity(body){
  const settings=await get('b3Games/siteSettings')||{};
  if(settings.siteEnabled===false)fail(403,'Yiddish is closed for your class right now.');   // the owner's emergency lock beats everything
  // Yiddish is a learning game: it closes in class with the other games (owner, 16 Dec 2026), unless the teacher lets it through ("Allow now").
- const letThrough=Number(await get('multiplayerCenter/workspaces/'+WORKSPACE+'/classes/'+classId+'/itemAccess/allowUntil/yiddish'))>now();
+ // Both only for B3 and a class that keeps to its times; every other class works as it always did (owner, 16 Dec 2026).
+ const arcade='multiplayerCenter/workspaces/'+WORKSPACE+'/classes/'+classId,schedule=legacy(classId)?null:await get(arcade+'/schedule');
+ const letThrough=classDay.follows(classId,schedule)&&Number(await get(arcade+'/itemAccess/allowUntil/yiddish'))>now();
  if(legacy(classId)){
   if(!policy.isGameEnabledForClass(settings,classId,'yiddish')||!(letThrough||classDay.isOpen({classId,settings},now())||policy.studentHasGameOverride(settings,session.studentId,'yiddish')||(String(settings.classLockedGameOverride?.[classId]||'').split(',').map(v=>v.trim()).includes('yiddish')&&!(Number(settings.classLockedGameOverrideUntil?.[classId]?.yiddish)>0&&Number(settings.classLockedGameOverrideUntil[classId].yiddish)<=now()))))fail(403,'Yiddish is closed for your class right now.');
- }else if(row.classRecord.toolGrants?.yiddish!==true||(!letThrough&&!(Number(row.classRecord.access?.stars?.yiddish)>now())&&!classDay.isOpen({classId,access:row.classRecord.access,siteEnabled:row.classRecord.siteEnabled,schedule:await get('multiplayerCenter/workspaces/'+WORKSPACE+'/classes/'+classId+'/schedule')},now())))fail(403,'Yiddish is closed for your class right now.');
+ }else if(row.classRecord.toolGrants?.yiddish!==true||(!letThrough&&!(Number(row.classRecord.access?.stars?.yiddish)>now())&&!classDay.isOpen({classId,access:row.classRecord.access,siteEnabled:row.classRecord.siteEnabled,schedule},now())))fail(403,'Yiddish is closed for your class right now.');
  return {id:session.studentId,name:row.profile?.name||row.classRecord.members[session.studentId].name||session.studentId,classId};
 }
 

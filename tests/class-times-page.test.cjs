@@ -57,13 +57,18 @@ test('class names only: nothing about a student is read', async () => {
     assert.ok(!p.reads.some(r => /members|students/.test(r) || /\/classes\/[^/]+$/.test(r)), p.reads.join('\n'));
   }
 });
-test('saving the times writes only that class, and never with the old "close outside" switch on', async () => {
+test('saving the times writes only that class, and does not start them: that is the choice Keep to schedule', async () => {
   const p = await open({ data: world(), search: '?class=b' });
   p.addMonday(); await p.save();
   assert.equal(JSON.stringify(p.writes), JSON.stringify([['multiplayerCenter/workspaces/b3-2026/classes/b/schedule', { enabled: false, days: { mon: { a: { start: '13:00', end: '14:00' } } } }]]));
   assert.equal(D.isOpen({ classId: 'b', access: {}, schedule: p.writes[0][1] }, Date.parse('2026-12-14T23:00:00Z')), true);
-  assert.equal(D.isOpen({ classId: 'b', access: {}, schedule: p.writes[0][1] }, Date.parse('2026-12-14T18:30:00Z')), false, 'closed during its class time');
-  assert.equal(p.$('status').textContent, 'Saved.');
+  const inClass = Date.parse('2026-12-14T18:30:00Z'), saved = p.writes[0][1];
+  assert.equal(D.isOpen({ classId: 'b', access: {}, schedule: saved }, inClass), true, 'nothing changes for the boys yet');
+  assert.equal(D.isOpen({ classId: 'b', access: { mode: 'auto' }, schedule: { ...saved, enabled: true } }, inClass), false, 'closed during its class time once the teacher chose it');
+  assert.equal(p.$('status').textContent, 'Saved. Not in use yet: choose Keep to schedule on Teacher Home.');
+  const using = world(); using.multiplayerCenter.workspaces['b3-2026'].classes.b = { schedule: { enabled: true, days: { tue: { a: { start: '09:00', end: '10:00' } } } } };
+  const q = await open({ data: using, search: '?class=b' }); q.addMonday(); await q.save();
+  assert.equal(q.writes[0][1].enabled, true, 'a class that keeps to its times goes on doing so'); assert.equal(q.$('status').textContent, 'Saved.');
   assert.equal(p.$('missing').textContent, 'Every class you can see has its times.');
 });
 test('B3 ET / WT: the same page shows their own timetable and saves it there, up to 6 times a day', async () => {

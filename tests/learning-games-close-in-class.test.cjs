@@ -13,7 +13,7 @@ test('the learning games close in class; the learning tools do not', () => {
 });
 
 const ny = t => Date.parse(`2026-12-14T${t}:00-05:00`);   // a Monday
-const TIMES = { enabled: false, days: { mon: { a: { start: '09:00', end: '10:00' }, b: { start: '10:15', end: '11:00' } } } };
+const TIMES = { enabled: true, days: { mon: { a: { start: '09:00', end: '10:00' }, b: { start: '10:15', end: '11:00' } } } };
 async function boy(classId) {
   let at = ny('08:30');
   const arcade = 'multiplayerCenter/workspaces/b3-2026/classes/' + classId, record = 'b3Games/workspaces/b3-2026/classes/' + classId;

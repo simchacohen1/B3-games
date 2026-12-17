@@ -62,11 +62,13 @@ async function isOpen(classId) {
   const [settings, access, siteEnabled, schedule] = await Promise.all([store.get('b3Games/siteSettings'), store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/access`),
     store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/siteEnabled`), store.get(`${base}/schedule`)]);
   if ((settings || {}).siteEnabled === false) return false;
-  // My Island closes in class like a game. Then, or while the class is locked, only "Allow now" opens it.
   const classRow = { access: access || {}, siteEnabled, schedule }, day = dayStatus({ classId, settings: settings || {}, classRow, game: true });
-  if (!day.open) return lockAllow.allowedThroughLock({ item: 'my-island', classId, settings: settings || {}, classRow, itemAccess });
+  const through = () => lockAllow.allowedThroughLock({ item: 'my-island', classId, settings: settings || {}, classRow, itemAccess });
+  // My Island closes in class like a game. Then, or while such a class is locked, only "Allow now" opens it.
+  // A class that keeps to no times (day.times) works as it always did: its list opens it, or "Allow now" (owner, 16 Dec 2026).
+  if (!day.open && day.times) return through();
   const state = { gamesLocked: flag, itemAccess, free: day.free, school: { defaultOn: defaults?.defaultOn || {}, dailyMinutes: defaults?.dailyMinutes || {}, groups: groups || {} } };
-  return arcadeOpen.evaluate(state, 'my-island', Date.now()).open === true;
+  return arcadeOpen.evaluate(state, 'my-island', Date.now()).open === true || through();
 }
 async function assertOpen(classId) {
   if (!await isOpen(classId)) throw fail(403, 'Your teacher has not opened My Island yet.');
