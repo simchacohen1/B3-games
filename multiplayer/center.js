@@ -51,7 +51,9 @@
       var policy = window.B3ArcadeOpen;
       var classPath = "multiplayerCenter/workspaces/" + wid + "/classes/" + cid;
       var state = {}, groupMap = {};
-      var allIds = policy.ITEMS.filter(function (item) { return !item.exempt; }).map(function (item) { return item.id; });
+      // Tools only THIS class has (Shakla v'Tarya for B5 ET Morning): listed with the student tools, in no other class's panel.
+      var classOnly = window.B3HomeToolRegistry ? window.B3HomeToolRegistry.classItems(cid) : [];
+      var allIds = policy.ITEMS.filter(function (item) { return !item.exempt; }).concat(classOnly).map(function (item) { return item.id; });
       var ticked = {};
       var tab = "open";
       // One clear button at the top opens the lock panel "What can the boys use?" (the only open/close control). Settings has its own button.
@@ -193,7 +195,7 @@
         var wrap = document.createElement("div");
         wrap.style.cssText = "overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0";
         if (pageMode) wrap.className = "bp-cols";
-        var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt && !item.category; }) }];
+        var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt && !item.category; }).concat(classOnly) }];
         // Teacher Labs: this class's lab tools (each closed by default, its own switch). Loaded from the server below.
         if (labItems.length) sections.push({ sid: "lab", name: "Lab tools", items: labItems });
         policy.GROUPS.forEach(function (g) {
@@ -436,7 +438,7 @@
         var text = document.createElement("span"); text.className = "bp-allow-text";
         if (!ids.length && classLock.inClass) { text.textContent = classLock.whole ? "\uD83D\uDD52 Class time: everything is closed. Tap a tool to open only that one for class." : "\uD83D\uDD52 Class time: games are closed, learning tools work as you set them. Tap a game to open only that one for class."; box.appendChild(text); return box; }
         if (!ids.length) { text.textContent = "\uD83D\uDD12 Class is locked. Press \u201cAllow now\u201d on a tool or game to let only that one through (for the time below)."; box.appendChild(text); return box; }
-        var nameOf = function (id) { var hit = policy.ITEMS.concat(labItems).filter(function (i) { return i.id === id; })[0]; return hit ? hit.name : id; };
+        var nameOf = function (id) { var hit = policy.ITEMS.concat(classOnly, labItems).filter(function (i) { return i.id === id; })[0]; return hit ? hit.name : id; };
         text.textContent = (classLock.inClass ? "\u2705 Open during class: " : "\u2705 Allowed during the lock: ") + ids.map(function (id) { return nameOf(id) + " (until " + allowLabel(allowedUntilOf(id)) + ")"; }).join(", ") + ". " + (!classLock.inClass ? "Everything else stays locked." : classLock.whole ? "Everything else stays closed." : "The other games stay closed.");
         var stopAll = document.createElement("button");
         stopAll.type = "button"; stopAll.id = "allowStopAll"; stopAll.textContent = ids.length > 1 ? "Stop allowing all" : "Stop allowing";

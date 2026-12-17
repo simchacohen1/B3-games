@@ -5,6 +5,7 @@ const words=require('./words.json');
 const story2=require('./story2.json');const words2=story2.words;
 const studentTools=require('../student-tool-policy.js');
 const classDay=require('../class-day.cjs');
+const lockAllow=require('../lock-allow-server.cjs');
 const vm=require('node:vm'),fs=require('node:fs');
 const sandbox={window:{},Intl,Date,console};vm.runInNewContext(fs.readFileSync(__dirname+'/site-policy.js','utf8'),sandbox);const policy=sandbox.window.B3SiteSettings;
 const fail=(code,message,details)=>{throw Object.assign(new Error(message),{code},details?{details}:{})};
@@ -78,11 +79,15 @@ async function identity(body){
  if(row.profile&&session.passcodeHash!==hash(await passcodeFor(session.studentId,row.profile,classId)))fail(401,'Your passcode changed. Sign in again.');
  const settings=await get('b3Games/siteSettings')||{};
  if(settings.siteEnabled===false)fail(403,'Yiddish is closed for your class right now.');   // the owner's emergency lock beats everything
- // Yiddish is a learning game: it closes in class with the other games (owner, 16 Dec 2026), unless the teacher lets it through ("Allow now").
- const letThrough=Number(await get('multiplayerCenter/workspaces/'+WORKSPACE+'/classes/'+classId+'/itemAccess/allowUntil/yiddish'))>now();
+ // Yiddish is a learning game: it closes in class with the other games (owner, 16 Dec 2026). A class outside B3 that does not keep to its times
+ // is open unless it is locked, as it always was (class-day.cjs).
+ const arcade='multiplayerCenter/workspaces/'+WORKSPACE+'/classes/'+classId,schedule=legacy(classId)?null:await get(arcade+'/schedule');
+ // "Allow now": the teacher let Yiddish through the class lock or the class time for a while. The page (game-gate.js) lets the boy in, so the
+ // server must too. Read only when the class is closed; the emergency lock and the tool switches still win.
+ const allowNow=async()=>lockAllow.allowedThroughLock({item:'yiddish',classId,settings,classRow:{...row.classRecord,schedule},itemAccess:await get(arcade+'/itemAccess')||{},date:new Date(now())});
  if(legacy(classId)){
-  if(!policy.isGameEnabledForClass(settings,classId,'yiddish')||!(letThrough||classDay.isOpen({classId,settings},now())||policy.studentHasGameOverride(settings,session.studentId,'yiddish')||(String(settings.classLockedGameOverride?.[classId]||'').split(',').map(v=>v.trim()).includes('yiddish')&&!(Number(settings.classLockedGameOverrideUntil?.[classId]?.yiddish)>0&&Number(settings.classLockedGameOverrideUntil[classId].yiddish)<=now()))))fail(403,'Yiddish is closed for your class right now.');
- }else if(row.classRecord.toolGrants?.yiddish!==true||(!letThrough&&!(Number(row.classRecord.access?.stars?.yiddish)>now())&&!classDay.isOpen({classId,access:row.classRecord.access,siteEnabled:row.classRecord.siteEnabled,schedule:await get('multiplayerCenter/workspaces/'+WORKSPACE+'/classes/'+classId+'/schedule')},now())))fail(403,'Yiddish is closed for your class right now.');
+  if(!policy.isGameEnabledForClass(settings,classId,'yiddish')||!(classDay.isOpen({classId,settings},now())||policy.studentHasGameOverride(settings,session.studentId,'yiddish')||(String(settings.classLockedGameOverride?.[classId]||'').split(',').map(v=>v.trim()).includes('yiddish')&&!(Number(settings.classLockedGameOverrideUntil?.[classId]?.yiddish)>0&&Number(settings.classLockedGameOverrideUntil[classId].yiddish)<=now()))||await allowNow()))fail(403,'Yiddish is closed for your class right now.');
+ }else if(row.classRecord.toolGrants?.yiddish!==true||(!(Number(row.classRecord.access?.stars?.yiddish)>now())&&!classDay.isOpen({classId,access:row.classRecord.access,siteEnabled:row.classRecord.siteEnabled,schedule},now())&&!await allowNow()))fail(403,'Yiddish is closed for your class right now.');
  return {id:session.studentId,name:row.profile?.name||row.classRecord.members[session.studentId].name||session.studentId,classId};
 }
 

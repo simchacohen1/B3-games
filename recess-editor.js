@@ -63,11 +63,11 @@
       add.id = 'recessAdd'; add.disabled = busy || list.length >= core.MAX_BREAKS;
       side.appendChild(add); side.scrollTop = top;
     }
-    // Part of it in a class time: said plainly, it stays closed then (the class times always win).
+    // Part of it in a class time: said plainly. It stays closed then, unless the class does not keep to its class times yet.
     function paintWarn() {
       var w = list[pick], days = w ? core.inClass(w, o.times()) : [];
       warn.hidden = !days.length;
-      warn.textContent = days.length ? 'Part of this is during class time on ' + core.daysText(days) + '. It stays closed until that class is over.' : '';
+      warn.textContent = days.length ? 'Part of this is during class time on ' + core.daysText(days) + (!o.row || core.keepsTimes(o.row()) ? '. It stays closed until that class is over.' : '. It opens anyway, until you choose Keep to schedule on Teacher Home.') : '';
       paintGaps();
     }
     // One tap for a break between two class times that all of the chosen days have.

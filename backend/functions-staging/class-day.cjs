@@ -16,6 +16,9 @@
  *   'open'    open whatever the timetable says, until the next class time starts (modeUntil), then 'auto' again
  * A class with no class times has no next class time: the choice stays until it is changed.
  *
+ * A class outside B3 uses its class times only after somebody chose "Keep to schedule" for it: that choice saves schedule/enabled = true.
+ * Until then saved times do nothing at all and the class is what it always was: open, or locked until it is unlocked (owner, 16 Dec 2026).
+ *
  * "Everything closes again when a class time starts" needs no timer job: whoever opens something (one tool, Allow now, a timed unlock, a
  * star) saves an end time that is never later than the start of the next class time (cap()).
  *
@@ -66,7 +69,9 @@
       .sort(function (a, b) { return a.start - b.start; });
   }
   function hasTimes(days) { return DAYS.some(function (d) { return dayTimes(days, d).length > 0; }); }
-  // The timetable of a class. o = { settings (b3Games/siteSettings), schedule (multiplayerCenter .../schedule) }.
+  // Does this class keep to its times? B3 always does; every other class from the first time "Keep to schedule" was chosen.
+  function follows(classId, schedule) { return isB3(classId) || !!schedule && typeof schedule === 'object' && schedule.enabled === true; }
+  // The timetable a class keeps to (nothing when it does not follow one). o = { settings (b3Games/siteSettings), schedule (multiplayerCenter .../schedule) }.
   function timesOf(classId, o) {
     o = o || {};
     if (isB3(classId)) {
@@ -76,7 +81,7 @@
       DAYS.forEach(function (d) { out[d] = b3Day(classId, d, w[d]); });
       return out;
     }
-    return o.schedule && typeof o.schedule === 'object' && o.schedule.days && typeof o.schedule.days === 'object' ? o.schedule.days : {};
+    return follows(classId, o.schedule) && o.schedule.days && typeof o.schedule.days === 'object' ? o.schedule.days : {};
   }
 
   // ---------- the clock (always New York) ----------
@@ -152,13 +157,15 @@
 
   // ---------- the choice ----------
   // What counts right now: 'auto' | 'locked' | 'open'. access = { mode, modeUntil }, siteEnabled = the class's older lock flag.
-  function choiceOf(classId, access, siteEnabled, days, now) {
+  // following: does the class keep to its times (follows())? Without it there are two states, as there always were: open or locked.
+  function choiceOf(classId, access, siteEnabled, days, now, following) {
     access = access || {};
     var until = Number(access.modeUntil) || 0;
+    if (!isB3(classId) && !following) return siteEnabled === false || (access.mode === 'locked' && !(until && until <= now)) ? 'locked' : 'open';
     if (until && until <= now) return 'auto';
     if (access.mode === 'locked') return 'locked';
     if (!isB3(classId) && siteEnabled === false && access.mode !== 'auto') return 'locked';
-    // Before there was a choice, "open" was simply how every class outside B3 was saved. Once such a class has class times it keeps to them.
+    // "Open" chosen while the class had no class times has no end. Once the class has times it keeps to them.
     if (access.mode === 'open') return until || isB3(classId) || !hasTimes(days) ? 'open' : 'auto';
     return 'auto';
   }
@@ -166,13 +173,15 @@
   // -> { open, choice, reason, until, times, next }
   //    reason: 'emergency' | 'timed' (a timed unlock) | 'locked' | 'open' | 'class' (a class time is running) | 'break' | 'no-times'
   //    until: when this ends by itself (ms), 0 = it does not
+  //    unused: the class has saved times, but nobody chose "Keep to schedule" yet
   //    inClass: a class time is running; free: outside the school day; wholeSite: the class's switch
   function status(o, now) {
     o = o || {}; now = Number(now) || Date.now();
     var id = o.classId, settings = o.settings || {};
     var access = (isB3(id) ? settings.classAccess && settings.classAccess[id] : o.access) || {};
-    var days = timesOf(id, o), choice = choiceOf(id, access, o.siteEnabled, days, now), run = running(days, now);
-    var out = { open: true, choice: choice, reason: 'no-times', until: 0, times: hasTimes(days), next: nextStart(days, now), inClass: !!run, free: offHours(days, now), wholeSite: access.wholeSite === true };
+    var days = timesOf(id, o), following = follows(id, o.schedule), choice = choiceOf(id, access, o.siteEnabled, days, now, following), run = running(days, now);
+    var out = { open: true, choice: choice, reason: 'no-times', until: 0, times: hasTimes(days), next: nextStart(days, now), inClass: !!run, free: offHours(days, now), wholeSite: access.wholeSite === true,
+      unused: !following && hasTimes(o.schedule && o.schedule.days) };
     function be(open, reason, until) { out.open = open; out.reason = reason; out.until = until || 0; return out; }
     if (settings.siteEnabled === false) return be(false, 'emergency');
     if (Number(access.openUntil) > now) return be(true, 'timed', Number(access.openUntil));
@@ -198,13 +207,13 @@
     if (st.reason === 'emergency') return 'The whole school is locked by the owner.';
     if (st.reason === 'timed') return 'Open' + till + ' (a timed unlock).';
     if (st.reason === 'locked') return 'Closed' + till + '.';
-    if (st.reason === 'open') return 'Open' + till + '.';
+    if (st.reason === 'open') return 'Open' + till + '.' + (st.unused ? ' To use its class times, choose Keep to schedule.' : '');
     if (st.reason === 'class') return (st.wholeSite ? 'Closed now: class time' : 'Class time: games are closed') + till + '.';
     if (st.reason === 'break') return 'Open now' + till + ', when class starts.';
     return 'Open. This class has no class times yet.';
   }
 
-  var api = { DAYS: DAYS, CHOICES: CHOICES, B3_TIMES: B3_TIMES, isB3: isB3, dayTimes: dayTimes, hasTimes: hasTimes, timesOf: timesOf, running: running,
+  var api = { DAYS: DAYS, CHOICES: CHOICES, B3_TIMES: B3_TIMES, isB3: isB3, dayTimes: dayTimes, hasTimes: hasTimes, follows: follows, timesOf: timesOf, running: running,
     nextStart: nextStart, nextBreak: nextBreak, offHours: offHours, cap: cap, choiceOf: choiceOf, status: status, isOpen: isOpen, clock: clock, words: words };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.B3ClassDay = api;

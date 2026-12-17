@@ -4,7 +4,7 @@
  *
  * Every class except B3 ET / WT is saved in its Multiplayer Center record (the owner and the class's own teacher may write it):
  *   multiplayerCenter/workspaces/<w>/classes/<c>/schedule = {
- *     enabled: false,    // not used any more. Always saved as false, so a page still open from before never closes a class by it
+ *     enabled: false,    // true = the class keeps to these times. Only choosing "Keep to schedule" turns it on; saving times never does
  *     days: { mon: { a: {start:"13:00", end:"14:00"}, b: {...} }, tue: {...}, ... }   // up to 3 class times a day: a, b, c
  *   }
  * B3 ET / WT keep theirs in the site settings, up to 6 a day (class-schedule-editor.js). Times are "HH:MM", 24 hour, start before end.
@@ -79,12 +79,12 @@
   }
 
   // What to save for a draft: the whole schedule object, or
-  // null when there is nothing to keep. Throws on a bad draft.
-  function toRecord(draft) {
+  // null when there is nothing to keep. Throws on a bad draft. following = the class already keeps to its times (that stays as it is).
+  function toRecord(draft, following) {
     if (!draft || typeof draft !== 'object') return null;
     var bad = problem(draft);
     if (bad) throw new Error(bad);
-    var out = { enabled: false, days: {} };
+    var out = { enabled: following === true, days: {} };
     DAYS.forEach(function (day) {
       var raw = own(draft.days, day);
       var list = windowsOf(Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? raw : []);

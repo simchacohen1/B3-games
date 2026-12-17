@@ -176,7 +176,7 @@
   }
   // Saves one class's times where that class keeps them; no times at all = nothing to keep. Gives back what is saved now.
   function store(id) {
-    if (!D.isB3(id)) { var value = S.toRecord(draft); return (value ? db.ref(path(id)).set(value) : db.ref(path(id)).remove()).then(function () { return value; }); }
+    if (!D.isB3(id)) { var now = classOf(id), value = S.toRecord(draft, D.follows(id, now && now.schedule)); return (value ? db.ref(path(id)).set(value) : db.ref(path(id)).remove()).then(function () { return value; }); }
     var week = {};
     S.DAYS.forEach(function (day) { week[day] = (draft.days[day] || []).map(function (w) { return { start: w.start, end: w.end }; }); });
     return signedIn().then(function () { return window.B3SiteSettings.updateClassLockWindows(id, week); }).then(function () { return { days: week }; });
@@ -201,7 +201,7 @@
       saving = false;
       var c = classOf(id); if (c) { c.schedule = value; c.state = hasTimes(value) ? 'times' : 'none'; }
       drawList();
-      if (id === cid) { $('save').disabled = !dirty; masterState(); say('Saved.'); }
+      if (id === cid) { $('save').disabled = !dirty; masterState(); say('Saved.' + (value && !D.isB3(id) && !D.follows(id, value) ? ' Not in use yet: choose Keep to schedule on Teacher Home.' : '')); }
     }, function (e) {
       saving = false;
       if (id !== cid) return;
@@ -220,7 +220,7 @@
     }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (ids) { return Object.keys(ids || {}); });
   }
   // The class picked for the whole site (class-confirm-gate.js), else the first class with no times, else the first one.
-  function siteClass(uid) { try { return localStorage.getItem('b3TeacherClass:' + uid) || localStorage.getItem('b3TeacherClass:*') || ''; } catch (e) { return ''; } }
+  function siteClass(uid) { try { return sessionStorage.getItem('b3PeekClass') || localStorage.getItem('b3TeacherClass:' + uid) || localStorage.getItem('b3TeacherClass:*') || ''; } catch (e) { return ''; } }
 
   async function start(user) {
     var token = await user.getIdTokenResult(), claims = token && token.claims || {};

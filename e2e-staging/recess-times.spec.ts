@@ -151,7 +151,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   await expect(toolOpen(wrongClock)).toBeVisible({ timeout: 45000 });
 
   // A class time starts: the class is closed, recess too. The class is over: recess is on again.
-  await stagingDb('PUT', TIMES, { days: { [nyDay()]: { a: { start: nyTime(Date.now() - 120000), end: nyTime(Date.now() + 20 * 60000) } } } });
+  await stagingDb('PUT', TIMES, { enabled: true, days: { [nyDay()]: { a: { start: nyTime(Date.now() - 120000), end: nyTime(Date.now() + 20 * 60000) } } } });
   await expect(gate(wrongClock)).toHaveText(/Closed right now|class time/, { timeout: 45000 });   // a tool that is not switched on simply says closed
   await expect(teacher.getByText(/Class time: games are closed/)).toBeVisible({ timeout: 30000 });
   await expect.poll(() => create(gamer, GAME), { timeout: 30000 }).not.toBe('made');
@@ -191,7 +191,7 @@ test('step by step from Teacher Home: where a teacher sets recess for his class'
   await stagingDb('DELETE', RECESS);
   // His class times: Monday-Thursday 9:00-12:00 and 12:45-2:30, Friday 9:00-10:30 and 11:00-12:00.
   const week = { a: { start: '09:00', end: '12:00' }, b: { start: '12:45', end: '14:30' } };
-  await stagingDb('PUT', TIMES, { days: { mon: week, tue: week, wed: week, thu: week, fri: { a: { start: '09:00', end: '10:30' }, b: { start: '11:00', end: '12:00' } } } });
+  await stagingDb('PUT', TIMES, { enabled: true, days: { mon: week, tue: week, wed: week, thu: week, fri: { a: { start: '09:00', end: '10:30' }, b: { start: '11:00', end: '12:00' } } } });
   const page = await teacherPage(browser, mine!);
   let step = 0;
   const ring = async (target: ReturnType<Page['locator']>, name: string) => {

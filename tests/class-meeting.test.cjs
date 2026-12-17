@@ -7,9 +7,9 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace
 const settle = async () => { for (let i = 0; i < 40; i++) await new Promise(r => setTimeout(r, 0)); };
 const ny = t => Date.parse('2026-12-14T' + t + ':00-05:00');   // a Monday
 const D = require('../class-day.js');
-const mon = (start, end, enabled = false) => ({ enabled, days: { mon: { a: { start, end } } } });
+const mon = (start, end, enabled = true) => ({ enabled, days: { mon: { a: { start, end } } } });
 const MORNING = mon('08:45', '12:00'), AFTERNOON = mon('13:00', '15:35');
-const allDay = { enabled: false, days: Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(d => [d, { a: { start: '00:00', end: '23:59' } }])) };
+const allDay = { enabled: true, days: Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(d => [d, { a: { start: '00:00', end: '23:59' } }])) };
 
 test('the meeting class wins over the class he picked; between meetings nobody wins', () => {
   const both = { am: MORNING, pm: AFTERNOON };
@@ -18,8 +18,9 @@ test('the meeting class wins over the class he picked; between meetings nobody w
   assert.equal(M.pick(both, 'pm', ny('12:30')), '', 'lunch: the signed-in class decides, as before');
   assert.equal(M.pick(both, 'pm', ny('20:00')), '');
 });
-test('the old "close outside these times" box makes no difference; no times or broken times are never a meeting', () => {
-  assert.equal(M.pick({ am: mon('08:45', '12:00', true), x: null }, 'x', ny('09:00')), 'am');
+test('saved times nobody chose to keep to are never a meeting; nor are no times or broken times', () => {
+  assert.equal(M.pick({ am: mon('08:45', '12:00'), x: null }, 'x', ny('09:00')), 'am');
+  assert.equal(M.pick({ am: mon('08:45', '12:00', false), x: null }, 'x', ny('09:00')), '', 'not in use');
   for (const bad of [null, {}, 'text', { enabled: true }, { enabled: true, days: { mon: { a: { start: 'x', end: 'y' } } } }]) assert.equal(M.pick({ one: bad, two: null }, 'two', ny('09:00')), '');
 });
 test('two classes meeting at once: his own pick if it is one of them, else the one that began last', () => {

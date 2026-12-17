@@ -2,7 +2,7 @@
  * The class that is meeting NOW decides a boy's locks, whatever class he picked (owner, 15 Dec 2026). Most boys are in a morning and an
  * afternoon class, and "Change class" used to get them around a lock.
  *
- * Meeting = inside a class time of the class's one timetable (class-day.js): B3's own times for ET and WT, the Class times page for
+ * Meeting = inside a class time of the timetable the class keeps to (class-day.js; saved times nobody switched on do not count): B3's own times for ET and WT, the Class times page for
  * every other class. Outside every class time nothing here applies: the class he is signed in to decides, as before.
  *
  * On a boy's page the answer is carried out by signing him in to the meeting class (the same sign-in "Change class" does) and loading the
@@ -20,7 +20,7 @@
 
   // ---------- the rule (no page, no network) ----------
   function meetingOf(schedule, at) {
-    return day() && schedule && typeof schedule === 'object' && schedule.days ? day().running(schedule.days, at) : null;
+    return day() && schedule && typeof schedule === 'object' && schedule.enabled === true && schedule.days ? day().running(schedule.days, at) : null;
   }
   // Which class is meeting now: '' when none. Two at once: the one he is signed in to if it is one of them, else the one that began last.
   function pick(byClass, signedIn, at) {
@@ -38,7 +38,7 @@
   function timesFrom(classId, value) {
     if (!day().isB3(classId)) return value;
     var access = {}; access[classId] = value;
-    return { days: day().timesOf(classId, { settings: { classAccess: access } }) };
+    return { enabled: true, days: day().timesOf(classId, { settings: { classAccess: access } }) };
   }
   async function read(classId, path) {
     var app = root.firebase.app(), user = root.firebase.auth().currentUser, url = new URL(app.options.databaseURL), ns = url.searchParams.get('ns');

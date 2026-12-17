@@ -26,8 +26,8 @@ const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-
 const className = (id: string) => 'Temp Test ' + id.slice(5);
 const DAY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const nyDow = () => DAY.indexOf(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(Date.now()).toLowerCase());
-const ALL_DAY = () => ({ enabled: false, days: { [DAY[nyDow()]]: { a: { start: '00:00', end: '23:59' } } } });
-const TOMORROW = () => ({ enabled: false, days: { [DAY[(nyDow() + 1) % 7]]: { a: { start: '09:00', end: '12:00' } } } });
+const ALL_DAY = () => ({ enabled: true, days: { [DAY[nyDow()]]: { a: { start: '00:00', end: '23:59' } } } });
+const TOMORROW = () => ({ enabled: true, days: { [DAY[(nyDow() + 1) % 7]]: { a: { start: '09:00', end: '12:00' } } } });
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(6 * 60 * 1000);
@@ -161,6 +161,10 @@ test('3. the teacher enters the morning class\'s times: while the boy plays in t
   await expect(editor.locator('#missing')).not.toContainText(className(AM));
   expect(await editor.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   await shot(editor, 'teacher-saved-the-morning-class-times');
+  // Saved is not in use yet: he stays where he is until the teacher chooses "Keep to schedule".
+  expect(await savedTimes(AM)).toEqual({ ...ALL_DAY(), enabled: false });
+  await boy.waitForTimeout(15000); await gamesShown(); expect(await signedInTo()).toBe(PM);
+  await setChoice(AM, 'auto'); await setAllLocks(AM, true);
   expect(await savedTimes(AM)).toEqual(ALL_DAY());
   await lockedByMorning();   // his open afternoon games page, with nothing done by him
   await shot(boy, 'boy-taken-into-the-class-meeting-now-and-locked');

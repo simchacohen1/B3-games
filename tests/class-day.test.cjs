@@ -6,7 +6,7 @@ const D = require('../class-day.js');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const ny = (t, day = '14') => Date.parse(`2026-12-${day}T${t}:00-05:00`);   // the 14th is a Monday
 const et = (access = {}) => ({ classId: 'et', settings: { siteEnabled: true, classAccess: { et: { mode: 'auto', ...access } } } });
-const TIMES = { enabled: false, days: { mon: { a: { start: '09:00', end: '10:00' }, b: { start: '10:15', end: '11:00' } } } };
+const TIMES = { enabled: true, days: { mon: { a: { start: '09:00', end: '10:00' }, b: { start: '10:15', end: '11:00' } } } };
 const other = (access, extra = {}) => ({ classId: 'c1', access, schedule: TIMES, ...extra });
 
 test('the server copies are the same file', () => {
@@ -35,10 +35,11 @@ test('nothing stays open past the start of the next class time', () => {
   assert.equal(D.cap(5, {}, 1), 5, 'no class times: nothing to cut short');
 });
 test('a class with no class times is open, and a choice stays until it is changed', () => {
-  assert.equal(D.status({ classId: 'c1', access: {} }, ny('09:30')).reason, 'no-times');
+  const st = D.status({ classId: 'c1', access: {} }, ny('09:30')); assert.deepEqual([st.choice, st.open, st.reason], ['open', true, 'open']);
+  assert.equal(D.status({ classId: 'c1', access: { mode: 'auto' }, schedule: { enabled: true } }, ny('09:30')).reason, 'no-times');
   assert.equal(D.status({ classId: 'c1', access: { mode: 'locked' } }, ny('09:30')).open, false);
 });
-test('what was saved before there was a choice: "open" keeps to the class times, "locked" stays locked', () => {
+test('"open" without an end keeps to the class times once the class follows them, "locked" stays locked', () => {
   assert.equal(D.status(other({ mode: 'open' }), ny('09:30')).choice, 'auto');
   assert.equal(D.status(other({ mode: 'locked' }), ny('12:00')).open, false);
   assert.equal(D.status(other({}, { siteEnabled: false }), ny('12:00')).open, false);
@@ -84,7 +85,7 @@ test('"Close until recess" ends when the next recess starts, also when it is pre
   assert.equal(D.nextBreak({ mon: [{ start: '09:00', end: '10:00' }, { start: '10:00', end: '11:00' }] }, ny('09:30')), ny('11:00'), 'no recess between them');
 });
 test('evenings, before school and days off are free time; recess is not, also seen from the other half of the day', () => {
-  const M = require('../master-schedule.js'), free = (key, part, t, day) => D.status({ classId: 'x', access: {}, schedule: { days: M.timesOf(key, part) } }, ny(t, day)).free;
+  const M = require('../master-schedule.js'), free = (key, part, t, day) => D.status({ classId: 'x', access: {}, schedule: { enabled: true, days: M.timesOf(key, part) } }, ny(t, day)).free;
   for (const part of ['first', 'second']) {
     for (const t of ['10:35', '12:20', '13:50']) assert.equal(free('b5-et', part, t), false, 'ET ' + part + ' ' + t);
     for (const t of ['14:05', '15:45', '17:20']) assert.equal(free('b5-wt', part, t), false, 'WT ' + part + ' ' + t);

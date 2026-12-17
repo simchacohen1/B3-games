@@ -55,7 +55,7 @@ test('daily minutes still count during recess', () => {
   assert.equal(policy.evaluateFor(state, 'checkers', 's1', 300, now).reason, 'time-used');
 });
 // The class's own class times, as the Class times page saves them: closed 9:00-12:00 and 12:30-2:00, open in between.
-const TIMES = { days: { mon: { a: { start: '09:00', end: '12:00' }, b: { start: '12:30', end: '14:00' } } } };
+const TIMES = { enabled: true, days: { mon: { a: { start: '09:00', end: '12:00' }, b: { start: '12:30', end: '14:00' } } } };
 test('the class times win: nothing opens in class, and recess ends when the next class starts', () => {
   const row = { classId: 'X1', schedule: TIMES }, r = { breaks: { b1: { label: 'Lunch', days: ['mon'], start: '11:50', end: '12:45', items: ['checkers'] } } };
   assert.equal(open('checkers', ny(MON, 11, 55), r, {}, row), false, 'still in class');
@@ -77,7 +77,7 @@ test('Locked beats recess, Open keeps it, and B3 uses its own timetable', () => 
   assert.equal(on({ classId: 'et', settings: { classAccess: { et: { mode: 'open' } } } }), 2);
   assert.equal(on(null), 0, 'a class we know nothing about opens nothing');
   // Opened for the afternoon while a class time runs: the picks are for breaks only.
-  assert.equal(Object.keys(recess.active(LUNCH, now, { classId: 'X1', access: { mode: 'open', modeUntil: ny(MON, 13) }, schedule: { days: { mon: { a: { start: '12:00', end: '12:30' } } } } })).length, 0);
+  assert.equal(Object.keys(recess.active(LUNCH, now, { classId: 'X1', access: { mode: 'open', modeUntil: ny(MON, 13) }, schedule: { enabled: true, days: { mon: { a: { start: '12:00', end: '12:30' } } } } })).length, 0);
 });
 test('in class recess opens nothing, learning tools too, also when the caller asks about a learning tool', () => {
   const r = { breaks: { b1: { label: 'Lunch', days: ['mon'], start: '11:50', end: '12:45', items: ['checkers', 'chazara'] } } };
@@ -94,6 +94,14 @@ test('a free evening: everything is open except what the teacher closed, and a r
   assert.equal(free, true);
   assert.equal(see('chazara', now), true); assert.equal(see('bingo', now), false);
   assert.equal(see('checkers', now), true); assert.equal(see('checkers', ny(MON, 20, 31)), false);
+});
+test('a class that did not choose Keep to schedule: its saved class times do nothing, recess goes by its own times; Locked still wins', () => {
+  const r = { breaks: { b1: { label: 'Lunch', days: ['mon'], start: '11:50', end: '12:45', items: ['checkers'] } } }, saved = { classId: 'X1', schedule: { ...TIMES, enabled: false } };
+  assert.deepEqual(recess.active(r, ny(MON, 11, 55), saved), { checkers: ny(MON, 12, 45) });
+  assert.deepEqual(recess.active(r, ny(MON, 11, 55), { ...saved, access: { mode: 'locked' } }), {});
+  assert.deepEqual(recess.active(r, ny(MON, 12, 50), saved), {});
+  assert.equal(recess.keepsTimes(saved), false); assert.equal(recess.keepsTimes({ classId: 'X1', schedule: TIMES }), true); assert.equal(recess.keepsTimes({ classId: 'et' }), true); assert.equal(recess.keepsTimes(null), false);
+  assert.match(read('recess-editor.js'), /keepsTimes\(o\.row\(\)\) \? '\. It stays closed[^:]*: '\. It opens anyway, until you choose Keep to schedule/, 'the form says which of the two it is');
 });
 test('REGRESSION: every page and the server use recess AND the free evening together', () => {
   assert.match(read('game-gate.js'), /function listNow\(\) \{ return Object\.assign\(\{\}, openState\(\), \{ free:/);

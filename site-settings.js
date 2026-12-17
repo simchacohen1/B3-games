@@ -1067,8 +1067,12 @@
     else if (currentAccess.role === "teacher") saved = manageClassAccessAction(classId, "platform", { mode: choice, until: until });
     else {
       const db = ensureFirebase().db, base = "b3Games/workspaces/" + WORKSPACE_ID + "/classes/" + classId;
-      saved = Promise.all([classDay(), db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/classes/" + classId + "/schedule").once("value")]).then(function (got) {
-        const next = choiceEnd(got[0], got[0].timesOf(classId, { schedule: got[1].val() }), choice, until), updates = {};
+      const schedulePath = "multiplayerCenter/workspaces/" + WORKSPACE_ID + "/classes/" + classId + "/schedule";
+      saved = Promise.all([classDay(), db.ref(schedulePath).once("value")]).then(function (got) {
+        const schedule = got[1].val(), next = choiceEnd(got[0], got[0].timesOf(classId, { schedule: schedule }), choice, until), updates = {};
+        // Only "Keep to schedule" makes the class use its class times (class-day.js follows()).
+        if (choice === "auto") updates[schedulePath + "/enabled"] = true;
+        else if (!next && got[0].follows(classId, schedule)) updates[schedulePath + "/enabled"] = false;
         updates[base + "/access/mode"] = choice;
         updates[base + "/access/modeUntil"] = choice !== "auto" && next ? next : null;
         updates[base + "/access/openUntil"] = null;

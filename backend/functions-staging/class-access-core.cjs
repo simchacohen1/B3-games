@@ -89,10 +89,12 @@ async function manageClassAccess(store,identity,body,now=Date.now()){
   if(action==='mode'&&body.mode==='locked')await closeAllowed();
   return {ok:true};
  }
- const days=['platform','platformStar','platformTimedOpen'].includes(action)?classDay.timesOf(classId,{schedule:await store.get(`${arcade}/schedule`)}):{};
+ const schedule=['platform','platformStar','platformTimedOpen'].includes(action)?await store.get(`${arcade}/schedule`):null,days=classDay.timesOf(classId,{schedule});
  if(action==='platform'){
   if(!['auto','open','locked'].includes(body.mode))fail(400,'Choose Keep to schedule, Open or Locked.');
-  await store.update({[`${root}/access/mode`]:body.mode,[`${root}/access/modeUntil`]:body.mode==='auto'?null:choiceEnd(days)||null,[`${root}/siteEnabled`]:true,[`${root}/access/openUntil`]:null,...(body.mode==='locked'?{}:{[`${root}/access/stars`]:null})});
+  // Only "Keep to schedule" makes the class use its class times (class-day.js follows()). Open or Locked without a next class time ends it.
+  const keeps=body.mode==='auto'?true:!choiceEnd(days)&&classDay.follows(classId,schedule)?false:undefined;
+  await store.update({...(keeps===undefined?{}:{[`${arcade}/schedule/enabled`]:keeps}),[`${root}/access/mode`]:body.mode,[`${root}/access/modeUntil`]:body.mode==='auto'?null:choiceEnd(days)||null,[`${root}/siteEnabled`]:true,[`${root}/access/openUntil`]:null,...(body.mode==='locked'?{}:{[`${root}/access/stars`]:null})});
   if(body.mode==='locked')await closeAllowed();
   return {ok:true};
  }

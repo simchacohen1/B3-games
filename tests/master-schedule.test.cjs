@@ -68,7 +68,7 @@ test('the class name picks the column and the part of the day; a name that does 
   assert.deepEqual(M.timesOf('b4-et-1', 'second'), M.timesOf('b4-et-2', 'second'), 'the combined B4 ET afternoon has one timetable');
 });
 test('B5 ET in the morning: closed in class, open at recess, in New York time', () => {
-  const schedule = S.toRecord({ days: M.timesOf('b5-et', 'first') });
+  const schedule = S.toRecord({ days: M.timesOf('b5-et', 'first') }, true);
   const open = t => D.isOpen({ classId: 'x', access: {}, schedule }, Date.parse('2026-12-14T' + t + ':00-05:00'));
   assert.deepEqual(['10:29', '10:30', '10:44', '10:45', '12:00'].map(open), [false, true, true, false, true]);
 });

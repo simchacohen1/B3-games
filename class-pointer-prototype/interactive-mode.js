@@ -386,6 +386,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   const classId=(()=>{const c=params.get('class')||'';return /^[A-Za-z0-9_-]{1,100}$/.test(c)?c:''})();
   const active=()=>state.active;
 
+  // Fit to width (interactive-fit.js). If it cannot load, the activity still opens, at its own size.
+  let Fit=null;
+  async function fitCode(){if(!Fit){try{if(!window.ClassPointerInteractiveFit)await script(new URL('interactive-fit.js?v=20261215-fit1',here).href)}catch(_){}Fit=window.ClassPointerInteractiveFit||null}return Fit?Fit.frameCode():''}
   async function code(){
     if(!libText||!agentText){
       const get=async path=>{const r=await fetch(new URL(path,here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');return r.text()};
@@ -413,6 +416,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!stage||openBtn.disabled&&!active()){fail('Start the lesson first.');return false}
     const ownMode=mode==='own';
     try{if(ownMode)await labsCode();else await code()}catch(_){fail('Interactive could not start. Check the internet connection and try again.');return false}
+    const fitText=await fitCode();
     if(active())stop(true);
     if(!await clearStage()){fail('Close what is on show first, then open the activity.');return false}
     const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/[^A-Za-z0-9-]/g,'').slice(0,40);
@@ -429,8 +433,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     frame.setAttribute('allow','');
     // His typed words stay on the activity's page when it is zoomed or scrolled (interactive-words.js).
     const wordsCode=window.ClassPointerInteractiveWords?.frameCode()||'';
-    frame.srcdoc=ownMode?Core.buildSrcdoc(html,{agent:labsText+wordsCode,session:id}):Core.buildSrcdoc(html,{lib:libText,agent:agentText+wordsCode,session:id});
-    body.prepend(frame);box.hidden=false;noteLine.textContent='';
+    frame.srcdoc=ownMode?Core.buildSrcdoc(html,{agent:labsText+wordsCode+fitText,session:id}):Core.buildSrcdoc(html,{lib:libText,agent:agentText+wordsCode+fitText,session:id});
+    if(Fit)Fit.mount(body,frame,id);else body.prepend(frame);
+    box.hidden=false;noteLine.textContent='';
     document.body.classList.add('cp-interactive-on');
     // Boys watching from their own activity pages were shown the lesson as a video; that video stops (they get this instead).
     document.dispatchEvent(new CustomEvent('class-pointer-document-presentation',{detail:{stream:null}}));
@@ -454,7 +459,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     pending=[];history=[];
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};seeNote.hidden=true;seePill.textContent='';
     for(const entry of entries())send(entry,{type:'ia-stop',id});
-    if(frame){frame.remove();frame=null}
+    if(frame){if(Fit)Fit.unmount(frame);else frame.remove();frame=null}
     box.hidden=true;names.replaceChildren();
     document.body.classList.remove('cp-interactive-on');
     if(!quiet)say('Interactive closed.');
@@ -524,9 +529,12 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const out={};
     for(const line of lines.values())if(line.total>1){const k=Core.studentKey(line.entry),pct=Math.floor(100*(line.total-line.list.length)/line.total);if(out[k]===undefined||pct>out[k])out[k]=pct}
     // Downloading the file: his own page says how far he is.
-    for(const k of Object.keys(seen.reports)){const r=seen.reports[k];if(out[k]===undefined&&r.why==='loading'&&r.pct!==undefined&&Date.now()-r.at<=Core.REPORT_STALE_MS)out[k]=r.pct}
+    const reports=reportsNow();
+    for(const k of Object.keys(reports)){const r=reports[k];if(out[k]===undefined&&r.why==='loading'&&r.pct!==undefined)out[k]=r.pct}
     return out;
   }
+  // seen.reports: boy -> his tab -> what that tab said last. Here: one report per boy, from all the tabs he has open now.
+  function reportsNow(){return Core.reportsByBoy(seen.reports,entries(),Date.now())}
   function renderBar(){
     if(!active())return;
     const ownMode=state.mode==='own';
@@ -587,7 +595,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     }
     // Just opened, or he just joined: it is about to go to him ("sending…"), so no reason is named in the first seconds.
     for(const p of present)if(!seen.sentAt[p.key])seen.sentAt[p.key]=Date.now();
-    const sum=Core.seeSummary(present,seen.reports,seen.sentAt,Date.now(),getting());seen.last=sum;
+    const sum=Core.seeSummary(present,reportsNow(),seen.sentAt,Date.now(),getting());seen.last=sum;
     seePill.textContent=sum.total?(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+'/'+sum.total+' see it':'';
     seePill.classList.toggle('cpia-see-warn',sum.notYet.length>0);
     seePill.title=Core.seeText(sum);
@@ -611,7 +619,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   function sendAgain(only){
     if(!active())return;
     if(!state.shared){share(true);return}
-    const sum=seen.last||Core.seeSummary(present,seen.reports,seen.sentAt,Date.now());
+    const sum=seen.last||Core.seeSummary(present,reportsNow(),seen.sentAt,Date.now());
     const keys=new Set(sum.notYet.map(b=>b.key).filter(k=>!Array.isArray(only)||only.includes(k)));if(!keys.size)return;
     // Still on its way to him: starting again from the beginning would only make it later.
     const coming=getting();let left=0;for(const k of Array.from(keys))if(coming[k]!==undefined){keys.delete(k);left++}
@@ -648,7 +656,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // Live log: counts only (how many see it, and how many of each reason). No names, no student ids.
   function logSeen(when){
     if(!active())return;
-    const sum=Core.seeSummary(Core.roster(entries()),seen.reports,seen.sentAt,Date.now(),getting()),codes={};
+    const sum=Core.seeSummary(Core.roster(entries()),reportsNow(),seen.sentAt,Date.now(),getting()),codes={};
     for(const b of sum.notYet)codes[b.why]=(codes[b.why]||0)+1;
     try{fetch('https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
       body:JSON.stringify({action:'iaLog',who:'teacher',when,mode:state.mode,cls:classId,v:'20261215-parts1',total:sum.total,seeing:sum.seeing,codes})}).catch(()=>{})}catch(_){}
@@ -740,10 +748,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!active()||!member||!message||message.id!==state.id)return;
     if(message.type==='ia-shown'){
       const why=Core.cleanShowReport(state,message),key=Core.studentKey(member);
-      // Two tabs open: the one that shows it counts, not the one behind it.
-      const prev=seen.reports[key];
-      if(prev&&prev.why==='shown'&&why!=='shown'&&prev.from!==member.id&&Date.now()-prev.at<6000)return;
-      if(why&&key)seen.reports[key]={why,at:Date.now(),from:member.id,...(Number.isInteger(message.pct)&&message.pct>=0&&message.pct<=100?{pct:message.pct}:{})};
+      // Each tab has its own place, so a tab behind never replaces what the tab in front said (Core.reportsByBoy puts them together).
+      if(why&&key)(seen.reports[key]=seen.reports[key]||{})[member.id]={why,at:Date.now(),...(Number.isInteger(message.pct)&&message.pct>=0&&message.pct<=100?{pct:message.pct}:{})};
       return;
     }
     if(message.type==='ia-page'){

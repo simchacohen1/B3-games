@@ -78,7 +78,7 @@
       wholeBox.disabled = recess.disabled = !st || !!busy || st.reason === 'emergency';
       wholeBox.checked = busy === 'whole' ? wanted : !!st && st.wholeSite;
       times.href = opts.timesHref ? opts.timesHref(classId) : 'class-schedule.html?class=' + encodeURIComponent(classId);
-      times.textContent = st && !st.times ? 'Set class times' : 'Class times';
+      times.textContent = st && !st.times && !st.unused ? 'Set class times' : 'Class times';
     }
     function usable() { return !busy && !!classId && known(); }
     function store(what, write, value) {

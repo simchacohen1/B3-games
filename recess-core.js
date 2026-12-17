@@ -12,6 +12,7 @@
  * The class times always win. A break is on only when now is between its start and end, the class is open (class-day.js status()),
  * and no class time is running; it never lasts past the start of the next class time. Every caller therefore passes the class's row:
  *   { classId, settings (b3Games/siteSettings), schedule, access, siteEnabled }   = what class-day.js needs.
+ * Class times count only for a class that keeps to them (class-day.js follows()); for any other class a break goes by its own times.
  * effective() turns what is on into openUntil/<item>, which every page and the server already understand (arcade-open-policy.js).
  * It beats the normal "closed" and an earlier "closed for today". It never beats a locked class, "Lock Games", the emergency lock, a
  * tool switched off or daily minutes: those are checked around it, as before. Missing or unreadable data opens nothing.
@@ -145,7 +146,10 @@
     });
     return (found || []).map(function (g) { return { start: g.slice(0, 5), end: g.slice(6) }; });
   }
-  // The days on which part of this break is during a class time (it stays closed then).
+  // Does the class keep to its class times? B3 always; any other class once "Keep to schedule" was chosen. Without it saved class times
+  // do nothing (owner, 16 Dec 2026), so recess goes by its own times only.
+  function keepsTimes(row) { var day = dayRules(); return !!(day && row && day.follows(row.classId, row.schedule)); }
+  // The days on which part of this break is during a class time (closed then, when the class keeps to its times).
   function inClass(w, times) {
     var day = dayRules(), s = minutesOf(w.start), e = minutesOf(w.end);
     if (!day || s < 0 || e <= s) return [];
@@ -153,7 +157,7 @@
   }
 
   var api = { DAYS: DAYS, DAY_SHORT: DAY_SHORT, MAX_BREAKS: MAX_BREAKS, breaksOf: breaksOf, onNow: onNow, active: active, stopMarks: stopMarks, effective: effective,
-    next: next, normalize: normalize, timeText: timeText, daysText: daysText, gaps: gaps, inClass: inClass };
+    next: next, normalize: normalize, timeText: timeText, daysText: daysText, gaps: gaps, inClass: inClass, keepsTimes: keepsTimes };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.B3Recess = api;
 })(typeof window !== 'undefined' ? window : globalThis);
