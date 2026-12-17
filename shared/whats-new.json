@@ -20,7 +20,18 @@
             "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is, and you see how much has come (for example 40%). Next time it opens much faster.",
             "⏹ Stop all on Teacher Home (and “Stop everything for this class” in the Class Pointer menu) ends the lesson and frees the boys, also when it is open on another computer. Locks stay as they are.",
             "Deleting an Interactive from My files, or ending the lesson, now closes it on every boy’s screen.",
-            "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on."
+            "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on.",
+            "👁 A principal can watch the boys’ sols.tools screens in his own school’s live lessons. Watch only: you see a “Principal is viewing” tag, and the boys’ note now says “Your teacher or principal”.",
+            "Interactive: a boy with two tabs open now counts as seeing it when the workbook is in front of him. His name is red only when none of his tabs shows it.",
+            "Student Screens: when every boy has his own copy of a workbook, his tile now shows the workbook and follows him from page to page.",
+            "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”)."
+          ]
+        },
+        {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "Posuk Marking: a recording plays only when you press Play or are in Start marking, never by itself. Student Screens stay silent when a boy listens to his own recording."
           ]
         },
         {
@@ -51,7 +62,8 @@
           "icon": "📚",
           "items": [
             "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once.",
-            "Homework: a boy can send more photos any time, also after his homework is marked done. He stays done, and you see the new photo waiting for you until you press Seen."
+            "Homework: a boy can send more photos any time, also after his homework is marked done. He stays done, and you see the new photo waiting for you until you press Seen.",
+            "Assignments: ↩ Send back returns a boy’s work with your note. He fixes it and hands it in again. You still see his earlier work, and his name is orange until then."
           ]
         },
         {
@@ -59,7 +71,9 @@
           "icon": "🏠",
           "items": [
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
+            "👁 Peek: in the class box at the top, press Peek to look at another class in one tab only. Your other tabs stay on your class. Press Back, or close the tab, when you are done.",
             "Teacher Home shows what is waiting for you in all of your classes, whichever class is picked: red numbers on the tools, and a line on top like Posuk ET 3 · WT 1. Tap one to open that class.",
+            "Shakla v'Tarya: B5 ET Morning has a tile for Rabbi Litvin's Gemara site. It starts closed; open it in 🔒 What can the boys use?",
             "🕒 Class times: set when each of your classes meets, from Teacher Home. Classes with no times yet are named at the top."
           ]
         },
@@ -93,7 +107,8 @@
             "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards.",
             "With a PDF open, Send to students now has \"This PDF\": one tap and every boy gets his own copy.",
             "Show to class: Stop now always closes it on every boy's screen, also for a boy with a slow connection.",
-            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom."
+            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom.",
+            "Interactive: workbook pages now fill the width of the screen, like a PDF, for you and for the boys. Full screen makes them bigger, so the words are easy to read."
           ]
         },
         {
@@ -121,7 +136,8 @@
           "items": [
             "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
             "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
-            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page."
+            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page.",
+            "Shorashim: a boy who feels ready can press “Test my level again” on My Path, once a day. He can only move up. The Shorashim teacher page shows when he tested and how many levels he jumped."
           ]
         }
       ]
