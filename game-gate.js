@@ -762,7 +762,7 @@
   }
   // What class-day.js needs to know about his class. The Games hub asks for it too (recess follows the class times).
   function classRow(settings, classId) {
-    return { classId: classId, settings: { classAccess: settings && settings.classAccess, siteEnabled: settings && settings.siteEnabled }, access: assignedClass && assignedClass.access,
+    return { classId: classId, settings: { classAccess: settings && settings.classAccess, siteEnabled: settings && settings.siteEnabled, games: settings && settings.games }, access: assignedClass && assignedClass.access,
       siteEnabled: assignedClass ? assignedClass.siteEnabled : undefined, schedule: arcadeState && arcadeState.schedule };
   }
   // A class time starting or ending, or a choice running out, happens by the clock: look again at that moment.
@@ -941,7 +941,7 @@
         // "Report a bug" pill picks its spot once the page settles).
         if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261215-day1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(arcadeState.itemAccess,schoolNow()).length)decide(lastSettings);},function(){});
         // Recess rules: also without waiting (a stuck download must never hang the page). Look again once they are here, if the class has recess.
-        if(!window.B3Recess)loadOneScript(new URL("recess-core.js?v=20261216-keep1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&arcadeState.recess)decide(lastSettings);},function(){});
+        if(!window.B3Recess)loadOneScript(new URL("recess-core.js?v=20261216-switch1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&arcadeState.recess)decide(lastSettings);},function(){});
         arcadeStudentId=studentId;
         var recessClass=studentClassId,recessRead=fetchJson(databaseUrl()+"/"+recessPath(recessClass)+".json").then(function(v){lastRecess={classId:recessClass,value:v};},function(){if(lastRecess.classId!==recessClass)lastRecess={classId:recessClass,value:null};});
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));

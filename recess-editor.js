@@ -27,7 +27,8 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function button(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
 
-  // o: { core, className, sections:[{name, items:[{id,name}]}], now(), recess(), times() -> the class times by day, row() -> what class-day.js needs, save(breaks, basedOn) -> Promise }
+  // hidden(id): the owner switched it off for the whole school: not shown or counted, but a saved pick is kept for when it is on again.
+  // o: { core, className, hidden, sections:[{name, items:[{id,name}]}], now(), recess(), times() -> the class times by day, row() -> what class-day.js needs, save(breaks, basedOn) -> Promise }
   function create(o) {
     var core = o.core, box = el('div', 'rc'), list = [], pick = -1, basedOn = 0, dirty = false, busy = false, message = '', bad = false;
     box.id = 'recessEditor';
@@ -38,6 +39,7 @@
       basedOn = Number(saved.updatedAt) || 0; dirty = false;
       if (pick >= list.length || pick < 0) pick = list.length ? 0 : -1;
     }
+    function things(w) { var n = w.items.filter(function (id) { return !o.hidden || !o.hidden(id); }).length; return n + (n === 1 ? ' thing opens' : ' things open'); }
     function touched() { dirty = true; message = ''; paintFoot(); paintList(); paintWarn(); }
     var side = el('div', 'rc-list'), form = el('div', 'rc-form'), warn = el('div', 'rc-warn'), status = el('span', 'rc-status'), gapRow = el('div', 'rc-row rc-gaps'), saveBtn, undoBtn;
     status.setAttribute('role', 'status');
@@ -49,7 +51,7 @@
         var c = button('', 'rc-card', function () { pick = i; draw(); });
         c.setAttribute('aria-pressed', i === pick ? 'true' : 'false');
         c.append(el('b', '', w.label || 'Recess'), el('div', '', core.daysText(w.days) || 'No days yet'),
-          el('div', '', (core.timeText(w.start) || '?') + ' – ' + (core.timeText(w.end) || '?')), el('div', '', w.items.length + (w.items.length === 1 ? ' thing opens' : ' things open')));
+          el('div', '', (core.timeText(w.start) || '?') + ' – ' + (core.timeText(w.end) || '?')), el('div', '', things(w)));
         if (onNow.indexOf('b' + (i + 1)) >= 0) c.appendChild(el('div', 'rc-on', 'On right now'));
         side.appendChild(c);
       });
@@ -165,11 +167,11 @@
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'That did not save. Please try again.'); return d; }); });
     }
     function once(path) { return o.db.ref(path).once('value').then(function (s) { return s.val(); }).catch(function () { return null; }); }
-    function sections(groups, own, labs) {
-      var P = o.policy, out = P.GROUPS.slice().reverse().map(function (g) {
-        return { name: g.name, items: P.ITEMS.filter(function (i) { return (i.group === 'game' || i.category) && P.groupOf(i.id, groups || {}, own || {}) === g.id; }) };
+    function sections(groups, own, labs, off) {
+      var P = o.policy, shown = P.ITEMS.filter(function (i) { return off[i.id] !== false; }), out = P.GROUPS.slice().reverse().map(function (g) {
+        return { name: g.name, items: shown.filter(function (i) { return (i.group === 'game' || i.category) && P.groupOf(i.id, groups || {}, own || {}) === g.id; }) };
       });
-      out.push({ name: 'Student tools', items: P.ITEMS.filter(function (i) { return i.group === 'tool' && !i.exempt && !i.category; }) });
+      out.push({ name: 'Student tools', items: shown.filter(function (i) { return i.group === 'tool' && !i.exempt && !i.category; }) });
       if (labs.length) out.push({ name: 'Lab tools', items: labs });
       return out.filter(function (s) { return s.items.length; });
     }
@@ -180,7 +182,9 @@
       var labs = Promise.race([post('https://us-central1-b3-games.cloudfunctions.net/teacherLabs', { action: 'forClass', classId: id }).then(function (d) {
         return (d.tools || []).filter(function (t) { return o.policy.isLabItem(t.item); }).map(function (t) { return { id: t.item, name: String(t.name || 'Lab tool') }; });
       }), new Promise(function (done) { setTimeout(done, 5000, []); })]).catch(function () { return []; });
-      var rest = Promise.all([once(center + '/gameGroups'), once(center + '/classes/' + id + '/itemAccess/group'), labs]);
+      var rest = Promise.all([once(center + '/gameGroups'), once(center + '/classes/' + id + '/itemAccess/group'), labs,
+        // The owner's ON/OFF switches. Not readable: My Island counts as off, as on the other teacher pages.
+        o.db.ref('b3Games/siteSettings/games').once('value').then(function (s) { return s.val() || {}; }).catch(function () { return { 'my-island': false }; })]);
       var ref = o.db.ref('b3Games/workspaces/' + o.wid + '/classes/' + id + '/locks/recess');
       var cb = ref.on('value', function (snap) {
         recess = snap.val();
@@ -188,7 +192,8 @@
         first = false;
         rest.then(function (r) {
           if (mine !== turn) return;
-          editor = create({ core: o.core, policy: o.policy, sections: sections(r[0], r[1], r[2]), now: o.now, recess: function () { return recess; }, times: o.times, row: o.row,
+          editor = create({ core: o.core, policy: o.policy, sections: sections(r[0], r[1], r[2], r[3]), hidden: function (id) { return r[3][id] === false; }, now: o.now, recess: function () { return recess; }, times: o.times,
+            row: function () { var row = o.row(); row.settings = Object.assign({}, row.settings, { games: r[3] }); return row; },
             save: function (breaks, basedOn) { return post('https://us-central1-b3-games.cloudfunctions.net/studentLocks', { action: 'saveRecess', classId: id, breaks: breaks, basedOn: basedOn }); } });
           host.replaceChildren(editor);
         });

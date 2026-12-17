@@ -13,6 +13,7 @@
  * and no class time is running; it never lasts past the start of the next class time. Every caller therefore passes the class's row:
  *   { classId, settings (b3Games/siteSettings), schedule, access, siteEnabled }   = what class-day.js needs.
  * Class times count only for a class that keeps to them (class-day.js follows()); for any other class a break goes by its own times.
+ * Nor anything the owner switched off for the whole school (siteSettings.games), so every caller passes settings.games too.
  * effective() turns what is on into openUntil/<item>, which every page and the server already understand (arcade-open-policy.js).
  * It beats the normal "closed" and an earlier "closed for today". It never beats a locked class, "Lock Games", the emergency lock, a
  * tool switched off or daily minutes: those are checked around it, as before. Missing or unreadable data opens nothing.
@@ -58,6 +59,8 @@
       return { id: id, label: String(w[id].label || ''), days: listOf(w[id].days), start: w[id].start, end: w[id].end, items: listOf(w[id].items) };
     });
   }
+  // Switched off for the whole school by the owner (siteSettings.games.<id> = false, for example My Island): recess never opens it.
+  function schoolOff(row, id) { var g = row && row.settings && row.settings.games; return !!g && g[id] === false; }
   // The breaks that are on right now: ends = the break's own end (ms), until = when it really closes (never past the next class start).
   function onNow(recess, now, row) {
     var day = dayRules(), p = nyParts(now);
@@ -68,7 +71,8 @@
     if (!list.length || !day || !row || !row.classId) return [];
     var times = day.timesOf(row.classId, row);
     if (!day.status(row, now).open || day.running(times, now)) return [];
-    return list.map(function (w) { w.ends = now - (now % 60000) + (minutesOf(w.end) - p.minutes) * 60000; w.until = day.cap(w.ends, times, now); return w; });
+    list.forEach(function (w) { w.items = w.items.filter(function (id) { return !schoolOff(row, id); }); });
+    return list.filter(function (w) { return w.items.length; }).map(function (w) { w.ends = now - (now % 60000) + (minutesOf(w.end) - p.minutes) * 60000; w.until = day.cap(w.ends, times, now); return w; });
   }
   // { item: ms it closes } for everything that is open by recess right now. all = also the items closed by hand.
   function active(recess, now, row, all) {

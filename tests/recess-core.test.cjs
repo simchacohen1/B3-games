@@ -103,6 +103,18 @@ test('a class that did not choose Keep to schedule: its saved class times do not
   assert.equal(recess.keepsTimes(saved), false); assert.equal(recess.keepsTimes({ classId: 'X1', schedule: TIMES }), true); assert.equal(recess.keepsTimes({ classId: 'et' }), true); assert.equal(recess.keepsTimes(null), false);
   assert.match(read('recess-editor.js'), /keepsTimes\(o\.row\(\)\) \? '\. It stays closed[^:]*: '\. It opens anyway, until you choose Keep to schedule/, 'the form says which of the two it is');
 });
+test('REGRESSION: recess never brings back what the owner switched off for the whole school (My Island ON / OFF)', async () => {
+  const r = { breaks: { b1: { label: 'Lunch', days: ['mon'], start: '12:00', end: '12:45', items: ['my-island', 'checkers'] }, b2: { label: 'Island', days: ['mon'], start: '12:00', end: '12:45', items: ['my-island'] } } };
+  const now = ny(MON, 12, 10), row = flag => ({ classId: 'X1', settings: { games: { 'my-island': flag } } });
+  assert.deepEqual(Object.keys(recess.active(r, now, row(false))), ['checkers']);
+  assert.deepEqual(recess.onNow(r, now, row(false)).map(w => w.label), ['Lunch'], 'a recess with only My Island is not shown as on');
+  assert.deepEqual(Object.keys(recess.active(r, now, row(true))).sort(), ['checkers', 'my-island']);
+  assert.deepEqual(r.breaks.b1.items, ['my-island', 'checkers'], 'the saved picks are kept for when it is on again');
+  const store = { get: async p => (p.endsWith('/locks/recess') ? r : null) };
+  assert.deepEqual(Object.keys((await withRecess(store, 'X1', {}, { row: row(false), now })).openUntil), ['checkers'], 'the server too');
+  assert.match(read('game-gate.js'), /siteEnabled: settings && settings\.siteEnabled, games: settings && settings\.games \}/);
+  const editor = read('recess-editor.js'); assert.match(editor, /off\[i\.id\] !== false/); assert.match(editor, /'my-island': false/);
+});
 test('REGRESSION: every page and the server use recess AND the free evening together', () => {
   assert.match(read('game-gate.js'), /function listNow\(\) \{ return Object\.assign\(\{\}, openState\(\), \{ free:/);
   assert.match(read('multiplayer/center.js'), /evaluateFor\(Object\.assign\(\{\}, openItemState\(\), \{ free:/);
