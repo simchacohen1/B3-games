@@ -28,18 +28,18 @@ async function boy(classId) {
     tx: async (p, f) => { const v = f(structuredClone(data[p] ?? null)); if (v !== undefined) data[p] = v; } };
   const service = makeService(store, async () => null, () => at);
   const { token } = await service({ action: 'login', studentId: 'boy1', classId, pin: '1234' });
-  return { data, allow: arcade + '/itemAccess/allowUntil/yiddish', ask: t => { at = ny(t); return service({ action: 'status', token }); } };
+  return { data, allowFor: t => { data[arcade + '/itemAccess'] = { allowUntil: { yiddish: ny(t) } }; }, ask: t => { at = ny(t); return service({ action: 'status', token }); } };
 }
 
 for (const classId of ['et', 'c1']) test('the Yiddish server follows class time for ' + classId, async () => {
   const b = await boy(classId), closed = /closed for your class/;
   assert.ok(await b.ask('08:30'), 'before school: open');
   await assert.rejects(b.ask('09:30'), closed, 'in class: closed');
-  b.data[b.allow] = ny('09:45');
+  b.allowFor('09:45');
   assert.ok(await b.ask('09:30'), 'the teacher lets Yiddish through');
   await assert.rejects(b.ask('09:50'), closed, 'the allowance is over');
   assert.ok(await b.ask(classId === 'et' ? '10:20' : '10:05'), 'recess: open');
-  b.data[b.allow] = ny('23:00'); b.data['b3Games/siteSettings'].siteEnabled = false;
+  b.allowFor('23:00'); b.data['b3Games/siteSettings'].siteEnabled = false;
   await assert.rejects(b.ask('09:30'), closed, 'the emergency lock beats Allow now');
   await assert.rejects(b.ask('20:00'), closed, 'and a free evening');
 });

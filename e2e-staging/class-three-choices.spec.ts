@@ -26,10 +26,10 @@ const ny = (ms: number) => {
   return { day: p.weekday.toLowerCase(), time: p.hour + ':' + p.minute };
 };
 const today = () => ny(Date.now()).day, tomorrow = () => DAY[(DAY.indexOf(today()) + 1) % 7];
-const IN_CLASS = () => ({ enabled: false, days: { [today()]: { a: { start: '00:00', end: '23:59' } } } });
+const IN_CLASS = () => ({ enabled: true, days: { [today()]: { a: { start: '00:00', end: '23:59' } } } });
 // Times on a weekend day only: on every other day the class has no school at all, so it is free time (like an evening).
-const DAY_OFF = () => ({ enabled: false, days: { [today() === 'sun' ? 'sat' : 'sun']: { a: { start: '09:00', end: '10:00' } } } });
-const BREAK = () => ({ enabled: false, days: { [tomorrow()]: { a: { start: '09:00', end: '12:00' } } } });
+const DAY_OFF = () => ({ enabled: true, days: { [today() === 'sun' ? 'sat' : 'sun']: { a: { start: '09:00', end: '10:00' } } } });
+const BREAK = () => ({ enabled: true, days: { [tomorrow()]: { a: { start: '09:00', end: '12:00' } } } });
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(6 * 60 * 1000);
@@ -156,7 +156,7 @@ test('4b. only games closed: the teacher opens one game for class, the other gam
 test('4c. Close until recess: everything closes at once, also the learning tools, and opens by itself when recess starts', async () => {
   const recess = Math.ceil(Date.now() / 60000) * 60000 + 2 * 60000;
   test.skip(ny(recess).day !== today() || ny(recess).time >= '23:50' || ny(recess).time < '00:05', 'NOT VERIFIED: too close to midnight');
-  await setTimes({ enabled: false, days: { [today()]: { a: { start: '00:00', end: ny(recess).time } } } });
+  await setTimes({ enabled: true, days: { [today()]: { a: { start: '00:00', end: ny(recess).time } } } });
   await openTool(); await inTool();
   await home.locator('#classUntilRecess').click();
   await expect.poll(async () => { const a = await access(); return [a.mode, a.modeUntil]; }, { timeout: 45000 }).toEqual(['locked', recess]);
@@ -178,6 +178,17 @@ test('4d. evening or a day off: a game nobody switched on is open too, until the
   await set('closedUntil/connect-four', null); await set('defaultOn/connect-four', true);
   await setTimes(IN_CLASS());
 });
+test('4e. saved times alone do nothing: the class stays Open, also during class, until the teacher chooses Keep to schedule', async () => {
+  await setTimes(null); await choose('open');
+  expect((await access()).modeUntil ?? null, 'no end: there is nothing to go back to').toBe(null);
+  await setTimes({ ...IN_CLASS(), enabled: false });
+  await expect(home.locator('#classChoiceNow')).toContainText('To use its class times, choose Keep to schedule', { timeout: 45000 });
+  await expect(choice('open')).toHaveAttribute('aria-checked', 'true');
+  await openGame(); await gameStarts(); await boy.waitForTimeout(15000); await inTool();
+  await shot(boy, 'boy-times-saved-but-not-in-use-game-stays-open'); await shot(home, 'teacher-home-times-saved-but-not-in-use');
+  await choose('auto');
+  await closedOut(/class time/); await shot(boy, 'boy-keep-to-schedule-chosen-game-closes');
+});
 test('5. Open during class: the boy is in, whatever the schedule says', async () => {
   await choose('open'); await shot(home, 'teacher-home-open');
   expect((await access()).modeUntil, 'it has an end: the next class time').toBeGreaterThan(Date.now());
@@ -191,7 +202,7 @@ test('6. Locked in a break: the boy is out, whatever the schedule says', async (
 test('7. at the start of the next class time everything goes back by itself: Open ends and the game left open closes', async () => {
   const start = Math.ceil(Date.now() / 60000) * 60000 + 2 * 60000;
   test.skip(ny(start).day !== today() || ny(start).time >= '23:50', 'NOT VERIFIED: too close to midnight');
-  await setTimes({ enabled: false, days: { [today()]: { a: { start: ny(start).time, end: '23:59' } } } });
+  await setTimes({ enabled: true, days: { [today()]: { a: { start: ny(start).time, end: '23:59' } } } });
   await choose('open');
   expect((await access()).modeUntil).toBe(start);
   const sw = panel.locator('[data-switch="gematria"]');   // a game another teacher left open
