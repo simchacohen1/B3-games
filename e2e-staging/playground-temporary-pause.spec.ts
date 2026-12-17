@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { SITE, expectStagingIsolation } from './staging-common';
+import { expectStagingIsolation } from './staging-common';
+
+const SITE = String(process.env.FTT_PGPAUSE_PREVIEW || '').replace(/\/$/, '');
 
 test('both direct Playground links show the pause; modes reopen at Monday 8 a.m. Eastern', async ({ page }, testInfo) => {
   expect(SITE).toMatch(/^https:\/\/fun-torah-tools-staging--[a-z0-9-]+\.web\.app$/);
