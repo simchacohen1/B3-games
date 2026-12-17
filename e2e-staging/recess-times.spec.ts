@@ -23,8 +23,13 @@ const RECESS = `b3Games/workspaces/b3-2026/classes/${CLASS}/locks/recess`, ACCES
 const TOOL = 'chayus-meter', GAME = 'connect-four';
 const nyTime = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
 const nyDay = (ms = Date.now()) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(ms).toLowerCase();
+// The owner's ON/OFF switch for My Island is one value for the whole staging site: changed only for a moment and always put back.
+const SWITCH = 'b3Games/siteSettings/games/my-island';
+let before: unknown, touched = false;
+const setSwitch = async (on: boolean) => { if (!touched) { before = await stagingDb('GET', SWITCH); touched = true; } await stagingDb('PUT', SWITCH, on); };
+const putBack = async () => { if (!touched) return; if (before === null || before === undefined) await stagingDb('DELETE', SWITCH); else await stagingDb('PUT', SWITCH, before); touched = false; };
 const contexts: BrowserContext[] = [];
-test.afterEach(async () => { for (const c of contexts.splice(0)) await c.close().catch(() => undefined); await stagingDb('DELETE', RECESS).catch(() => undefined); await stagingDb('DELETE', TIMES).catch(() => undefined); });
+test.afterEach(async () => { await putBack(); for (const c of contexts.splice(0)) await c.close().catch(() => undefined); await stagingDb('DELETE', RECESS).catch(() => undefined); await stagingDb('DELETE', TIMES).catch(() => undefined); });
 let n = 0;
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, `${String(++n).padStart(2, '0')}-${name}.png`) });
 
@@ -249,4 +254,19 @@ test('step by step from Teacher Home: where a teacher sets recess for his class'
   expect([saved.b1.days, saved.b1.start, saved.b1.end]).toEqual([['mon', 'tue', 'wed', 'thu'], '12:00', '12:45']);
   expect([saved.b2.days, saved.b2.start, saved.b2.end]).toEqual([['fri'], '10:30', '11:00']);
   expect(saved.b2.items.slice().sort()).toEqual([TOOL, GAME].sort());
+});
+
+test('the Recess list follows the owner\'s My Island ON/OFF switch', async ({ browser }) => {
+  await stagingDb('DELETE', RECESS);
+  const page = await teacherPage(browser, mine!), island = page.getByRole('checkbox', { name: 'My Island' });
+  for (const on of [true, false]) {
+    await setSwitch(on);
+    await page.goto(`${SITE}/class-schedule.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#partRecess').click({ timeout: 60000 });
+    await page.locator('#recessAdd').click({ timeout: 60000 });
+    await expect(page.getByRole('checkbox', { name: 'Connect 4' })).toBeVisible({ timeout: 30000 });
+    await expect(island).toHaveCount(on ? 1 : 0);
+    if (on) await island.scrollIntoViewIfNeeded();
+    await shot(page, on ? 'switch-on-my-island-is-in-the-recess-list' : 'switch-off-my-island-is-not-in-the-recess-list');
+  }
 });

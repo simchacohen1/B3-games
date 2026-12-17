@@ -23,13 +23,19 @@ const fixture: Record<string, unknown> = {
   [`teacherLabs/tools/${LAB_TOOL}`]: { owner: MAKER, lab: SLUG, name: 'Recess test tool', classIds: { [CLASS]: true }, version: 1, updatedAt: Date.now() },
   [`teacherLabs/byClass/${CLASS}/${LAB_TOOL}`]: true
 };
-test.afterEach(async () => { for (const at of [RECESS, ...Object.keys(fixture).reverse()]) await stagingDb('DELETE', at).catch(() => undefined); });
+// The owner's ON/OFF switch for My Island is one value for the whole staging site: changed only for a moment and always put back.
+const SWITCH = 'b3Games/siteSettings/games/my-island';
+let before: unknown, touched = false;
+const setSwitch = async (on: boolean) => { if (!touched) { before = await stagingDb('GET', SWITCH); touched = true; } await stagingDb('PUT', SWITCH, on); };
+const putBack = async () => { if (!touched) return; if (before === null || before === undefined) await stagingDb('DELETE', SWITCH); else await stagingDb('PUT', SWITCH, before); touched = false; };
+test.afterEach(async () => { await putBack(); for (const at of [RECESS, ...Object.keys(fixture).reverse()]) await stagingDb('DELETE', at).catch(() => undefined); });
 const ny = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
 const gate = (page: Page) => page.locator('#b3GateTitle');
 const ask = async (fn: string, auth: string, body: unknown) => { const r = await fetch(FN + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: auth }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
 
 test('recess opens and closes My Island, a Lab tool and Class Activities, on the page and on the server', async ({ browser }) => {
   const items = ['my-island', LAB_ITEM, 'class-activities'];
+  await setSwitch(true);
   for (const [at, value] of Object.entries(fixture)) await stagingDb('PUT', at, value);
   await stagingDb('DELETE', RECESS);
   for (const id of items) { await stagingDb('PUT', `${classAccess(CLASS)}/openUntil/${id}`, null); await stagingDb('PUT', `${classAccess(CLASS)}/closedUntil/${id}`, Date.now() + 3600000); }
@@ -52,6 +58,18 @@ test('recess opens and closes My Island, a Lab tool and Class Activities, on the
   await expect(gate(page)).toBeHidden(); await expect(page.locator('#loading')).toBeHidden({ timeout: 45000 });
   await page.screenshot({ path: path.join(SHOTS, 'tools-2-my-island-open-in-recess.png') });
   expect((await ask('myIslandAction', island, { action: 'coin-info' })).open, 'My Island server during recess').toBe(true);
+
+  // The owner switches My Island OFF for the whole school: recess does not bring it back, and the rest of recess stays open.
+  await setSwitch(false);
+  await page.goto(`${SITE}/my-island/index.html`, { waitUntil: 'domcontentloaded' });
+  await expect(gate(page)).toHaveText(/Coming soon/, { timeout: 45000 });
+  await page.screenshot({ path: path.join(SHOTS, 'tools-3-my-island-switched-off-stays-closed-in-recess.png') });
+  expect((await ask('myIslandAction', island, { action: 'coin-info' })).open, 'My Island server in recess, switched OFF').toBe(false);
+  expect(await lab()).toEqual({ status: 200, open: true });
+  await setSwitch(true);
+  await page.goto(`${SITE}/my-island/index.html`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 45000 }); await expect(gate(page)).toBeHidden({ timeout: 45000 });
+  expect((await ask('myIslandAction', island, { action: 'coin-info' })).open, 'switched ON again').toBe(true);
 
   // The teacher stops recess (what the button writes): everything closes again.
   await stagingDb('PUT', `${RECESS}/stopped`, Object.fromEntries(items.map(id => [id, end + 60000])));
