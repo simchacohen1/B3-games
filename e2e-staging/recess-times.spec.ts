@@ -111,6 +111,7 @@ test('a teacher sets recess: it opens by itself, closes by itself, and he can st
   expect(nyDay(end), 'run this test at least 35 minutes before midnight').toBe(nyDay());
   await teacher.locator('#recessStart').fill(nyTime(start)); await teacher.locator('#recessEnd').fill(nyTime(end));
   await teacher.locator('#recessSave').click();
+  // (That press saved it. What he changes while it is still saving is not lost: Save stays on.)
   // Every game is open without ticking anything. He keeps one closed, and lets one tool open too.
   await expect(teacher.getByRole('checkbox', { name: 'Connect 4' })).toBeChecked(); await expect(teacher.getByRole('checkbox', { name: 'Chayus Meter' })).not.toBeChecked();
   await expect(teacher.locator('[data-recess="b1"]')).toContainText('All games open');
@@ -285,9 +286,10 @@ test('the Recess list follows the owner\'s My Island ON/OFF switch', async ({ br
 });
 
 test('no setup: in the break between two class times all games open by themselves, and close when class starts', async ({ browser }) => {
+  test.setTimeout(18 * 60 * 1000);
   await stagingDb('DELETE', RECESS);
   for (const leaf of ['closedUntil', 'openUntil', 'defaultOn']) for (const id of [TOOL, GAME, 'bingo', 'shorashim']) await stagingDb('PUT', `${ACCESS}/${leaf}/${id}`, null);
-  const start = Math.ceil((Date.now() + 60000) / 60000) * 60000, end = start + 4 * 60000;
+  const start = Math.ceil((Date.now() + 60000) / 60000) * 60000, end = start + 10 * 60000;   // a shorter break is no recess
   expect(nyDay(end + 40 * 60000), 'run this test at least an hour before midnight').toBe(nyDay());
   expect(nyDay(start - 40 * 60000), 'and an hour after it').toBe(nyDay());
   await stagingDb('PUT', TIMES, { enabled: true, days: { [nyDay()]: { a: { start: nyTime(start - 30 * 60000), end: nyTime(start) }, b: { start: nyTime(end), end: nyTime(end + 30 * 60000) } } } });

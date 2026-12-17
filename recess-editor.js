@@ -34,7 +34,7 @@
   // list[0] = the breaks between classes ({ between: true, closed, items }), then the recess times he added (breaks b1, b2, ..).
   // closed = games kept closed, items = tools that open too.
   function create(o) {
-    var core = o.core, box = el('div', 'rc'), list = [], pick = -1, basedOn = 0, dirty = false, busy = false, message = '', bad = false;
+    var core = o.core, box = el('div', 'rc'), list = [], pick = -1, basedOn = 0, dirty = false, edits = 0, busy = false, message = '', bad = false;
     box.id = 'recessEditor';
     if (!document.getElementById('rcStyle')) { var st = el('style', '', CSS); st.id = 'rcStyle'; document.head.appendChild(st); }
     function load() {
@@ -62,7 +62,7 @@
       });
       return groups.map(function (g) { return core.daysText(g.days) + ': ' + g.text; });
     }
-    function touched() { dirty = true; message = ''; paintFoot(); paintList(); paintWarn(); }
+    function touched() { dirty = true; edits += 1; message = ''; paintFoot(); paintList(); paintWarn(); }
     var side = el('div', 'rc-list'), form = el('div', 'rc-form'), warn = el('div', 'rc-warn'), status = el('span', 'rc-status'), gapRow = el('div', 'rc-row rc-gaps'), saveBtn, undoBtn;
     status.setAttribute('role', 'status');
     function paintList() {
@@ -174,8 +174,10 @@
       for (var i = 1; i < list.length; i++) {
         try { core.normalize([list[i]], o.policy); } catch (e) { bad = true; message = e.message; pick = i; draw(); return; }
       }
-      clean = { between: { closed: list[0].closed, items: list[0].items }, breaks: list.slice(1) }; busy = true; paintFoot(); paintList();
-      o.save(clean, basedOn).then(function (r) { basedOn = Number(r && r.updatedAt) || basedOn; dirty = false; bad = false; message = 'Saved.'; },
+      clean = { between: { closed: list[0].closed, items: list[0].items }, breaks: list.slice(1) }; var sent = edits; busy = true; paintFoot(); paintList();
+      o.save(clean, basedOn).then(function (r) { basedOn = Number(r && r.updatedAt) || basedOn; bad = false;
+          // Something changed while it was saving: that is not saved yet, so Save stays on.
+          if (edits === sent) { dirty = false; message = 'Saved.'; } else message = ''; },
         function (e) { bad = true; message = (e && e.message) || 'That did not save. Please try again.'; })
         .then(function () { busy = false; paintFoot(); paintList(); });
     });

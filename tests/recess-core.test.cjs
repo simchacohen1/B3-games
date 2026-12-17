@@ -147,6 +147,11 @@ test('NO SETUP: in the breaks between class times all games open by themselves, 
   const get = v => ({ get: async () => v });
   assert.deepEqual(ids((await withRecess(get(null), 'X1', null, { row: KEEPS, now: ny(MON, 12, 10) })).openUntil), ALL, 'the server too');
 });
+test('REGRESSION: a change made while the form is saving is not called "Saved"', () => {
+  const js = read('recess-editor.js');
+  assert.match(js, /function touched\(\) \{ dirty = true; edits \+= 1;/); assert.match(js, /var sent = edits; busy = true;/);
+  assert.match(js, /if \(edits === sent\) \{ dirty = false; message = 'Saved\.'; \}/);
+});
 test('a break under 10 minutes is no recess; 10 minutes is', () => {
   const row = next => ({ classId: 'X1', schedule: { enabled: true, days: { mon: { a: { start: '09:00', end: '10:00' }, b: { start: next, end: '11:00' } } } } });
   assert.deepEqual(recess.active(null, ny(MON, 10, 2), row('10:09')), {}); assert.deepEqual(recess.gaps(row('10:09').schedule.days, ['mon']), []);
