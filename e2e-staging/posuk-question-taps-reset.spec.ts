@@ -15,10 +15,10 @@ const boy = loadCredentials()?.studentAccounts.find(s => s.name === 'Test Studen
 test.skip(!SITE || !CLASS || !boy || !TOKEN, 'NOT VERIFIED: FTT_TAPS_SITE, FTT_TAPS_CLASS, ACCESS_TOKEN and credentials are required');
 test.use({ viewport: { width: 1366, height: 768 } });
 
-// Posuk 2 is long (14 words), posuk 1 is short (7): taps on words 11 and 12 of the long one do not exist in the short one.
+// Posuk 2 shows 12 words (joined words count as one), posuk 1 shows 7: taps on the last two words of the long one do not exist in the short one.
 const item = (question: string, phrase: string, words: number[]) => ({ question, expectedAnswer: 'test', sourceFact: 'test', answerHebrewPhrases: [phrase], answerWordSets: [words] });
 const QUESTIONS: Record<string, unknown> = {
-  Bereishis_1_2_phrases_v7: { generatedAt: 1, items: [item('Test: what was on the water?', 'מרחפת', [11]), item('Test: what was the land?', 'תהו', [2])] },
+  Bereishis_1_2_phrases_v7: { generatedAt: 1, items: [item('Test: what was on the water?', 'מרחפת', [9]), item('Test: what was the land?', 'תהו', [2])] },
   Bereishis_1_1_phrases_v7: { generatedAt: 1, items: [item('Test: what did Hashem do?', 'ברא', [1]), item('Test: when?', 'בראשית', [0])] },
 };
 const qPath = (key: string) => 'posukPractice/generatedQuestions/' + key;
@@ -72,8 +72,8 @@ test('a boy taps words on a long posuk, goes to a shorter one, and his answer th
 
   // Long posuk: two taps near its end, then he leaves without checking.
   await expect(page.locator('#questionText')).toHaveText('Test: what was on the water?', { timeout: 60000 });
-  expect(await words.count()).toBeGreaterThan(12);
-  await words.nth(11).click(); await words.nth(12).click();
+  expect(await words.count()).toBe(12);
+  await words.nth(10).click(); await words.nth(11).click();
   await expect(page.locator('#questionWordChoices .word-choice.selected')).toHaveCount(2);
   // Going to the next question and back keeps them (same posuk).
   await page.locator('#questionNextBtn').click();
@@ -86,7 +86,7 @@ test('a boy taps words on a long posuk, goes to a shorter one, and his answer th
   // Short posuk, on the same page (no reload).
   await page.locator('#posukSelect').selectOption('1');
   await expect(page.locator('#questionText')).toHaveText('Test: what did Hashem do?', { timeout: 60000 });
-  expect(await words.count()).toBeLessThan(11);
+  expect(await words.count()).toBe(7);
   await expect(page.locator('#questionWordChoices .word-choice.selected')).toHaveCount(0);
   await page.locator('#questionWordChoices').scrollIntoViewIfNeeded();
   await shot(page, 'taps-2-short-posuk-starts-with-nothing-tapped');
