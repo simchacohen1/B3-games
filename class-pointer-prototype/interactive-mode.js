@@ -820,9 +820,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   function stopOwn(){
     if(own.follow){try{own.follow.stop()}catch(_){}}
     if(own.bridge){try{own.bridge.detach()}catch(_){}}
-    clearInterval(own.answersTimer);
+    showAnswers(false);
     own={packed:null,seen:{},seenCb:null,follow:null,bridge:null,memory:{},state:null,answersTimer:0};
-    answers.hidden=true;answersBtn.setAttribute('aria-pressed','false');answersList.replaceChildren();
+    answersList.replaceChildren();
     followBtn.textContent='Follow me: Off';followBtn.setAttribute('aria-pressed','false');countLine.textContent='';countLine.classList.remove('cpia-warn');
   }
   const followMessage=()=>({type:'ia-follow',id:state.id,on:own.state.on,page:own.state.page,total:own.state.total});
@@ -861,17 +861,22 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   }
   function showAnswers(on){
     if(on&&!state.file)return;
+    answersEpoch++;
     answers.hidden=!on;answersBtn.setAttribute('aria-pressed',String(!!on));
     clearInterval(own.answersTimer);own.answersTimer=0;
-    if(on){void loadAnswers();own.answersTimer=setInterval(()=>{if(!answers.hidden)void loadAnswers()},10000)}
+    if(on){void loadAnswers();own.answersTimer=setInterval(loadAnswers,10000)}
   }
-  let loadingAnswers=false;
+  // Each iaWork call fetches the saved work for a whole activity. Keep the normal
+  // 10-second refresh in front; don't pay to refresh a panel no one can see.
+  let answersEpoch=0,loadingAnswers=-1;
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void loadAnswers()});
   async function loadAnswers(){
-    if(!state.file||loadingAnswers)return;
-    loadingAnswers=true;const file=state.file;
+    if(document.hidden||answers.hidden||!state.file||loadingAnswers===answersEpoch)return;
+    const file=state.file,epoch=answersEpoch;loadingAnswers=epoch;
+    const current=()=>epoch===answersEpoch&&state.file===file&&!answers.hidden&&!document.hidden;
     try{
       const d=await call({action:'iaWork',file});
-      if(state.file!==file)return;
+      if(!current())return;
       const boys=Core.answersByBoy(d.work);
       answersList.replaceChildren();
       if(!boys.length){answersList.append(h('p',null,'No answers saved yet.'));return}
@@ -879,8 +884,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
         answersList.append(h('h3',null,b.name+(b.className?' · '+b.className:'')));
         for(const r of b.rows){const p=h('p');p.append(h('span','cpia-key',r.key+': '),r.text);answersList.append(p)}
       }
-    }catch(error){answersList.replaceChildren(h('p',null,'The answers could not be loaded ('+(error&&error.message||'error')+').'))}
-    finally{loadingAnswers=false}
+    }catch(error){if(current())answersList.replaceChildren(h('p',null,'The answers could not be loaded ('+(error&&error.message||'error')+').'))}
+    finally{if(loadingAnswers===epoch)loadingAnswers=-1}
   }
 
   // ---------- Something else is put on show: Interactive closes ----------
