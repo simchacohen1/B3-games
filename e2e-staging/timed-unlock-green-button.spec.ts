@@ -38,6 +38,8 @@ test.beforeAll(async ({ browser }) => {
   await put(`b3Games/siteSettings/classAccess/${CLASS}`, { mode: 'auto', lockWindows: Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(d => [d, day])) });
   await put(`${ARCADE}/itemAccess`, null);      // nothing is switched on: every game is closed by its own switch
   await put(`${ARCADE}/gamesLocked`, null);
+  // A class without the Multiplayer Center tool gives its teacher a "not enabled" cover under the panel, which swallows every click in it.
+  for (const tool of ['multiplayer-center', 'gematria']) await put(`${W}/classes/${CLASS}/toolGrants/${tool}`, true);
   await put(`${W}/classes/${CLASS}/teacherIds/${teacherAccount.uid}`, true);
   await put(`${W}/teachers/${teacherAccount.uid}/classIds/${CLASS}`, true);
   for (const b of [boyOf(3), boyOf(4)]) {
@@ -75,27 +77,14 @@ test('1. class time: the games are closed for the boy, and the teacher sees the 
   await expect(teacher.locator('#classLockState')).toContainText('It’s class time', { timeout: 60000 });
   await expect(teacher.locator('#classLockUnlock')).toBeVisible(); await expect(teacher.locator('#classLockMinutes')).toHaveValue('15');
   await expect(teacher.locator('[data-switch="gematria"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(gate(teacher)).toHaveCount(0);   // no hidden cover on the teacher's page
   await shot(teacher, 'teacher-panel-green-button');
 });
 test('2. the teacher clicks "Unlock class for 15 min": his panel says open and shows the games open', async () => {
   const seen = () => teacher.evaluate(() => ({ role: (window as any).B3SiteSettings?.getCurrentAccess?.().role, said: document.getElementById('classLockMsg')?.textContent, off: (document.getElementById('classLockUnlock') as HTMLButtonElement)?.disabled }));
   notes.push('before the click: ' + JSON.stringify(await seen()));
-  // Follow the click itself: what it landed on, and whether the panel was redrawn (the button taken out and put back) in the middle of it.
-  await teacher.evaluate(() => {
-    const log: string[] = (window as any).__clickLog = [], t0 = performance.now(), say = (m: string) => { if (log.length < 80) log.push(Math.round(performance.now() - t0) + 'ms ' + m); };
-    for (const type of ['pointerdown', 'mousedown', 'focusin', 'mouseup', 'click']) window.addEventListener(type, e => { const el = e.target as HTMLElement; say(`${type} ${el.tagName || 'window'}#${el.id || el.parentElement?.id || ''}${e.defaultPrevented ? ' (prevented)' : ''}`); }, true);
-    const bar = document.getElementById('classLockBar')!;
-    new MutationObserver(list => { for (const m of list) { if ([...m.removedNodes].some(x => x === bar || x.contains(bar))) say('panel redrawn: bar taken out'); if ([...m.addedNodes].some(x => x === bar || x.contains(bar))) say('bar put back'); } }).observe(document.documentElement, { childList: true, subtree: true });
-  });
   await teacher.locator('#classLockUnlock > span').click();
-  await teacher.waitForTimeout(6000);
-  notes.push('first click: ' + (await teacher.evaluate(() => (window as any).__clickLog.join(' | '))));
-  if (/class time/.test(await teacher.locator('#classLockState').innerText())) {
-    await teacher.locator('#classLockUnlock > span').click(); await teacher.waitForTimeout(6000);
-    notes.push('with a second click: ' + (await teacher.evaluate(() => (window as any).__clickLog.join(' | '))), 'state after it: ' + (await teacher.locator('#classLockState').innerText()));
-    expect(false, 'the first click on the green button did nothing\n' + notes.join('\n')).toBe(true);
-  }
-  for (const ms of [200]) { await teacher.waitForTimeout(ms); notes.push('after the click: ' + JSON.stringify(await seen())); }
+  for (const ms of [200, 3000]) { await teacher.waitForTimeout(ms); notes.push('after the click: ' + JSON.stringify(await seen())); }
   await expect(teacher.locator('#classLockState'), notes.join('\n')).toContainText('Class is open until', { timeout: 45000 });
   await expect(teacher.locator('#classLockSub')).toHaveText('Everything is open for the boys, except what you close below.');
   const left = Number((await stagingDb('GET', `b3Games/siteSettings/classAccess/${CLASS}/openUntil`))) - Date.now();
