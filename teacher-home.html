@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="teacher-home.css?v=20261215-waitall"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261213-signin-fast"></script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261216-keep-classes"></script>
 <script src="school-scope.js?v=20261211-ownername"></script>
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261216-shakla1"></script>
@@ -89,6 +89,9 @@ const ownOnly=href=>ownerClasses.length?href+(href.includes('?')?'&':'?')+'own='
 // Class times (class-schedule.html): every teacher sets the meeting times of their own classes; the page shows the classes of whoever is signed in.
 const classTimesItem=id=>({title:'Class times',icon:'🕒',href:id?R.withClass('class-schedule.html',id):'class-schedule.html'});
 function isOwnerUser(user){return !previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user));}
+// Tools the owner hid from everyone (Owner Admin > Tools ON / OFF): no tile for teachers; the owner keeps it, marked "hidden".
+let hiddenTools={};
+async function loadHiddenTools(){try{hiddenTools=(await db.ref('b3Games/siteSettings/games').once('value')).val()||{};}catch(e){console.warn('Hidden tools could not be checked.',e);}}
 function classCatalog(id,row,siteSettings,user){
  const grants=row.toolGrants||{},enabled=Object.entries(grants).filter(x=>x[1]===true&&TOOLS[x[0]]);
  if(["et","wt"].includes(id)&&siteSettings.games?.["multiplayer-center"]!==false&&siteSettings.classGames?.[id]?.["multiplayer-center"]!==false&&!enabled.some(x=>x[0]==="multiplayer-center"))enabled.push(["multiplayer-center",true]);
@@ -97,8 +100,9 @@ function classCatalog(id,row,siteSettings,user){
  const tiles={};
  R.groups.forEach(g=>g.tiles.forEach(t=>{
   if(t.classes?!R.classHasTile(t.id,id):!isOn(t.id))return;
-  const key=t.key||t.id;
-  tiles[key]={title:TITLE[key]||t.title,icon:t.icon,iconKind:t.iconKind,href:previewActive?previewHref(t.id,id):R.withClass(t.teacherHref||t.href,id)};
+  const key=t.key||t.id,off=hiddenTools[t.id]===false;
+  if(off&&!owner)return;
+  tiles[key]={title:(TITLE[key]||t.title)+(off?' (hidden)':''),icon:t.icon,iconKind:t.iconKind,href:previewActive?previewHref(t.id,id):R.withClass(t.teacherHref||t.href,id)};
  }));
  TEACHER_TILES.forEach(key=>{
   const t=R.teacherTools.find(x=>x.id===key);if(!t)return;
@@ -351,7 +355,9 @@ async function render(user,access){
   finishPreview(user);return;
  }
  q('thHomeBox').classList.remove('hidden');q('thSide').classList.remove('hidden');q('thBody').style.gridTemplateColumns='';document.querySelector('.th-mid').classList.remove('hidden');
+ const hiddenReady=loadHiddenTools();
  const ids=access.classIds||[],snaps=await Promise.all(ids.map(id=>db.ref("b3Games/workspaces/"+WS+"/classes/"+id).once("value"))),siteSettings=access.role!=="admin"&&ids.some(id=>id==="et"||id==="wt")?(await db.ref("b3Games/siteSettings").once("value")).val()||{}:{};
+ await hiddenReady;
  if(generation!==renderGeneration)return;
  const canEdit=!previewActive&&!!user?.uid;
  const home=ensureUi(user,canEdit);
