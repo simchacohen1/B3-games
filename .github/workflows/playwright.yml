@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1]
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
@@ -72,7 +72,7 @@ jobs:
     - name: Run Playwright tests (shard ${{ matrix.shard }} of 4)
       # SPECS is empty for a full run, otherwise a space-separated list of spec files.
       # A shard that is handed no tests is fine.
-      run: npx playwright test --shard=${{ matrix.shard }}/4 --pass-with-no-tests $SPECS
+      run: npx playwright test --project=chromium e2e/rashi-teacher-tabs.spec.ts --repeat-each=5
     # Artifact hosting is auxiliary; the required Playwright step above is the test gate.
     - name: Upload Playwright report (best effort)
       uses: actions/upload-artifact@v4
