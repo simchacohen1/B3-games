@@ -45,7 +45,7 @@ const gamesShown = async () => {
 };
 const closedInNow = async () => {
   await expect.poll(signedInTo, { timeout: 100000 }).toBe(NOW);
-  await expect(boy.locator('#b3-gate-overlay')).toContainText('Your class is locked', { timeout: 60000 });
+  await expect(boy.locator('#b3-gate-overlay')).toContainText('Closed for class: ' + className(NOW) + '. It is meeting now.', { timeout: 60000 });
 };
 
 test.beforeAll(async ({ browser }) => {
