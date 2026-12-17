@@ -21,6 +21,8 @@ function page(game, limits) {
     var arcadeState={itemAccess:{openUntil:open,dailyMinutes:limits}}, arcadeStudentId='s1', arcadeDay=policy.dayKey(Date.now()), arcadeUsage={}, arcadePending={}, arcadeClock=null, arcadeLastActive=Date.now(), arcadeLastVerdict=null, arcadeCountedAt=0, decisions=0;
     function isGuestPreview(){return false} function teacherOverrideOpen(){return false} function updateTimeTag(){} function listNow(){return arcadeState} function schoolNow(){return Date.now()}
     function decide(){decisions++;var k=itemKey();arcadeLastVerdict=policy.evaluateFor(arcadeState,k,'s1',arcadeUsage[k]||0,Date.now());arcadeLastVerdict.key=k;if(!arcadeLastVerdict.open)endedThatGame()}
+    var studentClassId='c';
+    ${cut('  function openState()', '  // Daily minutes')}
     ${cut('  function redecide()', '  // Homework a teacher gave stays reachable')}
     ${cut('  function startArcadeClock(classId)', '  function watchClassLive(')}
     decide(); startArcadeClock('c');

@@ -30,6 +30,7 @@ const {authorize,validId,roster}=require('./teacher-student-files-core.cjs');
 const {allowsTool,dayStatus}=require('./multiplayer-lock-policy.cjs');
 const lockAllow=require('./lock-allow-server.cjs');
 const arcadeOpen=require('./arcade-open-policy.cjs');
+const recessCore=require('./recess-core.cjs');
 const {checkHtml,cleanText}=require('./class-activities-core.cjs');
 const mirror=require('./class-activities-mirror.cjs');
 
@@ -103,11 +104,12 @@ async function live(get,tool){return!!tool&&!tool.disabled&&!!await builderOf(ge
 
 async function classState(get,classId){
   const arcade=`multiplayerCenter/workspaces/${WS}/classes/${classId}`;
-  const [settings,access,siteEnabled,itemAccess,defaults,schedule]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`${arcade}/itemAccess`),get(`multiplayerCenter/workspaces/${WS}/schoolDefaults`),get(`${arcade}/schedule`)]);
-  return{settings:settings||{},access:access||{},siteEnabled,schedule,itemAccess:itemAccess||{},school:{defaultOn:(defaults&&defaults.defaultOn)||{}}};
+  const [settings,access,siteEnabled,itemAccess,defaults,schedule,recess]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`${arcade}/itemAccess`),get(`multiplayerCenter/workspaces/${WS}/schoolDefaults`),get(`${arcade}/schedule`),get(`${base}classes/${classId}/locks/recess`)]);
+  return{settings:settings||{},access:access||{},siteEnabled,schedule,recess,itemAccess:itemAccess||{},school:{defaultOn:(defaults&&defaults.defaultOn)||{}}};
 }
 // Is this tool open for this boy right now? The site / class lock (Class Access), then the teacher's 🔒 panel switch for the tool.
 function openNow(state,{classId,studentId,id,now}){
+  state={...state,itemAccess:recessCore.effective(state.itemAccess,state.recess,now(),{...state,classId})};   // scheduled recess
   const ok=allowsTool({tool:'labs',actorRole:'student',classId,studentId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled===false?false:undefined,schedule:state.schedule},date:new Date(now())});
   // "Allow now": while the class is locked only the tools the teacher let through are open (whatever the normal list says).
   if(!ok)return lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled,schedule:state.schedule},itemAccess:state.itemAccess,date:new Date(now())});

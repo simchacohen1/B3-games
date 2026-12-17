@@ -14,6 +14,7 @@
 <script src="firebase-config.js"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-schedule.js?v=20261215-day1"></script>
 <script src="site-settings.js?v=20261215-day1"></script>
+<script src="arcade-open-policy.js?v=20261215-day1"></script><script src="recess-core.js?v=20261217-all2"></script><script src="recess-editor.js?v=20261217-all3"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--amber:#92400e}
   *{box-sizing:border-box}
@@ -57,6 +58,14 @@
   #status{font-size:14px;color:var(--mut)}
   #status.bad,#now.bad{color:#b91c1c;font-weight:600}
   #now{font-size:14px;margin:8px 0 0}
+  /* Two parts of the one schedule: the class times, and what opens by itself at recess. */
+  /* Tabs and heading share one row: with three times on every day "Save times" must still fit on the screen. */
+  #boxTop{display:flex;align-items:center;gap:14px;flex:none;margin-bottom:6px}
+  #boxTop h2{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #parts button{flex:none;font-size:15px;font-weight:700;padding:5px 16px}
+  body.recess #box{display:flex;flex-direction:column;overflow:hidden}
+  body.recess #explain,body.recess #masterRow,body.recess #grid,body.recess #now,body.recess #box>.actions{display:none}
+  body.recess #recessBox{flex:1 1 auto;min-height:0;display:flex;border-top:1px solid #e2e8f0}
   body.embedded header,body.embedded #classes{display:none}
   body.embedded main{padding:6px}
   @media(max-width:820px){main{flex-direction:column}#classes{flex:0 0 auto;max-height:34vh}}
@@ -75,7 +84,8 @@
     <div id="list"><p>Loading your classes…</p></div>
   </aside>
   <section class="box" id="box">
-    <h2 id="title">Class times</h2>
+    <div id="boxTop"><div class="tabs" id="parts"><button type="button" id="partTimes" aria-pressed="true">🕒 Class times</button><button type="button" id="partRecess" aria-pressed="false">🎲 Recess</button></div>
+    <h2 id="title">Class times</h2></div>
     <p class="explain" id="explain"></p>
     <div class="master" id="masterRow"><b>📅 Master Schedule</b>
       <select id="masterClass" aria-label="Class in the Master Schedule"></select><select id="masterPart" aria-label="Part of the day" hidden></select>
@@ -86,11 +96,11 @@
       <button id="save" type="button" disabled>Save times</button>
       <span id="status" role="status" aria-live="polite"></span>
     </div>
-    <!-- Scheduled recess (what opens by itself at a break) gets its form here: it uses the breaks between the class times above. -->
+    <!-- Scheduled recess (recess-editor.js): what opens by itself at a break. Shown on the Recess tab. -->
     <div id="recessBox" hidden></div>
   </section>
 </main>
 <script src="master-schedule.js?v=20261216-1"></script>
-<script src="class-schedule-editor.js?v=20261216-one1"></script>
+<script src="class-schedule-editor.js?v=20261217-all5"></script>
 </body>
 </html>

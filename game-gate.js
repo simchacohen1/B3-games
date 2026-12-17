@@ -177,7 +177,7 @@
     gateLocked = value;
     try { window.dispatchEvent(new CustomEvent("b3gate:state", { detail: { locked: gateLocked, gameId: gameId } })); } catch (err) {}
   }
-  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; }, setPlaying: setPlaying, canPlay: canPlay };
+  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; }, setPlaying: setPlaying, canPlay: canPlay, classRow: function () { return studentActive && studentClassId && lastSettings ? classRow(lastSettings, studentClassId) : null; } };
 
   // Usage log (see usage-log.js): one tiny who/when/which-class record when a STUDENT opens a game or Class Activities.
   // Best effort: it runs after the page is already open, never waits for anything, shows nothing and swallows every error.
@@ -613,6 +613,14 @@
   // for the class). arcadeState = { gamesLocked, itemAccess } read from the class's multiplayerCenter record.
   var arcadeState = null, arcadeTimer = null, arcadeWatch = { id: "", offs: [], timer: null };
   var ARCADE_LEAVES = ["gamesLocked", "itemAccess", "schedule"];
+  // Scheduled recess (recess-core.js): what is open right now = the class's list plus the recess that is on. lastRecess keeps the last
+  // answer, so one failed read never closes a recess that is on.
+  var lastRecess = { classId: "", value: undefined };   // null = nothing saved (all games at recess); undefined = not read (opens nothing)
+  function recessPath(classId) { return "b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId) + "/locks/recess"; }
+  function openState() {
+    if (!window.B3Recess || !arcadeState || arcadeState.recess === undefined) return arcadeState;
+    return Object.assign({}, arcadeState, { itemAccess: window.B3Recess.effective(arcadeState.itemAccess, arcadeState.recess, schoolNow(), classRow(lastSettings, studentClassId)) });
+  }
   // Daily minutes: this boy's play time today per game (seconds), counted only while he is really playing (this page open, visible,
   // and touched within the last minute). Saved in small steps at multiplayerCenter/.../classes/<c>/gameTime/<day>/<studentId>/<game>.
   var arcadeStudentId = "", arcadeDay = "", arcadeUsage = {}, arcadePending = {}, arcadeClock = null, arcadeLastActive = Date.now(), arcadeLastVerdict = null;
@@ -672,6 +680,12 @@
         }, function () {});
         arcadeWatch.offs.push(function () { lessonRef.off("value", lessonCb); });
       }
+      var recessRef = db.ref(recessPath(classId)), recessFirst = true;
+      var recessCb = recessRef.on("value", function () {
+        if (recessFirst) { recessFirst = false; return; }
+        clearTimeout(arcadeWatch.timer); arcadeWatch.timer = setTimeout(checkNow, 150);
+      }, function () {});
+      arcadeWatch.offs.push(function () { recessRef.off("value", recessCb); });
       var schoolRef = db.ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/schoolDefaults"), schoolFirst = true;
       var schoolCb = schoolRef.on("value", function (snap) {
         if (arcadeState) arcadeState.school = snap.val();
@@ -771,13 +785,18 @@
   // In class only the games close (arcade-open-policy.js closesInClass), unless the class closes the whole site (class-day.js).
   function closesInClass() { var p = window.B3ArcadeOpen; return p && p.closesInClass ? p.closesInClass(gameId) : gameId === "multiplayer-center" || gameId === "my-island"; }
   // The class's open/closed list as it counts right now: outside the school day everything is open except what the teacher closed.
-  function listNow() { return Object.assign({}, arcadeState, { free: !!lastSettings && classStatus(lastSettings, studentClassId).free === true }); }
+  function listNow() { return Object.assign({}, openState(), { free: !!lastSettings && classStatus(lastSettings, studentClassId).free === true }); }
   // Is this page open for this boy's class right now (class-day.js)? ET and WT from the site settings, every other class from its own lock and times.
   function classStatus(settings, classId) {
     var day = window.B3ClassDay;
     if (!day) return { open: false, reason: "unknown", until: 0, next: 0 };
-    return day.status({ classId: classId, game: closesInClass(), settings: { classAccess: settings && settings.classAccess }, access: assignedClass && assignedClass.access,
-      siteEnabled: assignedClass ? assignedClass.siteEnabled : undefined, schedule: arcadeState && arcadeState.schedule }, schoolNow());
+    // The emergency lock has its own message, so it is not asked here.
+    return day.status(Object.assign(classRow(settings, classId), { game: closesInClass(), settings: { classAccess: settings && settings.classAccess } }), schoolNow());
+  }
+  // What class-day.js needs to know about his class. The Games hub asks for it too (recess follows the class times).
+  function classRow(settings, classId) {
+    return { classId: classId, settings: { classAccess: settings && settings.classAccess, siteEnabled: settings && settings.siteEnabled, games: settings && settings.games }, access: assignedClass && assignedClass.access,
+      siteEnabled: assignedClass ? assignedClass.siteEnabled : undefined, schedule: arcadeState && arcadeState.schedule };
   }
   // A class time starting or ending, or a choice running out, happens by the clock: look again at that moment.
   var classTimer = null;
@@ -954,9 +973,13 @@
         // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
         // "Report a bug" pill picks its spot once the page settles).
         if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261215-day1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(arcadeState.itemAccess,schoolNow()).length)decide(lastSettings);},function(){});
+        // Recess rules: also without waiting (a stuck download must never hang the page). Look again once they are here.
+        if(!window.B3Recess)loadOneScript(new URL("recess-core.js?v=20261217-all2",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&arcadeState.recess!==undefined)decide(lastSettings);},function(){});
         arcadeStudentId=studentId;
+        var recessClass=studentClassId,recessRead=fetchJson(databaseUrl()+"/"+recessPath(recessClass)+".json").then(function(v){lastRecess={classId:recessClass,value:v};},function(){if(lastRecess.classId!==recessClass)lastRecess={classId:recessClass,value:undefined};});
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
-        arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
+        await recessRead;
+        arcadeState={recess:lastRecess.value};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
         // The owner's school-wide defaults (open by default, daily minutes) and this boy's play time today (daily minutes).
         try{arcadeState.school=await fetchJson(databaseUrl()+"/multiplayerCenter/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/schoolDefaults.json");}catch(schoolError){arcadeState.school=null;}
         try{arcadeDay=window.B3ArcadeOpen.dayKey(schoolNow());arcadeUsage=(await fetchJson(arcadeBase(studentClassId)+"/gameTime/"+arcadeDay+"/"+encodeURIComponent(studentId)+".json"))||{};}catch(usageError){arcadeUsage={};}

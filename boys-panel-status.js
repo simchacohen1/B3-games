@@ -60,9 +60,14 @@
   // can never flash "All closed" before the real count (no-flash rule).
   function watch(db, policy, workspace, classId, cb) {
     var b3 = classId === 'et' || classId === 'wt';
-    var state = { lock: { classId: classId } }, refs = [], timer = 0, any = false, waiting = b3 ? 5 : 8;   // one per listen() below
+    var state = { lock: { classId: classId } }, refs = [], timer = 0, any = false, waiting = b3 ? 6 : 9;   // one per listen() below
     var classPath = 'multiplayerCenter/workspaces/' + workspace + '/classes/' + classId;
-    function emit() { if (any) cb(summarize(policy, state, schoolNow()), describe(policy, state, schoolNow())); }
+    // Scheduled recess (recess-core.js) counts as open while it is on; it follows the same class times and lock (state.lock).
+    function current() {
+      if (!root.B3Recess || state.recess === undefined) return state;
+      return Object.assign({}, state, { itemAccess: root.B3Recess.effective(state.itemAccess, state.recess, schoolNow(), state.lock) });
+    }
+    function emit() { if (any) { var s = current(); cb(summarize(policy, s, schoolNow()), describe(policy, s, schoolNow())); } }
     function listen(path, apply) {
       var ref = db.ref(path);
       var answered = false;
@@ -74,6 +79,7 @@
     listen(classPath + '/itemAccess', function (v) { state.itemAccess = v; });
     listen('multiplayerCenter/workspaces/' + workspace + '/gameGroups', function (v) { state.groups = v || {}; });
     listen('multiplayerCenter/workspaces/' + workspace + '/schoolDefaults', function (v) { state.school = v || {}; });
+    listen('b3Games/workspaces/' + workspace + '/classes/' + classId + '/locks/recess', function (v) { state.recess = v; });
     // The class's own lock and times.
     listen('b3Games/siteSettings', function (v) { state.lock.settings = v || {}; state.schoolTools = (v && v.games) || {}; });
     if (!b3) {
@@ -81,7 +87,13 @@
       listen('b3Games/workspaces/' + workspace + '/classes/' + classId + '/siteEnabled', function (v) { state.lock.siteEnabled = v === null ? undefined : v; });
       listen(classPath + '/schedule', function (v) { state.lock.schedule = v; });
     }
-    timer = setInterval(emit, 15000); // a timed opening ends by itself
+    // A timed opening ends by itself (every 15 seconds); recess starting or ending shows at once (looked at every 2 seconds).
+    var recessSig = '{}', ticks = 0;
+    timer = setInterval(function () {
+      var sig = root.B3Recess ? JSON.stringify(root.B3Recess.active(state.recess, schoolNow(), state.lock)) : '{}', changed = sig !== recessSig;
+      recessSig = sig; ticks += 1;
+      if (changed || ticks % 8 === 0) emit();
+    }, 2000);
     return function () { refs.forEach(function (stop) { stop(); }); clearInterval(timer); };
   }
   var api = { summarize: summarize, describe: describe, watch: watch, labIds: labIds };

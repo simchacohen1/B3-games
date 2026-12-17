@@ -49,7 +49,7 @@
       name.textContent = c.name;
       sub.textContent = c.state === 'loading' ? 'Checking…' : c.state === 'hidden' ? 'Not available yet' : c.state === 'none' ? 'No times yet' : shortDays(c.schedule);
       b.append(name, sub);
-      b.addEventListener('click', function () { if (c.id !== cid && (!dirty || confirm('Leave without saving the changes to this class?'))) choose(c.id); });
+      b.addEventListener('click', function () { if (c.id !== cid && (!unsaved() || confirm('Leave without saving the changes to this class?'))) choose(c.id); });
       box.appendChild(b);
     });
     if (!rows.length) { var p = document.createElement('p'); p.textContent = loading ? 'Loading…' : tab === 'missing' && !find ? 'All of your classes have their times.' : 'No class found.'; box.appendChild(p); }
@@ -58,12 +58,33 @@
   $('tabAll').addEventListener('click', function () { tab = 'all'; drawList(); });
   $('find').addEventListener('input', drawList);
 
+  // ---------- the Recess tab (recess-editor.js): the second part of the same schedule ----------
+  var recess = null, part = params.get('tab') === 'recess' ? 'recess' : 'times', recessFor = '', lockOf = {};
+  function unsaved() { return dirty || !!recess && recess.dirty(); }
+  function heading() { var c = classOf(cid); $('title').textContent = (part === 'recess' ? 'Recess' : 'Class times') + (c ? ' · ' + c.name : ''); }
+  function showPart() {
+    document.body.classList.toggle('recess', part === 'recess'); $('recessBox').hidden = part !== 'recess';
+    $('partTimes').setAttribute('aria-pressed', String(part === 'times')); $('partRecess').setAttribute('aria-pressed', String(part === 'recess'));
+    heading();
+    if (part !== 'recess' || !cid || !recess || recessFor === cid) return;
+    recessFor = cid; recess.choose(cid);
+  }
+  // Is a break on right now? Needs the class's lock as well as its times (only for the "On right now" mark).
+  function watchLock(id) {
+    if (lockOf[id] || D.isB3(id)) return;
+    lockOf[id] = {};
+    ['access', 'siteEnabled'].forEach(function (leaf) { db.ref('b3Games/workspaces/' + wid + '/classes/' + id + '/' + leaf).on('value', function (s) { lockOf[id][leaf] = s.val(); if (recess) recess.refresh(); }, function () {}); });
+  }
+  $('partTimes').addEventListener('click', function () { part = 'times'; showPart(); });
+  $('partRecess').addEventListener('click', function () { part = 'recess'; showPart(); });
+
   function choose(id) {
     var c = classOf(id);
     if (!c) return;
     cid = id; dirty = false; say('');
-    $('title').textContent = 'Class times · ' + c.name;
-    $('explain').textContent = 'When this class is in class, New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” its boys’ games are closed during these times and open again at recess. In the evening, before school and on days off everything is open unless you close it. A boy in two classes follows the one that is in class.';
+    watchLock(id); showPart();
+    $('explain').textContent = D.isB3(id) ? 'When this class is in class, New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” its boys’ games are closed during these times and open again at recess. In the evening, before school and on days off everything is open unless you close it. A boy in two classes follows the one that is in class.'
+      : 'New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” games are closed during these times and all open by themselves in breaks of 10 minutes or more. Before and after school and on days off all is open unless you close it. A boy in two classes follows the one in class.';
     $('masterRow').hidden = D.isB3(id);   // B3 ET and B3 WT keep their own times (owner, 16 Dec 2026)
     masterFor(c); show(c, true); drawList();
   }
@@ -189,7 +210,7 @@
       say('Could not save. ' + (/permission/i.test(String(e && (e.code || e.message))) ? 'Your account cannot change this class’s times yet.' : 'Try again.'), true);
     });
   });
-  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
   // ---------- who is here and which classes ----------
   function value(p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); }
@@ -223,7 +244,8 @@
       return new Promise(function (done) {
         db.ref(path(c.id)).on('value', function (snap) {
           c.schedule = timesFrom(c.id, snap.val()); c.state = hasTimes(c.schedule) ? 'times' : 'none';
-          drawList(); if (c.id === cid) show(c); done();
+          if (D.isB3(c.id)) lockOf[c.id] = { classAccess: {} }, lockOf[c.id].classAccess[c.id] = snap.val();
+          drawList(); if (c.id === cid) { show(c); if (recess) recess.refresh(); } done();
         }, function () { c.state = 'hidden'; drawList(); if (c.id === cid) show(c); done(); });
       });
     }));
@@ -237,7 +259,13 @@
   if (!window.firebase || !window.B3_FIREBASE_CONFIG) { say('Sign in on Fun Torah Tools first.', true); return; }
   if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
   db = firebase.database();
-  render();
+  if (window.B3RecessEditor && window.B3Recess) recess = window.B3RecessEditor.page($('recessBox'), {
+    db: db, wid: wid, core: window.B3Recess, policy: window.B3ArcadeOpen, now: function () { return window.B3SchoolClock ? window.B3SchoolClock.now() : Date.now(); },
+    signedInUser: function () { return firebase.auth().currentUser; },
+    times: function () { var c = classOf(cid); return c && c.schedule && c.schedule.days || {}; },
+    row: function () { var c = classOf(cid), l = lockOf[cid] || {}; return { classId: cid, settings: { classAccess: l.classAccess }, access: l.access, siteEnabled: l.siteEnabled, schedule: c && c.schedule }; }
+  });
+  render(); showPart();
   var begun = false;
   firebase.auth().onAuthStateChanged(function (user) {
     if (!user) { say('Please sign in on Fun Torah Tools first.', true); $('list').textContent = ''; return; }

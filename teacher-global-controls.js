@@ -919,7 +919,7 @@
       document.head.appendChild(script);
     }
     // The open/closed rule and the status counter for the "What can the boys use?" button.
-    [['B3ArcadeOpen','arcade-open-policy.js'],['B3BoysPanelStatus','boys-panel-status.js'],['B3ClassDay','class-day.js'],['B3LockAllowCore','lock-allow-core.js'],['B3ClassLockBar','class-lock-bar-core.js'],['B3BoysPanelView','boys-panel-view.js']].forEach(function(pair){
+    [['B3ArcadeOpen','arcade-open-policy.js'],['B3Recess','recess-core.js'],['B3BoysPanelStatus','boys-panel-status.js'],['B3ClassDay','class-day.js'],['B3LockAllowCore','lock-allow-core.js'],['B3ClassLockBar','class-lock-bar-core.js'],['B3BoysPanelView','boys-panel-view.js']].forEach(function(pair){
       if (window[pair[0]] || Array.from(document.scripts).some(function(s){return (s.src||'').indexOf(pair[1])!==-1;})) return;
       var ls=el('script');ls.src=new URL(pair[1]+'?v=20261215-day1',base).href;document.head.appendChild(ls);
     });

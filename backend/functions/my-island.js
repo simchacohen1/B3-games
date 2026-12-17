@@ -18,6 +18,7 @@ if (!admin.apps.length) admin.initializeApp();
 const rtdb = admin.database();
 const core = require('./my-island-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
+const { withRecess } = require('./student-locks-core.cjs');
 const { dayStatus } = require('./multiplayer-lock-policy.cjs');
 const lockAllow = require('./lock-allow-server.cjs');
 
@@ -57,12 +58,13 @@ async function isOwner(decoded) {
 async function isOpen(classId) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(classId || ''))) return false;
   const base = `multiplayerCenter/workspaces/${WORKSPACE}/classes/${classId}`;
-  const [flag, itemAccess, defaults, groups] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`),
+  const [flag, savedAccess, defaults, groups] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`),
     store.get(`multiplayerCenter/workspaces/${WORKSPACE}/schoolDefaults`).catch(() => null), store.get(`multiplayerCenter/workspaces/${WORKSPACE}/gameGroups`).catch(() => null)]);
   const [settings, access, siteEnabled, schedule] = await Promise.all([store.get('b3Games/siteSettings'), store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/access`),
     store.get(`b3Games/workspaces/${WORKSPACE}/classes/${classId}/siteEnabled`), store.get(`${base}/schedule`)]);
   if ((settings || {}).siteEnabled === false) return false;
   const classRow = { access: access || {}, siteEnabled, schedule }, day = dayStatus({ classId, settings: settings || {}, classRow, game: true });
+  const itemAccess = await withRecess(store, classId, savedAccess, { row: { ...classRow, settings: settings || {} } });   // scheduled recess
   const through = () => lockAllow.allowedThroughLock({ item: 'my-island', classId, settings: settings || {}, classRow, itemAccess });
   // My Island closes in class like a game. Then, or while such a class is locked, only "Allow now" opens it.
   // A class that keeps to no times (day.times) works as it always did: its list opens it, or "Allow now" (owner, 16 Dec 2026).

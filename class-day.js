@@ -6,7 +6,7 @@
  *   B3 ET and B3 WT   b3Games/siteSettings/classAccess/<et|wt>/lockWindows   { mon:[{start,end}, ...] }   (the timetable they always had)
  *   every other class multiplayerCenter/.../classes/<c>/schedule/days        { mon:{ a:{start,end}, ... } } (the Class times page)
  * During a class time the GAMES are closed and the learning tools stay open; with the class's "whole site" switch on (wholeSite, saved
- * beside the choice) everything is closed. At recess the boys can use what their teacher has switched on. Before and after the school
+ * beside the choice) everything is closed. At recess the boys can use what their teacher has switched on; outside B3 all games open by themselves then (recess-core.js). Before and after the school
  * day and on a day off (out.free) everything is open except what the teacher closed. Owner, 16 Dec 2026.
  * A timed unlock ("Unlock class for 15 min", openUntil) is free time too: without it the boys saw the games but each one stayed closed
  * by its own switch (live bug, 17 Dec 2026).

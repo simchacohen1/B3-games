@@ -25,7 +25,7 @@ async function open({ uid = 't1', claims = {}, search = '', data = {}, denyRead 
   const b3Saves = [];
   const window = { B3ClassSchedule: S, B3ClassDay: D, B3MasterSchedule: M, B3SiteSettings: { getCurrentAccess: () => ({ authorized: true }), updateClassLockWindows: async (id, week) => { b3Saves.push([id, week]); } }, firebase, B3_FIREBASE_CONFIG: { databaseURL: 'https://db.test' }, addEventListener() {} };
   const document = { body: el('body'), getElementById: $, createElement: el, createTextNode: t => ({ textContent: t }) };
-  document.body.classList = { add() {} };
+  document.body.classList = { add() {}, toggle() {} };
   vm.runInNewContext(read('class-schedule-editor.js'), { window, document, firebase, location: { search }, localStorage: { getItem: () => null }, URLSearchParams, confirm: () => true, setTimeout, console,
     fetch: async u => { fetched.push(u); return { ok: true, json: async () => Object.fromEntries(Object.keys(at('b3Games/workspaces/b3-2026/classes')).map(k => [k, true])) }; } });
   await settle();
