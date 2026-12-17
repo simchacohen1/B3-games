@@ -113,6 +113,7 @@ test('REGRESSION: recess never brings back what the owner switched off for the w
   const store = { get: async p => (p.endsWith('/locks/recess') ? r : null) };
   assert.deepEqual(Object.keys((await withRecess(store, 'X1', {}, { row: row(false), now })).openUntil), ['checkers'], 'the server too');
   assert.match(read('game-gate.js'), /siteEnabled: settings && settings\.siteEnabled, games: settings && settings\.games \}/);
+  assert.match(read('multiplayer/center.js'), /settings: Object\.assign\(\{\}, classLock\.site, \{ games: schoolTools \}\)/, 'the lock panel, for every class');
   const editor = read('recess-editor.js'); assert.match(editor, /off\[i\.id\] !== false/); assert.match(editor, /'my-island': false/);
 });
 test('REGRESSION: every page and the server use recess AND the free evening together', () => {
