@@ -96,10 +96,26 @@
       var send = function (values, done) {
         var paths = {};
         Object.keys(values).forEach(function (key) { paths[classPath + "/" + key] = values[key]; });
-        db.ref().update(paths).then(function () { if (done) done(); }).catch(function (err) {
+        db.ref().update(paths).then(function () { if (done) done(); alsoSend(values); }).catch(function (err) {
           lockStatus.textContent = "Could not change what is open. " + ((err && err.code === "PERMISSION_DENIED") ? "This class is not set up for it yet." : (err && err.message || ""));
         });
       };
+      // "Also apply my changes to" (class-also.js, ticked on Teacher Home): the same open/close goes to each ticked class too.
+      // Each class is its own update, so the database rules still check that every class is this teacher's.
+      var also = window.B3ClassAlso, alsoLine = document.createElement("p");
+      alsoLine.id = "alsoApplyLine"; alsoLine.setAttribute("aria-live", "polite"); alsoLine.style.cssText = "margin:0;padding:0 16px;font-size:13px;color:#1e3a8a";
+      var alsoNames = function () { return also ? also.selected(cid).map(function (c) { return c.name; }).join(", ") : ""; };
+      var paintAlso = function (extra) { var n = alsoNames(); alsoLine.hidden = !n && !extra; alsoLine.textContent = extra || (n ? "Changes here also go to: " + n + "." : ""); };
+      var alsoSend = function (values) {
+        if (!also || !also.selected(cid).length) return;
+        also.applyToOthers(cid, function (otherId) {
+          var other = {}, otherPath = "multiplayerCenter/workspaces/" + wid + "/classes/" + otherId;
+          Object.keys(values).forEach(function (key) { other[otherPath + "/" + key] = values[key]; });
+          return db.ref().update(other);
+        }).then(function (r) { paintAlso(also.report(r)); setTimeout(function () { paintAlso(); }, 8000); });
+      };
+      paintAlso();
+      window.addEventListener("b3-also-apply", function () { paintAlso(); });
       var settingsUrl = "../games-tools-settings.html?class=" + encodeURIComponent(cid) + "&workspace=" + encodeURIComponent(wid);
       var boysBtn = document.createElement("button");
       boysBtn.id = "whatBoysBtn"; boysBtn.type = "button"; boysBtn.className = "btn"; boysBtn.textContent = "\uD83D\uDD12 What can the boys use?";
@@ -368,6 +384,7 @@
         var top = embedded ? [] : [head];
         var strip = allowStrip();
         chooserBody.append.apply(chooserBody, top.concat(lockBar ? [lockBar] : [], strip ? [strip] : [], [note, list, foot]));
+        chooserBody.insertBefore(alsoLine, note);
         // Full page (?view=panel): the page always fits the screen (1366x768); only the list scrolls inside its own box
         // (while the class is locked the cards are two lines high, see .bp-locked).
         if (pageMode) { fitPanelList = function () { var t = list.getBoundingClientRect().top + window.scrollY; list.style.maxHeight = Math.max(220, Math.floor(window.innerHeight - t - foot.getBoundingClientRect().height - 6)) + "px"; }; requestAnimationFrame(fitPanelList); }
