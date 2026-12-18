@@ -97,6 +97,17 @@ for (const size of SIZES) {
         try { new PerformanceObserver(list => { for (const e of list.getEntries()) (window as any).__longTasks.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: false } as any); } catch (_) { /* ignore */ }
       });
       const tag = `${target.name}-${size.w}x${size.h}`;
+      if (target.name === 'arcade') {
+        // The cause found on 18 Dec: a grid row stretched the box beside the 10 Dreidel games into an empty white panel
+        // about 2,000 px tall. Every category box must end close below its own last game.
+        const empty = await boy.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#gameCategories .category-group')).map(group => {
+          const grid = group.querySelector('.category-game-grid')!.getBoundingClientRect(), box = group.getBoundingClientRect();
+          return { category: group.className, emptyBelow: Math.round(box.bottom - grid.bottom), pageHeight: document.documentElement.scrollHeight };
+        }));
+        findings.push(`${tag} category boxes: ${JSON.stringify(empty)}`);
+        expect(empty.length, `${tag}: the games list was drawn`).toBeGreaterThan(0);
+        for (const row of empty) expect(row.emptyBelow, `${tag}: ${row.category} has ${row.emptyBelow}px of empty white under its games`).toBeLessThan(150);
+      }
       const first = await screenState(boy);
       findings.push(`${tag} start: ${JSON.stringify(first)}`);
       await boy.mouse.move(size.w / 2, size.h / 2);
