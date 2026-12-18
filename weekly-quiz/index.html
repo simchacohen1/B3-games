@@ -114,7 +114,8 @@
   .nav button.answered::after{content:'\2022';background:var(--blue)}
   .nav button.right::after{content:'\2713';background:var(--good)}
   .nav button.wrong::after{content:'\2717';background:var(--bad)}
-  .nav-key{display:inline-flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-left:8px}
+  .nav-key{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px;color:var(--muted);font-size:13px}
+  .nav-key[hidden]{display:none}
   .nav-key b{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:3px}
   .nav button.active{background:var(--blue);border-color:var(--blue);color:#fff}
   .nav button.right{background:var(--good-bg);border-color:#4fb27c;color:#17683d}
@@ -269,6 +270,7 @@
       <div id="answerStatus" class="status hidden"></div>
       <div id="questionNav" class="nav hidden"></div>
       <div id="progressText" class="progress"></div>
+      <div id="navKey" class="nav-key" hidden></div>
     </div>
 
     <div id="reviewCard" class="card hidden">
@@ -1254,15 +1256,14 @@ function renderAnswer(q,resp,st){
 
 // "3 of 5 answered" plus a small key, so a boy never reads "answered" as "right".
 function renderProgressKey(answeredCount,total){
-  const el=document.getElementById('progressText');if(!el)return;
+  const el=document.getElementById('progressText');if(el)el.textContent=answeredCount+' of '+total+' answered';
+  // The key has its own line, so "x of y answered" stays exactly that.
+  const key=document.getElementById('navKey');if(!key)return;
+  key.innerHTML='';key.hidden=!answeredCount;if(!answeredCount)return;
   const nowMarks=quizSettings().showCorrect==='now';
-  el.innerHTML='';el.appendChild(document.createTextNode(answeredCount+' of '+total+' answered'));
-  if(!answeredCount)return;
-  const key=document.createElement('span');key.className='nav-key';key.id='navKey';
   const item=(color,text)=>{const s=document.createElement('span'),dot=document.createElement('b');dot.style.background=color;s.append(dot,document.createTextNode(text));return s;};
   key.appendChild(item('var(--blue)',nowMarks?'answered, not marked yet':'answered (not marked yet)'));
   if(nowMarks){key.appendChild(item('var(--good)','✓ right'));key.appendChild(item('var(--bad)','✗ not right'));}
-  el.appendChild(key);
 }
 function renderNav(mode,questions){
   const nav=document.getElementById('questionNav');nav.innerHTML='';nav.classList.remove('hidden');

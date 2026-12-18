@@ -153,5 +153,8 @@ test('boy\'s screen: answered is blue with an arrow / dot, right is green with a
   assert.doesNotMatch(s, /'✓ Sent/, 'no green tick for a saved answer');
   assert.match(s, /'➤ Sent — answer saved'/);
   assert.match(s, /answered \(not marked yet\)/);
+  // The key is on its own line: "#progressText" stays exactly "x of y answered" (other tests and pages read it).
+  assert.match(s, /<div id="navKey" class="nav-key" hidden><\/div>/);
+  assert.match(s, /if\(el\)el\.textContent=answeredCount\+' of '\+total\+' answered';/);
   assert.match(s, /kind==='pending'\?'sent'/);
 });
