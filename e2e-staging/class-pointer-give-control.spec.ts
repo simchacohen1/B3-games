@@ -103,18 +103,15 @@ test('a boy given control (even from a red name) turns pages, clicks, types and 
   for (const p of [a, b]) await expect.poll(async () => (await copyState(p)).page, { timeout: 90000 }).toBe('1 / 12');
   await expect(t.locator('#cpiaSee')).toHaveText('✓ 2/2 see it', { timeout: 60000 });
 
-  // 1. Boy A's name goes RED (his page stops answering, as in class), then the teacher taps it.
+  // 1. Boy A's name goes RED, then the teacher taps it.
   const btnA = names.filter({ hasText: boys[0].name });
-  await a.evaluate(() => {
-    const w = window as any, br = w.ClassPointerBridge, real = br.sendTeacher;
-    w.__realSend = real; br.sendTeacher = (m: any) => (m && (m.type === 'ia-resync' || m.type === 'ia-shown')) ? false : real(m);
-    w.ClassPointerInteractiveView.reset();
-  });
+  // Something covers his screen, so his own page reports that he does not see it (as in class: on another page, behind a window).
+  await a.evaluate(() => { const c = document.createElement('div'); c.id = 'testCover'; c.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#333'; document.body.append(c); });
   await expect(btnA).toHaveClass(/cpia-nosee/, { timeout: 60000 });
   await expect(btnA).toHaveAttribute('title', /Tap to send it again to just him and give him control/);
   await shot(t, 'teacher-boyA-name-red-before-giving-control');
-  await a.evaluate(() => { const w = window as any; w.ClassPointerBridge.sendTeacher = w.__realSend; });
   await btnA.click();
+  await a.evaluate(() => document.getElementById('testCover')?.remove());
   await expect(bar).toContainText('Control: ' + boys[0].name, { timeout: 10000 });
   await expect(t.getByRole('button', { name: 'Take back' })).toBeEnabled();
   await expect.poll(() => banner(a), { timeout: 60000 }).toContain('Your turn');
