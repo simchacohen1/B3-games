@@ -34,7 +34,13 @@
   var label = function (id, name) { return id === 'et' ? 'B3 ET' : id === 'wt' ? 'B3 WT' : String(name || id).slice(0, 60); };
   var minute = function (t) { var m = /^(\d\d):(\d\d)$/.exec(t || ''); return t === '24:00' ? 1440 : m ? Number(m[1]) * 60 + Number(m[2]) : -1; };
   var show12 = function (t) { var m = minute(t); if (m < 0) return t; if (m === 1440) return 'midnight'; var h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
-  var when = function (ms) { return new Date(ms).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' }); };
+  // New York time. Midnight is said as midnight ("midnight tonight"), never "Sat 12:00 AM".
+  var when = function (ms) {
+    var day = function (x) { return new Date(x).toLocaleDateString('en-US', { timeZone: 'America/New_York' }); };
+    var clock = new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+    if (clock === '12:00 AM') return day(ms - 60000) === day(Date.now()) ? 'midnight tonight' : 'midnight, ' + new Date(ms - 60000).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' }) + ' night';
+    return (day(ms) === day(Date.now()) ? '' : new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' }) + ' ') + clock;
+  };
   var itemsOf = function (cat) { return P.ITEMS.filter(function (i) { return L.categoryOf(i.id, rec, null) === cat; }); };
   var nameOf = function (id) { var i = P.ITEMS.filter(function (x) { return x.id === id; })[0]; return i ? i.name : id; };
 
@@ -121,8 +127,9 @@
           b.addEventListener('click', function () { if (r.open[c.id]) delete r.open[c.id]; else r.open[c.id] = true; touch(key); draw(); });
           cells.push(el('td', {}, [b]));
         });
-        var n = Object.keys(r.items).length;
-        var ex = el('button', { type: 'button', className: 'small light', text: n ? 'Exceptions (' + n + ')' : 'Exceptions', 'aria-label': 'Exceptions ' + (i + 1) });
+        // The exceptions are named on the button, so they show at a glance: "Homework ✓", "Checkers ✕".
+        var names = Object.keys(r.items).map(function (id) { return nameOf(id) + (r.items[id] ? ' ✓' : ' ✕'); });
+        var ex = el('button', { type: 'button', className: 'small light', text: names.length ? names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : '') : 'Exceptions', title: names.join(', '), 'aria-label': 'Exceptions ' + (i + 1) });
         ex.addEventListener('click', function () { openExceptions(r, key); });
         var del = el('button', { type: 'button', className: 'small grey', text: '✕', title: 'Remove this time', 'aria-label': 'Remove time ' + (i + 1) });
         del.addEventListener('click', function () { d.rows.splice(i, 1); touch(key); draw(); });
@@ -313,7 +320,7 @@
   }
   async function start() {
     var claims = (await user.getIdTokenResult()).claims || {};
-    if (claims.b3StudentId) { say('This page is for teachers.', true); $('list').textContent = ''; return; }
+    if (claims.b3StudentId) { say('This page is for teachers.', true); $('list').textContent = ''; document.querySelector('.tabs').hidden = true; $('explain').textContent = ''; $('save').hidden = true; return; }
     var rows = await Promise.all([value('b3Games/workspaces/' + wid + '/teachers/' + user.uid).catch(function () { return null; }), value('b3Games/admins/' + user.uid).catch(function () { return null; })]);
     var teacher = rows[0], admin = rows[1], ids;
     if (admin && admin.active !== false) ids = await allClassIds();

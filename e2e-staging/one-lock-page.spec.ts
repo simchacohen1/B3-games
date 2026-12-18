@@ -75,7 +75,7 @@ test('a teacher sets the times once, with groups, exceptions, after school and O
     await expect(page.locator('#exItems').getByRole('button', { name: /^Checkers/ })).toHaveText('Checkers ✕ locked');
     await shot(page, 'exceptions-recess-open-except-checkers');
     await page.locator('#exDone').click();
-    await expect(page.getByRole('button', { name: 'Exceptions 3', exact: true })).toHaveText('Exceptions (1)');
+    await expect(page.getByRole('button', { name: 'Exceptions 3', exact: true })).toHaveText('Checkers ✕');
     await save(page);
     await expect(page.locator('#changed')).toContainText('Last changed by');
     await shot(page, 'school-days-saved');
@@ -99,6 +99,7 @@ test('a teacher sets the times once, with groups, exceptions, after school and O
     await page.locator('#exItems').getByRole('button', { name: /^Homework/ }).click();
     await expect(page.locator('#exItems').getByRole('button', { name: /^Homework/ })).toHaveText('Homework ✓ open');
     await page.locator('#exDone').click();
+    await expect(page.getByRole('button', { name: 'Exceptions 1', exact: true })).toHaveText('Homework ✓');
     await page.getByRole('tab', { name: /^Days off/ }).click();
     await page.getByRole('button', { name: '+ Add a time' }).click();
     await setRow(page, 0, '10:00', '12:00');
@@ -123,6 +124,7 @@ test('a teacher sets the times once, with groups, exceptions, after school and O
     await page.getByRole('button', { name: '⚡ Open now' }).click();
     await expect(page.locator('#status')).toHaveText('Opened.', { timeout: 60000 });
     await expect(page.locator('#nowList')).toContainText('Tic Tac Toe');
+    await expect(page.locator('#pane')).not.toContainText('12:00 AM');   // midnight is said as midnight
     await shot(page, 'open-now-for-one-boy');
     const now = Object.values((await saved()).now || {}) as any[];
     expect(now.length).toBe(1);
@@ -165,6 +167,7 @@ test('a teacher sets the times once, with groups, exceptions, after school and O
     expect(write).toMatch(/PERMISSION_DENIED|permission/i);
     await kid.goto(`${SITE}/one-lock.html`, { waitUntil: 'domcontentloaded' });
     await expect(kid.locator('#status')).toHaveText('This page is for teachers.', { timeout: 45000 });
+    await expect(kid.locator('.tabs')).toBeHidden();
     await shot(kid, 'boy-cannot-use-the-page');
   });
 });
