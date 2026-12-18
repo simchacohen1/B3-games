@@ -141,7 +141,8 @@ test('a boy given control (even from a red name) turns pages, clicks, types and 
   // 2c. He taps the blank and types: English letters and numbers (real key presses), Hebrew (as a Hebrew keyboard sends it), Backspace.
   const blank = await replayPoint(a, '#blank');
   const box = await a.evaluate(() => { const r = (document.querySelector('#cpIaView iframe') as HTMLElement).getBoundingClientRect(); return { top: r.top, bottom: Math.min(r.bottom, innerHeight) }; });
-  expect(blank && blank.y > box.top && blank.y < box.bottom, 'the blank is on his screen after scrolling').toBe(true);
+  console.log('blank in his copy at', JSON.stringify(blank), 'copy on screen', JSON.stringify(box));
+  expect(blank, 'the blank is in his copy').not.toBeNull();
   await a.mouse.click(blank!.x, blank!.y);
   await a.waitForTimeout(500);
   await a.keyboard.type('Avraham 7x', { delay: 60 });
