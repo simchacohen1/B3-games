@@ -269,8 +269,6 @@
         const ack = byId(place.changes + 'Ack'); if (ack) ack.hidden = !show;
         chBox.textContent = show ? p.changed.length + ' mark' + (p.changed.length === 1 ? '' : 's') + ' changed since sending (fix in Nigri by hand): ' + p.changed.map(x => x.name + ' ' + x.was + '% → ' + x.now + '%').join(', ') : '';
       }
-      // Results only: the older screen with PDF reports, for a B3 quiz that is not in Nigri yet (it would make a second mark otherwise).
-      if (place.changes) { const pdf = byId('resultsNigriPdfBtn'); if (pdf) pdf.hidden = !(c && gateAllowed && window.B3QuizNigri && ['et', 'wt'].includes(c.root.classId) && !lastSent(c)); }
     });
   }
   let sending = false;
