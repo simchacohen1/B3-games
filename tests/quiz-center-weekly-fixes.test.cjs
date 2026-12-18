@@ -139,6 +139,8 @@ test('Score & review hidden: amber button that says so with one tap to show; a b
   assert.match(t, /Scores are hidden from the boys\./);
   assert.match(t, /onclick="toggleResultsScoreRelease\(true\)">Show scores to boys</);
   assert.match(t, /renderScoreHiddenBanner\(l\);/);
+  // Counts the boys of the results table who finished (staging 18 Dec: an id-only hidden-account check counted 0).
+  assert.match(t, /done=launchStudentRows\(l\)\.filter\(st=>comp\[st\.id\]\)\.length/);
 });
 
 test('boy\'s screen: answered is blue with an arrow / dot, right is green with a tick, and a key says which is which', () => {

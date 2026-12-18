@@ -1972,7 +1972,7 @@ function renderScoreHiddenBanner(l){
   const box=document.getElementById('scoreHiddenBanner');if(!box)return;
   const hidden=!!l&&l.showScore!==true;box.classList.toggle('hidden',!hidden);
   if(!hidden){box.innerHTML='';return;}
-  const done=Object.keys(completions[resultsLaunchId]||{}).filter(s=>!isHiddenStudent(s)).length;
+  const comp=completions[resultsLaunchId]||{},done=launchStudentRows(l).filter(st=>comp[st.id]).length;   // the boys listed in the table who pressed Finish
   box.innerHTML='<span><b>&#128274; Scores are hidden from the boys.</b> '+(done?esc(done+' boy'+(done===1?' has':'s have')+' finished and cannot see '+(done===1?'his':'their')+' score or review'):'When they finish, they will not see their score or review')+' until you show them.</span><button class="primary" id="showScoresBtn" onclick="toggleResultsScoreRelease(true)">Show scores to boys</button>';
 }
 async function toggleResultsScoreRelease(show){
