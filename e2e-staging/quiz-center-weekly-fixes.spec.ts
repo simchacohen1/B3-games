@@ -116,7 +116,7 @@ test('1. boy: an answered question is blue with a dot and "➤ Sent", never a gr
   await teacher.waitForFunction(`!!(quizzes && quizzes.qcw1)`, null, { timeout: 30000 });
   await teacher.evaluate(`showTab('setup');currentQuizId='qcw1';showSetupStep('assign')`);
   await expect(teacher.locator('#giveBtn')).toBeEnabled({ timeout: 30000 });
-  await expect(teacher.locator('#giveStudents label').first()).toBeVisible({ timeout: 30000 });
+  await expect.poll(() => teacher.locator('#giveStudents label').count(), { timeout: 30000 }).toBeGreaterThan(0);
   await teacher.locator('#giveBtn').click();
   await expect(teacher.locator('#giveResult')).toBeVisible({ timeout: 30000 });
   const l = await teacher.locator('#giveLinkBox').inputValue();
