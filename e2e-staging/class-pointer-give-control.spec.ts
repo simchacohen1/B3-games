@@ -48,7 +48,10 @@ const copyState = (p: Page) => p.evaluate(() => {
 });
 // The teacher's own (live) activity: the workbook's page, the blank and how far it is scrolled.
 async function teacherState(t: Page) {
-  for (const f of t.frames()) {
+  // The activity frame in the lesson area (the teacher's page may hold other copies of it, e.g. a Student Screens tile).
+  const f = await (await t.locator('#cpInteractive iframe.cpia-frame').first().elementHandle())?.contentFrame();
+  {
+    if (!f) return null;
     const r = await f.evaluate(() => {
       const blank = document.getElementById('blank') as HTMLInputElement | null;
       if (!blank || !document.getElementById('paper')) return null;

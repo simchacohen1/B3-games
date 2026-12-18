@@ -119,6 +119,8 @@
     return target.dispatchEvent(e);
   }
   function changed(el,inputType,data){
+    // The recorder sees a field's new value when it is SET (setRangeText does not count), so the boys' copies show his typing too.
+    if(!el.isContentEditable)try{const s=el.selectionStart,e=el.selectionEnd;el.value=el.value;if(s!=null)el.setSelectionRange(s,e)}catch(_){}
     try{el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType,data:data==null?null:data}))}catch(_){el.dispatchEvent(new Event('input',{bubbles:true}))}
   }
   function insert(el,text){
