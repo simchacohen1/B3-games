@@ -6,11 +6,19 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Sefer HaMitzvos",
+          "icon": "📖",
+          "items": [
+            "Eight new coloring pictures for Dec. 20–26 have larger areas that are easier for the boys to fill."
+          ]
+        },
+        {
           "title": "Posuk Practice",
           "icon": "📖",
           "items": [
             "New first tab, “Who did it?”: one grid of which boys did which pesukim. A red ✗ means most of the class recorded that pasuk and he did not. Tap a square to hear it, tap a boy for his list.",
-            "“Needs attention” now goes by those missing pesukim, not by how many days went by."
+            "“Needs attention” now goes by those missing pesukim, not by how many days went by.",
+            "Chumash חידון questions: a boy who tapped words on one pasuk and then moved to another no longer gets “Could not check your answer”."
           ]
         },
         {
@@ -24,7 +32,10 @@
             "👁 A principal can watch the boys’ sols.tools screens in his own school’s live lessons. Watch only: you see a “Principal is viewing” tag, and the boys’ note now says “Your teacher or principal”.",
             "Interactive: a boy with two tabs open now counts as seeing it when the workbook is in front of him. His name is red only when none of his tabs shows it.",
             "Student Screens: when every boy has his own copy of a workbook, his tile now shows the workbook and follows him from page to page.",
-            "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”)."
+            "Class Pointer in two tabs: share an Interactive or whiteboard from one and watch Student Screens in the other. The boys always follow the tab that shares, whichever you opened first.",
+            "Interactive: “Not seeing it” now says when a boy’s page is closed and he only sees the lock.",
+            "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”).",
+            "Student Screens in its own tab: the tiles stay up to date by themselves, also after that tab was in the background or the lesson tab was refreshed. No need to refresh."
           ]
         },
         {
@@ -47,13 +58,16 @@
           "icon": "🎮",
           "items": [
             "Playground games (Tag, Reverse Tag, Manhunt): the arrow keys and W A S D keep working after a click or a pop-up, also on a Hebrew keyboard. Boys on slower computers now run at full speed.",
-            "Each Playground game now uses up only its own daily minutes. Waiting in the lobby or playing Regular Tag no longer uses up Manhunt time."
+            "Each Playground game now uses up only its own daily minutes. Waiting in the lobby or playing Regular Tag no longer uses up Manhunt time.",
+            "Regular Tag, Reverse Tag and Manhunt are paused until Monday, Dec. 21 at 8 a.m. Eastern. Other games are unchanged."
           ]
         },
         {
           "title": "Student Report",
           "icon": "📈",
           "items": [
+            "Every number now follows the time period you pick. Totals from the whole year are still there, and always say “all time”.",
+            "Shorashim now also counts the boys’ practice on the new Shorashim page: minutes, answers and words mastered. Minutes count only while a boy is really practicing, not when the page is just left open.",
             "Time period now has Today and Yesterday. The class table, a boy’s report, the CSV files and the quiz PDFs all show just that day."
           ]
         },
@@ -87,7 +101,9 @@
           "items": [
             "“Games are closed” now shows only when they really are. A boy with slow internet sees “Checking… (slow connection)” while the page keeps trying, then “Can’t reach the server”.",
             "A lock now counts only for the class a boy is signed in to. A boy in two classes is no longer blocked by a lock in the other one, and the locked screen says which class is locked.",
-            "“Allow now” works after you lock the whole class: the boys’ home page shows just the tool you allowed, and it opens. Everything else stays locked."
+            "A locked morning or afternoon class now stays locked for its boys during its usual hours, even when you never saved class times. They can no longer play by staying in their other class.",
+            "“Allow now” works after you lock the whole class: the boys’ home page shows just the tool you allowed, and it opens. Everything else stays locked.",
+            "“Unlock class for 15 min” now really opens the games and tools for the boys, not only shows them. What you closed yourself stays closed, and when the time is up it all goes back by itself."
           ]
         },
         {
