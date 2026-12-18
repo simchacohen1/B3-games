@@ -1115,6 +1115,20 @@ function isHiddenStudent(id,classId,name){
   if(isTestClass(classId))return false;
   return looksTestAccount(id,name||(roster[id]&&roster[id].name));
 }
+// B3 ET / B3 WT also take their boys from the real class record (b3Games/workspaces/b3-2026/classes/<et|wt>/members).
+// A boy added there gets a student_… id (Berel Raichik, Nissan Eber) that the built-in list above never had, so his
+// answers were saved but the dashboard, Results and Progress left him out (18 Dec 2026). The built-in list stays the
+// starting point; a member marked inactive is taken off. Names: the old posukPractice list first, then the class record.
+let legacyRoster={},classMemberNames={};const b3BaseRosters={};
+function rebuildRoster(){const r={};Object.keys(classMemberNames).forEach(id=>{r[id]={name:classMemberNames[id]};});Object.keys(legacyRoster).forEach(id=>{r[id]=legacyRoster[id];});roster=r;}
+function mergeClassMembers(classId,members){
+  const cur=CLASS_ROSTERS[classId];if(!cur)return false;
+  if(!b3BaseRosters[classId])b3BaseRosters[classId]=(cur.students||[]).slice();
+  members=members&&typeof members==='object'?members:{};
+  const ids=b3BaseRosters[classId].filter(id=>!(members[id]&&members[id].active===false));
+  Object.keys(members).forEach(id=>{const m=members[id];if(!m||m.active===false)return;if(!ids.includes(id))ids.push(id);if(m.name)classMemberNames[id]=String(m.name);});
+  cur.students=ids;rebuildRoster();return true;
+}
 function asArray(v){if(!v)return[];if(Array.isArray(v))return v;return Object.keys(v).sort((a,b)=>Number(a)-Number(b)).map(k=>v[k]);}
 function slugTitle(s){return String(s||'quiz').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,35)||'quiz';}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -1282,7 +1296,7 @@ if(CLASS_SPACE){
     if(typeof attachQuizListeners==='function')attachQuizListeners();
   });
 }else{
-  db.ref('posukPractice/allowedStudents').on('value',snap=>{roster=snap.val()||{};renderLiveGrid();renderResults();populateProgressStudents();});
+  db.ref('posukPractice/allowedStudents').on('value',snap=>{legacyRoster=snap.val()||{};rebuildRoster();renderLiveGrid();renderResults();populateProgressStudents();});
 }
 // The shared quiz data is private to signed-in teachers, so these listeners start only after the
 // teacher is verified (starting them earlier would be refused and never retried).
@@ -1294,6 +1308,11 @@ var studentAssignmentQueue={},legacyStudentPointers={};
 var quizListenersAttached=false;
 function attachQuizListeners(){
   if(quizListenersAttached)return;quizListenersAttached=true;
+  // B3 ET / B3 WT: the real class lists (private to signed-in teachers, so read only now). A class this teacher
+  // cannot read is skipped quietly and keeps the built-in list.
+  if(!CLASS_SPACE)['et','wt'].forEach(c=>db.ref('b3Games/workspaces/b3-2026/classes/'+c+'/members').on('value',snap=>{
+    if(!mergeClassMembers(c,snap.val()))return;giveRosterCache={};renderLiveGrid();renderResults();populateProgressStudents();
+  },()=>{}));
   db.ref(QROOT+'/quizzes').on('value',snap=>{quizzes=snap.val()||{};renderQuizList();});
   // Load the School Library up front so its tab count is right on first load (it redraws the tabs when it arrives).
   if(window.WQLibrary&&typeof window.WQLibrary.ensure==='function')window.WQLibrary.ensure();
