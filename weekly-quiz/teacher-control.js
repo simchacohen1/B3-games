@@ -179,7 +179,8 @@ function rosterRowsForLaunch(launch = liveLaunch) {
   // A boy who saved answers in this quiz is always listed, even when he is missing from the class list
   // (his answers were hidden, never lost: Berel Raichik, 18 Dec 2026). His name comes from his own answers.
   const lid = launch === liveLaunch ? activeLaunchId : Object.keys(allLaunches || {}).find(k => allLaunches[k] === launch) || '';
-  const resp = (lid && (allResponses[lid] || (lid === activeLaunchId ? liveResponses : null))) || {}, comp = (lid && completions[lid]) || {};
+  // The quiz that is out uses its live answers (the freshest copy); any other quiz uses the loaded history.
+  const resp = (lid && (lid === activeLaunchId ? liveResponses : allResponses[lid])) || {}, comp = (lid && completions[lid]) || {};
   const savedName = {};
   Object.keys(resp).forEach(id => { const r = resp[id]; if (!r || typeof r !== 'object' || !Object.keys(r).length) return; const first = Object.values(r).find(x => x && x.name); savedName[id] = (first && first.name) || ''; });
   Object.keys(comp).forEach(id => { if (comp[id]) savedName[id] = savedName[id] || comp[id].name || ''; });
