@@ -12,6 +12,7 @@ const { guarded } = require('./auth-attempts.cjs');
 const DM = require('./homework-messages.cjs');
 const hwItems = require('./homework-items-core.cjs');
 const HF = require('./homework-files-core.cjs');
+const HA = require('./homework-attachments-core.cjs');
 
 const WS = 'b3-2026';
 const NOTE_VOICE_BYTES = 3 * 1000 * 1000; // a recorded note on an assignment: up to 5 minutes, same as Messages voice notes
@@ -163,6 +164,7 @@ function present(def, rec, now) {
     autoDone: def.autoDone === true, completedAt: rec.completedAt || null,
     instructionVoice: !!def.instructionVoice,
     messages: publicMessages(rec, 'student'),
+    attachments: HA.publicAttachments(def),
     files: HF.publicFiles(rec), handIns: publicHandIns(rec)
   };
 }
@@ -315,14 +317,14 @@ async function teacherDo(store, identity, body, now, newId) {
         targetAmount: def.targetAmount ?? def.targetMinutes ?? null,
         targetUnit: def.targetUnit || (def.targetMinutes ? 'minutes' : ''),
         publicationState: publicationState(def), createdAt: def.createdAt, publishedAt: def.publishedAt ?? null,
-        items: hwItems.itemsOf(def), autoDone: def.autoDone === true, instructionVoice: !!def.instructionVoice, ownedByMe: ownsAssignment(def, actorId), counts, students });
+        items: hwItems.itemsOf(def), autoDone: def.autoDone === true, instructionVoice: !!def.instructionVoice, attachments: HA.publicAttachments(def), ownedByMe: ownsAssignment(def, actorId), counts, students });
     }
     const sids = Object.keys(members);
     const threads = await Promise.all(sids.map(sid => generalThread(store, generalPath(classId, sid), 'teacher')));
     const messages = {};
     sids.forEach((sid, i) => { messages[sid] = threads[i]; });
     // features tells the page this server supports recorded instructions (older servers leave it out).
-    return { ok: true, students: members, assignments: rows, messages, features: { instructionVoice: true, simpleAssignments: true, files: true, sendBack: true } };
+    return { ok: true, students: members, assignments: rows, messages, features: { instructionVoice: true, simpleAssignments: true, files: true, sendBack: true, attachments: true } };
   }
 
   if (body.action === 'create') {
@@ -376,6 +378,15 @@ async function teacherDo(store, identity, body, now, newId) {
   if (!def) fail(404, 'That assignment was not found.');
 
   if (body.action === 'instructionVoiceRead') return readInstructionVoice(store, classId, def);
+
+  // A PDF or picture the teacher put on the assignment for the boys to work on (homework-attachments-core.cjs).
+  const attachWhere = { defPath: base(classId) + '/definitions/' + def.id, classId, aid: def.id };
+  if (body.action === 'attachmentRead') return HA.readAttachment(store, attachWhere, def, body);
+  if (body.action === 'attachmentAdd' || body.action === 'attachmentRemove') {
+    if (!ownsAssignment(def, actorId)) fail(403, 'Only the teacher who made this assignment can change its PDFs and pictures.');
+    if (publicationState(def) === 'archived') fail(409, 'Archived assignments are read only.');
+    return body.action === 'attachmentAdd' ? HA.addAttachment(store, attachWhere, body, now, newId) : HA.removeAttachment(store, attachWhere, body, now);
+  }
 
   // A photo or file the boy sent with this homework, opened large by his teacher.
   if (body.action === 'fileRead') {
@@ -437,6 +448,7 @@ async function teacherDo(store, identity, body, now, newId) {
         await store.set(recordPath(classId, sid, def.id), null);
       }
     }
+    await HA.deleteAllAttachments(store, def, classId, def.id);
     await store.set(base(classId) + '/definitions/' + def.id, null);
     return { ok: true };
   }
@@ -451,6 +463,7 @@ async function teacherDo(store, identity, body, now, newId) {
       fail(409, 'Archive homework that was published or has student work, so nothing is lost.');
     await store.set(base(classId) + '/definitions/' + def.id, null);
     await store.set(instructionVoicePath(classId, def.id), null);
+    await HA.deleteAllAttachments(store, def, classId, def.id);
     return { ok: true };
   }
   if (body.action === 'edit') {
@@ -659,6 +672,8 @@ async function studentDo(store, body, now, ip, newId) {
   const def = key(body.assignmentId) && has(defs, body.assignmentId) && mine(defs[body.assignmentId]) ? defs[body.assignmentId] : null;
   if (!def || !mine(def)) fail(404, 'That assignment was not found.');
   if (body.action === 'instructionVoiceRead') return readInstructionVoice(store, classId, def);
+  // The teacher's PDF or picture on this homework (only for a boy the homework is for: mine() above).
+  if (body.action === 'attachmentRead') return HA.readAttachment(store, { classId, aid: def.id }, def, body);
   const path = recordPath(classId, sid, def.id);
   if (body.action === 'comment') {
     const message = messageInput(body, 'student', now, newId);
@@ -751,7 +766,7 @@ async function homeworkApi(store, auth, body, now = Date.now(), newId = () => cr
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return authorizedClasses(store, auth.identity);
   }
-  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return', 'markDone', 'markComplete'].includes(a)) {
+  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return', 'markDone', 'markComplete', 'attachmentAdd', 'attachmentRemove'].includes(a)) {
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return teacherDo(store, auth.identity, body, now, newId);
   }
@@ -759,9 +774,9 @@ async function homeworkApi(store, auth, body, now = Date.now(), newId = () => cr
     if (auth && auth.identity) return teacherDm(store, auth.identity, body, now, newId);
     return studentDm(store, body, now, auth && auth.ip, newId);
   }
-  if (['comment', 'voiceRead', 'markRead', 'instructionVoiceRead', 'fileRead'].includes(a) && auth && auth.identity)
+  if (['comment', 'voiceRead', 'markRead', 'instructionVoiceRead', 'fileRead', 'attachmentRead'].includes(a) && auth && auth.identity)
     return teacherDo(store, auth.identity, body, now, newId);
-  if (['studentList', 'save', 'submit', 'itemDone', 'comment', 'voiceRead', 'markRead', 'instructionVoiceRead', 'fileAdd', 'fileRemove', 'fileRead'].includes(a))
+  if (['studentList', 'save', 'submit', 'itemDone', 'comment', 'voiceRead', 'markRead', 'instructionVoiceRead', 'fileAdd', 'fileRemove', 'fileRead', 'attachmentRead'].includes(a))
     return studentDo(store, body, now, auth && auth.ip, newId);
   fail(400, 'Unknown action.');
 }
