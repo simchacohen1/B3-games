@@ -1,6 +1,4 @@
 'use strict';
-// The functions read small class fields (class-light-read.cjs): answer a sub-path from the stored parent row.
-const nestedRow=(rows,path)=>{if(rows.has(path))return rows.get(path);const k=String(path).split('/');for(let i=k.length-1;i>0;i--){const p=k.slice(0,i).join('/');if(rows.has(p))return k.slice(i).reduce((o,x)=>o==null?undefined:o[x],rows.get(p));}return undefined;};
 // Join tickets for Classroom Pointer: SYNTHETIC data only, in-memory database, no Firebase.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,7 +34,7 @@ function fixture(ownPasscodes = {}) {
   rows.get('b3Games/workspaces/b3-2026/classes/et').members.legacy = { active: true };
   const passcodes = { avi: '1111', benny: '2222', wes: '3333', nate: '4444', olly: '5555', gone: '6666', ...ownPasscodes };
   const ref = path => ({
-    once: async () => ({ val: () => { const v = nestedRow(rows, path); return v === undefined ? null : JSON.parse(JSON.stringify(v)); } }),
+    once: async () => ({ val: () => { const v = rows.get(path); return v === undefined ? null : JSON.parse(JSON.stringify(v)); } }),
     set: async value => { if (value === null) rows.delete(path); else rows.set(path, JSON.parse(JSON.stringify(value))); },
     transaction: async callback => {
       const before = rows.get(path) ?? null;
@@ -60,7 +58,6 @@ function fixture(ownPasscodes = {}) {
       // like the real one: the shared default 5770 is only returned when the caller allows it
       readPasscode: async (_get, id, opts) => ({ passcode: passcodes[id] || (id === 'legacy' && opts && opts.allowLegacyDefault ? '5770' : '') }),
       key: s => typeof s === 'string' && /^[a-z0-9_-]+$/i.test(s), equal: (a, b) => a === b };
-    if (name === './class-light-read.cjs') return require('../backend/functions/class-light-read.cjs');
     throw Error(name);
   }, Buffer, Date, console };
   vm.runInNewContext(source, sandbox);

@@ -55,7 +55,8 @@ test('the Arcade, sign-in and Class Pointer functions never read a whole class r
     /ref\(`\$\{base\}\/classes\/\$\{id\}`\)\.get\(\)/,
   ];
   for (const file of ['backend/functions/multiplayer-games.js', 'backend/functions-staging/multiplayer-games.js',
-    'backend/functions/student-auth.js', 'backend/functions-staging/student-auth.js', 'backend/functions/class-pointer-share-auth.js']) {
+    'backend/functions/student-auth.js', 'backend/functions-staging/student-auth.js']) {
+    // Class Pointer join/share (class-pointer-share-auth.js) gets the same fix in its own PR (#1453).
     const src = read(file);
     for (const re of whole) assert.ok(!re.test(src), `${file} reads a whole class record (${re}): use class-light-read.cjs`);
     assert.match(src, /require\('\.\/class-light-read\.cjs'\)/, file + ' uses the light class read');

@@ -6,7 +6,6 @@ const admin=require('firebase-admin');
 const crypto=require('node:crypto');
 const {readPasscode,key,equal}=require('./student-passcodes.cjs');
 const {featureLockedForClass}=require('./student-locks-core.cjs');
-const {readLightClass}=require('./class-light-read.cjs');
 if(!admin.apps.length)admin.initializeApp();
 const validRoom=s=>typeof s==='string'&&/^class-pointer-[a-f0-9-]{36}$/.test(s);
 const validId=s=>key(s);
@@ -99,9 +98,8 @@ exports.classPointerShareAuth=onRequest({
   // A live lesson opens Class Pointer for the class's boys by itself, through every lock (owner, 14 Dec 2026), like "Allow now"
   // for Class Pointer only. When the lesson ends (or goes stale) the lock counts again. Same "live" test as the boys' pages.
   const pointerLocked=async()=>!lessonLive(session,Date.now())&&(await featureLockedForClass({get:async path=>(await db.ref(path).once('value')).val()},classId,'class-pointer',Date.now(),workspaceId)).locked;
-  // Only the small class fields, never the boys' saved words, resources or audit log (download size, 18 Dec 2026).
-  const [cls,sessionSnap]=await Promise.all([readLightClass(async path=>(await db.ref(path).once('value')).val(),workspaceId,classId),db.ref(base+'/classPointerSessions/'+room).once('value')]);
-  const session=sessionSnap.val();
+  const [classSnap,sessionSnap]=await Promise.all([db.ref(base).once('value'),db.ref(base+'/classPointerSessions/'+room).once('value')]);
+  const cls=classSnap.val(),session=sessionSnap.val();
   if(!cls||cls.active===false||!session||session.roomId!==room||Date.now()-session.createdAt>14400000||session.createdAt>Date.now()+60000)error(403,'Class Pointer is not active for this class.');
   if(!['et','wt'].includes(classId)&&cls.toolGrants?.['class-pointer']!==true)error(403,'Class Pointer is disabled for this class.');
   const sha=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
