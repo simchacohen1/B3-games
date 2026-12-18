@@ -5,13 +5,16 @@
  * (his account lists the class AND the class lists him); the owner and admins any class. Everything is checked here: times, categories,
  * items, the boys of an Open now. "Who changed it last" is recorded on every choice (at, by) and on the page (changed).
  * If someone else saved the page after this teacher opened it, his save is refused, so nobody silently undoes another teacher's change.
+ * OWNER ONLY FOR NOW (owner, 18 Dec 2026): until a later step makes the site obey these settings, only the owner may save, so
+ * teachers never set times that do nothing. Not admins either. The wrapper passes the owner's e-mail (live or staging owner).
+ * The teacher rules below stay as they are and are tested with { ownerOnly: false }, for the step that opens the page to teachers.
  * The same file is in backend/functions-staging (tests/one-lock-save.test.cjs keeps them equal).
  */
 const oneLock = require('./one-lock.cjs');
 const policy = require('./arcade-open-policy.cjs');
 
 const W = 'b3-2026';
-const OWNER = 'simcha5770@gmail.com';
+const OWNER_ONLY = true;
 const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
 const validId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -27,8 +30,11 @@ const itemOk = id => typeof id === 'string' && policy.isKnown(id) && oneLock.cat
 const pathOf = classId => `b3Games/workspaces/${W}/oneLock/${classId}`;
 
 // Who is asking, and may he change this class? -> { name }
-async function who(store, identity, classId) {
+async function who(store, identity, classId, options) {
   if (!identity || !identity.uid) fail(401, 'Google sign-in required.');
+  const ownerEmail = String(options.ownerEmail || '').toLowerCase();
+  const isOwner = !!ownerEmail && String(identity.email || '').toLowerCase() === ownerEmail && identity.email_verified === true;
+  if (options.ownerOnly !== false && !isOwner) fail(403, 'This page is not open to teachers yet.');
   if (!validId(classId)) fail(400, 'Choose a valid class.');
   // Small fields only, never the whole class record (it holds the boys' saved words).
   const base = `b3Games/workspaces/${W}/classes/${classId}`;
@@ -36,7 +42,7 @@ async function who(store, identity, classId) {
     store.get(`b3Games/admins/${identity.uid}`), store.get(`b3Games/workspaces/${W}/teachers/${identity.uid}`),
     store.get(`${base}/active`), store.get(`${base}/name`),
   ]);
-  const isAdmin = (String(identity.email || '').toLowerCase() === OWNER && identity.email_verified === true) || Boolean(admin && admin.active !== false);
+  const isAdmin = isOwner || Boolean(admin && admin.active !== false);
   let assigned = false;
   if (!isAdmin && teacher && teacher.active === true && teacher.classIds && teacher.classIds[classId] === true) {
     assigned = (await store.get(`${base}/teacherIds/${identity.uid}`)) === true;
@@ -97,11 +103,13 @@ const dropEnded = (record, now) => {
   if (!Object.keys(record.now).length) delete record.now;
 };
 
-async function saveOneLock(store, identity, body, now = Date.now()) {
+// options: { ownerEmail: the owner's e-mail (required), ownerOnly: false only in the tests of the teacher rules }
+async function saveOneLock(store, identity, body, now = Date.now(), options = {}) {
+  options = Object.assign({ ownerOnly: OWNER_ONLY }, options);
   body = isObject(body) ? body : {};
   const classId = String(body.classId || ''), action = body.action;
   if (!['slots', 'openNow', 'endNow'].includes(action)) fail(400, 'Unknown action.');
-  const { name } = await who(store, identity, classId);
+  const { name } = await who(store, identity, classId, options);
 
   if (action === 'slots') {
     const part = body.part, day = body.day;

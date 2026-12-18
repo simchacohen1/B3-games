@@ -22,6 +22,6 @@ exports.oneLockSave=onRequest({region:'us-central1',cors:['https://simchacohen1.
     return last;
    }
   };
-  res.json(await saveOneLock(store,identity,req.body||{}));
+  res.json(await saveOneLock(store,identity,req.body||{},Date.now(),{ownerEmail:'simcha5770@gmail.com'}));
  }catch(error){res.status(Number.isInteger(error.code)?error.code:403).json({error:Number.isInteger(error.code)?error.message:'This change could not be saved.'});}
 });

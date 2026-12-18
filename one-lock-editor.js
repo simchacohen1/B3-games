@@ -3,7 +3,9 @@
    the database rules let nobody write there from a browser.
    Set once, repeats every day: School days (Monday to Friday), Friday (same / its own / no class), After school, Days off.
    In each time a whole group opens with one tap (Davening, Tools, Learning games, Recess games), and Exceptions open or lock one item.
-   Open now: chosen items for the whole class or some boys; it ends with the time that is running. */
+   Open now: chosen items for the whole class or some boys; it ends with the time that is running.
+   OWNER ONLY FOR NOW (owner, 18 Dec 2026): everyone else sees only "This page is not open yet", and the server refuses them too,
+   until a later step makes the site obey it. The staging build swaps the owner's e-mail for the staging owner's. */
 (function () {
   'use strict';
   var L = window.B3OneLock, P = window.B3ArcadeOpen;
@@ -11,6 +13,7 @@
   var params = new URLSearchParams(location.search);
   var wid = params.get('workspace') || 'b3-2026', VALID = /^[A-Za-z0-9_-]{1,100}$/;
   var SAVE_URL = 'https://us-central1-b3-games.cloudfunctions.net/oneLockSave';
+  var OWNER_EMAIL = 'simcha5770@gmail.com';
   var TABS = {
     every: { part: 'class', day: 'every', text: 'Class time, Monday to Friday. Add each part of the day and tap what is open in it. Set it once: it repeats every day. Nothing ticked = locked.' },
     fri: { part: 'class', day: 'fri', text: 'Friday can follow the other school days, have its own times, or have no class.' },
@@ -318,14 +321,13 @@
       return fetch(String(window.B3_FIREBASE_CONFIG.databaseURL).replace(/\/$/, '') + '/b3Games/workspaces/' + encodeURIComponent(wid) + '/classes.json?shallow=true&auth=' + encodeURIComponent(token));
     }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (ids) { return Object.keys(ids || {}); });
   }
+  // Everyone but the owner: nothing of the page, one plain line.
+  function notOpen() { document.body.classList.add('closed'); say('This page is not open yet.'); }
   async function start() {
     var claims = (await user.getIdTokenResult()).claims || {};
-    if (claims.b3StudentId) { say('This page is for teachers.', true); $('list').textContent = ''; document.querySelector('.tabs').hidden = true; $('explain').textContent = ''; $('save').hidden = true; return; }
-    var rows = await Promise.all([value('b3Games/workspaces/' + wid + '/teachers/' + user.uid).catch(function () { return null; }), value('b3Games/admins/' + user.uid).catch(function () { return null; })]);
-    var teacher = rows[0], admin = rows[1], ids;
-    if (admin && admin.active !== false) ids = await allClassIds();
-    else if (teacher && teacher.active === true) ids = Object.keys(teacher.classIds || {}).filter(function (id) { return teacher.classIds[id] === true; });
-    else { say('Please sign in with your teacher account.', true); $('list').textContent = ''; return; }
+    if (claims.b3StudentId || String(user.email || '').toLowerCase() !== OWNER_EMAIL || user.emailVerified !== true) return notOpen();
+    document.body.classList.remove('closed');
+    var ids = await allClassIds();
     var found = await Promise.all(ids.filter(function (id) { return VALID.test(id); }).map(function (id) {
       var base = 'b3Games/workspaces/' + wid + '/classes/' + id;
       return Promise.all([value(base + '/name'), value(base + '/active')]).then(function (r) { return r[1] === false ? null : { id: id, name: label(id, r[0]) }; }, function () { return null; });
@@ -343,7 +345,7 @@
   db = firebase.database();
   draw();
   firebase.auth().onAuthStateChanged(function (u) {
-    if (!u) { say('Please sign in on Fun Torah Tools first.', true); $('list').textContent = ''; return; }
+    if (!u) { notOpen(); return; }
     if (user) return;
     user = u;
     start().catch(function () { user = null; say('Could not load your classes. Check your internet and open this page again.', true); $('list').textContent = ''; });

@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult, signInStudent } from './staging-common';
 
-// One lock, step 3: the teacher's settings page "What's open, when" (one-lock.html) and its save (oneLockSave). NOT IN USE YET.
-// The fictional TEST-ALEF teacher fills in the run's temporary class: school-day times with whole groups and an exception, Friday
+// One lock, step 3: the settings page "What's open, when" (one-lock.html) and its save (oneLockSave). NOT IN USE YET, so for now
+// ONLY THE OWNER may open it or save (owner, 18 Dec 2026): teachers see "This page is not open yet." and the save refuses them.
+// The fictional staging owner fills in the run's temporary class: school-day times with whole groups and an exception, Friday
 // with no class, an after-school Homework slot, a days-off slot, and Open now for one boy. Everything is read back from the staging
 // database, survives a reload, and fits a 1366x768 screen. A boy can read his class's settings but not change them, and the page
-// is not for him. The teacher cannot save another class. Staging only. FTT_ONELOCK_PREVIEW = the preview address.
+// is not for him. The class's own teacher sees nothing of the page and cannot save, even for his own class. Staging only. FTT_ONELOCK_PREVIEW = the preview address.
 // The run's staging database token (process.env.ACCESS_TOKEN) clears this class's oneLock record before and after, because the
 // rules let nobody else write there.
 const SITE = String(process.env.FTT_ONELOCK_PREVIEW || '').replace(/\/$/, '');
@@ -19,9 +20,10 @@ const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
 const AT = `b3Games/workspaces/b3-2026/oneLock/${CLASS}`;
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
+const owner = credentials?.adultAccounts.find(a => a.role === 'owner');
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const boy = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
-test.skip(!SITE || !CLASS.startsWith('TEST-') || !TOKEN || !teacher || !boy, 'NOT VERIFIED: run on GitHub (Staging browser tests) with the preview address.');
+test.skip(!SITE || !CLASS.startsWith('TEST-') || !TOKEN || !owner || !teacher || !boy, 'NOT VERIFIED: run on GitHub (Staging browser tests) with the preview address.');
 test.setTimeout(8 * 60 * 1000);
 
 let n = 0;
@@ -51,9 +53,9 @@ async function save(page: Page) {
 }
 const slotsByStart = (day: any) => Object.values(day || {}).sort((a: any, b: any) => a.start.localeCompare(b.start)) as any[];
 
-test('a teacher sets the times once, with groups, exceptions, after school and Open now; nothing a boy can change', async ({ browser }) => {
+test('the owner sets the times once, with groups, exceptions, after school and Open now; teachers and boys cannot', async ({ browser }) => {
   const page = await newPage(browser);
-  await signInAdult(page, teacher!, SITE);
+  await signInAdult(page, owner!, SITE);
   await page.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#notYet')).toContainText('Not in use yet');
   await expect(page.locator('#list button[aria-current=true]')).toBeVisible({ timeout: 45000 });
@@ -146,16 +148,23 @@ test('a teacher sets the times once, with groups, exceptions, after school and O
     await shot(page, 'after-reload-still-set');
   });
 
-  await test.step('The teacher cannot save another class, or write the settings without the server', async () => {
-    const result = await page.evaluate(async () => {
+  await test.step('Not open to teachers yet: the class\'s own teacher sees nothing of the page and the save refuses him', async () => {
+    const t = await newPage(browser);
+    await signInAdult(t, teacher!, SITE);
+    await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#status')).toHaveText('This page is not open yet.', { timeout: 45000 });
+    for (const hidden of ['#classes', '.tabs', '#pane', '#save', '#notYet']) await expect(t.locator(hidden)).toBeHidden();
+    await shot(t, 'teacher-sees-page-not-open-yet');
+    const status = await t.evaluate(async c => {
       const w = window as any, token = await w.firebase.auth().currentUser.getIdToken();
       const url = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/oneLockSave';
-      const other = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ classId: 'TEST-BEIS', action: 'openNow', who: 'class', items: ['checkers'] }) });
-      return other.status;
-    });
-    expect(result).toBe(403);
-    const direct = await page.evaluate(async at => { try { await (window as any).firebase.database().ref(at + '/now/x').set({ who: 'class' }); return 'written'; } catch (e: any) { return String(e && e.code || e); } }, AT);
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ classId: c, action: 'openNow', who: 'class', items: ['checkers'] }) });
+      return r.status;
+    }, CLASS);
+    expect(status).toBe(403);
+    const direct = await t.evaluate(async at => { try { await (window as any).firebase.database().ref(at + '/now/x').set({ who: 'class' }); return 'written'; } catch (e: any) { return String(e && e.code || e); } }, AT);
     expect(direct).toMatch(/PERMISSION_DENIED|permission/i);
+    expect((await saved()).now).toBeFalsy();
   });
 
   await test.step('A boy reads his class\'s settings but cannot change them, and the page is not for him', async () => {
@@ -166,7 +175,7 @@ test('a teacher sets the times once, with groups, exceptions, after school and O
     const write = await kid.evaluate(async at => { try { await (window as any).firebase.database().ref(at + '/free').set(null); return 'written'; } catch (e: any) { return String(e && e.code || e); } }, AT);
     expect(write).toMatch(/PERMISSION_DENIED|permission/i);
     await kid.goto(`${SITE}/one-lock.html`, { waitUntil: 'domcontentloaded' });
-    await expect(kid.locator('#status')).toHaveText('This page is for teachers.', { timeout: 45000 });
+    await expect(kid.locator('#status')).toHaveText('This page is not open yet.', { timeout: 45000 });
     await expect(kid.locator('.tabs')).toBeHidden();
     await shot(kid, 'boy-cannot-use-the-page');
   });

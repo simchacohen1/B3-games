@@ -75,10 +75,12 @@
   dialog h2{font-size:17px;margin:0 0 4px}
   dialog .chips{max-height:46vh;overflow:auto}
   dialog .actions{border:0;justify-content:flex-end}
+  /* Until the owner opens it to teachers, only the owner sees the page (see one-lock-editor.js). */
+  body.closed #classes,body.closed .tabs,body.closed #explain,body.closed #pane,body.closed #save,body.closed #changed,body.closed #notYet{display:none}
   @media(max-width:820px){main{flex-direction:column}#classes{flex:0 0 auto;max-height:30vh}}
 </style>
 </head>
-<body>
+<body class="closed">
 <header>
   <a href="teacher-home.html">← Teacher Home</a>
   <h1>🔒 What's open, when</h1>
@@ -114,6 +116,6 @@
   <div class="chips" id="exItems"></div>
   <div class="actions"><button type="button" id="exDone">Done</button></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261218-ol2"></script>
+<script src="one-lock-editor.js?v=20261218-ol3"></script>
 </body>
 </html>

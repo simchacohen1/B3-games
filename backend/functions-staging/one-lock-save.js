@@ -25,6 +25,6 @@ exports.oneLockSave=onRequest({region:'us-central1',cors:STAGING_ORIGINS,maxInst
     return last;
    }
   };
-  res.json(await saveOneLock(store,identity,req.body||{}));
+  res.json(await saveOneLock(store,identity,req.body||{},Date.now(),{ownerEmail:'owner@funtorahtools-staging.test'}));
  }catch(error){res.status(Number.isInteger(error.code)?error.code:403).json({error:Number.isInteger(error.code)?error.message:'This change could not be saved.'});}
 });
