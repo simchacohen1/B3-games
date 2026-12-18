@@ -136,7 +136,8 @@ test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
-const pdfFix = () => teacher.locator('#nigriMarksPdfFix');
+const pdfFix = () => teacher.locator('#resultsNigriPdfFix');
+const resultsStatus = () => teacher.locator('#resultsNigriStatus');
 const isPdf = (b64: string) => Buffer.from(b64 || '', 'base64').subarray(0, 4).toString() === '%PDF';
 
 test('1. Send marks to Nigri attaches a real PDF report for each boy', async () => {
@@ -151,7 +152,7 @@ test('1. Send marks to Nigri attaches a real PDF report for each boy', async () 
     expect(s.report_filename).toBe(s.name.replace(/[^A-Za-z0-9 _-]/g, '') + ' - Nigri PDF quiz.pdf');
   }
   fs.writeFileSync(path.join(SHOTS, 'sent-report-' + sent[0].body.students[0].name.replace(/[^A-Za-z0-9]+/g, '-') + '.pdf'), Buffer.from(sent[0].body.students[0].report_base64, 'base64'));
-  await expect(pdfFix()).toBeHidden();
+  await expect(teacher.locator('#nigriMarksPdfFix')).toHaveCount(0);   // the live bar keeps one row of buttons
   await shot(teacher, 'marks-sent-with-a-pdf-for-each-boy');
 });
 
@@ -162,12 +163,13 @@ test('2. A mark sent without PDFs (like #13717): "Add missing PDFs" checks first
     Object.keys(snap.val() || {}).forEach(k => { up[k + '/pdf'] = null; });
     await db.ref(root + '/launches/' + id + '/nigriMarks').update(up);
   }, { root: QROOT, id: run.id });
+  await teacher.evaluate(`showTab('results');openResultsLaunch(${JSON.stringify(run.id)})`);   // a sent quiz is fixed from Results
   await expect.poll(async () => { await teacher.evaluate(() => (window as any).refreshNigriMarksButton && (window as any).refreshNigriMarksButton()); return pdfFix().textContent(); }, { timeout: 30000 })
     .toBe('Add missing PDFs to Nigri mark #' + FAKE_MARK + ' (2)');
   await shot(teacher, 'mark-without-pdfs-offers-add-missing-pdfs');
   const marksBefore = posts('/sync-marks').length;
   await pdfFix().click();
-  await expect(status()).toContainText('Added 2 PDF reports to Nigri mark #' + FAKE_MARK, { timeout: 3 * 60 * 1000 });
+  await expect(resultsStatus()).toContainText('Added 2 PDF reports to Nigri mark #' + FAKE_MARK, { timeout: 3 * 60 * 1000 });
   const att = posts('/attach-reports');
   expect(att.map(a => a.body.dry_run)).toEqual([true, false]);            // the check first, then the save
   for (const a of att) {

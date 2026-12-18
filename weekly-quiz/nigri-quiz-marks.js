@@ -243,7 +243,7 @@
 
   // The places that send: the quiz that is out (bottom bar, More menu) and the quiz open in Results (top, More menu, bottom of the page).
   const PLACES = [
-    { buttons: ['nigriMarksBtn', 'nigriMarksMoreBtn'], status: 'nigriMarksStatus', info: 'nigriLastSent', changes: '', pdfFix: 'nigriMarksPdfFix', launch: () => activeLaunchId },
+    { buttons: ['nigriMarksBtn', 'nigriMarksMoreBtn'], status: 'nigriMarksStatus', info: 'nigriLastSent', changes: '', launch: () => activeLaunchId },
     { buttons: ['resultsNigriBtn', 'resultsNigriMoreBtn', 'resultsNigriTopBtn'], status: 'resultsNigriStatus', info: 'resultsNigriInfo', changes: 'resultsNigriChanges', pdfFix: 'resultsNigriPdfFix', launch: () => (typeof resultsLaunchId !== 'undefined' ? resultsLaunchId : '') }
   ];
   let gateAllowed = false;

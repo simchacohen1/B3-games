@@ -125,5 +125,5 @@ test('one send button only: the older "Send with PDF reports" button is gone', (
   assert.ok(!html.includes('resultsNigriPdfBtn'));
   assert.ok(!html.includes('Send with PDF reports'));
   assert.match(html, /id="resultsNigriPdfFix"/);
-  assert.match(html, /id="nigriMarksPdfFix"/);
+  assert.ok(!html.includes('nigriMarksPdfFix'), 'the live bar stays one row at 1366x768');
 });
