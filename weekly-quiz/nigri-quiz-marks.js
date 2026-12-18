@@ -243,8 +243,8 @@
 
   // The places that send: the quiz that is out (bottom bar, More menu) and the quiz open in Results (top, More menu, bottom of the page).
   const PLACES = [
-    { buttons: ['nigriMarksBtn', 'nigriMarksMoreBtn'], status: 'nigriMarksStatus', info: 'nigriLastSent', changes: '', launch: () => activeLaunchId },
-    { buttons: ['resultsNigriBtn', 'resultsNigriMoreBtn', 'resultsNigriTopBtn'], status: 'resultsNigriStatus', info: 'resultsNigriInfo', changes: 'resultsNigriChanges', launch: () => (typeof resultsLaunchId !== 'undefined' ? resultsLaunchId : '') }
+    { buttons: ['nigriMarksBtn', 'nigriMarksMoreBtn'], status: 'nigriMarksStatus', info: 'nigriLastSent', changes: '', pdfFix: 'nigriMarksPdfFix', launch: () => activeLaunchId },
+    { buttons: ['resultsNigriBtn', 'resultsNigriMoreBtn', 'resultsNigriTopBtn'], status: 'resultsNigriStatus', info: 'resultsNigriInfo', changes: 'resultsNigriChanges', pdfFix: 'resultsNigriPdfFix', launch: () => (typeof resultsLaunchId !== 'undefined' ? resultsLaunchId : '') }
   ];
   let gateAllowed = false;
   function refreshButton() {
@@ -269,9 +269,102 @@
         const ack = byId(place.changes + 'Ack'); if (ack) ack.hidden = !show;
         chBox.textContent = show ? p.changed.length + ' mark' + (p.changed.length === 1 ? '' : 's') + ' changed since sending (fix in Nigri by hand): ' + p.changed.map(x => x.name + ' ' + x.was + '% → ' + x.now + '%').join(', ') : '';
       }
+      // Marks already in Nigri whose boys got no PDF (sent before 18 Dec's fix, like mark #13717): one button per mark.
+      const fix = place.pdfFix && byId(place.pdfFix);
+      if (fix) {
+        const miss = c && gateAllowed ? missingPdfs(c) : [];
+        fix.hidden = !miss.length;
+        fix.disabled = sending;
+        fix.textContent = miss.length ? 'Add missing PDFs to Nigri mark #' + miss[0].testId + ' (' + miss[0].boys.length + ')' : '';
+        fix.title = miss.length ? 'Adds each boy\u2019s PDF report to the mark that is already in Nigri. It never makes a second mark and never changes a mark. It checks first, then asks you.' : '';
+      }
     });
   }
   let sending = false;
+
+  // Boys already in Nigri (their own record, with a mark number) whose PDF report was not attached. Grouped per Nigri mark.
+  function missingPdfs(c) {
+    const r = c && c.root; if (!r || !r.nigriMarks) return [];
+    const titleOf = (tid, section) => {
+      for (const e of [r.nigriMarksEntry, r.nigriFollowUp]) {
+        if (!e) continue;
+        const ids = e.testIds ? Object.values(e.testIds).map(String) : [String(e.testId || '')];
+        if (ids.includes(String(tid))) return e.name || '';
+      }
+      return '';
+    };
+    const rows = rosterRowsForLaunch(r), groups = {};
+    Object.keys(r.nigriMarks).forEach(id => {
+      const rec = r.nigriMarks[id];
+      if (!rec || rec.pdf === true || !rec.testId || !/^\d+$/.test(String(rec.testId))) return;
+      const st = rows.find(x => x.id === id) || { id, name: id };
+      const nn = nigriNameFor(id, st.name, r.classId); if (!nn) return;
+      const info = markInfo(c, id);
+      const key = rec.testId + '|' + (rec.section || '');
+      const g = groups[key] = groups[key] || { testId: String(rec.testId), section: rec.section || sectionFor(r.classId), title: titleOf(rec.testId, rec.section), boys: [] };
+      g.boys.push({ id, name: st.name, nigriName: nn, mark: Number(rec.mark), from: (info && info.from) || c.rootId });
+    });
+    return Object.values(groups).filter(g => g.title && g.section);
+  }
+
+  // Adds the missing PDFs to the mark that is already in Nigri (/attach-reports). Never makes a mark, never changes one.
+  // Step 1 is a check that changes nothing in Nigri; only if it passes is he asked, and then the PDFs are saved.
+  async function addMissingPdfs(launchId, statusId) {
+    const c = ctxFor(launchId || (typeof resultsLaunchId !== 'undefined' ? resultsLaunchId : '') || activeLaunchId);
+    if (!c || sending) return;
+    const place = PLACES.find(x => x.status === statusId) || PLACES[1];
+    const status = byId(statusId || place.status), say = (t, cls) => { if (status) { status.textContent = t; status.className = 'small nigri-status ' + (cls || ''); } };
+    const g = missingPdfs(c)[0]; if (!g) return;
+    if (!confirm('Add the PDF report of ' + g.boys.length + ' boy' + (g.boys.length === 1 ? '' : 's') + ' to the mark already in Nigri: #' + g.testId + ' “' + g.title + '” (' + g.section + ')?\n\n'
+      + g.boys.map(x => x.name).join(', ') + '\n\nNo new mark is made and no mark is changed. It checks first (changing nothing), then asks you again.')) return;
+    const blocked = window.NigriConnect && window.NigriConnect.ensureConnected ? await window.NigriConnect.ensureConnected() : null;
+    if (blocked) { say(blocked, 'err'); return; }
+    const ref = db.ref(QROOT + '/launches/' + c.rootId);
+    sending = true; refreshButton();
+    let claimed = false;
+    try {
+      const claim = await ref.child('nigriSending').transaction(cur => (cur && Date.now() - Number(cur) < 6 * 60 * 1000) ? undefined : Date.now());
+      claimed = !!claim.committed;
+      if (!claimed) { say('Something is already being sent to Nigri from another screen. Wait a minute and look again.', 'err'); return; }
+      say('Making each boy\u2019s PDF report…');
+      const lib = await loadReportPdf();
+      const made = g.boys.map(x => ({ x, rep: reportFor(lib, x, { title: g.title, section: g.section, date: isoDay(c.root.createdAt) }) }));
+      const noPdf = made.filter(m => !m.rep).map(m => m.x.name), ready = made.filter(m => m.rep);
+      if (!ready.length) { say('No PDF report could be made' + (noPdf.length ? ' for: ' + noPdf.join(', ') : '') + '. Nothing was sent.', 'err'); return; }
+      const onWaiting = () => say('Waking up the Nigri sync service… this can take up to 2 minutes; keep this page open.');
+      const post = async dry => {
+        const body = { test_id: g.testId, class_section: g.section, test_name: g.title, dry_run: dry,
+          students: ready.map(m => Object.assign({ name: m.x.nigriName, student_id: m.x.id }, m.rep)) };
+        const ownerSend = w => window.NigriAuth.request('/attach-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, undefined, w).then(r => r.response);
+        const sent = await window.NigriConnect.postToService('/attach-reports', body, ownerSend, onWaiting);
+        const res = sent && sent.response, data = res ? await res.json().catch(() => ({})) : {};
+        return { ok: !!(res && res.ok && data.status === 'success'), data, why: data.detail || data.error || 'Unknown error (' + (res ? res.status : 'no answer') + ').' };
+      };
+      say('Checking mark #' + g.testId + ' in Nigri (this changes nothing)…');
+      const check = await post(true);
+      if (!check.ok) { say('Nothing was changed in Nigri: ' + check.why, 'err'); return; }
+      const would = check.data.attached || [], skip = check.data.skipped || [];
+      if (!would.length) { say('Nothing to add to mark #' + g.testId + '. ' + skip.join('; '), 'ok'); return; }
+      if (!confirm('Check passed: mark #' + g.testId + ' “' + g.title + '” is the right mark.\n\nPDFs will be added for ' + would.length + ' boy' + (would.length === 1 ? '' : 's') + ': ' + would.join(', ')
+        + (skip.length ? '\nLeft as they are: ' + skip.join('; ') : '') + '\n\nSave them to Nigri now?')) { say('Cancelled. Nothing was changed in Nigri.'); return; }
+      say('Adding the PDFs to mark #' + g.testId + '…');
+      const done = await post(false);
+      if (!done.ok) { say('The PDFs were not saved: ' + done.why, 'err'); return; }
+      const added = (done.data.attached || []).map(String), kept = (done.data.skipped || []).map(String).filter(t => /already has a file/.test(t));
+      const updates = {};
+      g.boys.forEach(x => { if (added.includes(x.nigriName) || kept.some(t => t.indexOf(x.nigriName + ':') === 0)) updates['nigriMarks/' + x.id + '/pdf'] = true; });
+      if (Object.keys(updates).length) await ref.update(updates);
+      const warn = (done.data.warnings || []).join(' ');
+      say('Added ' + added.length + ' PDF report' + (added.length === 1 ? '' : 's') + ' to Nigri mark #' + g.testId + '.' + (noPdf.length ? ' No PDF could be made for: ' + noPdf.join(', ') + '.' : '') + (warn ? ' ' + warn : ''), warn ? 'err' : 'ok');
+    } catch (e) {
+      console.error(e); say('Could not add the PDFs: ' + (e && e.message ? e.message : e) + ' Look at mark #' + g.testId + ' in Nigri before trying again.', 'err');
+    } finally {
+      if (claimed) { try { await ref.child('nigriSending').remove(); } catch (e) { /* it expires by itself */ } }
+      sending = false; refreshButton();
+    }
+  }
+  window.addMissingNigriPdfs = addMissingPdfs;
+  window.__nigriMissingPdfs = launchId => missingPdfs(ctxFor(launchId));   // for tests
 
   // ---------- each boy's PDF report (regression 18 Dec: PR 1455 made this button the main send, and it sent no PDFs) ----------
   // report-pdf.js (the same builder and layout as the older Results screen) is loaded only when marks are sent.
@@ -391,12 +484,12 @@
         const day = isoDay(g.followUp ? 0 : root.createdAt);
         say('Making each boy\u2019s PDF report…');
         const lib = await loadReportPdf();
-        const noPdf = [];
+        const noPdf = [], withPdf = new Set();
         const body = {
           class_section: g.section, topic: topic, test_name: g.title, type: 'quiz', date: day, description: '',
           students: g.boys.map(x => {   // student_id: the service finds a non-B3 boy's Nigri id from the owner's saved import
             const rep = reportFor(lib, x, { title: g.title, section: g.section, date: day });
-            if (!rep) noPdf.push(x.name);
+            if (!rep) noPdf.push(x.name); else withPdf.add(x.id);
             return Object.assign({ name: x.nigriName, student_id: x.id, mark: x.mark, attendance: 'present' }, rep || {});
           })
         };
@@ -416,7 +509,7 @@
               if (g.followUp) { fuRec = merged; updates['nigriFollowUp'] = merged; } else { entryRec = merged; updates['nigriMarksEntry'] = merged; }
             } else updates[g.followUp ? 'nigriFollowUp' : 'nigriMarksEntry'] = rec;
           }
-          ok.forEach(x => { updates['nigriMarks/' + x.id] = { mark: x.mark, at: TS(), testId: String(data.test_id || ''), section: g.section }; });
+          ok.forEach(x => { updates['nigriMarks/' + x.id] = { mark: x.mark, at: TS(), testId: String(data.test_id || ''), section: g.section, pdf: withPdf.has(x.id) }; });
           if (Object.keys(updates).length) await ref.update(updates);
           if (failed.length) anyErr = true;
           notes.push(label + 'Sent ' + ok.length + ' mark' + (ok.length === 1 ? '' : 's') + ' to Nigri' + (data.test_id ? ' (mark #' + data.test_id + ')' : '') + '.'

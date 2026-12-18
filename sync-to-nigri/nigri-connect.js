@@ -223,7 +223,10 @@
     return state.saved ? null : 'Nigri sign-in was cancelled. Nothing was sent.';
   }
   // onWaiting (optional): called once if the sync service has to wake up first, so the page can say so.
-  async function sendMarks(body, ownerSend, onWaiting) {
+  async function sendMarks(body, ownerSend, onWaiting) { return postToService('/sync-marks', body, ownerSend, onWaiting); }
+  // The same for another write: '/attach-reports' (PDFs onto a mark that already exists).
+  async function postToService(path, body, ownerSend, onWaiting) {
+    if (!/^\/(sync-marks|attach-reports)$/.test(path)) throw new Error('Unknown Nigri action.');
     await ready;
     if (state.role === 'owner') return { response: await ownerSend(onWaiting), via: 'owner' };
     const reason = await cannotSync();
@@ -238,10 +241,10 @@
       body: JSON.stringify(body)
     };
     const response = window.NigriAuth && window.NigriAuth.fetchWhenAwake
-      ? await window.NigriAuth.fetchWhenAwake(base() + '/sync-marks', init, onWaiting)
-      : await fetch(base() + '/sync-marks', init);
+      ? await window.NigriAuth.fetchWhenAwake(base() + path, init, onWaiting)
+      : await fetch(base() + path, init);
     return { response, via: 'teacher' };
   }
 
-  window.NigriConnect = { ready, state, cannotSync, ensureConnected, openDialog, sendMarks, onChange: fn => { listeners.push(fn); } };
+  window.NigriConnect = { ready, state, cannotSync, ensureConnected, openDialog, sendMarks, postToService, onChange: fn => { listeners.push(fn); } };
 })();

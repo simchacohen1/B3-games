@@ -79,7 +79,7 @@ test('a wake from earlier in the day is checked again before sending', async () 
 });
 
 test('teacher send uses the waiting, retrying fetch; Quiz Center shows a waking message and never raw "Failed to fetch"', () => {
-  assert.match(connectSrc, /fetchWhenAwake\(base\(\) \+ '\/sync-marks', init, onWaiting\)/);
+  assert.match(connectSrc, /fetchWhenAwake\(base\(\) \+ path, init, onWaiting\)/); assert.match(connectSrc, /sendMarks\(body, ownerSend, onWaiting\) \{ return postToService\('\/sync-marks'/);
   assert.match(quizSrc, /sendMarks\(body, ownerSend\(body\), onWaiting\)/);
   assert.match(quizSrc, /Waking up the Nigri sync service/);
   assert.match(quizSrc, /failed to fetch\|load failed/);
