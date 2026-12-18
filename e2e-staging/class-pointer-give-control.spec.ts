@@ -139,10 +139,14 @@ test('a boy given control (even from a red name) turns pages, clicks, types and 
   await shot(t, 'teacher-page-scrolled-by-boyA');
 
   // 2c. He taps the blank and types: English letters and numbers (real key presses), Hebrew (as a Hebrew keyboard sends it), Backspace.
-  const blank = await replayPoint(a, '#blank');
-  const box = await a.evaluate(() => { const r = (document.querySelector('#cpIaView iframe') as HTMLElement).getBoundingClientRect(); return { top: r.top, bottom: Math.min(r.bottom, innerHeight) }; });
-  console.log('blank in his copy at', JSON.stringify(blank), 'copy on screen', JSON.stringify(box));
-  expect(blank, 'the blank is in his copy').not.toBeNull();
+  // He keeps scrolling (as a boy would) until the blank is on his screen.
+  const copyBottom = () => a.evaluate(() => { const r = (document.querySelector('#cpIaView iframe') as HTMLElement).getBoundingClientRect(); return Math.min(r.bottom, innerHeight) - 20; });
+  let blank = await replayPoint(a, '#blank');
+  for (let i = 0; i < 10 && blank && blank.y > await copyBottom(); i++) {
+    await a.mouse.wheel(0, 120); await a.waitForTimeout(1200); blank = await replayPoint(a, '#blank');
+  }
+  console.log('blank in his copy at', JSON.stringify(blank), 'copy ends at', await copyBottom());
+  expect(blank && blank.y < await copyBottom(), 'the blank is on his screen after scrolling').toBe(true);
   await a.mouse.click(blank!.x, blank!.y);
   await a.waitForTimeout(500);
   await a.keyboard.type('Avraham 7x', { delay: 60 });
