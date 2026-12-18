@@ -1,4 +1,6 @@
 'use strict';
+// The functions read small class fields (class-light-read.cjs): answer a sub-path from the stored parent row.
+const nestedRow=(rows,path)=>{if(rows.has(path))return rows.get(path);const k=String(path).split('/');for(let i=k.length-1;i>0;i--){const p=k.slice(0,i).join('/');if(rows.has(p))return k.slice(i).reduce((o,x)=>o==null?undefined:o[x],rows.get(p));}return undefined;};
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -18,7 +20,7 @@ function fixture(){
     ['b3Games/students/arik/profile',{name:'Arik',active:true}]
   ]);
   const ref=path=>({
-    once:async()=>({val:()=>rows.get(path)??null}),
+    once:async()=>({val:()=>nestedRow(rows,path)??null}),
     set:async value=>{rows.set(path,value)},
     transaction:async callback=>{
       const before=rows.get(path)??null,after=callback(before);
@@ -36,6 +38,7 @@ function fixture(){
     if(name==='node:crypto')return require('node:crypto');
     if(name==='./student-locks-core.cjs')return require('../backend/functions/student-locks-core.cjs');
     if(name==='./student-passcodes.cjs')return{readPasscode:async()=>({passcode:'123456'}),key:s=>typeof s==='string'&&/^[a-z0-9_-]+$/i.test(s),equal:(a,b)=>a===b};
+    if (name === './class-light-read.cjs') return require('../backend/functions/class-light-read.cjs');
     throw Error(name);
   },Buffer,Date,console};
   vm.runInNewContext(source,sandbox);
