@@ -128,8 +128,20 @@ test('a boy given control (even from a red name) turns pages, clicks, types and 
   for (const p of [a, b]) await expect.poll(async () => (await copyState(p)).page, { timeout: 30000 }).toBe('2 / 12');
   await shot(a, 'boyA-turned-to-page-2');
 
-  // 2b. He taps the blank and types: English letters and numbers (real key presses), Hebrew (as a Hebrew keyboard sends it), Backspace.
+  // 2b. He scrolls the page with his mouse wheel (the blank is below what the teacher's screen shows).
+  const before = (await teacherState(t))!.scrolled;
+  const mid = await replayPoint(a, '#info');
+  await a.mouse.move(mid!.x, mid!.y);
+  for (let i = 0; i < 3; i++) { await a.mouse.wheel(0, 120); await a.waitForTimeout(150); }
+  await expect.poll(async () => (await teacherState(t))!.scrolled, { timeout: 20000 }).toBeGreaterThan(before + 100);
+  // His copy follows the teacher's scroll before he taps the blank.
+  await a.waitForTimeout(1500);
+  await shot(t, 'teacher-page-scrolled-by-boyA');
+
+  // 2c. He taps the blank and types: English letters and numbers (real key presses), Hebrew (as a Hebrew keyboard sends it), Backspace.
   const blank = await replayPoint(a, '#blank');
+  const box = await a.evaluate(() => { const r = (document.querySelector('#cpIaView iframe') as HTMLElement).getBoundingClientRect(); return { top: r.top, bottom: Math.min(r.bottom, innerHeight) }; });
+  expect(blank && blank.y > box.top && blank.y < box.bottom, 'the blank is on his screen after scrolling').toBe(true);
   await a.mouse.click(blank!.x, blank!.y);
   await a.waitForTimeout(500);
   await a.keyboard.type('Avraham 7x', { delay: 60 });
@@ -140,14 +152,6 @@ test('a boy given control (even from a red name) turns pages, clicks, types and 
   await shot(a, 'boyA-typed-in-the-blank');
   await shot(b, 'boyB-sees-boyA-typing');
   await shot(t, 'teacher-sees-boyA-typing');
-
-  // 2c. He scrolls the page with his mouse wheel.
-  const before = (await teacherState(t))!.scrolled;
-  const mid = await replayPoint(a, '#paper');
-  await a.mouse.move(mid!.x, mid!.y);
-  for (let i = 0; i < 4; i++) { await a.mouse.wheel(0, 200); await a.waitForTimeout(120); }
-  await expect.poll(async () => (await teacherState(t))!.scrolled, { timeout: 20000 }).toBeGreaterThan(before + 100);
-  await shot(t, 'teacher-page-scrolled-by-boyA');
 
   // 3. Boy B has no control: his typing (even sent straight to the teacher) never reaches the activity.
   await b.keyboard.type('zz');
