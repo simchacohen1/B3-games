@@ -342,10 +342,11 @@
     // Another open screen cannot send the same quiz at the same moment.
     let claimed = false;
     try {
-      const claim = await ref.child('nigriSending').transaction(cur => (cur && Date.now() - Number(cur) < 3 * 60 * 1000) ? undefined : Date.now());
+      const claim = await ref.child('nigriSending').transaction(cur => (cur && Date.now() - Number(cur) < 6 * 60 * 1000) ? undefined : Date.now());   // 6 min: waiting for a sleeping service can take 4
       claimed = !!claim.committed;
       if (!claimed) { say('Marks are already being sent from another screen. Wait a minute and look again.', 'err'); return; }
-      const ownerSend = body => () => window.NigriAuth.request('/sync-marks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.response);
+      const ownerSend = body => onWaiting => window.NigriAuth.request('/sync-marks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, undefined, onWaiting).then(r => r.response);
+      const onWaiting = () => say('Waking up the Nigri sync service… it sleeps when not in use. This can take up to 2 minutes; keep this page open and the marks are sent by themselves.');
       const notes = []; let anyErr = false, entryRec = root.nigriMarksEntry, fuRec = fu;
       for (const g of live) {
         const body = {
@@ -353,7 +354,7 @@
           students: g.boys.map(x => ({ name: x.nigriName, student_id: x.id, mark: x.mark, attendance: 'present' }))   // student_id: the service finds a non-B3 boy's Nigri id from the owner's saved import
         };
         const label = split ? g.section + ': ' : '';
-        const sent = await window.NigriConnect.sendMarks(body, ownerSend(body));
+        const sent = await window.NigriConnect.sendMarks(body, ownerSend(body), onWaiting);
         const res = sent && sent.response, data = res ? await res.json().catch(() => ({})) : {};
         if (res && res.ok && data.status === 'success') {
           const failed = (data.results || []).map(String).filter(r => r.includes('FAILED'));
@@ -381,7 +382,9 @@
       }
       say(notes.join(' '), anyErr ? 'err' : 'ok');
     } catch (e) {
-      console.error(e); say('Could not send: ' + (e && e.message ? e.message : e) + ' Nothing more was marked as sent.', 'err');
+      console.error(e);
+      const why = e && /^(failed to fetch|load failed|networkerror)/i.test(String(e.message || '')) ? 'The Nigri sync service could not be reached. Try again in a few minutes; if it still does not work, tell the owner.' : (e && e.message ? e.message : e);
+      say('Could not send: ' + why + ' Nothing more was marked as sent here.', 'err');
     } finally {
       if (claimed) { try { await ref.child('nigriSending').remove(); } catch (e) { /* it expires by itself */ } }
       sending = false; refreshButton();
