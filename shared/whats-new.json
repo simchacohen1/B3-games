@@ -20,7 +20,8 @@
             "“Send marks to Nigri” now works for every quiz, also after it ended: open it in Results. Boys already in Nigri are never sent twice, and the page shows when the marks were last sent.",
             "When scores are hidden from the boys you now see it clearly, with one tap to show them.",
             "On the boy’s screen an answered question is now blue with a dot; only a right answer is green with a tick.",
-            "“Send marks to Nigri” is now the one way to send, and it always attaches each boy’s PDF report. A mark sent earlier without PDFs shows “Add missing PDFs to Nigri mark #…”: it checks first, never makes a second mark and never changes a mark.",
+            "“Send marks to Nigri” now always attaches each boy’s PDF report.",
+            "A mark sent without PDFs gets “Add missing PDFs” in Results. It checks first and never makes a second mark.",
             "“Send marks to Nigri” now waits by itself while the Nigri service wakes up (up to 2 minutes) and then sends. If it cannot get through, it says so plainly and tells you nothing was sent."
           ]
         },
