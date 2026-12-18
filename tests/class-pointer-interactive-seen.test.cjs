@@ -122,6 +122,7 @@ function fixture() {
     if (name === 'node:crypto') return require('node:crypto');
     if (name === './student-locks-core.cjs') return { featureLockedForClass: async () => ({ locked: false }) };
     if (name === './student-passcodes.cjs') return { readPasscode: async () => ({}), key: () => true, equal: () => false };
+    if (name === './class-light-read.cjs') return require('../backend/functions/class-light-read.cjs');
     throw Error(name);
   }, Buffer, Date, console };
   vm.runInNewContext(source, sandbox);
