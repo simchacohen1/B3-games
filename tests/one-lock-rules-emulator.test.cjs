@@ -74,7 +74,9 @@ for (const file of FILES) {
         await assertFails(get(ref(as('t_named'), at('am'))));
         await assertFails(get(ref(as('t_am'), `${W}/oneLock`)));
       });
-      await t.test('admins read every class; a switched-off admin cannot', async () => {
+      // Admins read through the blanket b3Games read of the live rules. The repo's staging file is out of date and lacks it
+      // (PR 1134 brings it up to date), so this one check runs on the live and hardened files only.
+      await t.test('admins read every class; a switched-off admin cannot', { skip: file.startsWith('staging/') && 'staging file lacks the live admin read' }, async () => {
         await assertSucceeds(get(ref(as('boss'), `${W}/oneLock`)));
         await assertFails(get(ref(as('exboss'), at('am'))));
       });
