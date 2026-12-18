@@ -22,28 +22,29 @@ function pageContext() {
   return ctx;
 }
 
-test('the B3 ET list takes in boys from the real class record, with their names', () => {
+const NISSAN = 'student_1940a6f742b84938b8d97d7904a51f12';
+test('the morning B3 ET list has Berel\'s real account, never the afternoon-only Nissan Eber', () => {
   const c = pageContext();
-  assert.ok(!c.CLASS_ROSTERS.et.students.includes(BEREL), 'precondition: the built-in list does not have him');
+  const et = c.CLASS_ROSTERS.et.students;
+  assert.ok(et.includes(BEREL) && !et.includes('berel_raichik'));
+  assert.ok(!et.includes(NISSAN));
+});
+
+test('the class record only gives names: it never adds a boy (afternoon-only boys stay off) or removes one', () => {
+  const c = pageContext();
+  const before = c.CLASS_ROSTERS.et.students.slice();
   c.setLegacy({ chaim_chaikin: { name: 'Chaim Chaikin' } });
   c.mergeClassMembers('et', {
     chaim_chaikin: { active: true, name: 'Chaim C (class record)' },
     [BEREL]: { active: true, name: 'Berel Raichik', studentId: BEREL },
-    student_1940a6f742b84938b8d97d7904a51f12: { active: true, name: 'Nissan Eber' },
+    [NISSAN]: { active: true, name: 'Nissan Eber' },
     yossi_gourarie: { active: false, name: 'Yossi Gourarie' }
   });
-  const et = c.CLASS_ROSTERS.et.students;
-  assert.ok(et.includes(BEREL) && et.includes('student_1940a6f742b84938b8d97d7904a51f12'));
-  assert.ok(!et.includes('yossi_gourarie'), 'a member marked inactive is taken off');
-  assert.ok(et.includes('avrohom_rosenfeld'), 'boys only on the built-in list stay');
+  assert.deepEqual(c.CLASS_ROSTERS.et.students, before);
   assert.equal(c.getRoster()[BEREL].name, 'Berel Raichik');
   assert.equal(c.getRoster().chaim_chaikin.name, 'Chaim Chaikin', 'the old name list still wins for boys it has');
-  // A later update from the old name list keeps the class-record names.
   c.setLegacy({});
-  assert.equal(c.getRoster()[BEREL].name, 'Berel Raichik');
-  // The class record changes again: an inactive boy comes back, the rest stay.
-  c.mergeClassMembers('et', { [BEREL]: { active: true, name: 'Berel Raichik' }, yossi_gourarie: { active: true } });
-  assert.ok(c.CLASS_ROSTERS.et.students.includes('yossi_gourarie'));
+  assert.equal(c.getRoster()[BEREL].name, 'Berel Raichik', 'a later update from the old name list keeps the class-record names');
   assert.equal(c.mergeClassMembers('nope', {}), false);
 });
 
@@ -51,6 +52,7 @@ test('the teacher page reads the B3 ET and B3 WT class records after sign-in', (
   const attach = html.slice(html.indexOf('function attachQuizListeners(){'), html.indexOf("db.ref(QROOT+'/quizzes')"));
   assert.match(attach, /\['et','wt'\]\.forEach\(c=>db\.ref\('b3Games\/workspaces\/b3-2026\/classes\/'\+c\+'\/members'\)/);
   assert.match(attach, /mergeClassMembers\(c,snap\.val\(\)\)/);
+  assert.doesNotMatch(html.slice(html.indexOf('function mergeClassMembers('), html.indexOf('function asArray(v)')), /students\s*=/, 'the class record never changes who is on the list');
   assert.match(html, /db\.ref\('posukPractice\/allowedStudents'\)\.on\('value',snap=>\{legacyRoster=snap\.val\(\)\|\|\{\};rebuildRoster\(\);/);
 });
 
@@ -91,9 +93,11 @@ test('a boy who only has a completion (and an ended quiz looked up from history)
   assert.ok(rows.some(r => r.id === BEREL && r.name === 'Berel Raichik'));
 });
 
-test('Nigri sending uses Berel Raichik\'s real account, not the old id that never existed', () => {
+test('Nigri: Berel stays berel_raichik on the list (same as Weekly marks), and his score is read from his real account', () => {
   const nigri = read('weekly-quiz/nigri-sync.js');
   const et = nigri.slice(nigri.indexOf('    et: ['), nigri.indexOf('\n', nigri.indexOf('    et: [')));
-  assert.ok(et.includes("'" + BEREL + "'") && !et.includes("'berel_raichik'"));
+  assert.ok(et.includes("'berel_raichik'") && !et.includes(BEREL) && !et.includes(NISSAN));
+  assert.match(nigri, new RegExp("NIGRI_ACCOUNTS = \\{ berel_raichik: '" + BEREL + "' \\}"));
+  assert.match(nigri, /const sc = rawScore\(lid, acct\(sid\)\)/);
   assert.match(nigri, new RegExp(BEREL + ": 'Raichik Berel'"));
 });
