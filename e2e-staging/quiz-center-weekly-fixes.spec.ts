@@ -49,7 +49,7 @@ async function newPage(browser: Browser, nigriStandIn = false) {
   await ctx.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
       const style = document.createElement('style');
-      style.textContent = '#fttTeacherLessonOverlay,#fttShowTeacherLesson,#fttEmbeddedPointerStage,#fttReturnPointerBoard,#fttLessonWaiting,#fttConnectionSign,#fttShareShell,#fttActivityScreenShare{display:none!important}';
+      style.textContent = '#fttTeacherLessonOverlay,#fttShowTeacherLesson,#fttEmbeddedPointerStage,#fttReturnPointerBoard,#fttLessonWaiting,#fttConnectionSign,#fttShareShell,#fttActivityScreenShare,#cpIaView{display:none!important}';
       document.head.appendChild(style);
     });
   });
@@ -171,7 +171,7 @@ test('2. teacher: "Scores hidden · Show to boys" in amber; one tap and the boy 
 test('3. after End quiz: Results has Send marks to Nigri (top, More, bottom), "Not sent yet"; a boy who did not take it gets no mark', async () => {
   await teacher.locator('#liveBar button.danger', { hasText: 'End quiz' }).click();
   // (Another quiz may be out in the same test class; what matters is that THIS one ended.)
-  await expect.poll(() => teacher.evaluate((id) => !!((window as any).allLaunches[id] || {}).endedAt, launchId), { timeout: 20000 }).toBe(true);
+  await expect.poll(() => teacher.evaluate(`!!((allLaunches[${JSON.stringify(launchId)}] || {}).endedAt)`), { timeout: 20000 }).toBe(true);
   await teacher.evaluate((id) => { (window as any).showTab('results'); (window as any).openResultsLaunch(id); }, launchId);
   await expect(teacher.locator('#resultsQuizTitle')).toHaveText('Weekly fixes quiz', { timeout: 20000 });
   await expect(teacher.locator('#resultsNigriTopBtn')).toBeVisible({ timeout: 20000 });
@@ -214,7 +214,7 @@ test('5. the boy who missed it takes a make-up: only he is sent, once, in the on
   await expect(boys[1].locator('#quizCard')).toBeVisible({ timeout: 45000 });
   await answerAll(boys[1], ['First right', 'Second right', 'Third right']);
   // Back on the original quiz's Results: the make-up counts for him.
-  await teacher.evaluate(async (id) => { await (window as any).refreshQuizLaunch(id); const mkId = Object.keys((window as any).allLaunches).find(k => (window as any).allLaunches[k].makeupOf === id); if (mkId) await (window as any).refreshQuizLaunch(mkId); (window as any).openResultsLaunch(id); }, launchId);
+  await teacher.evaluate(`(async (id) => { await refreshQuizLaunch(id); const mkId = Object.keys(allLaunches).find(k => allLaunches[k].makeupOf === id); if (mkId) await refreshQuizLaunch(mkId); openResultsLaunch(id); })(${JSON.stringify(launchId)})`);
   await expect(teacher.locator('#resultsNigriBtn')).toContainText('Send marks to Nigri (1)', { timeout: 30000 });
   await teacher.locator('#resultsNigriBtn').click();
   await expect.poll(sentCount, { timeout: 30000 }).toBe(2);
@@ -240,6 +240,6 @@ test('6. Results: hidden scores show a banner with one-tap "Show scores to boys"
   await shot(teacher, 'results-scores-hidden-banner-with-show-button');
   await teacher.locator('#showScoresBtn').click();
   await expect(banner).toBeHidden({ timeout: 20000 });
-  await expect.poll(() => teacher.evaluate((id) => (window as any).allLaunches[id].showScore, launchId), { timeout: 15000 }).toBe(true);
+  await expect.poll(() => teacher.evaluate(`allLaunches[${JSON.stringify(launchId)}].showScore`), { timeout: 15000 }).toBe(true);
   await shot(teacher, 'results-after-show-scores-banner-gone');
 });
