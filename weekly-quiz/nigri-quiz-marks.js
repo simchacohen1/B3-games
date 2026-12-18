@@ -2,7 +2,7 @@
  * Sends each finished boy's mark for THIS quiz, using the teacher's own Nigri login (NigriConnect), never a shared key.
  * Every boy that was sent gets a record on the quiz (launches/<id>/nigriMarks/<studentId>) and a ✓ in the live table.
  * A boy that already has a record is never sent again, so pressing the button twice cannot double a mark.
- * (The older "Send to Nigri" in Results, which also adds PDF reports, is separate and untouched.) */
+ * Each boy's mark goes with his own PDF report (the same layout the older Results screen used), built here in the browser. */
 (function () {
   'use strict';
   if (typeof db === 'undefined' || typeof liveLaunch === 'undefined') return;
@@ -212,7 +212,7 @@
       const nn = nigriNameFor(st.id, st.name, classId);
       // A boy who is not on that class's Nigri list is not sent (Nigri would refuse his row): he is named to the teacher.
       if (!nn) { unlisted.push(st); return; }
-      toSend.push({ id: st.id, name: st.name, nigriName: nn, section: splitKey(classId) ? splitHome(classId, st.id, st.name).section : sectionFor(classId), mark: info.mark, final: info.final, pending: info.pending });
+      toSend.push({ id: st.id, name: st.name, nigriName: nn, section: splitKey(classId) ? splitHome(classId, st.id, st.name).section : sectionFor(classId), mark: info.mark, final: info.final, pending: info.pending, from: info.from });
     });
     return { toSend, already, notDone, changed, unlisted };
   }
@@ -274,6 +274,47 @@
     });
   }
   let sending = false;
+
+  // ---------- each boy's PDF report (regression 18 Dec: PR 1455 made this button the main send, and it sent no PDFs) ----------
+  // report-pdf.js (the same builder and layout as the older Results screen) is loaded only when marks are sent.
+  let pdfLib = null;
+  const SELF_SRC = (document.currentScript && document.currentScript.src) || '';
+  function loadReportPdf() {
+    if (window.B3QuizReportPDF) return Promise.resolve(window.B3QuizReportPDF);
+    if (!window.jspdf) return Promise.resolve(null);   // the PDF library itself did not load: no PDFs possible
+    if (pdfLib) return pdfLib;
+    pdfLib = new Promise(resolve => {
+      // Never stops the send: if the builder cannot load (offline, blocked) within 20 s, the marks go without PDFs and he is told.
+      const give = v => { if (t) clearTimeout(t); if (!v) pdfLib = null; resolve(v || null); };
+      const t = typeof setTimeout === 'function' ? setTimeout(() => give(null), 20000) : 0;
+      try {
+        const el = document.createElement('script');
+        el.src = new URL('report-pdf.js?v=20261218-pdf', SELF_SRC || location.href).href;
+        el.onload = () => give(window.B3QuizReportPDF);
+        el.onerror = () => give(null);
+        (document.head || document.body).appendChild(el);
+      } catch (e) { give(null); }
+    });
+    return pdfLib;
+  }
+  const questionsFor = id => {
+    const l = launchOf(id), q = id === activeLaunchId && typeof liveQuestions === 'function' ? liveQuestions() : (l && l.quizSnapshot && l.quizSnapshot.questions);
+    return Array.isArray(q) ? q : (q && typeof q === 'object' ? Object.keys(q).sort((a, b) => Number(a) - Number(b)).map(k => q[k]) : []);
+  };
+  const attemptLabel = l => { const t = []; if (l && l.makeupOf) t.push('Make-Up'); if (l && l.retakeOf) t.push('Retake ' + (l.attemptNumber || 2)); return t.length ? t.join(' ') : 'Original'; };
+  // { report_base64, report_filename } for one boy, or null if it could not be built (his mark still goes; the teacher is told).
+  function reportFor(lib, boy, meta) {
+    if (!lib || !window.jspdf || !boy.from) return null;
+    try {
+      const l = launchOf(boy.from) || {};
+      const pdf = lib.buildStudentReportPDF({ quizTitle: meta.title, className: meta.section, dateStr: meta.date, launchId: boy.from,
+        attemptTag: attemptLabel(l), studentName: boy.nigriName, scoreText: 'Score: ' + boy.mark + '%' }, questionsFor(boy.from), responsesOf(boy.from)[boy.id] || {});
+      if (!pdf) return null;
+      const safeName = String(boy.nigriName || 'student').replace(/[^A-Za-z0-9 _-]/g, ''), safeQuiz = String(meta.title || 'Report').replace(/[^A-Za-z0-9 _-]/g, '');
+      return { report_base64: pdf, report_filename: safeName + ' - ' + safeQuiz + '.pdf' };
+    } catch (e) { console.error('PDF report failed for', boy.nigriName, e); return null; }
+  }
+  window.__nigriQuizReportFor = reportFor;   // for tests
 
   async function sendQuizMarksToNigri(launchId, statusId) {
     const c = ctxFor(typeof launchId === 'string' && launchId ? launchId : activeLaunchId);
@@ -348,10 +389,19 @@
       const ownerSend = body => () => window.NigriAuth.request('/sync-marks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.response);
       const notes = []; let anyErr = false, entryRec = root.nigriMarksEntry, fuRec = fu;
       for (const g of live) {
+        const day = isoDay(g.followUp ? 0 : root.createdAt);
+        say('Making each boy\u2019s PDF report…');
+        const lib = await loadReportPdf();
+        const noPdf = [];
         const body = {
-          class_section: g.section, topic: topic, test_name: g.title, type: 'quiz', date: isoDay(g.followUp ? 0 : root.createdAt), description: '',
-          students: g.boys.map(x => ({ name: x.nigriName, student_id: x.id, mark: x.mark, attendance: 'present' }))   // student_id: the service finds a non-B3 boy's Nigri id from the owner's saved import
+          class_section: g.section, topic: topic, test_name: g.title, type: 'quiz', date: day, description: '',
+          students: g.boys.map(x => {   // student_id: the service finds a non-B3 boy's Nigri id from the owner's saved import
+            const rep = reportFor(lib, x, { title: g.title, section: g.section, date: day });
+            if (!rep) noPdf.push(x.name);
+            return Object.assign({ name: x.nigriName, student_id: x.id, mark: x.mark, attendance: 'present' }, rep || {});
+          })
         };
+        say('Sending… this can take up to a minute.');
         const label = split ? g.section + ': ' : '';
         const sent = await window.NigriConnect.sendMarks(body, ownerSend(body));
         const res = sent && sent.response, data = res ? await res.json().catch(() => ({})) : {};
@@ -370,7 +420,8 @@
           ok.forEach(x => { updates['nigriMarks/' + x.id] = { mark: x.mark, at: TS(), testId: String(data.test_id || ''), section: g.section }; });
           if (Object.keys(updates).length) await ref.update(updates);
           if (failed.length) anyErr = true;
-          notes.push(label + 'Sent ' + ok.length + ' mark' + (ok.length === 1 ? '' : 's') + ' to Nigri' + (data.test_id ? ' (mark #' + data.test_id + ')' : '') + '.' + (failed.length ? ' Nigri refused: ' + failed.join('; ') + ' — press the button again to retry those.' : ''));
+          notes.push(label + 'Sent ' + ok.length + ' mark' + (ok.length === 1 ? '' : 's') + ' to Nigri' + (data.test_id ? ' (mark #' + data.test_id + ')' : '') + '.'
+            + (noPdf.length ? ' No PDF report could be made for: ' + noPdf.join(', ') + '.' : ' Each boy\u2019s PDF report is attached.') + (failed.length ? ' Nigri refused: ' + failed.join('; ') + ' — press the button again to retry those.' : ''));
         } else {
           anyErr = true;
           const why = data.detail || data.error || 'Unknown error (' + (res ? res.status : 'no answer') + ').';
