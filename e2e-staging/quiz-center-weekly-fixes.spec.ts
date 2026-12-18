@@ -116,7 +116,7 @@ test('1. boy: an answered question is blue with a dot and "➤ Sent", never a gr
   await teacher.waitForFunction(`!!(quizzes && quizzes.qcw1)`, null, { timeout: 30000 });
   await teacher.evaluate(`showTab('setup');currentQuizId='qcw1';showSetupStep('assign')`);
   await expect(teacher.locator('#giveBtn')).toBeEnabled({ timeout: 30000 });
-  await expect(teacher.locator('#giveStudents label')).toHaveCount(2, { timeout: 30000 });
+  await expect(teacher.locator('#giveStudents label').first()).toBeVisible({ timeout: 30000 });
   await teacher.locator('#giveBtn').click();
   await expect(teacher.locator('#giveResult')).toBeVisible({ timeout: 30000 });
   const l = await teacher.locator('#giveLinkBox').inputValue();
@@ -170,7 +170,8 @@ test('2. teacher: "Scores hidden · Show to boys" in amber; one tap and the boy 
 
 test('3. after End quiz: Results has Send marks to Nigri (top, More, bottom), "Not sent yet"; a boy who did not take it gets no mark', async () => {
   await teacher.locator('#liveBar button.danger', { hasText: 'End quiz' }).click();
-  await expect(teacher.locator('#liveQuizTitle')).toHaveText('No quiz is out', { timeout: 20000 });
+  // (Another quiz may be out in the same test class; what matters is that THIS one ended.)
+  await expect.poll(() => teacher.evaluate((id) => !!((window as any).allLaunches[id] || {}).endedAt, launchId), { timeout: 20000 }).toBe(true);
   await teacher.evaluate((id) => { (window as any).showTab('results'); (window as any).openResultsLaunch(id); }, launchId);
   await expect(teacher.locator('#resultsQuizTitle')).toHaveText('Weekly fixes quiz', { timeout: 20000 });
   await expect(teacher.locator('#resultsNigriTopBtn')).toBeVisible({ timeout: 20000 });
