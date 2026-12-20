@@ -6,6 +6,14 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "What's open, when",
+          "icon": "⚡",
+          "items": [
+            "Much simpler: tap Davening, Tools, Learning games or Recess games to open it for 15 min, 30 min or until class time ends. Tap again to close it.",
+            "One item, or just some boys: Pick one item. What repeats every day is under Set the plan."
+          ]
+        },
+        {
           "title": "Sefer HaMitzvos",
           "icon": "📖",
           "items": [

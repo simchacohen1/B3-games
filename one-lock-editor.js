@@ -1,9 +1,11 @@
 /* What's open, when (one-lock.html): the teacher's ONE settings page for the new lock (docs/ONE-LOCK-PLAN.md).
    The site follows it once the owner's switch is on (oneLockSwitch); the tag at the top says which. It saves to
    b3Games/workspaces/<w>/oneLock/<class> through the server (oneLockSave); the database rules let nobody write there from a browser.
-   Set once, repeats every day: School days (Monday to Friday), Friday (same / its own / no class), After school, Days off.
-   In each time a whole group opens with one tap (Davening, Tools, Learning games, Recess games), and Exceptions open or lock one item.
-   Open now: chosen items for the whole class or some boys; it ends with the time that is running.
+   SIMPLE (owner, 20 Dec 2026: "Simplicity is the key"). The page opens on Right now: one line saying what is open, and four big
+   buttons (Davening, Tools, Learning games, Recess games). One tap on a closed group asks how long (15 min, 30 min, until the time
+   ends) and opens it for the whole class; one tap on a group opened that way closes it again. One item, or some boys: "Pick one item…".
+   "Set the plan" holds what repeats every day: School days and Friday from the Class times page, After school and Days off under More.
+   In each time a whole group opens with one tap, and Exceptions open or lock one item.
    OPEN TO EVERY TEACHER (owner, 20 Dec 2026), for his own classes; the owner and admins see every class. Boys never.
    The owner also gets the switch for the whole site ("Turn off the new lock": one tap back to the old locks).
    The staging build swaps the owner's e-mail for the staging owner's. */
@@ -18,16 +20,19 @@
   var liveOn = null, switchOn = null, isOwner = false;   // is the new lock in charge for this class / the whole site? null = not known yet
   var OWNER_EMAIL = 'simcha5770@gmail.com';
   var TABS = {
-    every: { part: 'class', day: 'every', text: 'Class time, Monday to Friday. The times come from the Class times page; tap what is open in each one. Set it once: it repeats every day. Nothing ticked = locked.' },
-    fri: { part: 'class', day: 'fri', text: 'Friday\'s times come from the Class times page. Its choices can follow the other school days or be its own.' },
-    free: { part: 'free', day: 'every', text: 'After all of a boy\'s classes are over, for example Homework in the evening. Set it once: it repeats every day. Nothing ticked = locked.' },
-    off: { part: 'free', day: 'off', text: 'Days with no school. Nothing ticked = locked all day.' },
-    now: { text: 'Open one or a few items right away, for the whole class or some boys. It ends by itself when the time that is running ends.' }
+    every: { part: 'class', day: 'every' },
+    fri: { part: 'class', day: 'fri' },
+    free: { part: 'free', day: 'every' },
+    off: { part: 'free', day: 'off' }
   };
   var KEYS = ['every', 'fri', 'free', 'off'];
-  var db = null, user = null, classes = [], cid = '', rec = null, seen = 0, tab = ({ every: 1, fri: 1, free: 1, off: 1, now: 1 })[params.get('tab')] ? params.get('tab') : 'every', times = null;
+  var db = null, user = null, classes = [], cid = '', rec = null, seen = 0, tab = TABS[params.get('tab')] ? params.get('tab') : 'every', times = null;
+  // 'now' (Right now, the default) or 'plan' (Set the plan).
+  var view = TABS[params.get('tab')] ? 'plan' : 'now', moreOpen = tab === 'free' || tab === 'off';
   var D = window.B3ClassDay;
   var drafts = {}, dirty = {}, saving = false, stopWatch = null, boys = null;
+  // pic: what is open right now for this class, from the server (only while the new lock is in charge). asking: the group whose "how long?" shows.
+  var pic = null, asking = '';
   var nowPick = {}, nowWho = 'class', nowBoys = {}, nowCat = 'tools', exRow = null, exCat = 'tools';
 
   function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; }
@@ -136,20 +141,23 @@
 
   // ---------- drawing ----------
   function drawTabs() {
-    document.querySelectorAll('.tabs button').forEach(function (b) {
+    document.querySelectorAll('.days button[data-tab]').forEach(function (b) {
       var k = b.dataset.tab;
       b.setAttribute('aria-selected', String(k === tab));
       b.textContent = b.textContent.replace(/ •$/, '') + (dirty[k] ? ' •' : '');
+      // After school and Days off stay under More, unless one of them is open or has unsaved changes.
+      if (b.hasAttribute('data-more')) b.hidden = !(moreOpen || k === tab || dirty[k]);
     });
-    $('explain').textContent = TABS[tab].text;
+    $('more').hidden = moreOpen || tab === 'free' || tab === 'off';
   }
   function draw() {
+    document.body.classList.toggle('plan', view === 'plan');
+    $('planView').hidden = view !== 'plan';
+    drawNow();
     drawTabs();
     var pane = $('pane'); pane.textContent = '';
-    $('save').hidden = tab === 'now';
     $('save').disabled = saving || !isDirty();
-    if (!cid) return;
-    if (tab === 'now') return drawNow(pane);
+    if (!cid || view !== 'plan') return;
     var d = drafts[tab];
     if (tab === 'fri') {
       var box = el('div', { className: 'choice', role: 'radiogroup', 'aria-label': 'Friday' });
@@ -257,53 +265,132 @@
   $('exDone').addEventListener('click', function () { $('ex').close(); });
   $('ex').addEventListener('close', function () { exRow = null; draw(); });
 
-  // ---------- Open now ----------
+  // ---------- Right now ----------
   function activeNow() {
     var list = rec && rec.now || {}, t = Date.now();
     return Object.keys(list).filter(function (id) { return list[id] && Number(list[id].until) > t; }).map(function (id) { return Object.assign({ id: id }, list[id]); });
   }
-  function drawNow(pane) {
-    var what = el('div'), whoBox = el('div'), cats = el('div', { className: 'subtabs', role: 'tablist' }), chips = el('div', { className: 'chips' });
-    subtabs(cats, nowCat, function (c) { nowCat = c; draw(); });
+  var idsOf = function (cat) { return itemsOf(cat).map(function (i) { return i.id; }); };
+  // A group's state: 'now' (opened here with Open now, for the whole class), 'plan' (open by the plan), 'some' (partly open), 'closed'.
+  function groupState(cat) {
+    var ids = idsOf(cat), mine = activeNow().filter(function (n) { return n.who === 'class'; });
+    var by = function (id) { return mine.filter(function (n) { return n.items && n.items[id] === true; }); };
+    if (ids.length && ids.every(function (id) { return by(id).length; })) {
+      return { state: 'now', until: Math.min.apply(null, ids.map(function (id) { return Math.max.apply(null, by(id).map(function (n) { return Number(n.until); })); })) };
+    }
+    var open = pic ? ids.filter(function (id) { return pic.open.indexOf(id) >= 0; }) : [];
+    if (ids.length && open.length === ids.length) {
+      var ends = open.map(function (id) { return Number(pic.closes[id]) || 0; }).filter(Boolean);
+      return { state: 'plan', until: ends.length ? Math.min.apply(null, ends) : 0 };
+    }
+    return { state: open.length || ids.some(function (id) { return by(id).length; }) ? 'some' : 'closed' };
+  }
+  // The one line at the top: what the boys of this class have right now.
+  function nowLine() {
+    if (!cid) return '';
+    if (liveOn !== true) {
+      var opened = activeNow().map(function (n) { return Object.keys(n.items || {}).map(nameOf).join(', '); }).filter(Boolean);
+      return opened.length ? 'Opened here: ' + opened.join('; ') + '.' : '';
+    }
+    if (!pic) return 'Checking what is open…';
+    var open = pic.open.filter(function (id) { return id !== 'class-pointer' && id !== 'multiplayer-center'; });
+    if (!open.length) return 'Right now everything is closed, except Class Pointer.';
+    var names = open.map(nameOf);
+    return 'Open right now: ' + (names.length > 6 ? names.slice(0, 6).join(', ') + ' and ' + (names.length - 6) + ' more' : names.join(', ')) + '.';
+  }
+  function drawNow() {
+    $('nowLine').textContent = nowLine();
+    var box = $('groups'); box.textContent = '';
+    if (!cid) return;
+    L.CATEGORIES.forEach(function (c) {
+      var g = groupState(c.id);
+      var text = g.state === 'now' ? 'Open until ' + when(g.until) + ' · tap to close' : g.state === 'plan' ? 'Open by the plan' + (g.until ? ' until ' + when(g.until) : '')
+        : g.state === 'some' ? 'Partly open · tap to open all' : 'Closed · tap to open';
+      var b = el('button', { type: 'button', className: 'group', 'data-cat': c.id, 'data-state': g.state, 'aria-label': c.name, 'aria-expanded': String(asking === c.id), disabled: saving }, [el('b', { text: c.name }), el('span', { text: text })]);
+      b.addEventListener('click', function () { tapGroup(c.id, g); });
+      box.appendChild(b);
+    });
+    drawHowLong();
+    drawNowList();
+  }
+  function tapGroup(cat, g) {
+    notes([]); say('');
+    if (g.state === 'now') {
+      // Close it: end the whole-class Open now that opened only this group.
+      var ids = idsOf(cat), ends = activeNow().filter(function (n) { return n.who === 'class' && Object.keys(n.items || {}).every(function (id) { return ids.indexOf(id) >= 0; }); });
+      asking = '';
+      if (!ends.length) { say('It was opened together with other items. End it in the list below.'); draw(); return; }
+      ends.reduce(function (chain, n) { return chain.then(function (ok) { return ok && send({ action: 'endNow', id: n.id }, 'Closed.'); }); }, Promise.resolve(true));
+      return;
+    }
+    if (g.state === 'plan') { asking = ''; say(nameOfCat(cat) + ' is open by the plan. To close it, change the plan.'); draw(); return; }
+    asking = asking === cat ? '' : cat; draw();
+  }
+  var nameOfCat = function (cat) { return (L.CATEGORIES.filter(function (c) { return c.id === cat; })[0] || {}).name || cat; };
+  // The "how long?" choice, as buttons that open at once: 15 min, 30 min, until the time that is running ends.
+  function lengths(go) {
+    var ends = L.openNowEnds(rec || {}, Date.now()), t = Date.now(), out = [];
+    [15, 30].forEach(function (m) { if (t + m * 60000 < ends) out.push(el('button', { type: 'button', text: m + ' min', disabled: saving, onclick: function () { go(m); } })); });
+    out.push(el('button', { type: 'button', text: 'Until ' + when(ends), disabled: saving, onclick: function () { go(0); } }));
+    return out;
+  }
+  function drawHowLong() {
+    var box = $('howLong'); box.textContent = '';
+    box.hidden = !asking;
+    if (!asking) return;
+    box.appendChild(el('b', { text: 'Open ' + nameOfCat(asking) + ' for the whole class:' }));
+    lengths(function (m) { openGroup(asking, m); }).forEach(function (b) { box.appendChild(b); });
+    box.appendChild(el('button', { type: 'button', className: 'light', text: 'Cancel', onclick: function () { asking = ''; draw(); } }));
+  }
+  function openGroup(cat, minutes) {
+    var body = { action: 'openNow', who: 'class', items: idsOf(cat) };
+    if (minutes) body.minutes = minutes;
+    send(body, nameOfCat(cat) + ' is open.', true).then(function (ok) { if (ok) { asking = ''; draw(); } });
+  }
+  function drawNowList() {
+    var box = $('nowList'); box.textContent = '';
+    activeNow().forEach(function (n) {
+      var names = Object.keys(n.items || {}).map(nameOf), what = names.length > 4 ? names.slice(0, 4).join(', ') + ' +' + (names.length - 4) : names.join(', ');
+      var whom = n.who === 'boys' ? Object.keys(n.boys || {}).map(function (id) { var b = (boys || []).filter(function (x) { return x.id === id; })[0]; return b ? b.name : 'a boy'; }).join(', ') : 'whole class';
+      var end = el('button', { type: 'button', className: 'small grey', text: 'End now', disabled: saving });
+      end.addEventListener('click', function () { send({ action: 'endNow', id: n.id }, 'Ended.'); });
+      box.appendChild(el('div', {}, [el('span', { text: '⚡ ' + what + ' · ' + whom + ' · until ' + when(n.until) + ' · by ' + (n.by || '?') }), end]));
+    });
+  }
+
+  // ---------- Pick one item… (one or a few items, for the class or some boys) ----------
+  function drawOne() {
+    var cats = $('oneCats'), chips = $('oneItems');
+    subtabs(cats, nowCat, function (c) { nowCat = c; drawOne(); });
+    chips.textContent = '';
     itemsOf(nowCat).forEach(function (i) {
       var b = el('button', { type: 'button', className: 'chip', text: i.name, 'aria-pressed': String(!!nowPick[i.id]) });
-      b.addEventListener('click', function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; draw(); });
+      b.addEventListener('click', function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; drawOne(); });
       chips.appendChild(b);
     });
     var picked = Object.keys(nowPick);
-    what.append(el('h3', { text: '1. What to open' + (picked.length ? ' (' + picked.map(nameOf).join(', ') + ')' : '') }), cats, chips);
-    var radios = el('div', { className: 'choice', role: 'radiogroup', 'aria-label': 'Who' });
+    $('oneTitle').textContent = picked.length ? 'Open now: ' + picked.map(nameOf).join(', ') : 'Open one item now';
+    var who = $('oneWho'); who.textContent = '';
     [['class', 'The whole class'], ['boys', 'Some boys']].forEach(function (o) {
       var r = el('input', { type: 'radio', name: 'who', value: o[0], checked: nowWho === o[0] });
-      r.addEventListener('change', function () { nowWho = o[0]; if (o[0] === 'boys') loadBoys(); draw(); });
-      radios.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
+      r.addEventListener('change', function () { nowWho = o[0]; if (o[0] === 'boys') loadBoys(); drawOne(); });
+      who.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
     });
-    whoBox.append(el('h3', { text: '2. For whom' }), radios);
+    var list = $('oneBoys'); list.textContent = ''; list.hidden = nowWho !== 'boys';
     if (nowWho === 'boys') {
-      var list = el('div', { className: 'chips', id: 'boys' });
       if (!boys) list.appendChild(el('p', { className: 'empty', text: 'Loading the boys…' }));
       else if (!boys.length) list.appendChild(el('p', { className: 'empty', text: 'No boys in this class yet.' }));
       else boys.forEach(function (b) {
         var c = el('button', { type: 'button', className: 'chip', text: b.name, 'aria-pressed': String(!!nowBoys[b.id]) });
-        c.addEventListener('click', function () { if (nowBoys[b.id]) delete nowBoys[b.id]; else nowBoys[b.id] = true; draw(); });
+        c.addEventListener('click', function () { if (nowBoys[b.id]) delete nowBoys[b.id]; else nowBoys[b.id] = true; drawOne(); });
         list.appendChild(c);
       });
-      whoBox.appendChild(list);
     }
-    var ends = L.openNowEnds(rec || {}, Date.now());
-    var go = el('button', { type: 'button', text: '⚡ Open now', disabled: saving || !picked.length || (nowWho === 'boys' && !Object.keys(nowBoys).length) });
-    go.addEventListener('click', openNow);
-    whoBox.append(el('h3', { text: '3. Open it' }), go, el('p', { className: 'explain', text: 'It ends by itself at ' + when(ends) + ', when the time that is running ends.' }));
-    pane.appendChild(el('div', { className: 'cols' }, [what, whoBox]));
-    var now = activeNow(), box = el('div', { id: 'nowList' }, [el('h3', { text: now.length ? 'Open now' : 'Nothing is opened with Open now.' })]);
-    now.forEach(function (n) {
-      var names = Object.keys(n.items || {}).map(nameOf).join(', ');
-      var whom = n.who === 'boys' ? Object.keys(n.boys || {}).map(function (id) { var b = (boys || []).filter(function (x) { return x.id === id; })[0]; return b ? b.name : 'a boy'; }).join(', ') : 'whole class';
-      var end = el('button', { type: 'button', className: 'small grey', text: 'End now', disabled: saving });
-      end.addEventListener('click', function () { send({ action: 'endNow', id: n.id }, 'Ended.'); });
-      box.appendChild(el('div', {}, [el('span', { text: names + ' · ' + whom + ' · until ' + when(n.until) + ' · by ' + (n.by || '?') }), end]));
-    });
-    pane.appendChild(box);
+    var go = $('oneGo'), ready = picked.length && (nowWho === 'class' || Object.keys(nowBoys).length);
+    go.textContent = '';
+    go.appendChild(el('span', { text: 'Open for:', style: 'font-size:14px;color:#475569' }));
+    lengths(openOne).forEach(function (b) { if (!ready) b.disabled = true; go.appendChild(b); });
+    go.appendChild(el('button', { type: 'button', className: 'light', text: 'Cancel', onclick: function () { $('one').close(); } }));
   }
   function loadBoys() {
     if (boys || !cid) return;
@@ -314,14 +401,20 @@
       boys = Object.keys(m).filter(function (id) { return VALID.test(id) && m[id] && m[id].active !== false; })
         .map(function (id) { return { id: id, name: String(m[id].name || m[id].displayName || id).slice(0, 40) }; })
         .sort(function (a, b) { return a.name.localeCompare(b.name); });
-      draw();
+      if ($('one').open) drawOne(); draw();
     }, function () { boys = []; say('Could not load the boys of this class.', true); draw(); });
   }
-  function openNow() {
+  function openOne(minutes) {
     var body = { action: 'openNow', who: nowWho, items: Object.keys(nowPick) };
     if (nowWho === 'boys') body.boys = Object.keys(nowBoys);
+    if (minutes) body.minutes = minutes;
+    $('one').close();
     send(body, 'Opened.', true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; draw(); } });
   }
+  $('pickOne').addEventListener('click', function () { asking = ''; nowPick = {}; nowBoys = {}; nowWho = 'class'; draw(); drawOne(); $('one').showModal(); });
+  $('planBtn').addEventListener('click', function () { view = 'plan'; asking = ''; say(''); draw(); });
+  $('backNow').addEventListener('click', function () { view = 'now'; say(''); draw(); });
+  $('more').addEventListener('click', function () { moreOpen = true; drawTabs(); });
 
   // ---------- saving (only through the server) ----------
   function post(body) {
@@ -332,7 +425,7 @@
   function took(record) { rec = record || null; seen = rec && rec.changed ? Number(rec.changed.at) || 0 : seen; showChanged(); }
   function send(body, done, warn) {
     saving = true; say('Saving…'); notes([]); draw();
-    return post(body).then(function (j) { saving = false; took(j.record); say(done); if (warn) notes((j.notReached || []).concat(j.clashes || [])); draw(); return true; },
+    return post(body).then(function (j) { saving = false; took(j.record); say(done); if (liveOn) checkLive(cid); if (warn) notes((j.notReached || []).concat(j.clashes || [])); draw(); return true; },
       function (e) { saving = false; say(e.message, true); draw(); return false; });
   }
   $('save').addEventListener('click', function () {
@@ -357,22 +450,26 @@
   function showChanged() { $('changed').textContent = rec && rec.changed ? 'Last changed by ' + rec.changed.by + ', ' + when(rec.changed.at) : ''; }
 
   // ---------- classes ----------
+  // His own classes only, in a small picker; with one class, just its name. The owner and admins (every class) also get a find box.
   function drawList() {
-    var box = $('list'), find = $('find').value.trim().toLowerCase();
-    $('find').hidden = classes.length < 10;
-    box.textContent = '';
-    classes.filter(function (c) { return !find || c.name.toLowerCase().indexOf(find) >= 0; }).forEach(function (c) {
-      var b = el('button', { type: 'button', text: c.name });
-      if (c.id === cid) b.setAttribute('aria-current', 'true');
-      b.addEventListener('click', function () { if (c.id !== cid && (!isDirty() || confirm('Leave without saving your changes to this class?'))) choose(c.id); });
-      box.appendChild(b);
+    var pick = $('pick'), find = $('find').value.trim().toLowerCase(), one = classes.length < 2;
+    $('pickBox').hidden = !classes.length;
+    $('className').hidden = !one; $('className').textContent = one && classes[0] ? classes[0].name : '';
+    pick.hidden = one; $('find').hidden = classes.length < 10;
+    pick.textContent = '';
+    classes.filter(function (c) { return !find || c.id === cid || c.name.toLowerCase().indexOf(find) >= 0; }).forEach(function (c) {
+      pick.appendChild(el('option', { value: c.id, text: c.name, selected: c.id === cid }));
     });
   }
   $('find').addEventListener('input', drawList);
+  $('pick').addEventListener('change', function () {
+    var id = $('pick').value;
+    if (id !== cid && (!isDirty() || confirm('Leave without saving your changes to this class?'))) choose(id); else drawList();
+  });
   function choose(id) {
     if (stopWatch) stopWatch();
     if (user && liveOn !== null) checkLive(id);
-    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; notes([]); say('Loading…');
+    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; pic = null; asking = ''; notes([]); say('Loading…');
     loadTimes(id);
     try { localStorage.setItem('b3OneLockClass', id); } catch (e) { /* not needed */ }
     drawList(); loadDrafts(true); draw();
@@ -386,7 +483,7 @@
     }, function () { say('Could not load this class. Check your internet and open this page again.', true); });
     stopWatch = function () { ref.off('value', on); };
   }
-  document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { tab = b.dataset.tab; if (tab === 'now') loadBoys(); draw(); }); });
+  document.querySelectorAll('.days button[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab = b.dataset.tab; draw(); }); });
   window.addEventListener('beforeunload', function (e) { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
   function value(p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); }
@@ -429,7 +526,7 @@
   }
   function checkLive(forClass) {
     return status({ classId: forClass }).then(function (j) {
-      liveOn = j.on === true; if (j.owner && j.switch) { isOwner = true; switchOn = j.switch.on === true; } showLive();
+      if (forClass !== cid) return; liveOn = j.on === true; pic = liveOn && Array.isArray(j.open) ? { open: j.open, closes: j.closes || {} } : null; if (j.owner && j.switch) { isOwner = true; switchOn = j.switch.on === true; } showLive(); if (view === 'now') draw(); else drawNow();
     }, function () { /* the tag stays as it was */ });
   }
   $('switchBtn') && $('switchBtn').addEventListener('click', function () {
@@ -439,7 +536,7 @@
     if (!window.confirm(ask)) return;
     $('switchBtn').disabled = true; say(turnOn ? 'Turning on…' : 'Turning off…');
     post({ action: 'switch', on: turnOn }).then(function (j) {
-      switchOn = j.on === true; liveOn = switchOn; showLive(); say(switchOn ? 'The new lock is on for every class.' : 'The new lock is off. The whole site is back on the old locks.');
+      switchOn = j.on === true; liveOn = switchOn; showLive(); checkLive(cid); say(switchOn ? 'The new lock is on for every class.' : 'The new lock is off. The whole site is back on the old locks.');
     }, function (e) { say(e.message, true); }).then(function () { $('switchBtn').disabled = false; });
   });
   // The classes this teacher teaches (his own list); the owner and admins: every class.
@@ -461,7 +558,7 @@
       return Promise.all([value(base + '/name'), value(base + '/active')]).then(function (r) { return r[1] === false ? null : { id: id, name: label(id, r[0]) }; }, function () { return null; });
     }));
     classes = found.filter(Boolean).sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
-    if (!classes.length) { $('list').textContent = ''; say('No class was found for this account.', true); return; }
+    if (!classes.length) { say('No class was found for this account.', true); return; }
     var asked = params.get('class') || '', saved = '';
     try { saved = localStorage.getItem('b3OneLockClass') || ''; } catch (e) { /* none */ }
     var has = function (id) { return classes.some(function (c) { return c.id === id; }); };
@@ -479,6 +576,6 @@
     if (!u) { notOpen(); return; }
     if (user) return;
     user = u;
-    start().catch(function () { user = null; say('Could not load your classes. Check your internet and open this page again.', true); $('list').textContent = ''; });
+    start().catch(function () { user = null; say('Could not load your classes. Check your internet and open this page again.', true); });
   });
 })();

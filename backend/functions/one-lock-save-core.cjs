@@ -30,7 +30,7 @@ const minute = t => (t === '24:00' ? 1440 : TIME.test(t) ? Number(t.slice(0, 2))
 const CATEGORY_IDS = oneLock.CATEGORIES.map(c => c.id);
 const CLASS_DAYS = ['every'].concat(oneLock.DAYS);           // every = Monday to Friday; a day of its own overrides it
 const FREE_DAYS = CLASS_DAYS.concat(['off']);                // off = days off
-const MAX_SLOTS = 12, MAX_ITEMS = 60, MAX_BOYS = 60, MAX_NOW_ITEMS = 12, MAX_NOW = 30;
+const MAX_SLOTS = 12, MAX_ITEMS = 60, MAX_BOYS = 60, MAX_NOW_ITEMS = 60, MAX_NOW = 30;
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const itemOk = id => typeof id === 'string' && policy.isKnown(id) && oneLock.categoryOf(id, null, null) !== '';
 // store.change(path, mutate): a database transaction. mutate(copy of the record) may run more than once and never throws; it returns
@@ -218,6 +218,8 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
   if (action === 'openNow') {
     const items = Array.isArray(body.items) ? body.items : [];
     if (!items.length || items.length > MAX_NOW_ITEMS || !items.every(itemOk)) fail(400, `Choose 1 to ${MAX_NOW_ITEMS} items.`);
+    if (body.minutes !== undefined && body.minutes !== null && ![15, 30].includes(body.minutes)) fail(400, 'Choose 15 or 30 minutes, or until the time ends.');
+    const minutes = body.minutes || 0;
     let boys = null;
     if (body.who === 'boys') {
       const ids = Array.isArray(body.boys) ? body.boys : [];
@@ -246,8 +248,10 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
     const result = await store.change(pathOf(classId), current => {
       const record = isObject(current) ? current : {};
       dropEnded(record, now);
-      const until = oneLock.openNowEnds(timed(ctx, classId, record), now);
-      if (!(until > now)) return { problem: 'Open now could not find when to end.' };
+      const ends = oneLock.openNowEnds(timed(ctx, classId, record), now);
+      if (!(ends > now)) return { problem: 'Open now could not find when to end.' };
+      // How long (simple page, 20 Dec 2026): 15 or 30 minutes, or (none) until the time that is running ends. Never past that end.
+      const until = minutes ? Math.min(ends, now + minutes * 60000) : ends;
       record.now = isObject(record.now) ? record.now : {};
       if (Object.keys(record.now).length >= MAX_NOW) return { problem: 'Too many Open now at once. End one first.' };
       const id = 'n' + now.toString(36) + Math.random().toString(36).slice(2, 6);

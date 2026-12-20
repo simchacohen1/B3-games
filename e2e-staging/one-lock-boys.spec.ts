@@ -168,6 +168,9 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#notYet')).toHaveText('In use: boys see exactly what is open here', { timeout: 60000 });
     await expect(t.locator('#switchBox')).toBeHidden();   // the teacher has no site switch
+    // The simple page's one line and group buttons show what the server says is open right now.
+    await expect(t.locator('#nowLine')).toContainText('Open right now:', { timeout: 60000 });
+    await expect(t.locator('#groups .group')).toHaveCount(4);
     await shot(t, 'teacher-page-in-use');
     // The owner sees his switch for the whole site (off on staging); it is never pressed here.
     const o = await newPage(browser);
