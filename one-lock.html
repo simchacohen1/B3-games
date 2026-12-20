@@ -101,6 +101,8 @@
   /* Only after sign-in: a boy or nobody sees one plain line (see one-lock-editor.js). */
   body.closed #pickBox,body.closed #mainView,body.closed #planView,body.closed #notYet,body.closed #switchBox,body.closed #notes{display:none!important}
   body.plan #mainView{display:none!important}
+  /* "Not in use yet" once only (owner, 20 Dec 2026): on the main screen it is in the big answer, so the top tag shows only on Schedules. */
+  body:not(.plan) #notYet{display:none!important}
 </style>
 </head>
 <body class="closed">

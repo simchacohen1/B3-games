@@ -93,18 +93,19 @@ test('the owner sets the times once, with groups, exceptions, after school and O
   const page = await newPage(browser);
   await signInAdult(page, owner!, SITE);
   await page.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#notYet')).toContainText('Not in use yet');
   await expect(page.locator('#pick')).toHaveValue(CLASS, { timeout: 45000 });
   // The main screen: one big answer (red: closed), four rows, all closed. The switch is off, so it says this is what boys WILL get.
   await expect(page.locator('#bannerTitle')).toHaveText('The site is CLOSED for your boys right now', { timeout: 45000 });
   await expect(page.locator('#banner')).toHaveAttribute('data-state', 'closed');
   await expect(page.locator('#bannerPreview')).toContainText('Not in use yet');
+  await expect(page.locator('#notYet')).toBeHidden();   // said once only, in the big answer
   await expect(page.locator('#rows .grow')).toHaveCount(4);
   await expect(page.locator('#rows .grow b')).toHaveText(['Davening', 'Learning', 'Learning games', 'Recess games']);
   for (const cat of ['davening', 'tools', 'learning', 'recess']) await expect(group(page, cat)).toHaveAttribute('data-state', 'closed');
   await expect(page.locator('.days')).toBeHidden();
   await shot(page, 'main-screen-site-closed');
   await plan(page);
+  await expect(page.locator('#notYet')).toContainText('Not in use yet');   // on Schedules, the top tag says it
   await expect(page.locator('#pane')).toContainText('This class has no class times yet. Set them on the Class times page');
   await expect(page.getByRole('link', { name: 'Change the times on the Class times page' })).toHaveAttribute('href', `class-schedule.html?class=${encodeURIComponent(CLASS)}`);
   await shot(page, 'no-class-times-yet-link-to-class-times');
