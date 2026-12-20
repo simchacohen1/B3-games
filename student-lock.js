@@ -225,7 +225,7 @@
     // A live lesson opens Class Pointer for the class's boys by itself, through every lock (owner, 14 Dec 2026), like "Allow now"
     // for Class Pointer only: the rest stays locked. ClassPointerLiveClass is set by the lesson follower (activity-share.js) only
     // while his class has a live lesson, so when the lesson ends the lock is back as it was. The server checks the same.
-    if (!oneLockOn() && window.ClassPointerLiveClass && states['class-pointer'] && states['class-pointer'].locked) {
+    if (window.ClassPointerLiveClass && states['class-pointer'] && states['class-pointer'].locked) {
       states['class-pointer'] = Object.assign({}, states['class-pointer'], { locked: false, kind: 'lesson-live' });
     }
     // The allowance belongs to the class he is signed in to, so it counts only when that class decides.

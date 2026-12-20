@@ -15,7 +15,7 @@
   var wid = params.get('workspace') || 'b3-2026', VALID = /^[A-Za-z0-9_-]{1,100}$/;
   var SAVE_URL = 'https://us-central1-b3-games.cloudfunctions.net/oneLockSave';
   var STATUS_URL = 'https://us-central1-b3-games.cloudfunctions.net/oneLockStatus';
-  var liveOn = null, isOwner = false;   // is the new lock in charge (the owner's switch)? null = not known yet
+  var liveOn = null, switchOn = null, isOwner = false;   // is the new lock in charge for this class / the whole site? null = not known yet
   var OWNER_EMAIL = 'simcha5770@gmail.com';
   var TABS = {
     every: { part: 'class', day: 'every', text: 'Class time, Monday to Friday. The times come from the Class times page; tap what is open in each one. Set it once: it repeats every day. Nothing ticked = locked.' },
@@ -371,6 +371,7 @@
   $('find').addEventListener('input', drawList);
   function choose(id) {
     if (stopWatch) stopWatch();
+    if (user && liveOn !== null) checkLive(id);
     cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; notes([]); say('Loading…');
     loadTimes(id);
     try { localStorage.setItem('b3OneLockClass', id); } catch (e) { /* not needed */ }
@@ -422,23 +423,23 @@
     tag.title = liveOn ? 'The site follows this page now.' : 'Boys see no change from this page yet.';
     var box = $('switchBox');
     if (!box) return;
-    box.hidden = !isOwner || liveOn === null;
-    $('switchBtn').textContent = liveOn ? 'Turn off the new lock' : 'Turn on the new lock';
-    $('switchBtn').className = liveOn ? 'off' : 'on';
+    box.hidden = !isOwner || switchOn === null;
+    $('switchBtn').textContent = switchOn ? 'Turn off the new lock' : 'Turn on the new lock';
+    $('switchBtn').className = switchOn ? 'off' : 'on';
   }
   function checkLive(forClass) {
-    return status(isOwner ? {} : { classId: forClass }).then(function (j) {
-      liveOn = j.on === true; if (j.owner) isOwner = true; showLive();
+    return status({ classId: forClass }).then(function (j) {
+      liveOn = j.on === true; if (j.owner && j.switch) { isOwner = true; switchOn = j.switch.on === true; } showLive();
     }, function () { /* the tag stays as it was */ });
   }
   $('switchBtn') && $('switchBtn').addEventListener('click', function () {
-    var turnOn = !liveOn;
+    var turnOn = !switchOn;
     var ask = turnOn ? 'Turn on the new lock for EVERY class now?\n\nEverything is closed for boys except what teachers opened on this page. Class Pointer stays open.'
       : 'Turn off the new lock for the whole site now?\n\nEvery class goes back to the old locks at once. What teachers set here is kept.';
     if (!window.confirm(ask)) return;
     $('switchBtn').disabled = true; say(turnOn ? 'Turning on…' : 'Turning off…');
     post({ action: 'switch', on: turnOn }).then(function (j) {
-      liveOn = j.on === true; showLive(); say(liveOn ? 'The new lock is on for every class.' : 'The new lock is off. The whole site is back on the old locks.');
+      switchOn = j.on === true; liveOn = switchOn; showLive(); say(switchOn ? 'The new lock is on for every class.' : 'The new lock is off. The whole site is back on the old locks.');
     }, function (e) { say(e.message, true); }).then(function () { $('switchBtn').disabled = false; });
   });
   // The classes this teacher teaches (his own list); the owner and admins: every class.
