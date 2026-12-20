@@ -194,6 +194,24 @@ test('simple page: Open now for 15 or 30 minutes, never past the time that is ru
   for (const minutes of [10, 60, '15', -15, 0.5]) await code(save(world(), 't_am', { action: 'openNow', who: 'class', items: ['set'], minutes }), 400);
 });
 
+test('one tap closes a group the plan opened, until the time that is running ends; the next tap opens it again; the record stays small', async () => {
+  const policy = require('../arcade-open-policy.js');
+  const recess = policy.ITEMS.map(i => i.id).filter(id => oneLock.categoryOf(id, null, null) === 'recess');
+  const s = world();
+  await save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: { p1: { open: { recess: true } }, b1: { open: { recess: true } } } });
+  const o = () => ({ emergency: false, classes: { am: timed(record(s)) }, studentId: 'b2' });
+  assert.equal(oneLock.isOpen(o(), 'checkers', MON_1020), true, 'the plan opens it');
+  const shut = await save(s, 't_am', { action: 'openNow', who: 'class', items: recess, on: false }, MON_1020);
+  assert.equal(oneLock.isOpen(o(), 'checkers', MON_1020 + 1), false, 'closed now');
+  assert.equal(oneLock.evaluate(o(), 'checkers', MON_1020 + 1).reason, 'closed');
+  assert.equal(shut.until, Date.UTC(2026, 11, 21, 15, 30), 'it lasts until the time that is running ends');
+  assert.equal(oneLock.isOpen(o(), 'checkers', shut.until - 1), false);
+  const again = await save(s, 't_am', { action: 'openNow', who: 'class', items: recess }, MON_1020 + 60000);
+  assert.equal(oneLock.isOpen(o(), 'checkers', MON_1020 + 60001), true, 'open again');
+  assert.deepEqual(Object.keys(record(s).now), [again.id], 'the newer tap replaced the older one');
+  await code(save(world(), 't_am', { action: 'openNow', who: 'class', items: ['set'], on: 'no' }), 400);
+});
+
 test('Open now for one boy or a few boys; only boys of this class', async () => {
   const s = world();
   const r = await save(s, 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['homework'] });
@@ -254,8 +272,14 @@ test('the page is for teachers: a boy or nobody sees nothing; a teacher gets his
   assert.match(js, /var ids = seesAll \? await allClassIds\(\) : await teacherClassIds\(\);/);
   assert.match(js, /box\.hidden = !isOwner \|\| switchOn === null;/);
   assert.match(html, /<body class="closed">/);
-  // Until sign-in shows a teacher, nothing of the page shows: no class picker, no group buttons, no plan, no switch.
-  assert.match(html, /body\.closed #pickBox,body\.closed #nowView,body\.closed #planView,body\.closed #notYet,body\.closed #switchBox,body\.closed #notes,body\.closed #groups,body\.closed #howLong,body\.closed #nowRow,body\.closed #nowList\{display:none!important\}/);
+  // Until sign-in shows a teacher, nothing of the page shows: no class picker, no answer, no rows, no schedules, no switch.
+  assert.match(html, /body\.closed #pickBox,body\.closed #mainView,body\.closed #planView,body\.closed #notYet,body\.closed #switchBox,body\.closed #notes\{display:none!important\}/);
+  // The main screen is one big answer, four rows and one small link; Schedules is its own page.
+  assert.match(html, /<h2 id="bannerTitle">/);
+  assert.match(html, /<button type="button" id="pickOne">Open one game for some boys…<\/button>/);
+  assert.match(html, /<a id="planLink" href="one-lock\.html\?page=plan">/);
+  assert.match(js, /'The site is OPEN for your boys right now' : 'The site is CLOSED for your boys right now'/);
+  assert.match(js, /var GROUP_NAME = \{ tools: 'Learning' \};/);
   // Teacher Home links it, pinned first in the sidebar for every teacher.
   assert.match(fs.readFileSync('teacher-home.html', 'utf8'), /side\['whats-open'\]=\{title:"What's open, when",icon:'⚡',href:R\.withClass\('one-lock\.html',id\)\}/);
   assert.match(fs.readFileSync('generate_page_list.py', 'utf8'), /EXCLUDED = \{[^}]*"one-lock\.html"/);

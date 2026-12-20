@@ -220,6 +220,9 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
     if (!items.length || items.length > MAX_NOW_ITEMS || !items.every(itemOk)) fail(400, `Choose 1 to ${MAX_NOW_ITEMS} items.`);
     if (body.minutes !== undefined && body.minutes !== null && ![15, 30].includes(body.minutes)) fail(400, 'Choose 15 or 30 minutes, or until the time ends.');
     const minutes = body.minutes || 0;
+    // on: false = close these now (one tap on an open group), until the time that is running ends. Default: open.
+    if (body.on !== undefined && typeof body.on !== 'boolean') fail(400, 'Open or close?');
+    const on = body.on !== false;
     let boys = null;
     if (body.who === 'boys') {
       const ids = Array.isArray(body.boys) ? body.boys : [];
@@ -253,9 +256,16 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       // How long (simple page, 20 Dec 2026): 15 or 30 minutes, or (none) until the time that is running ends. Never past that end.
       const until = minutes ? Math.min(ends, now + minutes * 60000) : ends;
       record.now = isObject(record.now) ? record.now : {};
+      // For the whole class the newest tap replaces older whole-class ones for the same items, so the record stays small.
+      if (!boys) for (const old of Object.keys(record.now)) {
+        const n = record.now[old];
+        if (!isObject(n) || n.who !== 'class' || !isObject(n.items)) continue;
+        items.forEach(i => { delete n.items[i]; });
+        if (!Object.keys(n.items).length) delete record.now[old];
+      }
       if (Object.keys(record.now).length >= MAX_NOW) return { problem: 'Too many Open now at once. End one first.' };
       const id = 'n' + now.toString(36) + Math.random().toString(36).slice(2, 6);
-      record.now[id] = Object.assign({ who: boys ? 'boys' : 'class' }, boys ? { boys } : {}, { items: Object.fromEntries(items.map(i => [i, true])), at: now, until, by: name });
+      record.now[id] = Object.assign({ who: boys ? 'boys' : 'class' }, boys ? { boys } : {}, { items: Object.fromEntries(items.map(i => [i, on])), at: now, until, by: name });
       return { record, id, until };
     });
     if (result.problem) fail(400, result.problem);

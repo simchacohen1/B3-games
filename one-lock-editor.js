@@ -27,11 +27,11 @@
   };
   var KEYS = ['every', 'fri', 'free', 'off'];
   var db = null, user = null, classes = [], cid = '', rec = null, seen = 0, tab = TABS[params.get('tab')] ? params.get('tab') : 'every', times = null;
-  // 'now' (Right now, the default) or 'plan' (Set the plan).
-  var view = TABS[params.get('tab')] ? 'plan' : 'now', moreOpen = tab === 'free' || tab === 'off';
+  // 'now' (the main screen) or 'plan' (Schedules: its own page, one-lock.html?page=plan, reached by a small link).
+  var view = params.get('page') === 'plan' || TABS[params.get('tab')] ? 'plan' : 'now', moreOpen = tab === 'free' || tab === 'off';
   var D = window.B3ClassDay;
   var drafts = {}, dirty = {}, saving = false, stopWatch = null, boys = null;
-  // pic: what is open right now for this class, from the server (only while the new lock is in charge). asking: the group whose "how long?" shows.
+  // pic: what is open right now for this class, from the server: the real answer while the new lock is in charge, else its preview.
   var pic = null, asking = '';
   var nowPick = {}, nowWho = 'class', nowBoys = {}, nowCat = 'tools', exRow = null, exCat = 'tools';
 
@@ -194,7 +194,7 @@
     if (linked && !d.rows.length) { pane.appendChild(el('p', { className: 'empty', text: 'This class has no class times yet. Set them on the Class times page, then choose what is open in each one here.' })); pane.appendChild(timesLink()); return; }
     if (!d.rows.length) pane.appendChild(el('p', { className: 'empty', text: 'No times yet, so everything is locked. Add a time below.' }));
     else {
-      var head = el('tr', {}, [el('th', { text: 'From – to' })].concat(L.CATEGORIES.map(function (c) { return el('th', { text: c.name }); })).concat([el('th', { text: 'Exceptions' }), el('th', {})]));
+      var head = el('tr', {}, [el('th', { text: 'From – to' })].concat(L.CATEGORIES.map(function (c) { return el('th', { text: nameOfCat(c.id) }); })).concat([el('th', { text: 'Exceptions' }), el('th', {})]));
       var body = el('tbody');
       d.rows.forEach(function (r, i) {
         var cells;
@@ -206,7 +206,7 @@
           cells = [el('td', {}, [from, document.createTextNode(' – '), to])];
         }
         L.CATEGORIES.forEach(function (c) {
-          var b = el('button', { type: 'button', className: 'cat', text: r.open[c.id] ? 'Open' : '—', 'aria-pressed': String(!!r.open[c.id]), 'aria-label': c.name + ' ' + (i + 1) });
+          var b = el('button', { type: 'button', className: 'cat', text: r.open[c.id] ? 'Open' : '—', 'aria-pressed': String(!!r.open[c.id]), 'aria-label': nameOfCat(c.id) + ' ' + (i + 1) });
           b.addEventListener('click', function () { if (r.open[c.id]) delete r.open[c.id]; else r.open[c.id] = true; touch(key); draw(); });
           cells.push(el('td', {}, [b]));
         });
@@ -239,7 +239,7 @@
   function subtabs(box, current, pick) {
     box.textContent = '';
     L.CATEGORIES.forEach(function (c) {
-      var b = el('button', { type: 'button', role: 'tab', text: c.name, 'aria-selected': String(c.id === current) });
+      var b = el('button', { type: 'button', role: 'tab', text: nameOfCat(c.id), 'aria-selected': String(c.id === current) });
       b.addEventListener('click', function () { pick(c.id); });
       box.appendChild(b);
     });
@@ -265,100 +265,66 @@
   $('exDone').addEventListener('click', function () { $('ex').close(); });
   $('ex').addEventListener('close', function () { exRow = null; draw(); });
 
-  // ---------- Right now ----------
+  // ---------- The main screen: one big answer, four rows, one small link ----------
+  // On this page the Tools group is called Learning (owner, 20 Dec 2026).
+  var GROUP_NAME = { tools: 'Learning' };
+  var nameOfCat = function (cat) { return GROUP_NAME[cat] || (L.CATEGORIES.filter(function (c) { return c.id === cat; })[0] || {}).name || cat; };
   function activeNow() {
     var list = rec && rec.now || {}, t = Date.now();
     return Object.keys(list).filter(function (id) { return list[id] && Number(list[id].until) > t; }).map(function (id) { return Object.assign({ id: id }, list[id]); });
   }
   var idsOf = function (cat) { return itemsOf(cat).map(function (i) { return i.id; }); };
-  // A group's state: 'now' (opened here with Open now, for the whole class), 'plan' (open by the plan), 'some' (partly open), 'closed'.
+  var isOpenNow = function (id) { return !!pic && pic.open.indexOf(id) >= 0; };
+  // A group: 'open' (all of it), 'some' (part of it), 'closed'; until = when the open part closes (0 = not known / past midnight).
   function groupState(cat) {
-    var ids = idsOf(cat), mine = activeNow().filter(function (n) { return n.who === 'class'; });
-    var by = function (id) { return mine.filter(function (n) { return n.items && n.items[id] === true; }); };
-    if (ids.length && ids.every(function (id) { return by(id).length; })) {
-      return { state: 'now', until: Math.min.apply(null, ids.map(function (id) { return Math.max.apply(null, by(id).map(function (n) { return Number(n.until); })); })) };
-    }
-    var open = pic ? ids.filter(function (id) { return pic.open.indexOf(id) >= 0; }) : [];
-    if (ids.length && open.length === ids.length) {
-      var ends = open.map(function (id) { return Number(pic.closes[id]) || 0; }).filter(Boolean);
-      return { state: 'plan', until: ends.length ? Math.min.apply(null, ends) : 0 };
-    }
-    return { state: open.length || ids.some(function (id) { return by(id).length; }) ? 'some' : 'closed' };
+    var ids = idsOf(cat), open = ids.filter(isOpenNow);
+    var ends = open.map(function (id) { return Number(pic.closes[id]) || 0; }).filter(Boolean);
+    return { state: !open.length ? 'closed' : open.length === ids.length ? 'open' : 'some', open: open, until: ends.length ? Math.min.apply(null, ends) : 0 };
   }
-  // The one line at the top: what the boys of this class have right now.
-  function nowLine() {
-    if (!cid) return '';
-    if (liveOn !== true) {
-      var opened = activeNow().map(function (n) { return Object.keys(n.items || {}).map(nameOf).join(', '); }).filter(Boolean);
-      return opened.length ? 'Opened here: ' + opened.join('; ') + '.' : '';
-    }
-    if (!pic) return 'Checking what is open…';
-    var open = pic.open.filter(function (id) { return id !== 'class-pointer' && id !== 'multiplayer-center'; });
-    if (!open.length) return 'Right now everything is closed, except Class Pointer.';
-    var names = open.map(nameOf);
-    return 'Open right now: ' + (names.length > 6 ? names.slice(0, 6).join(', ') + ' and ' + (names.length - 6) + ' more' : names.join(', ')) + '.';
-  }
-  function drawNow() {
-    $('nowLine').textContent = nowLine();
-    var box = $('groups'); box.textContent = '';
-    if (!cid) return;
+  // What is open, said by group: a whole group by its name, else the items.
+  function openList() {
+    var out = [];
     L.CATEGORIES.forEach(function (c) {
       var g = groupState(c.id);
-      var text = g.state === 'now' ? 'Open until ' + when(g.until) + ' · tap to close' : g.state === 'plan' ? 'Open by the plan' + (g.until ? ' until ' + when(g.until) : '')
-        : g.state === 'some' ? 'Partly open · tap to open all' : 'Closed · tap to open';
-      var b = el('button', { type: 'button', className: 'group', 'data-cat': c.id, 'data-state': g.state, 'aria-label': c.name, 'aria-expanded': String(asking === c.id), disabled: saving }, [el('b', { text: c.name }), el('span', { text: text })]);
+      if (g.state === 'open') out.push(nameOfCat(c.id));
+      else g.open.forEach(function (id) { out.push(nameOf(id)); });
+    });
+    return out;
+  }
+  function drawBanner() {
+    var box = $('banner'), title = $('bannerTitle'), list = $('bannerList'), pre = $('bannerPreview');
+    if (!cid || !pic) { box.removeAttribute('data-state'); title.textContent = cid ? 'Checking…' : ''; list.textContent = ''; pre.hidden = true; return; }
+    var open = openList();
+    box.setAttribute('data-state', open.length ? 'open' : 'closed');
+    title.textContent = open.length ? 'The site is OPEN for your boys right now' : 'The site is CLOSED for your boys right now';
+    list.textContent = open.length ? 'Open: ' + open.join(', ') + '. Class Pointer always works.' : 'Only Class Pointer works.';
+    // The owner's switch is off: say plainly that this is what the boys WILL get.
+    pre.hidden = liveOn === true;
+    pre.textContent = 'Not in use yet: this is what your boys will have once the new lock is turned on.';
+  }
+  function drawNow() {
+    drawBanner();
+    var box = $('rows'); box.textContent = '';
+    if (!cid) return;
+    L.CATEGORIES.forEach(function (c) {
+      var g = pic ? groupState(c.id) : { state: 'closed', until: 0 };
+      var pill = !pic ? '…' : g.state === 'open' ? 'Open' : g.state === 'some' ? 'Partly open' : 'Closed';
+      var until = g.state !== 'closed' && g.until ? 'until ' + when(g.until) : '';
+      var b = el('button', { type: 'button', className: 'grow', 'data-cat': c.id, 'data-state': g.state, 'aria-label': nameOfCat(c.id) + ': ' + pill, disabled: saving || !pic },
+        [el('b', { text: nameOfCat(c.id) }), el('span', { className: 'until', text: until }), el('span', { className: 'pill', text: pill })]);
+      b.title = g.state === 'open' ? 'Tap to close it until this class or break ends' : 'Tap to open it until this class or break ends';
       b.addEventListener('click', function () { tapGroup(c.id, g); });
       box.appendChild(b);
     });
-    drawHowLong();
-    drawNowList();
   }
+  // One tap switches the whole group, for the whole class, until this class or break ends.
   function tapGroup(cat, g) {
-    notes([]); say('');
-    if (g.state === 'now') {
-      // Close it: end the whole-class Open now that opened only this group.
-      var ids = idsOf(cat), ends = activeNow().filter(function (n) { return n.who === 'class' && Object.keys(n.items || {}).every(function (id) { return ids.indexOf(id) >= 0; }); });
-      asking = '';
-      if (!ends.length) { say('It was opened together with other items. End it in the list below.'); draw(); return; }
-      ends.reduce(function (chain, n) { return chain.then(function (ok) { return ok && send({ action: 'endNow', id: n.id }, 'Closed.'); }); }, Promise.resolve(true));
-      return;
-    }
-    if (g.state === 'plan') { asking = ''; say(nameOfCat(cat) + ' is open by the plan. To close it, change the plan.'); draw(); return; }
-    asking = asking === cat ? '' : cat; draw();
-  }
-  var nameOfCat = function (cat) { return (L.CATEGORIES.filter(function (c) { return c.id === cat; })[0] || {}).name || cat; };
-  // The "how long?" choice, as buttons that open at once: 15 min, 30 min, until the time that is running ends.
-  function lengths(go) {
-    var ends = L.openNowEnds(rec || {}, Date.now()), t = Date.now(), out = [];
-    [15, 30].forEach(function (m) { if (t + m * 60000 < ends) out.push(el('button', { type: 'button', text: m + ' min', disabled: saving, onclick: function () { go(m); } })); });
-    out.push(el('button', { type: 'button', text: 'Until ' + when(ends), disabled: saving, onclick: function () { go(0); } }));
-    return out;
-  }
-  function drawHowLong() {
-    var box = $('howLong'); box.textContent = '';
-    box.hidden = !asking;
-    if (!asking) return;
-    box.appendChild(el('b', { text: 'Open ' + nameOfCat(asking) + ' for the whole class:' }));
-    lengths(function (m) { openGroup(asking, m); }).forEach(function (b) { box.appendChild(b); });
-    box.appendChild(el('button', { type: 'button', className: 'light', text: 'Cancel', onclick: function () { asking = ''; draw(); } }));
-  }
-  function openGroup(cat, minutes) {
-    var body = { action: 'openNow', who: 'class', items: idsOf(cat) };
-    if (minutes) body.minutes = minutes;
-    send(body, nameOfCat(cat) + ' is open.', true).then(function (ok) { if (ok) { asking = ''; draw(); } });
-  }
-  function drawNowList() {
-    var box = $('nowList'); box.textContent = '';
-    activeNow().forEach(function (n) {
-      var names = Object.keys(n.items || {}).map(nameOf), what = names.length > 4 ? names.slice(0, 4).join(', ') + ' +' + (names.length - 4) : names.join(', ');
-      var whom = n.who === 'boys' ? Object.keys(n.boys || {}).map(function (id) { var b = (boys || []).filter(function (x) { return x.id === id; })[0]; return b ? b.name : 'a boy'; }).join(', ') : 'whole class';
-      var end = el('button', { type: 'button', className: 'small grey', text: 'End now', disabled: saving });
-      end.addEventListener('click', function () { send({ action: 'endNow', id: n.id }, 'Ended.'); });
-      box.appendChild(el('div', {}, [el('span', { text: '⚡ ' + what + ' · ' + whom + ' · until ' + when(n.until) + ' · by ' + (n.by || '?') }), end]));
-    });
+    var on = g.state !== 'open', ends = L.openNowEnds(rec || {}, Date.now());
+    notes([]);
+    send({ action: 'openNow', who: 'class', items: idsOf(cat), on: on }, nameOfCat(cat) + (on ? ' is open' : ' is closed') + ' until ' + when(ends) + '.', true);
   }
 
-  // ---------- Pick one item… (one or a few items, for the class or some boys) ----------
+  // ---------- Open one game for some boys… ----------
   function drawOne() {
     var cats = $('oneCats'), chips = $('oneItems');
     subtabs(cats, nowCat, function (c) { nowCat = c; drawOne(); });
@@ -369,9 +335,9 @@
       chips.appendChild(b);
     });
     var picked = Object.keys(nowPick);
-    $('oneTitle').textContent = picked.length ? 'Open now: ' + picked.map(nameOf).join(', ') : 'Open one item now';
+    $('oneTitle').textContent = picked.length ? 'Open ' + picked.map(nameOf).join(', ') : 'Open one game for some boys';
     var who = $('oneWho'); who.textContent = '';
-    [['class', 'The whole class'], ['boys', 'Some boys']].forEach(function (o) {
+    [['boys', 'Some boys'], ['class', 'The whole class']].forEach(function (o) {
       var r = el('input', { type: 'radio', name: 'who', value: o[0], checked: nowWho === o[0] });
       r.addEventListener('change', function () { nowWho = o[0]; if (o[0] === 'boys') loadBoys(); drawOne(); });
       who.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
@@ -388,9 +354,16 @@
     }
     var go = $('oneGo'), ready = picked.length && (nowWho === 'class' || Object.keys(nowBoys).length);
     go.textContent = '';
-    go.appendChild(el('span', { text: 'Open for:', style: 'font-size:14px;color:#475569' }));
-    lengths(openOne).forEach(function (b) { if (!ready) b.disabled = true; go.appendChild(b); });
+    go.appendChild(el('button', { type: 'button', text: 'Open until ' + when(L.openNowEnds(rec || {}, Date.now())), disabled: saving || !ready, onclick: openOne }));
     go.appendChild(el('button', { type: 'button', className: 'light', text: 'Cancel', onclick: function () { $('one').close(); } }));
+    // What is open for some boys now, each with End now (they also end by themselves).
+    var mine = $('oneNow'); mine.textContent = '';
+    activeNow().filter(function (n) { return n.who === 'boys'; }).forEach(function (n) {
+      var whom = Object.keys(n.boys || {}).map(function (id) { var b = (boys || []).filter(function (x) { return x.id === id; })[0]; return b ? b.name : 'a boy'; }).join(', ');
+      var end = el('button', { type: 'button', className: 'small grey', text: 'End now', disabled: saving });
+      end.addEventListener('click', function () { send({ action: 'endNow', id: n.id }, 'Ended.').then(function () { if ($('one').open) drawOne(); }); });
+      mine.appendChild(el('div', {}, [el('span', { text: '⚡ ' + Object.keys(n.items || {}).map(nameOf).join(', ') + ' · ' + whom + ' · until ' + when(n.until) }), end]));
+    });
   }
   function loadBoys() {
     if (boys || !cid) return;
@@ -401,19 +374,16 @@
       boys = Object.keys(m).filter(function (id) { return VALID.test(id) && m[id] && m[id].active !== false; })
         .map(function (id) { return { id: id, name: String(m[id].name || m[id].displayName || id).slice(0, 40) }; })
         .sort(function (a, b) { return a.name.localeCompare(b.name); });
-      if ($('one').open) drawOne(); draw();
-    }, function () { boys = []; say('Could not load the boys of this class.', true); draw(); });
+      if ($('one').open) drawOne();
+    }, function () { boys = []; say('Could not load the boys of this class.', true); });
   }
-  function openOne(minutes) {
+  function openOne() {
     var body = { action: 'openNow', who: nowWho, items: Object.keys(nowPick) };
     if (nowWho === 'boys') body.boys = Object.keys(nowBoys);
-    if (minutes) body.minutes = minutes;
     $('one').close();
-    send(body, 'Opened.', true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; draw(); } });
+    send(body, 'Opened.', true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; } });
   }
-  $('pickOne').addEventListener('click', function () { asking = ''; nowPick = {}; nowBoys = {}; nowWho = 'class'; draw(); drawOne(); $('one').showModal(); });
-  $('planBtn').addEventListener('click', function () { view = 'plan'; asking = ''; say(''); draw(); });
-  $('backNow').addEventListener('click', function () { view = 'now'; say(''); draw(); });
+  $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'boys'; loadBoys(); drawOne(); $('one').showModal(); });
   $('more').addEventListener('click', function () { moreOpen = true; drawTabs(); });
 
   // ---------- saving (only through the server) ----------
@@ -425,7 +395,7 @@
   function took(record) { rec = record || null; seen = rec && rec.changed ? Number(rec.changed.at) || 0 : seen; showChanged(); }
   function send(body, done, warn) {
     saving = true; say('Saving…'); notes([]); draw();
-    return post(body).then(function (j) { saving = false; took(j.record); say(done); if (liveOn) checkLive(cid); if (warn) notes((j.notReached || []).concat(j.clashes || [])); draw(); return true; },
+    return post(body).then(function (j) { saving = false; took(j.record); say(done); checkLive(cid); if (warn) notes((j.notReached || []).concat(j.clashes || [])); draw(); return true; },
       function (e) { saving = false; say(e.message, true); draw(); return false; });
   }
   $('save').addEventListener('click', function () {
@@ -451,7 +421,13 @@
 
   // ---------- classes ----------
   // His own classes only, in a small picker; with one class, just its name. The owner and admins (every class) also get a find box.
+  function pageLinks() {
+    var q = cid ? '?class=' + encodeURIComponent(cid) : '';
+    $('planLink').href = 'one-lock.html' + (q ? q + '&' : '?') + 'page=plan';
+    if (view === 'plan') { $('backLink').href = 'one-lock.html' + q; $('backLink').textContent = "← What's open now"; $('title').textContent = '🗓 Schedules'; document.title = 'Schedules · What\'s open, when'; }
+  }
   function drawList() {
+    pageLinks();
     var pick = $('pick'), find = $('find').value.trim().toLowerCase(), one = classes.length < 2;
     $('pickBox').hidden = !classes.length;
     $('className').hidden = !one; $('className').textContent = one && classes[0] ? classes[0].name : '';
@@ -526,7 +502,7 @@
   }
   function checkLive(forClass) {
     return status({ classId: forClass }).then(function (j) {
-      if (forClass !== cid) return; liveOn = j.on === true; pic = liveOn && Array.isArray(j.open) ? { open: j.open, closes: j.closes || {} } : null; if (j.owner && j.switch) { isOwner = true; switchOn = j.switch.on === true; } showLive(); if (view === 'now') draw(); else drawNow();
+      if (forClass !== cid) return; liveOn = j.on === true; var p = liveOn ? j : j.preview; pic = p && Array.isArray(p.open) ? { open: p.open, closes: p.closes || {} } : null; if (j.owner && j.switch) { isOwner = true; switchOn = j.switch.on === true; } showLive(); if (view === 'now') draw(); else drawNow();
     }, function () { /* the tag stays as it was */ });
   }
   $('switchBtn') && $('switchBtn').addEventListener('click', function () {

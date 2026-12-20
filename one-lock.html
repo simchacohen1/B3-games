@@ -14,7 +14,7 @@
 <script src="firebase-config.js"></script>
 <script src="arcade-open-policy.js?v=20261218-ol1"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script>
-<script src="shared/one-lock.js?v=20261220-ol6"></script>
+<script src="shared/one-lock.js?v=20261220-close1"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--green:#15803d;--red:#b91c1c;--amber:#92400e}
   *{box-sizing:border-box}
@@ -41,22 +41,26 @@
   button.light{background:#e2e8f0;color:var(--ink)}
   button.grey{background:#64748b}
   button:disabled{opacity:.5;cursor:default}
-  /* Right now: one line, four big buttons, one tap to open or close a group. */
-  #nowLine{font-size:16px;margin:0;flex:none}
-  #groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;flex:none}
-  .group{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-height:96px;padding:14px 16px;border-radius:16px;background:#f8fafc;color:var(--ink);border:2px solid var(--line)}
-  .group b{font-size:19px}
-  .group span{font-size:14px;color:var(--mut)}
-  .group[data-state=now],.group[data-state=plan]{background:#dcfce7;border-color:#4ade80}
-  .group[data-state=now] span,.group[data-state=plan] span{color:#166534;font-weight:600}
-  .group[data-state=some]{background:#fefce8;border-color:#facc15}
-  .group[aria-expanded=true]{box-shadow:0 0 0 3px #93c5fd}
-  #howLong{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;font-size:15px}
-  #howLong b{margin-right:4px}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;flex:none}
-  #nowList{flex:1 1 auto;min-height:0;overflow:auto;font-size:14px}
-  #nowList div{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #e2e8f0}
-  #nowList div span{flex:1 1 auto;min-width:0}
+  /* The main screen (owner, 20 Dec 2026): one big answer, four rows, one small link. Nothing else. */
+  #banner{flex:none;border-radius:16px;padding:16px 20px;border:3px solid;background:#f8fafc;border-color:var(--line)}
+  #banner h2{margin:0;font-size:28px;line-height:1.2}
+  #banner p{margin:6px 0 0;font-size:16px}
+  #banner[data-state=closed]{background:#fef2f2;border-color:#ef4444;color:#991b1b}
+  #banner[data-state=open]{background:#f0fdf4;border-color:#22c55e;color:#166534}
+  #banner .preview{font-size:14px;color:var(--amber);font-weight:600}
+  #rows{display:flex;flex-direction:column;gap:10px;flex:none}
+  .grow{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:14px 20px;border-radius:14px;background:#fff;color:var(--ink);border:2px solid var(--line);font-size:20px}
+  .grow b{flex:1 1 auto;font-size:22px}
+  .grow .until{font-size:15px;color:var(--mut)}
+  .grow .pill{flex:none;min-width:150px;text-align:center;font-size:18px;font-weight:700;border-radius:999px;padding:8px 18px;background:#fee2e2;color:#991b1b}
+  .grow[data-state=open]{border-color:#4ade80;background:#f0fdf4}
+  .grow[data-state=open] .pill{background:#16a34a;color:#fff}
+  .grow[data-state=some] .pill{background:#fef3c7;color:#92400e}
+  .links{display:flex;gap:16px;flex:none;align-items:center;font-size:15px}
+  .links button,.links a{background:none;color:var(--blue);padding:2px 0;text-decoration:underline;font-size:15px}
+  #planLink{margin-left:auto;font-size:13px;color:var(--mut)}
+  #oneNow div{display:flex;align-items:center;gap:10px;font-size:14px;padding:6px 0;border-top:1px solid #e2e8f0}
+  #oneNow div span{flex:1 1 auto;min-width:0}
   /* Set the plan: the day choice, then the class times with the same four groups. */
   .days{display:flex;gap:6px;flex:none;flex-wrap:wrap;align-items:center}
   .days button{background:#e2e8f0;color:var(--ink)}
@@ -95,34 +99,30 @@
   #oneBoys{max-height:18vh}
   dialog .actions{border:0;justify-content:flex-end}
   /* Only after sign-in: a boy or nobody sees one plain line (see one-lock-editor.js). */
-  body.closed #pickBox,body.closed #nowView,body.closed #planView,body.closed #notYet,body.closed #switchBox,body.closed #notes,body.closed #groups,body.closed #howLong,body.closed #nowRow,body.closed #nowList{display:none!important}
-  body.plan #nowView,body.plan #groups,body.plan #howLong,body.plan #nowRow,body.plan #nowList{display:none!important}
-  @media(max-width:820px){#groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  body.closed #pickBox,body.closed #mainView,body.closed #planView,body.closed #notYet,body.closed #switchBox,body.closed #notes{display:none!important}
+  body.plan #mainView{display:none!important}
 </style>
 </head>
 <body class="closed">
 <header>
-  <a href="teacher-home.html">← Teacher Home</a>
-  <h1>⚡ What's open, when</h1>
+  <a href="teacher-home.html" id="backLink">← Teacher Home</a>
+  <h1 id="title">⚡ What's open, when</h1>
   <span id="pickBox" hidden><span id="className"></span><select id="pick" aria-label="Class" hidden></select><input id="find" type="search" placeholder="Find a class" aria-label="Find a class" hidden></span>
   <span id="notYet" hidden></span>
   <span id="switchBox" hidden><button id="switchBtn" type="button"></button></span>
 </header>
 <main>
   <section id="box">
-    <div id="nowView">
-      <p id="nowLine" role="status"></p>
+    <div id="mainView" style="display:flex;flex-direction:column;gap:14px">
+      <div id="banner" role="status" aria-live="polite"><h2 id="bannerTitle">Checking…</h2><p id="bannerList"></p><p class="preview" id="bannerPreview" hidden></p></div>
+      <div id="rows" aria-label="Open or close a group"></div>
+      <div class="links">
+        <button type="button" id="pickOne">Open one game for some boys…</button>
+        <a id="planLink" href="one-lock.html?page=plan">Schedules (set the plan)</a>
+      </div>
     </div>
-    <div id="groups" aria-label="Open or close a group"></div>
-    <div id="howLong" hidden></div>
-    <div class="row" id="nowRow">
-      <button type="button" class="light" id="pickOne">Pick one item…</button>
-      <button type="button" class="light" id="planBtn">🗓 Set the plan</button>
-    </div>
-    <div id="nowList"></div>
     <div id="planView" hidden style="display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0">
       <div class="days" role="tablist" aria-label="Which days">
-        <button type="button" class="light small" id="backNow">← Right now</button>
         <button type="button" role="tab" data-tab="every">School days</button>
         <button type="button" role="tab" data-tab="fri">Friday</button>
         <button type="button" role="tab" data-tab="free" data-more>After school</button>
@@ -146,14 +146,15 @@
   <div class="actions"><button type="button" id="exDone">Done</button></div>
 </dialog>
 <dialog id="one" aria-labelledby="oneTitle">
-  <h2 id="oneTitle">Open one item now</h2>
+  <h2 id="oneTitle">Open one game for some boys</h2>
   <div class="subtabs" id="oneCats" role="tablist"></div>
   <div class="chips" id="oneItems"></div>
   <h3>For whom</h3>
   <div class="choice" id="oneWho" role="radiogroup" aria-label="For whom"></div>
   <div class="chips" id="oneBoys" hidden></div>
   <div class="actions" id="oneGo"></div>
+  <div id="oneNow"></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261220-simple"></script>
+<script src="one-lock-editor.js?v=20261220-simple2"></script>
 </body>
 </html>
