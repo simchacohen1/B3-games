@@ -77,10 +77,10 @@ test('a boy in two classes: in one class\'s time only that class decides; the ot
   assert.equal(after.open, true, 'after school grade4\'s free-time slot counts');
 });
 
-test('emergency lock and unreadable data close everything, Class Pointer too in the emergency', async () => {
+test('emergency lock and unreadable data close everything but Class Pointer (the teacher controls it himself)', async () => {
   const s = store(data({ on: true, record: { now: { n1: { who: 'class', items: { checkers: true }, at: 1, until: at(23, 0) } } }, settings: { siteEnabled: false } }));
   assert.equal((await server.forBoy(s, { workspaceId: WS, studentId: 'avi', classId: 'grade3', item: 'checkers', now: at(12, 0) })).open, false);
-  assert.equal((await server.forBoy(s, { workspaceId: WS, studentId: 'avi', classId: 'grade3', item: 'class-pointer', now: at(12, 0) })).open, false);
+  assert.equal((await server.forBoy(s, { workspaceId: WS, studentId: 'avi', classId: 'grade3', item: 'class-pointer', now: at(12, 0) })).open, true);
   const broken = { get: async p => { if (p.includes('oneLock/')) throw new Error('offline'); return store(data({ on: true }))?.get(p); } };
   assert.equal((await server.forBoy(broken, { workspaceId: WS, studentId: 'avi', classId: 'grade3', item: 'checkers', now: at(12, 0) })).open, false);
 });

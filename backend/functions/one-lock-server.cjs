@@ -11,7 +11,7 @@
  *   - every class he is in (his memberships in this workspace), each with its teacher's settings (b3Games/workspaces/<w>/oneLock/<c>)
  *   - each class's class times from the ONE place they are set: the Class times page (B3 ET and WT: their own timetable)
  *   - the owner's emergency lock (b3Games/siteSettings/siteEnabled === false)
- * Class Pointer is always open (except in the emergency lock). Anything a teacher set nothing for is closed. Anything that could
+ * Class Pointer is always open, also in the emergency lock (the teacher controls it himself). Anything a teacher set nothing for is closed. Anything that could
  * not be read is closed.
  */
 const oneLock = require('./one-lock.cjs');

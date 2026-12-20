@@ -5,8 +5,8 @@
  * game-gate.js decide. Pure functions: no page, no network, no clock of its own (the caller passes the school's time).
  *
  * Everything is LOCKED unless a teacher opened it. Order for one item:
- *   1. the owner's emergency lock            locked, Class Pointer too
- *   2. Class Pointer                         open
+ *   1. Class Pointer                         open, always: the teacher controls it himself (owner, 20 Dec 2026), also in the emergency lock
+ *   2. the owner's emergency lock            locked
  *   3. a teacher-only page, an unknown item, or a tool that is off for this boy (o.off)      locked
  *   4. whose time is it? Inside the hours of one or more of his classes only those classes are asked, and with two at once the item
  *      is open only if BOTH say open. Outside all of them it is free time: every class of his is asked, the newest choice wins.
@@ -181,8 +181,8 @@
   //    when locked: 'emergency' | 'unknown' (not read) | 'not-an-item' | 'off' | 'closed' (a teacher closed it) | 'not-opened'
   function evaluate(o, id, ms) {
     o = o || {}; id = String(id || '');
-    if (o.emergency === true) return be(false, 'emergency');
     if (id === POINTER) return be(true, 'class-pointer');
+    if (o.emergency === true) return be(false, 'emergency');
     var p = policy();
     if (!p || o.emergency !== false || !(number(ms) > 0)) return be(false, 'unknown');
     if (id !== HUB && !categoryOf(id, null, null)) return be(false, 'not-an-item');
