@@ -54,8 +54,8 @@
     { id: 'reports', title: 'Reports' }
   ];
   // Sidebar items (not tiles). The first five are pinned on top by default; the rest fold under "More".
-  var SIDE = ['manage-class', 'homework', 'approvals', 'follow-teacher', 'class-times', 'act-as-student', 'student-report', 'bug-reports', 'nigri-sync'];
-  var DEFAULT_PINNED = ['manage-class', 'homework', 'approvals', 'follow-teacher', 'class-times'];
+  var SIDE = ['whats-open', 'manage-class', 'homework', 'approvals', 'follow-teacher', 'class-times', 'act-as-student', 'student-report', 'bug-reports', 'nigri-sync'];
+  var DEFAULT_PINNED = ['whats-open', 'manage-class', 'homework', 'approvals', 'follow-teacher', 'class-times'];
   var COLORS = ['blue', 'green', 'rose', 'amber', 'violet', 'teal', 'orange', 'slate'];
   var DEFAULT_COLOR = { live: 'blue', learning: 'green', 'class': 'rose', reports: 'amber' };
 
@@ -98,6 +98,9 @@
     var hidden = uniq(list(raw.hidden).map(function (t) { return str(t, MAX_ID); }).filter(Boolean)).filter(function (t) { return !seenTool[t]; }).slice(0, MAX_TOOLS);
     var pinned = uniq(list(raw.pinned).map(function (t) { return str(t, MAX_ID); }).filter(Boolean)).slice(0, MAX_TOOLS);
     if (raw.v == null && !list(raw.sections).length && !hidden.length && raw.pinned == null) return null; // v marks a saved layout, even a fully emptied one (the database drops empty lists)
+    // "What's open, when" (the new lock, 20 Dec 2026) is pinned on top for everyone, also in a layout saved before it existed;
+    // a teacher can still hide it.
+    if (raw.pinned != null && pinned.indexOf('whats-open') < 0 && hidden.indexOf('whats-open') < 0) pinned.unshift('whats-open');
     return { v: VERSION, sections: sections, hidden: hidden, pinned: raw.pinned == null ? DEFAULT_PINNED.slice() : pinned };
   }
 
