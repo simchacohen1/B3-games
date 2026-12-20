@@ -4,7 +4,8 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // Owner, 20 Dec 2026: "What's open, when" sits at the top of Teacher Home's sidebar for EVERY teacher, also when the owner uses
-// "View as teacher" (it was left out there: viewing as a teacher showed only Manage Class, Teacher Approvals and More).
+// "View as teacher" (it was left out there: viewing as a teacher showed only Manage Class, Teacher Approvals and More), and the
+// teacher's lock controls (top-bar lock button, Keep to schedule / Locked / Open) show in view-as too, view only.
 // 1. The owner views Teacher Home as several fictional teachers: the link is the first sidebar item each time, and it opens the
 //    page on that teacher's class.  2. A fictional teacher signed in as himself sees it first and the page lists only his classes.
 // The new lock is never turned on here. Staging only, fictional accounts.
@@ -51,6 +52,11 @@ test('"What\'s open, when" is first in the sidebar for every teacher, also in vi
       await page.goto(`${SITE}/teacher-home.html?previewTeacher=${encodeURIComponent(t.id)}&previewType=${t.type}`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#teacherPreviewBanner')).toContainText('Viewing as', { timeout: 45000 });
       await expect(firstClassItem(page)).toContainText("What's open, when", { timeout: 45000 });
+      // His lock controls show too (owner, 20 Dec 2026), view only: the top-bar lock button and Keep to schedule / Locked / Open.
+      await expect(page.locator('#fttQuickHost #fttTeacherQuickLock')).toBeVisible({ timeout: 45000 });
+      await expect(page.locator('#thClassChoice .cch-one')).toHaveCount(3, { timeout: 45000 });
+      await expect(page.locator('#thClassChoice .cch-one').first()).toBeVisible();
+      for (const b of await page.locator('#thClassChoice .cch-one').all()) await expect(b).toBeDisabled();
       await shot(page, 'view-as-' + t.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase());
     }
     const href = await firstClassItem(page).getAttribute('href');
@@ -77,7 +83,9 @@ test('"What\'s open, when" is first in the sidebar for every teacher, also in vi
       await page.waitForTimeout(500);
     }
     await expect(firstClassItem(page)).toContainText("What's open, when", { timeout: 45000 });
-    await shot(page, 'teacher-own-sidebar');
+    await expect(page.locator('#fttQuickHost #fttTeacherQuickLock')).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('#thClassChoice .cch-one').first()).toBeEnabled({ timeout: 45000 });   // his own: he can use them
+    await shot(page, 'teacher-own-sidebar-and-lock-controls');
     await firstClassItem(page).click();
     await expect(page.locator('.tabs')).toBeVisible({ timeout: 45000 });
     await expect(page.locator('#switchBox')).toBeHidden();
