@@ -71,10 +71,10 @@ test('pictures for the teachers\' guide', async ({ browser }) => {
   }
   const link = page.locator('#thSide [data-side]').first();
   await expect(link).toContainText("What's open, when", { timeout: 45000 });
-  const bolt = page.locator('#fttTeacherQuickLock').filter({ hasText: '⚡' });
+  const bolt = page.locator('#fttTeacherQuickLock, #fttHomeBoysBtn').filter({ hasText: '⚡' }).first();
   await expect(bolt).toBeVisible({ timeout: 60000 });
   await page.waitForTimeout(1500);
-  await shot(page, '1-teacher-home', { link: '#thSide [data-side]', bolt: '#fttTeacherQuickLock' });
+  await shot(page, '1-teacher-home', { link: '#thSide [data-side]', bolt: '#fttTeacherQuickLock:visible, #fttHomeBoysBtn:visible' });
   // The ⚡ button opens the same page in a window.
   await bolt.click();
   await expect(page.getByText("⚡ What's open, when").first()).toBeVisible({ timeout: 30000 });
