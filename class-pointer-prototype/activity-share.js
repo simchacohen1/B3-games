@@ -255,8 +255,8 @@
     await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261215-fit4',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261208-retry1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261215-parts1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261216-fit6',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261218-ctl1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261218-ctl1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261216-follow1',root).href).catch(()=>{});
@@ -1274,7 +1274,7 @@
     function sendTabState(){
       if(persistentShareWindow||!admitted||!presenceConn?.open)return;
       const now=Date.now();
-      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus(),ago:lookFrom?now-lookFrom:null,left:lookEnd?now-lookEnd:null})}catch{}
+      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus(),ago:lookFrom?now-lookFrom:null,left:lookEnd?now-lookEnd:null,closed:window.B3GameGate?.isLocked?.()===true})}catch{}
     }
     function looked(){if(tabVisible()){lookFrom=Date.now();lookEnd=0}else if(lookFrom&&!lookEnd)lookEnd=Date.now();sendTabState()}
     if(!persistentShareWindow){

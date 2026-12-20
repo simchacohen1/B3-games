@@ -2,7 +2,7 @@
  * Sends each finished boy's mark for THIS quiz, using the teacher's own Nigri login (NigriConnect), never a shared key.
  * Every boy that was sent gets a record on the quiz (launches/<id>/nigriMarks/<studentId>) and a ✓ in the live table.
  * A boy that already has a record is never sent again, so pressing the button twice cannot double a mark.
- * (The older "Send to Nigri" in Results, which also adds PDF reports, is separate and untouched.) */
+ * Each boy's mark goes with his own PDF report (the same layout the older Results screen used), built here in the browser. */
 (function () {
   'use strict';
   if (typeof db === 'undefined' || typeof liveLaunch === 'undefined') return;
@@ -48,7 +48,10 @@
     });
     return hits.length && new Set(hits.map(h => h.section)).size === 1 && hits[0].nigriName ? hits[0] : { section: '', nigriName: '' };
   }
+  // B3 ET / B3 WT: a boy who is not on that morning class's Nigri list (an afternoon-only boy who answered) is not sent: '' = unlisted.
+  const offB3List = (classId, id) => (classId === 'et' || classId === 'wt') && !!(window.B3QuizNigri && typeof window.B3QuizNigri.onList === 'function') && !window.B3QuizNigri.onList(classId, id);
   const nigriNameFor = (id, fallback, classId) => splitKey(classId) ? splitHome(classId, id, fallback).nigriName : isRosterClass(classId) ? rosterNigriName(classId, id, fallback)
+    : offB3List(classId, id) ? ''
     : ((window.B3QuizNigri && window.B3QuizNigri.nigriName && window.B3QuizNigri.nigriName(id)) || fallback);
   const sectionFor = classId => splitKey(classId) ? '' : classId === 'wt' ? 'B3 WT' : classId === 'et' ? 'B3 ET' : isRosterClass(classId) ? ROSTER.classSections[rosterKey(classId)] : classLabel(classId);
   function topicFor(skill) {
@@ -129,89 +132,314 @@
       row.lastChild.focus();
     });
   }
-  const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const isoDay = t => { const d = t ? new Date(Number(t)) : new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
-  // One boy's mark for the quiz that is out, worked out as he goes (a percentage of ALL the questions).
-  // It is final once he has pressed Finish or the quiz has ended; until then it is "so far". Answers waiting for the teacher count 0 until marked.
-  // A boy with no answers at all has no mark yet (nothing is sent for him).
-  function quizMarkInfo(studentId) {
-    const qs = liveQuestions(); if (!qs.length) return null;
-    const mk = WQMarks.markOf(qs.length, (liveResponses || {})[studentId]);
-    if (!mk.answered) return null;
-    const final = !!(completions[activeLaunchId] && completions[activeLaunchId][studentId]) || !!(liveLaunch && liveLaunch.endedAt);
-    return { mark: mk.pct, pending: mk.pending, final, answered: mk.answered, total: mk.total };
+  /* ---- Which quiz: the one that is out, or any ended / older quiz (Results, the Home list) ----
+   * A quiz and its retakes / make-ups are ONE Nigri mark: everything is recorded on the original quiz (the "root"), and each boy is
+   * sent his newest finished attempt (or, if he finished none, his newest attempt with answers). A boy with no answers anywhere gets no mark. */
+  const allL = () => (typeof allLaunches !== 'undefined' && allLaunches) || {};
+  function launchOf(id) { if (!id) return null; if (id === activeLaunchId && liveLaunch) return liveLaunch; return allL()[id] || null; }
+  function rootOf(id) { let cur = id; for (let i = 0; i < 10; i++) { const l = launchOf(cur) || {}, p = l.retakeOf || l.makeupOf; if (!p || !launchOf(p)) break; cur = p; } return cur; }
+  function questionCount(id) {
+    if (id === activeLaunchId) return liveQuestions().length;
+    const l = launchOf(id), q = l && l.quizSnapshot && l.quizSnapshot.questions;
+    return Array.isArray(q) ? q.length : (q && typeof q === 'object' ? Object.keys(q).length : 0);
   }
-  function quizMark(studentId) { const i = quizMarkInfo(studentId); return i ? i.mark : null; }
-  const markText = x => x.mark + '%' + (x.final ? '' : ' (so far)') + (x.pending ? ' (' + x.pending + ' pending)' : '');
-  const sentRecord = id => (liveLaunch && liveLaunch.nigriMarks && liveLaunch.nigriMarks[id]) || null;
-  window.nigriMarkSent = sentRecord;
-  // A boy whose mark is different now from what was sent (e.g. the teacher adjusted an answer).
-  window.nigriMarkChange = id => { const rec = sentRecord(id); if (!rec || !liveLaunch) return null; const m = quizMark(id); return m !== null && Number(rec.mark) !== m ? { was: Number(rec.mark), now: m } : null; };
-  // The teacher says he updated that boy in Nigri by hand: remember the new mark so the warning goes away.
-  window.nigriMarkAcknowledge = async id => {
-    const c = window.nigriMarkChange(id); if (!c) return;
-    if (!confirm('Nigri has ' + c.was + '%, the quiz now says ' + c.now + '%. Nigri cannot be changed from here. Press OK once you have changed it in Nigri yourself, to clear this warning.')) return;
-    await db.ref(QROOT + '/launches/' + activeLaunchId + '/nigriMarks/' + id + '/mark').set(c.now);
-  };
+  function responsesOf(id) { if (id === activeLaunchId) return liveResponses || {}; return (typeof allResponses !== 'undefined' && allResponses && allResponses[id]) || {}; }
+  const endedLaunch = l => !!(l && (l.endedAt || l.started === false));
+  function ctxFor(launchId) {
+    const id = launchId || activeLaunchId; if (!id || !launchOf(id)) return null;
+    const rootId = rootOf(id);
+    return { id, rootId, root: launchOf(rootId) };
+  }
+  // The root quiz and every retake / make-up of it that was given to this boy.
+  function attemptsFor(c, sid) {
+    const ids = [c.rootId];
+    Object.keys(allL()).forEach(id => { if (id === c.rootId) return; const l = launchOf(id); if (l && l.targetStudents && l.targetStudents[sid] && rootOf(id) === c.rootId) ids.push(id); });
+    if (c.id !== c.rootId && !ids.includes(c.id)) { const l = launchOf(c.id); if (l && l.targetStudents && l.targetStudents[sid]) ids.push(c.id); }
+    return ids;
+  }
 
-  // Who would go now: finished and not yet sent.
-  function plan() {
-    const rows = rosterRowsForLaunch(), toSend = [], already = [], notDone = [], changed = [], unlisted = [];
-    const classId = liveLaunch && liveLaunch.classId;
+  // One boy's mark, worked out as he goes (a percentage of ALL the questions). It is final once he has pressed Finish or that sitting
+  // has ended; until then it is "so far". Answers waiting for the teacher count 0 until marked. No answers at all = no mark (nothing sent).
+  function markInfo(c, studentId) {
+    const tries = attemptsFor(c, studentId).map(id => {
+      const l = launchOf(id) || {}, mk = WQMarks.markOf(questionCount(id), responsesOf(id)[studentId]);
+      return { id, l, mk, done: !!(completions[id] && completions[id][studentId]), at: Number(l.createdAt) || 0 };
+    }).filter(t => t.mk.answered);
+    if (!tries.length) return null;
+    const finished = tries.filter(t => t.done).sort((a, b) => b.at - a.at);
+    const pick = finished[0] || tries.sort((a, b) => b.at - a.at)[0];
+    return { mark: pick.mk.pct, pending: pick.mk.pending, final: pick.done || endedLaunch(pick.l), answered: pick.mk.answered, total: pick.mk.total, from: pick.id };
+  }
+  const markText = x => x.mark + '%' + (x.final ? '' : ' (so far)') + (x.pending ? ' (' + x.pending + ' pending)' : '');
+  // What Nigri already has for a boy: his own record, or (for a quiz sent the older way from Results, which sent the whole class) that send.
+  function sentRecord(c, id) {
+    const r = c && c.root; if (!r) return null;
+    if (r.nigriMarks && r.nigriMarks[id]) return r.nigriMarks[id];
+    return r.nigriSync ? { mark: null, at: r.nigriSync.at, testId: String(r.nigriSync.testId || ''), oldWay: true } : null;
+  }
+  function changeOf(c, id) {
+    const rec = sentRecord(c, id); if (!rec || rec.mark === null || rec.mark === undefined) return null;
+    const i = markInfo(c, id); return i && Number(rec.mark) !== i.mark ? { was: Number(rec.mark), now: i.mark } : null;
+  }
+  // The live table (teacher-control.js) asks about the quiz that is out.
+  window.nigriMarkSent = id => sentRecord(ctxFor(activeLaunchId), id);
+  window.nigriMarkChange = id => { const c = ctxFor(activeLaunchId); return c ? changeOf(c, id) : null; };
+  // The teacher says he changed those boys in Nigri by hand: remember the new marks so the warning goes away.
+  async function acknowledge(launchId, ids) {
+    const c = ctxFor(launchId); if (!c) return;
+    const ch = ids.map(id => ({ id, c: changeOf(c, id) })).filter(x => x.c);
+    if (!ch.length) return;
+    const names = ch.map(x => nameFor(c, x.id) + ': Nigri has ' + x.c.was + '%, the quiz now says ' + x.c.now + '%').join('\n');
+    if (!confirm(names + '\n\nNigri cannot be changed from here. Press OK once you have changed ' + (ch.length === 1 ? 'it' : 'them') + ' in Nigri yourself, to clear this warning.')) return;
+    const up = {}; ch.forEach(x => { up['nigriMarks/' + x.id + '/mark'] = x.c.now; });
+    await db.ref(QROOT + '/launches/' + c.rootId).update(up);
+  }
+  window.nigriMarkAcknowledge = id => acknowledge(activeLaunchId, [id]);
+  window.nigriMarksAcknowledgeAll = launchId => { const c = ctxFor(launchId); if (c) return acknowledge(launchId, rosterRowsForLaunch(c.root).map(x => x.id)); };
+  function nameFor(c, id) { const r = rosterRowsForLaunch(c.root).find(x => x.id === id); return (r && r.name) || id; }
+
+  // Who would go now: has a mark and has not been sent yet.
+  function plan(c) {
+    const rows = c ? rosterRowsForLaunch(c.root) : [], toSend = [], already = [], notDone = [], changed = [], unlisted = [];
+    const classId = c && c.root.classId;
     rows.forEach(st => {
-      const rec = sentRecord(st.id);
-      if (rec) { already.push(st); const m = quizMark(st.id); if (m !== null && Number(rec.mark) !== m) changed.push({ id: st.id, name: st.name, was: Number(rec.mark), now: m }); return; }
-      const m = quizMark(st.id);
-      if (m === null) { notDone.push(st); return; }
+      const rec = sentRecord(c, st.id);
+      if (rec) { already.push(st); const ch = changeOf(c, st.id); if (ch) changed.push(Object.assign({ id: st.id, name: st.name }, ch)); return; }
+      const info = markInfo(c, st.id);
+      if (!info) { notDone.push(st); return; }
       const nn = nigriNameFor(st.id, st.name, classId);
-      // A boy of a B5 class who is not on that class's Nigri list is not sent (Nigri would refuse his row): he is named to the teacher.
+      // A boy who is not on that class's Nigri list is not sent (Nigri would refuse his row): he is named to the teacher.
       if (!nn) { unlisted.push(st); return; }
-      const info = quizMarkInfo(st.id); toSend.push({ id: st.id, name: st.name, nigriName: nn, section: splitKey(classId) ? splitHome(classId, st.id, st.name).section : sectionFor(classId), mark: m, final: info.final, pending: info.pending });
+      toSend.push({ id: st.id, name: st.name, nigriName: nn, section: splitKey(classId) ? splitHome(classId, st.id, st.name).section : sectionFor(classId), mark: info.mark, final: info.final, pending: info.pending, from: info.from });
     });
     return { toSend, already, notDone, changed, unlisted };
   }
 
-  // Typed (free text) answers the teacher has not marked yet, in the quiz that is out. While any are left, nothing goes to Nigri.
-  const unmarkedLeft = () => (liveLaunch ? WQMarks.pendingCount(liveQuestions().length, liveResponses || {}) : 0);
+  // Typed (free text) answers the teacher has not marked yet, in the attempts that count. While any are left, nothing goes to Nigri.
+  function unmarkedLeft(c) {
+    if (!c) return 0;
+    return rosterRowsForLaunch(c.root).reduce((n, st) => { const i = markInfo(c, st.id); return n + (i ? i.pending : 0); }, 0);
+  }
   const unmarkedMsg = n => 'Nothing was sent. ' + WQMarks.pendingText(n) + '. Click a cell marked … in the grid, mark each typed answer, then send the marks.';
-  const btn = () => byId('nigriMarksBtn');
+
+  // "Last sent to Nigri: Fri, Dec 18, 2:41 PM (mark #123)". '' = never sent.
+  const fmtWhen = t => { const n = Number(t); return n ? new Date(n).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
+  function lastSent(c) {
+    const r = c && c.root; if (!r) return null;
+    const recs = [r.nigriMarksEntry, r.nigriFollowUp, r.nigriSync].filter(Boolean);
+    Object.values(r.nigriMarks || {}).forEach(x => { if (x) recs.push(x); });
+    if (!recs.length) return null;
+    const last = recs.slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))[0];
+    const ids = Array.from(new Set([r.nigriMarksEntry, r.nigriFollowUp, r.nigriSync].filter(Boolean).flatMap(x => x.testIds ? Object.values(x.testIds) : [x.testId]).filter(Boolean).map(String)));
+    return { at: Number(last.at) || 0, testIds: ids, boys: Object.keys(r.nigriMarks || {}).length, oldWay: !!r.nigriSync && !r.nigriMarksEntry };
+  }
+  function lastSentText(c) {
+    const s = lastSent(c); if (!s) return 'Not sent to Nigri yet.';
+    return 'Last sent to Nigri: ' + (fmtWhen(s.at) || 'earlier') + (s.testIds.length ? ' (mark #' + s.testIds.join(', #') + ')' : '') + (s.boys ? ' · ' + s.boys + ' boy' + (s.boys === 1 ? '' : 's') : '') + '.';
+  }
+  window.nigriLastSentText = launchId => lastSentText(ctxFor(launchId));
+
+  // The places that send: the quiz that is out (bottom bar, More menu) and the quiz open in Results (top, More menu, bottom of the page).
+  const PLACES = [
+    { buttons: ['nigriMarksBtn', 'nigriMarksMoreBtn'], status: 'nigriMarksStatus', info: 'nigriLastSent', changes: '', launch: () => activeLaunchId },
+    { buttons: ['resultsNigriBtn', 'resultsNigriMoreBtn', 'resultsNigriTopBtn'], status: 'resultsNigriStatus', info: 'resultsNigriInfo', changes: 'resultsNigriChanges', pdfFix: 'resultsNigriPdfFix', launch: () => (typeof resultsLaunchId !== 'undefined' ? resultsLaunchId : '') }
+  ];
+  let gateAllowed = false;
   function refreshButton() {
-    const b = btn(); if (!b) return;
-    const out = !!liveLaunch;
-    const p = out ? plan() : { toSend: [], already: [], notDone: [], changed: [], unlisted: [] };
-    const left = unmarkedLeft();
-    b.disabled = !out || sending || left > 0;
-    b.textContent = !out ? 'Send marks to Nigri' : (p.toSend.length ? 'Send marks to Nigri (' + p.toSend.length + ')' : 'Send marks to Nigri');
-    b.title = !out ? '' : left ? WQMarks.pendingText(left) + ': mark them first.' : (p.toSend.length ? 'Sends the marks so far of ' + p.toSend.length + ' boy' + (p.toSend.length === 1 ? '' : 's') + ' who have not been sent yet.' : (p.already.length ? 'Every boy with a mark has already been sent.' : 'No boy has answered yet.'));
+    PLACES.forEach(place => {
+      const c = ctxFor(place.launch()), p = c ? plan(c) : { toSend: [], already: [], notDone: [], changed: [], unlisted: [] }, left = unmarkedLeft(c);
+      const title = !c ? '' : left ? WQMarks.pendingText(left) + ': mark them first.'
+        : p.toSend.length ? 'Sends the marks of ' + p.toSend.length + ' boy' + (p.toSend.length === 1 ? '' : 's') + ' not sent yet. Boys already in Nigri are never sent twice.'
+        : (p.already.length ? 'Every boy with a mark is already in Nigri. ' + lastSentText(c) : 'No boy has answered yet.');
+      place.buttons.forEach(bid => {
+        const b = byId(bid); if (!b) return;
+        b.disabled = !c || sending || left > 0;
+        b.textContent = p.toSend.length ? 'Send marks to Nigri (' + p.toSend.length + ')' : 'Send marks to Nigri';
+        b.title = title;
+        if (gateAllowed !== null) b.hidden = !gateAllowed;
+      });
+      const info = place.info && byId(place.info);
+      if (info) { info.textContent = c && gateAllowed ? lastSentText(c) : ''; info.hidden = !(c && gateAllowed); }
+      const chBox = place.changes && byId(place.changes);
+      if (chBox) {
+        const show = !!(c && gateAllowed && p.changed.length);
+        chBox.hidden = !show;
+        const ack = byId(place.changes + 'Ack'); if (ack) ack.hidden = !show;
+        chBox.textContent = show ? p.changed.length + ' mark' + (p.changed.length === 1 ? '' : 's') + ' changed since sending (fix in Nigri by hand): ' + p.changed.map(x => x.name + ' ' + x.was + '% → ' + x.now + '%').join(', ') : '';
+      }
+      // Marks already in Nigri whose boys got no PDF (sent before 18 Dec's fix, like mark #13717): one button per mark.
+      const fix = place.pdfFix && byId(place.pdfFix);
+      if (fix) {
+        const miss = c && gateAllowed ? missingPdfs(c) : [];
+        fix.hidden = !miss.length;
+        fix.disabled = sending;
+        fix.textContent = miss.length ? 'Add missing PDFs to Nigri mark #' + miss[0].testId + ' (' + miss[0].boys.length + ')' : '';
+        fix.title = miss.length ? 'Adds each boy\u2019s PDF report to the mark that is already in Nigri. It never makes a second mark and never changes a mark. It checks first, then asks you.' : '';
+      }
+    });
   }
   let sending = false;
 
-  async function sendQuizMarksToNigri() {
-    if (!activeLaunchId || !liveLaunch || sending) return;
-    const status = byId('nigriMarksStatus'), say = (t, cls) => { if (status) { status.textContent = t; status.className = 'small nigri-status ' + (cls || ''); } };
-    const left = unmarkedLeft();
+  // Boys already in Nigri (their own record, with a mark number) whose PDF report was not attached. Grouped per Nigri mark.
+  function missingPdfs(c) {
+    const r = c && c.root; if (!r || !r.nigriMarks) return [];
+    const titleOf = (tid, section) => {
+      for (const e of [r.nigriMarksEntry, r.nigriFollowUp]) {
+        if (!e) continue;
+        const ids = e.testIds ? Object.values(e.testIds).map(String) : [String(e.testId || '')];
+        if (ids.includes(String(tid))) return e.name || '';
+      }
+      return '';
+    };
+    const rows = rosterRowsForLaunch(r), groups = {};
+    Object.keys(r.nigriMarks).forEach(id => {
+      const rec = r.nigriMarks[id];
+      if (!rec || rec.pdf === true || !rec.testId || !/^\d+$/.test(String(rec.testId))) return;
+      const st = rows.find(x => x.id === id) || { id, name: id };
+      const nn = nigriNameFor(id, st.name, r.classId); if (!nn) return;
+      const info = markInfo(c, id);
+      const key = rec.testId + '|' + (rec.section || '');
+      const g = groups[key] = groups[key] || { testId: String(rec.testId), section: rec.section || sectionFor(r.classId), title: titleOf(rec.testId, rec.section), boys: [] };
+      g.boys.push({ id, name: st.name, nigriName: nn, mark: Number(rec.mark), from: (info && info.from) || c.rootId });
+    });
+    return Object.values(groups).filter(g => g.title && g.section);
+  }
+
+  // Adds the missing PDFs to the mark that is already in Nigri (/attach-reports). Never makes a mark, never changes one.
+  // Step 1 is a check that changes nothing in Nigri; only if it passes is he asked, and then the PDFs are saved.
+  async function addMissingPdfs(launchId, statusId) {
+    const c = ctxFor(launchId || (typeof resultsLaunchId !== 'undefined' ? resultsLaunchId : '') || activeLaunchId);
+    if (!c || sending) return;
+    const place = PLACES.find(x => x.status === statusId) || PLACES[1];
+    const status = byId(statusId || place.status), say = (t, cls) => { if (status) { status.textContent = t; status.className = 'small nigri-status ' + (cls || ''); } };
+    const g = missingPdfs(c)[0]; if (!g) return;
+    if (!confirm('Add the PDF report of ' + g.boys.length + ' boy' + (g.boys.length === 1 ? '' : 's') + ' to the mark already in Nigri: #' + g.testId + ' “' + g.title + '” (' + g.section + ')?\n\n'
+      + g.boys.map(x => x.name).join(', ') + '\n\nNo new mark is made and no mark is changed. It checks first (changing nothing), then asks you again.')) return;
+    const blocked = window.NigriConnect && window.NigriConnect.ensureConnected ? await window.NigriConnect.ensureConnected() : null;
+    if (blocked) { say(blocked, 'err'); return; }
+    const ref = db.ref(QROOT + '/launches/' + c.rootId);
+    sending = true; refreshButton();
+    let claimed = false;
+    try {
+      const claim = await ref.child('nigriSending').transaction(cur => (cur && Date.now() - Number(cur) < 6 * 60 * 1000) ? undefined : Date.now());
+      claimed = !!claim.committed;
+      if (!claimed) { say('Something is already being sent to Nigri from another screen. Wait a minute and look again.', 'err'); return; }
+      say('Making each boy\u2019s PDF report…');
+      const lib = await loadReportPdf();
+      const made = g.boys.map(x => ({ x, rep: reportFor(lib, x, { title: g.title, section: g.section, date: isoDay(c.root.createdAt) }) }));
+      const noPdf = made.filter(m => !m.rep).map(m => m.x.name), ready = made.filter(m => m.rep);
+      if (!ready.length) { say('No PDF report could be made' + (noPdf.length ? ' for: ' + noPdf.join(', ') : '') + '. Nothing was sent.', 'err'); return; }
+      const onWaiting = () => say('Waking up the Nigri sync service… this can take up to 2 minutes; keep this page open.');
+      const post = async dry => {
+        const body = { test_id: g.testId, class_section: g.section, test_name: g.title, dry_run: dry,
+          students: ready.map(m => Object.assign({ name: m.x.nigriName, student_id: m.x.id }, m.rep)) };
+        const ownerSend = w => window.NigriAuth.request('/attach-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, undefined, w).then(r => r.response);
+        const sent = await window.NigriConnect.postToService('/attach-reports', body, ownerSend, onWaiting);
+        const res = sent && sent.response, data = res ? await res.json().catch(() => ({})) : {};
+        return { ok: !!(res && res.ok && data.status === 'success'), data, why: data.detail || data.error || 'Unknown error (' + (res ? res.status : 'no answer') + ').' };
+      };
+      say('Checking mark #' + g.testId + ' in Nigri (this changes nothing)…');
+      const check = await post(true);
+      if (!check.ok) { say('Nothing was changed in Nigri: ' + check.why, 'err'); return; }
+      const would = check.data.attached || [], skip = check.data.skipped || [];
+      if (!would.length) { say('Nothing to add to mark #' + g.testId + '. ' + skip.join('; '), 'ok'); return; }
+      if (!confirm('Check passed: mark #' + g.testId + ' “' + g.title + '” is the right mark.\n\nPDFs will be added for ' + would.length + ' boy' + (would.length === 1 ? '' : 's') + ': ' + would.join(', ')
+        + (skip.length ? '\nLeft as they are: ' + skip.join('; ') : '') + '\n\nSave them to Nigri now?')) { say('Cancelled. Nothing was changed in Nigri.'); return; }
+      say('Adding the PDFs to mark #' + g.testId + '…');
+      const done = await post(false);
+      if (!done.ok) { say('The PDFs were not saved: ' + done.why, 'err'); return; }
+      const added = (done.data.attached || []).map(String), kept = (done.data.skipped || []).map(String).filter(t => /already has a file/.test(t));
+      const updates = {};
+      g.boys.forEach(x => { if (added.includes(x.nigriName) || kept.some(t => t.indexOf(x.nigriName + ':') === 0)) updates['nigriMarks/' + x.id + '/pdf'] = true; });
+      if (Object.keys(updates).length) await ref.update(updates);
+      const warn = (done.data.warnings || []).join(' ');
+      say('Added ' + added.length + ' PDF report' + (added.length === 1 ? '' : 's') + ' to Nigri mark #' + g.testId + '.' + (noPdf.length ? ' No PDF could be made for: ' + noPdf.join(', ') + '.' : '') + (warn ? ' ' + warn : ''), warn ? 'err' : 'ok');
+    } catch (e) {
+      console.error(e); say('Could not add the PDFs: ' + (e && e.message ? e.message : e) + ' Look at mark #' + g.testId + ' in Nigri before trying again.', 'err');
+    } finally {
+      if (claimed) { try { await ref.child('nigriSending').remove(); } catch (e) { /* it expires by itself */ } }
+      sending = false; refreshButton();
+    }
+  }
+  window.addMissingNigriPdfs = addMissingPdfs;
+  window.__nigriMissingPdfs = launchId => missingPdfs(ctxFor(launchId));   // for tests
+
+  // ---------- each boy's PDF report (regression 18 Dec: PR 1455 made this button the main send, and it sent no PDFs) ----------
+  // report-pdf.js (the same builder and layout as the older Results screen) is loaded only when marks are sent.
+  let pdfLib = null;
+  const SELF_SRC = (document.currentScript && document.currentScript.src) || '';
+  function loadReportPdf() {
+    if (window.B3QuizReportPDF) return Promise.resolve(window.B3QuizReportPDF);
+    if (!window.jspdf) return Promise.resolve(null);   // the PDF library itself did not load: no PDFs possible
+    if (pdfLib) return pdfLib;
+    pdfLib = new Promise(resolve => {
+      // Never stops the send: if the builder cannot load (offline, blocked) within 20 s, the marks go without PDFs and he is told.
+      const give = v => { if (t) clearTimeout(t); if (!v) pdfLib = null; resolve(v || null); };
+      const t = typeof setTimeout === 'function' ? setTimeout(() => give(null), 20000) : 0;
+      try {
+        const el = document.createElement('script');
+        el.src = new URL('report-pdf.js?v=20261218-pdf', SELF_SRC || location.href).href;
+        el.onload = () => give(window.B3QuizReportPDF);
+        el.onerror = () => give(null);
+        (document.head || document.body).appendChild(el);
+      } catch (e) { give(null); }
+    });
+    return pdfLib;
+  }
+  const questionsFor = id => {
+    const l = launchOf(id), q = id === activeLaunchId && typeof liveQuestions === 'function' ? liveQuestions() : (l && l.quizSnapshot && l.quizSnapshot.questions);
+    return Array.isArray(q) ? q : (q && typeof q === 'object' ? Object.keys(q).sort((a, b) => Number(a) - Number(b)).map(k => q[k]) : []);
+  };
+  const attemptLabel = l => { const t = []; if (l && l.makeupOf) t.push('Make-Up'); if (l && l.retakeOf) t.push('Retake ' + (l.attemptNumber || 2)); return t.length ? t.join(' ') : 'Original'; };
+  // { report_base64, report_filename } for one boy, or null if it could not be built (his mark still goes; the teacher is told).
+  function reportFor(lib, boy, meta) {
+    if (!lib || !window.jspdf || !boy.from) return null;
+    try {
+      const l = launchOf(boy.from) || {};
+      const pdf = lib.buildStudentReportPDF({ quizTitle: meta.title, className: meta.section, dateStr: meta.date, launchId: boy.from,
+        attemptTag: attemptLabel(l), studentName: boy.nigriName, scoreText: 'Score: ' + boy.mark + '%' }, questionsFor(boy.from), responsesOf(boy.from)[boy.id] || {});
+      if (!pdf) return null;
+      const safeName = String(boy.nigriName || 'student').replace(/[^A-Za-z0-9 _-]/g, ''), safeQuiz = String(meta.title || 'Report').replace(/[^A-Za-z0-9 _-]/g, '');
+      return { report_base64: pdf, report_filename: safeName + ' - ' + safeQuiz + '.pdf' };
+    } catch (e) { console.error('PDF report failed for', boy.nigriName, e); return null; }
+  }
+  window.__nigriQuizReportFor = reportFor;   // for tests
+
+  async function sendQuizMarksToNigri(launchId, statusId) {
+    const c = ctxFor(typeof launchId === 'string' && launchId ? launchId : activeLaunchId);
+    if (!c || sending) return;
+    const place = PLACES.find(x => x.status === statusId) || (c.id === activeLaunchId || c.rootId === rootOf(activeLaunchId || '') ? PLACES[0] : PLACES[1]);
+    const status = byId(statusId || place.status), say = (t, cls) => { if (status) { status.textContent = t; status.className = 'small nigri-status ' + (cls || ''); } };
+    const left = unmarkedLeft(c);
     if (left > 0) { const m = unmarkedMsg(left); say(m, 'err'); alert(m); return; }
-    const p = plan();
+    const p = plan(c);
+    const changedLine = p.changed.length ? '\n\nChanged since sending (Nigri cannot be changed from here, fix in Nigri by hand): ' + p.changed.map(x => x.name + ' ' + x.was + '% → ' + x.now + '%').join(', ') : '';
     if (!p.toSend.length && p.unlisted.length) { const m = 'Nothing was sent. Not on the Nigri list for this class: ' + p.unlisted.map(x => x.name).join(', ') + '. To fix it: ask the owner to add them to the Nigri list.'; say(m, 'err'); alert(m); return; }
-    if (!p.toSend.length) { alert(p.already.length ? 'Every boy with a mark has already been sent to Nigri.' : 'No boy has answered yet, so there is no mark to send.'); return; }
-    // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
-    const notSendable = whyNotSendable(liveLaunch.classId);
+    if (!p.toSend.length) {
+      const m = p.already.length ? 'Every boy with a mark is already in Nigri, so nothing new was sent (no second mark). ' + lastSentText(c) + changedLine : 'No boy has answered yet, so there is no mark to send.';
+      say(m.split('\n')[0], p.changed.length ? 'err' : ''); alert(m); return;
+    }
+    const root = c.root;
+    const notSendable = whyNotSendable(root.classId);
     if (notSendable) { say(notSendable, 'err'); alert(notSendable); return; }
     // The subject: from the quiz, or one already chosen for this quiz's first mark, or ask now (Any subject).
-    let topic = topicFor((liveLaunch.quizSnapshot || {}).skillType) || String(liveLaunch.nigriTopic || '');
+    const snap = root.quizSnapshot || {}, baseTitle = snap.title || 'Weekly Quiz';
+    let topic = topicFor(snap.skillType) || String(root.nigriTopic || '');
     if (!topic) {
-      topic = await chooseTopic((liveLaunch.quizSnapshot || {}).title || 'This quiz');
+      topic = await chooseTopic(baseTitle);
       if (!topic) { const m = 'No Nigri subject chosen. Nothing was sent.'; say(m, 'err'); return; }
     }
+    // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
     const blocked = window.NigriConnect ? await (window.NigriConnect.ensureConnected || window.NigriConnect.cannotSync)() : 'The Nigri sync helper did not load. Refresh the page.';
     if (blocked) { say(blocked, 'err'); alert(blocked); return; }
-    const snap = liveLaunch.quizSnapshot || {}, baseTitle = snap.title || 'Weekly Quiz';
     // Nigri cannot add boys to a mark that already exists. So the first send is the one mark; boys who finish later go in ONE
-    // clearly named follow-up mark (only ever one), after the teacher has been told.
+    // clearly named follow-up mark (only ever one), after the teacher has been told. A boy already in Nigri is never sent again.
     // A split class (B4 ET 1+2 Afternoon) sends one mark per Nigri class, each boy to his own class; "already sent" and "follow-up" are then per class.
-    const split = !!splitKey(liveLaunch.classId);
-    const entry = liveLaunch.nigriMarksEntry, fu = liveLaunch.nigriFollowUp;
-    const entrySections = split ? ((entry && entry.sections) || []) : [], fuSections = split ? ((fu && fu.sections) || []) : [];
+    const split = !!splitKey(root.classId);
+    const entry = root.nigriMarksEntry || (root.nigriSync ? { testId: String(root.nigriSync.testId || ''), name: root.nigriSync.name || baseTitle, at: root.nigriSync.at } : null), fu = root.nigriFollowUp;
+    const entrySections = split ? ((root.nigriMarksEntry && root.nigriMarksEntry.sections) || []) : [], fuSections = split ? ((fu && fu.sections) || []) : [];
     const bySection = {}; p.toSend.forEach(x => { (bySection[x.section] = bySection[x.section] || []).push(x); });
     const groups = Object.keys(bySection).sort().map(section => {
       const followUp = split ? entrySections.includes(section) : !!(entry || p.already.length);
@@ -223,47 +451,56 @@
       const m = 'The follow-up mark was already sent' + (split ? ' for ' + blockedGroups.map(g => g.section).join(' and ') : '') + '. Nigri cannot add more boys to it, so please enter ' + blockedGroups.flatMap(g => g.boys.map(x => x.name)).join(', ') + ' in Nigri by hand.';
       say(m, 'err'); if (!live.length) { alert(m); return; }
     }
-    const old = liveLaunch.nigriSync ? '\n\nNote: this quiz was already sent from Results ("Send to Nigri"). Sending here adds another mark on Nigri.' : '';
     const sendBoys = live.flatMap(g => g.boys);
     const lines = g => g.boys.map(x => x.name + ': ' + markText(x)).join('\n');
-    const tail = (p.already.length ? '\n\nAlready sent, skipped: ' + p.already.map(x => x.name).join(', ') : '')
-      + (sendBoys.some(x => !x.final || x.pending) ? '\n\nA mark shown as "so far" or "pending" may change. Nigri cannot be changed from here; the control panel warns you if a sent mark changes.' : '')
-      + (p.notDone.length ? '\nNo answers yet, not sent: ' + p.notDone.map(x => x.name).join(', ') : '');
+    const tail = (p.already.length ? '\n\nAlready in Nigri, not sent again: ' + p.already.map(x => x.name).join(', ') : '')
+      + (sendBoys.some(x => !x.final || x.pending) ? '\n\nA mark shown as "so far" or "pending" may change. Nigri cannot be changed from here; this page warns you if a sent mark changes.' : '')
+      + (p.notDone.length ? '\nDid not take the quiz, no mark: ' + p.notDone.map(x => x.name).join(', ') : '') + changedLine;
     const unlistedLine = '\nNot on the Nigri list for this class, not sent (ask the owner to add them): ' + p.unlisted.map(x => x.name).join(', ');
     if (split) {
       // The split is shown before anything is sent: each Nigri class with its boys, then the boys whose class could not be found.
       const text = 'This class mixes boys of two Nigri classes. Each boy\'s mark goes to HIS OWN Nigri class (from his morning class):\n\n'
         + live.map(g => '▶ ' + g.section + ' · “' + g.title + '” · ' + g.boys.length + ' boy' + (g.boys.length === 1 ? '' : 's') + '\n' + lines(g)).join('\n\n')
         + (p.unlisted.length ? '\n\n⚠ His Nigri class could not be found, so he is NOT sent (ask the owner to add him): ' + p.unlisted.map(x => x.name).join(', ') : '')
-        + tail + old;
+        + tail;
       if (!(await confirmSplit(text, live.length))) return;
     } else {
       const g = live[0];
-      if (g.followUp && !confirm('Nigri cannot add boys to the mark already sent for “' + baseTitle + '”.\n\nThese ' + g.boys.length + ' boy(s) will be sent as ONE separate follow-up mark named “' + g.title + '” (only one follow-up is ever allowed). Continue?')) return;
-      if (!confirm('Send ' + g.boys.length + ' mark' + (g.boys.length === 1 ? '' : 's') + ' for “' + g.title + '” to Nigri with your own Nigri login?\n\n' + lines(g) + tail + (p.unlisted.length ? unlistedLine : '') + old)) return;
+      if (g.followUp && !confirm('Nigri cannot add boys to the mark already sent for “' + baseTitle + '”' + (entry && entry.at ? ' (' + fmtWhen(entry.at) + ')' : '') + '.\n\nThese ' + g.boys.length + ' boy(s) will be sent as ONE separate follow-up mark named “' + g.title + '” (only one follow-up is ever allowed). Boys already in Nigri are not sent again. Continue?')) return;
+      if (!confirm('Send ' + g.boys.length + ' mark' + (g.boys.length === 1 ? '' : 's') + ' for “' + g.title + '” to Nigri with your own Nigri login?\n\n' + lines(g) + tail + (p.unlisted.length ? unlistedLine : ''))) return;
     }
-    const id = activeLaunchId, ref = db.ref(QROOT + '/launches/' + id);
+    const ref = db.ref(QROOT + '/launches/' + c.rootId);
     sending = true; refreshButton(); say('Sending… this can take up to a minute.');
-    // Another open control panel cannot send at the same moment.
+    // Another open screen cannot send the same quiz at the same moment.
     let claimed = false;
     try {
-      const claim = await ref.child('nigriSending').transaction(cur => (cur && Date.now() - Number(cur) < 3 * 60 * 1000) ? undefined : Date.now());
+      const claim = await ref.child('nigriSending').transaction(cur => (cur && Date.now() - Number(cur) < 6 * 60 * 1000) ? undefined : Date.now());   // 6 min: waiting for a sleeping service can take 4
       claimed = !!claim.committed;
       if (!claimed) { say('Marks are already being sent from another screen. Wait a minute and look again.', 'err'); return; }
-      const ownerSend = body => () => window.NigriAuth.request('/sync-marks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.response);
-      const notes = []; let anyErr = false, entryRec = entry, fuRec = fu;
+      const ownerSend = body => onWaiting => window.NigriAuth.request('/sync-marks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, undefined, onWaiting).then(r => r.response);
+      const onWaiting = () => say('Waking up the Nigri sync service… it sleeps when not in use. This can take up to 2 minutes; keep this page open and the marks are sent by themselves.');
+      const notes = []; let anyErr = false, entryRec = root.nigriMarksEntry, fuRec = fu;
       for (const g of live) {
+        const day = isoDay(g.followUp ? 0 : root.createdAt);
+        say('Making each boy\u2019s PDF report…');
+        const lib = await loadReportPdf();
+        const noPdf = [], withPdf = new Set();
         const body = {
-          class_section: g.section, topic: topic, test_name: g.title, type: 'quiz', date: isoToday(), description: '',
-          students: g.boys.map(x => ({ name: x.nigriName, student_id: x.id, mark: x.mark, attendance: 'present' }))   // student_id: the service finds a non-B3 boy's Nigri id from the owner's saved import
+          class_section: g.section, topic: topic, test_name: g.title, type: 'quiz', date: day, description: '',
+          students: g.boys.map(x => {   // student_id: the service finds a non-B3 boy's Nigri id from the owner's saved import
+            const rep = reportFor(lib, x, { title: g.title, section: g.section, date: day });
+            if (!rep) noPdf.push(x.name); else withPdf.add(x.id);
+            return Object.assign({ name: x.nigriName, student_id: x.id, mark: x.mark, attendance: 'present' }, rep || {});
+          })
         };
+        say('Sending… this can take up to a minute.');
         const label = split ? g.section + ': ' : '';
-        const sent = await window.NigriConnect.sendMarks(body, ownerSend(body));
+        const sent = await window.NigriConnect.sendMarks(body, ownerSend(body), onWaiting);
         const res = sent && sent.response, data = res ? await res.json().catch(() => ({})) : {};
         if (res && res.ok && data.status === 'success') {
           const failed = (data.results || []).map(String).filter(r => r.includes('FAILED'));
           const ok = g.boys.filter(x => !failed.some(f => f.includes(x.nigriName)));
-          const updates = {}; if (ok.length && !topicFor(snap.skillType) && !liveLaunch.nigriTopic) updates['nigriTopic'] = topic;
+          const updates = {}; if (ok.length && !topicFor(snap.skillType) && !root.nigriTopic) updates['nigriTopic'] = topic;
           if (ok.length) {
             const rec = { testId: String(data.test_id || ''), name: g.title, at: TS() };
             if (split) {
@@ -272,10 +509,11 @@
               if (g.followUp) { fuRec = merged; updates['nigriFollowUp'] = merged; } else { entryRec = merged; updates['nigriMarksEntry'] = merged; }
             } else updates[g.followUp ? 'nigriFollowUp' : 'nigriMarksEntry'] = rec;
           }
-          ok.forEach(x => { updates['nigriMarks/' + x.id] = { mark: x.mark, at: TS(), testId: String(data.test_id || ''), section: g.section }; });
+          ok.forEach(x => { updates['nigriMarks/' + x.id] = { mark: x.mark, at: TS(), testId: String(data.test_id || ''), section: g.section, pdf: withPdf.has(x.id) }; });
           if (Object.keys(updates).length) await ref.update(updates);
           if (failed.length) anyErr = true;
-          notes.push(label + 'Sent ' + ok.length + ' mark' + (ok.length === 1 ? '' : 's') + ' to Nigri' + (data.test_id ? ' (mark #' + data.test_id + ')' : '') + '.' + (failed.length ? ' Nigri refused: ' + failed.join('; ') + ' — press the button again to retry those.' : ''));
+          notes.push(label + 'Sent ' + ok.length + ' mark' + (ok.length === 1 ? '' : 's') + ' to Nigri' + (data.test_id ? ' (mark #' + data.test_id + ')' : '') + '.'
+            + (noPdf.length ? ' No PDF report could be made for: ' + noPdf.join(', ') + '.' : ' Each boy\u2019s PDF report is attached.') + (failed.length ? ' Nigri refused: ' + failed.join('; ') + ' — press the button again to retry those.' : ''));
         } else {
           anyErr = true;
           const why = data.detail || data.error || 'Unknown error (' + (res ? res.status : 'no answer') + ').';
@@ -286,7 +524,9 @@
       }
       say(notes.join(' '), anyErr ? 'err' : 'ok');
     } catch (e) {
-      console.error(e); say('Could not send: ' + (e && e.message ? e.message : e) + ' Nothing more was marked as sent.', 'err');
+      console.error(e);
+      const why = e && /^(failed to fetch|load failed|networkerror)/i.test(String(e.message || '')) ? 'The Nigri sync service could not be reached. Try again in a few minutes; if it still does not work, tell the owner.' : (e && e.message ? e.message : e);
+      say('Could not send: ' + why + ' Nothing more was marked as sent here.', 'err');
     } finally {
       if (claimed) { try { await ref.child('nigriSending').remove(); } catch (e) { /* it expires by itself */ } }
       sending = false; refreshButton();
@@ -294,9 +534,15 @@
   }
   window.sendQuizMarksToNigri = sendQuizMarksToNigri;
   window.refreshNigriMarksButton = refreshButton;
+  // Used by the Home list: is this quiz (or the quiz it is a retake / make-up of) in Nigri already?
+  window.nigriQuizSentInfo = launchId => lastSent(ctxFor(launchId));
 
-  // Show the button only where the school gate says this teacher's school syncs to Nigri (the owner always passes).
-  const b0 = btn(); if (b0) { b0.hidden = true; if (window.B3NigriGate) window.B3NigriGate.ready.then(r => { b0.hidden = !(r && r.allowed); refreshButton(); }); }
+  // Show the buttons only where the school gate says this teacher's school syncs to Nigri (the owner always passes).
+  if (typeof renderResults === 'function') {
+    const original = renderResults;
+    renderResults = function () { const r = original.apply(this, arguments); try { refreshButton(); } catch (e) {} return r; };
+  }
+  if (window.B3NigriGate) window.B3NigriGate.ready.then(r => { gateAllowed = !!(r && r.allowed); refreshButton(); });
   setInterval(refreshButton, 3000);
   refreshButton();
 })();
