@@ -185,7 +185,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await put(REC(CLASS2), { class: { [nyNow().day]: { p1: { items: { shorashim: yes() } } } }, changed: changed() });
     await put(REC(CLASS), { now: { n1: { who: 'class', items: { checkers: true }, at: Date.now(), until, by: 'Rabbi Test' } }, changed: changed() });
     await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
-    await expect.poll(async () => (await homeLock(page))?.open?.slice().sort(), { timeout: 60000 }).toEqual(['class-pointer', 'shorashim']);
+    await expect.poll(async () => (await homeLock(page))?.open?.slice().sort(), { timeout: 60000 }).toEqual(['class-pointer', 'multiplayer-center', 'shorashim']);   // Shorashim is an Arcade game, so the Arcade opens with it
     await expect(tile(page, 'shorashim')).toBeVisible({ timeout: 30000 });
     await expect(tile(page, 'chazara')).toBeHidden();
     await shot(page, 'two-classes-the-other-class-decides-now');
