@@ -168,14 +168,14 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await page.getByLabel('Some boys').check();
     await page.locator('#boys .chip', { hasText: both }).click();
     await page.getByRole('button', { name: '⚡ Open now' }).click();
-    await expect(page.locator('#status')).toHaveText(/^It is .+'s class time until .+, so Open now would reach none of this boy\./, { timeout: 60000 });
+    await expect(page.locator('#status')).toHaveText(new RegExp(`^${both} has class in .+ until .+, so Open now would not reach him\\. During its own class time, .+ decides\\.$`), { timeout: 60000 });
     await shot(page, 'open-now-refused-other-class-time');
     expect((await saved()).now).toBeFalsy();
     await page.getByLabel('The whole class').check();
     await page.getByRole('button', { name: '⚡ Open now' }).click();
     await expect(page.locator('#status')).toHaveText('Opened.', { timeout: 60000 });
     await expect(page.locator('#notes')).toBeVisible();
-    await expect(page.locator('#notesList')).toContainText(`${both}: not now, it is `);
+    await expect(page.locator('#notesList')).toContainText(`${both}: not reached. He has class in `);
     await shot(page, 'open-now-heads-up-one-boy-not-reached');
     await page.getByRole('button', { name: 'End now' }).click();
     await expect(page.locator('#nowList')).toContainText('Nothing is opened with Open now.', { timeout: 60000 });
@@ -189,7 +189,7 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await page.getByRole('button', { name: '⚡ Open now' }).click();
     await expect(page.locator('#status')).toHaveText('Opened.', { timeout: 60000 });
     await expect(page.locator('#notesList')).toContainText(`${both}: `);
-    await expect(page.locator('#notesList')).toContainText('(Rabbi Second) has Checkers locked at the same free time. The newest choice wins.');
+    await expect(page.locator('#notesList')).toContainText(', Rabbi Second has Checkers locked at that same free time. The newest choice wins.');
     const fits = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1);
     expect(fits).toBe(true);
     await shot(page, 'clash-heads-up-other-class-locked-checkers');

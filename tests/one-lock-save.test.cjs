@@ -252,11 +252,11 @@ function twoClasses() {
 test('whose hours: Open now does not reach a boy during his other class\'s time, and is refused if it reaches nobody', async () => {
   const s = twoClasses();
   await assert.rejects(save(s, 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['checkers'] }),
-    e => e.code === 409 && /^It is Pm's class time until 11:00 AM, so Open now would reach none of this boy\./.test(e.message));
+    e => e.code === 409 && e.message === 'A boy has class in Pm until 11:00 AM, so Open now would not reach him. During its own class time, Pm decides.');
   assert.equal(record(s), undefined, 'nothing saved');
   const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'] });
   assert.ok(record(s).now[r.id], 'saved for the class: b2 is reached');
-  assert.deepEqual(r.notReached, ['A boy: not now, it is Pm\'s class time until 11:00 AM.']);
+  assert.deepEqual(r.notReached, ['A boy: not reached. He has class in Pm until 11:00 AM.']);
   const o = { emergency: false, studentId: 'b1', classes: { am: record(s), pm: s.data.b3Games.workspaces['b3-2026'].oneLock.pm } };
   assert.equal(oneLock.isOpen(o, 'checkers', MON_1020), false, 'the one lock agrees: Pm decides now');
   // After Pm's hours the same Open now would reach him: at 11:05 nobody is missed.
@@ -269,7 +269,7 @@ test('clash warning: the same free time, the other teacher chose the opposite; t
   const evening = { s1: { start: '17:00', end: '20:00', open: { recess: true } } };
   const r = await save(s, 't_am', { action: 'slots', part: 'free', day: 'every', slots: evening });
   assert.ok(record(s).free.every.s1, 'saved');
-  assert.deepEqual(r.clashes, ['A boy: Pm (Rabbi Pm) has Checkers locked at the same free time. The newest choice wins.']);
+  assert.deepEqual(r.clashes, ['A boy: in Pm, Rabbi Pm has Checkers locked at that same free time. The newest choice wins.']);
   // No clash when both agree, and none for a class time (that class decides then).
   const agree = { s1: { start: '17:00', end: '20:00', open: { recess: true }, items: { checkers: false } } };
   assert.deepEqual((await save(s, 't_am', { action: 'slots', part: 'free', day: 'every', slots: agree, seen: MON_1020 }, LATER)).clashes, []);
@@ -281,7 +281,7 @@ test('clash warning: an Open now in free time against a lock of the other class'
   const s = twoClasses(), at1730 = MON_1020 + (7 * 60 + 10) * 60000;
   const r = await save(s, 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['checkers'] }, at1730);
   assert.deepEqual(r.notReached, []);
-  assert.deepEqual(r.clashes, ['A boy: Pm (Rabbi Pm) has Checkers locked at the same free time. The newest choice wins.']);
+  assert.deepEqual(r.clashes, ['A boy: in Pm, Rabbi Pm has Checkers locked at that same free time. The newest choice wins.']);
 });
 
 test('a boy in one class only, or a class with no other classes: no warnings and no extra reads of other classes', async () => {
@@ -290,4 +290,15 @@ test('a boy in one class only, or a class with no other classes: no warnings and
   assert.deepEqual(r.notReached, []);
   assert.deepEqual(r.clashes, []);
   assert.ok(!s.reads.some(p => /oneLock\/pm|classes\/pm/.test(p)), 'no other class was read');
+});
+
+test('wording with real class names: no possessive, the boy is named, and several boys get one plain line', async () => {
+  const s = twoClasses();
+  s.data.b3Games.students.b2.memberships['b3-2026_pm'] = { workspaceId: 'b3-2026', classId: 'pm', active: true };
+  s.data.b3Games.workspaces['b3-2026'].classes.pm.name = 'B3 WT';
+  await assert.rejects(save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'] }),
+    e => e.code === 409 && e.message === 'All of these boys have class in B3 WT right now, so Open now would not reach any of them. During its own class time, that class decides.');
+  const r = await save(s, 't_am', { action: 'slots', part: 'free', day: 'every', slots: { s1: { start: '17:00', end: '20:00', open: { recess: true } } } });
+  assert.deepEqual(r.clashes, ['A boy, A boy: in B3 WT, Rabbi Pm has Checkers locked at that same free time. The newest choice wins.']);
+  for (const line of r.clashes) assert.ok(!/'s |\(\(|\)\)/.test(line), line);
 });

@@ -145,7 +145,8 @@ function clashLines(classId, record, ctx, now) {
       by.get(key).boys.push(boy.name);
     }
   }
-  return lines([...by.values()].map(c => `${listBoys(c.boys)}: ${ctx.names[c.classId]}${c.by ? ` (${c.by})` : ''} has ${itemName(c.item)} ${c.on ? 'open' : 'locked'} at the same free time. The newest choice wins.`));
+  // "Test Student A1: in B3 WT, Rabbi X has Checkers locked at that same free time. The newest choice wins."
+  return lines([...by.values()].map(c => `${listBoys(c.boys)}: in ${ctx.names[c.classId]}, ${c.by ? `${c.by} has ${itemName(c.item)}` : `${itemName(c.item)} is`} ${c.on ? 'open' : 'locked'} at that same free time. The newest choice wins.`));
 }
 
 const dropEnded = (record, now) => {
@@ -210,8 +211,13 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       return { boy: b.name, classId: c, until: h ? h.to : 0 };
     }).filter(Boolean);
     const total = boys ? Object.keys(boys).length : ctx.all.length;
-    const missedText = m => `${ctx.names[m.classId]}'s class time${m.until ? ` until ${clock(m.until)}` : ''}`;
-    if (total > 0 && missed.length >= total) fail(409, `It is ${missedText(missed[0])}, so Open now would reach none of ${total === 1 ? 'this boy' : 'these boys'}. That class decides during its own hours.`);
+    // "has class in B3 WT until 5:00 PM" (no possessive, so any class name reads well)
+    const missedText = m => `has class in ${ctx.names[m.classId]} ${m.until ? `until ${clock(m.until)}` : 'now'}`;
+    if (total > 0 && missed.length >= total) {
+      const where = [...new Set(missed.map(m => ctx.names[m.classId]))].join(' and ');
+      fail(409, total === 1 ? `${missed[0].boy} ${missedText(missed[0])}, so Open now would not reach him. During its own class time, ${where} decides.`
+        : `All of these boys have class in ${where} right now, so Open now would not reach any of them. During its own class time, that class decides.`);
+    }
     const result = await store.change(pathOf(classId), current => {
       const record = isObject(current) ? current : {};
       dropEnded(record, now);
@@ -224,7 +230,7 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       return { record, id, until };
     });
     if (result.problem) fail(400, result.problem);
-    const notReached = lines(missed.map(m => `${m.boy}: not now, it is ${missedText(m)}.`));
+    const notReached = lines(missed.map(m => `${m.boy}: not reached. He ${missedText(m)}.`));
     return { ok: true, record: result.record, id: result.id, until: result.until, notReached, clashes: clashLines(classId, result.record, ctx, now) };
   }
 
