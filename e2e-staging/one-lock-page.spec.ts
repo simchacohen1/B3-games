@@ -265,6 +265,26 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await expect(t.locator('#groups .group')).toHaveCount(4);
     await expect(t.locator('#switchBox')).toBeHidden();   // the owner's switch is the owner's only
     await shot(t, 'teacher-opens-the-page-for-his-class');
+    // What a teacher sees, step by step (nothing is saved here): tap a group, Pick one item…, Set the plan.
+    await group(t, 'recess').click();
+    await expect(t.locator('#howLong')).toContainText('Open Recess games for the whole class:');
+    await shot(t, 'teacher-taps-recess-games-how-long');
+    await t.locator('#howLong').getByRole('button', { name: 'Cancel' }).click();
+    await expect(t.locator('#howLong')).toBeHidden();
+    await t.getByRole('button', { name: 'Pick one item…' }).click();
+    await t.locator('#oneCats').getByRole('tab', { name: 'Recess games' }).click();
+    await t.locator('#oneItems').getByRole('button', { name: 'Checkers', exact: true }).click();
+    await t.getByLabel('Some boys').check();
+    await expect(t.locator('#oneBoys .chip').first()).toBeVisible({ timeout: 30000 });
+    await t.locator('#oneBoys .chip').first().click();
+    await shot(t, 'teacher-pick-one-item-checkers-for-one-boy');
+    await t.locator('#oneGo').getByRole('button', { name: 'Cancel' }).click();
+    await expect(t.locator('#one')).toBeHidden();
+    await plan(t);
+    await expect(rows(t)).toHaveCount(3, { timeout: 45000 });
+    await shot(t, 'teacher-set-the-plan-school-days');
+    await t.getByRole('button', { name: '← Right now' }).click();
+    expect((await saved()).now).toBeFalsy();
     const status = await t.evaluate(async c => {
       const w = window as any, token = await w.firebase.auth().currentUser.getIdToken();
       const url = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/oneLockSave';
