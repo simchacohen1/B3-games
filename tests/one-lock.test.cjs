@@ -227,8 +227,10 @@ test('clash warning: closing what another teacher opened warns too; class hours 
   assert.deepEqual(L.clashes(o, { ...closing, from: ny('09:00'), to: ny('12:00') }), [], 'his own class hours');
 });
 
-// Step 3 (the teacher's settings page) loads it to show and save settings. Nothing a boy uses, and no lock check, loads it before switch day.
-const SETTINGS_ONLY = ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock.cjs', 'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock.cjs', 'one-lock-editor.js', 'one-lock.html'];
+// Step 3 (the teacher's settings page) loads it to show and save settings. Step 5: the server's lock checks load it only through
+// one-lock-server.cjs, which they ask only while the switch is on (tests/one-lock-server.test.cjs). No boys' page loads it before step 6.
+const SETTINGS_ONLY = ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions-staging/one-lock.cjs',
+  'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock-server.cjs', 'backend/functions/one-lock.cjs', 'one-lock-editor.js', 'one-lock.html'];
 test('not in use yet: only the teacher\'s settings page and its save load it; no boys\' page and no lock check', () => {
   const root = path.join(__dirname, '..');
   const files = execFileSync('git', ['ls-files', '*.html', '*.js', '*.cjs', '*.mjs'], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(f => f && !f.startsWith('tests/') && f !== 'shared/one-lock.js');

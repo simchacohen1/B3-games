@@ -104,7 +104,7 @@ async function live(get,tool){return!!tool&&!tool.disabled&&!!await builderOf(ge
 
 async function classState(get,classId,studentId){
   // The one lock (step 5), once switched on: each tool must be open for this boy (all his classes asked). Off: as before.
-  if(await oneLockServer.isOn({get},WS))return{oneLock:await oneLockServer.boyLens({get},{workspaceId:WS,studentId,classId})};
+  if(await oneLockServer.isOn({get},WS,classId))return{oneLock:await oneLockServer.boyLens({get},{workspaceId:WS,studentId,classId})};
   const arcade=`multiplayerCenter/workspaces/${WS}/classes/${classId}`;
   const [settings,access,siteEnabled,itemAccess,defaults,schedule]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`${arcade}/itemAccess`),get(`multiplayerCenter/workspaces/${WS}/schoolDefaults`),get(`${arcade}/schedule`)]);
   return{settings:settings||{},access:access||{},siteEnabled,schedule,itemAccess:itemAccess||{},school:{defaultOn:(defaults&&defaults.defaultOn)||{}}};

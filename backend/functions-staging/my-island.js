@@ -64,7 +64,7 @@ async function isOwner(decoded) {
 async function isOpen(classId, studentId) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(classId || ''))) return false;
   // The one lock (step 5), once switched on: My Island must be open for this boy (all his classes asked). Off: as before.
-  if (await oneLockServer.isOn(store, WORKSPACE)) {
+  if (await oneLockServer.isOn(store, WORKSPACE, classId)) {
     return (await oneLockServer.forBoy(store, { workspaceId: WORKSPACE, studentId, classId, item: 'my-island' })).open === true;
   }
   const base = `multiplayerCenter/workspaces/${WORKSPACE}/classes/${classId}`;

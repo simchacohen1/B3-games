@@ -25,9 +25,13 @@ const schedulePath = (workspaceId, classId) => `multiplayerCenter/workspaces/${w
 const NOT_READ = Symbol('not read');
 
 // store.get(path) -> value. Is the one lock in charge? Throws when the switch cannot be read.
-async function isOn(store, workspaceId) {
+// For the staging browser tests only: a fictional TEST- class can be switched on alone (oneLockSwitch/testClasses/<TEST-...> === true),
+// so a test never turns the one lock on for every class of the staging school. Real class ids never start with TEST-.
+async function isOn(store, workspaceId, classId) {
   if (!SAFE.test(String(workspaceId || ''))) return false;
-  return (await store.get(switchPath(workspaceId))) === true;
+  if ((await store.get(switchPath(workspaceId))) === true) return true;
+  const c = String(classId || '');
+  return /^TEST-[A-Z0-9-]{1,60}$/.test(c) && (await store.get(`b3Games/workspaces/${workspaceId}/oneLockSwitch/testClasses/${c}`)) === true;
 }
 
 // A class's class times, from the Class times page. B3 ET and WT keep their own timetable (class-day.cjs). Unlike the old system the

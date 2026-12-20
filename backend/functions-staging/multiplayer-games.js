@@ -119,7 +119,7 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
     const store = { get: async path => (await db.ref(path).get()).val() };
     // The one lock, once switched on: the Arcade is open for a boy when at least one game is open for HIM (all his classes asked).
     // Without a boy (the classmates list) the class's own answer is used; each boy's own calls are still checked for him.
-    if (await oneLockServer.isOn(store, workspaceId)) {
+    if (await oneLockServer.isOn(store, workspaceId, classId)) {
       const verdict = studentId
         ? await oneLockServer.forBoy(store, { workspaceId, studentId, classId, item: 'multiplayer-center' })
         : await oneLockServer.forClass(store, { workspaceId, classId, item: 'multiplayer-center' });
@@ -651,7 +651,7 @@ async function assertGameOn(db, actor, gameKey) {
   if (switchesCore.isDisabled(await readGameSwitches(db, actor), gameKey)) throw new HttpsError('permission-denied', 'Your teacher turned this game off for now.');
   // A key that is not a game at all is left for the normal 'Choose a game' check below; it can never be opened anyway.
   if (!arcadeOpen.isKnown(gameKey)) return;
-  if (await oneLockServer.isOn(dbStore(db), actor.workspaceId)) return await assertGameOpenByOneLock(db, actor, gameKey);
+  if (await oneLockServer.isOn(dbStore(db), actor.workspaceId, actor.classId)) return await assertGameOpenByOneLock(db, actor, gameKey);
   // Every game is closed by default: this game must be open for the class right now (a Locks-panel temporary unlock counts as open).
   const base = `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
   const store = { get: async path => (await db.ref(path).get()).val() };
@@ -1223,7 +1223,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
         lobbyId: actor.lobbyId || null, lobbyClassIds: actor.lobbyId ? actor.lobbyClassIds : null };
     }
     // With the one lock on, the old site and class locks are not asked: the check just below asks the one lock for this boy.
-    const oneLockOn = actor.actorRole === 'student' && await oneLockServer.isOn(dbStore(db), actor.workspaceId);
+    const oneLockOn = actor.actorRole === 'student' && await oneLockServer.isOn(dbStore(db), actor.workspaceId, actor.classId);
     if (!oneLockOn && !['leave', 'cleanup', 'list-rooms'].includes(data.action) && !allowsMultiplayer({
       actorRole: actor.actorRole, classId: actor.classId, studentId: actor.studentId,
       settings: actor.lockSettings, classRow: actor.classRow,
