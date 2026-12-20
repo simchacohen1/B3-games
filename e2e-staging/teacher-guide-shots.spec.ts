@@ -49,7 +49,7 @@ test('pictures for the teachers\' guide', async ({ browser }) => {
   // A class time running now, so the page says "until your class ends"; the new lock on for this fictional class only.
   const now = nyNow();
   await put(SCHED, { days: { [now.day]: { a: { start: hhmm(now.minute - 10), end: hhmm(now.minute + 50) } } } });
-  await put(SWITCH, { on: true, at: Date.now(), by: 'Guide pictures' });
+  await put(SWITCH, true);
 
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   contexts.push(ctx);
