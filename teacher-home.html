@@ -114,7 +114,8 @@ function classCatalog(id,row,siteSettings,user){
  });
  const side={};
  // The new lock (owner, 20 Dec 2026): every teacher sets what is open for his own class, and uses ⚡ Open now, on one page.
- if(!previewActive)side['whats-open']={title:"What's open, when",icon:'⚡',href:R.withClass('one-lock.html',id)};
+ // Also in "view as teacher" (owner, 20 Dec 2026): the owner sees it where the teacher does, and it opens the real page for that class.
+ side['whats-open']={title:"What's open, when",icon:'⚡',href:R.withClass('one-lock.html',id)};
  side['manage-class']={title:'Manage Class',icon:'👥',href:previewActive?previewHref('manage-class',id):R.withClass('admin.html?tab=students',id)};
  if(!previewActive)side['act-as-student']={title:'Sign in as Student',icon:'🙋',action:()=>api.openActAsStudentPicker()};
  if(isOn('homework'))side['homework']={title:'Homework & Assignments',icon:'📝',href:ownOnly(R.withClass('assignment-center/teacher.html',id)),attrs:{id:'homeworkCenterCard'}};
