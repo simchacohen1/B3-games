@@ -82,6 +82,20 @@ async function signInBoy(page: Page) {
   expect(claims.b3ClassId).toBe(CLASS);
   return String(claims.b3StudentId);
 }
+// Teacher pages ask "Which class?" once (same as class-timer-teacher-home.spec.ts).
+async function answerClassQuestion(page: Page) {
+  const gate = page.locator('#b3ClassGate');
+  for (let i = 0; i < 24; i++) {
+    if (await gate.isVisible().catch(() => false)) {
+      await gate.locator('select').selectOption(CLASS);
+      await gate.getByRole('button', { name: 'Open this class' }).click();
+      await gate.waitFor({ state: 'detached', timeout: 30000 });
+      await page.waitForLoadState('domcontentloaded');
+      i = 12;
+    }
+    await page.waitForTimeout(500);
+  }
+}
 // What the home page's one lock says (null = the old locks decide).
 const homeLock = (page: Page) => page.evaluate(() => { const l = (window as any).B3StudentLock; const s = l && l.oneLock && l.oneLock(); return s ? { on: s.on, open: s.open } : null; });
 const tile = (page: Page, id: string) => page.locator(`#gamesArea .game-card[data-game-id="${id}"]`).first();
@@ -140,7 +154,11 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     const t = await newPage(browser);
     await signInAdult(t, owner!, SITE);
     await t.goto(`${SITE}/teacher-home.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
-    await expect(t.getByText("What's open, when").first()).toBeVisible({ timeout: 60000 });
+    await answerClassQuestion(t);
+    const pick = t.locator('#homeClassPick');
+    await expect(pick.locator(`option[value="${CLASS}"]`)).toHaveCount(1, { timeout: 60000 });
+    await pick.selectOption(CLASS);
+    await expect(t.getByRole('link', { name: /What's open, when/ }).first()).toBeVisible({ timeout: 60000 });
     const bolt = t.locator('#fttTeacherQuickLock, #fttHomeBoysBtn').filter({ hasText: '⚡' }).first();
     await expect(bolt).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#fttBoysStatus, #fttHomeBoysStatus').filter({ hasText: /Open: .*Chazara|Open: .*Checkers/ }).first()).toBeVisible({ timeout: 60000 });
