@@ -560,3 +560,15 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .p2alt .picemoji{font-size:40px}
 .p2alt .picimg{width:100%;height:100%;object-fit:cover}
 @media (max-width:1100px){.p2grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* pictures on the English answers (owner 2026-12-20): the same picture box on every answer, beside its meaning; the 🔊 stays its own button */
+.choices .choice.withpic{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;text-align:left}
+.choices .choice.withpic::before{margin-right:0;flex:none}
+.choices .choice.withpic::after{flex-basis:100%}
+.choice.withpic .cpic{flex:none;width:56px;height:56px;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font-size:40px}
+.cpic.picemoji::before{content:attr(data-e);display:block;line-height:1}
+.cpic.picemoji.n2::before{font-size:.56em}.cpic.picemoji.n3::before{font-size:.4em}
+.cpic .picimg{width:100%;height:100%;object-fit:contain}
+.choice.withpic .ctext{flex:1 1 0;min-width:0}
+.choices.rc .choice.withpic .cpic{width:44px;height:44px;font-size:32px}
+@media (max-height:700px){.choice.withpic .cpic{width:44px;height:44px;font-size:32px}}
