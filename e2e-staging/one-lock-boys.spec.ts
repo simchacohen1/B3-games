@@ -28,7 +28,9 @@ const SCHED = (c: string) => `multiplayerCenter/workspaces/${WS}/classes/${c}/sc
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const owner = credentials?.adultAccounts.find(a => a.role === 'owner');
-test.skip(!SITE || !CLASS.startsWith('TEST-') || !CLASS2.startsWith('TEST-') || !TOKEN || !owner, 'NOT VERIFIED: run on GitHub (Staging browser tests) with the preview address.');
+// The fictional teacher the CI run makes this class's teacher (teacher.alef).
+const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
+test.skip(!SITE || !CLASS.startsWith('TEST-') || !CLASS2.startsWith('TEST-') || !TOKEN || !owner || !teacher, 'NOT VERIFIED: run on GitHub (Staging browser tests) with the preview address.');
 test.setTimeout(10 * 60 * 1000);
 
 let n = 0;
@@ -152,7 +154,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
 
   await test.step('The teacher side: ⚡ on the teacher bar with what is open, the link on Teacher Home, "In use" on the page', async () => {
     const t = await newPage(browser);
-    await signInAdult(t, owner!, SITE);
+    await signInAdult(t, teacher!, SITE);
     await t.goto(`${SITE}/teacher-home.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
     await answerClassQuestion(t);
     const pick = t.locator('#homeClassPick');
@@ -165,9 +167,15 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await shot(t, 'teacher-home-link-and-teacher-bar');
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#notYet')).toHaveText('In use: boys see exactly what is open here', { timeout: 60000 });
-    // The owner's switch for the whole site is shown (off on staging); it is never pressed here.
-    await expect(t.locator('#switchBtn')).toHaveText('Turn on the new lock');
-    await shot(t, 'page-in-use-with-owner-switch');
+    await expect(t.locator('#switchBox')).toBeHidden();   // the teacher has no site switch
+    await shot(t, 'teacher-page-in-use');
+    // The owner sees his switch for the whole site (off on staging); it is never pressed here.
+    const o = await newPage(browser);
+    await signInAdult(o, owner!, SITE);
+    await o.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    await expect(o.locator('#notYet')).toHaveText('In use: boys see exactly what is open here', { timeout: 60000 });
+    await expect(o.locator('#switchBtn')).toHaveText('Turn on the new lock');
+    await shot(o, 'owner-page-with-site-switch');
   });
 
   await test.step('3. A boy in two classes: during his other class\'s time only that class decides', async () => {
