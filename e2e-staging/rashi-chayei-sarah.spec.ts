@@ -23,7 +23,7 @@ test.setTimeout(240000);
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
 const CI_CLASS = process.env.FTT_CHAYEI_CLASS || '';
 let CLS = CI_CLASS;
-test.beforeAll(() => { if (!CI_CLASS && teacher?.uid) CLS = helper('create', '--name', 'rashi-chayei', '--teacher', teacher.uid).split(/\s+/).pop()!; });
+test.beforeAll(() => { if (!CI_CLASS && teacher?.uid) CLS = helper('create', '--name', 'rashi-chayei', '--student', 'test_student_alef', '--teacher', teacher.uid).split(/\s+/).pop()!; });
 test.afterAll(() => { if (CLS && !CI_CLASS) { try { helper('delete', CLS); } catch { console.error('Could not delete the temporary class ' + CLS); } } });
 
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
@@ -43,7 +43,8 @@ async function signInBoy(page: Page) {
   await page.locator('#studentNameInput').fill(boy!.name);
   await page.locator('#classPinInput').fill(boy!.passcode);
   await page.locator('#studentSignInBtn').click();
-  try { await page.getByRole('button', { name: 'Test Class Alef', exact: true }).click({ timeout: 15000 }); } catch { /* one class */ }
+  // The boy signs into the run's own temporary class (games open), never the shared Test Class Alef, whose games may be closed.
+  await page.getByRole('button', { name: new RegExp('Temp Test ' + CLS.slice(5), 'i') }).click({ timeout: 30000 });
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
 const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'rashi-letters', 'data', 'chayei-sarah-rashi.json'), 'utf8'));
