@@ -59,7 +59,9 @@ const homeFits = (p: Page) => p.evaluate(() => {
   return bad;
 });
 async function checkHome(p: Page, size: { width: number; height: number }, label: string, shotName?: string) {
-  await p.setViewportSize(size); await p.waitForTimeout(500);
+  // loaded at this size, like a boy's own screen (the site's Report a bug pill picks its free spot when the page loads)
+  await p.setViewportSize(size); await p.reload({ waitUntil: 'domcontentloaded' });
+  await expect(p.locator('#v-home')).toBeVisible({ timeout: 45000 }); await p.waitForTimeout(1500);
   await expect(p.locator('#startBtn')).toBeVisible();
   await noScroll(p, `home ${label}`);
   expect(await homeFits(p), `home ${label}`).toEqual([]);
