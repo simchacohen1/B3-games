@@ -177,8 +177,13 @@ test('Homework: Absent / Excused for one boy, one tap: not late, not missing, sh
   const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId: CLASS, ...body });
   try {
     await signInAdult(t, owner!, SITE);
-    await t.goto(SITE + '/assignment-center/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
+    // Teacher Home moves on by itself after the sign-in; let it settle first, so it cannot pull this page back to Home.
+    await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
+    for (let tries = 0; tries < 3; tries++) {
+      await t.goto(SITE + '/assignment-center/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
+      if (await t.locator('#app').waitFor({ state: 'visible', timeout: 30000 }).then(() => true, () => false)) break;
+    }
+    await expect(t.locator('#app')).toBeVisible({ timeout: 15000 });
     const now = Date.now();
     id = (await api({ action: 'create', title: 'Workbook page 12 · ' + RUN, details: 'Page 12.', items: [{ type: 'other', note: 'Workbook page 12' }],
       autoDone: true, publishNow: true, assignedAt: now - 3 * 86400000, dueAt: now - 86400000 })).id;
