@@ -106,7 +106,7 @@ test('Posuk Practice: Absent / Excused from the breakdown and the marking screen
     await expect(bd).toContainText('Saved', { timeout: 30000 });
     await expect(row(page, 'Testboy Gimmel')).toContainText('20%');
     await expect(row(page, 'Testboy Gimmel')).not.toContainText('missed');
-    await expect(bd.locator('tr', { hasText: 'Whole day' })).toContainText('Absent');
+    await expect(bd.locator('tr', { has: page.locator('td', { hasText: /^Whole day$/ }) })).toContainText('Absent');
     await expect(bd.locator('tr.wpn-excrow')).toHaveCount(3);                // the day line + its two missed pesukim
     await page.screenshot({ path: path.join(SHOTS, '3-whole-day-absent-graded-work-still-counts.png') });
     const overlap = await overlapsAtEverySize(page);
