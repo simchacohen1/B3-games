@@ -298,7 +298,8 @@ button.link:hover{background:none;color:var(--navy)}
 /* By boy: one row per boy, worst first. */
 .boy-key{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
 .boy-rows{display:flex;flex-direction:column;gap:6px}
-.boy-row{display:grid;grid-template-columns:minmax(110px,170px) 150px minmax(0,1fr);align-items:center;gap:10px;background:#fff;border:1px solid var(--border);border-left:6px solid #c9d3e0;border-radius:10px;padding:7px 12px}
+.boy-row{display:grid;grid-template-columns:minmax(90px,150px) 130px minmax(0,1fr);align-items:center;gap:10px;background:#fff;border:1px solid var(--border);border-left:6px solid #c9d3e0;border-radius:10px;padding:7px 12px}
+.boy-row.open{box-shadow:0 0 0 2px var(--navy)}
 .boy-row.lv-behind{border-left-color:var(--red)}.boy-row.lv-some{border-left-color:#e0b100}.boy-row.lv-all{border-left-color:var(--green)}
 .boy-name{text-align:left;font-size:15px;overflow-wrap:anywhere}
 .boy-prog{display:flex;align-items:center;gap:8px}
@@ -307,7 +308,7 @@ button.link:hover{background:none;color:var(--navy)}
 .lv-behind .boy-bar>i{background:var(--red)}.lv-some .boy-bar>i{background:#e8b800}.lv-all .boy-bar>i{background:var(--green)}
 .boy-count{font-weight:800;font-size:14px;white-space:nowrap;min-width:44px}
 .boy-info{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
-.miss{font-size:13px;font-weight:700;padding:3px 9px;border-radius:8px;background:#f1f4f9;color:var(--text);border:1px solid var(--border);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.miss{font-size:13px;font-weight:700;padding:3px 9px;border-radius:8px;background:#f1f4f9;color:var(--text);border:1px solid var(--border);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .miss.late{background:var(--red-bg);color:#a02020;border-color:#f0b4b4}
 .miss.more{background:none;color:var(--blue-dark);border-style:dashed}
 .boy-alldone{color:#1a7a47;font-weight:800;font-size:14px}
@@ -782,7 +783,8 @@ function renderStudentList(box){var d=state.data,rows=HomeworkByBoy.rows({classI
   if(!rows.length){box.append(el('div','No students in this class yet.','card muted'));return}
   box.append(el('p','Worst first. Red: past due. Yellow: some missing. Green: all done. Tap a name for everything he has.','boy-key'));
   var list=el('div',null,'boy-rows');
-  rows.forEach(function(m){var r=el('div',null,'boy-row lv-'+m.level);r.dataset.boy=m.id;r.dataset.level=m.level;
+  var openId=state.sel&&state.sel.kind==='boy'?state.sel.sid:'';
+  rows.forEach(function(m){var r=el('div',null,'boy-row lv-'+m.level+(m.id===openId?' open':''));r.dataset.boy=m.id;r.dataset.level=m.level;
     var nm=el('button',m.name,'link boy-name');nm.type='button';nm.onclick=function(){openStudent(m.id)};
     var prog=el('div',null,'boy-prog'),bar=el('span',null,'boy-bar'),fill=el('i');fill.style.width=(m.given?Math.round(100*m.done/m.given):0)+'%';bar.append(fill);
     bar.setAttribute('role','img');bar.setAttribute('aria-label',BOY_LEVEL[m.level]+': '+m.done+' of '+m.given+' done');bar.title=BOY_LEVEL[m.level];
@@ -790,7 +792,7 @@ function renderStudentList(box){var d=state.data,rows=HomeworkByBoy.rows({classI
     var info=el('div',null,'boy-info');
     if(m.level==='all')info.append(el('span','All done ✓','boy-alldone'));
     if(m.level==='none')info.append(el('span','Nothing given yet','muted'));
-    var SHOW=3;m.missing.slice(0,SHOW).forEach(function(x){var c=el('button',x.title,'miss'+(x.late?' late':''));c.type='button';c.dataset.missing=x.id;c.title=x.title+(x.late?' · past due':' · not done yet');c.setAttribute('aria-label',m.name+' is missing '+x.title+(x.late?', past due':''));c.onclick=function(){var a=findAssignment(x.id);if(a)state.listTab=tabOf(a);state.reportView='assignments';selectBoy(x.id,m.id)};info.append(c)});
+    var SHOW=3;m.missing.slice(0,SHOW).forEach(function(x){var c=el('button',x.title,'miss'+(x.late?' late':''));c.type='button';c.dataset.missing=x.id;c.title=x.title+(x.late?' · past due':' · not done yet');c.setAttribute('aria-label',m.name+' is missing '+x.title+(x.late?', past due':''));c.onclick=function(){selectBoy(x.id,m.id)};info.append(c)});
     if(m.missing.length>SHOW){var more=el('button','+'+(m.missing.length-SHOW)+' more','miss more');more.type='button';more.title=m.missing.slice(SHOW).map(function(x){return x.title+(x.late?' (past due)':'')}).join('\n');more.onclick=function(){openStudent(m.id)};info.append(more)}
     if(m.waiting.length)info.append(el('span','⏳ '+(m.waiting.length>1?m.waiting.length+' ':'')+'waiting for your check','boy-tag wait'));
     if(m.returned.length)info.append(el('span','↩ sent back'+(m.returned.length>1?' ('+m.returned.length+')':''),'boy-tag back'));

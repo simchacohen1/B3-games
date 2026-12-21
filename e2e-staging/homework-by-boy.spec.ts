@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, watchPage, signInStudent, signInAdult } from './staging-common';
+import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Assignments "By boy" (21 Dec 2026), on the REAL staging homework server. The fictional teacher gives five fresh fictional boys three
 // assignments (one already past due) and puts each boy in a different state. "By boy" must show one row per boy, worst first, with
@@ -25,7 +26,7 @@ const boys: { classId: string; boys: { id: string; name: string; passcode: strin
 test.skip(!SITE || !teacherAccount || !boys || boys.boys.length < 5, 'NOT VERIFIED: needs FTT_HWBYBOY_PREVIEW, fresh boys (students=5) and the fictional teacher');
 test.setTimeout(300000);
 
-const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
+const shot = async (page: Page, name: string) => { await page.waitForTimeout(500); return page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -138,18 +139,27 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
     expect(await fits(t)).toBe(true);
     await shot(t, '01-by-boy-worst-first-1366x768');
 
-    // Tapping a missing assignment opens that boy on that assignment.
+    // Tapping a missing assignment opens that boy on that assignment beside the list; By boy stays open.
     await row(behind).locator('.miss.late').click();
+    await expect(t.locator('#viewStudents')).toHaveAttribute('aria-pressed', 'true');
+    await expect(row(behind)).toHaveClass(/open/);
     await expect(t.locator('#boyPanel')).toContainText(behind.name);
     await expect(t.locator('#boyPanel')).toContainText(titles[0]);
     await shot(t, '02-tap-missing-opens-boy-on-that-assignment');
 
     // A small laptop / Chromebook: still one screen, nothing cut off.
     await t.setViewportSize({ width: 1280, height: 720 });
-    await t.locator('#viewStudents').click();
     await expect(row(behind)).toBeVisible();
     expect(await fits(t)).toBe(true);
     await shot(t, '03-by-boy-1280x720');
+
+    // Nothing overlaps on the By boy view (laptop, small laptop, Chromebook), with and without a boy open beside it.
+    expect(await overlapsAtEverySize(t)).toEqual([]);
+    await t.getByRole('button', { name: 'Close details' }).click();
+    await expect(t.locator('#boyPanel')).toHaveCount(0);
+    expect(await overlapsAtEverySize(t)).toEqual([]);
+    await t.setViewportSize({ width: 1366, height: 768 });
+    await shot(t, '04-by-boy-panel-closed-1366x768');
 
     expect(tw.productionRequests).toEqual([]);
     expect(tw.pageErrors).toEqual([]);
