@@ -96,8 +96,8 @@ if (cmd === 'seed') {
     let row; try { row = JSON.parse(line); } catch { continue; }
     const name = row.name || '';
     if (!/(^|\.)(get|once|listen|realtime-read|rest-read)/i.test(name) && !/read/i.test(name)) continue;
-    const paths = [].concat(row.path || [], row.pathString || []).map(p => Array.isArray(p) ? '/' + p.join('/') : String(p));
-    const hit = paths.find(p => p.includes('/classes/' + CLASS));
+    const p = row.path ?? row.pathString ?? '';
+    const hit = [Array.isArray(p) ? '/' + p.join('/') : String(p)].find(s => s.includes('/classes/' + CLASS));
     if (!hit) continue;
     const b = Number(row.bytes || 0); readBytes += b; reads += 1;
     const key = hit.replace(/.*\/classes\/[^/]+/, '') || '(whole class)';
