@@ -13,6 +13,7 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 //   FTT_AE_PREVIEW = staging preview address, FTT_AE_CLASS = your own temporary TEST-… class (or the CI run's class)
 const SITE = String(process.env.FTT_AE_PREVIEW || '').replace(/\/$/, '');
 const CLASS = String(process.env.FTT_AE_CLASS || '');
+const HW_SITE = 'https://fun-torah-tools-staging.web.app';
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_AE_PREVIEW must be a fun-torah-tools-staging address.');
 if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('FTT_AE_CLASS must be your own temporary TEST-… class.');
 const SHOTS = process.env.FTT_AE_SHOTS || path.join('staging-results', 'absent-excused');
@@ -175,12 +176,18 @@ test('Homework: Absent / Excused for one boy, one tap: not late, not missing, sh
   t.on('pageerror', e => console.log('HOMEWORK-JS-ERROR', String(e).slice(0, 300)));
   let id = '';
   const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId: CLASS, ...body });
+  // The homework page and its server only work on the main staging address (its staging guard and the server's allowed
+  // addresses refuse a branch's own preview channel). So the test runs there, and this branch's version of the homework
+  // teacher page is served from the checkout: the page under test is this branch's, the server is the staging one.
+  const branchPage = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'teacher.html'), 'utf8');
+  await t.route(u => u.origin === HW_SITE && u.pathname === '/assignment-center/teacher.html',
+    r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: branchPage }));
   try {
-    await signInAdult(t, owner!, SITE);
+    await signInAdult(t, owner!, HW_SITE);
     // Teacher Home moves on by itself after the sign-in; let it settle first, so it cannot pull this page back to Home.
     await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
     for (let tries = 0; tries < 3; tries++) {
-      await t.goto(SITE + '/assignment-center/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
+      await t.goto(HW_SITE + '/assignment-center/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
       if (await t.locator('#app').waitFor({ state: 'visible', timeout: 30000 }).then(() => true, () => false)) break;
     }
     await expect(t.locator('#app')).toBeVisible({ timeout: 15000 });
