@@ -22,7 +22,7 @@
   var RANK = { behind: 0, some: 1, all: 2, none: 3 };
 
   // input: { classId, students: {id: {name}}, assignments: [{id, title, dueAt, students: {id: rec}}],
-  //          state(a, rec) -> 'done' | 'waiting' | 'returned' | 'open', late(a, rec) -> true when past due and not handed in }
+  //          state(a, rec) -> 'done' | 'waiting' | 'returned' | 'open' | 'excused' (Absent / Excused: not counted), late(a, rec) -> true when past due and not handed in }
   // Drafts must already be left out (boys never saw them).
   function rows(input) {
     var map = {}, classId = input.classId;
@@ -35,6 +35,7 @@
       Object.keys(a.students || {}).forEach(function (id) {
         if (!inClass(classId, id)) return;
         var rec = a.students[id], m = row(id, rec.name), st = input.state(a, rec);
+        if (st === 'excused') return;
         m.given++;
         if (st === 'done' || st === 'waiting') m.done++;
         if (st === 'waiting') m.waiting.push(a.id);

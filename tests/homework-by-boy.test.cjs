@@ -40,6 +40,15 @@ test('missing names: past due first; sent back work is missing and tagged', () =
   assert.equal(rows[0].level, 'behind');
 });
 
+test('Absent / Excused for an assignment is not counted for him: not given, not missing', () => {
+  const rows = B.rows({ classId: 'TEST-X', state, late, students: { b: { name: 'B' } },
+    assignments: [A('past', 100, { b: { st: 'excused' } }), A('done', 9000, { b: { st: 'done' } })] });
+  assert.equal(rows[0].given, 1);
+  assert.deepEqual(rows[0].missing, []);
+  assert.equal(rows[0].level, 'all');
+  assert.match(page, /k==='excused'\?'excused'/, 'the page passes excused through');
+});
+
 test('more boys behind first: more past due, then more missing', () => {
   const rows = B.rows({ classId: 'TEST-X', state, late, students: {},
     assignments: [A('p1', 1, { x: { name: 'X', st: 'open' }, y: { name: 'Y', st: 'open' } }), A('p2', 2, { x: { name: 'X', st: 'done' }, y: { name: 'Y', st: 'open' } })] });
