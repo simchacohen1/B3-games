@@ -19,8 +19,19 @@ test('attendance: dailyAttendance decides, a saved day with no attendance record
 });
 
 test('recordings count on the day he recorded them; deleted ones do not count; ones waiting for a grade do', () => {
-  const days = C.recordingDays({ a: rec('2026-12-15', 7), b: rec('2026-12-15', null), c: rec('2026-12-16', 9, { status: 'deleted' }), d: rec('2026-12-20', 9) }, range);
+  const days = C.recordingDays({ a: rec('2026-12-15', 7), b: rec('2026-12-15', null, { startPosuk: 2, endPosuk: 2 }), c: rec('2026-12-16', 9, { status: 'deleted' }), d: rec('2026-12-20', 9) }, range);
   assert.deepEqual(days, { '2026-12-15': 2 });
+});
+
+test('each pasuk counts once, on the first day he recorded it: a re-recording after a redo is not a new recording', () => {
+  // Levi, week of Dec 13: Tue 23:1; Wed redo-again of 23:1 + 23:2 + 23:3; Thu 23:4-6 + again 23:3.
+  const k = (day, key, status) => ({ status: status || 'scored', score: 8, submittedAt: at(day), posukKeys: [key] });
+  const subs = { a: k('2026-12-15', 'ChayeiSarah_23_1', 'redo'), b: k('2026-12-16', 'ChayeiSarah_23_1', 'redo'), c: k('2026-12-16', 'ChayeiSarah_23_2'), d: k('2026-12-16', 'ChayeiSarah_23_3'),
+    e: k('2026-12-17', 'ChayeiSarah_23_4', 'redo'), f: k('2026-12-17', 'ChayeiSarah_23_5', 'redo'), g: k('2026-12-17', 'ChayeiSarah_23_6', 'redo'), h: k('2026-12-17', 'ChayeiSarah_23_3', 'redo'),
+    old: k('2026-12-10', 'ChayeiSarah_22_20'), again: k('2026-12-15', 'ChayeiSarah_22_20') };
+  assert.deepEqual(C.recordingDays(subs, range), { '2026-12-15': 1, '2026-12-16': 2, '2026-12-17': 3 });
+  // a deleted first try does not hold the pasuk: the kept recording counts on its own day
+  assert.deepEqual(C.recordingDays({ x: k('2026-12-15', 'P_1_1', 'deleted'), y: k('2026-12-16', 'P_1_1') }, range), { '2026-12-16': 1 });
 });
 
 test('missed = short of what the class usually did that day (median of boys present); absent days and days with no attendance never count', () => {

@@ -134,13 +134,26 @@
   // On a day a boy was marked present, the class "usually" makes some number of recordings: the middle count (median, the
   // lower middle when even) of the boys marked present that day. Each recording he is short of that, that day, is a missed
   // recording and counts as 0 in his Posuk Practice mark. A day he was absent, or a day with no attendance, never counts.
-  // Recordings count on the day he recorded them (deleted ones do not count; ones still waiting for a grade do count).
+  // Recordings count on the day he recorded them (deleted ones do not count; ones still waiting for a grade, and ones sent back
+  // for a redo, do count). Each pasuk counts ONCE, on the first day he recorded it: re-recording an earlier pasuk (after a redo,
+  // or again the next day) is not a new recording, so it cannot cover a pasuk he skipped that day. (Fixed 20 Dec 2026: Levi's
+  // re-recordings of Tuesday's and Wednesday's pesukim were counted as new ones.)
+  const recordingKey = sub => {
+    const keys = Array.isArray(sub.posukKeys) && sub.posukKeys.length ? sub.posukKeys.map(String) : (sub.selectionKey ? [String(sub.selectionKey)] : []);
+    if (keys.length) return keys.join('+');
+    const ref = perekPosukLabel(sub.perek, sub.startPosuk, sub.endPosuk);
+    return ref ? (sub.sefer || '') + ' ' + ref : '';
+  };
   function recordingDays(subs, range) {
-    const days = {};
+    const first = {};                     // pasuk -> earliest time he recorded it (any week)
+    let n = 0;
     Object.values(subs || {}).forEach(sub => {
-      if (!sub || String(sub.status || '') === 'deleted' || !inWeek(sub.submittedAt, range)) return;
-      const d = nyDateIso(Number(sub.submittedAt)); days[d] = (days[d] || 0) + 1;
+      if (!sub || String(sub.status || '') === 'deleted' || !Number.isFinite(Number(sub.submittedAt))) return;
+      const k = recordingKey(sub) || ('#' + (n++)), t = Number(sub.submittedAt);
+      if (!(k in first) || t < first[k]) first[k] = t;
     });
+    const days = {};
+    Object.values(first).forEach(t => { if (inWeek(t, range)) { const d = nyDateIso(t); days[d] = (days[d] || 0) + 1; } });
     return days;
   }
   // One boy's attendance for the week from Student Rewards: dailyAttendance/<rewardsId>/<classId>/<date> = {status} and
