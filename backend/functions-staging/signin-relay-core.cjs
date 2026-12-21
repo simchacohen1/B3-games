@@ -54,10 +54,12 @@ async function withTimeout(fetchImpl, url, init, ms) {
 }
 
 // Remembers which API keys were checked: true = this project's key, false = another project's (or no) key.
-function makeKeyChecker({ fetchImpl, projectId }) {
+// Google answers with the project NUMBER (for example 568530046190), so projectIds holds the number (and the name).
+function makeKeyChecker({ fetchImpl, projectIds }) {
+  const ids = (projectIds || []).map(String).filter(Boolean);
   const known = new Map();
   return async function keyIsOurs(key, referer) {
-    if (!KEY_FORMAT.test(String(key || '')) || !projectId) return false;
+    if (!KEY_FORMAT.test(String(key || '')) || !ids.length) return false;
     if (known.has(key)) return known.get(key);
     let res;
     try {
@@ -68,7 +70,7 @@ function makeKeyChecker({ fetchImpl, projectId }) {
     }
     if (res.status >= 500) return false;
     let ours = false;
-    try { ours = res.ok && String((await res.json()).projectId || '') === projectId; } catch (e) { ours = false; }
+    try { ours = res.ok && ids.includes(String((await res.json()).projectId || '')); } catch (e) { ours = false; }
     known.set(key, ours);
     return ours;
   };

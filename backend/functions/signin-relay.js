@@ -5,7 +5,9 @@ const {relay,makeKeyChecker}=require('./signin-relay-core.cjs');
 
 const ORIGINS=['https://simchacohen1.github.io','https://sols.tools','https://www.sols.tools'];
 const projectId=process.env.GCLOUD_PROJECT||(()=>{try{return JSON.parse(process.env.FIREBASE_CONFIG||'{}').projectId||'';}catch(e){return '';}})();
-const keyIsOurs=makeKeyChecker({fetchImpl:(...a)=>fetch(...a),projectId});
+// Google names the project by its number when checking a key (the site's messagingSenderId).
+const PROJECT_NUMBER='568530046190';
+const keyIsOurs=makeKeyChecker({fetchImpl:(...a)=>fetch(...a),projectIds:[PROJECT_NUMBER,projectId]});
 
 exports.funTorahSignInRelay=onRequest({region:'us-central1',cors:ORIGINS,maxInstances:20,memory:'256MiB',cpu:1,concurrency:40,timeoutSeconds:30},async(req,res)=>{
  res.set('Cache-Control','no-store');

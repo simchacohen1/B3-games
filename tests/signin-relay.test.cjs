@@ -97,9 +97,9 @@ test('server: an unreachable Google gives 504, and the log never holds tokens or
 
 test('server: the API key must belong to this project (checked with Google once, then remembered)', async () => {
   let asked = 0;
-  const check = core.makeKeyChecker({ projectId: 'b3-games', fetchImpl: async url => {
+  const check = core.makeKeyChecker({ projectIds: ['568530046190', 'b3-games'], fetchImpl: async url => {
     asked++;
-    return fakeResponse(200, { projectId: url.includes(KEY) ? 'b3-games' : 'someone-else' });
+    return fakeResponse(200, { projectId: url.includes(KEY) ? '568530046190' : '644865469135' });
   } });
   assert.equal(await check(KEY), true);
   assert.equal(await check(KEY), true);
@@ -107,7 +107,7 @@ test('server: the API key must belong to this project (checked with Google once,
   assert.equal(await check('AIza' + 'z'.repeat(35)), false);
   assert.equal(await check('not-a-key'), false);
   assert.equal(asked, 2, 'a malformed key is refused without asking Google');
-  const down = core.makeKeyChecker({ projectId: 'b3-games', fetchImpl: async () => { throw new Error('down'); } });
+  const down = core.makeKeyChecker({ projectIds: ['568530046190'], fetchImpl: async () => { throw new Error('down'); } });
   assert.equal(await down(KEY), false);
 });
 
@@ -117,6 +117,10 @@ test('server: both index files export the relay, live and staging origins are ou
   const live = read('backend/functions/signin-relay.js');
   assert.match(live, /const ORIGINS=\['https:\/\/simchacohen1\.github\.io','https:\/\/sols\.tools','https:\/\/www\.sols\.tools'\];/);
   assert.match(read('backend/functions-staging/signin-relay.js'), /isAllowedOrigin:isStagingOrigin/);
+  // Each copy checks keys against its own project's number (the site config's messagingSenderId).
+  assert.match(live, /PROJECT_NUMBER='568530046190'/);
+  assert.match(read('firebase-config.js'), /messagingSenderId: "568530046190"/);
+  assert.match(read('backend/functions-staging/signin-relay.js'), /PROJECT_NUMBER='644865469135'/);
 });
 
 // ---- Page side: run domain-redirect.js in a small fake browser ----
