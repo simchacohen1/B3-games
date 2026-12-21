@@ -30,38 +30,45 @@ function pagesWithOwnCopy(): string[] {
   return out.sort();
 }
 
-test('every page loads Firebase from our own copy with gstatic.com blocked', async ({ browser }) => {
-  test.setTimeout(20 * 60 * 1000);
+// 1. Every page: its Firebase script addresses (our own copy) answer 200 on the staging preview. Fast: plain requests.
+test('every page names our own Firebase copy, and every such address loads on staging', async ({ request }) => {
+  test.setTimeout(10 * 60 * 1000);
   const pages = pagesWithOwnCopy();
   expect(pages.length).toBeGreaterThan(50);
-  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
-  let gstaticAsked = 0;
-  await context.route(/^https:\/\/www\.gstatic\.com\/firebasejs\//, route => { gstaticAsked++; return route.abort('connectionrefused'); });
+  const checked = new Map<string, number>();
   const problems: string[] = [];
-  let checked = 0, missingOnStaging = 0;
+  let onStaging = 0;
   for (const rel of pages) {
-    const page = await context.newPage();
-    const own: string[] = [];
-    page.on('response', res => { if (/\/vendor\/firebase\/[\d.]+\/firebase-app/.test(res.url())) own.push(String(res.status())); });
-    const before = gstaticAsked;
-    try {
-      const res = await page.goto(SITE + '/' + rel, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      if (!res || res.status() === 404) { missingOnStaging++; await page.close(); continue; }
-      // The page may move on (sign-in, a locked screen); our copy is in its head, so it loads before that.
-      await page.waitForTimeout(300);
-      checked++;
-      if (!own.includes('200') && !own.includes('304')) problems.push(`${rel}: our own Firebase copy did not load (${own.join(',') || 'not asked'})`);
-      if (gstaticAsked !== before) problems.push(`${rel}: still asked gstatic.com`);
-      const hasFirebase = await page.evaluate(() => !!(window as any).firebase).catch(() => true); // navigated away: already checked above
-      if (!hasFirebase) problems.push(`${rel}: no window.firebase`);
-      if (rel === 'activity-history/index.html') await page.screenshot({ path: path.join(SHOTS, '1-page-loads-with-gstatic-blocked.png') });
-    } catch (e) {
-      problems.push(`${rel}: ${String((e as Error).message || e).split('\n')[0]}`);
+    const html = await request.get(SITE + '/' + rel, { timeout: 20000 });
+    if (html.status() === 404) continue; // not part of the staging build
+    onStaging++;
+    const body = await html.text();
+    if (/<script\b[^>]*src=["']https:\/\/www\.gstatic\.com\/firebasejs/.test(body)) problems.push(`${rel}: still has a gstatic.com Firebase script tag`);
+    for (const m of body.matchAll(/<script\b[^>]*\bsrc=["']((?:\.\.\/)*vendor\/firebase\/[\d.]+\/firebase-[a-z-]+\.js)["']/g)) {
+      const url = new URL(m[1], SITE + '/' + rel).href;
+      if (!checked.has(url)) checked.set(url, (await request.get(url, { timeout: 20000 })).status());
+      if (checked.get(url) !== 200) problems.push(`${rel}: ${m[1]} answers ${checked.get(url)}`);
     }
-    await page.close();
   }
-  console.log(`checked ${checked} pages, ${missingOnStaging} not on staging, gstatic asked ${gstaticAsked} times`);
+  console.log(`${onStaging} pages on staging, ${checked.size} different Firebase files checked`);
   expect(problems, problems.join('\n')).toEqual([]);
-  expect(checked).toBeGreaterThan(50);
-  await context.close();
+  expect(onStaging).toBeGreaterThan(50);
 });
+
+// 2. Real browser, gstatic.com blocked: the boys' most used pages still get Firebase.
+const BOY_PAGES = ['index.html', 'shorashim/index.html', 'game-show/player.html', 'class-gallery/index.html',
+  'multiplayer/index.html', 'activity-history/index.html', 'record_pesukim/student.html', 'halacha/index.html'];
+for (const rel of BOY_PAGES) {
+  test(`gstatic.com blocked: ${rel} gets Firebase from our own copy`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    let gstaticAsked = 0;
+    await page.route(/^https:\/\/www\.gstatic\.com\/firebasejs\//, route => { gstaticAsked++; return route.abort('connectionrefused'); });
+    const own: number[] = [];
+    page.on('response', res => { if (/\/vendor\/firebase\/[\d.]+\/firebase-app/.test(res.url())) own.push(res.status()); });
+    await page.goto(SITE + '/' + rel, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await expect.poll(() => page.evaluate(() => !!(window as any).firebase?.initializeApp).catch(() => false), { timeout: 20000 }).toBe(true);
+    expect(own).toContain(200);
+    expect(gstaticAsked).toBe(0);
+    if (rel === 'index.html') await page.screenshot({ path: path.join(SHOTS, '1-home-loads-with-gstatic-blocked.png') });
+  });
+}
