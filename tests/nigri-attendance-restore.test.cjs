@@ -80,3 +80,9 @@ test('page wiring: loads the helper, merges saved days in dpLoad, and keeps draf
   assert.match(html, /function draftKey\(section, date\) \{ return `\$\{section\}__\$\{date\}`; \}/);
   assert.match(html, /drafts\[draftKey\(classSelect\.value, dateInput\.value\)\]/);
 });
+
+test('the reset button says what it does now: back to what is saved', () => {
+  assert.match(html, /id="resetBtn"[^>]*>Reset to saved<\/button>/);
+  assert.doesNotMatch(html, /Reset all to Present \/ Good/);
+  assert.match(html, /resetBtn\.addEventListener\("click", \(\) => \{ clearCurrentDraft\(\); renderStudents\(\{ skipDraft: true \}\); \}\)/);
+});

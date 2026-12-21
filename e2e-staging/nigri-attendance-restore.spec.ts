@@ -104,6 +104,15 @@ test('Attendance page loads the saved day, keeps unsaved changes, and keeps clas
     await expect(period(page, b, 'class2')).toHaveValue('late');
     for (const key of PERIODS) await expect(period(page, a, key)).toHaveValue('absent');
     await shot(page, '05-back-on-first-class-changes-kept');
+
+    // "Reset to saved" drops the unsaved changes and shows the saved day again.
+    await expect(page.locator('#resetBtn')).toHaveText('Reset to saved');
+    await page.locator('#resetBtn').click();
+    await page.locator('#studentList select.rating').first().waitFor({ timeout: 60000 });
+    await expect(period(page, b, 'class2')).toHaveValue('present');
+    await expect(row(page, b).locator('select.rating').first()).toHaveValue('Excellent');
+    for (const key of PERIODS) await expect(period(page, a, key)).toHaveValue('absent');
+    await shot(page, '06-reset-to-saved');
   } finally {
     // Remove the test date's Daily Points and put the balances back.
     if (saved) await page.evaluate(async ({ classId, sids, date }) => {
