@@ -36,6 +36,8 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
   const tCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const t = await tCtx.newPage();
   await t.addInitScript(({ cls, ids }) => { (window as any).HW_MORNING_BOYS_TEST = { [cls]: ids }; }, { cls: classId, ids: morning });
+  // watchPage first: Playwright runs the newest route first, so the branch page routes below must come after its catch-all.
+  const tw = await watchPage(t);
   const branchPage = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'teacher.html'), 'utf8');
   const branchScript = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'boy-progress.js'), 'utf8')
     .replace(/\/\*morning-lists\*\/[\s\S]*?\/\*end-morning-lists\*\//, '(typeof window !== "undefined" && window.HW_MORNING_BOYS_TEST) || {}');
@@ -50,7 +52,6 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
   });
   await t.route(u => u.origin === HW_SITE && u.pathname === '/assignment-center/boy-progress.js',
     r => r.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: branchScript }));
-  const tw = await watchPage(t);
   const ids: string[] = [];
   const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId, ...body });
   const stamp = Date.now();
