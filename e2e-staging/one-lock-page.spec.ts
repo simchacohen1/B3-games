@@ -186,7 +186,16 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await group(page, 'recess').click();
     await expect(page.locator('#status')).toHaveText(/^Recess games is closed until /, { timeout: 60000 });
     await expect(group(page, 'recess')).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
-    await expect(page.locator('#bannerTitle')).toHaveText('The site is CLOSED for your boys right now');
+    // The plan saved above opens Homework every day 5–8 pm (after school) and Recess games 10–12 on days off. The answer at the
+    // top follows that plan, so what it should say depends on the time this test runs (it failed at 5:38 pm on 21 Dec 2026).
+    const at = nyNow();
+    if (at.minute >= 17 * 60 && at.minute < 20 * 60) {
+      await expect(page.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now');
+      await expect(page.locator('#bannerList')).toContainText('Homework');
+      await expect(page.locator('#bannerList')).not.toContainText('Recess games');
+    } else if (!((at.day === 'sat' || at.day === 'sun') && at.minute >= 600 && at.minute < 720)) {
+      await expect(page.locator('#bannerTitle')).toHaveText('The site is CLOSED for your boys right now');
+    }
     now = Object.values((await saved()).now || {}) as any[];
     expect(now.length).toBe(1);   // the newer tap replaced the older one
     expect(now[0].items.checkers).toBe(false);
