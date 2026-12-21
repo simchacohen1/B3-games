@@ -24,14 +24,14 @@ function arcadeGames() {
 }
 
 test('the Arcade icons and names are the same as the Arcade tiles (multiplayer/center.js)', () => {
-  const { B3OneLockIcons: I } = load();
+  const { B3ItemIcons: I } = load();
   const games = arcadeGames();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(Object.keys(I.ARCADE).sort())), JSON.parse(JSON.stringify(games.map(g => g.key).sort())));
   games.forEach(g => assert.deepStrictEqual(Array.from(I.ARCADE[g.key]), [g.icon, g.name], g.key));
 });
 
 test('every item has a real icon and name; a boys\' home tile wins over the Arcade tile', () => {
-  const ctx = load(), I = ctx.B3OneLockIcons, P = ctx.B3ArcadeOpen;
+  const ctx = load(), I = ctx.B3ItemIcons, P = ctx.B3ArcadeOpen;
   const items = (P && P.ITEMS) || [];
   assert.ok(items.length > 40, 'all items loaded');
   items.forEach(i => { const l = I.iconFor(i); assert.ok(l.icon && l.icon !== '⬜', i.id + ' has an icon'); assert.ok(l.name, i.id + ' has a name'); });
@@ -39,11 +39,14 @@ test('every item has a real icon and name; a boys\' home tile wins over the Arca
   ctx.B3HomeToolRegistry.groups.forEach(g => g.tiles.forEach(t => { if (!t.companion && t.studentHome !== false && !home[t.id]) home[t.id] = t; }));
   ['shorashim', 'yiddish', 'gematria', 'chazara', 'halacha', 'my-island'].forEach(id => {
     const l = I.iconFor({ id, name: id }), t = home[id];
-    assert.strictEqual(l.icon, t.icon, id); assert.strictEqual(l.name, t.studentTitle || t.title, id);
+    assert.strictEqual(l.icon, t.icon, id); assert.strictEqual(l.name, t.title, id);
   });
   assert.strictEqual(I.iconFor({ id: 'yiddish' }).kind, 'img');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(I.iconFor({ id: 'checkers', name: 'Checkers' }))), { icon: '♟️', kind: '', name: 'Checkers' });
   assert.strictEqual(I.iconFor({ id: 'class-pointer', name: 'Class Pointer' }).icon, '👆');
+  // The two Davening items must not both be called "Davening".
+  assert.notStrictEqual(I.iconFor({ id: 'chayus-meter', name: 'x' }).name, I.iconFor({ id: 'davening', name: 'x' }).name);
+  assert.strictEqual(I.iconFor({ id: 'chayus-meter', name: 'x' }).name, 'Chayus Meter');
 });
 
 test('the picker: one screen of icon tiles under group headings, no tabs, no search box', () => {

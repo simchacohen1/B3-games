@@ -64,7 +64,7 @@
   var itemsOf = function (cat) { return P.ITEMS.filter(function (i) { return L.categoryOf(i.id, rec, null) === cat; }); };
   var nameOf = function (id) { var i = P.ITEMS.filter(function (x) { return x.id === id; })[0]; return i ? i.name : id; };
   // The icon and name the boys see on their own tiles (shared/one-lock-icons.js).
-  var shown = function (item) { return window.B3OneLockIcons ? window.B3OneLockIcons.iconFor(item) : { icon: '', kind: '', name: item.name }; };
+  var shown = function (item) { return window.B3ItemIcons ? window.B3ItemIcons.iconFor(item) : { icon: '', kind: '', name: item.name }; };
 
   // ---------- record <-> draft ----------
   function rowsOf(slots) {

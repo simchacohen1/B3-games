@@ -1,6 +1,7 @@
 (function (root) {
   // The icon and name of each item in "Open one game for some boys…" (one-lock.html): the SAME icon and name the boys see.
-  // 1. A tile on the boys' home page: its icon and name, from shared/home-tool-registry.js (the one source of those tiles).
+  // 1. A tile on the boys' home page: its icon and name (the tool's own name: Chayus Meter, not the boys' "Davening", so the
+  //    two Davening items can be told apart), from shared/home-tool-registry.js (the one source of those tiles).
   // 2. Otherwise an Arcade game: its icon and name on the Arcade's own tile. ARCADE is a copy of multiplayer/center.js GAMES;
   //    tests/one-lock-icons.test.cjs fails if the two ever differ.
   // 3. Otherwise a teacher tool on Teacher Home with the same id (Class Pointer, Chavrusa…), then a few fixed ones.
@@ -33,14 +34,14 @@
   // { icon, kind: '' | 'img' | 'rashi', name } for one item ({ id, name } from arcade-open-policy.js ITEMS).
   function iconFor(item) {
     var t = homeTile(item.id);
-    if (t) return { icon: t.icon, kind: t.iconKind || '', name: t.studentTitle || t.title };
+    if (t) return { icon: t.icon, kind: t.iconKind || '', name: t.title };
     var a = ARCADE[item.id];
     if (a) return { icon: a[0], kind: '', name: a[1] };
     var f = FIXED[item.id];
     if (f) return { icon: f[0], kind: '', name: f[1] };
     t = anyTile(item.id);
-    if (t) return { icon: t.icon, kind: t.iconKind || '', name: item.name };
+    if (t) return { icon: t.icon, kind: t.iconKind || '', name: t.title || item.name };
     return { icon: '⬜', kind: '', name: item.name };
   }
-  root.B3OneLockIcons = Object.freeze({ ARCADE: ARCADE, iconFor: iconFor });
+  root.B3ItemIcons = Object.freeze({ ARCADE: ARCADE, iconFor: iconFor });
 })(typeof window !== 'undefined' ? window : globalThis);
