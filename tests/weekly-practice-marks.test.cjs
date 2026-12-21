@@ -36,7 +36,7 @@ test('averages every graded item of the week, skips other weeks, and counts ungr
     attempts: { k1: { x: { timestamp: mid, comprehensionScore: 80 }, y: { timestamp: mid, comprehensionScore: 100 }, z: { timestamp: range.to, comprehensionScore: 0 }, n: { timestamp: mid } } },
     rashi: [{ grade: 90, gradedAt: mid }, { grade: 70, gradedAt: mid }, { grade: 10, gradedAt: range.to + 5 }], rashiPending: 2
   }, range);
-  assert.deepEqual(res.posuk, { n: 2, mark: 80, done: 2, missed: 0, doneMark: 80 });
+  assert.deepEqual(res.posuk, { n: 2, mark: 80, done: 2, missed: 0, redoZero: 0, doneMark: 80 });
   assert.deepEqual(res.chidon, { n: 2, mark: 90 });
   assert.deepEqual(res.rashi, { n: 2, mark: 80 });
   assert.equal(res.ungraded, 3);
@@ -45,7 +45,7 @@ test('a tool with no activity gives no mark', () => {
   const res = C.collectStudent({}, C.weekRange('2026-11-18'));
   assert.equal(res.posuk.mark, null); assert.equal(res.chidon.mark, null); assert.equal(res.rashi.mark, null);
 });
-test('Nigri bodies: right topic, classwork, Friday date, only boys with a mark, empty mark skipped', () => {
+test('Nigri bodies: right topic, Posuk Practice as a quiz, Friday date, only boys with a mark, empty mark skipped', () => {
   const range = C.weekRange('2026-11-18');
   const names = { a: 'Boy A', b: 'Boy B' };
   const rows = [
@@ -54,7 +54,7 @@ test('Nigri bodies: right topic, classwork, Friday date, only boys with a mark, 
   const bodies = C.nigriBodies(rows, range, 'B3 ET', names);
   assert.deepEqual(bodies.map(b => b.kind), ['posuk', 'chidon']);
   const p = bodies[0].body;
-  assert.equal(p.topic, 'Chumash Translation'); assert.equal(p.type, 'classwork'); assert.equal(p.date, '2026-11-20'); assert.equal(p.class_section, 'B3 ET');
+  assert.equal(p.topic, 'Chumash Translation'); assert.equal(p.type, 'quiz'); assert.equal(bodies[1].body.type, 'classwork'); assert.equal(p.date, '2026-11-20'); assert.equal(p.class_section, 'B3 ET');
   assert.deepEqual(p.students.map(s => [s.name, s.mark]), [['Boy A', 80]]);
   assert.equal(bodies[1].body.topic, 'Chumash Comprehension');
 });
@@ -149,10 +149,10 @@ test('a 500 BEFORE any mark was created leaves nothing half-saved (safe to try a
 test('a server error page with no JSON is treated as not created', () => {
   assert.equal(C.parseSendOutcome(false, null, names).created, false);
 });
-test('retry body: only the failed boys, same mark details, " (retry)" in the name', () => {
+test('retry body: only the failed boys, same mark details, " #2" at the end of the name', () => {
   const body = { class_section: 'B3 ET', topic: 'Chumash Translation', test_name: 'X - week of 2026-11-15', type: 'classwork', date: '2026-11-20', students: names.map(n => ({ name: n, mark: 90 })) };
   const r = C.retryBody(body, ['Vogel Leibel']);
-  assert.equal(r.test_name, 'X - week of 2026-11-15 (retry)'); assert.deepEqual(r.students.map(s => s.name), ['Vogel Leibel']); assert.equal(r.date, '2026-11-20');
+  assert.equal(r.test_name, 'X - week of 2026-11-15 #2'); assert.deepEqual(r.students.map(s => s.name), ['Vogel Leibel']); assert.equal(r.date, '2026-11-20');
   assert.equal(body.students.length, 3);
 });
 test('rules: any teacher can start a send, but only the owner can unlock a locked week', () => {
@@ -188,11 +188,12 @@ test('the week is shown as Sun Nov 22 - Sat Nov 28 and the three quick buttons p
   assert.deepEqual(p.map(x => [x.key, x.label, x.date]), [['this', 'This week', '2026-11-29'], ['last', 'Last week', '2026-11-22'], ['before', 'Week before', '2026-11-15']]);
   assert.equal(C.weekPresets('2026-11-29')[0].date, '2026-11-29'); // a Sunday starts its own week
 });
-test('defaults: classwork, Chumash Translation / Chumash Comprehension / Chumash-Rashi, Friday date, no subject', () => {
+test('defaults: Posuk Practice quiz, Chidon and Rashi classwork, Chumash Translation / Chumash Comprehension / Chumash-Rashi, Friday date, no subject', () => {
   const r = C.weekRange('2026-11-18');
   const d = k => C.defaultFields(k, r, 'B3 ET');
   assert.deepEqual([d('posuk').topic, d('chidon').topic, d('rashi').topic], ['Chumash Translation', 'Chumash Comprehension', 'Chumash-Rashi']);
-  assert.ok(['posuk', 'chidon', 'rashi'].every(k => d(k).type === 'classwork' && !('subject' in d(k)) && d(k).date === '2026-11-20'));
+  assert.deepEqual(['posuk', 'chidon', 'rashi'].map(k => d(k).type), ['quiz', 'classwork', 'classwork']);
+  assert.ok(['posuk', 'chidon', 'rashi'].every(k => !('subject' in d(k)) && d(k).date === '2026-11-20'));
   assert.deepEqual(C.TYPES.map(t => t[1]), ['quiz', 'test', 'classwork', 'homework']);
 });
 test('edited fields change what is sent; a blank field falls back to the default; no subject is ever sent', () => {
@@ -204,7 +205,7 @@ test('edited fields change what is sent; a blank field falls back to the default
   const p = edited.find(b => b.kind === 'posuk').body, c = edited.find(b => b.kind === 'chidon').body;
   assert.deepEqual([p.class_section, p.topic, p.type, p.test_name, p.date], ['B3 WT', 'Chumash', 'quiz', 'My quiz', '2026-11-19']);
   assert.ok(!('subject' in p), 'even an old remembered subject is never sent');
-  assert.deepEqual([c.topic, c.type, c.test_name], ['Chumash Comprehension', 'classwork', 'Chumash Chidon - week of 2026-11-15']);
+  assert.deepEqual([c.topic, c.type, c.test_name], ['Chumash Comprehension', 'classwork', 'Chumash Chidon Nov 15-21']);
 });
 test('a score keeps the results behind it: date, item, score, and how many were counted', () => {
   const r = C.weekRange('2026-11-18');
@@ -238,7 +239,7 @@ test('breakdown: a Posuk Practice line names the sefer, perek and posuk (a range
     c: { id: 'sub3', status: 'scored', score: 10, gradedAt: at + 2, posukKeys: ['ChayeiSarah_24_10'] }
   } }, r);
   const items = res.details.posuk.map(d => d.item);
-  assert.deepEqual(items, ['Bereishis · Perek 24 · Posuk 3–5', 'Perek 12 · Posuk 7', 'Chayei Sarah · Perek 24 · Posuk 10']);
+  assert.deepEqual(items, ['Bereishis · Perek 24 · Pasuk 3–5', 'Perek 12 · Pasuk 7', 'Chayei Sarah · Perek 24 · Pasuk 10']);
   assert.ok(items.every(i => !/^Posuk Practice recording$/.test(i)));
   assert.deepEqual(res.details.posuk.map(d => d.ref), [{ type: 'posuk', id: 'sub1' }, { type: 'posuk', id: 'sub2' }, { type: 'posuk', id: 'sub3' }]);
 });
@@ -250,7 +251,7 @@ test('breakdown: a recording with no posuk on it says so instead of pretending',
 test('breakdown: a Chidon line says which Chidon (parsha, perek, posuk or range)', () => {
   const r = C.weekRange('2026-11-18'), at = r.from + 1000;
   const res = C.collectStudent({ attempts: { ChayeiSarah_24_10: { x: { comprehensionScore: 90, timestamp: at } }, 'Bereishis_1_3-5': { y: { comprehensionScore: 70, timestamp: at } } } }, r);
-  assert.deepEqual(res.details.chidon.map(d => d.item).sort(), ['Chidon · Bereishis · Perek 1 · Posuk 3–5', 'Chidon · Chayei Sarah · Perek 24 · Posuk 10']);
+  assert.deepEqual(res.details.chidon.map(d => d.item).sort(), ['Chidon · Bereishis · Perek 1 · Pasuk 3–5', 'Chidon · Chayei Sarah · Perek 24 · Pasuk 10']);
   assert.deepEqual(res.details.chidon.map(d => d.ref.posukKey).sort(), ['Bereishis_1_3-5', 'ChayeiSarah_24_10']);
 });
 test('breakdown: a Rashi line says which Rashi (section) and keeps the letters count', () => {
