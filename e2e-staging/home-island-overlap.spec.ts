@@ -53,7 +53,8 @@ async function bubbleClashes(page: Page) {
   return page.evaluate(() => {
     const bubble = document.querySelector('.student-nudge');
     if (!bubble) return null;
-    const own = bubble.closest('.game-card');
+    // Its tile: the one wearing the glow ring (the bubble itself sits in the place's heading row).
+    const own = document.querySelector('.game-card.nudge-target') || bubble.closest('.game-card');
     const r = bubble.getBoundingClientRect(), b = { x: r.left, y: r.top, w: r.width, h: r.height };
     const hit = (a: typeof b, c: typeof b) => Math.min(a.x + a.w, c.x + c.w) - Math.max(a.x, c.x) > 1 && Math.min(a.y + a.h, c.y + c.h) - Math.max(a.y, c.y) > 1;
     const out: string[] = [];
