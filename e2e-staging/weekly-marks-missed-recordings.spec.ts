@@ -30,8 +30,6 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept().catch(() => undefined));
   page.on('pageerror', e => console.log('PAGE-JS-ERROR', String(e).slice(0, 300)));
-  const popups: string[] = [];
-  ctx.on('page', p => popups.push(p.url()));
   let seeded = false;
   try {
     await page.addInitScript(() => { (window as any).__WEEKLY_NIGRI_TEST__ = {}; });
@@ -99,8 +97,10 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     expect(report.rows.filter((r: any) => r.missed).map((r: any) => r.score)).toEqual(['0 (present, didn\u2019t record)', '0 (present, didn\u2019t record)']);
 
     // The teacher can open the parents' PDF from the breakdown.
+    await page.evaluate(() => { const w = window as any; w.__opened = []; w.open = (u: string) => { w.__opened.push(String(u)); return null; }; });
     await page.locator('#wpnBdPdf').click();
-    await expect.poll(() => popups.some(u => u.startsWith('blob:')), { timeout: 15000 }).toBe(true);
+    const opened = await page.evaluate(async () => { const u = (window as any).__opened[0] || ''; if (!u) return ''; const b = await (await fetch(u)).blob(); return b.type + ' ' + (await b.slice(0, 5).text()); });
+    expect(opened).toBe('application/pdf %PDF-');
     // The send button stays off on staging (nothing goes to Nigri).
     await expect(page.locator('button[data-kind="posuk"]')).toBeDisabled();
   } finally {
