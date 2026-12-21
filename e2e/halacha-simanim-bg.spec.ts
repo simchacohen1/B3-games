@@ -33,7 +33,7 @@ async function open(page: any, query = '') {
     sessionStorage.setItem('b3Games_studentClass', 'et');
   });
   await page.route('**/game-gate.js*', (route: any) => route.fulfill({ contentType: 'text/javascript', body: '' }));
-  await page.route(/gstatic\.com|firebaseio\.com|googleapis\.com|cloudfunctions\.net/, (route: any) => route.abort());
+  await page.route(/gstatic\.com|\/vendor\/firebase\/|firebaseio\.com|googleapis\.com|cloudfunctions\.net/, (route: any) => route.abort());
   await page.goto(pageUrl + query);
   await page.waitForFunction(() => document.querySelector('button.simanCard'));
   await page.waitForTimeout(3500); // let the (blocked) class-access lookup finish before unlocking for the test

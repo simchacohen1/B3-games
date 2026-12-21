@@ -71,7 +71,7 @@ const fakeFirebase = (db: any) => `(function(){
 async function openReport(page: any, access: any, query = '') {
   const errors: string[] = [];
   page.on('pageerror', (e: Error) => errors.push(e.message));
-  await page.route(/gstatic\.com/, (route: any) => route.fulfill({ contentType: 'text/javascript', body: /firebase-app-compat/.test(route.request().url()) ? fakeFirebase(DB) : '' }));
+  await page.route(/gstatic\.com|\/vendor\/firebase\//, (route: any) => route.fulfill({ contentType: 'text/javascript', body: /firebase-app-compat/.test(route.request().url()) ? fakeFirebase(DB) : '' }));
   await page.route('https://report.test/**', (route: any) => {
     const rel = new URL(route.request().url()).pathname;
     const stub: Record<string, string> = {

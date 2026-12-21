@@ -45,7 +45,7 @@ const siteSettings = `window.B3SiteSettings={workspaceId:'b3-2026',signInWithGoo
 async function openReport(page: any, classId: string) {
   const errors: string[] = [];
   page.on('pageerror', (e: Error) => errors.push(e.message));
-  await page.route(/gstatic\.com/, (route: any) => route.fulfill({ contentType: 'text/javascript', body: /firebase-app-compat/.test(route.request().url()) ? fakeFirebase : '' }));
+  await page.route(/gstatic\.com|\/vendor\/firebase\//, (route: any) => route.fulfill({ contentType: 'text/javascript', body: /firebase-app-compat/.test(route.request().url()) ? fakeFirebase : '' }));
   await page.route('https://report.test/**', (route: any) => {
     const rel = new URL(route.request().url()).pathname;
     const stub: Record<string, string> = { '/firebase-config.js': 'window.B3_FIREBASE_CONFIG={};', '/site-settings.js': siteSettings, '/guest-mode.js': '', '/yiddish/api.js': '' };
