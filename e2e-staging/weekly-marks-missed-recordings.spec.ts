@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Weekly marks -> Nigri (20 Dec 2026): missed Posuk Practice recordings count as 0, from the site's attendance (Student Rewards),
 // and each boy's mark carries a PDF for parents. Runs the REAL page path: the owner opens the page on the staging preview, three
@@ -71,6 +72,10 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     await expect(row('Testboy Gimmel')).toContainText('100%');
     await expect(row('Testboy Gimmel')).not.toContainText('missed');
     await page.screenshot({ path: path.join(SHOTS, '1-table-missed-recordings-from-attendance.png') });
+    // Nothing may overlap (AGENTS.md): the page with the new notes and "missed" tags, at laptop, small laptop and Chromebook sizes.
+    const overlapTable = await overlapsAtEverySize(page);
+    expect(overlapTable, 'Things overlap on Weekly marks (table):\n  ' + overlapTable.join('\n  ')).toEqual([]);
+    await page.setViewportSize({ width: 1366, height: 768 });
 
     // Breakdown: the missed ones are shown clearly as 0 (present, didn't record), with the comment.
     const i = await page.evaluate(() => [...document.querySelectorAll('#wpnOut tbody tr')].findIndex(tr => /Testboy Beis/.test(tr.textContent || '')));
@@ -80,6 +85,10 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     await expect(bd.locator('tr', { hasText: 'Missed recording' })).toHaveCount(2);
     await expect(bd).toContainText('0 (present, didn\u2019t record)');
     await page.screenshot({ path: path.join(SHOTS, '2-breakdown-shows-missed-as-zero.png') });
+    // ...and with the breakdown open (the new note and the "Parents' PDF" button next to Close).
+    const overlapBreakdown = await overlapsAtEverySize(page);
+    expect(overlapBreakdown, 'Things overlap on Weekly marks (breakdown open):\n  ' + overlapBreakdown.join('\n  ')).toEqual([]);
+    await page.setViewportSize({ width: 1366, height: 768 });
 
     // Exactly what would go to Nigri: mark, comment and a real PDF for every boy (sending itself is off on staging).
     const bodies = await page.evaluate(() => (window as any).__WEEKLY_NIGRI_TEST__.bodies());
