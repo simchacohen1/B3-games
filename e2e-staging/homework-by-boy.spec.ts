@@ -61,8 +61,10 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
       await signInStudent(s, { name: boy.name, passcode: boy.passcode, classId }, HW_SITE);
       await s.goto(HW_SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
       await expect(s.locator('[data-assignment-card="' + assignmentId + '"]')).toBeVisible({ timeout: 45000 });
-      await s.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()),
-        { classId, action: 'submit', assignmentId, answer: 'I did it.' });
+      // The boy's own page signs its calls with his name and passcode (kept for this tab), exactly as its Hand In button does.
+      await s.evaluate(async b => { const ss = (k: string) => sessionStorage.getItem(k) || localStorage.getItem(k) || '';
+        return (window as any).HomeworkCommon.call({ studentId: ss('b3Games_studentId'), studentName: ss('b3Games_studentName'), pin: ss('b3Games_classPin'),
+          classId: ss('b3Games_studentClass'), ...b }); }, { action: 'submit', assignmentId, answer: 'I did it.' });
     } finally { await ctx.close(); }
   }
   const row = (boy: { id: string }) => t.locator('#list .boy-row[data-boy="' + boy.id + '"]');
