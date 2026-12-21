@@ -180,8 +180,15 @@ test('Homework: Absent / Excused for one boy, one tap: not late, not missing, sh
   // addresses refuse a branch's own preview channel). So the test runs there, and this branch's version of the homework
   // teacher page is served from the checkout: the page under test is this branch's, the server is the staging one.
   const branchPage = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'teacher.html'), 'utf8');
-  await t.route(u => u.origin === HW_SITE && u.pathname === '/assignment-center/teacher.html',
-    r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: branchPage }));
+  // The staging build adds its staging config scripts right after <head>: copy them from the real staging page.
+  await t.route(u => u.origin === HW_SITE && u.pathname === '/assignment-center/teacher.html', async r => {
+    const live = await (await r.fetch()).text();
+    const head = live.indexOf('<head>') + 6;
+    const added = live.slice(head, live.indexOf('<script src="../teacher-page-guard.js'));
+    if (!/staging\/firebase-config\.generated\.js/.test(added)) throw new Error('Staging homework page has no staging config scripts.');
+    const i = branchPage.indexOf('<head>') + 6;
+    await r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: branchPage.slice(0, i) + added + branchPage.slice(i) });
+  });
   try {
     await signInAdult(t, owner!, HW_SITE);
     // Teacher Home moves on by itself after the sign-in; let it settle first, so it cannot pull this page back to Home.
