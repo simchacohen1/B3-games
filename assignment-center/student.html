@@ -230,6 +230,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <script src="messages-ui.js?v=a73e5a32"></script>
 <script src="homework-items.js?v=e1609ebf"></script>
 <script src="homework-files.js?v=5aa8d1fc"></script>
+<script src="homework-attachments.js?v=4eee973a"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,HI=window.HomeworkItems,HF=window.HomeworkFiles,el=H.el;
@@ -384,6 +385,9 @@ function cardBody(a){
   c.append(meta);
   if(a.details)c.append(el('p',a.details));
   if(a.instructionVoice)c.append(H.instructionPlayer(function(){return call({action:'instructionVoiceRead',assignmentId:a.id})}));
+  // The teacher's PDF or picture: open it large, or write on it and send the page (homework-attachments.js).
+  if(window.HomeworkAttachments&&a.attachments&&a.attachments.length){var att=HomeworkAttachments.list({attachments:a.attachments,read:function(fileId){return call({action:'attachmentRead',assignmentId:a.id,fileId:fileId})},
+    send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(att)c.append(att)}
   if(a.targetAmount)c.append(el('p','Target: '+a.targetAmount+' '+(a.targetUnit||'items')+(a.targetUnit==='minutes'?' · done so far: '+a.progress+' minutes':''),'muted'));
   // Checklist homework (#649): each item opens the activity in homework mode and ticks itself when finished.
   var hasItems=!!(a.items&&a.items.length);
