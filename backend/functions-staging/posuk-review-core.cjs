@@ -428,7 +428,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
   }
   // A pasuk he missed (no recording to tap), or a whole day: posukPractice/excusals/<student>/<YYYY-MM-DD>/day or
   // .../pesukim/<posukKey> = { why, at, by }. Written only here (no browser rule); read back with listExcusals.
-  const excusalsRef = sid => rtdb.ref(`posukPractice/excusals/${sid}`);
+  const excusalsPath = sid => `posukPractice/excusals/${sid}`;
   function checkStudent(scope, studentId){
     if(!validKey(studentId)) fail('Missing student.');
     if(scope && !scope.students?.[studentId]) fail('This student does not belong to your selected class.', 403);
@@ -439,7 +439,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     if(w && !EXCUSE_WHY.includes(w)) fail('Choose Absent or Excused.');
     if(!validDay(d)) fail('Choose a day.');
     if(k && !validExcuseKey(k)) fail('That pasuk cannot be marked here.');
-    const ref = excusalsRef(studentId).child(d).child(k ? 'pesukim/' + k : 'day');
+    const ref = rtdb.ref(excusalsPath(studentId) + '/' + d + '/' + (k ? 'pesukim/' + k : 'day'));
     const t = now();
     if(w) await ref.set({ why: w, at: t, by: String(teacherEmail || '').slice(0, 200) }); else await ref.remove();
     return { ok: true, excused: w ? { why: w, at: t } : null };
@@ -452,7 +452,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     const out = {};
     for(const sid of (Array.isArray(studentIds) ? studentIds.slice(0, 80) : [])){
       if(!validKey(sid) || (scope && !scope.students?.[sid])) continue;
-      const rows = (await excusalsRef(sid).orderByKey().startAt(a).endAt(b).get()).val() || {};
+      const rows = (await rtdb.ref(excusalsPath(sid)).get()).val() || {};   // a few short entries per boy: read them all, keep the week
       const days = {};
       Object.entries(rows).forEach(([d, row]) => {
         if(!validDay(d) || d < a || d > b || !row) return;
