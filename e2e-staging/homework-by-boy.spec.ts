@@ -150,7 +150,7 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
     // A small laptop / Chromebook: still one screen, nothing cut off.
     await t.setViewportSize({ width: 1280, height: 720 });
     await expect(row(behind)).toBeVisible();
-    expect(await fits(t)).toBe(true);
+    await expect.poll(() => fits(t), { timeout: 5000 }).toBe(true); // the page re-fits itself just after a resize
     await shot(t, '03-by-boy-1280x720');
 
     // Nothing overlaps on the By boy view (laptop, small laptop, Chromebook), with and without a boy open beside it.
