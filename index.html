@@ -1376,6 +1376,12 @@ document.addEventListener("DOMContentLoaded",function(){
   function setLoginMsg(t){el("loginMsg").textContent=t||"";}
 
   function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("");}
+  // The reminder lives in its place's heading row, and its tile wears a glow ring: clear both together.
+  // Kept next to showLogin, which uses it (tests run this part of the page on its own).
+  function clearStudentNudges(){
+    document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+    document.querySelectorAll(".game-card.nudge-target").forEach(c=>c.classList.remove("nudge-target"));
+  }
   function showLogin(){
     if(isAuthorizedTeacher){renderStudentAccess();return;}
     el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";
@@ -1437,11 +1443,6 @@ document.addEventListener("DOMContentLoaded",function(){
     if(!myStudentId||!studentNudgeMessages[gameId])return;
     try{localStorage.setItem(studentNudgeVisitKey(gameId),String(Date.now()));}catch(e){}
     if(document.querySelector('.student-nudge[data-for="'+gameId+'"]'))clearStudentNudges();
-  }
-  // The reminder lives in its place's heading row, and its tile wears a glow ring: clear both together.
-  function clearStudentNudges(){
-    document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
-    document.querySelectorAll(".game-card.nudge-target").forEach(c=>c.classList.remove("nudge-target"));
   }
   function updateGameGroupVisibility(){
     document.querySelectorAll(".game-group").forEach(group=>{
