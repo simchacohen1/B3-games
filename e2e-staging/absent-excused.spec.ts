@@ -23,9 +23,9 @@ test.setTimeout(8 * 60 * 1000);
 test.describe.configure({ mode: 'serial' });
 
 const RUN = 'ae' + Date.now().toString(36);
-// A recorded every day. B: present Tue + Wed, made Tuesday's pasuk only (Wednesday's two are missed). C: like B, and his Tuesday
+// A and D recorded every day (so Wednesday's two pesukim are the class's: half of the boys there). B: present Tue + Wed, made Tuesday's pasuk only (Wednesday's two are missed). C: like B, and his Tuesday
 // recording got a low grade. All three are made-up boys that exist only for this run.
-const BOYS = { [RUN + '_a']: 'Testboy Alef', [RUN + '_b']: 'Testboy Beis', [RUN + '_c']: 'Testboy Gimmel' };
+const BOYS = { [RUN + '_a']: 'Testboy Alef', [RUN + '_b']: 'Testboy Beis', [RUN + '_c']: 'Testboy Gimmel', [RUN + '_d']: 'Testboy Daled' };
 const WEEK = '2026-12-13';                       // Sun Dec 13 - Sat Dec 19
 const MEMBERS = 'b3Games/workspaces/b3-2026/classes/' + CLASS + '/members/';
 
@@ -63,13 +63,14 @@ test('Posuk Practice: Absent / Excused from the breakdown and the marking screen
     await page.evaluate(async ({ boys, cls, members }) => {
       const C = (window as any).WeeklyPracticeMarks, db = (window as any).firebase.database();
       const at = (day: string, h: number) => C.nyMidnightMs(day) + h * 3600000, rid = (b: string) => b + '_sr';
-      const ids = Object.keys(boys), [a, b, c] = ids, u: any = {};
+      const ids = Object.keys(boys), [a, b, c, d] = ids, u: any = {};
       ids.forEach(boy => { u[members + boy] = { active: true, name: boys[boy], studentId: boy }; });
       const rec = (boy: string, key: string, day: string, score: number, posuk: number) => {
         u['posukPractice/submissions/' + boy + '/' + key] = { id: key, studentId: boy, classId: cls, rewardStudentId: rid(boy), status: 'scored', score, submittedAt: at(day, 10), gradedAt: at(day, 18),
           sefer: 'Bereishis', perek: 23, startPosuk: posuk, endPosuk: posuk, posukKeys: ['ChayeiSarah_23_' + posuk], hebrewText: 'וַיִּהְיוּ חַיֵּי שָׂרָה' };
       };
       rec(a, 'r1', '2026-12-15', 9, 1); rec(a, 'r2', '2026-12-16', 10, 2); rec(a, 'r3', '2026-12-16', 8, 3);
+      rec(d, 'r1', '2026-12-15', 10, 1); rec(d, 'r2', '2026-12-16', 10, 2); rec(d, 'r3', '2026-12-16', 10, 3);
       rec(b, 'r1', '2026-12-15', 7, 1);
       rec(c, 'r1', '2026-12-15', 2, 1);
       ids.forEach(boy => ['2026-12-15', '2026-12-16'].forEach(d => { u['studentRewards/dailyAttendance/' + rid(boy) + '/' + cls + '/' + d] = { status: 'present', teacherEmail: 'staging-test', savedAt: Date.now() }; }));
