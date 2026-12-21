@@ -11,6 +11,10 @@ import { loadCredentials, watchPage, signInStudent, signInAdult } from './stagin
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-by-boy.spec.ts" -f students=5
 const SITE = String(process.env.FTT_HWBYBOY_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWBYBOY_PREVIEW must be a fun-torah-tools-staging address.');
+// The homework page and its server only work on the main staging address (its staging guard and the server's allowed addresses
+// refuse a branch's own preview channel). So the test runs there, and this branch's teacher page and boy-progress.js are served
+// from the checkout (boy-progress.js with its real lists replaced, exactly as staging/prepare-site.cjs does).
+const HW_SITE = 'https://fun-torah-tools-staging.web.app';
 const BOYS_FILE = process.env.FTT_HWBYBOY_BOYS || '';
 const SHOTS = process.env.FTT_HWBYBOY_SHOTS || path.join('staging-results', 'hwbyboy-shots');
 const credentials = loadCredentials();
@@ -32,6 +36,20 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
   const tCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const t = await tCtx.newPage();
   await t.addInitScript(({ cls, ids }) => { (window as any).HW_MORNING_BOYS_TEST = { [cls]: ids }; }, { cls: classId, ids: morning });
+  const branchPage = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'teacher.html'), 'utf8');
+  const branchScript = fs.readFileSync(path.join(__dirname, '..', 'assignment-center', 'boy-progress.js'), 'utf8')
+    .replace(/\/\*morning-lists\*\/[\s\S]*?\/\*end-morning-lists\*\//, '(typeof window !== "undefined" && window.HW_MORNING_BOYS_TEST) || {}');
+  if (/chaikin/.test(branchScript)) throw new Error('real lists must not be served');
+  await t.route(u => u.origin === HW_SITE && u.pathname === '/assignment-center/teacher.html', async r => {
+    const live = await (await r.fetch()).text();
+    const head = live.indexOf('<head>') + 6;
+    const added = live.slice(head, live.indexOf('<script src="../teacher-page-guard.js'));
+    if (!/staging\/firebase-config\.generated\.js/.test(added)) throw new Error('Staging homework page has no staging config scripts.');
+    const i = branchPage.indexOf('<head>') + 6;
+    await r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: branchPage.slice(0, i) + added + branchPage.slice(i) });
+  });
+  await t.route(u => u.origin === HW_SITE && u.pathname === '/assignment-center/boy-progress.js',
+    r => r.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: branchScript }));
   const tw = await watchPage(t);
   const ids: string[] = [];
   const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId, ...body });
@@ -40,8 +58,8 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
   async function boySubmits(boy: { id: string; name: string; passcode: string }, assignmentId: string) {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), s = await ctx.newPage();
     try {
-      await signInStudent(s, { name: boy.name, passcode: boy.passcode, classId }, SITE);
-      await s.goto(SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
+      await signInStudent(s, { name: boy.name, passcode: boy.passcode, classId }, HW_SITE);
+      await s.goto(HW_SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
       await expect(s.locator('[data-assignment-card="' + assignmentId + '"]')).toBeVisible({ timeout: 45000 });
       await s.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()),
         { classId, action: 'submit', assignmentId, answer: 'I did it.' });
@@ -49,16 +67,23 @@ test('By boy: one row per boy, worst first, coloured bar, missing names, small t
   }
   const row = (boy: { id: string }) => t.locator('#list .boy-row[data-boy="' + boy.id + '"]');
   const openByBoy = async () => {
-    await t.reload({ waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
+    await openTeacher();
     await t.locator('#openAssignments').click();
     await t.locator('#viewStudents').click();
     await expect(row(behind)).toBeVisible({ timeout: 30000 });
   };
+  async function openTeacher() {
+    for (let tries = 0; tries < 3; tries++) {
+      await t.goto(HW_SITE + '/assignment-center/teacher.html?class=' + classId, { waitUntil: 'domcontentloaded' });
+      if (await t.locator('#app').waitFor({ state: 'visible', timeout: 30000 }).then(() => true, () => false)) break;
+    }
+    await expect(t.locator('#app')).toBeVisible({ timeout: 15000 });
+  }
   try {
-    await signInAdult(t, teacherAccount!, SITE);
-    await t.goto(SITE + '/assignment-center/teacher.html?class=' + classId, { waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
+    await signInAdult(t, teacherAccount!, HW_SITE);
+    // Teacher Home moves on by itself after the sign-in; let it settle first, so it cannot pull this page back to Home.
+    await t.getByText('Teacher Home').first().waitFor({ timeout: 30000 }).catch(() => undefined);
+    await openTeacher();
     const all = boys!.boys.map(b => b.id), now = Date.now();
     const make = (title: string, extra: any) => api({ action: 'create', title, details: 'Fictional test homework.', studentIds: all,
       items: [{ type: 'other', note: title }], publishNow: true, ...extra }).then((r: any) => { ids.push(r.id); return r.id as string; });
