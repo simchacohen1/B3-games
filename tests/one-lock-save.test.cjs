@@ -220,6 +220,9 @@ test('opening a group opens every game in it: the old per-game Arcade locks on t
   const games = cat => policy.ITEMS.map(i => i.id).filter(id => policy.isGame(id) && oneLock.categoryOf(id, null, null) === cat);
   const ids = cat => policy.ITEMS.map(i => i.id).filter(id => oneLock.categoryOf(id, null, null) === cat);
   const s = world(), base = s.data.multiplayerCenter = { workspaces: { 'b3-2026': { classes: { am: {}, pm: {} } } } };
+  // Like Firebase: a transaction first runs on an empty copy; giving up there means it never sees the real data (the bug staging found).
+  const change = s.change;
+  s.change = async (p, mutate) => { const first = mutate(null) || {}; return first.record === undefined ? first : change(p, mutate); };
   const locks = c => base.workspaces['b3-2026'].classes[c].disabledGames;
   const allOff = () => Object.fromEntries(games('recess').concat(games('learning')).map(g => [g, true]));
   base.workspaces['b3-2026'].classes.am.disabledGames = allOff();

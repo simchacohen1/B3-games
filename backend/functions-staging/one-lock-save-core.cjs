@@ -47,12 +47,14 @@ async function unlockGames(store, classId, ids) {
   const games = [...new Set(ids)].filter(id => policy.isGame(id));
   if (!games.length) return [];
   let removed = [];
+  // A database transaction often runs first on an empty copy: it must never give up then (that would skip the real data), so it
+  // always returns a value; Firebase runs it again with the real one (found on staging, 21 Dec 2026).
   await store.change(switchesPath(classId), current => {
     removed = [];
-    if (!isObject(current)) return {};
+    if (!isObject(current)) return { record: null };
     const next = Object.assign({}, current);
     games.forEach(g => { if (Object.prototype.hasOwnProperty.call(next, g)) { delete next[g]; removed.push(g); } });
-    return removed.length ? { record: Object.keys(next).length ? next : null } : {};
+    return { record: Object.keys(next).length ? next : null };
   });
   return removed;
 }
