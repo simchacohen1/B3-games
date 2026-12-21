@@ -60,9 +60,11 @@ async function open(page: any, access: any = { authorized: true, role: 'teacher'
   });
   const firebase = `(function(){const DB=${JSON.stringify(DB)};const read=p=>{let v=DB;for(const k of p.split('/').filter(Boolean))v=v&&typeof v==='object'?v[k]:undefined;return v===undefined?null:JSON.parse(JSON.stringify(v))};
     window.firebase={apps:[],initializeApp(){this.apps.push({})},database(){return{ref:p=>({once:async()=>({val:()=>read(p)})})}},auth(){return{}}};})();`;
-  await page.route(/gstatic\.com|\/vendor\/firebase\//, (r: any) => r.fulfill({ contentType: 'text/javascript', body: /firebase-app-compat/.test(r.request().url()) ? firebase : '' }));
+  await page.route(/gstatic\.com/, (r: any) => r.fulfill({ contentType: 'text/javascript', body: /firebase-app-compat/.test(r.request().url()) ? firebase : '' }));
   await page.route('https://report.test/**', (r: any) => {
     const rel = new URL(r.request().url()).pathname;
+    // Pages load our own Firebase copy first (21 Dec 2026): it gets the same fake as gstatic.com.
+    if (rel.startsWith('/vendor/firebase/')) return r.fulfill({ contentType: 'text/javascript', body: /firebase-app-compat/.test(rel) ? firebase : '' });
     const stub: Record<string, string> = {
       '/firebase-config.js': 'window.B3_FIREBASE_CONFIG={};', '/yiddish/api.js': '',
       '/site-settings.js': `window.B3SiteSettings={workspaceId:'b3-2026',signInWithGoogle(){},onAuthStateChanged(cb){setTimeout(()=>cb({uid:'synthetic_teacher',getIdToken:async()=>'x'},true,${JSON.stringify(access)}),0)}};`,
