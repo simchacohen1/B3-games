@@ -77,7 +77,8 @@ const picture = (page: Page) => page.evaluate(() => {
 }).catch(() => null);
 const inLesson = (teacher: Page) => teacher.evaluate(() => {
   const p = (window as any).ClassPointerBridge?.presence?.();
-  return p ? Array.from(p.values()).map((e: any) => e.studentId).filter(Boolean).sort() : [];
+  // One line per boy, like the teacher's own list (an old closed connection of the same boy is not a second boy).
+  return p ? Array.from(new Set(Array.from(p.values()).map((e: any) => e.studentId).filter(Boolean))).sort() : [];
 }).catch(() => [] as string[]);
 
 // Admitted by the teacher's page, connection open, and the teacher's lesson picture is playing on his page.
