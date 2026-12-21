@@ -48,14 +48,16 @@ test('missed = short of what the class usually did that day (median of boys pres
 test('the owner\'s example: did 1 of 3 (70%), the 2 missed count as 0, and the comment says so', () => {
   const res = C.collectStudent({ submissions: { a: rec('2026-12-15', 7) }, missed: [{ day: '2026-12-16', usual: 2, did: 0, missed: 2 }] }, range);
   assert.deepEqual(res.posuk, { n: 3, mark: 23, done: 1, missed: 2, doneMark: 70 });
-  assert.equal(C.markComment('posuk', res.posuk), 'Did 1 of 3 recordings (70%). The 2 missed recordings count as 0.');
+  assert.equal(C.markComment('posuk', res.posuk), "Did 1 of 3 recordings, which scored 70%. The 2 missed recordings count as 0, so this week's mark is 23%.");
   const missedLines = res.details.posuk.filter(d => d.missed);
   assert.equal(missedLines.length, 2);
   assert.ok(missedLines.every(d => d.score === 0 && d.scoreText === "0 (present, didn\u2019t record)"));
   const body = C.nigriBodies([{ sid: 'x', id: 'x', result: res }], range, 'B3 ET', { x: 'Boy X' })[0].body;
   assert.equal(body.students[0].mark, 23);
-  assert.equal(body.students[0].comment, 'Did 1 of 3 recordings (70%). The 2 missed recordings count as 0.');
-  assert.equal(C.markComment('posuk', { n: 1, mark: 0, done: 0, missed: 1, doneMark: null }), 'Did 0 of 1 recording. The 1 missed recording counts as 0.');
+  assert.equal(body.students[0].comment, "Did 1 of 3 recordings, which scored 70%. The 2 missed recordings count as 0, so this week's mark is 23%.");
+  assert.equal(C.markComment('posuk', { n: 1, mark: 0, done: 0, missed: 1, doneMark: null }), "Did 0 of 1 recording. The 1 missed recording counts as 0, so this week's mark is 0%.");
+  // the owner's wording (Arik, week of Dec 13)
+  assert.equal(C.markComment('posuk', { n: 5, mark: 34, done: 2, missed: 3, doneMark: 85 }), "Did 2 of 5 recordings, which averaged 85%. The 3 missed recordings count as 0, so this week's mark is 34%.");
 });
 
 test('a recording graded the next week still counts in the week it was recorded (same days as the missed count)', () => {
@@ -77,8 +79,8 @@ test('parents\' PDF text: each pasuk with its score, missed recordings as 0 (pre
     ['Tue Dec 15', 'Bereishis · Perek 23 · Posuk 1', '70%'],
     ['Wed Dec 16', 'Missed recording', "0 (present, didn\u2019t record)"],
     ['Wed Dec 16', 'Missed recording', "0 (present, didn\u2019t record)"]]);
-  assert.match(r.summary.join(' '), /He did 1 of 3 recordings this week\. His recordings averaged 70%\./);
-  assert.match(r.summary.join(' '), /counts as 0, so his mark is 23%/);
+  assert.equal(r.summary[0], 'He did 1 of 3 recordings, which scored 70%.');
+  assert.equal(r.summary[1], "The 2 missed recordings count as 0, so this week's mark is 23%.");
   assert.match(r.summary.join(' '), /Days he was absent do not count/);
   assert.equal(r.filename, 'Boy X - Posuk Practice week of 2026-12-13.pdf');
   assert.ok(!/Firebase|API|median/i.test(JSON.stringify(r)), 'no technical words for parents');

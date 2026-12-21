@@ -299,13 +299,17 @@
     return { class_section: classSection, topic: KINDS[kind].topic, type: TYPE, test_name: markName(kind, range), date: range.friday };
   }
   // The comment on a boy's Nigri mark. With missed recordings: "Did 1 of 3 recordings (70%). The 2 missed recordings count as 0."
+  // "Did 2 of 5 recordings, which averaged 85%. The 3 missed recordings count as 0, so this week's mark is 34%."
+  function missedSentences(res) {
+    const total = res.done + res.missed;
+    const did = 'Did ' + res.done + ' of ' + total + ' recording' + (total === 1 ? '' : 's') +
+      (res.done && res.doneMark !== null ? (res.done === 1 ? ', which scored ' : ', which averaged ') + res.doneMark + '%' : '') + '.';
+    const zero = (res.missed === 1 ? 'The 1 missed recording counts as 0' : 'The ' + res.missed + ' missed recordings count as 0') + ', so this week\'s mark is ' + res.mark + '%.';
+    return [did, zero];
+  }
   function markComment(kind, res) {
     const n = res.n, s = x => (x === 1 ? '' : 's');
-    if (kind === 'posuk' && res.missed > 0) {
-      const total = res.done + res.missed;
-      return 'Did ' + res.done + ' of ' + total + ' recording' + s(total) + (res.done && res.doneMark !== null ? ' (' + res.doneMark + '%)' : '') + '. ' +
-        (res.missed === 1 ? 'The 1 missed recording counts as 0.' : 'The ' + res.missed + ' missed recordings count as 0.');
-    }
+    if (kind === 'posuk' && res.missed > 0) return missedSentences(res).join(' ');
     return kind === 'posuk' ? n + ' graded posuk' + (n === 1 ? '' : 'im') + ' averaged' : n + ' ' + KINDS[kind].label + ' result' + s(n) + ' averaged';
   }
   // ---------- the parents' PDF (what it says; shared/weekly-marks-report-pdf.js draws it) ----------
@@ -325,10 +329,10 @@
     const lines = [];
     if (kind === 'posuk') {
       if (res.missed > 0) {
-        const total = res.done + res.missed;
-        lines.push('He did ' + res.done + ' of ' + total + ' recordings this week.' + (res.done && res.doneMark !== null ? ' His recordings averaged ' + res.doneMark + '%.' : ''));
-        lines.push((res.missed === 1 ? 'He missed 1 recording on a day he was in class.' : 'He missed ' + res.missed + ' recordings on days he was in class.') +
-          ' Each missed recording counts as 0, so his mark is ' + res.mark + '%.');
+        // Same words as the comment on his mark in Nigri, with "He" in front; then where the missed ones come from.
+        const [did, zero] = missedSentences(res);
+        lines.push('He d' + did.slice(1), zero);
+        lines.push('A missed recording is one the class made on a day he was in class, but he did not.');
       } else lines.push('His ' + res.n + ' recording' + (res.n === 1 ? '' : 's') + ' averaged ' + res.mark + '%. He did not miss any recordings on days he was in class.');
       lines.push('Days he was absent do not count.');
     } else lines.push('His mark is the average of ' + (kind === 'rashi' ? 'these readings' : 'these scores') + ': ' + res.mark + '%.');

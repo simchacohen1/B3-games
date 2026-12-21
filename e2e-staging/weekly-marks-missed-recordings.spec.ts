@@ -76,7 +76,7 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     const i = await page.evaluate(() => [...document.querySelectorAll('#wpnOut tbody tr')].findIndex(tr => /Testboy Beis/.test(tr.textContent || '')));
     await page.locator('button.wpn-score[data-bd="' + i + ':posuk"]').click();
     const bd = page.locator('#wpnBreakdown');
-    await expect(bd).toContainText('Did 1 of 3 recordings (70%). The 2 missed recordings count as 0.');
+    await expect(bd).toContainText("Did 1 of 3 recordings, which scored 70%. The 2 missed recordings count as 0, so this week's mark is 23%.");
     await expect(bd.locator('tr', { hasText: 'Missed recording' })).toHaveCount(2);
     await expect(bd).toContainText('0 (present, didn\u2019t record)');
     await page.screenshot({ path: path.join(SHOTS, '2-breakdown-shows-missed-as-zero.png') });
@@ -86,7 +86,7 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     const posuk = bodies.find((x: any) => x.kind === 'posuk').body;
     const beis = posuk.students.find((s: any) => s.name === 'Testboy Beis');
     expect(beis.mark).toBe(23);
-    expect(beis.comment).toBe('Did 1 of 3 recordings (70%). The 2 missed recordings count as 0.');
+    expect(beis.comment).toBe("Did 1 of 3 recordings, which scored 70%. The 2 missed recordings count as 0, so this week's mark is 23%.");
     expect(posuk.students.map((s: any) => s.name).sort()).toEqual(['Testboy Alef', 'Testboy Beis', 'Testboy Daled', 'Testboy Gimmel']);
     for (const s of posuk.students) {
       expect(Buffer.from(s.report_base64, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
