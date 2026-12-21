@@ -20,8 +20,8 @@ test.skip(!SITE || !CLASS || !owner, 'NOT VERIFIED: set FTT_WMR_PREVIEW, FTT_WMR
 test.setTimeout(5 * 60 * 1000);
 
 const RUN = 'wmr' + Date.now().toString(36);
-// Three made-up boys: A recorded every day; B was present Wednesday but made no recording; C was absent Wednesday (never counts).
-const BOYS = { [RUN + '_a']: 'Testboy Alef', [RUN + '_b']: 'Testboy Beis', [RUN + '_c']: 'Testboy Gimmel' };
+// Four made-up boys: A and D recorded every day; B was present Wednesday but made no recording; C was absent Wednesday (never counts).
+const BOYS = { [RUN + '_a']: 'Testboy Alef', [RUN + '_b']: 'Testboy Beis', [RUN + '_c']: 'Testboy Gimmel', [RUN + '_d']: 'Testboy Daled' };
 const WEEK = '2026-12-13';                       // Sun Dec 13 - Sat Dec 19
 
 test('missed recordings count as 0 from attendance, the comment says so, and each boy gets a parents\' PDF', async ({ browser }) => {
@@ -44,14 +44,15 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     await page.evaluate(async ({ boys, cls }) => {
       const C = (window as any).WeeklyPracticeMarks, db = (window as any).firebase.database();
       const at = (day: string, h: number) => C.nyMidnightMs(day) + h * 3600000, rid = (b: string) => b + '_sr';
-      const ids = Object.keys(boys), [a, b, c] = ids, u: any = {};
+      const ids = Object.keys(boys), [a, b, c, d] = ids, u: any = {};
       const rec = (boy: string, key: string, day: string, score: number, posuk: number) => {
         u['posukPractice/submissions/' + boy + '/' + key] = { id: key, studentId: boy, rewardStudentId: rid(boy), status: 'scored', score, submittedAt: at(day, 10), gradedAt: at(day, 18), sefer: 'Bereishis', perek: 23, startPosuk: posuk, endPosuk: posuk };
       };
       rec(a, 'r1', '2026-12-15', 9, 1); rec(a, 'r2', '2026-12-16', 10, 2); rec(a, 'r3', '2026-12-16', 8, 3);
       rec(b, 'r1', '2026-12-15', 7, 1);
       rec(c, 'r1', '2026-12-15', 10, 1);
-      const days: any = { [a]: { '2026-12-15': 'present', '2026-12-16': 'present' }, [b]: { '2026-12-15': 'present', '2026-12-16': 'present' }, [c]: { '2026-12-15': 'present', '2026-12-16': 'absent' } };
+      rec(d, 'r1', '2026-12-15', 10, 1); rec(d, 'r2', '2026-12-16', 10, 2); rec(d, 'r3', '2026-12-16', 10, 3);
+      const days: any = { [d]: { '2026-12-15': 'present', '2026-12-16': 'present' }, [a]: { '2026-12-15': 'present', '2026-12-16': 'present' }, [b]: { '2026-12-15': 'present', '2026-12-16': 'present' }, [c]: { '2026-12-15': 'present', '2026-12-16': 'absent' } };
       ids.forEach(boy => Object.entries(days[boy]).forEach(([d, st]) => { u['studentRewards/dailyAttendance/' + rid(boy) + '/' + cls + '/' + d] = { status: st, teacherEmail: 'staging-test', savedAt: Date.now() }; }));
       await db.ref().update(u);
       (window as any).eval('studentsMap = ' + JSON.stringify(boys));
@@ -88,7 +89,7 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     const beis = posuk.students.find((s: any) => s.name === 'Testboy Beis');
     expect(beis.mark).toBe(23);
     expect(beis.comment).toBe('Did 1 of 3 recordings (70%). The 2 missed recordings count as 0.');
-    expect(posuk.students.map((s: any) => s.name).sort()).toEqual(['Testboy Alef', 'Testboy Beis', 'Testboy Gimmel']);
+    expect(posuk.students.map((s: any) => s.name).sort()).toEqual(['Testboy Alef', 'Testboy Beis', 'Testboy Daled', 'Testboy Gimmel']);
     for (const s of posuk.students) {
       expect(Buffer.from(s.report_base64, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
       expect(s.report_filename).toBe(s.name + ' - Posuk Practice week of ' + WEEK + '.pdf');
