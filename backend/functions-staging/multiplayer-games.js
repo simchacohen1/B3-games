@@ -12,6 +12,10 @@ const { allowsMultiplayer, dayStatus } = require('./multiplayer-lock-policy.cjs'
 const lockAllow = require('./lock-allow-server.cjs');
 const { featureLockedForClass } = require('./student-locks-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
+// The one lock (step 5). Off until switch day: with the switch off every check below is exactly as before.
+const oneLockServer = require('./one-lock-server.cjs');
+const dbStore = db => ({ get: async path => (await db.ref(path).get()).val() });
+const { readLightClass, readLightClassFromDb } = require('./class-light-read.cjs'); // never the boys' saved words etc. (download size)
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -113,10 +117,18 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
   if (!SAFE_ID.test(String(classId || ''))) return true;
   try {
     const store = { get: async path => (await db.ref(path).get()).val() };
+    // The one lock, once switched on: the Arcade is open for a boy when at least one game is open for HIM (all his classes asked).
+    // Without a boy (the classmates list) the class's own answer is used; each boy's own calls are still checked for him.
+    if (await oneLockServer.isOn(store, workspaceId, classId)) {
+      const verdict = studentId
+        ? await oneLockServer.forBoy(store, { workspaceId, studentId, classId, item: 'multiplayer-center' })
+        : await oneLockServer.forClass(store, { workspaceId, classId, item: 'multiplayer-center' });
+      return verdict.open !== true;
+    }
     const arcadeBase = `multiplayerCenter/workspaces/${workspaceId}/classes/${classId}`;
     const [siteSettings, row, flag, itemAccess, school, lock, schedule] = await Promise.all([
       settings !== undefined ? settings : store.get('b3Games/siteSettings'),
-      classRow !== undefined ? classRow : store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}`),
+      classRow !== undefined ? classRow : readLightClass(store.get, workspaceId, classId),
       store.get(`${arcadeBase}/gamesLocked`),
       store.get(`${arcadeBase}/itemAccess`),
       readSchoolDefaults(store, workspaceId),
@@ -166,12 +178,12 @@ async function authorizeActor(request, db, requestedWorkspace, requestedClassId)
     if (!SAFE_ID.test(studentId)) throw new HttpsError('permission-denied', 'Your active class membership is required.');
     const membershipKey = `${requestedWorkspace}_${classId}`;
     if (String(token?.b3ClassId || '') !== classId) throw new HttpsError('permission-denied', 'Your active class membership is required.');
-    const [membershipSnap, classSnap] = await Promise.all([
+    const [membershipSnap, classRow] = await Promise.all([
       db.ref(`b3Games/students/${studentId}/memberships/${membershipKey}`).get(),
-      db.ref(`b3Games/workspaces/${requestedWorkspace}/classes/${classId}`).get(),
+      readLightClassFromDb(db, requestedWorkspace, classId),
     ]);
     const membership = membershipSnap.val();
-    cls = classSnap.val();
+    cls = classRow;
     member = cls?.members?.[studentId];
     if (!membership || membership.active === false || membership.classId !== classId || membership.workspaceId !== requestedWorkspace ||
         !cls || cls.active === false || !member || member.active === false) {
@@ -181,9 +193,9 @@ async function authorizeActor(request, db, requestedWorkspace, requestedClassId)
   } else {
     const uid = String(request.auth?.uid || '');
     if (!uid || !SAFE_ID.test(uid)) throw new HttpsError('permission-denied', 'Sign in with an authorized teacher account.');
-    const [teacherSnap, classSnap] = await Promise.all([
+    const [teacherSnap, classRow] = await Promise.all([
       db.ref(`b3Games/workspaces/${requestedWorkspace}/teachers/${uid}`).get(),
-      db.ref(`b3Games/workspaces/${requestedWorkspace}/classes/${classId}`).get(),
+      readLightClassFromDb(db, requestedWorkspace, classId),
     ]);
     const teacher = teacherSnap?.val();
     const ownerMode = teacher?.role === 'owner';
@@ -199,7 +211,7 @@ async function authorizeActor(request, db, requestedWorkspace, requestedClassId)
     if (!SAFE_ID.test(participantId)) throw new HttpsError('permission-denied', 'This teacher account cannot join the game.');
     actorRole = 'teacher';
     name = safeName(teacher.displayName || token?.name || 'Teacher');
-    cls = classSnap.val();
+    cls = classRow;
   }
   const legacySettingsSnap = await db.ref('b3Games/siteSettings').get();
   if (!cls || cls.active === false) throw new HttpsError('permission-denied', 'Your active class membership is required.');
@@ -552,7 +564,7 @@ async function linkableClasses(db, actor) {
   }
   if (!ids.includes(actor.classId)) ids.push(actor.classId);
   const rows = await Promise.all(ids.map(async id => {
-    const row = (await db.ref(`${base}/classes/${id}`).get()).val();
+    const row = await readLightClassFromDb(db, actor.workspaceId, id, ['active', 'name']);
     return row && row.active !== false ? { id, name: safeName(row.name || id) } : null;
   }));
   return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
@@ -635,9 +647,11 @@ async function setGameSwitches(db, actor, data) {
 // A boy cannot open, join or be invited to a game his teacher turned off (a game already under way is left alone).
 async function assertGameOn(db, actor, gameKey) {
   if (actor.actorRole === 'teacher' || !gameKey) return;
+  // The per-game "Lock game for students" switch: an extra lock that stays, also with the one lock on.
   if (switchesCore.isDisabled(await readGameSwitches(db, actor), gameKey)) throw new HttpsError('permission-denied', 'Your teacher turned this game off for now.');
   // A key that is not a game at all is left for the normal 'Choose a game' check below; it can never be opened anyway.
   if (!arcadeOpen.isKnown(gameKey)) return;
+  if (await oneLockServer.isOn(dbStore(db), actor.workspaceId, actor.classId)) return await assertGameOpenByOneLock(db, actor, gameKey);
   // Every game is closed by default: this game must be open for the class right now (a Locks-panel temporary unlock counts as open).
   const base = `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
   const store = { get: async path => (await db.ref(path).get()).val() };
@@ -665,6 +679,22 @@ async function assertGameOn(db, actor, gameKey) {
   const lock = await featureLockedForClass(store, actor.classId, 'multiplayer-center', at, actor.workspaceId).catch(() => ({}));
   if (lock?.state?.kind === 'override-open' && flag !== true) return;
   throw new HttpsError('permission-denied', 'Your teacher has not opened this game yet.');
+}
+
+// The one lock (switch on): this game must be open for this boy right now, and his daily minutes for it (which stay) not used up.
+async function assertGameOpenByOneLock(db, actor, gameKey) {
+  const store = dbStore(db), at = Date.now();
+  const verdict = await oneLockServer.forBoy(store, { workspaceId: actor.workspaceId, studentId: actor.studentId, classId: actor.classId, item: gameKey, now: at });
+  const name = arcadeOpen.ITEMS.find(item => item.id === gameKey)?.name || 'This game';
+  if (verdict.open !== true) throw new HttpsError('permission-denied', oneLockServer.refusal(verdict, name));
+  const base = `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
+  const [itemAccess, school] = await Promise.all([store.get(`${base}/itemAccess`), readSchoolDefaults(store, actor.workspaceId)]);
+  const state = { itemAccess, school };
+  const studentId = String(actor.studentId || '');
+  if (!SAFE_ID.test(studentId) || !(arcadeOpen.limitMinutes(state, gameKey) > 0)) return;
+  const used = Number(await store.get(`${base}/gameTime/${arcadeOpen.dayKey(at)}/${studentId}/${gameKey}`)) || 0;
+  const left = arcadeOpen.timeLeftSeconds(state, gameKey, studentId, used, at);
+  if (left !== null && left <= 0) throw new HttpsError('permission-denied', `You have used your ${arcadeOpen.limitMinutes(state, gameKey)} minutes of ${name} today.`);
 }
 
 const POLICY_PATH = actor => `b3Games/workspaces/${actor.workspaceId}/classes/${actor.classId}/multiplayerGamePoints`;
@@ -1159,6 +1189,8 @@ async function respondInvite(db, actor, data) {
     throw new HttpsError('failed-precondition', 'This invitation has expired.');
   }
   if (data.accept === true) {
+    // Accepting is joining: the game must be open for this boy (the join that follows is checked again).
+    await assertGameOn(db, actor, String(invite.gameKey));
     await db.ref(path).update({ status: 'accepted' });
     return { accepted: true, roomCode: invite.roomCode, gameKey: invite.gameKey };
   }
@@ -1190,7 +1222,9 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
         participantName: actor.name, role: actor.actorRole, className: actor.className,
         lobbyId: actor.lobbyId || null, lobbyClassIds: actor.lobbyId ? actor.lobbyClassIds : null };
     }
-    if (!['leave', 'cleanup', 'list-rooms'].includes(data.action) && !allowsMultiplayer({
+    // With the one lock on, the old site and class locks are not asked: the check just below asks the one lock for this boy.
+    const oneLockOn = actor.actorRole === 'student' && await oneLockServer.isOn(dbStore(db), actor.workspaceId, actor.classId);
+    if (!oneLockOn && !['leave', 'cleanup', 'list-rooms'].includes(data.action) && !allowsMultiplayer({
       actorRole: actor.actorRole, classId: actor.classId, studentId: actor.studentId,
       settings: actor.lockSettings, classRow: actor.classRow,
     }) && !lockAllow.anyGameThrough({ classId: actor.classId, settings: actor.lockSettings || {}, classRow: actor.classRow || {},

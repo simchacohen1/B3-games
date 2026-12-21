@@ -6,10 +6,32 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "What's open, when",
+          "icon": "⚡",
+          "items": [
+            "Much simpler: at the top it says in big letters whether the site is open or closed for your boys right now, and what is open.",
+            "Tap Davening, Learning, Learning games or Recess games to open or close it until this class or break ends. Schedules have their own page.",
+            "The time something stays open until now shows the real end of your class or break, not midnight."
+          ]
+        },
+        {
           "title": "Sefer HaMitzvos",
           "icon": "📖",
           "items": [
             "Eight new coloring pictures for Dec. 20–26 have larger areas that are easier for the boys to fill."
+          ]
+        },
+        {
+          "title": "Quiz Center",
+          "icon": "📝",
+          "items": [
+            "A boy added to the class later (like Berel Raichik) now shows on the quiz dashboard. A boy who answered is never left off.",
+            "“Send marks to Nigri” now works for every quiz, also after it ended: open it in Results. Boys already in Nigri are never sent twice, and the page shows when the marks were last sent.",
+            "When scores are hidden from the boys you now see it clearly, with one tap to show them.",
+            "On the boy’s screen an answered question is now blue with a dot; only a right answer is green with a tick.",
+            "“Send marks to Nigri” now always attaches each boy’s PDF report.",
+            "A mark sent without PDFs gets “Add missing PDFs” in Results. It checks first and never makes a second mark.",
+            "“Send marks to Nigri” now waits by itself while the Nigri service wakes up (up to 2 minutes) and then sends. If it cannot get through, it says so plainly and tells you nothing was sent."
           ]
         },
         {
@@ -25,6 +47,7 @@
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "Interactive: a boy you give control to can now turn pages, type in the blanks (Hebrew too) and scroll. Tapping his name works even when it is red. ↩ Take back ends his turn.",
             "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is, and you see how much has come (for example 40%). Next time it opens much faster.",
             "⏹ Stop all on Teacher Home (and “Stop everything for this class” in the Class Pointer menu) ends the lesson and frees the boys, also when it is open on another computer. Locks stay as they are.",
             "Deleting an Interactive from My files, or ending the lesson, now closes it on every boy’s screen.",
@@ -84,6 +107,7 @@
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
+            "Class times: every class can now have up to 6 times a day (it was 3), so the whole Master Schedule fits.",
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
             "👁 Peek: in the class box at the top, press Peek to look at another class in one tab only. Your other tabs stay on your class. Press Back, or close the tab, when you are done.",
             "Teacher Home shows what is waiting for you in all of your classes, whichever class is picked: red numbers on the tools, and a line on top like Posuk ET 3 · WT 1. Tap one to open that class.",
