@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Signing in",
+          "icon": "🔑",
+          "items": [
+            "Boys whose home internet filter blocked the sign-in step can now sign in anyway, without changing their filter."
+          ]
+        },
+        {
           "title": "Boys' home page",
           "icon": "👋",
           "items": [
