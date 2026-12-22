@@ -2,6 +2,20 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-22",
+      "label": "Dec 22–28",
+      "groups": [
+        {
+          "title": "Game Show",
+          "icon": "🎤",
+          "items": [
+            "Multiple choice: boys see only the question at first. The colored choices appear on every screen, and are read aloud if you turned that on, once someone buzzes in.",
+            "Fair buzzer: the boy who pressed first wins, even if his internet is slower."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-15",
       "label": "Dec 15–21",
       "groups": [

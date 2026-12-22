@@ -2,7 +2,7 @@
 const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
 const {corsForProductionOrigins}=require('./staging-cors.cjs');
-const {safeQuestion,isActiveStudentAccess,canAcceptStudentBuzz}=require('./game-show-student-questions-core.cjs');
+const {safeQuestion,isActiveStudentAccess,canAcceptStudentBuzz,BUZZ_WINDOW_MS,recordBuzz,settleBuzz}=require('./game-show-student-questions-core.cjs');
 if(!admin.apps.length)admin.initializeApp();
 exports.safeQuestion=safeQuestion;
 exports.isActiveStudentAccess=isActiveStudentAccess;
@@ -55,19 +55,20 @@ exports.gameShowStudentAction=onRequest({region:'us-central1',cors:corsForProduc
       // (current is null). Return null so Firebase fetches the real value
       // and runs this again, instead of rejecting the buzz.
       if(current===null)return null;
-      // Enforce the display/timing locks on the trusted writer as well as on
-      // the read-only student client.
-      if(!canAcceptStudentBuzz(current,now))return;
-      if(current.revealDelayOn){current.buzzPool=current.buzzPool||{};if(current.buzzPool[name])return;current.buzzPool[name]=now;}
-      else{
-        const round=String(current.buzzOpenAt||0)+':'+(current.qIndex||0);
-        if(current.lastWinnerRound!==round){current.lastWinnerStreak=current.lastWinner===name?(Number(current.lastWinnerStreak)||0)+1:1;current.lastWinner=name;current.lastWinnerRound=round;}
-        current.buzzedBy=name;current.selectedPlayer=name;current.answeredPlayers=current.answeredPlayers||{};current.answeredPlayers[name]=true;
-      }
-      accepted=true;return current;
+      // recordBuzz enforces the display/timing locks, the team turn and the
+      // claimed press time on the trusted writer.
+      const next=recordBuzz(current,name,req.body.pressedAt,now);
+      if(!next)return;
+      accepted=true;return next;
     },undefined,false);
-    if(result.committed&&accepted)return res.status(200).json({ok:true});
-    return res.status(409).json({error:'That round is no longer open for your buzz.'});
+    if(!result.committed||!accepted)return res.status(409).json({error:'That round is no longer open for your buzz.'});
+    const opened=result.snapshot.child('buzzWindow/openedAt').val();
+    if(opened===null)return res.status(200).json({ok:true}); // pool mode: the teacher's screen picks
+    // Give slower connections a moment to arrive, then the earliest press wins.
+    // Every accepted request tries to settle; the first one does it.
+    await new Promise(done=>setTimeout(done,Math.max(0,Math.min(BUZZ_WINDOW_MS,opened+BUZZ_WINDOW_MS-Date.now()))));
+    const settled=await game.transaction(current=>current===null?null:settleBuzz(current),undefined,false);
+    return res.status(200).json({ok:true,won:settled.snapshot.child('buzzedBy').val()===name});
   }catch(error){
     const code=Number.isInteger(error.code)&&error.code>=400&&error.code<600?error.code:500;
     if(code===500)console.error('gameShowStudentAction',error);

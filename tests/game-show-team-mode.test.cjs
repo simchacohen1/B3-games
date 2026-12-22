@@ -111,8 +111,10 @@ test('teacher announces four stable colors in order without revealing the answer
     choices: ['Avrohom', 'Lot', 'Three malochim', 'Eliezer']
   });
   assert.match(spoken, /Question: Who came to the tent/);
-  assert.match(spoken, /Red: Avrohom.*Blue: Lot.*Green: Three malochim.*Yellow: Eliezer/);
-  assert.doesNotMatch(spoken, /Do not say this secret answer|correct|right answer/i);
+  assert.doesNotMatch(spoken, /Avrohom|Red/, 'the question is read without its choices');
+  const choices = logic.spokenChoices({ choices: ['Avrohom', 'Lot', 'Three malochim', 'Eliezer'], correctIndex: 2 });
+  assert.match(choices, /Red: Avrohom.*Blue: Lot.*Green: Three malochim.*Yellow: Eliezer/);
+  assert.doesNotMatch(spoken + choices, /Do not say this secret answer|correct|right answer/i);
 });
 
 test('narration lock blocks selections until teacher explicitly opens buzzer', () => {
@@ -148,7 +150,18 @@ test('question-generator uses category-matched distractors and shows no duplicat
   assert.match(player, /lastData\.narrationLocked \|\| serverNow\(\) < \(lastData\.buzzUnlockAt/);
   assert.match(player, /fetch\(GAME_SHOW_ACTION_URL/);
   const studentActions = fs.readFileSync(path.join(root, 'backend/functions/game-show-student-questions.js'), 'utf8');
-  assert.match(studentActions, /canAcceptStudentBuzz\(current,now\)/);
+  assert.match(studentActions, /recordBuzz\(current,name,req\.body\.pressedAt,now\)/);
   const studentActionCore = fs.readFileSync(path.join(root, 'backend/functions/game-show-student-questions-core.cjs'), 'utf8');
   assert.match(studentActionCore, /current\.narrationLocked!==true/);
+});
+
+test('choices open only after a buzz, and stay open for a steal', () => {
+  const { choicesOpen } = loadTeamLogic();
+  const round = { roundActive: true, multipleChoice: true };
+  assert.equal(choicesOpen(round), false);
+  assert.equal(choicesOpen({ ...round, buzzedBy: 'Ari' }), true);
+  assert.equal(choicesOpen({ ...round, teamMode: true, stealTeam: 'B' }), true);
+  assert.equal(choicesOpen({ ...round, multipleChoice: false, buzzedBy: 'Ari' }), false);
+  assert.equal(choicesOpen({ ...round, roundActive: false, buzzedBy: 'Ari' }), false);
+  assert.equal((teamSource.match(/choicesOpen\(data\)/g) || []).length >= 3, true, 'teacher board, boys and reader all use it');
 });

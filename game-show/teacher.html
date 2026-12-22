@@ -1086,7 +1086,7 @@ function reveal() {
 
 function clearBuzz() {
   ensureAudioAwake();
-  gameRef.child('buzzedBy').set(null);
+  gameRef.update({ buzzedBy: null, buzzWindow: null });
 }
 
 // ---- Randomize-winner buzzer mode ----
@@ -1096,6 +1096,10 @@ function clearBuzz() {
 // winner at random from that pool and only then reveals it.
 let revealPickTimer = null;
 let revealPickScheduledKey = null;
+// Pool times are when each boy PRESSED. A slow connection still needs a moment
+// to arrive, so never pick sooner than this after the first buzz shows up here.
+const MIN_COLLECT_MS = 300;
+let poolFirstSeenAt = 0;
 
 function clearRevealPickTimer() {
   if (revealPickTimer) { clearTimeout(revealPickTimer); revealPickTimer = null; }
@@ -1105,6 +1109,7 @@ function clearRevealPickTimer() {
 function maybeScheduleRevealPick(data, qIndex) {
   if (!data.revealDelayOn || data.buzzedBy) {
     clearRevealPickTimer();
+    poolFirstSeenAt = 0;
     return;
   }
   if (!data.buzzOpenAt) {
@@ -1123,9 +1128,10 @@ function maybeScheduleRevealPick(data, qIndex) {
   revealPickScheduledKey = key;
   const delaySecs = Number(data.revealDelaySeconds) || 0.5;
   const timestamps = Object.values(data.buzzPool || {}).filter(v => Number.isFinite(Number(v))).map(Number);
-  if (!timestamps.length) { clearRevealPickTimer(); return; }
+  if (!timestamps.length) { clearRevealPickTimer(); poolFirstSeenAt = 0; return; }
+  if (!poolFirstSeenAt) poolFirstSeenAt = Date.now();
   const fireAt = Math.min(...timestamps) + delaySecs * 1000;
-  const wait = Math.max(0, fireAt - serverNow());
+  const wait = Math.max(0, fireAt - serverNow(), poolFirstSeenAt + MIN_COLLECT_MS - Date.now());
   revealPickTimer = setTimeout(() => pickRandomWinner(qIndex), wait);
 }
 
@@ -1744,7 +1750,7 @@ window.saveQuestionSet = saveQuestionSet;
 <script src="paste-import.js?v=20261016-mc6-r2"></script>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script src="quiz-party-audio.js?v=20261016-announcer-r2"></script>
-<script src="team-modes.js?v=20261016-announcer-r2"></script>
+<script src="team-modes.js?v=20261222-buzz-reveal1"></script>
 <script src="question-generator-grade3-v4.js?v=20261016-parsha-r2"></script>
 <script src="question-library.js?v=20261013-share-library2"></script>
 <script src="../back-nav.js" data-href="../teacher-home.html" data-label="← Teacher Home"></script></body>
