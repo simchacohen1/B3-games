@@ -6,6 +6,14 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Assignments",
+          "icon": "▣",
+          "items": [
+            "\"By boy\" is one line per boy, furthest behind first: a red, yellow or green bar, \"3 of 4\", and what he still has to do (past due in red).",
+            "\"By boy\" for B3 ET and B3 WT no longer lists boys who come only in the afternoon."
+          ]
+        },
+        {
           "title": "Signing in",
           "icon": "🔑",
           "items": [
@@ -32,7 +40,9 @@
           "items": [
             "Much simpler: at the top it says in big letters whether the site is open or closed for your boys right now, and what is open.",
             "Tap Davening, Learning, Learning games or Recess games to open or close it until this class or break ends. Schedules have their own page.",
-            "The time something stays open until now shows the real end of your class or break, not midnight."
+            "The time something stays open until now shows the real end of your class or break, not midnight.",
+            "Opening a group now opens every game in it, also games that were switched off one by one in the Arcade.",
+            "\"Open one game for some boys\" now shows every tool and game on one screen, with the same picture and name the boys see."
           ]
         },
         {
@@ -42,7 +52,9 @@
             "Posuk Practice: a pasuk the class recorded on a day a boy was present, and he did not, counts as 0. Extra pesukim do not make up for it.",
             "Posuk Practice: a redo shows with its pasuk. It counts its grade, or the new recording's grade, or 0 if he never redid it.",
             "Each boy’s weekly mark now has a short PDF for parents with every pasuk, its score and any missed recordings.",
-            "Posuk Practice weekly marks now go to Nigri as a Quiz (Chidon and Rashi stay Classwork), with short names like “Posuk Practice Dec 13-19” that Nigri no longer cuts off."
+            "Posuk Practice weekly marks now go to Nigri as a Quiz (Chidon and Rashi stay Classwork), with short names like “Posuk Practice Dec 13-19” that Nigri no longer cuts off.",
+            "New Absent and Excused buttons for a recording, a missed pasuk or a whole day. It is not a 0, it just does not count, and the parents’ PDF says Absent or Excused.",
+            "Homework: tap a boy on an assignment and choose Absent or Excused. He is not counted as late or missing for it."
           ]
         },
         {
