@@ -28,7 +28,8 @@
           "icon": "👆",
           "items": [
             "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
-            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing."
+            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing.",
+            "Interactive, Give control: a boy's tap now lands on the answer he tapped, also when you have scrolled down the page."
           ]
         },
         {
@@ -36,7 +37,8 @@
           "icon": "🌱",
           "items": [
             "Quick review: after every 3 rounds, 10 to 15 of a boy's old words come fast, one tap each. One wrong tap does not take away a mastered word; missing it again in a later round does.",
-            "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level."
+            "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level.",
+            "A mistake now costs one step instead of two, and a boy is no longer held in a level by his last one or two hard words. Those words keep coming until he knows them."
           ]
         },
         {
@@ -54,6 +56,13 @@
             "Multiple choice: boys see only the question at first. The colored choices appear on every screen, and are read aloud if you turned that on, once someone buzzes in.",
             "Fair buzzer: the boy who pressed first wins, even if his internet is slower.",
             "Multiple choice: when a boy taps a color, his answer and points are saved again. Picking a teammate to help and stealing work too."
+          ]
+        },
+        {
+          "title": "Multiplayer",
+          "icon": "🎮",
+          "items": [
+            "When a race a boy taps has already closed, he can start a new game right there or join a friend who is waiting."
           ]
         }
       ]
