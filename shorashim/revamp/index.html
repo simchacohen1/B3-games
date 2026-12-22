@@ -140,7 +140,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 
   <section id="v-q" class="view qview hidden">
     <div class="progress"><span class="roundno" id="roundNo"></span><span class="count" id="qCount"></span><div class="segs" id="segs" aria-hidden="true"></div><span class="bar hidden" id="qBarWrap" aria-hidden="true"><i id="qBar"></i></span><span class="hud" id="hud"><span class="streak" id="hudStreak" data-hint="🔥 Streak: answers right in a row." tabindex="0"></span><span class="ptsbadge" id="hudPts" data-hint="⭐ Points: right answers earn more." tabindex="0"></span></span></div>
-    <div class="card question">
+    <div class="card question" data-bug-avoid>
       <p class="qtext" id="qText"></p>
       <div class="prompt" id="qPrompt"></div>
       <div class="choices" id="choices"></div>
