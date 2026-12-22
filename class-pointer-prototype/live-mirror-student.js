@@ -118,7 +118,8 @@
       if(fullSize>MAX_FULL){buf=[];bytes=0;return}
       const last=buf[buf.length-1],pics=buf.filter(e=>e.type===5);
       buf=last&&last.type===4?[last,event,...pics]:[event,...pics];bytes=0;
-      schedule();return;
+      // A whole picture (he just opened this page, or the teacher just started looking) goes at once, not with the next round.
+      clearTimeout(timer);timer=setTimeout(flush,20);return;
     }
     buf.push(event);
     try{bytes+=event.type===3&&event.data&&event.data.source===9?JSON.stringify(event).length:80}catch{}

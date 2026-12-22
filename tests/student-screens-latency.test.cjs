@@ -31,6 +31,12 @@ test('a slow line: nothing is added to the queue, and only the newest picture, s
   assert.ok(sent[0].q>=250,'it says how long the oldest change waited');assert.ok(Number.isFinite(sent[0].t));
   await p.api.ask('off');
 });
+test('a new page\'s first picture is sent at once, not half a second later',async()=>{
+  const p=boy(),sent=[];await p.api.ask('light',m=>sent.push(m));
+  p.recs[0].emit({type:4,timestamp:1,data:{}});p.recs[0].emit({type:2,timestamp:1,data:{}});await sleep(150);
+  assert.equal(sent.length,1);assert.deepEqual(events(sent[0]).map(e=>e.type),[4,2]);await p.api.ask('off');
+  assert.match(read('live-mirror-teacher.js'),/s\.awaitFull&&lastFull\(s\.pending\)>=0\)\{clearTimeout\(s\.timer\);s\.timer=0;flush\(s\)\}/);
+});
 test('while another boy is open large, a tile that is not on show sends every 3 seconds; it is quick again at once afterwards',async()=>{
   const p=boy(),sent=[];const send=m=>sent.push(m);
   await p.api.ask('light',send,null,true);

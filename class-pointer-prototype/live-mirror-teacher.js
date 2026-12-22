@@ -181,7 +181,8 @@
         // Too far behind (tile hidden for a long time): keep only from the newest full picture.
         const at=lastFull(s.pending);s.pending=at>=0?s.pending.slice(at):[];
       }
-      schedule(s);
+      if(s.awaitFull&&lastFull(s.pending)>=0){clearTimeout(s.timer);s.timer=0;flush(s)}   // his new page: draw it now
+      else schedule(s);
     });
   }
   // ---- Canvas pictures sent by the boy's page (see picsOnce in live-mirror-student.js): painted behind the replayed canvases (same order). ----
