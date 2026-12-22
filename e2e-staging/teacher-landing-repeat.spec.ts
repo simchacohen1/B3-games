@@ -45,6 +45,9 @@ for (const [file, name, address, savedTwice] of [
         // What Google sign-in does here (site-settings.js): this tab keeps one copy, the remembered app another.
         const fb = (window as any).firebase, P = fb.auth.Auth.Persistence, user = fb.auth().currentUser;
         const saved = (fb.apps.find((a: any) => a.name === 'FTTRememberedTeacher') || fb.initializeApp(fb.app().options, 'FTTRememberedTeacher')).auth();
+        // The page treats a login as a teacher's only when Google is one of its providers; Firebase keeps this mark in the saved copy.
+        const inner = user._delegate || user;
+        inner.providerData.push({ ...inner.providerData[0], providerId: 'google.com' });
         await saved.setPersistence(P.LOCAL);
         await saved.updateCurrentUser(user);
         await fb.auth().setPersistence(P.SESSION);
@@ -56,7 +59,13 @@ for (const [file, name, address, savedTwice] of [
         await page.waitForURL(/teacher-home/, { timeout: 45000 });
         const shell = page.locator('#thShell'), card = page.locator('#teacherSignInStatus');
         await expect(shell.or(card).filter({ visible: true }).first()).toBeVisible({ timeout: 45000 });
-        if (await shell.isVisible()) continue;
+        if (await shell.isVisible()) {
+          if (savedTwice && i === 1) {
+            const kinds = await page.evaluate(() => (window as any).firebase.auth().currentUser.providerData.map((p: any) => p.providerId));
+            expect(kinds, 'the account still counts as a Google login').toContain('google.com');
+          }
+          continue;
+        }
         const now = await copies(page);
         await page.waitForTimeout(6000);
         const shownLater = await shell.isVisible();
