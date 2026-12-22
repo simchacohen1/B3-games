@@ -15,7 +15,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const creds = loadCredentials();
 const teacherAccount = creds?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF'), boy = creds?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS || !TOKEN || !teacherAccount || !boy, 'NOT VERIFIED: needs the workflow (preview, own class, fictional staging accounts)');
-test.describe.configure({ mode: 'serial', retries: 0 });
+test.describe.configure({ mode: 'default', retries: 0 });
+// Software WebGL so the 3D dreidel table also draws in a headless browser (as in dreidel.spec.ts).
+test.use({ launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
 
 const CLS = `b3Games/workspaces/b3-2026/classes/${CLASS}`, ROOMS = `b3Private/multiplayerGames/workspaces/b3-2026/classes/${CLASS}/rooms`;
 async function db(method: 'GET' | 'PUT', at: string, body?: unknown) {
@@ -105,7 +107,18 @@ for (const part of [0, 1]) test(`every other Arcade game: teacher and boy play i
   const problems: string[] = [];
   for (const key of OTHER_GAMES.filter((_, i) => i % 2 === part)) {
     try {
-      await Promise.all([start(teacher, key), start(student, key)]);
+      const dreidel = key.startsWith('dreidel-');
+      if (dreidel) {
+        // A dreidel game opens with a menu. The teacher picks "Play with classmates", the boy joins his room, the teacher starts.
+        await start(teacher, key);
+        await expect(teacher.locator('.dr-lobby .dr-card').first()).toBeVisible({ timeout: 45000 });
+        if (key === 'dreidel-championship') for (const i of [0, 1, 2]) await teacher.locator('.dr-lobby .dr-card').nth(i).click();
+        await teacher.getByRole('button', { name: /Play with classmates/ }).click();
+        await expect.poll(() => codeOf(teacher), { timeout: 45000, message: 'the teacher opened a room' }).not.toBe('');
+        await student.goto(`${SITE}/multiplayer/game.html?game=${key}&b3Multiplayer=join&b3MultiplayerRoom=${codeOf(teacher)}&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+        await expect.poll(async () => Object.keys((await db('GET', `${ROOMS}/${codeOf(teacher)}/players`)) || {}).length, { timeout: 45000, message: 'the boy joined' }).toBe(2);
+        await teacher.getByRole('button', { name: /^Start game/ }).click({ timeout: 45000 });
+      } else await Promise.all([start(teacher, key), start(student, key)]);
       for (const p of [teacher, student]) await expect.poll(() => codeOf(p), { timeout: 45000, message: key + ': a room' }).not.toBe('');
       expect(codeOf(teacher), key + ': the same room').toBe(codeOf(student));
       const code = codeOf(teacher);
@@ -114,6 +127,14 @@ for (const part of [0, 1]) test(`every other Arcade game: teacher and boy play i
       const first = JSON.stringify((await db('GET', `${ROOMS}/${code}`)).game);
       // Both press what the board lets them press.
       for (let i = 0; i < 16; i++) for (const p of [teacher, student]) {
+        if (dreidel) {   // hold to charge, let go to spin; Letter Hunt has a STOP button
+          const stop = p.locator('.dr-stop'), box = await p.locator('.dr-stage').boundingBox({ timeout: 3000 }).catch(() => null);
+          if (key === 'dreidel-letter' && await stop.isVisible().catch(() => false)) await stop.click({ timeout: 1000 }).catch(() => undefined);
+          else if (box && await p.evaluate(() => (window as any).__dreidelDebug?.state?.()?.canSpin === true)) { await p.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); }
+          await p.waitForTimeout(700); continue;
+        }
+        const roll = p.getByRole('button', { name: /roll/i }).first();
+        if (key === 'ludo' && await roll.isEnabled({ timeout: 300 }).catch(() => false)) await roll.click({ timeout: 700 }).catch(() => undefined);
         const all = p.locator('#board button:visible:enabled'), n = await all.count().catch(() => 0);
         if (n) await all.nth((i * 5) % n).click({ timeout: 500 }).catch(() => undefined);
         await p.waitForTimeout(150);
