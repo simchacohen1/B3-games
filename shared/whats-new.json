@@ -2,6 +2,19 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-22",
+      "label": "Dec 22–28",
+      "groups": [
+        {
+          "title": "What's open, when",
+          "icon": "⚡",
+          "items": [
+            "Teacher Home now shows one line, What's open now, with a Change link. The old Keep to schedule, Locked and Open buttons are gone: they no longer did anything for the boys. Stop all is still there."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-15",
       "label": "Dec 15–21",
       "groups": [
