@@ -74,10 +74,29 @@ test('every kind of change is asked about within about a second', async () => {
   const W = 'b3Games/workspaces/b3-2026/oneLock/', C = 'multiplayerCenter/workspaces/b3-2026/';
   const w = page({ answer: { classIds: ['c1', 'et'] } }); w.watch(['chazara']);
   await w.go(2 * MIN);
-  for (const p of [W + 'c1/changed', W + 'et/changed', C + 'classes/c1/schedule', 'b3Games/siteSettings/classAccess/et/lockWindows',
+  for (const p of [W + 'c1/changed', W + 'c1/now', W + 'et/now', W + 'et/changed', C + 'classes/c1/schedule', 'b3Games/siteSettings/classAccess/et/lockWindows',
     'b3Games/siteSettings/siteEnabled', 'b3Games/siteSettings/oneLockSwitchAt', C + 'gameGroups']) {
     const n = w.calls.length; w.fire(p, 1); await w.go(1100);
     assert.equal(w.calls.length, n + 1, p);
+  }
+});
+
+// Found while building this: Open now / End now never stamp "changed", so a page that listened only to that mark missed them.
+test('every save a teacher can make changes something the pages listen to', async () => {
+  const { saveOneLock } = require('../backend/functions/one-lock-save-core.cjs');
+  const W = 'b3-2026', at = Date.UTC(2026, 11, 14, 14, 30), who = { uid: 'r', email: 'r@example.test', email_verified: true };
+  const db = { b3Games: { workspaces: { [W]: { teachers: { r: { active: true, name: 'Rabbi A', classIds: { c1: true } } }, classes: { c1: { name: 'C1', active: true, teacherIds: { r: true }, members: { avi: { name: 'Avi', active: true } } } } } } },
+    multiplayerCenter: { workspaces: { [W]: { classes: { c1: { schedule: { days: { mon: { a: { start: '09:00', end: '10:00' } } } } } } } } } };
+  const get = p => p.split('/').reduce((v, k) => v?.[k], db) ?? null;
+  const store = { get: async get, change: async (p, m) => {
+    const keys = p.split('/'), last = keys.pop(), parent = keys.reduce((v, k) => (v[k] = v[k] || {}), db), out = m(parent[last] == null ? null : JSON.parse(JSON.stringify(parent[last])));
+    if (out && out.record !== undefined) parent[last] = out.record; return out; } };
+  const heard = () => JSON.stringify(page().api.signalPaths(['c1']).map(get));
+  let id = '', before = heard();
+  for (const body of [{ action: 'openNow', who: 'class', items: ['chazara'] }, { action: 'openNow', who: 'class', items: ['chazara'], on: false }, { action: 'endNow' },
+    { action: 'slots', part: 'class', day: 'every', slots: { p1: { open: { tools: true } } } }]) {
+    const r = await saveOneLock(store, who, Object.assign({ classId: 'c1', id }, body), at, { ownerEmail: 'o@example.test' }); id = r.id || id;
+    assert.notEqual(heard(), before, JSON.stringify(body)); before = heard();
   }
 });
 

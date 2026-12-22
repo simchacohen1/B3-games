@@ -91,7 +91,7 @@ test('an open page asks the server rarely, and still follows the teacher at once
     // The same save the page's buttons use, so the time runs from the teacher's save to the boy's screen.
     const save = (on: boolean) => t.evaluate(async ({ on, classId, url }) => {
       const token = await (window as any).firebase.auth().currentUser.getIdToken();
-      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'openNow', classId, items: ['chazara'], on }) });
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'openNow', who: 'class', classId, items: ['chazara'], on }) });
       return { status: r.status, text: (await r.text()).slice(0, 200) };
     }, { on, classId: CLASS, url: checks[0].url.replace(/oneLockStatus/i, m => m === 'oneLockStatus' ? 'oneLockSave' : 'onelocksave') });
     const off = await save(false); expect(off.status, off.text).toBe(200);

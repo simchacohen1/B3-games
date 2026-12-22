@@ -45,7 +45,8 @@
     var settings = 'b3Games/siteSettings/', center = 'multiplayerCenter/workspaces/' + WS + '/';
     var paths = [settings + 'siteEnabled', settings + 'oneLockSwitchAt', center + 'gameGroups'];
     (classIds || []).forEach(function (c) {
-      paths.push('b3Games/workspaces/' + WS + '/oneLock/' + c + '/changed');
+      // A saved plan stamps "changed"; the one-tap Open now / Close now / End now only change "now". Both are needed.
+      paths.push('b3Games/workspaces/' + WS + '/oneLock/' + c + '/changed', 'b3Games/workspaces/' + WS + '/oneLock/' + c + '/now');
       // Class times: B3 ET and WT keep theirs in the site settings (class-day.js).
       paths.push(c === 'et' || c === 'wt' ? settings + 'classAccess/' + c + '/lockWindows' : center + 'classes/' + c + '/schedule');
     });
