@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { credentials, teacherPage, studentPage, openPosuk, wholePosuk, recordPart, partTexts, shooter, LAUNCH, SMALL_9 } from './posuk-smaller-common';
+import { credentials, teacherPage, studentPage, openPosuk, wholePosuk, recordPart, partTexts, shooter, LAUNCH } from './posuk-smaller-common';
 
 // Posuk Practice "Smaller parts", the server side: 10 parts, one Send, one 5-point fee, one grade; and a teacher's saved
 // breaks reach the boys. Needs the staging studentRewardsAutoAward of this branch (or of main once merged).
@@ -22,42 +22,43 @@ async function takeBackWaiting(page: Page) {
   if (ids.length) await page.reload({ waitUntil: 'domcontentloaded' });
 }
 
-test('23:9 in 10 smaller parts: one Send, one fee, one grade', async ({ browser }) => {
+for (const [level, btn, posuk, total] of [['smaller', '#smallOnBtn', 9, 10], ['split', '#splitOnBtn', 1, 3]] as const) test(`23:${posuk} in ${total} parts (${level}): one Send, one fee, one grade`, async ({ browser }) => {
   const tp = await teacherPage(browser, SITE, CLASS);
   const page = await studentPage(browser, SITE, CLASS);
-  await page.goto(`${SITE}/record_pesukim/student.html?sefer=Bereishis&perek=23&posuk=9`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${SITE}/record_pesukim/student.html?sefer=Bereishis&perek=23&posuk=${posuk}`, { waitUntil: 'domcontentloaded' });
   await takeBackWaiting(page);
   await wholePosuk(page);
-  await page.locator('#smallOnBtn').click();
-  for (let i = 0; i < 10; i++) {
+  await page.locator(btn).click();
+  await expect(page.locator('.split-row')).toHaveCount(total);
+  for (let i = 0; i < total; i++) {
     await expect(page.locator('#combinedSubmitBtn')).toBeHidden();   // never before every part is recorded
     await recordPart(page, i);
   }
-  await expect(page.locator('#combinedSubmitBtn')).toContainText('Send all 10 parts');
-  await shot(page, 'send-1-all-10-recorded-one-send-button', true);
+  await expect(page.locator('#combinedSubmitBtn')).toContainText(`Send all ${total} parts`);
+  await shot(page, `send-${level}-1-all-recorded-one-send-button`, true);
   page.once('dialog', d => d.accept());
   const sent = page.waitForResponse(r => r.request().method() === 'POST' && /posuk-submit/.test(r.request().postData() || ''), { timeout: 60000 });
   await page.locator('#combinedSubmitBtn').click();
   const body = await (await sent).json();
   expect(body.error).toBeUndefined();
   expect(body.pointsCharged).toBe(5);
-  expect(body.submission.partAudio.map((p: any) => p.part)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  expect(body.submission.partAudio.map((p: any) => p.part)).toEqual(Array.from({ length: total }, (_, i) => i + 1));
   await expect(page.locator('#combinedStateBox')).toContainText(/sent this to your teacher/i, { timeout: 30000 });
 
   await tp.reload({ waitUntil: 'domcontentloaded' });
   await tp.locator('#gradeTabBtn').click();
-  const cards = tp.locator('.wt-card').filter({ hasText: 'Test Student A1' }).filter({ hasText: 'Posuk 9' });
+  const cards = tp.locator('.wt-card').filter({ hasText: 'Test Student A1' }).filter({ hasText: new RegExp(`Posuk ${posuk}(?!\\d)`) });
   await expect(cards).toHaveCount(1, { timeout: 60000 });
   await cards.locator('.wt-grade').click();
   const open = tp.locator('.gm-open .grade-card').first();
-  await expect(open.locator('.gm-player[data-parts="10"] audio')).toHaveCount(10);
-  await expect(open.locator('.gw-break')).toHaveCount(10);
-  await shot(tp, 'send-2-teacher-one-card-10-parts-one-player');
+  await expect(open.locator(`.gm-player[data-parts="${total}"] audio`)).toHaveCount(total);
+  await expect(open.locator('.gw-break')).toHaveCount(total);
+  await shot(tp, `send-${level}-2-teacher-one-card-one-player`);
   await open.locator('[data-pts="7"]').click();
   await expect(open.locator('[data-field="msg"]')).toContainText(/Saved 7\/10/, { timeout: 30000 });
-  await openPosuk(page, SITE, 23, 9);
+  await openPosuk(page, SITE, 23, posuk);
   await expect(page.locator('#combinedStateBox')).toContainText(/7\/10/, { timeout: 60000 });
-  await shot(page, 'send-3-boy-sees-one-grade', true);
+  await shot(page, `send-${level}-3-boy-sees-one-grade`, true);
   await page.context().close(); await tp.context().close();
 });
 
