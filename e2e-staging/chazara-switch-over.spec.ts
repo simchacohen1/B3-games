@@ -72,15 +72,26 @@ test('teacher: the Chazara tile on Teacher Home still opens the Chazara dashboar
   const page = await newPage(browser);
   await signInAdult(page, teacherAccount!, SITE);
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#homeClassPick')).toBeAttached({ timeout: 60000 });
-  await expect.poll(() => page.locator('#homeClassPick option').count(), { timeout: 45000 }).toBeGreaterThan(0);
-  test.skip(!(await page.locator('#homeClassPick option[value="' + CLASS + '"]').count()), 'NOT VERIFIED: the teacher account has no access to the temporary class');
-  await page.locator('#homeClassPick').selectOption(CLASS);
+  // First visit asks "Which class?" once; pick the run's own class there.
+  const sel = page.getByLabel('Choose a class');
+  await sel.or(page.locator('.th-sec').first()).first().waitFor({ timeout: 45000 });
+  if (await sel.isVisible()) {
+    test.skip(!(await sel.locator('option[value="' + CLASS + '"]').count()), 'NOT VERIFIED: the teacher account has no access to the temporary class');
+    await sel.selectOption(CLASS);
+    await page.getByRole('button', { name: 'Open this class' }).click();
+  }
+  await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
+  if (await page.locator('#homeClassPick option[value="' + CLASS + '"]').count()) await page.locator('#homeClassPick').selectOption(CLASS);
   const tile = page.locator('a.th-tile[data-tool="chazara"]').first();
   await expect(tile).toBeVisible({ timeout: 45000 });
   const href = String(await tile.getAttribute('href'));
   expect(href).toMatch(/(^|\/)chazara\/teacher\.html/);
   expect(href).not.toMatch(/chazara-cycle/);
   await tile.scrollIntoViewIfNeeded();
-  await shot(page, 'teacher-home-chazara-tile-dashboard');
+  await shot(page, 'teacher-home-chazara-tile');
+  await tile.click();
+  await expect(page).toHaveURL(/\/chazara\/teacher\.html/, { timeout: 30000 });
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(3000);
+  await shot(page, 'teacher-tile-opened-chazara-dashboard');
 });
