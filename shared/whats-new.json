@@ -6,10 +6,55 @@
       "label": "Dec 22–28",
       "groups": [
         {
-          "title": "What's open, when",
-          "icon": "⚡",
+          "title": "Posuk Practice",
+          "icon": "📖",
           "items": [
+            "New \"Smaller parts\" button: a boy can record a posuk in very small pieces, the way it is translated. Still one send and one grade. Ready for all of Bereishis 23.",
+            "Add or fix the smaller parts of any posuk: Translations, then Smaller parts. Tap between two words to add or remove a break.",
+            "Sending a recording in Posuk Practice is now free. The boy earns half his grade in points, up to 5: a 10 or 9 is 5 points, an 8 or 7 is 4. You still grade 0 to 10. Mishnayos Practice has not changed."
+          ]
+        },
+        {
+          "title": "What's open, when",
+          "icon": "🔒",
+          "items": [
+            "On Schedules, a time before class (like 6:30–8:45 AM) under After school now really opens before the first class.",
+            "What's open, when has its lock icon back, in the bar at the top, on Teacher Home and on the page itself.",
+            "Teacher Home now shows one line, What's open now, with a Change link. The old Keep to schedule, Locked and Open buttons are gone: they no longer did anything for the boys. Stop all is still there.",
             "When you open something, choose how long: until this class or break ends, or 5, 10, 15 or 20 minutes. It closes by itself, and the row shows the time."
+          ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
+            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing."
+          ]
+        },
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Quick review: after every 3 rounds, 10 to 15 of a boy's old words come fast, one tap each. One wrong tap does not take away a mastered word; missing it again in a later round does.",
+            "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level."
+          ]
+        },
+        {
+          "title": "Chazara",
+          "icon": "🔁",
+          "items": [
+            "Chazara, My pesukim: the list now fills the screen so a boy sees many pesukim at once, and it opens on the newest perek you opened in Choose perakim.",
+            "Chazara: boys pick pesukim by tapping big boxes, one per pasuk, instead of long lists and drop-downs. Only the perakim you opened show, starting on the newest one."
+          ]
+        },
+        {
+          "title": "Game Show",
+          "icon": "🎤",
+          "items": [
+            "Multiple choice: boys see only the question at first. The colored choices appear on every screen, and are read aloud if you turned that on, once someone buzzes in.",
+            "Fair buzzer: the boy who pressed first wins, even if his internet is slower.",
+            "Multiple choice: when a boy taps a color, his answer and points are saved again. Picking a teammate to help and stealing work too."
           ]
         }
       ]
@@ -65,7 +110,7 @@
         },
         {
           "title": "What's open, when",
-          "icon": "⚡",
+          "icon": "🔒",
           "items": [
             "Much simpler: at the top it says in big letters whether the site is open or closed for your boys right now, and what is open.",
             "Tap Davening, Learning, Learning games or Recess games to open or close it until this class or break ends. Schedules have their own page.",
