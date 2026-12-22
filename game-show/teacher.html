@@ -1174,7 +1174,9 @@ function pickRandomWinner(qIndexAtSchedule) {
       if (!error && !committed) {
         revealPickTimer = setTimeout(() => pickRandomWinner(qIndexAtSchedule), 400);
       }
-    });
+    // false: show the winner only once the server has it. Shown sooner, this page's own
+    // "selectedPlayer" write cancelled the pick, so the winner flashed, vanished and buzzed twice.
+    }, false);
   });
 }
 

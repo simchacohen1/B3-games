@@ -53,6 +53,8 @@ test.describe.configure({ retries: 0 });
       delete sent.slow; delete sent.fast;
       const press = 'document.getElementById("buzzBtn").click(); ({ t: Date.now(), offset: serverOffset })';
       const first = await slow.evaluate(press) as { t: number; offset: number };
+      // A real head start. Presses a few milliseconds apart are a tie: the pages' clocks are not that exact.
+      await fast.waitForTimeout(50);
       const second = await fast.evaluate(press) as { t: number; offset: number };
       expect(second.t, 'the slow boy really pressed first').toBeGreaterThan(first.t);
       await expect.poll(async () => (await live()).buzzedBy ?? null, { timeout: 20000 }).not.toBeNull();
@@ -61,19 +63,23 @@ test.describe.configure({ retries: 0 });
       const seen = (await t.evaluate('window.__seen.splice(0)') as { t: number; pool: any; by: string | null }[]).filter(x => x.t >= first.t).map(x => ({ ...x, t: x.t - first.t }));
       console.log('RACE', JSON.stringify({ name, winner, realGap: second.t - first.t, clockDifference: second.offset - first.offset, sentGap: sent.fast.pressedAt - sent.slow.pressedAt, slowLeft: sent.slow.at - first.t, fastLeft: sent.fast.at - first.t, seen }));
       expect(sent.slow.at, name + ': his buzz left last').toBeGreaterThan(sent.fast.at);
+      const names = seen.map(x => x.by), at = names.findIndex(Boolean);
+      if (at >= 0) expect(names.slice(at).every(x => x === winner), name + ': the winner is shown once and stays').toBe(true);
       if (winner !== A2) { wrong.push(name); return; }
       await expect(slow.locator('#status')).toContainText("You're first!");
       await expect(fast.locator('#status')).toContainText(A2 + ' buzzed in first.');
     };
     let n = 1;
+    // A fresh page measures the server clock again, so the races do not all rest on one lucky reading.
+    const freshClock = async (i: number) => { if (i % 2 === 0) await slow.reload({ waitUntil: 'domcontentloaded' }); };
     await next(n++); await race('plain 1');
     await show.shot(slow, 'fair-1-slow-boy-pressed-first-wins'); await show.shot(fast, 'fair-1-fast-boy-pressed-second'); await show.shot(t, 'fair-1-teacher');
-    for (let i = 2; i <= 6; i++) { await next(n++); await race('plain ' + i); }
+    for (let i = 2; i <= 6; i++) { await freshClock(i); await next(n++); await race('plain ' + i); }
 
     // Same races with "Randomize the winner" on: the teacher screen picks, by press time.
     await dbOp(t, 'update', show.live, { revealDelayOn: true, revealDelaySeconds: 0.1, preferUnanswered: false });
     await expect(t.locator('#revealDelayToggle')).toBeChecked();
-    for (let i = 1; i <= 6; i++) { await next(n++); await race('teacher-picked ' + i); }
+    for (let i = 1; i <= 6; i++) { await freshClock(i); await next(n++); await race('teacher-picked ' + i); }
     expect(wrong, 'races the wrong boy won').toEqual([]);
 
     // A lone buzz still wins, and quickly.

@@ -91,3 +91,10 @@ test('both Game Show pages reuse Firebase when a shared script already started i
     assert.match(html, /if \(!firebase\.apps\.length\) firebase\.initializeApp\(firebaseConfig\);/);
   }
 });
+
+test('the teacher screen shows a picked winner only after the server has it', () => {
+  // Shown sooner, its own selectedPlayer write cancelled the pick and the winner flashed twice.
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'game-show', 'teacher.html'), 'utf8');
+  const pick = html.slice(html.indexOf('function pickRandomWinner'), html.indexOf('let currentSelectedPlayer'));
+  assert.match(pick, /pickRandomWinner\(qIndexAtSchedule\), 400\);[\s\S]*\}, false\);/);
+});
