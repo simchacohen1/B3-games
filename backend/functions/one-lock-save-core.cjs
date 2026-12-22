@@ -215,6 +215,9 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
     if (typeof body.on !== 'boolean') fail(400, 'Choose on or off.');
     const on = body.on;
     await store.change(`b3Games/workspaces/${W}/oneLockSwitch`, current => ({ record: Object.assign({}, isObject(current) ? current : {}, { on, at: now, by: 'Owner' }) }));
+    // The boys' pages may not read the switch: this mark in the site settings (it says only "when") tells them to ask again at once
+    // (shared/one-lock-client.js). The switch is already saved: if the mark fails, open pages still ask within 5 minutes.
+    await Promise.resolve().then(() => store.change('b3Games/siteSettings/oneLockSwitchAt', () => ({ record: now }))).catch(() => undefined);
     return { ok: true, on };
   }
 

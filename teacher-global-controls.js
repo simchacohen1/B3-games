@@ -506,6 +506,11 @@
     if (!id || !window.B3OneLockClient || !auth || !auth.currentUser) { oneLock.id = ''; return; }
     oneLock.watch = window.B3OneLockClient.watch({ classId: id,
       token: function () { var u = auth.currentUser; return u ? u.getIdToken() : Promise.resolve(''); },
+      // A change reaches the bar at once; without a change it asks the server only every few minutes (shared/one-lock-client.js).
+      listen: function (path, cb) {
+        var db = window.firebase.database && window.firebase.database(); if (!db) return function () {};
+        var ref = db.ref(path), h = ref.on('value', cb, function () {}); return function () { ref.off('value', h); };
+      },
       onChange: function (st) { if (oneLock.id !== id) return; oneLock.state = st; paintBoysStatus(); } });
   }
   function paintBoysStatus() {
