@@ -10,10 +10,14 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   3. The class times change: his page asks again within 5 seconds.
 //   4. The owner's switch mark: his page asks again within 5 seconds. (The real switch is never touched.)
 //   5. The browser may remember the permission for an hour.
+// Never start two one-lock runs at the same time: they sign in the same fictional boys, so each run's class times and choices would
+// change the other's answers (22 Dec 2026).
 const SITE = String(process.env.FTT_ONELOCKCALLS_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_ONELOCKCALLS_PREVIEW must be a fun-torah-tools-staging address.');
 const SHOTS = process.env.FTT_ONELOCKCALLS_SHOTS || path.join('staging-results', 'one-lock-few-calls-shots');
 const CLASS = String(process.env.FTT_ONELOCKCALLS_CLASS || '');
+// A boy in two classes (like many real boys): his page must hear both, or it would fall back to asking every 30 seconds.
+const CLASS2 = String(process.env.FTT_ONELOCKCALLS_CLASS2 || '');
 const TOKEN = String(process.env.ACCESS_TOKEN || '');
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
 const WS = 'b3-2026';
@@ -24,7 +28,7 @@ const MARK = 'b3Games/siteSettings/oneLockSwitchAt';
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
-test.skip(!SITE || !CLASS.startsWith('TEST-') || !TOKEN || !teacher, 'NOT VERIFIED: run on GitHub (Staging browser tests).');
+test.skip(!SITE || !CLASS.startsWith('TEST-') || !CLASS2.startsWith('TEST-') || !TOKEN || !teacher, 'NOT VERIFIED: run on GitHub (Staging browser tests).');
 test.setTimeout(10 * 60 * 1000);
 
 const rest = (p: string, init?: RequestInit) => fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(TOKEN)}`, init);
@@ -49,10 +53,10 @@ test('an open page asks the server rarely, and still follows the teacher at once
   await put(REC, { class: { [ny().day]: { p1: { items: { chazara: { on: true, at: Date.now(), by: 'Rabbi Test' } } } } }, changed: { at: Date.now(), by: 'Rabbi Test' } });
   await put(SWITCH, true);
 
-  const members = await (await rest(`b3Games/workspaces/${WS}/classes/${CLASS}/members`)).json() as any;
+  const members = await (await rest(`b3Games/workspaces/${WS}/classes/${CLASS2}/members`)).json() as any;
   const names = Object.values(members || {}).map((m: any) => String(m && m.name || ''));
   const boy = credentials!.studentAccounts.find(s => names.includes(s.name));
-  expect(boy, 'a boy of this class has fictional staging credentials').toBeTruthy();
+  expect(boy, 'the boy in both classes has fictional staging credentials').toBeTruthy();
   const className = String(await (await rest(`b3Games/workspaces/${WS}/classes/${CLASS}/name`)).json() || '');
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await page.locator('#studentNameInput').fill(boy!.name);
@@ -69,6 +73,9 @@ test('an open page asks the server rarely, and still follows the teacher at once
     await expect.poll(() => checks.length, { timeout: 60000 }).toBeGreaterThan(0);
     await page.waitForTimeout(150000);
     console.log(`checks in 2.5 minutes: ${checks.length}, at seconds ${checks.map(c => Math.round((c.at - checks[0].at) / 1000)).join(', ')}`);
+    const mine = await page.evaluate(() => JSON.parse(sessionStorage.getItem('b3OneLockState:me') || '{}').state?.classIds || []);
+    console.log(`his classes: ${mine.length}, both of this run: ${mine.includes(CLASS) && mine.includes(CLASS2)}`);
+    expect(mine).toEqual(expect.arrayContaining([CLASS, CLASS2]));
     expect(checks.length).toBeLessThanOrEqual(4);
     await expect(closed(page)).toHaveCount(0);
     await page.screenshot({ path: path.join(SHOTS, '01-chazara-open-after-waiting.png') });
