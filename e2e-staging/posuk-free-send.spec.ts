@@ -7,6 +7,7 @@ import { credentials, teacherPage, studentPage, openPosuk, wholePosuk, shooter, 
 const SITE = (process.env.FTT_SMALLER_SITE || '').replace(/\/$/, '');
 const CLASS = process.env.FTT_SMALLER_CLASS || '';
 const shot = shooter(process.env.FTT_SMALLER_SHOTS || '');
+const FN = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/studentRewardsAutoAward';
 test.skip(!SITE || !CLASS || !credentials, 'NOT VERIFIED: FTT_SMALLER_SITE, FTT_SMALLER_CLASS and credentials are required');
 test.use({ launchOptions: LAUNCH });
 test.setTimeout(420000);
@@ -23,20 +24,26 @@ async function noticesClearOfButtons(page: Page) {
   for (const n of boxes.notices) for (const b of boxes.buttons) expect(n.top).toBeGreaterThanOrEqual(b.bottom + 4);
   return boxes.notices.length;
 }
+// The page's own Delete has no server address on staging (switched off there), so its question is read and the delete itself
+// goes straight to the staging function, as in posuk-smaller-parts-send.spec.ts.
 async function deleteWaiting(page: Page) {
-  await page.waitForTimeout(3000);
-  while (await page.locator('[data-delete-sub]').count()) {
-    const paid = await page.locator('[data-delete-sub]').first().getAttribute('data-paid');
-    let asked = '';
-    page.once('dialog', d => { asked = d.message(); d.accept(); });
-    const res = apiCall(page, /posuk-student-delete/);
-    await page.locator('[data-delete-sub]').first().click();
-    const body = await (await res).json();
-    expect(body.refunded).toBe(Number(paid));
-    if (paid === '0') expect(asked).not.toContain('given back');
-    await expect(page.locator('#combinedMsg')).toContainText('Recording deleted', { timeout: 30000 });
-    await page.waitForTimeout(1500);
-  }
+  await page.waitForTimeout(4000);
+  const btns = page.locator('[data-delete-sub]');
+  if (!await btns.count()) return;
+  const paid = await btns.first().getAttribute('data-paid');
+  let asked = '';
+  page.once('dialog', d => { asked = d.message(); d.dismiss(); });
+  await btns.first().click();
+  expect(asked).toContain('delete this recording');
+  if (paid === '0') expect(asked).not.toContain('given back'); else expect(asked).toContain('5 points will be given back');
+  const id = await btns.first().getAttribute('data-delete-sub');
+  const body = await page.evaluate(async ({ fn, id }) => {
+    const token = await (window as any).firebase.auth().currentUser.getIdToken();
+    return (await fetch(fn, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'posuk-student-delete', submissionId: id }) })).json();
+  }, { fn: FN, id });
+  expect(body.error).toBeUndefined();
+  expect(body.refunded).toBe(Number(paid));
+  await openPosuk(page, SITE, 23, POSUK);
 }
 async function recordAndSend(page: Page) {
   await page.locator('#combinedRecordBtn').click();
