@@ -83,9 +83,11 @@ async function gradeIt(tp: Page, score: number) {
 test('free send; 7 pays 4, a retry with 9 pays only 1 more; deleting a free recording gives nothing back', async ({ browser }) => {
   const tp = await teacherPage(browser, SITE, CLASS);
   const page = await studentPage(browser, SITE, CLASS);
+  // A recording an earlier run left waiting hides the record button: take it back first.
+  await page.goto(`${SITE}/record_pesukim/student.html?sefer=Bereishis&perek=23&posuk=${POSUK}`, { waitUntil: 'domcontentloaded' });
+  await deleteWaiting(page);
   await openPosuk(page, SITE, 23, POSUK);
   await wholePosuk(page);
-  await deleteWaiting(page);
   if (await page.locator('#combinedDeleteBtn').isVisible()) { page.once('dialog', d => d.accept()); await page.locator('#combinedDeleteBtn').click(); }
 
   // sent and taken back: nothing charged, nothing given back
