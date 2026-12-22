@@ -405,6 +405,6 @@ test('"What\'s open, when" has the lock icon in the teacher bar, the sidebar and
   assert.match(bar, /node\.textContent = '🔒';/);
   for (const f of ['one-lock.html', 'teacher-global-controls.js', 'teacher-home.html', 'shared/whats-new.json']) assert.doesNotMatch(read(f), /⚡ What's open|What's open, when",\s*("icon": |icon:')"?⚡/, f);
   const icons = read('shared/teacher-home-icons.js'), of = id => icons.match(new RegExp("'" + id + "': (.*),\\n".replace('\\n', '\\r?\\n')))[1];
-  assert.equal(of('whats-open'), of('class-access'), 'the same padlock drawing');
+  assert.match(of('whats-open'), /stroke="#dbe6f7".*rect\(8, 21, 32, 23, Y, 4\)/, 'a yellow padlock with a light hoop, seen on the dark sidebar');
   assert.match(read('one-lock-editor.js'), /'⚡ ' \+ Object\.keys\(n\.items/, 'an Open now keeps its bolt');
 });
