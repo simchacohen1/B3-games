@@ -55,3 +55,7 @@ test("no boy's tool was lost, and nothing for teachers was added", () => {
 test('a hidden (locked) tool leaves no empty gap', () => {
   assert.match(read('index.html'), /\.student-card-shell:not\(:has\(> \.game-card:not\(\.hidden\):not\(\.tile-locked-out\)\)\) \{ display: none; \}/);
 });
+
+test('Teacher Tools and Approvals never float over the wide rows of tiles', () => {
+  assert.match(read('index.html'), /body:has\(#gamesArea:not\(\.hidden\)\) > \.admin-button, body:has\(#gamesArea:not\(\.hidden\)\) > \.approval-button \{ position: absolute; \}/);
+});
