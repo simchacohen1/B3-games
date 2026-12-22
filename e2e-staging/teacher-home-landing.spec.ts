@@ -17,7 +17,7 @@ const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHO
 async function pickClassIfAsked(page: Page) {
   const go = page.getByRole('button', { name: 'Open this class' });
   if (!(await go.isVisible())) return;
-  await page.getByLabel('Choose a class').selectOption({ index: 1 });
+  await page.getByLabel('Choose a class').selectOption('TEST-ALEF');
   await go.click();
   await expect(go).toBeHidden({ timeout: 30000 });
 }
@@ -46,7 +46,8 @@ for (const role of ['teacher', 'principal', 'owner']) {
       const link = page.locator(role === 'principal' ? '#phBoysHome' : '#thBoysHome');
       await expect(link).toBeVisible();
       await expect(link).toHaveText('See the boys’ home page');
-      if (role !== 'principal') await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
+      // The staging owner has no class of his own here; owner-home-sidebar.spec.ts covers his full page.
+      if (role === 'teacher') await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
       const fit = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, ih: innerHeight }));
       if (role !== 'principal') expect(fit.h, 'no page scrolling').toBeLessThanOrEqual(fit.ih + 1);
       await shot(page, role + '-1-opening-the-site-shows-teacher-home');
