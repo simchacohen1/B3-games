@@ -23,7 +23,7 @@ export const buzzCall = (page: Page, body: any) => page.evaluate(async body => {
 }, body);
 
 export class Show {
-  ctxs: BrowserContext[] = []; owner!: Page; teacher!: Page;
+  ctxs: BrowserContext[] = []; problems: string[] = []; owner!: Page; teacher!: Page;
   creds = loadCredentials()!;
   // site = the branch's own preview (the shared SITE is the main staging address, which runs main's code).
   constructor(private browser: Browser, public cls: string, private site: string) {
@@ -42,6 +42,8 @@ export class Show {
     });
     const p = await c.newPage();
     await watchPage(p);
+    p.on('pageerror', e => this.problems.push('error: ' + String(e.stack || e.message).slice(0, 400)));
+    p.on('requestfailed', q => { if (/\.js(\?|$)/.test(q.url())) this.problems.push('script not loaded: ' + q.url().split('?')[0] + ' ' + q.failure()?.errorText); });
     await p.route('**/synthesizeSpeech', r => r.abort());
     return p;
   }
@@ -57,7 +59,17 @@ export class Show {
     await signInAdult(this.teacher, adult(a => a.role === 'teacher' && a.classId === 'TEST-ALEF'), this.site);
     await this.teacher.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
     await this.teacher.goto(`${this.site}/game-show/teacher.html?class=${this.cls}`, { waitUntil: 'domcontentloaded' });
-    await expect(this.teacher.locator('#qtext')).toContainText(questions[0].q, { timeout: 60000 });
+    const ready = (ms: number) => expect(this.teacher.locator('#qtext')).toContainText(questions[0].q, { timeout: ms });
+    await ready(30000).catch(async () => {
+      // Seen now and then, on main's code too: the teacher page stays blank. Say why, then reload once.
+      console.log('TEACHER PAGE BLANK', JSON.stringify({ problems: this.problems, page: await this.teacher.evaluate(() => {
+        const has = (n: string) => { try { return (0, eval)('typeof ' + n); } catch (e) { return String(e); } };
+        return { state: document.readyState, link: document.getElementById('studentLinkText')?.textContent, passwordShown: document.getElementById('lockPassword')?.style.display !== 'none',
+          firebase: has('firebase'), db: has('db'), gameRef: has('gameRef'), setRef: has('setRef'), questions: has('questions'), settings: has('B3SiteSettings'), apps: (window as any).firebase?.apps?.length };
+      }) }));
+      await this.teacher.reload({ waitUntil: 'domcontentloaded' });
+      await ready(60000);
+    });
     await expect(this.teacher.locator('#lockOverlay')).toBeHidden({ timeout: 30000 });
   }
   async boy(name: string) {
