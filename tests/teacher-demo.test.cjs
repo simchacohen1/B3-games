@@ -58,6 +58,13 @@ test('Quiz: a teacher may try every question and his answers are only graded on 
   assert.ok(submit.indexOf('if(teacherPreview)') > 0 && submit.indexOf('if(teacherPreview)') < submit.indexOf("callStudentQuiz('answer'"));
 });
 
+test('Class Activities: a teacher names the class, a boy never does, and a teacher\'s open activity saves nothing', () => {
+  const html = read('class-activities/index.html');
+  assert.match(html, /demo = !!\(teacherClass && t && !t\.claims\.b3StudentId\)/);
+  assert.match(html, /demo \? \{ action: 'list', classId: teacherClass \} : \{ action: 'list' \}/);
+  assert.match(read('class-activities/view.html'), /A teacher's preview never loads or saves anything/);
+});
+
 function serverModule(database) {
   class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
   const original = Module._load, file = require.resolve('../backend/functions/multiplayer-games.js');

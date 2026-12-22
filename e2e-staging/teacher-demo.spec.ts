@@ -35,7 +35,18 @@ async function newPage(browser: Browser) {
   page.on('dialog', d => { d.accept().catch(() => undefined); });
   return page;
 }
-async function teacherPage(browser: Browser) { const p = await newPage(browser); await signInAdult(p, teacherAccount!, SITE); return p; }
+// The Homework page refuses unknown preview addresses (assignment-center/staging-guard.js). As in home-saved-signin.spec.ts: only in this
+// test browser, only this preview is let through; the page still insists on the staging project.
+async function teacherPage(browser: Browser) {
+  const p = await newPage(browser), mine = JSON.stringify(new URL(SITE || 'https://x.invalid').hostname);
+  await p.context().route(/assignment-center\/staging-guard\.js/, async route => {
+    const r = await route.fetch(), body = await r.text();
+    if (!body.includes('var hostOk = ')) throw new Error('staging-guard.js changed');
+    await route.fulfill({ response: r, body: body.replace('var hostOk = ', () => 'var hostOk = host === ' + mine + ' || ') });
+  });
+  await signInAdult(p, teacherAccount!, SITE);
+  return p;
+}
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
 async function open(page: Page, at: string) {
   await page.goto(`${SITE}/${at}${at.includes('?') ? '&' : '?'}class=${CLASS}`, { waitUntil: 'domcontentloaded' });
@@ -54,8 +65,9 @@ for (const half of [0, 1]) test(`a teacher gets into every tool of a locked clas
     try {
       await open(page, at);
       await page.waitForTimeout(2500);
+      if (at.startsWith('student-rewards')) await expect(page.locator('#loginView'), 'Rewards opens as a preview').toBeHidden({ timeout: 30000 });
       const text = await page.locator('body').innerText();
-      const blocked = /Students use this page|Please sign in first|for students only|is not enabled for|Your saved sign-in expired/i.exec(text);
+      const blocked = /Students use this page|Please sign in first|for students only|is not enabled for|Your saved sign-in expired|Choose a valid class/i.exec(text);
       if (blocked) problems.push(`${at}: says "${blocked[0]}"`);
       await shot(page, 'tool-' + at.replace(/\/(index|student)\.html$/, '').replace(/[^a-z0-9]+/gi, '-'));
       const tag = (await overlapsAtEverySize(page)).filter(o => /Teacher ?demo/i.test(o));
