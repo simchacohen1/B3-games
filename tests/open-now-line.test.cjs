@@ -41,7 +41,7 @@ test('Teacher Home uses it, and Stop all stays', () => {
   assert.match(html, /openNowHref:id=>R\.withClass\('one-lock\.html',id\)/);
   assert.match(html, /id="thStopAll"[\s\S]*window\.B3StopAll\.press\(/);
   assert.match(choice, /group\.hidden = foot\.hidden = replaced;/);
-  assert.match(choice, /return !replaced && !opts\.readOnly/, 'the hidden choices cannot be used');
+  assert.match(choice, /function usable\(\) \{ return [^}]*&& !replaced; \}/, 'the hidden choices cannot be used');
   assert.match(css, /\.cch\[hidden\],\.cch-now\[hidden\],\.th-opennow\[hidden\]\{display:none\}/);
   assert.match(bar, /window\.B3TeacherOneLock = \{ stateFor:/);
   assert.doesNotMatch(read('shared/open-now-line.js'), /fetch\(|\.watch\(/, 'no calls of its own');

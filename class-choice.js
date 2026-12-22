@@ -87,7 +87,7 @@
       times.href = opts.timesHref ? opts.timesHref(classId) : 'class-schedule.html?class=' + encodeURIComponent(classId);
       times.textContent = st && !st.times && !st.unused ? 'Set class times' : 'Class times';
     }
-    function usable() { return !replaced && !opts.readOnly && !busy && !!classId && known(); }
+    function usable() { return !opts.readOnly && !busy && !!classId && known() && !replaced; }
     function store(what, write, value) {
       var id = classId;
       busy = what; wanted = value === true; failedUntil = 0; paint();
