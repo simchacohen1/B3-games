@@ -48,3 +48,22 @@ test('What\'s new tells teachers about the new Chazara', () => {
   const lines = data.weeks.flatMap(w => w.groups.flatMap(g => g.items));
   assert.ok(lines.some(t => /Chazara tile now opens the new Chazara/.test(t)));
 });
+
+test('Follow the Teacher: "send boys to Chazara" goes to the new Chazara', () => {
+  const sandbox = {};
+  vm.runInNewContext(read('follow-teacher/core.js'), sandbox);
+  const core = sandbox.FTTFollowTeacherCore;
+  assert.ok(core && core.DESTINATIONS, 'follow-teacher core loads');
+  assert.equal(core.DESTINATIONS.chazara.path, '/chazara-cycle/');
+  assert.equal(core.destinationPath({ destination: 'chazara' }), '/chazara-cycle/');
+  // Every page loads the same, new version of it.
+  const v = f => (read(f).match(/core\.js\?v=([A-Za-z0-9_-]+)/) || [])[1];
+  assert.equal(v('game-gate.js'), '20261221-chazara-cycle');
+  assert.equal(v('index.html'), '20261221-chazara-cycle');
+  assert.equal(v('follow-teacher/teacher.html'), '20261221-chazara-cycle');
+});
+
+test('homework Chazara items stay on the old chart (owner, 21 Dec 2026)', () => {
+  assert.match(read('assignment-center/homework-items.js'), /chazara: \{ name: 'Chazara', icon: '🔁', url: '\.\.\/chazara\/index\.html' \}/);
+  assert.match(read('assignment-center/homework-common.js'), /chazara: '\.\.\/chazara\/index\.html'/);
+});

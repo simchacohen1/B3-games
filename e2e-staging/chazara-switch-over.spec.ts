@@ -5,6 +5,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 
 // Switch-over: the boys' Chazara tile on the home page opens the NEW Chazara (chazara-cycle/index.html), not the old chart.
 // The teacher's Chazara tile on Teacher Home still opens the Chazara teacher dashboard (chazara/teacher.html).
+// Follow the Teacher's "send boys to Chazara" also lands on the new Chazara.
 // Staging preview, fictional accounts, the run's OWN temporary class (the workflow makes and deletes it).
 //   FTT_CHAZARA_SWITCH_PREVIEW = the preview address, FTT_CHAZARA_SWITCH_CLASS = the temporary class (TEST-...).
 // Boy: Test Student A2 (A1 is left for the owner's own tries). Run with the default students=2.
@@ -94,4 +95,39 @@ test('teacher: the Chazara tile on Teacher Home still opens the Chazara dashboar
   await page.waitForLoadState('domcontentloaded');
   await page.waitForTimeout(3000);
   await shot(page, 'teacher-tile-opened-chazara-dashboard');
+});
+
+test('Follow the Teacher: sending the boys to Chazara takes them to the new Chazara', async ({ browser }) => {
+  test.skip(!teacherAccount, 'NOT VERIFIED: no fictional teacher account');
+  const boyPage = await newPage(browser);
+  await boyPage.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await expect(boyPage.locator('#studentSignInBtn').or(boyPage.locator('#studentBar:not(.hidden)')).first()).toBeVisible({ timeout: 45000 });
+  if (await boyPage.locator('#studentSignInBtn').isVisible()) {
+    await boyPage.locator('#studentNameInput').fill(boy!.name);
+    await boyPage.locator('#classPinInput').fill(boy!.passcode);
+    await boyPage.locator('#studentSignInBtn').click();
+    const pick = boyPage.getByRole('button', { name: CLASS_LABEL });
+    await pick.or(boyPage.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
+    if (await pick.isVisible()) await pick.click();
+  }
+  await expect(boyPage.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+
+  const teacher = await newPage(browser);
+  teacher.on('dialog', d => d.accept().catch(() => undefined));
+  await signInAdult(teacher, teacherAccount!, SITE);
+  await teacher.goto(`${SITE}/follow-teacher/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect(teacher.locator('#app')).toBeVisible({ timeout: 60000 });
+  await teacher.locator('#classSelect').selectOption(CLASS).catch(() => undefined);
+  await teacher.locator('input[name="mode"][value="locked"]').check();
+  await teacher.locator('#destination').selectOption('chazara');
+  await shot(teacher, 'teacher-follow-send-to-chazara');
+  await teacher.locator('#apply').click();
+  try {
+    await expect(boyPage).toHaveURL(/\/chazara-cycle\//, { timeout: 60000 });
+    await expect(boyPage.locator('#start')).toBeVisible({ timeout: 45000 });
+    expect(boyPage.url(), 'not the old chart').not.toMatch(/\/chazara\/(index\.html)?$/);
+    await shot(boyPage, 'boy-followed-teacher-into-new-chazara');
+  } finally {
+    await teacher.locator('#unlock').click().catch(() => undefined);
+  }
 });
