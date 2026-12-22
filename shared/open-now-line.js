@@ -57,7 +57,7 @@
     var doc = root.document, line = doc.createElement('p'), title = doc.createElement('b'), text = doc.createElement('span'), change = doc.createElement('a');
     line.id = 'thOpenNow'; line.className = 'th-opennow'; line.hidden = true;
     title.textContent = "What's open now:"; text.id = 'thOpenNowText'; text.setAttribute('role', 'status');
-    change.id = 'thOpenNowChange'; change.textContent = 'Change'; change.title = "⚡ What's open, when";
+    change.id = 'thOpenNowChange'; change.textContent = 'Change'; change.title = "🔒 What's open, when";
     line.append(title, text, change); host.append(line);
     var shownFor = '', since = 0;
     function lastOn() { try { return root.localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
