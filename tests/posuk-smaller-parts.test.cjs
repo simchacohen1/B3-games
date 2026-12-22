@@ -6,7 +6,7 @@ const core = require('../backend/functions/posuk-review-core.cjs');
 const { lists } = JSON.parse(fs.readFileSync('record_pesukim/smaller-parts-list.json', 'utf8'));
 const student = fs.readFileSync('record_pesukim/student.html', 'utf8').replace(/\r\n/g, '\n');
 
-// The owner's splits for Bereishis 23, as he wrote them (| = break). 12 is left out: he wrote עם־הארץ, the site has עם הארץ.
+// The owner's splits for Bereishis 23, as he wrote them (| = break). In 12 he wrote עם־הארץ; the site has עם הארץ, and he OK'd it as one part.
 const OWNER = {
   1: 'ויהיו חיי שרה | מאה שנה | ועשרים שנה | ושבע שנים | שני | חיי שרה',
   2: 'ותמת שרה | בקרית ארבע | הוא חברון | בארץ כנען | ויבא אברהם | לספד לשרה | ולבכתה',
@@ -19,6 +19,7 @@ const OWNER = {
   9: 'ויתן־לי | את־מערת המכפלה | אשר־לו | אשר | בקצה | שדהו | בכסף מלא | יתננה לי | בתוככם | לאחזת־קבר',
   10: 'ועפרון ישב | בתוך בני־חת | ויען עפרון החתי | את־אברהם | באזני בני־חת | לכל | באי | שער־עירו | לאמר',
   11: 'לא־אדני | שמעני | השדה | נתתי לך | והמערה אשר־בו | לך נתתיה | לעיני בני־עמי | נתתיה לך | קבר מתך',
+  12: 'וישתחו אברהם | לפני | עם הארץ',
   13: 'וידבר אל־עפרון | באזני עם־הארץ | לאמר | אך | אם־אתה לו שמעני | נתתי | כסף השדה | קח ממני | ואקברה את־מתי | שמה',
   14: 'ויען עפרון | את־אברהם | לאמר לו',
   15: 'אדני | שמעני | ארץ | ארבע מאת שקל־כסף | ביני ובינך | מה־הוא | ואת־מתך קבר',
@@ -61,7 +62,7 @@ test('no list, no breaks, or a different number of words: no Smaller parts', () 
   assert.equal(S.partsFor(SITE_1, { words: 12, breaks: [12] }), null);
   const two = [{ posukNum: 1, text: SITE_1 }, { posukNum: 6, text: SITE_6 }];
   assert.equal(S.partsForSelection(two, lists, null, 'Bereishis', 23).length, 6 + 9);
-  assert.equal(S.partsForSelection([two[0], { posukNum: 12, text: 'א ב ג ד' }], lists, null, 'Bereishis', 23), null, 'every posuk needs a list');
+  assert.equal(S.partsForSelection([two[0], { posukNum: 21, text: 'א ב ג ד' }], lists, null, 'Bereishis', 23), null, 'every posuk needs a list');
 });
 
 test('a teacher\'s edit wins over the list, also when every break was removed', () => {

@@ -47,8 +47,14 @@ test('boy: whole posuk, Split into parts and Smaller parts on 23:1 and 23:9; sav
   await expect(page.locator('#combinedSubmitBtn')).toBeHidden();
   await shot(page, '23-1-4-two-parts-recorded-saved-and-back-after-leaving', true);
   await wholePosuk(page);
-  // no stored list: no button. 23:12 is left out until the owner decides; 22:1 has none.
-  for (const [perek, n] of [[23, 12], [22, 1]]) {
+  // 23:12: עם הארץ stays one part (the owner's OK)
+  await openPosuk(page, SITE, 23, 12);
+  await wholePosuk(page);
+  await page.locator('#smallOnBtn').click();
+  expect(await partTexts(page)).toEqual(['וישתחו אברהם', 'לפני', 'עם הארץ']);
+  await shot(page, '23-12-smaller-parts', true);
+  // no stored list: no button. 
+  for (const [perek, n] of [[22, 1], [22, 3]]) {
     await openPosuk(page, SITE, perek, n);
     await wholePosuk(page);
     await expect(page.locator('#splitOnBtn')).toBeVisible();
@@ -63,7 +69,7 @@ test('teacher: the editor shows the breaks, a tap adds or removes one, Undo brin
   await page.locator('[data-trview="smaller"]').click();
   await page.locator('#spPerek').selectOption('Bereishis|23');
   await expect(page.locator('.sp-chip')).toHaveCount(20, { timeout: 30000 });
-  await expect(page.locator('.sp-chip.has')).toHaveCount(19);
+  await expect(page.locator('.sp-chip.has')).toHaveCount(20);
   await page.locator('.sp-chip[data-n="9"]').click();
   await expect(page.locator('.sp-gap.on')).toHaveCount(9);
   await expect(page.locator('#spSave')).toBeDisabled();
