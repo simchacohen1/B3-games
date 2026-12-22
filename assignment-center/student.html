@@ -243,13 +243,18 @@ function ss(k){try{return sessionStorage.getItem(k)||''}catch(e){return ''}}
 var auth={studentId:ss('b3Games_studentId'),studentName:ss('b3Games_studentName'),pin:ss('b3Games_classPin'),classId:ss('b3Games_studentClass')};
 // A teacher sees sample homework to show the class (homework-demo.js): it stays on this page and is never sent anywhere.
 var demo=null,signedIn=!!(auth.studentId&&auth.pin);
+function startDemo(){
+  if(demo)return;
+  demo=window.HomeworkDemo.create();auth={studentId:'teacher-demo',studentName:'Teacher demo',pin:'',classId:''};
+  document.getElementById('who').textContent='Sample homework: nothing is sent';refresh();
+}
+// The lock (game-gate.js) checks the teacher's sign-in; this page's first answer can come before that sign-in is restored.
+window.addEventListener('b3-teacher-demo',startDemo);
+if(window.__B3_TEACHER_DEMO__)setTimeout(startDemo,0);
 (window.B3TeacherAccountReady||Promise.resolve({})).then(function(account){
   var S=window.B3SiteSettings,acting=S&&S.getActingStudent&&S.getActingStudent();
-  if(account&&account.user&&account.authorized&&!acting){
-    demo=window.HomeworkDemo.create();auth={studentId:'teacher-demo',studentName:'Teacher demo',pin:'',classId:''};
-    document.getElementById('who').textContent='Sample homework: nothing is sent';refresh();return;
-  }
-  if(signedIn)return;
+  if(account&&account.user&&account.authorized&&!acting)startDemo();
+  if(demo||signedIn)return;
   statusBox.textContent='';
   statusBox.append(el('strong','Please sign in first. '),el('a','Go to sign-in')); statusBox.lastChild.href='../index.html';
 });

@@ -42,6 +42,9 @@ test('Homework page: in the demo every request goes to the demo, none to the hom
   const html = read('assignment-center/student.html');
   assert.match(html, /function call\(body\)\{return demo\?demo\(body\):H\.call\(/);
   assert.equal((html.match(/H\.call\(/g) || []).length, 1);
+  // The page's own teacher check can answer before the sign-in is restored, so the lock's answer starts the demo too.
+  assert.match(html, /addEventListener\('b3-teacher-demo',startDemo\)/);
+  assert.match(read('game-gate.js'), /if \(demoTagTimer \|\| !isTeacherDemo\(\)\) return;[\s\S]{0,200}__B3_TEACHER_DEMO__ = true;[\s\S]{0,60}"b3-teacher-demo"/);
 });
 
 test('Game Show: a teacher\'s buzz stays on his screen and is never sent to the game', () => {

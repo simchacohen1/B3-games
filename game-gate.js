@@ -249,6 +249,9 @@
   }
   function showTeacherDemoTag() {
     if (demoTagTimer || !isTeacherDemo()) return;
+    // Pages without their own teacher check (My Homework) start their demo on this.
+    window.__B3_TEACHER_DEMO__ = true;
+    try { window.dispatchEvent(new Event("b3-teacher-demo")); } catch (e) {}
     placeTeacherDemoTag();
     demoTagTimer = setInterval(placeTeacherDemoTag, 500);
   }

@@ -71,6 +71,7 @@ for (const half of [0, 1]) test(`a teacher gets into every tool of a locked clas
       await open(page, at);
       await page.waitForTimeout(2500);
       if (at.startsWith('student-rewards')) await expect(page.locator('#loginView'), 'Rewards opens as a preview').toBeHidden({ timeout: 30000 });
+      if (at.startsWith('assignment-center')) await expect(page.locator('[data-assignment-card="demo-1"]'), 'sample homework shows').toBeVisible({ timeout: 30000 });
       const text = await page.locator('body').innerText();
       const blocked = /Students use this page|Please sign in first|for students only|is not enabled for|Your saved sign-in expired|Choose a valid class/i.exec(text);
       if (blocked) problems.push(`${at}: says "${blocked[0]}"`);
