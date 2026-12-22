@@ -7901,12 +7901,13 @@ function combinedMarksHtml(x, open){
     '<div class="pm-legend">' + (none ? 'Every word was right. Great job!' :
       '<span class="pm-w pm-read">Read wrong</span><span class="pm-w pm-tr">Translated wrong</span><span class="pm-w pm-both">Both</span>') + '</div></details>';
 }
+const pointsWord = n => n + (n === 1 ? ' point' : ' points');
 function combinedStatusLabel(s){
   if(s.status === 'pending') return '⏳ Waiting for your teacher';
   const pts = Number(s.pointsAwarded) || 0;
-  if(s.status === 'gold') return '🏅 Gold standard ' + combinedScoreOf(s) + '/10 · +' + pts + ' points' +
+  if(s.status === 'gold') return '🏅 Gold standard ' + combinedScoreOf(s) + '/10 · +' + pointsWord(pts) +
     (Number(s.bonus) ? ' · 🎉 ' + s.bonus + ' bonus' : '');
-  if(s.status === 'scored') return '⭐ ' + combinedScoreOf(s) + '/10 · +' + pts + ' points — try again for gold';
+  if(s.status === 'scored') return '⭐ ' + combinedScoreOf(s) + '/10 · +' + pointsWord(pts) + ' — try again for gold';
   if(s.status === 'retry') return '🔁 0/10 — try again';
   if(s.status === 'redo') return '↩ Redo — your teacher asked you to record it again' + (s.redoResolvedAt ? ' (done)' : '');
   return '';
@@ -7958,8 +7959,8 @@ async function loadCombinedState(keepMessage){
       (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Practice and try again!';
   }else if(mine[0] && mine[0].status === 'scored' && mine[0].selectionKey === key){
     box.className = 'combined-state retry';
-    box.textContent = '⭐ Your teacher gave your last try ' + combinedScoreOf(mine[0]) + '/10 (+' + (Number(mine[0].pointsAwarded) || 0) +
-      ' points)' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Record it again to try for 10/10 gold standard!';
+    box.textContent = '⭐ Your teacher gave your last try ' + combinedScoreOf(mine[0]) + '/10 (+' + pointsWord(Number(mine[0].pointsAwarded) || 0) +
+      ')' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Record it again to try for 10/10 gold standard!';
   }else if(mine[0] && mine[0].status === 'gold'){
     box.className = 'combined-state gold';
     box.textContent = '🏅 You got gold standard on this on ' + combinedDate(mine[0].gradedAt) + '. You may practice it again.';

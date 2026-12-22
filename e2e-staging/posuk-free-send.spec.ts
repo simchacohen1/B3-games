@@ -12,6 +12,7 @@ test.skip(!SITE || !CLASS || !credentials, 'NOT VERIFIED: FTT_SMALLER_SITE, FTT_
 test.use({ launchOptions: LAUNCH });
 test.setTimeout(420000);
 const POSUK = 3;
+const words = (n: number) => n + (n === 1 ? ' point' : ' points');
 
 const apiCall = (page: Page, action: RegExp) => page.waitForResponse(r => r.request().method() === 'POST' && action.test(r.request().postData() || ''), { timeout: 60000 });
 async function noticesClearOfButtons(page: Page) {
@@ -100,7 +101,7 @@ test('free send; 7 pays 4, a retry with 9 pays only 1 more; deleting a free reco
   await expect(first.open.locator('[data-field="msg"]')).toContainText('4 points');
   await shot(tp, 'free-2-teacher-grades-7-worth-4-points');
   await openPosuk(page, SITE, 23, POSUK);
-  await expect(page.locator('#combinedStateBox')).toContainText(`7/10 (+${first.body.pointsTotal} points)`, { timeout: 60000 });
+  await expect(page.locator('#combinedStateBox')).toContainText(`7/10 (+${words(first.body.pointsTotal)})`, { timeout: 60000 });
   await expect(page.locator('#newGrades')).toContainText('Your grades are in', { timeout: 30000 });
   expect(await noticesClearOfButtons(page)).toBeGreaterThan(0);
   await shot(page, 'free-3-boy-sees-7-of-10-and-its-points', true);
@@ -109,7 +110,7 @@ test('free send; 7 pays 4, a retry with 9 pays only 1 more; deleting a free reco
   const second = await gradeIt(tp, 9);
   expect(second.body.priorPoints).toBeGreaterThanOrEqual(7);
   await openPosuk(page, SITE, 23, POSUK);
-  await expect(page.locator('#combinedStateBox')).toContainText(`9/10 (+${second.body.pointsTotal} points)`, { timeout: 60000 });
+  await expect(page.locator('#combinedStateBox')).toContainText(`9/10 (+${words(second.body.pointsTotal)})`, { timeout: 60000 });
   await openPosuk(page, SITE, 23, POSUK);   // the new-grades box is gone now: only the REDO notices, right under the buttons
   await expect(page.locator('#redoList .b3-redo-row').first()).toBeVisible({ timeout: 30000 });
   expect(await noticesClearOfButtons(page)).toBeGreaterThan(0);
