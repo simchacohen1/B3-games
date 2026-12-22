@@ -242,7 +242,7 @@ const firebaseConfig = {
 };
 // --------------------------------------------------------------------
 
-firebase.initializeApp(firebaseConfig);
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig); // a shared script may have started it first
 const db = firebase.database();
 // Every class, including ET and WT, uses its own Game Show session and question set.
 const REQUESTED_GS_CLASS = (new URLSearchParams(location.search).get('class') || sessionStorage.getItem('b3Games_studentClass') || 'unassigned').trim();

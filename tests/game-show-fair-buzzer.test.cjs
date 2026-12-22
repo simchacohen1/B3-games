@@ -83,3 +83,11 @@ test('the boy\'s page takes the press time first and sends it; staging runs the 
   assert.match(player, /action:'buzz',pressedAt/);
   assert.equal(read('backend/functions/game-show-student-questions-core.cjs'), read('backend/functions-staging/game-show-student-questions-core.cjs'));
 });
+
+test('both Game Show pages reuse Firebase when a shared script already started it', () => {
+  // Starting it twice with different settings throws and leaves the page blank.
+  for (const f of ['teacher', 'player']) {
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'game-show', f + '.html'), 'utf8');
+    assert.match(html, /if \(!firebase\.apps\.length\) firebase\.initializeApp\(firebaseConfig\);/);
+  }
+});

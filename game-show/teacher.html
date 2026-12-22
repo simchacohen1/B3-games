@@ -682,7 +682,7 @@ const firebaseConfig = {
 };
 // --------------------------------------------
 
-firebase.initializeApp(firebaseConfig);
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig); // a shared script may have started it first
 const db = firebase.database();
 
 // Every screen measures the wait timer against Firebase's server clock, so a
