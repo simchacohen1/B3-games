@@ -1179,7 +1179,7 @@
     // a slow answer (over 2 seconds) is a "Weak connection". The teacher sees the same as a dot next to the student's name.
     function stopHeartbeat(){cancelLater(pingTimer);pingTimer=null}
     // Read-only view of the connection, for support and browser tests: is he connected, and did his teacher answer him recently?
-    window.ClassPointerConn={state:()=>({conn:connState,admitted,open:!!presenceConn?.open,pongAgeMs:lastPong?Date.now()-lastPong:null,lastPongAt:lastPong,failures:presenceFailures,secondTry,delayMs:presenceDelay,retryWaiting:!!presenceTimer}),
+    window.ClassPointerConn={state:()=>({conn:connState,admitted,open:!!presenceConn?.open,pongAgeMs:lastPong?Date.now()-lastPong:null,lastPongAt:lastPong,failures:presenceFailures,secondTry,steps,delayMs:presenceDelay,retryWaiting:!!presenceTimer}),
       // Browser tests only: ends his direct connection to the teacher, the way a real network loss eventually does (the page then rebuilds it).
       simulateDrop:()=>{try{presenceConn?.close()}catch{}}};
     function startHeartbeat(conn){
@@ -1259,10 +1259,11 @@
     }
     // Live Screens (see live-mirror-student.js). Never on the sharing window, the classroom page or the teacher's own presentation view.
     async function liveMirror(level,conn,slow){
+      if(level!=='off')step('asked');
       if(persistentShareWindow||presentationView||!conn)return;
       try{
         if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261222-fast1',root).href)}
-        const send=message=>{if(presenceConn===conn&&conn.open)conn.send(message)};
+        const send=message=>{if(presenceConn===conn&&conn.open){step('picture');conn.send(message)}};
         const alive=max=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>(max||1000000))};
         await window.ClassPointerLiveMirrorStudent.ask(level,send,alive,slow);
       }catch{}
@@ -1304,6 +1305,8 @@
     // A connection normally opens in well under a second. One that has not after this long is probably lost, so a second one is tried next to
     // it, with the SAME pass (no new call to the school server, no extra database reading); the first to open is used (22 Dec 2026).
     const SECOND_TRY_MS=3000;let secondTry=false,followedOnce=false;
+    // When each step of joining was reached, in ms since this page opened (read by the browser timing test only).
+    const steps={ready:Math.round(globalThis.performance?.now?.()||0)},step=k=>{if(!(k in steps))steps[k]=Math.round(globalThis.performance?.now?.()||0)};
     function jittered(ms){return Math.round(ms*(0.75+Math.random()*0.5))}
     // Safety net: whatever the cause, a boy who has a lesson to join but no working connection for 30 seconds, with nothing waiting
     // to retry, starts again (an attempt that never opened and never failed used to leave him on "Can't reach your teacher" for good).
@@ -1387,7 +1390,7 @@
       stopPresence(true);
       try{
         if(!window.Peer)await loadRetry(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
-        const peerOpts=await peerOptions(session.peerSide);const ownId='class-pointer-student-'+crypto.randomUUID(),own=new Peer(ownId,peerOpts);
+        const peerOpts=await peerOptions(session.peerSide);step('options');const ownId='class-pointer-student-'+crypto.randomUUID(),own=new Peer(ownId,peerOpts);
         if(typeof own.on!=='function'||typeof own.connect!=='function'){try{own.destroy?.()}catch{}return}
         presencePeer=own;secondTry=false;
         // The first try asks for the pass while the connection service is still answering (both are needed; waiting in a row only cost time).
@@ -1403,7 +1406,7 @@
         // retry with backoff instead of giving up until a reload.
         own.on('error',e=>{if(presencePeer!==own)return;flipPeerSide();if(e?.type==='peer-unavailable')noteUnreachable(room);classLink('bad',e?.type==='peer-unavailable'?'Can’t connect – your teacher’s lesson is not reachable yet. Trying again.':'Can’t connect – classroom connection problem ('+(e?.type||'error')+'). Trying again.');retryPresence()});
         own.on('disconnected',()=>{if(presencePeer===own&&!own.destroyed){try{own.reconnect()}catch{}}});
-        const response=await (early||askPass());
+        step('service');const response=await (early||askPass());step('pass');
         const ticket=await response.json().catch(()=>({}));
         if(presencePeer!==own)return;
         // Not in this class or signed out: stop (but say why). Server trouble: try again later.
@@ -1413,7 +1416,7 @@
         // PeerJS never reports a connection that simply does not open (ICE that fails right after the internet returns, a teacher page that
         // is busy): without a time limit that left the boy waiting for good. Give it OPEN_WAIT_MS, then try again like any other failure.
         const openTimer=later(()=>{if(presenceConn===conn&&!conn.open){presenceConn=null;try{conn.close()}catch{}classLink('bad','Can’t connect – your teacher’s page did not answer in time. Trying again.');retryPresence()}},OPEN_WAIT_MS);
-        conn.on('open',()=>{cancelLater(openTimer);if(presenceConn===conn){conn.send({type:'join',presence:true,ticket:ticket.token,activity:activityName(),name:ticket.studentName,parts:true});startHeartbeat(conn);
+        conn.on('open',()=>{cancelLater(openTimer);if(presenceConn===conn){step('open');conn.send({type:'join',presence:true,ticket:ticket.token,activity:activityName(),name:ticket.studentName,parts:true});startHeartbeat(conn);
           // Open but never admitted (no 'present' answer): same thing.
           later(()=>{if(presenceConn===conn&&!admitted){presenceConn=null;try{conn.close()}catch{}retryPresence()}},ADMIT_WAIT_MS)}});
         conn.on('data',message=>{
@@ -1424,7 +1427,7 @@
           if(typeof message.type==='string'&&message.type.startsWith('present-')){if(admitted)void presentStudent(message,conn);return}
           // Interactive: the teacher's live activity, shown full screen; only the boy given control can tap it (interactive-view.js).
           if(typeof message.type==='string'&&message.type.startsWith('ia-')){if(admitted)window.ClassPointerInteractiveView?.fromTeacher(message);return}
-          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));setAsked(false);sendTabState();void presentStudent(null,conn);return}
+          if(message.type==='present'){noteReached(room);admitted=true;step('admitted');connectingSince=0;reportScriptFailures();everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));setAsked(false);sendTabState();void presentStudent(null,conn);return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;
@@ -1469,7 +1472,7 @@
       // The sharing tab never joins the class itself; the student's own tab does that.
       if(persistentShareWindow)return;
       if(!next){presenceTarget='';presenceDelay=0;stopPresence();return}
-      if(next.roomId!==presenceTarget){presenceTarget=next.roomId;presenceDelay=0;presenceFailures=0;admitted=false;classLink('wait','Your teacher’s class moved to a new lesson. Joining it…');schedulePresence(followedOnce?400:50);followedOnce=true}
+      if(next.roomId!==presenceTarget){presenceTarget=next.roomId;presenceDelay=0;presenceFailures=0;admitted=false;classLink('wait','Your teacher’s class moved to a new lesson. Joining it…');step('lesson');schedulePresence(followedOnce?400:50);followedOnce=true}
     }
     window.addEventListener('pagehide',stopPresence);
     // He is opening another page: tell the teacher's page, so his tile says so while his next page connects. (The connection itself ends at pagehide.)

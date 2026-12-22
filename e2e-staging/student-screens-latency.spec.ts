@@ -158,7 +158,7 @@ test('how many seconds behind the Student Screens are', async ({ browser }) => {
     await one.goto(SITE + where, { waitUntil: 'domcontentloaded' });
     const landed = await one.evaluate(() => location.pathname), r = await follow(t, A.name, landed);
     const conn = await one.evaluate(() => (window as any).ClassPointerConn?.state?.()).catch(() => null);
-    changes.push({ where, ...r, failures: conn?.failures, second: conn?.secondTry }); console.log('PAGE ' + JSON.stringify(changes[changes.length - 1]));
+    changes.push({ where, ...r, failures: conn?.failures, second: conn?.secondTry, steps: conn?.steps, loaded: await one.evaluate(() => Math.round(performance.getEntriesByType('navigation').map((e: any) => e.domContentLoadedEventEnd)[0] || 0)).catch(() => 0) }); console.log('PAGE ' + JSON.stringify(changes[changes.length - 1]));
     await one.waitForTimeout(1500);
   }
   const secs = changes.map(c => c.secs).sort((a, b) => a - b);
