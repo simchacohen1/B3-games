@@ -50,7 +50,7 @@ test('verify every tool page can navigate back to the dashboard', async ({ page,
   await expect(page.locator('#studentNameLabel')).toHaveText('Guest', { timeout: 30000 });
 
   const dashboardItems = [
-    'Posuk Practice Scroll',
+    'Posuk Practice',
     'Chazara Chart',
     'Shorashim',
     'Rashi Letters',

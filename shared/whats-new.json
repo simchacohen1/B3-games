@@ -6,6 +6,13 @@
       "label": "Dec 22–28",
       "groups": [
         {
+          "title": "Boys' home page",
+          "icon": "🏝️",
+          "items": [
+            "The boys' home page now has the same pictures, names, order and groups (Learning, Class) as Teacher Home. What is locked for a boy stays hidden, as before."
+          ]
+        },
+        {
           "title": "What's open, when",
           "icon": "⚡",
           "items": [

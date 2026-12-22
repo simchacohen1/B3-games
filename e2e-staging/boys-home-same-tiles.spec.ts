@@ -1,0 +1,78 @@
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials, signInAdult, signInStudent } from './staging-common';
+
+// The boys' home page has the icons, names, order and groups of Teacher Home. The same fictional boy signs in on the staging
+// site as it was (before) and on this preview (after): he must see exactly the same tools, so locks behave as before.
+const SITE = String(process.env.FTT_BOYSHOME_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_BOYSHOME_PREVIEW must be a fun-torah-tools-staging address.');
+const BEFORE = 'https://fun-torah-tools-staging.web.app';
+const SHOTS = process.env.FTT_BOYSHOME_SHOTS || path.join('staging-results', 'boys-home-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const credentials = loadCredentials();
+test.skip(!SITE || !credentials, 'Needs a staging preview address and the fictional staging credentials.');
+test.setTimeout(240000);
+const shot = (page: Page, name: string, fullPage = false) => page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage });
+const open = async (browser: Browser, width = 1366, height = 768) => (await browser.newContext({ viewport: { width, height } })).newPage();
+const tiles = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#islandMap .game-card')).filter(c => c.offsetWidth > 0)
+  .map(c => ({ key: c.dataset.tileKey || c.dataset.gameId || '', name: (c.querySelector('.card-title')?.textContent || '').trim(), closed: c.classList.contains('activity-closed'), art: !!c.querySelector('svg'), width: c.offsetWidth })));
+const boy = () => credentials!.studentAccounts.find(s => s.classId === 'TEST-ALEF')!;
+
+test('the same boy sees the same tools before and after, now with the Teacher Home look', async ({ browser }) => {
+  const old = await open(browser), now = await open(browser);
+  try {
+    await signInStudent(old, boy(), BEFORE);
+    await signInStudent(now, boy(), SITE);
+    for (const p of [old, now]) { await expect(p.locator('#islandMap .game-card:visible').first()).toBeVisible({ timeout: 45000 }); await p.waitForTimeout(6000); }
+    const a = await tiles(old), b = await tiles(now);
+    await shot(old, 'before-1366x768'); await shot(old, 'before-full-page', true);
+    await shot(now, 'after-1366x768'); await shot(now, 'after-full-page', true);
+    fs.writeFileSync(path.join(SHOTS, 'tiles.json'), JSON.stringify({ before: a, after: b }, null, 1));
+    const key = (t: typeof a) => t.map(x => x.key + (x.closed ? ' closed' : '')).sort();
+    expect(key(b), 'open, closed and hidden tools are unchanged').toEqual(key(a));
+    expect(b.filter(t => !t.art).map(t => t.name), 'every tile has its drawn icon').toEqual([]);
+    expect(Math.min(...b.map(t => t.width)), 'tiles are big').toBeGreaterThanOrEqual(130);
+    expect(await now.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no side-scrolling').toBe(true);
+    const gaps = await now.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#islandMap .student-card-shell')).filter(s => s.offsetWidth > 0 && !(s.firstElementChild as HTMLElement).offsetWidth).length);
+    expect(gaps, 'a hidden tool leaves no empty gap').toBe(0);
+    expect(await now.locator('#teacherToolsSection').isVisible()).toBe(false);
+    const first = now.locator('#islandMap .game-card:visible').first(), href = await first.getAttribute('href');
+    await first.click();
+    await now.waitForURL(u => u.pathname.startsWith('/' + href!.split('/')[0]), { timeout: 45000 });
+  } finally { await old.context().close(); await now.context().close(); }
+});
+
+for (const [w, h] of [[1093, 614], [390, 800]]) {
+  test(`a smaller window ${w}x${h}: nothing is cut off`, async ({ browser }) => {
+    const page = await open(browser, w, h);
+    try {
+      await signInStudent(page, boy(), SITE);
+      await expect(page.locator('#islandMap .game-card:visible').first()).toBeVisible({ timeout: 45000 });
+      await page.waitForTimeout(4000);
+      await shot(page, `after-${w}x${h}`, true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      const cut = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#islandMap .game-card')).filter(c => c.offsetWidth && c.scrollWidth > c.clientWidth + 1).map(c => c.innerText));
+      expect(cut).toEqual([]);
+    } finally { await page.context().close(); }
+  });
+}
+
+test('the names match the tiles on Teacher Home', async ({ browser }) => {
+  const teacher = credentials!.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF')!;
+  const page = await open(browser), kid = await open(browser);
+  try {
+    await signInAdult(page, teacher, SITE);
+    await page.goto(SITE + '/teacher-home.html?class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.th-tile').first()).toBeVisible({ timeout: 45000 });
+    await page.waitForTimeout(3000);
+    await shot(page, 'teacher-home-for-comparison');
+    const names: Record<string, string> = Object.fromEntries(await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.th-tile[data-tool]')).map(t => [t.dataset.tool!, (t.querySelector('.th-name')?.textContent || '').trim()])));
+    await signInStudent(kid, boy(), SITE);
+    await expect(kid.locator('#islandMap .game-card:visible').first()).toBeVisible({ timeout: 45000 });
+    await kid.waitForTimeout(4000);
+    const both = (await tiles(kid)).filter(t => names[t.key]);
+    expect(both.length).toBeGreaterThan(3);
+    for (const t of both) expect(t.name, t.key).toBe(names[t.key]);
+  } finally { await page.context().close(); await kid.context().close(); }
+});
