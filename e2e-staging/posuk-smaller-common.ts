@@ -12,7 +12,7 @@ export const VIEW = { width: 1366, height: 768 };
 export const LAUNCH = { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] };
 
 export function shooter(dir: string) {
-  return async (page: Page, name: string, fullPage = false) => { if (dir) { fs.mkdirSync(dir, { recursive: true }); await page.screenshot({ path: path.join(dir, name + '.png'), fullPage }); } };
+  return async (page: Page, name: string, fullPage = false) => { if (dir) { fs.mkdirSync(dir, { recursive: true }); if (fullPage) await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: path.join(dir, name + '.png'), fullPage }); } };
 }
 export async function teacherPage(browser: Browser, site: string, cls: string) {
   const page = await (await browser.newContext({ viewport: VIEW })).newPage();
@@ -23,7 +23,7 @@ export async function teacherPage(browser: Browser, site: string, cls: string) {
   const opened = await page.evaluate(async cls => {
     try {
       const w = window as any;
-      for (const rule of ['p:Bereishis_22', 'p:Bereishis_23']) await w.B3SiteSettings.manageClassAccessAction(cls, 'submissionOpenChange', { op: 'open', rule });
+      for (const rule of ['p:Vayeira_22', 'p:ChayeiSarah_23']) await w.B3SiteSettings.manageClassAccessAction(cls, 'submissionOpenChange', { op: 'open', rule });
       await w.firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + cls + '/posukPracticeLimit').set({ startSefer: 'Bereishis', startPerek: 22, startPosuk: 1, endSefer: 'Bereishis', endPerek: 23, endPosuk: 20 });
       return true;
     } catch (e) { return String(e); }
