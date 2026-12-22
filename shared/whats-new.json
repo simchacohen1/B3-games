@@ -6,6 +6,14 @@
       "label": "Dec 22–28",
       "groups": [
         {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "New \"Smaller parts\" button: a boy can record a posuk in very small pieces, the way it is translated. Still one send and one grade. Ready for all of Bereishis 23.",
+            "Add or fix the smaller parts of any posuk: Translations, then Smaller parts. Tap between two words to add or remove a break."
+          ]
+        },
+        {
           "title": "What's open, when",
           "icon": "⚡",
           "items": [
@@ -26,6 +34,13 @@
           "items": [
             "Quick review: after every 3 rounds, 10 to 15 of a boy's old words come fast, one tap each. One wrong tap does not take away a mastered word; missing it again in a later round does.",
             "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level."
+          ]
+        },
+        {
+          "title": "Chazara",
+          "icon": "🔁",
+          "items": [
+            "Chazara, My pesukim: the list now fills the screen so a boy sees many pesukim at once, and it opens on the newest perek you opened in Choose perakim."
           ]
         }
       ]
