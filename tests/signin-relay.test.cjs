@@ -203,3 +203,11 @@ test('page: the relay block runs before any other script is added', () => {
   const src = read('domain-redirect.js');
   assert.ok(src.indexOf('root.fetch = function') < src.indexOf('chanukah-theme.js'));
 });
+
+test('the live relay is a plain export line, so the main-branch Action deploys it alone and never asks the owner', () => {
+  const { parseIndex } = require('../scripts/plan-live-functions.cjs');
+  const parsed = parseIndex(read('backend/functions/index.js'));
+  const entry = parsed.entries.find(e => e.name === 'funTorahSignInRelay');
+  assert.ok(entry, 'funTorahSignInRelay must be exported as exports.x = require("./m").x');
+  assert.match(parsed.rest, /^(?![\s\S]*[Ss]ign-in relay)/, 'no extra relay lines (comments count) outside the export line');
+});
