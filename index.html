@@ -369,7 +369,7 @@ body > .subtitle::after {
 .game-group-grid > .student-card-shell:not(:has(> .game-card:not(.hidden):not(.tile-locked-out))) { display: none; }
 .island-map .game-group-grid .student-card-shell > .game-card { padding: 14px 8px 12px !important; min-height: 134px; }
 .game-group .card-art { display: block; width: 64px; height: 64px; font-size: 0 !important; }
-.game-group .card-art svg { display: block; width: 100%; height: 100%; }
+.game-group .card-art svg, .game-group .card-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .game-group .game-group-icon svg { width: 44px; height: 44px; }
 /* Once the tiles are showing on a laptop, the sky header and headings get shorter so the tools fit on one screen. */
 @media (min-width: 900px) {
@@ -378,6 +378,11 @@ body > .subtitle::after {
   body:has(#gamesArea:not(.hidden)) > .subtitle::after { height: 24px; }
   body:has(#gamesArea:not(.hidden)) { padding-bottom: 16px; }
   body:has(#gamesArea:not(.hidden)) #studentBar.student-bar { margin-top: 2px !important; padding-block: 6px !important; }
+  /* Name, class and My files on one line. */
+  body:has(#gamesArea:not(.hidden)) #studentBar.student-bar { max-width: min(1000px, 94vw) !important; width: fit-content; flex-wrap: wrap; }
+  #studentBar.student-bar > div:first-child { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; }
+  #studentBar.student-bar > div:first-child > br { display: none; }
+  #studentBar.student-bar .student-saved-files, #studentBar.student-bar #changeClassWrap { margin-top: 0 !important; }
   body:has(#gamesArea:not(.hidden)) .sign-in-cards { margin-block: 0; }
   #gamesArea { max-width: 1320px; }
   .island-intro { margin: 0 auto 6px !important; padding: 0 !important; }

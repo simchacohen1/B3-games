@@ -29,9 +29,15 @@ test('the same order as Teacher Home', () => {
 });
 
 test('every tile has the Teacher Home icon and name', () => {
+  const photos = [...read('teacher-home-ui.js').match(/PHOTO_IDS = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
   for (const c of cards) {
-    assert.ok(Icons.markup(c.key), 'an icon for ' + c.key);
-    assert.ok(c.html.includes(Icons.markup(c.key)), c.key + ' uses it');
+    if (photos.includes(c.key)) {
+      assert.ok(c.html.includes('src="assets/teacher-icons/' + c.key + '.webp"'), c.key + ' uses the Teacher Home picture');
+      assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets/teacher-icons', c.key + '.webp')), c.key + ' picture exists');
+    } else {
+      assert.ok(Icons.markup(c.key), 'an icon for ' + c.key);
+      assert.ok(c.html.includes(Icons.markup(c.key)), c.key + ' uses it');
+    }
   }
   const names = Object.fromEntries(cards.map(c => [c.key, c.title]));
   assert.equal(names['posuk-practice-scroll'], 'Posuk Practice');

@@ -16,7 +16,7 @@ test.setTimeout(240000);
 const shot = (page: Page, name: string, fullPage = false) => page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage });
 const open = async (browser: Browser, width = 1366, height = 768) => (await browser.newContext({ viewport: { width, height } })).newPage();
 const tiles = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#islandMap .game-card')).filter(c => c.offsetWidth > 0)
-  .map(c => ({ key: c.dataset.tileKey || c.dataset.gameId || '', name: (c.querySelector('.card-title')?.textContent || '').trim(), closed: c.classList.contains('activity-closed'), art: !!c.querySelector('svg'), width: c.offsetWidth })));
+  .map(c => ({ key: c.dataset.tileKey || c.dataset.gameId || '', name: (c.querySelector('.card-title')?.textContent || '').trim(), closed: c.classList.contains('activity-closed'), art: !!c.querySelector('svg') || (c.querySelector('img')?.naturalWidth || 0) > 0, src: c.querySelector('img')?.getAttribute('src') || '', width: c.offsetWidth })));
 const boy = () => credentials!.studentAccounts.find(s => s.classId === 'TEST-ALEF')!;
 
 test('the same boy sees the same tools before and after, now with the Teacher Home look', async ({ browser }) => {
@@ -64,8 +64,12 @@ test('the names match the tiles on Teacher Home', async ({ browser }) => {
   try {
     await signInAdult(page, teacher, SITE);
     await page.goto(SITE + '/teacher-home.html?class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(5000);
+    const go = page.getByRole('button', { name: 'Open this class' });
+    if (await go.isVisible()) { await page.getByLabel('Choose a class').selectOption('TEST-ALEF'); await go.click(); await expect(go).toBeHidden({ timeout: 30000 }); }
     await expect(page.locator('.th-tile').first()).toBeVisible({ timeout: 45000 });
     await page.waitForTimeout(3000);
+    const pictures: Record<string, string> = Object.fromEntries(await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.th-tile[data-tool]')).map(t => [t.dataset.tool!, t.querySelector('img')?.getAttribute('src') || ''])));
     await shot(page, 'teacher-home-for-comparison');
     const names: Record<string, string> = Object.fromEntries(await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.th-tile[data-tool]')).map(t => [t.dataset.tool!, (t.querySelector('.th-name')?.textContent || '').trim()])));
     await signInStudent(kid, boy(), SITE);
@@ -73,6 +77,6 @@ test('the names match the tiles on Teacher Home', async ({ browser }) => {
     await kid.waitForTimeout(4000);
     const both = (await tiles(kid)).filter(t => names[t.key]);
     expect(both.length).toBeGreaterThan(3);
-    for (const t of both) expect(t.name, t.key).toBe(names[t.key]);
+    for (const t of both) { expect(t.name, t.key).toBe(names[t.key]); expect(t.src, t.key + ' picture').toBe(pictures[t.key]); }
   } finally { await page.context().close(); await kid.context().close(); }
 });

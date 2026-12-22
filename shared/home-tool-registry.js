@@ -123,6 +123,9 @@
     return withClass(base,classId);
   }
   function withClass(href,classId){return classId?href+(href.indexOf("?")>=0?"&":"?")+"class="+encodeURIComponent(classId):href;}
+  // Teacher Home's own tile pictures (its standard "Playful" set). Tools without a picture there keep the drawn icon it uses.
+  var PICTURES=["posuk-practice-scroll","record-mishnayos","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","chayus-meter","daily-checklist","student-rewards","weekly-quiz","class-activities","class-gallery","game-show","multiplayer-center"];
+  function picture(key){return PICTURES.indexOf(key)>=0?'<img src="assets/teacher-icons/'+key+'.webp" alt="" width="256" height="256" decoding="async">':art(key);}
   // The drawn icon Teacher Home uses (shared/teacher-home-icons.js), when that file is on the page.
   function art(key){var I=root.B3TeacherHomeIcons;return I&&I.markup(key)||"";}
   function studentMap(){
@@ -133,7 +136,7 @@
       // A tool nobody placed yet still gets its tile, at the end.
       if(i===studentGroups.length-1)keys=keys.concat(order.filter(function(k){return !studentGroups.some(function(x){return x.keys.indexOf(k)>=0;});}));
       var cards=keys.map(function(k){
-        var t=left[k],pic=art(k);
+        var t=left[k],pic=picture(k);
         return '<a class="game-card" data-game-id="'+esc(t.id)+'"'+(t.key?' data-tile-key="'+esc(t.key)+'"':'')+(t.companion?' data-companion-of="'+esc(t.id)+'"':'')+(t.classHref?' data-class-href-et="'+esc(t.classHref.et)+'" data-class-href-wt="'+esc(t.classHref.wt)+'"':'')+' href="'+esc(t.href)+'">'+(pic?'<span class="card-icon card-art" aria-hidden="true">'+pic+'</span>':iconHtml(t,"student"))+'<span class="card-title">'+esc(HOME_NAMES[k]||t.title)+'</span></a>';
       }).join("\n");
       return '<section class="game-group island-place" data-game-group="'+g.id+'"><div class="game-group-head"><span class="game-group-icon" aria-hidden="true">'+(art(g.art)||g.icon)+'</span><div><div class="game-group-title">'+esc(g.title)+'</div></div></div><div class="game-group-grid">'+cards+'</div></section>';
