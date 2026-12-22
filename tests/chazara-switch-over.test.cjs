@@ -46,7 +46,7 @@ test('every page loads the same (new) version of the tile list, so browsers pick
 test('What\'s new tells teachers about the new Chazara', () => {
   const data = JSON.parse(read('shared/whats-new.json'));
   const lines = data.weeks.flatMap(w => w.groups.flatMap(g => g.items));
-  assert.ok(lines.some(t => /Chazara tile now opens the new Chazara/.test(t)));
+  assert.ok(lines.some(t => /Chazara tile and Follow the Teacher now open the new Chazara/.test(t)));
 });
 
 test('Follow the Teacher: "send boys to Chazara" goes to the new Chazara', () => {
