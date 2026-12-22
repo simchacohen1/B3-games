@@ -71,7 +71,7 @@ test.describe.configure({ retries: 0 });
     };
     let n = 1;
     // A fresh page measures the server clock again, so the races do not all rest on one lucky reading.
-    const freshClock = async (i: number) => { if (i % 2 === 0) await slow.reload({ waitUntil: 'domcontentloaded' }); };
+    const freshClock = async (i: number) => { if (i % 2) return; await slow.reload({ waitUntil: 'domcontentloaded' }); await expect(slow.locator('#qtext')).toContainText('question', { timeout: 60000 }); };
     await next(n++); await race('plain 1');
     await show.shot(slow, 'fair-1-slow-boy-pressed-first-wins'); await show.shot(fast, 'fair-1-fast-boy-pressed-second'); await show.shot(t, 'fair-1-teacher');
     for (let i = 2; i <= 6; i++) { await freshClock(i); await next(n++); await race('plain ' + i); }
