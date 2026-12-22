@@ -42,7 +42,7 @@ async function toGame(page: Page, game: string, size: { width: number; height: n
   await page.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
   await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 60_000 });
   await page.evaluate(g => { const R = (window as any).ShorashimRounds, real = R.planShoresh; R.planRound = () => [{ game: g === 'intro' ? 'mc' : g, n: 3 }]; R.planShoresh = (w: any, o: any) => real(w, o).filter((x: any) => x.game === g); }, game);
-  await page.locator(isShoresh(game) ? '#shoreshBtn' : '#startBtn').click();
+  await page.locator(isShoresh(game) ? '#shoreshBtn' : '#startBtn').click({ timeout: 15_000 });   // one stuck game is reported, it never holds up the whole sweep
   const seen: string[] = [];
   for (let i = 0; i < 60; i++) {
     await page.waitForTimeout(250);
@@ -60,7 +60,7 @@ async function toGame(page: Page, game: string, size: { width: number; height: n
 }
 
 test('every game fits and nothing overlaps on the staging preview, at 1366x768 and 1280x720', async ({ browser }) => {
-  test.setTimeout(40 * 60 * 1000);
+  test.setTimeout(18 * 60 * 1000);
   let CLASS = '';
   const ownClass = !process.env.FTT_SHORASHIM_CLASS;   // on GitHub the run makes (and deletes) the class and names it here; locally the spec makes its own
   if (ownClass) { try { tempClass('delete', 'TEST-SHORASHIM-GL'); } catch (_) { /* nothing left over */ } }
@@ -89,8 +89,7 @@ test('every game fits and nothing overlaps on the staging preview, at 1366x768 a
     await signInAdult(t, teacherAccount, SITE);
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await t.locator('.slider').click();
-    await expect(t.locator('#status')).toHaveText('Saved');
+    // no on/off switch since 2026-12-14: the usual Shorashim open/close for the class decides
     const learning = (_id: string) => ({ s: 'learning', right: {}, wrong: {}, rightDays: [], recheck: 0, sp: 0, due: '2020-01-01', gap: 1, recent: [], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' });
     const masteredWord = { ...learning(''), s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 2 }, rightDays: ['2020-01-01'], sp: 4, due: '2099-01-01', gap: 30, lastAct: 'match', m: 1 };
     const fourLevels = (): string[] => JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')).levels.slice(0, 4).flatMap((l: any) => l.ids);
