@@ -369,7 +369,9 @@
       area.id="answerChoiceArea";area.className="answer-choice-area";area.hidden=true;
       area.innerHTML='<div class="team-label" id="myTeamLabel"></div><div id="helperPicker" hidden><label for="helperSelect">Choose one teammate to help</label><select id="helperSelect"></select><button type="button" id="askHelperBtn">Ask this teammate</button></div><div id="choiceButtons"></div><div id="answerFeedback" aria-live="polite"></div>';
       const style=document.createElement("style");
-      style.textContent="#answerChoiceArea{margin-top:16px;padding:14px;border:2px solid #7ec8ff;border-radius:16px;background:#09203c}#answerChoiceArea[hidden],[hidden]{display:none!important}#answerChoiceArea button,#answerChoiceArea select{font:700 16px Arial,sans-serif;margin:5px;padding:10px 14px;border-radius:10px;cursor:pointer}#choiceButtons{display:grid;gap:8px}#choiceButtons button{width:100%;text-align:left;background:#f4f9ff;color:#10243d;border:2px solid #7ec8ff}.team-label{font-weight:800;margin-bottom:8px}#answerFeedback{font-weight:800;margin-top:8px}";
+      style.textContent="#answerChoiceArea{margin-top:16px;padding:14px;border:2px solid #7ec8ff;border-radius:16px;background:#09203c}#answerChoiceArea[hidden],[hidden]{display:none!important}#answerChoiceArea button,#answerChoiceArea select{font:700 16px Arial,sans-serif;margin:5px;padding:10px 14px;border-radius:10px;cursor:pointer}#answerChoiceArea #choiceButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#answerChoiceArea #choiceButtons button{width:100%;margin:0;padding:14px;font-size:18px;overflow-wrap:anywhere;text-align:left;background:#f4f9ff;color:#10243d;border:2px solid #7ec8ff}.team-label{font-weight:800;margin-bottom:8px}#answerFeedback{font-weight:800;margin-top:8px}"+
+        // All four choices must fit without scrolling: the buzzer steps aside once it is used, and shrinks during a steal.
+        ".choices-open .buzz-wrap{width:112px;height:112px}.choices-open .buzz-btn{font-size:17px;inset:10px}.choices-open .key-hint,.choices-open.buzz-taken .buzz-wrap{display:none}";
       document.head.appendChild(style);panel.appendChild(area);
       document.getElementById("askHelperBtn").addEventListener("click",()=>{
         const helper=document.getElementById("helperSelect").value;
@@ -417,6 +419,8 @@
       myTeamLabel.textContent=data.teamMode?(team?"You are on Team "+team+".":"Waiting for team assignment."):"";
       const choiceActor=canAnswerChoice(data,myName);
       const choicesShown=choicesOpen(data)&&!!q?.choices?.length;
+      document.body.classList.toggle("choices-open",choicesShown);
+      document.body.classList.toggle("buzz-taken",!!data.buzzedBy);
       // Before a buzz only the team name may show here, never the choices.
       area.hidden=!(choicesShown||(data.teamMode&&data.multipleChoice&&data.roundActive&&q?.choices?.length));
       if(!choicesShown){

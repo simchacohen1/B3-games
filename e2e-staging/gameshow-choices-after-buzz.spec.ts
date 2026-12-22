@@ -36,6 +36,8 @@ const COLORS = ['Red', 'Blue', 'Green', 'Yellow'];
       for (const p of boys) {
         await expect(choices(p)).toHaveText(want);
         for (let i = 0; i < want.length; i++) await (p === canTap ? expect(choices(p).nth(i)).toBeEnabled() : expect(choices(p).nth(i)).toBeDisabled());
+        for (let i = 0; i < want.length; i++) await expect(choices(p).nth(i), 'every choice is on screen without scrolling').toBeInViewport({ ratio: 1 });
+        expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'boy page fits one screen').toBeLessThanOrEqual(1);
       }
     };
     const spoken = () => t.evaluate(() => (window as any).__spoken as string[]);
@@ -66,7 +68,7 @@ const COLORS = ['Red', 'Blue', 'Green', 'Yellow'];
     await expect.poll(async () => (await spoken()).length).toBe(2);
     expect((await spoken())[1]).toMatch(/Red: Two.*Blue: One.*Green: Three.*Yellow: Four/);
     await show.shot(t, 'choices-2-after-buzz-teacher'); await show.shot(b1, 'choices-2-after-buzz-boy-who-buzzed'); await show.shot(b2, 'choices-2-after-buzz-other-boy');
-    for (const p of [t, b1, b2]) expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'fits one screen at 1366x768').toBeLessThanOrEqual(1);
+    for (const i of [0, 1, 2, 3]) await expect(board.locator('div').nth(i)).toBeInViewport({ ratio: 1 });
 
     // Clearing the buzzer hides them again.
     await t.getByRole('button', { name: 'Clear buzzer' }).click();
