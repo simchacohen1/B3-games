@@ -88,7 +88,7 @@ test('every save a teacher can make changes something the pages listen to', asyn
   const db = { b3Games: { workspaces: { [W]: { teachers: { r: { active: true, name: 'Rabbi A', classIds: { c1: true } } }, classes: { c1: { name: 'C1', active: true, teacherIds: { r: true }, members: { avi: { name: 'Avi', active: true } } } } } } },
     multiplayerCenter: { workspaces: { [W]: { classes: { c1: { schedule: { days: { mon: { a: { start: '09:00', end: '10:00' } } } } } } } } } };
   const get = p => p.split('/').reduce((v, k) => v?.[k], db) ?? null;
-  const store = { get: async get, change: async (p, m) => {
+  const store = { get: async p => get(p), change: async (p, m) => {
     const keys = p.split('/'), last = keys.pop(), parent = keys.reduce((v, k) => (v[k] = v[k] || {}), db), out = m(parent[last] == null ? null : JSON.parse(JSON.stringify(parent[last])));
     if (out && out.record !== undefined) parent[last] = out.record; return out; } };
   const heard = () => JSON.stringify(page().api.signalPaths(['c1']).map(get));
