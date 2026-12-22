@@ -100,7 +100,7 @@ test('normal practice is only about the meaning; the Shoresh games open after ma
     // ---- My Path, still learning: the button is closed and says how many words are left
     await expect(btn).toHaveText('🔒 Shoresh games 20 words to go');   // Level 1 has no shoresh words, so it opens after Level 2
     await fits('my-path-closed');
-    await btn.click(); await expect(s.locator('#status')).toContainText('Finish your level to open the Shoresh games. 20 words to go.'); await expect(s.locator('#v-home')).toBeVisible();
+    await btn.click(); await expect(s.locator('#status')).toHaveText('🔒 Master 20 more words to open it.'); expect(await s.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await expect(s.locator('#v-home')).toBeVisible();
 
     // ---- normal practice on My Path and on a perek: words that HAVE a shoresh, and still never a shoresh game
     const normal: string[] = [];
@@ -123,7 +123,7 @@ test('normal practice is only about the meaning; the Shoresh games open after ma
     await open(); await mine('clean'); await mine('master', perek.slice(1)); await toPerek();
     await expect(btn).toHaveText('🔒 Shoresh games 1 word to go');
     await fits('perek-23-closed-one-word-left');
-    await btn.click(); await expect(s.locator('#status')).toContainText('Master every word of this perek to open the Shoresh games. 1 word to go.'); await shot(s, 'perek-23-closed-tapped');
+    await btn.click(); await expect(s.locator('#status')).toHaveText('🔒 Master 1 more word to open it.'); expect(await s.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await shot(s, 'perek-23-closed-tapped');
     await mine('master', perek.slice(0, 1)); await toPerek();
     await expect(btn).toHaveText('🔍 Shoresh games'); await fits('perek-23-open-every-word-mastered');
 

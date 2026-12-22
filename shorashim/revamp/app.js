@@ -200,7 +200,7 @@
   }
   function beginShoresh() {
     const m = shoreshNow();
-    if (!m.open) return status('🔒 ' + (tabOfKey(st.side) === 'perek' ? 'Master every word of this perek to open the Shoresh games. ' : 'Finish your level to open the Shoresh games. ') + wordsLeft(m.left) + '.', false, 5000);
+    if (!m.open) return status('🔒 Master ' + m.left + ' more ' + (m.left === 1 ? 'word' : 'words') + ' to open it.', false, 5000);
     const items = Rd.planShoresh(m.ids.map(id => ({ id, root: ent(id).root })), { seen: st.shSeen, rand: Math.random });
     items.forEach(x => { st.shSeen[x.root] = (st.shSeen[x.root] || 0) + 1; });
     startRound(items.map(x => Object.assign({ activity: 'shoresh', reason: 'shoresh' }, x)), null);

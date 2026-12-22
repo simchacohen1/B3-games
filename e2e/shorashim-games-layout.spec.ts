@@ -618,7 +618,7 @@ for (const [name, words, my, perek] of [
     await expect(btn).toHaveText(perek); await sweep('perek');
     expect(bad, bad.join('\n')).toEqual([]);
     await page.setViewportSize(SIZES[0]); await btn.click();
-    if (name === 'closed') { await expect(page.locator('#status')).toContainText('Master every word of this perek'); await expect(page.locator('#v-home')).toBeVisible(); }
+    if (name === 'closed') { await expect(page.locator('#status')).toHaveText('🔒 Master 1 more word to open it.'); expect(await page.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await expect(page.locator('#v-home')).toBeVisible(); }
     else await expect(page.locator('#v-home')).toBeHidden();
   });
 }
