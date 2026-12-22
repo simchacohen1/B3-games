@@ -41,6 +41,11 @@ const COLORS = ['Red', 'Blue', 'Green', 'Yellow'];
     const finishReading = () => t.evaluate(() => (window as any).__finish?.());
 
     // ---- round 1: every boy for himself ----
+    // Printed so a failure here can be explained: what the live game says and which code the page runs.
+    console.log('BEFORE START', JSON.stringify({ live: await dbOp(t, 'get', show.live), page: await t.evaluate(() => {
+      const w = window as any, b = document.getElementById('teacherColorChoices')!;
+      return { hidden: b.hidden, boards: document.querySelectorAll('#teacherColorChoices').length, cells: b.children.length, newCode: typeof w.GameShowTeamModeLogic?.choicesOpen, scripts: [...document.scripts].map(x => x.src).filter(x => /game-show\//.test(x)) };
+    }) }));
     await expect(board).toBeHidden();
     await t.locator('#startGameShowBtn').click();
     await expect.poll(async () => (await spoken()).length, { timeout: 20000 }).toBe(1);
