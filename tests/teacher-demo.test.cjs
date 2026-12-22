@@ -106,3 +106,12 @@ test('Student Rewards: the points box (460 wide) has a column that grows to fit 
   const css = read('student-rewards/styles.css');
   assert.match(css, /\.studentwelcome\{display:grid;grid-template-columns:auto 1fr auto;/);
 });
+
+test('Shorashim: the Shoresh games are open for a teacher at once; a boy still has to master his words first', () => {
+  const E = require('../shorashim/revamp/engine.js');
+  const bank = { entries: [{ id: 'a', he: 'a', en: 'a', root: 'r1' }, { id: 'b', he: 'b', en: 'b', root: 'r2' }], levels: [{ n: 1, ids: ['a'] }, { n: 2, ids: ['b'] }] };
+  const line = /const shoreshNow = \(\) => ([\s\S]*?);\r?\n/.exec(read('shorashim/revamp/app.js'))[1].replace(/\/\/.*/g, '');
+  const now = demo => vm.runInNewContext(line, { E, st: { demo, bank, words: {}, profile: { start: 1, completed: [] }, side: 'x' }, tabOfKey: () => 'path' });
+  assert.equal(now(true).open, true); assert.deepEqual([...now(true).ids], ['a', 'b']);
+  assert.equal(now(false).open, false);
+});

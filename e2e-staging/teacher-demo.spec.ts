@@ -92,6 +92,8 @@ test('Shorashim: a teacher plays a round and not one thing is saved in the class
   await expect(page.locator('#v-home')).toBeVisible({ timeout: 45000 });
   await expect(page.locator('#who')).toHaveText('Teacher demo');
   await shot(page, 'shorashim-1-home');
+  const shoresh = page.locator('#shoreshBtn');   // (hidden when the class's list has no word with a shoresh)
+  if (await shoresh.isVisible()) await expect(shoresh, 'open for a teacher at once').not.toHaveClass(/locked/);
   await page.locator('#startBtn').click();
   await expect(page.locator('#v-home')).toBeHidden({ timeout: 20000 });
   for (let i = 0; i < 12; i++) {   // play whatever it asks: press what can be pressed
