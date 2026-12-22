@@ -126,7 +126,8 @@ test('Homework: sample homework can be handed in, and the homework service never
 test('Game Show: the teacher buzzes on his own screen; the class game does not change', async ({ browser }) => {
   test.setTimeout(3 * 60 * 1000);
   const live = `questionSets/classes/${CLASS}/live`;
-  await db('PUT', live, { qIndex: 0, roundActive: true, hostSeenAt: Date.now(), buzzOpenAt: Date.now(), buzzUnlockAt: 0, scores: { 'Test Boy': 3 } });
+  await db('PUT', `questionSets/classes/${CLASS}/set`, { title: 'Demo', questions: [{ q: 'How many days are in a week?', choices: ['7', '6', '8', '5'], correct: 0, a: '7' }] });
+  await db('PUT', live, { qIndex: 0, roundActive: true, multipleChoice: true, hostSeenAt: Date.now(), buzzOpenAt: Date.now(), buzzUnlockAt: 0, scores: { 'Test Boy': 3 } });
   const before = await db('GET', live), page = await teacherPage(browser), calls: string[] = [];
   page.on('request', r => { if (/gameShowStudentAction/.test(r.url())) calls.push(r.url()); });
   await open(page, 'game-show/player.html');
@@ -134,6 +135,9 @@ test('Game Show: the teacher buzzes on his own screen; the class game does not c
   await expect(page.locator('#buzzBtn')).toBeEnabled({ timeout: 30000 });
   await page.locator('#buzzBtn').click();
   await expect(page.locator('#status')).toContainText("You're first");
+  // The answer choices open for him after his buzz: his tap stays on his own screen too.
+  await page.locator('#choiceButtons button').first().click({ timeout: 3000 });
+  await expect(page.locator('#answerFeedback')).toContainText('Teacher demo', { timeout: 2000 });
   await shot(page, 'game-show-buzzed');
   await expect(page.locator('#buzzBtn'), 'he can buzz again').toBeEnabled({ timeout: 15000 });
   expect(await db('GET', live)).toEqual(before);

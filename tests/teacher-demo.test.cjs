@@ -49,8 +49,13 @@ test('Homework page: in the demo every request goes to the demo, none to the hom
 
 test('Game Show: a teacher\'s buzz stays on his screen and is never sent to the game', () => {
   const html = read('game-show/player.html'), buzz = html.slice(html.indexOf('function buzzIn()'), html.indexOf('let lockedUntil'));
-  assert.ok(buzz.indexOf('if(teacherPreview){teacherDemoBuzz();return;}') > 0 && buzz.indexOf('teacherDemoBuzz') < buzz.indexOf('GAME_SHOW_ACTION_URL'));
-  const demo = html.slice(html.indexOf('let demoLive='), html.indexOf('function buzzIn()'));
+  assert.ok(buzz.indexOf('if(teacherPreview){teacherDemoBuzz();return;}') > 0 && buzz.indexOf('teacherDemoBuzz') < buzz.indexOf('postGameShowAction('));
+  const turn = read('game-show/team-modes.js'), send = turn.slice(turn.indexOf('function sendTurn(body)'), turn.indexOf('function updateChoices('));   // the answer choices after a buzz
+  assert.ok(send.indexOf('teacherPreview){') > 0 && send.indexOf('teacherPreview){') < send.indexOf('postGameShowAction('));
+  const app = read('shorashim/revamp/app.js');   // notes Shorashim keeps on this computer are never under a boy in the demo
+  for (const k of ['shorashimRounds:', 'shorashimQuick:', 'shorashimMet:']) assert.ok(app.includes(`'${k}' + (st.demo ? 'teacher-demo' :`), k);
+  const demo = html.slice(html.indexOf('let demoLive='), html.indexOf('async function postGameShowAction('));
+  assert.ok(demo.length > 300);
   assert.doesNotMatch(demo, /fetch\(|\.set\(|\.update\(|\.transaction\(|\.push\(/);
 });
 
