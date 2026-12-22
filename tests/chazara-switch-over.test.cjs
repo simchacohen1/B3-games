@@ -77,3 +77,9 @@ test('the new class report keeps the old Chazara Chart one tap away, for the sam
   assert.match(reg, /id:"chazara-dash"[^}]*href:"chazara\/teacher\.html"/);
   assert.match(reg, /grant:"chazara",title:"Chazara recordings"[^}]*href:"chazara\/teacher\.html"/);
 });
+
+test('class report: the class buttons stay on one row (sideways scroll), so many classes never make the page scroll', () => {
+  const html = read('chazara-cycle/teacher.html');
+  assert.match(html, /\.classTabs\{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto/);
+  assert.match(html, /const on=\$\("classTabs"\)\.querySelector\("button\.on"\);if\(on&&on\.scrollIntoView\)/);
+});
