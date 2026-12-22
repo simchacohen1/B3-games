@@ -39,6 +39,7 @@ test("the boys' home page still opens for a teacher from the link, and inside ad
   assert.equal(starts({ ...teacher, framed: true }), false);
   assert.ok(th.includes("boysHref:previewActive?'':'index.html?boys=1'"), 'the sidebar link, not in a read-only preview');
   assert.ok(th.includes('id="phBoysHome" href="index.html?boys=1"'), 'Principal Home has the link too');
+  assert.match(th, /pdLinks=\[[^\]]*#phBoysHome/, 'the principal dashboard shows it; anything not handed over is hidden');
   assert.match(ui, /id: 'thBoysHome', href: o\.boysHref, text: 'See the boys’ home page'/);
 });
 

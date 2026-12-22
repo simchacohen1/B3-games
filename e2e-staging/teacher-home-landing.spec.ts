@@ -13,6 +13,14 @@ const credentials = loadCredentials();
 test.skip(!SITE || !credentials, 'Needs a staging preview address and the fictional staging credentials.');
 test.setTimeout(180000);
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
+// A teacher who has not picked a class yet is asked once, on Teacher Home, exactly as before.
+async function pickClassIfAsked(page: Page) {
+  const go = page.getByRole('button', { name: 'Open this class' });
+  if (!(await go.isVisible())) return;
+  await page.getByLabel('Choose a class').selectOption({ index: 1 });
+  await go.click();
+  await expect(go).toBeHidden({ timeout: 30000 });
+}
 const open = async (browser: Browser) => (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
 
 for (const role of ['teacher', 'principal', 'owner']) {
@@ -31,12 +39,14 @@ for (const role of ['teacher', 'principal', 'owner']) {
         await page.waitForURL(/teacher-home/, { timeout: 45000 });
         await expect(page.locator('#thShell')).toBeVisible({ timeout: 45000 });
         await page.waitForTimeout(4000);
+        await pickClassIfAsked(page);
         expect(page.url(), 'it stays on Teacher Home').toMatch(/teacher-home/);
         expect(homeOpened, 'no bouncing between the two pages').toBeLessThanOrEqual(2);
       }
       const link = page.locator(role === 'principal' ? '#phBoysHome' : '#thBoysHome');
       await expect(link).toBeVisible();
       await expect(link).toHaveText('See the boys’ home page');
+      if (role !== 'principal') await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
       const fit = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, ih: innerHeight }));
       if (role !== 'principal') expect(fit.h, 'no page scrolling').toBeLessThanOrEqual(fit.ih + 1);
       await shot(page, role + '-1-opening-the-site-shows-teacher-home');
@@ -48,6 +58,7 @@ for (const role of ['teacher', 'principal', 'owner']) {
       expect(await page.locator('body').innerText()).not.toMatch(/locks do not apply/i);
       await shot(page, role + '-2-boys-home-page-from-the-link');
       await page.locator('#teacherHomeLink').click();
+      await page.waitForURL(/teacher-home/, { timeout: 45000 });
       await expect(page.locator('#thShell')).toBeVisible({ timeout: 45000 });
     } finally { await page.context().close(); }
   });
