@@ -16,7 +16,7 @@
   const SCREENS = ['loading', 'signedOut', 'start', 'live', 'after', 'pesukim', 'choose'];
   const REPORT_EVERY_MS = 15000;
   const state = {
-    sid: '', name: '', preview: false, db: null, cycle: CC.normalize(null), minutes: 5, extraKey: null,
+    sid: '', name: '', preview: false, db: null, full: CC.normalize(null), cycle: CC.normalize(null), minutes: 5, extraKey: null,
     mic: null, live: null, lastSession: null, choice: null
   };
 
@@ -65,13 +65,20 @@
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const cycleRef = () => state.db.ref('posukPractice/chazara/students/' + state.sid + '/cycle');
 
-  // Changes the cycle with one transaction (two tabs never overwrite each other). fn(cur) returns the new cycle.
+  // His whole saved cycle is state.full; state.cycle is what he SEES: only the perakim his teacher chose (CC.visibleCycle).
+  // Pesukim from perakim the teacher turned off stay saved but are never shown, and come back if the perek is opened again.
+  function setFull(raw) {
+    state.full = CC.normalize(raw); state.cycle = CC.visibleCycle(state.full, state.choice);
+    if (state.extraKey && !state.cycle.items[state.extraKey]) state.extraKey = null;   // his extra-practice pick was in a closed perek
+  }
+  // Changes the cycle with one transaction (two tabs never overwrite each other). fn(cur) gets and returns what he SEES;
+  // the change is put back into his whole cycle with hidden pesukim kept as they were (CC.mergeVisible).
   async function changeCycle(fn) {
-    if (state.preview) { state.cycle = fn(state.cycle); paintAll(); return state.cycle; }
-    let out = null;
-    const result = await cycleRef().transaction(cur => { out = fn(cur); return out; });
+    const apply = cur => { const choice = state.choice; return CC.mergeVisible(cur, fn(CC.visibleCycle(cur, choice)), choice); };
+    if (state.preview) { setFull(apply(state.full)); paintAll(); return state.cycle; }
+    const result = await cycleRef().transaction(cur => apply(cur));
     if (!result.committed) throw new Error('Could not save. Please try again.');
-    state.cycle = CC.normalize(result.snapshot.val());
+    setFull(result.snapshot.val());
     paintAll();
     return state.cycle;
   }
@@ -459,6 +466,7 @@
   }
 
   // ---------- After: which pesukim did you review? ----------
+  let reviewGrid = null;
   function openAfter() {
     const s = state.lastSession;
     const pos = CC.position(state.cycle);
@@ -478,22 +486,15 @@
       // Never a blank box: say why there is nothing to tick.
       list.innerHTML = '<div class="empty">There are no pesukim to tick: your cycle is empty right now (it may have been changed on another computer). Your time is still saved. Add pesukim in My pesukim, then start again.</div>';
     }
-    keys.forEach(key => {
-      const row = document.createElement('button');
-      row.type = 'button'; row.className = 'row'; row.dataset.key = key; row.setAttribute('aria-pressed', 'false');
-      row.innerHTML = '<span class="check" aria-hidden="true">✓</span><span class="hebrew" lang="he" dir="rtl"></span>';
-      row.append(numColumn(key, key === state.extraKey));
-      fillHebrew(row.querySelector('.hebrew'), key);
-      row.onclick = () => { const on = !row.classList.contains('on'); row.classList.toggle('on', on); row.setAttribute('aria-pressed', on ? 'true' : 'false'); };
-      list.appendChild(row);
-    });
+    if (keys.length) reviewGrid = pasukGrid(list, keys, { multi: true, preferKey: keys[0], extraKey: state.extraKey });
+    else reviewGrid = null;
     $('saveReviewed').disabled = false;
     $('saveReviewed').textContent = keys.length ? 'Save reviewed pesukim ›' : 'Back to Start ›';
     show('after');
     if (s.timeUp) notice('⏰ Time is up. Great Chazara!');
   }
   $('saveReviewed').onclick = async () => {
-    const ticked = [...$('reviewList').querySelectorAll('.row.on')].map(r => r.dataset.key);
+    const ticked = reviewGrid ? reviewGrid.picked() : [];
     if (!ticked.length && !(await confirmBox("You didn't tick any pasuk. Go back without saving?"))) return;
     $('saveReviewed').disabled = true;
     try {
@@ -511,14 +512,72 @@
     }
   };
 
+  // ---------- The tap grid ----------
+  // Picking a pasuk (owner, 22 Dec 2026): no long lists or drop-downs. Perek buttons on top (only perakim that have pesukim
+  // here, so only the ones his teacher opened), then one big box per pasuk with its number and first words. One tap picks it.
+  // multi: each tap ticks or unticks a box (Which pesukim did you review?). Returns picked() for the ticked keys.
+  function pasukGrid(box, keys, opts) {
+    const { multi = false, preferKey = null, here = null, extraKey = null, onPick = null } = opts || {};
+    const { groups, start } = CC.gridGroups(keys, state.choice, preferKey);
+    const picked = new Set(), many = new Set(groups.map(g => g.sefer)).size > 1;
+    box.innerHTML = '';
+    const tabs = document.createElement('div'); tabs.className = 'perek-tabs'; tabs.setAttribute('role', 'tablist');
+    const grid = document.createElement('div'); grid.className = 'pgrid';
+    let shown = -1;
+    const paintTabs = () => [...tabs.children].forEach((t, i) => {
+      t.classList.toggle('on', i === shown); t.setAttribute('aria-selected', i === shown ? 'true' : 'false');
+      const n = groups[i].keys.filter(k => picked.has(k)).length;
+      t.querySelector('.ticks').textContent = multi && n ? ' · ' + n + ' ✓' : '';
+    });
+    function showGroup(i) {
+      shown = i; grid.innerHTML = '';
+      groups[i].keys.forEach(key => {
+        const p = CC.parseKey(key);
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'pbox'; b.dataset.key = key;
+        b.innerHTML = '<b class="pbox-num" lang="he" dir="rtl"></b><span class="pbox-words" lang="he" dir="rtl">…</span><span class="pbox-tag"></span>';
+        b.querySelector('.pbox-num').textContent = CC.hebNum(p.pasuk);
+        const tag = key === here ? 'You are here' : key === extraKey ? 'extra practice' : '';
+        b.querySelector('.pbox-tag').textContent = tag;
+        b.classList.toggle('here', key === here);
+        b.setAttribute('aria-label', refFor(key) + (tag ? ' (' + tag + ')' : ''));
+        const words = b.querySelector('.pbox-words');
+        pasukText(key).then(t => { words.textContent = CC.firstWords(t); }).catch(() => { words.textContent = ''; });
+        const paint = () => { b.classList.toggle('on', picked.has(key)); if (multi) b.setAttribute('aria-pressed', picked.has(key) ? 'true' : 'false'); };
+        paint();
+        b.onclick = () => {
+          if (!multi) { if (onPick) onPick(key); return; }
+          if (picked.has(key)) picked.delete(key); else picked.add(key);
+          paint(); paintTabs();
+        };
+        grid.appendChild(b);
+      });
+      paintTabs();
+    }
+    groups.forEach((g, i) => {
+      const t = document.createElement('button'); t.type = 'button'; t.className = 'perek-tab'; t.setAttribute('role', 'tab');
+      t.innerHTML = '<span lang="he" dir="rtl"></span><span class="ticks"></span>';
+      t.firstChild.textContent = (many ? CC.seferInfo(g.sefer).hebrew + ' ' : '') + 'פרק ' + CC.hebNum(g.perek);
+      t.onclick = () => showGroup(i);
+      tabs.appendChild(t);
+    });
+    box.append(tabs, grid);
+    if (groups.length) showGroup(start);
+    return { picked: () => [...picked].sort(CC.compareKeys) };
+  }
+
   // ---------- My pesukim ----------
-  // The perakim his teacher opened for the class (null = all). Pesukim already in his cycle stay either way.
+  // The perakim his teacher opened for the class (null = all). Pesukim of other perakim in his cycle are hidden (see setFull).
   function allowedPick(pick) {
     const c = state.choice;
     if (!c || CC.perekAllowed(c, pick.sefer, pick.perek)) return pick;
-    return { sefer: c.sefer, perek: c.perakim[0] };
+    return CC.classPerek(c);
   }
+  // Where My pesukim opens. His teacher chose perakim: the perek the class is learning now (the newest one she opened),
+  // unless he already moved to another open perek on this visit. No choice: where he was last time, or his next pasuk.
+  let pickThisVisit = null;
   function savedPick() {
+    const now = CC.classPerek(state.choice);
+    if (now) return pickThisVisit ? allowedPick(pickThisVisit) : now;
     try { const v = JSON.parse(localStorage.getItem('chazaraCycle_pick') || 'null'); if (v && CC.seferInfo(v.sefer)) return allowedPick(v); } catch (_) {}
     const next = CC.position(state.cycle).nextRef;
     return allowedPick(next ? { sefer: next.sefer, perek: next.perek } : { sefer: 'Bereishis', perek: 1 });
@@ -533,19 +592,38 @@
     pp.innerHTML = '';
     perakim.forEach(i => pp.add(new Option(CC.hebNum(i), String(i))));
     pp.value = String(perakim.includes(Number(pick.perek)) ? pick.perek : perakim[0]);
+    // His teacher opened a few perakim: big perek buttons instead of the drop-downs (owner, 22 Dec 2026). One sefer: no ספר menu.
+    const chips = $('perekChips'), useChips = !!c && perakim.length <= 12;
+    chips.innerHTML = ''; chips.hidden = !useChips;
+    $('perekPickLabel').hidden = useChips; $('seferPickLabel').hidden = useChips;
+    if (useChips) perakim.forEach(i => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'perek-tab' + (String(i) === pp.value ? ' on' : '');
+      b.lang = 'he'; b.dir = 'rtl'; b.dataset.perek = String(i);
+      b.textContent = (perakim.length < 5 ? CC.seferInfo(sp.value).hebrew + ' ' : '') + 'פרק ' + CC.hebNum(i);
+      b.setAttribute('aria-pressed', String(i) === pp.value ? 'true' : 'false');
+      b.onclick = () => { if (pp.value === String(i)) return; pp.value = String(i); paintChips(); boyPicked(); loadPesukimList(); };
+      chips.appendChild(b);
+    });
     $('teacherChoice').hidden = !c;
     $('teacherChoice').textContent = c ? ' · Your teacher chose ' + '\u2068' + CC.perakimLabel(c) + '\u2069' : '';
   }
   // Teacher changed the choice while My pesukim is open: show the new perakim right away.
   function choiceChanged() {
+    setFull(state.full);
+    if (!state.live) paintAll();
     if ($('pesukim').hidden) return;
     const before = $('seferPick').value + '_' + $('perekPick').value;
     fillPickers({ sefer: $('seferPick').value, perek: Number($('perekPick').value) });
     if ($('seferPick').value + '_' + $('perekPick').value !== before) loadPesukimList();
   }
+  function paintChips() {
+    $('perekChips').querySelectorAll('.perek-tab').forEach(b => { const on = b.dataset.perek === $('perekPick').value; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  }
   function openPesukim() { fillPickers(savedPick()); show('pesukim'); loadPesukimList(); }
-  $('seferPick').onchange = () => { fillPickers({ sefer: $('seferPick').value, perek: 1 }); loadPesukimList(); };
-  $('perekPick').onchange = () => loadPesukimList();
+  // Only a perek HE picks is remembered for this visit (so a perek the teacher opens later still comes up next time).
+  const boyPicked = () => { pickThisVisit = { sefer: $('seferPick').value, perek: Number($('perekPick').value) }; };
+  $('seferPick').onchange = () => { fillPickers({ sefer: $('seferPick').value, perek: 1 }); boyPicked(); loadPesukimList(); };
+  $('perekPick').onchange = () => { boyPicked(); loadPesukimList(); };
   $('pesukimDone').onclick = () => { paintAll(); show('start'); };
   let listToken = 0;
   async function loadPesukimList() {
@@ -608,19 +686,15 @@
     $('chooseHint').textContent = place ? 'Tap the pasuk you want to start from. Your place in the cycle moves there.' : 'Extra practice: pick any pasuk from your cycle. Your place in the cycle stays where it is.';
     const keys = CC.sortedKeys(state.cycle), next = CC.position(state.cycle).next;
     if (!keys.length) list.innerHTML = '<div class="empty">Your cycle is empty. Add pesukim in My pesukim first.</div>';
-    keys.forEach(key => {
-      const row = document.createElement('button'); row.type = 'button'; row.className = 'row' + (place && key === next ? ' on' : '');
-      row.innerHTML = '<span class="check" aria-hidden="true">›</span><span class="hebrew" lang="he" dir="rtl"></span>';
-      row.append(numColumn(key, false));
-      fillHebrew(row.querySelector('.hebrew'), key);
-      row.onclick = async () => {
+    if (keys.length) pasukGrid(list, keys, {
+      preferKey: next, here: next,
+      onPick: async key => {
         if (!place) { state.extraKey = key; paintAll(); show('start'); return; }
         state.extraKey = null;
         try { await changeCycle(cur => CC.setPlace(cur, key, Date.now())); notice('✔ You will start at ' + refFor(key) + '.'); }
         catch (e) { console.error(e); notice(e.message || 'Could not save. Please try again.', true); }
         paintAll(); show('start');
-      };
-      list.appendChild(row);
+      }
     });
     show('choose');
   }
@@ -662,7 +736,7 @@
     const account = await waitForAccount();
     const acting = window.B3SiteSettings && window.B3SiteSettings.getActingStudent && window.B3SiteSettings.getActingStudent();
     if (account.guest || (account.user && account.authorized && !acting)) {
-      state.preview = true; state.sid = ''; state.cycle = previewCycle();
+      state.preview = true; state.sid = ''; setFull(previewCycle());
       state.name = account.guest ? 'Guest preview' : 'Teacher preview';
       $('studentName').title = 'Sample cycle. Nothing is saved and no points are given.';
       if (!account.guest) {
@@ -684,9 +758,9 @@
       }
       try {
         const snap = await cycleRef().once('value');
-        state.cycle = CC.normalize(snap.val());
+        setFull(snap.val());
         // Another tab (or the teacher's device) may change the cycle: keep this screen up to date.
-        cycleRef().on('value', s => { state.cycle = CC.normalize(s.val()); if (!state.live) paintAll(); }, () => {});
+        cycleRef().on('value', s => { setFull(s.val()); if (!state.live) paintAll(); }, () => {});
       } catch (e) {
         console.error(e); notice('Your cycle could not be loaded. Please refresh the page.', true);
       }

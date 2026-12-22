@@ -7,7 +7,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 // teacher bar follow the new lock, and show exactly what the server checks.
 //   1. Nothing set: everything is closed for the boy (Class Pointer is not a tile), a tool page is covered.
 //   2. His teacher opens Chazara and Checkers in this class time: the home page shows Chazara and the Arcade, the Chazara page opens,
-//      the Arcade lists Checkers only, and the server lets him start Checkers but not Dreidel Battle. The teacher bar shows ⚡ and
+//      the Arcade lists Checkers only, and the server lets him start Checkers but not Dreidel Battle. The teacher bar shows 🔒 and
 //      what is open; Teacher Home links "What's open, when"; the page says "In use" and shows the owner his switch.
 //   3. A boy in TWO classes: during his other class's time only that class decides. It opened Shorashim: he sees Shorashim, and this
 //      class's Open now for Checkers does not reach him.
@@ -32,7 +32,7 @@ const owner = credentials?.adultAccounts.find(a => a.role === 'owner');
 // The fictional teacher the CI run makes this class's teacher (teacher.alef).
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS.startsWith('TEST-') || !CLASS2.startsWith('TEST-') || !TOKEN || !owner || !teacher, 'NOT VERIFIED: run on GitHub (Staging browser tests) with the preview address.');
-test.setTimeout(10 * 60 * 1000);
+test.setTimeout(18 * 60 * 1000);   // one step waits out a real "5 min"
 
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -128,6 +128,24 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await shot(page, 'chazara-page-closed');
   });
 
+  // Owner, 22 Dec 2026 (live bug): B3 ET's 6:30-8:45 AM time in "After school" stayed closed, because it waited for the school day to end.
+  await test.step('Before school: a time before his first class opens what the plan says, on his page and on the teacher\'s', async () => {
+    const now = nyNow();
+    if (now.minute < 15 || now.minute > 1439 - 60) { test.info().annotations.push({ type: 'NOT VERIFIED', description: 'before school: too close to midnight' }); return; }
+    await put(SCHED(CLASS), { days: { [now.day]: { a: { start: hhmm(now.minute + 30), end: hhmm(now.minute + 55) } } } });
+    await put(REC(CLASS), { free: { every: { s1: { start: hhmm(now.minute - 10), end: hhmm(now.minute + 30), open: { tools: yes(), learning: yes() } } } }, changed: changed() });
+    await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => { const o = (await homeLock(page))?.open || []; return [o.includes('chazara'), o.includes('shorashim'), o.includes('checkers')]; }, { timeout: 60000 }).toEqual([true, true, false]);
+    await expect(tile(page, 'chazara')).toBeVisible({ timeout: 30000 });
+    await shot(page, 'boy-before-school-learning-open');
+    const t = await newPage(browser);
+    await signInAdult(t, teacher!, SITE);
+    await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    for (const [cat, state] of [['tools', 'open'], ['learning', 'open'], ['recess', 'closed']]) await expect(t.locator(`#rows [data-cat=${cat}]`)).toHaveAttribute('data-state', state, { timeout: 60000 });
+    await shot(t, 'teacher-before-school-learning-open');
+    await meetsNow(CLASS);
+  });
+
   await test.step('2. His teacher opens Chazara and Checkers in this class time: the pages show exactly that', async () => {
     await put(REC(CLASS), { class: { [nyNow().day]: { p1: { items: { chazara: yes(), checkers: yes() } } } }, changed: changed() });
     await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
@@ -153,7 +171,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await arcadeCall(page, { action: 'cleanup' }).catch(() => undefined);
   });
 
-  await test.step('The teacher side: ⚡ on the teacher bar with what is open, the link on Teacher Home, "In use" on the page', async () => {
+  await test.step('The teacher side: 🔒 on the teacher bar with what is open, the link on Teacher Home, "In use" on the page', async () => {
     const t = await newPage(browser);
     await signInAdult(t, teacher!, SITE);
     await t.goto(`${SITE}/teacher-home.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
@@ -162,11 +180,19 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await expect(pick.locator(`option[value="${CLASS}"]`)).toHaveCount(1, { timeout: 60000 });
     await pick.selectOption(CLASS);
     await expect(t.getByRole('link', { name: /What's open, when/ }).first()).toBeVisible({ timeout: 60000 });
-    const bolt = t.locator('#fttTeacherQuickLock, #fttHomeBoysBtn').filter({ hasText: '⚡' }).first();
+    const bolt = t.locator('#fttTeacherQuickLock, #fttHomeBoysBtn').filter({ hasText: '🔒' }).first();
     await expect(bolt).toBeVisible({ timeout: 60000 });
-    await expect(t.locator('#fttBoysStatus, #fttHomeBoysStatus').filter({ hasText: /Open: .*Chazara|Open: .*Checkers/ }).first()).toBeVisible({ timeout: 60000 });
+    await expect(t.locator('#thOpenNow')).toHaveText(/What's open now:.*Chazara.*Checkers.*Change/, { timeout: 60000 });   // Teacher Home says it in its own line
+    await expect(t.locator('#thSide [data-side="whats-open"] svg rect')).toHaveCount(1);   // the padlock drawing, not the bolt
     await shot(t, 'teacher-home-link-and-teacher-bar');
+    // The panel the button opens has the lock in its title too.
+    await bolt.click();
+    await expect(t.locator('#fttTeacherQuickModal')).toContainText("🔒 What's open, when", { timeout: 30000 });
+    await expect(t.frameLocator('#fttTeacherQuickModal iframe[src*="one-lock.html"]').locator('#rows .grow')).toHaveCount(4, { timeout: 60000 });
+    await shot(t, 'teacher-bar-panel-with-the-lock');
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#title')).toHaveText("🔒 What's open, when", { timeout: 60000 });
+    await expect(t.locator('#fttBoysStatus, #fttHomeBoysStatus').filter({ hasText: /Open: .*Chazara|Open: .*Checkers/ }).first()).toBeVisible({ timeout: 60000 });   // other pages keep the small tag
     await expect(t.locator('#switchBox')).toBeHidden();   // the teacher has no site switch
     // The simple page's one line and group buttons show what the server says is open right now.
     await expect(t.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now', { timeout: 60000 });
@@ -192,6 +218,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     const recess = t.locator('#rows [data-cat=recess]');
     await expect(recess).toHaveAttribute('data-state', /some|closed/, { timeout: 60000 });
     await recess.click();
+    await t.locator('#rows .asking .toEnd').click();
     await expect(recess).toHaveAttribute('data-state', 'open', { timeout: 60000 });
     await shot(t, 'teacher-opens-recess-games');
     // The recess games' per-game locks are off; Gematria (a learning game) keeps its lock.
@@ -205,6 +232,34 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await expect(page.getByText('Dreidel Battle', { exact: true }).first()).toBeVisible({ timeout: 60000 });
     await shot(page, 'arcade-shows-every-recess-game');
     await del(REC(CLASS) + '/now');
+  });
+
+  // Owner, 22 Dec 2026: "open for 5 minutes". His page is left alone the whole time: it opens, and closes by itself.
+  await test.step('Open for 5 minutes: his open page follows, and it closes by itself after 5 minutes', async () => {
+    await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    const has = async () => ((await homeLock(page))?.open || []).includes('dreidel-battle');
+    await expect.poll(() => homeLock(page), { timeout: 60000 }).toBeTruthy();
+    await expect.poll(has, { timeout: 60000 }).toBe(false);
+    const t = await newPage(browser);
+    await signInAdult(t, teacher!, SITE);
+    await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    const recess = t.locator('#rows [data-cat=recess]');
+    await expect(recess).toHaveAttribute('data-state', /some|closed/, { timeout: 60000 });
+    await recess.click();
+    await t.locator('#rows .asking').getByRole('button', { name: '5 min', exact: true }).click();
+    await expect(recess).toHaveAttribute('data-state', 'open', { timeout: 60000 });
+    const until = (Object.values(await (await rest(REC(CLASS) + '/now')).json()) as any[])[0].until as number;
+    await expect.poll(has, { timeout: 60000 }).toBe(true);
+    await shot(page, 'boy-open-for-5-minutes');
+    await page.waitForTimeout(Math.max(0, until - Date.now() - 20000));
+    expect(await has(), 'still open 20 seconds before the end').toBe(true);
+    await expect.poll(has, { timeout: 60000 }).toBe(false);
+    expect(Date.now()).toBeGreaterThanOrEqual(until - 1000);
+    await shot(page, 'boy-closed-by-itself-after-5-minutes');
+    await expect(recess).not.toHaveAttribute('data-state', 'open', { timeout: 30000 });
+    await shot(t, 'teacher-row-after-5-minutes');
+    await del(REC(CLASS) + '/now');
+    await meetsNow(CLASS);
   });
 
   await test.step('3. A boy in two classes: during his other class\'s time only that class decides', async () => {

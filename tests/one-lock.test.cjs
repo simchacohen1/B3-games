@@ -90,6 +90,25 @@ test('an after-school slot waits until all of his classes are done; between his 
   const lunch = { ...am, free: { every: { e: slot('12:00', '12:30', { recess: on() }, null, { early: true }) } } };
   assert.equal(open(boy({ am: lunch, pm: AFTERNOON }), 'checkers', '12:10'), true, 'a slot made for before and between classes');
 });
+// Owner, 22 Dec 2026 (live bug): B3 ET's "After school" time 6:30-8:45 AM was saved, and the site stayed closed before class.
+test('a free time before his first class counts (before school); between his classes it still waits', () => {
+  const times = { mon: { a: { start: '08:45', end: '10:17' }, b: { start: '12:44', end: '15:17' } } };
+  const plan = { class: { every: { p1: { items: { homework: on() } } } }, free: { every: {
+    s1: slot('15:18', '21:44', { learning: on(), tools: on() }), s2: slot('06:30', '08:45', { learning: on(), tools: on() }) } } };
+  const et = L.withTimes(plan, times), o = boy({ et });
+  for (const [t, want] of [['06:29', false], ['06:30', true], ['08:44', true], ['08:45', false], ['15:17', false], ['15:18', true], ['21:44', false]]) {
+    assert.equal(open(o, 'chazara', t), want, t);
+    assert.equal(open(o, 'shorashim', t), want, t);
+  }
+  assert.equal(open(o, 'checkers', '07:00'), false, 'only what the plan opened');
+  assert.equal(L.closesAt(o, 'chazara', ny('07:00')), ny('08:45'));
+  // An afternoon class's morning time (B3 WT, 6:01 AM-12:20 PM): open for its own boys until class, but it waits for a boy whose
+  // morning class has begun: that class decides during it, and between the two it is not before school any more.
+  const wt = { class: { every: { a: slot('12:20', '18:47') } }, free: { every: { s: slot('06:01', '12:20', { tools: on() }) } } };
+  for (const [t, want] of [['07:00', true], ['12:19', true], ['12:20', false]]) assert.equal(open(boy({ wt }), 'chazara', t), want, t);
+  const early = { class: { every: { a: slot('08:45', '11:00') } } }, two = boy({ early, wt });
+  for (const [t, want] of [['07:00', true], ['09:00', false], ['11:30', false]]) assert.equal(open(two, 'chazara', t), want, 'two classes ' + t);
+});
 test('free time: the newest choice wins for a boy in both classes, only for him; "never opened" is no choice', () => {
   const games = (choice) => ({ free: { every: { e: slot('17:00', '20:00', { recess: choice }) } } });
   assert.equal(open(boy({ a: games(on(5)), b: games(off(9)) }), 'checkers', '18:00'), false);
@@ -269,9 +288,20 @@ test('Open now ends with the class time or break from Class times, on the page a
   const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
   assert.match(js, /function endsNow\(\) \{ return L\.openNowEnds\(L\.withTimes\(rec \|\| null, times \|\| \{\}\), Date\.now\(\)\); \}/);
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
-  assert.match(js, /'Open until ' \+ when\(endsNow\(\)\)/);
   assert.match(js, /ends = endsNow\(\);/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261221-times1/);
+  assert.match(js, /' until ' \+ when\(j\.until\)/, 'the message says the end the server saved');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261222-minutes1/);
+});
+
+// Owner, 22 Dec 2026: teachers asked for "open for 10 minutes" again. Both places offer the same choice, and it is what the server takes.
+test('opening asks how long: until this class or break ends, or 5, 10, 15 or 20 minutes, in the rows and in the small window', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'backend', 'functions', 'one-lock-save-core.cjs'), 'utf8');
+  assert.match(js, /var MINUTES = \[5, 10, 15, 20\];/);
+  assert.match(server, /const NOW_MINUTES = \[5, 10, 15, 20\];/);
+  assert.equal((js.match(/howLong\(/g) || []).length, 3, 'one list of choices, used by the rows and by the small window');
+  assert.match(js, /howLong\(openOne,/);
+  assert.match(js, /howLong\(function \(minutes\) \{ setGroup\(cat, true, minutes\); \}/);
 });
 
 // Owner, 21 Dec 2026: After school and Days off were hidden behind "More" on Schedules. "Show every row right away… Simplicity is

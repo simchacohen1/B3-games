@@ -419,6 +419,7 @@
     if (!modal) return;
     modal.hidden = true;
     if (activePanel === 'boys' && boysFrame) { boysFrame.removeAttribute('src'); setBoysLoading(false); }   // reopening shows a fresh panel
+    if (activePanel === 'boys' && oneLockOn() && oneLock.watch) oneLock.watch.refresh();   // he may have just opened or closed something
     activePanel = '';
     pending = '';
     if (chooser) chooser.hidden = true;
@@ -455,7 +456,7 @@
     if (chooser) chooser.hidden = true;
     if (popoutBtn) popoutBtn.hidden = false;
     modal.hidden = false;
-    modalTitle.textContent = which === 'boys' ? (oneLockOn() ? "⚡ What's open, when" : '🔒 What can the boys use?') : which === 'access' ? '🔑 Class Access' : '👣 Follow the Teacher';
+    modalTitle.textContent = which === 'boys' ? (oneLockOn() ? "🔒 What's open, when" : '🔒 What can the boys use?') : which === 'access' ? '🔑 Class Access' : '👣 Follow the Teacher';
     if (modalClassSelect) modalClassSelect.value = id;
     accessFrame.hidden = which !== 'access';
     followFrame.hidden = which !== 'follow';
@@ -488,6 +489,8 @@
   // (with ⚡ Open now) and the line next to it says what is open right now and until when: the server's answer for the class.
   var oneLock = { id: '', watch: null, state: null };
   function oneLockOn() { return !!(oneLock.state && oneLock.state.ready && oneLock.state.on === true && oneLock.id === boysWatched); }
+  // Teacher Home's "What's open now" line uses this same answer (shared/open-now-line.js), so it needs no calls of its own.
+  window.B3TeacherOneLock = { stateFor: function (id) { return id && oneLock.id === id ? oneLock.state : null; } };
   function oneLockText() {
     var st = oneLock.state, c = window.B3OneLockClient, p = window.B3ArcadeOpen;
     if (st.emergency) return 'Everything closed (emergency)';
@@ -511,7 +514,7 @@
         var db = window.firebase.database && window.firebase.database(); if (!db) return function () {};
         var ref = db.ref(path), h = ref.on('value', cb, function () {}); return function () { ref.off('value', h); };
       },
-      onChange: function (st) { if (oneLock.id !== id) return; oneLock.state = st; paintBoysStatus(); } });
+      onChange: function (st) { if (oneLock.id !== id) return; oneLock.state = st; paintBoysStatus(); window.dispatchEvent(new Event('b3-teacher-one-lock')); } });
   }
   function paintBoysStatus() {
     var one = oneLockOn();
@@ -525,7 +528,7 @@
       node.setAttribute('data-open', one ? String(text.indexOf('Open:') === 0) : boysSummary ? String(boysSummary.open) : '');
     });
     var title = (one ? "What's open, when, and ⚡ Open now" : 'What can the boys use? Open or close tools and games') + (text ? ' (' + text + ')' : '');
-    [lock, homeBoys].forEach(function(node) { if (node) { node.title = title; node.setAttribute('aria-label', title); node.textContent = one ? '⚡' : '🔒'; } });
+    [lock, homeBoys].forEach(function(node) { if (node) { node.title = title; node.setAttribute('aria-label', title); node.textContent = '🔒'; } });
   }
   // Follows the selected class: one listener, restarted when the class changes.
   function syncBoysWatch() {
