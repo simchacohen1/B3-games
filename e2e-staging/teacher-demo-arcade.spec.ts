@@ -97,3 +97,33 @@ test('a boy opens a room and the teacher joins it', async () => {
   await expect.poll(async () => (await db('GET', `${ROOMS}/${made.roomCode}/state`)), { timeout: 40000 }).toBe('playing');
   await shot(teacher, 'arcade-5-teacher-joined-boys-game');
 });
+
+const OTHER_GAMES = ['memory-match', 'checkers', 'reversi', 'bingo', 'math-race', 'set', 'ludo', 'dominoes', 'go-fish', 'uno-style', 'dreidel-classic', 'dreidel-battle', 'dreidel-target',
+  'dreidel-longest', 'dreidel-bowling', 'dreidel-gelt', 'dreidel-letter', 'dreidel-distance', 'dreidel-championship'];
+for (const part of [0, 1]) test(`every other Arcade game: teacher and boy play it together, the teacher earns nothing (${part + 1}/2)`, async () => {
+  test.setTimeout(18 * 60 * 1000);
+  const problems: string[] = [];
+  for (const key of OTHER_GAMES.filter((_, i) => i % 2 === part)) {
+    try {
+      await Promise.all([start(teacher, key), start(student, key)]);
+      for (const p of [teacher, student]) await expect.poll(() => codeOf(p), { timeout: 45000, message: key + ': a room' }).not.toBe('');
+      expect(codeOf(teacher), key + ': the same room').toBe(codeOf(student));
+      const code = codeOf(teacher);
+      await expect.poll(async () => (await db('GET', `${ROOMS}/${code}/state`)), { timeout: 45000, message: key + ': playing' }).toMatch(/playing|finished/);
+      await expect(teacher.locator('#board'), key + ': the teacher sees the board').toBeVisible({ timeout: 20000 });
+      const first = JSON.stringify((await db('GET', `${ROOMS}/${code}`)).game);
+      // Both press what the board lets them press.
+      for (let i = 0; i < 16; i++) for (const p of [teacher, student]) {
+        const all = p.locator('#board button:visible:enabled'), n = await all.count().catch(() => 0);
+        if (n) await all.nth((i * 5) % n).click({ timeout: 500 }).catch(() => undefined);
+        await p.waitForTimeout(150);
+      }
+      const room = await db('GET', `${ROOMS}/${code}`), teacherId = Object.keys(room.players).find(id => room.players[id].role === 'teacher') || '';
+      if (!teacherId) problems.push(key + ': no teacher in the room');
+      if (JSON.stringify(room.game) === first) problems.push(key + ': no move was made (NOT VERIFIED)');
+      if (teacherId && await db('GET', `b3Private/multiplayerGames/gamePointsDaily/${teacherId}`)) problems.push(key + ': the teacher earned points');
+      await shot(teacher, 'game-' + key);
+    } catch (e) { await shot(teacher, 'FAILED-' + key + '-teacher'); await shot(student, 'FAILED-' + key + '-boy'); problems.push(`${key}: ${String((e as Error).message).split('\n')[0]}`); }
+  }
+  expect(problems, problems.join('\n')).toEqual([]);
+});
