@@ -101,3 +101,8 @@ test('the "Teacher demo" tag never floats over a page: it lives in the teacher b
   assert.doesNotMatch(tag, /position:(fixed|absolute)/);
   assert.match(tag, /getActingStudent\(\)\) return false/, 'not while signed in as a student');
 });
+
+test('Student Rewards: the points box (460 wide) has a column that grows to fit it, so it is never cut off at the right edge', () => {
+  const css = read('student-rewards/styles.css');
+  assert.match(css, /\.studentwelcome\{display:grid;grid-template-columns:auto 1fr auto;/);
+});
