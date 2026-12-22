@@ -29,7 +29,9 @@
           "icon": "👆",
           "items": [
             "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
-            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing."
+            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing.",
+            "Student Screens are closer to real time: a boy's next page shows sooner, and slow Wi-Fi no longer leaves his screen far behind.",
+            "Student Screens: a tile now says when it is a few seconds behind, when a boy is opening his next page, and when he left sols.tools."
           ]
         },
         {
@@ -45,7 +47,8 @@
           "icon": "🔁",
           "items": [
             "Chazara, My pesukim: the list now fills the screen so a boy sees many pesukim at once, and it opens on the newest perek you opened in Choose perakim.",
-            "Chazara: boys pick pesukim by tapping big boxes, one per pasuk, instead of long lists and drop-downs. Only the perakim you opened show, starting on the newest one."
+            "Chazara: boys pick pesukim by tapping big boxes, one per pasuk, instead of long lists and drop-downs. Only the perakim you opened show, starting on the newest one.",
+            "Your Chazara tile on Teacher Home now opens the new Chazara class report (with Choose perakim). A small \"Old Chazara Chart\" link there still opens the old chart."
           ]
         },
         {
