@@ -541,6 +541,8 @@ for (const size of SIZES) {
     await expect(page.locator('#rvCount')).toHaveText('1 of 12', { timeout: 20_000 });
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `quick-review-${size.width}x${size.height}.png`) });
     expect(bad, bad.join('\n')).toEqual([]);
+    const space = (a: string, b: string) => page.evaluate(([x, y]) => document.querySelector(y)!.getBoundingClientRect().top - document.querySelector(x)!.getBoundingClientRect().bottom, [a, b]);
+    expect(await space('#rvPrompt', '#rvChoices'), 'the word box does not touch the answers').toBeGreaterThanOrEqual(10);
     // the time runs out on the first word: nothing is saved for it, and it goes on by itself
     const late = await idOf(), was = JSON.stringify(await word(late));
     await expect(page.locator('#rvCount')).toHaveText('2 of 12', { timeout: 9_000 });
@@ -553,7 +555,7 @@ for (const size of SIZES) {
     await expect(page.locator('#rvTitle')).toHaveText(/^10 of 12 in \d+ seconds!$/); await expect(page.locator('#rvPts')).toHaveText('+31 ⭐');   // 10 right x 3, 1 for the try
     await expect(page.locator('#rvMiss span')).toHaveCount(2);
     const end = await problems(page); await page.screenshot({ path: path.join(SHOTS, `quick-review-end-${size.width}x${size.height}.png`) });
-    expect(end, end.join('\n')).toEqual([]);
+    expect(end, end.join('\n')).toEqual([]); expect(await space('#rvMiss', '#rvGo'), 'the missed words do not touch the button').toBeGreaterThanOrEqual(8);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('shorashimQuick:s1')!).slow)).toEqual([late]);
     await page.locator('#rvGo').click();
     await page.locator('#v-q:not(.hidden), #v-intro:not(.hidden), #v-meet:not(.hidden)').first().waitFor({ timeout: 20_000 });

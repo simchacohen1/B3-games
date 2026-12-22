@@ -88,7 +88,7 @@ test('Quick review: comes by itself after 3 rounds, one miss keeps a mastered wo
     await s.setViewportSize(sizes[0]);
     const missed = await tap(false); await shot(s, 'one-wrong-tap'); await at(6, 15);
     await shot(s, 'time-bar'); await at(7, 15);   // he does not tap: the time runs out and it goes on by itself
-    await s.locator('.tab[data-tab="perek"]').click(); await expect(s.locator('#status')).toContainText('Quick review');
+    await s.locator('.tab[data-tab="perek"]').click(); await expect(s.locator('#status')).toContainText('Quick review'); expect(await s.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1);
     for (let i = 7; i <= 15; i++) { await at(i, 15); await tap(true); }
     await expect(s.locator('#rvTitle')).toHaveText(/^13 of 15 in \d+ seconds!$/); await expect(s.locator('#rvPts')).toHaveText('+40 ⭐');
     for (const z of sizes) { await s.setViewportSize(z); await s.waitForTimeout(500); const w = `end-${z.width}x${z.height}`; await noScroll(s, w); expect(await overlaps(s), 'nothing overlaps: ' + w).toEqual([]); await shot(s, w); }

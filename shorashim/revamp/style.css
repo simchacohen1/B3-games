@@ -465,7 +465,8 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .meetform .he{font-size:30px}.meetform .mfen{font-size:14px;color:var(--muted);font-weight:700}
 /* Quick review */
 .rvtop .count{white-space:nowrap}
-.bar.rvtime i{background:linear-gradient(90deg,#ff9f2e,#ffd23f);transition:none}
+.bar.rvtime i{transition:none}
+#v-review .prompt{margin-bottom:16px}#rvMiss{margin-bottom:14px}   /* the raised edges never touch what is under them */
 .rvpts{font-size:22px;font-weight:800;color:var(--muted)}.rvpts b{color:var(--primary);font-size:30px}
 /* new words of this round, Hebrew only */
 .sidenew .newwords{display:flex;flex-wrap:wrap;gap:6px;direction:rtl;width:100%}
