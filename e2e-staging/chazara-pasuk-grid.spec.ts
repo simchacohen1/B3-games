@@ -123,11 +123,18 @@ for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
     await expect(boyPage.locator('#chooseList .pbox').first().locator('.pbox-words')).not.toHaveText('…', { timeout: 20000 });
     expect(await noPageScroll(boyPage), 'no page scrolling').toBeLessThanOrEqual(2);
     await shot(boyPage, `change-start-${w}x${h}-opens-perek-gimmel`);
-    // His place is in פרק ב׳: it is marked there.
-    await boyPage.locator('#chooseList .perek-tab', { hasText: 'ב׳' }).click();
-    await expect(boyPage.locator('#chooseList .pbox')).toHaveCount(6);
+    // His place is marked "You are here": the first time it is פרק ב׳ פסוק א׳ (where a new cycle starts); after the
+    // 1366 run moved it, it is פרק ג׳ פסוק ד׳.
+    if (w === 1366) {
+      await expect(boyPage.locator('#chooseList .pbox.here')).toHaveCount(0);
+      await boyPage.locator('#chooseList .perek-tab', { hasText: 'ב׳' }).click();
+      await expect(boyPage.locator('#chooseList .pbox')).toHaveCount(6);
+      await expect(boyPage.locator('#chooseList .pbox.here .pbox-num')).toHaveText('א׳');
+    } else {
+      await expect(boyPage.locator('#chooseList .pbox.here .pbox-num')).toHaveText('ד׳');
+    }
     await expect(boyPage.locator('#chooseList .pbox.here .pbox-tag')).toHaveText('You are here');
-    await shot(boyPage, `change-start-${w}x${h}-perek-beis-you-are-here`);
+    await shot(boyPage, `change-start-${w}x${h}-you-are-here`);
     // One tap picks: start at פרק ג׳ פסוק ד׳.
     await boyPage.locator('#chooseList .perek-tab', { hasText: 'ג׳' }).click();
     await boyPage.locator('#chooseList .pbox').nth(3).click();
