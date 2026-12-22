@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { loadCredentials } from './staging-common';
-import { A1, A2, A3, dbOp, Show } from './gameshow-common';
+import { A1, A2, A3, buzzCall, dbOp, Show } from './gameshow-common';
 
 // Multiple choice: only the question shows until someone buzzes in (boys AND teacher board). Then all see the choices,
 // only the boy who buzzed (or his helper) can tap. Read aloud: question first, choices after the buzz. A steal shows them too.
@@ -74,12 +74,16 @@ const COLORS = ['Red', 'Blue', 'Green', 'Yellow'];
     await t.getByRole('button', { name: 'Clear buzzer' }).click();
     await hiddenEverywhere(Q[0]);
 
-    // Does the tap itself count? (separate from this change: recorded, see the run's log)
+    // The tap counts: +10 for the right answer. A boy whose turn it is not is refused by the server.
     await b1.locator('#buzzBtn').click();
     await expect(t.locator('#buzzedName')).toHaveText(A1, { timeout: 20000 });
+    const r1 = await dbOp(t, 'get', show.live);
+    expect(await buzzCall(b2, { action: 'answer', choice: 2, qIndex: 0, roundToken: r1.roundToken }), 'not his turn').toBe(409);
     await choices(b1).nth(2).click();
-    await b1.waitForTimeout(4000);
-    console.log('TAP RESULT', JSON.stringify({ feedback: await b1.locator('#answerFeedback').textContent(), answerState: (await dbOp(t, 'get', show.live)).answerState || null }));
+    await expect(b1.locator('#answerFeedback')).toContainText('Correct!', { timeout: 20000 });
+    await expect(b1.locator('#myScore')).toHaveText('10');
+    await expect(t.locator('#answer')).toHaveText('Three');
+    await show.shot(b1, 'choices-3-answer-saved-boy'); await show.shot(t, 'choices-3-answer-saved-teacher');
 
     // ---- round 2: teams. A = A1 + A3, B = A2 ----
     await dbOp(t, 'update', show.live, { teamMode: true, readChoices: false });
@@ -93,16 +97,25 @@ const COLORS = ['Red', 'Blue', 'Green', 'Yellow'];
     await inA.locator('#buzzBtn').click();
     await expect(t.locator('#buzzedName')).toHaveText(contestants.A, { timeout: 20000 });
     await shownEverywhere(Q[1], inA);
-    // helper
-    await dbOp(t, 'update', show.live, { helperName: mateName });
+    // He asks his teammate; then only the teammate can answer.
+    await inA.locator('#helperSelect').selectOption(mateName);
+    await inA.locator('#askHelperBtn').click();
+    await expect(choices(mateA).first()).toBeEnabled({ timeout: 20000 });
     await shownEverywhere(Q[1], mateA);
-    // Team A misses: the state a wrong answer leaves behind.
-    await dbOp(t, 'update', show.live, { buzzedBy: null, selectedPlayer: null, helperName: null, stealTeam: 'B', stealUsed: true });
+    await show.shot(mateA, 'choices-4-helper-can-answer');
+    // A wrong answer opens the steal by itself.
+    await choices(mateA).nth(0).click();
+    await expect.poll(async () => (await dbOp(t, 'get', show.live)).stealTeam, { timeout: 20000 }).toBe('B');
+    expect((await dbOp(t, 'get', show.live)).teamScores.A).toBe(-5);
     await shownEverywhere(Q[1], null);
-    await show.shot(b2, 'choices-3-steal-open-other-team');
+    await show.shot(b2, 'choices-5-steal-open-other-team');
     await b2.locator('#buzzBtn').click();
     await expect(t.locator('#buzzedName')).toHaveText(A2, { timeout: 20000 });
     await shownEverywhere(Q[1], b2);
-    await show.shot(b2, 'choices-4-steal-buzzed'); await show.shot(t, 'choices-4-steal-teacher');
+    await show.shot(b2, 'choices-6-steal-buzzed'); await show.shot(t, 'choices-6-steal-teacher');
+    await choices(b2).nth(1).click();
+    await expect(b2.locator('#answerFeedback')).toContainText('Correct!', { timeout: 20000 });
+    expect((await dbOp(t, 'get', show.live)).teamScores).toEqual({ A: -5, B: 10 });
+    await show.shot(t, 'choices-7-steal-won-teacher');
   } finally { await show.close(); }
 });

@@ -539,6 +539,13 @@ document.addEventListener('keydown', e => {
 
 function mustSitOut(data, name) { return false; }
 
+// Boys cannot write the live game; the signed-in server action does it for them.
+async function postGameShowAction(body) {
+  const token = await gameShowAuth.currentUser.getIdToken();
+  const response = await fetch(GAME_SHOW_ACTION_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),cache:'no-store'});
+  return { ok: response.ok, result: await response.json().catch(() => ({})) };
+}
+
 function buzzIn() {
   const pressedAt = serverNow(); // the server ranks buzzes by this, not by who arrives first
   if(teacherPreview){renderGameSnapshot({val:()=>({...lastData,buzzedBy:myName})});playBuzzSound();return;}
@@ -546,12 +553,9 @@ function buzzIn() {
   if (!lastData || lastData.roundActive !== true) return;
   if (lockedUntil && serverNow() < lockedUntil) return;
   if (lastData && (lastData.buzzedBy || lastData.narrationLocked || serverNow() < (lastData.buzzUnlockAt || 0))) return;
-  // The authenticated server action performs the transaction so students
-  // cannot write shared Game Show answer state directly.
-  gameShowAuth.currentUser?.getIdToken().then(token=>fetch(GAME_SHOW_ACTION_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'buzz',pressedAt}),cache:'no-store'})).then(async response=>{
-    const result=await response?.json().catch(()=>({}));
-    if(!response?.ok){document.getElementById('status').textContent=result?.error||'Could not buzz in. Please try again.';}
-    else if(!lastData?.revealDelayOn&&result?.won!==false)playBuzzSound();
+  postGameShowAction({action:'buzz',pressedAt}).then(({ok,result})=>{
+    if(!ok){document.getElementById('status').textContent=result.error||'Could not buzz in. Please try again.';}
+    else if(!lastData?.revealDelayOn&&result.won!==false)playBuzzSound();
   }).catch(()=>{document.getElementById('status').textContent='Could not buzz in. Please try again.';});
 }
 

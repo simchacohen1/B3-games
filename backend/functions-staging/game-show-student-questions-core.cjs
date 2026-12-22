@@ -89,4 +89,46 @@ function settleBuzz(current){
   return current;
 }
 
-module.exports={safeQuestion,isActiveStudentAccess,canAcceptStudentBuzz,BUZZ_WINDOW_MS,creditedPressTime,recordBuzz,settleBuzz};
+// ---- Answers and helpers: boys cannot write the live game, so the server does it ----
+function canAnswer(current,name){
+  if(!current||current.roundActive!==true||current.multipleChoice!==true||current.answerState||current.narrationLocked)return false;
+  return (current.teamMode&&current.helperName?current.helperName:current.buzzedBy)===name;
+}
+// A tap meant for an earlier question or round must never count for this one.
+const sameRound=(current,claim)=>Number(claim.qIndex)===(Number(current.qIndex)||0)&&String(claim.roundToken||'')===String(current.roundToken||'');
+
+// +10 right, -5 wrong. A team's first miss opens one steal for the other team. Undefined when refused.
+function answerChoice(current,name,claim,correctIndex,now){
+  if(!canAnswer(current,name)||!sameRound(current,claim))return undefined;
+  const team=teamOf(name,current);
+  if(current.teamMode&&!team)return undefined;
+  const correct=claim.choice===correctIndex,points=correct?10:-5;
+  if(current.teamMode){
+    current.teamScores={A:0,B:0,...(current.teamScores||{})};
+    current.teamScores[team]=(Number(current.teamScores[team])||0)+points;
+  }else{
+    current.scores=current.scores||{};
+    current.scores[name]=(Number(current.scores[name])||0)+points;
+  }
+  const outcome={outcome:correct?'correct':'incorrect',by:name,team:team||null,choice:claim.choice,at:now};
+  if(!correct&&current.teamMode&&!current.stealUsed){
+    current.lastAnswerState=outcome;current.answerState=null;
+    current.stealTeam=team==='A'?'B':'A';current.stealUsed=true;
+    current.buzzedBy=null;current.selectedPlayer=null;current.helperName=null;
+  }else{
+    current.answerState=outcome;current.revealed=true;current.stealTeam=null;
+  }
+  return current;
+}
+
+// The boy who buzzed may hand the answer to one teammate.
+function chooseHelper(current,name,claim){
+  const helper=claim.helper;
+  if(!current||!current.teamMode||current.multipleChoice!==true||current.roundActive!==true||current.answerState
+    ||current.buzzedBy!==name||current.helperName||!sameRound(current,claim))return undefined;
+  if(typeof helper!=='string'||helper===name||!teamOf(helper,current)||teamOf(helper,current)!==teamOf(name,current))return undefined;
+  current.helperName=helper;
+  return current;
+}
+
+module.exports={safeQuestion,isActiveStudentAccess,canAcceptStudentBuzz,BUZZ_WINDOW_MS,creditedPressTime,recordBuzz,settleBuzz,answerChoice,chooseHelper};

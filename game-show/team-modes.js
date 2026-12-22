@@ -46,42 +46,8 @@
     return data.buzzedBy === name;
   }
 
-  // Expose the pure helpers for regression tests and diagnostics.
-    function applyChoice(current, actor, choiceIndex, correctIndex, now = Date.now()) {
-    if (!canAnswerChoice(current, actor)) return undefined;
-    const team = teamFor(actor, current);
-    if (current.teamMode && !team) return undefined;
-    const correct = Number(choiceIndex) === Number(correctIndex);
-    const next = { ...current };
-    if (current.teamMode) {
-      next.teamScores = { ...(current.teamScores || { A: 0, B: 0 }) };
-      next.teamScores[team] = (Number(next.teamScores[team]) || 0) + (correct ? 10 : -5);
-    } else {
-      next.scores = { ...(current.scores || {}) };
-      next.scores[actor] = (Number(next.scores[actor]) || 0) + (correct ? 10 : -5);
-    }
-    const outcome = { outcome: correct ? "correct" : "incorrect", by: actor, team: team || null, choice: Number(choiceIndex), at: now };
-    next.answerState = outcome;
-    if (correct) {
-      next.revealed = true;
-      next.stealTeam = null;
-    } else if (current.teamMode && !current.stealUsed) {
-      next.lastAnswerState = outcome;
-      next.answerState = null;
-      next.stealTeam = team === "A" ? "B" : "A";
-      next.stealUsed = true;
-      next.buzzedBy = null;
-      next.selectedPlayer = null;
-      next.helperName = null;
-    } else {
-      next.revealed = true;
-      next.stealTeam = null;
-    }
-    return next;
-  }
-
   // Expose pure helpers for regression tests and diagnostics.
-  window.GameShowTeamModeLogic = { teamsFor, teamFor, contestantsFor, canAnswerChoice, applyChoice, choiceColors, choiceLabel, spokenQuestion, spokenChoices, choicesOpen };
+  window.GameShowTeamModeLogic = { teamsFor, teamFor, contestantsFor, canAnswerChoice, choiceColors, choiceLabel, spokenQuestion, spokenChoices, choicesOpen };
   function questionAt(data) {
     return Array.isArray(questions) ? questions[Number(data?.qIndex)||0] : null;
   }
@@ -375,12 +341,7 @@
       document.head.appendChild(style);panel.appendChild(area);
       document.getElementById("askHelperBtn").addEventListener("click",()=>{
         const helper=document.getElementById("helperSelect").value;
-        gameRef.transaction(current=>{
-          if(!current||!current.teamMode||!current.multipleChoice||current.roundActive!==true||
-             current.buzzedBy!==myName||!helper||teamFor(helper,current)!==teamFor(myName,current)||
-             helper===myName||current.answerState)return;
-          current.helperName=helper;return current;
-        });
+        if(helper)sendTurn({action:"helper",helper});
       });
     }
     const originalBuzz=window.buzzIn;
@@ -394,20 +355,16 @@
       originalBuzz();
     };
 
-    function submitChoice(index){
-      const q=questionAt(lastData);
-      if(!q)return;
-      const qi=Number(lastData&&lastData.qIndex)||0;
+    // The server checks whose turn it is, knows the right answer and keeps the score.
+    let sending=false;
+    function sendTurn(body){
+      if(sending)return;
+      sending=true;
       const feedback=document.getElementById("answerFeedback");
-      gameRef.parent.child('set/questions/'+qi+'/correctIndex').once('value').then(snap=>{
-        const raw=snap.val();
-        const correctIndex=Number.isInteger(q.correctIndex)?q.correctIndex:(raw===null?NaN:Number(raw));
-        if(!Number.isInteger(correctIndex)){feedback.textContent="Could not check the answer. Ask your teacher.";return;}
-        gameRef.transaction(current=>{
-          if(Number(current?.qIndex)!==Number(lastData?.qIndex))return;
-          return applyChoice(current,myName,index,correctIndex);
-        },(err,committed)=>{if(err)feedback.textContent="Could not submit. Try again.";});
-      }).catch(()=>{feedback.textContent="Could not submit. Try again.";});
+      const data=lastData||{};
+      postGameShowAction({...body,qIndex:Number(data.qIndex)||0,roundToken:data.roundToken||""}).then(({ok,result})=>{
+        if(!ok)feedback.textContent=result.error||"Could not submit. Try again.";
+      }).catch(()=>{feedback.textContent="Could not submit. Try again.";}).finally(()=>{sending=false;});
     }
 
     function updateChoices(data){
@@ -447,7 +404,7 @@
         button.style.fontWeight="900";
         button.disabled=!choiceActor;
         button.setAttribute("aria-label",choiceLabel(choice,index));
-        button.addEventListener("click",()=>submitChoice(index));
+        button.addEventListener("click",()=>sendTurn({action:"answer",choice:index}));
         buttons.appendChild(button);
       });
       document.getElementById("answerFeedback").textContent=data.answerState
