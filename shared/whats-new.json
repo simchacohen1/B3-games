@@ -9,7 +9,8 @@
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
-            "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy."
+            "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
+            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing."
           ]
         }
       ]

@@ -7,6 +7,7 @@ import { loadCredentials } from './staging-common';
 //   1. a poll from the Student Screens tab reaches both boys, their answers show there, and End poll closes it for them;
 //   2. a poll from the teaching tab still works with the second tab open;
 //   3. a new poll in one tab replaces the one still open in the other;
+//   (boy 1 is on a closed page and boy 2's page is locked for the class: both can still answer)
 //   4. the poll tab is closed while its poll is open: it closes for the boys.
 // Run on GitHub (Staging browser tests) with 5 students or more: FTT_POLLTABS_* are filled in by the run.
 const SITE = String(process.env.FTT_POLLTABS_PREVIEW || '').replace(/\/$/, '');
@@ -86,6 +87,13 @@ test('a poll works from either teacher tab', async ({ browser }) => {
   const screens = await teach.context().newPage(); screens.on('dialog', d => d.accept().catch(() => undefined));
   await screens.goto(classroom + '&view=screens', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => companion(screens), { timeout: 60000 }).toBe(true);
+  await expect.poll(() => joined(screens), { timeout: 60000 }).toBe(2);
+
+  // Boy 1 opens an activity that is closed for the class; boy 2's page is dead to taps, as student-lock.js makes it under a class lock.
+  await kids[0].goto(SITE + '/shorashim/index.html', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => kids[0].evaluate(() => (window as any).B3GameGate?.isLocked?.()), { timeout: 60000 }).toBe(true);
+  await kids[1].evaluate(() => { document.body.inert = true; });
+  await expect.poll(() => kids[0].evaluate(() => (window as any).ClassPointerLinkStatus?.kind), { timeout: 90000 }).toBe('ok');
   await expect.poll(() => joined(screens), { timeout: 60000 }).toBe(2);
 
   // 1. From the Student Screens tab.

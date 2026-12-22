@@ -2,16 +2,17 @@
 // A poll lives only in this classroom's teacher tab. No results or names go to Reports/storage.
 (function(){
   const B=window.ClassPointerBridge,C=window.ClassPointerPollCore;if(!B||!C)return;
-  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('poll.css?v=4',document.currentScript.src).href;document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('poll.css?v=5',document.currentScript.src).href;document.head.append(css);
   const dialog=document.createElement('dialog');dialog.className='cp-poll';dialog.setAttribute('aria-label','Class poll');
   // Where the poll lives. Normally the lesson stage (or the page body on activity pages). While an element is shown full screen, the poll
   // must live INSIDE it: only a full-screen element's own contents are drawn and tappable above it, so a poll outside it is hidden or dead.
   function host(){
     const full=document.fullscreenElement;
     if(full&&full.nodeType===1&&full!==dialog&&!/^(VIDEO|IMG|CANVAS|IFRAME)$/.test(full.tagName))return full;
-    return B.embedded?document.body:(document.getElementById('stage')||document.body);
+    // On a boy's page: beside the body, not in it. A class lock makes the whole body dead to taps (student-lock.js), and the poll with it.
+    return B.embedded?document.documentElement:(document.getElementById('stage')||document.body);
   }
-  (B.embedded?document.body:(document.getElementById('stage')||document.body)).append(dialog);
+  (B.embedded?document.documentElement:(document.getElementById('stage')||document.body)).append(dialog);
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel'])dialog.addEventListener(type,e=>e.stopPropagation());
   let poll=null,roster=[],lastFocus=null,authorized=true,epoch=0,dismissed=null;
   // Timers. Teacher: pollTimer ends the poll, tickTimer redraws the countdown. Student: deadline is the local close time, stuTick redraws it, expanded = answer buttons reopened, hideTimer removes the ended notice.
@@ -48,7 +49,8 @@
     if(dialog.open&&dialog.dataset.mode!==mode)dialog.close();
     // A poll must always be on screen and tappable: never inert, never left behind in a container that was replaced or is not full screen.
     dialog.inert=false;
-    const h=host();if(dialog.parentElement!==h)h.append(dialog);
+    // Put last again before it opens: the small card must come after a lock cover that was added since.
+    const h=host();if(dialog.parentElement!==h||!dialog.open)h.append(dialog);
     if(!dialog.open){
       if(mode==='modal'){
         lastFocus=document.activeElement;
@@ -199,6 +201,8 @@
       if(resume&&!retryTimer){pending.since=Date.now();wasFailing=false;startRetry()}
       if(poll.open||dismissed!==poll.id)studentResults();return true;
     },
+    // The poll's own buttons: they also work on a page the teacher closed (activity-share.js, game-gate.js).
+    owns(target){return !!target&&dialog.contains(target)},
     // The teacher asked a new poll from his other Class Pointer tab (teacher-tabs.js): the boys follow that one. This one goes without a word to them.
     otherTab(){if(!B.isTeacher||!poll)return;stopTimers();poll=null;if(dialog.open)close()},
     reset(opts){
