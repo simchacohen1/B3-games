@@ -2,6 +2,21 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-22",
+      "label": "Dec 22–28",
+      "groups": [
+        {
+          "title": "For every class",
+          "icon": "🎓",
+          "items": [
+            "Teachers can play the tools and games to show the class, even while they are locked for the boys. A small \"Teacher demo\" tag shows, and nothing you play counts for any boy.",
+            "Games: a teacher can start a game, join the boys' games, or play the computer.",
+            "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-15",
       "label": "Dec 15–21",
       "groups": [

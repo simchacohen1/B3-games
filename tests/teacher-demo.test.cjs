@@ -1,0 +1,87 @@
+'use strict';
+// Owner, 22 Dec 2026: teachers play every tool to show it to the class. The lock never blocks a teacher, and nothing he plays may
+// ever reach a boy's progress, a report, Weekly marks or Student Rewards.
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), Module = require('node:module');
+const read = f => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+
+test('Shorashim demo store has every call the boys\' store has, and never touches the database', async () => {
+  const S = {}; vm.runInNewContext(read('shorashim/revamp/store.js').replace("typeof window !== 'undefined' ? window : globalThis", 'root'), { root: S, Date, Promise, Object, Intl, console });
+  const refuse = { ref() { throw new Error('the demo touched the database'); } };
+  const real = S.ShorashimStore.forStudent({ ref: refuse.ref }, 'ws', 'c1', 'boy'), demo = S.ShorashimStore.forDemo();
+  assert.deepEqual(Object.keys(demo).sort(), Object.keys(real).sort());
+  for (const k of Object.keys(demo)) if (k !== 'paths') await demo[k]('a', {});
+  assert.equal((await demo.load()).profile.start, 1, 'starts on the words, not on the placement test');
+});
+
+test('Shorashim: a signed-in teacher always gets the demo store, also when a boy\'s name is left in the tab', () => {
+  const app = read('shorashim/revamp/app.js');
+  assert.doesNotMatch(app, /Students use this page/);
+  assert.match(app, /st\.demo = !!\(account && account\.user && account\.authorized && !acting\);\n\s*if \(st\.demo\) \{ studentId = '';/);
+  assert.match(app, /st\.store = st\.demo \? S\.forDemo\(\) : S\.forStudent\(/);
+  assert.equal((app.match(/S\.forStudent\(/g) || []).length, 1);
+});
+
+test('Homework demo answers from memory: hand in, notes, files and messages work, with no network at all', async () => {
+  const src = read('assignment-center/homework-demo.js');
+  assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|firebase|Storage\b/);
+  const call = require('../assignment-center/homework-demo.js').create();
+  const first = async () => (await call({ action: 'studentList' })).assignments[0];
+  await assert.rejects(call({ action: 'submit', assignmentId: 'demo-1', answer: ' ' }), e => e.status === 400);
+  await call({ action: 'save', assignmentId: 'demo-1', draft: 'half' }); assert.equal((await first()).draft, 'half');
+  const f = (await call({ action: 'fileAdd', assignmentId: 'demo-1', name: 'p.png', dataURL: 'data:image/png;base64,AA==' })).file;
+  assert.equal((await call({ action: 'fileRead', assignmentId: 'demo-1', fileId: f.id })).dataURL, 'data:image/png;base64,AA==');
+  await call({ action: 'comment', assignmentId: 'demo-1', text: 'hi' });
+  await call({ action: 'submit', assignmentId: 'demo-1', answer: 'done' });
+  const a = await first(); assert.deepEqual([a.status, a.answer, a.files.length, a.messages.length], ['submitted', 'done', 1, 1]);
+  await call({ action: 'dmSend', teacherId: 'demo-teacher', text: 'hello' });
+  assert.equal((await call({ action: 'dmThread' })).messages.length, 1);
+  assert.equal((await require('../assignment-center/homework-demo.js').create()({ action: 'studentList' })).assignments[0].status, 'assigned', 'a fresh page starts over');
+});
+
+test('Homework page: in the demo every request goes to the demo, none to the homework service', () => {
+  const html = read('assignment-center/student.html');
+  assert.match(html, /function call\(body\)\{return demo\?demo\(body\):H\.call\(/);
+  assert.equal((html.match(/H\.call\(/g) || []).length, 1);
+});
+
+test('Game Show: a teacher\'s buzz stays on his screen and is never sent to the game', () => {
+  const html = read('game-show/player.html'), buzz = html.slice(html.indexOf('function buzzIn()'), html.indexOf('let lockedUntil'));
+  assert.ok(buzz.indexOf('if(teacherPreview){teacherDemoBuzz();return;}') > 0 && buzz.indexOf('teacherDemoBuzz') < buzz.indexOf('GAME_SHOW_ACTION_URL'));
+  const demo = html.slice(html.indexOf('let demoLive='), html.indexOf('function buzzIn()'));
+  assert.doesNotMatch(demo, /fetch\(|\.set\(|\.update\(|\.transaction\(|\.push\(/);
+});
+
+test('Quiz: a teacher may try every question and his answers are only graded on screen', () => {
+  const html = read('weekly-quiz/index.html');
+  assert.match(html, /if\(mode==='test'\|\|teacherPreview\)return \{\.\.\.st,open:true\}/);
+  const submit = html.slice(html.indexOf('async function submitAnswer()'), html.indexOf('async function markCompletion()'));
+  assert.ok(submit.indexOf('if(teacherPreview)') > 0 && submit.indexOf('if(teacherPreview)') < submit.indexOf("callStudentQuiz('answer'"));
+});
+
+function serverModule(database) {
+  class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
+  const original = Module._load, file = require.resolve('../backend/functions/multiplayer-games.js');
+  Module._load = function (request, ...rest) {
+    if (request === 'firebase-admin') return { apps: [{}], initializeApp() {}, database: () => database };
+    if (request === 'firebase-functions/v2/https') return { onCall: (_o, handler) => handler, HttpsError };
+    return original.call(this, request, ...rest);
+  };
+  try { delete require.cache[file]; return require(file); } finally { Module._load = original; delete require.cache[file]; }
+}
+test('the game server lets teachers start any game and play the computer, and still awards points to boys only', () => {
+  const live = read('backend/functions/multiplayer-games.js');
+  assert.doesNotMatch(live, /Quick Play is for students/);
+  assert.equal(live, read('backend/functions-staging/multiplayer-games.js'), 'the staging copy is the same');
+  assert.ok(serverModule({})._test);
+  const { completionResults } = require('../backend/functions/multiplayer-matchmaking-core.cjs');
+  const room = winner => ({ state: 'finished', game: { finished: true, winner }, players: { teacher_t1: { name: 'Teacher', role: 'teacher', active: true }, avi: { name: 'Avi', role: 'student', active: true } } });
+  assert.deepEqual(completionResults(room('teacher_t1')).map(r => [r.studentId, r.outcome]), [['avi', 'loss']]);
+  assert.deepEqual(completionResults(room('avi')).map(r => [r.studentId, r.outcome]), [['avi', 'win']]);
+});
+
+test('the "Teacher demo" tag never floats over a page: it lives in the teacher bar or in a row of its own', () => {
+  const gate = read('game-gate.js'), tag = gate.slice(gate.indexOf('var demoTag = null'), gate.indexOf('// ── Time left today'));
+  assert.match(tag, /"Teacher demo"/);
+  assert.doesNotMatch(tag, /position:(fixed|absolute)/);
+  assert.match(tag, /getActingStudent\(\)\) return false/, 'not while signed in as a student');
+});

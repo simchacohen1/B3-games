@@ -210,7 +210,47 @@
     reveal();
     removeOverlay();
     updateTimeTag();
+    showTeacherDemoTag();
     recordUsage();
+  }
+
+  // "Teacher demo": a small tag for a teacher (or the owner) on a boys' page. It sits inside the teacher bar at the top, which has
+  // its own row; a page without that bar gets one thin row of its own, so the tag never covers anything.
+  var NOT_A_DEMO = { "class-pointer": true, "work-timer": true, "chavrusa": true, "class-gallery": true, "gallery": true };
+  var demoTag = null, demoTagTimer = null, demoTagTries = 0;
+  function isTeacherDemo() {
+    if (NOT_A_DEMO[gameId] || !(verifiedTeacherAccess && verifiedTeacherAccess.authorized) || window.self !== window.top) return false;
+    try { if (window.B3SiteSettings && window.B3SiteSettings.getActingStudent && window.B3SiteSettings.getActingStudent()) return false; } catch (e) {}
+    return true;
+  }
+  function placeTeacherDemoTag() {
+    if (!isTeacherDemo() || !document.body) {
+      if (demoTag) { var old = demoTag.parentNode; demoTag.remove(); if (old && old.id === "b3TeacherDemoRow") old.remove(); demoTag = null; }
+      return;
+    }
+    if (!demoTag) {
+      demoTag = document.createElement("span");
+      demoTag.id = "b3TeacherDemoTag"; demoTag.textContent = "Teacher demo";
+      demoTag.title = "You are playing as a teacher. Nothing you do here counts for any boy.";
+      demoTag.style.cssText = "display:inline-block;flex:none;padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font:800 12px Arial,sans-serif;white-space:nowrap";
+    }
+    var bar = document.getElementById("fttTeacherQuickBar"), row = document.getElementById("b3TeacherDemoRow");
+    if (bar && !bar.hidden) {
+      if (demoTag.parentNode !== bar) bar.appendChild(demoTag);
+      if (row) row.remove();
+    } else if (++demoTagTries > 8) {   // no teacher bar on this page (it normally comes within a moment)
+      if (!row) {
+        row = document.createElement("div"); row.id = "b3TeacherDemoRow";
+        row.style.cssText = "display:flex;justify-content:center;box-sizing:border-box;width:100%;padding:4px;position:relative";
+        document.body.insertBefore(row, document.body.firstChild);
+      }
+      if (demoTag.parentNode !== row) row.appendChild(demoTag);
+    }
+  }
+  function showTeacherDemoTag() {
+    if (demoTagTimer || !isTeacherDemo()) return;
+    placeTeacherDemoTag();
+    demoTagTimer = setInterval(placeTeacherDemoTag, 500);
   }
 
   // ── Time left today: a small countdown in the corner of a game with a daily limit, and a friendly warning at 1 minute left.
@@ -1119,6 +1159,17 @@
       return;
     }
 
+    // The lock never blocks a teacher (owner, 22 Dec 2026): in his own classes he opens every tool, also one that is switched
+    // off for the class or hidden for the whole school, to show it to the boys. What he plays there is a demo: nothing is saved.
+    if(verifiedTeacherAccess&&verifiedTeacherAccess.authorized){
+      var selected=new URLSearchParams(location.search).get("class")||getStoredClass();
+      if(!(verifiedTeacherAccess.classIds||[]).includes(selected)){
+        showTeacherClassChoices();return;
+      }
+      if(!teacherClassRecord||teacherClassRecord.active===false){showClosed("Teacher class access", "This class is not active.");return;}
+      showOpen();return;
+    }
+
     // Hidden by the owner for the whole school: beats every class setting, lesson, homework link and temporary unlock.
     if (hiddenByOwner(lastSettings)) {
       if (teacherCheckPending) return;   // it may be the owner: stay on the neutral loading state until the sign-in is known
@@ -1127,16 +1178,6 @@
       return;
     }
 
-    if(verifiedTeacherAccess&&verifiedTeacherAccess.authorized){
-      var selected=new URLSearchParams(location.search).get("class")||getStoredClass();
-      if(!(verifiedTeacherAccess.classIds||[]).includes(selected)){
-        showTeacherClassChoices();return;
-      }
-      // Tool grants are checked against the selected class, never another teacher's class.
-      var teacherGrantId=gameId==="class-gallery"?"gallery":gameId;
-      if(!teacherClassRecord||teacherClassRecord.active===false||(!arcadeOnlyItem()&&!window.B3StudentTools.granted(teacherClassRecord,teacherGrantId))){showClosed("Teacher class access", "This tool is not enabled for your assigned class.");return;}
-      showOpen();return;
-    }
     if(meetingMove){
       stopWaiting();
       showClosed("Your class is meeting now",meetingResult==="signin"?"Go back to Fun Torah Tools and sign in again to go into "+gateClassLabel(meetingMove,true)+".":"One moment, taking you into "+gateClassLabel(meetingMove,true)+"…",true,"waiting");

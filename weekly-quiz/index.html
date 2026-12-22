@@ -7,7 +7,7 @@
 <meta charset="UTF-8">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="../game-gate.js?v=20261220-ol6" data-game-id="weekly-quiz"></script>
+  <script src="../game-gate.js?v=20261222-demo1" data-game-id="weekly-quiz"></script>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -906,7 +906,7 @@ function renderAssigned(){
 function renderPreviewBar(){
   const bar=document.getElementById('previewBar');if(!bar||!teacherPreview)return;
   const link=c=>{const p=new URLSearchParams(location.search);p.set('class',c);p.delete('launch');return '?'+p.toString();};
-  bar.innerHTML='<b>Teacher preview</b> — this is exactly what '+esc(classLabel(myClassId))+' students see. Answers are not saved.'+
+  bar.innerHTML='<b>Teacher demo</b> — this is exactly what '+esc(classLabel(myClassId))+' students see. Answers are not saved.'+
     previewClassIds.filter(c=>c!==myClassId).map(c=>'<a href="'+esc(link(c))+'">Preview '+esc(classLabel(c))+'</a>').join('');
   bar.classList.remove('hidden');
 }
@@ -1034,7 +1034,7 @@ function questionState(i){const qs=(launchData&&launchData.questionStates)||{};r
 function responseFor(i){return myResponses[i]||myResponses[String(i)]||null;}
 function studentEffectiveQuestionState(i,mode){
   const st=questionState(i);
-  if(mode==='test')return {...st,open:true};
+  if(mode==='test'||teacherPreview)return {...st,open:true}; // a teacher showing the quiz may try every question
   const active=Math.max(0,Number(launchData&&launchData.activeQuestion)||0);
   if(i<active&&!responseFor(i)&&!(launchData&&launchData.strictLocks)){
     // A student who fell behind may always finish an earlier unanswered question.
