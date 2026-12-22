@@ -209,8 +209,8 @@
     markFirstDecision();
     reveal();
     removeOverlay();
-    updateTimeTag();
     showTeacherDemoTag();
+    updateTimeTag();
     recordUsage();
   }
 
