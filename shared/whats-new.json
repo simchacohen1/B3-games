@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Chazara",
+          "icon": "🔁",
+          "items": [
+            "The boys' Chazara tile now opens the new Chazara: boys tap \"I know this\" to build their own cycle, review it in timed sessions with the mic on, and get 1 point a minute."
+          ]
+        },
+        {
           "title": "Assignments",
           "icon": "▣",
           "items": [
