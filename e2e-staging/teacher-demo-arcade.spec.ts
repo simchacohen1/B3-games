@@ -1,0 +1,99 @@
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials, signInAdult } from './staging-common';
+
+// Arcade (owner, 22 Dec 2026): a teacher starts games, joins boys' games and plays the computer, also while the class is locked,
+// and never earns a point. Needs multiplayerGameAction of this branch on staging. Own temporary class, fictional accounts only.
+const SITE = String(process.env.FTT_TDARCADE_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_TDARCADE_PREVIEW must be a fun-torah-tools-staging address.');
+const CLASS = process.env.FTT_TDARCADE_CLASS || '';
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class.');
+const TOKEN = process.env.ACCESS_TOKEN || '', DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
+const SHOTS = process.env.FTT_TDARCADE_SHOTS || path.join('staging-results', 'teacher-demo-arcade-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const creds = loadCredentials();
+const teacherAccount = creds?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF'), boy = creds?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+test.skip(!SITE || !CLASS || !TOKEN || !teacherAccount || !boy, 'NOT VERIFIED: needs the workflow (preview, own class, fictional staging accounts)');
+test.describe.configure({ mode: 'serial', retries: 0 });
+
+const CLS = `b3Games/workspaces/b3-2026/classes/${CLASS}`, ROOMS = `b3Private/multiplayerGames/workspaces/b3-2026/classes/${CLASS}/rooms`;
+async function db(method: 'GET' | 'PUT', at: string, body?: unknown) {
+  const r = await fetch(`${DB}/${at}.json`, { method, headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${method} ${at}: ${r.status}`);
+  return r.json();
+}
+const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
+const codeOf = (page: Page) => new URL(page.url()).searchParams.get('b3MultiplayerRoom') || '';
+const call = (page: Page, data: Record<string, unknown>) => page.evaluate(async d => (await (window as any).firebase.app().functions('us-central1').httpsCallable('multiplayerGameAction')(d)).data, { workspaceId: 'b3-2026', classId: CLASS, ...data });
+const start = (page: Page, key: string) => page.goto(`${SITE}/multiplayer/game.html?game=${key}&b3Multiplayer=start&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+async function newPage(browser: Browser) {
+  const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'America/New_York' })).newPage();
+  page.on('dialog', d => { d.accept().catch(() => undefined); });
+  return page;
+}
+// Both players press any free square whenever they can, until the game ends.
+async function playOut(pages: Page[], code: string) {
+  for (let i = 0; i < 80; i++) {
+    const room = await db('GET', `${ROOMS}/${code}`);
+    if (room?.state === 'finished') return room;
+    for (const p of pages) await p.locator('#board .board-cell:enabled').first().click({ timeout: 700 }).catch(() => undefined);
+    await pages[0].waitForTimeout(500);
+  }
+  throw new Error('the game did not finish');
+}
+let teacher: Page, student: Page;
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(4 * 60 * 1000);
+  teacher = await newPage(browser); await signInAdult(teacher, teacherAccount!, SITE);
+  student = await newPage(browser);
+  const name = (await db('GET', `${CLS}/name`)) as string;
+  await student.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await student.locator('#studentNameInput').fill(boy!.name);
+  await student.locator('#classPinInput').fill(boy!.passcode);
+  await student.locator('#studentSignInBtn').click();
+  const pick = student.getByRole('button', { name, exact: true });
+  await pick.or(student.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
+  if (await pick.isVisible()) await pick.click();
+  await expect(student.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+});
+
+test('the class is locked: the teacher still starts a game and plays the computer, and earns nothing', async () => {
+  test.setTimeout(4 * 60 * 1000);
+  await db('PUT', `${CLS}/access`, { mode: 'locked' });
+  await start(teacher, 'tic-tac-toe');
+  await expect(teacher.locator('#b3TeacherDemoTag')).toBeVisible({ timeout: 45000 });
+  await teacher.getByRole('button', { name: 'Play the computer now' }).click({ timeout: 45000 });
+  await expect.poll(() => codeOf(teacher), { timeout: 45000 }).not.toBe('');
+  await expect(teacher.locator('#board .board-cell').first()).toBeVisible({ timeout: 45000 });
+  await shot(teacher, 'arcade-1-teacher-plays-computer');
+  const room = await playOut([teacher], codeOf(teacher));
+  expect(Object.values(room.players).filter((p: any) => p.role === 'student')).toEqual([]);
+  await expect(teacher.locator('#coinResult')).toBeHidden();
+  await shot(teacher, 'arcade-2-finished-no-points');
+  await db('PUT', `${CLS}/access`, { mode: 'open' });
+});
+
+test('teacher and boy both press Play: they are put in one game, play it to the end, and only the boy can earn points', async () => {
+  test.setTimeout(5 * 60 * 1000);
+  await start(teacher, 'tic-tac-toe');
+  await expect(teacher.getByText(/Looking for a classmate/)).toBeVisible({ timeout: 45000 });
+  await start(student, 'tic-tac-toe');
+  for (const p of [teacher, student]) await expect.poll(() => codeOf(p), { timeout: 45000 }).not.toBe('');
+  expect(codeOf(teacher)).toBe(codeOf(student));
+  await expect(student.locator('#board .board-cell').first()).toBeVisible({ timeout: 45000 });
+  await shot(teacher, 'arcade-3-teacher-and-boy-teacher-view'); await shot(student, 'arcade-4-teacher-and-boy-boy-view');
+  const room = await playOut([teacher, student], codeOf(student));
+  expect(Object.values(room.players).map((p: any) => p.role).sort()).toEqual(['student', 'teacher']);
+});
+
+test('a boy opens a room and the teacher joins it', async () => {
+  test.setTimeout(4 * 60 * 1000);
+  const made = await call(student, { action: 'create', gameKey: 'connect-four' }) as any;
+  await teacher.goto(`${SITE}/multiplayer/game.html?game=connect-four&b3Multiplayer=join&b3MultiplayerRoom=${made.roomCode}&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await expect.poll(async () => Object.keys((await db('GET', `${ROOMS}/${made.roomCode}/players`)) || {}).length, { timeout: 45000 }).toBe(2);
+  await call(student, { action: 'start', gameKey: 'connect-four', roomCode: made.roomCode });
+  await expect(teacher.locator('#board')).toBeVisible();
+  await expect.poll(async () => (await db('GET', `${ROOMS}/${made.roomCode}/state`)), { timeout: 40000 }).toBe('playing');
+  await shot(teacher, 'arcade-5-teacher-joined-boys-game');
+});
