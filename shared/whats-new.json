@@ -13,6 +13,14 @@
             "Fair buzzer: the boy who pressed first wins, even if his internet is slower.",
             "Multiple choice: when a boy taps a color, his answer and points are saved again. Picking a teammate to help and stealing work too."
           ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
+            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing."
+          ]
         }
       ]
     },
