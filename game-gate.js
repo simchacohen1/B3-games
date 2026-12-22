@@ -253,7 +253,26 @@
     window.__B3_TEACHER_DEMO__ = true;
     try { window.dispatchEvent(new Event("b3-teacher-demo")); } catch (e) {}
     placeTeacherDemoTag();
-    demoTagTimer = setInterval(placeTeacherDemoTag, 500);
+    pageTookTeacherForBoy();
+    demoTagTimer = setInterval(function () { placeTeacherDemoTag(); pageTookTeacherForBoy(); }, 500);
+  }
+  // A tool that decided too early (before the teacher's sign-in was confirmed) goes on with the boy whose sign-in was left in this tab,
+  // and would save the teacher's play to him. Such a page says so (__B3_PAGE_AS_BOY__): it is opened again, now as the teacher. The
+  // second time the boy's old sign-in is also taken out of this tab. Never more than twice a minute, so it cannot go round and round.
+  function pageTookTeacherForBoy() {
+    if (window.__B3_PAGE_AS_BOY__ !== true || !isTeacherDemo()) return false;
+    var KEY = "b3DemoOpenAgain", now = Date.now(), seen = null;
+    try { seen = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
+    if (!seen || seen.path !== location.pathname || now - seen.at > 60000) seen = { path: location.pathname, at: now, times: 0 };
+    if (seen.times >= 2) return false;
+    seen.times++;
+    try {
+      if (seen.times === 2) ["b3Games_studentId", "b3Games_studentName", "b3Games_classPin", "posukPractice_studentId", "posukPractice_studentName"].forEach(function (k) { sessionStorage.removeItem(k); });
+      sessionStorage.setItem(KEY, JSON.stringify(seen));
+    } catch (e) { return false; }
+    window.__B3_PAGE_AS_BOY__ = false;
+    location.reload();
+    return true;
   }
 
   // ── Time left today: a small countdown in the corner of a game with a daily limit, and a friendly warning at 1 minute left.

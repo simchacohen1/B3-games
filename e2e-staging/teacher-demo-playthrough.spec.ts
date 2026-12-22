@@ -89,7 +89,7 @@ async function pressAround(page: Page, times: number) {
   let done = 0;
   for (let i = 0; i < times; i++) {
     const what = await page.evaluate(n => {
-      const skip = /sign ?in|sign ?out|switch|everyone|up to here|sound|log ?out|share|report a bug|report|lock|unlock|open for|print|delete|teacher|home|back|menu|class|🔓|🔒|⬅|←/i;
+      const skip = /not you|sign ?in|sign ?out|switch|everyone|up to here|sound|log ?out|share|report a bug|report|lock|unlock|open for|print|delete|teacher|home|back|menu|class|🔓|🔒|⬅|←/i;
       const list = [...document.querySelectorAll('button,[role="button"],input[type="checkbox"],input[type="radio"],textarea,input[type="text"]')].filter((e: any) => {
         const r = e.getBoundingClientRect(), t = (e.innerText || e.getAttribute('aria-label') || e.title || e.id || '').trim();
         return r.width > 4 && r.height > 4 && !e.disabled && getComputedStyle(e).visibility !== 'hidden' && !skip.test(t) && !e.closest('#fttTeacherQuickBar,#b3TeacherDemoRow,a,[id^="ftt"],[data-b3-staging-guard],.b3-staging-notice') && !/bug/i.test(e.id + e.className);
@@ -106,10 +106,12 @@ async function pressAround(page: Page, times: number) {
 }
 function check(name: string, log: Log, extra: Record<string, unknown> = {}) {
   const writes = [...new Set(log.writes)].filter(w => !HARMLESS.some(h => h.test(w))), posts = [...new Set(log.posts)];
+  posts.splice(0, posts.length, ...posts.filter(x => !/oneLockStatus$/.test(x)));   // only asks which locks are on
   report[name] = { writes, posts, ...extra };
   return { writes, posts };
 }
-const bad = (w: string[]) => w.filter(x => /student|attempt|progress|response|completion|reward|points|practice|chazara|rashi|usageLog|gameTime|quiz/i.test(x.split(' ')[1] || '') || x.includes(BOY));
+// Opening a practice game with others makes a room; a room is nobody's record.
+const bad = (w: string[]) => w.filter(x => !/^\S+ \/multiplayerCenter\/workspaces\/[^/]+\/classes\/[^/]+\/(games\/[^/]+\/)?rooms\//.test(x) || x.includes(BOY)).filter(x => /student|attempt|progress|response|completion|reward|points|practice|chazara|rashi|usageLog|gameTime|quiz/i.test(x.split(' ')[1] || '') || x.includes(BOY));
 
 test('Quiz Center: a teacher answers the class quiz to the end; the class has no answer and no finished quiz from it', async ({ browser }) => {
   test.setTimeout(4 * 60 * 1000);
@@ -175,7 +177,7 @@ test('Posuk Practice: a teacher records a posuk (and sends it when he may); it s
   const sent = await send.isVisible(); if (sent) { await send.click(); await page.waitForTimeout(5000); }
   await shot(page, 'posuk-2-sent');
   const pressed = await pressAround(page, 15);
-  const { writes } = check('Posuk Practice', log, { pressed, sent, status: await page.locator('#combinedStatus').innerText().catch(() => '') });
+  const { writes } = check('Posuk Practice', log, { pressed, sent, status: await page.locator('#combinedStatus').innerText({ timeout: 2000 }).catch(() => '') });
   expect(await boyRecords()).toEqual(nothing);
   expect(await db('GET', 'posukPractice/attempts/teacher_preview')).toBeNull();
   expect(await db('GET', 'posukPractice/students/teacher_preview')).toBeNull();
@@ -198,7 +200,7 @@ test('Rashi: a teacher answers a run of questions; no progress is saved', async 
 });
 
 const OTHERS = ['gematria/index.html', 'record-mishnayos/student.html', 'weekly-quiz/practice.html', 'my-island/index.html', 'daily-checklist/index.html', 'halacha/index.html', 'sefer-hamitzvos/index.html',
-  'word-bank/index.html', 'chayus-meter/index.html', 'mishnayos/student.html', 'student-rewards/student.html', 'yiddish/index.html'];
+  'word-bank/index.html', 'chayus-meter/index.html', 'mishnayos/student.html', 'student-rewards/student.html'];   // Yiddish lessons do not run on staging, so they cannot be played here
 async function color(page: Page) {
   const box = await page.locator('#paint').boundingBox(); if (!box) throw new Error('no picture to color');
   await page.mouse.move(box.x + box.width * 0.3, box.y + 60); await page.mouse.down();
@@ -217,8 +219,10 @@ async function playAll(page: Page, log: Log, label: string, tools: string[], tim
       await page.waitForTimeout(1200);
       await shot(page, label + '-' + name);
       const { writes, posts } = check(label + ' ' + at, log, { pressed });
-      const kept = await page.evaluate(id => Object.keys(localStorage).filter(k => k.includes(id) && !/word-bank/.test(k) || (k.includes(id) && /practice/i.test(localStorage.getItem(k) || ''))), BOY);
+      const kept = await page.evaluate(id => Object.keys(localStorage).filter(k => k.includes(id)), BOY);
       if (kept.length) problems.push(`${at}: kept on this computer under the boy: ${kept.join(' | ')}`);
+      if (name === 'rashi-letters' && !await page.getByText('Teacher preview - no student progress is saved').isVisible()) problems.push(`${at}: the teacher is not in the demo`);
+      if (await page.locator('#b3LockCheckNotice').isVisible()) problems.push(`${at}: talks to the teacher about "your teacher's locks"`);
       if (name === 'chayus-meter' && await page.getByText('Please sign in again').isVisible()) problems.push(`${at}: asks the teacher to sign in again`);
       const b = bad(writes); if (b.length) problems.push(`${at}: saved ${b.join(' | ')}`);
       const p = posts.filter(x => /AutoAward(?! chayus-status)|submit(?!ionOpenRead)|saveAttempt|complete/i.test(x)); if (p.length) problems.push(`${at}: sent ${p.join(' | ')}`);
@@ -242,7 +246,7 @@ test("a boy's old sign-in is still in the tab: a teacher's play is not saved to 
     if (window.self !== window.top) return;
     for (const [k, v] of Object.entries({ b3Games_studentId: id, posukPractice_studentId: id, b3Games_studentName: 'Test Student A1', posukPractice_studentName: 'Test Student A1', b3Games_studentClass: cls })) sessionStorage.setItem(k, v);
   }, [BOY, CLASS]);
-  const problems = await playAll(page, log, 'leftover', ['sefer-hamitzvos/index.html', 'halacha/index.html', 'gematria/index.html', 'daily-checklist/index.html', 'rashi-letters/student.html', 'word-bank/index.html', 'chayus-meter/index.html'], 15);
+  const problems = await playAll(page, log, 'leftover', ['sefer-hamitzvos/index.html', 'halacha/index.html', 'gematria/index.html', 'daily-checklist/index.html', 'rashi-letters/student.html', 'word-bank/index.html', 'chayus-meter/index.html', 'chazara-cycle/index.html', 'record_pesukim/student.html', 'record-mishnayos/student.html', 'student-rewards/student.html'], 15);
   expect(await boyRecords(), 'the boy has exactly what he had').toEqual(nothing);
   expect(problems, problems.join('\n')).toEqual([]);
 });

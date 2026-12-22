@@ -2719,6 +2719,7 @@ window.addEventListener('load', async () => {
   if(account.user&&account.authorized&&!window.B3SiteSettings.getActingStudent()){
     enableTeacherPreview();studentId='teacher_preview';studentName='Teacher Preview';enterApp();return;
   }
+  window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
   const sharedId=sessionStorage.getItem('b3Games_studentId'),sharedName=sessionStorage.getItem('b3Games_studentName'),sharedPin=sessionStorage.getItem('b3Games_classPin');
   if(sharedId&&sharedName&&sharedPin){
     setNameGateMsg('Checking your existing sign-in…');

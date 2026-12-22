@@ -117,6 +117,12 @@ for (const part of [0, 1]) test(`every other Arcade game: teacher and boy play i
         await expect.poll(() => codeOf(teacher), { timeout: 45000, message: 'the teacher opened a room' }).not.toBe('');
         await student.goto(`${SITE}/multiplayer/game.html?game=${key}&b3Multiplayer=join&b3MultiplayerRoom=${codeOf(teacher)}&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
         await expect.poll(async () => Object.keys((await db('GET', `${ROOMS}/${codeOf(teacher)}/players`)) || {}).length, { timeout: 45000, message: 'the boy joined' }).toBe(2);
+        if (key === 'dreidel-championship') {   // he picks his three dreidels too, and locks them in
+          await student.locator('.dr-cards .dr-card').first().click({ timeout: 45000 });
+          await student.getByRole('button', { name: 'Use the selected dreidel 3 times' }).click({ timeout: 15000 });
+          await student.getByRole('button', { name: 'Lock in my 3 dreidels' }).click({ timeout: 15000 });
+          await expect(student.getByRole('button', { name: /Locked in/ })).toBeVisible({ timeout: 15000 });
+        }
         await teacher.getByRole('button', { name: /^Start game/ }).click({ timeout: 45000 });
       } else await Promise.all([start(teacher, key), start(student, key)]);
       for (const p of [teacher, student]) await expect.poll(() => codeOf(p), { timeout: 45000, message: key + ': a room' }).not.toBe('');
@@ -133,6 +139,17 @@ for (const part of [0, 1]) test(`every other Arcade game: teacher and boy play i
           else if (box && await p.evaluate(() => (window as any).__dreidelDebug?.state?.()?.canSpin === true)) { await p.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); }
           await p.waitForTimeout(700); continue;
         }
+        if (key === 'checkers') {   // a glowing piece, then an empty square one step away (forward for its side)
+          await p.evaluate(n => {
+            const squares = () => [...document.querySelectorAll('#board .ck-sq')] as HTMLButtonElement[], all = squares(), pairs: number[][] = [];
+            all.forEach((sq, at) => { if (!sq.querySelector('.pc.go')) return; const way = sq.querySelector('.pc.r') ? -1 : 1;
+              for (const d of [7, 9]) { const to = at + way * d; if (all[to] && !all[to].querySelector('.pc') && Math.abs(to % 8 - at % 8) === 1) pairs.push([at, to]); } });
+            const go = pairs[n % (pairs.length || 1)]; if (go) { squares()[go[0]].click(); squares()[go[1]].click(); }
+          }, i).catch(() => undefined);
+          await p.waitForTimeout(500); continue;
+        }
+        const draw = p.getByRole('button', { name: 'Draw next number' });
+        if (key === 'bingo') { if (await draw.isEnabled({ timeout: 300 }).catch(() => false)) await draw.click({ timeout: 700 }).catch(() => undefined); await p.waitForTimeout(300); continue; }
         const roll = p.getByRole('button', { name: /roll/i }).first();
         if (key === 'ludo' && await roll.isEnabled({ timeout: 300 }).catch(() => false)) await roll.click({ timeout: 700 }).catch(() => undefined);
         const all = p.locator('#board button:visible:enabled'), n = await all.count().catch(() => 0);

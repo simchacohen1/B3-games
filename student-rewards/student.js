@@ -194,6 +194,7 @@ async function login(ev){
 
 async function trySharedB3Login(){
   if(await openTeacherPreview())return;
+  window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
   const id=sessionStorage.getItem('b3Games_studentId')||sessionStorage.getItem('posukPractice_studentId')||'';
   const name=sessionStorage.getItem('b3Games_studentName')||sessionStorage.getItem('posukPractice_studentName')||'';
   const pin=sessionStorage.getItem('b3Games_classPin')||'';

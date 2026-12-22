@@ -137,3 +137,32 @@ test('Chayus Meter: a teacher demo sends nothing and is never told to sign in ag
   assert.equal(r.demo, true); assert.equal(sent, 0);
   assert.match(read('chayus-meter/panel.js'), /addEventListener\('b3-teacher-demo', \(\) => \{ signedOut = false; clearSaveProblem\(\); \}\)/);
 });
+
+test('a tool that took the teacher for the boy left in the tab is opened again as the teacher, at most twice', () => {
+  const src = /function pageTookTeacherForBoy\(\) \{[\s\S]*?\r?\n  \}\r?\n/.exec(read('game-gate.js'))[0];
+  const run = (asBoy, demo) => {
+    const store = { b3Games_studentId: 'boy1', posukPractice_studentId: 'boy1' }; let reloads = 0;
+    const window = {}, ctx = { window, isTeacherDemo: () => demo, Date, JSON, location: { pathname: '/x', reload() { reloads++; } },
+      sessionStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } } };
+    const ids = [];
+    for (let i = 0; i < 4; i++) { window.__B3_PAGE_AS_BOY__ = asBoy; vm.runInNewContext(src + ';pageTookTeacherForBoy()', ctx); ids.push(store.b3Games_studentId); }
+    return { reloads, ids };
+  };
+  assert.deepEqual(run(true, true), { reloads: 2, ids: ['boy1', undefined, undefined, undefined] });
+  assert.equal(run(true, false).reloads, 0);   // a real boy, or a teacher looking at one boy's account: never
+  assert.equal(run(false, true).reloads, 0);
+  for (const f of ['rashi-letters/student.html', 'chazara/index.html', 'chazara-cycle/app.js', 'record_pesukim/student.html', 'record-mishnayos/student.html', 'student-rewards/student.js', 'teacher-account.js'])
+    assert.match(read(f), /__B3_PAGE_AS_BOY__=true/, f);
+});
+
+test("Word Bank: words put away before the teacher was known are taken out of the boy's list again", () => {
+  const local = {}, on = {};
+  const root = { addEventListener: (n, f) => { on[n] = f; } };
+  vm.runInNewContext(read('word-bank/bank-core.js'), { window: root, sessionStorage: { getItem: k => ({ b3Games_studentId: 'boy1', b3Games_studentClass: 'c1' })[k] ?? null },
+    localStorage: { getItem: k => local[k] ?? null, setItem: (k, v) => { local[k] = String(v); }, removeItem: k => { delete local[k]; } },
+    location: { search: '' }, setTimeout: () => 0, clearTimeout() {}, URLSearchParams, CustomEvent: class {}, console, AbortSignal });
+  root.FTTWordBank.collect({ id: 'l1', title: 't' }, [{ id: 'w1', hebrew: 'אב', english: 'father' }]);
+  assert.equal(Object.keys(local).length, 1);
+  root.__B3_TEACHER_DEMO__ = true; on['b3-teacher-demo']();
+  assert.deepEqual(local, {});
+});
