@@ -65,6 +65,12 @@ test('Class Activities: a teacher names the class, a boy never does, and a teach
   assert.match(read('class-activities/view.html'), /A teacher's preview never loads or saves anything/);
 });
 
+test('Student Rewards: the teacher preview reads the prizes with the teacher\'s own sign-in, not the boys\' separate one', () => {
+  const js = read('student-rewards/student.js'), preview = js.slice(js.indexOf('async function openTeacherPreview()'), js.indexOf("Teacher preview: trial requests"));
+  assert.match(preview, /own=C\.ensureFirebase\(\)\.db/);
+  assert.doesNotMatch(preview, /[^.]\bdb\.ref\(/);
+});
+
 function serverModule(database) {
   class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
   const original = Module._load, file = require.resolve('../backend/functions/multiplayer-games.js');

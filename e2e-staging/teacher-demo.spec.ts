@@ -44,6 +44,11 @@ async function teacherPage(browser: Browser) {
     if (!body.includes('var hostOk = ')) throw new Error('staging-guard.js changed');
     await route.fulfill({ response: r, body: body.replace('var hostOk = ', () => 'var hostOk = host === ' + mine + ' || ') });
   });
+  await p.context().route(/assignment-center\/homework-common\.js/, async route => {
+    const r = await route.fetch(), body = await r.text();
+    if (!body.includes('(host === STAGING_HOST ||')) throw new Error('homework-common.js changed');
+    await route.fulfill({ response: r, body: body.replace('(host === STAGING_HOST ||', () => '(host === ' + mine + ' || host === STAGING_HOST ||') });
+  });
   await signInAdult(p, teacherAccount!, SITE);
   return p;
 }
@@ -104,6 +109,7 @@ test('Homework: sample homework can be handed in, and the homework service never
   await open(page, 'assignment-center/student.html');
   const card = page.locator('[data-assignment-card="demo-1"]');
   await expect(card).toBeVisible({ timeout: 30000 });
+  await page.waitForTimeout(1500);
   await shot(page, 'homework-1-list');
   await card.locator('summary').first().click();
   await card.locator('textarea').last().fill('I finished it');
