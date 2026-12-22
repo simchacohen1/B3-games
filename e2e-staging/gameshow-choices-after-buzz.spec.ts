@@ -5,8 +5,9 @@ import { A1, A2, A3, dbOp, Show } from './gameshow-common';
 // Multiple choice: only the question shows until someone buzzes in (boys AND teacher board). Then all see the choices,
 // only the boy who buzzed (or his helper) can tap. Read aloud: question first, choices after the buzz. A steal shows them too.
 // Needs 3 boys (students=3).
+const SITE = String(process.env.FTT_GSCHOICE_PREVIEW || '').replace(/\/$/, '');
 const CLASS = process.env.FTT_GSCHOICE_CLASS || '';
-const ENABLED = !!loadCredentials() && /^TEST-[A-Z0-9-]+$/.test(CLASS) && !['TEST-ALEF', 'TEST-BEIS'].includes(CLASS);
+const ENABLED = !!SITE && !!loadCredentials() && /^TEST-[A-Z0-9-]+$/.test(CLASS) && !['TEST-ALEF', 'TEST-BEIS'].includes(CLASS);
 const Q = [
   { q: 'How many malochim came to Avrohom?', ans: 'Three', choices: ['Two', 'One', 'Three', 'Four'], correctIndex: 2 },
   { q: 'Who lived in Sedom?', ans: 'Lot', choices: ['Eliezer', 'Lot', 'Lavan', 'Eisav'], correctIndex: 1 },
@@ -15,7 +16,7 @@ const COLORS = ['Red', 'Blue', 'Green', 'Yellow'];
 
 (ENABLED ? test : test.skip)('Game Show: choices appear only after a buzz, on every screen', async ({ browser }) => {
   test.setTimeout(8 * 60 * 1000);
-  const show = new Show(browser, CLASS);
+  const show = new Show(browser, CLASS, SITE);
   try {
     await show.open(Q, { multipleChoice: true, readChoices: true });
     const t = show.teacher;

@@ -3,13 +3,14 @@ import { loadCredentials } from './staging-common';
 import { A1, A2, buzzCall, dbOp, Show } from './gameshow-common';
 
 // The boy who pressed first wins even when his buzz reaches the server second.
+const SITE = String(process.env.FTT_GSFAIR_PREVIEW || '').replace(/\/$/, '');
 const CLASS = process.env.FTT_GSFAIR_CLASS || '';
-const ENABLED = !!loadCredentials() && /^TEST-[A-Z0-9-]+$/.test(CLASS) && !['TEST-ALEF', 'TEST-BEIS'].includes(CLASS);
+const ENABLED = !!SITE && !!loadCredentials() && /^TEST-[A-Z0-9-]+$/.test(CLASS) && !['TEST-ALEF', 'TEST-BEIS'].includes(CLASS);
 const Q = [1, 2, 3, 4, 5, 6].map(n => ({ q: `Fair question ${n}?`, ans: 'x' }));
 
 (ENABLED ? test : test.skip)('Game Show: the earliest press wins, made-up times are refused', async ({ browser }) => {
   test.setTimeout(8 * 60 * 1000);
-  const show = new Show(browser, CLASS);
+  const show = new Show(browser, CLASS, SITE);
   try {
     await show.open(Q, {});
     const t = show.teacher;

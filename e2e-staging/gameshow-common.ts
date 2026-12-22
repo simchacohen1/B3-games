@@ -1,7 +1,7 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCredentials, signInAdult, SITE, watchPage } from './staging-common';
+import { loadCredentials, signInAdult, watchPage } from './staging-common';
 
 // Shared by the Game Show browser tests: a real teacher screen and real boys' screens in the run's own temporary class.
 export const W = 'b3Games/workspaces/b3-2026';
@@ -25,7 +25,9 @@ export const buzzCall = (page: Page, body: any) => page.evaluate(async body => {
 export class Show {
   ctxs: BrowserContext[] = []; owner!: Page; teacher!: Page;
   creds = loadCredentials()!;
-  constructor(private browser: Browser, public cls: string) { fs.mkdirSync(OUT, { recursive: true }); }
+  // site = the branch's own preview (the shared SITE is the main staging address, which runs main's code).
+  constructor(private browser: Browser, public cls: string, private site: string) {
+    if (!/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(site)) throw new Error('must be a fun-torah-tools-staging address'); fs.mkdirSync(OUT, { recursive: true }); }
   get live() { return `questionSets/classes/${this.cls}/live`; }
   get set() { return `questionSets/classes/${this.cls}/set`; }
   async page() {
@@ -46,22 +48,22 @@ export class Show {
   async open(questions: any[], settings: any) {
     const adult = (f: (a: any) => boolean) => this.creds.adultAccounts.find(f)!;
     this.owner = await this.page();
-    await signInAdult(this.owner, adult(a => a.role === 'owner'));
+    await signInAdult(this.owner, adult(a => a.role === 'owner'), this.site);
     await this.owner.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
     await dbOp(this.owner, 'set', `${W}/classes/${this.cls}/toolGrants/game-show`, true);
     await dbOp(this.owner, 'set', this.set, { title: 'Temp Game Show', questions });
     await dbOp(this.owner, 'set', this.live, { qIndex: 0, revealDelayOn: false, buzzerDelayOn: false, ...settings });
     this.teacher = await this.page();
-    await signInAdult(this.teacher, adult(a => a.role === 'teacher' && a.classId === 'TEST-ALEF'));
+    await signInAdult(this.teacher, adult(a => a.role === 'teacher' && a.classId === 'TEST-ALEF'), this.site);
     await this.teacher.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
-    await this.teacher.goto(`${SITE}/game-show/teacher.html?class=${this.cls}`, { waitUntil: 'domcontentloaded' });
+    await this.teacher.goto(`${this.site}/game-show/teacher.html?class=${this.cls}`, { waitUntil: 'domcontentloaded' });
     await expect(this.teacher.locator('#qtext')).toContainText(questions[0].q, { timeout: 60000 });
     await expect(this.teacher.locator('#lockOverlay')).toBeHidden({ timeout: 30000 });
   }
   async boy(name: string) {
     const acct = this.creds.studentAccounts.find(s => s.name === name)!;
     const p = await this.page();
-    await p.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    await p.goto(this.site + '/', { waitUntil: 'domcontentloaded' });
     await expect(p.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
     await p.locator('#studentNameInput').fill(acct.name);
     await p.locator('#classPinInput').fill(acct.passcode);
@@ -70,7 +72,7 @@ export class Show {
     await mine.or(p.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 }).catch(() => undefined);
     if (await mine.isVisible().catch(() => false)) await mine.click();
     await expect(p.locator('#studentBar')).toBeVisible({ timeout: 45000 });
-    await p.goto(`${SITE}/game-show/player.html?class=${this.cls}`, { waitUntil: 'domcontentloaded' });
+    await p.goto(`${this.site}/game-show/player.html?class=${this.cls}`, { waitUntil: 'domcontentloaded' });
     await expect(p.locator('#signedInName')).toContainText(name, { timeout: 60000 });
     return p;
   }
