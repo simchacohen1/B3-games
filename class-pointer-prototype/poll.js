@@ -132,10 +132,12 @@
     const timerLabel=el('label','Auto-close: '),timerSelect=el('select');timerSelect.setAttribute('aria-label','Auto-close timer');[['30','30 seconds'],['60','1 minute'],['120','2 minutes'],['0','No timer']].forEach(([v,t])=>{const o=el('option',t);o.value=v;timerSelect.append(o)});timerSelect.value='60';timerLabel.append(timerSelect);
     const error=el('p');error.setAttribute('role','alert');const sendButton=button('Send',async()=>{
       if(!authorized||!B.started?.()){error.textContent='Open your classroom before sending a poll.';return}
+      // This tab only watches and the tab that was teaching is closed: nobody would get the poll, so say so.
+      if(window.ClassPointerTeacherTabs?.ownerClosed?.()){error.textContent='The tab that was teaching is closed, so the boys would not get this poll. Open your lesson again, then send it.';return}
       let next;try{next=C.create(selected,q.value,fields.map(f=>f.value).filter(a=>a.trim()),crypto.randomUUID(),Number(timerSelect.value))}catch(e){error.textContent=e.message;return}
       const sendingEpoch=epoch;sendButton.disabled=true;try{roster=await (window.ClassPointerDashboard?.students?.()||Promise.resolve([]))}catch{error.textContent='Could not load the class roster. Please try again.';sendButton.disabled=false;return}
       if(!authorized||sendingEpoch!==epoch||!B.started?.()){error.textContent='The classroom has ended or your sign-in changed.';sendButton.disabled=false;return}
-      stopTimers();try{window.B3UsageLog?.mark('po')}catch{}poll=next;poll.names=Object.create(null);if(poll.seconds){poll.endsAt=Date.now()+poll.seconds*1000;pollTimer=setTimeout(endPoll,poll.seconds*1000)}broadcast();teacherResults();
+      stopTimers();try{window.B3UsageLog?.mark('po')}catch{}poll=next;poll.names=Object.create(null);if(poll.seconds){poll.endsAt=Date.now()+poll.seconds*1000;pollTimer=setTimeout(endPoll,poll.seconds*1000)}window.ClassPointerTeacherTabs?.pollStarted?.();broadcast();teacherResults();
     });dialog.append(q,types,custom,timerLabel,error,sendButton,button('Cancel',close));show();
   }
   // Shown while an answer is still unconfirmed for 5+ seconds: plain words and a button, never a silent failure.
@@ -197,6 +199,8 @@
       if(resume&&!retryTimer){pending.since=Date.now();wasFailing=false;startRetry()}
       if(poll.open||dismissed!==poll.id)studentResults();return true;
     },
+    // The teacher asked a new poll from his other Class Pointer tab (teacher-tabs.js): the boys follow that one. This one goes without a word to them.
+    otherTab(){if(!B.isTeacher||!poll)return;stopTimers();poll=null;if(dialog.open)close()},
     reset(opts){
       // A reconnect in progress must not wipe an answer that is still being delivered.
       if(opts?.keepVote&&!B.isTeacher&&pending&&poll?.open)return;
