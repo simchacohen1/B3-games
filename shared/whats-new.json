@@ -16,9 +16,10 @@
         },
         {
           "title": "What's open, when",
-          "icon": "⚡",
+          "icon": "🔒",
           "items": [
-            "On Schedules, a time before class (like 6:30–8:45 AM) under After school now really opens before the first class."
+            "On Schedules, a time before class (like 6:30–8:45 AM) under After school now really opens before the first class.",
+            "What's open, when has its lock icon back, in the bar at the top, on Teacher Home and on the page itself."
           ]
         },
         {
@@ -43,6 +44,15 @@
           "icon": "🔁",
           "items": [
             "Chazara, My pesukim: the list now fills the screen so a boy sees many pesukim at once, and it opens on the newest perek you opened in Choose perakim."
+          ]
+        },
+        {
+          "title": "Game Show",
+          "icon": "🎤",
+          "items": [
+            "Multiple choice: boys see only the question at first. The colored choices appear on every screen, and are read aloud if you turned that on, once someone buzzes in.",
+            "Fair buzzer: the boy who pressed first wins, even if his internet is slower.",
+            "Multiple choice: when a boy taps a color, his answer and points are saved again. Picking a teammate to help and stealing work too."
           ]
         }
       ]
@@ -98,7 +108,7 @@
         },
         {
           "title": "What's open, when",
-          "icon": "⚡",
+          "icon": "🔒",
           "items": [
             "Much simpler: at the top it says in big letters whether the site is open or closed for your boys right now, and what is open.",
             "Tap Davening, Learning, Learning games or Recess games to open or close it until this class or break ends. Schedules have their own page.",
