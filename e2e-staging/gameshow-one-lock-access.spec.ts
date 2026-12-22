@@ -28,6 +28,17 @@ const questionsCall = (page: Page) => page.evaluate(async () => {
   const r = await fetch('https://us-central1-fun-torah-tools-staging.cloudfunctions.net/gameShowStudentQuestions', { headers: { Authorization: 'Bearer ' + token } });
   const j = await r.json(); return { status: r.status, questions: (j.questions || []).length };
 });
+// What the one lock answers this boy, and which of his classes have a class time today (fictional test classes).
+const lockSays = async (page: Page) => {
+  const r = await page.evaluate(async () => {
+    const u = (window as any).firebase.auth().currentUser, claims = (await u.getIdTokenResult()).claims;
+    const x = await fetch('https://us-central1-fun-torah-tools-staging.cloudfunctions.net/oneLockStatus', { method: 'POST', headers: { Authorization: 'Bearer ' + await u.getIdToken(), 'content-type': 'application/json' }, body: '{}' });
+    return { classId: claims.b3ClassId, status: x.status, ...(await x.json().catch(() => ({}))) };
+  });
+  const times: Record<string, unknown> = {};
+  for (const c of r.classIds || []) times[c] = (await (await rest(`multiplayerCenter/workspaces/b3-2026/classes/${c}/schedule/days`, 'GET')).json());
+  return { classId: r.classId, status: r.status, on: r.on, open: (r.open || []).includes('game-show'), openItems: (r.open || []).length, times };
+};
 const Q = [{ q: 'Who lived in Sedom?', ans: 'Lot', choices: ['Eliezer', 'Lot', 'Lavan', 'Eisav'], correctIndex: 1 }];
 
 (ENABLED ? test : test.skip)('Game Show opened on "What\'s open, when" works in a class without the older class switch', async ({ browser }) => {
@@ -42,6 +53,12 @@ const Q = [{ q: 'Who lived in Sedom?', ans: 'Lot', choices: ['Eliezer', 'Lot', '
     await meetsNow(); await setGameShow(true); await put(SWITCH, true);
     const t = show.teacher;
     const [b1, b2] = [await show.boy(A1), await show.boy(A2)];
+    // The lock itself must say open first, so a refusal below can only come from the Game Show server functions.
+    for (const b of [b1, b2]) {
+      const say = await lockSays(b);
+      console.log('LOCK', JSON.stringify(say));
+      expect(say.open, 'the lock says Game Show is open for him').toBe(true);
+    }
     for (const b of [b1, b2]) expect(await questionsCall(b), 'the server gives him the questions').toEqual({ status: 200, questions: 1 });
 
     await t.locator('#startGameShowBtn').click();
