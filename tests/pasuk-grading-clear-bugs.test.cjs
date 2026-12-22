@@ -48,7 +48,7 @@ test('reference translations come from the sefer being practiced, not always Gen
 test('every reference lookup passes the sefer through',()=>{
   const kehot=[...backend.matchAll(/fetchPosukPracticeKehotReference\((.*?)\);/g)].map(m=>m[1]);
   const tu=[...backend.matchAll(/fetchPosukPracticeTorahUmesorahReference\((.*?)\);/g)].map(m=>m[1]);
-  assert.equal(kehot.length,4);assert.equal(tu.length,5);
+  assert.equal(kehot.length,3);assert.equal(tu.length,4);   // the translation maker uses none (posuk-word-translations.test.cjs)
   for(const args of [...kehot,...tu])assert.match(args,/\.sefer$/,args);
 });
 

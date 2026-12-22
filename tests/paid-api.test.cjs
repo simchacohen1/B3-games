@@ -134,7 +134,7 @@ test('browser keeps student identity per tab and never sends credentials to othe
   await window.B3PaidApi.fetch(url, { method: 'POST' });
   assert.equal(sent.headers.get('Authorization'), 'Bearer teacher-token'); assert.equal(sent.headers.get('X-B3-Student-Pin'), null);
 });
-test('translation results populate the student cache, including existing private results', async () => {
+test("new translations wait for the owner's check and never go straight to the boys", async () => {
   const s = student(); let calls = 0;
   const levels = [{ chunks: [{ hebrew: 'שלום', translations: ['peace'] }] }];
   const handler = runtime(s).paidHandler('generateTranslationChunks', 'generation', async (req, res) => {
@@ -142,10 +142,11 @@ test('translation results populate the student cache, including existing private
   });
   const req = { method: 'POST', ip: 'test', headers, body: { posukText: 'שלום', posukTranslation: 'peace' } };
   await handler(req, response());
-  const key = 'Vayeira_19_1', path = 'posukPractice/translationChunks/' + key;
+  const key = 'Vayeira_19_1', path = 'posukPractice/translationChunksToCheck/' + key;
   await handler({ ...req, body: { ...req.body, translationCacheKey: key } }, response());
   assert.equal(calls, 1);
   assert.deepEqual(s.values.get(path).levels, levels);
+  assert.equal(s.values.has('posukPractice/translationChunks/' + key), false, 'boys can read this place, so nothing unchecked goes there');
   s.values.delete(path);
   await handler({ ...req, headers: {}, body: { ...req.body, translationCacheKey: key } }, response());
   assert.equal(s.values.has(path), false);

@@ -32,12 +32,13 @@ function stable(value) {
 // changes. Keep QUESTION_MIRROR_VERSION equal to the suffix the Chumash student
 // page puts on its questionCacheKey (record_pesukim/student.html: '_phrases_v7').
 const QUESTION_MIRROR_VERSION = 'phrases_v7';
-const cacheVersionFor = name => name === 'generateComprehensionQuestions' ? QUESTION_MIRROR_VERSION : 'v1';
+// 'hebrew_v1': translations made from the Hebrew alone. The older ones ('v1') used outside translations as a guide, so they are not reused.
+const cacheVersionFor = name => name === 'generateComprehensionQuestions' ? QUESTION_MIRROR_VERSION : name === 'generateTranslationChunks' ? 'hebrew_v1' : 'v1';
 // questionCacheKey / translationCacheKey locate the student-readable mirror;
 // they are metadata and must not change the private cache key.
 function cacheBodyFor(name, body) {
   const out = { ...(body || {}) };
-  if (name === 'generateTranslationChunks') delete out.translationCacheKey;
+  if (name === 'generateTranslationChunks') return { posukText: out.posukText };   // the only thing the translation is made from
   if (name === 'generateComprehensionQuestions') delete out.questionCacheKey;
   return out;
 }
@@ -138,7 +139,8 @@ function paidHandler(name, category, handler) {
         const key = req.body?.translationCacheKey;
         if (name !== 'generateTranslationChunks' || typeof key !== 'string' ||
             !/^[A-Za-z0-9_-]{1,120}$/.test(key) || !Array.isArray(value?.levels) || !value.levels.length) return;
-        await db.ref('posukPractice/translationChunks/' + key)
+        // New translations wait for the owner's check. Boys can read translationChunks but not translationChunksToCheck.
+        await db.ref('posukPractice/translationChunksToCheck/' + key)
           .transaction(existing => existing?.levels?.length ? undefined : {
             levels: value.levels, generatedAt: Date.now()
           });
