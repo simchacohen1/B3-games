@@ -6,6 +6,13 @@
       "label": "Dec 22–28",
       "groups": [
         {
+          "title": "Teacher Home",
+          "icon": "🏠",
+          "items": [
+            "Opening sols.tools now takes a signed-in teacher straight to Teacher Home. To look at the boys' page, use the small \"See the boys' home page\" link there."
+          ]
+        },
+        {
           "title": "What's open, when",
           "icon": "⚡",
           "items": [
