@@ -6,7 +6,10 @@ import { A1, A2, buzzCall, dbOp, Show } from './gameshow-common';
 const SITE = String(process.env.FTT_GSFAIR_PREVIEW || '').replace(/\/$/, '');
 const CLASS = process.env.FTT_GSFAIR_CLASS || '';
 const ENABLED = !!SITE && !!loadCredentials() && /^TEST-[A-Z0-9-]+$/.test(CLASS) && !['TEST-ALEF', 'TEST-BEIS'].includes(CLASS);
-const Q = [1, 2, 3, 4, 5, 6].map(n => ({ q: `Fair question ${n}?`, ans: 'x' }));
+const Q = Array.from({ length: 14 }, (_, i) => i + 1).map(n => ({ q: `Fair question ${n}?`, ans: 'x' }));
+
+// A wrong winner now and then is exactly the bug, so a retry must not hide it.
+test.describe.configure({ retries: 0 });
 
 (ENABLED ? test : test.skip)('Game Show: the earliest press wins, made-up times are refused', async ({ browser }) => {
   test.setTimeout(8 * 60 * 1000);
@@ -34,34 +37,49 @@ const Q = [1, 2, 3, 4, 5, 6].map(n => ({ q: `Fair question ${n}?`, ans: 'x' }));
     expect((await live()).buzzedBy ?? null).toBeNull();
     await buzzCall(slow, { action: 'buzz', pressedAt: open - 1000 }); // warms this boy's connection too
 
+    // What the teacher's screen saw, and when, to explain a wrong winner.
+    await t.evaluate('window.__seen = []; gameRef.on("value", s => { const v = s.val() || {}; window.__seen.push({ t: Date.now(), pool: v.buzzPool || null, by: v.buzzedBy || null }); })');
+
     // The slow boy's buzz is held back on its way to the server.
-    const arrivals: string[] = [];
-    let lag = 200;
-    await slow.route('**/gameShowStudentAction', async r => { if (r.request().method() === 'POST') { await new Promise(d => setTimeout(d, lag)); arrivals.push('slow'); } await r.continue(); });
-    await fast.route('**/gameShowStudentAction', async r => { if (r.request().method() === 'POST') arrivals.push('fast'); await r.continue(); });
+    const sent: Record<string, { at: number; pressedAt: number }> = {};
+    const lag = 200;
+    const hold = (p: typeof slow, who: string, ms: number) => p.route('**/gameShowStudentAction', async r => {
+      if (r.request().method() === 'POST') { if (ms) await new Promise(d => setTimeout(d, ms)); sent[who] = { at: Date.now(), pressedAt: r.request().postDataJSON().pressedAt }; }
+      await r.continue();
+    });
+    await hold(slow, 'slow', lag); await hold(fast, 'fast', 0);
+    const wrong: string[] = [];
     const race = async (name: string) => {
-      arrivals.length = 0;
-      const pressed = await slow.evaluate(() => { document.getElementById('buzzBtn')!.click(); return Date.now(); });
-      const pressed2 = await fast.evaluate(() => { document.getElementById('buzzBtn')!.click(); return Date.now(); });
-      expect(pressed2, 'the slow boy really pressed first').toBeGreaterThan(pressed);
-      await expect.poll(async () => (await live()).buzzedBy ?? null, { timeout: 20000 }).toBe(A2);
-      expect(arrivals, name + ': his buzz left last').toEqual(['fast', 'slow']);
+      delete sent.slow; delete sent.fast;
+      const press = 'document.getElementById("buzzBtn").click(); ({ t: Date.now(), offset: serverOffset })';
+      const first = await slow.evaluate(press) as { t: number; offset: number };
+      const second = await fast.evaluate(press) as { t: number; offset: number };
+      expect(second.t, 'the slow boy really pressed first').toBeGreaterThan(first.t);
+      await expect.poll(async () => (await live()).buzzedBy ?? null, { timeout: 20000 }).not.toBeNull();
+      const winner = (await live()).buzzedBy;
+      await expect.poll(() => !!sent.slow && !!sent.fast).toBe(true);
+      const seen = (await t.evaluate('window.__seen.splice(0)') as { t: number; pool: any; by: string | null }[]).filter(x => x.t >= first.t).map(x => ({ ...x, t: x.t - first.t }));
+      console.log('RACE', JSON.stringify({ name, winner, realGap: second.t - first.t, clockDifference: second.offset - first.offset, sentGap: sent.fast.pressedAt - sent.slow.pressedAt, slowLeft: sent.slow.at - first.t, fastLeft: sent.fast.at - first.t, seen }));
+      expect(sent.slow.at, name + ': his buzz left last').toBeGreaterThan(sent.fast.at);
+      if (winner !== A2) { wrong.push(name); return; }
       await expect(slow.locator('#status')).toContainText("You're first!");
       await expect(fast.locator('#status')).toContainText(A2 + ' buzzed in first.');
     };
-    await next(1); await race('plain');
+    let n = 1;
+    await next(n++); await race('plain 1');
     await show.shot(slow, 'fair-1-slow-boy-pressed-first-wins'); await show.shot(fast, 'fair-1-fast-boy-pressed-second'); await show.shot(t, 'fair-1-teacher');
-    await next(2); await race('plain again');
+    for (let i = 2; i <= 6; i++) { await next(n++); await race('plain ' + i); }
 
-    // Same race with "Randomize the winner" on: the teacher screen picks, by press time.
+    // Same races with "Randomize the winner" on: the teacher screen picks, by press time.
     await dbOp(t, 'update', show.live, { revealDelayOn: true, revealDelaySeconds: 0.1, preferUnanswered: false });
     await expect(t.locator('#revealDelayToggle')).toBeChecked();
-    await next(3); await race('teacher-picked');
+    for (let i = 1; i <= 6; i++) { await next(n++); await race('teacher-picked ' + i); }
+    expect(wrong, 'races the wrong boy won').toEqual([]);
 
     // A lone buzz still wins, and quickly.
     await dbOp(t, 'update', show.live, { revealDelayOn: false });
     await expect(t.locator('#revealDelayToggle')).not.toBeChecked();
-    await next(4);
+    await next(n++);
     await fast.locator('#buzzBtn').click();
     await expect(t.locator('#buzzedName')).toHaveText(A1, { timeout: 5000 });
   } finally { await show.close(); }
