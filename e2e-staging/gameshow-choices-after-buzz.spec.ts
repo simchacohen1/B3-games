@@ -1,0 +1,100 @@
+import { test, expect, type Page } from '@playwright/test';
+import { loadCredentials } from './staging-common';
+import { A1, A2, A3, dbOp, Show } from './gameshow-common';
+
+// Multiple choice: only the question shows until someone buzzes in (boys AND teacher board). Then all see the choices,
+// only the boy who buzzed (or his helper) can tap. Read aloud: question first, choices after the buzz. A steal shows them too.
+// Needs 3 boys (students=3).
+const CLASS = process.env.FTT_GSCHOICE_CLASS || '';
+const ENABLED = !!loadCredentials() && /^TEST-[A-Z0-9-]+$/.test(CLASS) && !['TEST-ALEF', 'TEST-BEIS'].includes(CLASS);
+const Q = [
+  { q: 'How many malochim came to Avrohom?', ans: 'Three', choices: ['Two', 'One', 'Three', 'Four'], correctIndex: 2 },
+  { q: 'Who lived in Sedom?', ans: 'Lot', choices: ['Eliezer', 'Lot', 'Lavan', 'Eisav'], correctIndex: 1 },
+];
+const COLORS = ['Red', 'Blue', 'Green', 'Yellow'];
+
+(ENABLED ? test : test.skip)('Game Show: choices appear only after a buzz, on every screen', async ({ browser }) => {
+  test.setTimeout(8 * 60 * 1000);
+  const show = new Show(browser, CLASS);
+  try {
+    await show.open(Q, { multipleChoice: true, readChoices: true });
+    const t = show.teacher;
+    const boys = await Promise.all([show.boy(A1), show.boy(A2), show.boy(A3)]);
+    const [b1, b2, b3] = boys;
+    const board = t.locator('#teacherColorChoices');
+    const choices = (p: Page) => p.locator('#choiceButtons button');
+    const hiddenEverywhere = async (q: typeof Q[0]) => {
+      await expect(board).toBeHidden();
+      for (const p of boys) { await expect(p.locator('#qtext')).toHaveText(q.q); await expect(choices(p)).toHaveCount(0); }
+      for (const p of [t, ...boys]) for (const [i, c] of q.choices.entries()) await expect(p.getByText(`${COLORS[i]}: ${c}`)).toHaveCount(0);
+    };
+    const shownEverywhere = async (q: typeof Q[0], canTap: Page | null) => {
+      const want = q.choices.map((c, i) => `${COLORS[i]}: ${c}`);
+      await expect(board.locator('div')).toHaveText(want);
+      await expect(board).toBeVisible();
+      for (const p of boys) {
+        await expect(choices(p)).toHaveText(want);
+        for (let i = 0; i < want.length; i++) await (p === canTap ? expect(choices(p).nth(i)).toBeEnabled() : expect(choices(p).nth(i)).toBeDisabled());
+      }
+    };
+    const spoken = () => t.evaluate(() => (window as any).__spoken as string[]);
+    const finishReading = () => t.evaluate(() => (window as any).__finish?.());
+
+    // ---- round 1: every boy for himself ----
+    await expect(board).toBeHidden();
+    await t.locator('#startGameShowBtn').click();
+    await expect.poll(async () => (await spoken()).length, { timeout: 20000 }).toBe(1);
+    expect((await spoken())[0]).toContain(Q[0].q);
+    expect((await spoken())[0]).not.toMatch(/Red|Blue|Green|Yellow/);
+    await expect(b1.locator('#countdown')).toHaveText('Listen to the question…');
+    await hiddenEverywhere(Q[0]);
+    await finishReading();
+    await expect(b1.locator('#countdown')).toHaveText('');
+    await b1.waitForTimeout(600);
+    await hiddenEverywhere(Q[0]);
+    await show.shot(t, 'choices-1-before-buzz-teacher'); await show.shot(b1, 'choices-1-before-buzz-boy');
+
+    await b1.locator('#buzzBtn').click();
+    await expect(t.locator('#buzzedName')).toHaveText(A1, { timeout: 20000 });
+    await shownEverywhere(Q[0], b1);
+    await expect.poll(async () => (await spoken()).length).toBe(2);
+    expect((await spoken())[1]).toMatch(/Red: Two.*Blue: One.*Green: Three.*Yellow: Four/);
+    await show.shot(t, 'choices-2-after-buzz-teacher'); await show.shot(b1, 'choices-2-after-buzz-boy-who-buzzed'); await show.shot(b2, 'choices-2-after-buzz-other-boy');
+    for (const p of [t, b1, b2]) expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'fits one screen at 1366x768').toBeLessThanOrEqual(1);
+
+    // Clearing the buzzer hides them again.
+    await t.getByRole('button', { name: 'Clear buzzer' }).click();
+    await hiddenEverywhere(Q[0]);
+
+    // Does the tap itself count? (separate from this change: recorded, see the run's log)
+    await b1.locator('#buzzBtn').click();
+    await expect(t.locator('#buzzedName')).toHaveText(A1, { timeout: 20000 });
+    await choices(b1).nth(2).click();
+    await b1.waitForTimeout(4000);
+    console.log('TAP RESULT', JSON.stringify({ feedback: await b1.locator('#answerFeedback').textContent(), answerState: (await dbOp(t, 'get', show.live)).answerState || null }));
+
+    // ---- round 2: teams. A = A1 + A3, B = A2 ----
+    await dbOp(t, 'update', show.live, { teamMode: true, readChoices: false });
+    await expect(t.locator('#teamModeToggle')).toBeChecked();
+    await t.getByRole('button', { name: 'Next ▶' }).click();
+    await hiddenEverywhere(Q[1]);
+    await expect(b1.locator('#myTeamLabel')).toContainText('Team A');
+    const contestants = (await dbOp(t, 'get', show.live)).contestants;
+    const inA = contestants.A === A1 ? b1 : b3, mateA = inA === b1 ? b3 : b1, mateName = inA === b1 ? A3 : A1;
+    await inA.waitForTimeout(600);
+    await inA.locator('#buzzBtn').click();
+    await expect(t.locator('#buzzedName')).toHaveText(contestants.A, { timeout: 20000 });
+    await shownEverywhere(Q[1], inA);
+    // helper
+    await dbOp(t, 'update', show.live, { helperName: mateName });
+    await shownEverywhere(Q[1], mateA);
+    // Team A misses: the state a wrong answer leaves behind.
+    await dbOp(t, 'update', show.live, { buzzedBy: null, selectedPlayer: null, helperName: null, stealTeam: 'B', stealUsed: true });
+    await shownEverywhere(Q[1], null);
+    await show.shot(b2, 'choices-3-steal-open-other-team');
+    await b2.locator('#buzzBtn').click();
+    await expect(t.locator('#buzzedName')).toHaveText(A2, { timeout: 20000 });
+    await shownEverywhere(Q[1], b2);
+    await show.shot(b2, 'choices-4-steal-buzzed'); await show.shot(t, 'choices-4-steal-teacher');
+  } finally { await show.close(); }
+});
