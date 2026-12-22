@@ -2,6 +2,20 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-22",
+      "label": "Dec 22–28",
+      "groups": [
+        {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "New \"Smaller parts\" button: a boy can record a posuk in very small pieces, the way it is translated. Still one send and one grade. Ready for most of Bereishis 23.",
+            "Add or fix the smaller parts of any posuk: Translations, then Smaller parts. Tap between two words to add or remove a break."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-15",
       "label": "Dec 15–21",
       "groups": [
