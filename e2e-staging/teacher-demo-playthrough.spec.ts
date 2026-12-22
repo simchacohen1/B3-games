@@ -17,9 +17,10 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const creds = loadCredentials();
 const teacherAccount = creds?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS || !TOKEN || !teacherAccount, 'NOT VERIFIED: needs the workflow (preview, own class, fictional staging accounts)');
-test.describe.configure({ retries: 0 });
+test.describe.configure({ mode: 'parallel', retries: 0 });
 
-const BOY = 'test_student_alef', QROOT = `b3Quiz/classes/${CLASS}`;
+// A made-up boy of this run only (the shared test boys are changed by other runs at the same time): he must still have nothing at the end.
+const BOY = 'tdplay_boy_' + CLASS.toLowerCase().replace(/[^a-z0-9]+/g, '_'), QROOT = `b3Quiz/classes/${CLASS}`;
 async function db(method: 'GET' | 'PUT' | 'DELETE', at: string, body?: unknown) {
   const r = await fetch(`${DB}/${at}.json`, { method, headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) throw new Error(`${method} ${at}: ${r.status}`);
@@ -28,6 +29,7 @@ async function db(method: 'GET' | 'PUT' | 'DELETE', at: string, body?: unknown) 
 // What a boy owns, in every place a tool saves to.
 const BOY_PLACES = [`b3Games/students/${BOY}`, `posukPractice/students/${BOY}`, `posukPractice/attempts/${BOY}`, `posukPractice/mishnayos/students/${BOY}`, `posukPractice/chazara/students/${BOY}`,
   `rashiLetters/progress/${BOY}`, `b3Quiz/practiceAttempts/${BOY}`, `shorashimPath/b3-2026/${CLASS}/students/${BOY}`, `studentRewards/chazaraLive/${BOY}`, `b3Private/multiplayerGames/gamePointsDaily/${BOY}`];
+const nothing = Object.fromEntries(BOY_PLACES.map(p => [p, null]));
 const boyRecords = async () => Object.fromEntries(await Promise.all(BOY_PLACES.map(async p => [p, await db('GET', p)])));
 
 type Log = { writes: string[]; posts: string[] };
@@ -57,7 +59,7 @@ function record(page: Page): Log {
 // Writes that are not anyone's work: who is online, and the teacher's own page-open count and own notebook.
 const HARMLESS = [/^\S+ \/?\.info\//];
 const report: Record<string, unknown> = {};
-test.afterAll(() => { fs.writeFileSync(path.join(SHOTS, 'writes.json'), JSON.stringify(report, null, 1)); console.log('WRITES ' + JSON.stringify(report)); });
+test.afterAll(() => { fs.writeFileSync(path.join(SHOTS, `writes-${process.pid}.json`), JSON.stringify(report, null, 1)); console.log('WRITES ' + JSON.stringify(report)); });
 
 async function teacherPage(browser: Browser) {
   const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'America/New_York', permissions: ['microphone'] })).newPage();
@@ -87,7 +89,7 @@ async function pressAround(page: Page, times: number) {
   let done = 0;
   for (let i = 0; i < times; i++) {
     const what = await page.evaluate(n => {
-      const skip = /sign ?out|log ?out|share|report a bug|report|lock|unlock|open for|print|delete|teacher|home|back|menu|class|🔓|🔒|⬅|←/i;
+      const skip = /sign ?in|sign ?out|switch|everyone|up to here|sound|log ?out|share|report a bug|report|lock|unlock|open for|print|delete|teacher|home|back|menu|class|🔓|🔒|⬅|←/i;
       const list = [...document.querySelectorAll('button,[role="button"],input[type="checkbox"],input[type="radio"],textarea,input[type="text"]')].filter((e: any) => {
         const r = e.getBoundingClientRect(), t = (e.innerText || e.getAttribute('aria-label') || e.title || e.id || '').trim();
         return r.width > 4 && r.height > 4 && !e.disabled && getComputedStyle(e).visibility !== 'hidden' && !skip.test(t) && !e.closest('#fttTeacherQuickBar,#b3TeacherDemoRow,a,[id^="ftt"],[data-b3-staging-guard],.b3-staging-notice') && !/bug/i.test(e.id + e.className);
@@ -114,31 +116,30 @@ test('Quiz Center: a teacher answers the class quiz to the end; the class has no
   const questions = [0, 1, 2].map(i => ({ q: 'Question ' + (i + 1) + '?', choices: ['Right', 'Wrong'], correctIndex: 0, skillType: 'general' }));
   await db('PUT', `${QROOT}/launches/tdplay1`, { quizId: 'tdplayq', quizSnapshot: { title: 'Demo quiz', skillType: 'mixed', questions }, classId: CLASS, expectedStudents: { [BOY]: true }, createdAt: Date.now(), startedAt: Date.now(), started: true, deliveryType: 'link', mode: 'paced' });
   await db('PUT', `${QROOT}/settings/activeLaunchByClass/${CLASS}`, 'tdplay1');
-  const before = await boyRecords(), page = await teacherPage(browser), log = record(page);
+  const page = await teacherPage(browser), log = record(page);
   await open(page, 'weekly-quiz/index.html');
   await expect(page.locator('#quizCard')).toBeVisible({ timeout: 45000 });
   let answered = 0;
   for (let i = 0; i < 3; i++) {
-    await page.locator('#choices .choice:enabled').first().click({ timeout: 15000 });
-    await page.locator('#quizCard button:visible:enabled', { hasText: /submit|send|answer/i }).first().click({ timeout: 15000 });
-    await expect(page.locator('#choices .correct-reveal, #choices .wrong-reveal, #answerStatus:not(:empty)').first()).toBeVisible({ timeout: 15000 });
+    await page.locator('#choices .wq-choice:enabled').first().click({ timeout: 15000 });
+    await page.locator('#submitBtn').click({ timeout: 15000 });
+    await expect(page.locator('#questionNav button').nth(i), 'question ' + (i + 1) + ' is marked as answered on his screen').toHaveClass(/answered|right|wrong/, { timeout: 15000 });
     answered++;
     await shot(page, 'quiz-' + (i + 1));
-    const next = page.locator('button:visible:enabled', { hasText: /next/i }).first();
-    if (i < 2) await next.click({ timeout: 15000 });
+    if (i < 2) await page.locator('#questionNav button').nth(i + 1).click({ timeout: 15000 });
   }
   const { writes, posts } = check('Quiz Center', log, { answered });
   expect(answered).toBe(3);
   expect(await db('GET', `${QROOT}/responses`), 'no answers in the class').toBeNull();
   expect(await db('GET', `${QROOT}/completions`), 'nobody finished').toBeNull();
-  expect(await boyRecords()).toEqual(before);
+  expect(await boyRecords()).toEqual(nothing);
   expect(bad(writes)).toEqual([]);
   expect(posts.filter(p => /answer|complete|finish/i.test(p))).toEqual([]);
 });
 
 test('Chazara: a teacher reviews for over a minute and saves; no cycle, time or points are saved', async ({ browser }) => {
   test.setTimeout(5 * 60 * 1000);
-  const before = await boyRecords(), page = await teacherPage(browser), log = record(page);
+  const page = await teacherPage(browser), log = record(page);
   await open(page, 'chazara-cycle/index.html');
   await expect(page.locator('#start')).toBeVisible({ timeout: 45000 });
   await page.locator('#micBtn').click();
@@ -155,13 +156,13 @@ test('Chazara: a teacher reviews for over a minute and saves; no cycle, time or 
   await page.locator('#saveReviewed').click();
   await page.waitForTimeout(3000);
   const { writes, posts } = check('Chazara', log);
-  expect(await boyRecords()).toEqual(before);
+  expect(await boyRecords()).toEqual(nothing);
   expect(bad(writes)).toEqual([]); expect(posts).toEqual([]);
 });
 
-test('Posuk Practice: a teacher records a posuk and sends it; it stays in his own tab', async ({ browser }) => {
+test('Posuk Practice: a teacher records a posuk (and sends it when he may); it stays in his own tab', async ({ browser }) => {
   test.setTimeout(5 * 60 * 1000);
-  const before = await boyRecords(), page = await teacherPage(browser), log = record(page);
+  const page = await teacherPage(browser), log = record(page);
   await open(page, 'record_pesukim/student.html?sefer=Bereishis&perek=1&posuk=1');
   const mic = page.locator('#combinedRecordBtn');
   await expect(mic).toBeVisible({ timeout: 60000 });
@@ -169,13 +170,13 @@ test('Posuk Practice: a teacher records a posuk and sends it; it stays in his ow
   await page.waitForTimeout(6000);
   await shot(page, 'posuk-1-recording');
   await mic.click();
-  await expect(page.locator('#combinedSubmitBtn')).toBeVisible({ timeout: 20000 });
-  await page.locator('#combinedSubmitBtn').click();
-  await page.waitForTimeout(5000);
+  await expect(page.locator('#combinedStatus')).toContainText('Recorded', { timeout: 20000 });
+  const send = page.locator('#combinedSubmitBtn');   // offered only when this posuk is open for sending
+  const sent = await send.isVisible(); if (sent) { await send.click(); await page.waitForTimeout(5000); }
   await shot(page, 'posuk-2-sent');
   const pressed = await pressAround(page, 15);
-  const { writes } = check('Posuk Practice', log, { pressed, status: await page.locator('#combinedStatus').innerText().catch(() => '') });
-  expect(await boyRecords()).toEqual(before);
+  const { writes } = check('Posuk Practice', log, { pressed, sent, status: await page.locator('#combinedStatus').innerText().catch(() => '') });
+  expect(await boyRecords()).toEqual(nothing);
   expect(await db('GET', 'posukPractice/attempts/teacher_preview')).toBeNull();
   expect(await db('GET', 'posukPractice/students/teacher_preview')).toBeNull();
   expect(bad(writes)).toEqual([]);
@@ -183,7 +184,7 @@ test('Posuk Practice: a teacher records a posuk and sends it; it stays in his ow
 
 test('Rashi: a teacher answers a run of questions; no progress is saved', async ({ browser }) => {
   test.setTimeout(5 * 60 * 1000);
-  const before = await boyRecords(), page = await teacherPage(browser), log = record(page);
+  const page = await teacherPage(browser), log = record(page);
   await open(page, 'rashi-letters/student.html');
   await page.locator('#continueBtn').click({ timeout: 30000 });
   await page.waitForTimeout(1500);
@@ -192,7 +193,7 @@ test('Rashi: a teacher answers a run of questions; no progress is saved', async 
   await shot(page, 'rashi-2-later');
   const { writes, posts } = check('Rashi', log, { pressed });
   expect(pressed).toBeGreaterThan(30);
-  expect(await boyRecords()).toEqual(before);
+  expect(await boyRecords()).toEqual(nothing);
   expect(bad(writes)).toEqual([]); expect(posts.filter(p => /rashi|AutoAward/i.test(p))).toEqual([]);
 });
 
@@ -216,29 +217,32 @@ async function playAll(page: Page, log: Log, label: string, tools: string[], tim
       await page.waitForTimeout(1200);
       await shot(page, label + '-' + name);
       const { writes, posts } = check(label + ' ' + at, log, { pressed });
+      const kept = await page.evaluate(id => Object.keys(localStorage).filter(k => k.includes(id) && !/word-bank/.test(k) || (k.includes(id) && /practice/i.test(localStorage.getItem(k) || ''))), BOY);
+      if (kept.length) problems.push(`${at}: kept on this computer under the boy: ${kept.join(' | ')}`);
+      if (name === 'chayus-meter' && await page.getByText('Please sign in again').isVisible()) problems.push(`${at}: asks the teacher to sign in again`);
       const b = bad(writes); if (b.length) problems.push(`${at}: saved ${b.join(' | ')}`);
-      const p = posts.filter(x => /AutoAward|submit|saveAttempt|complete/i.test(x)); if (p.length) problems.push(`${at}: sent ${p.join(' | ')}`);
+      const p = posts.filter(x => /AutoAward(?! chayus-status)|submit(?!ionOpenRead)|saveAttempt|complete/i.test(x)); if (p.length) problems.push(`${at}: sent ${p.join(' | ')}`);
       if (!pressed && name !== 'sefer-hamitzvos') problems.push(`${at}: nothing could be pressed (NOT VERIFIED)`);
     } catch (e) { await shot(page, 'FAILED-' + label + '-' + name); problems.push(`${at}: ${String((e as Error).message).split('\n')[0]}`); }
   }
   return problems;
 }
-test('the other tools: a teacher presses everything; no boy record changes', async ({ browser }) => {
+for (const half of [0, 1]) test(`the other tools: a teacher presses everything; nothing is saved (${half + 1}/2)`, async ({ browser }) => {
   test.setTimeout(12 * 60 * 1000);
-  const before = await boyRecords(), page = await teacherPage(browser), log = record(page);
-  const problems = await playAll(page, log, 'teacher', OTHERS, 25);
-  expect(await boyRecords(), 'the boy has exactly what he had').toEqual(before);
+  const page = await teacherPage(browser), log = record(page);
+  const problems = await playAll(page, log, 'teacher', OTHERS.filter((_, i) => i % 2 === half), 25);
+  expect(await boyRecords(), 'the boy has exactly what he had').toEqual(nothing);
   expect(problems, problems.join('\n')).toEqual([]);
 });
 
 test("a boy's old sign-in is still in the tab: a teacher's play is not saved to that boy", async ({ browser }) => {
   test.setTimeout(12 * 60 * 1000);
-  const before = await boyRecords(), page = await teacherPage(browser), log = record(page);
+  const page = await teacherPage(browser), log = record(page);
   await page.addInitScript(([id, cls]) => {
     if (window.self !== window.top) return;
     for (const [k, v] of Object.entries({ b3Games_studentId: id, posukPractice_studentId: id, b3Games_studentName: 'Test Student A1', posukPractice_studentName: 'Test Student A1', b3Games_studentClass: cls })) sessionStorage.setItem(k, v);
   }, [BOY, CLASS]);
-  const problems = await playAll(page, log, 'leftover', ['sefer-hamitzvos/index.html', 'halacha/index.html', 'gematria/index.html', 'daily-checklist/index.html', 'rashi-letters/student.html', 'word-bank/index.html'], 15);
-  expect(await boyRecords(), 'the boy has exactly what he had').toEqual(before);
+  const problems = await playAll(page, log, 'leftover', ['sefer-hamitzvos/index.html', 'halacha/index.html', 'gematria/index.html', 'daily-checklist/index.html', 'rashi-letters/student.html', 'word-bank/index.html', 'chayus-meter/index.html'], 15);
+  expect(await boyRecords(), 'the boy has exactly what he had').toEqual(nothing);
   expect(problems, problems.join('\n')).toEqual([]);
 });

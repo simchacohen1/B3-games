@@ -7,7 +7,8 @@
   const API = 'https://us-central1-b3-games.cloudfunctions.net/funTorahVocabularyBank';
   const clean = value => String(value || '').trim().replace(/\s+/g, ' ');
   function context() {
-    const studentId = clean(sessionStorage.getItem('b3Games_studentId') || sessionStorage.getItem('posukPractice_studentId'));
+    // A teacher's demo never uses a boy's sign-in left in this tab.
+    const studentId = root.__B3_TEACHER_DEMO__ === true ? '' : clean(sessionStorage.getItem('b3Games_studentId') || sessionStorage.getItem('posukPractice_studentId'));
     const classId = clean(sessionStorage.getItem('b3Games_studentClass') || new URLSearchParams(location.search).get('class'));
     const workspaceId = clean(sessionStorage.getItem('b3Games_workspaceId')) || 'b3-2026';
     return { studentId, classId, workspaceId };

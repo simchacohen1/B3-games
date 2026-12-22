@@ -115,3 +115,25 @@ test('Shorashim: the Shoresh games are open for a teacher at once; a boy still h
   assert.equal(now(true).open, true); assert.deepEqual([...now(true).ids], ['a', 'b']);
   assert.equal(now(false).open, false);
 });
+
+test("a boy's sign-in left in the tab: the coloring page and the Word Bank never use it for a teacher", () => {
+  const session = { getItem: k => (k === 'b3Games_studentId' ? 'boy1' : null) };
+  const boyId = /const boyId=(\(\)=>.*?);\r?\n/.exec(read('sefer-hamitzvos/index.html'))[1];
+  const who = demo => vm.runInNewContext('(' + boyId + ')()', { window: demo ? { __B3_TEACHER_DEMO__: true } : {}, sessionStorage: session });
+  assert.equal(who(true), ''); assert.equal(who(false), 'boy1');
+  const html = read('sefer-hamitzvos/index.html');
+  assert.match(html, /const key=n=>\{const student=boyId\(\);/); assert.match(html, /function studentCardPath\(card\)\{const sid=boyId\(\);/);
+  assert.match(html, /addEventListener\('b3-teacher-demo',\(\)=>load\(num\)\)/);
+  assert.match(read('word-bank/bank-core.js'), /studentId = root\.__B3_TEACHER_DEMO__ === true \? '' :/);
+});
+
+test('Chayus Meter: a teacher demo sends nothing and is never told to sign in again', async () => {
+  let sent = 0;
+  const auth = () => ({ currentUser: { getIdToken: async () => 't' }, onAuthStateChanged: () => () => {} });
+  const window = { __B3_TEACHER_DEMO__: true, firebase: { apps: [{ options: { projectId: 'p' } }], auth, app: () => ({ auth }) }, B3_FIREBASE_CONFIG: { projectId: 'p' }, addEventListener() {} };
+  const document = { currentScript: null, head: { appendChild() {} }, createElement: () => ({}), querySelector: () => null };
+  vm.runInNewContext(read('chayus-meter/points.js'), { window, document, location: { href: '' }, fetch: async () => { sent++; return { ok: true, json: async () => ({ ok: true }) }; }, setTimeout, clearTimeout, AbortController, URL, Promise, Object, Error, String, Number, Math, console, firebase: window.firebase });
+  const r = await window.ChayusPoints.report(600);
+  assert.equal(r.demo, true); assert.equal(sent, 0);
+  assert.match(read('chayus-meter/panel.js'), /addEventListener\('b3-teacher-demo', \(\) => \{ signedOut = false; clearSaveProblem\(\); \}\)/);
+});
