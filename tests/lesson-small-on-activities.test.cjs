@@ -31,7 +31,7 @@ test('Show large to everyone is sent with its own number and starts again at 0 f
   assert.match(room, /if\(stream\)\{activityPresentationId=crypto\.randomUUID\(\);activityLarge=0\}/);
   assert.match(room, /active:true,large:activityLarge\}/);
   assert.match(src, /savedView\(\)\.large!==lessonId\+':'\+message\.large/);
-  assert.match(read('teacher-dashboard.js'), /showLessonLarge/);
+  assert.match(read('classroom-annotate.js'), /showLessonLarge/);
 });
 
 // Staging, 23 Dec 2026: the "Report a bug" button chose the empty part of the lesson column and sat hidden underneath it.
