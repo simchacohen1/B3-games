@@ -11,7 +11,7 @@
 <script src="firebase-config.js"></script>
 <script src="arcade-open-policy.js?v=20261218-ol1"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-schedule.js?v=20261217-six1"></script>
-<script src="shared/one-lock.js?v=20261222-before1"></script>
+<script src="shared/one-lock.js?v=20261222-before1"></script><script src="class-also.js?v=20261223-also2"></script>
 <script src="shared/home-tool-registry.js?v=20261222-reports1"></script><script src="shared/one-lock-icons.js?v=20261221-icons3"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--green:#15803d;--red:#b91c1c;--amber:#92400e}
@@ -60,6 +60,9 @@
   .toEnd{font-weight:700}
   .grow button.mins,#oneGo button.mins{background:#fff;color:var(--blue);border:2px solid var(--blue);font-weight:700}
   #oneGo .ask{font-size:14px;font-weight:600}
+  /* A teacher of several classes: tick the ones that get the same change (class-also.js). */
+  #also{flex:none}#also .also-apply{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:7px 14px;border:1px dashed #94a3b8;border-radius:12px;background:#f8fafc;font-size:15px}
+  #also label{display:inline-flex;align-items:center;gap:5px;font-weight:600;cursor:pointer}#also small{flex-basis:100%;color:var(--mut);font-size:13px}
   .links{display:flex;gap:16px;flex:none;align-items:center;font-size:15px}
   .links button,.links a{background:none;color:var(--blue);padding:2px 0;text-decoration:underline;font-size:15px}
   #planLink{margin-left:auto;font-size:13px;color:var(--mut)}
@@ -142,6 +145,7 @@
     <div id="mainView" style="display:flex;flex-direction:column;gap:12px">
       <div id="banner" role="status" aria-live="polite"><h2 id="bannerTitle">Checking…</h2><p id="bannerList"></p><p class="preview" id="bannerPreview" hidden></p></div>
       <div id="rows" aria-label="Open or close a group"></div>
+      <div id="also" hidden></div>
       <div class="links">
         <button type="button" id="pickOne">Open one game for some boys…</button>
         <button type="button" id="logBtn">Who changed it</button>
@@ -179,6 +183,6 @@
   <div id="logList"></div>
   <div class="actions"><button type="button" id="logClose">Done</button></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261222-log1"></script>
+<script src="one-lock-editor.js?v=20261223-also2"></script>
 </body>
 </html>

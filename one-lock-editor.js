@@ -10,6 +10,9 @@
    In each time a whole group opens with one tap, and "Just one item…" opens or locks one item unlike its group. Class times and
    breaks can be added, moved and removed here too; they are saved where the Class times page keeps them (one place).
    OPEN TO EVERY TEACHER (owner, 20 Dec 2026), for his own classes; the owner and admins see every class. Boys never.
+   SEVERAL CLASSES AT ONCE: a teacher of 2 to 9 classes can tick his other classes (class-also.js). A group or a game opened or
+   closed for the whole class is then saved for each ticked class too, each one checked by the server and ending at its own time.
+   Some boys, and Schedules, are for the one class only.
    The owner also gets the switch for the whole site ("Turn off the new lock": one tap back to the old locks).
    The staging build swaps the owner's e-mail for the staging owner's. */
 (function () {
@@ -425,9 +428,9 @@
     return row;
   }
   // The class time or break running now for this class, or undefined.
-  function slotNow() {
+  function slotNow(plan) {
     var now = Date.now(), m = minute(new Date(now).toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }));
-    return L.classSlotsOf(L.withTimes(rec || null, times || {}), now).filter(function (s) { return m >= s.start && m < s.end; })[0];
+    return L.classSlotsOf(plan || L.withTimes(rec || null, times || {}), now).filter(function (s) { return m >= s.start && m < s.end; })[0];
   }
   function breakNow() { var s = slotNow(); return !!s && /^b/.test(s.key || ''); }
   // Closing during a break asks once more (22 Dec 2026: B3 ET was locked for the last minutes of its break).
@@ -450,8 +453,31 @@
   function setGroup(cat, on, minutes) {
     var body = { action: 'openNow', who: 'class', items: idsOf(cat), on: on };
     if (minutes) body.minutes = minutes;
+    var inBreak = breakNow();
     asking = '';
-    send(body, function (j) { return nameOfCat(cat) + (on ? ' is open' : ' is closed') + ' until ' + when(j.until) + '.'; }, true);
+    send(body, function (j) { return nameOfCat(cat) + (on ? ' is open' : ' is closed') + ' until ' + when(j.until) + '.'; }, true,
+      // He was asked about this class's break only, so a ticked class that is in its own break stays as it is.
+      function (id) { return on || inBreak ? post(Object.assign({}, body, { classId: id })) : breakEnds(id).then(function (end) {
+        if (end) throw new Error('it is break there until ' + end + ', so nothing was closed');
+        return post(Object.assign({}, body, { classId: id }));
+      }); });
+  }
+  // When the break another class is in right now ends ("10:42 am"), or ''.
+  function breakEnds(id) {
+    return value(timesPath(id)).then(function (v) {
+      var s = slotNow(L.withTimes(null, timesFrom(id, v)));
+      return s && /^b/.test(s.key || '') ? show12(plus('00:00', s.end)) : '';
+    });
+  }
+
+  // ---------- Several classes at once ----------
+  var Also = window.B3ClassAlso;
+  // Not for the owner and admins, who see every class here: too many to tick, and too easy to change the wrong one.
+  function canTick() { return !!Also && classes.length > 1 && classes.length < 10; }
+  function mountAlso() {
+    if (!Also) return;
+    Also.mountPicker($('also'), { mainId: function () { return cid; }, classes: function () { return classes; }, off: function () { return !canTick(); },
+      note: function (names) { return 'What you open or close for the whole class goes to ' + names + ' too. Some boys only, and Schedules, stay with this class.'; } });
   }
 
   // ---------- Open one game for some boys… ----------
@@ -523,7 +549,7 @@
     if (minutes) body.minutes = minutes;
     if (nowWho === 'boys') body.boys = Object.keys(nowBoys);
     $('one').close();
-    send(body, function (j) { return 'Opened until ' + when(j.until) + '.'; }, true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; } });
+    send(body, function (j) { return 'Opened until ' + when(j.until) + '.'; }, true, nowWho === 'class' ? function (id) { return post(Object.assign({}, body, { classId: id })); } : null).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; } });
   }
   $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'boys'; loadBoys(); drawOne(); $('one').showModal(); });
 
@@ -534,10 +560,28 @@
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Could not save. Try again.'); return j; }); });
   }
   function took(record) { rec = record || null; seen = rec && rec.changed ? Number(rec.changed.at) || 0 : seen; showChanged(); }
-  function send(body, done, warn) {
+  // others(classId) -> Promise: the same change for each ticked class, after this one saved.
+  function send(body, done, warn, others) {
+    var main = cid;
+    if (others && canTick() && Also.selected(main).length) return sendAll(main, body, done, others);
     saving = true; say('Saving…'); notes([]); draw();
     return post(body).then(function (j) { saving = false; took(j.record); say(typeof done === 'function' ? done(j) : done); checkLive(cid); if (warn) notes((j.notReached || []).concat(j.clashes || [])); draw(); return true; },
       function (e) { saving = false; say(e.message, true); draw(); return false; });
+  }
+  function sendAll(main, body, done, others) {
+    saving = true; say('Saving…'); notes([]); draw();
+    return post(body).then(function (j) {
+      if (main === cid) { took(j.record); checkLive(main); }
+      return Also.applyToOthers(main, others).then(function (r) {
+        saving = false;
+        var lines = [], add = function (name, x) { ((x && x.notReached) || []).concat((x && x.clashes) || []).forEach(function (l) { lines.push(name + ': ' + l); }); };
+        add((classes.filter(function (c) { return c.id === main; })[0] || {}).name || 'This class', j);
+        r.ok.forEach(function (c) { add(c.name, c.value); });
+        say(done(j) + ' ' + Also.report(r, function (c) { return c.value && c.value.until ? ' (until ' + when(c.value.until) + ')' : ''; }), r.failed.length > 0);
+        notes(lines); draw();
+        return true;
+      });
+    }).catch(function (e) { saving = false; say(e.message, true); draw(); return false; });
   }
   $('save').addEventListener('click', function () {
     var keys = KEYS.filter(function (k) { return dirty[k]; });
@@ -620,13 +664,17 @@
   window.addEventListener('beforeunload', function (e) { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
   function value(p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); }
+  // The times of the days, from what is saved for the class.
+  function timesFrom(id, v) {
+    var access = {}; access[id] = v;
+    return D && D.isB3(id) ? D.timesOf(id, { settings: { classAccess: access } }) : (v && v.days && typeof v.days === 'object' ? v.days : {});
+  }
   // The class times, from the ONE place they are set: the Class times page (B3 ET and WT: their own timetable).
   function loadTimes(id) {
-    var b3 = D && D.isB3(id);
     value(timesPath(id)).then(function (v) {
       if (id !== cid) return;
-      var access = {}; access[id] = v; timesRaw = v;
-      times = b3 ? D.timesOf(id, { settings: { classAccess: access } }) : (v && v.days && typeof v.days === 'object' ? v.days : {});
+      timesRaw = v;
+      times = timesFrom(id, v);
       if (!timesDirty) ['every', 'fri'].forEach(function (k) { if (!dirty[k]) drafts[k] = draftOf(k); });
       if (!$('ex').open) draw();
     }, function () { if (id === cid) { times = {}; say('Could not load the class times. Check your internet and open this page again.', true); draw(); } });
@@ -700,7 +748,9 @@
     try { saved = localStorage.getItem('b3OneLockClass') || ''; } catch (e) { /* none */ }
     var has = function (id) { return classes.some(function (c) { return c.id === id; }); };
     var first = [asked, saved, classes[0].id].filter(has)[0];
-    choose(first);
+    // A ticked class he no longer teaches is forgotten.
+    if (canTick()) classes.forEach(function (c) { Also.setSelected(c.id, Also.selected(c.id).filter(function (x) { return has(x.id); })); });
+    choose(first); mountAlso();
     checkLive(first);
     setInterval(function () { if (document.visibilityState !== 'hidden' && cid) checkLive(cid); }, 60000);
   }

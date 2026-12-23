@@ -323,3 +323,6 @@ html[data-th-colors=dark] .th-opennow{background:#1b2740;color:#e6ecf8}html[data
 html[data-th-colors=dark] .th-opennow[data-state=open] span{color:#86efac}html[data-th-colors=dark] .th-opennow[data-state=closed] span{color:#ffa3a8}
 /* The small "Open: ..." tag beside the ⚡ button says the same thing: not twice on one page. */
 body.th:has(#thOpenNow:not([hidden])) #fttQuickHost .ftt-boys-status{display:none}
+/* "Also apply my changes to" (class-also.js): tick the classes taught at the same time. */
+.th-also{margin:6px 0 10px}.th-also[hidden]{display:none}.th-also .also-apply{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 12px;border:1px dashed #94a3b8;border-radius:10px;background:#f8fafc;color:#1f2a44}
+.th-also label{display:inline-flex;align-items:center;gap:4px;font-weight:600;cursor:pointer}.th-also small{flex-basis:100%;color:#475569}
