@@ -89,6 +89,8 @@ test('Test my level again: old Level 11 is Level 21, then up to 57; 3 a day; not
   };
   try {
     await dbDo('set', A1, seed()); await dbDo('set', A2, seed());
+    // ---- the teacher sees the new number at once, before the boy has opened the page
+    { const t0 = await tCtx.newPage(); await signInAdult(t0, teacherAccount, SITE); await t0.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await expect(t0.locator(`tr[data-sid="${A1}"] td`).nth(5)).toHaveText('21', { timeout: 60000 }); await t0.close(); }
     // ---- before: the same boy on staging's main copy, if that still has the levels of 10
     try { const old = await s1.newPage(), base = 'https://fun-torah-tools-staging.web.app'; await signInBoy(old, boyA1!, CLASS, base); await old.goto(base + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(old.locator('#lvlTag')).toHaveText('Level 11', { timeout: 45000 }); await old.waitForTimeout(500); await shot(old, 'before-the-change-level-11'); await old.close(); } catch (e) { console.warn('no before picture: ' + String(e).slice(0, 200)); }
     // ---- after: Level 21

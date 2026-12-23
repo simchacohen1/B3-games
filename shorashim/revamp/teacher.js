@@ -76,7 +76,7 @@
         const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
         const note = r.data.teacher || {};
         // the level the teacher set counts at once, even before the boy has opened the page and picked it up
-        const eff = E.resolvePlacement(r.data.profile || {}, note, bank, (r.data.points || {}).unlocked), prof = eff.profile;
+        const eff = E.resolvePlacement(r.data.profile || {}, note, bank, (r.data.points || {}).unlocked), prof = E.updateProfile(bank, words, eff.profile).profile;   // his level worked out now, never the saved number (it may be from the levels of 10)
         const sm = E.summary(bank, words, prof);
         const d = (r.data.daily || {})[day];
         const last = prof.lastActive;
@@ -85,7 +85,7 @@
         const start = Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
         const startNote = !start ? '<small>not tested yet</small>' : `<small>${prof.startSaved ? 'his new test' : (prof.startBy === 'teacher' ? 'set by you' : 'from the test')}</small>`;
         const pending = !start ? E.readLevel(note.startLevel, bank) : 0;
-        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? (eff.changed ? start : Math.max(start, sm.level)) : '-'}</td><td>${retestCell(r.data)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
+        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? sm.level : '-'}</td><td>${retestCell(r.data)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
       }).join('') || '<tr><td colspan="10">No boys in this class yet.</td></tr>';
     };
     rows.forEach(r => {

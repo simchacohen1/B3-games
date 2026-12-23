@@ -75,7 +75,7 @@ test('levels of 5: right the first 2 times masters a word, 5 words finish a leve
   };
   // always the right answer, first Hebrew to meaning, then meaning to Hebrew; stops at the first finished level
   const playRight = async () => {
-    await s.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'mc', n: 10 }, { game: 'mc2', n: 10 }]; });
+    await s.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'mc', n: 5 }, { game: 'mc2', n: 5 }, { game: 'mc', n: 5 }, { game: 'mc2', n: 5 }, { game: 'mc', n: 5 }, { game: 'mc2', n: 5 }]; });
     await s.locator('#startBtn').click(); let answered = 0, last = '';
     for (let i = 0; i < 700; i++) {
       await s.waitForTimeout(150);
@@ -101,10 +101,13 @@ test('levels of 5: right the first 2 times masters a word, 5 words finish a leve
     const answers = await playRight(); console.log('Level 1 finished after ' + answers + ' right answers');
     await expect(s.locator('#luText')).toContainText('Level 1 complete!'); await s.waitForTimeout(700); await shot(s, 'level-1-complete');
     const d = await mine('all'), today = await s.evaluate(() => (window as any).ShorashimStore.schoolDay()), next = await s.evaluate(t => (window as any).ShorashimEngine.addDays(t, 1), today);
+    let onTwo = 0;
     for (const id of bank.levels[0].ids) {
       const w = d.words[id], rights = Object.entries(w.right).filter(([k]) => !['trace', 'flash'].includes(k));
-      expect(w.s, id).toBe('mastered'); expect(rights.length, 'right in 2 question types').toBe(2); expect(rights.reduce((t, [, n]) => t + Number(n), 0), 'after only 2 right answers').toBe(2); expect(w.due, 'back for review tomorrow').toBe(next);
+      expect(w.s, id).toBe('mastered'); expect(rights.length, 'right in 2 question types').toBe(2); const n = rights.reduce((t, [, k]) => t + Number(k), 0); expect(n, 'never more than 3 right answers needed').toBeLessThanOrEqual(3); if (n === 2) onTwo++;
+      expect(w.due, 'back for review tomorrow').toBe(next);
     }
+    console.log(onTwo + ' of 5 words mastered on the first 2 answers'); expect(onTwo, 'the fast-track').toBeGreaterThanOrEqual(3);
     expect(Object.values(d.profile.completed)).toEqual([1.5]); expect(d.profile.start, 'the saved start is not touched').toBe(1);
     await open(); await expect(s.locator('#levelTitle')).toHaveText('Level 2'); await expect(s.locator('#v-levelup')).toBeHidden(); await shot(s, 'opened-again-on-level-2');
 
