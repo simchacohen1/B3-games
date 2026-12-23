@@ -13,7 +13,10 @@
       if (key === before) return;
       before = key;
       list.textContent = '';
-      list.classList.toggle('ls-many', rows.length > 12);
+      // A big class: two columns in a wider panel, so everyone shows at once with no scrolling.
+      var many = rows.length > 10;
+      list.classList.toggle('ls-many', many); box.classList.toggle('ls-wide', many);
+      list.style.gridTemplateRows = many ? 'repeat(' + Math.ceil(rows.length / 2) + ',auto)' : '';
       if (!rows.length) { list.appendChild(el('li', 'ls-empty', emptyText || 'No boys yet.')); return; }
       rows.forEach(function (r) {
         var li = el('li', 'ls-row' + (r.id === me ? ' ls-me' : '') + (r.medal ? ' ls-top' : ''));
@@ -41,7 +44,7 @@
       game.close();
     });
     tick.type = 'checkbox'; tick.id = 'lsShow'; tick.addEventListener('change', function () { game.show(tick.checked); });
-    show.appendChild(tick); show.appendChild(document.createTextNode('Show the leaderboard to the boys'));
+    show.appendChild(tick); show.appendChild(document.createTextNode('Show it to the boys'));
     status.setAttribute('role', 'status');
     [head, btns, show, status].forEach(function (n) { box.appendChild(n); });
     var list = board(box, 'Boys appear here when they open this activity.');

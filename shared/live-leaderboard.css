@@ -22,7 +22,10 @@
 .ls-top .ls-place{font-size:22px}
 .ls-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ls-score{flex:none;font-weight:800;font-variant-numeric:tabular-nums}
-.ls-many .ls-row{min-height:21px;font-size:16px;line-height:20px;border-bottom:0}
+.ls-wide{width:440px}
+.ls-many{display:grid;grid-auto-flow:column;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10px;align-content:start}
+.ls-many .ls-row{min-height:24px;padding:0 4px;gap:4px;font-size:16px;line-height:22px;border-bottom:0}
+.ls-many .ls-place{width:26px}
 .ls-many .ls-top .ls-place{font-size:16px}
 .ls-empty{padding:12px 4px;font-size:16px;color:#64748b}
 .ls-hold{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;background:#eef2ff}

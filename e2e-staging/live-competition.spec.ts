@@ -105,7 +105,14 @@ test('1. the teacher uploads the sample; the instructions for ChatGPT are there'
   await openUpload(teacher);
   await teacher.locator('#how summary').click();
   await expect(teacher.locator('#howText')).toContainText('SolsLab.score(points)');
-  await teacher.locator('#howText').getByText('PART 2').first().scrollIntoViewIfNeeded().catch(() => undefined);
+  await teacher.locator('#howText').evaluate(p => { p.scrollTop = p.scrollHeight; });
+  await teacher.locator('#copyHow').scrollIntoViewIfNeeded();
+  const under = await teacher.evaluate(() => {
+    const box = document.querySelector('#uploadDlg .dlg')!.getBoundingClientRect(), x = document.getElementById('closeUpload')!.getBoundingClientRect();
+    const top = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+    return { closeOnTop: !!top && !!top.closest('#closeUpload'), below: box.bottom <= innerHeight };
+  });
+  expect(under, 'the pop-up is not under the class bar and fits the screen').toEqual({ closeOnTop: true, below: true });
   await shot(teacher, 'teacher-chatgpt-instructions');
   await teacher.locator('#title').fill('Gematria sprint');
   await teacher.locator('#file').setInputFiles(SAMPLE);
