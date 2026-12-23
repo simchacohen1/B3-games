@@ -77,6 +77,9 @@ test('a shared lesson never blocks the Prize Store Cancel button or a poll answe
 
     // The teacher shares a lesson: it covers the boy's page.
     await teacher.getByRole('button', { name: 'Whiteboard', exact: true }).click();
+    // A whiteboard opens privately (since 1 Dec 2026): show it to the boys.
+    await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Show to students', { timeout: 30000 });
+    await teacher.locator('[data-action="quick-stop"]').click();
     const overlay = s.locator('#fttTeacherLessonOverlay');
     await expect(overlay).toBeVisible({ timeout: 60000 });
     await shot(s, 'boy-lesson-covers-page-with-make-it-small-button');
