@@ -179,6 +179,7 @@
       '.hwi-tools button{margin:0;padding:6px 10px;min-height:36px;font-size:14px}',
       '.hwi-editor{border:2px solid #7fb2ef;border-radius:14px;padding:14px;background:#f6faff;margin-top:10px;display:grid;gap:10px}',
       '.hwi-editor label{font-weight:700;margin:0}',
+      '.hwi-editor .hwi-grid label{margin-bottom:6px}', // room for the yellow ring around the box in use
       '.hwi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}',
       '.hwi-checks{display:flex;flex-wrap:wrap;gap:8px}',
       '.hwi-checks label{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #d6e4f5;border-radius:10px;padding:6px 10px;background:#fff;font-weight:600;cursor:pointer}',
