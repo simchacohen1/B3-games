@@ -124,6 +124,7 @@ test('no teachers linked to a principal: "Not enough data", never "0 / 0"', () =
   assert.match(card(show(d).html, 'stTeachers'), /Not enough data/);
   assert.match(card(show(d, { page: 'teaching' }).html, 'stCpTeachers'), /Not enough data/);
   assert.doesNotMatch(text(show(d).html), /0 of 0/);
+  assert.doesNotMatch(text(show(d, { page: 'teaching' }).html), /No lessons in this period/, 'there was a lesson, only its teacher is unknown');
   assert.match(card(show(d).html, 'stLessons'), /1/);
   assert.ok(P.model(d).notes.some(n => /No teachers are linked/.test(n)));
 });
