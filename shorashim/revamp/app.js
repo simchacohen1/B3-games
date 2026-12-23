@@ -19,7 +19,7 @@
   const canGoBack = () => !!st.profile && st.mode !== 'place' && !['', 'v-load', 'v-blocked', 'v-pintro', 'v-home'].includes(viewNow);
   function markBack(v) {
     viewNow = v; const inside = canGoBack();
-    backLink.textContent = inside ? '← Back to my levels' : homeText;
+    backLink.textContent = inside ? '← Back to my ' + (byWeek() ? 'weeks' : 'levels') : homeText;
     if (inside && !inHistory) { inHistory = true; try { history.pushState({ shorashim: 1 }, ''); } catch (e) { inHistory = false; } }
   }
   function backToLevels() {

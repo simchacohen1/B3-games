@@ -121,7 +121,7 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
     await expect(s.locator('#planText')).toContainText("This week's words first"); await expect(s.locator('#retestBtn')).toBeHidden(); expect(await s.locator('#v-home').innerText()).not.toMatch(/level/i);
     await fits(s, 'boy-week-12');
     await s.locator('#lvMap [aria-label^="Week 4,"]').click(); await expect(s.locator('#levelTitle')).toHaveText('Week 4'); await expect(s.locator('#lvlTag')).toHaveText('Week 12'); await expect(s.locator('#tiles .tile.m')).toHaveCount(4); await shot(s, 'boy-taps-week-4');
-    await s.locator('#knowBtn').click(); await expect(s.locator('#knowLv button.on')).toHaveText('12'); await expect(s.locator('#knowLv .lvlabel')).toHaveText('Week'); await shot(s, 'boy-words-i-know-by-week'); await s.locator('#knowBack').click();
+    await s.locator('#knowBtn').click(); await expect(s.locator('#knowLv button.on')).toHaveText('12'); await expect(s.locator('#knowLv .lvlabel')).toHaveText('Week'); await expect(s.locator('header .back')).toHaveText('← Back to my weeks'); await shot(s, 'boy-words-i-know-by-week'); await s.locator('#knowBack').click();
     await s.locator('#wallBtn').click(); await expect(s.locator('#wallFilter button').nth(1)).toHaveText('Week 1'); await shot(s, 'boy-words-wall-by-week'); await s.locator('#wallBack').click();
 
     // ---- he plays: this week's words first (mastered earlier ones only in between, as reviews), then the earlier weeks, never a later one
