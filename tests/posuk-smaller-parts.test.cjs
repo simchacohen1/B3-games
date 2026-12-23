@@ -86,6 +86,7 @@ test('Smaller parts are one column, top to bottom, with the current part marked 
   assert.match(student, /splitRecIdx >= 0 \? splitRecIdx : splitRecs\.findIndex\(r => !r\)/);
   assert.match(student, /classList\.toggle\('current', on\)/);
   assert.match(student, /class="split-check hidden"/);
+  assert.match(student, /html\.small-parts-open #scrollBox\{ position:static; \}/, 'the posuk box must not stay on top of the parts');
 });
 
 // ---- the server ----

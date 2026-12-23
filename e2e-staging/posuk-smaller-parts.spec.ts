@@ -81,6 +81,16 @@ async function oneColumn(page: Page, total: number) {
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 }
+// Nothing (posuk box, Prev / Next, Report a bug) sits on a part that is on the screen.
+async function nothingOnTop(page: Page) {
+  await page.waitForTimeout(900);   // the Report a bug button moves out of the way by itself
+  expect(await page.locator('#splitList .split-row').evaluateAll(els => els.flatMap(el => ['.split-num', '.split-he', '.seal-btn'].map(q => {
+    const r = el.querySelector(q)!.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+    if (y < 0 || y > innerHeight) return '';
+    const top = document.elementFromPoint(x, y);
+    return top && el.contains(top) ? '' : `part ${Number((el as HTMLElement).dataset.part) + 1} ${q} is under ${top ? top.tagName + '#' + top.id : 'nothing'}`;
+  }).filter(Boolean)))).toEqual([]);
+}
 test('boy: smaller parts go down in one column on every screen; the current part is highlighted, finished ones checked off', async ({ browser }) => {
   const tp = await teacherPage(browser, SITE, CLASS);
   await tp.context().close();
@@ -95,6 +105,7 @@ test('boy: smaller parts go down in one column on every screen; the current part
       await page.setViewportSize({ width, height });
       await oneColumn(page, SMALL_9.length);
       await page.locator('#splitPanel').evaluate(e => e.scrollIntoView({ block: 'start' }));
+      await nothingOnTop(page);
       await shot(page, `column-${step}-${name}`);
     }
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -108,7 +119,8 @@ test('boy: smaller parts go down in one column on every screen; the current part
     await expect(current).toHaveCount(1);
     await expect(current).toHaveAttribute('data-part', String(i + 1));
     await expect(done).toHaveCount(i + 1);
-    await expect(current).toBeInViewport();
+    await expect(current).toBeInViewport({ ratio: 0.95 });
+    await nothingOnTop(page);
   }
   await everySize('2-three-done');
   expect(await overlapsAtEverySize(page)).toEqual([]);
@@ -119,10 +131,16 @@ test('boy: smaller parts go down in one column on every screen; the current part
   await expect(four).toHaveClass(/is-recording/, { timeout: 15000 });
   await expect(current).toHaveAttribute('data-part', '3');
   await oneColumn(page, SMALL_9.length);
+  await four.evaluate(e => e.scrollIntoView({ block: 'center' }));
+  await nothingOnTop(page);
   await shot(page, 'column-3-recording-part-4-phone');
   await page.waitForTimeout(1600);
   await four.locator('.seal-btn').click();
   await expect(four.locator('.status-tag')).toContainText('and saved', { timeout: 40000 });
+  await page.waitForTimeout(800);
+  await expect(page.locator('.split-row[data-part="4"]')).toBeInViewport({ ratio: 0.95 });   // the next part came into view by itself, on a phone
+  await nothingOnTop(page);
+  await shot(page, 'column-4-next-part-in-view-phone');
   // a part thrown away is the current one again
   page.once('dialog', d => d.accept());
   await page.locator('.split-row[data-part="1"] .ghost-delete').click();

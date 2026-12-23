@@ -1318,7 +1318,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
      one line: its big number on the left, its words and its own mic on the right. On a phone the player goes under the words. */
   #smallOnBtn{ margin-left:8px; }
   #splitList.small{ display:flex; flex-direction:column; width:100%; gap:5px; }
-  #splitList.small .split-row{ display:flex; align-items:center; gap:4px 10px; margin:0; padding:4px 10px; scroll-margin:90px 0; text-align:left; }
+  #splitList.small .split-row{ display:flex; align-items:center; gap:4px 10px; margin:0; padding:4px 10px; scroll-margin:14px 0; text-align:left; }
   #splitList.small .split-row.current{ border-color:#1f3d73; background:#e8f0ff; box-shadow:inset 6px 0 0 #1f3d73; }
   #splitList.small .split-row.is-recording{ border-color:#c0392b; background:#fff3f1; box-shadow:inset 6px 0 0 #c0392b; }
   #splitList.small .split-ctl{ display:contents; }
@@ -1333,6 +1333,9 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   #splitList.small .teacher-audio-hint{ order:7; }
   #splitList.small .split-he{ order:8; flex:0 1 auto; max-width:60%; line-height:1.5; }
   #splitList.small .seal-btn{ order:9; flex:0 0 44px; width:44px; height:44px; font-size:1.2rem; }
+  /* While they are open, the posuk box and the Prev / Next buttons scroll away with the page: stuck on top they cover the parts. */
+  html.small-parts-open #scrollBox{ position:static; }
+  @media(max-width:959px){ html.small-parts-open .nav-arrow{ position:absolute; } }
   @media(max-width:640px){
     #splitList.small .split-row{ flex-wrap:wrap; gap:4px 8px; }
     #splitList.small .split-he{ order:2; flex:1 1 calc(100% - 132px); max-width:none; }
@@ -7631,6 +7634,7 @@ function applySplitUi(){
   combinedEl('smallOnBtn').classList.toggle('hidden', !canSmall);
   combinedEl('splitPanel').classList.toggle('hidden', combinedLocked || !splitOn);
   combinedEl('combinedRecordStage').classList.toggle('hidden', combinedLocked || splitOn);
+  document.documentElement.classList.toggle('small-parts-open', splitOn && !combinedLocked && splitLevel === 'small');
 }
 function refreshSplitSend(){
   const btn = combinedEl('combinedSubmitBtn');
@@ -7682,7 +7686,7 @@ function renderSplitRows(){
   const small = splitLevel === 'small';
   list.classList.toggle('small', small);
   list.innerHTML = splitTexts.map((text, i) =>
-    '<div class="split-row" data-part="' + i + '">' +
+    '<div class="split-row" data-part="' + i + '"' + (small ? ' data-bug-avoid' : '') + '>' +
       '<div class="split-num">' + (i + 1) + '</div>' +
       (small ? '<span class="split-check hidden" role="img" aria-label="Done">✅</span><span class="split-now hidden">👉 Now</span>' : '') +
       '<div class="split-he" lang="he">' + safeHebrewHtml(text) + '</div>' +
