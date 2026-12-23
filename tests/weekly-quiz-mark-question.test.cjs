@@ -157,3 +157,9 @@ test('both question columns lead to it, and the single-answer window is still th
   assert.match(html, /id="answerModal"/); assert.match(html, /<h2>Review answer<\/h2>/);
   assert.match(html, /teacher-marking\.js\?v=/); assert.match(html, /teacher-marking\.css\?v=/);
 });
+
+test('the marking window starts below the class bar, which stays on screen above every window', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../weekly-quiz/teacher-marking.css'), 'utf8');
+  assert.match(css, /#markQuestionModal\{padding:80px 16px 10px\}/);
+  assert.match(css, /\.mq-box\{[^}]*max-height:100%/);
+});

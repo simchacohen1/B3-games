@@ -155,6 +155,9 @@ test('2. from the Q2 column: Mark this question opens on the first boy left, "3 
       const box = document.getElementById('markQuestionBox')!, r = (e: Element) => e.getBoundingClientRect(), out: string[] = [], b = r(box);
       if (b.top < 0 || b.left < 0 || b.bottom > innerHeight || b.right > innerWidth) out.push('window off screen');
       if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) out.push('window content spills');
+      // Nothing from the rest of the page (the class bar above all) lies on top of the window's title, count or buttons.
+      for (const e of [...box.querySelectorAll('h2,#markQCount,button,input,.mq-part')].filter(e => (e as HTMLElement).offsetParent)) { const q = r(e); for (const [x, y] of [[q.left + 4, q.top + 4], [q.left + q.width / 2, q.top + q.height / 2], [q.right - 4, q.bottom - 4]]) { const top = document.elementFromPoint(x, y); if (!top || !box.contains(top)) { out.push((e.id || e.textContent) + ' is covered'); break; } } }
+      const mid = document.querySelector('.mq-body')!; if (mid.scrollHeight > mid.clientHeight + 1) out.push('the short question needs scrolling');
       const parts = [...box.children].map(r);
       for (let i = 1; i < parts.length; i++) if (parts[i].top < parts[i - 1].bottom - 1) out.push('rows overlap ' + i);
       const ctl = [...box.querySelectorAll('button,input')].filter(e => (e as HTMLElement).offsetParent && !e.closest('.mq-body')).map(e => [e.id || e.textContent, r(e)] as [string, DOMRect]);
@@ -163,6 +166,7 @@ test('2. from the Q2 column: Mark this question opens on the first boy left, "3 
     });
     expect(bad, `${w}x${h}`).toEqual([]);
     if (w === 1024) await shot(teacher, 'mark-window-on-a-small-Chromebook-size');
+    if (w === 1280) await shot(teacher, 'mark-window-1280x720');
   }
   await teacher.setViewportSize({ width: 1366, height: 768 });
 });
