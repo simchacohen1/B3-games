@@ -44,6 +44,7 @@ test.beforeAll(async () => {
       const level = 1 + (i * 2 + n) % 9;
       if (day !== FRI || i < 9) v[`studentRewards/chayusDaily/${b.id}/${day}`] = { countedSeconds: 240 + i * 45 + n * 30, countedMs: (240 + i * 45 + n * 30) * 1000, awardedLevel: Math.min(level, 4), updatedAt: at(day) };
     });
+    if (i === 1) for (const n of [-14, -7]) v[`${LIST}/answers/${addDays(MON, n)}/${b.id}`] = { name: NAMES[i], t: at(addDays(MON, n)), items: { mincha: { v: 1, n: 'Mincha', s: 0, o: 1 } } };   // older weeks: more than 7 days to choose from
     // Chumash Chidon, all last week: 44:1-4 by the first three boys. 44:1 was graded this week, 44:2 was read again this week.
     if (i < 3) for (let p = 1; p <= 4; p++) {
       const key = `Vayigash_44_${p}`;
@@ -117,6 +118,7 @@ test('last week: Checklist and Chayus open on a day with answers, and Chidon kee
   await expect(f.locator('[data-report-day]')).toHaveCount(3);
   await page.locator('#fFrom').fill(addDays(MON, -21)); await page.locator('#fTo').fill(today);
   await expect(f.locator('#b3ReportDays select')).toHaveValue(FRI);
+  await expect(f.locator('#b3ReportDays option')).toHaveCount(8);   // two older days, five last week, today
   await shot('4-checklist-a-month');
   expect(await fits(), 'no page scrolling').toBe(true);
   expect(await overlapsAtEverySize(page)).toEqual([]);
