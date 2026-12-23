@@ -77,6 +77,8 @@ test.beforeAll(async ({ browser }) => {
   await signInAdult(teacher, teacherAccount!, SITE);
   await openTeacher();
   await evalT(async ({ root, quiz }) => { await (window as any).firebase.database().ref(root + '/quizzes/markq1').set(quiz); }, { root: QROOT, quiz: QUIZ });
+  // A fresh class of boys starts with everything closed: the teacher opens the Quiz Center for it (🔒 What can the boys use?).
+  await evalT(async cls => { await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/defaultOn/weekly-quiz').set(true); }, CLASS);
   await Promise.all(boys.map((b, i) => signInBoy(b, boysData[i])));
 });
 test.afterAll(async () => {
@@ -102,9 +104,9 @@ test('1. six boys type answers: the ones that are the same as the key mark thems
     await b.goto(`${SITE}/weekly-quiz/index.html?launch=${encodeURIComponent(launchId)}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     for (const [qi, text] of [[1, Q1[i]], [2, Q2[i]]] as [number, string][]) {
       await expect(b.locator('#qmeta')).toContainText(`Question ${qi} of 2`, { timeout: 45000 });
-      await b.locator('textarea.wq-free').fill(text);
+      await b.locator('textarea.wq-free').fill(text, { timeout: 20000 });
       if (i === 1 && qi === 2) await shot(b, 'boy-types-One-with-a-period-key-is-one');
-      await b.locator('#submitBtn').click();
+      await b.locator('#submitBtn').click({ timeout: 20000 });
       await expect(b.locator('textarea.wq-free').or(b.locator('#answerStatus:not(.hidden)')).first()).toBeVisible({ timeout: 20000 });
       if (qi === 1) await expect(b.locator('#qmeta')).toContainText('Question 2 of 2', { timeout: 20000 });
       else await expect(b.locator('#answerStatus')).toContainText('Sent', { timeout: 20000 });
