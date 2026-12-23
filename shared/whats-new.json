@@ -150,14 +150,7 @@
           "icon": "🌱",
           "items": [
             "New Perakim button: a boy picks any perek of Bereishis and practices the Shorashim words that are in it. What he masters counts on My Path too.",
-            "New \"View all words\" button in Perakim: a boy sees every word of his perek in one list, with the meaning, the picture and whether he mastered it.",
-            "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
-            "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
-            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page.",
-            "Shorashim: a boy who feels ready can press “Test my level again” on My Path, once a day. He can only move up. The Shorashim teacher page shows when he tested and how many levels he jumped.",
-            "Shorashim: the test that finds a boy’s level is fairer. It asks 5 to 8 words at each level it tries (not just 2), and stops where he starts missing.",
-            "Shorashim: each English answer now shows its word’s approved picture. If one answer has no picture, that question shows none.",
-            "Shorashim: the home screen now fits on zoomed-in or small screens and under the homework bar. “Play a round” and the buttons are no longer cut off."
+            "New \"View all words\" button in Perakim: a boy sees every word of his perek in one list, with the meaning, the picture and whether he mastered it."
           ]
         },
         {
@@ -241,8 +234,7 @@
           "items": [
             "New first tab, “Who did it?”: one grid of which boys did which pesukim. A red ✗ means most of the class recorded that pasuk and he did not. Tap a square to hear it, tap a boy for his list.",
             "“Needs attention” now goes by those missing pesukim, not by how many days went by.",
-            "Chumash חידון questions: a boy who tapped words on one pasuk and then moved to another no longer gets “Could not check your answer”.",
-            "Posuk Marking: a recording plays only when you press Play or are in Start marking, never by itself. Student Screens stay silent when a boy listens to his own recording."
+            "Chumash חידון questions: a boy who tapped words on one pasuk and then moved to another no longer gets “Could not check your answer”."
           ]
         },
         {
@@ -260,12 +252,7 @@
             "Class Pointer in two tabs: share an Interactive or whiteboard from one and watch Student Screens in the other. The boys always follow the tab that shares, whichever you opened first.",
             "Interactive: “Not seeing it” now says when a boy’s page is closed and he only sees the lock.",
             "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”).",
-            "Student Screens in its own tab: the tiles stay up to date by themselves, also after that tab was in the background or the lesson tab was refreshed. No need to refresh.",
-            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards.",
-            "With a PDF open, Send to students now has \"This PDF\": one tap and every boy gets his own copy.",
-            "Show to class: Stop now always closes it on every boy's screen, also for a boy with a slow connection.",
-            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom.",
-            "Interactive: workbook pages now fill the width of the screen, like a PDF, for you and for the boys. Full screen makes them bigger, so the words are easy to read."
+            "Student Screens in its own tab: the tiles stay up to date by themselves, also after that tab was in the background or the lesson tab was refreshed. No need to refresh."
           ]
         },
         {
