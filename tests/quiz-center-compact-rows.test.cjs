@@ -164,7 +164,7 @@ test('owner 2026-12-22: big and easy to read, full width (no going back to thin 
   assert.ok(px(/\.home-stack \.qrow \.quiz-item-actions button\{font-size:(\d+)px/, 'button text') >= 16);
   assert.ok(px(/\.home-stack \.qrow \.quiz-item-actions button\{[^}]*min-height:(\d+)px/, 'button height') >= 40);
   assert.ok(px(/\.home-stack \.quiz-tab\{[^}]*font-size:(\d+)px/, 'tabs') >= 16);
-  assert.ok(px(/\.wq-grid td\.cell\{height:(\d+)px/, 'Quiz control cells') >= 30);
+  assert.ok(px(/\.wq-grid td\.stname\{font-size:(\d+)px/, 'Quiz control names') >= 17);
   assert.match(big, /#panelResults table,#panelProgress table\{font-size:17px\}/);
   assert.match(big, /@media\(min-width:1700px\)/);
 });

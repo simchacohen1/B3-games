@@ -285,6 +285,7 @@ test('7. big and easy to read, full width, on Home, Assigned, Quiz control, Resu
   await teacher.evaluate(async (root) => {
     const db = (window as any).firebase.database();
     const l = (await db.ref(root + '/launches/qccL1').once('value')).val(); delete l.endedAt; l.createdAt = Date.now(); l.started = true;
+    for (let i = Object.keys(l.expectedStudents).length; i < 11; i++) l.expectedStudents['qcc-boy-more-' + i] = true;   // a class of 11
     const a = (await db.ref(root + '/responses/qccL1').once('value')).val();
     await db.ref(root + '/launches/qccL2').set(l); await db.ref(root + '/responses/qccL2').set(a);
   }, QROOT);
@@ -295,6 +296,7 @@ test('7. big and easy to read, full width, on Home, Assigned, Quiz control, Resu
     ['quiz-control', `showTab('live');selectRunning('qccL2')`],
     ['results', `showTab('results');openResultsLaunch('qccL1')`],
     ['progress', `showTab('progress')`],
+    ['give', `giveQuizToClass('qcc01')`],
   ];
   const problems: string[] = [];
   for (const [w, h] of [[1366, 768], [1920, 1080]]) {
@@ -314,6 +316,20 @@ test('7. big and easy to read, full width, on Home, Assigned, Quiz control, Resu
       if (m.over > 1) problems.push(where + ': the page scrolls sideways');
       if (m.row < 48) problems.push(where + ': a quiz row is only ' + m.row + 'px tall');
       if (m.btn < 36) problems.push(where + ': a row button is only ' + m.btn + 'px tall');
+      if (name === 'quiz-control') {
+        const seen = await teacher.evaluate(() => {
+          const box = document.querySelector('.wq-responses .grid-wrap')!.getBoundingClientRect(), foot = document.querySelector('#liveGrid tfoot')!.getBoundingClientRect();
+          const rows = [...document.querySelectorAll('#liveGrid tbody tr')].map(r => r.getBoundingClientRect());
+          return { rows: rows.length, seen: rows.filter(r => r.bottom <= Math.min(box.bottom, foot.top) + 2).length };
+        });
+        console.log('LIVE ROWS', where, JSON.stringify(seen));
+        // staging has an extra notice bar (about one row) that the real site does not have
+        if (seen.seen < Math.min(10, seen.rows)) problems.push(where + ': only ' + seen.seen + ' of ' + seen.rows + ' boys show without scrolling');
+      }
+      if (name === 'results') {
+        const cut = await teacher.evaluate(() => { const b = document.getElementById('resultsTable')!.parentElement!; return b.scrollWidth - b.clientWidth; });
+        if (cut > 2) problems.push(where + ': the marks table is cut off by ' + cut + 'px');
+      }
       if (name === 'home' || name === 'assigned') { await fitsAndNoOverlap(teacher, where); await rowsKeepControlsInside(teacher, where); }
     }
   }

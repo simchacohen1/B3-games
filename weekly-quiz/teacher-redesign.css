@@ -357,11 +357,12 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
    page uses the full width of the window. About 7 quizzes show at 1366x768; the rest scroll inside the list. Do not shrink these. */
 .wrap,.header-inner{max-width:none}
 .subtitle,.class-tag,.class-tag b,.tabs .tab,.tabs .section-more>summary{font-size:16px}
-.home-link{font-size:16px}
+.home-link,.brand-mark,.tab-ico,#setupStepper .step-btn{font-size:16px}
 #mainContent :is(.small,label,.chip,.field,.step-note,.qset-field,.launch-intro,.working-on,.link-row input,.cg-title,.student-checklist label,.not-taken-tag,.audit-note){font-size:max(16px,1em)}
 
 /* Home: Create a Quiz */
-.home-stack .create-banner{padding:8px 18px 8px 10px}
+.home-stack .create-banner{padding:8px 16px 8px 10px}
+.home-stack .create-cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr)}
 .home-stack .create-banner-ico{width:46px;height:46px;font-size:26px}
 .home-stack .create-banner h2{font-size:23px!important}
 .home-stack .create-card{padding:9px 44px 9px 12px;gap:12px}
@@ -370,10 +371,13 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 .home-stack .create-desc{font-size:16px}
 /* My quizzes: title, tabs, search */
 .home-stack .home-quizzes h2{font-size:25px!important}
-.home-stack .quiz-tab{padding:9px 13px;font-size:17px}
+.home-stack .home-quizzes-head{gap:8px}
+.home-stack .quiz-tab{padding:9px 10px;font-size:17px}
 .home-stack .quiz-tab-count{font-size:16px}
 .home-stack .home-quizzes-find input,.home-stack .home-quizzes-find select{font-size:16px;min-height:44px}
-.home-stack .home-quizzes-find select{max-width:170px}
+.home-stack .home-quizzes-find select{max-width:155px}
+/* room for the Report a bug button in the bottom corner, so it never sits on a quiz */
+.home-stack .home-quizzes{padding-bottom:30px}
 /* each quiz */
 .home-stack #quizList>.quiz-item.qrow{min-height:54px;padding:6px 10px 6px 12px;gap:12px;margin-bottom:6px;border-radius:12px;border-left-width:6px}
 .home-stack .qrow .quiz-item-title{font-size:18px;line-height:1.35}
@@ -391,34 +395,58 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 .home-stack .qrow-rename{font-size:18px;padding:6px 10px}
 .qrow-mi,.qrow-mi-subj,.qrow-mi-head{font-size:16px}
 
-/* Quiz control */
-.wq-card{padding:8px 14px}
+/* Quiz control: big text, but the bars stay slim so a class of 11 still shows at 1366x768; taller windows get taller rows (below) */
+.wq-card{padding:5px 12px}
 .wq-setrow .status-pill,.wq-more>summary,.wq-selq,.wq-state{font-size:16px}
-.wq-topbtns>button,.wq-more>summary{padding:8px 14px;font-size:16px}
-.wq-qstrip button,.wq-qstrip .qstrip button{padding:8px 12px;font-size:16px}
+.wq-topbtns>button,.wq-more>summary{padding:6px 14px;font-size:16px}
+.wq-qstrip button,.wq-qstrip .qstrip button{padding:6px 12px;font-size:16px}
 .wq-qnum b{font-size:20px}
 table.wq-grid,.wq-grid thead th,.wq-grid th.stcol,.wq-grid td.live-mark,.wq-grid td.live-mark .pct,.wq-grid tfoot td{font-size:16px}
-.wq-grid{border-spacing:4px 3px}
-.wq-grid thead th{padding:5px 0}
-.wq-grid td.cell{height:32px;font-size:18px}
-.wq-grid td.stname{font-size:17px}
+.wq-grid td.cell{height:23px;font-size:17px;line-height:1.2}
+.wq-grid td.stname{font-size:17px;line-height:1.3}
 .wq-grid td.stname .chip{font-size:16px}
 .wq-grid th.qhead .qsel{width:18px;height:18px}
 .wq-grid th.qhead[data-open="0"]::after{font-size:14px}
 .wq-gridfoot,.wq-gridfoot .legend,.wq-switch,.wq-bar .summary{font-size:16px}
+.wq-gridfoot{padding-top:3px}
+.wq-bar{padding:5px 12px}
+.wq-bar .summary{padding:1px 9px}
 .wq-bar .summary b{font-size:18px}
-.wq-bar-buttons button{font-size:16px;padding:10px 16px}
+.wq-bar-buttons button{font-size:16px;padding:8px 16px}
 .boy-menu,.boy-menu .small{font-size:16px}
+body:has(#panelLive.active) .subtitle{display:none}
+@media(min-height:850px){
+  .wq-card,.wq-bar{padding:9px 14px}
+  .wq-topbtns>button,.wq-more>summary,.wq-qstrip button,.wq-qstrip .qstrip button{padding:9px 15px}
+  .wq-grid{border-spacing:4px 3px}
+  .wq-grid thead th{padding:5px 0}
+  .wq-grid td.cell{height:38px;font-size:20px}
+  .wq-grid td.stname{font-size:19px}
+  .wq-bar-buttons button{padding:11px 18px}
+}
+
+/* Give: the step text is bigger, the spacing a little tighter, so it still fits 1366x768 */
+#mainContent .step-note{font-size:16px}
+#setupStepper{padding:3px;margin-bottom:8px}
+#setupStepper .step-btn{padding:7px 16px}
+.launch-head{padding-bottom:4px}
+.working-on{line-height:1.5;padding:7px 14px}
 
 /* Reports: Results and Student Progress */
-#panelResults .setup-grid{grid-template-columns:340px minmax(0,1fr)}
+#panelResults .setup-grid{grid-template-columns:300px minmax(0,1fr)}
+#panelResults .sticky-side{padding:18px}
+#panelResults .sticky-side select{max-width:100%}
+#resultsQuizSearch{width:100%;border:1px solid var(--line2);border-radius:10px;padding:9px 11px;min-height:40px}
 #panelProgress .progress-layout{grid-template-columns:320px minmax(0,1fr)}
 #panelResults table,#panelProgress table{font-size:17px}
 #panelResults th,#panelProgress th,#resultsTable th.student-col{font-size:16px}
-#panelResults th,#panelResults td,#panelProgress th,#panelProgress td{padding:10px 12px}
+#panelResults th,#panelProgress th{text-transform:none;letter-spacing:0}
+#panelResults th,#panelResults td,#panelProgress th,#panelProgress td{padding:10px 7px}
+#panelProgress .skill-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 #panelResults td button,#panelProgress td button,.not-taken-btn,td.cell.not-taken{font-size:16px}
 #panelResults .launch-item,#panelProgress .launch-item{padding:13px 15px}
 #panelResults .launch-item-title{font-size:18px}
+#panelResults .launch-item button{font-size:16px!important}
 .not-taken-banner,.results-nigri-row{font-size:16px}
 
 /* a big screen gets a bigger page, not just a wider one */
@@ -440,9 +468,11 @@ table.wq-grid,.wq-grid thead th,.wq-grid th.stcol,.wq-grid td.live-mark,.wq-grid
   .home-stack .qrow-subj.icon-only{width:42px;height:42px}
   .home-stack .qrow .quiz-item-actions button{font-size:19px;padding:10px 24px;min-height:48px}
   .home-stack .qrow-more>summary{width:50px;height:48px}
+  .home-stack .create-card.ai .create-ico{font-size:25px}
   table.wq-grid,.wq-grid thead th,.wq-grid th.stcol,.wq-grid td.live-mark,.wq-grid tfoot td{font-size:18px}
-  .wq-grid td.cell{height:40px;font-size:21px}
-  .wq-grid td.stname{font-size:20px}
+  #panelResults .setup-grid{grid-template-columns:360px minmax(0,1fr)}
+  #panelResults table,#panelProgress table{font-size:19px}
+  #panelResults th,#panelResults td,#panelProgress th,#panelProgress td{padding:13px 14px}
   .wq-topbtns>button,.wq-more>summary,.wq-qstrip button,.wq-qstrip .qstrip button,.wq-bar-buttons button{font-size:18px}
 }
 /* smaller laptops: the search takes its own line instead of squeezing the tabs */
