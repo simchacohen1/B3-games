@@ -354,7 +354,8 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(rowA).toContainText('from the test');
     await noScroll(t, 'teacher page with data');
     await shot(t, 'teacher-view-starting-levels-and-progress');
-    await rowA.locator('.startsel').selectOption('4');
+    // Level 12: well past anything he can master in this sitting. (Level 4 was not: with 5-word levels he can finish levels 1 to 4 here, and then he rightly goes on to 5.)
+    await rowA.locator('.startsel').selectOption('12');
     await expect(t.locator('#status')).toHaveText('Saved');
     await expect(rowA).toContainText('set by you');
     await rowB.locator('.retake').click();
@@ -363,16 +364,16 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await noScroll(t, 'teacher page after changes');
     await shot(t, 'teacher-changed-a-level-and-asked-for-a-retake');
     await t.reload({ waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#boysBody tr', { hasText: nameA }).locator('.startsel')).toHaveValue('4');
+    await expect(t.locator('#boysBody tr', { hasText: nameA }).locator('.startsel')).toHaveValue('12');
     await expect(t.locator('#boysBody tr', { hasText: nameB })).toContainText('retake asked');
 
-    // 8. Boy A opens the page: his level is now 4 (no test). Boy B must take the test again.
+    // 8. Boy A opens the page: his level is now 12 (no test). Boy B must take the test again.
 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 8');
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#lvlTag')).toHaveText('Level 4');
-    await shot(s, 'boy-A-now-on-level-4-set-by-teacher');
+    await expect(s.locator('#lvlTag')).toHaveText('Level 12');
+    await shot(s, 'boy-A-now-on-level-12-set-by-teacher');
     await s2.reload({ waitUntil: 'domcontentloaded' });
     const b2 = await takePlacement(s2, bank, 3, false);
     expect(b2.asked).toBeLessThanOrEqual(20);

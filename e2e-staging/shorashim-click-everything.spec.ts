@@ -106,8 +106,7 @@ test('every button and card on the boy home and game screens does something; Ski
     await signInBoy(s, alef[0], CLASS);
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await t.locator('.slider').click();
-    await expect(t.locator('#status')).toHaveText('Saved');
+    // (the switch that was here is gone: the class's open/close on Teacher Home decides, and the temporary class is open)
 
     // the boy already took the word check: some words mastered, some learning, one needing work, the rest new
     const vocab = JSON.parse(await (await s.request.get(SITE + '/shorashim/revamp/bank.json')).text());

@@ -122,6 +122,23 @@ test("Shorashim: the page's own 🔊 buttons speak, one after another", async ()
   await shot(boy1, 'shorashim-own-speaker-buttons');
 });
 
+// A short film for the owner: the page, and every clip with the moment it began (put together with ffmpeg afterwards; a browser film has no sound).
+test('Shorashim: film of five words, with their sound', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'one film is enough');
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, recordVideo: { dir: SHOTS, size: { width: 1366, height: 768 } } }); contexts.push(ctx);
+  await ctx.addInitScript(() => {
+    const w = window as any, play = HTMLMediaElement.prototype.play; w.__film = [];
+    HTMLMediaElement.prototype.play = function (this: any) { const src = String(this.src); return play.call(this).then(() => { if (src.startsWith('data:audio/mpeg')) w.__film.push({ at: Date.now(), src }); }); };
+  });
+  const p = await ctx.newPage(), began = Date.now(); await signInBoy(p, boys[0]); await openShorashim(p);
+  const own = p.locator('#tiles .tile .say'); await expect(own.first()).toBeVisible({ timeout: 20000 }); await p.waitForTimeout(1500);
+  const opened = Date.now() - 1200;
+  for (let i = 0; i < 5; i++) { await own.nth(i).click(); await expect.poll(() => p.evaluate(() => (window as any).__film.length), { timeout: 20000 }).toBe(i + 1); await p.waitForTimeout(2000); }
+  const film = await p.evaluate(() => (window as any).__film as { at: number; src: string }[]), ended = Date.now(), video = p.video()!;
+  await p.close(); await video.saveAs(path.join(SHOTS, 'film.webm'));
+  fs.writeFileSync(path.join(SHOTS, 'film.json'), JSON.stringify({ from: opened - began, length: ended - opened, clips: film.map(f => ({ at: f.at - opened, mp3: f.src.split(',')[1] })) }));
+});
+
 for (const [name, voices, expected] of [
   ['Edge: the server is down, so the natural man in the browser speaks', ['Microsoft David - English (United States)', 'Microsoft Jenny Online (Natural) - English (United States)', 'Microsoft Guy Online (Natural) - English (United States)'], 'Microsoft Guy Online (Natural) - English (United States)'],
   ['Chrome: the server is down, so Google UK English Male speaks', ['Microsoft David - English (United States)', 'Google US English', 'Google UK English Male'], 'Google UK English Male'],
