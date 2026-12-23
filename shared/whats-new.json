@@ -6,6 +6,15 @@
       "label": "Dec 22–28",
       "groups": [
         {
+          "title": "For every class",
+          "icon": "🎓",
+          "items": [
+            "Teachers can play the tools and games to show the class, even while they are locked for the boys. A small \"Teacher demo\" tag shows, and nothing you play counts for any boy.",
+            "Games: a teacher can start a game, join the boys' games, or play the computer.",
+            "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more."
+          ]
+        },
+        {
           "title": "Posuk Practice",
           "icon": "📖",
           "items": [
@@ -20,7 +29,8 @@
           "items": [
             "On Schedules, a time before class (like 6:30–8:45 AM) under After school now really opens before the first class.",
             "What's open, when has its lock icon back, in the bar at the top, on Teacher Home and on the page itself.",
-            "Teacher Home now shows one line, What's open now, with a Change link. The old Keep to schedule, Locked and Open buttons are gone: they no longer did anything for the boys. Stop all is still there."
+            "Teacher Home now shows one line, What's open now, with a Change link. The old Keep to schedule, Locked and Open buttons are gone: they no longer did anything for the boys. Stop all is still there.",
+            "When you open something, choose how long: until this class or break ends, or 5, 10, 15 or 20 minutes. It closes by itself, and the row shows the time."
           ]
         },
         {
@@ -28,7 +38,9 @@
           "icon": "👆",
           "items": [
             "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
-            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing."
+            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing.",
+            "Student Screens are closer to real time: a boy's next page shows sooner, and slow Wi-Fi no longer leaves his screen far behind.",
+            "Student Screens: a tile now says when it is a few seconds behind, when a boy is opening his next page, and when he left sols.tools."
           ]
         },
         {
@@ -44,7 +56,8 @@
           "icon": "🔁",
           "items": [
             "Chazara, My pesukim: the list now fills the screen so a boy sees many pesukim at once, and it opens on the newest perek you opened in Choose perakim.",
-            "Chazara: boys pick pesukim by tapping big boxes, one per pasuk, instead of long lists and drop-downs. Only the perakim you opened show, starting on the newest one."
+            "Chazara: boys pick pesukim by tapping big boxes, one per pasuk, instead of long lists and drop-downs. Only the perakim you opened show, starting on the newest one.",
+            "Your Chazara tile on Teacher Home now opens the new Chazara class report (with Choose perakim). A small \"Old Chazara Chart\" link there still opens the old chart."
           ]
         },
         {
