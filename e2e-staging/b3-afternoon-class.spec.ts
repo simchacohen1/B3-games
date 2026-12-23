@@ -97,8 +97,12 @@ test('the afternoon class has its own boys and its own hours; the morning class 
   const whoRows = async (c: string) => {
     await t.goto(`${SITE}/record_pesukim/teacher.html?class=${encodeURIComponent(c)}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#whoTabBtn')).toBeVisible({ timeout: 60000 });
-    await t.locator('#whoTabBtn').click();
-    await t.locator('#whoDidIt').waitFor({ timeout: 60000 });
+    // While it loads, the page picks its own first tab (Marking when recordings wait), which can replace an early click.
+    await expect(async () => {
+      await t.locator('#whoTabBtn').click();
+      await t.waitForTimeout(3000);
+      await expect(t.locator('#whoDidIt')).toBeVisible({ timeout: 8000 });
+    }).toPass({ timeout: 90000 });
     const perek = t.locator('#whoDidIt select[data-perek]');
     if (!(await t.locator('#whoDidIt tr[data-boy]').count())) await perek.selectOption({ index: 1 });
     return t.locator('#whoDidIt tr[data-boy]');
