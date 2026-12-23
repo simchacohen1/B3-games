@@ -52,7 +52,7 @@ test('teacher: an earlier recording in parts has one row per part, top to bottom
   // now it is an earlier recording
   await tp.reload({ waitUntil: 'domcontentloaded' });
   await tp.locator('#gradeTabBtn').click();
-  const item = tp.locator('#gradeEarlier .gm-item').filter({ hasText: 'Test Student A1' }).filter({ hasText: new RegExp(`Posuk ${POSUK}(?!\\d)`) }).first();
+  const item = tp.locator('#gradeEarlier .gm-item').filter({ hasText: 'Test Student A1' }).filter({ has: tp.locator('.gm-ref', { hasText: new RegExp(`Posuk ${POSUK}$`) }) }).first();   // newest first
   await item.waitFor({ state: 'attached', timeout: 60000 });
   await item.evaluate(e => { const d = e.closest('details'); if (d) d.open = true; });
   await item.locator('[data-row]').click();
