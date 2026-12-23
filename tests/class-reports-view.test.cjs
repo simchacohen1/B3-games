@@ -55,6 +55,11 @@ test('a tool does not repeat the filter bar with its own class, day or boy picke
   for (const [t, s] of [['chidon', '.report-filters'], ['checklist', '#app>.bar'], ['chayus', '.toolbar'], ['mishnayos', '#viewSwitch'], ['posuk', '.wdi-modes']])
     assert.ok(open('?report=1&reportTool=' + t, { core: C, filters: () => filters() }).added[0].textContent.split('{display:none')[0].includes(s), t);
 });
+test('Word Bank: a teacher (not the owner) reads only his own classes, one by one', () => {
+  const html = read('word-bank/teacher.html');
+  assert.match(html, /if\(admin\)classes=\(await db\.ref\(base\)/);
+  assert.match(html, /db\.ref\(base\+'\/'\+id\)/);
+});
 test('text typed in the search box is kept when another filter is clicked right away', () => {
   const html = read('class-reports/index.html');
   for (const h of ["$('fTime').onclick", "$('fStatus').onclick", "$('boyList').onchange", "$('boyAll').onclick", "$('tools').onclick"]) {

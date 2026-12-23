@@ -37,7 +37,7 @@
   var HIDE = {
     all: '#b3Back,.b3-back-nav,#b3ToolVersions',
     posuk: '.wdi-modes,.pp-brand,.pp-top h1,.students-panel,.tab-bar,#whoRecordedStrip',
-    chidon: '.pp-brand,.pp-top h1,.students-panel,.tab-bar,#whoRecordedStrip,#mainContent>h2,#reportSkillTabs,.report-skill-tabs,body #mainContent#mainContent .report-filters,.report-advanced',
+    chidon: '.pp-brand,.pp-top h1,.students-panel,.tab-bar,#whoRecordedStrip,#mainContent>h2,#reportSkillTabs,.report-skill-tabs,body #mainContent#mainContent .report-filters,.report-advanced,#reportGenerateBtn',
     homework: 'body>header,.classbar,.asg-head,#waitingStrip,#listNotice',
     rashi: 'header.top,.rt-tabs,.wr-switch,.wr-pick',
     shorashim: 'body>header,.tswitch,.tlist,.tmissed,.skiprow',

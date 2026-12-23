@@ -205,6 +205,16 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
       await page.locator('#fStatus [data-s=all]').click();
       await expect(f.locator('#roster .student-name:visible')).toHaveCount(6);
     }
+    if (id === 'wordbank') {
+      await expect(f.locator('#classSelect option', { hasText: 'Temp Test' }).first(), 'a teacher can open Word Bank on his own class').toBeAttached(LOAD);
+      await expect(f.locator('#status')).not.toHaveText(/Checking|Loading/, LOAD);
+      if (!/^Loaded/.test((await f.locator('#status').textContent()) || '')) {   // no Word Bank server on staging: its own list is drawn from a made-up answer
+        test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Word Bank with its real server: ' + await f.locator('#status').textContent() });
+        const inner = await (await page.locator('#view iframe').elementHandle())!.contentFrame();
+        await inner!.evaluate(list => { (window as any).FTTWordBank.teacherRequest = async () => ({ students: list }); return (window as any).eval('showRoster()'); },
+          boys.slice(0, 6).map((b, i) => ({ id: b.id, name: NAMES[i], collected: i ? 0 : 4, practiced: 0, mastered: 0 })));
+      }
+    }
     if (id === 'checklist' || id === 'chayus') await expect(f.locator('#day'), id + ': only one place to choose the day').toBeHidden();
     if (id !== 'halacha') await expect(f.locator('body'), id).toContainText('Fictional Avi', { ...LOAD, useInnerText: true });
     expect(await fits(page), id + ': no page scrolling').toBe(true);
