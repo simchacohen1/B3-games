@@ -31,3 +31,4 @@ exports.gameShowStudentQuestions = require('./game-show-student-questions').game
 exports.gameShowStudentAction = require('./game-show-student-questions').gameShowStudentAction;
 exports.myIslandAction = require('./my-island').myIslandAction;
 exports.classPointerWatchAuth = require('./class-pointer-watch-auth').classPointerWatchAuth;
+exports.spokenWord = require('./spoken-word').spokenWord;

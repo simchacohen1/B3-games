@@ -16,6 +16,7 @@ const {allowsTool}=require('./multiplayer-lock-policy.cjs');
 const oneLockServer=require('./one-lock-server.cjs');
 const lockAllow=require('./lock-allow-server.cjs');
 const mirror=require('./class-activities-mirror.cjs');
+const voice=require('./class-activities-voice.cjs');
 
 const WS='b3-2026';
 const base=`b3Games/workspaces/${WS}/`;
@@ -460,7 +461,8 @@ async function serve({id,token,store,bucket,now=Date.now,fetchDest=''}){
   const taken=await store.take(`${ROOT}tokens/${token}`);
   if(!taken||taken.id!==id)return{status:404};
   // Student Screens: the page records itself when the boy's page asks (see class-activities-mirror.cjs). Nothing else about the page changes.
-  return{status:200,html:mirror.inject(data)};
+  // The natural voice: English the activity reads aloud is played by the page around it (see class-activities-voice.cjs).
+  return{status:200,html:mirror.inject(voice.inject(data))};
 }
 
 module.exports={FOLDER_ID,MAX_FOLDERS,handle,serve,pageHeaders,checkHtml,cleanText,validAddonId,MAX_BYTES,MAX_PER_CLASS,TOKEN_SECONDS,FEATURE,ADDON_ID};
