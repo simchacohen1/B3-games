@@ -58,6 +58,14 @@ test("the new lock knows it as its own Learning item, closed until opened, with 
   assert.ok(require("../student-lock-core.js").FEATURES.some(f => f.id === "sols-shoroshim" && f.group === "learning"));
   assert.match(read("sols-shoroshim/index.html"), /game-gate\.js[^>]*data-game-id="sols-shoroshim"/);
 });
+test("every class can have the tile (old lock too): only this tool, and only the lock hides it", () => {
+  require("../shared/home-tool-registry.js");
+  const R = globalThis.B3HomeToolRegistry;
+  assert.equal(R.everyClass("sols-shoroshim"), true);
+  assert.equal(R.everyClass("shorashim"), false);
+  assert.match(read("index.html"), /hasTool=id=>[^\n]*everyClass\(id\)\|\|window\.B3StudentTools\.granted/);
+  assert.match(read("teacher-home.html"), /!t\.everyClass&&!isOn\(t\.id\)/);
+});
 test("his class times are not used anywhere", () => {
   for (const f of ["app.mjs", "host.mjs", "teacher.mjs"]) assert.doesNotMatch(read("sols-shoroshim/" + f), /schedule|inSession/);
 });

@@ -249,4 +249,11 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await expect(covered(boy5)).toBeVisible({ timeout: 90000 });
     await shot(boy5, 'b5-open-page-closed-by-teacher');
   });
+
+  await test.step('6. A class where the new lock is off: the tile still shows (this test class has every tool open in the old lock)', async () => {
+    await rest(`b3Games/workspaces/${WS}/oneLockSwitch/testClasses/${CLASS2}`, { method: 'DELETE' });
+    await boy8.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    await expect(tile(boy8)).toBeVisible({ timeout: 60000 });
+    await expect(tile(boy8).locator('.activity-closed-badge')).toHaveCount(0);
+  });
 });
