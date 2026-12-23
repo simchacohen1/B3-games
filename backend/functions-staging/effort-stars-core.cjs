@@ -28,6 +28,9 @@ const TOOLS = Object.freeze({
 const MAX_BATCH_SECONDS = 120;
 const FIRST_BATCH_SECONDS = 60;
 const SLACK_SECONDS = 3;
+// A microphone needs a second or two to hear him start: a day's last minute counts from its 55th second. Same for every boy.
+const GRACE_SECONDS = 5;
+const minutesOf = seconds => Math.floor((num(seconds) + GRACE_SECONDS) / 60);
 const FAST_MS = 1500;            // an answer quicker than this was not read
 const SECONDS_PER_ANSWER = 30;   // one careful answer carries up to 30 seconds (2 a minute), enough for a slow reader
 const MAX_ANSWERS = 120;
@@ -128,7 +131,7 @@ async function report({ store, bonus, studentId, rewardStudentId, tool, batchId,
     });
   }
   const today = (await store.get(path)) || {};
-  const minutes = Math.floor(num(today.seconds) / 60);
+  const minutes = minutesOf(today.seconds);
   const pay = await payMinutes({ store, rewardStudentId, day, minutes });
 
   const bonuses = [];
@@ -175,12 +178,12 @@ async function report({ store, bonus, studentId, rewardStudentId, tool, batchId,
     }
   }
   return { ok: true, day, stars: pay.stars, bonuses, tapping, ...(await todayOf(store, studentId, day)),
-    toNextMinute: 60 - Math.floor(num(today.seconds) % 60), accepted: gain, ...(pay.ok ? {} : { pointsNotSetUp: true }) };
+    toNextMinute: 60 - Math.floor((num(today.seconds) + GRACE_SECONDS) % 60), accepted: gain, ...(pay.ok ? {} : { pointsNotSetUp: true }) };
 }
 
 // Today's stars from practice and perseverance, for the pages to show.
 async function todayOf(store, studentId, day) {
-  const d = (await store.get(`${root(studentId)}/days/${day}`)) || {}, minutes = Math.floor(num(d.seconds) / 60);
+  const d = (await store.get(`${root(studentId)}/days/${day}`)) || {}, minutes = minutesOf(d.seconds);
   return { todayStars: minutes * STARS_PER_MINUTE + num(d.bonus), todayMinutes: minutes };
 }
 const today = (store, studentId, nowMs = Date.now()) => todayOf(store, studentId, nyDay(nowMs));
@@ -188,7 +191,7 @@ const today = (store, studentId, nowMs = Date.now()) => todayOf(store, studentId
 // His practice days for the point history: one line a day, never one a minute.
 function historyRows(days) {
   return Object.entries(days && typeof days === 'object' ? days : {}).map(([day, d]) => {
-    const minutes = Math.floor(num(d && d.seconds) / 60);
+    const minutes = minutesOf(d && d.seconds);
     const names = Object.keys(d && d.tools || {}).filter(t => TOOLS[t]).map(t => TOOLS[t].name).join(', ');
     return { id: `effort_${day}`, source: 'effort-stars', day, minutes, amount: pointsOf(minutes * STARS_PER_MINUTE),
       reason: `Practice: ${minutes} minute${minutes === 1 ? '' : 's'}${names ? ` (${names})` : ''}`, createdAt: num(d && d.lastAt) };

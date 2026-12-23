@@ -189,7 +189,7 @@
     if (opts.voice) watchVoice(clock);
     state.ready = (async () => {
       let r = await call({ action: 'effort-status' });
-      if (!r || r.ok !== true) { await new Promise(x => setTimeout(x, 4000)); r = await call({ action: 'effort-status' }); }
+      if (!r || (r.ok !== true && !r.refused)) { await new Promise(x => setTimeout(x, 4000)); r = await call({ action: 'effort-status' }); }
       if (!r || r.on !== true) return false;
       state.on = true; state.today = Number(r.todayStars) || 0; paint();
       if (opts.hands !== false) watchHands(clock, d);

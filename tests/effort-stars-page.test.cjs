@@ -62,3 +62,8 @@ test('a locked or closed page counts nothing and shows no message', () => {
   assert.equal(s.split('boxes.then(uncovered)').length - 1, 2, 'both messages wait');
   assert.match(s, /clock\.setVisible\(!d\.hidden && !covered\(\)\)/);
 });
+test('the last minute counts from its 55th second, once a day, and never sooner', async () => {
+  const core = require('../backend/functions/effort-stars-core.cjs'), at = Date.parse('2026-12-23T18:00:00Z');
+  const pay = async seconds => (await core.today({ get: async p => (/days\//.test(p) ? { seconds } : null) }, 'boy', at)).todayMinutes;
+  assert.deepEqual([await pay(54), await pay(55), await pay(114), await pay(115), await pay(175)], [0, 1, 1, 2, 3]);
+});
