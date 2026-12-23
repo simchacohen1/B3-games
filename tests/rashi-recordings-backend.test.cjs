@@ -531,3 +531,12 @@ test('the teacher list says which waiting readings are for open items; sent ones
   b.db.root.b3Games.workspaces['b3-2026'].classes.et.submissionOpen={items:{'r:zayin':true}};
   assert.equal((await b.teacher('teacherEt','rashi-list-pending')).body.requests[0].sendOpen,true);
 });
+
+test('new stars on: sending a Rashi reading is free, and marks pay no points',async()=>{
+  const s=seed();s.studentRewards.settings={effortStars:{enabled:true}};
+  const b=makeBackend(s),r=await b.submit('kid1','zayin');
+  assert.equal(r.code,200,JSON.stringify(r.body));assert.equal(r.body.pointsCharged,0);assert.equal(balance(b,'rs1'),10);
+  const [requestId]=pendingRequests(b)[0];
+  const g=await b.teacher('teacherEt','rashi-letter-marks',{requestId,missed:[]});
+  assert.equal(g.code,200,JSON.stringify(g.body));assert.equal(balance(b,'rs1'),10);
+});

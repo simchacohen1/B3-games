@@ -31,4 +31,9 @@ async function check(store, studentId, on, nowMs = Date.now()) {
   if (used >= limit) return { ok: false, limit, used, error: `You already chose ${used} prize${used === 1 ? '' : 's'} this week. You can choose again on Sunday. Your stars are safe, and My Island is open.` };
   return { ok: true, seq, limit, used };
 }
-module.exports = { check, countThisWeek, limitOf, DEFAULT_PER_WEEK };
+// For the Prize Store page: his limit (0 = none) and how many he already chose this week.
+async function status(store, studentId, nowMs = Date.now()) {
+  const limit = limitOf(await store.get(`${SR}/settings/effortStars`));
+  return { limit, used: limit ? countThisWeek(await store.get(`${SR}/redemptionsByStudent/${studentId}`), nowMs) : 0 };
+}
+module.exports = { check, status, countThisWeek, limitOf, DEFAULT_PER_WEEK };

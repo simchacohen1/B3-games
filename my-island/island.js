@@ -41,6 +41,16 @@
       }, reject);
     });
   }
+  // Effort stars on (the server says so): everything here is paid with the boy's stars, and buildings give materials.
+  function ic() { return state.effort ? '⭐' : '🪙'; }
+  function cw() { return state.effort ? 'stars' : 'coins'; }
+  function starPage() {
+    document.body.classList.toggle('effort-on', !!state.effort);
+    if (!state.effort) return;
+    [].forEach.call(document.querySelectorAll('[data-effort-html]'), function (x) { x.innerHTML = x.dataset.effortHtml; x.removeAttribute('data-effort-html'); });
+    $('getCoins').hidden = true;
+  }
+  function gotText(m) { return Object.keys(m || {}).map(function (k) { return '+' + m[k] + ' ' + resIcon(k); }).join('  '); }
   function boySignedIn() { return !!(sessionStorage.getItem('b3Games_studentId') || sessionStorage.getItem('posukPractice_studentId')); }
   async function signIn() {
     var id = sessionStorage.getItem('b3Games_studentId') || sessionStorage.getItem('posukPractice_studentId') || '';
@@ -89,14 +99,14 @@
     if (action === 'classmates') return { ok: true, classmates: [{ id: 'sample', name: 'Sample', look: { hair: 'curly', clothes: 'polo' }, land: 2, res: ['wheat', 'wool', 'fish'] }] };
     if (action === 'market-buy') {
       var mr = L.resource(p.resource), mc = L.marketPrice(p.resource) * p.qty, mh = state.island.res.have;
-      if (state.balance < mc) throw new Error('You need ' + (mc - state.balance) + ' more coins for this.');
+      if (state.balance < mc) throw new Error('You need ' + (mc - state.balance) + ' more ' + cw() + ' for this.');
       if (mh[mr.id] + p.qty > L.RES_CAP) throw new Error('You can hold up to ' + L.RES_CAP + ' ' + mr.name + '. Use some first.');
       state.balance -= mc; mh[mr.id] += p.qty; return done({ kind: 'market', cost: mc, itemId: mr.id });
     }
     if (action === 'trade') {
       var rr = L.resource(p.resource), m = previewMarket.filter(function (x) { return x.id === p.resource; })[0], mine = state.home.res, qc = rr.price * p.qty;
       if (!m || m.left < p.qty) throw new Error('Only ' + (m ? m.left : 0) + ' ' + rr.name + ' left here.');
-      if (state.balance < qc) throw new Error('You need ' + (qc - state.balance) + ' more coins for this.');
+      if (state.balance < qc) throw new Error('You need ' + (qc - state.balance) + ' more ' + cw() + ' for this.');
       if (mine.have[p.resource] + p.qty > L.RES_CAP) throw new Error('You can hold up to ' + L.RES_CAP + ' ' + rr.name + '. Use some first.');
       m.left -= p.qty; state.balance -= qc; mine.have[p.resource] += p.qty; state.home.coins = state.balance;
       return { ok: true, kind: 'trade', resource: p.resource, qty: p.qty, cost: qc, coins: state.balance, island: state.home, market: previewMarket };
@@ -113,7 +123,7 @@
     }
     if (action === 'avatar-buy') {
       var o2 = L.avatarOption(p.part, p.optionId), a2 = avatar();
-      if (state.balance < o2.price) throw new Error('You need ' + (o2.price - state.balance) + ' more coins for this.');
+      if (state.balance < o2.price) throw new Error('You need ' + (o2.price - state.balance) + ' more ' + cw() + ' for this.');
       state.balance -= o2.price; a2.owned[p.part + ':' + o2.id] = true; a2.look[p.part] = o2.id; state.island.avatar = a2;
       return done({ kind: 'avatar', cost: o2.price });
     }
@@ -135,7 +145,7 @@
     if (action === 'land') { var land = cat.land; cost = land.levels[state.island.land].price; to = state.island.land + 1; }
     if (action === 'buy') { cost = cat[p.itemId].levels[0].price; to = 1; }
     if (action === 'upgrade') { var x = items[p.instanceId]; cost = cat[x.itemId].levels[x.level].price; to = x.level + 1; }
-    if (state.balance < cost) { var e = new Error('You need ' + (cost - state.balance) + ' more coins for this.'); e.need = cost - state.balance; throw e; }
+    if (state.balance < cost) { var e = new Error('You need ' + (cost - state.balance) + ' more ' + cw() + ' for this.'); e.need = cost - state.balance; throw e; }
     state.balance -= cost;
     Object.keys(needs).forEach(function (k) { state.island.res.have[k] -= needs[k]; });
     if (action === 'land') state.island.land = to;
@@ -149,7 +159,7 @@
 
   // ---------- helpers ----------
   var statusTimer = 0;
-  function say(text, kind) {
+  function say(text, kind) { if (state.effort) text = String(text).replace(/\bcoins\b/g, 'stars').replace(/🪙/g, '⭐');
     var el = $('status'); el.textContent = text || ''; el.className = 'status' + (kind ? ' ' + kind : '');
     clearTimeout(statusTimer); if (text) statusTimer = setTimeout(function () { el.textContent = ''; el.className = 'status'; }, 5000);
   }
@@ -199,7 +209,7 @@
     $('resBar').innerHTML = '<span class="res-label">My resources</span>' + (own || '<span class="res-none">…</span>') +
       (r.kinds.length ? '<span class="res-grow">grow +' + (r.regrow || L.RES_REGROW) + ' a day</span>' : '') + extra +
       (state.visiting ? '' : '<button type="button" class="mkt-open" data-market title="Buy any resource, any time">🏪 Market</button>') +
-      '<button type="button" class="res-earn" id="earnBtn" title="Coins classmates paid you for your resources"' + (state.visiting ? ' disabled' : '') + '>🪙 Earned from trading: <b>' + earned.toLocaleString('en-US') + '</b>' +
+      '<button type="button" class="res-earn" id="earnBtn" title="Coins classmates paid you for your resources"' + (state.visiting ? ' disabled' : '') + '>' + ic() + ' Earned from trading: <b>' + earned.toLocaleString('en-US') + '</b>' +
       (sales.length ? ' · ' + sales.length + ' sale' + (sales.length === 1 ? '' : 's') : '') + '</button>';
   }
   // Tell him once about classmates who bought from him since he last looked.
@@ -214,8 +224,8 @@
     try { localStorage.setItem(k, String(sales[0].at)); } catch (_) { /* private mode */ }
     if (!fresh.length) return;
     var coins = fresh.reduce(function (a, x) { return a + x.coins; }, 0), first = fresh[0];
-    say(fresh.length === 1 ? '🪙 ' + first.name + ' bought ' + first.qty + ' ' + resIcon(first.kind) + ' from you: +' + first.coins + ' coins!'
-      : '🪙 Classmates bought your resources ' + fresh.length + ' times: +' + coins + ' coins!', 'good');
+    say(fresh.length === 1 ? ic() + ' ' + first.name + ' bought ' + first.qty + ' ' + resIcon(first.kind) + ' from you: +' + first.coins + ' ' + cw() + '!'
+      : ic() + ' Classmates bought your resources ' + fresh.length + ' times: +' + coins + ' ' + cw() + '!', 'good');
   }
 
   function now() { return Date.now() + state.clock; }
@@ -347,7 +357,10 @@
     var it = state.island.items[id];
     // No island.now = a server that cannot collect yet (the page went live first): show nothing to tap.
     if (!state.preview && !state.island.now) return { coins: 0 };
-    return state.visiting || !it ? { coins: 0 } : L.earned(it, item(it.itemId), now());
+    if (state.visiting || !it) return { coins: 0 };
+    if (!state.effort) return L.earned(it, item(it.itemId), now());
+    var m = L.materials(it, item(it.itemId), now());
+    return { coins: L.addMaterials(state.island.res || { kinds: [], have: {} }, m.count) ? m.count : 0, full: m.full };
   }
   function tagSpot(id) {
     var it = state.island.items[id], cat = item(it.itemId), s = L.sizeOf(cat), W = spriteSize(cat);
@@ -362,18 +375,18 @@
       var p = tagSpot(id), el = document.createElement('span');
       el.className = 'coin-tag' + (w.full ? ' full' : ''); el.dataset.collect = id;
       el.title = w.full ? 'Full! Tap to collect' : 'Tap to collect';
-      el.textContent = '🪙 ' + w.coins;
+      el.textContent = (state.effort ? '📦' : ic()) + ' ' + w.coins;
       el.style.left = Math.round(p.x) + 'px'; el.style.top = Math.round(p.y) + 'px';
       $('island').appendChild(el);
       var b = document.querySelector('#island [data-thing="' + CSS.escape(id) + '"]');
-      if (b) b.setAttribute('aria-label', item(state.island.items[id].itemId).name + ', ' + w.coins + ' coins to collect');
+      if (b) b.setAttribute('aria-label', item(state.island.items[id].itemId).name + ', ' + w.coins + ' ' + (state.effort ? 'materials' : cw()) + ' to collect');
     });
   }
-  function flyCoins(id, n) {
+  function flyCoins(id, n, text) {
     var it = state.island.items[id];
     if (!it || !Number.isInteger(it.x)) return;
     var p = tagSpot(id), el = document.createElement('span');
-    el.className = 'coin-fly'; el.textContent = '+' + n + ' 🪙';
+    el.className = 'coin-fly'; el.textContent = text || '+' + n + ' ' + ic();
     el.style.left = Math.round(p.x) + 'px'; el.style.top = Math.round(p.y) + 'px';
     $('island').appendChild(el);
     setTimeout(function () { el.remove(); }, 1500);
@@ -395,7 +408,9 @@
         delete state.collecting[id];
         $('points').textContent = state.balance;
         coinTags();
-        if (r.collected) { flyCoins(id, r.collected); say('+' + total + ' coins collected!', 'good'); }
+        var mats = gotText(r.materials);
+        if (mats) { flyCoins(id, 0, mats); say('Collected ' + mats, 'good'); }
+        if (r.collected) { flyCoins(id, r.collected); say('+' + total + ' ' + cw() + ' collected!', 'good'); }
       } catch (e) { state.collecting = {}; say(e.message, 'bad'); }
     }
     state.collectRun = false; state.busy = false;
@@ -572,7 +587,7 @@
       return '<div class="av-row"><span class="av-label">' + esc(p.name) + '</span><div class="av-opts" role="group" aria-label="' + esc(p.name) + '">' +
         p.options.map(function (o) {
           var on = d[p.id] === o.id, tag = '';
-          if (o.price > 0) tag = owned[p.id + ':' + o.id] ? ' <small class="mine">✓ yours</small>' : ' <small>🪙 ' + o.price + '</small>';
+          if (o.price > 0) tag = owned[p.id + ':' + o.id] ? ' <small class="mine">✓ yours</small>' : ' <small>' + ic() + ' ' + o.price + '</small>';
           var attrs = ' data-av-part="' + esc(p.id) + '" data-av-opt="' + esc(o.id) + '" aria-pressed="' + on + '" title="' + esc(o.name) + '"';
           return p.colors ? '<button type="button" class="av-opt sw"' + attrs + ' aria-label="' + esc(o.name) + '" style="background:' + esc(o.color) + '"></button>'
             : '<button type="button" class="av-opt"' + attrs + '>' + esc(o.name) + tag + '</button>';
@@ -582,8 +597,8 @@
     $('avSave').disabled = !!first || state.busy;
     if (first) {
       var short = first.opt.price - state.balance;
-      $('avMsg').textContent = short > 0 ? 'You need ' + short + ' more coins for the ' + first.opt.name + '. Pick a free one to save.' : 'Buy it, or pick a free one, to save.';
-      $('avBuyWrap').innerHTML = '<button type="button" class="gold" id="avBuy"' + (short > 0 || state.busy ? ' disabled' : '') + '>Buy ' + esc(first.opt.name) + ' · ' + first.opt.price + ' 🪙</button>';
+      $('avMsg').textContent = short > 0 ? 'You need ' + short + ' more ' + cw() + ' for the ' + first.opt.name + '. Pick a free one to save.' : 'Buy it, or pick a free one, to save.';
+      $('avBuyWrap').innerHTML = '<button type="button" class="gold" id="avBuy"' + (short > 0 || state.busy ? ' disabled' : '') + '>Buy ' + esc(first.opt.name) + ' · ' + first.opt.price + ' ' + ic() + '</button>';
     } else { $('avMsg').textContent = ''; $('avBuyWrap').innerHTML = ''; }
   }
   function openAvatar() {
@@ -594,7 +609,7 @@
   async function avBuy() {
     var first = avUnowned(av.draft)[0];
     if (!first || state.busy) return;
-    if (!(await confirmBuy(AV.html(av.draft), 'Buy the ' + first.opt.name + ' for ' + first.opt.price + ' 🪙?', first.opt.price))) return;
+    if (!(await confirmBuy(AV.html(av.draft), 'Buy the ' + first.opt.name + ' for ' + first.opt.price + ' ' + ic() + '?', first.opt.price))) return;
     state.busy = true; renderAvatar();
     try {
       var r = await api('avatar-buy', { part: first.part.id, optionId: first.opt.id, purchaseId: newId() });
@@ -676,14 +691,14 @@
       if (state.island.land >= maxLand()) return '<span class="chip max">Biggest island</span>';
       var p = it.levels[state.island.land].price;
       // Locked: the price still shows (so he knows what to save for), with the reason under it.
-      if (landLocked()) return '<span class="chip price-locked">' + p + ' 🪙</span><span class="chip lock">🔒 ' + (L.beisChabadOpen(state.island) ? 'Grow your Beis Chabad' : 'Opens later') + '</span>';
-      return state.balance >= p ? '<span class="chip">' + p + ' 🪙</span>' : '<span class="chip need">Need ' + (p - state.balance) + ' more</span>';
+      if (landLocked()) return '<span class="chip price-locked">' + p + ' ' + ic() + '</span><span class="chip lock">🔒 ' + (L.beisChabadOpen(state.island) ? 'Grow your Beis Chabad' : 'Opens later') + '</span>';
+      return state.balance >= p ? '<span class="chip">' + p + ' ' + ic() + '</span>' : '<span class="chip need">Need ' + (p - state.balance) + ' more</span>';
     }
     if (!it.multi && owned(it.id).length) return '<span class="chip own">✓ Owned</span>';
     var price = it.levels[0].price, nd = L.needsFor(it.id, 1);
-    if (!lock(it, 'buy') && Object.keys(nd).length) return (state.balance >= price ? '<span class="chip">' + price + ' 🪙</span>' : '<span class="chip need">' + price + ' 🪙 · need ' + (price - state.balance) + '</span>') + '<span class="chip res">' + needsChips(nd) + '</span>';
-    if (lock(it, 'buy')) return '<span class="chip price-locked">' + price + ' 🪙</span><span class="chip lock">🔒 ' + (it.id === 'beis-chabad' ? 'Goal first' : 'Island level ' + it.unlock) + '</span>';
-    return state.balance >= price ? '<span class="chip">' + price + ' 🪙</span>' : '<span class="chip need">' + price + ' 🪙 · need ' + (price - state.balance) + '</span>';
+    if (!lock(it, 'buy') && Object.keys(nd).length) return (state.balance >= price ? '<span class="chip">' + price + ' ' + ic() + '</span>' : '<span class="chip need">' + price + ' ' + ic() + ' · need ' + (price - state.balance) + '</span>') + '<span class="chip res">' + needsChips(nd) + '</span>';
+    if (lock(it, 'buy')) return '<span class="chip price-locked">' + price + ' ' + ic() + '</span><span class="chip lock">🔒 ' + (it.id === 'beis-chabad' ? 'Goal first' : 'Island level ' + it.unlock) + '</span>';
+    return state.balance >= price ? '<span class="chip">' + price + ' ' + ic() + '</span>' : '<span class="chip need">' + price + ' ' + ic() + ' · need ' + (price - state.balance) + '</span>';
   }
   function renderCards() {
     var html = '';
@@ -714,21 +729,21 @@
       if (it && it.category === 'land') {
         var lvl = state.island.land, max = maxLand();
         if (lvl >= max) html = head(it, 1, 'Your island is as big as it can get for now.') + '<div class="btns"><button class="gold" disabled>Biggest island</button></div>';
-        else if (landLocked()) html = head(it, 1, 'Costs ' + it.levels[lvl].price + ' 🪙. ' + lock(null, 'land') + (L.beisChabadOpen(state.island) ? ' Each Beis Chabad level opens more land.' : '')) + '<div class="btns"><button class="gold" disabled>🔒 More land after the next goal</button></div>';
+        else if (landLocked()) html = head(it, 1, 'Costs ' + it.levels[lvl].price + ' ' + ic() + '. ' + lock(null, 'land') + (L.beisChabadOpen(state.island) ? ' Each Beis Chabad level opens more land.' : '')) + '<div class="btns"><button class="gold" disabled>🔒 More land after the next goal</button></div>';
         else {
           var p = it.levels[lvl].price, adds = L.LAND_STEPS[lvl].length;
           html = head(it, 1, 'Land step ' + (lvl + 1) + ' of ' + max + ' · adds ' + adds + ' spots (the dashed squares)') +
-            '<div class="btns"><button class="gold" data-act="land" ' + (state.balance < p || state.busy ? 'disabled' : '') + '>' + (state.balance < p ? 'Need ' + (p - state.balance) + ' more coins' : 'Buy land for ' + p + ' 🪙') + '</button></div>';
+            '<div class="btns"><button class="gold" data-act="land" ' + (state.balance < p || state.busy ? 'disabled' : '') + '>' + (state.balance < p ? 'Need ' + (p - state.balance) + ' more ' + cw() : 'Buy land for ' + p + ' ' + ic()) + '</button></div>';
         }
       } else if (it) {
         var mine = owned(it.id), price = it.levels[0].price;
         var sub = earnText(it) + (it.levels.length > 1 ? 'Can grow to level ' + it.levels.length + '. ' : '') + (it.multi ? 'You can buy more than one.' : 'One per island.');
         if (!it.multi && mine.length) html = head(it, 1, 'You own this. Upgrade it from My things.') + '<div class="btns"><button class="plain" data-pick-thing="' + esc(mine[0]) + '">Show my ' + esc(it.name) + '</button></div>';
-        else if (lock(it, 'buy')) html = head(it, 1, 'Costs ' + price + ' 🪙. ' + lock(it, 'buy')) + '<div class="btns"><button class="gold" disabled>🔒 Not yet</button></div>';
+        else if (lock(it, 'buy')) html = head(it, 1, 'Costs ' + price + ' ' + ic() + '. ' + lock(it, 'buy')) + '<div class="btns"><button class="gold" disabled>🔒 Not yet</button></div>';
         else {
           var nb = L.needsFor(it.id, 1), mb = missingText(nb);
           html = head(it, 1, sub) + needsLine(nb) + '<div class="btns"><button class="gold" data-act="buy" data-item="' + esc(it.id) + '" ' + (state.balance < price || mb || state.busy ? 'disabled' : '') + '>' +
-            (state.balance < price ? 'Need ' + (price - state.balance) + ' more coins' : mb || 'Buy for ' + price + ' 🪙') + '</button></div>';
+            (state.balance < price ? 'Need ' + (price - state.balance) + ' more ' + cw() : mb || 'Buy for ' + price + ' ' + ic()) + '</button></div>';
         }
       }
     } else if (sel && sel.type === 'thing') {
@@ -738,18 +753,18 @@
         var why = top ? '' : lock(c, 'upgrade', t.level + 1);
         var nu = top || why ? {} : L.needsFor(c.id, t.level + 1), mu = missingText(nu);
         html = head(c, t.level, earnText(c, t) + (why || 'Level ' + t.level + ' of ' + c.levels.length + (placed ? ' · on your island' : ' · not placed yet'))) + needsLine(nu) + '<div class="btns">' +
-          (top ? '<button class="gold" disabled>Biggest level</button>' : why ? '<button class="gold" disabled>🔒 Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙</button>' : '<button class="gold" data-act="upgrade" data-inst="' + esc(sel.id) + '" ' + (state.balance < next || mu || state.busy ? 'disabled' : '') + '>' + (state.balance < next ? 'Upgrade: need ' + (next - state.balance) + ' more coins' : mu ? 'Upgrade: ' + mu : 'Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙') + '</button>') +
+          (top ? '<button class="gold" disabled>Biggest level</button>' : why ? '<button class="gold" disabled>🔒 Upgrade to level ' + (t.level + 1) + ' · ' + next + ' ' + ic() + '</button>' : '<button class="gold" data-act="upgrade" data-inst="' + esc(sel.id) + '" ' + (state.balance < next || mu || state.busy ? 'disabled' : '') + '>' + (state.balance < next ? 'Upgrade: need ' + (next - state.balance) + ' more ' + cw() : mu ? 'Upgrade: ' + mu : 'Upgrade to level ' + (t.level + 1) + ' · ' + next + ' ' + ic()) + '</button>') +
           '<button class="plain" data-act="move" data-inst="' + esc(sel.id) + '">' + (placed ? 'Move' : 'Place') + '</button>' +
           (placed ? '<button class="plain" data-act="away" data-inst="' + esc(sel.id) + '">Put away</button>' : '') + '</div>';
       }
     }
     if (sel && sel.type === 'trade') {
       var isl = state.island, sales = isl.sales || [];
-      html = '<h2 class="trade-h">🪙 Your trading · ' + (isl.earned || 0).toLocaleString('en-US') + ' coins earned</h2>' +
-        (sales.length ? '<ul class="sales">' + sales.map(function (x) { return '<li><b>' + esc(x.name) + '</b> bought ' + x.qty + ' ' + resIcon(x.kind) + ' ' + esc(L.resource(x.kind).name) + ' <span>+' + x.coins + ' 🪙</span></li>'; }).join('') + '</ul>'
-          : '<div class="sub">No sales yet. When a classmate sails here and buys your ' + esc(myRes().kinds.map(function (k) { return L.resource(k).name; }).join(' or ')) + ', the coins come to you.</div>');
+      html = '<h2 class="trade-h">' + ic() + ' Your trading · ' + (isl.earned || 0).toLocaleString('en-US') + ' ' + cw() + ' earned</h2>' +
+        (sales.length ? '<ul class="sales">' + sales.map(function (x) { return '<li><b>' + esc(x.name) + '</b> bought ' + x.qty + ' ' + resIcon(x.kind) + ' ' + esc(L.resource(x.kind).name) + ' <span>+' + x.coins + ' ' + ic() + '</span></li>'; }).join('') + '</ul>'
+          : '<div class="sub">No sales yet. When a classmate sails here and buys your ' + esc(myRes().kinds.map(function (k) { return L.resource(k).name; }).join(' or ')) + ', the ' + cw() + ' come to you.</div>');
     }
-    if (!html) html = '<div class="row"><div class="big">' + ART.draw('starter:land', 1) + '</div><div><h2>Grow your island!</h2><div class="sub">Pick something in the shop. Get coins in the Prize Store with your Student Rewards points.</div></div></div>';
+    if (!html) html = '<div class="row"><div class="big">' + ART.draw('starter:land', 1) + '</div><div><h2>Grow your island!</h2><div class="sub">Pick something in the shop. ' + (state.effort ? 'Practice to earn stars.' : 'Get coins in the Prize Store with your Student Rewards points.') + '</div></div></div>';
     d.innerHTML = html;
   }
   // The goal bar: first bring families (people), then build and grow the Beis Chabad, with a tick per need.
@@ -760,7 +775,7 @@
       html = '<span class="goal-title">🏛️ Your Beis Chabad is a big center!</span><span class="goal-next">Everything on your island is open. Keep building!</span>';
     } else {
       var bc = item('beis-chabad'), mine = owned('beis-chabad'), title = g.title;
-      if (g.beisChabad && !mine.length && bc) title += ' · ' + bc.levels[0].price.toLocaleString('en-US') + ' 🪙';
+      if (g.beisChabad && !mine.length && bc) title += ' · ' + bc.levels[0].price.toLocaleString('en-US') + ' ' + ic();
       var opens = [];
       if (g.beisChabad) {
         opens = state.catalog.filter(function (i) { return (Number(i.unlock) || 1) === lv + 1; }).map(function (i) { return i.name; });
@@ -788,7 +803,7 @@
     try { if (localStorage.getItem(celebrateKey())) return; localStorage.setItem(celebrateKey(), '1'); } catch (_) { /* private mode: show it anyway */ }
     var bc = item('beis-chabad'); if (!bc) return;
     $('bcPic').innerHTML = pictureFor(bc, 1);
-    $('bcText').textContent = L.population(state.island) + ' people live on your island now. Build them a Beis Chabad for ' + bc.levels[0].price.toLocaleString('en-US') + ' 🪙!';
+    $('bcText').textContent = L.population(state.island) + ' people live on your island now. Build them a Beis Chabad for ' + bc.levels[0].price.toLocaleString('en-US') + ' ' + ic() + '!';
     var dlg = $('bcDlg');
     dlg.returnValue = '';
     dlg.onclose = function () { if (dlg.returnValue === 'show') { state.tab = 'buildings'; state.selected = { type: 'shop', id: 'beis-chabad' }; render(); } };
@@ -805,7 +820,8 @@
       var nc = t && L.newcomers(t, now());
       return 'Brings 1 new person a day' + (nc ? ' (' + (state.island.newcomers || 0) + ' of ' + nc.max + ' came)' : '') + '. ';
     }
-    return per ? 'Earns ' + per + ' 🪙 a day. ' + (t ? 'Tap it on the island to collect (it holds ' + L.EARN_DAYS + ' days). ' : '') : '';
+    if (per && state.effort) return 'Gives ' + (per >= 20 ? 2 : 1) + ' 📦 materials a day. ' + (t ? 'Tap it on the island to collect (it holds ' + L.EARN_DAYS + ' days). ' : '');
+    return per ? 'Earns ' + per + ' ' + ic() + ' a day. ' + (t ? 'Tap it on the island to collect (it holds ' + L.EARN_DAYS + ' days). ' : '') : '';
   }
   function head(it, level, sub) {
     return '<div class="row"><div class="big">' + pictureFor(it, level) + '</div><div><h2>' + esc(it.name) + '</h2><div class="sub">' + esc(sub) + '</div></div></div>';
@@ -817,7 +833,7 @@
       $('hintText').textContent = 'Tap a green spot for your ' + (c ? c.name : 'item') + (L.sizeOf(c) > 1 ? ' (it takes 2 × 2 spots)' : '');
       $('hintCancel').hidden = false; h.classList.add('placing');
     } else {
-      $('hintText').textContent = state.tab === 'land' ? 'The dashed squares show the land you can buy next.' : 'Tap your island to walk there. Tap a building to collect its coins, upgrade or move it.';
+      $('hintText').textContent = state.tab === 'land' ? 'The dashed squares show the land you can buy next.' : 'Tap your island to walk there. Tap a building to collect its ' + (state.effort ? 'materials' : cw()) + ', upgrade or move it.';
       $('hintCancel').hidden = true; h.classList.remove('placing');
     }
   }
@@ -827,11 +843,11 @@
     var r = L.resource(m.id), mine = myRes().have || {}; if (!r) return '';
     var room = Math.max(0, L.RES_CAP - (mine[m.id] || 0)), most = Math.min(L.MAX_TRADE, left, room);
     var q = Math.max(1, Math.min(most || 1, state.tradeQty[m.id] || 1)), cost = q * m.price;
-    var why = !left ? 'None left today' : !room ? 'You have ' + L.RES_CAP + ' (the most)' : state.balance < cost ? 'Need ' + (cost - state.balance) + ' more 🪙' : '';
-    return '<div class="mkt-row"><span class="mkt-ic" aria-hidden="true">' + r.icon + '</span><span class="mkt-nm"><b>' + esc(r.name) + '</b><small>' + note + m.price + ' 🪙 each</small></span>' +
+    var why = !left ? 'None left today' : !room ? 'You have ' + L.RES_CAP + ' (the most)' : state.balance < cost ? 'Need ' + (cost - state.balance) + ' more ' + ic() : '';
+    return '<div class="mkt-row"><span class="mkt-ic" aria-hidden="true">' + r.icon + '</span><span class="mkt-nm"><b>' + esc(r.name) + '</b><small>' + note + m.price + ' ' + ic() + ' each</small></span>' +
       '<span class="mkt-qty"><button type="button" class="plain" data-qty="' + m.id + '" data-d="-1" aria-label="One less"' + (q <= 1 ? ' disabled' : '') + '>−</button><b>' + q + '</b>' +
       '<button type="button" class="plain" data-qty="' + m.id + '" data-d="1" aria-label="One more"' + (q >= most || why ? ' disabled' : '') + '>+</button></span>' +
-      '<button type="button" class="gold mkt-buy" data-trade="' + m.id + '" data-n="' + q + '"' + (why || state.busy ? ' disabled' : '') + '>' + (why || 'Buy · ' + cost + ' 🪙') + '</button></div>';
+      '<button type="button" class="gold mkt-buy" data-trade="' + m.id + '" data-n="' + q + '"' + (why || state.busy ? ' disabled' : '') + '>' + (why || 'Buy · ' + cost + ' ' + ic()) + '</button></div>';
   }
   function renderVisit() {
     var isl = state.island, name = state.visiting.name, lv = L.islandLevel(isl), bc = L.beisChabadLevel(isl), counts = {};
@@ -844,7 +860,7 @@
     var p = $('visitPanel'); p.hidden = false;
     var market = (state.visiting.market || []).map(function (m) { return marketRow(m, m.left, m.left + ' left · '); }).join('');
     p.innerHTML = '<h2>⛵ Visiting ' + esc(name) + '</h2>' +
-      '<div class="market"><h3>🛒 ' + esc(name) + '’s market</h3>' + (market || '<p>No resources here yet.</p>') + '<p class="mkt-note">The coins go to ' + esc(name) + '. You can buy, but not change his island.</p></div>' +
+      '<div class="market"><h3>🛒 ' + esc(name) + '’s market</h3>' + (market || '<p>No resources here yet.</p>') + '<p class="mkt-note">The ' + cw() + ' go to ' + esc(name) + '. You can buy, but not change his island.</p></div>' +
       '<p>' + (built ? 'On his island:' : 'He has not built anything yet.') + '</p>' + (built ? '<ul>' + built + '</ul>' : '') +
       '<div class="btns"><button type="button" class="gold" id="sailHome">🏝️ Sail home</button><button type="button" class="plain" id="visitOther">Visit someone else</button></div>';
   }
@@ -896,7 +912,7 @@
     var r = L.resource(kind);
     if (!r || state.busy) return;
     var cost = qty * L.marketPrice(kind);
-    if (!(await confirmBuy('<div class="return-pic">' + r.icon + '</div>', 'Buy ' + qty + ' ' + r.icon + ' ' + r.name + ' for ' + cost + ' 🪙?', cost))) return;
+    if (!(await confirmBuy('<div class="return-pic">' + r.icon + '</div>', 'Buy ' + qty + ' ' + r.icon + ' ' + r.name + ' for ' + cost + ' ' + ic() + '?', cost))) return;
     state.busy = true; renderMarket();
     try {
       var res = await api('market-buy', { resource: kind, qty: qty, purchaseId: newId() });
@@ -917,14 +933,14 @@
     var r = L.resource(kind), m = (state.visiting.market || []).filter(function (x) { return x.id === kind; })[0];
     if (!r || !m || state.busy) return;
     var cost = qty * m.price, who = state.visiting.name;
-    if (!(await confirmBuy('<div class="return-pic">' + r.icon + '</div>', 'Buy ' + qty + ' ' + r.icon + ' ' + r.name + ' from ' + who + ' for ' + cost + ' 🪙?', cost))) return;
+    if (!(await confirmBuy('<div class="return-pic">' + r.icon + '</div>', 'Buy ' + qty + ' ' + r.icon + ' ' + r.name + ' from ' + who + ' for ' + cost + ' ' + ic() + '?', cost))) return;
     state.busy = true; renderVisit();
     try {
       var res = await api('trade', { studentId: state.visiting.id, resource: kind, qty: qty, purchaseId: newId() });
       if (res.repeated) { await reload(); }
       else { state.home = res.island; state.balance = res.coins; if (res.market) state.visiting.market = res.market; }
       state.tradeQty[kind] = 1;
-      say('You bought ' + qty + ' ' + r.icon + ' ' + r.name + '! ' + who + ' got ' + cost + ' 🪙', 'good');
+      say('You bought ' + qty + ' ' + r.icon + ' ' + r.name + '! ' + who + ' got ' + cost + ' ' + ic(), 'good');
     } catch (e) { say(e.message, 'bad'); }
     finally { state.busy = false; render(); }
   }
@@ -960,8 +976,8 @@
   function openReturn() {
     var r = returnable();
     if (!r || state.busy) return;
-    $('returnTitle').textContent = 'Return ' + r.coins.toLocaleString('en-US') + ' 🪙 for ' + r.points + ' point' + (r.points === 1 ? '' : 's') + '?';
-    $('returnText').textContent = 'These are coins you bought and have not used yet. You get them back as Student Rewards points, at the rate you bought them. Free coins stay on your island.';
+    $('returnTitle').textContent = 'Return ' + r.coins.toLocaleString('en-US') + ' ' + ic() + ' for ' + r.points + ' point' + (r.points === 1 ? '' : 's') + '?';
+    $('returnText').textContent = 'These are ' + cw() + ' you bought and have not used yet. You get them back as Student Rewards points, at the rate you bought them. Free ' + cw() + ' stay on your island.';
     var dlg = $('returnDlg');
     dlg.returnValue = '';
     dlg.onclose = function () { if (dlg.returnValue === 'yes') doReturn(r.points); };
@@ -985,7 +1001,7 @@
 
   // ---------- actions ----------
   function confirmBuy(picHtml, question, cost) {
-    return ask(picHtml, question, 'You will have ' + (state.balance - cost) + ' coins left.', 'Yes, buy it', true);
+    return ask(picHtml, question, 'You will have ' + (state.balance - cost) + ' ' + cw() + ' left.', 'Yes, buy it', true);
   }
   // Put away is easy to press by mistake, and it looks to a boy as if his building was deleted: ask first, and say it stays his.
   function confirmAway(inst) {
@@ -1027,11 +1043,11 @@
   }
   async function place(inst, x, y, away) {
     try {
-      if (state.collectRun) throw new Error('One moment, collecting your coins…');
+      if (state.collectRun) throw new Error('One moment, collecting your ' + cw() + '…');
       var r = await api('place', away ? { instanceId: inst, away: true } : { instanceId: inst, x: x, y: y });
       takeIsland(r.island); state.placing = null;
       if (!away) { var spot = spotInFront(x, y, L.sizeOf(catOf(inst))); if (spot) walkTo(spot[0], spot[1]); }
-      say(away ? 'Put away. It is in My things.' + (r.collected ? ' +' + r.collected + ' coins collected!' : '') : 'Placed!', 'good');
+      say(away ? 'Put away. It is in My things.' + (r.collected ? ' +' + r.collected + ' ' + cw() + ' collected!' : '') : 'Placed!', 'good');
     } catch (e) { say(e.message, 'bad'); }
     render();
     if (!state.placing) maybeCelebrate();
@@ -1083,9 +1099,9 @@
     var a = ev.target.closest('[data-act]');
     if (a && !a.disabled) {
       var act = a.dataset.act;
-      if (act === 'land') { var land = item('land'), lvl = state.island.land, p = land.levels[lvl].price; spend('land', {}, land, 1, 'Buy more land for ' + p + ' 🪙?', p); }
-      if (act === 'buy') { var it = item(a.dataset.item), pr = it.levels[0].price; spend('buy', { itemId: it.id }, it, 1, 'Buy ' + it.name + ' for ' + pr + ' 🪙?', pr); }
-      if (act === 'upgrade') { var x = state.island.items[a.dataset.inst], c = item(x.itemId), np = c.levels[x.level].price; spend('upgrade', { instanceId: a.dataset.inst }, c, x.level + 1, 'Upgrade ' + c.name + ' to level ' + (x.level + 1) + ' for ' + np + ' 🪙?', np); }
+      if (act === 'land') { var land = item('land'), lvl = state.island.land, p = land.levels[lvl].price; spend('land', {}, land, 1, 'Buy more land for ' + p + ' ' + ic() + '?', p); }
+      if (act === 'buy') { var it = item(a.dataset.item), pr = it.levels[0].price; spend('buy', { itemId: it.id }, it, 1, 'Buy ' + it.name + ' for ' + pr + ' ' + ic() + '?', pr); }
+      if (act === 'upgrade') { var x = state.island.items[a.dataset.inst], c = item(x.itemId), np = c.levels[x.level].price; spend('upgrade', { instanceId: a.dataset.inst }, c, x.level + 1, 'Upgrade ' + c.name + ' to level ' + (x.level + 1) + ' for ' + np + ' ' + ic() + '?', np); }
       if (act === 'move') { state.placing = a.dataset.inst; render(); }
       if (act === 'away') { var gone = a.dataset.inst; confirmAway(gone).then(function (yes) { if (yes) place(gone, 0, 0, true); }); }
       return;
@@ -1105,9 +1121,10 @@
     state.catalog = r.catalog; state.balance = r.island.coins || 0;
     if (r.island.now) state.clock = r.island.now - Date.now();
     if (state.visiting) state.home = r.island; else state.island = r.island;
+    state.effort = r.effortStars === true; starPage();
     state.points = r.balance; state.coinsPerPoint = r.coinsPerPoint || 10;
     // Every boy's 500 free starting coins (given once, by the server): say so the one time they arrive.
-    if (r.welcomeCoins > 0) setTimeout(function () { say('🎁 You got ' + r.welcomeCoins + ' free island coins!', 'good'); }, 0);
+    if (r.welcomeCoins > 0) setTimeout(function () { say('🎁 You got ' + r.welcomeCoins + ' free island ' + cw() + '!', 'good'); }, 0);
     else setTimeout(saleNews, 0);
   }
 
@@ -1176,7 +1193,7 @@
         state.balance = 12000;
         state.island = { land: 0, items: {}, tiles: [], coins: 12000, earned: 90, sales: [{ name: 'Sample', kind: 'wood', qty: 3, coins: 90, at: 1 }],
           res: { kinds: ['wood', 'stone'], have: { wood: 6, stone: 4, fish: 0, wheat: 0, wool: 0 }, cap: L.RES_CAP, regrow: L.RES_REGROW } };
-        $('islandName').textContent = 'Preview: sample coins, nothing is saved';
+        $('islandName').textContent = 'Preview: sample ' + cw() + ', nothing is saved';
       }
       $('loading').hidden = true;
       render();

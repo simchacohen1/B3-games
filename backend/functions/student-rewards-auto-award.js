@@ -14,6 +14,7 @@ const studentTools=require('./student-tool-policy.js');
 const {authorizePracticeStudent}=require('./student-practice-auth.cjs');
 const classRewardCharge=require('./class-reward-charge-core.cjs');
 const rashiCore=require('./rashi-recording-core.cjs');
+const prizeWeek=require('./prize-week-core.cjs');
 const chazaraCap=require('./chazara-cap-core.cjs');
 const posukReviewCore=require('./posuk-review-core.cjs');
 const submissionOpenCore=require('./submission-open-core.cjs');
@@ -320,7 +321,9 @@ async function rashiStudentSubmit(req,res){
   // 4. The points request (deterministic id, so a retry never doubles it).
   await makeRequest(claimed);
   // 5. The 2-point cost of sending, taken once (deterministic id, so a retry never charges twice).
-  const charge=await rashiPostPoints({requestId:`rashisubmit_${studentId}_${attemptId}`.slice(0,220),rewardStudentId,studentId,amount:-rashiCore.SUBMIT_COST,
+  // Effort stars on: sending is free (practice minutes earn the stars).
+  const free=await effortOn(rewardStudentId);
+  const charge=free?{ok:false}:await rashiPostPoints({requestId:`rashisubmit_${studentId}_${attemptId}`.slice(0,220),rewardStudentId,studentId,amount:-rashiCore.SUBMIT_COST,
     reason:`Rashi Letters reading sent — ${label}`,record:{sectionId,attemptId}}).catch(err=>{console.warn('Rashi submit charge failed',err);return {ok:false};});
   await rashiRecordRef(studentId,sectionId).transaction(cur=>cur&&cur.attemptId===attemptId?{...cur,submitCharged:!!charge.ok,rewardStudentId}:cur).catch(()=>{});
   return res.status(200).json({ok:true,status:'pending',pointsCharged:charge.ok?rashiCore.SUBMIT_COST:0,sectionId,attempt:claimed.attempt,dailyCount:await rashiDailyCount(studentId,dailyDate),dailyLimit:RASHI_DAILY_LIMIT});
@@ -450,7 +453,7 @@ async function rashiLetterMarks(teacher,body){
   const redoNote=wantRedo?[...String(body.redoNote==null?'':body.redoNote)].filter(c=>c>=' '&&c!=='<'&&c!=='>').join('').trim().slice(0,300):'';
   // Points earned on earlier sends of this section are not paid again: this send pays only what it adds.
   const prior=Math.max(0,Number(record.priorPoints)||0);
-  const target=Math.max(0,scored.points-prior);
+  let target=Math.max(0,scored.points-prior);
   const reqRef=rtdb.ref(`${SR_ROOT}/pointRequests/${requestId}`);
   let before=null;
   const lock=await reqRef.transaction(cur=>{
@@ -463,6 +466,8 @@ async function rashiLetterMarks(teacher,body){
   if(!lock.committed||!before)throw Object.assign(new Error('The marks are being saved right now. Please try again in a moment.'),{code:409});
   const rewardStudentId=String((lock.snapshot.val()||{}).rewardStudentId||'');
   const restore=async msg=>{await reqRef.update({status:before.status,reviewStartedAt:null,gradeFromStatus:null,lastError:msg});};
+  // Effort stars on: marks still show, but pay nothing new; what was already paid stays his.
+  if(rewardStudentId&&await effortOn(rewardStudentId))target=before.paid;
   const delta=target-before.paid;
   let balanceAfter=null;
   if(delta!==0){
@@ -1342,7 +1347,7 @@ async function effortReport(req,res,body,action){
   if(!rewardStudentId||!(await effortOn(rewardStudentId)))return res.status(200).json({ok:true,on:false});
   if(action==='effort-status'){
     const seen=(await rtdb.ref(`${SR_ROOT}/effort/${practice.studentId}/seenIntro`).get()).val()===true;
-    return res.status(200).json({ok:true,on:true,showIntro:!seen});
+    return res.status(200).json({ok:true,on:true,showIntro:!seen,...await effortStars.today(chayusStore,practice.studentId)});
   }
   if(action==='effort-intro-seen'){
     await rtdb.ref(`${SR_ROOT}/effort/${practice.studentId}/seenIntro`).set(true);
@@ -1981,7 +1986,9 @@ exports.studentRewardsAutoAward = onRequest(
           if(action==="class-reward-status"){
             await repairClassRewardCharges(student.studentId);
             const status=await classRewardStatusForStudent(student.studentId,preferredClassId);
-            return res.status(200).json({ok:true,...status});
+            // Effort stars: he sees stars, and how many real prizes he may still choose this week.
+            const effort=await effortOn(student.studentId)?{on:true,prizes:await prizeWeek.status(chayusStore,student.studentId)}:null;
+            return res.status(200).json({ok:true,...status,effort});
           }
           await repairClassRewardCharges(student.studentId);
           const result=await contributeToClassReward(student.studentId,String(body.classRewardId||""),body.amount,preferredClassId,body.modeIds);

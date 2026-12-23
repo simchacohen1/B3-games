@@ -133,7 +133,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     <div class="card narrow done">
       <p class="eyebrow">⚡ Quick review</p>
       <h2 id="rvTitle"></h2>
-      <div class="rvpts"><b id="rvPts"></b> points</div>
+      <div class="rvpts"><b id="rvPts"></b> <span data-effort-label="today">points</span></div>
       <ul class="events" id="rvEvents"></ul>
       <div class="speedmiss" id="rvMiss"></div>
       <button class="btn primary wide" id="rvGo" type="button">Back to new words →</button>
@@ -185,7 +185,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
       <img class="mascot sm avatar" src="img/avatar/boy.webp" alt="" aria-hidden="true">
       <p class="eyebrow">Speed run finished</p>
       <h2 id="speedTitle"></h2>
-      <div class="stats3"><div><b id="spK"></b><span>Knew it</span></div><div><b id="spP"></b><span>Points</span></div><div><b id="spM"></b><span>New words mastered</span></div></div>
+      <div class="stats3"><div><b id="spK"></b><span>Knew it</span></div><div><b id="spP"></b><span data-effort-label="Stars today">Points</span></div><div><b id="spM"></b><span>New words mastered</span></div></div>
       <ul class="events" id="speedEvents"></ul>
       <div class="speedmiss" id="speedMiss"></div>
       <button class="btn primary wide" id="speedAgain" type="button">⚡ Speed run again</button>
@@ -238,7 +238,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
       <div class="stars" id="doneStars" role="img"></div>
       <h2 id="doneTitle">Excellent work!</h2>
       <p class="big-note" id="doneText">You finished another round.</p>
-      <div class="stats3"><div><b id="stC"></b><span>Correct</span></div><div><b id="stP"></b><span>Points</span></div><div><b id="stN"></b><span>New words mastered</span></div></div>
+      <div class="stats3"><div><b id="stC"></b><span>Correct</span></div><div><b id="stP"></b><span data-effort-label="Stars today">Points</span></div><div><b id="stN"></b><span>New words mastered</span></div></div>
       <ul class="events" id="doneEvents"></ul>
       <button class="btn primary wide" id="moreBtn" type="button">Play another round &rarr;</button>
       <button class="btn ghost wide" id="finishBtn" type="button">Stop for now</button>
@@ -288,8 +288,10 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="ksav.js?v=20261213-avatar2"></script>
 <script src="games.js?v=20261220-choicepics"></script>
 <script src="friends.js?v=20261213-avatar2"></script>
+<script src="../../shared/effort-stars.js?v=20261223-effort1"></script>
+<style>body.effort-on #feedback .gain{display:none}</style>
 <script src="active-time.js?v=20261216-active1"></script>
-<script src="app.js?v=20261223-weeks3"></script>
+<script src="app.js?v=20261223-weeks3-effort1"></script>
 <script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261220-ol6" data-feature="shorashim"></script>

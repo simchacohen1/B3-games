@@ -147,7 +147,13 @@
   }
 
   /* ---------- points, streak, theme (inside Shorashim only) ---------- */
-  const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile) $('lvlTag').textContent = topName(); if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
+  /* Effort stars (shared/effort-stars.js). On: the ⭐ he sees are his real stars for practising, the same for every boy; the old in-page points only open games and themes. */
+  const EF = window.EffortStars || { isOn: () => false, start: () => {}, answer() {}, setLevel() {}, flush() {}, onChange() {}, paint() {}, today: () => 0 };
+  const starText = () => EF.isOn() ? '⭐ ' + EF.today() + ' today' : '⭐ ' + st.pointsTotal, unlockPts = n => EF.isOn() ? n + ' 🏆' : n + ' points';
+  const gainText = n => EF.isOn() ? '⭐ ' + EF.today() : '+' + n;
+  let askedAt = Date.now();
+  const effortAnswer = (id, ok) => { EF.setLevel(st.bank && st.profile && !byWeek() && !(st.round && st.round.sh) ? levelInfo().n : 0); EF.answer(id, ok, Date.now() - askedAt); };
+  const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = starText(); $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = starText(); $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile) $('lvlTag').textContent = topName(); if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
   const topName = () => (byWeek() ? 'Week ' + st.bank.week : 'Level ' + levelInfo().n);   // the Booklet always shows the week his class is in
   const STAR_AT = [1, 10, 25, 50, 100];   // words mastered (all levels) for 1..5 stars under My words on home
   /* His level, the same everywhere (top of the page, home, side): "Level 3: 3 of 5 mastered, 2 more to finish". A level is done only at 5 of 5. */
@@ -285,11 +291,11 @@
     $('speedChoices').innerHTML = q.choices.map(c => enChoice(c, pics)).join(''); markPics($('speedChoices'), pics);
     $('speedChoices').querySelectorAll('.choice').forEach(b => { b.onclick = () => speedAnswer(b.dataset.id); });
     $('v-speed').dataset.game = 'speed';
-    show('v-speed');
+    show('v-speed'); askedAt = Date.now();
   }
   function speedAnswer(pickId) {
     const sp = st.speed; if (!sp || sp.locked) return; sp.locked = true;
-    const { id, q } = sp.cur, ok = pickId === q.answer, before = st.words[id];
+    const { id, q } = sp.cur, ok = pickId === q.answer, before = st.words[id]; effortAnswer(id, ok);
     $('speedChoices').querySelectorAll('.choice').forEach(b => { b.disabled = true; if (b.dataset.id === q.answer) b.classList.add('right'); else if (b.dataset.id === pickId) b.classList.add('wrong'); });
     const w = E.applyAnswer(before || null, { activity: 'heb_to_meaning', correct: ok, day: st.day, gap: E.gapSince(st.hist, id) });
     st.words[id] = w; st.hist.push({ id, ok });
@@ -312,7 +318,7 @@
     st.levelQueue.splice(0).forEach(l => lines.push('<li>🏅 ' + lvName(l) + ' complete!</li>'));
     sp.unlocks.forEach(u => lines.push('<li>🎁 New ' + esc(u.kind) + ': ' + esc(u.name) + '</li>'));
     $('speedTitle').textContent = 'You knew ' + sp.right + ' of ' + sp.answered + '!';
-    $('spK').textContent = sp.right + '/' + sp.answered; $('spP').textContent = '+' + (st.pointsTotal - sp.startPts); $('spM').textContent = sp.mastered;
+    $('spK').textContent = sp.right + '/' + sp.answered; $('spP').textContent = gainText(st.pointsTotal - sp.startPts); $('spM').textContent = sp.mastered;
     $('speedEvents').innerHTML = lines.join('');
     $('speedMiss').innerHTML = sp.missed.map(id => '<span dir="auto">' + esc(ent(id).he) + ' = ' + esc(ent(id).en) + '</span>').join('');
     $('speedMiss').classList.toggle('hidden', !sp.missed.length);
@@ -376,8 +382,8 @@
   /* ---------- rewards screen: new games, themes and badges ---------- */
   function renderRewards() {
     const have = k => R.earned(rewardState()).includes(k) || !!st.unlocked[k];
-    const row = it => { const ok = have(it.id); return `<li class="rw${ok ? ' on' : ''}"><span class="ic">${it.icon}</span><span class="nm">${esc(it.name)}</span><span class="st">${ok ? '✓' : '🔒 ' + (it.at != null ? it.at + ' points' : 'keep going')}</span></li>`; };
-    $('rwPts').textContent = '⭐ ' + st.pointsTotal + ' points';
+    const row = it => { const ok = have(it.id); return `<li class="rw${ok ? ' on' : ''}"><span class="ic">${it.icon}</span><span class="nm">${esc(it.name)}</span><span class="st">${ok ? '✓' : '🔒 ' + (it.at != null ? unlockPts(it.at) : 'keep going')}</span></li>`; };
+    $('rwPts').textContent = EF.isOn() ? '🏆 ' + st.pointsTotal : '⭐ ' + st.pointsTotal + ' points';
     const cat = R.catalog();
     $('rwGames').innerHTML = cat.filter(c => c.kind === 'game').map(row).join('');
     $('rwThemes').innerHTML = cat.filter(c => c.kind === 'theme').map(t => { const ok = have(t.id), cur = (st.profile.theme || 'classic') === t.key; return `<li class="rw${ok ? ' on' : ''}"><button type="button" class="themebtn${cur ? ' cur' : ''}" data-theme="${t.key}" ${ok ? '' : 'disabled'}><span class="ic">${t.icon}</span><span class="nm">${esc(t.name)}</span><span class="st">${cur ? '✓ in use' : (ok ? 'Use' : '🔒 ' + t.at + ' points')}</span></button></li>`; }).join('');
@@ -421,7 +427,7 @@
     $('rvPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>';
     $('rvChoices').innerHTML = q.choices.map(c => enChoice(c, pics)).join(''); markPics($('rvChoices'), pics);
     $('rvChoices').querySelectorAll('.choice').forEach(b => { b.onclick = () => reviewAnswer(b.dataset.id); });
-    show('v-review'); reviewClock();
+    show('v-review'); reviewClock(); askedAt = Date.now();
   }
   /* the short bar of this word; it starts again when he comes back to a tab he left */
   function reviewClock() {
@@ -443,6 +449,7 @@
     if (!ok) rv.missed.push(id);
     markSlow(id, late || (ok && ms > E.QUICK.slowMs));   // a wrong one is remembered with the word itself
     if (!late) {
+      effortAnswer(id, ok);
       const w = E.applyAnswer(before, { activity: 'heb_to_meaning', correct: ok, day: st.day, gap: E.gapSince(st.hist, id), quick: true });
       const pts = E.questionPoints(ok, 1, E.statusOf(before) === 'mastered' ? 'review' : 'learn');
       st.words[id] = w; st.hist.push({ id, ok });
@@ -466,7 +473,7 @@
     const rv = reviewEnd(); if (!rv) return;
     const secs = Math.max(1, Math.round(rv.ms / 1000));
     $('rvTitle').textContent = rv.right + ' of ' + rv.ids.length + ' in ' + secs + (secs === 1 ? ' second!' : ' seconds!');
-    $('rvPts').textContent = '+' + (st.pointsTotal - rv.startPts) + ' ⭐';
+    $('rvPts').textContent = EF.isOn() ? gainText(0) : '+' + (st.pointsTotal - rv.startPts) + ' ⭐';
     $('rvEvents').innerHTML = rv.unlocks.slice(0, 2).map(u => '<li>🎁 New ' + esc(u.kind) + ': ' + esc(u.name) + '</li>').join('');
     $('rvMiss').innerHTML = rv.missed.map(id => '<span dir="auto">' + esc(ent(id).he) + ' = ' + esc(ent(id).en) + '</span>').join('');
     $('rvMiss').classList.toggle('hidden', !rv.missed.length);
@@ -613,7 +620,7 @@
       else st.stopGame = G.flash(board, flashData(item.id, [{ label: 'I knew it ✓', cls: 'primary', res: { effort: true, points: 3 } }, { label: 'Still learning', cls: 'ghost', res: { effort: true, points: 3 } }]), gameCtx(fin));
     }
     $('v-q').dataset.game = game;   // for the browser tests
-    show('v-q');
+    show('v-q'); askedAt = Date.now();
     }
   }
 
@@ -700,6 +707,7 @@
 
   /* a practice game (memory flip, tracing, flashcard): never right or wrong, but finishing it gives the word practice credit (E.practice: a spaced step, never the last one) */
   function effortDone(res) {
+    effortAnswer('', true);   // a practice game counts as practice, never as knowing the word
     const item = st.item, pts = Math.max(1, Math.min(10, Math.round(Number(res && res.points) || 3))), g = Rd.GAMES[$('v-q').dataset.game]; st.resolved = true; $('skipBtn').disabled = true;
     if (st.mode === 'learn' && item) {
       const w = E.practice(st.words[item.id] || null, { activity: E.ACTIVITIES.includes(st.act) ? st.act : undefined, day: st.day, gap: E.gapSince(st.hist, item.id) });
@@ -717,6 +725,7 @@
 
   /* One answer in a round: the engine decides, then it is saved right away (per word). */
   function record(ok, res) {
+    effortAnswer(st.item.id, ok);
     const item = st.item, before = st.words[item.id], R0 = st.round, act = st.act; st.resolved = true; $('skipBtn').disabled = true;
     // the first question right after a word is introduced is never "spaced out", so it does not count toward mastery
     const gap = (!before && item.reason === 'new') ? 0 : E.gapSince(st.hist, item.id);
@@ -787,7 +796,7 @@
     const size = (st.bank.levels[n - 1] || { ids: [] }).ids.length, nextLv = levelInfo().n;
     $('luText').textContent = '🎉 ' + lvName(n) + ' complete! 🎉';
     const hard = (st.bank.levels[n - 1] || { ids: [] }).ids.filter(id => E.statusOf(st.words[id]) !== 'mastered').length;   // passed with his last hard words still open (engine: lastWords)
-    $('luSub').textContent = (hard ? 'You worked hard! ' + (hard === 1 ? '1 word' : hard + ' words') + ' will keep coming until you know ' + (hard === 1 ? 'it' : 'them') + '.' : 'You mastered all ' + size + ' words.') + ' +' + R.LEVEL_BONUS + ' ⭐';
+    $('luSub').textContent = (hard ? 'You worked hard! ' + (hard === 1 ? '1 word' : hard + ' words') + ' will keep coming until you know ' + (hard === 1 ? 'it' : 'them') + '.' : 'You mastered all ' + size + ' words.') + ' +' + R.LEVEL_BONUS + (EF.isOn() ? ' 🏆' : ' ⭐');
     levelMap($('luMap'), 2);
     $('luGo').textContent = (byWeek() ? !(st.profile.completed || []).includes(nextLv) : nextLv > n) ? (byWeek() ? 'On to ' : 'Start ') + lvName(nextLv) + ' →' : 'Continue';
     $('luGo').onclick = () => next();
@@ -805,7 +814,7 @@
     $('doneStars').innerHTML = [1, 2, 3].map(i => '<span class="star' + (i <= n ? ' on' : '') + '">' + (i <= n ? '★' : '☆') + '</span>').join(''); $('doneStars').setAttribute('aria-label', n + ' of 3 stars');
     $('doneTitle').textContent = !R0.asked ? 'See you next time!' : (n === 3 ? 'Excellent work!' : (n === 2 ? 'Great job!' : 'Good try!'));
     $('doneText').textContent = R0.asked ? 'You finished another round.' : '';
-    $('stC').textContent = R0.right + '/' + R0.asked; $('stP').textContent = '+' + gained; $('stN').textContent = R0.mastered.length;
+    $('stC').textContent = R0.right + '/' + R0.asked; $('stP').textContent = gainText(gained); EF.flush(true); $('stN').textContent = R0.mastered.length;
     $('doneEvents').classList.toggle('hidden', !R0.asked);
     const lines = [];
     if (R0.newWords) lines.push('<li>🌱 ' + esc(Rd.newWordsText(R0.newWords)) + '</li>');
@@ -837,6 +846,7 @@
     ask({ id: q.id, activity: q.activity, reason: 'place' });
   }
   function placeAnswered(ok) {
+    effortAnswer('', ok);   // the test is practice too; a word is never counted as hard from it
     st.pl = E.placementAnswer(st.pl, st.plQ, ok);
     setTimeout(() => (st.pl.done ? placeFinish() : placeNext()), 350);
   }
@@ -992,6 +1002,7 @@
       clock.reset(); st.secSaved = st.tot.seconds;
       applyTheme(st.profile.theme);
       if (res.changed) saveProfile();   // the level the teacher set is now his
+      if (!st.demo && !st.readOnly) { EF.onChange(() => { if (st.profile) { hud(); ['spP', 'rvPts', 'stP'].forEach(k => { $(k).textContent = gainText(0); }); } }); EF.start({ tool: 'shorashim', answers: true, idleMs: 30000 }); }
       if (res.needTest) { show('v-pintro'); return; }
       renderHome();
       { const q = new URLSearchParams(location.search); if (q.get('b3Multiplayer') === 'start' || q.get('b3Multiplayer') === 'host' || q.get('b3MultiplayerRoom')) st.openFriends(); }   // a link from the Multiplayer Center

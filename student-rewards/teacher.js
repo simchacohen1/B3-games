@@ -1193,10 +1193,30 @@ function nigriSection(){
 }
 async function saveNigriMatch(key,sid){if(!sid)return;const prev=state.nigriMatches?.[state.classId]?.[key]||{};if(state.teacherMode){await teacherApi("saveNigriMatch",{classId:state.classId,key,studentId:sid,nigriName:prev.nigriName||key.replace(/_/g," ")});toast("Match saved");await loadNigriMatches(true);return}await db.ref(`${ROOT}/nigriNameMatches/${state.classId}/${key}`).set({studentId:sid,nigriName:prev.nigriName||key.replace(/_/g," "),savedAt:new Date().toISOString()});toast("Match saved");await loadNigriMatches(true)}
 async function removeNigriMatch(key){if(!confirm("Remove this saved match? Attendance will ask about this name again."))return;if(state.teacherMode){await teacherApi("removeNigriMatch",{classId:state.classId,key});toast("Match removed");await loadNigriMatches(true);return}await db.ref(`${ROOT}/nigriNameMatches/${state.classId}/${key}`).remove();toast("Match removed");await loadNigriMatches(true)}
+// Effort stars: the same stars per minute for every boy. Off = everything works as before. Balances stay saved in points either way.
+function starsSection(){
+  const now=state.root.settings?.effortStars||{},on=now.enabled===true,some=on&&!!now.classes,week=Number.isInteger(now.prizesPerWeek)?now.prizesPerWeek:2;
+  const classes=Object.values(state.root.classes||{}).filter(c=>c&&c.id&&c.active!==false&&c.archived!==true).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  return `<div class="settings" id="starsSettings"><article><h2>⭐ New stars: ${on?(some?"ON for some classes":"ON for everyone"):"OFF"}</h2><p>Every boy earns 5 stars for each minute he really practices, whatever his level. 1 point = 10 stars. You and the teachers still see points here.</p>
+    <label><input type="radio" name="starsWho" value="off" ${on?"":"checked"}> Off (points as before)</label><label><input type="radio" name="starsWho" value="some" ${some?"checked":""}> Only these classes</label><label><input type="radio" name="starsWho" value="all" ${on&&!some?"checked":""}> Everyone</label></article>
+    <article><h2>Classes</h2><div style="max-height:180px;overflow:auto">${classes.map(c=>`<label><input type="checkbox" data-stars-class="${esc(c.id)}" ${some&&now.classes[c.id]===true?"checked":""}> ${esc(c.name||c.id)}</label>`).join("")||"<p>No classes yet.</p>"}</div></article>
+    <article><h2>Real prizes a week</h2><label>Each boy may choose <input id="starsWeek" type="number" min="0" max="50" value="${week}"></label><p>0 = no limit. Earning stars and My Island are never limited.</p></article><button class="primary" id="saveStars">Save stars settings</button></div>`;
+}
+async function saveStars(){
+  if(state.teacherMode){toast("Only the administrator can change this.","error");return}
+  const who=document.querySelector('input[name="starsWho"]:checked')?.value||"off",week=Number($("#starsWeek").value);
+  const picked=[...document.querySelectorAll("[data-stars-class]:checked")].map(x=>x.dataset.starsClass);
+  if(!Number.isInteger(week)||week<0||week>50){toast("Prizes a week must be a whole number from 0 to 50.","error");return}
+  if(who==="some"&&!picked.length){toast("Choose at least one class.","error");return}
+  if(who!=="off"&&!confirm(who==="all"?"Turn the new stars on for EVERY class?":`Turn the new stars on for ${picked.length} class${picked.length===1?"":"es"}?`))return;
+  const next={enabled:who!=="off",prizesPerWeek:week,classes:who==="some"?Object.fromEntries(picked.map(id=>[id,true])):null};
+  await db.ref(`${ROOT}/settings/effortStars`).set(next);
+  state.root.settings=state.root.settings||{};state.root.settings.effortStars=next;render();toast(who==="off"?"New stars are off":"New stars are on");
+}
 function settingsPage(){
-  const sections=state.teacherMode?[["store","Prize Store"],["comments","Comments"],["categories","Categories"],["nigri","Nigri names"]]:[["school","School & access"],["store","Prize Store"],["categories","Categories"],["comments","Comments"],["classes","Classes & roster"],["nigri","Nigri names"]];
+  const sections=state.teacherMode?[["store","Prize Store"],["comments","Comments"],["categories","Categories"],["nigri","Nigri names"]]:[["school","School & access"],["stars","New stars"],["store","Prize Store"],["categories","Categories"],["comments","Comments"],["classes","Classes & roster"],["nigri","Nigri names"]];
   if(!sections.some(x=>x[0]===state.settingsSection))state.settingsSection=sections[0][0];
-  const body={school:schoolSection,store:storeSection,categories:categoriesSection,comments:commentsSection,classes:classesSection,nigri:nigriSection}[state.settingsSection]();
+  const body={school:schoolSection,stars:starsSection,store:storeSection,categories:categoriesSection,comments:commentsSection,classes:classesSection,nigri:nigriSection}[state.settingsSection]();
   return `<section class="workspace settings-page"><div class="workhead"><div><p class="eyebrow">SETTINGS</p><h1>Settings</h1><p>Categories, comments, classes, the Prize Store switch and everything else that is not a daily task.</p></div></div><div class="settings-tabs">${sections.map(([id,label])=>`<button type="button" class="${state.settingsSection===id?"active":""}" data-settings-section="${id}">${esc(label)}</button>`).join("")}</div>${body}</section>`;
 }
 async function toggleAccess(){if(state.teacherMode){toast("Only the administrator can change this.","error");return}const enabled=String(state.root.settings?.studentWebsiteEnabled)!=="false";await db.ref(`${ROOT}/settings/studentWebsiteEnabled`).set(enabled?"false":"true");toast(enabled?"Student website blocked":"Student website enabled")}
@@ -1243,6 +1263,7 @@ function bindPage(){
   if(state.tab==="Settings"){
     document.querySelectorAll("[data-settings-section]").forEach(b=>b.onclick=()=>{state.settingsSection=b.dataset.settingsSection;render()});
     if($("#settingsAccess"))$("#settingsAccess").onclick=toggleAccess;if($("#saveSettings"))$("#saveSettings").onclick=saveSettings;
+    if($("#saveStars"))$("#saveStars").onclick=()=>saveStars().catch(err=>toast(err.message,"error"));
     if($("#storeToggle"))$("#storeToggle").onclick=toggleRewardStore;
     if($("#emailPrefToggle"))$("#emailPrefToggle").onchange=async e=>{const want=e.target.checked;try{const r=await teacherApi("setPrefs",{emailOnPurchase:want});state.emailPref=r.emailOnPurchase!==false;toast(state.emailPref?"Purchase emails on":"Purchase emails off")}catch(err){e.target.checked=!want;toast(err.message,"error")}}
     if($("#addCategory"))$("#addCategory").onclick=addCategory;document.querySelectorAll("[data-catdelete]").forEach(b=>b.onclick=()=>removeCategory(b.dataset.catdelete));

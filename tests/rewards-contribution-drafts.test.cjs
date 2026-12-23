@@ -14,7 +14,7 @@ function page(){
   const main={set innerHTML(v){rows=make()}};
   ctx.$=s=>s==='#studentMain'?main:node;
   ctx.document={activeElement:null,querySelectorAll:()=>rows.map(r=>r.button),getElementById:id=>rows.find(r=>r.input.id===id)?.input};
-  vm.runInNewContext(source.slice(source.indexOf('function captureContributionForms(){'),source.indexOf('function renderTab(){')),ctx);
+  vm.runInNewContext(source.slice(source.indexOf('function effortStarsOn()'),source.indexOf('function classGoalCard'))+source.slice(source.indexOf('function captureContributionForms(){'),source.indexOf('function renderTab(){')),ctx);
   return {ctx,rows:()=>rows};
 }
 test('background rerender preserves amounts, checked modes, and input focus across cards',()=>{

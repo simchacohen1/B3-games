@@ -134,7 +134,10 @@ async function report({ store, bonus, studentId, rewardStudentId, tool, batchId,
   const bonuses = [];
   const give = async (requestId, stars, reason, record) => {
     const r = await bonus({ requestId, stars, reason, record });
-    if (r && r.ok && r.newlyAwarded) bonuses.push({ stars, reason });
+    if (r && r.ok && r.newlyAwarded) {
+      bonuses.push({ stars, reason });
+      await store.tx(`${path}/bonus`, cur => num(cur) + stars);
+    }
     return !!(r && r.ok);
   };
   if (!repeated && !tapping && tool === 'shorashim') {
@@ -171,9 +174,16 @@ async function report({ store, bonus, studentId, rewardStudentId, tool, batchId,
       }
     }
   }
-  return { ok: true, day, stars: pay.stars, bonuses, tapping, todayStars: minutes * STARS_PER_MINUTE, todayMinutes: minutes,
+  return { ok: true, day, stars: pay.stars, bonuses, tapping, ...(await todayOf(store, studentId, day)),
     toNextMinute: 60 - Math.floor(num(today.seconds) % 60), accepted: gain, ...(pay.ok ? {} : { pointsNotSetUp: true }) };
 }
+
+// Today's stars from practice and perseverance, for the pages to show.
+async function todayOf(store, studentId, day) {
+  const d = (await store.get(`${root(studentId)}/days/${day}`)) || {}, minutes = Math.floor(num(d.seconds) / 60);
+  return { todayStars: minutes * STARS_PER_MINUTE + num(d.bonus), todayMinutes: minutes };
+}
+const today = (store, studentId, nowMs = Date.now()) => todayOf(store, studentId, nyDay(nowMs));
 
 // His practice days for the point history: one line a day, never one a minute.
 function historyRows(days) {
@@ -185,5 +195,5 @@ function historyRows(days) {
   }).filter(r => r.minutes > 0);
 }
 
-module.exports = { report, payMinutes, isOn, enabledFor, historyRows, creditable, randomTapping, nextWord, wordEarned, starsOf, pointsOf, tenth, TOOLS,
+module.exports = { report, today, payMinutes, isOn, enabledFor, historyRows, creditable, randomTapping, nextWord, wordEarned, starsOf, pointsOf, tenth, TOOLS,
   STARS_PER_POINT, STARS_PER_MINUTE, HARD_STARS, LEVEL_STARS, REDO_STARS, LEVEL_DAYS, LEVEL_DAY_SECONDS, MAX_BATCH_SECONDS };

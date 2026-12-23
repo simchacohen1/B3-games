@@ -347,7 +347,7 @@ test('myIslandAction caps its instances (cost safety, like teacherLabs), live an
 
 test('Prize Store: Island coins card shows only while My Island is open, asks first, and the trade runs on the server', () => {
   const boy = read('student-rewards/student.js');
-  assert.match(boy, /if\(!ic\.open\)return '';/, 'hidden while My Island is closed');
+  assert.match(boy, /if\(!ic\.open\|\|effortStarsOn\(\)\|\|ic\.effortStars\)return '';/, 'hidden while My Island is closed, and with effort stars (nothing to trade)');
   assert.match(boy, /myIslandApi\('coin-info'\)/);
   const trade = boy.slice(boy.indexOf('async function tradeForCoins'), boy.indexOf('async function classRewardsApi'));
   assert.ok(trade.indexOf('askYesNo(') > 0 && trade.indexOf('askYesNo(') < trade.indexOf("myIslandApi('exchange'"), 'asks before trading');
@@ -359,7 +359,12 @@ test('the island page shows coins (not points) and links to the Prize Store for 
   const html = read('my-island/index.html'), js = read('my-island/island.js');
   assert.match(html, /🪙<\/span> <b id="points">…<\/b> coins/);
   assert.match(html, /href="\.\.\/student-rewards\/student\.html\?tab=Rewards"/);
-  assert.doesNotMatch(js, /⭐/);
+  // Stars only with effort stars on; otherwise every price and total says coins.
+  assert.match(js, /function ic\(\) \{ return state\.effort \? '⭐' : '🪙'; \}/);
+  assert.match(js, /function cw\(\) \{ return state\.effort \? 'stars' : 'coins'; \}/);
+  assert.match(js, /state\.effort = r\.effortStars === true/);
+  const rest = js.replace(/function (ic|say)\(.*/g, '');
+  assert.doesNotMatch(rest, /⭐/);
   assert.match(read('my-island/add-item.html'), /api\('owner-settings'/);
 });
 
@@ -783,9 +788,9 @@ test('welcome coins: the Prize Store card gives them only where My Island is ope
 
 test('shop: a locked item still shows its price, with the lock reason under it', () => {
   const js = read('my-island/island.js');
-  assert.match(js, /chip price-locked">' \+ price \+ ' 🪙<\/span><span class="chip lock">🔒 /);
-  assert.match(js, /chip price-locked">' \+ p \+ ' 🪙<\/span><span class="chip lock">🔒 ' \+ \(L\.beisChabadOpen\(state\.island\) \? 'Grow your Beis Chabad' : 'Opens later'\)/);
-  assert.match(js, /'Costs ' \+ price \+ ' 🪙\. ' \+ lock\(it, 'buy'\)/);
+  assert.match(js, /chip price-locked">' \+ price \+ ' ' \+ ic\(\) \+ '<\/span><span class="chip lock">🔒 /);
+  assert.match(js, /chip price-locked">' \+ p \+ ' ' \+ ic\(\) \+ '<\/span><span class="chip lock">🔒 ' \+ \(L\.beisChabadOpen\(state\.island\) \? 'Grow your Beis Chabad' : 'Opens later'\)/);
+  assert.match(js, /'Costs ' \+ price \+ ' ' \+ ic\(\) \+ '\. ' \+ lock\(it, 'buy'\)/);
 });
 
 test('Add to Gallery has its own place in the shop header on My Island (never floating over the shop buttons)', () => {

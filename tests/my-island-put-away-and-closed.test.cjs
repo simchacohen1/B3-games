@@ -9,7 +9,7 @@ function dialogPage(answer) {
   const els = {}, $ = id => els[id] = els[id] || { id, textContent: '', innerHTML: '', focus() { els.focused = id; } };
   $('confirm').showModal = function () { this.shown = true; this.returnValue = answer; setTimeout(() => this.onclose(), 0); };
   const state = { balance: 900, island: { items: { i1: { itemId: 'house', level: 2 } } } };
-  const api = new Function('$', 'state', 'item', 'pictureFor', part('  function confirmBuy(', '  async function spend(') + 'return { confirmBuy, confirmAway };')($, state, id => ({ id, name: 'House' }), () => '<svg/>');
+  const api = new Function('$', 'state', 'item', 'pictureFor', part('  function ic()', '  function starPage()') + part('  function confirmBuy(', '  async function spend(') + 'return { confirmBuy, confirmAway };')($, state, id => ({ id, name: 'House' }), () => '<svg/>');
   return { api, els };
 }
 test('Put away asks "Are you sure?", says he keeps it, and only Yes does it', async () => {
