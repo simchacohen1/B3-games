@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import { loadCredentials, signInAdult } from './staging-common';
+import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Posuk Practice > Teacher > Marking, two things (staging preview, fictional accounts, own temporary class):
 //  1) pick a boy: all his recordings in one list, newest first (posuk, date, length, grade). Opening one shows "3 of 6" with
@@ -138,6 +139,16 @@ test('one boy: his list, Previous / Next and arrow keys; a comment with any grad
   // One screen: the page itself does not scroll, and nothing sticks out sideways.
   expect(await tp.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   expect(await tp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // The words, Play, the grades and the comment box are all on the screen without scrolling.
+  for (const part of ['.gm-play', '[data-pts="0"]', '[data-field="redoNote"]']) await expect(card.locator(part)).toBeInViewport({ ratio: 1 });
+  // Nothing overlaps at a laptop, a small laptop and a Chromebook size, also with every redo control showing.
+  await card.locator('[data-redo]').click();
+  await expect(card.locator('[data-redonomark]')).toBeVisible();
+  const problems = await overlapsAtEverySize(tp);
+  expect(problems, problems.join('\n')).toEqual([]);
+  await tp.setViewportSize({ width: 1366, height: 768 });
+  await card.locator('[data-redo]').click();
 
   // ---- Waiting to mark: a comment, then a plain 8. No redo.
   const tab = (k: string) => tp.locator('[data-boyshow="' + k + '"]');

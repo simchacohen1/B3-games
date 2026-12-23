@@ -73,7 +73,11 @@ test('a comment alone never grades a waiting recording', async () => {
 test('both function folders and the pages are wired', () => {
   for(const dir of ['functions', 'functions-staging']){
     const api = fs.readFileSync(`backend/${dir}/student-rewards-auto-award.js`, 'utf8');
-    assert.match(api, /action==="posuk-comment"/); assert.match(api, /comment:body\.comment\}\)/);
+    assert.match(api, /action==="posuk-comment"/);
+    // A class teacher may use it, not only the owner, and it is checked against his own students.
+    assert.match(/const actions=\[[^\]]*\]/.exec(api)[0], /'posuk-comment'/);
+    assert.match(api, /action==='posuk-comment'\|\|[^{]*return; \/\/ posuk-review-core checks the student/);
+    assert.match(api, /comment:body\.comment\}\)/);
   }
   assert.equal(fs.readFileSync('backend/functions/posuk-review-core.cjs', 'utf8'), fs.readFileSync('backend/functions-staging/posuk-review-core.cjs', 'utf8'));
   const teacher = fs.readFileSync('record_pesukim/teacher.html', 'utf8');
