@@ -27,13 +27,15 @@ const ready = !!SITE && AM.startsWith('TEST-') && PM.startsWith('TEST-') && !!TO
 test.skip(!ready, 'NOT VERIFIED: run on GitHub (Staging browser tests) with the preview address.');
 test.setTimeout(12 * 60 * 1000);
 
+// Shorashim is a game, so the Arcade tile opens with it (one-lock.js, 'game-open').
+const AFTERNOON_OPEN = ['shorashim', 'multiplayer-center'];
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const rest = (p: string, init?: RequestInit) => fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(TOKEN)}`, init);
 const get = async (p: string) => { const r = await rest(p); expect(r.ok).toBe(true); return r.json() as Promise<any>; };
 const put = async (p: string, v: unknown) => expect((await rest(p, { method: 'PUT', body: JSON.stringify(v) })).ok).toBe(true);
 const contexts: BrowserContext[] = [], watches: PageWatch[] = [];
-let movedBoy = '';
+let movedBoy = '', movedName = '';
 async function newPage(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(ctx);
   const page = await ctx.newPage(); page.on('dialog', d => d.dismiss().catch(() => undefined));
@@ -42,8 +44,12 @@ async function newPage(browser: Browser) {
 test.afterAll(async () => {
   if (ready) {
     for (const c of [AM, PM]) for (const p of [SWITCH(c), REC(c), SCHED(c)]) await rest(p, { method: 'DELETE' });
-    // His membership of the temporary afternoon class was made here, so it is removed here.
-    if (movedBoy) for (const c of [AM, PM]) for (const p of [`b3Games/students/${movedBoy}/memberships/${WS}_${c}`, `${ROW(c)}/members/${movedBoy}`]) await rest(p, { method: 'DELETE' });
+    // Put him back as he was, so a retry starts the same way (the run then deletes both classes).
+    if (movedBoy) {
+      for (const p of [`b3Games/students/${movedBoy}/memberships/${WS}_${PM}`, `${ROW(PM)}/members/${movedBoy}`]) await rest(p, { method: 'DELETE' });
+      await rest(`${ROW(AM)}/members/${movedBoy}`, { method: 'PUT', body: JSON.stringify({ studentId: movedBoy, name: movedName, active: true }) });
+      await rest(`b3Games/students/${movedBoy}/memberships/${WS}_${AM}`, { method: 'PUT', body: JSON.stringify({ workspaceId: WS, classId: AM, active: true }) });
+    }
   }
   for (const c of contexts) await c.close().catch(() => undefined);
   for (const w of watches) expect(w.productionRequests, 'requests to production').toEqual([]);
@@ -85,7 +91,7 @@ test('the afternoon class has its own boys and its own hours; the morning class 
   test.skip(minute < 60 || minute > 1439 - 100, 'NOT VERIFIED: too close to midnight for times around now');
   const members = await get(ROW(AM) + '/members'), inBoth = Object.keys(await get(ROW(PM) + '/members') || {})[0];
   movedBoy = Object.keys(members).find(id => id !== inBoth)!;
-  const bothName = members[inBoth].name, movedName = members[movedBoy].name;
+  const bothName = members[inBoth].name; movedName = members[movedBoy].name;
   const t = await newPage(browser);
   await signInAdult(t, teacher!, SITE);
   const whoRows = async (c: string) => {
@@ -144,10 +150,10 @@ test('the afternoon class has its own boys and its own hours; the morning class 
   });
   await test.step('4. Afternoon hours: only what the afternoon teacher opened, for both boys', async () => {
     await times([-59, -40], [-10, 60]);
-    await sees(boy, ['shorashim']); await shot(boy, 'boy-in-both-afternoon-hours-shorashim-only');
+    await sees(boy, AFTERNOON_OPEN); await shot(boy, 'boy-in-both-afternoon-hours-shorashim-only');
     const second = await newPage(browser);
     await signInBoy(second, movedName, PM);
-    await sees(second, ['shorashim']); await shot(second, 'afternoon-only-boy-afternoon-hours');
+    await sees(second, AFTERNOON_OPEN); await shot(second, 'afternoon-only-boy-afternoon-hours');
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(PM)}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now', { timeout: 60000 });
     await shot(t, 'afternoon-teacher-lock-page');
