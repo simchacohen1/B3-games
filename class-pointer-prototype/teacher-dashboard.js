@@ -617,6 +617,17 @@ function init(){
  const shareBar=el('button','cp-board-tag');shareBar.type='button';shareBar.id='cpBoardShare';shareBar.hidden=true;
  shareBar.addEventListener('click',()=>{try{window.ClassPointerPdf?.shareBoard?.(!boardShared())}catch{}});
  modeSwitch.after(shareBar);
+ // Boys in a game or an activity see the lesson in a small window beside it. This opens it large on every boy's screen.
+ const largeBtn=el('button','cp-board-tag cp-show-large','⛶ Show large to everyone');largeBtn.type='button';largeBtn.id='cpShowLarge';largeBtn.hidden=true;
+ largeBtn.title='Boys in a game or an activity see your lesson in a small window. Press to open it large on every boy\u2019s screen.';
+ let largeTimer=0;
+ largeBtn.addEventListener('click',()=>{
+  if(!window.ClassPointerBridge?.showLessonLarge?.())return;
+  largeBtn.textContent='✓ Large for everyone';clearTimeout(largeTimer);largeTimer=setTimeout(()=>{largeBtn.textContent='⛶ Show large to everyone'},3000);
+ });
+ shareBar.after(largeBtn);
+ function syncLarge(){let on=false;try{on=!!window.ClassPointerBridge?.lessonReachesStudents?.()}catch{}largeBtn.hidden=!on||modeSwitch.hidden}
+ setInterval(syncLarge,1000);
  function syncShareBar(){
   const open=docOpen(),shared=boardShared();
   shareBar.hidden=!open||modeSwitch.hidden;if(shareBar.hidden)return;
@@ -644,7 +655,7 @@ function init(){
   live.textContent=isIa?(interactiveShared()?'Live: Interactive':'Private interactive'):isDoc&&!boardShared()?'Private '+(isBoard?'whiteboard':lastDoc.toLowerCase()):'Live: '+(isDoc?(isBoard?'Whiteboard':lastDoc):'Shared screen');
   stopBtn.textContent='';stopBtn.append(icon('stop'),el('span',null,isIa?'Stop interactive':isBoard?'Close whiteboard':isDoc?'Close '+(lastDoc==='PDF'?'PDF':lastDoc.toLowerCase()):'Stop sharing my screen'));
   stopBtn.title=isIa?'Close the activity for everyone':isBoard?'Save this whiteboard to My files and close it. Students stop seeing it too.':isDoc?'Close this and stop showing it to students':'Stop sharing your screen with the students';
-  syncShareBar();
+  syncShareBar();syncLarge();
   syncHint();
   syncReminder(isLive&&((boardShared())||(!docOpen()&&sharingScreen())),!docOpen()&&sharingScreen());
  }
