@@ -430,7 +430,7 @@ body:has(#panelLive.active) .subtitle{display:none}
 }
 
 /* Give: the step text is bigger, the spacing a little tighter, so it still fits 1366x768 */
-#mainContent .step-note{font-size:16px}
+#mainContent :is(.step-note,.working-on b,.class-choice,.step-number,.step-btn .num){font-size:16px}
 #setupStepper{padding:3px;margin-bottom:8px}
 #setupStepper .step-btn{padding:7px 16px}
 .launch-head{padding-bottom:4px}
