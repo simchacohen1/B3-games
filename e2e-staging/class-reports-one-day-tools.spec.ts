@@ -42,7 +42,7 @@ test.beforeAll(async () => {
       if (i > 9 || (i === 0 && day !== MON)) return;
       v[`${LIST}/answers/${day}/${b.id}`] = { name: NAMES[i], t: at(day), items: Object.fromEntries(ITEMS.slice(0, i === 3 && day === FRI ? 3 : 5).map(([id, name, s], o) => [id, { v: (i + n + o) % 4 ? 1 : 0, n: name, s, o }])) };
       const level = 1 + (i * 2 + n) % 9;
-      if (day !== FRI || i < 9) v[`studentRewards/chayusDaily/${b.id}/${day}`] = { countedSeconds: 240 + i * 45 + n * 30, countedMs: (240 + i * 45 + n * 30) * 1000, level, highestLevel: level, points: level, awardedPoints: level, updatedAt: at(day) };
+      if (day !== FRI || i < 9) v[`studentRewards/chayusDaily/${b.id}/${day}`] = { countedSeconds: 240 + i * 45 + n * 30, countedMs: (240 + i * 45 + n * 30) * 1000, awardedLevel: Math.min(level, 4), updatedAt: at(day) };
     });
     // Chumash Chidon, all last week: 44:1-4 by the first three boys. 44:1 was graded this week, 44:2 was read again this week.
     if (i < 3) for (let p = 1; p <= 4; p++) {
