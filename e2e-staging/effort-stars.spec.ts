@@ -36,6 +36,8 @@ test.describe.configure({ retries: 0 });
 test.beforeAll(async () => {
   savedSwitch = await db('GET', SWITCH);
   await db('PUT', `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn`, Object.fromEntries(TOOLS.map(t => [t, true])));
+  // Mishnayos is left closed here: its own test checks the closed page first, then opens it.
+  await db('PATCH', `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants`, { chazara: true, 'rashi-letters': true, 'posuk-practice-scroll': true, shorashim: true });
   const v: Record<string, unknown> = {
     [`classes/${RC}`]: { id: RC, name: 'Fictional class', active: true, b3ClassId: CLASS },
     [`settings/classStoreEnabled/${RC}`]: true,
@@ -56,10 +58,12 @@ test.afterAll(async () => {
   boys.forEach((b, i) => { v[`students/${row(i)}`] = null; v[`effort/${b.id}`] = null; v[`redemptionsByStudent/${row(i)}`] = null; });
   await db('PATCH', SR, v);
   for (let i = 0; i < boys.length; i++) for (const id of [row(i), boys[i].id]) await db('DELETE', `myIsland/islands/${id}`).catch(() => undefined);
+  for (const b of boys) await db('DELETE', `posukPractice/chazara/students/${b.id}`).catch(() => undefined);
+  await db('DELETE', `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants`).catch(() => undefined);
   for (const b of boys) await db('DELETE', `shorashimPath/b3-2026/${CLASS}/students/${b.id}`).catch(() => undefined);
 });
 
-const shot = (p: Page, name: string) => p.screenshot({ path: path.join(SHOTS, name + '.png') });
+const shot = async (p: Page, name: string) => { await p.waitForTimeout(700); return p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 async function boyPage(browser: Browser, i: number, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, ...opts });
   const p = await ctx.newPage();
@@ -76,7 +80,8 @@ async function boyPage(browser: Browser, i: number, opts = {}) {
 }
 const seenIntro = (i: number) => db('PUT', `${SR}/effort/${boys[i].id}/seenIntro`, true);
 const report = (p: Page, body: Record<string, unknown>) => p.evaluate(async ({ url, body }) => {
-  const u = (window as any).firebase.auth().currentUser, token = await u.getIdToken();
+  const auth = (window as any).firebase.auth(); for (let i = 0; i < 100 && !auth.currentUser; i++) await new Promise(x => setTimeout(x, 200));
+  const token = await auth.currentUser.getIdToken();
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(Object.assign({ action: 'effort-report', batchId: 'b' + Math.random().toString(36).slice(2) }, body)) });
   return { status: r.status, body: await r.json().catch(() => ({})) as any };
 }, { url: API, body });
@@ -184,7 +189,7 @@ test('My Island and Prize Store use the same stars; buildings give materials; on
   expect(had, '100 points = 1,000 stars, plus the 500 island gift').toBe(1500);
   await expect(p.locator('#getCoins')).toBeHidden();
   await expect(p.locator('#returnBtn')).toBeHidden();
-  await expect(p.locator('body')).not.toContainText('🪙');
+  expect(await p.locator('body').innerText(), 'no coins anywhere he can see').not.toContain('🪙');
   await noScroll(p, 'My Island'); await shot(p, '04-my-island-in-stars');
   // Buy a House with the page's own call: the gift goes first, then his stars.
   const buy = await p.evaluate(async () => {
@@ -232,6 +237,14 @@ test('Chazara, Posuk Practice, Mishnayos and Rashi show today\'s stars and count
   test.setTimeout(300000);
   await seenIntro(5);
   const p = await boyPage(browser, 5);
+  // Locked by the teacher: no hello message, no stars, nothing counts behind the lock.
+  const grant = `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants/mishnayos-practice`;
+  await db('PUT', grant, null); await db('PUT', `${SR}/effort/${boys[5].id}/seenIntro`, null);
+  await p.goto(SITE + '/mishnayos/student.html', { waitUntil: 'domcontentloaded' });
+  await expect(p.locator('#b3-gate-overlay')).toBeVisible({ timeout: 60000 });
+  await p.waitForTimeout(6000);
+  await expect(p.locator('#effortBox')).toHaveCount(0);
+  await db('PUT', grant, true); await seenIntro(5);
   const tools: [string, string, string][] = [['mishnayos', '/mishnayos/student.html', '08-mishnayos'], ['posuk', '/record_pesukim/student.html', '09-posuk-practice'], ['rashi', '/rashi-letters/student.html', '10-rashi']];
   for (const [tool, url, name] of tools) {
     await p.goto(SITE + url, { waitUntil: 'domcontentloaded' });
@@ -243,10 +256,40 @@ test('Chazara, Posuk Practice, Mishnayos and Rashi show today\'s stars and count
   }
   const days = await db('GET', `${SR}/effort/${boys[5].id}/days/${today}/tools`);
   expect(Object.keys(days || {})).toEqual(expect.arrayContaining(['mishnayos', 'posuk']));
+  await p.context().close();
+});
+
+test('Chazara: two minutes of saying it out loud earn stars; the page shows stars, not points', async ({ browser }) => {
+  test.setTimeout(300000);
+  const i = 1;
+  await seenIntro(i);
+  await db('PUT', `posukPractice/chazara/students/${boys[i].id}/cycle`, { items: Object.fromEntries([1, 2, 3].map(n => ['Bereishis_1_' + n, { sefer: 'Bereishis', perek: 1, pasuk: n, addedAt: Date.now() }])) });
+  const p = await boyPage(browser, i, { permissions: ['microphone'] });
+  await p.addInitScript(() => {   // a made-up voice: a tone with short gaps, as in chazara-cycle.spec.ts
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext(); await ctx.resume();
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), dest = ctx.createMediaStreamDestination();
+      osc.type = 'sawtooth'; osc.frequency.value = 180; gain.gain.value = 0; osc.connect(gain); gain.connect(dest); osc.start();
+      let tick = 0; setInterval(() => { gain.gain.value = tick++ % 5 === 4 ? 0 : 0.25; osc.frequency.value = 150 + (tick % 7) * 12; }, 100);
+      return dest.stream;
+    };
+  });
+  const had = await balance(i);
   await p.goto(SITE + '/chazara-cycle/index.html', { waitUntil: 'domcontentloaded' });
-  await p.waitForFunction(() => !!(window as any).EffortStars, null, { timeout: 60000 });
-  const c = await report(p, { tool: 'chazara', seconds: 3 });
-  expect([c.status, c.body.on]).toEqual([200, true]);
+  await p.locator('#micTitle').click({ timeout: 60000 });
+  await expect(p.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
+  await p.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
+  await p.locator('#startBtn').click();
+  await expect(p.locator('#nextPoint')).toContainText('5 ⭐ for every minute', { timeout: 30000 });
+  await p.waitForTimeout(80000);
+  await expect(p.locator('#livePoints')).toContainText('star');
+  await shot(p, '12-chazara-live-stars');
+  await expect(p.locator('#after')).toBeVisible({ timeout: 90000 });
+  await expect(p.locator('#sumPoints')).toContainText('stars earned today', { timeout: 30000 });
+  await shot(p, '13-chazara-finished-stars');
+  const got = Math.round((await balance(i) - had) * 10);
+  console.log('chazara stars for about two minutes: ' + got);
+  expect([5, 10], 'whole minutes at 5 stars, never the old points on top').toContain(got);
   await p.context().close();
 });
 
@@ -254,9 +297,8 @@ test('the owner sees the switch and the weekly prize limit in Settings', async (
   test.setTimeout(120000);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = await ctx.newPage();
   await signInAdult(p, owner!, SITE);
-  await p.goto(SITE + '/student-rewards/teacher.html', { waitUntil: 'domcontentloaded' });
-  await p.getByRole('button', { name: /Settings/ }).first().click({ timeout: 60000 });
-  await p.locator('[data-settings-section="stars"]').click();
+  await p.goto(SITE + '/student-rewards/teacher.html?class=' + CLASS + '&tab=Settings', { waitUntil: 'domcontentloaded' });
+  await p.locator('[data-settings-section="stars"]').click({ timeout: 60000 });
   await expect(p.locator('#starsSettings')).toContainText('ON for some classes');
   await expect(p.locator('#starsWeek')).toHaveValue('1');
   await shot(p, '11-owner-switch');

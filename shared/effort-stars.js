@@ -23,7 +23,7 @@
     }
     return {
       touch() { settle(); last = now(); },
-      setVisible(v) { settle(); visible = !!v; if (!visible) last = -Infinity; },
+      setVisible(v) { settle(); visible = !!v; if (!visible) last = -Infinity; },   // coming back needs a new action
       answer(w, ok, tookMs) { this.touch(); answers.push({ w: String(w || ''), ok: !!ok, ms: Math.max(0, Math.round(tookMs || 0)) }); },
       setLevel(n) { level = Number(n) || 0; },
       seconds() { settle(); return ms / 1000; },
@@ -72,6 +72,13 @@
     } catch (_) { return { ok: false }; } finally { clearTimeout(timer); }
   }
 
+  /* The page is locked, closed or still being checked (game-gate.js, student-lock.js): nothing counts and nothing pops up. */
+  function covered() {
+    const d = doc(), lock = d.getElementById('b3StudentLockCover');
+    return !!d.getElementById('b3-gate-overlay') || !!d.getElementById('b3-gate-hide-style') || !!(lock && !lock.hidden);
+  }
+  const uncovered = () => new Promise(resolve => { const look = () => (covered() ? setTimeout(look, 1000) : resolve()); look(); });
+
   function paint() {
     const d = doc(); if (!d || !d.body) return;
     d.body.classList.toggle('effort-on', state.on);
@@ -107,6 +114,7 @@
   function watchHands(clock, d) {
     let spot = null, times = 0;
     const real = ev => {
+      if (covered()) return;
       const t = ev.target && ev.target.closest && ev.target.closest('button,a,input,select,textarea,audio,label,canvas,[role="button"],[onclick],[tabindex],.word');
       if (!t) return;
       if (t.tagName === 'CANVAS') return clock.touch();
@@ -115,8 +123,8 @@
     };
     let key = '', held = 0;
     d.addEventListener('pointerdown', real, { capture: true, passive: true });
-    d.addEventListener('keydown', ev => { held = ev.key === key ? held + 1 : 1; key = ev.key; if (!ev.repeat && held <= SAME_SPOT_MAX) clock.touch(); }, { capture: true, passive: true });
-    d.addEventListener('play', () => clock.touch(), true);
+    d.addEventListener('keydown', ev => { held = ev.key === key ? held + 1 : 1; key = ev.key; if (!ev.repeat && held <= SAME_SPOT_MAX && !covered()) clock.touch(); }, { capture: true, passive: true });
+    d.addEventListener('play', () => { if (!covered()) clock.touch(); }, true);
   }
   /* While the page records him, his voice keeps the clock going. A silent recording does not. */
   function watchVoice(clock) {
@@ -136,7 +144,7 @@
             an.getByteTimeDomainData(data);
             let sum = 0; for (const v of data) sum += (v - 128) * (v - 128);
             loud = Math.sqrt(sum / data.length) / 128 > 0.015 ? loud + 1 : 0;
-            if (loud >= 2) clock.touch();
+            if (loud >= 2 && !covered()) clock.touch();
           }, 250);
         }
       } catch (_) { /* recording goes on without it */ }
@@ -164,11 +172,11 @@
   let boxes = Promise.resolve();
   function celebrate(stars, reason) {
     const why = String(reason || '').replace(/^Perseverance:\s*/, '').replace(/[<>&]/g, '');
-    boxes = boxes.then(() => box('<h2>💪 Perseverance!</h2><div class="big">+' + Number(stars) + ' ⭐</div><p>' + why.charAt(0).toUpperCase() + why.slice(1) + '. Keep going!</p><button type="button">Yay!</button>', 8000));
+    boxes = boxes.then(uncovered).then(() => box('<h2>💪 Perseverance!</h2><div class="big">+' + Number(stars) + ' ⭐</div><p>' + why.charAt(0).toUpperCase() + why.slice(1) + '. Keep going!</p><button type="button">Yay!</button>', 8000));
     return boxes;
   }
   function intro() {
-    boxes = boxes.then(() => box('<h2>⭐ New stars!</h2><p>Stars are now for <b>trying hard</b>, not for being fast.</p><ul><li>⏱️ Every minute you practice = <b>5 ⭐</b></li><li>💪 Don\'t give up on a hard word = <b>bonus ⭐</b></li><li>🏝️ Spend your stars on My Island and prizes</li></ul><p>Your old points are safe: 1 point is now 10 ⭐.</p><button type="button">Got it!</button>'))
+    boxes = boxes.then(uncovered).then(() => box('<h2>⭐ New stars!</h2><p>Stars are now for <b>trying hard</b>, not for being fast.</p><ul><li>⏱️ Every minute you practice = <b>5 ⭐</b></li><li>💪 Don\'t give up on a hard word = <b>bonus ⭐</b></li><li>🏝️ Spend your stars on My Island and prizes</li></ul><p>Your old points are safe: 1 point is now 10 ⭐.</p><button type="button">Got it!</button>'))
       .then(() => { call({ action: 'effort-intro-seen' }); });
     return boxes;
   }
@@ -188,7 +196,7 @@
       clock.setVisible(!d.hidden);
       d.addEventListener('visibilitychange', () => { if (d.hidden) flush(true, true); clock.setVisible(!d.hidden); });
       root.addEventListener('pagehide', () => flush(true, true));
-      setInterval(() => flush(false), 5000);
+      setInterval(() => { clock.setVisible(!d.hidden && !covered()); flush(false); }, 5000);
       if (r.showIntro) intro();
       return true;
     })().catch(() => false);

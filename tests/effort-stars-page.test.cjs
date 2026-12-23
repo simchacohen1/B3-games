@@ -46,3 +46,19 @@ test('the owner can turn it off again, and only the owner', () => {
   const src = read('student-rewards/teacher.js');
   assert.match(src, /async function saveStars\(\)\{\n  if\(state\.teacherMode\)/); assert.match(src, /enabled:who!=="off"/);
 });
+test('database rules: only the server can write practice time and stars; only the owner the switch', () => {
+  for (const f of ['firebase-rules.json', 'staging/database.rules.json']) {
+    const sr = JSON.parse(read(f)).rules.studentRewards;
+    assert.equal(sr['.read'], false, f); assert.equal(sr['.write'], false, f);
+    assert.equal(sr.effort, undefined, f + ': no rule may open the practice clock');
+    assert.match(sr.settings['.write'], /auth\.token\.email == '|b3Games\/admins/, f);
+    assert.doesNotMatch(sr.settings['.write'], /teachers\//, f);
+    assert.equal(sr.settings.effortStars, undefined, f);
+  }
+});
+test('a locked or closed page counts nothing and shows no message', () => {
+  const s = read('shared/effort-stars.js');
+  assert.match(s, /function covered\(\)[\s\S]*b3StudentLockCover[\s\S]*b3-gate-overlay/);
+  assert.equal(s.split('boxes.then(uncovered)').length - 1, 2, 'both messages wait');
+  assert.match(s, /clock\.setVisible\(!d\.hidden && !covered\(\)\)/);
+});
