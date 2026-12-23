@@ -30,5 +30,5 @@
 .mq-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mq-actions .mq-status{flex:1;min-width:180px;font-size:16px;min-height:24px}
 .mq-actions button{font-size:17px;padding:11px 20px}
-#resultsTable th.mark-th button{background:none;border:0;padding:4px 6px;font:inherit;font-weight:800;color:var(--blue);text-decoration:underline;cursor:pointer;white-space:nowrap}
-#resultsTable th.mark-th .mark-left{display:inline-block;margin-left:4px;background:#fbe6b5;color:#7a5200;border-radius:999px;padding:0 7px;text-decoration:none}
+#resultsTable th.mark-th button{background:none;border:0;padding:4px 0;min-width:0;font:inherit;font-weight:800;color:var(--blue);text-decoration:underline;cursor:pointer;white-space:nowrap}
+#resultsTable th.mark-th .mark-left{display:block;width:max-content;margin:2px auto 0;background:#fbe6b5;color:#7a5200;border-radius:999px;padding:0 7px;text-decoration:none}
