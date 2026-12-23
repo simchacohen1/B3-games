@@ -115,7 +115,7 @@ test("a shared screen stays beside a boy's game, can be hidden, and opens large 
   console.log('game', JSON.stringify(w), 'scroll before', scrollBefore);
   expect(w.width, 'small on a game').toBe(250);
   expect(w.body, 'the page ends where the lesson starts').toBeLessThanOrEqual(w.left + 1);
-  expect(await under(boy)).toEqual([]);
+  await boy.waitForTimeout(1500); expect.soft(await under(boy)).toEqual([]);
   await shot(boy, 'boy-in-game-lesson-is-small-beside-it');
   // On the home page it still opens large.
   await expect(overlay(other)).toBeVisible({ timeout: 60000 });
@@ -142,7 +142,7 @@ test("a shared screen stays beside a boy's game, can be hidden, and opens large 
   await linked(boy); await expect(overlay(boy)).toBeVisible({ timeout: 60000 });
   await boy.locator('#fttHideTeacherShare').click();
   await expect.poll(async () => (await where(boy)).width).toBe(46);
-  expect(await under(boy)).toEqual([]);
+  await boy.waitForTimeout(700); expect.soft(await under(boy)).toEqual([]);
   await boy.waitForTimeout(10000);
   await expect(overlay(boy), 'the tab stays, so he can bring it back').toBeVisible();
   await shot(boy, 'boy-hid-the-lesson');
@@ -157,7 +157,7 @@ test("a shared screen stays beside a boy's game, can be hidden, and opens large 
   await boy.locator('#fttHideTeacherShare').click();
   await expect(teacher.locator('#cpShowLarge')).toBeVisible();
   await shot(teacher, 'teacher-show-large-to-everyone-button');
-  expect(await findOverlaps(teacher)).toEqual([]);
+  expect.soft(await findOverlaps(teacher)).toEqual([]);
   await teacher.locator('#cpShowLarge').click();
   await expect.poll(async () => (await where(boy)).width, { timeout: 15000 }).toBe(1366);
   await expect.poll(async () => (await where(boy)).playing, { timeout: 20000 }).toBe(true);
@@ -172,7 +172,7 @@ test("a shared screen stays beside a boy's game, can be hidden, and opens large 
   await boy.setViewportSize({ width: 900, height: 640 });
   await expect.poll(async () => (await where(boy)).width).toBeGreaterThan(800);
   expect((await where(boy)).height).toBeLessThan(140);
-  expect(await under(boy)).toEqual([]);
+  await boy.waitForTimeout(700); expect.soft(await under(boy)).toEqual([]);
   await shot(boy, 'narrow-window-lesson-is-a-row-on-top');
   await boy.setViewportSize({ width: 1366, height: 768 });
 

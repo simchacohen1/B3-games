@@ -33,3 +33,10 @@ test('Show large to everyone is sent with its own number and starts again at 0 f
   assert.match(src, /savedView\(\)\.large!==lessonId\+':'\+message\.large/);
   assert.match(read('teacher-dashboard.js'), /showLessonLarge/);
 });
+
+// Staging, 23 Dec 2026: the "Report a bug" button chose the empty part of the lesson column and sat hidden underneath it.
+test('the small lesson is marked as a place the Report a bug button must keep clear of', () => {
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-pointer-prototype', 'activity-share.js'), 'utf8');
+  assert.match(js, /lessonOverlay\.toggleAttribute\('data-bug-avoid',on\)/);
+  assert.match(js, /el\.id==='b3-report-bug-root'\)continue/);
+});

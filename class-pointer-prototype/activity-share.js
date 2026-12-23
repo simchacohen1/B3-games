@@ -1103,7 +1103,7 @@
       const full=document.documentElement.clientWidth,edge=full-width,list=[...document.body.children],deep=document.body.getElementsByTagName('*');
       for(let i=0;i<deep.length&&i<4000;i++)if(deep[i].parentElement!==document.body)list.push(deep[i]);
       for(const el of list){
-        if(el===lessonOverlay||lessonOverlay.contains(el)||!el.style)continue;
+        if(el===lessonOverlay||lessonOverlay.contains(el)||!el.style||el.id==='b3-report-bug-root')continue;   // Report a bug finds its own free spot (data-bug-avoid)
         const cs=getComputedStyle(el);if((cs.position!=='fixed'&&cs.position!=='absolute')||cs.display==='none')continue;
         const r=el.getBoundingClientRect();if(r.width<=0||r.height<=0||r.right<=edge+.5||r.left>=full||!againstWindow(el,cs))continue;
         const right=parseFloat(cs.right);if(!Number.isFinite(right))continue;
@@ -1140,7 +1140,7 @@
     // never sits on the student's name card, My files or any other content, at any window size.
     // On a game or an activity in a wide window it is a column at the right edge instead (sideStyles above).
     function applySmall(on,hide){
-      smallMode=on;lessonHidden=on&&hide===true;sideMode=on&&sideFits();const s=lessonOverlay.style;
+      smallMode=on;lessonOverlay.toggleAttribute('data-bug-avoid',on);lessonHidden=on&&hide===true;sideMode=on&&sideFits();const s=lessonOverlay.style;
       s.top='';s.left='';s.background='#071426';lessonStage.style.order='';lessonToolbar.style.padding='10px 16px';hideShareBtn.style.writingMode='';hideShareBtn.style.padding='10px 14px';
       lessonWaitTitle.style.fontSize=on?'15px':'30px';lessonWaitNote.style.display=on?'none':'';lessonWait.style.padding=on?'6px':'24px';
       if(on){

@@ -21,7 +21,7 @@ function makeStyle() {
 }
 
 test('Make it small then Make it big leaves the overlay pinned to all four window edges', () => {
-  const lessonOverlay = { style: makeStyle() };
+  const lessonOverlay = { style: makeStyle(), toggleAttribute() {} };
   const mk = () => ({ style: makeStyle() });
   const lessonToolbar = mk(), lessonStage = mk(), drawTools = mk(), lessonStatus = mk(), hitLayer = mk();
   const body = { firstChild: {}, insertBefore() {}, appendChild() {} };
