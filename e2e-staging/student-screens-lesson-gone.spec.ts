@@ -73,7 +73,9 @@ test('Student Screens never keeps the tiles of a lesson that is gone', async ({ 
   });
   await b.goto(classroom, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => b.evaluate(() => (window as any).ClassPointerTeacherTabs?.isCompanion?.()), { timeout: 60000 }).toBe(true);
-  await b.getByRole('button', { name: /^Student Screens/ }).click();
+  await expect.poll(() => b.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 120000, message: 'both boys are in the second tab' }).toBe(2);
+  await b.waitForTimeout(3000);
+  await expect(async () => { await b.getByRole('button', { name: /^Student Screens/ }).click(); await expect(b.locator('.board-tile')).toHaveCount(2, { timeout: 8000 }); }).toPass({ timeout: 60000 });
   await b.evaluate(() => { (window as any).__same = true; });
   const tags = () => b.locator('.board-tile').evaluateAll(list => list.map(t => (t as HTMLElement).innerText.replace(/\s+/g, ' ')));
   const allLive = async (why: string) => {
