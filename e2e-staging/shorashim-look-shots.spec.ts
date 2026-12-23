@@ -73,8 +73,7 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
     await signInBoy(s, alef[0], CLASS);
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await t.locator('.slider').click();
-    await expect(t.locator('#status')).toHaveText('Saved');
+    // (the switch that was here is gone: the class's open/close on Teacher Home decides, and the temporary class is open)
 
     // his own word bank: level 1 has 6 mastered, 3 learning, 1 needing practice and the rest new; level 2 has 4 mastered
     const vocab = JSON.parse(await (await s.request.get(SITE + '/shorashim/revamp/bank.json')).text());

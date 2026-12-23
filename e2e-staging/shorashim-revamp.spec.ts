@@ -134,7 +134,7 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
     if (await p.locator('#v-levelup:not(.hidden)').count()) { await p.locator('#luGo').click().catch(() => undefined); continue; }
     if (await p.locator('#v-meet:not(.hidden)').count()) {   // a new word is met here (the batch of 5, one after another); also a new shoresh before its game
       stats.meets = (stats.meets || 0) + 1;
-      if (/new word \d+ of \d+/.test((await p.locator('#meetHead').textContent().catch(() => '')) || '')) {
+      if (/new word \d+ of \d+/i.test((await p.locator('#meetHead').textContent().catch(() => '')) || '')) {
         const plain = (t: string) => t.replace(/[\u0591-\u05C7]/g, '').trim();
         const raw = ((await p.locator('#meetHe').textContent().catch(() => '')) || '').trim(), he = plain(raw);
         const e = byHe.get(raw) || bank.entries.find((x: any) => plain(x.he) === he);
