@@ -362,10 +362,10 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 
 /* Home: Create a Quiz */
 .home-stack .create-banner{padding:8px 16px 8px 10px}
-.home-stack .create-cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr)}
+.home-stack .create-cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr)}
 .home-stack .create-banner-ico{width:46px;height:46px;font-size:26px}
 .home-stack .create-banner h2{font-size:23px!important}
-.home-stack .create-card{padding:9px 44px 9px 12px;gap:12px}
+.home-stack .create-card{padding:9px 38px 9px 10px;gap:10px}
 .home-stack .create-ico{width:48px;height:48px;font-size:26px}
 .home-stack .create-title{font-size:19px}
 .home-stack .create-desc{font-size:16px}
@@ -402,8 +402,12 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 .wq-qstrip button,.wq-qstrip .qstrip button{padding:6px 12px;font-size:16px}
 .wq-qnum b{font-size:20px}
 table.wq-grid,.wq-grid thead th,.wq-grid th.stcol,.wq-grid td.live-mark,.wq-grid td.live-mark .pct,.wq-grid tfoot td{font-size:16px}
-.wq-grid td.cell{height:23px;font-size:17px;line-height:1.2}
-.wq-grid td.stname{font-size:17px;line-height:1.3}
+.wq-live{gap:6px}
+.wq-grid thead th{padding:1px 0}
+.wq-grid td.cell{height:22px;font-size:17px;line-height:1.2}
+.wq-grid td.stname{font-size:17px;line-height:1.25}
+.wq-grid td.live-mark{line-height:1.2}
+.wq-grid td.live-mark b{line-height:1.2}
 .wq-grid td.stname .chip{font-size:16px}
 .wq-grid th.qhead .qsel{width:18px;height:18px}
 .wq-grid th.qhead[data-open="0"]::after{font-size:14px}

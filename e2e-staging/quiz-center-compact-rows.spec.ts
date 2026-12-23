@@ -296,7 +296,7 @@ test('7. big and easy to read, full width, on Home, Assigned, Quiz control, Resu
     ['quiz-control', `showTab('live');selectRunning('qccL2')`],
     ['results', `showTab('results');openResultsLaunch('qccL1')`],
     ['progress', `showTab('progress')`],
-    ['give', `giveQuizToClass('qcc01')`],
+    ['give', `showTab('setup');giveQuizToClass('qcc01')`],
   ];
   const problems: string[] = [];
   for (const [w, h] of [[1366, 768], [1920, 1080]]) {
@@ -317,14 +317,17 @@ test('7. big and easy to read, full width, on Home, Assigned, Quiz control, Resu
       if (m.row < 48) problems.push(where + ': a quiz row is only ' + m.row + 'px tall');
       if (m.btn < 36) problems.push(where + ': a row button is only ' + m.btn + 'px tall');
       if (name === 'quiz-control') {
+        // without the staging-only notice bar, so the height is the one teachers get on the real site
+        await teacher.addStyleTag({ content: '.b3-staging-notice{display:none!important}' });
+        await teacher.evaluate(() => window.dispatchEvent(new Event('resize'))); await teacher.waitForTimeout(600);
         const seen = await teacher.evaluate(() => {
-          const box = document.querySelector('.wq-responses .grid-wrap')!.getBoundingClientRect(), foot = document.querySelector('#liveGrid tfoot')!.getBoundingClientRect();
+          const box = document.querySelector('.wq-responses .grid-wrap')!.getBoundingClientRect(), foot = document.querySelector('#liveGrid tfoot td')!.getBoundingClientRect();
           const rows = [...document.querySelectorAll('#liveGrid tbody tr')].map(r => r.getBoundingClientRect());
           return { rows: rows.length, seen: rows.filter(r => r.bottom <= Math.min(box.bottom, foot.top) + 2).length };
         });
         console.log('LIVE ROWS', where, JSON.stringify(seen));
-        // staging has an extra notice bar (about one row) that the real site does not have
-        if (seen.seen < Math.min(10, seen.rows)) problems.push(where + ': only ' + seen.seen + ' of ' + seen.rows + ' boys show without scrolling');
+        await shot(teacher, 'live-class-of-11-' + w + 'x' + h);
+        if (seen.seen < Math.min(11, seen.rows)) problems.push(where + ': only ' + seen.seen + ' of ' + seen.rows + ' boys show without scrolling');
       }
       if (name === 'results') {
         const cut = await teacher.evaluate(() => { const b = document.getElementById('resultsTable')!.parentElement!; return b.scrollWidth - b.clientWidth; });
