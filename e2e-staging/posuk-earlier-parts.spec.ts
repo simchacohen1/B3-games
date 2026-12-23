@@ -22,6 +22,16 @@ async function takeBackWaiting(page: Page) {
   if (ids.length) await page.reload({ waitUntil: 'domcontentloaded' });
 }
 
+// Nothing (like the Report a bug button, which moves out of the way by itself) stays on a part's words or play button.
+async function nothingOnTop(page: Page) {
+  await page.waitForTimeout(900);
+  expect(await page.locator('.gm-part').evaluateAll(els => els.flatMap(el => ['.gm-part-n', '.gm-part-he', '.gm-part-play'].map(q => {
+    const box = el.closest('.gp-body')!.getBoundingClientRect(), r = el.querySelector(q)!.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+    if (y < Math.max(0, box.top) || y > Math.min(innerHeight, box.bottom)) return '';   // scrolled out of the list
+    const top = document.elementFromPoint(x, y);
+    return top && el.contains(top) ? '' : `row ${el.getAttribute('data-partrow')} ${q} is under ${top ? top.tagName + '#' + top.id : 'nothing'}`;
+  }).filter(Boolean)))).toEqual([]);
+}
 test('teacher: an earlier recording in parts has one row per part, top to bottom, and each plays by itself', async ({ browser }) => {
   const tp = await teacherPage(browser, SITE, CLASS);
   const page = await studentPage(browser, SITE, CLASS);
@@ -68,19 +78,21 @@ test('teacher: an earlier recording in parts has one row per part, top to bottom
       expect(b.nr).toBeLessThanOrEqual(b.hl + 1); expect(b.hr).toBeLessThanOrEqual(b.pl + 1); expect(b.pr).toBeLessThanOrEqual(b.r + 1);
     });
     await item.locator('.gm-parts').evaluate(e => e.scrollIntoView({ block: 'center' }));
+    await nothingOnTop(tp);
     await shot(tp, `earlier-1-${name}`);
   }
   await tp.setViewportSize({ width: 1366, height: 768 });
   expect(await overlapsAtEverySize(tp)).toEqual([]);
   await tp.setViewportSize({ width: 1366, height: 768 });
 
+  await item.locator('.gm-parts').evaluate(e => e.scrollIntoView({ block: 'center' }));
+  await nothingOnTop(tp);
   // part 3 alone: only its row is marked, and it stops at its own end
   await expect.poll(() => item.locator('audio').evaluateAll(a => a.every((x: any) => x.readyState >= 1)), { timeout: 60000 }).toBe(true);
   await item.locator('audio').evaluateAll(as => { (window as any).__played = []; as.forEach((a: any, i) => { a.muted = true; a.addEventListener('play', () => (window as any).__played.push(i + 1)); }); });
   await rows.nth(2).locator('[data-partplay]').click();
   await expect(rows.nth(2)).toHaveClass(/is-playing/, { timeout: 15000 });
   await expect(item.locator('.gm-part.is-playing')).toHaveCount(1);
-  await item.locator('.gm-parts').evaluate(e => e.scrollIntoView({ block: 'center' }));
   await shot(tp, 'earlier-2-part-3-playing-by-itself');
   await expect(item.locator('.gm-part.is-playing')).toHaveCount(0, { timeout: 20000 });
   await tp.waitForTimeout(1500);

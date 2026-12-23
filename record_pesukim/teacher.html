@@ -6111,7 +6111,7 @@ function gradePartRowsHtml(s){
   const texts = Array.isArray(s.partTexts) ? s.partTexts : [];
   return '<div class="gm-parts" role="list" aria-label="Parts">' + s.partAudio.map((p, i) => {
     const n = Number(p.part) || i + 1, ms = Number(p.durationMs) || 0;
-    return `<div class="gm-part" role="listitem" data-partrow="${i}"><span class="gm-part-n">${n}</span><span class="gm-part-len">${ms ? formatDuration(ms / 1000) : ''}</span>` +
+    return `<div class="gm-part" role="listitem" data-bug-avoid data-partrow="${i}"><span class="gm-part-n">${n}</span><span class="gm-part-len">${ms ? formatDuration(ms / 1000) : ''}</span>` +
       `<span class="gm-part-he" lang="he">${escapeHtml(texts[n - 1] || '')}</span><button type="button" class="gm-part-play" data-partplay="${i}" aria-label="Play part ${n}">▶</button></div>`;
   }).join('') + '</div>';
 }
