@@ -143,7 +143,7 @@ test('Homework: after handing in he sees "Forgot a page? Send more"', async ({ b
   await t.goto(`${SITE}/assignment-center/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
   const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId: CLASS, ...body });
-  const made: any = await api({ action: 'create', title: 'Workbook page 12', details: 'Send a picture of page 12.', type: 'custom', studentIds: [boyId], publishNow: true });
+  const made: any = await api({ action: 'create', title: 'Workbook page 12', details: 'Send a picture of page 12.', type: 'workbook', studentIds: [boyId], publishNow: true });
   try {
     await s.goto(SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
     const card = s.locator(`[data-assignment-card="${made.id}"]`);
