@@ -175,8 +175,18 @@ function rosterRowsForLaunch(launch = liveLaunch) {
   const targets = launch.targetStudents && Object.keys(launch.targetStudents).filter(k => launch.targetStudents[k]);
   // Quizzes ended from now on remember who the class was (expectedStudents); older ones use the class list as it is today.
   const expected = !(targets && targets.length) && launch.expectedStudents && Object.keys(launch.expectedStudents).filter(k => launch.expectedStudents[k]);
-  const allowed = targets && targets.length ? targets : expected && expected.length ? expected : ((CLASS_ROSTERS[launch.classId] || {}).students || (giveRosterCache[launch.classId] || []).map(x => x.id));
-  return allowed.map(id => ({ id, name: nameOf(id) })).filter(x => !isHiddenStudent(x.id, launch.classId, x.name)).sort((a, b) => a.name.localeCompare(b.name));
+  const allowed = (targets && targets.length ? targets : expected && expected.length ? expected : ((CLASS_ROSTERS[launch.classId] || {}).students || (giveRosterCache[launch.classId] || []).map(x => x.id))).slice();
+  // A boy who saved answers in this quiz is always listed, even when he is missing from the class list
+  // (his answers were hidden, never lost: Berel Raichik, 18 Dec 2026). His name comes from his own answers.
+  const lid = launch === liveLaunch ? activeLaunchId : Object.keys(allLaunches || {}).find(k => allLaunches[k] === launch) || '';
+  // The quiz that is out uses its live answers (the freshest copy); any other quiz uses the loaded history.
+  const resp = (lid && (lid === activeLaunchId ? liveResponses : allResponses[lid])) || {}, comp = (lid && completions[lid]) || {};
+  const savedName = {};
+  Object.keys(resp).forEach(id => { const r = resp[id]; if (!r || typeof r !== 'object' || !Object.keys(r).length) return; const first = Object.values(r).find(x => x && x.name); savedName[id] = (first && first.name) || ''; });
+  Object.keys(comp).forEach(id => { if (comp[id]) savedName[id] = savedName[id] || comp[id].name || ''; });
+  Object.keys(savedName).forEach(id => { if (!allowed.includes(id)) allowed.push(id); });
+  return allowed.map(id => { const n = nameOf(id); return { id, name: n !== id ? n : (String(savedName[id] || '').replace(/\s+/g, ' ').trim() || id) }; })
+    .filter(x => !isHiddenStudent(x.id, launch.classId, x.name)).sort((a, b) => a.name.localeCompare(b.name));
 }
 function questionOptions(n, selected) { let s = ''; for (let i = 0; i < n; i++) s += '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>Question ' + (i + 1) + '</option>'; return s; }
 function renderLive() {
@@ -186,7 +196,15 @@ function renderLive() {
   byId('liveLaunchMeta').textContent = liveLaunch ? (launchWho(liveLaunch) + ' • ' + skillLabel(snap.skillType) + ' • given ' + fmtDate(liveLaunch.createdAt) + (launchKindLabel(liveLaunch) ? ' • ' + launchKindLabel(liveLaunch) : '')) : '';
   byId('liveStatus').textContent = out ? 'Out — students can answer' : (liveLaunch && liveLaunch.endedAt ? 'Ended' : 'Not out'); byId('liveStatus').classList.toggle('live', out);
   byId('liveLinkBox').value = activeLaunchId ? getLaunchLink(activeLaunchId) : '';
-  const scoreBtn = byId('scoreReleaseBtn'); if (scoreBtn) { scoreBtn.disabled = !liveLaunch; scoreBtn.textContent = liveLaunch && liveLaunch.showScore === true ? 'Score & review: shown' : 'Score & review: hidden'; }
+  // Score & review: hidden is shown in amber with a lock and says what to tap, so the teacher knows the boys cannot see their score.
+  const scoreBtn = byId('scoreReleaseBtn'); if (scoreBtn) {
+    const shown = !!(liveLaunch && liveLaunch.showScore === true);
+    scoreBtn.disabled = !liveLaunch;
+    scoreBtn.classList.toggle('score-hidden', !!liveLaunch && !shown); scoreBtn.classList.toggle('score-shown', shown);
+    scoreBtn.textContent = shown ? '\u{1F441} Boys see scores \u00B7 Hide' : '\u{1F512} Scores hidden \u00B7 Show to boys';
+    scoreBtn.setAttribute('aria-label', shown ? 'Score & review: shown to the boys. Tap to hide.' : 'Score & review: hidden from the boys. Tap to show them their scores.');
+    scoreBtn.title = shown ? 'The boys can see their score and review their answers. Tap to hide them.' : 'The boys cannot see their score or review their answers. Tap once to show them.';
+  }
   // move-to selects keep their choice across refreshes
   const all = byId('moveAllSelect'), one = byId('moveOneSelect'), who = byId('moveOneStudent');
   if (all && one && who) {

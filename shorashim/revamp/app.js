@@ -7,15 +7,37 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-rvdone', 'v-perakim', 'v-allwords'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
-  const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
+  const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); markBack(v); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
   const status = (t, err, ms) => { const s = $('status'); s.textContent = t || ''; s.title = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) { s.textContent = ''; s.title = ''; } }, ms || 2500); };
+  /* Back (22 Dec 2026: the only way back was to the site's home page). Inside Shorashim the arrow at the top and the browser's own Back
+     go to his levels; from his levels they leave as before. The word check is left alone: leaving it in the middle loses it. */
+  const backLink = document.querySelector('header .back'), homeText = backLink.textContent;
+  let viewNow = '', inHistory = false;
+  const canGoBack = () => !!st.profile && st.mode !== 'place' && !['', 'v-load', 'v-blocked', 'v-pintro', 'v-home'].includes(viewNow);
+  function markBack(v) {
+    viewNow = v; const inside = canGoBack();
+    backLink.textContent = inside ? '← Back to my levels' : homeText;
+    if (inside && !inHistory) { inHistory = true; try { history.pushState({ shorashim: 1 }, ''); } catch (e) { inHistory = false; } }
+  }
+  function backToLevels() {
+    if (!canGoBack()) return false;
+    if (st.mode === 'speed') speedDone();             // each of these saves what he did so far
+    else if (st.mode === 'review') reviewEnd();
+    else if (st.round) finishRound();
+    if (viewNow === 'v-friends') window.ShorashimFriends.leave();
+    renderHome();
+    return true;
+  }
+  backLink.addEventListener('click', ev => { if (backToLevels()) ev.preventDefault(); });
+  window.addEventListener('popstate', () => { if (!inHistory) return; inHistory = false; if (!backToLevels()) history.back(); });
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
+  const clock = window.ShorashimActive.watch(window.ShorashimActive.create(), document);   // time he really practised
   const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
 
-  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, startedAt: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, lastTick: 0, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false };
+  const st = { demo: false, bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false, shSeen: {}, again: null };
 
   function speak(text) {
     try {
@@ -36,47 +58,76 @@
     if (s === 'new') return status('🌱 A new word. You will meet it in a round.', false, 4000);
     status(e.he + ' = ' + e.en + (s === 'mastered' ? ' ✓ mastered' : (s === 'needs' ? ' (needs practice)' : ' (still learning)')), false, 4000);   // sound only from a 🔊 button
   }
-  const TAB_NAME = { vocab1: 'My Path', booklet: 'Booklet', perek: 'Perek' };
+  const TAB_NAME = { vocab1: 'My Path', booklet: 'Booklet', perek: 'Perakim' };
   /* The tabs (owner 2026-12-15): My Path is the class list (the main path, Vocab 1 to 3, unless the teacher chose another list);
-     Booklet is the 3rd grade booklet's roots; Perek is the Perek 18 or 19 words (he picks which). Each has its own levels, worked out from
+     Booklet is the 3rd grade booklet's roots; Perakim (owner 2026-12-21) is any perek of Bereishis he picks: the words of our lists that are in it. Each has its own levels, worked out from
      the words he mastered in it, so nothing new is saved for them: his words, points and day are the same as on My Path.
      The placement test and the level the teacher sees are for My Path only. */
-  const tabOfKey = key => key === 'booklet' ? 'booklet' : (/^perek/.test(key) ? 'perek' : 'vocab1');
+  const tabOfKey = key => key === 'booklet' ? 'booklet' : (/^b\d+$/.test(key) ? 'perek' : 'vocab1');
   function tabClick(b) {
     const tab = b.dataset.tab, name = TAB_NAME[tab] || 'This tab';
     if (st.mode === 'speed') return status('You are on a speed run. Finish, or press Stop.', false, 4000);
+    if (st.mode === 'review') return status('Finish your Quick review first.', false, 4000);
     if (st.mode === 'place' || st.round) return status('You are playing. Finish, or press "I\'m done for now".', false, 4000);
+    if (tab === 'perek') return openPerakim().catch(e => { console.error(e); status('Could not open Perakim. Please try again.', true); });
     if (b.classList.contains('on')) { if (!$('v-home').classList.contains('hidden')) return status('📍 You are on ' + name + '. Your words are below.', false, 4000); return renderHome(); }
     useTab(tab).catch(e => { console.error(e); status('Could not open ' + name + '. Please try again.', true); });
   }
   let builtinLists = null;
   const loadBuiltin = async () => builtinLists || (builtinLists = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists || []));
+  let perakimData = null;
+  const loadPerakim = async () => { if (!perakimData) { const r = await fetch('perakim.json?v=20261221-perakim'); if (!r.ok) throw new Error('perakim.json ' + r.status); perakimData = await r.json(); } return perakimData; };
+  const RANK = { mastered: 3, learning: 2, needs: 1 }, rank = w => RANK[E.statusOf(w)] || 0;
+  const lastPerek = () => { try { return localStorage.getItem('shorashimPerek') || ''; } catch (e) { return ''; } };
+  /* the Perakim screen: all 50 perakim at a glance, each with how many of its words he mastered */
+  async function openPerakim() {
+    const data = await loadPerakim();
+    if (st.mode === 'speed' || st.mode === 'review' || st.mode === 'place' || st.round) return;   // he started playing while it loaded
+    keepWords();
+    const on = st.side ? st.side.slice(1) : '', last = on || lastPerek();
+    $('perakimBox').innerHTML = Object.keys(data.perakim).map(n => {
+      const bank = L.perekBank(data, n, st.main.bank.entries), w = L.perekWords(bank, st.allWords, rank).words, all = bank.entries.length, m = bank.entries.filter(e => E.statusOf(w[e.id]) === 'mastered').length;
+      return '<button type="button" class="pkb' + (n === last ? ' last' : '') + (m === all ? ' full' : '') + '" data-perek="' + n + '" aria-label="Perek ' + n + ', ' + m + ' of ' + all + ' words mastered"><b>' + n + '</b><small>' + (m === all ? '✓ ' : '') + m + ' of ' + all + '</small><i style="width:' + Math.round(100 * m / all) + '%"></i></button>';
+    }).join('');
+    show('v-perakim');
+  }
+  /* View all words (owner 2026-12-21): every word of the perek he is on, in one list: Hebrew, English, picture, and mastered / learning / new.
+     Mastered words last, the rest in the order of the perek. Only for looking: nothing is saved, and sound only when he presses Hear it. */
+  function renderAllWords() {
+    const all = L.perekList(st.bank, st.words, E.statusOf), m = all.filter(x => x.status === 'mastered').length;
+    const TAG = { mastered: '<span class="ktag m">✓ Mastered</span>', learning: '<span class="ktag l">Learning</span>', new: '<span class="ktag w">New</span>' };
+    $('allTitle').textContent = 'Perek ' + st.side.slice(1) + ': all words';
+    $('allCount').textContent = m + ' of ' + all.length + ' mastered';
+    $('allBox').innerHTML = all.map(({ e, status: s }) => {
+      const pic = [e.id].concat(e.same || []).map(pictureOf).find(Boolean);   // the picture may be on his other card of the same word
+      return '<li class="allrow" data-id="' + esc(e.id) + '" data-status="' + s + '"><span class="wpic">' + (pic ? Pics.html(pic, '') : '') + '</span><span class="he" dir="rtl" lang="he">' + esc(e.he) + '</span><span class="en">' + esc(e.en) + '</span><button type="button" class="say hear" data-say="' + esc(e.en) + '" aria-label="Hear ' + esc(e.en) + '">🔊 Hear it</button>' + TAG[s] + '</li>';
+    }).join('');
+    show('v-allwords'); $('allBox').scrollTop = 0;
+  }
   /* every word he ever answered, on any tab (st.words holds only the words of the tab he is on) */
   function keepWords() {
     if (!st.bank) return;
-    st.bank.entries.forEach(e => { if (st.words[e.id]) st.allWords[e.id] = st.words[e.id]; else delete st.allWords[e.id]; });
+    st.bank.entries.forEach(e => { if (st.words[e.id] && st.words[e.id] === st.borrowed[e.id]) return; /* shown from his other card, never counted twice */ if (st.words[e.id]) st.allWords[e.id] = st.words[e.id]; else delete st.allWords[e.id]; });
   }
   const wordsOf = bank => { const o = {}, ids = new Set(bank.entries.map(e => e.id)); Object.keys(st.allWords).forEach(id => { if (ids.has(id)) o[id] = st.allWords[id]; }); return o; };
-  const perekNum = () => { try { return localStorage.getItem('shorashimPerek') === '19' ? '19' : '18'; } catch (e) { return '18'; } };
   function markTabs() {
     const tab = st.side ? tabOfKey(st.side) : tabOfKey(st.main.key);
     document.querySelectorAll('#tabs .tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.removeAttribute('aria-disabled'); b.title = on ? '' : 'Open ' + (TAB_NAME[b.dataset.tab] || ''); });
-    const pk = st.side ? (/^perek/.test(st.side) ? st.side.slice(5) : '') : (/^perek/.test(st.main.key) ? st.main.key.slice(5) : '');
-    $('perekPick').classList.toggle('hidden', !pk);
-    $('perekPick').querySelectorAll('[data-perek]').forEach(b => { const on = b.dataset.perek === pk; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    $('perekNow').textContent = tab === 'perek' ? ': ' + st.side.slice(1) : '';
   }
   async function useTab(tab, perek) {
-    const want = tab === 'perek' ? 'perek' + (perek || perekNum()) : (tab === 'booklet' ? 'booklet' : '');
-    keepWords();
+    const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : ''), perakim = tab === 'perek' ? await loadPerakim() : null;
+    if (perakim && !perakim.perakim[perek]) throw new Error('no perek ' + perek);
+    keepWords(); st.borrowed = {};
     if (st.side) st.main.profile = Object.assign({}, st.main.profile, { theme: st.profile.theme });
-    if (!want || tabOfKey(st.main.key) === tab && (tab !== 'perek' || st.main.key === want)) {   // back to the class list
+    if (!want || st.main.key === want) {   // back to the class list
       st.side = ''; st.bank = st.main.bank; st.words = wordsOf(st.bank); st.profile = st.main.profile;
     } else {
-      const meta = (await loadBuiltin()).find(l => l.key === want);
-      if (!meta || !meta.entries) throw new Error('no list ' + want);
-      const sideBank = L.toBank(meta.entries, { key: want, name: meta.name });
+      const meta = perakim ? null : (await loadBuiltin()).find(l => l.key === want);
+      if (!perakim && (!meta || !meta.entries)) throw new Error('no list ' + want);
+      const sideBank = perakim ? L.perekBank(perakim, perek, st.main.bank.entries) : L.toBank(meta.entries, { key: want, name: meta.name });
       if (B) sideBank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });
-      st.side = want; st.bank = sideBank; st.words = wordsOf(sideBank);
+      st.side = want; st.bank = sideBank; if (perakim) { const pw = L.perekWords(sideBank, st.allWords, rank); st.words = pw.words; st.borrowed = pw.borrowed; } else st.words = wordsOf(sideBank);
       st.profile = E.updateProfile(sideBank, st.words, { start: 1, theme: st.main.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
     }
     if (tab === 'perek' && perek) { try { localStorage.setItem('shorashimPerek', perek); } catch (e) { /* no storage */ } }
@@ -89,7 +140,7 @@
   /* ---------- points, streak, theme (inside Shorashim only) ---------- */
   const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile) $('lvlTag').textContent = 'Level ' + levelInfo().n; if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
   const STAR_AT = [1, 10, 25, 50, 100];   // words mastered (all levels) for 1..5 stars under My words on home
-  /* His level, the same everywhere (top of the page, home, side): "Level 3: 6 of 10 mastered, 4 more to finish". A level is done only at 10 of 10. */
+  /* His level, the same everywhere (top of the page, home, side): "Level 3: 3 of 5 mastered, 2 more to finish". A level is done only at 5 of 5. */
   function levelInfo() {
     const n = Math.max(1, Math.min(st.profile.level || 1, st.bank.levels.length)), ids = st.bank.levels[n - 1].ids;
     const m = ids.filter(id => E.statusOf(st.words[id]) === 'mastered').length, left = ids.length - m;
@@ -114,7 +165,7 @@
   }
   const themeOk = key => R.THEMES.some(t => t.key === key && (t.at === 0 || st.pointsTotal >= t.at || st.unlocked[R.keyOf('theme', t.key)]));
   const applyTheme = key => { document.body.dataset.theme = themeOk(key) ? key : 'classic'; };
-  const rewardState = () => ({ total: st.pointsTotal, mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk).length)(Object.assign({}, st.allWords, st.words)) /* every tab counts */, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
+  const rewardState = () => ({ total: st.pointsTotal, mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk && w[id] !== st.borrowed[id]).length)(Object.assign({}, st.allWords, st.words)) /* every tab counts */, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
   function savePoints() { if (!st.readOnly) st.store.savePoints({ total: st.pointsTotal, unlocked: st.unlocked }).catch(() => {}); }
   /* items he has just earned: remembered (never taken back) and announced */
   function checkUnlocks() {
@@ -138,6 +189,8 @@
     const li = levelInfo(), lvl = li.n;
     $('lvlTag').textContent = 'Level ' + lvl;
     $('levelTitle').textContent = 'Level ' + lvl;
+    $('allWordsBtn').classList.toggle('hidden', tabOfKey(st.side) !== 'perek');
+    renderShoreshBtn();
     const ids = li.ids, stat = id => E.statusOf(st.words[id]);
     const mastered = li.m;
     $('levelCount').textContent = li.text;
@@ -159,7 +212,23 @@
     hud(); applyTheme(st.profile.theme);
     show('v-home');
   }
-  const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.reachLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
+  /* The Shoresh mode (owner 2026-12-22): his own choice, closed until he mastered every word of the perek (Perakim) or finished a level (My Path, Booklet). */
+  const shoreshNow = () => st.demo ? E.shoreshMode(st.bank, {}, { completed: st.bank.levels.map(l => l.n) }, false)   // a teacher shows it to the class: open at once
+    : E.shoreshMode(st.bank, st.words, st.profile, tabOfKey(st.side) === 'perek');
+  const wordsLeft = n => n + (n === 1 ? ' word' : ' words') + ' to go';
+  function renderShoreshBtn() {
+    const m = shoreshNow(), b = $('shoreshBtn');
+    b.classList.toggle('hidden', !m.show); b.classList.toggle('locked', !m.open);
+    b.innerHTML = m.open ? '🔍 Shoresh games' : '🔒 Shoresh games <small>' + wordsLeft(m.left) + '</small>';
+  }
+  function beginShoresh() {
+    const m = shoreshNow();
+    if (!m.open) return status('🔒 Master ' + m.left + ' more ' + (m.left === 1 ? 'word' : 'words') + ' to open it.', false, 5000);
+    const items = Rd.planShoresh(m.ids.map(id => ({ id, root: ent(id).root })), { seen: st.shSeen, rand: Math.random });
+    items.forEach(x => { st.shSeen[x.root] = (st.shSeen[x.root] || 0) + 1; });
+    startRound(items.map(x => Object.assign({ activity: 'shoresh', reason: 'shoresh' }, x)), null);
+  }
+  const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.freshLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
 
   /* ---------- Speed run: he picks 10, 25 or 50 of HIS OWN words (needs practice and learning first, then reviews) and taps the English, fast.
      The next word comes at once, there are no round breaks, and every answer is saved and counts toward mastery like any other. One finish screen at the end. ---------- */
@@ -173,7 +242,7 @@
   function speedBegin(count) {
     const ids = E.speedQueue({ bank: st.bank, words: st.words, day: st.day, count, rand: Math.random });
     if (!ids.length) return speedPick();
-    st.mode = 'speed'; st.hist = []; st.round = null; st.startedAt = Date.now(); st.lastTick = Date.now();
+    st.mode = 'speed'; st.hist = []; st.round = null; clock.reset();
     st.speed = { ids, i: 0, right: 0, answered: 0, mastered: 0, missed: [], startPts: st.pointsTotal, locked: false, unlocks: [] };
     speedNext();
   }
@@ -186,7 +255,8 @@
     $('speedCount').textContent = 'Word ' + (sp.i + 1) + ' of ' + sp.ids.length;
     $('speedBar').style.width = Math.round(100 * sp.i / sp.ids.length) + '%';
     $('speedPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>';
-    $('speedChoices').innerHTML = q.choices.map(c => '<div class="cw hasSay"><button type="button" class="choice" data-id="' + esc(c.id) + '">' + esc(c.label) + '</button>' + say(c.label) + '</div>').join('');
+    const pics = choicePics(q);
+    $('speedChoices').innerHTML = q.choices.map(c => enChoice(c, pics)).join(''); markPics($('speedChoices'), pics);
     $('speedChoices').querySelectorAll('.choice').forEach(b => { b.onclick = () => speedAnswer(b.dataset.id); });
     $('v-speed').dataset.game = 'speed';
     show('v-speed');
@@ -227,13 +297,18 @@
   /* ---------- Words I know: a level picker, that level's words as cards (Hebrew with nekudos, 🔊). He taps the words he already knows:
      they are NOT mastered, they start learning at once and are mastered by right answers in the meaning games. Tap again to unpick.
      Each tap is saved to his account at once. ---------- */
+  /* Level buttons, 20 at a time with ‹ and › (there are 137 levels of 5: never a wall of buttons) */
+  function levelChips(ns, on, word) {
+    const at = Math.max(0, ns.indexOf(on)), from = Math.floor(at / 20) * 20, arrow = (i, t, name) => (ns[i] ? '<button type="button" class="lvgo" data-lv="' + ns[i] + '" aria-label="' + name + '">' + t + '</button>' : '');
+    return arrow(from - 1, '‹', 'Earlier levels') + ns.slice(from, from + 20).map(n => '<button type="button" data-lv="' + n + '" class="' + (n === on ? 'on' : '') + '"' + (n === on ? ' aria-current="true"' : '') + ' aria-label="Level ' + n + '">' + (word || '') + n + '</button>').join('') + arrow(from + 20, '›', 'Later levels');
+  }
   function renderKnow() {
     st.mode = 'learn'; clearTimeout(st.autoTimer);
     const L = st.bank.levels.length;
     if (!(st.knowLevel >= 1 && st.knowLevel <= L)) st.knowLevel = levelInfo().n;
     const picked = Object.keys(st.words).filter(id => E.isPicked(st.words[id])).length;
     $('knowCount').textContent = picked ? picked + (picked === 1 ? ' word picked' : ' words picked') : '';
-    $('knowLv').innerHTML = '<span class="lvlabel">Level</span>' + st.bank.levels.map(l => '<button type="button" data-lv="' + l.n + '" class="' + (l.n === st.knowLevel ? 'on' : '') + '"' + (l.n === st.knowLevel ? ' aria-current="true"' : '') + ' aria-label="Level ' + l.n + '">' + l.n + '</button>').join('');
+    $('knowLv').innerHTML = '<span class="lvlabel">Level</span>' + levelChips(st.bank.levels.map(l => l.n), st.knowLevel);
     $('knowLv').querySelectorAll('[data-lv]').forEach(b => { b.onclick = () => { st.knowLevel = Number(b.dataset.lv); renderKnow(); }; });
     $('knowBox').innerHTML = st.bank.levels[st.knowLevel - 1].ids.map(id => {
       const e = ent(id), w = st.words[id], s = E.statusOf(w), pk = E.isPicked(w);
@@ -259,7 +334,7 @@
     const all = E.wallWords(st.bank, st.words), levels = Array.from(new Set(all.map(x => x.level))).sort((a, b) => a - b);
     if (!levels.includes(st.wallLevel)) st.wallLevel = 0;
     $('wallCount').textContent = all.length + (all.length === 1 ? ' word' : ' words') + ' mastered!';
-    $('wallFilter').innerHTML = levels.length > 1 ? ['<button type="button" data-lv="0" class="' + (st.wallLevel === 0 ? 'on' : '') + '">All</button>'].concat(levels.map(n => '<button type="button" data-lv="' + n + '" class="' + (st.wallLevel === n ? 'on' : '') + '">Level ' + n + '</button>')).join('') : '';
+    $('wallFilter').innerHTML = levels.length > 1 ? ['<button type="button" data-lv="0" class="' + (st.wallLevel === 0 ? 'on' : '') + '">All</button>'].join('') + levelChips(levels, st.wallLevel, levels.length > 8 ? '' : 'Level ') : '';
     $('wallFilter').classList.toggle('hidden', levels.length < 2);
     const list = st.wallLevel ? all.filter(x => x.level === st.wallLevel) : all;
     $('wallBox').innerHTML = list.length ? list.map(x => {
@@ -289,35 +364,100 @@
   const styleNow = () => { const b = st.round && st.round.plan && Rd.blockAt(st.round.plan, st.round.n + 1); return b ? b.game : ''; };   // the game style this question of the round is played in
   const pick = () => E.pickNext({ bank: st.bank, words: st.words, profile: st.profile, day: st.day, rand: Math.random, hist: st.hist, sinceMaint: st.sinceMaint, sinceGame: st.sinceGame, allowed: Rd.STYLE_ACTIVITIES[styleNow()], skipIds: st.round ? st.round.skipIds : [] });
 
-  /* ---------- Quick review: about every 3 rounds, before the round, all his mastered and learning words go by one after another,
-     Hebrew with its meaning. Nothing to answer, a Skip button, and it never counts for or against a word. ---------- */
-  const REVIEW_EVERY = 3, REVIEW_MS = 1800;
-  const reviewIds = () => st.bank.entries.map(e => e.id).filter(id => st.words[id] && E.statusOf(st.words[id]) !== 'new');
+  /* ---------- Quick review (owner 2026-12-22): after every 3 rounds, before the next one, 10 to 15 of his OLD words come fast: Hebrew, one tap on the
+     meaning, a 5 second bar per word, no Next. Answers count like in a speed run, but one wrong tap on a mastered word only brings it back sooner
+     (engine: quick). Time running out shows the answer: no point, not wrong, and the word comes back in the next Quick review. ---------- */
+  const REVIEW_EVERY = 3, ANSWER_MS = { right: 250, wrong: 900, late: 1300 };
   // rounds finished, counted on this device (the saved summary has no round count, and adding one would need a database rules change)
-  const roundsKey = () => 'shorashimRounds:' + String(sessionStorage.getItem('b3Games_studentId') || '');
+  const roundsKey = () => 'shorashimRounds:' + (st.demo ? 'teacher-demo' : String(sessionStorage.getItem('b3Games_studentId') || ''));
   const roundsDone = () => { try { return Number(localStorage.getItem(roundsKey())) || 0; } catch (e) { return ((st.summary && st.summary.sessions) || 0); } };
   const countRound = () => { try { localStorage.setItem(roundsKey(), String(roundsDone() + 1)); } catch (e) { /* private mode */ } };
-  function reviewDue() { const n = roundsDone(); return n > 0 && n % REVIEW_EVERY === 0 && st.reviewedAt !== n && reviewIds().length >= 3; }
+  // the words he was slow on and the last round a Quick review came before, on this device (no database field for it)
+  const quickKey = () => 'shorashimQuick:' + (st.demo ? 'teacher-demo' : String(sessionStorage.getItem('b3Games_studentId') || ''));
+  const quickNote = () => { let n = null; try { n = JSON.parse(localStorage.getItem(quickKey()) || 'null'); } catch (e) { /* private mode */ } n = n || st.quickNote || {}; return { slow: Array.isArray(n.slow) ? n.slow : [], at: Number(n.at) || 0 }; };
+  const keepQuick = change => { const n = st.quickNote = Object.assign(quickNote(), change); try { localStorage.setItem(quickKey(), JSON.stringify(n)); } catch (e) { /* private mode */ } };
+  const markSlow = (id, slow) => { const l = quickNote().slow.filter(x => x !== id); if (slow) l.push(id); keepQuick({ slow: l.slice(-200) }); };
+  const reviewIds = () => E.quickQueue({ bank: st.bank, words: st.words, slow: quickNote().slow, rand: Math.random });
+  function reviewDue() { const n = roundsDone(); return n > 0 && n % REVIEW_EVERY === 0 && quickNote().at !== n && reviewIds().length > 0; }
   function review(then) {
-    st.reviewedAt = roundsDone();
-    const ids = reviewIds(); let i = 0;
-    const end = () => { clearTimeout(st.rvTimer); st.rvTimer = null; then(); };
-    const step = () => {
-      if (i >= ids.length) return end();
-      const e = ent(ids[i]); $('rvHe').textContent = e.he; $('rvEn').textContent = e.en;
-      $('rvCount').textContent = (i + 1) + ' of ' + ids.length; $('rvBar').style.width = Math.round(100 * (i + 1) / ids.length) + '%';
-      i++; st.rvTimer = setTimeout(step, REVIEW_MS);
-    };
-    $('rvSkip').onclick = end;
-    show('v-review'); step();
+    const ids = reviewIds(); keepQuick({ at: roundsDone() });
+    st.mode = 'review'; st.hist = []; st.round = null; clock.reset();
+    st.rv = { ids, i: 0, right: 0, answered: 0, ms: 0, missed: [], startPts: st.pointsTotal, unlocks: [], then, locked: false };
+    reviewNext();
+  }
+  function reviewNext() {
+    clearTimeout(st.autoTimer);
+    const rv = st.rv; if (!rv) return;
+    if (rv.i >= rv.ids.length) return reviewDone();
+    const id = rv.ids[rv.i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random }), pics = choicePics(q);
+    rv.cur = { id, q }; rv.locked = false;
+    $('rvCount').textContent = (rv.i + 1) + ' of ' + rv.ids.length;
+    $('rvPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>';
+    $('rvChoices').innerHTML = q.choices.map(c => enChoice(c, pics)).join(''); markPics($('rvChoices'), pics);
+    $('rvChoices').querySelectorAll('.choice').forEach(b => { b.onclick = () => reviewAnswer(b.dataset.id); });
+    show('v-review'); reviewClock();
+  }
+  /* the short bar of this word; it starts again when he comes back to a tab he left */
+  function reviewClock() {
+    const rv = st.rv, bar = $('rvBar'); rv.t0 = Date.now();
+    if (rv.anim) rv.anim.cancel();
+    rv.anim = bar.animate ? bar.animate([{ width: '100%' }, { width: '0%' }], { duration: E.QUICK.wordMs, fill: 'forwards' }) : null;
+    st.autoTimer = setTimeout(() => {
+      if (!document.hidden) return reviewAnswer(null);
+      document.addEventListener('visibilitychange', () => { if (st.rv === rv && !rv.locked) reviewClock(); }, { once: true });
+    }, E.QUICK.wordMs);
+  }
+  /* pickId = the answer he tapped, or null when the time ran out */
+  function reviewAnswer(pickId) {
+    const rv = st.rv; if (!rv || rv.locked) return; rv.locked = true; clearTimeout(st.autoTimer);
+    const { id, q } = rv.cur, late = pickId === null, ok = pickId === q.answer, before = st.words[id], ms = Math.min(E.QUICK.wordMs, Date.now() - rv.t0);
+    if (rv.anim) rv.anim.pause();
+    rv.ms += ms; rv.i++;
+    $('rvChoices').querySelectorAll('.choice').forEach(b => { b.disabled = true; if (b.dataset.id === q.answer) b.classList.add('right'); else if (b.dataset.id === pickId) b.classList.add('wrong'); });
+    if (!ok) rv.missed.push(id);
+    markSlow(id, late || (ok && ms > E.QUICK.slowMs));   // a wrong one is remembered with the word itself
+    if (!late) {
+      const w = E.applyAnswer(before, { activity: 'heb_to_meaning', correct: ok, day: st.day, gap: E.gapSince(st.hist, id), quick: true });
+      const pts = E.questionPoints(ok, 1, E.statusOf(before) === 'mastered' ? 'review' : 'learn');
+      st.words[id] = w; st.hist.push({ id, ok });
+      st.answered++; st.tot.planned++; st.tot.done++; st.points += pts; st.pointsTotal += pts; st.tot.points += pts;
+      rv.answered++; if (ok) { rv.right++; st.right++; st.tot.right++; }
+      if (E.statusOf(before) !== 'mastered' && w.s === 'mastered') saveProfile();
+      tick(); rv.unlocks = rv.unlocks.concat(checkUnlocks()); hud();
+      if (!st.readOnly) { st.store.saveWord(id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
+    }
+    st.autoTimer = setTimeout(reviewNext, late ? ANSWER_MS.late : (ok ? ANSWER_MS.right : ANSWER_MS.wrong));
+  }
+  /* Skip review: straight on to the round. What he already answered stays. */
+  function reviewEnd() {
+    clearTimeout(st.autoTimer);
+    const rv = st.rv; st.rv = null; st.mode = 'learn'; if (!rv) return;
+    if (rv.anim) rv.anim.cancel();
+    if (rv.answered) { tick(); saveProfile(); if (!st.readOnly) { savePoints(); saveDaily(); } }
+    return rv;
+  }
+  function reviewDone() {
+    const rv = reviewEnd(); if (!rv) return;
+    const secs = Math.max(1, Math.round(rv.ms / 1000));
+    $('rvTitle').textContent = rv.right + ' of ' + rv.ids.length + ' in ' + secs + (secs === 1 ? ' second!' : ' seconds!');
+    $('rvPts').textContent = '+' + (st.pointsTotal - rv.startPts) + ' ⭐';
+    $('rvEvents').innerHTML = rv.unlocks.slice(0, 2).map(u => '<li>🎁 New ' + esc(u.kind) + ': ' + esc(u.name) + '</li>').join('');
+    $('rvMiss').innerHTML = rv.missed.map(id => '<span dir="auto">' + esc(ent(id).he) + ' = ' + esc(ent(id).en) + '</span>').join('');
+    $('rvMiss').classList.toggle('hidden', !rv.missed.length);
+    $('rvGo').onclick = () => rv.then();
+    hud(); show('v-rvdone');
   }
 
   function begin() {
     if (reviewDue()) return review(() => begin());
+    startRound(null, Rd.planRound({ total: st.pointsTotal, last: st.lastStyle, counts: E.playCounts(st.bank, st.words, st.profile, st.day) }));
+  }
+  /* sh = the questions of a Shoresh mode round (his words are never changed in it), or null for a normal round played by plan */
+  function startRound(sh, plan) {
+    st.again = sh ? beginShoresh : begin; if (sh) plan = Rd.planOf(sh);
     st.mode = 'learn'; st.hist = []; st.sinceMaint = 0; st.sinceGame = 0; st.answered = 0; st.right = 0; st.points = 0; st.masteredNow = 0; st.events = []; st.streak = 0;
-    const plan = Rd.planRound({ total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), last: st.lastStyle, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
-    st.round = { n: 0, plan, size: Rd.planSize(plan), used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0, skipIds: [], skipped: [], skips: 0 };
-    st.startedAt = Date.now(); st.lastTick = Date.now();
+    st.round = { n: 0, sh, plan, size: Rd.planSize(plan), used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0, skipIds: [], skipped: [], skips: 0 };
+    clock.reset();
     $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden'); $('skipBtn').classList.remove('hidden');
     next();
   }
@@ -327,7 +467,7 @@
     endGame();
     if (st.levelQueue.length) return levelUp(st.levelQueue.shift());
     if (st.round.n >= st.round.size) return finishRound();
-    const item = pick();
+    const item = st.round.sh ? st.round.sh[st.round.n] : pick();
     if (!item) return finishRound();
     st.item = item;
     if (!st.words[item.id] && item.reason === 'new' && !item.shown) return intro(item);   // a brand-new word: he meets it first (the whole batch, one after another)
@@ -337,7 +477,32 @@
   const Pics = window.ShorashimPics;
   const pictureOf = id => Pics ? Pics.approvedOf(st.pictures, id) : '';   // only an owner-approved picture; a word without one shows none
   const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: pictureOf(id), onDeco: url => { st.deco[id] = url; }, buttons }; };
-  const gameCtx = onDone => ({ say, onDone, B, points: () => st.pointsTotal });
+  const gameCtx = onDone => ({ say, onDone, B, points: () => st.pointsTotal, choicePics, enChoice, markPics });
+
+  /* Pictures on the English answers (owner 2026-12-20): in every Hebrew-to-English multiple choice (word check, rounds, word race, speed run)
+     each answer shows the approved picture of ITS OWN word beside the meaning, all the same size, with its own 🔊 that only speaks (never answers).
+     All or nothing: one answer without an approved picture, or one picture that does not load, and the whole question shows none,
+     so a picture can never give the answer away. The English and the 🔊 always stay. Nothing about the words asked or the scoring changes. */
+  function choicePics(q) { return Pics && q && q.type === 'heb_to_meaning' && Array.isArray(q.choices) ? Pics.choicePics(st.pictures, q.choices.map(c => c.id)) : null; }
+  function enChoice(c, pics) {
+    const pic = pics && pics[c.id] ? Pics.choicePicHTML(pics[c.id]) : '';
+    if (!pic) return '<div class="cw hasSay"><button type="button" class="choice" data-id="' + esc(c.id) + '">' + esc(c.label) + '</button>' + say(c.label) + '</div>';
+    return '<div class="cw hasSay hasPic"><button type="button" class="choice withpic" data-id="' + esc(c.id) + '">' + pic + '<span class="ctext">' + esc(c.label) + '</span></button>' + say(c.label) + '</div>';
+  }
+  /* box = the answers' box. data-pics says what he sees ("on" or "off", for the browser tests); a picture that fails takes them all away */
+  function markPics(box, pics) {
+    if (!box) return;
+    box.dataset.pics = pics ? 'on' : 'off';
+    if (!pics) return;
+    const drop = () => {
+      if (box.dataset.pics !== 'on') return;
+      box.dataset.pics = 'off';
+      box.querySelectorAll('.cpic').forEach(x => x.remove());
+      box.querySelectorAll('.withpic').forEach(x => x.classList.remove('withpic'));
+      box.querySelectorAll('.hasPic').forEach(x => x.classList.remove('hasPic'));
+    };
+    box.querySelectorAll('.cpic img').forEach(img => { img.addEventListener('error', drop, { once: true }); if (img.complete && !img.naturalWidth) drop(); });
+  }
 
   /* turning the flashcard of a new word counts as its first type ('flash'); it is not spaced out, so it never counts as a spaced answer */
   function introCounted(item) {
@@ -358,10 +523,12 @@
   }
 
   const hebrewPrompt = q => q.prompt.he ? `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>` : `<span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" id="again" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button>`;
-  const choiceHTML = q => { const heb = q.type !== 'heb_to_meaning'; return q.choices.map(c => `<div class="cw${heb ? '' : ' hasSay'}"><button type="button" class="choice${heb ? ' he' : ''}" data-id="${esc(c.id)}" ${heb ? 'dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${heb ? '' : say(c.label)}</div>`).join(''); };
+  const hebChoice = c => `<div class="cw"><button type="button" class="choice he" data-id="${esc(c.id)}" dir="rtl" lang="he">${esc(c.label)}</button></div>`;   // a Hebrew answer: no 🔊, no picture
+  const choiceHTML = (q, pics) => q.choices.map(c => q.type !== 'heb_to_meaning' ? hebChoice(c) : enChoice(c, pics)).join('');
   function showChoices(q, label) {
     st.q = q; st.act = q.activity; $('qText').textContent = label + q.text;
-    $('qPrompt').innerHTML = hebrewPrompt(q); $('choices').innerHTML = choiceHTML(q);
+    const pics = choicePics(q);
+    $('qPrompt').innerHTML = hebrewPrompt(q); $('choices').innerHTML = choiceHTML(q, pics); markPics($('choices'), pics);
     $('choices').querySelectorAll('.choice').forEach(b => b.onclick = () => choose(b.dataset.id));
     ['choices', 'qPrompt'].forEach(id => $(id).classList.remove('hidden'));
   }
@@ -384,17 +551,13 @@
       $('qCount').textContent = 'Question ' + bp.q + ' of ' + bp.n; $('qCount').dataset.n = String(R0.n);
       $('segs').innerHTML = Array.from({ length: bp.n }, (_, k) => { const i = first + k; return '<i class="' + (i < R0.n - 1 ? (R0.marks[i] === false ? 'miss' : 'ok') : (i === R0.n - 1 ? 'cur' : '')) + '"></i>'; }).join('');
     }
-    const total = st.pointsTotal, root = !!ent(item.id).root, styleNow2 = () => { const b = R0.plan && Rd.blockAt(R0.plan, R0.n); return b ? b.game : ''; };   // R0.n is already this question's number
-    let game = place ? (item.activity === 'meaning_to_heb' ? 'mc2' : 'mc') : Rd.gameFor({ style: styleNow2(), activity: item.activity, total, hasRoot: root });
+    const total = st.pointsTotal, styleNow2 = () => { const b = R0.plan && Rd.blockAt(R0.plan, R0.n); return b ? b.game : ''; };   // R0.n is already this question's number
+    let game = place ? (item.activity === 'meaning_to_heb' ? 'mc2' : 'mc') : (item.game && R0.sh ? item.game : Rd.gameFor({ style: styleNow2(), activity: item.activity, total }));
     const words = place ? {} : st.words, build = a => Q.build({ bank: st.bank, words, id: item.id, activity: a, rand: Math.random });
-    let shoresh = null;
-    if (game === 'findshoresh' || game === 'spotwords') {
-      const r = B && B.rootOfItem({ front: ent(item.id).he, english: ent(item.id).en });
-      shoresh = r ? (game === 'findshoresh' ? B.buildFindQuestion({ learned: [r.id], rand: Math.random }) : B.buildSpotRound({ rootId: r.id, rand: Math.random })) : null;
-      if (!shoresh) game = Rd.chooseGame({ activity: 'heb_to_meaning', used: R0.used, total });
-    }
+    // the Shoresh mode only: its questions already carry their game and shoresh
+    const shoresh = place || !R0.sh ? null : (game === 'findshoresh' ? B.buildFindQuestion({ learned: [item.root], rand: Math.random }) : B.buildSpotRound({ rootId: item.root, rand: Math.random }));
     // a shoresh game for a shoresh he has not met yet: the "Meet the shoresh" screen comes first
-    const rootNow = (game === 'findshoresh' || game === 'spotwords') && shoresh && B ? B.rootOfItem({ front: ent(item.id).he, english: ent(item.id).en }) : null;
+    const rootNow = shoresh ? B.BY_ID.get(item.root) : null;
     if (rootNow && !metRoot(rootNow.id)) return meet(item, rootNow, () => go());
     go();
     function go() {
@@ -430,7 +593,7 @@
 
   /* ---------- Meet the shoresh: before a new shoresh's games, the shoresh big (the word with nekudos, its root letters marked), its meaning,
      its picture, a 🔊 he presses (nothing plays by itself) and 2-3 real words built from it. Shown once per shoresh (remembered on this device). ---------- */
-  const metKey = () => 'shorashimMet:' + String(sessionStorage.getItem('b3Games_studentId') || '');
+  const metKey = () => 'shorashimMet:' + (st.demo ? 'teacher-demo' : String(sessionStorage.getItem('b3Games_studentId') || ''));
   const metList = () => { try { return JSON.parse(localStorage.getItem(metKey()) || '[]'); } catch (e) { return []; } };
   const metRoot = id => metList().includes(id);
   const markMet = id => { try { const l = metList(); if (!l.includes(id)) { l.push(id); localStorage.setItem(metKey(), JSON.stringify(l.slice(-500))); } } catch (e) { /* private mode */ } };
@@ -501,8 +664,9 @@
     const style = $('v-q').dataset.game || '';
     endGame();
     R0.skipIds.push(item.id); R0.skipped.push(style); R0.skips++;
-    R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), avoid: R0.skipped, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
-    R0.n--;   // the skipped slot is played again with another word and style, so the round keeps its length
+    if (R0.sh) { R0.sh = Rd.skipShoresh(R0.sh, R0.n); R0.plan = Rd.planOf(R0.sh); R0.size = R0.sh.length; }
+    else R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, avoid: R0.skipped, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
+    R0.n--;   // the skipped slot is played again with another word and style, so the round keeps its length (a Shoresh round goes on to its other game, or ends)
     if (!st.readOnly && Rd.GAMES[style]) st.store.addSkip(style).catch(() => {});
     status('⏭ Skipped. Let\'s try something different.', false, 2500);
     next();
@@ -530,16 +694,16 @@
     const item = st.item, before = st.words[item.id], R0 = st.round, act = st.act; st.resolved = true; $('skipBtn').disabled = true;
     // the first question right after a word is introduced is never "spaced out", so it does not count toward mastery
     const gap = (!before && item.reason === 'new') ? 0 : E.gapSince(st.hist, item.id);
-    const w = E.applyAnswer(before || null, { activity: act, correct: ok, day: st.day, gap });
-    st.words[item.id] = w;
+    const w = R0.sh ? before : E.applyAnswer(before || null, { activity: act, correct: ok, day: st.day, gap });   // the Shoresh mode never changes his words
+    if (!R0.sh) st.words[item.id] = w;
     st.hist.push({ id: item.id, ok });
     const lastGame = Rd.GAMES[R0.used[R0.used.length - 1]];
     st.sinceMaint = (item.reason === 'review' || item.reason === 'filler') ? 0 : st.sinceMaint + 1;
     st.sinceGame = (act === 'match' || (lastGame && lastGame.from === 'new')) ? 0 : st.sinceGame + 1;
     st.streak = ok ? st.streak + 1 : 0; st.bestStreak = Math.max(st.bestStreak, st.streak); R0.best = Math.max(R0.best, st.streak);
-    const nowMastered = E.statusOf(before) !== 'mastered' && w.s === 'mastered';
+    const nowMastered = !R0.sh && E.statusOf(before) !== 'mastered' && w.s === 'mastered';
     const ex = R.extras({ ok, streak: st.streak, nowMastered });
-    const pts = E.questionPoints(ok, 1, item.reason) + ex.bonus + ((res && res.bonus) || 0);
+    const pts = E.questionPoints(ok, 1, R0.sh ? 'review' : item.reason) + ex.bonus + ((res && res.bonus) || 0);
     st.answered++; st.tot.planned++; st.tot.done++; st.points += pts; st.pointsTotal += pts; st.tot.points += pts; R0.asked++;
     R0.marks = R0.marks || []; R0.marks[R0.n - 1] = !!ok;
     if (ok) { st.right++; st.tot.right++; R0.right++; }
@@ -552,16 +716,15 @@
       + (nowMastered ? ' <span class="mastered">⭐ Mastered! 🎉</span>' : '') + ex.notes.filter(n => !/Mastered/.test(n)).map(n => ' <span class="note">' + esc(n) + '</span>').join('') + unlockLine(fresh);
     $('feedback').className = 'feedback ' + (ok ? 'right celebrate' : 'wrong');
     hud();
-    if (!st.readOnly) { st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
+    if (!st.readOnly) { if (!R0.sh) st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
     if (st.answered % 10 === 0) saveProfile();
     if (ok) st.autoTimer = setTimeout(next, nowMastered || fresh.length || st.levelQueue.length ? BIG_PAUSE : RIGHT_PAUSE);   // no Next button after a right answer
     else { $('nextBtn').classList.remove('hidden'); $('nextBtn').disabled = false; $('nextBtn').focus(); }   // a wrong answer stays on screen until he presses Next
   }
 
-  /* time counts only between answers shorter than 2 minutes (a boy who walks away does not add hours) */
-  function elapsed() { return Math.min(86400, Math.round((Date.now() - st.startedAt) / 1000)); }
+  /* only time he was really practising counts (active-time.js): a tab left open, or a boy who walks away, adds nothing */
   function tick() {
-    const n = Date.now(), d = Math.min(120, Math.round((n - st.lastTick) / 1000)); st.lastTick = n; st.tot.seconds = Math.min(86400, st.tot.seconds + d);
+    const d = clock.take(); st.tot.seconds = Math.min(86400, st.tot.seconds + d);
     // tick() runs once per answer: homework.js counts it toward a Shorashim homework item (does nothing outside homework mode)
     try { window.dispatchEvent(new CustomEvent('shorashim-practice', { detail: { seconds: d } })); } catch (e) { /* old browser */ }
   }
@@ -578,7 +741,7 @@
     up.events.forEach(ev => { if (ev.type === 'levelUp') { st.levelQueue.push(ev.level); st.pointsTotal += R.LEVEL_BONUS; st.points += R.LEVEL_BONUS; st.tot.points += R.LEVEL_BONUS; if (st.round) st.round.levelUps.push(ev.level); } });
     if (up.events.length) { checkUnlocks(); hud(); savePoints(); }
     if (st.readOnly) return;
-    if (st.side) {   // Booklet / Perek: their levels come from the words he mastered, nothing of My Path changes but the theme and his time
+    if (st.side) {   // Booklet / Perakim: their levels come from the words he mastered, nothing of My Path changes but the theme and his time
       const main = st.main.profile = Object.assign({}, st.main.profile, { theme: st.profile.theme, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds });
       const keep = E.savedProfile(main); if (keep.startBy !== 'test' && keep.startBy !== 'teacher') { delete keep.start; delete keep.startBy; delete keep.placedAt; }
       st.store.saveProfile(keep).catch(() => status('Could not save.', true));
@@ -595,7 +758,8 @@
   function levelUp(n) {
     const size = (st.bank.levels[n - 1] || { ids: [] }).ids.length, nextLv = levelInfo().n;
     $('luText').textContent = '🎉 Level ' + n + ' complete! 🎉';
-    $('luSub').textContent = 'You mastered all ' + size + ' words. +' + R.LEVEL_BONUS + ' ⭐';
+    const hard = (st.bank.levels[n - 1] || { ids: [] }).ids.filter(id => E.statusOf(st.words[id]) !== 'mastered').length;   // passed with his last hard words still open (engine: lastWords)
+    $('luSub').textContent = (hard ? 'You worked hard! ' + (hard === 1 ? '1 word' : hard + ' words') + ' will keep coming until you know ' + (hard === 1 ? 'it' : 'them') + '.' : 'You mastered all ' + size + ' words.') + ' +' + R.LEVEL_BONUS + ' ⭐';
     levelMap($('luMap'), 2);
     $('luGo').textContent = nextLv > n ? 'Start Level ' + nextLv + ' →' : 'Continue';
     $('luGo').onclick = () => next();
@@ -605,10 +769,10 @@
   /* the end of a round: points, stars, new words learned; then Play another round or Stop */
   function finishRound() {
     endGame();
-    const R0 = st.round; tick(); saveProfile(); if (R0 && R0.asked) countRound();
-    if (R0.plan && R0.plan.length) st.lastStyle = R0.plan[R0.plan.length - 1].game;   // the next round starts on a different style
+    const R0 = st.round; tick(); saveProfile(); if (R0 && R0.asked && !R0.sh) countRound();
+    if (!R0.sh && R0.plan && R0.plan.length) st.lastStyle = R0.plan[R0.plan.length - 1].game;   // the next round starts on a different style
     if (!st.readOnly) { savePoints(); saveDaily(); }
-    st.summary = Object.assign({}, st.summary, { sessions: ((st.summary && st.summary.sessions) || 0) + 1, totalMinutes: ((st.summary && st.summary.totalMinutes) || 0) + elapsed() / 60 });
+    st.summary = Object.assign({}, st.summary, { sessions: ((st.summary && st.summary.sessions) || 0) + 1 });
     const n = Rd.stars(R0.right, R0.asked), gained = st.pointsTotal - R0.startPts;
     $('doneStars').innerHTML = [1, 2, 3].map(i => '<span class="star' + (i <= n ? ' on' : '') + '">' + (i <= n ? '★' : '☆') + '</span>').join(''); $('doneStars').setAttribute('aria-label', n + ' of 3 stars');
     $('doneTitle').textContent = !R0.asked ? 'See you next time!' : (n === 3 ? 'Excellent work!' : (n === 2 ? 'Great job!' : 'Good try!'));
@@ -623,14 +787,14 @@
     // at most 4 lines, so the card always fits on one screen (owner 2026-12-13)
     const MAXL = 4, shown = lines.length > MAXL ? lines.slice(0, MAXL - 1).concat('<li class="evmore">🎁 + ' + (lines.length - MAXL + 1) + ' more prizes: see My rewards</li>') : lines;
     $('doneEvents').innerHTML = shown.join('');
-    $('moreBtn').classList.toggle('hidden', !pick());
+    $('moreBtn').classList.toggle('hidden', !R0.sh && !pick());
     st.round = null; hud();
     show('v-done');
   }
 
   /* ---------- placement test (first time, or when the teacher asks for a retake): plain questions, no feedback, goes on by itself ---------- */
   function placeBegin(from) {
-    st.mode = 'place'; st.retest = Number(from) || 0; st.pl = E.placementStart(st.bank, from); st.startedAt = Date.now(); st.lastTick = Date.now(); st.round = null;
+    st.mode = 'place'; st.retest = Number(from) || 0; st.pl = E.placementStart(st.bank, from); clock.reset(); st.round = null;
     $('nextBtn').classList.add('hidden'); $('unsureBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden'); $('skipBtn').classList.add('hidden'); hud();
     placeNext();
   }
@@ -639,8 +803,9 @@
     if (!q) { st.pl.done = true; return placeFinish(); }
     st.plQ = q;
     $('qBarWrap').classList.remove('hidden'); $('segs').classList.add('hidden'); $('roundNo').textContent = '';
-    $('qBar').style.width = Math.min(95, Math.round(100 * st.pl.asked.length / 24)) + '%';
-    $('qCount').textContent = 'Quick word check';
+    const n = st.pl.asked.length;
+    $('qBar').style.width = Math.min(95, Math.round(100 * n / (n + 15))) + '%';   // how long the test is depends on him, so the bar slows down and never looks finished too early
+    $('qCount').textContent = 'Word check: word ' + (n + 1);
     ask({ id: q.id, activity: q.activity, reason: 'place' });
   }
   function placeAnswered(ok) {
@@ -651,11 +816,11 @@
     const known = E.placementKnown(st.pl), fresh = {};
     known.forEach(id => { if (!st.words[id]) { fresh[id] = E.placedWord(st.day, 'heb_to_meaning'); st.words[id] = fresh[id]; } });
     if (st.retest) return retestFinish(fresh, known.length);
-    delete st.profile.startSaved;   // a new first test (or the teacher's retake) gives a new start
+    delete st.profile.startSaved; delete st.profile.startRaw;   // a new first test (or the teacher's retake) gives a new start
     st.profile = Object.assign({}, st.profile, { completed: [], start: st.pl.start, startBy: 'test', placedAt: Math.max(Date.now(), (Number(st.teacher && st.teacher.retakeAt) || 0) + 1) });  // never older than the retake he was asked for (clocks differ)
-    st.tot.seconds = Math.min(86400, st.tot.seconds + Math.min(1800, elapsed()));
+    st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take());
     if (!st.readOnly && Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
-    st.mode = 'learn'; st.startedAt = Date.now();
+    st.mode = 'learn';
     st.main.needTest = false;
     saveProfile();
     $('pdoneText').textContent = 'You start at Level ' + st.profile.level + '.';
@@ -665,15 +830,16 @@
 
   /* ---------- "Test my level again" (owner 2026-12-16): he asks for it himself. The same test, from his current level and up. Only moves him up,
      never down; nothing he mastered is touched. Once a day: starting it uses up the day, so it cannot be restarted until it goes well. ---------- */
-  const usedToday = () => E.testedToday(st.main.profile, st.unlocked, S.schoolDay(), st.main.profile.placedAt ? S.schoolDay(new Date(st.main.profile.placedAt)) : '');
+  const testsLeft = () => E.testsLeft(st.main.profile, st.unlocked, S.schoolDay(), st.main.profile.placedAt ? S.schoolDay(new Date(st.main.profile.placedAt)) : '');
   function renderRetestBtn() {
-    const b = $('retestBtn'), here = !st.side && levelInfo().n < st.bank.levels.length, used = here && usedToday();   // My Path only, and not at the last level
+    const b = $('retestBtn'), here = !st.side && levelInfo().n < st.bank.levels.length, used = here && !testsLeft();   // My Path only, and not at the last level
     b.classList.toggle('hidden', !here); $('knowBtn').classList.toggle('wide', !here);
     b.disabled = used; b.classList.toggle('used', used);
     $('retestTxt').textContent = used ? 'You can test again tomorrow' : 'Test my level again';
   }
   function retestIntro() {
-    if (st.side || usedToday()) return renderHome();
+    const left = testsLeft(); if (st.side || !left) return renderHome();
+    $('rintroRule').textContent = (left === 1 ? 'This is your last test for today.' : 'You can take ' + left + ' more tests today.') + ' Once you start, finish it.';
     $('rintroLvl').textContent = 'Level ' + levelInfo().n; $('rstartBtn').disabled = false;
     show('v-rintro');
   }
@@ -681,33 +847,41 @@
     const from = levelInfo().n, day = S.schoolDay(); $('rstartBtn').disabled = true;
     try {
       Object.assign(st.unlocked, await st.store.readUnlocked());   // he may have tested in another tab or on another computer
-      if (usedToday()) return renderHome();
-      const key = E.retestKey(day, from), at = Date.now();
+      if (!testsLeft()) return renderHome();
+      const which = st.retestNo = E.nextTest(st.unlocked, day), key = E.retestKey(day, which, from), at = Date.now();
       await st.store.saveRetest(key, at); st.unlocked[key] = at;
     } catch (e) { console.error(e); $('rstartBtn').disabled = false; return status('Could not start. Check your connection.', true); }
     st.retestDay = day; placeBegin(from);
   }
   function retestFinish(fresh, knew) {
-    const from = st.retest, to = Math.max(from, st.pl.start), key = E.retestKey(st.retestDay, from, to), at = Math.max(Date.now(), (Number(st.profile.placedAt) || 0) + 1);
+    const from = st.retest, to = Math.max(from, st.pl.start), key = E.retestKey(st.retestDay, st.retestNo, from, to), at = Math.max(Date.now(), (Number(st.profile.placedAt) || 0) + 1);
     st.retest = 0; st.unlocked[key] = at;
     if (to > from) st.profile = E.raiseStart(st.profile, to);
-    st.tot.seconds = Math.min(86400, st.tot.seconds + Math.min(1800, elapsed()));
+    st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take());
     if (!st.readOnly) {
       st.store.saveRetest(key, at).catch(() => status('Could not save. Check your connection.', true));
       if (Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
     }
-    st.mode = 'learn'; st.startedAt = Date.now();
+    st.mode = 'learn';
     saveProfile();
     const n = to - from;
     $('pdoneText').textContent = n ? '🎉 You moved up ' + n + (n === 1 ? ' level!' : ' levels!') : 'You stay on Level ' + from + '.';
     $('pdoneSub').textContent = n ? 'From Level ' + from + ' to Level ' + to + '. You keep every word you mastered.' + (knew ? ' The words you knew will come back once in review.' : '')
-      : 'Good try! You keep every word you mastered. Practice some more, and you can test again tomorrow.';
+      : 'Good try! You keep every word you mastered. Practice some more, and you can test again ' + (testsLeft() ? 'today.' : 'tomorrow.');
     show('v-pdone');
+  }
+
+  /* The class of a teacher demo: the link's class, else the class he picked for the whole site. Only his own classes. */
+  function demoClass(account) {
+    const owner = (account.access || {}).role === 'admin', own = ((account.access || {}).classIds || []).filter(id => id !== '*');
+    const asked = new URLSearchParams(location.search).get('class') || '', ok = id => /^[A-Za-z0-9_-]{1,64}$/.test(id) && (owner || own.includes(id));
+    const site = window.B3MultiplayerIdentity ? window.B3MultiplayerIdentity.siteClass(account.user.uid, own, owner) : '';
+    return { workspaceId: window.B3_WORKSPACE_ID || 'b3-2026', classId: [asked, site, own[0] || '', owner ? 'et' : ''].find(ok) || '' };
   }
 
   /* ---------- start ---------- */
   async function start() {
-    const studentId = String(sessionStorage.getItem('b3Games_studentId') || '').trim();
+    let studentId = String(sessionStorage.getItem('b3Games_studentId') || '').trim();
     $('who').textContent = String(sessionStorage.getItem('b3Games_studentName') || '');
     $('startBtn').onclick = () => begin();
     $('nextBtn').onclick = () => next();
@@ -715,12 +889,15 @@
     $('unsureBtn').onclick = () => unsure();
     $('skipBtn').onclick = () => skip();
     document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); });
-    $('perekPick').onclick = ev => { const b = ev.target.closest('[data-perek]'); if (!b || b.classList.contains('on')) return; if (st.mode === 'speed' || st.mode === 'place' || st.round) return status('Finish what you are playing first.', false, 4000); useTab('perek', b.dataset.perek).catch(() => status('Could not open that Perek. Please try again.', true)); };
+    $('perakimBox').onclick = ev => { const b = ev.target.closest('[data-perek]'); if (b) useTab('perek', b.dataset.perek).catch(e => { console.error(e); status('Could not open that perek. Please try again.', true); }); };
+    $('perakimBack').onclick = () => { if (!st.side && st.main.needTest) show('v-pintro'); else renderHome(); };
+    $('allWordsBtn').onclick = () => renderAllWords(); $('allBack').onclick = () => renderHome();
     $('tiles').onclick = ev => { if (ev.target.closest('[data-say]')) return; const t = ev.target.closest('.tile[data-id]'); if (t) wordHint(t.dataset.id); };
     $('tiles').onkeydown = ev => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const t = ev.target.closest('.tile[data-id]'); if (t) { ev.preventDefault(); wordHint(t.dataset.id); } };
     $('sideChips').onclick = ev => { const c = ev.target.closest('.c10[data-id]'); if (c) wordHint(c.dataset.id); };
     document.querySelectorAll('[data-hint]').forEach(el => { el.onclick = () => status(el.dataset.hint, false, 4000); el.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); status(el.dataset.hint, false, 4000); } }; });
-    $('moreBtn').onclick = () => begin();
+    $('moreBtn').onclick = () => (st.again || begin)();
+    $('shoreshBtn').onclick = () => beginShoresh();
     $('finishBtn').onclick = () => renderHome();
     $('pstartBtn').onclick = () => placeBegin();
     $('retestBtn').onclick = () => retestIntro(); $('rstartBtn').onclick = () => retestBegin(); $('rbackBtn').onclick = () => renderHome();
@@ -732,6 +909,7 @@
     document.querySelectorAll('.speedn').forEach(b => { b.onclick = () => speedBegin(Number(b.dataset.n)); });
     $('speedPickBack').onclick = () => renderHome();
     $('speedStop').onclick = () => speedDone();
+    $('rvSkip').onclick = () => { const rv = reviewEnd(); if (rv) rv.then(); };
     $('speedAgain').onclick = () => speedPick();
     $('speedHome').onclick = () => renderHome();
     $('wallBack').onclick = () => renderHome();
@@ -749,14 +927,15 @@
       if (!window.firebase || !window.B3_FIREBASE_CONFIG) throw new Error('Firebase not loaded');
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
       const account = window.B3TeacherAccountReady ? await window.B3TeacherAccountReady : null;
-      if (!studentId) {
-        if (account && account.user && account.authorized) return block('Students use this page. Teachers: open the teacher page for this class.');
-        return block('Sign in on Fun Torah Tools first, then open Shorashim.');
-      }
+      // A teacher plays it as a demo for his class: the class's own word list, an empty made-up boy, and nothing is ever saved.
+      const acting = window.B3SiteSettings && window.B3SiteSettings.getActingStudent && window.B3SiteSettings.getActingStudent();
+      st.demo = !!(account && account.user && account.authorized && !acting);
+      if (st.demo) { studentId = ''; $('who').textContent = 'Teacher demo'; }
+      else if (!studentId) return block('Sign in on Fun Torah Tools first, then open Shorashim.');
       if (firebase.auth && !firebase.auth().currentUser) await new Promise(res => { const off = firebase.auth().onAuthStateChanged(u => { if (u) { off(); res(); } }); setTimeout(() => { off(); res(); }, 4000); });
       const db = firebase.database();
-      const info = await window.FunTorahStudentClass.resolve(db, studentId);
-      if (!info.classId) return block('Ask your teacher to add you to a class.');
+      const info = st.demo ? demoClass(account) : await window.FunTorahStudentClass.resolve(db, studentId);
+      if (!info.classId) return block(st.demo ? 'Choose a class first: open Shorashim from your Teacher Home.' : 'Ask your teacher to add you to a class.');
       // No separate on/off switch (owner, 2026-12-14): the usual Shorashim open/close for the class (game-gate.js) decides.
       const settings = await S.readSettings(db, info.workspaceId, info.classId);
       // the list the teacher chose for this class: every question, the placement test and the games use only its words
@@ -766,20 +945,20 @@
       const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom });
       if (act.error) return block(act.error + ' Ask your teacher.');
       st.list = act; st.listKey = key; const bank = st.bank = act.bank;
-      if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });   // words that have a shoresh in the shoresh bank (Find the shoresh, Spot the words)
-      st.store = S.forStudent(db, info.workspaceId, info.classId, studentId);
+      if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });   // words that have a shoresh in the shoresh bank (the Shoresh mode)
+      st.store = st.demo ? S.forDemo() : S.forStudent(db, info.workspaceId, info.classId, studentId);
       const data = await st.store.load();
       st.pictures = await S.readPictures(db).catch(() => ({}));
       st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });
       st.words = wordsOf(bank);
-      const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, bank.levels.length, (data.points || {}).unlocked);
+      const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, bank, (data.points || {}).unlocked);
       st.profile = E.updateProfile(bank, st.words, res.profile).profile;
       st.main = { key, bank, profile: st.profile, needTest: res.needTest }; st.side = ''; markTabs();
       st.teacher = data.teacher || {};
       st.summary = data.summary || {}; st.pointsTotal = (data.points && data.points.total) || 0; st.unlocked = Object.assign({}, (data.points && data.points.unlocked) || {});
       const td = (data.daily || {})[st.day];
       if (td) st.tot = { planned: td.planned || 0, done: td.done || 0, right: td.right || 0, seconds: td.seconds || 0, points: td.points || 0 };
-      st.startedAt = Date.now(); st.lastTick = Date.now(); st.secSaved = st.tot.seconds;
+      clock.reset(); st.secSaved = st.tot.seconds;
       applyTheme(st.profile.theme);
       if (res.changed) saveProfile();   // the level the teacher set is now his
       if (res.needTest) { show('v-pintro'); return; }

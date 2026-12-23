@@ -3,6 +3,8 @@
    from then on, every change she makes there (Keep to schedule / Locked / Open, Close until recess, the whole-site switch)
    and in the 🔒 "What can the boys use?" panel is saved for the class she is on AND for every ticked class, one class at a
    time through the same save as before (so the server and the database rules still check each class is hers).
+   While the new lock is on, those choices do nothing for the boys, so Teacher Home hides the ticks and "What's open, when"
+   (one-lock.html) shows them instead: a group opened or closed there for the whole class goes to each ticked class too.
    The ticks are remembered on this browser, per teacher account and per class she is on. Nothing else changes:
    a teacher who ticks nothing works exactly as before. */
 (function (root) {
@@ -36,32 +38,34 @@
   function names(list) { return list.map(function (c) { return c.name; }).join(', '); }
 
   // Saves the same change for every ticked class, one after the other. write(classId) -> Promise.
-  // -> Promise<{ ok: [{id,name}], failed: [{id,name,message}] }>; never rejects.
+  // -> Promise<{ ok: [{id,name,value: what write gave back}], failed: [{id,name,message}] }>; never rejects.
   function applyToOthers(mainId, write, account) {
     var list = selected(mainId, account), out = { ok: [], failed: [] };
     return list.reduce(function (p, c) {
       return p.then(function () {
-        return Promise.resolve().then(function () { return write(c.id); }).then(function () { out.ok.push(c); }, function (e) {
+        return Promise.resolve().then(function () { return write(c.id); }).then(function (v) { out.ok.push({ id: c.id, name: c.name, value: v }); }, function (e) {
           out.failed.push({ id: c.id, name: c.name, message: e && e.message || 'did not save' });
         });
       });
     }, Promise.resolve()).then(function () { return out; });
   }
   // One plain line after a change: what happened in the other classes ('' when none are ticked).
-  function report(result) {
+  // more(c): words to add after a class that saved, like " (until 10:42 AM)".
+  function report(result, more) {
     if (!result || (!result.ok.length && !result.failed.length)) return '';
-    var text = result.ok.length ? 'Also saved for ' + names(result.ok) + '.' : '';
+    var text = result.ok.length ? 'Also saved for ' + result.ok.map(function (c) { return c.name + (more ? more(c) : ''); }).join(', ') + '.' : '';
     if (result.failed.length) text += (text ? ' ' : '') + 'Not saved for ' + result.failed.map(function (f) { return f.name + ' (' + f.message + ')'; }).join(', ') + '.';
     return text;
   }
 
   // The tick boxes. opts.mainId(): the class she is on; opts.classes(): every class she can choose [{id,name}].
+  // opts.off(): true = nothing to tick here now (hidden). opts.note(names): the small line once a class is ticked.
   function mountPicker(host, opts) {
     var doc = root.document, box = doc.createElement('div'), lastKey = '';
     box.className = 'also-apply'; box.setAttribute('data-also-apply', '');
     host.append(box);
     function draw() {
-      var main = String(opts.mainId() || ''), all = clean(opts.classes(), main), ticked = selected(main), on = {};
+      var main = opts.off && opts.off() ? '' : String(opts.mainId() || ''), all = clean(opts.classes(), main), ticked = selected(main), on = {};
       ticked.forEach(function (c) { on[c.id] = true; });
       var key = main + '|' + all.map(function (c) { return c.id + (on[c.id] ? '+' : ''); }).join(',');
       if (key === lastKey) return;
@@ -83,7 +87,7 @@
         box.append(label);
       });
       var note = doc.createElement('small');
-      note.textContent = ticked.length ? 'Every change here and in “What can the boys use?” goes to ' + names(ticked) + ' too.' : 'Tick the classes you teach at the same time.';
+      note.textContent = ticked.length ? opts.note ? opts.note(names(ticked)) : 'Every change here and in “What can the boys use?” goes to ' + names(ticked) + ' too.' : 'Tick the classes you teach at the same time.';
       box.append(note);
     }
     root.addEventListener('b3-also-apply', function () { lastKey = ''; draw(); });

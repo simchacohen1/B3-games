@@ -1,6 +1,6 @@
 /*
  * Student lock check. Every student page loads this one file, with the feature it is:
- *     <script defer src="../student-lock.js?v=..." data-feature="gematria"></script>
+ *     <script defer src="../student-lock.js?v=20261220-ol6" data-feature="gematria"></script>
  * (data-feature="home" is the student home page: it never covers itself, it puts a lock on the locked tiles.)
  *
  * It follows the locks of ALL the student's classes (so of all his teachers) live, but only ONE class decides: the class
@@ -24,8 +24,8 @@
   if (featureQuiz) { try { var qp = new URLSearchParams(location.search); if (qp.get('mode') === 'quiz' || qp.get('tool') === 'test-me') feature = featureQuiz; } catch (e) { /* practice tile */ } }
   var base = new URL('./', script && script.src || location.href);
   var WS = 'b3-2026', FB = 'https://www.gstatic.com/firebasejs/12.15.0/';
-  // Firebase's own copy first; if gstatic.com cannot be reached (a school filter, a bad connection) our own identical copy.
-  function loadFb(file) { return load(FB + file).catch(function () { return load(new URL('vendor/firebase/12.15.0/' + file, base).href); }); }
+  // Our own identical copy first (school and home filters block gstatic.com, 21 Dec 2026); Firebase's own copy only if ours fails.
+  function loadFb(file) { return load(new URL('vendor/firebase/12.15.0/' + file, base).href).catch(function () { return load(FB + file); }); }
   // The cache only covers the moment between two pages (the cover shows at once, before the network answers). It is short on purpose:
   // a locked picture that lives for half an hour keeps the whole site shut after the teacher has unlocked it.
   var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 90 * 1000;
@@ -138,7 +138,7 @@
   // It goes away by itself the moment the check works.
   var noticeEl = null, noticeClosed = false;
   function showCheckNotice() {
-    if (noticeClosed || !document.body) return;
+    if (noticeClosed || !document.body || window.__B3_TEACHER_DEMO__ === true) return; // a teacher has no "your teacher's locks"
     if (!noticeEl) {
       noticeEl = document.createElement('div'); noticeEl.id = 'b3LockCheckNotice'; noticeEl.setAttribute('role', 'status');
       noticeEl.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;width:100%;padding:4px 12px;background:#fef3c7;color:#78350f;border-bottom:1px solid #fcd34d;font:600 13px/1.3 system-ui,Segoe UI,Arial,sans-serif';
@@ -155,6 +155,7 @@
     noticeClosed = false;
     if (noticeEl) { noticeEl.hidden = true; noticeEl.style.display = 'none'; }
   }
+  window.addEventListener('b3-teacher-demo', hideCheckNotice);
   if (feature === 'home') {
     // A locked tile does not open (capture phase: before the tile's own click handling).
     document.addEventListener('click', function (e) {
@@ -211,6 +212,17 @@
       classNow = meetingClass(), current = has(classNow) ? classNow : !has(live) && has(signedIn) ? signedIn : meeting,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);
+    // THE ONE LOCK (docs/ONE-LOCK-PLAN.md, step 6): once the owner's switch is on, the server's answer decides every feature, for all
+    // his classes together (each class in its own time). The old class locks, stars and "Allow now" below no longer count.
+    if (oneLockOn()) {
+      var client = window.B3OneLockClient, one = {};
+      core.FEATURES.forEach(function (f) { one[f.id] = { locked: !client.isOpen(oneLockState, f.id), kind: 'one-lock' }; });
+      (core.GROUPS || []).forEach(function (g) {
+        var open = core.FEATURES.some(function (f) { return f.group === g.id && !one[f.id].locked; });
+        one[g.id] = { locked: !open, kind: 'one-lock' };
+      });
+      states = one;
+    }
     // A live lesson opens Class Pointer for the class's boys by itself, through every lock (owner, 14 Dec 2026), like "Allow now"
     // for Class Pointer only: the rest stays locked. ClassPointerLiveClass is set by the lesson follower (activity-share.js) only
     // while his class has a live lesson, so when the lesson ends the lock is back as it was. The server checks the same.
@@ -218,7 +230,7 @@
       states['class-pointer'] = Object.assign({}, states['class-pointer'], { locked: false, kind: 'lesson-live' });
     }
     // The allowance belongs to the class he is signed in to, so it counts only when that class decides.
-    if (current && current === signedIn) {
+    if (!oneLockOn() && current && current === signedIn) {
       Object.keys(allowedFeatures()).forEach(function (f) { if (states[f] && states[f].locked) states[f] = Object.assign({}, states[f], { locked: false, kind: 'allowed-now' }); });
     }
     // Tell the home page which class is teaching right now (live lesson or schedule, not just the one he is signed in to), so it can
@@ -233,7 +245,7 @@
     var mine = states[feature];
     if (feature && feature !== 'home' && mine && mine.locked) {
       var lockFeature = core.FEATURES.filter(function (x) { return x.id === feature; })[0];
-      showCover(current || Object.keys(locksByClass).filter(function (cid) { return lockFeature && core.featureState(locksByClass[cid], lockFeature, now).locked; })[0] || '');
+      showCover(oneLockOn() ? '' : current || Object.keys(locksByClass).filter(function (cid) { return lockFeature && core.featureState(locksByClass[cid], lockFeature, now).locked; })[0] || '');
     } else hideCover();
     // Class Pointer is spread over many pages (lesson overlay, whiteboard, share button), not one page of its own: while it
     // is locked those pieces are hidden everywhere, and the sharing code is told to leave the lesson and stop sharing.
@@ -256,6 +268,24 @@
   }
   function remember() {
     try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), id: studentId, locks: locksByClass })); } catch (e) { /* private mode */ }
+  }
+
+  // ---------- the one lock (shared/one-lock-client.js) ----------
+  var oneLockState = null, oneLockWatch = null;
+  function oneLockOn() { return !!(oneLockState && oneLockState.ready && oneLockState.on === true && window.B3OneLockClient); }
+  function startOneLock(db) {
+    if (oneLockWatch) return;
+    var auth = window.firebase && window.firebase.auth && window.firebase.auth();
+    if (!auth || !auth.currentUser) return;
+    oneLockWatch = true;
+    (window.B3OneLockClient ? Promise.resolve() : load(new URL('shared/one-lock-client.js?v=20261220-ol6', base).href)).then(function () {
+      oneLockWatch = window.B3OneLockClient.watch({
+        token: function () { var u = auth.currentUser; return u ? u.getIdToken() : Promise.resolve(''); },
+        items: feature && feature !== 'home' ? [feature] : [],
+        listen: function (path, cb) { var ref = db.ref(path), h = ref.on('value', cb, function () {}); return function () { ref.off('value', h); }; },
+        onChange: function (state) { oneLockState = state; evaluate(); try { window.dispatchEvent(new Event('b3:one-lock')); } catch (e) { /* ignore */ } }
+      });
+    }).catch(function () { oneLockWatch = null; /* the old locks decide */ });
   }
 
   // ---------- Firebase ----------
@@ -323,6 +353,7 @@
   async function follow() {
     var db = await ensureFirebase(), ids = await classIdsOf(db);
     followDb = db; myClassIds = ids;
+    startOneLock(db);
     startClassTimer(db);
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(attachLive);
@@ -413,6 +444,8 @@
   window.B3StudentLock = {
     feature: feature,
     isLocked: function (id) { return !!(states[id] && states[id].locked); },
+    // The one lock's answer while the owner's switch is on (else null): the home page shows only what is open (index.html).
+    oneLock: function () { return oneLockOn() ? oneLockState : null; },
     state: function (id) { return states[id] || null; },
     states: function () { return states; },
     // A teacher's temporary unlock is honoured by the older page gate too.

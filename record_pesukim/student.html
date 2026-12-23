@@ -8,10 +8,11 @@
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="posuk-word-marks-core.js?v=20261122-student"></script>
 <script src="posuk-split-parts.js?v=20261130-split"></script>
+<script src="posuk-smaller-parts.js?v=20261222-smaller"></script>
 <script src="../shared/grade-alerts-core.js?v=20261203-grades"></script>
 <script src="../shared/redo-notice.js?v=20261203-grades"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261203-grades"></script>
-<script src="../game-gate.js?v=20261217-signin3" data-game-id="posuk-practice-scroll"></script>
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="posuk-practice-scroll"></script>
 <script>
 /* חידון (quiz) mode. The AI comprehension questions (tap the Hebrew words)
    live in their own home tile, which opens this same page with ?mode=quiz.
@@ -1313,6 +1314,22 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   .split-ctl .seal-btn{ width:58px; height:58px; font-size:1.5rem; }
   .split-ctl audio{ height:34px; max-width:100%; }
   .split-ctl .status-tag{ flex:1 1 100%; }
+  /* Smaller parts: many short pieces, so they sit two in a row, read from the right like the posuk. A piece not recorded yet
+     is one line (button and words side by side); once recorded, its player and buttons go under the words. */
+  #smallOnBtn{ margin-left:8px; }
+  #splitList.small{ display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; direction:rtl; }
+  #splitList.small .split-row{ direction:ltr; margin:0; padding:7px 10px; gap:4px 10px; grid-template-columns:30px auto minmax(0,1fr); align-items:center; }
+  #splitList.small .split-num{ grid-area:1 / 1; }
+  #splitList.small .split-ctl{ grid-area:1 / 2; gap:6px 10px; }
+  #splitList.small .split-he{ grid-area:1 / 3; line-height:1.5; }
+  #splitList.small .split-ctl .seal-btn{ width:46px; height:46px; font-size:1.2rem; }
+  #splitList.small .split-ctl audio{ flex:1 1 130px; min-width:0; width:130px; }
+  #splitList.small .split-ctl .status-tag{ flex:0 1 auto; max-width:150px; }
+  #splitList.small .split-ctl .status-tag:empty{ display:none; }
+  #splitList.small .split-row.recorded .split-ctl, #splitList.small .split-row.is-recording .split-ctl{ grid-area:2 / 1 / auto / -1; }
+  #splitList.small .split-row.recorded .split-he, #splitList.small .split-row.is-recording .split-he{ grid-area:1 / 2 / auto / -1; }
+  #splitList.small .split-row.recorded .status-tag, #splitList.small .split-row.is-recording .status-tag{ flex:1 1 100%; max-width:none; }
+  @media(max-width:640px){ #splitList.small{ grid-template-columns:minmax(0,1fr); } }
   #newGrades:empty{ display:none; }
   .ng-box{ margin:0 0 14px; padding:14px; border-radius:16px; background:#ecfdf3; border:3px solid #16a34a; }
   .ng-box h2{ margin:0 0 4px; font-size:1.4rem; color:#14532d; }
@@ -1331,7 +1348,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script defer src="../gallery-share.js?v=20261213-slot1"></script>
-<script defer src="../student-lock.js?v=20261215-three1" data-feature="posuk-practice-scroll" data-feature-quiz="chumash-quiz"></script>
+<script defer src="../student-lock.js?v=20261220-ol6" data-feature="posuk-practice-scroll" data-feature-quiz="chumash-quiz"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1349,7 +1366,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
 
   <!-- Main app (hidden until name entered) -->
   <div id="app" class="hidden">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div id="whoRow" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
       <div style="font-weight:700;">👋 <span id="studentNameLabel"></span></div>
       <div style="display:flex;gap:8px;">
         <a href="progress.html" class="btn small gold" style="text-decoration:none;display:inline-block;">📊 My Progress</a>
@@ -1437,6 +1454,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
         </div>
         <div class="split-toggle-row hidden" id="splitToggleRow">
           <button class="btn" id="splitOnBtn" type="button" title="Divide a long posuk into short sections and record one at a time">✂️ Split into parts</button>
+          <button class="btn hidden" id="smallOnBtn" type="button" title="Divide this posuk into even smaller pieces, the way it is translated, and record one at a time">🧩 Smaller parts</button>
         </div>
         <div class="record-stage hidden" id="splitPanel">
           <div class="split-help" id="splitHelp">Record one section at a time. You can record any section again. Your sections are saved, and you send them all together at the end.</div>
@@ -1444,7 +1462,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
           <div class="split-toggle-row"><button class="btn ghost-delete" id="splitOffBtn" type="button">↩️ Record it as one piece instead</button></div>
         </div>
         <div style="text-align:center;margin-top:10px;">
-          <button class="btn gold hidden" id="combinedSubmitBtn" type="button">📤 Send to my teacher (costs 5 points)</button>
+          <button class="btn gold hidden" id="combinedSubmitBtn" type="button">📤 Send to my teacher (free)</button>
           <span class="status-tag hidden" id="combinedPracticeOnlyTag">🎧 Practice only</span>
         </div>
         <div class="comp-status" id="combinedMsg"></div>
@@ -1619,10 +1637,10 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
 </div>
 
 <!-- Firebase SDKs -->
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/10.7.1/firebase-app-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/10.7.1/firebase-database-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script><script>window.firebase&&firebase.storage||document.write('<script src="../vendor/firebase/10.7.1/firebase-storage-compat.js"><\/script>')</script>
+<script src="../vendor/firebase/10.7.1/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"></script>
+<script src="../vendor/firebase/10.7.1/firebase-database-compat.js"></script>
+<script src="../vendor/firebase/10.7.1/firebase-storage-compat.js"></script>
 <script src="../firebase-config.js?v=20261029-staging-config"></script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
@@ -2190,8 +2208,8 @@ let currentSelectionParts = []; // [{posukNum, text, translation, key}] for tran
 let comprehensionQuestions = [];
 let comprehensionQIndex = 0;
 let comprehensionQResults = {};
-let questionTryCounts = {};
-let questionSelectionDrafts = {}; // question index -> how many graded tries this visit
+let questionTryCounts = {}; // question index -> how many graded tries this visit
+let questionSelectionDrafts = {}; // question index -> words tapped so far; belongs to the questions now loaded, so clear it whenever they change
 function questionDisputeUnlocked(i){ const r = comprehensionQResults[i]; return !!r && (r.tries || 0) >= 2; }
 let comprehensionMode = 'freehand-only';
 
@@ -2753,6 +2771,7 @@ window.addEventListener('load', async () => {
   if(account.user&&account.authorized&&!window.B3SiteSettings.getActingStudent()){
     enableTeacherPreview();studentId='teacher_preview';studentName='Teacher Preview';enterApp();return;
   }
+  window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
   const sharedId=sessionStorage.getItem('b3Games_studentId'),sharedName=sessionStorage.getItem('b3Games_studentName'),sharedPin=sessionStorage.getItem('b3Games_classPin');
   if(sharedId&&sharedName&&sharedPin){
     setNameGateMsg('Checking your existing sign-in…');
@@ -3096,7 +3115,7 @@ perekSelect.onchange = async () => {
 };
 
 async function loadSelectedPesukim(){
-  if(toolIsLockedNow()){ resetScroll(); return; }
+  if(toolIsLockedNow()){ resetScroll(); sayClosed(); return; }
   const perekNum = parseInt(perekSelect.value);
   const startPosuk = parseInt(posukSelect.value);
   if(!startPosuk){ resetScroll(); return; }
@@ -3313,8 +3332,18 @@ function toolIsLockedNow(){
     return !!(L&&L.feature&&L.isLocked(L.feature));
   }catch(_e){return false}
 }
+// Locked: say so. Before, a tap on a posuk did nothing at all and the boy thought the page was broken (B3 WT, 21 Dec 2026).
+function sayClosed(){
+  const line=document.getElementById('fetchMsg');if(!line)return;
+  // Big and red, in a tag of its own, so the next message on this line goes back to normal by itself.
+  const say=document.createElement('strong');
+  say.textContent='🔒 Posuk Practice is closed right now. Ask your teacher.';
+  say.style.cssText='display:inline-block;font-size:20px;color:#991b1b;background:#fef2f2;border:2px solid #f87171;border-radius:12px;padding:8px 16px';
+  line.replaceChildren(say);
+  line.scrollIntoView({block:'nearest'});
+}
 async function goToPosuk(direction){
-  if(toolIsLockedNow())return;
+  if(toolIsLockedNow()){sayClosed();return;}
   if(currentIsRange) return;
   const btn = document.getElementById(direction === 1 ? 'nextPosukBtn' : 'prevPosukBtn');
   btn.disabled = true;
@@ -3911,7 +3940,7 @@ function showPosuk(parsha, perekNum, posukNum, text, translation, endPosukNum = 
   updateNavArrows();
   resetRecordingUI();
   loadTeacherTranslationHelp();
-  if(window.POSUK_TOOL_MODE === 'practice') loadCombinedState();
+  if(window.POSUK_TOOL_MODE === 'practice'){ loadSmallerParts(); loadCombinedState(); }
   else loadHistory();
 }
 
@@ -4021,6 +4050,7 @@ async function completeGeneratedComprehensionQuestions(loadToken){
     comprehensionQIndex = 0;
     comprehensionQResults = {};
     questionTryCounts = {};
+    questionSelectionDrafts = {};
     comprehensionMode = 'questions';
     renderComprehensionQuestionUI();
     await restoreSavedQuestionResults();
@@ -4251,6 +4281,7 @@ function resetComprehensionQuestionState(){
   comprehensionQIndex = 0;
   comprehensionQResults = {};
   questionTryCounts = {};
+  questionSelectionDrafts = {};
   comprehensionMode = 'questions';
   renderComprehensionQuestionUI();
   // Understand questions live only in Chumash חידון now (#694); do not
@@ -5151,9 +5182,9 @@ async function showComprehensionResult(verdict, score, feedback, transcript){
 async function gradeCurrentQuestionAnswer(){
   const idx=comprehensionQIndex, current=comprehensionQuestions[idx];
   if(!current)return;
-  const selected=(questionSelectionDrafts[idx]||[]).map(Number).sort((a,b)=>a-b);
-  if(!selected.length){document.getElementById('comprehensionGradingMsg').textContent='Tap one or more words first.';return;}
   const words=getQuestionPosukWords(current);
+  const selected=wordsInThisPosuk(questionSelectionDrafts[idx],words).sort((a,b)=>a-b);
+  if(!selected.length){document.getElementById('comprehensionGradingMsg').textContent='Tap one or more words first.';return;}
   const part=(currentSelectionParts||[]).find(p=>Number(p.posukNum)===Number(current.posukNum));
   const gradingMsg=document.getElementById('comprehensionGradingMsg');
   const check=document.getElementById('checkWordSelectionBtn');
@@ -5196,7 +5227,7 @@ async function gradeCurrentQuestionAnswer(){
   renderAnsweredQuestionHistory();renderQuestionFinalScore();renderQuestionWordChoices(current,comprehensionQResults[idx]);
   await autosaveComprehensionQuestions();
   if(!allAnswered)setTimeout(()=>{
-    if(comprehensionMode!=='questions')return;
+    if(comprehensionMode!=='questions'||comprehensionQuestions[idx]!==current)return; // he already moved to another posuk
     const next=comprehensionQuestions.findIndex((_,i)=>i>idx&&(!comprehensionQResults[i]||comprehensionQResults[i].verdict!=='correct'));
     if(next>=0){comprehensionQIndex=next;renderComprehensionQuestionUI();}
   },1300);
@@ -5208,6 +5239,10 @@ function matchesAnyAnswerWordSet(selected,question){
     const target=[...new Set((Array.isArray(set)?set:[]).map(Number))].sort((a,b)=>a-b);
     return target.length>0&&chosen.length===target.length&&chosen.every((value,index)=>value===target[index]);
   });
+}
+// Keep only positions that exist in this posuk: the server refuses the whole answer if even one is past its last word.
+function wordsInThisPosuk(indices,words){
+  return [...new Set((Array.isArray(indices)?indices:[]).map(Number))].filter(i=>Number.isInteger(i)&&i>=0&&i<words.length);
 }
 function getQuestionPosukWords(question){
   const part=(currentSelectionParts||[]).find(p=>Number(p.posukNum)===Number(question&&question.posukNum));
@@ -5225,7 +5260,7 @@ function renderQuestionWordChoices(question,existing){
   const locked=!!existing&&existing.verdict==='correct';
   const saved=questionSelectionDrafts[comprehensionQIndex]||
     (existing&&Array.isArray(existing.selectionIndices)?existing.selectionIndices:[]);
-  const selected=new Set(saved.map(Number));host.innerHTML='';
+  const selected=new Set(wordsInThisPosuk(saved,words));host.innerHTML='';
   words.forEach((word,index)=>{
     const button=document.createElement('button');button.type='button';
     button.className='word-choice'+(selected.has(index)?' selected':'');button.textContent=word;
@@ -7161,6 +7196,7 @@ async function deleteAttempt(attempt, btnEl){
       Object.values(comprehensionQResults).forEach(releaseQuestionObjectURL);
       comprehensionQResults = {};
       questionTryCounts = {};
+      questionSelectionDrafts = {};
       translationSegments = {};
       translationGradedResults = {};
       translationGradingPromises = {};
@@ -7187,13 +7223,12 @@ async function deleteAttempt(attempt, btnEl){
 <script>
 /* ---------- Posuk Practice: one recording, graded by the teacher (Issue #694) ----------
    The student reads the Hebrew and translates it in ONE recording and sends
-   it to the teacher. Sending costs 5 points. Until the teacher grades it the
+   it to the teacher. Sending is free. Until the teacher grades it the
    posuk cannot be sent again. Gold standard: +10 points minus 1 per mistake
    (plus any teacher bonus) and the posuk is locked for a month. Not gold:
    the student may try again. The server (studentRewardsAutoAward) enforces
    all of this; the page only shows it. */
 const COMBINED_MAX_MS = 5 * 60 * 1000;
-const COMBINED_SUBMIT_COST = 5;
 // Sending a recording to the teacher. Same function as STUDENT_REWARDS_AUTO_AWARD_URL on the live site; written out in full
 // (not switched off on staging) so the staging build points it at the staging Functions host and a staging test really sends.
 const POSUK_SEND_URL = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
@@ -7212,7 +7247,7 @@ function updateCombinedUnsent(){
   applySplitUi();
   const show = hasCombinedRecording() && !combinedLocked && !teacherPreview;
   btn.classList.toggle('needs-send', show && combinedSendOpen && !btn.classList.contains('hidden'));
-  btn.textContent = splitOn ? '📤 Send all ' + splitRecs.length + ' parts to my teacher (costs ' + COMBINED_SUBMIT_COST + ' points)' : '📤 Send to my teacher (costs ' + COMBINED_SUBMIT_COST + ' points)';
+  btn.textContent = splitOn ? '📤 Send all ' + splitRecs.length + ' parts to my teacher (free)' : '📤 Send to my teacher (free)';
   if(!show){ box.classList.add('hidden'); box.innerHTML = ''; return; }
   const saved = !!combinedUploaded;
   box.classList.remove('hidden');
@@ -7496,7 +7531,7 @@ async function submitCombinedRecording(){
   if(teacherPreview){ msg.textContent = 'Preview only — nothing is sent to the teacher and no points change.'; return; }
   if(!POSUK_SEND_URL){ msg.textContent = 'Sending recordings to the teacher is not available on this site.'; return; }
   if(splitOn) return submitSplitParts();
-  if(!confirm('Send this recording to your teacher? It costs ' + COMBINED_SUBMIT_COST + ' points. You cannot record this posuk again until your teacher grades it.')) return;
+  if(!confirm('Send this recording to your teacher? It is free, and you can earn up to 5 points. You cannot record this posuk again until your teacher grades it.')) return;
   combinedBusy = true; btn.disabled = true;
   const key = currentPosukKey;
   msg.textContent = '📤 Sending…';
@@ -7541,10 +7576,13 @@ async function submitCombinedRecording(){
    For a long posuk the boy can tap "Split into parts". The posuk is divided into 2-4 short sections at its natural breaks
    (esnachta, zakef...), each with its own record button. He records one section at a time and can redo any of them. Every
    finished section is saved to his account right away as part of ONE unsent draft, so nothing is lost if he leaves.
-   One Send puts all the sections in front of the teacher: one 5-point fee, one grade. The normal one-recording way stays
-   the default. The server (posuk-review-core submit) checks that every section is there and enforces the rest. */
+   One Send puts all the sections in front of the teacher: one free send, one grade. The normal one-recording way stays
+   the default. The server (posuk-review-core submit) checks that every section is there and enforces the rest.
+   "Smaller parts" is a second level with smaller pieces. They come from a stored list per posuk (posuk-smaller-parts.js),
+   and the button only shows when the posuk has one. From there on both levels are the same: saved right away, one Send. */
 const SPLIT_PART_MAX_MS = 3 * 60 * 1000;
 let splitOn = false, splitKey = null, splitTexts = [], splitRecs = [], splitDraft = null, splitDraftPromise = null;
+let splitLevel = '';   // 'small' while the sections on screen are the Smaller parts
 let splitRecorder = null, splitRecIdx = -1, splitStream = null, splitChunks = [], splitStartedAt = 0, splitMaxTimer = null;
 
 function splitRecordedCount(){ return splitRecs.filter(Boolean).length; }
@@ -7552,11 +7590,33 @@ function splitAllRecorded(){ return splitOn && splitRecs.length >= 2 && splitRec
 function splitAllSaved(){ return splitRecs.every(r => r && r.saved); }
 function wholeRecordingExists(){ return !!(combinedBlob || combinedUploaded || combinedRecorder); }
 function canSendNow(){ return splitOn ? splitAllRecorded() : hasCombinedRecording(); }
-// Shows the Split button, or the sections, or the normal single recorder, whichever fits right now.
+/* Smaller parts of what is on screen: { key, texts }, or null while loading and when the posuk has no stored list. */
+let smallerNow = null, smallerListPromise = null;
+const smallerEdits = {};   // 'Bereishis/23' -> promise of the teacher edits of that perek
+function smallerTexts(){ return smallerNow && smallerNow.key === currentPosukKey ? smallerNow.texts : null; }
+async function loadSmallerParts(){
+  const key = currentPosukKey, items = currentSelectionParts, sefer = currentSefer, perek = currentPerekNum;
+  smallerNow = null;
+  if(!window.B3SmallerParts || !key) return;
+  if(!smallerListPromise) smallerListPromise = fetch('smaller-parts-list.json?v=20261222-smaller').then(r => { if(!r.ok) throw new Error('list ' + r.status); return r.json(); }).then(d => d.lists || {})
+    .catch(err => { console.warn('Smaller parts list not available', err); smallerListPromise = null; return {}; });
+  const at = sefer + '/' + perek;
+  if(!smallerEdits[at]) smallerEdits[at] = promiseWithTimeout(db.ref('posukPractice/settings/smallerParts/' + at).once('value'), 10000, 'Smaller parts').then(s => s.val() || {})
+    .catch(err => { console.warn('Smaller parts edits not available', err); delete smallerEdits[at]; return {}; });
+  const [list, edits] = await Promise.all([smallerListPromise, smallerEdits[at]]);
+  if(key !== currentPosukKey) return;   // he moved on meanwhile
+  const texts = B3SmallerParts.partsForSelection(items, list, edits, sefer, perek);
+  smallerNow = texts ? { key, texts } : null;
+  applySplitUi();
+}
+// Shows the Split buttons, or the sections, or the normal single recorder, whichever fits right now.
 function applySplitUi(){
   const S = window.B3PosukSplit;
-  const canToggle = !combinedLocked && !splitOn && !!currentPosukKey && !!S && S.canSplit(currentPosukText) && !wholeRecordingExists();
-  combinedEl('splitToggleRow').classList.toggle('hidden', !canToggle);
+  const free = !combinedLocked && !splitOn && !!currentPosukKey && !wholeRecordingExists();
+  const canSplit = free && !!S && S.canSplit(currentPosukText), canSmall = free && !!smallerTexts();
+  combinedEl('splitToggleRow').classList.toggle('hidden', !canSplit && !canSmall);
+  combinedEl('splitOnBtn').classList.toggle('hidden', !canSplit);
+  combinedEl('smallOnBtn').classList.toggle('hidden', !canSmall);
   combinedEl('splitPanel').classList.toggle('hidden', combinedLocked || !splitOn);
   combinedEl('combinedRecordStage').classList.toggle('hidden', combinedLocked || splitOn);
 }
@@ -7581,11 +7641,12 @@ function drawSplitRow(i){
   del.classList.toggle('hidden', !r || !!recording);
   if(recording) st.textContent = '🎙️ Recording… read this part, then say what it means in English. Tap ⏹️ at the end.';
   else if(r) st.textContent = '✓ Recorded (' + Math.round((r.durationMs || 0) / 1000) + ' sec)' + (r.saved ? ' and saved' : r.saveFailed ? ' — ⚠️ not saved yet' : ' — saving…') + '. NOT SENT yet.';
-  else st.textContent = 'Not recorded yet';
+  else st.textContent = splitLevel === 'small' ? '' : 'Not recorded yet';
 }
 function drawAllSplitRows(){ splitRecs.forEach((_r, n) => drawSplitRow(n)); }
 function renderSplitRows(){
   const list = combinedEl('splitList');
+  list.classList.toggle('small', splitLevel === 'small');
   list.innerHTML = splitTexts.map((text, i) =>
     '<div class="split-row" data-part="' + i + '">' +
       '<div class="split-num">' + (i + 1) + '</div>' +
@@ -7597,7 +7658,7 @@ function renderSplitRows(){
         '<button class="btn ghost-delete hidden" type="button" title="Throw this recording away and record this part again">🗑️ Record again</button>' +
         '<span class="status-tag">Not recorded yet</span>' +
       '</div></div>').join('');
-  combinedEl('splitHelp').textContent = 'This posuk is split into ' + splitTexts.length + ' parts. Record one part at a time (read it, then say what it means in English). You can record any part again. Your parts are saved, and you send them all together at the end for ONE ' + COMBINED_SUBMIT_COST + ' point fee.';
+  combinedEl('splitHelp').textContent = 'This posuk is split into ' + splitTexts.length + ' parts. Record one part at a time (read it, then say what it means in English). You can record any part again. Your parts are saved, and you send them all together at the end. Sending is free.';
   list.querySelectorAll('.split-row').forEach(row => {
     const i = Number(row.dataset.part);
     row.querySelector('.seal-btn').onclick = () => toggleSplitRecording(i);
@@ -7615,7 +7676,7 @@ function resetSplitParts(){
   if(splitRecorder && splitRecorder.state === 'recording'){ splitRecorder.onstop = null; try{ splitRecorder.stop(); }catch(_e){} }
   splitStreamStop(); splitRecorder = null; splitRecIdx = -1;
   splitRecs.forEach(r => { if(r && r.blobUrl){ try{ URL.revokeObjectURL(r.blobUrl); }catch(_e){} } });
-  splitOn = false; splitKey = null; splitTexts = []; splitRecs = []; splitDraft = null; splitDraftPromise = null;
+  splitOn = false; splitLevel = ''; splitKey = null; splitTexts = []; splitRecs = []; splitDraft = null; splitDraftPromise = null;
   const list = document.getElementById('splitList'); if(list) list.innerHTML = '';
   if(document.getElementById('splitPanel')) applySplitUi();
 }
@@ -7623,7 +7684,15 @@ function startSplit(){
   if(combinedLocked || combinedBusy || splitOn || wholeRecordingExists() || !window.B3PosukSplit) return;
   const parts = B3PosukSplit.splitPosuk(currentPosukText);
   if(!parts || parts.length < 2) return;
-  splitOn = true; splitKey = currentPosukKey; splitTexts = parts; splitRecs = parts.map(() => null); splitDraft = null; splitDraftPromise = null;
+  openSplit(parts, '');
+}
+function startSmaller(){
+  const parts = smallerTexts();
+  if(combinedLocked || combinedBusy || splitOn || wholeRecordingExists() || !parts) return;
+  openSplit(parts, 'small');
+}
+function openSplit(parts, level){
+  splitOn = true; splitLevel = level; splitKey = currentPosukKey; splitTexts = parts; splitRecs = parts.map(() => null); splitDraft = null; splitDraftPromise = null;
   combinedEl('combinedMsg').textContent = '';
   renderSplitRows(); applySplitUi(); refreshSplitSend();
 }
@@ -7639,11 +7708,11 @@ function ensureSplitDraft(key){
   if(splitDraft && splitDraft.key === key) return Promise.resolve(splitDraft);
   if(splitDraftPromise && splitDraftPromise.key === key) return splitDraftPromise;
   const ref = db.ref('posukPractice/attempts/' + studentId + '/' + key).push();
-  const texts = splitTexts.slice();
+  const texts = splitTexts.slice(), level = splitLevel;
   const p = ref.set({
     timestamp: Date.now(), sefer: currentSefer, parsha: currentParshaName || null,
     perek: currentPerekNum, posukStart: currentPosukNum, posukEnd: currentPosukEndNum || currentPosukNum,
-    isRange: currentIsRange, posukText: currentPosukText, partsCount: texts.length, partTexts: texts, combinedSubmitted: false
+    isRange: currentIsRange, posukText: currentPosukText, partsCount: texts.length, partTexts: texts, ...(level ? { splitLevel: level } : {}), combinedSubmitted: false
   }).then(() => { splitDraft = { key, id: ref.key, ref }; return splitDraft; });
   p.key = key; splitDraftPromise = p;
   return p;
@@ -7701,7 +7770,7 @@ async function toggleSplitRecording(i){
       const elapsed = Date.now() - splitStartedAt;
       splitStreamStop(); splitRecorder = null; splitRecIdx = -1;
       if(key !== splitKey) return;
-      if(elapsed < 1500 || blob.size < RECORDING_MIN_BLOB_BYTES){
+      if(elapsed < (splitLevel === 'small' ? 800 : 1500) || blob.size < RECORDING_MIN_BLOB_BYTES){
         drawAllSplitRows();
         splitRowEl(i).querySelector('.status-tag').textContent = 'That recording was too short — please try again.';
         return;
@@ -7750,7 +7819,7 @@ async function restoreSplitDraft(key, subs, token){
   const [id, a] = drafts[0];
   const texts = Array.isArray(a.partTexts) ? a.partTexts.map(t => String(t || '')) : [];
   const norm = t => String(t || '').trim().split(/\s+/).join(' ');
-  if(texts.length < 2 || texts.length > 4 || norm(texts.join(' ')) !== norm(currentPosukText)) return;   // not this posuk's text any more
+  if(texts.length < 2 || texts.length > B3SmallerParts.MAX_PARTS || norm(texts.join(' ')) !== norm(currentPosukText)) return;   // not this posuk's text any more
   const restored = [];
   for(const [n, v] of Object.entries(a.partAudio || {})){
     const idx = Number(n) - 1;
@@ -7760,7 +7829,7 @@ async function restoreSplitDraft(key, subs, token){
   }
   if(token !== combinedLoadToken || key !== currentPosukKey || splitOn || wholeRecordingExists() || combinedLocked) return;
   if(!restored.length) return;
-  splitOn = true; splitKey = key; splitTexts = texts; splitRecs = texts.map(() => null);
+  splitOn = true; splitLevel = a.splitLevel === 'small' ? 'small' : ''; splitKey = key; splitTexts = texts; splitRecs = texts.map(() => null);
   splitDraft = { key, id, ref: db.ref('posukPractice/attempts/' + studentId + '/' + key + '/' + id) };
   restored.forEach(([idx, v, url]) => { splitRecs[idx] = { blob: null, mime: v.mime || '', ext: mimeTypeToExtension(v.mime || 'audio/webm'), durationMs: Number(v.durationMs) || 0, url, path: v.path, saved: true }; });
   renderSplitRows(); applySplitUi();
@@ -7772,7 +7841,7 @@ async function submitSplitParts(){
   const msg = combinedEl('combinedMsg'), btn = combinedEl('combinedSubmitBtn');
   if(!splitAllRecorded()){ msg.textContent = 'Record every part first, then send them all together.'; return; }
   const total = splitRecs.length, key = currentPosukKey;
-  if(!confirm('Send all ' + total + ' parts to your teacher? It costs ' + COMBINED_SUBMIT_COST + ' points in all, not per part. You cannot record this posuk again until your teacher grades it.')) return;
+  if(!confirm('Send all ' + total + ' parts to your teacher? It is free, and you can earn up to 5 points for the whole posuk. You cannot record this posuk again until your teacher grades it.')) return;
   combinedBusy = true; btn.disabled = true; drawAllSplitRows();
   msg.textContent = '📤 Sending…';
   try{
@@ -7843,12 +7912,13 @@ function combinedMarksHtml(x, open){
     '<div class="pm-legend">' + (none ? 'Every word was right. Great job!' :
       '<span class="pm-w pm-read">Read wrong</span><span class="pm-w pm-tr">Translated wrong</span><span class="pm-w pm-both">Both</span>') + '</div></details>';
 }
+const pointsWord = n => n + (n === 1 ? ' point' : ' points');
 function combinedStatusLabel(s){
   if(s.status === 'pending') return '⏳ Waiting for your teacher';
   const pts = Number(s.pointsAwarded) || 0;
-  if(s.status === 'gold') return '🏅 Gold standard ' + combinedScoreOf(s) + '/10 · +' + pts + ' points' +
+  if(s.status === 'gold') return '🏅 Gold standard ' + combinedScoreOf(s) + '/10 · +' + pointsWord(pts) +
     (Number(s.bonus) ? ' · 🎉 ' + s.bonus + ' bonus' : '');
-  if(s.status === 'scored') return '⭐ ' + combinedScoreOf(s) + '/10 · +' + pts + ' points — try again for gold';
+  if(s.status === 'scored') return '⭐ ' + combinedScoreOf(s) + '/10 · +' + pointsWord(pts) + ' — try again for gold';
   if(s.status === 'retry') return '🔁 0/10 — try again';
   if(s.status === 'redo') return '↩ Redo — your teacher asked you to record it again' + (s.redoResolvedAt ? ' (done)' : '');
   return '';
@@ -7893,15 +7963,15 @@ async function loadCombinedState(keepMessage){
     // The teacher graded it (the grade and points count) and asked him to record it again. It is open for him even if it was gold.
     const rr = keys.map(k => reviews[k]).find(x => x && x.redo === true);
     box.className = 'combined-state retry redo';
-    box.textContent = '↩ Your teacher asked you to record this again' + (rr.redoNote ? ' — “' + rr.redoNote + '”' : '') + '. ' + (Number.isFinite(Number(rr.score)) && rr.score != null ? 'Your grade of ' + Number(rr.score) + '/10 still counts. ' : '') + 'Record it again and send it (sending costs ' + COMBINED_SUBMIT_COST + ' points as usual).';
+    box.textContent = '↩ Your teacher asked you to record this again' + (rr.redoNote ? ' — “' + rr.redoNote + '”' : '') + '. ' + (Number.isFinite(Number(rr.score)) && rr.score != null ? 'Your grade of ' + Number(rr.score) + '/10 still counts. ' : '') + 'Record it again and send it (sending is free).';
   }else if(mine[0] && mine[0].status === 'retry' && mine[0].selectionKey === key){
     box.className = 'combined-state retry';
     box.textContent = '🔁 Your teacher gave your last try 0/10' +
       (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Practice and try again!';
   }else if(mine[0] && mine[0].status === 'scored' && mine[0].selectionKey === key){
     box.className = 'combined-state retry';
-    box.textContent = '⭐ Your teacher gave your last try ' + combinedScoreOf(mine[0]) + '/10 (+' + (Number(mine[0].pointsAwarded) || 0) +
-      ' points)' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Record it again to try for 10/10 gold standard!';
+    box.textContent = '⭐ Your teacher gave your last try ' + combinedScoreOf(mine[0]) + '/10 (+' + pointsWord(Number(mine[0].pointsAwarded) || 0) +
+      ')' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Record it again to try for 10/10 gold standard!';
   }else if(mine[0] && mine[0].status === 'gold'){
     box.className = 'combined-state gold';
     box.textContent = '🏅 You got gold standard on this on ' + combinedDate(mine[0].gradedAt) + '. You may practice it again.';
@@ -7925,10 +7995,10 @@ async function loadCombinedState(keepMessage){
         '<strong>' + combinedEscape(combinedStatusLabel(x)) + '</strong>' +
         (x.teacherNote && x.status !== 'pending' ? '<span>💬 ' + combinedEscape(x.teacherNote) + '</span>' : '') +
         '<button class="btn small" type="button" data-listen="1">▶️ Listen</button>' +
-        (x.status === 'pending' && x.id ? '<button class="btn small combined-delete-sub" type="button" data-delete-sub="' + combinedEscape(x.id) + '">🗑️ Delete</button>' : '') +
+        (x.status === 'pending' && x.id ? '<button class="btn small combined-delete-sub" type="button" data-delete-sub="' + combinedEscape(x.id) + '" data-paid="' + (x.submitCharged === true ? Number(x.submitCost) || 5 : 0) + '">🗑️ Delete</button>' : '') +
         combinedMarksHtml(x, n === firstMarked) +
       '</div>').join('');
-    hist.querySelectorAll('[data-delete-sub]').forEach(b => b.onclick = () => deleteSubmittedRecording(b.dataset.deleteSub, b));
+    hist.querySelectorAll('[data-delete-sub]').forEach(b => b.onclick = () => deleteSubmittedRecording(b.dataset.deleteSub, b, Number(b.dataset.paid)));
     if(wantAt >= 0){
       combinedMarksWanted = '';   // only the first time this posuk opens
       const row = hist.querySelector('.from-alert');
@@ -7950,10 +8020,10 @@ async function loadCombinedState(keepMessage){
 }
 
 // The student deletes a recording the teacher has not graded yet. The server decides: it refuses once graded.
-async function deleteSubmittedRecording(submissionId, btn){
+async function deleteSubmittedRecording(submissionId, btn, paid){
   const msg = combinedEl('combinedMsg');
   if(teacherPreview || !submissionId || combinedBusy) return;
-  if(!confirm('Are you sure you want to delete this recording? Your teacher will not see it, your ' + COMBINED_SUBMIT_COST + ' points will be given back, and you can record this posuk again.')) return;
+  if(!confirm('Are you sure you want to delete this recording? Your teacher will not see it, ' + (paid ? 'your ' + paid + ' points will be given back, ' : '') + 'and you can record this posuk again.')) return;
   combinedBusy = true; if(btn) btn.disabled = true;
   const key = currentPosukKey;
   msg.textContent = 'Deleting…';
@@ -8043,6 +8113,7 @@ combinedEl('combinedDeleteBtn').onclick = () => {
 };
 combinedEl('combinedSubmitBtn').onclick = submitCombinedRecording;
 combinedEl('splitOnBtn').onclick = startSplit;
+combinedEl('smallOnBtn').onclick = startSmaller;
 combinedEl('splitOffBtn').onclick = stopSplit;
 </script>
 <script src="../assignment-center/homework-mode.js?v=20261108-hw649"></script>

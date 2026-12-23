@@ -1,5 +1,6 @@
 'use strict';
 exports.funTorahStudentAuth = require('./student-auth').funTorahStudentAuth;
+exports.funTorahSignInRelay = require('./signin-relay').funTorahSignInRelay;
 exports.funTorahTeacherClaim = require('./teacher-claim').funTorahTeacherClaim;
 exports.funTorahManageStudents = require('./student-management').funTorahManageStudents;
 exports.weeklyQuizStudent = require('./weekly-quiz-student').weeklyQuizStudent;
@@ -24,6 +25,8 @@ exports.classActivities = require('./class-activities').classActivities;
 exports.classActivityServe = require('./class-activities').classActivityServe;
 exports.teacherLabs = require('./teacher-labs').teacherLabs;
 exports.bugReport = require('./bug-report').bugReport;
+exports.oneLockSave = require('./one-lock-save').oneLockSave;
+exports.oneLockStatus = require('./one-lock-save').oneLockStatus;
 exports.gameShowStudentQuestions = require('./game-show-student-questions').gameShowStudentQuestions;
 exports.gameShowStudentAction = require('./game-show-student-questions').gameShowStudentAction;
 exports.myIslandAction = require('./my-island').myIslandAction;

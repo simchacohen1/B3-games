@@ -2,11 +2,15 @@
    Used by record_pesukim/weekly-nigri.js and by tests/weekly-practice-marks.test.cjs.
 
    Three marks per student per week:
-     posuk  - Posuk Practice Scroll: average of the teacher's grades (0-10, x10 = %) for psukim graded that week.
+     posuk  - Posuk Practice Scroll: average of the teacher's grades (0-10, x10 = %) for psukim RECORDED that week, plus a 0 for
+              each pasuk missed on a day he was marked present, and each redo never recorded again (see missedPesukim).
               Reading + translation is ONE combined grade. Topic "Chumash".
      chidon - Chumash chidon: average of that week's comprehension scores. Topic "Chumash Comprehension".
      rashi  - Rashi reading: average over all the letters he read that week (0-100): letters read correctly out of letters read. Topic "Chumash-Rashi".
-   A tool the student did not use that week gives no mark for that tool. Every mark is type "classwork".
+   Posuk Practice also counts a 0 for each pasuk the class recorded on a day he was present and he did not, and for each
+   recording sent back for a redo that he never recorded again (see missedPesukim and collectStudent).
+   A tool the student did not use that week gives no mark for that tool. Posuk Practice is sent as type "quiz", Chidon and Rashi as
+   "classwork". Mark names are short ("Posuk Practice Dec 13-19") because Nigri keeps only 30 characters.
 
    A week is Sunday 00:00 to Saturday 23:59:59, New York time. The mark is dated the Friday of that week. */
 (function (root, factory) {
@@ -17,12 +21,15 @@
   'use strict';
   const TZ = 'America/New_York';
   const KINDS = Object.freeze({
-    posuk:  { key: 'posuk',  topic: 'Chumash Translation',   label: 'Posuk Practice', mark: 'Posuk Practice' },
-    chidon: { key: 'chidon', topic: 'Chumash Comprehension', label: 'Chidon',         mark: 'Chumash Chidon' },
-    rashi:  { key: 'rashi',  topic: 'Chumash-Rashi',         label: 'Rashi reading',  mark: 'Rashi Reading' }
+    // type: the Nigri mark type sent by default (the owner, 20 Dec 2026: Posuk Practice is a Quiz; Chidon and Rashi stay Classwork).
+    posuk:  { key: 'posuk',  topic: 'Chumash Translation',   label: 'Posuk Practice', mark: 'Posuk Practice', type: 'quiz' },
+    chidon: { key: 'chidon', topic: 'Chumash Comprehension', label: 'Chidon',         mark: 'Chumash Chidon', type: 'classwork' },
+    rashi:  { key: 'rashi',  topic: 'Chumash-Rashi',         label: 'Rashi reading',  mark: 'Rashi Reading',  type: 'classwork' }
   });
   const KIND_ORDER = Object.freeze(['posuk', 'chidon', 'rashi']);
-  const TYPE = 'classwork';
+  const TYPE = 'classwork';            // the old single default; each kind now has its own (KINDS[kind].type)
+  // Nigri cuts a mark name at 30 characters ("Posuk Practice - week of 2026-12-13" became "Posuk Practice - week of 2026-").
+  const NAME_MAX = 30;
   // Nigri's mark types (label, value sent). The page uses these lists as the fallback when Nigri's own lists are not available.
   const TYPES = Object.freeze([['Quiz', 'quiz'], ['Test / Project', 'test'], ['Classwork', 'classwork'], ['Homework', 'homework']]);
   const TOPICS = Object.freeze(['Shoroshim', 'Chumash Comprehension', 'Chumash Translation', 'Chumash', 'Chumash-Rashi', 'Halacha-Yahadus', 'Parsha']);
@@ -102,7 +109,7 @@
   function perekPosukLabel(perek, a, b) {
     const p = Number(perek), x = Number(a), y = Number(b == null ? a : b);
     if (!(p > 0) || !(x > 0)) return '';
-    return 'Perek ' + p + ' · Posuk ' + x + (y > x ? '–' + y : '');
+    return 'Perek ' + p + ' · Pasuk ' + x + (y > x ? '–' + y : '');
   }
   // A posuk key is "<ParshaSlug>_<perek>_<posuk>" or "<ParshaSlug>_<perek>_<from>-<to>"; the slug has no spaces ("ChayeiSarah").
   function parsePosukKey(key) {
@@ -129,24 +136,123 @@
     return String(sub.posukLabel || sub.title || sub.name || sub.posuk || sub.ref || 'Posuk Practice recording (which posuk is not recorded)');
   }
 
+  // ---------- missed pesukim and redos (from the site's attendance) ----------
+  // The owner, 20 Dec 2026: go by PASUK, not by count. A pasuk the class recorded on a day the boy was marked present, which he
+  // never recorded, is missed and counts as 0. Extra pesukim he did never make up for a missed one. "The class recorded pasuk P on
+  // day D" = at least half of the boys present on D recorded P for the first time on D. A day he was absent, or a day with no
+  // attendance, never counts. A pasuk he recorded on another day (catching up, or ahead) is not missed.
+  // The pesukim one recording covers ("ChayeiSarah_23_2"), so the same pasuk is recognised across recordings and boys.
+  function pasukKeys(sub) {
+    if (!sub) return [];
+    if (Array.isArray(sub.posukKeys) && sub.posukKeys.length) return sub.posukKeys.map(String);
+    if (sub.selectionKey) return [String(sub.selectionKey)];
+    const ref = perekPosukLabel(sub.perek, sub.startPosuk, sub.endPosuk);
+    return ref ? [(sub.sefer || '') + ' ' + ref] : [];
+  }
+  const liveSub = s => !!s && String(s.status || '') !== 'deleted' && Number.isFinite(Number(s.submittedAt)) && Number(s.submittedAt) > 0;
+  const keyOrder = (a, b) => { const x = parsePosukKey(a), y = parsePosukKey(b); return x && y ? (x.perek - y.perek) || (x.from - y.from) : String(a).localeCompare(String(b)); };
+  // subsByBoy: { boy: {id: sub} } (all his recordings, any week), presence: { boy: {day: 'present'|'absent'} }
+  // -> { classPesukim: { day: [{ key, label }] }, byBoy: { boy: [{ day, key, label }] } }
+  // excusedDays (optional): { boy: { day: 'absent'|'excused' } }, days the teacher marked him Absent / Excused. He does not count
+  // toward "the class recorded it" that day (so he cannot pull the half up or down), but what he missed is still listed, so the
+  // breakdown can show it as Absent / Excused (collectStudent leaves those out of the mark).
+  function missedPesukim(subsByBoy, presence, range, excusedDays) {
+    const boys = Array.from(new Set(Object.keys(subsByBoy || {}).concat(Object.keys(presence || {}))));
+    const offDay = (b, day) => !!(((excusedDays || {})[b] || {})[day]);
+    const first = {}, labels = {};
+    boys.forEach(b => {
+      first[b] = {};
+      Object.values((subsByBoy || {})[b] || {}).forEach(sub => {
+        if (!liveSub(sub)) return;
+        const keys = pasukKeys(sub), t = Number(sub.submittedAt);
+        keys.forEach(k => { if (!(k in first[b]) || t < first[b][k]) first[b][k] = t; });
+        if (keys.length === 1 && !labels[keys[0]]) labels[keys[0]] = posukItemLabel(sub);
+      });
+    });
+    const labelOf = k => labels[k] || posukKeyLabel(k);
+    const classPesukim = {}, byBoy = {};
+    for (let i = 0; i < 7; i++) {
+      const day = addDays(range.start, i);
+      const here = boys.filter(b => ((presence || {})[b] || {})[day] === 'present');
+      const counted = here.filter(b => !offDay(b, day));
+      if (!counted.length) continue;
+      const count = {};
+      counted.forEach(b => Object.entries(first[b]).forEach(([k, t]) => { if (nyDateIso(t) === day) count[k] = (count[k] || 0) + 1; }));
+      const keys = Object.keys(count).filter(k => count[k] * 2 >= counted.length).sort(keyOrder);
+      if (!keys.length) continue;
+      classPesukim[day] = keys.map(key => ({ key, label: labelOf(key) }));
+      here.forEach(b => keys.forEach(key => { if (!(key in first[b])) (byBoy[b] = byBoy[b] || []).push({ day, key, label: labelOf(key) }); }));
+    }
+    return { classPesukim, byBoy };
+  }
+  // One boy's attendance for the week from Student Rewards: dailyAttendance/<rewardsId>/<classId>/<date> = {status} and
+  // dailyAwards/<rewardsId>/<classId>/<date> (a saved day with no attendance record shows as Present on the site).
+  // `att` and `awards` are the records of his Student Rewards ids, `classIds` the Student Rewards classes that are this class
+  // (empty = any). Absent anywhere wins over present. -> { 'YYYY-MM-DD': 'present' | 'absent' }
+  function presenceFrom(att, awards, classIds, range) {
+    const out = {}, ok = cid => !classIds || !classIds.length || classIds.includes(cid);
+    const inRange = d => parseIso(d) && d >= range.start && d <= range.end;
+    (Array.isArray(awards) ? awards : [awards]).forEach(byClass => Object.entries(byClass || {}).forEach(([cid, days]) => {
+      if (ok(cid)) Object.keys(days || {}).forEach(d => { if (inRange(d) && !out[d]) out[d] = 'present'; });
+    }));
+    (Array.isArray(att) ? att : [att]).forEach(byClass => Object.entries(byClass || {}).forEach(([cid, days]) => {
+      if (!ok(cid)) return;
+      Object.entries(days || {}).forEach(([d, rec]) => {
+        if (!inRange(d)) return;
+        const st = String((rec && rec.status) || 'present');
+        if (st === 'absent') out[d] = 'absent'; else if (out[d] !== 'absent') out[d] = 'present';
+      });
+    }));
+    return out;
+  }
+  const MISSED_TEXT = 'Missed (present, didn\'t record)';
+  const REDO_ZERO_TEXT = 'Sent back for a redo, not redone';
+
+  // ---------- Absent / Excused (the owner, 21 Dec 2026) ----------
+  // The teacher can mark one recording, one missed pasuk, or a whole day as Absent or Excused. Such an item is NOT a 0: it does
+  // not count at all. A whole day leaves out that day's 0s (missed pesukim, redos not redone); a recording he really made and
+  // was graded on still counts. Shown in the breakdown and the parents' PDF as "Absent" / "Excused".
+  const WHY_TEXT = Object.freeze({ absent: 'Absent', excused: 'Excused' });
+  const excusedOf = sub => (sub && sub.excused && WHY_TEXT[sub.excused.why] ? sub.excused.why : '');
+  // excusals (from the server): { 'YYYY-MM-DD': { day: 'absent'|'excused'|'', pesukim: { posukKey: 'absent'|'excused' } } }
+  const dayWhyOf = (ex, day) => { const w = ((ex || {})[day] || {}).day; return WHY_TEXT[w] ? w : ''; };
+  const pasukWhyOf = (ex, day, key) => { const w = (((ex || {})[day] || {}).pesukim || {})[key]; return WHY_TEXT[w] ? w : ''; };
+  // { boy: { day: why } } for missedPesukim, from each boy's excusals.
+  function excusedDaysOf(excusalsByBoy) {
+    const out = {};
+    Object.entries(excusalsByBoy || {}).forEach(([b, ex]) => Object.keys(ex || {}).forEach(d => { const w = dayWhyOf(ex, d); if (w) (out[b] = out[b] || {})[d] = w; }));
+    return out;
+  }
+
   // ---------- collect one student ----------
-  // input: { submissions: {id: sub}, attempts: {posukKey: {attemptId: attempt}}, rashi: [{grade, gradedAt}], rashiPending: n }
+  // input: { submissions: {id: sub}, attempts: {posukKey: {attemptId: attempt}}, rashi: [{grade, gradedAt}], rashiPending: n,
+  //          missed: [{ day, key, label }] (from missedPesukim), excusals: (see dayWhyOf) }
   // options: range, chidonScore(attempt) -> 0..100 | null, chidonTime(attempt) -> ms
+  // A Posuk Practice breakdown line that was left out carries excused: 'absent'|'excused' (and score null); every line the
+  // teacher can mark carries excuse: { sub: id } (a recording) or { day, key } (a missed pasuk) or { day } (a whole day).
   function collectStudent(input, range, options) {
     const o = options || {};
     const chidonScore = o.chidonScore || (a => (a && typeof a.comprehensionScore === 'number' ? a.comprehensionScore : null));
     const chidonTime = o.chidonTime || (a => a && a.timestamp);
     const posuk = [], chidon = [];
     const details = { posuk: [], chidon: [], rashi: [] }; // what went into each average: { at, item, score[, weight] }
-    let ungraded = 0;
+    const ex = (input && input.excusals) || {};
+    let ungraded = 0, excused = 0;
+    const excusedRow = (why, row) => { excused++; details.posuk.push(Object.assign(row, { score: null, scoreText: WHY_TEXT[why], excused: why, info: true })); };
     Object.values((input && input.submissions) || {}).forEach(sub => {
       if (!sub) return;
       const st = String(sub.status || '');
-      if (st === 'pending') { if (inWeek(sub.submittedAt, range)) ungraded++; return; }
-      const pct = posukPercent(sub);
-      if (pct !== null && inWeek(sub.gradedAt, range)) {
+      if (st === 'pending') { if (inWeek(sub.submittedAt, range) && !excusedOf(sub)) ungraded++; return; }
+      if (st === 'redo') return;            // recordings sent back for a redo: below
+      if (st === 'deleted') return;
+      // A graded recording counts in the week he RECORDED it (the same days the missed recordings are counted on), even when
+      // the teacher grades it later. Older records with no recording time use the grading time.
+      const pct = posukPercent(sub), when = Number.isFinite(Number(sub.submittedAt)) && Number(sub.submittedAt) > 0 ? Number(sub.submittedAt) : Number(sub.gradedAt);
+      if (pct !== null && inWeek(when, range)) {
+        const ref = { type: 'posuk', id: sub.id ? String(sub.id) : '' }, excuse = sub.id ? { sub: String(sub.id) } : null;
+        if (excusedOf(sub)) { excusedRow(excusedOf(sub), { at: when, item: posukItemLabel(sub), ref, excuse }); return; }
         posuk.push(pct);
-        details.posuk.push({ at: Number(sub.gradedAt), item: posukItemLabel(sub), score: pct, ref: { type: 'posuk', id: sub.id ? String(sub.id) : '' } });
+        details.posuk.push({ at: when, item: posukItemLabel(sub), score: pct, ref, excuse });
       }
     });
     Object.entries((input && input.attempts) || {}).forEach(([posukKey, byAttempt]) => {
@@ -171,8 +277,49 @@
       }
     });
     ungraded += Number(input && input.rashiPending) || 0;
+    // Recordings sent back for a redo (the owner, 20 Dec 2026): each shows with its pasuk.
+    //  - he recorded that pasuk again later and it was graded: the new recording counts (in the week he recorded it), not this one
+    //  - he recorded it again and that waits for a grade: this one's grade counts if it has one, otherwise nothing yet
+    //  - he never recorded it again (a deleted re-recording does not count): its grade if it was given one, otherwise 0
+    const allSubs = Object.values((input && input.submissions) || {}).filter(Boolean);
+    let redoZero = 0;
+    allSubs.forEach(sub => {
+      if (String(sub.status || '') !== 'redo') return;
+      const g = posukPercent(sub), at = Number(sub.submittedAt) > 0 ? Number(sub.submittedAt) : Number(sub.gradedAt);
+      if (!inWeek(at, range)) return;
+      const keys = pasukKeys(sub), label = posukItemLabel(sub), ref = { type: 'posuk', id: sub.id ? String(sub.id) : '' };
+      const later = allSubs.filter(o => o !== sub && liveSub(o) && Number(o.submittedAt) > at && pasukKeys(o).some(k => keys.includes(k)))
+        .sort((a, b) => Number(a.submittedAt) - Number(b.submittedAt));
+      const done = later.find(o => String(o.status || '') !== 'redo' && String(o.status || '') !== 'pending' && posukPercent(o) !== null);
+      const excuse = sub.id ? { sub: String(sub.id) } : null;
+      const row = (text, extra) => details.posuk.push(Object.assign({ at, item: label + ': ' + text, ref, excuse }, extra));
+      const subWhy = excusedOf(sub);
+      if (subWhy && !done) excusedRow(subWhy, { at, item: label + ': Sent back for a redo', ref, excuse });
+      else if (done) row('Sent back for a redo, recorded again', { score: null, scoreText: 'Not counted: the new recording counts (' + posukPercent(done) + '%, ' + niceDate(nyDateIso(Number(done.submittedAt))) + ')', info: true });
+      else if (later.length && g === null) row('Sent back for a redo, recorded again', { score: null, scoreText: 'Not counted yet: the new recording is waiting for a grade', info: true });
+      else if (g !== null) { posuk.push(g); row('Sent back for a redo (graded)', { score: g }); }
+      else if (dayWhyOf(ex, nyDateIso(at))) excusedRow(dayWhyOf(ex, nyDateIso(at)), { at, item: label + ': ' + REDO_ZERO_TEXT + ' (whole day)', ref, excuse, byDay: true });
+      else { redoZero++; row(REDO_ZERO_TEXT, { score: 0, scoreText: '0', redoZero: true }); }
+    });
+    // Missed pesukim: each one is a 0, unless the teacher marked that pasuk (or the whole day) Absent / Excused.
+    let missed = 0;
+    ((input && input.missed) || []).forEach((m, j) => {
+      if (!m || !parseIso(m.day)) return;
+      // listed after that day's recordings
+      const at = nyMidnightMs(m.day) + 20 * 3600000 + j, item = String(m.label || posukKeyLabel(m.key)) + ': ' + MISSED_TEXT;
+      const excuse = { day: m.day, key: String(m.key || '') }, byDay = dayWhyOf(ex, m.day), why = byDay || pasukWhyOf(ex, m.day, m.key);
+      if (why) { excusedRow(why, { at, item: byDay ? item + ' (whole day)' : item, ref: null, excuse, byDay: !!byDay }); return; }
+      missed++;
+      details.posuk.push({ at, item, score: 0, scoreText: '0', missed: true, ref: null, excuse });
+    });
+    // A whole day marked Absent / Excused shows as its own line (so it can be seen, and undone, even when nothing was missed).
+    for (let i = 0; i < 7; i++) {
+      const day = addDays(range.start, i), why = dayWhyOf(ex, day);
+      if (why) details.posuk.push({ at: nyMidnightMs(day) + 6 * 3600000, item: 'Whole day', score: null, scoreText: WHY_TEXT[why], excused: why, info: true, dayRow: true, ref: null, excuse: { day } });
+    }
+    const doneMark = avg(posuk), zeros = missed + redoZero;
     return {
-      posuk: { n: posuk.length, mark: avg(posuk) },
+      posuk: { n: posuk.length + zeros, mark: zeros ? avg(posuk.concat(new Array(zeros).fill(0))) : doneMark, done: posuk.length, missed, redoZero, doneMark, ...(excused ? { excused } : {}) },
       chidon: { n: chidon.length, mark: avg(chidon) },
       rashi: { n: rashi.length, mark: rashiWeightSum ? Math.round(rashiWeighted / rashiWeightSum) : null },
       ungraded, details
@@ -209,10 +356,76 @@
     FIELD_KEYS.forEach(k => { const v = o && typeof o[k] === 'string' ? o[k].trim() : ''; if (v) out[k] = v.slice(0, 200); });
     return out;
   }
-  const markName = (kind, range) => KINDS[kind].mark + ' - week of ' + range.start;
+  // "Dec 13-19", or "Dec 27-Jan 2" when the week crosses a month: the week (Sunday to Saturday) in few letters.
+  function shortWeek(range) {
+    const a = parseIso(range.start), b = parseIso(range.end);
+    return MON[a.mo - 1] + ' ' + a.d + '-' + (b.mo === a.mo ? '' : MON[b.mo - 1] + ' ') + b.d;
+  }
+  // "Posuk Practice Dec 13-19": at most 27 characters, so it fits Nigri's 30 even with " #2" for a retry.
+  const markName = (kind, range) => KINDS[kind].mark + ' ' + shortWeek(range);
   // What the page shows before sending (and the teacher can edit): every field of the mark that will be created on Nigri.
   function defaultFields(kind, range, classSection) {
-    return { class_section: classSection, topic: KINDS[kind].topic, type: TYPE, test_name: markName(kind, range), date: range.friday };
+    return { class_section: classSection, topic: KINDS[kind].topic, type: KINDS[kind].type, test_name: markName(kind, range), date: range.friday };
+  }
+  // The comment on a boy's Nigri mark, with missed pesukim or redos not redone:
+  // "Did 2 of 5 recordings, which averaged 85%. The 3 missed recordings count as 0, so this week's mark is 34%."
+  const zerosOf = res => (Number(res.missed) || 0) + (Number(res.redoZero) || 0);
+  function missedSentences(res) {
+    const zeros = zerosOf(res), total = res.done + zeros;
+    const did = 'Did ' + res.done + ' of ' + total + ' recording' + (total === 1 ? '' : 's') +
+      (res.done && res.doneMark !== null ? (res.done === 1 ? ', which scored ' : ', which averaged ') + res.doneMark + '%' : '') + '.';
+    const parts = [];
+    if (res.missed) parts.push('the ' + res.missed + ' missed recording' + (res.missed === 1 ? '' : 's'));
+    if (res.redoZero) parts.push('the ' + res.redoZero + ' recording' + (res.redoZero === 1 ? '' : 's') + ' sent back for a redo and not redone');
+    const list = parts.join(' and ');
+    const zero = list.charAt(0).toUpperCase() + list.slice(1) + (zeros === 1 ? ' counts' : ' count') + ' as 0, so this week\'s mark is ' + res.mark + '%.';
+    return [did, zero];
+  }
+  // "2 items marked Absent or Excused do not count." ('' when none)
+  function excusedSentence(res) {
+    const e = Number(res && res.excused) || 0;
+    return e ? e + ' item' + (e === 1 ? '' : 's') + ' marked Absent or Excused ' + (e === 1 ? 'does' : 'do') + ' not count.' : '';
+  }
+  function markComment(kind, res) {
+    const n = res.n, s = x => (x === 1 ? '' : 's');
+    const extra = kind === 'posuk' && excusedSentence(res) ? ' ' + excusedSentence(res) : '';
+    if (kind === 'posuk' && zerosOf(res) > 0) return missedSentences(res).join(' ') + extra;
+    return (kind === 'posuk' ? n + ' graded posuk' + (n === 1 ? '' : 'im') + ' averaged' : n + ' ' + KINDS[kind].label + ' result' + s(n) + ' averaged') + (extra ? '.' + extra : '');
+  }
+  // ---------- the parents' PDF (what it says; shared/weekly-marks-report-pdf.js draws it) ----------
+  // One short page per boy per mark, in plain words: each pasuk (or Chidon, or Rashi reading) with its score, and every missed
+  // recording as "0 (present, didn't record)".
+  const ABOUT = {
+    posuk: 'In Posuk Practice your son records himself reading and translating a pasuk. The teacher listens and gives each recording a score out of 10 (shown here as a percent).',
+    chidon: 'In the Chidon your son answers questions on the pesukim he learned. Each score is the percent of questions he got right.',
+    rashi: 'Your son reads Rashi aloud and the teacher marks each letter he reads. Each score is the percent of letters read correctly; a longer reading counts more.'
+  };
+  function parentReport(opts) {
+    const o = opts || {}, kind = o.kind, res = o.result || {}, range = o.range;
+    const items = ((o.details || []).slice()).sort((a, b) => a.at - b.at);
+    const rows = items.map(d => ({ date: nyDateIso(d.at) ? niceDate(nyDateIso(d.at)) : '',
+      item: String(d.item || '').replace(/^(Chidon|Rashi reading) · /, ''),
+      score: d.scoreText || d.score + '%', missed: !!(d.missed || d.redoZero), info: !!d.info, excused: d.excused || '' }));
+    const lines = [];
+    if (kind === 'posuk') {
+      if (zerosOf(res) > 0) {
+        // Same words as the comment on his mark in Nigri, with "He" in front; then what a missed pasuk and a redo mean.
+        const [did, zero] = missedSentences(res);
+        lines.push('He d' + did.slice(1), zero);
+        if (res.missed) lines.push('A missed pasuk is one the class recorded on a day he was in class, but he did not. Extra pesukim do not make up for it.');
+        if (res.redoZero) lines.push('A recording sent back for a redo that he did not record again counts as 0.');
+      } else lines.push('His ' + res.n + ' recording' + (res.n === 1 ? '' : 's') + ' averaged ' + res.mark + '%. He did not miss any pesukim on days he was in class.');
+      lines.push('Days he was absent do not count.');
+      if (excusedSentence(res)) lines.push(excusedSentence(res) + ' The teacher marked ' + ((Number(res.excused) || 0) === 1 ? 'it' : 'them') + ' Absent or Excused, so ' + ((Number(res.excused) || 0) === 1 ? 'it is' : 'they are') + ' not a 0 and ' + ((Number(res.excused) || 0) === 1 ? 'is' : 'are') + ' left out of the mark.');
+    } else lines.push('His mark is the average of ' + (kind === 'rashi' ? 'these readings' : 'these scores') + ': ' + res.mark + '%.');
+    return {
+      title: KINDS[kind].mark + ' - weekly report',
+      week: range ? weekTitle(range) : '',
+      student: String(o.name || ''), classTitle: String(o.classTitle || ''), mark: res.mark,
+      about: ABOUT[kind] || '', columns: ['Date', kind === 'posuk' ? 'Pasuk' : kind === 'chidon' ? 'Chidon on' : 'Rashi', 'Score'],
+      rows, summary: lines,
+      filename: (String(o.name || 'student').replace(/[^A-Za-z0-9 _-]/g, '').trim() || 'student') + ' - ' + KINDS[kind].mark + ' week of ' + (range ? range.start : '') + '.pdf'
+    };
   }
   // overrides: { [kind]: partial fields }. A blank value falls back to the default. (Nigri has no subject field, so none is sent.)
   function nigriBodies(rows, range, classSection, nigriNames, overrides) {
@@ -220,8 +433,7 @@
     KIND_ORDER.forEach(kind => {
       const students = rows.filter(r => r.result[kind].mark !== null).map(r => ({
         name: nigriNames[r.sid], student_id: r.id || r.sid, mark: r.result[kind].mark, attendance: 'present',
-        comment: kind === 'posuk' ? r.result[kind].n + ' graded posuk' + (r.result[kind].n === 1 ? '' : 'im') + ' averaged'
-          : r.result[kind].n + ' ' + KINDS[kind].label + ' result' + (r.result[kind].n === 1 ? '' : 's') + ' averaged'
+        comment: markComment(kind, r.result[kind])
       }));
       if (!students.length) return;
       const f = Object.assign(defaultFields(kind, range, classSection), cleanFields((overrides || {})[kind]));
@@ -271,12 +483,14 @@
   }
 
   // The retry body: the same mark, only the boys that did not save. Nigri's sync cannot add rows to an existing mark,
-  // so the retry is a small extra mark with " (retry)" in its name.
+  // so the retry is a small extra mark with " #2" at the end of its name (within Nigri's 30 letters).
+  // The retry mark's name: the same name + " #2", shortened first if needed so the whole name fits in 30 characters.
+  function retryName(name) { return String(name || '').slice(0, NAME_MAX - 3).trimEnd() + ' #2'; }
   function retryBody(body, failedNames) {
     const want = new Set(failedNames || []);
-    return Object.assign({}, body, { test_name: body.test_name + ' (retry)', students: body.students.filter(s => want.has(s.name)) });
+    return Object.assign({}, body, { test_name: retryName(body.test_name), students: body.students.filter(s => want.has(s.name)) });
   }
 
-  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
-    posukGrade10, posukPercent, avg, collectStudent, posukItemLabel, posukKeyLabel, perekPosukLabel, detailLink, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
+  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, NAME_MAX, shortWeek, retryName, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
+    posukGrade10, posukPercent, avg, collectStudent, WHY_TEXT, excusedDaysOf, excusedSentence, pasukKeys, presenceFrom, missedPesukim, MISSED_TEXT, REDO_ZERO_TEXT, markComment, parentReport, posukItemLabel, posukKeyLabel, perekPosukLabel, detailLink, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
 });

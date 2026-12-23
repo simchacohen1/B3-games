@@ -64,3 +64,45 @@ test('What can the boys use?: each change is also written to each ticked class, 
   const i = read('multiplayer/index.html');
   assert.ok(i.indexOf('class-also.js?v=') > 0 && i.indexOf('class-also.js?v=') < i.indexOf('center.js?v='), 'loaded before center.js');
 });
+
+// While the new lock is on, Teacher Home's choices do nothing for the boys: the ticks move to "What's open, when".
+test('What\'s open, when: a whole-class open or close goes to each ticked class; some boys and Schedules do not', () => {
+  const js = read('one-lock-editor.js'), html = read('one-lock.html');
+  assert.ok(html.indexOf('class-also.js?v=') > 0 && html.indexOf('class-also.js?v=') < html.indexOf('one-lock-editor.js?v='), 'loaded before the page');
+  assert.match(html, /<div id="also" hidden><\/div>/);
+  assert.match(js, /return post\(body\)\.then\(function \(j\) \{[\s\S]{0,140}return Also\.applyToOthers\(main, others\)/, 'its own class first, then the others');
+  assert.match(js, /nowWho === 'class' \? function \(id\) \{ return post\(Object\.assign\(\{\}, body, \{ classId: id \}\)\); \} : null/, 'some boys: this class only');
+  assert.equal((js.match(/classId: id \}\)/g) || []).length, 3, 'only the two Open now buttons send to another class, never Schedules');
+  assert.match(js, /function canTick\(\) \{ return !!Also && classes\.length > 1 && classes\.length < 10; \}/, 'not for the owner, who sees every class');
+  assert.match(js, /if \(end\) throw new Error\('it is break there until '/, 'a class in its own break is not closed without being asked');
+  assert.match(read('teacher-home.html'), /off:\(\)=>\{const n=q\('thOpenNow'\);return !!n&&!n\.hidden;\}/, 'no ticks on Teacher Home while they would do nothing');
+});
+
+test('the server checks each ticked class, and each one ends at its own time', async () => {
+  const { A } = fresh('t1');
+  const { saveOneLock } = require('../backend/functions/one-lock-save-core.cjs');
+  const NOW = Date.UTC(2026, 11, 14, 15, 20);   // Monday 10:20 in New York
+  const cls = (name, mine) => ({ name, active: true, teacherIds: mine ? { t1: true } : {} });
+  const day = end => ({ schedule: { days: { mon: [{ start: '10:00', end }] } } });
+  const data = {
+    b3Games: { workspaces: { 'b3-2026': { teachers: { t1: { active: true, name: 'Rabbi Synth', classIds: { c1: true, c2: true } } },
+      classes: { c1: cls('B8 ET 1', true), c2: cls('B8 ET 2', true), c3: cls('B8 WT', false) } } } },
+    multiplayerCenter: { workspaces: { 'b3-2026': { classes: { c1: day('10:45'), c2: day('11:00'), c3: day('11:00') } } } },
+  };
+  const at = p => p.split('/').reduce((o, k) => (o == null ? o : o[k]), data);
+  const store = {
+    get: async p => { const v = at(p); return v == null ? null : JSON.parse(JSON.stringify(v)); },
+    change: async (p, mutate) => {
+      const r = mutate(at(p) == null ? null : JSON.parse(JSON.stringify(at(p)))) || {};
+      if (r.record !== undefined) { const ks = p.split('/'), last = ks.pop(); ks.reduce((o, k) => (o[k] = o[k] || {}), data)[last] = r.record; }
+      return r;
+    },
+  };
+  const write = id => saveOneLock(store, { uid: 't1' }, { classId: id, action: 'openNow', who: 'class', items: ['checkers'], on: true }, NOW, { ownerEmail: 'owner@example.test' });
+  A.setSelected('c1', [{ id: 'c2', name: 'B8 ET 2' }, { id: 'c3', name: 'B8 WT' }]);
+  const main = await write('c1'), r = await A.applyToOthers('c1', write);
+  assert.equal(main.until, Date.UTC(2026, 11, 14, 15, 45));
+  assert.equal(r.ok[0].value.until, Date.UTC(2026, 11, 14, 16, 0), 'the end of its own class time');
+  assert.equal(A.report(r, () => ' (until 11:00 AM)'), 'Also saved for B8 ET 2 (until 11:00 AM). Not saved for B8 WT (You are not a teacher of this class.).');
+  assert.equal(at('b3Games/workspaces/b3-2026/oneLock/c3'), undefined, 'a class that is not his is untouched');
+});

@@ -719,6 +719,27 @@ body.pp-report #dashboard #mainContent{margin:6px 16px 8px}
 .tr-classes-h{color:#475569}
 .tr-classes label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 @media(max-width:700px){.tr-text{font-size:1.7rem}}
+/* Translations tab: Recordings | Smaller parts, and the smaller-parts editor */
+.tr-switch{display:inline-flex;gap:4px;padding:3px;border-radius:12px;background:#e8eef7}
+.tr-switch button{font:inherit;font-weight:800;font-size:15px;padding:6px 14px;border:0;border-radius:10px;background:transparent;color:#334155;cursor:pointer}
+.tr-switch button.on{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px #0f172a33}
+.sp-pick{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 0 8px}
+.sp-chips{display:flex;flex-wrap:wrap;gap:5px;max-height:112px;overflow:auto;margin:0 0 8px}
+.sp-chips:empty{display:none}
+.sp-chip{font:inherit;font-weight:800;font-size:15px;min-width:36px;padding:5px 6px;border:2px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;cursor:pointer}
+.sp-chip.has{background:#dcfce7;border-color:#86c79a;color:#14532d}
+.sp-chip.on{border-color:#1d4ed8;box-shadow:0 0 0 2px #93c5fd}
+.sp-words{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;padding:12px 16px;border:1px solid #dbe4f0;border-radius:12px;background:#fff;font-family:"Noto Serif Hebrew",serif;font-size:2rem;font-weight:700;line-height:1.6;color:#0f172a}
+.sp-gap{flex:0 0 auto;width:34px;height:48px;padding:0;border:0;border-radius:8px;background:linear-gradient(#cbd5e1,#cbd5e1) center/2px 22px no-repeat;cursor:pointer}
+.sp-gap:hover{background-color:#eaf1fc}
+.sp-gap.on{background:linear-gradient(#dc2626,#dc2626) center/6px 42px no-repeat}
+.sp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.sp-bar .sp-plain{background:#fff;color:#1d4ed8;border:1px solid #cbd5e1;box-shadow:none}
+.sp-bar .btn:disabled{opacity:.45;cursor:default}
+.sp-see{font-size:14px;color:#334155}
+.sp-parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sp-part{display:inline-flex;align-items:center;gap:7px;padding:2px 10px;border:1px solid #eadfc2;border-radius:10px;background:#fffaf0;font-family:"Noto Serif Hebrew",serif;font-size:1.2rem;font-weight:700;color:#0f172a}
+.sp-part i{font:800 12px system-ui,sans-serif;color:#64748b}
 /* ---- By Posuk: header on top, small pasuk tiles (a whole perek without scrolling) on the left, the tapped pasuk in a side panel ---- */
 body.pp-bp #dashboard #mainContent{overflow:hidden;display:flex;flex-direction:column;padding:10px 14px}
 .bp{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;height:100%;min-height:0}
@@ -872,10 +893,10 @@ td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
   </div>
 </div>
 
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/10.7.1/firebase-app-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/10.7.1/firebase-database-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script><script>window.firebase&&firebase.storage||document.write('<script src="../vendor/firebase/10.7.1/firebase-storage-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"><\/script>')</script>
+<script src="../vendor/firebase/10.7.1/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/10.7.1/firebase-database-compat.js"></script>
+<script src="../vendor/firebase/10.7.1/firebase-storage-compat.js"></script>
+<script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"></script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../shared/one-audio-at-a-time.js?v=20261124"></script>
 <script src="../shared/submission-open-core.js?v=20261124"></script><script src="../shared/waiting-rules.js?v=20261215-waitall"></script>
@@ -883,7 +904,8 @@ td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="grading-queue.js"></script><script src="../rashi-letters/history-core.js?v=20261126-onepage"></script><script src="who-recorded.js?v=20261127-onepage"></script><script src="posuk-word-marks-core.js?v=20261122"></script>
-<script src="who-did-it.js?v=20261216"></script>
+<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="who-did-it.js?v=20261222-reports1"></script>
+<script src="posuk-smaller-parts.js?v=20261222-smaller"></script><script src="smaller-parts-editor.js?v=20261222-smaller"></script>
 
 <script>
 /* Paste the SAME firebaseConfig used in student.html and your other B3 Games files */
@@ -1482,6 +1504,10 @@ function whoDidItTab(){
     },
     setSource: (audio, path, url) => B3PrivateMedia.setSource(audio, path, url),
     openBoy: sid => openStudentAt(sid, null, 'readtranslate'),
+    // Inside Class Reports: its shared filters, and the pesukim practiced (the older way) in the chosen dates.
+    view: () => window.B3Report || null,
+    olderKeys: inRange => Object.keys(studentsMap).flatMap(sid => Object.entries((allAttemptsCache && allAttemptsCache[sid]) || {})
+      .filter(([, tries]) => Object.values(tries || {}).some(a => a && attemptHasResult(a) && inRange(a.timestamp))).map(([key]) => key)),
     isShown: () => currentTeacherTab === 'who'
   });
   return whoDidIt;
@@ -1781,6 +1807,7 @@ async function refreshWaitingBadge(){
   return n;
 }
 async function openStartTab(){
+  if(globalThis.B3Report){ setTab(B3Report.tool === 'chidon' ? 'reports' : 'who'); return; }   // inside Class Reports: straight to the by-boy view
   if(markingViewRequested){ setTab('grade'); return; }
   let waiting = 1;   // if the count cannot be read, open Marking as before (it shows its own error)
   try{ waiting = await refreshWaitingBadge(); }catch(err){ console.warn('Could not count the waiting recordings', err); }
@@ -2808,6 +2835,7 @@ async function loadReportsTab(){
     // Show a report immediately with the default filters (All Students,
     // All Parshas, Flat List) instead of leaving the board blank until
     // something is clicked.
+    if(globalThis.B3Report) B3Report.prepare();   // Class Reports sets the dates, the comprehension scores and "By Student"
     renderReportResults();
   }catch(err){
     mainEl.innerHTML = '<div class="empty-msg">Could not load reports.</div>';
@@ -3686,13 +3714,50 @@ async function loadTranslationsTab(){
   trClasses = await trLoadClasses(classId);
   if(currentTeacherTab !== 'translations') return;
   const many = trClasses.length > 1;
-  mainEl.innerHTML = '<div class="tr-head"><h2>🎙️ Translation recordings</h2><select id="trPerek" class="tr-perek" aria-label="Perek"></select>' +
+  mainEl.innerHTML = trSwitchHtml('recordings') + '<div class="tr-head"><h2>🎙️ Translation recordings</h2><select id="trPerek" class="tr-perek" aria-label="Perek"></select>' +
     '<span class="tr-note">' + (many ? 'Record once: it is used in all your classes (' + trClasses.length + '). ' : '') +
     'Boys who get stuck can tap “Need help? Hear it”.</span></div>' +
     '<div id="trList"><div class="empty-msg">Choose a perek.</div></div>';
   const perekSel = document.getElementById('trPerek');
   fillChumashPerekOptions(perekSel);
   perekSel.onchange = () => renderTranslationList(classId, perekSel.value);
+  wireTrSwitch(mainEl);
+}
+
+/* The second page of this tab: "Smaller parts" (smaller-parts-editor.js), where each posuk is cut into its smallest parts. */
+let smallerEditor = null;
+function trSwitchHtml(on){
+  return '<div class="tr-head"><span class="tr-switch" role="group" aria-label="Translations">' + [['recordings', '🎙️ Recordings'], ['smaller', '🧩 Smaller parts']].map(([id, label]) =>
+    '<button type="button" data-trview="' + id + '" class="' + (id === on ? 'on' : '') + '" aria-pressed="' + (id === on) + '">' + label + '</button>').join('') + '</span></div>';
+}
+function wireTrSwitch(mainEl){
+  mainEl.querySelectorAll('[data-trview]').forEach(b => { b.onclick = () => {
+    if(b.classList.contains('on')) return;
+    if(b.dataset.trview === 'recordings'){ if(smallerEditor.leaveOk()) loadTranslationsTab(); }
+    else openSmallerPartsEditor(mainEl);
+  }; });
+}
+function openSmallerPartsEditor(mainEl){
+  trStopActive();
+  if(!smallerEditor) smallerEditor = B3SmallerPartsEditor.create({
+    esc: escapeHtml, fillPerek: fillChumashPerekOptions, parsePerek: parseChumashPerek, setPerek: setChumashPerek,
+    loadText: fetchPerekWithTrop,
+    loadEdits: async (sefer, perek) => {
+      const v = (await db.ref('posukPractice/settings/smallerParts/' + sefer + '/' + perek).once('value')).val();
+      return v ? { ...v } : {};
+    },
+    save: body => postGradeAction({ action: 'posuk-smaller-parts', ...body })
+  });
+  mainEl.innerHTML = trSwitchHtml('smaller') + '<div id="spMount"></div>';
+  wireTrSwitch(mainEl);
+  smallerEditor.open(document.getElementById('spMount'));
+}
+// The perek the way the boys' page shows it (nekudos and trop kept, Hashem's name as ה׳), one text per posuk.
+async function fetchPerekWithTrop(sefer, perek){
+  const res = await fetch('https://www.sefaria.org/api/texts/' + sefariaBook(sefer) + '.' + perek + '?context=0&pad=0');
+  if(!res.ok) throw new Error('text ' + res.status);
+  const P = '[\u0591-\u05C7]*', shem = new RegExp(['י', 'ה', 'ו', 'ה'].join(P) + P, 'g');
+  return ((await res.json()).he || []).map(html => (new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '').replace(shem, 'ה\u05F3').replace(/\u05BD/g, ''));
 }
 
 async function renderTranslationList(classId, perekValue){
@@ -5398,6 +5463,10 @@ async function classPosukPlay(btn, posukKey){
   .grade-pts button:hover{ border-color:#d4a514; }
   .grade-pts button.on{ background:#fff3c4; border-color:#d4a514; }
   .grade-pts button.gold-btn{ border-color:#d4a514; }
+  .grade-excuse{ display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin-top:8px; width:100%; }
+  .grade-excuse .exc-btn{ border:2px solid #b9acd9; background:#fff; border-radius:10px; padding:5px 12px; font-weight:800; cursor:pointer; color:#4a3d72; }
+  .grade-excuse .exc-btn.on{ background:#5b4a8a; border-color:#5b4a8a; color:#fff; }
+  .gm-chip.exc{ background:#efe9fb; color:#4a3d72; }
   .grade-redo{ display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; margin-top:8px; width:100%; }
   .grade-redo .redo-btn{ border:2px solid #cfc3a6; background:#fff; border-radius:10px; padding:6px 12px; font-weight:800; cursor:pointer; color:#8c2f39; }
   .grade-redo .redo-btn:hover{ border-color:#b3261e; }
@@ -5529,7 +5598,8 @@ async function classPosukPlay(btn, posukKey){
 <script>
 /* ---------- To Grade (Issue #694) ----------
    Students send ONE recording (reading + translation). The teacher listens
-   and taps a number from 0 to 10: that number is the student's points.
+   and taps a number from 0 to 10. Posuk Practice pays half of it, rounded (10 and 9 = 5 points); Mishnayos, and
+   recordings a boy paid 5 points to send, pay the number itself (pointsRule on the submission).
    10 = gold standard (the posuk is locked for a month); 1-9 = points, no lock;
    0 = no points, the student may try again. There is no Save button: a few
    seconds after the last tap on a recording the grade is saved, and the
@@ -5543,10 +5613,11 @@ function gradeRefLabel(s){
   const perek = Number(s.perek), a = Number(s.startPosuk), b = Number(s.endPosuk || a);
   return (s.sefer ? s.sefer + ' · ' : '') + 'Perek ' + perek + (s.unit === 'mishnah' ? ' · Mishnah part ' : ' · Posuk ') + a + (b > a ? '–' + b : '');
 }
-function gradeOutcomeText(score){
+const gradePointsOf = (s, score) => s && s.pointsRule === 'half' ? Math.round(score / 2) : score;
+function gradeOutcomeText(score, s){
   return score === POSUK_GOLD_POINTS ? '🏅 Gold standard — the posuk is locked for a month'
     : score === 0 ? 'No points — the student may try again'
-    : score + ' points — the student may re-record for gold';
+    : gradePointsOf(s, score) + (gradePointsOf(s, score) === 1 ? ' point' : ' points') + ' — the student may re-record for gold';
 }
 const POSUK_MARKS_DELAY_MS = 1500;
 /* The posuk, one tappable word at a time. Tap a word = read wrong. The small T under it = translated wrong. Tap again to undo.
@@ -5579,10 +5650,11 @@ function gradeCardHtml(s, id, graded){
           <input type="text" class="redo-note" data-field="redoNote" maxlength="300" placeholder="Short note for him (optional)" aria-label="Short note for the redo" hidden>
           <button type="button" class="redo-voice" data-redovoice="1" title="Record a short voice note that goes to his Messages" hidden>🎙 Voice note</button>
           <button type="button" class="redo-nomark" data-redonomark="1" title="Ask him to record this again without giving a mark. Or tap a number to give a mark with the redo." hidden>Send redo (no mark)</button><span class="grade-hint" data-field="redoVoiceMsg"></span></div>
+        <div class="grade-excuse"><span class="grade-hint">Not counted in the weekly mark (not a 0):</span>${EXCUSE_WHYS.map(([w, l]) => `<button type="button" class="exc-btn${excusedWhy(s) === w ? ' on' : ''}" data-excuse="${w}" aria-pressed="${excusedWhy(s) === w}" title="${l}: this recording is left out of the weekly Nigri mark. Tap again to count it.">${l}</button>`).join('')}<span class="grade-hint" data-field="excuseMsg"></span></div>
         ${B3PosukWordMarks.splitWords(s.hebrewText).length ? '<span class="grade-suggested" data-field="suggested" title="Only a suggestion, worked out from the word marks. It never changes the 0-10 grade or the points."></span>' : ''}
       </div>
       <div class="grade-msg" data-field="msg">${saved === null ? '' : 'Saved: ' + saved + '/10. You can still change it.'}</div>
-      ${graded ? '<div class="grade-card-foot grade-hint">Graded recordings cannot be deleted (the points were already paid). Tap a different number to change the grade.</div>' : '<div class="grade-card-foot"><button type="button" class="btn-delete-sub" data-delete="1" title="Remove without grading and refund the 5 points">Delete</button></div>'}
+      ${graded ? '<div class="grade-card-foot grade-hint">Graded recordings cannot be deleted (the points were already paid). Tap a different number to change the grade.</div>' : '<div class="grade-card-foot"><button type="button" class="btn-delete-sub" data-delete="1" title="Remove without grading' + (s.submitCharged === true ? ' and refund the 5 points' : '') + '">Delete</button></div>'}
     </div>`;
 }
 /* "Only items I've opened": a recording already sent stays on the list by default (the boy sent it while it was open).
@@ -5615,7 +5687,15 @@ function gradeDayKey(ts){
 }
 /* A redo is "requested" from the grade until he sends the posuk again (the server then marks it resolved). */
 function redoRequested(s){ return !!s && s.redo === true && !s.redoResolvedAt; }
+/* Absent / Excused: the recording is left out of the weekly Nigri mark (not a 0). Saved by the server (posuk-excuse). */
+const EXCUSE_WHYS = [['absent', 'Absent'], ['excused', 'Excused']];
+function excusedWhy(s){ const w = s && s.excused && s.excused.why; return w === 'absent' || w === 'excused' ? w : ''; }
+function excusedText(s){ const w = excusedWhy(s); return w ? (w === 'absent' ? 'Absent' : 'Excused') : ''; }
 function gradeChipText(s){
+  if(excusedWhy(s)) return gradeChipBase(s) + ' · ' + excusedText(s) + ' (not counted)';
+  return gradeChipBase(s);
+}
+function gradeChipBase(s){
   if(B3PosukGradingQueue.isPending(s)) return '⏳ Needs grading';
   const score = gradeScoreOf(s);
   if(score === null && redoRequested(s)) return '↩ Redo requested · no mark';
@@ -5668,7 +5748,7 @@ function gradeRowHtml(s, showBoy){
     (showBoy ? `<span class="gm-who">${escapeHtml(gradeNameOf(s.sid))}</span>` : '') +
     (cls && gradeData.scope.length > 1 ? `<span class="gm-cls">${escapeHtml(cls)}</span>` : '') +
     `<span class="gm-ref">${escapeHtml(gradeRefLabel(s))}</span><span class="gm-time">${escapeHtml(time)}</span>` +
-    `<span class="gm-chip${pending ? ' wait' : redoRequested(s) ? ' redo' : ''}">${escapeHtml(gradeChipText(s))}</span></button><div class="gm-open" hidden></div></div>`;
+    `<span class="gm-chip${excusedWhy(s) ? ' exc' : pending ? ' wait' : redoRequested(s) ? ' redo' : ''}">${escapeHtml(gradeChipText(s))}</span></button><div class="gm-open" hidden></div></div>`;
 }
 function renderGradeList(){
   const waitEl = document.getElementById('gradeWaiting'), earlEl = document.getElementById('gradeEarlier');
@@ -6204,9 +6284,27 @@ function wireWordMarks(card, s){
     if(w) flip(readWrong, Number(w.dataset.w)); else if(t) flip(translationWrong, Number(t.dataset.t));
   });
 }
+function wireExcuse(card, s){
+  const msg = card.querySelector('[data-field="excuseMsg"]');
+  card.querySelectorAll('[data-excuse]').forEach(b => b.addEventListener('click', async () => {
+    const why = excusedWhy(s) === b.dataset.excuse ? '' : b.dataset.excuse;   // tap the lit one again = count it again
+    card.querySelectorAll('[data-excuse]').forEach(x => { x.disabled = true; });
+    msg.textContent = 'Saving…';
+    try{
+      await postGradeAction({ action:'posuk-excuse', studentId:s.sid, submissionId:s.id, why });
+      s.excused = why ? { why, at: Date.now() } : null;
+      msg.textContent = why ? '✔ Marked ' + excusedText(s) + ': left out of the weekly mark.' : '✔ Counts again.';
+      card.querySelectorAll('[data-excuse]').forEach(x => { const on = x.dataset.excuse === why; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      const chip = card.closest('.gm-item') && card.closest('.gm-item').querySelector('.gm-chip');
+      if(chip){ chip.textContent = gradeChipText(s); chip.classList.toggle('exc', !!why); }
+    }catch(err){ console.error(err); msg.textContent = '⚠️ Could not save: ' + (err.message || 'try again') + '.'; }
+    card.querySelectorAll('[data-excuse]').forEach(x => { x.disabled = false; });
+  }));
+}
 function wireGradeCard(card, s){
   if(!card) return;
   wireWordMarks(card, s);
+  wireExcuse(card, s);
   let shown = gradeScoreOf(s);      // the number highlighted on screen
   let saved = shown;                // the number the server has
   let timer = null, busy = null;
@@ -6271,8 +6369,8 @@ function wireGradeCard(card, s){
           paint();
           return;
         }
-        msg.textContent = '✔️ Saved ' + sending + '/10 — ' + gradeOutcomeText(sending) + '. ' +
-          (moved > 0 ? '+' + moved + ' points added.' : moved < 0 ? Math.abs(moved) + ' points taken back.' : (Number(data.priorPoints) > 0 && sending > 0 ? 'No new points (already earned ' + data.priorPoints + ').' : '')) +
+        msg.textContent = '✔️ Saved ' + sending + '/10 — ' + gradeOutcomeText(sending, s) + '. ' +
+          (moved > 0 ? '+' + moved + (moved === 1 ? ' point' : ' points') + ' added.' : moved < 0 ? Math.abs(moved) + (moved === -1 ? ' point' : ' points') + ' taken back.' : (Number(data.priorPoints) > 0 && sending > 0 ? 'No new points (his best grade for this was already ' + data.priorPoints + '/10).' : '')) +
           (moved !== 0 && !data.pointsPosted ? ' ⚠️ The points could not be added (no Student Rewards profile).' : '');
         if(deleteBtn) deleteBtn.hidden = true;  // a graded recording can no longer be deleted
         card.classList.add('is-graded');
@@ -6314,7 +6412,7 @@ function wireGradeCard(card, s){
   noteEl.addEventListener('keydown', e => { e.stopPropagation(); });
   if(deleteBtn) deleteBtn.onclick = async () => {
     const who = gradeNameOf(s.sid) + ' · ' + gradeRefLabel(s);
-    if(!confirm('Delete this recording from ' + who + ' without grading it?\n\nThe student gets their 5 points back, no points are awarded, the posuk is not locked, and they can submit it again.')) return;
+    if(!confirm('Delete this recording from ' + who + ' without grading it?\n\n' + (s.submitCharged === true ? 'The student gets their 5 points back, no' : 'No') + ' points are awarded, the posuk is not locked, and they can submit it again.')) return;
     clearTimeout(timer); timer = null; gradeSavers.delete(send);
     card.querySelectorAll('[data-pts]').forEach(b => b.disabled = true); deleteBtn.disabled = true; msg.textContent = 'Deleting…';
     try{

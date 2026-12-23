@@ -6,7 +6,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../guest-mode.js?v=20261011-guest"></script>
-<script src="../game-gate.js?v=20261217-signin3" data-game-id="posuk-practice-scroll"></script>
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="posuk-practice-scroll"></script>
 <script>
 /* חידון (quiz) mode. The AI comprehension questions (tap the Hebrew words)
    live in their own home tile, which opens this same page with ?mode=quiz.
@@ -1250,7 +1250,7 @@
 </style>
 <script src="../paid-api.js?v=20261108-mishnayos"></script>
 <script defer src="../gallery-share.js?v=20261213-slot1"></script>
-<script defer src="../student-lock.js?v=20261215-three1" data-feature="record-mishnayos" data-feature-quiz="record-mishnayos-quiz"></script>
+<script defer src="../student-lock.js?v=20261220-ol6" data-feature="record-mishnayos" data-feature-quiz="record-mishnayos-quiz"></script>
 <script src="../record_pesukim/posuk-word-marks-core.js?v=20261122-student"></script>
 <script src="../shared/grade-alerts-core.js?v=20261203-grades"></script>
 <script src="../shared/redo-notice.js?v=20261203-grades"></script>
@@ -1592,10 +1592,10 @@
 </div>
 
 <!-- Firebase SDKs -->
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/10.7.1/firebase-app-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/10.7.1/firebase-database-compat.js"><\/script>')</script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script><script>window.firebase&&firebase.storage||document.write('<script src="../vendor/firebase/10.7.1/firebase-storage-compat.js"><\/script>')</script>
+<script src="../vendor/firebase/10.7.1/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"></script>
+<script src="../vendor/firebase/10.7.1/firebase-database-compat.js"></script>
+<script src="../vendor/firebase/10.7.1/firebase-storage-compat.js"></script>
 <script src="../firebase-config.js?v=20261029-staging-config"></script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
@@ -2719,6 +2719,7 @@ window.addEventListener('load', async () => {
   if(account.user&&account.authorized&&!window.B3SiteSettings.getActingStudent()){
     enableTeacherPreview();studentId='teacher_preview';studentName='Teacher Preview';enterApp();return;
   }
+  window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
   const sharedId=sessionStorage.getItem('b3Games_studentId'),sharedName=sessionStorage.getItem('b3Games_studentName'),sharedPin=sessionStorage.getItem('b3Games_classPin');
   if(sharedId&&sharedName&&sharedPin){
     setNameGateMsg('Checking your existing sign-in…');

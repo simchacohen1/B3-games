@@ -112,6 +112,20 @@ const chazaraCapStore={
   tx:(path,fn)=>rtdb.ref(path).transaction(fn),
   range:async prefix=>(await rtdb.ref(`${SR_ROOT}/pointRequests`).orderByKey().startAt(prefix).endAt(prefix+"\uf8ff").get()).val()||{}
 };
+// A teacher's lists only need the point requests of the boys in the class, and every request key starts with
+// "<type>_<boy>_" (milestones: "milestone_<source>_<boy>_"; checked against all 3,829 live keys on 18 Dec 2026). So read one
+// small key range per boy and type, never the whole pointRequests (about 2.5 MB, read on every approval-panel load before).
+// The callers still filter every row exactly as before. Above MAX_PREFIX_READS ranges the whole list is cheaper to read.
+const MAX_PREFIX_READS=400;
+function reviewablePrefixes(studentId){
+  return [`chazara_${studentId}_`,`shorashim_${studentId}_`,...['reading100','translation100','understand100'].map(source=>`milestone_${source}_${studentId}_`)];
+}
+async function pointRequestsForStudents(studentIds,prefixesFor){
+  const prefixes=[...new Set(studentIds.flatMap(id=>prefixesFor(id)).map(safeKey).filter(Boolean))];
+  if(prefixes.length>MAX_PREFIX_READS)return (await rtdb.ref(`${SR_ROOT}/pointRequests`).get()).val()||{};
+  const parts=await Promise.all(prefixes.map(prefix=>chazaraCapStore.range(prefix)));
+  return Object.assign({},...parts);
+}
 // Marks an event whose points were refused by the daily cap, so the page stops
 // counting it and stops retrying it.
 function markChazaraEventOverLimit(eventRef){
@@ -150,7 +164,7 @@ async function requireTeacher(req){
     }
     const row=await get('b3Games/workspaces/b3-2026/teachers/'+decoded.uid);
     if(!row||row.active===false)return {ok:false,error:'This teacher account is not active.'};
-    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','chazara-live-class-week','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks'];
+    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','chazara-live-class-week','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks','posuk-excuse','posuk-excuse-missed','posuk-excusals','posuk-smaller-parts'];
     if(!actions.includes(req.body?.action))return {ok:false,error:'This action is available only to the owner.'};
     const classIds=Object.keys(row.classIds||{}).filter(id=>id!=='*'&&row.classIds[id]===true);
     const act=String(req.body?.action||'');
@@ -169,7 +183,7 @@ async function authorizeChazaraAction(teacher,body){
  if(String(action).startsWith('chayus-'))return; // read-only; the handler uses the selected class roster
  if(action==='chazara-live-class-week')return; // read-only; the handler uses the selected class roster
  if(String(action).startsWith('rashi-'))return; // the Rashi handlers check class scope themselves
- if(action==='posuk-grade'||action==='posuk-delete'||action==='posuk-word-marks')return; // posuk-review-core checks the student against this scope
+ if(action==='posuk-grade'||action==='posuk-delete'||action==='posuk-word-marks'||action==='posuk-excuse'||action==='posuk-excuse-missed'||action==='posuk-excusals')return; // posuk-review-core checks the student against this scope
  if(action==='repair-shorashim-recording'){
    if(!scope.students?.[body.studentId])throw Object.assign(new Error('Student is outside your class.'),{code:403});
    return;
@@ -352,7 +366,10 @@ async function rashiStudentLetters(req,res){
 }
 async function rashiTeacherList(teacher){
   const scope=teacher.scope;
-  const all=(await rtdb.ref(`${SR_ROOT}/pointRequests`).get()).val()||{};
+  // A class view: only its boys' "rashi_<boy>_" key ranges. The owner's all-classes view (no scope) reads the whole list.
+  const all=scope
+    ?await pointRequestsForStudents(Object.keys(scope.students||{}),studentId=>[`rashi_${studentId}_`])
+    :(await rtdb.ref(`${SR_ROOT}/pointRequests`).get()).val()||{};
   const bucket=rashiBucket(),pending=[],decided=[];
   // Is each recording for an item that is open for sending right now? (Sent recordings always stay on the list.)
   const openConfigs=new Map();
@@ -1172,8 +1189,8 @@ async function listPendingChazaraRequests(scope){
     // pending requests before returning the list.
     await repairMissingChazaraPointRequests(scope);
     const rows=[];
-    // Read once and filter in code (no ".indexOn": "practiceStudentId" rule).
-    const allRequests=(await rtdb.ref(`${SR_ROOT}/pointRequests`).get()).val()||{};
+    // Only this class's boys' key ranges, then filter in code (no ".indexOn": "practiceStudentId" rule).
+    const allRequests=await pointRequestsForStudents(Object.keys(scope.students||{}),reviewablePrefixes);
     for(const studentId of Object.keys(scope.students)){
       for(const [id,item] of Object.entries(allRequests))if(item?.practiceStudentId===studentId&&item.status==='pending'&&isReviewableRequest(item)&&teacherClassScope.recordAllowed(scope,studentId,item))rows.push({id,...item});
     }
@@ -1978,6 +1995,23 @@ exports.studentRewardsAutoAward = onRequest(
             studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),
             readWrong:body.readWrong,translationWrong:body.translationWrong});
           return res.status(200).json(result);
+        }
+        // Absent / Excused: a recording, a missed pasuk or a whole day is left out of the weekly Nigri mark (posuk-review-core).
+        if(action==="posuk-excuse"){
+          return res.status(200).json(await posukReview.excuse({teacherEmail:teacher.email,scope:teacher.scope,
+            studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),why:body.why}));
+        }
+        if(action==="posuk-excuse-missed"){
+          return res.status(200).json(await posukReview.excuseMissed({teacherEmail:teacher.email,scope:teacher.scope,
+            studentId:String(body.studentId||''),day:body.day,posukKey:body.posukKey,why:body.why}));
+        }
+        if(action==="posuk-excusals"){
+          return res.status(200).json(await posukReview.listExcusals({scope:teacher.scope,studentIds:body.studentIds,from:body.from,to:body.to}));
+        }
+        // "Smaller parts": the stored breaks of one posuk, set by any active teacher who has Posuk Practice in the class.
+        if(action==="posuk-smaller-parts"){
+          return res.status(200).json(await posukReview.saveSmallerParts({teacherEmail:teacher.email,
+            sefer:String(body.sefer||''),perek:body.perek,posuk:body.posuk,words:body.words,breaks:body.breaks}));
         }
         if(action==="posuk-delete"){
           const result=await posukReview.discard({teacherEmail:teacher.email,scope:teacher.scope,

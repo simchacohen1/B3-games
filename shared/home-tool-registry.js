@@ -23,7 +23,7 @@
       {id:"posuk-practice-scroll",key:"chumash-quiz",companion:true,title:"Chumash חידון",icon:"🧠",href:"record_pesukim/student.html?mode=quiz"},
       {id:"posuk-practice-scroll",key:"record-mishnayos",companion:true,title:"Mishnayos Practice",icon:"📖",href:"record-mishnayos/student.html",teacherHref:"record-mishnayos/teacher.html"},
       {id:"posuk-practice-scroll",key:"record-mishnayos-quiz",companion:true,title:"Mishnayos חידון",icon:"🧠",href:"record-mishnayos/student.html?mode=quiz"},
-      {id:"chazara",title:"Chazara Chart",icon:"🔁",href:"chazara/index.html",teacherHref:"chazara/teacher.html"}]},
+      {id:"chazara",title:"Chazara Chart",icon:"🔁",href:"chazara-cycle/index.html",teacherHref:"chazara-cycle/teacher.html"}]},
     {id:"roots",icon:"🌳",title:"Shorashim Grove",subtitle:"Grow your Hebrew word skills",extra:" island-main island-roots",tiles:[
       {id:"shorashim",title:"Shorashim",icon:"🌳",href:"shorashim/revamp/index.html",teacherHref:"shorashim/revamp/teacher.html"}]},
     {id:"skills",icon:"📚",title:"Skills Library",subtitle:"Rashi letters, Yiddish, and Gematria",extra:"",tiles:[
@@ -78,6 +78,7 @@
     {id:"chavrusa",icon:"👥",title:"Chavrusa of the Day",href:"chavrusa/index.html",grant:"chavrusa",audiences:["admin","teacher"]},
     {id:"name-picker",icon:"🎡",title:"Name Picker",href:"name-picker/index.html",grant:"name-picker",audiences:["admin","teacher"]},
     {id:"class-dashboard",icon:"📊",title:"Class Dashboard",href:"class-dashboard/index.html",audiences:["admin"]},
+    {id:"class-reports",icon:"📋",title:"Class Reports",href:"class-reports/index.html",audiences:["admin","teacher"],noPreview:true},
     {id:"activity-history",icon:"🕘",title:"Activity History",href:"activity-history/index.html",audiences:["admin","teacher"],noPreview:true},
     {id:"bug-reports",icon:"🐞",title:"Bug reports",href:"bug-reports/index.html",audiences:["admin","teacher"],noPreview:true},
     {id:"student-report",icon:"📈",title:"Student Report — All Tools",teacherTitle:"Student Report",href:"student-report/index.html",audiences:["admin","teacher"],previewTool:"student-report"},

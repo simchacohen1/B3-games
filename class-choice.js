@@ -10,6 +10,7 @@
   var VALID = /^[A-Za-z0-9_-]{1,100}$/;
 
   // Builds the three choices inside `host`. opts.classId(): the chosen class ('' or 'all' = nothing shown).
+  // opts.readOnly: the owner's "View as teacher" shows the teacher's lock controls exactly as he sees them, but nothing can be pressed.
   function mount(host, opts) {
     opts = opts || {};
     var D = root.B3ClassDay, buttons = {}, doc = root.document;
@@ -37,6 +38,8 @@
     recess.addEventListener('click', function () { if (usable()) store('locked', function (id) { return root.B3SiteSettings.setClassChoice(id, 'locked', 'recess'); }); });
     foot.append(now, recess, whole, times);
     host.append(group, foot);
+    // While the new lock is on, these do nothing for the boys: one line says what is open instead (shared/open-now-line.js).
+    var openNow = root.B3OpenNowLine && opts.openNowHref ? root.B3OpenNowLine.mount(host, opts.openNowHref) : null, replaced = false;
 
     var classId = '', settings = null, rec = {}, got = {}, stops = [], busy = '', wanted = false, alive = true, failedUntil = 0, alsoText = '', alsoUntil = 0;
 
@@ -63,11 +66,14 @@
     function paint() {
       if (!alive) return;
       host.hidden = !classId; host.classList.toggle('hidden', !classId);
+      replaced = !!openNow && openNow.paint(classId);
+      group.hidden = foot.hidden = replaced;
       if (!classId) return;
+      if (replaced) { host.removeAttribute('data-state'); host.removeAttribute('title'); return; }
       var st = known() ? current() : null, at = schoolNow(), shown = (busy !== 'whole' && busy) || (st ? st.choice : '');
       D.CHOICES.forEach(function (c) {
         var b = buttons[c.id], on = shown === c.id;
-        b.setAttribute('aria-checked', String(on)); b.disabled = !st || !!busy || st.reason === 'emergency';
+        b.setAttribute('aria-checked', String(on)); b.disabled = opts.readOnly || !st || !!busy || st.reason === 'emergency';
         b.tabIndex = on || !shown ? 0 : -1;
       });
       host.setAttribute('data-state', !st ? 'loading' : st.open ? 'open' : 'closed');
@@ -75,12 +81,13 @@
       if (now.textContent !== text) now.textContent = text;
       now.className = at < failedUntil && !busy ? 'bad' : '';
       whole.hidden = recess.hidden = !st || !st.times;   // without class times there is no class and no recess
-      wholeBox.disabled = recess.disabled = !st || !!busy || st.reason === 'emergency';
+      wholeBox.disabled = recess.disabled = opts.readOnly || !st || !!busy || st.reason === 'emergency';
+      if (opts.readOnly) host.title = 'View only: this is what the teacher sees. Only he can change it.';
       wholeBox.checked = busy === 'whole' ? wanted : !!st && st.wholeSite;
       times.href = opts.timesHref ? opts.timesHref(classId) : 'class-schedule.html?class=' + encodeURIComponent(classId);
       times.textContent = st && !st.times && !st.unused ? 'Set class times' : 'Class times';
     }
-    function usable() { return !busy && !!classId && known(); }
+    function usable() { return !opts.readOnly && !busy && !!classId && known() && !replaced; }
     function store(what, write, value) {
       var id = classId;
       busy = what; wanted = value === true; failedUntil = 0; paint();
@@ -119,9 +126,10 @@
     }
     function later() { setTimeout(sync, 0); }
     root.addEventListener('b3-class-changed', later);
+    root.addEventListener('b3-teacher-one-lock', later);
     var timer = setInterval(sync, 1000);   // sign-in finishing, the class picker, and a class time starting or ending show within a second
     sync();
-    return { refresh: sync, destroy: function () { alive = false; clearInterval(timer); root.removeEventListener('b3-class-changed', later); watch(''); host.replaceChildren(); } };
+    return { readOnly: !!opts.readOnly, refresh: sync, destroy: function () { alive = false; clearInterval(timer); root.removeEventListener('b3-class-changed', later); root.removeEventListener('b3-teacher-one-lock', later); watch(''); host.replaceChildren(); } };
   }
 
   var api = { mount: mount };

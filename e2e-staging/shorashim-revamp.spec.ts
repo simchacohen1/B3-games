@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import Lists from '../shorashim/revamp/lists.js';
 import { traceIt } from './shorashim-trace';
 
 // Shorashim revamp, Level 1 pilot: the teacher switch, the placement test, a no-limit session, and the teacher view (start level, retake).
@@ -95,7 +96,7 @@ async function takePlacement(p: Page, bank: any, knowsBelow: number, shots: bool
   if (shots) await shot(p, 'placement-test-intro');
   await p.locator('#pstartBtn').click();
   let asked = 0, sure = 0;
-  for (let guard = 0; guard < 40; guard++) {
+  for (let guard = 0; guard < 150; guard++) {
     if (await p.locator('#v-pdone:not(.hidden)').count()) break;
     const q = p.locator('#v-q:not(.hidden)');
     if (!(await q.count())) { await p.waitForTimeout(150); continue; }
@@ -235,7 +236,7 @@ const readNode = (p: Page, cls: string, sub: string) => p.evaluate(async ([c, s]
 
 test('Shorashim Level 1: placement test, a no-limit session, teacher sets level and asks for a retake, boys cannot read each other', async ({ browser }) => {
   test.setTimeout(25 * 60 * 1000);
-  const bank = JSON.parse(fs.readFileSync('shorashim/revamp/bank.json', 'utf8'));
+  const bank = Lists.halves(JSON.parse(fs.readFileSync('shorashim/revamp/bank.json', 'utf8')));
   let CLASS = '';
   try { tempClass('delete', 'TEST-SHORASHIM-L1'); } catch (_) { /* nothing left over */ }
   CLASS = tempClass('create', '--name', 'shorashim-l1', ...STUDENTS.flatMap(s => ['--student', s]), '--teacher', teacherAccount.uid);
@@ -273,12 +274,12 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(t.locator('#boysBody tr', { hasText: nameA })).toContainText('not tested yet');
     await noScroll(t, 'teacher page before the tests');
 
-    // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he starts at level 1 after 2 questions
+    // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he starts at level 1 after one level (5 words)
 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 3');
     await s.reload({ waitUntil: 'domcontentloaded' });
     const a = await takePlacement(s, bank, 1, true);
-    expect(a.asked).toBe(2);
+    expect(a.asked).toBe(5);
     await expect(s.locator('#pdoneText')).toHaveText('You start at Level 1.');
     await s.locator('#pgoBtn').click();
     await expect(s.locator('#v-home')).toBeVisible();
@@ -292,7 +293,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await signInBoy(s2, alef[1], CLASS);
     await s2.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     const b = await takePlacement(s2, bank, 6, true);
-    expect(b.asked).toBeLessThanOrEqual(24);
+    expect(b.asked).toBeLessThanOrEqual(30);
     expect(b.sure).toBeGreaterThanOrEqual(8);
     await expect(s2.locator('#pdoneText')).toHaveText('You start at Level 6.');
     await expect(s2.locator('#pdoneSub')).toContainText('come back once in review');
@@ -301,7 +302,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     expect(placed.length).toBe(b.sure);
     expect(placed.every(w => w.src === 'placed' && w.pk === 1 && w.s === 'mastered')).toBe(true);
     const bProf = await readNode(s2, CLASS, 'profile');
-    expect(bProf.start).toBe(6); expect(bProf.startBy).toBe('test');
+    expect(bProf.start, 'saved as a level of the new kind').toBe(6.5); expect(bProf.startBy).toBe('test');
     await s2.locator('#pgoBtn').click();
     await expect(s2.locator('#lvlTag')).toHaveText('Level 6');
     await noScroll(s2, 'boy B home after the test');

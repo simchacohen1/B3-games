@@ -41,12 +41,12 @@ test('a list needs enough different words; too few, too many or look-alike meani
   assert.equal(L.validate(dup).ok, false);
 });
 
-test('a list becomes levels of 10 in its own order, with no tiny or oversized level', () => {
+test('a list becomes levels of 5 in its own order, with no tiny or oversized level', () => {
   for (const n of [6, 9, 10, 11, 14, 15, 20, 21, 23, 24, 95, 300]) {
     const b = L.toBank(words(n));
     assert.equal(b.entries.length, n);
     assert.deepEqual(b.levels.flatMap(l => l.ids), words(n).map(e => e.id), 'order kept, every word once');
-    assert.ok(b.levels.every(l => l.ids.length <= 10 && (b.levels.length === 1 || l.ids.length >= 5)), n + ': ' + b.levels.map(l => l.ids.length));
+    assert.ok(b.levels.every(l => l.ids.length <= 7 && (b.levels.length === 1 || l.ids.length >= 4)), n + ': ' + b.levels.map(l => l.ids.length));
     b.levels.forEach(l => l.ids.forEach(id => assert.equal(b.entries.find(e => e.id === id).level, l.n)));
   }
 });
@@ -61,7 +61,7 @@ test('stored lists round-trip with their order, and a broken stored list is read
 
 test('the list a class uses: built-in, the teacher\'s own, and a list that cannot be found', () => {
   const v = L.activeFor({ settings: {}, vocabBank: vocab, builtin });
-  assert.equal(v.key, 'vocab1'); assert.equal(v.bank, vocab);
+  assert.equal(v.key, 'vocab1'); assert.equal(v.bank.entries.length, vocab.entries.length); assert.equal(v.bank.levels.length, 137); assert.equal(vocab.levels.length, 70, 'the file itself is not changed');
   const bk = L.activeFor({ settings: { listKey: 'booklet' }, vocabBank: vocab, builtin });
   assert.equal(bk.count, 180); assert.equal(bk.bank.entries.length, 180); assert.ok(bk.bank.entries.every(e => e.id.startsWith('bk-')));
   const own = L.toStored('Week 3', words(14));
@@ -123,11 +123,12 @@ test('the list editor adds a Hebrew word only once (two tiles with the same Hebr
   assert.equal(L.hebKey('יָשַׁב'), L.hebKey('יָשַׁב'));
 });
 
-test('tabs (owner 2026-12-15): Booklet opens the 3rd grade booklet list, Perek opens Perek 18 or 19, My Path is the class list; nothing new is saved', () => {
+test('tabs (owner 2026-12-15): Booklet opens the 3rd grade booklet list, Perakim opens any perek of Bereishis, My Path is the class list; nothing new is saved', () => {
   const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), html = fs.readFileSync('shorashim/revamp/index.html', 'utf8');
-  assert.ok(app.includes("const want = tab === 'perek' ? 'perek' + (perek || perekNum()) : (tab === 'booklet' ? 'booklet' : '');"));
-  assert.ok(app.includes('const meta = (await loadBuiltin()).find(l => l.key === want);'));
-  assert.ok(html.includes('data-perek="18"') && html.includes('data-perek="19"'));
+  assert.ok(app.includes("const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : '')"));
+  assert.ok(app.includes('(await loadBuiltin()).find(l => l.key === want);'));
+  assert.equal((html.match(/data-tab="perek"/g) || []).length, 1, 'one Perakim button');
+  assert.ok(/data-tab="perek">&#9635; Perakim</.test(html) && html.includes('id="perakimBox"') && !html.includes('perekPick'));
   // a side list never writes its own profile or the summary the teacher sees: only My Path's profile (theme, time) is saved
   const sp = app.slice(app.indexOf('function saveProfile()'), app.indexOf('function levelUp('));
   assert.ok(sp.indexOf('if (st.side)') < sp.indexOf('saveSummary'), 'the summary is only written on My Path');
