@@ -38,22 +38,28 @@ const call = (page: Page, body: Record<string, unknown>) => page.evaluate(async 
   const r = await fetch('https://us-central1-fun-torah-tools-staging.cloudfunctions.net/classActivities', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(b) });
   return { status: r.status, data: await r.json().catch(() => ({})) };
 }, body);
-// 400 kbit/s with 600 ms delay, nothing saved from before: a weak home connection on the first visit.
+// 400 kbit/s with 600 ms delay, nothing saved from before: a weak home connection on the first visit. Returns "back to normal".
+// Everything happens in the boy's own tab: a boy's sign-in belongs to the tab he signed in on.
 async function weakInternet(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 600, downloadThroughput: 50000, uploadThroughput: 25000 });
+  return async () => {
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: false }); await cdp.detach();
+  };
 }
 // What the boy sees over time: when "Loading" words first showed, when the page's own content first showed.
 const watchScreen = (page: Page) => page.addInitScript(() => {
   if (window.top !== window.self) return;
-  const seen: any = { loading: 0, words: [] as string[], page: 0 }; (window as any).__seen = seen;
+  const seen: any = { box: 0, loading: 0, words: [] as string[], page: 0 }; (window as any).__seen = seen;
   setInterval(() => {
     const words = document.querySelector('#b3-slow-load [data-words]')?.textContent || '';
+    if (document.getElementById('b3-slow-load') && !seen.box) seen.box = Math.round(performance.now());
     if (words && !seen.loading) seen.loading = Math.round(performance.now());
     if (words && seen.words[seen.words.length - 1] !== words) seen.words.push(words);
-    if (!seen.page && !document.getElementById('b3-slow-load') && document.body && getComputedStyle(document.documentElement).visibility === 'visible' && document.body.innerText.trim()) seen.page = Math.round(performance.now());
+    if (!seen.page && document.readyState !== 'loading' && !document.getElementById('b3-slow-load') && document.body && getComputedStyle(document.documentElement).visibility === 'visible' && document.body.innerText.trim()) seen.page = Math.round(performance.now());
   }, 30);
 });
 const seen = (page: Page) => page.evaluate(() => (window as any).__seen as { loading: number; words: string[]; page: number });
@@ -63,6 +69,7 @@ test.beforeAll(async ({ browser }) => {
   teacher = await newPage(browser);
   await signInAdult(teacher, teacherAccount!, SITE);
   boy = await newPage(browser);
+  await watchScreen(boy);
   await boy.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await expect(boy.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
   await boy.locator('#studentNameInput').fill(boyAccount!.name);
@@ -84,33 +91,31 @@ test.afterAll(async () => {
 
 for (const [name, url] of [['arcade', '/multiplayer/index.html'], ['manhunt-and-tag', '/multiplayer/playground.html'], ['board-games', '/multiplayer/game.html'], ['dreidel-on-ice', '/multiplayer/ice.html'], ['game-show', '/game-show/player.html']] as const) {
   test('weak internet: ' + name + ' says Loading, never plain white', async () => {
-    const page = await boy.context().newPage();
-    await watchScreen(page); await weakInternet(page);
+    const page = boy, normal = await weakInternet(page);
     await page.goto(SITE + url, { waitUntil: 'commit', timeout: 60000 });
     await expect(page.locator('#b3-slow-load')).toContainText('Loading', { timeout: 15000 });
     await shot(page, name + '-weak-internet');
     await expect.poll(async () => (await seen(page).catch(() => null))?.page || 0, { timeout: 90000 }).toBeGreaterThan(0);
     const s = await seen(page);
     console.log(name, JSON.stringify(s));
-    expect(s.loading).toBeLessThan(6000);
+    await normal();
+    expect(s.loading).toBeGreaterThan(0); expect(s.loading).toBeLessThan(6000);
     expect(s.loading, 'Loading comes well before the page itself').toBeLessThan(s.page);
     await expect(page.locator('#b3-slow-load')).toHaveCount(0);
-    await page.close();
   });
 }
 
 test('normal internet: a saved page opens without the slow words', async () => {
-  const page = await boy.context().newPage(); await watchScreen(page);
+  const page = boy;
   await page.goto(SITE + '/multiplayer/playground.html', { waitUntil: 'load' });
   await page.reload({ waitUntil: 'load' });
   await expect.poll(async () => (await seen(page)).page, { timeout: 30000 }).toBeGreaterThan(0);
   expect((await seen(page)).words.filter(w => /slow/.test(w))).toEqual([]);
   await shot(page, 'normal-internet-manhunt-page');
-  await page.close();
 });
 
 test('a script of the page does not arrive: the page tries again by itself', async () => {
-  const page = await boy.context().newPage(); let asked = 0, pages = 0;
+  const page = boy; let asked = 0, pages = 0;
   page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) pages += 1; });
   await page.route(/\/multiplayer\/playground\.js/, r => (++asked === 1 ? r.abort('connectionreset') : r.continue()));
   await page.goto(SITE + '/multiplayer/playground.html', { waitUntil: 'commit' });
@@ -120,11 +125,11 @@ test('a script of the page does not arrive: the page tries again by itself', asy
   await expect(page.locator('#b3-slow-load')).toHaveCount(0, { timeout: 30000 });
   await page.waitForTimeout(3000);
   expect(pages, 'once is enough: no loop').toBe(2);
-  await page.close();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('an old saved page after a new version: it updates by itself, without Ctrl+F5', async () => {
-  const page = await boy.context().newPage(); let pages = 0;
+  const page = boy; let pages = 0;
   await page.route(u => u.pathname === '/multiplayer/playground.html', async r => {
     if (!r.request().isNavigationRequest()) return r.continue();
     pages += 1;
@@ -138,7 +143,7 @@ test('an old saved page after a new version: it updates by itself, without Ctrl+
   expect(await page.locator('script[src*="playground.js"]').getAttribute('src')).not.toContain('an-old-version');
   await page.waitForTimeout(4000);
   expect(pages, 'no loop').toBe(2);
-  await page.close();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('an activity on weak internet says Loading until its file is there', async () => {
@@ -152,13 +157,13 @@ test('an activity on weak internet says Loading until its file is there', async 
   await teacher.locator('#upload').click();
   await expect(teacher.locator('#uploadErr')).toContainText('Uploaded', { timeout: 45000 });
   id = (await call(teacher, { action: 'mine' })).data.activities.find((a: any) => a.name === 'Slow internet race' && a.classIds.includes(CLASS)).id;
-  const page = await boy.context().newPage(); await weakInternet(page);
+  const page = boy, normal = await weakInternet(page);
   await page.goto(`${SITE}/class-activities/view.html?id=${id}`, { waitUntil: 'commit', timeout: 60000 });
   await expect(page.locator('#wait')).toContainText('Loading', { timeout: 60000 });
   await shot(page, 'activity-weak-internet');
   await expect(page.locator('#wait')).toBeHidden({ timeout: 90000 });
   await expect(game(page).locator('#status')).toBeVisible();
-  await page.close();
+  await normal();
 });
 
 test('in a race the internet drops: he is not thrown out and keeps his points', async () => {
