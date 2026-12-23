@@ -4,7 +4,7 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // Quiz Center teacher page, 2026-12-14, on a staging PREVIEW channel with a teacher in a temporary class:
-//   1. one thin row per quiz: 12 quizzes show at 1366x768 with no scrolling (page or list)
+//   1. one row per quiz, big and easy to read (owner, 2026-12-22): at least 6 whole quizzes show at 1366x768, the rest scroll in the list
 //   2. subject tags with an icon, and the subject filter next to the search
 //   3. Given quizzes: "x of y boys finished", the class average and a Results button
 //   4. Rename from the ⋯ menu and from the ✎ Rename next to an "Any subject – <date>" name; change the subject from the ⋯ menu
@@ -133,7 +133,7 @@ test.afterAll(async () => {
   await teacher?.context().close().catch(() => undefined);
 });
 
-test('1. one thin line per quiz: all 12 quizzes show at 1366x768 without scrolling, each with its subject tag', async () => {
+test('1. one row per quiz, tall and easy to read, at least 6 on screen at 1366x768, each with its subject tag', async () => {
   for (const id of Object.keys(QUIZZES)) await expect(row(id)).toBeVisible();
   const m = await teacher.evaluate(() => {
     const list = document.getElementById('quizList')!, box = list.getBoundingClientRect();
@@ -142,10 +142,8 @@ test('1. one thin line per quiz: all 12 quizzes show at 1366x768 without scrolli
   });
   console.log('ROWS', JSON.stringify(m));
   expect(m.count).toBeGreaterThanOrEqual(12);
-  expect(m.maxRowH, 'each row is one thin line').toBeLessThanOrEqual(40);
-  // the redesign spec may add one more quiz to the same class: at least 12 rows are fully on screen, the rest scroll in the list
-  expect(m.fullyShown, '12 quizzes show without scrolling').toBeGreaterThanOrEqual(12);
-  if (m.count === 12) expect(m.listScroll, 'the list does not need scrolling for 12 quizzes').toBeLessThanOrEqual(1);
+  expect(m.maxRowH, 'each quiz is still one line').toBeLessThanOrEqual(64);
+  expect(m.fullyShown, 'at least 6 whole quizzes show').toBeGreaterThanOrEqual(6);
   // subject tags: picked subject wins, otherwise it comes from the Topic
   await expect(row('qcc04').locator('.qrow-subj')).toHaveText(/📘\s*Mishnayos/);
   await expect(row('qcc05').locator('.qrow-subj')).toHaveText(/⚖️\s*Halacha/);
@@ -156,10 +154,10 @@ test('1. one thin line per quiz: all 12 quizzes show at 1366x768 without scrolli
   // the long name shrinks with … instead of making the row taller
   // (the list is full width since the 2026-12-14 layout, so the name may now fit; it must stay on one line and end in … when it does not)
   const t = await row('qcc09').locator('.quiz-item-title').evaluate(e => { const c = getComputedStyle(e); return { ws: c.whiteSpace, to: c.textOverflow, h: e.getBoundingClientRect().height }; });
-  expect(t.ws, 'the long name stays on one line').toBe('nowrap'); expect(t.to, 'a name that does not fit ends in …').toBe('ellipsis'); expect(t.h).toBeLessThan(26);
+  expect(t.ws, 'the long name stays on one line').toBe('nowrap'); expect(t.to, 'a name that does not fit ends in …').toBe('ellipsis'); expect(t.h).toBeLessThan(32);
   await fitsAndNoOverlap(teacher, 'current 1366x768');
   await rowsKeepControlsInside(teacher, 'current 1366x768');
-  await shot(teacher, 'my-quizzes-12-rows-1366x768');
+  await shot(teacher, 'my-quizzes-1366x768');
 });
 
 test('2. the subject filter next to the search shows only that subject (on Ready to Give and Assigned)', async () => {
@@ -242,7 +240,7 @@ test('5. Assigned: "x of y boys finished", the class average and a Results butto
   await expect(g.locator('.qrow-finished')).toHaveText(/^2 of \d+ boys finished$/, { timeout: 30000 });
   await expect(g.locator('.qrow-avg')).toHaveText('Avg 85%');
   await expect(g.getByRole('button', { name: /^Results/ })).toBeVisible();
-  expect((await g.boundingBox())!.height, 'the given row is one thin line').toBeLessThanOrEqual(40);
+  expect((await g.boundingBox())!.height, 'the given row is one line').toBeLessThanOrEqual(64);
   await fitsAndNoOverlap(teacher, 'given 1366x768');
   await rowsKeepControlsInside(teacher, 'given 1366x768 (long class name)');
   await teacher.waitForTimeout(500);
