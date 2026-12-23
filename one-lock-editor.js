@@ -454,7 +454,7 @@
     send(body, function (j) { return nameOfCat(cat) + (on ? ' is open' : ' is closed') + ' until ' + when(j.until) + '.'; }, true);
   }
 
-  // ---------- Open one game for some boys… ----------
+  // ---------- Open one game for some boys… (starts on "The whole class"; "Some boys" is one tap: owner, 23 Dec 2026) ----------
   function drawOne() {
     // Every item on one screen, as the icon and name the boys see on their own tiles, under a small heading per group. No tabs, no search.
     var box = $('oneItems');
@@ -477,7 +477,7 @@
     var picked = Object.keys(nowPick);
     $('oneTitle').textContent = picked.length ? 'Open ' + picked.map(function (id) { return shown({ id: id, name: nameOf(id) }).name; }).join(', ') : 'Open one game for some boys';
     var who = $('oneWho'); who.textContent = '';
-    [['boys', 'Some boys'], ['class', 'The whole class']].forEach(function (o) {
+    [['class', 'The whole class'], ['boys', 'Some boys']].forEach(function (o) {
       var r = el('input', { type: 'radio', name: 'who', value: o[0], checked: nowWho === o[0] });
       r.addEventListener('change', function () { nowWho = o[0]; if (o[0] === 'boys') loadBoys(); drawOne(); });
       who.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
@@ -525,7 +525,7 @@
     $('one').close();
     send(body, function (j) { return 'Opened until ' + when(j.until) + '.'; }, true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; } });
   }
-  $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'boys'; loadBoys(); drawOne(); $('one').showModal(); });
+  $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'class'; loadBoys(); drawOne(); $('one').showModal(); });
 
   // ---------- saving (only through the server) ----------
   function post(body) {

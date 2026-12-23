@@ -83,8 +83,11 @@ async function pickOne(page: Page, cat: string, item: string, boyName?: string, 
   await page.getByRole('button', { name: 'Open one game for some boys…' }).click();
   // Every item is on one screen, under its group's small heading: no tabs.
   await page.locator(`#oneItems .grp`, { has: page.getByRole('heading', { name: cat, exact: true }) }).getByRole('button', { name: item, exact: true }).click();
-  if (boyName === undefined) await page.getByLabel('The whole class').check();
-  else {
+  // It starts on the whole class, with no list of boys; "Some boys" is one tap.
+  await expect(page.locator('#oneWho').getByRole('radio', { name: 'The whole class' })).toBeChecked();
+  await expect(page.locator('#oneBoys')).toBeHidden();
+  if (boyName !== undefined) {
+    await page.locator('#oneWho').getByRole('radio', { name: 'Some boys' }).check();
     const chip = boyName ? page.locator('#oneBoys .chip', { hasText: boyName }) : page.locator('#oneBoys .chip').first();
     await expect(chip).toBeVisible({ timeout: 30000 });
     await chip.click();
@@ -362,6 +365,13 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await shot(t, 'teacher-picker-every-item-as-icons');
     await t.locator('#oneItems').getByRole('button', { name: 'Checkers', exact: true }).click();
     await expect(t.locator('#oneItems').getByRole('button', { name: 'Checkers', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // The whole class is chosen already, so how long is the only tap left. "Some boys" shows the boys.
+    await expect(t.locator('#oneWho').getByRole('radio', { name: 'The whole class' })).toBeChecked();
+    await expect(t.locator('#oneBoys')).toBeHidden();
+    await expect(t.locator('#oneGo .toEnd')).toBeEnabled();
+    await shot(t, 'teacher-picker-starts-on-the-whole-class');
+    await t.locator('#oneWho').getByRole('radio', { name: 'Some boys' }).check();
+    await expect(t.locator('#oneGo .toEnd')).toBeDisabled();   // until a boy is picked
     await expect(t.locator('#oneBoys .chip').first()).toBeVisible({ timeout: 30000 });
     await t.locator('#oneBoys .chip').first().click();
     await shot(t, 'teacher-one-game-for-some-boys');

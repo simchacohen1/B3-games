@@ -62,3 +62,9 @@ test('the picker: one screen of icon tiles under group headings, no tabs, no sea
   assert.match(draw, /el\('h3', \{ text: nameOfCat\(c\.id\) \}\)/);
   assert.doesNotMatch(draw, /subtabs\(|type: 'search'|<input/);
 });
+
+test('the picker starts on "The whole class", listed first; "Some boys" is one tap away (owner, 23 Dec 2026)', () => {
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
+  assert.match(js, /\$\('pickOne'\)\.addEventListener\('click', function \(\) \{ nowPick = \{\}; nowBoys = \{\}; nowWho = 'class'; loadBoys\(\);/);
+  assert.match(js, /\[\['class', 'The whole class'\], \['boys', 'Some boys'\]\]/);
+});
