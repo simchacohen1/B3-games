@@ -71,7 +71,7 @@ async function setRow(page: Page, sec: string, i: number, from: string, to: stri
 const plan = async (page: Page) => { await page.locator('#planLink').click(); await expect(page.locator('#title')).toHaveText('🗓 Schedules', { timeout: 45000 }); };
 const back = async (page: Page) => { await page.locator('#backLink').click(); await expect(page.locator('#rows .grow')).toHaveCount(4, { timeout: 45000 }); };
 const group = (page: Page, cat: string) => page.locator(`#rows [data-cat=${cat}]`);
-// "Open one game for some boys…": one item, for some boys (or the whole class), until the time that is running ends.
+// "Open one game…": one item, for some boys (or the whole class), until the time that is running ends.
 // A tap on a closed group asks how long; the big button = until this class or break ends.
 async function openGroup(page: Page, cat: string, minutes = 0) {
   await group(page, cat).click();
@@ -80,7 +80,7 @@ async function openGroup(page: Page, cat: string, minutes = 0) {
   await (minutes ? ask.getByRole('button', { name: `${minutes} min`, exact: true }) : ask.locator('.toEnd')).click();
 }
 async function pickOne(page: Page, cat: string, item: string, boyName?: string, minutes = 0) {
-  await page.getByRole('button', { name: 'Open one game for some boys…' }).click();
+  await page.getByRole('button', { name: 'Open one game…' }).click();
   // Every item is on one screen, under its group's small heading: no tabs.
   await page.locator(`#oneItems .grp`, { has: page.getByRole('heading', { name: cat, exact: true }) }).getByRole('button', { name: item, exact: true }).click();
   // It starts on the whole class, with no list of boys; "Some boys" is one tap.
@@ -223,7 +223,7 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     expect(now[0].items).toEqual({ 'tic-tac-toe': true });
     expect(now[0].until).toBeGreaterThan(Date.now());
     // Its End now is in the same small window.
-    await page.getByRole('button', { name: 'Open one game for some boys…' }).click();
+    await page.getByRole('button', { name: 'Open one game…' }).click();
     await expect(page.locator('#oneNow')).toContainText('Tic Tac Toe');
     await shot(page, 'one-game-for-one-boy-listed');
     await page.locator('#oneNow').getByRole('button', { name: 'End now' }).click();
@@ -275,7 +275,7 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await openGroup(page, 'recess');
     await expect(page.locator('#status')).toHaveText(`Recess games is open until ${label}.`, { timeout: 60000 });
     await expect(group(page, 'recess')).toContainText(`until ${label}`, { timeout: 60000 });
-    await page.getByRole('button', { name: 'Open one game for some boys…' }).click();
+    await page.getByRole('button', { name: 'Open one game…' }).click();
     await expect(page.locator('#oneGo').getByRole('button', { name: `Until this class ends · ${label}`, exact: true })).toBeVisible({ timeout: 30000 });
     await shot(page, 'end-time-is-the-class-end');
     await page.locator('#oneGo').getByRole('button', { name: 'Cancel' }).click();
@@ -353,7 +353,8 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await group(t, 'recess').click();
     await expect(group(t, 'recess')).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
     await rest(AT + '/now', { method: 'DELETE' });
-    await t.getByRole('button', { name: 'Open one game for some boys…' }).click();
+    await t.getByRole('button', { name: 'Open one game…' }).click();
+    await expect(t.locator('#oneTitle')).toHaveText('Open one game…');
     // Every item on one screen as the boys' own tile icon and name, a small heading per group, no tabs and no search box.
     await expect(t.locator('#oneItems h3')).toHaveText(['Davening', 'Learning', 'Learning games', 'Recess games']);
     await expect(t.locator('#oneItems [role=tab], #oneItems input')).toHaveCount(0);
