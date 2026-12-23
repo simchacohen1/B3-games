@@ -112,13 +112,3 @@ test('2. the Q1–Q10 buttons only jump along the table; Next brings the current
   expect(await ev('selectedQuestions()')).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
   await teacher.locator('#gridSelectBox').uncheck();
 });
-
-test('3. what "Show on Zoom" shows today (pictures for the owner)', async () => {
-  await fake(29); await teacher.locator('#zoomBtn').click(); await expect(teacher.locator('#zoomOverlay')).toBeVisible(); await teacher.waitForTimeout(400);
-  await shot('zoom-today-question-open');
-  await ev(`liveLaunch.questionStates[0].open = false; renderZoom()`); await teacher.waitForTimeout(500);
-  await shot('zoom-today-question-locked');
-  await teacher.locator('#zoomBody').evaluate(e => { e.parentElement!.scrollTop = 9999; }); await teacher.waitForTimeout(200);
-  await shot('zoom-today-question-locked-scrolled-down');
-  await teacher.keyboard.press('Escape'); await expect(teacher.locator('#zoomOverlay')).toBeHidden();
-});

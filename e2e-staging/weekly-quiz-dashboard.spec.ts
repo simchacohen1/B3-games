@@ -118,7 +118,7 @@ test('1. give the quiz, open Quiz control: slim top row, question strip, the gri
   await expect(teacher.locator('#liveStatus')).toContainText('Out');
   await expect(teacher.locator('#liveClassTag')).toContainText('Temp Test ' + CLASS.slice(5));   // the shared class, shown (no page-local class picker)
   await expect(teacher.locator('#liveClassSelect')).toHaveCount(0);
-  for (const name of ['Score & review', 'Make-up', 'Show on Zoom', 'End quiz']) await expect(teacher.locator('#liveBar').getByRole('button', { name: new RegExp(name) })).toBeVisible();
+  for (const name of ['Score & review', 'Make-up', 'End quiz']) await expect(teacher.locator('#liveBar').getByRole('button', { name: new RegExp(name) })).toBeVisible();
   await expect(teacher.locator('#liveBar #nigriMarksBtn')).toBeVisible({ timeout: 20000 });
   // More is closed: its contents are not on screen until the teacher opens it.
   await expect(teacher.locator('#liveMore')).not.toHaveJSProperty('open', true);
@@ -318,7 +318,7 @@ test('5b. 1366x768, 11 boys answering 10 questions: no page scrolling; with 25 q
   await teacher.locator('#liveMore > summary').click();
 });
 
-test('6. the bottom bar: Score & review, Make-up, Show on Zoom, Send marks to Nigri, End quiz', async () => {
+test('6. the bottom bar: Score & review, Make-up, Send marks to Nigri, End quiz', async () => {
   const before = await teacher.locator('#scoreReleaseBtn').innerText();
   await teacher.locator('#scoreReleaseBtn').click();
   await expect.poll(() => teacher.locator('#scoreReleaseBtn').innerText(), { timeout: 15000 }).not.toBe(before);
@@ -326,11 +326,7 @@ test('6. the bottom bar: Score & review, Make-up, Show on Zoom, Send marks to Ni
   await expect(teacher.locator('#makeupModal')).toBeVisible();
   await shot(teacher, 'teacher-make-up-dialog-from-the-bar');
   await teacher.locator('#makeupModal').getByRole('button', { name: 'Close' }).click();
-  await teacher.locator('#zoomBtn').click();
-  await expect(teacher.locator('#zoomOverlay')).toBeVisible();
-  await shot(teacher, 'teacher-show-on-zoom-from-the-bar');
-  await teacher.locator('#zoomExit').click();
-  await expect(teacher.locator('#zoomOverlay')).toBeHidden();
+  await expect(teacher.locator('#zoomBtn, #zoomOverlay')).toHaveCount(0);
   // Send marks to Nigri (stand-in): the whole flow still sends the class's marks and the rows show it
   await teacher.locator('#nigriMarksBtn').click();
   await expect(teacher.locator('#nigriMarksStatus')).toContainText('Sent', { timeout: 25000 });

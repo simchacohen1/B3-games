@@ -177,7 +177,7 @@ test('1. self-paced, change until Finish, right away: ✓ Sent, auto-advance, ch
   expect(refused).toBe('refused:409');
 });
 
-test('2. teacher: click a question column for results, Zoom view without names, hidden test/demo accounts', async () => {
+test('2. teacher: click a question column for results, hidden test/demo accounts', async () => {
   await expect(liveRow('Test Student A2').locator('td.cell').first()).toContainText('✗', { timeout: 20000 });
   await teacher.locator('#liveGrid th.qhead').first().click();
   const modal = teacher.locator('#qResultsModal');
@@ -188,23 +188,6 @@ test('2. teacher: click a question column for results, Zoom view without names, 
   await expect(modal).toContainText('First wrong A');
   await shot(teacher, 'teacher-question-1-results-right-wrong-most-common-wrong');
   await modal.getByRole('button', { name: 'Close' }).click();
-
-  // Zoom view: while the question is open the right answer and the right/wrong split stay hidden; no names ever.
-  await teacher.getByRole('button', { name: 'Show on Zoom' }).click();
-  const zoom = teacher.locator('#zoomOverlay');
-  await expect(zoom).toBeVisible();
-  await expect(zoom.locator('.zoom-q')).toContainText('First question?');
-  await expect(zoom).not.toContainText('Test Student');
-  await expect(zoom.locator('.zoom-choice.key')).toHaveCount(0);
-  await shot(teacher, 'teacher-zoom-view-question-open-answer-hidden');
-  await zoom.getByRole('button', { name: 'Lock' }).click();
-  await expect(zoom.locator('.zoom-choice.key')).toHaveCount(1, { timeout: 10000 });
-  await expect(zoom.locator('.zoom-wrong')).toContainText('First wrong A');
-  await expect(zoom).not.toContainText('Test Student');
-  await shot(teacher, 'teacher-zoom-view-question-locked-results-no-names');
-  await zoom.getByRole('button', { name: 'Exit (Esc)' }).click();
-  await expect(zoom).toBeHidden();
-  await teacherEval(async () => { await (window as any).setCurrentOpen(true); });
 
   // Test and demo accounts are hidden in real classes (checked with the page's own rule).
   const rule = await teacherEval(() => ({

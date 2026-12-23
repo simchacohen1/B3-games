@@ -122,10 +122,8 @@ test('locking several questions asks first; cancelling writes nothing', async ()
   assert.equal(writes.length, 0);
 });
 
-test('Show on Zoom keeps working on the question it shows (setCurrentOpen / toggleReveal are unchanged)', () => {
-  assert.match(control, /async function setCurrentOpen\(open\) \{\n  if \(!activeLaunchId\) return;\n  const u = \{ \['questionStates\/' \+ currentQ \+ '\/open'\]: !!open \};/);
-  assert.match(control, /async function toggleReveal\(\) \{ if \(activeLaunchId\) await launchRef\(\)\.child\('questionStates\/' \+ currentQ \+ '\/reveal'\)/);
-  assert.match(read('weekly-quiz/teacher-live.js'), /setCurrentOpen\(false\)[\s\S]*toggleReveal\(\)/);
+test('Show on Zoom is gone, with everything only it used (owner, 23 Dec 2026)', () => {
+  for (const f of ['teacher.html', 'teacher-live.js', 'teacher-control.js']) assert.doesNotMatch(read('weekly-quiz/' + f), /show on zoom|zoomBtn|zoomOverlay|zoomOn|renderZoom|\.zoom-|setCurrentOpen|toggleReveal|perChoice/i, f);
 });
 
 test('the strip: Select questions, page buttons, Open selected, Lock selected, Reveal answer (ids kept)', () => {

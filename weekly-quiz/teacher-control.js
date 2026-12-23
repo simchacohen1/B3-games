@@ -289,15 +289,7 @@ function goQuestion(i) { currentQ = i; liveQuestionPinned = true; renderLive(); 
 function prevQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.max(0, currentQ - 1)); }
 function nextQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.min(qs.length - 1, currentQ + 1)); }
 function launchRef() { return db.ref(QROOT + '/launches/' + activeLaunchId); }
-async function setCurrentOpen(open) {
-  if (!activeLaunchId) return;
-  const u = { ['questionStates/' + currentQ + '/open']: !!open };
-  if (open && !qState(currentQ).open) u['questionStates/' + currentQ + '/openedAt'] = TS();
-  await launchRef().update(u);
-}
-async function toggleReveal() { if (activeLaunchId) await launchRef().child('questionStates/' + currentQ + '/reveal').set(!qState(currentQ).reveal); }
 // The strip's buttons: open, lock or reveal the ticked questions (or the current one when none are ticked).
-// (setCurrentOpen / toggleReveal stay for the Show on Zoom view, which always works on the question it shows.)
 async function setSelectedOpen(open) {
   if (!activeLaunchId) return; const list = selectedQuestions(); if (!list.length) return;
   if (!open && list.length > 1 && !confirm('Lock ' + list.length + ' questions? Students cannot answer them until you open them again.')) return;

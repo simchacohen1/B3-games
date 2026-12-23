@@ -321,32 +321,6 @@
   .qr-stat b{display:block;font-size:28px}
   .qr-stat.good{background:#e6f5ec;color:#17683d}.qr-stat.bad{background:#fbe9ea;color:#a3333a}.qr-stat.part{background:#fff3cf;color:#7a5200}
   .qr-wrong{padding:10px 12px;border-radius:10px;background:#fff8e6;border:1px solid #f0d9a0;margin-bottom:8px}
-  #zoomOverlay{position:fixed;inset:0;z-index:200;background:#fff;overflow:auto;padding:9vh 5vw 3vh;display:block}
-  #zoomOverlay.hidden{display:none}
-  .zoom-top{display:flex;align-items:center;gap:20px;flex-wrap:wrap;color:#55687b;font-size:clamp(16px,2vw,26px);font-weight:700}
-  .zoom-title{flex:1}
-  .zoom-timer{padding:6px 18px;border-radius:999px;background:#eef4fa;font-size:clamp(22px,3vw,40px);font-weight:800;font-variant-numeric:tabular-nums}
-  .zoom-timer.low{background:#fbe9ea;color:#a3333a}
-  .zoom-q{font-size:clamp(28px,4.4vw,64px);font-weight:800;line-height:1.25;margin:3vh 0;color:#18324a}
-  .zoom-choices{display:flex;flex-direction:column;gap:2vh}
-  .zoom-choice{padding:1.4vh 1.6vw;border:3px solid #dbe5ee;border-radius:18px}
-  .zoom-choice.key{border-color:#1faa59;background:#e6f5ec}
-  .zoom-choice-row{display:flex;align-items:center;gap:1.4vw;font-size:clamp(22px,3vw,44px);font-weight:700}
-  .zoom-letter{width:2em;height:2em;border-radius:50%;background:#2d6ea3;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:.7em;flex:none}
-  .zoom-choice-text{flex:1}
-  .zoom-count{font-size:1.2em;font-weight:800;color:#2d6ea3}
-  .zoom-bar{height:12px;background:#eef2f6;border-radius:8px;margin-top:8px;overflow:hidden}
-  .zoom-bar span{display:block;height:100%;background:#2d6ea3;border-radius:8px;transition:width .4s}
-  .zoom-choice.key .zoom-bar span{background:#1faa59}
-  .zoom-keybox{font-size:clamp(24px,3.4vw,48px);padding:2vh 2vw;border:3px solid #1faa59;background:#e6f5ec;border-radius:18px}
-  .zoom-results{display:flex;gap:2vw;flex-wrap:wrap;margin:4vh 0 2vh}
-  .zoom-stat{flex:1;min-width:160px;padding:2vh 1vw;border-radius:18px;background:#f1f5f9;text-align:center;font-size:clamp(16px,2vw,28px);font-weight:700}
-  .zoom-stat b{display:block;font-size:clamp(36px,5.5vw,84px);line-height:1.1}
-  .zoom-stat.good{background:#e6f5ec;color:#17683d}.zoom-stat.bad{background:#fbe9ea;color:#a3333a}
-  .zoom-wrong{font-size:clamp(20px,2.6vw,38px);padding:2vh 2vw;border-radius:16px;background:#fff8e6;border:2px solid #f0d9a0}
-  .zoom-hint{font-size:clamp(16px,2vw,28px);color:#7a8b9b}
-  .zoom-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:5vh;opacity:.55}
-  .zoom-controls:hover,.zoom-controls:focus-within{opacity:1}
   .lock-overlay,.modal-overlay{position:fixed;inset:0;background:rgba(20,35,52,.45);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px}
   .lock-overlay{background:linear-gradient(160deg,#e9f1fb,#f5f7fa)}
   .lock-box,.modal-box{width:min(520px,94vw);background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;text-align:center;box-shadow:0 20px 60px rgba(16,40,70,.22)}
@@ -735,7 +709,6 @@
         <div class="wq-bar-buttons">
           <button id="scoreReleaseBtn" class="primary" onclick="toggleScoreRelease()">Score & review: hidden</button>
           <button class="secondary" onclick="openMakeupDialog()">&#9998; Make-up…</button>
-          <button class="secondary" id="zoomBtn" onclick="openZoomView()">&#128421; Show on Zoom</button>
           <button class="good" id="nigriMarksBtn" onclick="sendQuizMarksToNigri()" hidden>Send marks to Nigri</button>
           <button class="danger" onclick="stopLaunch()">&#9873; End quiz</button>
         </div>
@@ -2147,13 +2120,12 @@ async function copyLaunchLink(id){
 populateProgressStudents();
 </script>
 <div id="qResultsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Question results"><div class="modal-box" id="qResultsBody"></div></div>
-<div id="zoomOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="Show on Zoom"><div id="zoomBody"></div></div>
 <script src="quiz-draft.js?v=20261128-types"></script>
 <script src="quiz-subjects.js?v=20261214-qc3"></script>
 <script src="teacher-builder.js?v=20261223-automark"></script>
 <script src="school-library.js?v=20261207-freetext"></script>
-<script src="teacher-control.js?v=20261223-allq2"></script>
-<script src="teacher-live.js?v=20261223-markq"></script>
+<script src="teacher-control.js?v=20261223-nozoom"></script>
+<script src="teacher-live.js?v=20261223-nozoom"></script>
 <script src="teacher-marking.js?v=20261223-markq"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js?v=20261218-wake"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261218-pdf2"></script>

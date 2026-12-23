@@ -204,7 +204,7 @@ test('3. Live grid (07): boys × every question in one table, ✓ / ✗ as answe
   await expect(liveRow(students[1].name).locator('td.cell.incorrect')).toHaveCount(1, { timeout: 10000 });
   await expect(teacher.locator('#liveGrid tfoot td.cor').first()).toHaveText('1/2');
   await expect(liveRow(students[0].name).locator('td.live-mark')).toContainText('1/12');
-  for (const name of ['Score & review', 'Make-up', 'Show on Zoom', 'End quiz']) await expect(teacher.locator('#liveBar').getByRole('button', { name: new RegExp(name) })).toBeVisible();
+  for (const name of ['Score & review', 'Make-up', 'End quiz']) await expect(teacher.locator('#liveBar').getByRole('button', { name: new RegExp(name) })).toBeVisible();
   for (const [w, h] of [[1366, 768], [1280, 720], [1366, 657]]) {
     await teacher.setViewportSize({ width: w, height: h }); await teacher.waitForTimeout(600);
     const f = await fitsAndNoOverlap(teacher, 'live ' + w + 'x' + h);
@@ -271,13 +271,11 @@ test('5. Select questions + Lock selected / Open selected / Reveal answer reach 
   await shot(teacher, 'live-after-lock-open-selected');
 });
 
-test('6. the bottom bar still works: Make-up opens, Show on Zoom opens, End quiz ends it', async () => {
+test('6. the bottom bar still works: Make-up opens, no Show on Zoom, End quiz ends it', async () => {
   await teacher.locator('#liveBar').getByRole('button', { name: /Make-up/ }).click();
   await expect(teacher.locator('#makeupModal')).toBeVisible();
   await teacher.locator('#makeupModal').getByRole('button', { name: 'Close' }).click();
-  await teacher.locator('#zoomBtn').click();
-  await expect(teacher.locator('#zoomOverlay')).toBeVisible();
-  await teacher.locator('#zoomExit').click();
+  await expect(teacher.locator('#liveBar')).not.toContainText('Zoom'); await expect(teacher.locator('#zoomBtn, #zoomOverlay')).toHaveCount(0);
   const endedId = await teacher.evaluate('activeLaunchId') as string;
   await teacher.locator('#liveBar').getByRole('button', { name: 'End quiz' }).click();
   await teacher.waitForFunction(`allLaunches[${JSON.stringify(endedId)}] && allLaunches[${JSON.stringify(endedId)}].endedAt`, null, { timeout: 20000 });
