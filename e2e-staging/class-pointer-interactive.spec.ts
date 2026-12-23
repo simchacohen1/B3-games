@@ -207,7 +207,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await shot(b, 'boy-B-still-watching');
   await shot(t, 'teacher-bar-Control-boy-A');
   // 4b. Find the word (Posuk Practice, 23 Dec 2026): his lines wrap differently from the teacher's; the word he taps is the word that counts.
-  await a.evaluate(() => { const d = (document.querySelector('#cpIaView iframe') as HTMLIFrameElement).contentDocument!; const s = d.createElement('style'); s.textContent = '#posuk,#plain{font-size:28px!important}'; d.head.append(s); });
+  await a.evaluate(() => { const d = (document.querySelector('#cpIaView iframe') as HTMLIFrameElement).contentDocument!; const s = d.createElement('style'); s.textContent = '#posuk,#plain{font-size:20px!important}'; d.head.append(s); });
   const plainWord = (p: Page, n: number) => p.evaluate(n => {
     const frame = document.querySelector('#cpIaView iframe') as HTMLIFrameElement, doc = frame.contentDocument!, t = doc.querySelector('#plain')!.firstChild as Text, w = 'מלה' + n + ' ', i = t.data.indexOf(w), g = doc.createRange(); g.setStart(t, i); g.setEnd(t, i + w.length - 1);
     const r = frame.getBoundingClientRect(), scale = r.width / (frame.offsetWidth || r.width), e = g.getClientRects()[0]; return { x: r.left + (e.left + e.width / 2) * scale, y: r.top + (e.top + e.height / 2) * scale };
@@ -220,6 +220,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
     const box = await replayPoint(a, '#w' + k); await a.waitForTimeout(400); await a.mouse.click(box!.x, box!.y); await expect(frame.locator('#word')).toHaveText('Found box ' + k, { timeout: 20000 });
     const text = await plainWord(a, k); await a.waitForTimeout(400); await a.mouse.click(text.x, text.y); await expect(frame.locator('#word')).toHaveText('Found text ' + k, { timeout: 20000 });
   }
+  // (smaller letters: other line breaks, and every word still on his screen)
   await shot(a, 'boy-A-tapped-word-41-his-lines-wrap-differently'); await shot(t, 'teacher-has-the-same-word-41');
   const beis = await replayPoint(a, '#b');
   await a.mouse.click(beis!.x, beis!.y);
