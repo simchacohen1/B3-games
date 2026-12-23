@@ -736,9 +736,11 @@ for (const game of ['mc', 'mc2', 'match', 'race', 'shoot', 'whack', 'catch', 'tr
     // last round: a right answer now would master the word (2 steps done, 2 kinds of question)
     await setUp(p, context, game, { pics: true, words: Object.fromEntries(ids.map((id: string) => [id, last ? learning(2, { heb_to_meaning: 1, meaning_to_heb: 1 }) : learning(0, {})])) });
     await toGame(p, game, FIT[1]); await p.waitForTimeout(game === 'trace' ? 2300 : 900);
-    if (game === 'memory') await p.evaluate(async () => { for (let i = 0; i < 30 && !document.querySelector('.mc.up.he'); i++) { (document.querySelector('.mc.down') as HTMLElement)?.click(); await new Promise(r => setTimeout(r, 250)); } });
+    // memory flip: count at the moment a Hebrew card is face up (two cards that do not match turn back by themselves)
+    const up = game !== 'memory' ? -1 : await p.evaluate(async () => { for (let i = 0; i < 40; i++) { const h = document.querySelector('.mc.up.he'); if (h) return h.querySelectorAll('.hpic').length; const d = Array.from(document.querySelectorAll('.mc.down')) as HTMLElement[]; d[i % d.length]?.click(); await new Promise(r => setTimeout(r, 250)); } return -2; });
+    expect(up, 'a Hebrew card was turned over').not.toBe(-2);
     await p.screenshot({ path: path.join(SHOTS, `picture-${game}-${last ? 'last-round-none' : 'new'}.png`) });
-    const n = await p.locator('#v-q .hpic, #fcPic:not(.hidden)').count();
+    const n = up >= 0 ? up : await p.locator('#v-q .hpic, #fcPic:not(.hidden)').count();
     if (last) expect(n, game + ': no picture in the last round').toBe(0); else expect(n, game + ': picture while new').toBeGreaterThan(0);
     const bad = await problems(p); expect.soft(bad, game + ' ' + last + ': ' + bad.join(' | ')).toEqual([]);
   }
