@@ -176,9 +176,11 @@ test('in a race the internet drops: he is not thrown out and keeps his points', 
   await expect(boy.locator('iframe[sandbox]')).toBeAttached({ timeout: 45000 });
   await teacher.locator('#compete').click({ timeout: 45000 });
   await expect(boy.locator('#hold')).toContainText('Get ready!', { timeout: 20000 });
+  await expect(boy.locator('#hold')).toBeVisible({ timeout: 30000 }); // the page itself is showing, not only its hidden text
   await teacher.locator('#lsStart').click({ timeout: 20000 });
+  await expect(boy.locator('#hold .ls-big')).toHaveText(/^[123]$/, { timeout: 10000 });
   await expect(boy.locator('#hold')).toBeHidden({ timeout: 20000 });
-  const right = async () => { const a = await game(boy).locator('#letter').getAttribute('data-answer'); await game(boy).locator('#answers').getByRole('button', { name: String(a), exact: true }).click(); await boy.waitForTimeout(1500); };
+  const right = async () => { const a = await game(boy).locator('#letter').getAttribute('data-answer'); await game(boy).locator('#answers').getByRole('button', { name: String(a), exact: true }).click({ timeout: 15000 }); await boy.waitForTimeout(1500); };
   const score = teacher.locator('#live .ls-row', { hasText: boyAccount!.name }).locator('.ls-score');
   await right(); await right(); await expect(score).toHaveText('20', { timeout: 10000 });
   await boy.context().setOffline(true);
