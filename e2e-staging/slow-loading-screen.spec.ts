@@ -159,10 +159,14 @@ test('an activity on weak internet says Loading until its file is there', async 
   id = (await call(teacher, { action: 'mine' })).data.activities.find((a: any) => a.name === 'Slow internet race' && a.classIds.includes(CLASS)).id;
   const page = boy, normal = await weakInternet(page);
   await page.goto(`${SITE}/class-activities/view.html?id=${id}`, { waitUntil: 'commit', timeout: 60000 });
-  await expect(page.locator('#wait')).toContainText('Loading', { timeout: 60000 });
+  await expect(page.locator('#b3-slow-load')).toContainText('Loading', { timeout: 15000 });
+  // The file needs about 20 seconds here. First the open/closed check, then "Loading…" in the activity's own place, then the activity.
+  await expect(page.locator('#waitText')).toContainText('Loading', { timeout: 60000, useInnerText: true });
+  await expect(page.locator('#wait')).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('#b3-gate-overlay')).toHaveCount(0, { timeout: 60000 });
   await shot(page, 'activity-weak-internet');
-  await expect(page.locator('#wait')).toBeHidden({ timeout: 90000 });
-  await expect(game(page).locator('#status')).toBeVisible();
+  await expect(game(page).locator('#status')).toBeVisible({ timeout: 90000 });
+  await expect(page.locator('#wait')).toBeHidden({ timeout: 15000 });
   await normal();
 });
 
