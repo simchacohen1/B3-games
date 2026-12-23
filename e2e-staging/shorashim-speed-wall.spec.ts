@@ -156,13 +156,13 @@ test('Speed run and My Words Wall: every button works, answers are saved and cou
     await first.click({ position: { x: 14, y: 14 } }); await expect(first).not.toHaveClass(/flip/);
     // every tile flips (each one is a working button)
     for (let i = 0; i < 10; i++) { await tilesWall.nth(i).click({ position: { x: 14, y: 14 } }); await expect(tilesWall.nth(i)).toHaveClass(/flip/); }
-    // the level filter: Level 1 has 6, Level 2 has 4, All has 10
+    // the level filter: Level 1 has 5, Level 2 has 1, Level 3 has 4, All has 10
     const filters = s.locator('#wallFilter button');
-    await expect(filters).toHaveText(['All', 'Level 1', 'Level 2']);
-    await filters.nth(1).click(); await expect(s.locator('#wallBox .wtile')).toHaveCount(6);
+    await expect(filters).toHaveText(['All', 'Level 1', 'Level 2', 'Level 3']);
+    await filters.nth(1).click(); await expect(s.locator('#wallBox .wtile')).toHaveCount(5);
     await expect(s.locator('#wallFilter button.on')).toHaveText('Level 1');
-    await filters.nth(2).click(); await expect(s.locator('#wallBox .wtile')).toHaveCount(4);
-    await shot(s, 'words-wall-level-2-only');
+    await filters.nth(3).click(); await expect(s.locator('#wallBox .wtile')).toHaveCount(4);
+    await shot(s, 'words-wall-level-3-only');
     await filters.nth(0).click(); await expect(s.locator('#wallBox .wtile')).toHaveCount(10);
     await s.locator('#wallBack').click(); await expect(s.locator('#v-home')).toBeVisible();
 
