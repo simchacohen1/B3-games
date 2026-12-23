@@ -103,6 +103,10 @@ async function relayStorageDownloads(page: Page) {
     await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
   });
 }
+const clearOld = (t: Page, olderThanMs: number) => t.evaluate(async (age) => {
+  const fb = (window as any).firebase, uid = fb.auth().currentUser.uid, prefix = (window as any).FTTSavedWorkCore.teacherPrefix(uid), found = await fb.storage().ref(prefix).listAll();
+  await Promise.all(found.items.filter((r: any) => r.name.endsWith('.json')).map(async (ref: any) => { const m = await ref.getMetadata().catch(() => null); if (m?.customMetadata?.kind === 'interactive' && /^IA test /.test(m.customMetadata.displayName || '') && Date.now() - Date.parse(m.timeCreated) >= age) await ref.delete().catch(() => undefined); }));
+}, olderThanMs);
 const watchMode = async (p: Page) => { const d = p.locator('#cpiaChoose'); await expect(d).toBeVisible({ timeout: 30000 }); await d.locator('[data-mode="watch"]').click(); await expect(d).toHaveCount(0); };
 const pageScrolls = (p: Page) => p.evaluate(() => document.scrollingElement!.scrollHeight > innerHeight + 2);
 
@@ -119,6 +123,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(t.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true);
   // The class may have Class Pointer closed for the boys: the "open it?" dialog (class-pointer-open-check.js) asks; open it.
+  await clearOld(t, 20 * 60000);   // leftovers of runs that stopped half way: a full My files keeps no new activity
   { const open = t.locator('#cpOpenCheckOpen'); if (await open.isVisible({ timeout: 8000 }).catch(() => false)) await open.click(); }
 
   const signIn = async (p: Page, boy: { name: string; passcode: string }) => {
@@ -277,9 +282,5 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(a.locator('#cpIaView')).toHaveCount(0, { timeout: 20000 });
 
   // Clean up: remove the test activities from the teacher's My files.
-  await t.evaluate(async (stamp) => {
-    const fb = (window as any).firebase, uid = fb.auth().currentUser.uid, prefix = (window as any).FTTSavedWorkCore.teacherPrefix(uid);
-    const found = await fb.storage().ref(prefix).listAll();
-    for (const ref of found.items) { if (!ref.name.endsWith('.json')) continue; const m = await ref.getMetadata(); if (m.customMetadata?.kind === 'interactive' && String(m.customMetadata?.displayName || '').startsWith(stamp)) await ref.delete(); }
-  }, 'IA test '); // this run's file, and any left by an earlier run that stopped half way
+  await clearOld(t, 0); // this run's file, and any left by an earlier run that stopped half way
 });
