@@ -184,6 +184,8 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
   // Chumash Chidon and Chazara open on their by-boy view; Chazara says why other dates are not offered
   await tool(page, 'chidon');
   await expect(f.locator('#reportViewMode')).toHaveValue('byStudent', LOAD);
+  await expect(f.locator('#reportStudentFilter')).toBeHidden();
+  await expect(f.locator('.report-student-detail')).toHaveCount(6);
   await shot(page, 'chumash-chidon');
   await tool(page, 'chazara');
   await expect(f.locator('body')).toContainText('Fictional Avi', { ...LOAD, useInnerText: true });
@@ -194,6 +196,16 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
   for (const [id, sel] of [['checklist', '#grid'], ['chayus', '#rows'], ['mishnayos', 'tr.roster-row'], ['gematria', '#rows'], ['yiddish', '#roster'], ['wordbank', '#roster'], ['halacha', '#grid']] as const) {
     await tool(page, id);
     await expect(f.locator(sel).first(), id).toBeAttached(LOAD);
+    if (id === 'yiddish') {   // staging has no Yiddish server for teachers: the page's own table is drawn from a made-up answer
+      await expect(f.locator('#notice, body').first()).toContainText('not enabled on staging', LOAD);
+      const inner = await (await page.locator('#view iframe').elementHandle())!.contentFrame();
+      await inner!.evaluate(list => { (window as any).eval(`roster=${JSON.stringify(Object.fromEntries(list.map(b => [b.id, { name: b.name, classId: 'et' }])))};students={${JSON.stringify(list[0].id)}:{lastActive:Date.now()}};document.getElementById('dashboard').hidden=false;table()`); }, boys.slice(0, 6).map((b, i) => ({ id: b.id, name: NAMES[i] })));
+      await page.locator('#fStatus [data-s=problems]').click();
+      await expect(f.locator('#roster .student-name:visible')).toHaveCount(5);
+      await page.locator('#fStatus [data-s=all]').click();
+      await expect(f.locator('#roster .student-name:visible')).toHaveCount(6);
+    }
+    if (id === 'checklist' || id === 'chayus') await expect(f.locator('#day'), id + ': only one place to choose the day').toBeHidden();
     if (id !== 'halacha') await expect(f.locator('body'), id).toContainText('Fictional Avi', { ...LOAD, useInnerText: true });
     expect(await fits(page), id + ': no page scrolling').toBe(true);
     await shot(page, 'more-' + id);

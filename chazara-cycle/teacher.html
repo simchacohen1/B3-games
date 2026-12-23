@@ -137,7 +137,7 @@ function draw(){
   const place=r.cycleSize?'<span class="bar"><i style="width:'+Math.round(r.place/r.cycleSize*100)+'%"></i></span>'+r.place+' of '+r.cycleSize+' · next '+esc(CC.refLabel(r.next,true))+(r.round>1?' · round '+r.round:''):'<span class="muted">No pesukim yet</span>';
   const counts=Object.entries(r.reviewCounts||{}).filter(([k])=>{const p=only&&CC.parseKey(k);return !only||(p&&p.perek===only.perek&&(!only.pasuk||p.pasuk===only.pasuk)&&(!only.sefer||p.sefer===only.sefer))});
   const chips=counts.length?'<div class="chips">'+counts.map(([k,n])=>'<span class="chip">'+esc(CC.hebRef(k,new Set(counts.map(([x])=>x.split("_")[0])).size>1))+'<i>×'+n+'</i></span>').join("")+'</div>':'<span class="muted">'+(only?'Nothing reviewed in '+only.perek+(only.pasuk?':'+only.pasuk:'')+' yet.':'No pesukim reviewed yet.')+'</span>';
-  const open=R?!openRows.has(r.id):openRows.has(r.id);
+  const open=R?counts.length>0&&!openRows.has(r.id):openRows.has(r.id);
   return '<tr class="boy '+(r.cycleSize||r.weekMinutes||r.reviewsTotal?'':'none')+'" data-id="'+esc(r.id)+'" aria-expanded="'+open+'" title="Tap to see how many times he reviewed each pasuk"><td><b>'+(open?'▾ ':'▸ ')+esc(r.name)+'</b></td><td>'+r.cycleSize+'</td><td>'+place+'</td><td class="rv">'+(r.reviewsTotal==null?'<span title="The server does not send review counts yet">—</span>':'<b>'+(r.reviewsWeek||0)+'</b> <span>· '+r.reviewsTotal+'</span>')+'</td><td>'+r.weekMinutes+'</td><td>⭐ '+r.weekPoints+'</td><td><div class="week">'+week+'</div></td></tr>'+
    (open?'<tr class="detail" data-for="'+esc(r.id)+'"><td colspan="7">'+chips+'</td></tr>':'');
  }).join("")||'<tr><td colspan="7" class="muted">'+(R&&rows.length?esc(R.emptyText()):'No students in this class yet.')+'</td></tr>';
