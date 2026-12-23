@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Effort stars: every boy earns the same stars for a minute of real practice. REAL pages and REAL staging servers, FRESH fictional
 // boys (run the workflow with students=6) in the run's own class. The switch is on for that class only, and is put back afterwards.
@@ -37,7 +38,7 @@ test.beforeAll(async () => {
   savedSwitch = await db('GET', SWITCH);
   await db('PUT', `multiplayerCenter/workspaces/b3-2026/classes/${CLASS}/itemAccess/defaultOn`, Object.fromEntries(TOOLS.map(t => [t, true])));
   // Mishnayos is left closed here: its own test checks the closed page first, then opens it.
-  await db('PATCH', `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants`, { chazara: true, 'rashi-letters': true, 'posuk-practice-scroll': true, shorashim: true });
+  await db('PATCH', `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants`, { 'student-rewards': true, 'my-island': true, chazara: true, 'rashi-letters': true, 'posuk-practice-scroll': true, shorashim: true });
   const v: Record<string, unknown> = {
     [`classes/${RC}`]: { id: RC, name: 'Fictional class', active: true, b3ClassId: CLASS },
     [`settings/classStoreEnabled/${RC}`]: true,
@@ -59,8 +60,14 @@ test.afterAll(async () => {
   await db('PATCH', SR, v);
   for (let i = 0; i < boys.length; i++) for (const id of [row(i), boys[i].id]) await db('DELETE', `myIsland/islands/${id}`).catch(() => undefined);
   for (const b of boys) await db('DELETE', `posukPractice/chazara/students/${b.id}`).catch(() => undefined);
-  await db('DELETE', `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants`).catch(() => undefined);
   for (const b of boys) await db('DELETE', `shorashimPath/b3-2026/${CLASS}/students/${b.id}`).catch(() => undefined);
+});
+
+// When a test fails: what the server has for this class right now (fictional boys only).
+test.afterEach(async ({}, info) => {
+  if (info.status === info.expectedStatus) return;
+  const [sw, rows] = await Promise.all([db('GET', SWITCH), Promise.all(boys.map((_, i) => db('GET', `${SR}/students/${row(i)}`)))]);
+  console.log('ON FAILURE switch=' + JSON.stringify(sw) + ' rows=' + JSON.stringify(rows.map((r: any) => r && [r.b3StudentId, r.classId, r.rewardBalance])));
 });
 
 const shot = async (p: Page, name: string) => { await p.waitForTimeout(700); return p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
@@ -85,6 +92,11 @@ const report = (p: Page, body: Record<string, unknown>) => p.evaluate(async ({ u
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(Object.assign({ action: 'effort-report', batchId: 'b' + Math.random().toString(36).slice(2) }, body)) });
   return { status: r.status, body: await r.json().catch(() => ({})) as any };
 }, { url: API, body });
+// Laptop, small laptop and Chromebook, with the stars ON (e2e/no-overlap-every-page.spec.ts sees these pages with them off).
+const noOverlap = async (p: Page, what: string) => {
+  const found = await overlapsAtEverySize(p); await p.setViewportSize({ width: 1366, height: 768 });
+  expect.soft(found, 'things overlap on ' + what + ':\n  ' + found.join('\n  ')).toEqual([]);
+};
 const noScroll = async (p: Page, what: string) => {
   const r = await p.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, ih: innerHeight, iw: innerWidth }));
   expect(r.w, what + ' must not scroll sideways').toBeLessThanOrEqual(r.iw + 1);
@@ -132,6 +144,7 @@ test('server: a fast boy and a slow boy earn the same; tapping, no answers, a re
   const many = Array.from({ length: 30 }, (_, i) => ({ w: 'w' + i, ok: true, ms: 1900 })), few = [{ w: 'a', ok: false, ms: 28000 }, { w: 'b', ok: false, ms: 30000 }];
   const send = (p: Page, body: Record<string, unknown>) => report(p, { tool: 'shorashim', ...body });
   const batch = 'same' + Date.now();
+  console.log('effort-status', JSON.stringify(await send(fast, { action: 'effort-status' })), 'boy', boys[1].id, 'row', row(1));
   const f = await send(fast, { seconds: 60, answers: many, batchId: batch }), s = await send(slow, { seconds: 60, answers: few });
   expect([f.status, f.body.stars]).toEqual([200, 5]); expect([s.status, s.body.stars]).toEqual([200, 5]);
   expect((await send(fast, { seconds: 60, answers: many, batchId: batch })).body.accepted, 'the same batch again').toBe(0);
@@ -164,7 +177,7 @@ test('Perseverance: 4 days on the same level gives +100 with a celebration, once
   await expect(p.locator('#effortBox')).toContainText('+100 ⭐');
   await shot(p, '03-perseverance-plus-100');
   await p.locator('#effortBox button').click();
-  await expect(p.locator('#topPts')).toHaveText('⭐ 155 today');
+  await expect(p.locator('#topPts')).toHaveText('⭐ 155 today'); await noOverlap(p, 'Shorashim');
   const after = await balance(3);
   expect(after).toBeCloseTo(20 + 5.5 + 10, 5);   // 11 minutes + the bonus, on top of the 20 points he had
   await p.waitForTimeout(3000);
@@ -190,7 +203,7 @@ test('My Island and Prize Store use the same stars; buildings give materials; on
   await expect(p.locator('#getCoins')).toBeHidden();
   await expect(p.locator('#returnBtn')).toBeHidden();
   expect(await p.locator('body').innerText(), 'no coins anywhere he can see').not.toContain('🪙');
-  await noScroll(p, 'My Island'); await shot(p, '04-my-island-in-stars');
+  await noScroll(p, 'My Island'); await shot(p, '04-my-island-in-stars'); await noOverlap(p, 'My Island');
   // Buy a House with the page's own call: the gift goes first, then his stars.
   const buy = await p.evaluate(async () => {
     const u = (window as any).firebase.app('MyIslandStudent').auth().currentUser, token = await u.getIdToken();
@@ -222,7 +235,7 @@ test('My Island and Prize Store use the same stars; buildings give materials; on
   await expect.poll(() => balance(4), { timeout: 40000 }).toBe(65);
   await expect(p.locator('.prize-card', { hasText: 'Teacher chair' }).locator('button')).toHaveText('Again on Sunday', { timeout: 40000 });
   await expect(p.locator('.prize-card', { hasText: 'Teacher chair' }).locator('button')).toBeDisabled();
-  await shot(p, '07-one-prize-a-week-reached');
+  await shot(p, '07-one-prize-a-week-reached'); await noOverlap(p, 'Prize Store');
   // Even straight to the server the second prize is refused, and nothing is charged.
   const second = await p.evaluate(async id => {
     const C = (window as any).StudentRewardsCommon, apps = (window as any).firebase.apps, u = apps.map((a: any) => a.auth().currentUser).filter(Boolean).pop(), token = await u.getIdToken();
@@ -250,7 +263,7 @@ test('Chazara, Posuk Practice, Mishnayos and Rashi show today\'s stars and count
     await p.goto(SITE + url, { waitUntil: 'domcontentloaded' });
     await expect(p.locator('[data-effort-today]').first(), tool).toHaveText(/⭐ \d+ today/, { timeout: 60000 });
     await expect(p.locator('[data-effort-today]').first(), tool).toBeVisible();
-    await noScroll(p, tool); await shot(p, name + '-stars-today');
+    await noScroll(p, tool); await shot(p, name + '-stars-today'); await noOverlap(p, tool);
     const got = await report(p, { tool, seconds: 3 }).catch(e => ({ status: 0, body: { error: String(e) } }));
     if (tool !== 'rashi') { expect(got.status, tool + ' ' + JSON.stringify(got.body)).toBe(200); expect(got.body.on).toBe(true); }
   }
@@ -301,6 +314,6 @@ test('the owner sees the switch and the weekly prize limit in Settings', async (
   await p.locator('[data-settings-section="stars"]').click({ timeout: 60000 });
   await expect(p.locator('#starsSettings')).toContainText('ON for some classes');
   await expect(p.locator('#starsWeek')).toHaveValue('1');
-  await shot(p, '11-owner-switch');
+  await shot(p, '11-owner-switch'); await noOverlap(p, 'New stars settings');
   await ctx.close();
 });
