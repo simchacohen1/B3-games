@@ -11,15 +11,15 @@
 [hidden]{display:none!important}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937}
 button,select,input{font:inherit}
-header{background:#172033;color:#fff;padding:9px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-h1{margin:0;font-size:20px}
+h1{margin:0;font-size:19px;padding:4px 9px 8px;color:#172033;white-space:nowrap}
 .gate{text-align:center;padding:70px 20px;font-size:17px}
 .btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;background:#334155;color:#fff}
 #app{display:flex;flex-direction:column;overflow:hidden}
-.bar{flex:none;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:#fff;border-bottom:1px solid #dbe3ee;padding:8px 14px}
-.bar select,.bar input,.pick>button,.clear{height:36px;border:1px solid #b9c5d6;border-radius:9px;background:#fff;color:#1f2937;padding:0 10px}
+.bar{flex:none;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;background:#fff;border-bottom:1px solid #dbe3ee;padding:8px 12px}
+.bar select,.bar input,.pick>button,.clear{font-size:14px;height:36px;border:1px solid #b9c5d6;border-radius:9px;background:#fff;color:#1f2937;padding:0 10px}
 .bar label{font-size:13px;font-weight:700;color:#475569;display:inline-flex;align-items:center;gap:6px}
-#fText{width:215px}
+#fText{width:178px}
+#fClass{max-width:190px}
 .seg{display:inline-flex;border:1px solid #b9c5d6;border-radius:9px;overflow:hidden;background:#fff}
 .seg button{border:0;background:none;height:34px;padding:0 10px;cursor:pointer;color:#334155;font-size:14px;border-left:1px solid #dbe3ee}
 .seg button:first-child{border-left:0}
@@ -27,7 +27,7 @@ h1{margin:0;font-size:20px}
 .seg button:disabled{color:#94a3b8;background:#f1f5f9;cursor:not-allowed;text-decoration:line-through}
 .seg button.kept:disabled{background:#dbeafe}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #60a5fa;outline-offset:1px}
-.clear{cursor:pointer;font-weight:700;color:#1d4ed8;border-color:transparent}
+.clear{cursor:pointer;font-weight:700;color:#1d4ed8;border-color:transparent;padding:0 6px}
 .pick{position:relative}
 .pick>button{cursor:pointer;font-weight:700;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pick>button.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
@@ -51,11 +51,10 @@ nav .more{color:#475569;font-size:14px;margin-top:4px;border-top:1px solid #e2e8
 .view{flex:1;min-width:0;display:flex}
 .view iframe{flex:1;width:100%;height:100%;border:0;background:#fff}
 .view p{margin:auto;color:#475569;font-size:16px;padding:20px;text-align:center}
-@media(max-width:760px){.body{flex-direction:column}nav{width:auto;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid #dbe3ee}nav button{width:auto;white-space:nowrap}#moreTools{display:flex}}
+@media(max-width:760px){.body{flex-direction:column}nav{width:auto;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid #dbe3ee}nav button{width:auto;white-space:nowrap}#tools,#moreTools{display:flex}}
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
-<header><h1>Class Reports</h1></header>
 <div id="gate" class="gate">Checking your teacher account…</div>
 <div id="app" hidden>
  <div class="bar" role="search" aria-label="Filters">
@@ -69,7 +68,7 @@ nav .more{color:#475569;font-size:14px;margin-top:4px;border-top:1px solid #e2e8
   <button type="button" class="clear" id="fClear">Clear filters</button>
  </div>
  <div class="now" id="now" role="status"></div>
- <div class="body"><nav id="tools" aria-label="Tools"></nav><div class="view" id="view"></div></div>
+ <div class="body"><nav aria-label="Tools"><h1>Class Reports</h1><div id="tools"></div></nav><div class="view" id="view"></div></div>
 </div>
 <script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
@@ -123,6 +122,7 @@ function openTool(){   // a new frame every time, so the browser's Back button l
  away=false;frame=document.createElement('iframe');frame.title=C.tool(state.tool).title+': '+C.tool(state.tool).view;frame.src=C.pageUrl(state.tool,classId);
  $('view').replaceChildren(frame);
 }
+function readText(){clearTimeout(typing);state.text=$('fText').value}   // what is typed now, also when he clicks another filter right away
 function tell(){   // the filters changed: the tool redraws from what it already has
  save();drawBar();drawNow();
  try{const R=frame&&frame.contentWindow&&frame.contentWindow.B3Report;if(R)R.changed()}catch(e){console.warn('The report could not be told about the filters',e)}
@@ -130,7 +130,7 @@ function tell(){   // the filters changed: the tool redraws from what it already
 function pickTool(id){state.tool=id;save();drawTools();drawBar();drawNow();openTool()}
 function fit(){if(!$('app').hidden)$('app').style.height=Math.max(320,window.innerHeight-Math.ceil($('app').getBoundingClientRect().top+window.scrollY))+'px'}
 window.addEventListener('resize',fit);
-if(window.ResizeObserver)new ResizeObserver(()=>requestAnimationFrame(fit)).observe(document.querySelector('header'));
+if(window.ResizeObserver)new ResizeObserver(()=>requestAnimationFrame(fit)).observe(document.body);
 
 /* ---------- the class ---------- */
 async function boysOf(row){
@@ -152,16 +152,16 @@ async function openClass(id){
 }
 
 /* ---------- the filter bar ---------- */
-$('tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='moreBtn'){moreOpen=b.getAttribute('aria-expanded')!=='true';const m=$('moreTools');m.hidden=!moreOpen;b.setAttribute('aria-expanded',String(moreOpen));b.textContent=(moreOpen?'▾':'▸')+' More tools';return}pickTool(b.dataset.tool)};
+$('tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='moreBtn'){moreOpen=b.getAttribute('aria-expanded')!=='true';const m=$('moreTools');m.hidden=!moreOpen;b.setAttribute('aria-expanded',String(moreOpen));b.textContent=(moreOpen?'▾':'▸')+' More tools';return}readText();pickTool(b.dataset.tool)};
 $('fClass').onchange=()=>{const id=$('fClass').value;if(G&&G.setSite)G.setSite(id);openClass(id)};
-$('fTime').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;state.time=b.dataset.t;if(state.time==='custom'&&!state.from&&!state.to){const r=C.range('week',today());state.from=r.from;state.to=today()}tell()};
-['fFrom','fTo'].forEach(id=>$(id).onchange=()=>{state[id==='fFrom'?'from':'to']=$(id).value;tell()});
-$('fStatus').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;state.problems=b.dataset.s==='problems';tell()};
-let typing=0;$('fText').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>{state.text=$('fText').value;tell()},250)};
+$('fTime').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;readText();state.time=b.dataset.t;if(state.time==='custom'&&!state.from&&!state.to){const r=C.range('week',today());state.from=r.from;state.to=today()}tell()};
+['fFrom','fTo'].forEach(id=>$(id).onchange=()=>{readText();state[id==='fFrom'?'from':'to']=$(id).value;tell()});
+$('fStatus').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;readText();state.problems=b.dataset.s==='problems';tell()};
+let typing=0;$('fText').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>{readText();tell()},250)};
 const menu=open=>{$('boyMenu').hidden=!open;$('boyBtn').setAttribute('aria-expanded',String(open))};
 $('boyBtn').onclick=()=>menu($('boyMenu').hidden);$('boyDone').onclick=()=>{menu(false);$('boyBtn').focus()};
-$('boyAll').onclick=()=>{delete state.boys[classId];drawBoys();tell();menu(false)};
-$('boyList').onchange=()=>{const ids=[...$('boyList').querySelectorAll('input:checked')].map(i=>i.value);if(ids.length)state.boys[classId]=ids;else delete state.boys[classId];tell()};
+$('boyAll').onclick=()=>{readText();delete state.boys[classId];drawBoys();tell();menu(false)};
+$('boyList').onchange=()=>{readText();const ids=[...$('boyList').querySelectorAll('input:checked')].map(i=>i.value);if(ids.length)state.boys[classId]=ids;else delete state.boys[classId];tell()};
 document.addEventListener('click',e=>{if(!e.target.closest('#boyPick'))menu(false)});
 window.addEventListener('blur',()=>menu(false));   // a click inside the report itself
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});

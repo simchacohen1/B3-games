@@ -95,7 +95,10 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
 
   // Teacher Home has the link
   await page.goto(`${SITE}/teacher-home.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('a[href*="class-reports/"]').first()).toBeVisible(LOAD);
+  const ask = page.getByRole('button', { name: 'Open this class' }), link = page.locator('a[href*="class-reports/"]').first();
+  if (await ask.waitFor({ timeout: 15000 }).then(() => true, () => false)) { await page.getByLabel('Choose a class').selectOption(CLASS); await ask.click(); await expect(ask).toBeHidden(); }
+  await expect(link).toBeVisible(LOAD);
+  await link.scrollIntoViewIfNeeded();
   await shot(page, 'teacher-home-link');
 
   await page.goto(`${SITE}/class-reports/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
@@ -150,13 +153,13 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
   await expect(page.locator('#boyBtn')).toContainText('2 boys');
   await expect(f.locator('#resultsTable')).not.toContainText('Fictional Ben');
   await tool(page, 'rashi');
-  await expect(f.locator('body')).toContainText('Fictional Avi', LOAD);
-  await expect(f.locator('body')).toContainText('Fictional Eli');
-  await expect(f.locator('body')).not.toContainText('Fictional Ben');
+  await expect(f.locator('body')).toContainText('Fictional Avi', { ...LOAD, useInnerText: true });
+  await expect(f.locator('body')).toContainText('Fictional Eli', { useInnerText: true });
+  await expect(f.locator('body')).not.toContainText('Fictional Ben', { useInnerText: true });
   await shot(page, 'rashi-two-boys');
   await tool(page, 'shorashim');
-  await expect(f.locator('body')).toContainText('Fictional Avi', LOAD);
-  await expect(f.locator('body')).not.toContainText('Fictional Ben');
+  await expect(f.locator('body')).toContainText('Fictional Avi', { ...LOAD, useInnerText: true });
+  await expect(f.locator('body')).not.toContainText('Fictional Ben', { useInnerText: true });
   await shot(page, 'shorashim-two-boys');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#boyBtn')).toContainText('2 boys', LOAD);
@@ -166,8 +169,8 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
   await page.locator('#fClear').click();
   await expect(page.locator('#boyBtn')).toContainText('All boys');
   await page.locator('#fText').fill('chaim');
-  await expect(f.locator('body')).toContainText('Fictional Chaim', LOAD);
-  await expect(f.locator('body')).not.toContainText('Fictional Avi');
+  await expect(f.locator('body')).toContainText('Fictional Chaim', { ...LOAD, useInnerText: true });
+  await expect(f.locator('body')).not.toContainText('Fictional Avi', { useInnerText: true });
   await tool(page, 'posuk');
   await page.locator('#fText').fill('44:20');
   await expect(f.locator('[data-play="Vayigash_44_20"]').first()).toBeVisible(LOAD);
@@ -183,7 +186,7 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
   await expect(f.locator('#reportViewMode')).toHaveValue('byStudent', LOAD);
   await shot(page, 'chumash-chidon');
   await tool(page, 'chazara');
-  await expect(f.locator('body')).toContainText('Fictional Avi', LOAD);
+  await expect(f.locator('body')).toContainText('Fictional Avi', { ...LOAD, useInnerText: true });
   await expect(page.locator('#fTime [data-t=lastweek]')).toBeDisabled();
   await shot(page, 'chazara');
 
@@ -191,7 +194,7 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
   for (const [id, sel] of [['checklist', '#grid'], ['chayus', '#rows'], ['mishnayos', 'tr.roster-row'], ['gematria', '#rows'], ['yiddish', '#roster'], ['wordbank', '#roster'], ['halacha', '#grid']] as const) {
     await tool(page, id);
     await expect(f.locator(sel).first(), id).toBeAttached(LOAD);
-    if (id !== 'halacha') await expect(f.locator('body'), id).toContainText('Fictional Avi', LOAD);
+    if (id !== 'halacha') await expect(f.locator('body'), id).toContainText('Fictional Avi', { ...LOAD, useInnerText: true });
     expect(await fits(page), id + ': no page scrolling').toBe(true);
     await shot(page, 'more-' + id);
   }

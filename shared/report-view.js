@@ -35,8 +35,8 @@
 
   /* ---------- hiding what is not the by-boy view ---------- */
   var HIDE = {
-    all: '#b3Back,.b3-back-nav',
-    posuk: '.pp-brand,.pp-top h1,.students-panel,.tab-bar,#whoRecordedStrip',
+    all: '#b3Back,.b3-back-nav,#b3ToolVersions',
+    posuk: '.wdi-modes,.pp-brand,.pp-top h1,.students-panel,.tab-bar,#whoRecordedStrip',
     chidon: '.pp-brand,.pp-top h1,.students-panel,.tab-bar,#whoRecordedStrip,#mainContent>h2,#reportSkillTabs,.report-skill-tabs,.report-filters,.report-advanced',
     homework: 'body>header,.classbar,.asg-head,#waitingStrip,#listNotice',
     rashi: 'header.top,.rt-tabs,.wr-switch,.wr-pick',
@@ -58,7 +58,7 @@
   var EXTRA = {
     posuk: '.pp-top{min-height:0!important;padding:4px 12px!important}',
     chidon: '.pp-top{min-height:0!important;padding:4px 12px!important}',
-    points: '.content{margin-left:0!important}.page{padding:0!important}' + GRID, attendance: '.content{margin-left:0!important}.page{padding:0!important}' + GRID,
+    points: '.content{margin-left:0!important;padding:0!important}.page{padding:0!important}' + GRID, attendance: '.content{margin-left:0!important;padding:0!important}.page{padding:0!important}' + GRID,
     shorashim: '.tgrid{display:block!important}',
     quiz: '#panelResults .setup-grid{display:block!important}',
     mishnayos: '.layout{display:block!important}',

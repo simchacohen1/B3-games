@@ -51,3 +51,10 @@ test('the page only reads, and is on Teacher Home', () => {
   assert.match(read('teacher-home.html'), /'class-reports'/);
   assert.match(read('shared/teacher-home-layout.js'), /id: 'class-reports', section: 'reports'/);
 });
+test('text typed in the search box is kept when another filter is clicked right away', () => {
+  const html = read('class-reports/index.html');
+  for (const h of ["$('fTime').onclick", "$('fStatus').onclick", "$('boyList').onchange", "$('boyAll').onclick", "$('tools').onclick"]) {
+    const line = html.split(/\r?\n/).find(l => l.includes(h));
+    assert.match(line, /readText\(\)/, h);
+  }
+});
