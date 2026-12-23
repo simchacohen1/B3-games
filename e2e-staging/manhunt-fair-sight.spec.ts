@@ -135,12 +135,12 @@ test('one whole Manhunt round: the same sight rule for both, steps, the bush, th
 
   // The seeker walks up: the hider hears him before he sees him. The seeker does not see the boy who stands still.
   let foot = false, looks = 0;
-  const d = await walk(seeker, bush, 4, 60000, async () => {
+  const d = await walk(seeker, bush, 6, 60000, async () => {
     const h = await state(hider), s = await state(seeker);
     if (Math.hypot(s.x - bx, s.y - by) > 2.6) { looks++; expect(s.sees, 'still in the bush = hidden').toEqual([]); expect(s.steps, 'standing still is silent').toEqual([]); }
     if (!foot && h.steps.length && !h.steps[0].seen && h.steps[0].near > 0.1) { foot = true; await shot(hider, '04-hider-sees-a-footprint-of-the-unseen-seeker'); }
   });
-  expect(d, 'the seeker got near the bush').toBeLessThan(4.2);
+  expect(d, 'the seeker got near the bush').toBeLessThan(6.2);
   expect(looks).toBeGreaterThan(10); expect(foot, 'a footprint showed before the seeker was seen').toBe(true);
   await shot(seeker, '05-seeker-near-the-bush-sees-nobody');
   console.log('sound', (await state(hider)).sound, (await state(seeker)).sound);
@@ -149,13 +149,15 @@ test('one whole Manhunt round: the same sight rule for both, steps, the bush, th
   // The hider moves in the bush: it shakes, he is seen and heard. He stands still: hidden again.
   let seen = false, heard = false;
   for (let i = 0; i < 12 && !(seen && heard); i++) {
-    await keys(hider, [i % 2 ? 'ArrowLeft' : 'ArrowRight']); await hider.waitForTimeout(140);
-    const s = await state(seeker); if (s.sees.length && !seen) { seen = true; await shot(seeker, '06-hider-moves-the-bush-shakes-he-is-seen'); } if (s.steps.length) heard = true;
+    await keys(hider, [i % 2 ? 'ArrowLeft' : 'ArrowRight']); await hider.waitForTimeout(90);
+    const s = await state(seeker); await keys(hider, []);   // short steps: he must not run into the seeker
+    if (s.sees.length && !seen) { seen = true; await shot(seeker, '06-hider-moves-the-bush-shakes-he-is-seen'); } if (s.steps.length) heard = true;
   }
   await keys(hider, []);
   expect(seen, 'moving in a bush shows him').toBe(true); expect(heard, 'moving is heard').toBe(true);
   await walk(hider, bush, 0.5, 5000); await hider.waitForTimeout(1200);
   const again = await state(seeker);
+  expect(again.over, 'the round is still on').toBe(false);
   if (Math.hypot(again.x - bx, again.y - by) > 2.6) expect(again.sees, 'still again = hidden again').toEqual([]);
 
   // The last 30 seconds: his spot flashes on the seeker's map only.

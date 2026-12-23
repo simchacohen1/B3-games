@@ -1246,7 +1246,7 @@
     var fy = sy(H - 0.4); if (fy < ch + 40) { var gx = cw / 2 - camX * scale; ctx.save(); ctx.translate(gx, 0); fenceRow(ctx, 0, fy + 4, W * scale, scale * 0.9, true); ctx.restore(); }
     if (WORLD.overlay) WORLD.overlay(ctx, cw, ch, time);
     // hiders in a bush get a hint ring for themselves
-    if (L.tm === 'h' && stillInBush(L.x, L.y, L.movedAt, t)) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '700 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(WORLD.hidden, sx(L.x), sy(L.y) - scale * 2.1); }
+    if (L.tm === 'h' && stillInBush(L.x, L.y, L.movedAt, t)) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '700 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(WORLD.hidden, sx(L.x), sy(L.y) - scale * 2.65); }
     // Manhunt: a soft vignette so the limited view reads clearly
     if (L.mode === 'manhunt' && !L.over) {
       var g = ctx.createRadialGradient(cw / 2, ch / 2, scale * SIGHT[L.tm] * .55, cw / 2, ch / 2, scale * SIGHT[L.tm] * 1.25);
@@ -1378,7 +1378,7 @@
     c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.textAlign = 'center'; c.textBaseline = 'middle';
     list.forEach(function (s) {
       var a = stepAngle(s), x = cw / 2 + Math.cos(a) * R * 1.35, y = ch / 2 + Math.sin(a) * R, r = 15 + 13 * s.near;
-      c.globalAlpha = 0.45 + 0.5 * s.near;
+      c.globalAlpha = 0.75 + 0.25 * s.near;
       c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.lineWidth = 3; c.strokeStyle = s.tm === 's' ? '#dc2626' : '#16a34a'; c.stroke();
       c.fillStyle = '#1e293b'; c.font = Math.round(r * 1.1) + 'px system-ui,sans-serif'; c.fillText('👣', x, y + 1);
     });
