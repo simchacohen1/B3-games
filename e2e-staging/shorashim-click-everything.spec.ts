@@ -254,6 +254,7 @@ test('every button and card on the boy home and game screens does something; Ski
         const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
         const board = document.querySelector('#gameBoard:not(.hidden)'); const click = (e: Element | undefined) => { if (e) (e as HTMLElement).click(); return !!e; };
         if (board) {
+          const dd = board?.querySelector('.ddword:not(.gone)') as HTMLElement | null; if (dd) { const w = (window as any).__spoken, n = Array.isArray(w) ? w.length : 0; dd.click(); (board!.querySelector('.ddslot[data-id="' + dd.dataset.id + '"] .ddplace') as HTMLElement).click(); if (Array.isArray(w)) w.length = n; return; }   // drag and drop: it says the word he placed (the owner asked for that)
           const pools = ['[data-bi]', '.tfyes, .tfno', '.mc.down', '#spotCheck', '.target:not(.right):not(.wrong)', '.choice'];
           for (const q of pools) { const l = Array.from(board.querySelectorAll(q)).filter(vis); if (l.length && click(l[0])) return; }
         }

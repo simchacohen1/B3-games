@@ -137,6 +137,7 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
         const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
         const board = document.querySelector('#gameBoard:not(.hidden)'); const click = (e: Element | undefined) => { if (e) (e as HTMLElement).click(); return !!e; };
         if (board) {
+          const dd = board?.querySelector('.ddword:not(.gone)') as HTMLElement | null; if (dd) { const w = (window as any).__spoken, n = Array.isArray(w) ? w.length : 0; dd.click(); (board!.querySelector('.ddslot[data-id="' + dd.dataset.id + '"] .ddplace') as HTMLElement).click(); if (Array.isArray(w)) w.length = n; return; }   // drag and drop: it says the word he placed (the owner asked for that)
           const bi = Array.from(board.querySelectorAll('[data-bi]')).filter(vis); if (click(bi[0])) return;
           if (click(Array.from(board.querySelectorAll('.tfyes, .tfno')).filter(vis)[0])) return;
           const down = Array.from(board.querySelectorAll('.mc.down')).filter(vis); if (down.length) { click(down[Math.floor(Math.random() * down.length)]); return; }

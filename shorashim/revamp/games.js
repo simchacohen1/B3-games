@@ -46,7 +46,7 @@
     const T = timers(), get = id => q.pairs.find(p => p.id === id), missed = new Set(), placed = new Set(); let held = null, picked = null, done = false;
     box.innerHTML = '<div class="dd"><div class="ddrow ddhe">' + q.hebOrder.map(id => `<div class="ddhome"><button type="button" class="ddword he${withPic(hpic(o, id))}" data-id="${esc(id)}" dir="rtl" lang="he"><span>${esc(get(id).he)}</span>${hpic(o, id)}</button></div>`).join('')
       + '</div><div class="ddrow dden">' + q.enOrder.map(id => `<div class="ddslot" data-id="${esc(id)}"><button type="button" class="ddplace" aria-label="Put the word on: ${esc(get(id).en)}"><span class="dddrop"></span><span class="ddmean">${esc(get(id).en)}</span></button>${o.say(get(id).en, 'tiny')}</div>`).join('')
-      + '</div><p class="tfmsg" aria-live="polite">Drag each Hebrew word onto its meaning.</p></div>';
+      + '</div><p class="tfmsg" aria-live="polite"></p></div>';
     const msg = box.querySelector('.tfmsg'), slots = Array.from(box.querySelectorAll('.ddslot')), wordsEl = Array.from(box.querySelectorAll('.ddword'));
     const pick = b => { if (picked) picked.classList.remove('sel'); picked = b; if (b) b.classList.add('sel'); };
     const home = b => { b.classList.remove('held'); b.classList.add('back'); b.style.transform = ''; T.set(() => b.classList.remove('back'), 320); };

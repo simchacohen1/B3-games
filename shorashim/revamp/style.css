@@ -633,7 +633,7 @@ body.boy .allrow .wpic{border:0;background:none}
 
 /* drag and drop: 5 words over 5 meanings */
 #v-q[data-game="drag"] .gamebox{display:grid}
-.dd{display:grid;grid-template-rows:minmax(84px,1fr) minmax(120px,1.35fr) auto;gap:14px;width:100%;min-height:0}
+.dd{display:grid;grid-template-rows:minmax(84px,17vh) minmax(120px,25vh) auto;gap:14px;width:100%;min-height:0}
 .ddrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;min-height:0}.ddhe{direction:rtl}
 .ddhome{border:3px dashed #a8d0ff;border-radius:20px;display:grid;min-width:0;min-height:0}
 .ddword{display:flex;align-items:center;justify-content:center;gap:.3em;min-width:0;min-height:0;padding:4px 6px;border:3px solid #2f7de0;border-radius:18px;background:linear-gradient(#fff,#e3f0ff);color:#13286b;box-shadow:0 5px 0 #1f55c4;
@@ -651,6 +651,8 @@ body.boy .allrow .wpic{border:0;background:none}
 .ddcheck{flex:none;width:1.2em;height:1.2em;border-radius:50%;background:#2fae3b;color:#fff;display:grid;place-items:center;font-size:.8em}
 @media (max-width:700px){.dd{grid-template-rows:minmax(0,1fr) auto;grid-template-columns:1fr 1.4fr;gap:10px}.ddrow{grid-template-columns:1fr;grid-auto-rows:minmax(58px,1fr);gap:8px}.dd .tfmsg{grid-column:1/-1}
   .ddslot{grid-template-rows:none;grid-template-columns:minmax(0,1fr) auto;align-items:center}.ddplace{grid-template-rows:none;grid-template-columns:1fr 1fr;align-items:center}.ddword.hepic{flex-direction:row}.ddword{font-size:24px}}
+@media (max-height:600px) and (min-width:701px){.dd{grid-template-rows:62px 100px auto;gap:9px}.ddword.hepic{flex-direction:row}.ddword{font-size:26px}.ddslot{gap:2px;padding:2px 4px}.dddrop{min-height:30px}.dd .tfmsg{min-height:18px;font-size:14px;line-height:18px}}
+#v-extra .extrag{margin-bottom:16px}
 @media (prefers-reduced-motion:reduce){.ddword.back{transition:none}}
 
 /* a new word: say it 3 times */

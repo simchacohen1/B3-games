@@ -187,6 +187,7 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
         // a boy who knows the words: answer the meaning games right (only tracing, flashcards and memory are practice now, so guessing would never master a word)
         const t = (el: Element | null) => ((el && el.textContent) || '').trim(), board = document.querySelector('#gameBoard:not(.hidden)');
         if (board) {
+          const dd = board?.querySelector('.ddword:not(.gone)') as HTMLElement | null; if (dd) { const w = (window as any).__spoken, n = Array.isArray(w) ? w.length : 0; dd.click(); (board!.querySelector('.ddslot[data-id="' + dd.dataset.id + '"] .ddplace') as HTMLElement).click(); if (Array.isArray(w)) w.length = n; return; }   // drag and drop: it says the word he placed (the owner asked for that)
           const tf = board.querySelector('.tfpair');
           if (tf) { const yes = map[t(tf.querySelector('.he'))] === t(tf.querySelector('.en')); const b = q(yes ? '#gameBoard .tfyes' : '#gameBoard .tfno'); if (b) { b.click(); return; } }
           const en = t(board.querySelector('.gprompt .en')), he = t(board.querySelector('.gprompt.he'));
