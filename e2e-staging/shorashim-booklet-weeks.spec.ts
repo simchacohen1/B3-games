@@ -74,7 +74,7 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
   }, [CLASS, n, auto, daysAgo]);
   const fits = async (p: Page, what: string) => {
     for (const z of sizes) { await p.setViewportSize(z); await p.waitForTimeout(500); const w = what + '-' + z.width + 'x' + z.height; await shot(p, w); await noScroll(p, w); await expect.poll(() => overlaps(p), { message: 'nothing overlaps: ' + w, timeout: 6000 }).toEqual([]);
-      const cut = await p.evaluate(() => Array.from(document.querySelectorAll('#lvMap .wk')).filter(b => { const r = b.getBoundingClientRect(), c = b.closest('.card')!.getBoundingClientRect(); return r.width > 0 && (r.bottom > c.bottom || r.right > c.right || b.scrollWidth > b.clientWidth + 1); }).length); expect(cut, 'every week button is whole: ' + w).toBe(0); }
+      const cut = await p.evaluate(() => Array.from(document.querySelectorAll('#lvMap .weekbtn')).filter(b => { const r = b.getBoundingClientRect(), c = b.closest('.card')!.getBoundingClientRect(); return r.width > 0 && (r.bottom > c.bottom || r.right > c.right || b.scrollWidth > b.clientWidth + 1); }).length); expect(cut, 'every week button is whole: ' + w).toBe(0); }
     await p.setViewportSize(sizes[0]);
   };
   const open = async () => { await s.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(s.locator('#v-home').or(s.locator('#v-pintro')).locator('visible=true')).toBeVisible({ timeout: 45000 }); };
@@ -117,7 +117,7 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
     await mine('master', [1, 2, 3].flatMap(idsOf).concat(idsOf(4).slice(0, 4), idsOf(7).slice(0, 2))); await bookletTab();
     await expect(s.locator('#lvlTag')).toHaveText('Week 12'); await expect(s.locator('#levelTitle')).toHaveText('Week 12'); await expect(s.locator('#levelCount')).toHaveText('0 of 6 mastered, 6 more to finish');
     expect(await s.locator('#tiles .tile').evaluateAll(x => x.map(e => (e as HTMLElement).dataset.id))).toEqual(idsOf(12));
-    await expect(s.locator('#lvMap .wk')).toHaveCount(12); await expect(s.locator('#lvMap .wk').nth(0)).toContainText('6/6'); await expect(s.locator('#lvMap .wk').nth(3)).toContainText('4/6'); await expect(s.locator('#lvMap .wk').nth(11)).toHaveClass(/now/);
+    await expect(s.locator('#lvMap .weekbtn')).toHaveCount(12); await expect(s.locator('#lvMap .weekbtn').nth(0)).toContainText('6/6'); await expect(s.locator('#lvMap .weekbtn').nth(3)).toContainText('4/6'); await expect(s.locator('#lvMap .weekbtn').nth(11)).toHaveClass(/now/);
     await expect(s.locator('#planText')).toContainText("This week's words first"); await expect(s.locator('#retestBtn')).toBeHidden(); expect(await s.locator('#v-home').innerText()).not.toMatch(/level/i);
     await fits(s, 'boy-week-12');
     await s.locator('#lvMap [aria-label^="Week 4,"]').click(); await expect(s.locator('#levelTitle')).toHaveText('Week 4'); await expect(s.locator('#lvlTag')).toHaveText('Week 12'); await expect(s.locator('#tiles .tile.m')).toHaveCount(4); await shot(s, 'boy-taps-week-4');
@@ -141,7 +141,7 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
     await week(12, false, 14); await bookletTab(); await expect(s.locator('#levelTitle')).toHaveText('Week 12');
 
     // ---- the last week: 30 weeks at a glance
-    await week(30); await bookletTab(); await expect(s.locator('#lvMap .wk')).toHaveCount(30); await fits(s, 'boy-week-30');
+    await week(30); await bookletTab(); await expect(s.locator('#lvMap .weekbtn')).toHaveCount(30); await fits(s, 'boy-week-30');
 
     // ---- a class whose own list is the Booklet: weeks too, no word check
     await teacherPage(); await t.locator('#changeList').click(); await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click(); await t.locator('#pickUse').click();

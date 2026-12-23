@@ -76,3 +76,8 @@ test('the page: weeks in the Booklet, levels everywhere else; same saved words; 
   for (const id of ['weekSel', 'weekAuto', 'weekNote', 'weekWords']) { assert.ok(html.includes('id="' + id + '"')); assert.ok(tl.includes("$('" + id + "')")); }
   assert.ok(!L.weekBank(booklet, 3).levels.some(l => l.was));
 });
+
+test('the week buttons do not share a style name with the Whack-a-word field (.wk), which broke that game', () => {
+  const css = read('style.css'); assert.ok(css.includes('.weekbtn{') && read('games.js').includes('<div class="wk">'));
+  assert.equal((css.match(/^\.wk\{/gm) || []).length, 1, 'one .wk rule: the whack field'); assert.ok(!/class="wk[ "']/.test(read('app.js')));
+});
