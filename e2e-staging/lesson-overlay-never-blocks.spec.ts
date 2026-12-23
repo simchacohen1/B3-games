@@ -95,6 +95,7 @@ test('a shared lesson never blocks the Prize Store Cancel button or a poll answe
     await shot(s, 'boy-lesson-small-in-corner-page-uncovered');
     await expect.poll(() => reachable(s, cancelSel)).toBe(true);
     await s.locator(cancelSel).first().click();
+    await s.getByRole('button', { name: 'Yes, cancel it' }).click();
     await expect(s.getByText(/Request canceled/i).first()).toBeVisible({ timeout: 30000 });
     await expect(s.locator(cancelSel)).toHaveCount(pendingBefore, { timeout: 30000 });
     await expect.poll(() => balanceOf(s), { timeout: 30000 }).toBe(before);
