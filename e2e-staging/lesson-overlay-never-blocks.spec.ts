@@ -58,7 +58,7 @@ test('a shared lesson never blocks the Prize Store Cancel button or a poll answe
     await teacher.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
     await teacher.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacherAccount!.email, password: teacherAccount!.password });
     await teacher.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-    await expect(teacher.getByRole('button', { name: /^Whiteboard/ })).toBeVisible({ timeout: 60000 });
+    await expect(teacher.getByRole('button', { name: 'Whiteboard', exact: true })).toBeVisible({ timeout: 60000 });
     await expect.poll(() => teacher.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 60000 }).toBe(true);
 
     const s = await newPage(browser, contexts);
@@ -76,7 +76,7 @@ test('a shared lesson never blocks the Prize Store Cancel button or a poll answe
     await shot(s, 'boy-prize-bought-before-teacher-shares');
 
     // The teacher shares a lesson: it covers the boy's page.
-    await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+    await teacher.getByRole('button', { name: 'Whiteboard', exact: true }).click();
     const overlay = s.locator('#fttTeacherLessonOverlay');
     await expect(overlay).toBeVisible({ timeout: 60000 });
     await shot(s, 'boy-lesson-covers-page-with-make-it-small-button');

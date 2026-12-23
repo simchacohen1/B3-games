@@ -40,3 +40,10 @@ test('the small lesson is marked as a place the Report a bug button must keep cl
   assert.match(js, /lessonOverlay\.toggleAttribute\('data-bug-avoid',on\)/);
   assert.match(js, /el\.id==='b3-report-bug-root'\)continue/);
 });
+
+// 23 Dec 2026: in the top bar this button pushed "Stop sharing my screen" onto a second line at 1366 wide. It lives in the bottom bar.
+test('Show large to everyone is in the bottom bar, only while a lesson reaches the boys', () => {
+  const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-pointer-prototype', f), 'utf8');
+  assert.match(read('classroom-annotate.js'), /id:'quick-large'[^\n]*hidden:!window\.ClassPointerBridge\?\.lessonReachesStudents\?\.\(\)/);
+  assert.doesNotMatch(read('teacher-dashboard.js'), /Show large to everyone/);
+});

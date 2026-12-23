@@ -80,7 +80,9 @@ const under = (p: Page) => p.evaluate(() => {
   const o = document.getElementById('fttTeacherLessonOverlay')!, r = o.getBoundingClientRect(), bad: string[] = [];
   for (const el of Array.from(document.querySelectorAll('button,a[href],input,select,textarea,canvas,iframe,img,h1,h2,h3,p'))) {
     if (o.contains(el)) continue;
-    const b = el.getBoundingClientRect(), s = getComputedStyle(el);
+    const box = el.getBoundingClientRect(), s = getComputedStyle(el), b = { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height };
+    // A row that scrolls inside its own box (the Yiddish game shelf) is cut off at that box's edge, not under the lesson.
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') { const q = p.getBoundingClientRect(); b.right = Math.min(b.right, q.right); b.width = b.right - b.left; }
     if (b.width < 4 || b.height < 4 || s.visibility === 'hidden' || s.display === 'none' || b.bottom <= 0 || b.top >= innerHeight) continue;
     if (b.right > r.left + 1 && b.left < r.right && b.bottom > r.top && b.top < r.bottom) bad.push(el.tagName + '#' + el.id + ' ' + (el.textContent || '').trim().slice(0, 30));
   }
@@ -98,7 +100,7 @@ test("a shared screen stays beside a boy's game, can be hidden, and opens large 
   await teacher.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, teacherAccount as any);
   await teacher.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => teacher.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 60000 }).toBe(true);
-  await expect(teacher.locator('#cpShowLarge'), 'nothing shared yet: no button').toBeHidden();
+  await expect(teacher.locator('[data-action="quick-large"]'), 'nothing shared yet: no button').toBeHidden();
 
   // He is in a game when the teacher starts to share her screen.
   const boy = await newPage(browser, { width: 1366, height: 768 }), other = await newPage(browser, { width: 1366, height: 768 });
@@ -137,6 +139,23 @@ test("a shared screen stays beside a boy's game, can be hidden, and opens large 
     expect.soft(over, name + ': nothing overlaps').toEqual([]);
   }
 
+  // A real running game: two boys play a round of Tag with the lesson beside it.
+  for (const p of [boy, other]) { await p.goto(SITE + '/multiplayer/playground.html?game=tag&pgdebug=1&classId=' + CLASS, { waitUntil: 'domcontentloaded' }); await expect(p.locator('#pgLobby')).toBeVisible({ timeout: 60000 }); await linked(p); await expect(overlay(p)).toBeVisible({ timeout: 60000 }); }
+  await boy.locator('#pgCreate').click();
+  const join = other.locator('#pgRooms .pg-room').getByRole('button', { name: 'Join' });
+  await expect(join).toBeVisible({ timeout: 40000 }); await join.click();
+  await expect(boy.locator('#pgStart')).toContainText('2 players', { timeout: 30000 }); await boy.locator('#pgStart').click();
+  const game = (p: Page) => p.evaluate(() => (window as any).__pgDebug.state());
+  await expect.poll(async () => (await game(boy)).phase, { timeout: 40000 }).toBe('play');
+  await expect.poll(async () => (await where(boy)).playing, { timeout: 60000 }).toBe(true);
+  await boy.waitForTimeout(1500);
+  const x0 = (await game(boy)).x; await boy.keyboard.down('ArrowLeft'); await boy.waitForTimeout(500); await boy.keyboard.up('ArrowLeft');
+  const x1 = (await game(boy)).x; await boy.keyboard.down('ArrowRight'); await boy.waitForTimeout(900); await boy.keyboard.up('ArrowRight');
+  expect.soft(Math.max(Math.abs(x1 - x0), Math.abs((await game(boy)).x - x1)), 'his keys still move him').toBeGreaterThan(1);
+  await shot(boy, 'boy-playing-tag-lesson-beside-the-game');
+  expect.soft(await under(boy), 'nothing of the running game is under the lesson').toEqual([]);
+  expect.soft(await findOverlaps(boy)).toEqual([]);
+
   // Hide, and it stays hidden on the next pages, also on the home page.
   await boy.goto(SITE + '/multiplayer/playground.html?classId=' + CLASS, { waitUntil: 'domcontentloaded' });
   await linked(boy); await expect(overlay(boy)).toBeVisible({ timeout: 60000 });
@@ -155,10 +174,13 @@ test("a shared screen stays beside a boy's game, can be hidden, and opens large 
 
   // The teacher needs everyone.
   await boy.locator('#fttHideTeacherShare').click();
-  await expect(teacher.locator('#cpShowLarge')).toBeVisible();
+  await expect(teacher.locator('[data-action="quick-large"]')).toBeVisible();
   await shot(teacher, 'teacher-show-large-to-everyone-button');
   expect.soft(await findOverlaps(teacher)).toEqual([]);
-  await teacher.locator('#cpShowLarge').click();
+  await teacher.setViewportSize({ width: 1024, height: 640 }); await teacher.waitForTimeout(1200);
+  await shot(teacher, 'teacher-small-laptop'); expect.soft(await findOverlaps(teacher)).toEqual([]);
+  await teacher.setViewportSize({ width: 1366, height: 768 }); await teacher.waitForTimeout(800);
+  await teacher.locator('[data-action="quick-large"]').click();
   await expect.poll(async () => (await where(boy)).width, { timeout: 15000 }).toBe(1366);
   await expect.poll(async () => (await where(boy)).playing, { timeout: 20000 }).toBe(true);
   await shot(boy, 'boy-sees-it-large-after-the-teacher-pressed');
@@ -180,6 +202,8 @@ test("a shared screen stays beside a boy's game, can be hidden, and opens large 
   await teacher.evaluate(() => (document.getElementById('stopScreen') as HTMLButtonElement).click());
   await expect(overlay(boy)).toBeHidden({ timeout: 30000 });
   await expect.poll(() => boy.evaluate(() => document.documentElement.style.paddingRight)).toBe('');
-  await expect(teacher.locator('#cpShowLarge')).toBeHidden();
+  await expect(teacher.locator('[data-action="quick-large"]')).toBeHidden();
+  await boy.waitForTimeout(1500);
   await shot(boy, 'boy-after-the-teacher-stopped');
+  expect.soft(await findOverlaps(boy)).toEqual([]);
 });
