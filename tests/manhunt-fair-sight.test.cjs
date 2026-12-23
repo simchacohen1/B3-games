@@ -53,3 +53,9 @@ test('the map shows no players in Manhunt except the flash', () => {
   assert.match(grab('drawMinimap'), /if \(L\.mode === 'manhunt'\) \{ if \(flash && p\.tm === 'h'\) dot\([^;]*;[^}]*return; \}/);
   assert.match(grab('drawMinimap'), /flash = L\.tm === 's' && hidersFlash/);
 });
+// Staging, 23 Dec 2026: "Last 30 seconds!" sat on the View button in 3D once the Steps button made that row wider.
+test('messages show below the row of view buttons', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'multiplayer', 'playground.css'), 'utf8');
+  const top = c => Number(new RegExp('\\.' + c + '\\{position:absolute;top:(\\d+)px').exec(css)[1]);
+  assert.ok(top('pg-toasts') >= top('pg-viewbar') + 34);
+});

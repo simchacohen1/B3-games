@@ -166,7 +166,10 @@ test('one whole Manhunt round: the same sight rule for both, steps, the bush, th
   await expect(seeker.locator('#pgHudTime')).toContainText('0:2');
 
   // The seeker walks into him: caught, and the seekers win.
-  await seeker.locator('#pgView').click(); await seeker.waitForTimeout(400); await shot(seeker, '09-seeker-3d-view'); await seeker.locator('#pgView').click();
+  await seeker.locator('#pgView').click(); await seeker.waitForTimeout(400); await shot(seeker, '09-seeker-3d-view');
+  const clash = await seeker.evaluate(() => { const bar = Array.from(document.querySelectorAll('.pg-viewbar button')).filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect()); const notes = Array.from(document.querySelectorAll('.pg-toast')).map(n => n.getBoundingClientRect()); return { notes: notes.length, hits: notes.filter(n => bar.some(b => n.left < b.right && n.right > b.left && n.top < b.bottom && n.bottom > b.top)).length }; });
+  console.log('messages', JSON.stringify(clash)); expect(clash.hits, 'a message never sits on the 3D buttons').toBe(0);
+  await seeker.locator('#pgView').click();
   await walk(seeker, async () => { const h = await state(hider); return [h.x, h.y]; }, 0.3, 20000, async () => (await state(hider)).tm === 's');
   await expect(seeker.locator('#pgResult')).toContainText('The seekers win', { timeout: 15000 });
   await shot(seeker, '10-caught-the-seekers-win');
