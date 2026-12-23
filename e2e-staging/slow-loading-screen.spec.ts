@@ -166,7 +166,7 @@ test('an activity on weak internet says Loading until its file is there', async 
   await expect(page.locator('#b3-gate-overlay')).toHaveCount(0, { timeout: 60000 });
   await shot(page, 'activity-weak-internet');
   await expect(game(page).locator('#status')).toBeVisible({ timeout: 90000 });
-  await expect(page.locator('#wait')).toBeHidden({ timeout: 15000 });
+  await expect(page.locator('#wait')).toBeHidden({ timeout: 90000 }); // the first part shows before the whole file is here
   await normal();
 });
 
