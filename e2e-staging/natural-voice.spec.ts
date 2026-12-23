@@ -78,6 +78,14 @@ test.beforeAll(async ({ browser }) => {
   test.setTimeout(4 * 60 * 1000);
   const o = await newPage(browser); await signInAdult(o, owner!, SITE);
   await o.evaluate(c => (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + c + '/toolGrants/class-activities').set(true), CLASS);
+  // The first boy already knows ten words, so his home screen has Shorashim's own 🔊 buttons (the class and all of this is deleted after the run).
+  const ids: string[] = JSON.parse(await (await o.request.get(SITE + '/shorashim/revamp/bank.json')).text()).levels[0].ids.slice(0, 10);
+  const word = { s: 'learning', right: { heb_to_meaning: 2 }, wrong: {}, rightDays: ['2026-12-01'], recheck: 0, due: '2026-12-08', gap: 1, recent: [], first: '2026-12-01', last: '2026-12-08', lastAct: 'match', m: 0, src: 'new' };
+  await o.evaluate(async ([c, list, w]: any) => {
+    const base = (window as any).firebase.database().ref(`shorashimPath/b3-2026/${c}/students/test_student_alef`);
+    await base.child('words').update(Object.fromEntries(list.map((id: string) => [id, w])));
+    await base.child('profile').update({ start: 1, startBy: 'test', placedAt: 1, level: 1, openLevels: [1], completed: [] });
+  }, [CLASS, ids, word]);
   boy1 = await newPage(browser); boy2 = await newPage(browser); teacher = await newPage(browser);
   await signInBoy(boy1, boys[0]); await signInBoy(boy2, boys[1]); await signInAdult(teacher, teacherAccount!, SITE);
 });
@@ -99,14 +107,12 @@ test('Shorashim: 🔊 plays a real clip to its end; again and after a reload it 
   await shot(boy1, 'shorashim-with-the-natural-voice');
 });
 
-test('Shorashim: a real 🔊 on the page itself speaks', async () => {
+test("Shorashim: the page's own 🔊 buttons speak, one after another", async () => {
   await openShorashim(boy1);
-  const own = boy1.locator('[data-say]:visible').first();
-  if (!(await own.count())) { const start = boy1.locator('#startBtn:visible'); if (await start.count()) await start.click(); }
-  await own.waitFor({ timeout: 20000 }).catch(() => undefined);
-  test.skip(!(await own.count()), 'NOT VERIFIED: this boy has no 🔊 on his first screens');
-  await own.click(); await expect.poll(async () => (await clips(boy1)).length, { timeout: 20000 }).toBeGreaterThan(0);
-  await shot(boy1, 'shorashim-own-speaker-button');
+  const own = boy1.locator('#tiles .tile .say'); await expect(own.first()).toBeVisible({ timeout: 20000 });
+  for (let i = 0; i < 3; i++) { await own.nth(i).click(); await expect.poll(async () => (await clips(boy1)).length, { message: 'word ' + (i + 1), timeout: 20000 }).toBe(i + 1); }
+  expect(await spokenByBrowser(boy1)).toEqual([]);
+  await shot(boy1, 'shorashim-own-speaker-buttons');
 });
 
 for (const [name, voices, expected] of [
