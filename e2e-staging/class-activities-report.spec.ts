@@ -43,7 +43,9 @@ async function signIn(page: Page, s: { name: string; passcode: string }) {
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
 const call = (page: Page, body: Record<string, unknown>) => page.evaluate(async b => {
-  const token = await (window as any).firebase.auth().currentUser.getIdToken();
+  const auth = (window as any).firebase.auth(); await auth.authStateReady?.();
+  for (let i = 0; !auth.currentUser && i < 100; i++) await new Promise(r => setTimeout(r, 100)); // the page may have only just opened
+  const token = await auth.currentUser.getIdToken();
   const r = await fetch('https://us-central1-fun-torah-tools-staging.cloudfunctions.net/classActivities', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(b) });
   return { status: r.status, data: await r.json().catch(() => ({})) };
 }, body);

@@ -9,11 +9,12 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;font:15px system-ui,Arial,sans-serif;color:#1f2937;background:#fff;overflow:hidden}
+body{margin:0;font:15px system-ui,Arial,sans-serif;color:#1f2937;background:#fff;overflow:hidden;display:flex;flex-direction:column}
 button{font:inherit}
 button:focus-visible{outline:3px solid #60a5fa;outline-offset:-3px}
 #msg{padding:40px 20px;text-align:center;color:#475569;font-weight:600}
-#app{height:100%;display:flex}
+/* the report takes the height that is left, so a banner above it (as on staging) never pushes its bottom off the screen */
+#app{flex:1;min-height:0;display:flex}
 #acts{flex:none;width:270px;overflow:auto;border-right:1px solid #dbe3ee;background:#f8fafc;padding:8px}
 #acts button{display:block;width:100%;text-align:left;border:1px solid transparent;border-radius:10px;background:none;padding:8px 10px;margin-bottom:4px;cursor:pointer}
 #acts button:hover{background:#eef2f7}
