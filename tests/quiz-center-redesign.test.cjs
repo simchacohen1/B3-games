@@ -61,8 +61,8 @@ test('the live grid is one table with every question, whatever the current quest
 
 test('names on the left and Score on the right stay fixed while the table scrolls sideways', () => {
   const grid = read('weekly-quiz/teacher-live-dashboard.css');
-  assert.match(grid, /td\.stname\{[^}]*position:sticky;left:0/);
-  assert.match(grid, /th\.scorecol,td\.live-mark,td\.scorecol\)\{position:sticky;right:0;background:#fff/);
+  assert.match(grid, /td\.stname\{[^}]*position:sticky;left:3px/);
+  assert.match(grid, /th\.scorecol,td\.live-mark,td\.scorecol\)\{position:sticky;right:3px;background:#fff/);
 });
 
 test('a quiz with 10 or fewer questions shows them all; locked questions are marked on their heading', () => {

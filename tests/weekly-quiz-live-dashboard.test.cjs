@@ -172,7 +172,7 @@ test('fit-the-window layout: a laptop window holds the whole page (only the grid
   const css = read('weekly-quiz/teacher-live-dashboard.css');
   assert.match(css, /@media\(min-width:1101px\)\{[\s\S]*\.wq-live\{display:grid;[^}]*grid-template-rows:auto auto minmax\(0,1fr\) auto;[^}]*height:calc\(100vh - var\(--wq-top/);
   assert.match(css, /\.wq-responses \.grid-wrap\{[^}]*overflow:auto/);
-  assert.match(css, /\.wq-grid th\.stcol,[^{]*\{[^}]*position:sticky;left:0/);
+  assert.match(css, /\.wq-grid th\.stcol,[^{]*\{[^}]*position:sticky;left:3px/);
   assert.match(css, /\.wq-more-body\{position:absolute/);
   assert.match(css, /\.wq-bar\{display:flex/);
   assert.match(read('weekly-quiz/teacher-live.js'), /--wq-top/);
