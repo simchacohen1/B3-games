@@ -67,3 +67,7 @@ test('text typed in the search box is kept when another filter is clicked right 
     assert.match(line, /readText\(\)/, h);
   }
 });
+test('the tool list styling never touches the site-wide class bar, which is a nav of its own', () => {
+  const css = /<style>([\s\S]*?)<\/style>/.exec(read('class-reports/index.html'))[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /(^|[\s{},])nav[\s{.,>]/);
+});

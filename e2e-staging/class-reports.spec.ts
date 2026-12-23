@@ -106,6 +106,7 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
   await expect(page.locator('#tools [data-tool=posuk]')).toBeVisible(LOAD);
   await expect(page.locator('#fClass')).toHaveValue(CLASS);
 
+  expect(await page.locator('.bar').evaluate(e => e.getBoundingClientRect().top), 'the site bar on top keeps its normal height').toBeLessThan(140);
   // Posuk Practice: this week = only the pesukim recorded this week
   await expect(f.locator('.wdi-t tbody tr')).toHaveCount(6, LOAD);
   await expect(f.locator('.tab-bar')).toBeHidden();
