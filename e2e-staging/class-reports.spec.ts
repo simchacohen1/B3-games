@@ -218,6 +218,8 @@ test('one filter bar for every tool, each showing its own by-boy view', async ({
     if (id === 'checklist' || id === 'chayus') await expect(f.locator('#day'), id + ': only one place to choose the day').toBeHidden();
     if (id !== 'halacha') await expect(f.locator('body'), id).toContainText('Fictional Avi', { ...LOAD, useInnerText: true });
     expect(await fits(page), id + ': no page scrolling').toBe(true);
+    const over = await page.evaluate(() => { const v = document.querySelector('#view')!.getBoundingClientRect(); return [...document.querySelectorAll('button,a')].filter(e => /Report a bug/.test(e.textContent || '')).some(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > v.left && b.bottom > v.top; }); });
+    expect(over, id + ': "Report a bug" never covers the report').toBe(false);
     await shot(page, 'more-' + id);
   }
   await tool(page, 'gematria');

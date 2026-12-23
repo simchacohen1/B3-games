@@ -41,7 +41,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .now b{color:#0f172a}.now .skip{color:#92400e}.now .hint{color:#b42318;font-weight:700}
 .now button{border:0;border-radius:8px;background:#1d4ed8;color:#fff;font-weight:700;padding:4px 12px;cursor:pointer}
 .body{flex:1;min-height:0;display:flex}
-nav{flex:none;width:200px;overflow:auto;background:#fff;border-right:1px solid #dbe3ee;padding:8px}
+/* the bottom 52px stay empty: the site's "Report a bug" button sits there, so it never covers a report */
+nav{flex:none;width:200px;display:flex;flex-direction:column;background:#fff;border-right:1px solid #dbe3ee;padding:8px 8px 52px}
+#tools{flex:1;min-height:0;overflow:auto}
 nav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;background:none;border-radius:9px;padding:8px 9px;font-size:15px;font-weight:700;color:#1f2937;cursor:pointer}
 nav button:hover{background:#f1f5f9}
 nav button[aria-current=true]{background:#dbeafe;color:#1e3a8a}
@@ -51,7 +53,7 @@ nav .more{color:#475569;font-size:14px;margin-top:4px;border-top:1px solid #e2e8
 .view{flex:1;min-width:0;display:flex}
 .view iframe{flex:1;width:100%;height:100%;border:0;background:#fff}
 .view p{margin:auto;color:#475569;font-size:16px;padding:20px;text-align:center}
-@media(max-width:760px){.body{flex-direction:column}nav{width:auto;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid #dbe3ee}nav button{width:auto;white-space:nowrap}#tools,#moreTools{display:flex}}
+@media(max-width:760px){.body{flex-direction:column}nav{width:auto;flex-direction:row;padding:8px;overflow-x:auto;border-right:0;border-bottom:1px solid #dbe3ee}nav button{width:auto;white-space:nowrap}#tools,#moreTools{display:flex}}
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
