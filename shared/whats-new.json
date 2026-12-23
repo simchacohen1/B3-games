@@ -9,7 +9,11 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
-            "Coming soon, switched off for now: stars for trying hard. Every boy earns the same 5 stars for each minute he really practices, whatever his level, with a bonus for not giving up.",
+            "Quiz Center: click a question (Q1, Q2…), then Mark this question, to mark every boy's answer one after another with ← and → arrows.",
+            "Quiz Center: a typed answer that is the same as your answer key now marks itself correct. Close answers still wait for you.",
+            "Quiz Center: Quiz control shows every question in one table. Slide it sideways; the names and the Score stay in place, and the Q1–Q10 buttons jump along it.",
+            "Quiz Center: the “Show on Zoom” button is gone from Quiz control.",
+            "Quiz Center: in a question's results, typed answers you have not marked yet now show as waiting, not as wrong.",
             "New on Teacher Home: Class Reports. Pick a tool on the left and see every boy's full work in it. Choose the class, boys, dates or \"Only problems\" once, and it stays the same for every tool.",
             "Class Reports: Daily points and Attendance now show the saved days for B3 ET and B3 WT. Before, they said nothing was saved.",
             "Class Reports: Daily Checklist and Chayus Meter open on the newest day that has something saved, with a button for each day of the week. Chumash Chidon keeps every pasuk in the week it was learned.",
@@ -19,7 +23,8 @@
             "B3 ET: Sholom Levertov now shows in the Quiz Center and in Assignments, By boy. Marks to Nigri now include him, and Nissan Eber in B3 ET Afternoon.",
             "Marks to Nigri: B3 ET Afternoon and B3 WT Afternoon can now be chosen. Their marks go to the same Nigri classes, B3 ET and B3 WT.",
             "Games: a teacher can start a game, join the boys' games, or play the computer.",
-            "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more."
+            "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more.",
+            "Coming soon, switched off for now: stars for trying hard. Every boy earns the same 5 stars for each minute he really practices, whatever his level, with a bonus for not giving up."
           ]
         },
         {
@@ -68,14 +73,14 @@
           "title": "Shorashim",
           "icon": "🌱",
           "items": [
-            "The Booklet now goes by week. Set your class's week on the Shorashim teacher page; it can move up every Sunday. Boys do that week's words first, then all the earlier weeks for Friday's test.",
             "Boys go up faster: levels now have 5 words, and a word is mastered after 3 right answers (or 2, if he gets a new word right the first 2 times).",
             "Nobody goes down, but level numbers are about double: Level 11 is now Level 21.",
             "Test my level again can now be used up to 3 times a day.",
             "Quick review: after every 3 rounds, 10 to 15 of a boy's old words come fast, one tap each. One wrong tap does not take away a mastered word; missing it again in a later round does.",
             "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level.",
             "A mistake now costs one step instead of two, and a boy is no longer held in a level by his last one or two hard words. Those words keep coming until he knows them.",
-            "Back now goes to the boy's levels instead of the home page."
+            "Back now goes to the boy's levels instead of the home page.",
+            "The Booklet now goes by week. Set your class's week on the Shorashim teacher page; it can move up every Sunday. Boys do that week's words first, then all the earlier weeks for Friday's test."
           ]
         },
         {
@@ -145,7 +150,14 @@
           "icon": "🌱",
           "items": [
             "New Perakim button: a boy picks any perek of Bereishis and practices the Shorashim words that are in it. What he masters counts on My Path too.",
-            "New \"View all words\" button in Perakim: a boy sees every word of his perek in one list, with the meaning, the picture and whether he mastered it."
+            "New \"View all words\" button in Perakim: a boy sees every word of his perek in one list, with the meaning, the picture and whether he mastered it.",
+            "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
+            "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
+            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page.",
+            "Shorashim: a boy who feels ready can press “Test my level again” on My Path, once a day. He can only move up. The Shorashim teacher page shows when he tested and how many levels he jumped.",
+            "Shorashim: the test that finds a boy’s level is fairer. It asks 5 to 8 words at each level it tries (not just 2), and stops where he starts missing.",
+            "Shorashim: each English answer now shows its word’s approved picture. If one answer has no picture, that question shows none.",
+            "Shorashim: the home screen now fits on zoomed-in or small screens and under the homework bar. “Play a round” and the buttons are no longer cut off."
           ]
         },
         {
@@ -229,7 +241,8 @@
           "items": [
             "New first tab, “Who did it?”: one grid of which boys did which pesukim. A red ✗ means most of the class recorded that pasuk and he did not. Tap a square to hear it, tap a boy for his list.",
             "“Needs attention” now goes by those missing pesukim, not by how many days went by.",
-            "Chumash חידון questions: a boy who tapped words on one pasuk and then moved to another no longer gets “Could not check your answer”."
+            "Chumash חידון questions: a boy who tapped words on one pasuk and then moved to another no longer gets “Could not check your answer”.",
+            "Posuk Marking: a recording plays only when you press Play or are in Start marking, never by itself. Student Screens stay silent when a boy listens to his own recording."
           ]
         },
         {
@@ -247,7 +260,12 @@
             "Class Pointer in two tabs: share an Interactive or whiteboard from one and watch Student Screens in the other. The boys always follow the tab that shares, whichever you opened first.",
             "Interactive: “Not seeing it” now says when a boy’s page is closed and he only sees the lock.",
             "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”).",
-            "Student Screens in its own tab: the tiles stay up to date by themselves, also after that tab was in the background or the lesson tab was refreshed. No need to refresh."
+            "Student Screens in its own tab: the tiles stay up to date by themselves, also after that tab was in the background or the lesson tab was refreshed. No need to refresh.",
+            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards.",
+            "With a PDF open, Send to students now has \"This PDF\": one tap and every boy gets his own copy.",
+            "Show to class: Stop now always closes it on every boy's screen, also for a boy with a slow connection.",
+            "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom.",
+            "Interactive: workbook pages now fill the width of the screen, like a PDF, for you and for the boys. Full screen makes them bigger, so the words are easy to read."
           ]
         },
         {
