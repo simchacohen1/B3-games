@@ -408,12 +408,12 @@ function cardBody(a){
   if(a.status==='returned'){var fix=el('div',null,'note');fix.append(el('strong','↩ Your teacher sent this back. '),document.createTextNode(a.feedback||'Listen to what to fix.'));
     if(last&&last.noteVoiceId)fix.append(H.instructionPlayer(function(){return send({action:'voiceRead',messageId:last.noteVoiceId})},{label:'🔊 Listen to your teacher’s note'}));
     fix.append(el('p','Fix it or send new photos, then press Hand In Again.','muted'));c.append(fix)}
+  // Workbook pages: one place for each page, above the microphone so he sees them first. The general photo box stays only when something else is asked too.
+  var pageItems=(a.items||[]).filter(function(i){return HI.pagesOf(i).length}),loose=HW.otherFiles(a.items,now.files);
+  if(pageItems.length)c.append(HW.pagesBox({key:a.id,items:pageItems,files:a.files,earlier:HW.earlierIds(a),canRemove:a.status!=='approved',send:send,onSent:refresh}));
   // Every homework always has a microphone (#755): the recording goes straight to the teacher, who hears it when checking the work.
   c.append(H.recordings({role:'student',key:a.id,messages:now.messages,send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh,
     onStart:function(){cardRecording=true},onEnd:function(){cardRecording=false}}));
-  // Workbook pages: one place for each page. The general photo box stays only when something else is asked too.
-  var pageItems=(a.items||[]).filter(function(i){return HI.pagesOf(i).length}),loose=HW.otherFiles(a.items,now.files);
-  if(pageItems.length)c.append(HW.pagesBox({key:a.id,items:pageItems,files:a.files,earlier:HW.earlierIds(a),canRemove:a.status!=='approved',send:send,onSent:refresh}));
   // Photos and files (pictures of the workbook, a PDF): chosen, checked, then sent to the teacher.
   var filesBox=pageItems.length&&pageItems.length===a.items.length&&!loose.length?null:HF.uploader({key:a.id,files:loose,canChange:true,handedIn:a.status==='submitted'||a.status==='approved',canRemove:a.status!=='approved',send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(filesBox)c.append(filesBox);
   var before=H.handInHistory({role:'student',record:a,send:send});if(before)c.append(before);

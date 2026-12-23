@@ -129,5 +129,6 @@ test('the pages are wired in: picker, boy tiles, teacher view, and the two serve
   assert.ok(te.includes("type!=='workbook'||!!(state.data&&state.data.features&&state.data.features.workbooks)"), 'hidden until the server knows it');
   assert.ok(te.includes('HW.pagesView({') && te.includes("action:'workbookSave'"));
   assert.ok(st.includes('HW.pagesBox({'));
+  assert.ok(st.indexOf('HW.pagesBox({') < st.indexOf('c.append(H.recordings({'), 'the boy sees his pages before the microphone');
   for (const f of ['homework-items-core.cjs', 'homework-files-core.cjs']) assert.equal(read('backend/functions/' + f), read('backend/functions/homework-staging/' + f), f);
 });
