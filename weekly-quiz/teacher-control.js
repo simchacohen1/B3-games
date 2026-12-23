@@ -162,7 +162,7 @@ function attachLiveLaunch(id) {
   liveLaunchRef = db.ref(QROOT + '/launches/' + id); liveResponseRef = db.ref(QROOT + '/responses/' + id); liveCompletionRef = db.ref(QROOT + '/completions/' + id);
   const active = idv => byId(idv) && byId(idv).classList.contains('active');
   liveLaunchRef.on('value', s => { liveLaunch = s.val(); if (liveLaunch && liveLaunch.activeQuestion !== undefined && !liveQuestionPinned) currentQ = Number(liveLaunch.activeQuestion) || 0; renderLive(); renderLiveGrid(); });
-  liveResponseRef.on('value', s => { liveResponses = s.val() || {}; allResponses[id] = liveResponses; renderLiveGrid(); if (active('panelResults')) renderResults(); if (active('panelProgress')) renderStudentProgress(); if (active('panelSetup')) renderPendingAssignments(); });
+  liveResponseRef.on('value', s => { liveResponses = s.val() || {}; allResponses[id] = liveResponses; renderLiveGrid(); if (typeof renderMarkQuestion === 'function') { renderMarkQuestion(); autoMarkWaiting([id]); } if (active('panelResults')) renderResults(); if (active('panelProgress')) renderStudentProgress(); if (active('panelSetup')) renderPendingAssignments(); });
   liveCompletionRef.on('value', s => { completions[id] = s.val() || {}; if (active('panelResults')) renderResults(); if (active('panelProgress')) renderStudentProgress(); if (active('panelSetup')) renderPendingAssignments(); renderLiveGrid(); });
 }
 let liveQuestionPinned = false;
@@ -398,7 +398,7 @@ function renderLiveGrid(force) {
   const toMark = WQMarks.pendingCount(qs.length, liveResponses);
   const tile = (label, value) => '<div class="summary"><div>' + label + '</div><b>' + value + '</b></div>';
   byId('liveSummary').innerHTML = tile('Total students', students.length) + tile('Finished', finished) + tile('Answers submitted', totalAnswered) + tile('Marks sent', marksSent) + tile('Points so far', WQTypes.fmtPoints(totalCorrect))
-    + (toMark ? '<div class="summary summary-mark" id="freeTextLeft" role="status" title="Open a typed answer (a cell marked ...) and mark it. The marks cannot be sent to Nigri until none are left.">&#9998; <b>' + toMark + '</b> <div>left to mark</div></div>' : '');
+    + (toMark ? '<div class="summary summary-mark" id="freeTextLeft" role="status" title="Click a question (Q1, Q2 ...) and then Mark this question, or a cell marked ... for one answer. The marks cannot be sent to Nigri until none are left.">&#9998; <b>' + toMark + '</b> <div>left to mark</div></div>' : '');
 }
 
 // A boy's name opens a small menu: move him to a question (Move him) or give him a retake.

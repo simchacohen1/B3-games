@@ -145,7 +145,8 @@ function openQuestionResults(i) {
     ? '<div class="qr-wrong">Most common wrong answer: <b dir="auto">' + esc(r.topWrong.text) + '</b> <span class="muted">(' + r.topWrong.count + ' boy' + (r.topWrong.count === 1 ? '' : 's') + ')</span></div>'
     : '<div class="qr-wrong muted">' + (answered ? 'Nobody got it wrong.' : 'No answers yet.') + '</div>';
   html += '<div class="qr-key small">Correct answer: <b dir="auto">' + esc(questionKeyText(r.q, activeLaunchId)) + '</b></div>';
-  html += '<div class="modal-actions"><button class="secondary" onclick="byId(\'qResultsModal\').classList.add(\'hidden\')">Close</button></div>';
+  const left = markQuestionItems(activeLaunchId, i).filter(x => WQMarks.isPending(x.r)).length;
+  html += '<div class="modal-actions"><button class="primary" id="markQuestionBtn"' + (answered ? '' : ' disabled title="No answers yet"') + ' onclick="openMarkQuestion(' + i + ',\'live\')">✎ Mark this question' + (left ? ' (' + left + ' left)' : '') + '</button><button class="secondary" onclick="byId(\'qResultsModal\').classList.add(\'hidden\')">Close</button></div>';
   body.innerHTML = html; m.classList.remove('hidden');
 }
 
