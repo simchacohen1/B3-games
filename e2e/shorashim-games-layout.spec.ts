@@ -455,7 +455,7 @@ for (const size of SIZES) {
   test(`level finished at ${size.width}x${size.height}: a big celebration with "Start Level 2"`, async ({ context, page }) => {
     test.setTimeout(120_000);
     const ids: string[] = BANK().levels[0].ids, last = ids[4];
-    await page.setViewportSize(size); await setUp(page, context, 'intro', { words: Object.fromEntries(ids.map(i => [i, i === last ? NEARLY : MASTERED])) });
+    await page.setViewportSize(size); await setUp(page, context, 'intro', { words: Object.fromEntries(ids.map(i => [i, i === last ? { ...NEARLY, sp: 2 } : MASTERED]).concat(BANK().levels[1].ids.map((i: string) => [i, { ...NEARLY, right: { heb_to_meaning: 3 } }]))) }   /* Level 2's words are met already, so the last word of Level 1 is asked first */);
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
     await expect(page.locator('#levelCount')).toHaveText('4 of 5 mastered, 1 more to finish');
@@ -532,7 +532,7 @@ for (const size of SIZES) {
 
   test(`quick review at ${size.width}x${size.height}: every 3 rounds, one tap each, a miss keeps the word mastered, the time runs out by itself, then his round`, async ({ context, page }) => {
     test.setTimeout(120_000);
-    const ids: string[] = BANK().levels.slice(0, 2).flatMap((l: any) => l.ids).slice(0, 12), errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
+    const ids: string[] = BANK().levels.slice(0, 3).flatMap((l: any) => l.ids).slice(0, 12), errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
     await page.setViewportSize(size); await setUp(page, context, 'intro', { rounds: 3, words: Object.fromEntries(ids.map(i => [i, MASTERED])) });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });

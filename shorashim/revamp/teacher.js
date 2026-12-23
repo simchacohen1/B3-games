@@ -76,7 +76,7 @@
         const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
         const note = r.data.teacher || {};
         // the level the teacher set counts at once, even before the boy has opened the page and picked it up
-        const eff = E.resolvePlacement(r.data.profile || {}, note, bank, (r.data.points || {}).unlocked), prof = E.updateProfile(bank, words, eff.profile).profile;   // his level worked out now, never the saved number (it may be from the levels of 10)
+        const eff = E.resolvePlacement(r.data.profile || {}, note, bank, (r.data.points || {}).unlocked), prof = Number(eff.profile.start) ? E.updateProfile(bank, words, eff.profile).profile : eff.profile;   // his level worked out now, never the saved number (it may be from the levels of 10)
         const sm = E.summary(bank, words, prof);
         const d = (r.data.daily || {})[day];
         const last = prof.lastActive;
