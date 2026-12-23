@@ -84,8 +84,18 @@ test('Student Screens never keeps the tiles of a lesson that is gone', async ({ 
     expect(await b.evaluate(() => (window as any).__same), 'the tab was not reloaded').toBe(true);
   };
   const cleared = async (why: string) => {
-    await b.waitForTimeout(25000);
-    const view = (await b.locator('.boards-view').innerText()).replace(/\s+/g, ' ');
+    // The lesson really is gone: no tab of this computer answers for it.
+    const answers = await b.evaluate(async () => {
+      const ws = (window as any).B3_APP_CONTEXT?.workspaceId || '', c = new BroadcastChannel('cp-teacher-tabs:' + ws + ':' + (new URL(location.href).searchParams.get('class') || ''));
+      let n = 0; c.onmessage = e => { if (e.data?.t === 'owner') n += 1; }; c.postMessage({ t: 'probe', from: 'test-probe' });
+      await new Promise(r => setTimeout(r, 1500)); c.close(); return n;
+    });
+    console.log('GONE', why, 'tabs of the teacher:', a.context().pages().map(p => p.url().replace(SITE, '')).join(' '), 'answering:', answers);
+    expect(answers, why + ': no lesson is open').toBe(0);
+    await b.waitForTimeout(23500);
+    const list = await b.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).map((m: any) => Date.now() - m.lastPing));
+    console.log('GONE', why, 'last sign of each boy, ms ago:', JSON.stringify(list));
+    const view = (await b.locator('#boardsView').innerText()).replace(/\s+/g, ' ');
     console.log('GONE', why, 'tiles:', JSON.stringify(await tags()), 'page says:', view.slice(0, 420));
     await shot(b, why.replace(/\W+/g, '-') + '-25-seconds-later');
     expect.soft(await tags(), why + ': no tile of the old lesson is left').toEqual([]);
@@ -98,7 +108,7 @@ test('Student Screens never keeps the tiles of a lesson that is gone', async ({ 
   // ---- 1. The lesson ends while this tab is in the background ----
   await b.evaluate(() => (window as any).__setBackground(true));
   await a.waitForTimeout(20000);
-  await a.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
+  await a.goto('about:blank');
   await a.waitForTimeout(3000);
   await b.evaluate(() => (window as any).__setBackground(false));
   await cleared('lesson ended in the background');
@@ -107,7 +117,9 @@ test('Student Screens never keeps the tiles of a lesson that is gone', async ({ 
   await shot(b, 'live-again-by-itself');
 
   // ---- 2. The lesson tab crashes: nothing at all is said ----
-  await a.goto('chrome://crash').catch(() => undefined);
+  // (headless Chrome has no chrome://crash page to open; the browser's own command does it)
+  const cdp = await a.context().newCDPSession(a);
+  await Promise.race([cdp.send('Page.crash').catch(() => undefined), b.waitForTimeout(3000)]);
   await cleared('lesson tab crashed');
   a = await b.context().newPage();
   await teach(a);
