@@ -192,4 +192,17 @@ test("What's open, when: closing during a break asks first", async ({ browser })
   await recess.click(); await recess.getByRole('button', { name: 'Close it now' }).click();
   await expect(recess).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
   await shot(t, '7-closed-after-yes');
+  // The real save (oneLockSave) wrote it down: newest first, with his name, and it shows in the list.
+  const log = async () => Object.values(((await (await rest(LOCK + '/log')).json()) || {}) as any) as any[];
+  await expect.poll(async () => (await log())[0], { timeout: 30000 }).toMatchObject({ did: 'close', what: 'Recess games', who: 'class' });
+  const first = (await log())[0];
+  expect(first.by).toBeTruthy(); expect(Math.abs(Date.now() - first.at)).toBeLessThan(5 * 60000); expect(first.until).toBeGreaterThan(Date.now());
+  await t.locator('#rows [data-cat=davening]').click();
+  await t.locator('#rows .asking[data-cat=davening]').getByRole('button', { name: '15 min', exact: true }).click();
+  await expect(t.locator('#rows [data-cat=davening]')).toHaveAttribute('data-state', 'open', { timeout: 60000 });
+  await expect.poll(async () => (await log()).map(x => x.did + ' ' + x.what), { timeout: 30000 }).toEqual(['open Davening', 'close Recess games', 'close Recess games']);
+  await t.getByRole('button', { name: 'Who changed it' }).click();
+  await expect(t.locator('#logList .logrow')).toHaveCount(3);
+  await expect(t.locator('#logList .logrow').first()).toContainText(first.by + ' opened Davening until');
+  await shot(t, '7-who-changed-it-real-saves');
 });
