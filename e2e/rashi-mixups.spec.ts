@@ -16,8 +16,9 @@ async function openBoy(context: BrowserContext, mixups: any) {
   await context.addInitScript(({ me, mixups }) => {
     const w = window as any, store: any = w.__store = { [me]: { mixups }, 'b3Games/students/test_student/profile': { name: 'Test Student', active: true } };
     const fb = w.firebase, base = fb.database;
+    const copy = (v: any) => v == null ? null : JSON.parse(JSON.stringify(v));   // like the real database: never the same object
     const read = (p: string) => { if (p in store) return store[p]; const k = Object.keys(store).find(k => p.startsWith(k + '/')); return k ? p.slice(k.length + 1).split('/').reduce((v: any, x) => v?.[x], store[k]) ?? null : null; };
-    const db = () => { const d = base(), ref = d.ref; return { ...d, ref: (p: string) => { const r = ref(p); const v = () => read(p);
+    const db = () => { const d = base(), ref = d.ref; return { ...d, ref: (p: string) => { const r = ref(p); const v = () => copy(read(p));
       const own = p.startsWith(me + '/mixups/');
       return { ...r, once: async () => ({ val: v, exists: () => v() != null }), transaction: async (fn: Function) => { if (own) store[me].mixups[p.split('/').pop()!] = fn(v()); return {}; } }; } }; };
     fb.database = Object.assign(db, base);
@@ -63,6 +64,7 @@ test('top 3 pairs only; the round has only those letters as questions, fixes pai
   expect(await overlapsAtEverySize(page)).toEqual([]);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.locator('#mixGo').click();
+  await page.waitForTimeout(700);   // the card fades in
   await shot(page, '2-boy-practice-question');
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight), 'practice fits one screen').toBeLessThanOrEqual(1);
   expect(await overlapsAtEverySize(page)).toEqual([]);
@@ -90,6 +92,8 @@ test('a wrong answer in the round counts, shows the right letter and waits for N
   const t = await target(page, '#mixArea'), other = t === 'ס' ? 'ם' : 'ס';
   await page.locator('#mixArea .choice-btn').getByText(other, { exact: true }).click();
   await expect(page.locator('#mixArea .choice-btn.correct')).toHaveText(t);
+  await shot(page, '4-boy-wrong-answer');
+  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight), 'fits with Next showing').toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: 'Next →' }).click();
   await expect(page.locator('#mixArea .sim-status')).toContainText('Question 2 of 8');
   expect((await saved(page))['םס'].open).toBe(3);
