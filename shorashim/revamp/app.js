@@ -10,13 +10,34 @@
   const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-rvdone', 'v-perakim', 'v-allwords'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
-  const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
+  const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); markBack(v); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
   const status = (t, err, ms) => { const s = $('status'); s.textContent = t || ''; s.title = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) { s.textContent = ''; s.title = ''; } }, ms || 2500); };
+  /* Back (22 Dec 2026: the only way back was to the site's home page). Inside Shorashim the arrow at the top and the browser's own Back
+     go to his levels; from his levels they leave as before. The word check is left alone: leaving it in the middle loses it. */
+  const backLink = document.querySelector('header .back'), homeText = backLink.textContent;
+  let viewNow = '', inHistory = false;
+  const canGoBack = () => !!st.profile && st.mode !== 'place' && !['', 'v-load', 'v-blocked', 'v-pintro', 'v-home'].includes(viewNow);
+  function markBack(v) {
+    viewNow = v; const inside = canGoBack();
+    backLink.textContent = inside ? '← Back to my levels' : homeText;
+    if (inside && !inHistory) { inHistory = true; try { history.pushState({ shorashim: 1 }, ''); } catch (e) { inHistory = false; } }
+  }
+  function backToLevels() {
+    if (!canGoBack()) return false;
+    if (st.mode === 'speed') speedDone();             // each of these saves what he did so far
+    else if (st.mode === 'review') reviewEnd();
+    else if (st.round) finishRound();
+    if (viewNow === 'v-friends') window.ShorashimFriends.leave();
+    renderHome();
+    return true;
+  }
+  backLink.addEventListener('click', ev => { if (backToLevels()) ev.preventDefault(); });
+  window.addEventListener('popstate', () => { if (!inHistory) return; inHistory = false; if (!backToLevels()) history.back(); });
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
   const clock = window.ShorashimActive.watch(window.ShorashimActive.create(), document);   // time he really practised
   const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
 
-  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false, shSeen: {}, again: null };
+  const st = { demo: false, bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false, shSeen: {}, again: null };
 
   function speak(text) {
     try {
@@ -192,7 +213,8 @@
     show('v-home');
   }
   /* The Shoresh mode (owner 2026-12-22): his own choice, closed until he mastered every word of the perek (Perakim) or finished a level (My Path, Booklet). */
-  const shoreshNow = () => E.shoreshMode(st.bank, st.words, st.profile, tabOfKey(st.side) === 'perek');
+  const shoreshNow = () => st.demo ? E.shoreshMode(st.bank, {}, { completed: st.bank.levels.map(l => l.n) }, false)   // a teacher shows it to the class: open at once
+    : E.shoreshMode(st.bank, st.words, st.profile, tabOfKey(st.side) === 'perek');
   const wordsLeft = n => n + (n === 1 ? ' word' : ' words') + ' to go';
   function renderShoreshBtn() {
     const m = shoreshNow(), b = $('shoreshBtn');
@@ -342,11 +364,11 @@
      (engine: quick). Time running out shows the answer: no point, not wrong, and the word comes back in the next Quick review. ---------- */
   const REVIEW_EVERY = 3, ANSWER_MS = { right: 250, wrong: 900, late: 1300 };
   // rounds finished, counted on this device (the saved summary has no round count, and adding one would need a database rules change)
-  const roundsKey = () => 'shorashimRounds:' + String(sessionStorage.getItem('b3Games_studentId') || '');
+  const roundsKey = () => 'shorashimRounds:' + (st.demo ? 'teacher-demo' : String(sessionStorage.getItem('b3Games_studentId') || ''));
   const roundsDone = () => { try { return Number(localStorage.getItem(roundsKey())) || 0; } catch (e) { return ((st.summary && st.summary.sessions) || 0); } };
   const countRound = () => { try { localStorage.setItem(roundsKey(), String(roundsDone() + 1)); } catch (e) { /* private mode */ } };
   // the words he was slow on and the last round a Quick review came before, on this device (no database field for it)
-  const quickKey = () => 'shorashimQuick:' + String(sessionStorage.getItem('b3Games_studentId') || '');
+  const quickKey = () => 'shorashimQuick:' + (st.demo ? 'teacher-demo' : String(sessionStorage.getItem('b3Games_studentId') || ''));
   const quickNote = () => { let n = null; try { n = JSON.parse(localStorage.getItem(quickKey()) || 'null'); } catch (e) { /* private mode */ } n = n || st.quickNote || {}; return { slow: Array.isArray(n.slow) ? n.slow : [], at: Number(n.at) || 0 }; };
   const keepQuick = change => { const n = st.quickNote = Object.assign(quickNote(), change); try { localStorage.setItem(quickKey(), JSON.stringify(n)); } catch (e) { /* private mode */ } };
   const markSlow = (id, slow) => { const l = quickNote().slow.filter(x => x !== id); if (slow) l.push(id); keepQuick({ slow: l.slice(-200) }); };
@@ -566,7 +588,7 @@
 
   /* ---------- Meet the shoresh: before a new shoresh's games, the shoresh big (the word with nekudos, its root letters marked), its meaning,
      its picture, a 🔊 he presses (nothing plays by itself) and 2-3 real words built from it. Shown once per shoresh (remembered on this device). ---------- */
-  const metKey = () => 'shorashimMet:' + String(sessionStorage.getItem('b3Games_studentId') || '');
+  const metKey = () => 'shorashimMet:' + (st.demo ? 'teacher-demo' : String(sessionStorage.getItem('b3Games_studentId') || ''));
   const metList = () => { try { return JSON.parse(localStorage.getItem(metKey()) || '[]'); } catch (e) { return []; } };
   const metRoot = id => metList().includes(id);
   const markMet = id => { try { const l = metList(); if (!l.includes(id)) { l.push(id); localStorage.setItem(metKey(), JSON.stringify(l.slice(-500))); } } catch (e) { /* private mode */ } };
@@ -731,7 +753,8 @@
   function levelUp(n) {
     const size = (st.bank.levels[n - 1] || { ids: [] }).ids.length, nextLv = levelInfo().n;
     $('luText').textContent = '🎉 Level ' + n + ' complete! 🎉';
-    $('luSub').textContent = 'You mastered all ' + size + ' words. +' + R.LEVEL_BONUS + ' ⭐';
+    const hard = (st.bank.levels[n - 1] || { ids: [] }).ids.filter(id => E.statusOf(st.words[id]) !== 'mastered').length;   // passed with his last hard words still open (engine: lastWords)
+    $('luSub').textContent = (hard ? 'You worked hard! ' + (hard === 1 ? '1 word' : hard + ' words') + ' will keep coming until you know ' + (hard === 1 ? 'it' : 'them') + '.' : 'You mastered all ' + size + ' words.') + ' +' + R.LEVEL_BONUS + ' ⭐';
     levelMap($('luMap'), 2);
     $('luGo').textContent = nextLv > n ? 'Start Level ' + nextLv + ' →' : 'Continue';
     $('luGo').onclick = () => next();
@@ -842,9 +865,17 @@
     show('v-pdone');
   }
 
+  /* The class of a teacher demo: the link's class, else the class he picked for the whole site. Only his own classes. */
+  function demoClass(account) {
+    const owner = (account.access || {}).role === 'admin', own = ((account.access || {}).classIds || []).filter(id => id !== '*');
+    const asked = new URLSearchParams(location.search).get('class') || '', ok = id => /^[A-Za-z0-9_-]{1,64}$/.test(id) && (owner || own.includes(id));
+    const site = window.B3MultiplayerIdentity ? window.B3MultiplayerIdentity.siteClass(account.user.uid, own, owner) : '';
+    return { workspaceId: window.B3_WORKSPACE_ID || 'b3-2026', classId: [asked, site, own[0] || '', owner ? 'et' : ''].find(ok) || '' };
+  }
+
   /* ---------- start ---------- */
   async function start() {
-    const studentId = String(sessionStorage.getItem('b3Games_studentId') || '').trim();
+    let studentId = String(sessionStorage.getItem('b3Games_studentId') || '').trim();
     $('who').textContent = String(sessionStorage.getItem('b3Games_studentName') || '');
     $('startBtn').onclick = () => begin();
     $('nextBtn').onclick = () => next();
@@ -890,14 +921,15 @@
       if (!window.firebase || !window.B3_FIREBASE_CONFIG) throw new Error('Firebase not loaded');
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
       const account = window.B3TeacherAccountReady ? await window.B3TeacherAccountReady : null;
-      if (!studentId) {
-        if (account && account.user && account.authorized) return block('Students use this page. Teachers: open the teacher page for this class.');
-        return block('Sign in on Fun Torah Tools first, then open Shorashim.');
-      }
+      // A teacher plays it as a demo for his class: the class's own word list, an empty made-up boy, and nothing is ever saved.
+      const acting = window.B3SiteSettings && window.B3SiteSettings.getActingStudent && window.B3SiteSettings.getActingStudent();
+      st.demo = !!(account && account.user && account.authorized && !acting);
+      if (st.demo) { studentId = ''; $('who').textContent = 'Teacher demo'; }
+      else if (!studentId) return block('Sign in on Fun Torah Tools first, then open Shorashim.');
       if (firebase.auth && !firebase.auth().currentUser) await new Promise(res => { const off = firebase.auth().onAuthStateChanged(u => { if (u) { off(); res(); } }); setTimeout(() => { off(); res(); }, 4000); });
       const db = firebase.database();
-      const info = await window.FunTorahStudentClass.resolve(db, studentId);
-      if (!info.classId) return block('Ask your teacher to add you to a class.');
+      const info = st.demo ? demoClass(account) : await window.FunTorahStudentClass.resolve(db, studentId);
+      if (!info.classId) return block(st.demo ? 'Choose a class first: open Shorashim from your Teacher Home.' : 'Ask your teacher to add you to a class.');
       // No separate on/off switch (owner, 2026-12-14): the usual Shorashim open/close for the class (game-gate.js) decides.
       const settings = await S.readSettings(db, info.workspaceId, info.classId);
       // the list the teacher chose for this class: every question, the placement test and the games use only its words
@@ -908,7 +940,7 @@
       if (act.error) return block(act.error + ' Ask your teacher.');
       st.list = act; st.listKey = key; const bank = st.bank = act.bank;
       if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });   // words that have a shoresh in the shoresh bank (the Shoresh mode)
-      st.store = S.forStudent(db, info.workspaceId, info.classId, studentId);
+      st.store = st.demo ? S.forDemo() : S.forStudent(db, info.workspaceId, info.classId, studentId);
       const data = await st.store.load();
       st.pictures = await S.readPictures(db).catch(() => ({}));
       st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });

@@ -12,7 +12,7 @@
 <script src="../shared/grade-alerts-core.js?v=20261203-grades"></script>
 <script src="../shared/redo-notice.js?v=20261203-grades"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261203-grades"></script>
-<script src="../game-gate.js?v=20261220-ol6" data-game-id="posuk-practice-scroll"></script>
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="posuk-practice-scroll"></script>
 <script>
 /* חידון (quiz) mode. The AI comprehension questions (tap the Hebrew words)
    live in their own home tile, which opens this same page with ?mode=quiz.
@@ -2771,6 +2771,7 @@ window.addEventListener('load', async () => {
   if(account.user&&account.authorized&&!window.B3SiteSettings.getActingStudent()){
     enableTeacherPreview();studentId='teacher_preview';studentName='Teacher Preview';enterApp();return;
   }
+  window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
   const sharedId=sessionStorage.getItem('b3Games_studentId'),sharedName=sessionStorage.getItem('b3Games_studentName'),sharedPin=sessionStorage.getItem('b3Games_classPin');
   if(sharedId&&sharedName&&sharedPin){
     setNameGateMsg('Checking your existing sign-in…');
@@ -3114,7 +3115,7 @@ perekSelect.onchange = async () => {
 };
 
 async function loadSelectedPesukim(){
-  if(toolIsLockedNow()){ resetScroll(); return; }
+  if(toolIsLockedNow()){ resetScroll(); sayClosed(); return; }
   const perekNum = parseInt(perekSelect.value);
   const startPosuk = parseInt(posukSelect.value);
   if(!startPosuk){ resetScroll(); return; }
@@ -3331,8 +3332,13 @@ function toolIsLockedNow(){
     return !!(L&&L.feature&&L.isLocked(L.feature));
   }catch(_e){return false}
 }
+// Locked: say so. Before, a tap on a posuk did nothing at all and the boy thought the page was broken (B3 WT, 21 Dec 2026).
+function sayClosed(){
+  const m=document.getElementById('fetchMsg');
+  if(m)m.textContent='🔒 Posuk Practice is closed right now. Ask your teacher.';
+}
 async function goToPosuk(direction){
-  if(toolIsLockedNow())return;
+  if(toolIsLockedNow()){sayClosed();return;}
   if(currentIsRange) return;
   const btn = document.getElementById(direction === 1 ? 'nextPosukBtn' : 'prevPosukBtn');
   btn.disabled = true;
