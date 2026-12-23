@@ -5,7 +5,7 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // Shorashim boy page: click EVERY button and card on the home and game screens. Each one must be reachable (nothing sits on top of it)
-// and must do something: open its screen, play the sound, or show what it is for ("Coming soon" for Booklet and Perek).
+// and must do something: open its screen, play the sound, or show what it is for (Booklet and Perakim open their own words).
 // Also "Skip this activity": it moves to a different game style in the same round, counts as neither right nor wrong, is saved per style, and the teacher sees it.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
@@ -134,13 +134,14 @@ test('every button and card on the boy home and game screens does something; Ski
       await expect.poll(async () => (await hits()) > h0 || (await spokenN()) > sp0, { message: what + ' did nothing', timeout: 4000 }).toBe(true);
     };
 
-    // ---- tabs: My Path says where he is; Booklet and Perek say "coming soon"
+    // ---- tabs: My Path says where he is; Booklet opens on its week, Perakim on the list of perakim, and My Path comes back
     const tabs = s.locator('#tabs .tab');
     await expect(tabs).toHaveCount(3);
     await doesSomething(tabs.nth(0), 'My Path tab'); await expect(s.locator('#status')).toContainText('My Path');
-    await doesSomething(tabs.nth(1), 'Booklet tab'); await expect(s.locator('#status')).toContainText(/coming soon/i);
-    await shot(s, 'booklet-tab-coming-soon');
-    await doesSomething(tabs.nth(2), 'Perek tab'); await expect(s.locator('#status')).toContainText(/coming soon/i);
+    await tabs.nth(1).click(); await expect(s.locator('.tab.on')).toContainText('Booklet', { timeout: 15000 }); await expect(s.locator('#levelTitle')).toHaveText(/^Week \d+$/);
+    await shot(s, 'booklet-tab-opens-on-its-week');
+    await tabs.nth(2).click(); await expect(s.locator('#v-perakim')).toBeVisible({ timeout: 15000 });
+    await tabs.nth(0).click(); await expect(s.locator('.tab.on')).toHaveText('My Path', { timeout: 15000 });
     await expect(s.locator('#v-home')).toBeVisible();
     await mark('#tabs .tab');
 
