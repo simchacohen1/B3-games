@@ -41,6 +41,8 @@ const LOCK_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RANGE = 40;
 const MAX_MISTAKES = 100;
 const REDO_NOTE_MAX = 300;
+// A teacher's short note as it is saved: one line, no angle brackets, at most 300 characters.
+const cleanNote = text => [...String(text == null ? '' : text)].filter(c => c >= ' ' && c !== '<' && c !== '>').join('').trim().slice(0, REDO_NOTE_MAX);
 const SOURCES = Object.freeze({ submit: 'posuk-submit', gold: 'posuk-gold', refund: 'posuk-refund' });
 
 const validKey = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
@@ -87,9 +89,6 @@ function blockedReason(row, now){
 }
 
 const balanceCore = require('./rewards-balance-core.cjs');
-
-// A teacher's short note as it is saved: one line, no angle brackets, at most 300 characters.
-const cleanNote = text => [...String(text == null ? '' : text)].filter(c => c >= ' ' && c !== '<' && c !== '>').join('').trim().slice(0, REDO_NOTE_MAX);
 
 function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRewards', resolveRewardStudentId, studentInfo, fileExists }){
   const reviewsRef = sid => rtdb.ref(`posukPractice/reviews/${sid}`);
