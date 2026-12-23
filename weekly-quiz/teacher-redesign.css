@@ -379,7 +379,7 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 /* room for the Report a bug button in the bottom corner, so it never sits on a quiz */
 .home-stack .home-quizzes{padding-bottom:30px}
 /* each quiz */
-.home-stack #quizList>.quiz-item.qrow{min-height:54px;padding:6px 10px 6px 12px;gap:12px;margin-bottom:6px;border-radius:12px;border-left-width:6px}
+.home-stack #quizList>.quiz-item.qrow{min-height:52px;padding:5px 10px 5px 12px;gap:12px;margin-bottom:5px;border-radius:12px;border-left-width:6px}
 .home-stack .qrow .quiz-item-title{font-size:18px;line-height:1.35}
 .home-stack .qrow .quiz-item-meta{font-size:16px;gap:8px}
 .home-stack .qrow .quiz-item-meta .chip{font-size:16px;padding:3px 11px;line-height:1.4}
