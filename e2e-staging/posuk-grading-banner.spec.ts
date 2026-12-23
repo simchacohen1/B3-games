@@ -112,7 +112,7 @@ test('teacher: Send redo (no mark), redo with a mark, plain mark; boy: banner, n
   await tp.addScriptTag({ content: 'window.__gv = gradeView; window.__rr = gradeRerender;' });
   await tp.evaluate(async () => { (window as any).__gv.sid = 'test_student_alef'; await (window as any).__rr(); });
   await tp.waitForTimeout(4000);
-  await tp.locator('#gradeStartBtn').click();
+  await tp.locator('#gradeBoyStart').click()   // one boy is picked: his own list and button;
   const card = tp.locator('#gradeCard_mark');
   await expect(card).toBeVisible({ timeout: 30000 });
   const noMark = card.locator('[data-redonomark]');
@@ -154,7 +154,7 @@ test('teacher: Send redo (no mark), redo with a mark, plain mark; boy: banner, n
   await tp.keyboard.press('9');
   await expect(tp.locator('#gradeMarkingLast')).toContainText(/Saved .*Posuk 19.* 9\/10/, { timeout: 40000 });
   await tp.locator('[data-mback]').first().click();
-  const chip = (n: number) => tp.locator('#gradeEarlier .gm-item').filter({ hasText: 'Posuk ' + n }).first().locator('.gm-chip');
+  const chip = (n: number) => tp.locator('#gradeBoyList .gb-row').filter({ hasText: 'Posuk ' + n }).first().locator('.gm-chip');
   await expect(chip(15)).toContainText('Redo requested · no mark', { timeout: 30000 });
   await expect(chip(16)).toContainText('Redo requested · 7/10');
   await expect(chip(19)).toHaveText('9/10');

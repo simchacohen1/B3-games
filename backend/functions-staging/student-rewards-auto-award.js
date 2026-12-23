@@ -1987,8 +1987,13 @@ exports.studentRewardsAutoAward = onRequest(
         if(action==="posuk-grade"){
           const result=await posukReview.grade({teacherEmail:teacher.email,scope:teacher.scope,
             studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),
-            points:body.points,gold:body.gold===true,mistakes:body.mistakes,redo:body.redo===true,redoNote:body.redoNote,noMark:body.noMark===true});
+            points:body.points,gold:body.gold===true,mistakes:body.mistakes,redo:body.redo===true,redoNote:body.redoNote,noMark:body.noMark===true,comment:body.comment});
           return res.status(200).json(result);
+        }
+        // A comment on a recording that already has its grade: only the comment is saved.
+        if(action==="posuk-comment"){
+          return res.status(200).json(await posukReview.saveComment({scope:teacher.scope,
+            studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),comment:body.comment}));
         }
         if(action==="posuk-word-marks"){
           const result=await posukReview.saveWordMarks({teacherEmail:teacher.email,scope:teacher.scope,

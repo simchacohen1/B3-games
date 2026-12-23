@@ -118,7 +118,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await tp.addScriptTag({ content: "window.__gv = gradeView; window.__rr = gradeRerender;" });   // the page's own marking state (top-level const)
   await tp.evaluate(async () => { (window as any).__gv.sid = 'test_student_alef'; await (window as any).__rr(); });   // only this boy
   await tp.waitForTimeout(4000);   // the list finishes its own re-draw first
-  await tp.locator('#gradeStartBtn').click();
+  await tp.locator('#gradeBoyStart').click();
   const card = tp.locator('#gradeCard_mark');
   await expect(card).toBeVisible({ timeout: 30000 });
   await expect(tp.locator('.gm-mark-keys')).toContainText('R = redo (press R, then a grade');
@@ -128,7 +128,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await tp.keyboard.press('g');
   await expect(tp.locator('#gradeMarkingLast')).toContainText(/Saved .* 10\/10/, { timeout: 40000 });
   await tp.locator('[data-mback]').first().click();
-  await expect(tp.locator('#gradeEarlier .gm-chip.redo').first()).toContainText('Redo requested', { timeout: 30000 });
+  await expect(tp.locator('#gradeBoyList .gm-chip.redo').first()).toContainText('Redo requested', { timeout: 30000 });
   await shot(tp, 'redo-3-teacher-list-shows-redo-requested');
 
   // ---- the boy, still on the home page: small notice at once and a red "redo" badge on the Posuk Practice tile
