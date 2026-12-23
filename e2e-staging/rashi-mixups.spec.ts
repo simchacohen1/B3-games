@@ -12,7 +12,7 @@ const CLASS = (BOYS && BOYS.classId) || '';
 const SHOTS = process.env.FTT_SHOT_DIR || '';
 const credentials = loadCredentials();
 test.skip(!SITE || !BOYS || !credentials, 'NOT VERIFIED: FTT_MIXUPS_SITE, FTT_MIXUPS_BOYS (students=5) and credentials are required');
-test.use({ viewport: { width: 1366, height: 768 } });
+test.use({ viewport: { width: 1366, height: 768 }, actionTimeout: 30000 });
 
 async function relayFunctions(page: Page) {
   const origin = new URL(SITE).origin;
@@ -32,6 +32,14 @@ const run = (page: Page, code: string) => page.evaluate(c => (window as any).eva
 test('a boy sees and fixes the letters he mixes up, and his teacher sees the same pairs', async ({ browser }) => {
   test.setTimeout(300000);
   const boy = BOYS.boys[0];
+  // Everything starts closed in a new class: the teacher opens Rashi Letters for his own (temporary) class.
+  const tctx = await browser.newContext(); const tp = await tctx.newPage();
+  tp.on('pageerror', e => console.log('TEACHER PAGEERROR', e.message));
+  await relayFunctions(tp);
+  await signInAdult(tp, credentials!.adultAccounts.find(a => a.email === 'teacher.alef@funtorahtools-staging.test')!, SITE);
+  await tp.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
+  await tp.evaluate(cls => (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/defaultOn/rashi-letters').set(true), CLASS);
+
   const sctx = await browser.newContext(); const sp = await sctx.newPage();
   sp.on('pageerror', e => console.log('BOY PAGEERROR', e.message));
   await relayFunctions(sp);
@@ -40,7 +48,7 @@ test('a boy sees and fixes the letters he mixes up, and his teacher sees the sam
   await sp.locator('#classPinInput').fill(boy.passcode);
   await sp.locator('#studentSignInBtn').click();
   await expect(sp.locator('#studentBar')).toBeVisible({ timeout: 45000 });
-  const openRashi = async () => { await sp.goto(SITE + '/rashi-letters/student.html', { waitUntil: 'domcontentloaded' }); await expect(sp.locator('#letterGrid .letter-pick-btn').first()).toBeVisible({ timeout: 60000 }); };
+  const openRashi = async () => { await sp.goto(SITE + '/rashi-letters/student.html', { waitUntil: 'domcontentloaded' }); await expect(sp.locator('#letterGrid .letter-pick-btn').first()).toBeVisible({ timeout: 60000 }); await expect(sp.locator('#b3-gate-overlay')).toHaveCount(0, { timeout: 30000 }); };
   await openRashi();
   await expect(sp.locator('#mixBox')).toBeHidden();
 
@@ -56,10 +64,6 @@ test('a boy sees and fixes the letters he mixes up, and his teacher sees the sam
   await expect(sp.locator('#mixBox')).toContainText('3 times');
   await shot(sp, 'mix-2-boy-menu-letters-i-mix-up');
 
-  const tctx = await browser.newContext(); const tp = await tctx.newPage();
-  tp.on('pageerror', e => console.log('TEACHER PAGEERROR', e.message));
-  await relayFunctions(tp);
-  await signInAdult(tp, credentials!.adultAccounts.find(a => a.email === 'teacher.alef@funtorahtools-staging.test')!, SITE);
   await tp.goto(SITE + '/rashi-letters/teacher.html?class=' + CLASS + '&tab=letters', { waitUntil: 'domcontentloaded' });
   await tp.locator('[data-ls="mix"]').click({ timeout: 60000 });
   const row = tp.locator('#letterHolder .ls-mix tbody tr').filter({ hasText: boy.name });
