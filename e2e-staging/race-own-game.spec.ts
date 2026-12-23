@@ -90,6 +90,7 @@ test('nothing skips by itself, everything fits beside the leaderboard, points on
   for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }]) {
     for (const b of boys) await b.setViewportSize(size); await boys[0].waitForTimeout(700);
     for (const b of boys) {
+      await expect(game(b).locator('#position')).toHaveText(/\d/, { timeout: 20000 });   // the game has loaded
       const f = game(b), fit = await f.locator('body').evaluate(() => { const v = (q: string) => Array.from(document.querySelectorAll(q)).map(e => e.getBoundingClientRect()); const cut = v('.choice, #next, #word').filter(r => r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.top < 0).length; return { cut, down: document.documentElement.scrollHeight - innerHeight }; });
       expect(fit, `every answer and Next on screen at ${size.width}`).toEqual({ cut: 0, down: 0 });
       const at = await f.locator('#position').textContent();
