@@ -69,3 +69,11 @@ test('Nigri: the afternoon lists point to the same Nigri classes, and hold only 
   const shown = R.rosters.b3_et_afternoon.concat(R.rosters.b3_wt_afternoon).map(id => R.names[id]).join('|');
   assert.doesNotMatch(shown, /Eber|Levertov/, 'no guessed Nigri names');
 });
+
+test('Sholom Levertov (morning and afternoon) is on the typed-in morning lists; Nissan Eber (afternoon only) is not', () => {
+  const LEVERTOV = 'student_314b354d2ed2417693d2747f871b116b', NISSAN = 'student_1940a6f742b84938b8d97d7904a51f12';
+  const B = require('../assignment-center/boy-progress.js');
+  assert.equal(B.inClass('et', LEVERTOV), true); assert.equal(B.inClass('et', NISSAN), false);
+  const quiz = /\n  et:\{label:'B3 ET',students:\[([^\]]*)\]/.exec(fs.readFileSync(__dirname + '/../weekly-quiz/teacher.html', 'utf8'))[1];
+  assert.ok(quiz.includes(LEVERTOV) && !quiz.includes(NISSAN));
+});
