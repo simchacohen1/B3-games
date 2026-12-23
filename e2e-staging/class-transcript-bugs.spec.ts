@@ -28,9 +28,9 @@ async function newPage(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(ctx);
   const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p;
 }
-async function boyPage(browser: Browser, i = 0) {
-  const p = await newPage(browser);
-  await p.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+async function boyPage(browser: Browser, i = 0, site = SITE) {
+  const p = await newPage(browser); if (site !== SITE) await branchFiles(p);
+  await p.goto(site + '/', { waitUntil: 'domcontentloaded' });
   await p.locator('#studentNameInput').fill(boys[i].name);
   await p.locator('#classPinInput').fill(boys[i].passcode);
   await p.locator('#studentSignInBtn').click();
@@ -136,16 +136,23 @@ test('Posuk Practice: closed, a tap on a posuk says so', async ({ browser }) => 
   await shot(s, '5-posuk-practice-closed');
 });
 
+// The homework pages open only on the main staging address (staging-guard.js), never on a branch's preview. So this test opens the main
+// staging address, and the browser gets every page file from this branch's preview.
+const MAIN = 'https://fun-torah-tools-staging.web.app';
+const branchFiles = (p: Page) => p.context().route(MAIN + '/**', async route => {
+  const res = await route.fetch({ url: route.request().url().replace(MAIN, SITE) }); await route.fulfill({ response: res });
+});
 test('Homework: after handing in he sees "Forgot a page? Send more"', async ({ browser }) => {
-  const t = await newPage(browser), s = await boyPage(browser);
+  const t = await newPage(browser); await branchFiles(t);
+  const s = await boyPage(browser, 0, MAIN);
   const boyId = await s.evaluate(() => sessionStorage.getItem('b3Games_studentId'));
-  await signInAdult(t, teacher!, SITE);
-  await t.goto(`${SITE}/assignment-center/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await signInAdult(t, teacher!, MAIN);
+  await t.goto(`${MAIN}/assignment-center/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
   const api = (body: any) => t.evaluate(async b => (window as any).HomeworkCommon.call(b, await (window as any).firebase.auth().currentUser.getIdToken()), { classId: CLASS, ...body });
   const made: any = await api({ action: 'create', title: 'Workbook page 12', details: 'Send a picture of page 12.', type: 'workbook', studentIds: [boyId], publishNow: true });
   try {
-    await s.goto(SITE + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
+    await s.goto(MAIN + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
     const card = s.locator(`[data-assignment-card="${made.id}"]`);
     await expect(card).toBeVisible({ timeout: 45000 }); await card.locator('summary').first().click();
     await card.locator('textarea').last().fill('I did page 12.');
