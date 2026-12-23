@@ -88,7 +88,7 @@ function blockedReason(row, now){
 
 const balanceCore = require('./rewards-balance-core.cjs');
 
-function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRewards', resolveRewardStudentId, studentInfo, fileExists }){
+function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRewards', resolveRewardStudentId, studentInfo, fileExists, effortOn = async () => false, redoBonus = async () => null }){
   const reviewsRef = sid => rtdb.ref(`posukPractice/reviews/${sid}`);
   const submissionRef = (sid, id) => rtdb.ref(`posukPractice/submissions/${sid}/${id}`);
 
@@ -190,7 +190,9 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       fail('Could not submit. Please try again.', 409);
     }
 
-    const cost = isMishnah ? SUBMIT_COST : 0;
+    const rewardId = resolveRewardStudentId ? await resolveRewardStudentId(studentId) : null;
+    // Effort stars: sending is free everywhere, so trying again never costs him anything.
+    const cost = isMishnah && !(rewardId && await effortOn(rewardId)) ? SUBMIT_COST : 0;
     const submission = {
       id: attemptId, studentId, classId: validKey(classId) ? classId : null, selectionKey,
       sefer: validKey(String(sefer || '')) ? String(sefer) : null,
@@ -209,7 +211,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     if(redoFrom) await submissionRef(studentId, redoFrom.id).update({ redoResolvedAt: t, redoResolvedBy: attemptId }).catch(() => {});
 
     let charge = { ok: false, error: 'No Student Rewards profile.' };
-    const rewardStudentId = resolveRewardStudentId ? await resolveRewardStudentId(studentId) : null;
+    const rewardStudentId = rewardId;
     if(rewardStudentId && cost){
       charge = await postPoints({ requestId: `posuksubmit_${studentId}_${attemptId}`.slice(0, 220), rewardStudentId, studentId,
         source: SOURCES.submit, amount: -cost, reason: `${isMishnah ? 'Mishnayos' : 'Posuk'} Practice submitted — ${sel.prefix} Perek ${sel.perek} · ${isMishnah ? 'Mishnah section' : 'Posuk'} ${sel.start}${sel.end > sel.start ? '–' + sel.end : ''}`,
@@ -279,7 +281,10 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     // this recording's own score, so only trust it for a first grade.
     if(before.status !== 'pending' && !(before.priorPoints !== undefined && before.priorPoints !== null)) prior = 0;
     const status = markless ? 'redo' : statusForScore(score);
-    const target = markless ? 0 : pointsForGrade({ score, prior, rule: before.pointsRule });
+    let target = markless ? 0 : pointsForGrade({ score, prior, rule: before.pointsRule });
+    // Effort stars: the grade is feedback only. What an older grade already paid stays his.
+    const effortId = before.rewardStudentId || (resolveRewardStudentId ? await resolveRewardStudentId(studentId) : null);
+    const effort = !!effortId && await effortOn(effortId);
     let delta = 0, seq = 0, paidBefore = 0;
     const tx = await ref.transaction(cur => {
       if(cur === null) return null;
@@ -287,6 +292,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       if(markless && cur.status !== 'pending' && cur.status !== 'redo') return;
       // Older grades only recorded pointsAwarded (gold + any bonus), so that is what was paid.
       paidBefore = cur.status === 'pending' ? 0 : Number.isFinite(Number(cur.pointsPaid)) ? Number(cur.pointsPaid) : (Number(cur.pointsAwarded) || 0);
+      if(effort) target = paidBefore;
       delta = target - paidBefore;
       seq = (Number(cur.gradeSeq) || 0) + 1;
       const sameRedo = cur.redo === true && (cur.redoNote || '') === note && !cur.redoResolvedAt;
@@ -329,7 +335,11 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       }
       await ref.update({ pointsPosted: !!award.ok });
     }
-    return { ok: true, submission: { ...sub, pointsPosted: delta !== 0 ? !!award.ok : null }, points: delta, pointsTotal: target,
+    // He was asked for a redo, recorded it again, and it was accepted: a perseverance bonus, once per redo.
+    let perseverance = null;
+    if(effort && !markless && !wantRedo && score > 0 && sub.redoFrom && sub.redoFrom.id)
+      perseverance = await redoBonus({ studentId, rewardStudentId: effortId, redoId: sub.redoFrom.id, label: refLabel(sub) });
+    return { ok: true, ...(effort ? { effortStars: true, perseverance } : {}), submission: { ...sub, pointsPosted: delta !== 0 ? !!award.ok : null }, points: delta, pointsTotal: target,
       pointsPosted: !!award.ok, score, priorPoints: prior, status, redo: wantRedo };
   }
 

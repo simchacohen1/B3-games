@@ -25,18 +25,21 @@ const num=v=>{const n=Number(v);return Number.isFinite(n)?n:0;};
 const studentPath=id=>`${SR}/students/${id}`;
 
 // Deduct `cost` and record the marker in one atomic step.
-async function charge(store,studentId,purchaseId,{rewardId,cost,quantityReserved=false},nowMs=Date.now()){
+async function charge(store,studentId,purchaseId,{rewardId,cost,quantityReserved=false,prizeSeq=null},nowMs=Date.now()){
   if(!key(studentId)||!key(purchaseId))throw Object.assign(new Error('Invalid purchase.'),{code:400});
   cost=Math.max(0,num(cost));
-  let insufficient=false;
+  let insufficient=false,changed=false;
   const tx=await store.tx(studentPath(studentId),cur=>{
+    insufficient=false;changed=false;
     // A cold transaction may start with null; returning null makes Firebase retry with the real value.
     if(cur===null)return null;
+    // Weekly prize limit: another request was made since it was counted, so count again.
+    if(prizeSeq!==null&&num(cur.prizeSeq)!==prizeSeq){changed=true;return;}
     const balance=num(cur.rewardBalance);
     if(balance<cost){insufficient=true;return;}
-    return {...cur,rewardBalance:balance-cost,pendingCharges:{...(cur.pendingCharges||{}),[purchaseId]:{rewardId:String(rewardId||''),cost,quantityReserved:quantityReserved===true,at:nowMs}}};
+    return {...cur,...(prizeSeq!==null?{prizeSeq:prizeSeq+1}:{}),rewardBalance:Math.round((balance-cost)*1e6)/1e6,pendingCharges:{...(cur.pendingCharges||{}),[purchaseId]:{rewardId:String(rewardId||''),cost,quantityReserved:quantityReserved===true,at:nowMs}}};
   });
-  if(!tx||!tx.committed||tx.snapshot.val()===null)return {ok:false,insufficient};
+  if(!tx||!tx.committed||tx.snapshot.val()===null)return {ok:false,insufficient,changed};
   return {ok:true,balance:num(tx.snapshot.val().rewardBalance)};
 }
 
@@ -50,7 +53,7 @@ async function refund(store,studentId,purchaseId){
     removed=true;
     refunded=Math.max(0,num(m.cost));
     const left={...cur.pendingCharges};delete left[purchaseId];
-    const next={...cur,rewardBalance:num(cur.rewardBalance)+refunded};
+    const next={...cur,rewardBalance:Math.round((num(cur.rewardBalance)+refunded)*1e6)/1e6};
     if(Object.keys(left).length)next.pendingCharges=left;else delete next.pendingCharges;
     return next;
   });
