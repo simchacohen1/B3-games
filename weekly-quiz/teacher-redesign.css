@@ -446,6 +446,7 @@ body:has(#panelLive.active) .subtitle{display:none}
 #panelResults th,#panelProgress th,#resultsTable th.student-col{font-size:16px}
 #panelResults th,#panelProgress th{text-transform:none;letter-spacing:0}
 #panelResults th,#panelResults td,#panelProgress th,#panelProgress td{padding:10px 7px}
+#panelProgress th,#panelProgress td{white-space:normal}
 #panelProgress .skill-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 #panelResults td button,#panelProgress td button,.not-taken-btn,td.cell.not-taken{font-size:16px}
 #panelResults .launch-item,#panelProgress .launch-item{padding:13px 15px}

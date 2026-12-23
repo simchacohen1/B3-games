@@ -329,9 +329,9 @@ test('7. big and easy to read, full width, on Home, Assigned, Quiz control, Resu
         await shot(teacher, 'live-class-of-11-' + w + 'x' + h);
         if (seen.seen < Math.min(11, seen.rows)) problems.push(where + ': only ' + seen.seen + ' of ' + seen.rows + ' boys show without scrolling');
       }
-      if (name === 'results') {
-        const cut = await teacher.evaluate(() => { const b = document.getElementById('resultsTable')!.parentElement!; return b.scrollWidth - b.clientWidth; });
-        if (cut > 2) problems.push(where + ': the marks table is cut off by ' + cut + 'px');
+      if (name === 'results' || name === 'progress') {
+        const cut = await teacher.evaluate(() => { return Math.max(...[...document.querySelectorAll('.panel.active .grid-wrap')].map(b => b.scrollWidth - b.clientWidth)); });
+        if (cut > 2) problems.push(where + ': a table is cut off by ' + cut + 'px');
       }
       if (name === 'home' || name === 'assigned') { await fitsAndNoOverlap(teacher, where); await rowsKeepControlsInside(teacher, where); }
     }
