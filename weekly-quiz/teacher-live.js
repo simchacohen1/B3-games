@@ -25,15 +25,15 @@ function qsetFormHtml(idp, onchange) {
   const s = QSET_DEFAULT, oc = onchange ? ' onchange="' + onchange + '"' : '';
   return '<div class="qset-grid"' + oc + '>'
     + qsetSelect(idp + 'Pacing', 'Pacing', QSET_PACING, s.pacing)
-    + qsetSelect(idp + 'Change', 'Boys can change answers', QSET_CHANGE, s.changeAnswers)
+    + qsetSelect(idp + 'Change', 'Boys can change answers', QSET_CHANGE, s.changeAnswers, ' onchange="this.dataset.picked=1"')
     + qsetSelect(idp + 'Show', 'Show boys if they\'re right', QSET_SHOW, s.showCorrect, ' onchange="qsetShowPicked(\'' + idp + '\')"')
     + qsetSelect(idp + 'Timer', 'Timer per question', QSET_TIMER, s.timerSec)
     + '</div>';
 }
-// "Right away" shows him the red ✗ at once, so then an answer stays as it is, unless the teacher turns changing on again himself.
+// "Right away" shows him the red ✗ at once, so then an answer stays as it is, unless the teacher chose the changing himself.
 function qsetShowPicked(idp) {
   const show = byId(idp + 'Show'), change = byId(idp + 'Change');
-  if (show && change && show.value === 'now') change.value = 'no';
+  if (show && change && show.value === 'now' && !change.dataset.picked) change.value = 'no';
 }
 function qsetRead(idp) {
   const v = id => (byId(idp + id) || {}).value;
