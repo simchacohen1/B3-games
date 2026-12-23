@@ -163,3 +163,15 @@ test('the marking window starts below the class bar, which stays on screen above
   assert.match(css, /#markQuestionModal\{padding:80px 16px 10px\}/);
   assert.match(css, /\.mq-box\{[^}]*max-height:100%/);
 });
+
+test('question results: a typed answer still waiting for the teacher counts as waiting, not as wrong', () => {
+  const src = read('weekly-quiz/teacher-live.js'), from = src.indexOf('function questionTally(i)'), h = harness({});
+  const rows = { a: right, b: wait('two'), c: { type: 'freetext', answer: { text: 'ten' }, points: 0, correct: false, adjusted: true } };   // Dovi has not answered
+  const ctx = { ...h.ctx, liveQuestions: () => [FREE], qState: () => ({}), responseFor: s => rows[s] || null, esc: String, markQuestionItems: () => ['b'].map(k => ({ r: rows[k] })) };
+  vm.createContext(ctx); vm.runInContext(src.slice(from, src.indexOf('// Quiz control fits the window', from)), ctx);
+  const t = ctx.questionTally(0);
+  assert.deepEqual([t.right, t.wrong, t.waiting, t.none, t.topWrong.text], [1, 1, 1, 1, 'ten']);
+  ctx.openQuestionResults(0); assert.match(h.el('qResultsBody').innerHTML, /<b>1<\/b>waiting for you \(33%\)/);
+  delete rows.c; ctx.openQuestionResults(0); assert.match(h.el('qResultsBody').innerHTML, /<b>0<\/b>wrong \(0%\)[\s\S]*No answer is marked wrong so far\./);
+  rows.b = right; ctx.openQuestionResults(0); assert.doesNotMatch(h.el('qResultsBody').innerHTML, /waiting for you/); assert.match(h.el('qResultsBody').innerHTML, /Nobody got it wrong\./);
+});

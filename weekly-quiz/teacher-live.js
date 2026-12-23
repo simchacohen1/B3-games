@@ -112,10 +112,11 @@ function renderLiveExtras() {
 function questionTally(i) {
   const qs = liveQuestions(), q = qs[i]; if (!q) return null;
   const view = WQTypes.publicQuestion(q, { reveal: true, seed: activeLaunchId }), rows = rosterRowsForLaunch();
-  let right = 0, partial = 0, wrong = 0, none = 0; const wrongText = {};
+  let right = 0, partial = 0, wrong = 0, none = 0, waiting = 0; const wrongText = {};
   const t = WQTypes.typeOf(q);
   rows.forEach(st => {
     const r = responseFor(st.id, i); if (!r) { none++; return; }
+    if (WQMarks.isPending(r)) { waiting++; return; }   // a typed answer the teacher has not marked yet is not wrong
     const pt = WQTypes.pointsOf(r), a = WQTypes.answerOf(r);
     if (pt >= 1) right++;
     else {
@@ -126,7 +127,7 @@ function questionTally(i) {
     }
   });
   const top = Object.entries(wrongText).sort((a, b) => b[1] - a[1])[0] || null;
-  return { i, q, view, type: t, total: rows.length, right, partial, wrong, none, topWrong: top ? { text: top[0], count: top[1] } : null };
+  return { i, q, view, type: t, total: rows.length, right, partial, wrong, none, waiting, topWrong: top ? { text: top[0], count: top[1] } : null };
 }
 function openQuestionResults(i) {
   const r = questionTally(i); if (!r) return;
@@ -136,10 +137,11 @@ function openQuestionResults(i) {
     + '<div class="qr-stats"><div class="qr-stat good"><b>' + r.right + '</b>right (' + pct(r.right) + ')</div>'
     + '<div class="qr-stat bad"><b>' + r.wrong + '</b>wrong (' + pct(r.wrong) + ')</div>'
     + (r.partial ? '<div class="qr-stat part"><b>' + r.partial + '</b>partly right</div>' : '')
+    + (r.waiting ? '<div class="qr-stat wait"><b>' + r.waiting + '</b>waiting for you (' + pct(r.waiting) + ')</div>' : '')
     + '<div class="qr-stat"><b>' + r.none + '</b>no answer yet</div></div>';
   html += r.topWrong
     ? '<div class="qr-wrong">Most common wrong answer: <b dir="auto">' + esc(r.topWrong.text) + '</b> <span class="muted">(' + r.topWrong.count + ' boy' + (r.topWrong.count === 1 ? '' : 's') + ')</span></div>'
-    : '<div class="qr-wrong muted">' + (answered ? 'Nobody got it wrong.' : 'No answers yet.') + '</div>';
+    : '<div class="qr-wrong muted">' + (!answered ? 'No answers yet.' : r.waiting ? 'No answer is marked wrong so far.' : 'Nobody got it wrong.') + '</div>';
   html += '<div class="qr-key small">Correct answer: <b dir="auto">' + esc(questionKeyText(r.q, activeLaunchId)) + '</b></div>';
   const left = markQuestionItems(activeLaunchId, i).filter(x => WQMarks.isPending(x.r)).length;
   html += '<div class="modal-actions"><button class="primary" id="markQuestionBtn"' + (answered ? '' : ' disabled title="No answers yet"') + ' onclick="openMarkQuestion(' + i + ',\'live\')">✎ Mark this question' + (left ? ' (' + left + ' left)' : '') + '</button><button class="secondary" onclick="byId(\'qResultsModal\').classList.add(\'hidden\')">Close</button></div>';

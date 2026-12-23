@@ -130,7 +130,13 @@ test('1. six boys type answers: the ones that are the same as the key mark thems
 test('2. from the Q2 column: Mark this question opens on the first boy left, "3 of 6 marked"; arrows and arrow keys move', async () => {
   await teacher.locator('#liveGrid th.qhead', { hasText: 'Q2' }).click();
   await expect(teacher.locator('#markQuestionBtn')).toContainText('Mark this question (3 left)');
-  await shot(teacher, 'teacher-Q2-column-Mark-this-question-button');
+  // The three close answers are waiting for the teacher: they are not counted as wrong, and none is named as a wrong answer.
+  const results = teacher.locator('#qResultsModal');
+  await expect(results.locator('.qr-stat.good b')).toHaveText('3');
+  await expect(results.locator('.qr-stat.bad b')).toHaveText('0');
+  await expect(results.locator('.qr-stat.wait')).toHaveText('3waiting for you (50%)');
+  await expect(results.locator('.qr-wrong')).toHaveText('No answer is marked wrong so far.');
+  await shot(teacher, 'teacher-Q2-results-3-waiting-not-wrong');
   await teacher.locator('#markQuestionBtn').click();
   await expect(modal()).toBeVisible();
   await expect(teacher.locator('#markQCount')).toHaveText('3 of 6 marked');

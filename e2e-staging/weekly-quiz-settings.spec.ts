@@ -7,6 +7,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   node scripts/staging-test-class.mjs create --name wq-settings --student <id> --student <id> --student <id> --teacher <uid>
 //   FTT_WQ_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app FTT_WQ_CLASS=TEST-WQ-SETTINGS FTT_STAGING_CREDENTIALS_FILE=<file> \
 //     npx playwright test -c playwright.staging.config.ts e2e-staging/weekly-quiz-settings.spec.ts --workers=1
+// On GitHub Actions: start "Staging browser tests" with students=3 (the default class has only 2 boys, and this test needs 3).
 // then delete the class again. Nigri is replaced by an in-page stand-in (staging cannot reach Nigri), so nothing real is ever sent.
 const SITE = String(process.env.FTT_WQ_PREVIEW || '').replace(/\/$/, '');
 const CLASS = String(process.env.FTT_WQ_CLASS || '');
