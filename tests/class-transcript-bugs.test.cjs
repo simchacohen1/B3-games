@@ -128,3 +128,63 @@ test('every Firebase version a page loads from our own copy has its sign-in file
   for (const v of fs.readdirSync(dir)) assert.ok(fs.readdirSync(path.join(dir, v)).some(f => /^firebase-auth(-compat)?\.js$/.test(f)), v + ' has no sign-in file');
   assert.match(read('rashi-letters/student.html'), /vendor\/firebase\/8\.10\.1\/firebase-app\.js/);
 });
+
+/* ---------- Rashi: "Sign in once" to a boy who is signed in ---------- */
+function rashiGate({ account, id, checks }) {
+  const s = read('rashi-letters/student.html');
+  const a = s.indexOf('let teacherPreview = false;'), b = s.indexOf('// Opened from a grade alert on the home page');
+  const node = () => ({ hidden: false, textContent: '', kids: [], style: {}, append(...x) { this.kids.push(...x); }, replaceChildren(...x) { this.kids = x; }, querySelector: () => null, setAttribute() {} });
+  const nodes = { nameGate: node(), gateMsg: node(), gateTitle: node(), gateSignIn: node() };
+  nodes.gateTitle.textContent = 'Checking your account…'; nodes.gateSignIn.hidden = true;
+  let turn = 0, opened = 0;
+  const window = { B3SiteSettings: { onAuthStateChanged: cb => account(cb), getActingStudent: () => null } };
+  const ctx = vm.createContext({ window, document: { getElementById: k => nodes[k] || null, createElement: node, createTextNode: t => ({ textContent: t }), querySelector: node }, location: { reload() {} }, URLSearchParams, Promise, Date, Error, console: { warn() {}, error() {} },
+    setTimeout: (f, ms) => (ms >= 8000 ? 0 : setImmediate(f)), sessionStorage: { getItem: k => k === 'b3Games_studentId' ? id : null, setItem() {} }, el: node,
+    checkSavedAccess: async () => { const c = checks[Math.min(turn++, checks.length - 1)]; if (c instanceof Error) throw c; return c; }, loadProgress: async () => {}, updateRewardHud() {}, showModeGate() { opened++; }, openGradeAlertFromUrl() {}, studentId: '', studentName: '' });
+  vm.runInContext(s.slice(a, b), ctx);
+  return { nodes, turns: () => turn, opened: () => opened };
+}
+const settle = async () => { for (let i = 0; i < 12; i++) await flush(); };
+const OK = { ok: true, slug: 'b1', displayName: 'Test Boy' };
+test('Rashi: the card starts as "Checking your account", with the sign-in words hidden', () => {
+  const s = read('rashi-letters/student.html');
+  assert.match(s, /id="gateTitle">Checking your account…</); assert.match(s, /id="gateSignIn" hidden>[\s\S]{0,200}Sign in once on Fun Torah Tools/);
+});
+test('Rashi: a signed-in boy on a bad line gets in on the second try, and is never told to sign in', async () => {
+  const x = rashiGate({ account: cb => cb(null, false), id: 'b1', checks: [new Error('permission denied'), OK] });
+  await settle();
+  assert.equal(x.turns(), 2); assert.equal(x.opened(), 1); assert.equal(x.nodes.gateSignIn.hidden, true);
+});
+test('Rashi: after three failed tries it offers Try again, not a sign-in', async () => {
+  const x = rashiGate({ account: cb => cb(null, false), id: 'b1', checks: [new Error('offline')] });
+  await settle();
+  assert.equal(x.turns(), 3); assert.equal(x.nodes.gateTitle.textContent, 'We could not check your account'); assert.equal(x.nodes.gateSignIn.hidden, true);
+});
+test('Rashi: a teacher whose sign-in is restored a moment late still gets the teacher preview', async () => {
+  const x = rashiGate({ account: cb => { cb(null, false); setImmediate(() => cb({ uid: 't' }, true)); }, id: '', checks: [OK] });
+  await settle();
+  assert.equal(x.opened(), 1); assert.equal(x.turns(), 0); assert.equal(x.nodes.gateSignIn.hidden, true);
+});
+
+/* ---------- Shorashim Back, Posuk Practice closed, Homework send more ---------- */
+test('Shorashim: the arrow and the browser\'s Back go to his levels, and the word check is left alone', () => {
+  const s = read('shorashim/revamp/app.js');
+  assert.match(s, /backLink\.addEventListener\('click', ev => \{ if \(backToLevels\(\)\) ev\.preventDefault\(\); \}\)/);
+  assert.match(s, /addEventListener\('popstate'/); assert.match(s, /st\.mode !== 'place'/);
+});
+test('Posuk Practice says it is closed instead of doing nothing', () => {
+  const s = read('record_pesukim/student.html');
+  assert.equal((s.match(/toolIsLockedNow\(\)\)\s*\{[^}]*sayClosed\(\)/g) || []).length, 2);
+  assert.match(s, /Posuk Practice is closed right now\. Ask your teacher\./);
+});
+test('Homework: handed in, the button says he can send more', () => {
+  assert.match(read('assignment-center/homework-files.js'), /options\.handedIn \? '📎 Forgot a page\? Send more'/);
+  assert.match(read('assignment-center/student.html'), /canChange:true,handedIn:a\.status==='submitted'/);
+});
+
+/* ---------- The lock: who closed it, and a question during a break ---------- */
+test('What\'s open, when: closing during a break asks first', () => {
+  const s = read('one-lock-editor.js');
+  assert.match(s, /if \(g\.state === 'open' && !breakNow\(\)\) \{ setGroup\(cat, false, 0\); return; \}/);
+  assert.match(s, /'It is break until ' \+ when\(endsNow\(\)\)/);
+});
