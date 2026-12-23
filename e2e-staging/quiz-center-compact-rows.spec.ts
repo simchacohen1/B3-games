@@ -264,3 +264,61 @@ test('6. no page scrolling and nothing overlapping at laptop, small laptop and C
   }
   await teacher.setViewportSize({ width: 1366, height: 768 });
 });
+
+// Owner, 2026-12-22: the page was too small. Big and easy to read on a normal laptop (1366x768) and on 1920x1080, on Home, Assigned,
+// Quiz control and Reports: every word at least 16px, tall rows, big buttons, and the full width of the window used.
+async function smallText(page: Page) {
+  return page.evaluate(() => {
+    const out = new Set<string>();
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const t = (walk.currentNode.textContent || '').trim(), e = walk.currentNode.parentElement;
+      if (!t || !e || !e.closest('#mainContent, header .header-inner') || !e.offsetParent || e.closest('[aria-hidden="true"], .sr-only, .wq-sr, option, script, style, details:not([open]) > :not(summary)')) continue;
+      const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+      const px = parseFloat(getComputedStyle(e).fontSize);
+      if (px < 16) out.add(px + 'px ' + e.tagName.toLowerCase() + '.' + String(e.className).slice(0, 30) + ': ' + t.slice(0, 40));
+    }
+    document.querySelectorAll('#mainContent input, #mainContent select').forEach(e => { if ((e as HTMLElement).offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16) out.add('control ' + e.id); });
+    return [...out];
+  });
+}
+test('7. big and easy to read, full width, on Home, Assigned, Quiz control, Results and Student Progress', async () => {
+  // a quiz that is still out, so Quiz control has a real grid: the same boys and answers as the ended one
+  await teacher.evaluate(async (root) => {
+    const db = (window as any).firebase.database();
+    const l = (await db.ref(root + '/launches/qccL1').once('value')).val(); delete l.endedAt; l.createdAt = Date.now(); l.started = true;
+    const a = (await db.ref(root + '/responses/qccL1').once('value')).val();
+    await db.ref(root + '/launches/qccL2').set(l); await db.ref(root + '/responses/qccL2').set(a);
+  }, QROOT);
+  await teacher.waitForFunction(`!!(allLaunches && allLaunches.qccL2)`, null, { timeout: 30000 });
+  const screens: [string, string][] = [
+    ['home', `showTab('setup');showSetupStep('library');setQuizTab('current')`],
+    ['assigned', `showTab('setup');showSetupStep('library');setQuizTab('given')`],
+    ['quiz-control', `showTab('live');selectRunning('qccL2')`],
+    ['results', `showTab('results');openResultsLaunch('qccL1')`],
+    ['progress', `showTab('progress')`],
+  ];
+  const problems: string[] = [];
+  for (const [w, h] of [[1366, 768], [1920, 1080]]) {
+    await teacher.setViewportSize({ width: w, height: h });
+    for (const [name, js] of screens) {
+      await teacher.evaluate(js); await teacher.waitForTimeout(1200);
+      await shot(teacher, 'big-' + name + '-' + w + 'x' + h);
+      const where = name + ' ' + w + 'x' + h;
+      for (const s of await smallText(teacher)) problems.push(where + ': ' + s);
+      const m = await teacher.evaluate(() => {
+        const box = document.querySelector('.panel.active')!.getBoundingClientRect();
+        const rows = [...document.querySelectorAll('#quizList .quiz-item.qrow')].filter(r => (r as HTMLElement).offsetParent);
+        const btns = [...document.querySelectorAll('#quizList .quiz-item-actions button')].filter(b => (b as HTMLElement).offsetParent);
+        return { side: innerWidth - box.width, over: document.documentElement.scrollWidth - innerWidth, row: rows.length ? Math.min(...rows.map(r => r.getBoundingClientRect().height)) : 99, btn: btns.length ? Math.min(...btns.map(b => b.getBoundingClientRect().height)) : 99 };
+      });
+      if (m.side > 60) problems.push(where + ': ' + Math.round(m.side) + 'px of the width is empty');
+      if (m.over > 1) problems.push(where + ': the page scrolls sideways');
+      if (m.row < 48) problems.push(where + ': a quiz row is only ' + m.row + 'px tall');
+      if (m.btn < 36) problems.push(where + ': a row button is only ' + m.btn + 'px tall');
+      if (name === 'home' || name === 'assigned') { await fitsAndNoOverlap(teacher, where); await rowsKeepControlsInside(teacher, where); }
+    }
+  }
+  await teacher.setViewportSize({ width: 1366, height: 768 });
+  expect(problems, 'everything is big and uses the whole width').toEqual([]);
+});
