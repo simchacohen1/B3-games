@@ -100,7 +100,7 @@ function classCatalog(id,row,siteSettings,user){
  const on=new Set(enabled.map(x=>x[0])),isOn=tool=>tool==="class-activities"||on.has(tool),owner=isOwnerUser(user);
  const tiles={};
  R.groups.forEach(g=>g.tiles.forEach(t=>{
-  if(t.classes?!R.classHasTile(t.id,id):!t.everyClass&&!isOn(t.id))return;
+  if(!t.everyClass&&(t.classes?!R.classHasTile(t.id,id):!isOn(t.id)))return;
   const key=t.key||t.id,off=hiddenTools[t.id]===false;
   tiles[key]={title:(TITLE[key]||t.title)+(off?' (hidden)':''),icon:t.icon,iconKind:t.iconKind,href:previewActive?previewHref(t.id,id):R.withClass(t.teacherHref||t.href,id)};
  }));

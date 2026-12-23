@@ -64,7 +64,7 @@ test("every class can have the tile (old lock too): only this tool, and only the
   assert.equal(R.everyClass("sols-shoroshim"), true);
   assert.equal(R.everyClass("shorashim"), false);
   assert.match(read("index.html"), /hasTool=id=>[^\n]*everyClass\(id\)\|\|window\.B3StudentTools\.granted/);
-  assert.match(read("teacher-home.html"), /!t\.everyClass&&!isOn\(t\.id\)/);
+  assert.match(read("teacher-home.html"), /!t\.everyClass&&\(t\.classes/);
 });
 test("his class times are not used anywhere", () => {
   for (const f of ["app.mjs", "host.mjs", "teacher.mjs"]) assert.doesNotMatch(read("sols-shoroshim/" + f), /schedule|inSession/);
