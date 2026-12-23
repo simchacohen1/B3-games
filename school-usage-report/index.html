@@ -252,7 +252,9 @@ function download(csv,name){
 }
 const ACTIONS={
  go,class:id=>openPanel('class',id),progress:id=>openPanel('progress',id),tools:()=>openPanel('tools'),notes:()=>openPanel('notes'),close:closePanel,
- sort:([id,k])=>{const s=state.sort[id];state.sort={...state.sort,[id]:{k,d:s&&s.k===k?-s.d:1}};draw();const b=[...document.querySelectorAll('.thsort')].find(x=>x.dataset.arg===JSON.stringify([id,k]));if(b)b.focus()},
+ sort:([id,k])=>{const s=state.sort[id];state.sort={...state.sort,[id]:{k,d:s&&s.k===k?-s.d:1}};const order=()=>[...document.querySelectorAll('#table-'+id+' tbody tr')].map(r=>r.textContent).join('|'),was=order();draw();
+  if(!s&&order()===was){state.sort[id].d=-1;draw()} /* already in that order: the first click turns it around, so it is never a dead click */
+  const b=[...document.querySelectorAll('.thsort')].find(x=>x.dataset.arg===JSON.stringify([id,k]));if(b)b.focus()},
  teachers:v=>{state.teacherList=v;draw()},tab:v=>{state.activityTab=v;state.query='';draw();const b=$('tab-'+v);if(b)b.focus()},game:id=>{state.gameOpen=state.gameOpen===id?'':id;draw()},
  'export-panel':()=>panelView&&download(panelView.csv,panelView.name)
 };

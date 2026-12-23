@@ -225,7 +225,8 @@ test('principal: own school and own classes only, all six pages; a teacher is re
     await expect(page.locator('#phUsage')).toBeVisible({ timeout: 60000 });
     await openReport(page);
     await expect(page.locator('#schoolWrap')).toBeHidden();
-    await expect(page.locator('#who')).toContainText('Test School');
+    // The rules let only the owner read school names, so a principal's page may say "My school"; it never names another school.
+    await expect(page.locator('#who')).toContainText('Your school:');
     await expect(page.locator('#who')).not.toContainText('Test School Two');
     expect(await page.locator('#fSchool option').count()).toBe(1);
     const mine: string[] = await page.evaluate(async () => { const fb = (window as any).firebase; const r = (await fb.database().ref('b3Games/workspaces/b3-2026/teachers/' + fb.auth().currentUser.uid).once('value')).val() || {}; return Object.keys(r.classIds || {}).filter(k => r.classIds[k]); });
