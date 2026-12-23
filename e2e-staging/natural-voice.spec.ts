@@ -126,7 +126,8 @@ for (const [name, voices, expected] of [
   ['Edge: the server is down, so the natural man in the browser speaks', ['Microsoft David - English (United States)', 'Microsoft Jenny Online (Natural) - English (United States)', 'Microsoft Guy Online (Natural) - English (United States)'], 'Microsoft Guy Online (Natural) - English (United States)'],
   ['Chrome: the server is down, so Google UK English Male speaks', ['Microsoft David - English (United States)', 'Google US English', 'Google UK English Male'], 'Google UK English Male'],
   ['Only robotic voices: the button shows 🔇 and nothing robotic speaks', ['Microsoft David - English (United States)', 'Microsoft Zira - English (United States)'], ''],
-] as [string, string[], string][]) test('Backup. ' + name, async ({ browser }) => {
+] as [string, string[], string][]) test('Backup. ' + name, async ({ browser, browserName }) => {
+  test.skip(browserName === 'webkit', 'NOT VERIFIED: this test browser has no speech feature at all (real Safari has)');
   const p = await newPage(browser, voices); await signInBoy(p, boys[0]);
   await p.route(/\/spokenWord$/, r => r.fulfill({ status: 503, body: '{}' })); await openShorashim(p); await press(p, 'Mountain');
   if (expected) await expect.poll(() => spokenByBrowser(p), { timeout: 15000 }).toEqual([expected]);
@@ -134,7 +135,8 @@ for (const [name, voices, expected] of [
   expect(await clips(p)).toEqual([]);
 });
 
-test('Class Activities: an uploaded game that reads aloud gets the same voice, unchanged, in its locked box', async () => {
+test('Class Activities: an uploaded game that reads aloud gets the same voice, unchanged, in its locked box', async ({ browserName }) => {
+  test.skip(browserName === 'webkit', 'NOT VERIFIED: this test browser has no speech feature at all (real Safari has)');
   await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
   await openUpload(teacher); await teacher.locator('#title').fill(TITLE); await teacher.locator('#file').setInputFiles(FIXTURE);
