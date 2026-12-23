@@ -68,7 +68,7 @@ const URL = `${SITE}/school-usage-report/index.html`;
 const go = (p: Page, id: string) => p.locator(`#nav [data-page="${id}"]`).click();
 const ready = async (p: Page) => { await expect(p.locator('#app')).toBeVisible({ timeout: 90000 }); await expect(p.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 }); };
 const openReport = async (p: Page, q = '?showTestClasses=1') => { await p.goto(URL + q, { waitUntil: 'domcontentloaded' }); await ready(p); };
-const classBtn = (p: Page, act = 'class') => p.locator(`#panel .rowbtn[data-act="${act}"][data-arg='"${CLASS}"']`);
+const classBtn = (p: Page, act = 'class') => p.locator(`.rowbtn[data-act="${act}"][data-arg='"${CLASS}"']`);
 const csvOf = async (p: Page, button = '#dl') => { const [d] = await Promise.all([p.waitForEvent('download'), p.locator(button).click()]); return { name: d.suggestedFilename(), text: fs.readFileSync((await d.path())!, 'utf8').replace(/^\uFEFF/, '') }; };
 const dataLines = (t: string) => t.split(/\r?\n/).filter(Boolean).length - 1;
 /** Page scroll, side scroll, content cut off in a box, and any two visible controls or texts that cover each other. */
@@ -76,7 +76,7 @@ const layoutProblems = (p: Page) => p.evaluate(() => {
   const out: string[] = [], d = document.documentElement;
   if (d.scrollHeight - innerHeight > 1) out.push('page scrolls ' + (d.scrollHeight - innerHeight));
   if (d.scrollWidth - innerWidth > 1) out.push('page scrolls sideways');
-  document.querySelectorAll('#panel .tablewrap, #panel .leader').forEach(e => { if (e.scrollWidth - e.clientWidth > 1) out.push('table scrolls sideways ' + e.id); if (e.clientHeight < 100) out.push('table too short ' + e.id + ' ' + e.clientHeight); });
+  document.querySelectorAll('#panel .tablewrap, #panel .leader').forEach(e => { if (e.scrollWidth - e.clientWidth > 1) out.push('table scrolls sideways ' + e.id + ' ' + (e.scrollWidth - e.clientWidth)); if (e.clientHeight < 100) out.push('table too short ' + e.id + ' ' + e.clientHeight); });
   document.querySelectorAll('#panel .graderows, #panel .attention').forEach(e => { if (e.scrollHeight - e.clientHeight > 1) out.push('cut off ' + e.className); });
   const shown = (e: Element) => { const r = e.getBoundingClientRect(); let l = r.left, t = r.top, rt = r.right, b = r.bottom;
     for (let q = e.parentElement; q; q = q.parentElement) { const o = getComputedStyle(q); if (o.overflowX === 'visible' && o.overflowY === 'visible') continue; const z = q.getBoundingClientRect(); l = Math.max(l, z.left); t = Math.max(t, z.top); rt = Math.min(rt, z.right); b = Math.min(b, z.bottom); }

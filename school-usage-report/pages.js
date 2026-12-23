@@ -54,7 +54,8 @@
       grades: list.reduce(function (a, c) { if (a.indexOf(c.grade) < 0) a.push(c.grade); return a; }, [])
     };
     list.forEach(function (c) { m.byId[c.id] = c; });
-    m.teachersKnown = m.lessonsKnown && !d.rewardsFailed;
+    m.pointerTeachersKnown = m.lessonsKnown && d.teachers.length > 0; /* no teachers linked: "0 of 0" would look like nobody taught */
+    m.teachersKnown = m.pointerTeachersKnown && !d.rewardsFailed;
     m.toolKnown = function (id) {
       if (id === 'daily' || id === 'points' || id === 'prize') return !d.rewardsFailed;
       if (id === 'pointer' || id === 'activities' || id === 'games') return m.logOk && cov !== 'none';
@@ -66,6 +67,7 @@
     if (cov === 'none') m.notes.push('Class Pointer lessons, Class Activities opens and games were not recorded before ' + dayYear(logSince) + '.');
     if (cov === 'part') m.notes.push('Class Pointer lessons, Class Activities opens and games are counted from ' + dayYear(logSince) + ', when recording began. Earlier days in this period are not complete.');
     if (U.bounds(d.range).from < d.now - 120 * 86400000) m.notes.push('Chayus Meter goes back 120 days only.');
+    if (!d.teachers.length) m.notes.push('No teachers are linked to this school yet, so teachers cannot be counted.');
     return m;
   }
 
@@ -161,7 +163,7 @@
       }).join('') + '</div></section><section class="card attcard">' + head('Needs attention', 'Low usage does not mean poor learning.') + '<div class="attention">'
       + row('atNoActivity', 'r', '!', 'Classes with no student activity', noEnroll ? 'Includes ' + plural(noEnroll, 'class', 'classes') + ' with no enrollment' : 'No boy used any tool', m.boysKnown ? none.length : null, { page: 'classes', status: 'none' })
       + row('atNoLesson', '', '!', 'Classes with no Class Pointer lesson', 'Teaching tool use only', m.lessonsKnown ? p.classesTotal - p.classesWith : null, { page: 'teaching', status: 'nolessons' })
-      + row('atTeachers', 'b', '♙', 'Teachers without Class Pointer use', m.lessonsKnown ? p.teachersUsed + ' of ' + p.teachersTotal + ' used Class Pointer' : NED, m.lessonsKnown ? p.teachersTotal - p.teachersUsed : null, { page: 'teaching', teacherList: 'not' })
+      + row('atTeachers', 'b', '♙', 'Teachers without Class Pointer use', m.pointerTeachersKnown ? p.teachersUsed + ' of ' + p.teachersTotal + ' used Class Pointer' : NED, m.pointerTeachersKnown ? p.teachersTotal - p.teachersUsed : null, { page: 'teaching', teacherList: 'not' })
       + row('atProgress', 'b', '↗', 'Classes without enough scores yet', ready + ' of ' + m.list.length + ' have enough data to judge', m.list.length - ready, { page: 'progress' })
       + '</div></section></div>' + toolsCard(m);
     var K = function (ok, v) { return ok ? v : NED; };
@@ -217,7 +219,7 @@
         : (p.used.map(function (y, i) { return '<div class="leaderrow"><span class="rank">' + (i + 1) + '</span><div><div class="leadname">' + esc(y.name) + '</div>' + meter(y.lessons / max * 100) + '</div><div class="leadnum">' + num(y.lessons) + '</div></div>'; }).join('') || empty('No lessons in this period')) + (x.unmatched ? '<div class="muted small">Plus ' + plural(x.unmatched, 'lesson') + ' where the teacher was not recorded.</div>' : '');
     var seg = '<div class="seg" role="group" aria-label="Teachers"><button type="button" class="' + (not ? '' : 'active') + '" aria-pressed="' + !not + '"' + act('teachers', 'used') + '>Used it</button><button type="button" class="' + (not ? 'active' : '') + '" aria-pressed="' + not + '"' + act('teachers', 'not') + '>Did not' + (m.lessonsKnown ? ' · ' + p.notUsed.length : '') + '</button></div>';
     return { title: 'Class Pointer', sub: 'Actual lessons taught, rather than all website usage.', csv: t.csv, html: stats([statLessons(m),
-      { id: 'stCpTeachers', label: 'Teachers using Class Pointer', value: x.teachersUsed, den: x.teachersTotal, hint: pct(x.teachersUsed, x.teachersTotal) + '% of teachers', icon: '♙', act: 'teachers', arg: 'used', known: m.lessonsKnown },
+      { id: 'stCpTeachers', label: 'Teachers using Class Pointer', value: x.teachersUsed, den: x.teachersTotal, hint: pct(x.teachersUsed, x.teachersTotal) + '% of teachers', icon: '♙', act: 'teachers', arg: 'used', known: m.pointerTeachersKnown },
       { id: 'stWith', label: 'Classes with a lesson', value: x.classesWith, den: x.classesTotal, hint: pct(x.classesWith, x.classesTotal) + '% of classes', icon: '▤', act: 'go', arg: { page: 'teaching', status: 'lessons' }, known: m.lessonsKnown },
       { id: 'stWithout', label: 'Classes with no lesson', value: x.classesTotal - x.classesWith, den: x.classesTotal, hint: 'Click to filter', icon: '!', act: 'go', arg: { page: 'teaching', status: 'nolessons' }, known: m.lessonsKnown }])
       + '<div class="two fill"><div class="card fill">' + t.html + '</div><div class="card fill sidecard">' + head('Lessons by teacher', '', seg) + '<div class="leader" id="teacherList">' + side + '</div><button type="button" class="btn sidebtn"' + act('go', { page: 'activity', activityTab: 'lessons' }) + '>View lesson history →</button></div></div>' };

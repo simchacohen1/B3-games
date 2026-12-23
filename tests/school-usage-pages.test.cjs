@@ -119,3 +119,11 @@ test('no two controls share an id with the page itself (a filter called "status"
     assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], page);
   }
 });
+test('no teachers linked to a principal: "Not enough data", never "0 / 0"', () => {
+  const d = base({ teachers: [], rows: [lesson('am', NOW - DAY, 'u1')] });
+  assert.match(card(show(d).html, 'stTeachers'), /Not enough data/);
+  assert.match(card(show(d, { page: 'teaching' }).html, 'stCpTeachers'), /Not enough data/);
+  assert.doesNotMatch(text(show(d).html), /0 of 0/);
+  assert.match(card(show(d).html, 'stLessons'), /1/);
+  assert.ok(P.model(d).notes.some(n => /No teachers are linked/.test(n)));
+});
