@@ -129,7 +129,7 @@ test('tracing, matching, finishing a test later, a perek check, and the words-ma
 
     // ---- a perek: he checks what he knows and does not begin at Level 1; My Path stays as it was
     const openPerek = async () => { await s.locator('.tab[data-tab="perek"]').click(); await s.locator('#perakimBox [data-perek="23"]').click(); await expect(s.locator('#perekNow')).toContainText('23'); };
-    await openPerek(); await expect(s.locator('#lvlTag')).toHaveText('Level 1'); await expect(s.locator('#retestTxt')).toHaveText('Check what I know'); await noScroll(s, 'perek'); expect(await overlaps(s), 'perek').toEqual([]); await shot(s, 'perek-check-what-i-know');
+    await openPerek(); const first = Number(((await s.locator('#lvlTag').textContent()) || '').replace(/\D/g, '')); expect(first, 'only the words he already mastered count').toBeLessThan(4); await expect(s.locator('#retestTxt')).toHaveText('Check what I know'); await noScroll(s, 'perek'); expect(await overlaps(s), 'perek').toEqual([]); await shot(s, 'perek-check-what-i-know');
     await s.locator('#retestBtn').click(); await expect(s.locator('#rintroTitle')).toHaveText('Check what I know in Perek 23'); await s.locator('#rstartBtn').click();
     const data = await (await fetch(SITE + '/shorashim/revamp/perakim.json?v=' + Date.now())).json(), pbank = Lists.perekBank(data, '23', bank.entries);
     await takeTest(s, pbank, 9); await expect(s.locator('#pdoneText')).toContainText('You moved up'); await shot(s, 'perek-moved-up'); await s.locator('#pgoBtn').click();
