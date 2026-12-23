@@ -48,8 +48,15 @@ body{font:24px system-ui,sans-serif;margin:30px;background:#fffbea}button{font:7
 #result{font-weight:900;color:#1d4ed8;min-height:40px}#sec{font-size:14px;color:#555}</style></head><body>
 <h1>Question: which letter is Beis?</h1>
 <button id="a" onclick="pick('Alef')">Alef</button><button id="b" onclick="pick('Beis')">Beis</button><button id="c" onclick="pick('Gimmel')">Gimmel</button>
+<p id="posuk" dir="rtl" style="margin:6px 0;line-height:1.5"></p><p id="plain" dir="rtl" style="margin:6px 0;line-height:1.5"></p><p id="word" style="margin:0;font-size:18px">No word yet</p>
 <p id="result">No answer yet</p><p id="sec">checking…</p>
 <script>
+// "Find the word": the same words twice, each word its own box (posuk) and one line of plain text (plain)
+const WORDS=Array.from({length:44},(_,i)=>'מלה'+(i+1));
+document.getElementById('posuk').innerHTML=WORDS.map((w,i)=>'<span id="w'+(i+1)+'" onclick="found(\\'box '+(i+1)+'\\')">'+w+'</span>').join(' ');
+const plain=document.getElementById('plain');plain.textContent=WORDS.join(' ');
+plain.onclick=e=>{const c=document.caretRangeFromPoint(e.clientX,e.clientY),t=c.startContainer.data;let s=c.startOffset,x=s;while(s>0&&t[s-1]!==' ')s--;while(x<t.length&&t[x]!==' ')x++;found('text '+t.slice(s,x).replace(/[^0-9]/g,''))};
+function found(x){document.getElementById('word').textContent='Found '+x}
 let taps=0;function pick(x){taps++;document.getElementById('result').textContent='Picked '+x+' ('+taps+')';if(x==='Beis')alert('Correct!')}
 const sec=[];
 try{localStorage.setItem('x','1');sec.push('storage OPEN')}catch(e){sec.push('storage blocked')}
@@ -199,6 +206,21 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await shot(a, 'boy-A-Your-turn-banner');
   await shot(b, 'boy-B-still-watching');
   await shot(t, 'teacher-bar-Control-boy-A');
+  // 4b. Find the word (Posuk Practice, 23 Dec 2026): his lines wrap differently from the teacher's; the word he taps is the word that counts.
+  await a.evaluate(() => { const d = (document.querySelector('#cpIaView iframe') as HTMLIFrameElement).contentDocument!; const s = d.createElement('style'); s.textContent = '#posuk,#plain{font-size:28px!important}'; d.head.append(s); });
+  const plainWord = (p: Page, n: number) => p.evaluate(n => {
+    const frame = document.querySelector('#cpIaView iframe') as HTMLIFrameElement, doc = frame.contentDocument!, t = doc.querySelector('#plain')!.firstChild as Text, w = 'מלה' + n + ' ', i = t.data.indexOf(w), g = doc.createRange(); g.setStart(t, i); g.setEnd(t, i + w.length - 1);
+    const r = frame.getBoundingClientRect(), scale = r.width / (frame.offsetWidth || r.width), e = g.getClientRects()[0]; return { x: r.left + (e.left + e.width / 2) * scale, y: r.top + (e.top + e.height / 2) * scale };
+  }, n);
+  const rows = (d: Document) => Array.from(d.querySelectorAll('#posuk span')).map(e => Math.round(e.getBoundingClientRect().top));
+  const mine = await a.evaluate(f => { const g = new Function('return ' + f)(); return g((document.querySelector('#cpIaView iframe') as HTMLIFrameElement).contentDocument); }, rows.toString()), his = await frame.locator('body').evaluate((b, f) => new Function('return ' + f)()(b.ownerDocument), rows.toString());
+  const breaks = (l: number[]) => l.flatMap((y, i) => (i && y !== l[i - 1] ? [i] : [])).join();
+  expect(breaks(mine as number[]), 'the lines really wrap differently').not.toBe(breaks(his as number[]));
+  for (const k of [14, 27, 41]) {
+    const box = await replayPoint(a, '#w' + k); await a.waitForTimeout(400); await a.mouse.click(box!.x, box!.y); await expect(frame.locator('#word')).toHaveText('Found box ' + k, { timeout: 20000 });
+    const text = await plainWord(a, k); await a.waitForTimeout(400); await a.mouse.click(text.x, text.y); await expect(frame.locator('#word')).toHaveText('Found text ' + k, { timeout: 20000 });
+  }
+  await shot(a, 'boy-A-tapped-word-41-his-lines-wrap-differently'); await shot(t, 'teacher-has-the-same-word-41');
   const beis = await replayPoint(a, '#b');
   await a.mouse.click(beis!.x, beis!.y);
   await expect(frame.locator('#result')).toHaveText('Picked Beis (2)', { timeout: 20000 });
