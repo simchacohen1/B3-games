@@ -99,7 +99,14 @@ test('Shorashim: 🔊 plays a real clip to its end; again and after a reload it 
   await press(boy1, 'Land'); await expect.poll(() => clips(boy1), { timeout: 20000 }).toHaveLength(1);
   expect((await clips(boy1))[0], 'a word lasts about a second').toBeGreaterThan(0.3); expect(seen).toEqual([200]);
   await press(boy1, 'Land'); await expect.poll(() => clips(boy1)).toHaveLength(2); expect(seen, 'the second press used the saved word').toEqual([200]);
-  await openShorashim(boy1); await press(boy1, 'Land'); await expect.poll(() => clips(boy1), { timeout: 20000 }).toHaveLength(1); expect(seen, 'also after a reload').toEqual([200]);
+  // Some test browsers throw away everything a page saves when it reloads. Then the word is simply fetched again (the server has it saved).
+  await boy1.evaluate(async () => { try { await (await caches.open('probe')).put(location.origin + '/_probe', new Response('x')); } catch { /* no saving here */ } });
+  await openShorashim(boy1);
+  const keeps = await boy1.evaluate(async () => { try { return !!(await (await caches.open('probe')).match(location.origin + '/_probe')); } catch { return false; } });
+  const ourCopy = await boy1.evaluate(async () => { try { return (await (await caches.open('sols-voice-v1')).keys()).length; } catch { return -1; } });
+  console.log('browser keeps saved data after a reload: ' + keeps + '; our saved words: ' + ourCopy);
+  await press(boy1, 'Land'); await expect.poll(() => clips(boy1), { timeout: 20000 }).toHaveLength(1);
+  expect(seen, 'also after a reload').toEqual(keeps ? [200] : [200, 200]);
   expect(await spokenByBrowser(boy1), 'the browser voice was never used').toEqual([]);
   await openShorashim(boy2);
   const reply = boy2.waitForResponse(r => /\/spokenWord$/.test(r.url()) && r.request().method() === 'POST'); await press(boy2, 'Land');
