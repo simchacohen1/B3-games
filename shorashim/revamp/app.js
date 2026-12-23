@@ -51,12 +51,15 @@
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-say]'); if (b && b.dataset.sayhe) sayWord(b.dataset.sayhe, b.dataset.say); else if (b && b.dataset.say) speak(b.dataset.say); });
   /* The word and its translation, one after the other: a new word's 🔊, and a word he just put in its right place (drag and drop). The Hebrew is read only on a
      computer that has a Hebrew voice; without one, the translation alone (an English voice would read the Hebrew wrong). */
+  let sayTurn = 0;
   function sayWord(he, en) {
+    const turn = ++sayTurn;
     try {
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      const voice = (window.speechSynthesis.getVoices() || []).find(v => /^(he|iw)([-_]|$)/i.test(v.lang || '')); window.speechSynthesis.cancel();
-      if (voice) { const h = new SpeechSynthesisUtterance(he); h.lang = voice.lang; h.voice = voice; h.rate = .8; window.speechSynthesis.speak(h); }
-      const u = new SpeechSynthesisUtterance(en); u.lang = 'en-US'; u.rate = .9; window.speechSynthesis.speak(u);
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return speak(en);   // the translation always goes through speak(), whatever voice that uses
+      const voice = (window.speechSynthesis.getVoices() || []).find(v => /^(he|iw)([-_]|$)/i.test(v.lang || ''));
+      if (!voice) return speak(en);
+      window.speechSynthesis.cancel(); const h = new SpeechSynthesisUtterance(he); h.lang = voice.lang; h.voice = voice; h.rate = .8;
+      h.onend = () => { if (turn === sayTurn) speak(en); }; window.speechSynthesis.speak(h);
     } catch (e) { /* no voice: the page still works */ }
   }
   const ent = (() => { let m = null, bank = null; return id => { if (bank !== st.bank) { bank = st.bank; m = new Map(st.bank.entries.map(e => [e.id, e])); } return m.get(id); }; })();

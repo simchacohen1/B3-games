@@ -18,12 +18,12 @@ test('every place that prints an English word also has its 🔊 button', () => {
 test('the word itself is read (sayWord) only from a new word\'s 🔊 and when he put a word in its right place in drag and drop (owner 2026-12-23)', () => {
   const calls = (app + games).split('\n').filter(l => /\bsayWord\(|\bo\.play\(/.test(l) && !/function sayWord/.test(l));
   assert.equal(calls.length, 3); assert.ok(calls.some(l => /dataset\.sayhe/.test(l))); assert.ok(calls.some(l => /play: id => sayWord/.test(l))); assert.ok(calls.some(l => /✓ Right!/.test(l) && /if \(o\.play\) o\.play/.test(l)));
-  assert.match(app, /if \(voice\) \{ const h = /, 'Hebrew is read only by a Hebrew voice');
+  assert.match(app, /if \(!voice\) return speak\(en\);/, 'Hebrew is read only by a Hebrew voice');
 });
 
 test('nothing is ever spoken by itself: speak() is only called from the 🔊 click handler', () => {
   for (const src of [app, games]) {
-    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l) && !/speechSynthesis\.speak/.test(l));
+    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l) && !/speak\(en\);/.test(l) && !/speechSynthesis\.speak/.test(l));
     for (const l of calls) assert.match(l, /dataset\.say/, 'auto speech: ' + l.trim().slice(0, 100));
   }
   assert.ok(!/hear_to_heb/.test(games), 'no listening game');
