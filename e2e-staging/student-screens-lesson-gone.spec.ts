@@ -82,6 +82,7 @@ test('Student Screens never keeps the tiles of a lesson that is gone', async ({ 
     await expect.poll(async () => { const t = await tags(); return t.length === 2 && !t.some(x => /Reconnecting|Left sols|Old picture|Opening/.test(x)); }, { timeout: 90000, message: why + ': both tiles are live' }).toBe(true);
     await expect.poll(() => b.locator('.board-tile .board-mirror .replayer-wrapper').count(), { timeout: 60000 }).toBe(2);
     expect(await b.evaluate(() => (window as any).__same), 'the tab was not reloaded').toBe(true);
+    await b.waitForTimeout(10000);   // a lesson that has run for a while: every boy has been heard from
   };
   const cleared = async (why: string) => {
     // The lesson really is gone: no tab of this computer answers for it.
@@ -92,12 +93,12 @@ test('Student Screens never keeps the tiles of a lesson that is gone', async ({ 
     });
     console.log('GONE', why, 'tabs of the teacher:', a.context().pages().map(p => p.url().replace(SITE, '')).join(' '), 'answering:', answers);
     expect(answers, why + ': no lesson is open').toBe(0);
-    await b.waitForTimeout(23500);
+    await b.waitForTimeout(why.includes('background') ? 65000 : 23500);   // (the first one over a minute: this morning's tiles said how many minutes)
     const list = await b.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).map((m: any) => Date.now() - m.lastPing));
     console.log('GONE', why, 'last sign of each boy, ms ago:', JSON.stringify(list));
     const view = (await b.locator('#boardsView').innerText()).replace(/\s+/g, ' ');
     console.log('GONE', why, 'tiles:', JSON.stringify(await tags()), 'page says:', view.slice(0, 420));
-    await shot(b, why.replace(/\W+/g, '-') + '-25-seconds-later');
+    await shot(b, why.replace(/\W+/g, '-') + '-what-the-teacher-sees');
     expect.soft(await tags(), why + ': no tile of the old lesson is left').toEqual([]);
     expect.soft(view, why + ': the page says the lesson is gone').toContain('Your lesson is not open');
     expect.soft(view, why + ': nobody is called connected').not.toMatch(/[1-9]\d* of \d+ connected|Everyone is connected/);
