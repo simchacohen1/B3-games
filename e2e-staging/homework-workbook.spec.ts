@@ -61,7 +61,7 @@ test('workbook pages: given on the form, sent page by page, checked, sent back a
     await t.getByRole('button', { name: 'Save name' }).click();
     await expect(t.getByLabel('Workbook', { exact: true })).toHaveValue(extra, { timeout: 30000 });
     await t.getByLabel('Workbook', { exact: true }).selectOption(BOOK);
-    await t.getByLabel('Pages').fill('31-33');
+    await t.getByLabel('Pages', { exact: true }).fill('31-33');
     await shot(t, '02-teacher-picks-workbook-and-pages');
     await t.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(t.locator('#autoName')).toHaveText('Workbook: pages 31–33');

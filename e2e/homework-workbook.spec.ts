@@ -61,7 +61,8 @@ async function photo(page: Page, label: string) {
   return { name: label + '.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') };
 }
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
-const shot = async (page: Page, name: string) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
+// Kept in the Playwright report; also written to a folder when FTT_HWBOOK_SHOTS is set.
+const shot = async (page: Page, name: string) => { await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' }); if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 const openTeacher = async (t: Page) => { await t.goto(HOST + '/assignment-center/teacher.html', { waitUntil: 'domcontentloaded' }); await expect(t.locator('#app')).toBeVisible(); await expect(t.locator('#homeClass')).not.toBeEmpty(); };
 const openBoy = async (s: Page) => { await s.goto(HOST + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' }); await s.locator('.home-fold summary').first().click(); await expect(s.locator('[data-workbook-box]')).toBeVisible(); };
 
@@ -83,10 +84,10 @@ test('a teacher gives workbook pages, the boy sends each one, the teacher checks
   await t.getByRole('button', { name: 'Save name' }).click();
   await expect(t.getByLabel('Workbook', { exact: true })).toHaveValue(NEW_BOOK);
   await t.getByLabel('Workbook', { exact: true }).selectOption(BOOK);
-  await t.getByLabel('Pages').fill('33-31');
+  await t.getByLabel('Pages', { exact: true }).fill('33-31');
   await t.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(t.locator('.hwi-msg')).toHaveText('The last page must come after the first.');
-  await t.getByLabel('Pages').fill('31-33');
+  await t.getByLabel('Pages', { exact: true }).fill('31-33');
   await expect(t.locator('.hwi-editor')).toContainText('each page: 31, 32, 33');
   await shot(t, '01-teacher-picks-workbook-and-pages');
   await t.getByRole('button', { name: 'Add', exact: true }).click();
@@ -99,7 +100,7 @@ test('a teacher gives workbook pages, the boy sends each one, the teacher checks
   // Changing the pages later changes the name with them.
   await t.locator('#oneAssignment').getByRole('button', { name: 'Edit' }).click();
   await t.locator('.hwi-row').getByRole('button', { name: 'Edit item 1' }).click();
-  await t.getByLabel('Pages').fill('31-34');
+  await t.getByLabel('Pages', { exact: true }).fill('31-34');
   await t.locator('.hwi-editor').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(t.locator('#title')).toHaveValue('Workbook: pages 31–34');
   await expect(t.locator('#details')).toHaveValue('• Workbook: pages 31–34 (' + BOOK + ')');
