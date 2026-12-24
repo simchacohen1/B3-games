@@ -281,6 +281,7 @@ test('word boxes: a student drags a Hebrew word tile into a box and the teacher 
   await signInStudent(student);
   await studentBoardOpen(teacher, student);
   await teacher.getByRole('button', { name: /Hebrew tiles/ }).click();
+  await teacher.getByRole('button', { name: /Paste or type/ }).click();
   await teacher.getByLabel('Hebrew words').fill('בְּרֵאשִׁית בָּרָא אֱלֹהִים');
   await teacher.getByLabel('Box names').fill('one, two, three');
   await teacher.getByRole('button', { name: /Send to all boards/ }).click();

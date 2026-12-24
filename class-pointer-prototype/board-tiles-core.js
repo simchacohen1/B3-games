@@ -14,7 +14,7 @@
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.ClassPointerTiles=api;
 })(typeof window!=='undefined'?window:null,function(){
-  const LIMITS={tiles:40,boxes:40,tileText:24,label:20,instruction:120,source:1500};
+  const LIMITS={tiles:40,boxes:40,tileText:24,label:32,instruction:120,source:1500};
   const FONT='"David Libre","Frank Ruehl CLM","Times New Roman",serif';
   // Character classes are built from code numbers so no invisible character ever sits in this file.
   const cls=(flags,...r)=>new RegExp('['+r.map(([a,b])=>String.fromCharCode(a)+'-'+String.fromCharCode(b)).join('')+']',flags);
@@ -185,6 +185,17 @@
   function roundRect(ctx,x,y,w,h,r){
     ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
   }
+  // A box name that is wider than its box goes on two lines, split where the longer line is shortest.
+  function labelLines(label,width,max){
+    const parts=label.split(' ');
+    if(parts.length<2||width(label)<=max)return[label];
+    let best=null;
+    for(let i=1;i<parts.length;i++){
+      const lines=[parts.slice(0,i).join(' '),parts.slice(i).join(' ')],w=Math.max(width(lines[0]),width(lines[1]));
+      if(!best||w<best.w)best={w,lines};
+    }
+    return best.lines;
+  }
   function paint(ctx,w,h,activity,state){
     if(!activity)return;
     ctx.save();
@@ -200,7 +211,11 @@
       ctx.fillStyle=occupied.has(box.id)?'#ecfdf5':'#eff6ff';ctx.fill();
       ctx.setLineDash(occupied.has(box.id)?[]:[7,5]);ctx.lineWidth=2;ctx.strokeStyle=occupied.has(box.id)?'#10b981':'#60a5fa';ctx.stroke();ctx.setLineDash([]);
       if(box.label&&!occupied.has(box.id)){
-        ctx.fillStyle='#64748b';ctx.font='600 '+Math.max(9,bh*.26)+'px '+FONT;ctx.fillText(box.label,box.x*w,box.y*h,bw*.9);
+        const size=Math.max(9,bh*.26);
+        ctx.fillStyle='#64748b';ctx.font='600 '+size+'px '+FONT;ctx.direction=HEBREW.test(box.label)?'rtl':'ltr';
+        const lines=labelLines(box.label,text=>ctx.measureText(text).width,bw*.9);
+        lines.forEach((line,i)=>ctx.fillText(line,box.x*w,box.y*h+(i-(lines.length-1)/2)*size*1.1,bw*.9));
+        ctx.direction='rtl';
       }
     }
     const lookup=new Map(activity.tiles.map(t=>[t.id,t]));
@@ -274,5 +289,5 @@
     };
   }
 
-  return{LIMITS,FONT,parse,cleanActivity,defaultState,cleanState,cleanTile,move,boxLayout,tileSize,tileAt,boxFor,drop,paint,loadFont,dragger,estimateWidth,letterCount};
+  return{LIMITS,FONT,parse,cleanActivity,defaultState,cleanState,cleanTile,move,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
 });
