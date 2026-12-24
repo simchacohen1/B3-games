@@ -185,7 +185,10 @@ test('a student saves into the folder the teacher pointed to, and the teacher se
 
   // Tidy up: the student deletes what this test saved (the page's own confirmation box is answered Yes).
   await teacher.waitForTimeout(5000);
-  await student.locator('dialog.ftt-saved-dialog button[aria-label=Close]').click().catch(() => undefined);
+  // His board closed when the teacher went back to My Whiteboard: close the teacher's windows (the picture, then the list) and open the boards again.
+  const closes = teacher.locator('dialog.ftt-saved-dialog button[aria-label=Close]');
+  for (let left = await closes.count(); left > 0; left -= 1) { await closes.last().click(); await expect(closes).toHaveCount(left - 1); }
+  await studentBoardOpen(teacher, student);
   await student.getByRole('button', { name: /My files/ }).first().click();
   for (let i = 0; i < 6; i += 1) {
     const mine = wholeRow(student, savedName).first();
