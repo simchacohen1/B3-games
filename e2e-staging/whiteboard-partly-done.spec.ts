@@ -95,7 +95,8 @@ async function openMyFiles(page: Page, tab: 'My whiteboards' | 'Class folders' |
   else await page.evaluate(() => (window as any).FTTSavedWork.openLegacy({ legacy: true }));
   const dialog = dialogText(page);
   await expect(dialog).toBeVisible({ timeout: 30000 });
-  await dialog.getByText(tab, { exact: true }).click();
+  // The two links open their own tab. Clicking that tab again would load it twice and clear the student just picked.
+  if (tab === 'My whiteboards') await dialog.getByText(tab, { exact: true }).click();
   return dialog;
 }
 
@@ -184,12 +185,8 @@ test('a student saves into the folder the teacher pointed to, and the teacher se
   await shot(teacher, 'teacher-sees-student-saved-work');
 
   // Tidy up: the student deletes what this test saved (the page's own confirmation box is answered Yes).
-  await teacher.waitForTimeout(5000);
-  // His board closed when the teacher went back to My Whiteboard: close the teacher's windows (the picture, then the list) and open the boards again.
-  const closes = teacher.locator('dialog.ftt-saved-dialog button[aria-label=Close]');
-  for (let left = await closes.count(); left > 0; left -= 1) { await closes.last().click(); await expect(closes).toHaveCount(left - 1); }
-  await studentBoardOpen(teacher, student);
-  await student.getByRole('button', { name: /My files/ }).first().click();
+  // His My files list is still open from before.
+  await expect(wholeRow(student, savedName).first()).toBeVisible();
   for (let i = 0; i < 6; i += 1) {
     const mine = wholeRow(student, savedName).first();
     if (!(await mine.count())) break;
@@ -197,6 +194,7 @@ test('a student saves into the folder the teacher pointed to, and the teacher se
     await student.locator('dialog[aria-label="Please confirm"] button').first().click();
     await student.waitForTimeout(1500);
   }
+  await expect(wholeRow(student, savedName)).toHaveCount(0);
 });
 
 test('cleanup: remove the test folders and put the previous save-to folder back', async ({ browser }) => {
