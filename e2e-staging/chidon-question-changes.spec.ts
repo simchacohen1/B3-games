@@ -140,6 +140,7 @@ test('redo, new and undo change one class, and a boy never gets old answers on n
   await see(t, 'chidon-9-old-questions-back', '#teacherQuestionTools');
   await boy.reload({ waitUntil: 'domcontentloaded' });
   await expect(saved(boy)).toContainText('Test: who called?', { timeout: 60000 });
+  await expect(saved(boy)).toContainText('Test: what was called day?');
   await see(boy, 'chidon-10-boy-old-answers-back');
 
   // A teacher cannot change every class, also not by going around the page.

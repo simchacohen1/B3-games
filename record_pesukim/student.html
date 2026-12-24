@@ -4302,16 +4302,22 @@ async function restoreSavedQuestionResults(){
   try{
     const snap=await db.ref('posukPractice/attempts/'+studentId+'/'+currentPosukKey).once('value'), val=snap.val();
     if(!val) return false;
-    const saved=Object.entries(val)
+    // An answer belongs to the question he answered. If the teacher changed the questions, old answers stay with the old ones.
+    // Each question takes its answer from his newest try that had this question, so after Undo the answers to the questions that came
+    // back are there again, and an answer he deleted does not return from an older try. A try from before ids were saved counts for all.
+    const restored={}, open=new Set(comprehensionQuestions.map((_,i)=>i));
+    Object.entries(val)
       .map(([attemptId,a])=>({attemptId,...a}))
       .sort((a,b)=>(b.timestamp||0)-(a.timestamp||0))
-      // An answer belongs to the question he answered. If the teacher changed the questions, old answers stay with the old ones.
-      .find(a=>questionResultEntriesStudent(a.questionResults).some(([,r])=>B3QuestionIds.indexOfSaved(r,comprehensionQuestions)>=0));
-    if(!saved) return false;
-    const restored={};
-    questionResultEntriesStudent(saved.questionResults).forEach(([savedIndex,r])=>{
+      .forEach(saved=>{
+    const entries=questionResultEntriesStudent(saved.questionResults);
+    const hadIds=saved.questionIds?Object.values(saved.questionIds):null;
+    if(!hadIds&&!entries.some(([,r])=>B3QuestionIds.indexOfSaved(r,comprehensionQuestions)>=0)) return;
+    const mine=new Set([...open].filter(i=>!hadIds||hadIds.includes(B3QuestionIds.idOf(comprehensionQuestions[i]))));
+    mine.forEach(i=>open.delete(i));
+    entries.forEach(([savedIndex,r])=>{
       const idx = B3QuestionIds.indexOfSaved(r, comprehensionQuestions);
-      if(idx>=0){
+      if(mine.has(idx)){
         restored[idx]={
           verdict:r.verdict,
           feedback:r.feedback||'',
@@ -4327,10 +4333,11 @@ async function restoreSavedQuestionResults(){
           tries:Number(r.tries)||1,
           attemptId:saved.attemptId,
           savedQuestionIndex:savedIndex,
-          questionTotal:Number(saved.questionTotal)||questionResultEntriesStudent(saved.questionResults).length
+          questionTotal:Number(saved.questionTotal)||entries.length
         };
       }
     });
+      });
     if(!Object.keys(restored).length) return false;
     comprehensionQResults=restored;
     Object.keys(restored).forEach(k=>{ questionTryCounts[k]=restored[k].tries||1; });
@@ -5503,6 +5510,7 @@ async function autosaveComprehensionQuestions(){
       posukText: currentPosukText,
       posukTranslation: currentPosukTranslation,
       questionResults: questionResultsData,
+      questionIds: comprehensionQuestions.map(q => q.id),
       questionTotal: comprehensionQuestions.length,
       questionScore: savedQuestionPercent + '%'
     });

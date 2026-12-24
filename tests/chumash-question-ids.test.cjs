@@ -52,3 +52,30 @@ test('after Redo, a boy keeps his answer to the question that stayed and starts 
   assert.equal(await c.restoreSavedQuestionResults(), false);
   assert.deepEqual(Object.keys(c.comprehensionQResults), []);
 });
+
+test('after Undo his answers to the old questions are back, and a deleted answer stays deleted', async () => {
+  const vm = require('node:vm');
+  const page = fs.readFileSync('record_pesukim/student.html', 'utf8').replace(/\r\n/g, '\n');
+  assert.match(page, /questionIds: comprehensionQuestions\.map\(q => q\.id\)/, 'every try saves which questions it was for');
+  const cut = name => { const at = page.search(new RegExp('^(async )?function ' + name + '\\(', 'm')); return page.slice(at, at + page.slice(at).search(/^\}/m) + 1); };
+  const A = 'q1111111111111111', OLD = 'q2222222222222222', NEW = 'q3333333333333333';
+  const got = (questionId, transcript) => ({ question: questionId, questionId, posukNum: 1, verdict: 'correct', transcript });
+  const restore = async (saved, shownIds) => {
+    const c = { B3QuestionIds: ids, console, studentId: 's', currentPosukKey: 'k', comprehensionQIndex: 0, comprehensionQResults: {}, questionTryCounts: {},
+      comprehensionQuestions: shownIds.map(id => ({ id, question: id, posukNum: 1 })), renderComprehensionQuestionUI() {}, db: { ref: () => ({ once: async () => ({ val: () => saved }) }) } };
+    vm.runInNewContext(['savedResultEntries', 'questionResultEntriesStudent', 'restoreSavedQuestionResults'].map(cut).join('\n'), c);
+    await c.restoreSavedQuestionResults();
+    return Object.fromEntries(Object.entries(c.comprehensionQResults).map(([i, r]) => [i, r.transcript + '/' + r.attemptId]));
+  };
+  // First try: both old questions. Then Redo; second try: question 1 (carried over) and the new question 2. Then Undo.
+  const first = { timestamp: 5, questionIds: [A, OLD], questionResults: [got(A, 'one'), got(OLD, 'old two')] };
+  const second = { timestamp: 9, questionIds: [A, NEW], questionResults: [got(A, 'one'), got(NEW, 'new two')] };
+  assert.deepEqual(await restore({ first, second }, [A, OLD]), { 0: 'one/second', 1: 'old two/first' });
+  assert.deepEqual(await restore({ first, second }, [A, NEW]), { 0: 'one/second', 1: 'new two/second' });
+  // He deleted his answer to question 1 from the newest try: the copy in the older try does not come back.
+  const deleted = { ...second, questionResults: { 1: got(NEW, 'new two') } };
+  assert.deepEqual(await restore({ first, second: deleted }, [A, NEW]), { 1: 'new two/second' });
+  // A newest try saved before ids were kept: only that try counts, as always.
+  const noIds = { timestamp: 9, questionResults: [got(A, 'one')] };
+  assert.deepEqual(await restore({ first, noIds }, [A, OLD]), { 0: 'one/noIds' });
+});
