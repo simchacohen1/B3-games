@@ -31,7 +31,7 @@ const FALLBACK = { he: [
   'וְהָאָ֗רֶץ הָיְתָ֥ה תֹ֙הוּ֙ וָבֹ֔הוּ וְחֹ֖שֶׁךְ עַל־פְּנֵ֣י תְה֑וֹם וְר֣וּחַ אֱלֹהִ֔ים מְרַחֶ֖פֶת עַל־פְּנֵ֥י הַמָּֽיִם׃',
   'וַיֹּ֥אמֶר אֱלֹהִ֖ים יְהִ֣י א֑וֹר וַֽיְהִי־אֽוֹר׃',
   'וַיַּ֧רְא אֱלֹהִ֛ים אֶת־הָא֖וֹר כִּי־ט֑וֹב וַיַּבְדֵּ֣ל אֱלֹהִ֔ים בֵּ֥ין הָא֖וֹר וּבֵ֥ין הַחֹֽשֶׁךְ׃',
-  'וַיִּקְרָ֨א אֱלֹהִ֤ים ׀ לָאוֹר֙ י֔וֹם וְלַחֹ֖שֶׁךְ קָ֣רָא לָ֑יְלָה וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם אֶחָֽד׃'] };
+  'וַיִּקְרָ֨א אֱלֹהִ֤ים ׀ לָאוֹר֙ י֔וֹם וְלַחֹ֖שֶׁךְ קָ֣רָא לָ֑יְלָה וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם אֶחָֽד׃', ...Array(23).fill(''), 'א ב ג ד ה ו ז ח ט י כ ל מ נ ס ע פ צ ק ר ש ת'] };
 
 type Board = { activity: any; tiles: { id: string; x: number; y: number; box: string }[] };
 const board = (p: Page) => p.evaluate(() => (window as any).ClassPointerBoards.exportBoard()) as Promise<Board>;
@@ -160,11 +160,28 @@ test('a posuk and an activity in two clicks; ✓ only for the boy who has it all
   expect(labels).toContain('Hashem'); expect(labels).toContain('in the beginning');
   await shot(B, 'boy-B-match-the-meanings-small-laptop');
 
+  // ---- A long posuk (1:29) still fits: every word goes into its box, with no word on top of another ----
+  const long = await pickPosuk('1', 29);
+  await card(/Put it in order/).click();
+  await expect.poll(async () => (await board(A))?.activity?.tiles?.length, { timeout: 45000 }).toBe(long.length);
+  await shot(A, 'boy-A-long-posuk-start');
+  for (const [tile, box] of plan(await board(A), long)) await drag(A, tile, box);
+  await expect(mark(0)).toHaveClass(/all-right/, { timeout: 15000 });
+  await shot(A, 'boy-A-long-posuk-done');
+
   // ---- Pasting and | splitting still work, with no ✓ (there is no right answer to check) ----
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
   await dialog.getByRole('button', { name: /Paste or type/ }).click();
   await dialog.getByLabel('Hebrew words').fill('ו|אמר|ו הלך');
   await dialog.getByText(/Already split into parts/).click();
+  // The whole tab fits, and nothing of the page sits on top of the window.
+  const over = await dialog.locator('.boards-tiles-panel').evaluate(e => {
+    const r = e.getBoundingClientRect(), bad: string[] = [];
+    if (e.scrollHeight > e.clientHeight + 1) bad.push('scrolls');
+    for (let x = r.left + 6; x < r.right - 4; x += 40) for (let y = r.top + 6; y < r.bottom - 4; y += 20) { const hit = document.elementFromPoint(x, y); if (!hit || !e.contains(hit)) bad.push(`${x},${y} ${(hit as HTMLElement)?.className || hit?.tagName}`); }
+    return bad;
+  });
+  expect(over).toEqual([]);
   await shot(t, 'teacher-paste-tab');
   await dialog.locator('.boards-tiles-paste > div').getByRole('button', { name: /Send to all boards/ }).first().click();
   await expect.poll(async () => (await board(B))?.activity?.tiles?.map((x: any) => x.text), { timeout: 45000 }).toEqual(['ו', 'אמר', 'ו', 'הלך']);

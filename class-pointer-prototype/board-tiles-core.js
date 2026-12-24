@@ -77,7 +77,7 @@
   // ---------- Layout: where the boxes are and where the tiles start ----------
   // Tiles wait in a tray in the top half, boxes fill the bottom half. Rows run right to left, like Hebrew.
   const TRAY={top:.15,bottom:.5},AREA={top:.54,bottom:.97};
-  const sizeScale=count=>count<=12?1:count<=24?.8:.62;
+  const sizeScale=count=>count<=12?1:count<=15?.8:count<=35?.62:.52;
   // The height of a tile and its font, as a fraction of the board width.
   const fontFraction=count=>.04*sizeScale(count);
   function letterCount(text){let n=0;for(const c of text)if(!NIKUD.test(c))n++;return n}
@@ -87,7 +87,8 @@
   function boxLayout(activity){
     const list=activity.boxes,n=list.length;
     if(!n)return[];
-    const cols=Math.min(n,5),rows=Math.ceil(n/cols),gap=.012;
+    // A long posuk gets more boxes in a row, so a word in a box never sits on the word above or below it.
+    const cols=Math.min(n,n<=15?5:n<=35?7:8),rows=Math.ceil(n/cols),gap=.012;
     const w=Math.min(.19,(.92-(cols-1)*gap)/cols),rowH=Math.min(.15,(AREA.bottom-AREA.top)/rows),h=Math.min(.12,rowH-.02);
     return list.map((box,i)=>{
       const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),col=i%cols;

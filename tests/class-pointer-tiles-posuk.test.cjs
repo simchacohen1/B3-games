@@ -109,3 +109,14 @@ test('a long meaning goes on two even lines; a short one stays on one',()=>{
   assert.deepEqual(T.labelLines('and they became mighty',width,12),['and they','became mighty']);
   assert.deepEqual(T.labelLines('extraordinarily',width,5),['extraordinarily']);
 });
+
+test('a long posuk fits: no waiting tile sits on another, and boxes are not closer than a tile is high',()=>{
+  for(let n=2;n<=40;n++){
+    const words=Array.from({length:n},(_,i)=>['אֱלֹהִים','אֶת','וַיֹּאמֶר','כׇּל','הָאָרֶץ'][i%5]);
+    const {activity}=P.make('order',P.rows('order',words),T.LIMITS,seeded(n)),W=1600,H=900,state=T.defaultState(activity);
+    const size=state.map(s=>T.tileSize(activity,activity.tiles.find(t=>t.id===s.id).text,W));
+    for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)assert.ok(Math.abs(state[a].x-state[b].x)*W>=(size[a].w+size[b].w)/2-1||Math.abs(state[a].y-state[b].y)*H>=size[a].h-1,n+' words: tiles overlap in the tray');
+    const ys=[...new Set(T.boxLayout(activity).map(b=>b.y))].sort((a,b)=>a-b);
+    for(let i=1;i<ys.length;i++)assert.ok((ys[i]-ys[i-1])*H>=size[0].h-1,n+' words: rows of boxes are too close');
+  }
+});

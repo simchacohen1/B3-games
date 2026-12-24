@@ -1435,7 +1435,8 @@
   const allRight=set=>!!Posuk&&!!tileAnswers&&tileAnswers.activity===activity&&set.pages.some(p=>Posuk.isRight(tileAnswers.answers,p.tiles));
   const sendTiles=button('🔤 Hebrew tiles','Pick a posuk and an activity, or paste Hebrew words. Each word becomes a tile students drag into word boxes',()=>openTilesDialog());
   const tilesDialog=el('div','boards-tiles-dialog');tilesDialog.hidden=true;tilesDialog.setAttribute('role','dialog');tilesDialog.setAttribute('aria-label','Hebrew word tiles');
-  tilesDialog.style.cssText='position:fixed;inset:0;z-index:2147483500;background:#0b1837a8;display:none;align-items:center;justify-content:center;padding:18px';
+  tilesDialog.setAttribute('popover','manual');
+  tilesDialog.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;box-sizing:border-box;z-index:2147483500;background:#0b1837a8;display:none;align-items:center;justify-content:center;padding:18px';
   // Every student gets the board they now belong to (a group's, or their own again), and the gallery is redrawn.
   function applyGroups(){
     saveGroups();
@@ -1570,7 +1571,7 @@
     const panel=el('div','boards-tiles-panel');
     panel.style.cssText='background:white;color:#142642;border-radius:15px;padding:16px 18px;width:min(860px,95vw);max-height:92vh;box-sizing:border-box;overflow:auto;box-shadow:0 16px 55px #0005;display:grid;gap:10px';
     const field=(label,node)=>{const wrap=el('label');wrap.style.cssText='display:grid;gap:4px;font-weight:700';wrap.append(el('span',null,label),node);return wrap};
-    const text=el('textarea');text.rows=3;text.dir='rtl';text.lang='he';text.maxLength=Tiles.LIMITS.source;
+    const text=el('textarea');text.rows=2;text.dir='rtl';text.lang='he';text.maxLength=Tiles.LIMITS.source;
     text.style.cssText='font:400 26px "David Libre","Frank Ruehl CLM","Times New Roman",serif;padding:8px;border:2px solid #94a3b8;border-radius:10px;width:100%;box-sizing:border-box';
     text.placeholder='Paste or type the Hebrew words here';text.setAttribute('aria-label','Hebrew words');
     const whole=el('input'),parts=el('input');for(const r of [whole,parts]){r.type='radio';r.name='boardsTilesMode'}whole.checked=true;
@@ -1583,7 +1584,7 @@
     const labels=el('input');labels.type='text';labels.dir='auto';labels.maxLength=120;labels.placeholder='Box names (optional), separated by commas, for example: prefix, shoresh, suffix';labels.style.cssText=boxes.style.cssText;
     const instruction=el('input');instruction.type='text';instruction.dir='auto';instruction.maxLength=Tiles.LIMITS.instruction;instruction.placeholder='Instructions (optional)';instruction.style.cssText=boxes.style.cssText;
     const note=el('p');note.setAttribute('role','status');note.style.cssText='margin:0;min-height:1.3em;font-weight:700;color:#475569';
-    const close=()=>{tilesDialog.hidden=true;tilesDialog.style.display='none';tilesDialog.replaceChildren()};
+    const close=()=>{try{if(tilesDialog.matches(':popover-open'))tilesDialog.hidePopover()}catch(_){}tilesDialog.hidden=true;tilesDialog.style.display='none';tilesDialog.replaceChildren()};
     const build=()=>Tiles.parse(text.value,{presplit:parts.checked,boxes:boxes.value,labels:labels.value,instruction:instruction.value});
     const refresh=()=>{const r=text.value.trim()?build():null;note.style.color=r?.error?'#b91c1c':'#475569';note.textContent=!r?'':r.error||(r.activity.tiles.length+' tile'+(r.activity.tiles.length===1?'':'s')+' and '+r.activity.boxes.length+' box'+(r.activity.boxes.length===1?'':'es')+'.')};
     for(const node of [text,whole,parts,boxes,labels,instruction])node.addEventListener('input',refresh);
@@ -1595,7 +1596,8 @@
     const cancel=button('Cancel','Close without sending',()=>{close();B.status('Nothing was sent.')});
     const row=el('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap';row.append(send,cancel);
     const paste=el('div','boards-tiles-paste');
-    paste.append(field('Hebrew words',text),modeRow,field('Number of word boxes',boxes),field('Box names',labels),field('Instructions',instruction),note,row);
+    const own=el('div','boards-tiles-own');own.append(field('Number of word boxes',boxes),field('Box names',labels),field('Instructions',instruction));
+    paste.append(field('Hebrew words',text),modeRow,own,note,row);
     const head=el('div','boards-tiles-head'),x=button('✕','Close without sending',()=>cancel.click(),'boards-tiles-close');
     head.append(el('h3',null,'🔤 Hebrew tiles'));
     if(!Posuk){head.append(x);panel.append(head,paste)}
@@ -1612,17 +1614,20 @@
       tabs.append(choices.pick,choices.paste);head.append(tabs,x);
       const sent=made=>{close();sendActivity(made.activity,{answers:made.answers})};
       buildPosukPicker(pick,sent);
-      const own=activityChooser(sent),ownList=()=>{
+      const ownChooser=activityChooser(sent),ownList=()=>{
         if(!parts.checked)return Posuk.words(text.value.replace(/\|/g,''));
         const r=build();return r.error?[]:r.activity.tiles.map(t=>t.text);
       };
-      for(const node of [text,whole,parts])node.addEventListener('input',()=>own.use(ownList()));
-      const ready=el('div','boards-tiles-ready');ready.append(el('strong',null,'Or let us make the boxes for these words:'),own.root);
+      for(const node of [text,whole,parts])node.addEventListener('input',()=>ownChooser.use(ownList()));
+      const ready=el('div','boards-tiles-ready');ready.append(el('strong',null,'Or let us make the boxes for these words:'),ownChooser.root);
       paste.append(ready);panel.append(head,pick,paste);
       tilesDialog.replaceChildren(panel);show('pick');
     }
     if(!Posuk)tilesDialog.replaceChildren(panel);
-    tilesDialog.hidden=false;tilesDialog.style.display='flex';if(!Posuk)text.focus();else tilesDialog.querySelector('select')?.focus();
+    tilesDialog.hidden=false;tilesDialog.style.display='flex';
+    // Above the page's own tabs and buttons, in full screen too.
+    try{tilesDialog.showPopover?.()}catch(_){}
+    if(!Posuk)text.focus();else tilesDialog.querySelector('select')?.focus();
   }
   // What the picker needs besides this page's own files, loaded the first time it is opened: the pesukim (the same text
   // Posuk Practice and Chazara use) and our own Shorashim words. No translation of a posuk is ever read here.
@@ -1646,7 +1651,7 @@
     const kinds=[['order','🔢 Put it in order'],['meaning','💬 Match the meanings'],['shoresh','🌱 Find the shoresh']].map(([kind,title])=>{
       const card=el('div','boards-tiles-card'),go=button(title,'Send this activity to every board',()=>finish(kind,Posuk.rows(kind,list,find)));
       const small=el('span','boards-tiles-count'),check=button('✎ Check words','See every word first, fill in what is missing or change it',()=>edit(kind));
-      card.append(go,small);if(kind!=='order')card.append(check);
+      const line=el('div','boards-tiles-row');line.append(small);if(kind!=='order')line.append(check);card.append(go,line);
       cards.append(card);return{kind,go,small,check};
     });
     function finish(kind,rows){
