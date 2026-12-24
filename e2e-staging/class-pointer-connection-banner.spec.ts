@@ -85,6 +85,7 @@ async function signInStudent(page: Page) {
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#teacherViewLine'), 'the quiet line is always there (this boy also has "Your grades are in!")').toBeVisible();
 }
 const banner = (page: Page) => page.evaluate(() => (window as any).__banner as { maxVisible: number; firstVisibleAt: number; firstStatusAt: number; visibleNow: number; texts: string[] });
 

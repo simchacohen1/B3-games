@@ -7,7 +7,7 @@ import { loadCredentials } from './staging-common';
 //  - a boy who cannot connect and is not being shown anything gets no sign, only "Class Pointer is open — tap to join." (24 Dec 2026)
 //  - when the boy's internet is off it says so
 //  - when it works the sign goes away
-// Runs on a preview channel of fun-torah-tools-staging with the fictional TEST-ALEF accounts only.
+// Runs on a preview channel of fun-torah-tools-staging with the fictional accounts only, in the run's own temporary class (workflow "Staging browser tests").
 //   FTT_CONNSIGN_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
 //   FTT_STAGING_CREDENTIALS_FILE=<the ignored staging/test-credentials.local.json>
 const SITE = String(process.env.FTT_CONNSIGN_PREVIEW || '').replace(/\/$/, '');
@@ -15,10 +15,11 @@ if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test
 const SHOTS = process.env.FTT_CONNSIGN_SHOTS || path.join('staging-results', 'connect-sign-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
-const CLASS = 'TEST-ALEF';
-const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === CLASS);
-const studentAccounts = credentials?.studentAccounts.filter(a => a.classId === CLASS && (a.name === 'Test Student A1' || a.name === 'Test Student A2')) || [];
-test.skip(!SITE || !teacherAccount || studentAccounts.length < 2, 'Needs FTT_CONNSIGN_PREVIEW and the fictional staging credentials file.');
+const CLASS = String(process.env.FTT_CONNSIGN_CLASS || '');   // the run's own temporary class
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class.');
+const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
+const studentAccounts = credentials?.studentAccounts.filter(a => a.classId === 'TEST-ALEF' && (a.name === 'Test Student A1' || a.name === 'Test Student A2')) || [];
+test.skip(!SITE || !CLASS || !teacherAccount || studentAccounts.length < 2, 'Needs FTT_CONNSIGN_PREVIEW and the fictional staging credentials file.');
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(300000);
 
@@ -57,8 +58,9 @@ async function openTeacherClassroom(page: Page) {
   await page.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   const whiteboard = page.locator('.cp-source-tile[data-source="openWhiteboard"]');
   await expect(whiteboard).toBeVisible({ timeout: 60000 });
-  // Start a lesson, so there is something for the boys to join.
+  // Share a whiteboard, so there is something for the boys to see.
   await whiteboard.click();
+  await page.locator('#cpBoardShare').click({ timeout: 30000 });
   await page.waitForTimeout(3000);
 }
 
@@ -68,7 +70,7 @@ async function signInStudent(page: Page, account: { name: string; passcode: stri
   await page.locator('#studentNameInput').fill(account.name);
   await page.locator('#classPinInput').fill(account.passcode);
   await page.locator('#studentSignInBtn').click();
-  const pick = page.getByRole('button', { name: 'Test Class Alef' });
+  const pick = page.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true });
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
