@@ -110,6 +110,8 @@ test('1. Class Activities: uploaded once with "Use in both"; the pop-up fits and
 test('2. Class Activities: the boy\'s score counts, "finished" is recorded, and his place comes back after a refresh', async () => {
   await t.goto(`${SITE}/class-activities/view.html?id=${id}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await t.locator('#compete').click({ timeout: 60000 });
+  // The run's class opens only Class Pointer: his teacher opens Class Activities too ("What can the boys use?").
+  await t.evaluate(cls => (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/defaultOn/class-activities').set(true), CLASS);
   const go = () => b.goto(`${SITE}/class-activities/view.html?id=${id}`, { waitUntil: 'domcontentloaded' });
   await go();
   await expect(b.locator('#hold')).toContainText('Get ready!', { timeout: 60000 });
