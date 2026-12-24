@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Marks to Nigri from the afternoon classes, Lamdan drafts that follow the ratings, and the list of sends that did not go through.
 // Runs on a staging PREVIEW with the fictional teacher and the fictional owner. The staging package has no roster and no sync service, so the
@@ -29,7 +30,8 @@ const rosterFile = 'window.WEEKLY_NIGRI_ROSTER = ' + JSON.stringify({
   classTitles: { et: 'B3 ET', wt: 'B3 WT', b3_et_afternoon: 'B3 ET Afternoon', b3_wt_afternoon: 'B3 WT Afternoon' }, splitClasses: {}
 }) + ';';
 const ratings: Record<string, any> = {};                       // the Student Rewards ratings the stand-in answers with; the test adds to them
-let answer: { status: number; data: any } = { status: 200, data: {} };
+type Answer = { status: number; data: any };
+let answer: Answer | (() => Answer) = { status: 200, data: {} };
 const sent: any[] = [];
 const rewardsRoot = () => ({
   classes: Object.fromEntries(PM.map(([id, s]) => ['b3_' + id, { id: 'b3_' + id, name: s + ' · Afternoon', b3ClassId: id, active: true }])),
@@ -56,7 +58,7 @@ async function newPage(browser: Browser, schoolOn = false) {
   await ctx.route(/staging-disabled\.invalid/, async r => {
     const req = r.request(), p = new URL(req.url()).pathname;
     if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
-    if (/^\/(sync-marks|sync-points)$/.test(p)) { sent.push({ path: p, body: req.postDataJSON() }); return r.fulfill({ status: answer.status, headers: cors, contentType: 'application/json', body: JSON.stringify(answer.data) }); }
+    if (/^\/(sync-marks|sync-points)$/.test(p)) { sent.push({ path: p, body: req.postDataJSON() }); const a = typeof answer === 'function' ? answer() : answer; return r.fulfill({ status: a.status, headers: cors, contentType: 'application/json', body: JSON.stringify(a.data) }); }
     return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ saved: true, ok: true, hint: 'te…' }) });
   });
   // Sending is switched off on staging; it is on here only because the service above is a stand-in.
@@ -95,7 +97,7 @@ test.afterAll(async ({ browser }) => {
   if (token && teacherUid) {
     const base = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com/b3Quiz/nigriFailedSends/' + teacherUid;
     const all: any = await fetch(base + '.json', { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json()).catch(() => null);
-    for (const [k, v] of Object.entries(all || {}) as any) if (v.name === MARK || v.action === 'Attendance') await fetch(base + '/' + k + '.json', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+    for (const [k, v] of Object.entries(all || {}) as any) if (v.name === MARK || /^Test refusal/.test(v.reason || '') || v.action === 'Attendance') await fetch(base + '/' + k + '.json', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
   }
   for (const c of contexts) await c.close().catch(() => undefined);
 });
@@ -180,4 +182,72 @@ test('the owner sees every teacher\'s failed sends, with the name; another teach
   await owner.locator('#nigriFailedBtn').click({ timeout: 60000 });
   await expect(owner.locator('.nigri-failed-row', { hasText: MARK })).toHaveCount(2);
   await shot(owner, '06-owner-sees-all-teachers-failed-sends');
+});
+
+// ---------- marks from a CSV file ----------
+const csvFile = (text: string) => ({ name: 'marks.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+test('CSV: the blank file has every class and boy; uploaded marks fill the draft after the names are checked; missing boys are empty; only Sync sends', async ({ browser }) => {
+  teacher = await newPage(browser, true);                         // a browser with no drafts yet
+  await signInAdult(teacher, teacherAccount!, SITE);
+  await openLamdan('b3_et_afternoon'); sent.length = 0;
+  const [download] = await Promise.all([teacher.waitForEvent('download'), teacher.locator('#csvBlankBtn').click()]);
+  const blank = fs.readFileSync(await download.path(), 'utf8');
+  expect(blank.replace('\uFEFF', '').trim().split('\r\n')).toEqual(['class,boy name,mark,comment', ...BOYS.map(b => 'B3 ET Afternoon,' + b[2] + ',,'), ...BOYS.slice(0, 2).map(b => 'B3 WT Afternoon,' + b[2] + ',,')]);
+  await shot(teacher, '07-csv-buttons-on-the-page');
+
+  // The owner's own way of writing it: first name first, a comment with commas, one misspelled name, one boy (Moshe) missing.
+  await teacher.locator('#csvFile').setInputFiles(csvFile('B3 ET Afternoon, Ploni Testone, 100, Great job!\nB3 ET Afternoon, Almony Testtwo, 92, Nice work, keep going\nB3 WT Afternoon, Ploni Testone, 88, Good week\nB9 XX, Nobody, 50, x\n'));
+  await expect(teacher.locator('#csvAsk')).toContainText('1 line needs your choice');
+  await expect(teacher.locator('#csvTabs button')).toHaveText([/B3 ET Afternoon.*1 to choose/, /B3 WT Afternoon.*1 mark/]);
+  await expect(teacher.locator('#csvRows tr')).toHaveCount(2); await expect(teacher.locator('#csvFillBtn')).toBeDisabled();
+  await expect(teacher.locator('[data-csv-empty="b3_b3_et_afternoon"]')).toContainText(BOYS[2][2]);
+  await expect(teacher.locator('#csvRejected')).toContainText('not a class you teach'); await expect(teacher.locator('#csvRejected')).toContainText('B9 XX (Nobody)');
+  await expect(mark(BOYS[0][2])).toHaveValue('95');               // nothing changed yet
+  await shot(teacher, '08-csv-preview-name-not-matched-pick-the-boy');
+  expect(await overlapsAtEverySize(teacher)).toEqual([]);
+  await teacher.locator('#csvRows tr.ask select').selectOption(BOYS[1][2]);
+  await expect(teacher.locator('#csvFillBtn')).toBeEnabled();
+  await teacher.locator('#csvCard').scrollIntoViewIfNeeded(); await shot(teacher, '09-csv-preview-boy-picked-ready-to-fill');
+  await teacher.locator('#csvTabs button').nth(1).click(); await expect(teacher.locator('#csvRows tr')).toHaveCount(1); await expect(teacher.locator('#csvRows')).toContainText('88');
+  await shot(teacher, '09b-csv-preview-second-class');
+  await teacher.locator('#csvFillBtn').click();
+  await expect(teacher.locator('#csvDone')).toContainText('2 marks filled in', { timeout: 30000 });
+  await expect(mark(BOYS[0][2])).toHaveValue('100'); await expect(mark(BOYS[1][2])).toHaveValue('92'); await expect(mark(BOYS[2][2])).toHaveValue('');
+  await expect(teacher.locator('#rows tr', { hasText: BOYS[1][2] }).locator('textarea')).toHaveValue('Nice work, keep going');
+  await expect(teacher.locator('#sendBtn')).toHaveText('Sync to Nigri: B3 ET Afternoon + B3 WT Afternoon');
+  await shot(teacher, '10-csv-draft-filled-missing-boy-empty');
+  expect(sent.length).toBe(0);
+
+  // Still empty after the page is opened again (ratings do not fill it), and the other class got its own marks.
+  await openLamdan('b3_et_afternoon'); await expect(mark(BOYS[2][2])).toHaveValue('');
+  await teacher.locator('#classSel').selectOption('b3_b3_wt_afternoon');
+  await expect(teacher.locator('#draftTitle')).toContainText('B3 WT Afternoon', { timeout: 30000 });
+  await expect(mark(BOYS[0][2])).toHaveValue('88'); await expect(mark(BOYS[1][2])).toHaveValue('');
+  expect(sent.length).toBe(0);
+});
+
+test('CSV: one press of Sync makes a separate mark for each class, without the boys who have no mark; a refused class can be sent again alone; a week already sent is not changed by a new CSV', async () => {
+  await openLamdan('b3_et_afternoon');
+  await teacher.locator('#name').fill(MARK); sent.length = 0;
+  await expect(teacher.locator('#batchNote')).toContainText('separate Nigri mark for each class');
+  // The first class is saved, the second is refused.
+  answer = () => sent.length === 1 ? { status: 200, data: { status: 'success', test_id: 'TEST-2', results: [] } } : { status: 500, data: { status: 'error', detail: 'Test refusal two' } };
+  let asked = ''; teacher.once('dialog', d => { asked = d.message(); });
+  await teacher.locator('#sendBtn').click();
+  await expect(teacher.locator('#sendStatus')).toContainText('B3 ET Afternoon: Saved to Nigri (mark #TEST-2) · B3 WT Afternoon: Not saved: Test refusal two', { timeout: 60000 });
+  await teacher.locator('#sendBtn').scrollIntoViewIfNeeded(); await shot(teacher, '11-csv-one-sync-two-marks-second-refused');
+  expect(asked).toContain('Make 2 separate marks'); expect(asked).toContain('LEFT OUT, no mark: ' + BOYS[2][2]);
+  expect(sent.map(x => x.body.class_section)).toEqual(['B3 ET', 'B3 WT']);
+  expect(sent[1].body.students.map((s: any) => [s.name, s.mark, s.comment])).toEqual([[BOYS[0][2], 88, 'Good week']]);
+  expect(sent[0].body.students.map((s: any) => [s.name, s.mark, s.comment])).toEqual([[BOYS[0][2], 100, 'Great job!'], [BOYS[1][2], 92, 'Nice work, keep going']]);
+  // Again, for the refused class only: the class already saved is not sent twice.
+  await teacher.locator('#classSel').selectOption('b3_b3_wt_afternoon'); await expect(teacher.locator('#draftTitle')).toContainText('B3 WT Afternoon', { timeout: 30000 });
+  await expect(mark(BOYS[0][2])).toHaveValue('88'); await expect(teacher.locator('#sendBtn')).toHaveText('Sync to Nigri');
+  sent.length = 0; answer = { status: 200, data: { status: 'success', test_id: 'TEST-3', results: [] } };
+  await teacher.locator('#sendBtn').click(); await expect(teacher.locator('#sendStatus')).toContainText('Saved to Nigri (mark #TEST-3)', { timeout: 60000 });
+  expect(sent.map(x => x.body.class_section)).toEqual(['B3 WT']);
+  await openLamdan('b3_et_afternoon'); await expect(teacher.locator('#sendBtn')).toHaveText('Sent ✓');
+  await teacher.locator('#csvFile').setInputFiles(csvFile('class,boy name,mark,comment\nB3 ET Afternoon,Ploni Testone,10,x\n'));
+  await expect(teacher.locator('#csvNotes')).toContainText('already sent'); await expect(teacher.locator('#csvFillBtn')).toBeDisabled();
+  await teacher.locator('#csvCancelBtn').click(); await expect(teacher.locator('#csvCard')).toBeHidden(); await expect(mark(BOYS[0][2])).toHaveValue('100');
 });

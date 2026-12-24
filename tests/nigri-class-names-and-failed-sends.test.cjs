@@ -125,7 +125,7 @@ test('Lamdan page: a draft is refreshed when opened and again before it is sent,
   const p = read('sync-to-nigri/chossid-lamdan.html');
   assert.match(p, /if\(!d\|\|d\.sent\)return \{changed:\[\]\}/); assert.match(p, /extra=await refreshDraft\(draft\)/);
   const send = p.slice(p.indexOf("$('sendBtn').onclick"));
-  assert.ok(send.indexOf('refreshDraft(draft)') > 0 && send.indexOf('refreshDraft(draft)') < send.indexOf('sendToNigri(body)'));
+  assert.ok(send.indexOf('refreshDraft(d)') > 0 && send.indexOf('refreshDraft(d)') < send.indexOf('sendToNigri(j.body)'));
 });
 test('Lamdan page: unreadable name matches count as unread (never 95), and changing class during the check sends nothing', async () => {
   const p = read('sync-to-nigri/chossid-lamdan.html'), code = p.slice(p.indexOf('async function buildDraft('), p.indexOf('// The ratings keep coming in after'));
@@ -135,7 +135,7 @@ test('Lamdan page: unreadable name matches count as unread (never 95), and chang
   assert.equal((await run(async () => { throw new Error('offline'); })).unread.length, 1);
   assert.equal((await run(async () => ({}))).unread.length, 0, 'a boy who is simply not matched is not an error');
   const send = p.slice(p.indexOf("$('sendBtn').onclick"));
-  assert.ok(send.indexOf('if(draft!==sending)return') > 0 && send.indexOf('if(draft!==sending)return') < send.indexOf('const students=[]'));
+  assert.ok(send.indexOf('if(draft!==d)return') > send.indexOf('refreshDraft(d)') && send.indexOf('if(draft!==d)return') < send.indexOf('sendToNigri(j.body)'));
 });
 test('rules: a teacher adds and reads only his own failed sends, nobody changes one, the owner reads all', () => {
   for (const f of ['firebase-rules.json', 'firebase-rules.hardened.json', 'staging/database.rules.json']) {
