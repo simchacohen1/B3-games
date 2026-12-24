@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SOLS Shoroshim Teacher · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/sols-shoroshim-teacher.svg">
-<link rel="stylesheet" href="teacher.css?v=20261223-1">
+<link rel="stylesheet" href="teacher.css?v=20261223-2">
 <script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script><script src="../site-settings.js?v=20261215-day1"></script>
 </head>
 <body>
-<header><h1>SOLS Shoroshim &amp; Shas Milim</h1><span id="status" role="status" aria-live="polite">Checking teacher access…</span><a id="play" hidden>▶ Play</a></header>
+<header><h1>SOLS Shoroshim &amp; Shas Milim</h1><span id="status" role="status" aria-live="polite">Checking teacher access…</span></header>
 <main hidden id="main">
   <section class="card week" aria-labelledby="weekTitle">
     <h2 id="weekTitle">The school's week</h2>
@@ -21,7 +21,7 @@
       <label class="tick"><input type="checkbox" id="weekAuto"> Move up every Saturday night</label>
       <button type="button" id="weekSave">Save for the whole school</button>
     </div>
-    <details id="editorsBox" hidden><summary>Who can change the week</summary><p class="note">You always can. Tick a teacher to let him too.</p><div id="editors"></div></details>
+    <details id="editorsBox" hidden><summary>Who can change the week</summary><p class="note">You always can. Tick a teacher to allow it.</p><div id="editors"></div></details>
   </section>
   <section class="card scores" aria-labelledby="scoresTitle">
     <div class="bar"><h2 id="scoresTitle">Best scores</h2>
@@ -34,6 +34,6 @@
     <p class="note" id="scoreNote"></p>
   </section>
 </main>
-<script type="module" src="teacher.mjs?v=20261223-1"></script>
+<script type="module" src="teacher.mjs?v=20261223-2"></script>
 <script src="../back-nav.js" data-mode="inline" data-href="../teacher-home.html" data-label="← Teacher Home"></script>
 </body></html>

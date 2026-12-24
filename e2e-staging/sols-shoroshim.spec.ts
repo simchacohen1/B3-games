@@ -158,6 +158,7 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await expect(boy5.locator('.sols-head')).toContainText('SOLS Shoroshim');
     await expect(boy5.locator('.sols-week')).toHaveCount(30);
     await fits(boy5);
+    await expect(boy5.locator('#b3HomeButton')).toBeHidden({ timeout: 10000 });   // one way back only
     await shot(boy5, 'b5-list-week-13');
     const w = await words(boy5);
     expect(w.size).toBe(10);
@@ -238,6 +239,20 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await expect(boy5.locator('.sols-mine-head')).toContainText('Week 12', { timeout: 30000 });   // his open page follows by itself
     await shot(boy5, 'b5-page-follows-to-week-12');
     expect(await read(`${NODE}/week`)).toMatchObject({ week: 12, auto: false, by: teacherUid });
+  });
+
+  await test.step('The teacher can play it for the class: a demo, nothing is saved', async () => {
+    await expect(t.getByRole('link', { name: '▶ Play' })).toHaveCount(1);
+    const before = JSON.stringify(await read(`${NODE}/scores/${CLASS}`));
+    const d = await t.context().newPage();
+    await d.goto(`${SITE}/sols-shoroshim/index.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    await expect(d.locator('#who')).toHaveText('Teacher demo', { timeout: 60000 });
+    await expect(d.locator('.sols-mine-head')).toContainText('B5', { timeout: 30000 });
+    await playChoice(d, await words(d));
+    await expect(d.locator('#status')).toHaveText('Teacher demo: scores are not saved.');
+    await shot(d, 'teacher-demo-not-saved');
+    expect(JSON.stringify(await read(`${NODE}/scores/${CLASS}`))).toBe(before);
+    await d.close();
   });
 
   await test.step('5. The teacher closes Learning games: the boy\'s open page is covered', async () => {

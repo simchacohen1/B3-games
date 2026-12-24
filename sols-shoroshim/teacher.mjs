@@ -80,7 +80,6 @@ function drawScores() {
 async function loadScores() {
   say("Loading scores…");
   const id = current().id;
-  $("play").href = "index.html?class=" + encodeURIComponent(id); $("play").hidden = false;
   try {
     const got = (await db.ref(scoresPath(WS, id)).once("value")).val() || {};
     if (current().id !== id) return;
