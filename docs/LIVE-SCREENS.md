@@ -15,6 +15,12 @@ Not video. The boys click nothing and get no share prompt.
   `mirror-data`. It switches itself off if the teacher's asks stop for 20 s or the lesson connection closes.
 - Teacher page (`live-mirror-teacher.js`) replays each boy's events in his tile: small tiles update about 3 times a second, the opened boy about 20.
   A fresh full snapshot (every 45 s, or on light/full change) replaces the replay so memory does not grow.
+- **Slow lines (22 Dec 2026):** at most 64 KB (small tile) or 32 KB (large) waits on the boy's line; his page then holds back, and drops pictures, scrolls and mouse
+  moves that a newer one replaces. Before, 1 MB could wait, which was 20 to 50 seconds at half a megabit. Light and full only change the pace; the recording does not
+  start over. While one boy is open large, the others' small tiles (not on show) send every 3 seconds (`mirror-ctl` with `slow:true`).
+- Each `mirror-data` carries `t` (sent) and `q` (how long its oldest change waited); the teacher's page works out how late it is and the tile says "N sec behind" from 3 seconds.
+- A boy opening another page sends `leaving`, so his tile says "Opening next page"; a connection that has not opened after about 3 seconds gets a second try with the same pass.
+- Browser timing test: `e2e-staging/student-screens-latency.spec.ts` (students=8).
 - Canvas games: rrweb samples canvases as pictures (2 per second light, 8 full).
 
 ## Privacy
@@ -64,3 +70,7 @@ Stays. It is for a boy to show something outside sols.tools. A boy who shares hi
 - The presenter sees "You are showing the class" instead of his own page. If the teacher's page goes quiet for 20 seconds, the boys' overlay closes by itself.
 - Limit: only boys on a sols.tools page connected to the lesson (the "presence" connection) can be shown. A boy who is only sharing his whole screen
   by video, or has the classroom page itself open, has no Show button.
+
+## When the lesson is gone (23 Dec 2026)
+
+A Student Screens window (second teacher tab) shows the boys of the lesson in the other tab. When that lesson ends, or its tab goes silent for 15 seconds, the window takes the old tiles away and says "Your lesson is not open right now". A quick refresh of the lesson tab (under 12 seconds) keeps the last pictures. The next lesson on the same computer fills the window by itself.

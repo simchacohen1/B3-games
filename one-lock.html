@@ -12,7 +12,7 @@
 <script src="arcade-open-policy.js?v=20261218-ol1"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-schedule.js?v=20261217-six1"></script>
 <script src="shared/one-lock.js?v=20261222-before1"></script>
-<script src="shared/home-tool-registry.js?v=20261222-tiles1"></script><script src="shared/one-lock-icons.js?v=20261221-icons3"></script>
+<script src="shared/home-tool-registry.js?v=20261224-tiles2"></script><script src="shared/one-lock-icons.js?v=20261221-icons3"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--green:#15803d;--red:#b91c1c;--amber:#92400e}
   *{box-sizing:border-box}
@@ -54,10 +54,16 @@
   .grow[data-state=open]{border-color:#4ade80;background:#f0fdf4}
   .grow[data-state=open] .pill{background:#16a34a;color:#fff}
   .grow[data-state=some] .pill{background:#fef3c7;color:#92400e}
+  /* A closed group after a tap: how long? The big button is the usual answer. */
+  .grow.asking{gap:8px;flex-wrap:wrap;border-color:var(--blue);background:#eff6ff}
+  .grow.asking button{flex:none;font-size:16px;padding:7px 14px}
+  .toEnd{font-weight:700}
+  .grow button.mins,#oneGo button.mins{background:#fff;color:var(--blue);border:2px solid var(--blue);font-weight:700}
+  #oneGo .ask{font-size:14px;font-weight:600}
   .links{display:flex;gap:16px;flex:none;align-items:center;font-size:15px}
   .links button,.links a{background:none;color:var(--blue);padding:2px 0;text-decoration:underline;font-size:15px}
   #planLink{margin-left:auto;font-size:13px;color:var(--mut)}
-  /* Open one game for some boys: every item as the boys' own tile icon and name, all on one screen, a small heading per group. */
+  /* Open one game…: every item as the boys' own tile icon and name, all on one screen, a small heading per group. */
   #one{width:min(1180px,96vw)}
   #oneItems{display:flex;flex-wrap:wrap;gap:6px 22px}
   #oneItems .grp{min-width:0}
@@ -109,6 +115,8 @@
   .subtabs button{font-size:13px;padding:4px 10px;background:#e2e8f0;color:var(--ink)}
   .subtabs button[aria-selected=true]{background:#334155;color:#fff}
   dialog{border:1px solid var(--line);border-radius:14px;padding:14px;width:min(760px,94vw);max-height:90vh}
+  .logrow{display:grid;grid-template-columns:170px 1fr;gap:10px;font-size:14px;padding:5px 0;border-top:1px solid #e2e8f0}
+  .logrow span:first-child{color:var(--mut)}
   dialog h2{font-size:17px;margin:0 0 8px}
   dialog h3{font-size:14px;margin:10px 0 6px}
   dialog .chips{max-height:34vh;overflow:auto}
@@ -135,7 +143,8 @@
       <div id="banner" role="status" aria-live="polite"><h2 id="bannerTitle">Checking…</h2><p id="bannerList"></p><p class="preview" id="bannerPreview" hidden></p></div>
       <div id="rows" aria-label="Open or close a group"></div>
       <div class="links">
-        <button type="button" id="pickOne">Open one game for some boys…</button>
+        <button type="button" id="pickOne">Open one game…</button>
+        <button type="button" id="logBtn">Who changed it</button>
         <a id="planLink" href="one-lock.html?page=plan">Schedules (set the plan)</a>
       </div>
     </div>
@@ -157,7 +166,7 @@
   <div class="actions"><button type="button" id="exDone">Done</button></div>
 </dialog>
 <dialog id="one" aria-labelledby="oneTitle">
-  <h2 id="oneTitle">Open one game for some boys</h2>
+  <h2 id="oneTitle">Open one game…</h2>
   <div id="oneItems"></div>
   <h3>For whom</h3>
   <div class="choice" id="oneWho" role="radiogroup" aria-label="For whom"></div>
@@ -165,6 +174,11 @@
   <div class="actions" id="oneGo"></div>
   <div id="oneNow"></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261221-times1"></script>
+<dialog id="log" aria-labelledby="logTitle">
+  <h2 id="logTitle">Who opened or closed what</h2>
+  <div id="logList"></div>
+  <div class="actions"><button type="button" id="logClose">Done</button></div>
+</dialog>
+<script src="one-lock-editor.js?v=20261223-whole2"></script>
 </body>
 </html>

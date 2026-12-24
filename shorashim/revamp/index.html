@@ -6,18 +6,18 @@
 <script src="../../guest-mode.js?v=20261011-guest"></script>
 <script>/* Guest Mode keeps the sample-card preview on the old page (nothing is saved there); real boys stay here. */
 try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index.html' + location.search + location.hash); } catch (e) { /* stay */ }</script>
-<script src="../../game-gate.js?v=20261220-ol6" data-game-id="shorashim"></script>
+<script src="../../game-gate.js?v=20261222-demo1" data-game-id="shorashim"></script>
 <title>Shorashim Level 1 · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261222-whack2">
+<link rel="stylesheet" href="style.css?v=20261222-quick2">
 <link rel="stylesheet" href="look.css?v=20261222-shoresh">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../../firebase-config.js"></script>
 <script src="../../student-class.js?v=20261007-tab-login"></script>
-<script src="../../teacher-account.js?v=20261008"></script>
+<script src="../../teacher-account.js?v=20261222-demo1"></script>
 </head>
 <body class="boy">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
@@ -77,7 +77,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
       <p class="eyebrow">You are on <span id="rintroLvl"></span></p>
       <h2>Test my level again</h2>
       <p class="big-note">The check starts at your level and goes up, with at least 5 words at each level. You can only move <b>up</b>, and you keep every word you mastered. If you do not know a word, tap <b>Not sure</b>.</p>
-      <p class="rule">You get one test a day. Once you start, finish it.</p>
+      <p class="rule" id="rintroRule"></p>
       <div class="row"><button class="btn ghost" id="rbackBtn" type="button">&larr; Back</button><button class="btn primary huge" id="rstartBtn" type="button">Start the test</button></div>
     </div>
   </section>
@@ -121,13 +121,22 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     </div>
   </section>
 
-  <section id="v-review" class="view center hidden">
-    <div class="card narrow review">
-      <div class="rvtop"><p class="eyebrow">⚡ Quick review: your words</p><span class="count" id="rvCount"></span></div>
-      <span class="bar" aria-hidden="true"><i id="rvBar"></i></span>
-      <div class="rvword" aria-live="polite"><span class="he" dir="rtl" lang="he" id="rvHe"></span><span class="rven" id="rvEn"></span></div>
-      <p class="rule">Just read along. Nothing to answer. This does not count for or against your words.</p>
-      <div class="row"><button class="btn ghost" id="rvSkip" type="button">Skip review</button></div>
+  <section id="v-review" class="view qview hidden">
+    <div class="card question speedq" data-bug-avoid>
+      <div class="speedtop rvtop"><span class="count">⚡ Quick review <b id="rvCount"></b></span><span class="bar rvtime" aria-hidden="true"><i id="rvBar"></i></span><button class="btn ghost" id="rvSkip" type="button">Skip review</button></div>
+      <div class="prompt" id="rvPrompt"></div>
+      <div class="choices" id="rvChoices"></div>
+    </div>
+  </section>
+
+  <section id="v-rvdone" class="view center hidden">
+    <div class="card narrow done">
+      <p class="eyebrow">⚡ Quick review</p>
+      <h2 id="rvTitle"></h2>
+      <div class="rvpts"><b id="rvPts"></b> points</div>
+      <ul class="events" id="rvEvents"></ul>
+      <div class="speedmiss" id="rvMiss"></div>
+      <button class="btn primary wide" id="rvGo" type="button">Back to new words →</button>
     </div>
   </section>
 
@@ -268,19 +277,19 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../trace-strokes.js?v=20261213-avatar2"></script>
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
-<script src="../../b3-race.js?v=race-lock-20261130"></script>
-<script src="engine.js?v=20261222-shoresh"></script>
-<script src="quiz.js?v=20261213-avatar2"></script>
-<script src="store.js?v=20261216-retest"></script>
+<script src="../../b3-race.js?v=20261222-gone1"></script>
+<script src="engine.js?v=20261223-five1"></script>
+<script src="quiz.js?v=20261223-five1"></script>
+<script src="store.js?v=20261222-demo1"></script>
 <script src="pics.js?v=20261220-choicepics"></script>
-<script src="lists.js?v=20261221-allwords"></script>
+<script src="lists.js?v=20261223-five1"></script>
 <script src="rounds.js?v=20261222-shoresh"></script>
-<script src="rewards.js?v=20261213-avatar2"></script>
+<script src="rewards.js?v=20261223-five1"></script>
 <script src="ksav.js?v=20261213-avatar2"></script>
 <script src="games.js?v=20261220-choicepics"></script>
 <script src="friends.js?v=20261213-avatar2"></script>
 <script src="active-time.js?v=20261216-active1"></script>
-<script src="app.js?v=20261222-shoresh"></script>
+<script src="app.js?v=20261223-five1"></script>
 <script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261220-ol6" data-feature="shorashim"></script>

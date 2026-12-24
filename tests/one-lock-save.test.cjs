@@ -178,20 +178,20 @@ test('Open now for the whole class ends with the slot that is running', async ()
   assert.equal(record(s).changed.at, MON_1020, 'Open now does not count as changing the page');
 });
 
-test('simple page: Open now for 15 or 30 minutes, never past the time that is running; a whole group in one tap', async () => {
+test('simple page: Open now for 5, 10, 15 or 20 minutes, never past the time that is running; a whole group in one tap', async () => {
   const policy = require('../arcade-open-policy.js');
   const recess = policy.ITEMS.map(i => i.id).filter(id => oneLock.categoryOf(id, null, null) === 'recess');
   assert.ok(recess.length > 12, 'the Recess games group is bigger than the old limit of 12');
   for (const at of [MON_1020 - 3600000, MON_1020, MON_1020 + 8 * 3600000]) {
     const plain = await save(world(), 't_am', { action: 'openNow', who: 'class', items: recess }, at);
-    for (const minutes of [15, 30]) {
+    for (const minutes of [5, 10, 15, 20]) {
       const s = world();
       const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: recess, minutes }, at);
       assert.equal(r.until, Math.min(plain.until, at + minutes * 60000), `${minutes} min at ${new Date(at).toISOString()}`);
       assert.equal(Object.keys(record(s).now[r.id].items).length, recess.length);
     }
   }
-  for (const minutes of [10, 60, '15', -15, 0.5]) await code(save(world(), 't_am', { action: 'openNow', who: 'class', items: ['set'], minutes }), 400);
+  for (const minutes of [3, 30, 60, '15', -15, 0.5]) await code(save(world(), 't_am', { action: 'openNow', who: 'class', items: ['set'], minutes }), 400);
 });
 
 test('one tap closes a group the plan opened, until the time that is running ends; the next tap opens it again; the record stays small', async () => {
@@ -210,6 +210,21 @@ test('one tap closes a group the plan opened, until the time that is running end
   assert.equal(oneLock.isOpen(o(), 'checkers', MON_1020 + 60001), true, 'open again');
   assert.deepEqual(Object.keys(record(s).now), [again.id], 'the newer tap replaced the older one');
   await code(save(world(), 't_am', { action: 'openNow', who: 'class', items: ['set'], on: 'no' }), 400);
+});
+
+test('open for 5 minutes what the teacher had closed: it closes again after 5 minutes, also when the plan has it open', async () => {
+  const s = world();
+  await save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: { p1: { open: { recess: true } }, b1: { open: { recess: true } } } });
+  const open = ms => oneLock.isOpen({ emergency: false, classes: { am: timed(record(s)) }, studentId: 'b2' }, 'checkers', ms);
+  const shut = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'], on: false }, MON_1020);
+  const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'], minutes: 5 }, MON_1020 + 60000);
+  assert.equal(r.until, MON_1020 + 6 * 60000);
+  assert.equal(open(r.until - 1), true);
+  assert.equal(open(r.until), false, 'closed again');
+  assert.equal(open(shut.until - 1), false);
+  // Closing it, or opening it until the end, replaces both: the record stays small.
+  const last = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'] }, MON_1020 + 120000);
+  assert.deepEqual(Object.keys(record(s).now), [last.id]);
 });
 
 // Owner, 21 Dec 2026 (live bug): opening "Recess games" left most of its games shut, because the Arcade's old per-game
@@ -319,7 +334,7 @@ test('the page is for teachers: a boy or nobody sees nothing; a teacher gets his
   // The main screen is one big answer, four rows and one small link; Schedules is its own page.
   assert.match(html, /<h2 id="bannerTitle">/);
   assert.match(html, /body:not\(\.plan\) #notYet\{display:none!important\}/, '"Not in use yet" once only on the main screen');
-  assert.match(html, /<button type="button" id="pickOne">Open one game for some boys…<\/button>/);
+  assert.match(html, /<button type="button" id="pickOne">Open one game…<\/button>/);
   assert.match(html, /<a id="planLink" href="one-lock\.html\?page=plan">/);
   assert.match(js, /'The site is OPEN for your boys right now' : 'The site is CLOSED for your boys right now'/);
   assert.match(js, /var GROUP_NAME = \{ tools: 'Learning' \};/);
@@ -407,4 +422,18 @@ test('"What\'s open, when" has the lock icon in the teacher bar, the sidebar and
   const icons = read('shared/teacher-home-icons.js'), of = id => icons.match(new RegExp("'" + id + "': (.*),\\n".replace('\\n', '\\r?\\n')))[1];
   assert.match(of('whats-open'), /stroke="#dbe6f7".*rect\(8, 21, 32, 23, Y, 4\)/, 'a yellow padlock with a light hoop, seen on the dark sidebar');
   assert.match(read('one-lock-editor.js'), /'⚡ ' \+ Object\.keys\(n\.items/, 'an Open now keeps its bolt');
+});
+
+test('every change is written down: who, what and when; at most 20, and never a boy by name', async () => {
+  const s = world(), go = (body, at) => saveOneLock(s, teacher('t_am'), Object.assign({ classId: 'am' }, body), at, { ownerEmail: OWNER, ownerOnly: false });
+  const recessGames = require('../arcade-open-policy.js').ITEMS.map(i => i.id).filter(id => oneLock.categoryOf(id, null, null) === 'recess');
+  await go({ action: 'openNow', who: 'class', items: recessGames, on: false }, MON_1020);
+  assert.deepEqual(record(s).log.map(x => [x.did, x.what, x.by, x.at, x.who]), [['close', 'Recess games', 'Rabbi Am', MON_1020, 'class']]);
+  assert.ok(record(s).log[0].until > MON_1020);
+  const r = await go({ action: 'openNow', who: 'boys', boys: ['b1'], items: ['checkers'] }, LATER);
+  await go({ action: 'endNow', id: r.id }, LATER + 1000);
+  assert.deepEqual(record(s).log.map(x => x.did), ['end', 'open', 'close']);
+  assert.ok(!JSON.stringify(record(s).log).includes('b1'), 'no boy in the record');
+  for (let i = 0; i < 25; i++) await go({ action: 'openNow', who: 'class', items: ['checkers'], on: i % 2 === 0 }, LATER + 2000 + i);
+  assert.equal(record(s).log.length, 20); assert.equal(record(s).log[0].at, LATER + 2024, 'newest first');
 });

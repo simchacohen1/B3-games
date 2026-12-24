@@ -67,7 +67,9 @@
         if(start&&!fed.has(k)&&(companionWant(entry.id)||entry.mirrorLevel&&entry.mirrorLevel!=='off'))b.send(entry.connection,{type:'mirror-ctl',level:'off'});
         if(start)fed.add(k);else fed.delete(k);
       }
-      if(m.msg.type==='mirror-ctl')levels.set(entry.id,{level:['light','full'].includes(m.msg.level)?m.msg.level:'off',at:Date.now()});
+      if(m.msg.type==='mirror-ctl')levels.set(entry.id,{level:['light','full'].includes(m.msg.level)?m.msg.level:'off',slow:m.msg.slow===true,at:Date.now()});
+      // This tab (or the principal) is showing his small tile right now: he is not slowed down because of the other tab.
+      if(m.msg.type==='mirror-ctl'&&m.msg.slow===true&&(entry.mirrorLevel==='light'&&!entry.mirrorSlow||window.ClassPointerWatchers?.viewing?.())){b.send(entry.connection,{type:'mirror-ctl',level:m.msg.level});return}
       b.send(entry.connection,m.msg);return;
     }
     if(m.t==='dash'&&DASH_OK.includes(m.fn)&&Array.isArray(m.args)){
@@ -81,7 +83,7 @@
   }
   function snapshot(){
     const b=B(),out=[];if(!b)return out;
-    const add=(m,presence)=>{if(m&&m.admitted&&m.connection&&m.connection.open)out.push({id:m.id,studentId:m.studentId||'',name:String(m.name||'').slice(0,60),activity:String(m.activity||'').slice(0,40),presence,connectedAt:m.connectedAt||0,rtt:m.rtt||0,weak:m.weak===true,lastPing:m.lastPing||0,lookAt:m.lookAt||0,lookedAt:m.lookedAt||0,lookExact:m.lookExact===true,tabVisible:m.tabVisible})};
+    const add=(m,presence)=>{if(m&&m.admitted&&m.connection&&m.connection.open)out.push({id:m.id,studentId:m.studentId||'',name:String(m.name||'').slice(0,60),activity:String(m.activity||'').slice(0,40),presence,connectedAt:m.connectedAt||0,rtt:m.rtt||0,weak:m.weak===true,lastPing:m.lastPing||0,lookAt:m.lookAt||0,lookedAt:m.lookedAt||0,lookExact:m.lookExact===true,tabVisible:m.tabVisible,leavingAt:m.leavingAt||0})};
     for(const m of b.members().values())add(m,false);
     if(b.presence)for(const m of b.presence().values())add(m,true);
     return out.slice(0,200);
@@ -105,9 +107,13 @@
     // A principal who is watching needs this boy's page too (teacher-watch.js).
     return own==='full'?own:window.ClassPointerWatchers?.want?.(id)||own;
   }
+  // The companion shows another boy large, so it needs this one only every few seconds.
+  const companionSlow=id=>levels.get(id)?.slow===true;
   // A poll starts in this tab: any other tab of this class drops its own.
   function pollStarted(){pollTab='';post({t:'poll-here'})}
-  function ownerEnded(){if(companions.size)post({t:'owner-gone'});companions.clear();levels.clear()}
+  // Said to every tab, also one that has gone quiet: a tab in the background was no longer counted, so nobody told it that the lesson had ended
+  // and it went on showing the old boys (23 Dec 2026, B3 ET).
+  function ownerEnded(){if(isOwner()||companions.size)post({t:'owner-gone'});companions.clear();levels.clear()}
   if(typeof setInterval==='function')setInterval(()=>{
     const now=Date.now();
     for(const [k,at] of companions)if(now-at>GONE_MS)dropCompanion(k);
@@ -118,7 +124,7 @@
   // This tab takes the lesson (teach-here.js): it is no Student Screens window any more, and the copies of the other tab's boys go.
   function stopCompanion(){
     if(!companion)return;
-    post({t:'detach'});clearInterval(hb);hb=0;applyRoster([]);companion=false;
+    post({t:'detach'});clearInterval(hb);hb=0;applyRoster([]);goneAt=0;clearTiles(false);companion=false;
   }
   function proxyFor(row){
     let p=proxies.get(row.id);
@@ -127,7 +133,7 @@
       p={id,admitted:true,proxy:true,connection:{open:true,peer:id,close(){},send(msg){if(msg&&SEND_OK(msg.type))post({t:'send',id,msg})}}};
       proxies.set(id,p);
     }
-    Object.assign(p,{studentId:row.studentId,name:row.name,activity:row.activity,presence:row.presence===true,connectedAt:row.connectedAt,rtt:row.rtt,weak:row.weak,lastPing:row.lastPing||0,lookAt:row.lookAt||0,lookedAt:row.lookedAt||0,lookExact:row.lookExact===true,tabVisible:row.tabVisible});
+    Object.assign(p,{studentId:row.studentId,name:row.name,activity:row.activity,presence:row.presence===true,connectedAt:row.connectedAt,rtt:row.rtt,weak:row.weak,lastPing:row.lastPing||0,lookAt:row.lookAt||0,lookedAt:row.lookedAt||0,lookExact:row.lookExact===true,tabVisible:row.tabVisible,leavingAt:row.leavingAt||0});
     return p;
   }
   function applyRoster(list){
@@ -147,6 +153,7 @@
       try{window.ClassPointerBoards?.studentLeft(p)}catch{}
     }
     // The list comes every few seconds: the boys' table is only drawn again when something in it changed.
+    try{window.ClassPointerBoards?.looked?.()}catch{}
     if(key!==rosterKey){rosterKey=key;document.dispatchEvent(new CustomEvent('classpointer:roster'))}
   }
   function onCompanion(m){
@@ -163,18 +170,25 @@
   // The teaching tab closed or was refreshed. This tab keeps asking (every heartbeat): as soon as a lesson for this class is open again in
   // any tab, it answers with the boys' list and the tiles come back by themselves. Nobody has to refresh this tab.
   function ownerGone(){
+    if(!closed)goneAt=Date.now();
     lost=true;closed=true;
     applyRoster([]);
     const b=B();if(b)b.status('The tab that was teaching has closed. Press what you want to share here and the boys follow this tab. If you open the lesson again in another tab, this window reconnects by itself.');
   }
+  // The tiles of a lesson that is gone are not kept: a short gap (the lesson tab is refreshed) shows them as "Reconnecting", after that they go
+  // and the page says that no lesson is open. The next lesson fills it again by itself.
+  const CLEAR_MS=12000;
+  let goneAt=0,cleared=false;
+  function clearTiles(on){if(cleared===on)return;cleared=on;try{window.ClassPointerBoards?.lessonGone?.(on)}catch{}}
   let lost=false,closed=false,heardAt=0;   // closed: the teaching tab said it was closing, and no lesson was heard since
   function heard(){
-    heardAt=Date.now();if(!lost)return;
+    heardAt=Date.now();goneAt=0;clearTiles(false);if(!lost)return;
     lost=false;closed=false;const b=B();if(b)b.status('Student Screens window: connected to your lesson again.');
   }
   function beat(){
     if(!companion||leftIt)return;
-    if(!lost&&heardAt&&Date.now()-heardAt>GONE_MS&&!document.hidden){lost=true;const b=B();if(b)b.status('Your lesson tab is not answering. Reconnecting by itself…')}
+    if(!lost&&heardAt&&Date.now()-heardAt>GONE_MS&&!document.hidden){lost=true;applyRoster([]);clearTiles(true);const b=B();if(b)b.status('Your lesson tab is not answering. Reconnecting by itself…')}
+    if(goneAt&&Date.now()-goneAt>CLEAR_MS)clearTiles(true);
     post({t:'hb'});
   }
   // Back on this tab (it was hidden, asleep, or the browser kept it aside): ask for the list now. A browser slows a hidden tab's timers to
@@ -209,7 +223,7 @@
   window.addEventListener('pagehide',leave);
   for(const type of ['focus','online','pageshow'])window.addEventListener(type,back);
   for(const type of ['visibilitychange','resume'])document.addEventListener?.(type,back);
-  window.ClassPointerTeacherTabs={probe,becomeCompanion,isCompanion:()=>companion,leave,pushRoster,fromStudent,pollStarted,companionWant,ownerEnded,channelName:NAME,
+  window.ClassPointerTeacherTabs={probe,becomeCompanion,isCompanion:()=>companion,leave,pushRoster,fromStudent,pollStarted,companionWant,companionSlow,ownerEnded,channelName:NAME,
     stopCompanion,ownerClosed:()=>companion&&closed,state:()=>({companion,owner:isOwner(),companions:companions.size,proxies:proxies.size})};
   open();
 })();
