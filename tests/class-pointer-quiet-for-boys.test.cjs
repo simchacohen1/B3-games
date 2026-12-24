@@ -62,8 +62,8 @@ test('no "somebody can see you" message anywhere in the boys\' lesson code',()=>
 test('the boy\'s Home page always has the one quiet line, tied only to being signed in as a boy',()=>{
   const home=read('index.html');
   assert.equal(home.split('Your teachers can view your sols.tools page during class.').length,2,'said once');
-  assert.match(home,/<\/div>\n  <p id="teacherViewLine">Your teachers can view your sols\.tools page during class\.<\/p>/,'right after the name bar (the style needs it there)');
-  assert.match(home,/#studentBar:not\(\.hidden\):has\(#switchStudentBtn:not\(\.hidden\)\) \+ #teacherViewLine \{ display: block; \}/);
+  assert.match(home,/<\/div>\n  <p id="teacherViewLine">Your teachers can view your sols\.tools page during class\.<\/p>/,'right after the name bar');
+  assert.match(home,/#studentBar:not\(\.hidden\):has\(#switchStudentBtn:not\(\.hidden\)\) ~ #teacherViewLine \{ display: block; \}/);
   assert.equal((home.match(/teacherViewLine/g)||[]).length,3,'no script turns it on or off');
   assert.doesNotMatch(share,/teacherViewLine/);
 });

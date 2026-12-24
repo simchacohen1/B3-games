@@ -122,6 +122,9 @@ test('what boys see when the teacher only opens Class Pointer and Student Screen
 
   // Home, with the new line, at every window size: nothing on top of anything.
   expect(await overlapsAtEverySize(pages[0])).toEqual([]);
+  // Another notice put right under the name bar ("Your grades are in!") does not make the line go away.
+  await pages[0].evaluate(() => { const b = document.createElement('div'); b.textContent = 'Another notice'; document.getElementById('studentBar')!.after(b); });
+  await expect(line).toBeVisible();
   // The teacher's own look at the home page does not say it.
   await t.goto(SITE + '/?boys=1', { waitUntil: 'domcontentloaded' });
   await expect(t.locator('#studentBar:not(.hidden)')).toBeVisible({ timeout: 60000 });

@@ -304,9 +304,9 @@ body > .subtitle::after {
 }
 #studentBar strong { font-family: 'Fredoka', sans-serif; font-size: 18px; color: #1f2a44; }
 #studentBar #studentClassLabel { color: #92400e !important; font-weight: 700; }
-/* A boy's Home page always says this, the same whether or not anyone is watching. Not for teachers or guests (they have no "Switch student"). */
+/* A boy's Home page always says this, the same whether or not anyone is watching. Not for teachers or guests (they have no "Switch student"). "~", not "+": other notices such as "Your grades are in!" are put right under the name bar. */
 #teacherViewLine { display: none; margin: 0 auto 6px; padding: 0 12px; font-size: 13px; line-height: 1.4; color: #5b6b85; text-align: center; }
-#studentBar:not(.hidden):has(#switchStudentBtn:not(.hidden)) + #teacherViewLine { display: block; }
+#studentBar:not(.hidden):has(#switchStudentBtn:not(.hidden)) ~ #teacherViewLine { display: block; }
 
 /* ---- Welcome ---- */
 .island-intro { background: none !important; border: none !important; box-shadow: none !important; padding: 8px 0 0 !important; }
