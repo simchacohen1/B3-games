@@ -19,7 +19,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const FN = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/teacherLabs';
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
 const credentials = loadCredentials();
-const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
+const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-BEIS') as any; // ci:teacher=teacher.beis (teacher.alef's My files is full of other tests' leftovers)
 const boys = FRESH ? FRESH.boys.slice(0, 2) : [];
 test.skip(!SITE || !teacher?.uid || boys.length < 2 || !CLASS, 'Needs the preview, the staging credentials and 2 fresh boys in a temporary class.');
 test.describe.configure({ mode: 'serial' });

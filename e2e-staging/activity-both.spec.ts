@@ -16,7 +16,7 @@ const CLASS = String(FRESH?.classId || '');
 if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class (TEST-<NAME>), never a shared one.');
 const SHOTS = process.env.FTT_ACTBOTH_SHOTS || path.join('staging-results', 'activity-both-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
-const teacher = loadCredentials()?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
+const teacher = loadCredentials()?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-BEIS') as any; // ci:teacher=teacher.beis (teacher.alef's My files is full of other tests' leftovers)
 const boy = FRESH?.boys[0] as { name: string; passcode: string };
 const HTML = fs.readFileSync(path.join(__dirname, 'fixtures', 'activity-both.html'), 'utf8');
 const STAMP = 'Both ' + Date.now().toString(36), WATCH = STAMP + ' watch';

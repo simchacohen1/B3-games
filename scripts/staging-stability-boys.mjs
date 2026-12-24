@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Temporary fictional class with N fictional boys on STAGING ONLY, for the stability check (e2e-staging/stability-*.spec.ts).
 //
-//   node scripts/staging-stability-boys.mjs create [--count 12] [--name stability] [--closed] --out <file.json>
+//   node scripts/staging-stability-boys.mjs create [--count 12] [--name stability] [--closed] [--teacher teacher.beis] --out <file.json>
 //   node scripts/staging-stability-boys.mjs delete <classId> [--count 12]
 //
-// `create` writes the class TEST-<NAME> (tempTestClass marker, teacher = the fictional TEST-ALEF teacher), the boys
+// `create` writes the class TEST-<NAME> (tempTestClass marker, teacher = the fictional TEST-ALEF teacher, or --teacher teacher.beis), the boys
 // stab_<name>_01..NN (profile, membership, class member, private passcode) and prints the class id.
 // Class Pointer is opened for the class (itemAccess/defaultOn/class-pointer, like a teacher pressing Open in 🔒 "What can the boys
 // use?"), so a lesson starts without the teacher being asked "Class Pointer is closed for the boys, open it?"
@@ -35,15 +35,17 @@ const multi = async (updates) => {
 };
 
 function parse(argv) {
-  const o = { count: 12, name: 'stability', out: '', closed: false, rest: [] };
+  const o = { count: 12, name: 'stability', out: '', closed: false, teacher: 'teacher.alef', rest: [] };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--count') o.count = Number(argv[++i]);
     else if (argv[i] === '--name') o.name = String(argv[++i] || '');
     else if (argv[i] === '--out') o.out = String(argv[++i] || '');
+    else if (argv[i] === '--teacher') o.teacher = String(argv[++i] || '');
     else if (argv[i] === '--closed') o.closed = true;
     else o.rest.push(argv[i]);
   }
   if (!Number.isInteger(o.count) || o.count < 1 || o.count > 40) fail('--count must be 1 to 40');
+  if (!['teacher.alef', 'teacher.beis'].includes(o.teacher)) fail('--teacher must be teacher.alef or teacher.beis');
   if (!/^[a-z0-9]{3,20}$/.test(o.name)) fail('--name must be 3 to 20 lowercase letters or digits');
   return o;
 }
@@ -63,8 +65,8 @@ async function create(o) {
   if (await read(classPath(id), '&shallow=true')) fail(id + ' already exists; delete it first');
   const alef = await read(classPath('TEST-ALEF'));
   const teachers = (await read(`${BASE}/workspaces/${WS}/teachers`)) || {};
-  const teacherUid = Object.keys(teachers).find((t) => teachers[t]?.classIds?.['TEST-ALEF'] && /^teacher.alef@/.test(String(teachers[t]?.email || '')));
-  if (!teacherUid) fail('could not find the fictional TEST-ALEF teacher');
+  const teacherUid = Object.keys(teachers).find((t) => teachers[t]?.classIds?.[o.teacher === 'teacher.beis' ? 'TEST-BEIS' : 'TEST-ALEF'] && String(teachers[t]?.email || '').startsWith(o.teacher + '@'));
+  if (!teacherUid) fail('could not find the fictional teacher ' + o.teacher);
   const used = new Set(Object.values((await read('b3Private/passcodes')) || {}).map((p) => String(p?.passcode || '')));
   const now = Date.now();
   const updates = {};
