@@ -2,8 +2,9 @@
    The site follows it once the owner's switch is on (oneLockSwitch); the tag at the top says which. It saves to
    b3Games/workspaces/<w>/oneLock/<class> through the server (oneLockSave); the database rules let nobody write there from a browser.
    SIMPLE (owner, 20 Dec 2026: "Simplicity is the key"). The page opens on Right now: one line saying what is open, and four big
-   buttons (Davening, Tools, Learning games, Recess games). One tap on a closed group asks how long (15 min, 30 min, until the time
-   ends) and opens it for the whole class; one tap on a group opened that way closes it again. One item, or some boys: "Pick one item…".
+   buttons (Davening, Tools, Learning games, Recess games). A tap on a closed group asks how long: until this class or
+   break ends (the big button), or 5, 10, 15 or 20 minutes (owner, 22 Dec 2026), and opens it for the whole class; one tap on an
+   open group closes it. One game, for the class or some boys: "Open one game…", with the same choice of how long.
    "Set the plan" (Schedules) holds what repeats every day, all on one table: School days and Friday from the Class times page,
    then After school and Days off. No tabs and no More (owner, 21 Dec 2026).
    In each time a whole group opens with one tap, and "Just one item…" opens or locks one item unlike its group. Class times and
@@ -34,7 +35,7 @@
   var D = window.B3ClassDay, S = window.B3ClassSchedule;
   var drafts = {}, dirty = {}, saving = false, stopWatch = null, boys = null;
   // pic: what is open right now for this class, from the server: the real answer while the new lock is in charge, else its preview.
-  var pic = null, asking = '';
+  var pic = null, asking = '', endTimer = null;   // asking: the group whose "how long?" is showing
   var nowPick = {}, nowWho = 'class', nowBoys = {}, exRow = null, exCat = 'tools';
 
   function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; }
@@ -387,11 +388,13 @@
     if (!cid) return;
     L.CATEGORIES.forEach(function (c) {
       var g = pic ? groupState(c.id) : { state: 'closed', until: 0 };
+      if (asking === c.id && g.state === 'open' && !breakNow()) asking = '';
+      if (asking === c.id) { box.appendChild(g.state === 'open' ? closeRow(c.id) : askRow(c.id)); return; }
       var pill = !pic ? '…' : g.state === 'open' ? 'Open' : g.state === 'some' ? 'Partly open' : 'Closed';
       var until = g.state !== 'closed' && g.until ? 'until ' + when(g.until) : '';
       var b = el('button', { type: 'button', className: 'grow', 'data-cat': c.id, 'data-state': g.state, 'aria-label': nameOfCat(c.id) + ': ' + pill, disabled: saving || !pic },
         [el('b', { text: nameOfCat(c.id) }), el('span', { className: 'until', text: until }), el('span', { className: 'pill', text: pill })]);
-      b.title = g.state === 'open' ? 'Tap to close it until this class or break ends' : 'Tap to open it until this class or break ends';
+      b.title = g.state === 'open' ? 'Tap to close it until this class or break ends' : 'Tap to open it, then choose how long';
       b.addEventListener('click', function () { tapGroup(c.id, g); });
       box.appendChild(b);
     });
@@ -400,14 +403,58 @@
   // page, exactly as the server does (withTimes), so the button, the message and the row all say the same time (owner, 20 Dec 2026:
   // the page said "until midnight tonight" while the row said the class's real end).
   function endsNow() { return L.openNowEnds(L.withTimes(rec || null, times || {}), Date.now()); }
-  // One tap switches the whole group, for the whole class, until this class or break ends.
+  // How long to open for (owner, 22 Dec 2026): until this class or break ends, or 5, 10, 15 or 20 minutes. Nothing stays open past the
+  // end of the class or break, so minutes that would not fit before it are not offered. Used by the rows and by the small window.
+  var MINUTES = [5, 10, 15, 20];
+  function howLong(pick, off) {
+    var now = Date.now(), ends = endsNow();
+    var slot = slotNow();
+    var text = slot ? 'Until this ' + (/^b/.test(slot.key) ? 'break' : 'class') + ' ends · ' + when(ends) : 'Until ' + when(ends);
+    return [el('button', { type: 'button', className: 'toEnd', text: text, disabled: !!off, onclick: function () { pick(0); } })]
+      .concat(MINUTES.filter(function (x) { return now + x * 60000 < ends; }).map(function (x) {
+        return el('button', { type: 'button', className: 'mins', text: x + ' min', disabled: !!off, onclick: function () { pick(x); } });
+      }));
+  }
+  // The row of a closed group after a tap: how long? ✕ (or Escape) puts the row back.
+  function askRow(cat) {
+    var stop = function () { asking = ''; drawNow(); var b = document.querySelector('#rows [data-cat=' + cat + ']'); if (b) b.focus(); };
+    var row = el('div', { className: 'grow asking', 'data-cat': cat, 'data-state': 'asking', role: 'group', 'aria-label': 'Open ' + nameOfCat(cat) + ': how long?' },
+      [el('b', { text: nameOfCat(cat) })].concat(howLong(function (minutes) { setGroup(cat, true, minutes); }, saving),
+        [el('button', { type: 'button', className: 'light', text: '✕', 'aria-label': 'Do not open', onclick: stop })]));
+    row.addEventListener('keydown', function (e) { if (e.key === 'Escape') stop(); });
+    return row;
+  }
+  // The class time or break running now for this class, or undefined.
+  function slotNow() {
+    var now = Date.now(), m = minute(new Date(now).toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }));
+    return L.classSlotsOf(L.withTimes(rec || null, times || {}), now).filter(function (s) { return m >= s.start && m < s.end; })[0];
+  }
+  function breakNow() { var s = slotNow(); return !!s && /^b/.test(s.key || ''); }
+  // Closing during a break asks once more (22 Dec 2026: B3 ET was locked for the last minutes of its break).
+  function closeRow(cat) {
+    var stop = function () { asking = ''; drawNow(); var b = document.querySelector('#rows [data-cat=' + cat + ']'); if (b) b.focus(); };
+    var row = el('div', { className: 'grow asking', 'data-cat': cat, 'data-state': 'closing', role: 'group', 'aria-label': 'Close ' + nameOfCat(cat) + ' during the break?' },
+      [el('b', { text: 'It is break until ' + when(endsNow()) + '. Close ' + nameOfCat(cat) + ' now?' }),
+        el('button', { type: 'button', className: 'toEnd', text: 'Close it now', disabled: saving, onclick: function () { setGroup(cat, false, 0); } }),
+        el('button', { type: 'button', className: 'light', text: 'Keep it open', onclick: stop })]);
+    row.addEventListener('keydown', function (e) { if (e.key === 'Escape') stop(); });
+    return row;
+  }
+  // A tap on an open group closes it at once (during a break it asks first); on a closed one it asks how long.
   function tapGroup(cat, g) {
-    var on = g.state !== 'open', ends = endsNow();
-    notes([]);
-    send({ action: 'openNow', who: 'class', items: idsOf(cat), on: on }, nameOfCat(cat) + (on ? ' is open' : ' is closed') + ' until ' + when(ends) + '.', true);
+    if (g.state === 'open' && !breakNow()) { setGroup(cat, false, 0); return; }
+    asking = cat; drawNow();
+    var first = document.querySelector(g.state === 'open' ? '#rows .asking .light' : '#rows .asking .toEnd'); if (first) first.focus();
+  }
+  // The whole group, for the whole class. The message says the end the server saved.
+  function setGroup(cat, on, minutes) {
+    var body = { action: 'openNow', who: 'class', items: idsOf(cat), on: on };
+    if (minutes) body.minutes = minutes;
+    asking = '';
+    send(body, function (j) { return nameOfCat(cat) + (on ? ' is open' : ' is closed') + ' until ' + when(j.until) + '.'; }, true);
   }
 
-  // ---------- Open one game for some boys… ----------
+  // ---------- Open one game… (starts on "The whole class"; "Some boys" is one tap: owner, 23 Dec 2026) ----------
   function drawOne() {
     // Every item on one screen, as the icon and name the boys see on their own tiles, under a small heading per group. No tabs, no search.
     var box = $('oneItems');
@@ -428,9 +475,9 @@
       box.appendChild(el('section', { className: 'grp', 'data-cat': c.id }, [el('h3', { text: nameOfCat(c.id) }), tiles]));
     });
     var picked = Object.keys(nowPick);
-    $('oneTitle').textContent = picked.length ? 'Open ' + picked.map(function (id) { return shown({ id: id, name: nameOf(id) }).name; }).join(', ') : 'Open one game for some boys';
+    $('oneTitle').textContent = picked.length ? 'Open ' + picked.map(function (id) { return shown({ id: id, name: nameOf(id) }).name; }).join(', ') : 'Open one game…';
     var who = $('oneWho'); who.textContent = '';
-    [['boys', 'Some boys'], ['class', 'The whole class']].forEach(function (o) {
+    [['class', 'The whole class'], ['boys', 'Some boys']].forEach(function (o) {
       var r = el('input', { type: 'radio', name: 'who', value: o[0], checked: nowWho === o[0] });
       r.addEventListener('change', function () { nowWho = o[0]; if (o[0] === 'boys') loadBoys(); drawOne(); });
       who.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
@@ -447,7 +494,8 @@
     }
     var go = $('oneGo'), ready = picked.length && (nowWho === 'class' || Object.keys(nowBoys).length);
     go.textContent = '';
-    go.appendChild(el('button', { type: 'button', text: 'Open until ' + when(endsNow()), disabled: saving || !ready, onclick: openOne }));
+    go.appendChild(el('span', { className: 'ask', text: 'Open for how long?' }));
+    howLong(openOne, saving || !ready).forEach(function (b) { go.appendChild(b); });
     go.appendChild(el('button', { type: 'button', className: 'light', text: 'Cancel', onclick: function () { $('one').close(); } }));
     // What is open for some boys now, each with End now (they also end by themselves).
     var mine = $('oneNow'); mine.textContent = '';
@@ -470,13 +518,14 @@
       if ($('one').open) drawOne();
     }, function () { boys = []; say('Could not load the boys of this class.', true); });
   }
-  function openOne() {
+  function openOne(minutes) {
     var body = { action: 'openNow', who: nowWho, items: Object.keys(nowPick) };
+    if (minutes) body.minutes = minutes;
     if (nowWho === 'boys') body.boys = Object.keys(nowBoys);
     $('one').close();
-    send(body, 'Opened.', true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; } });
+    send(body, function (j) { return 'Opened until ' + when(j.until) + '.'; }, true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; } });
   }
-  $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'boys'; loadBoys(); drawOne(); $('one').showModal(); });
+  $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'class'; loadBoys(); drawOne(); $('one').showModal(); });
 
   // ---------- saving (only through the server) ----------
   function post(body) {
@@ -487,7 +536,7 @@
   function took(record) { rec = record || null; seen = rec && rec.changed ? Number(rec.changed.at) || 0 : seen; showChanged(); }
   function send(body, done, warn) {
     saving = true; say('Saving…'); notes([]); draw();
-    return post(body).then(function (j) { saving = false; took(j.record); say(done); checkLive(cid); if (warn) notes((j.notReached || []).concat(j.clashes || [])); draw(); return true; },
+    return post(body).then(function (j) { saving = false; took(j.record); say(typeof done === 'function' ? done(j) : done); checkLive(cid); if (warn) notes((j.notReached || []).concat(j.clashes || [])); draw(); return true; },
       function (e) { saving = false; say(e.message, true); draw(); return false; });
   }
   $('save').addEventListener('click', function () {
@@ -513,6 +562,19 @@
       saving = false; loadDrafts(true); say(liveOn ? 'Saved. Boys follow it now.' : 'Saved. Nothing follows it yet: boys see no change.'); if (forClass === cid) notes(heads); draw();
     }, function (e) { saving = false; say(/permission/i.test(String(e && (e.code || e.message))) ? 'Could not save: your account cannot change this class’s times.' : e.message, true); draw(); });
   });
+  // Who opened or closed what, newest first (the server keeps the last 20 for each class).
+  function drawLog() {
+    var list = $('logList'), log = rec && rec.log ? Object.keys(rec.log).map(function (k) { return rec.log[k]; }).filter(Boolean) : [];
+    list.textContent = '';
+    if (!log.length) { list.appendChild(el('p', { className: 'empty', text: 'No changes yet. From now on every change is kept here.' })); return; }
+    log.slice(0, 10).forEach(function (x) {
+      var day = new Date(Number(x.at)).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+      var did = x.did === 'plan' ? 'changed the schedule' : (x.did === 'open' ? 'opened ' : x.did === 'close' ? 'closed ' : 'ended ') + (x.what || 'an item') + (x.who === 'boys' ? ' for some boys' : '') + (x.until ? ' until ' + when(x.until) : '');
+      list.appendChild(el('div', { className: 'logrow' }, [el('span', { text: day + ', ' + when(x.at) }), el('span', { text: (x.by || 'Someone') + ' ' + did })]));
+    });
+  }
+  $('logBtn').addEventListener('click', function () { drawLog(); $('log').showModal(); });
+  $('logClose').addEventListener('click', function () { $('log').close(); });
   function showChanged() { $('changed').textContent = rec && rec.changed ? 'Last changed by ' + rec.changed.by + ', ' + when(rec.changed.at) : ''; }
 
   // ---------- classes ----------
@@ -598,6 +660,10 @@
   function checkLive(forClass) {
     return status({ classId: forClass }).then(function (j) {
       if (forClass !== cid) return; liveOn = j.on === true; var p = liveOn ? j : j.preview; pic = p && Array.isArray(p.open) ? { open: p.open, closes: p.closes || {} } : null; if (j.owner && j.switch) { isOwner = true; switchOn = j.switch.on === true; } showLive(); if (view === 'now') draw(); else drawNow();
+      // Ask again just after the next thing closes, so a row never says "until 10:42" after 10:42.
+      clearTimeout(endTimer);
+      var t = Date.now(), next = pic ? Object.keys(pic.closes).map(function (i) { return Number(pic.closes[i]) || 0; }).filter(function (x) { return x > t; }) : [];
+      if (next.length && Math.min.apply(null, next) - t < 3600000) endTimer = setTimeout(function () { if (cid === forClass) checkLive(cid); }, Math.min.apply(null, next) - t + 2000);
     }, function () { /* the tag stays as it was */ });
   }
   $('switchBtn') && $('switchBtn').addEventListener('click', function () {

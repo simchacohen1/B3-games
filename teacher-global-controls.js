@@ -419,6 +419,7 @@
     if (!modal) return;
     modal.hidden = true;
     if (activePanel === 'boys' && boysFrame) { boysFrame.removeAttribute('src'); setBoysLoading(false); }   // reopening shows a fresh panel
+    if (activePanel === 'boys' && oneLockOn() && oneLock.watch) oneLock.watch.refresh();   // he may have just opened or closed something
     activePanel = '';
     pending = '';
     if (chooser) chooser.hidden = true;
@@ -488,6 +489,8 @@
   // (with ⚡ Open now) and the line next to it says what is open right now and until when: the server's answer for the class.
   var oneLock = { id: '', watch: null, state: null };
   function oneLockOn() { return !!(oneLock.state && oneLock.state.ready && oneLock.state.on === true && oneLock.id === boysWatched); }
+  // Teacher Home's "What's open now" line uses this same answer (shared/open-now-line.js), so it needs no calls of its own.
+  window.B3TeacherOneLock = { stateFor: function (id) { return id && oneLock.id === id ? oneLock.state : null; } };
   function oneLockText() {
     var st = oneLock.state, c = window.B3OneLockClient, p = window.B3ArcadeOpen;
     if (st.emergency) return 'Everything closed (emergency)';
@@ -506,7 +509,7 @@
     if (!id || !window.B3OneLockClient || !auth || !auth.currentUser) { oneLock.id = ''; return; }
     oneLock.watch = window.B3OneLockClient.watch({ classId: id,
       token: function () { var u = auth.currentUser; return u ? u.getIdToken() : Promise.resolve(''); },
-      onChange: function (st) { if (oneLock.id !== id) return; oneLock.state = st; paintBoysStatus(); } });
+      onChange: function (st) { if (oneLock.id !== id) return; oneLock.state = st; paintBoysStatus(); window.dispatchEvent(new Event('b3-teacher-one-lock')); } });
   }
   function paintBoysStatus() {
     var one = oneLockOn();
@@ -591,6 +594,28 @@
     var s = el('script'); s.src = new URL('class-timer-teacher.js?v=20261215-timer2', base).href;
     s.onload = go; s.onerror = function () { if (timerSlot) timerSlot.remove(); };
     document.head.appendChild(s);
+  }
+  // On a tool's teacher page: "▶ Play" opens the boys' page of that tool for this class, as a teacher demo (nothing counts).
+  var playDemo = null;
+  function attachPlayDemo() {
+    if (!/\/teacher\.html$/.test(location.pathname)) return;
+    var go = function () {
+      var R = window.B3HomeToolRegistry, path = location.pathname, page = '';
+      if (/\/assignment-center\/teacher\.html$/.test(path)) page = 'assignment-center/student.html';
+      else if (R) R.groups.forEach(function (g) { g.tiles.forEach(function (t) {
+        var own = String(t.teacherHref || '').split('?')[0];
+        if (!page && own && own !== t.href.split('?')[0] && path.slice(-own.length - 1) === '/' + own) page = t.href;
+      }); });
+      if (!page || playDemo) return;
+      playDemo = el('a', '', '▶ Play'); playDemo.id = 'fttPlayDemo'; playDemo.target = '_blank'; playDemo.rel = 'noopener';
+      playDemo.title = 'Play this yourself to show the class. Nothing counts for any boy.';
+      playDemo.href = classUrl(page, currentClass());
+      playDemo.style.cssText = 'flex:none;padding:7px 12px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font:800 13px Arial,sans-serif;text-decoration:none;white-space:nowrap';
+      playDemo.addEventListener('click', function () { playDemo.href = classUrl(page, currentClass()); });
+      bar.appendChild(playDemo);
+    };
+    if (window.B3HomeToolRegistry) { go(); return; }
+    var s = el('script'); s.src = new URL('shared/home-tool-registry.js?v=20261221-chazara1', base).href; s.onload = go; document.head.appendChild(s);
   }
   function setupUi() {
     if (bar) return;
@@ -701,6 +726,7 @@
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
     timerSlot = el('span','ftt-timer-slot'); timerSlot.setAttribute('aria-hidden','true');
     bar.append(classBtn, lock, boysStatus, timerSlot, pointer);
+    attachPlayDemo();
     document.body.appendChild(classMenu);
     placeInStrip();
     setInterval(function () { dock(); placeInStrip(); syncPeekTag(); syncPeekOptions(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);
