@@ -89,7 +89,7 @@ async function create(o) {
   updates[`${BASE}/workspaces/${WS}/teachers/${teacherUid}/classIds/${id}`] = true;
   updates[classPath(id)] = {
     id, name: `Temp Test ${id.slice(5)}`, active: true, siteEnabled: true, access: { mode: 'open' },
-    schoolId: (alef && alef.schoolId) || 'test_school', toolGrants: (alef && alef.toolGrants) || {},
+    schoolId: (alef && alef.schoolId) || 'test_school', toolGrants: { ...((alef && alef.toolGrants) || {}), 'class-activities': true }, // as in staging-test-class.mjs
     teacherIds: { [teacherUid]: true }, members, tempTestClass: true, createdAt: now,
   };
   // A stale arcade record of an earlier class with the same id must not carry over; then Class Pointer only is opened.
