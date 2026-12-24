@@ -290,7 +290,7 @@ test('Open now ends with the class time or break from Class times, on the page a
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
   assert.match(js, /ends = endsNow\(\);/);
   assert.match(js, /' until ' \+ when\(j\.until\)/, 'the message says the end the server saved');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261223-whole2/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261224-days1/);
 });
 
 // Owner, 22 Dec 2026: teachers asked for "open for 10 minutes" again. Both places offer the same choice, and it is what the server takes.
@@ -338,4 +338,27 @@ test('Schedules saves class times where the Class times page keeps them, with th
   assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->/g, ''), />Exceptions</);
   assert.doesNotMatch(js.replace(/\/\/.*$/gm, ''), /'Exceptions[ ']/);
   assert.match(js, /'Just one item…'/);
+});
+
+// Owner, 24 Dec 2026 (Testing class): class times on Monday only, so Thursday was a day off and closed, while Schedules showed
+// everything Open under "School days". The page's own functions, run on that class's times.
+test('Schedules names the school days without class times, and one tap gives them the same times', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8').replace(/\r\n/g, '\n');
+  const part = js.slice(js.indexOf('  function dayWindows(day) {'), js.indexOf('  function schoolDay() {'));
+  const make = times => new Function('times', 'S', `var minute = function (t) { return Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); };
+    ${part}; return { missingDays: missingDays, namesOfDays: namesOfDays, dayOffToday: dayOffToday, all: function () { wholeWeek = true; } };`)(times, { DAYS: L.DAYS });
+  const w = { a: { start: '13:00', end: '14:00' } };
+  const p = make({ mon: w });
+  assert.deepEqual(p.missingDays(), ['tue', 'wed', 'thu']);
+  assert.equal(p.namesOfDays(p.missingDays()), 'Tuesday, Wednesday and Thursday');
+  p.all();
+  assert.deepEqual(p.missingDays(), []);
+  assert.deepEqual(make({ mon: w, tue: w, wed: w, thu: w }).missingDays(), []);
+  assert.deepEqual(make({}).missingDays(), [], 'a class with no times at all has its own line');
+  assert.equal(make({}).dayOffToday(), '');
+  assert.equal(make(Object.fromEntries(L.DAYS.map(d => [d, w]))).dayOffToday(), '');
+  const today = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' }).toLowerCase();
+  assert.match(make({ [today === 'mon' ? 'tue' : 'mon']: w }).dayOffToday(), /^Today \(\w+day\) has no class times, so it counts as a day off\.$/);
+  // One tap saves the times for all four days.
+  assert.match(js, /\(ds\.length && !wholeWeek \? ds : \['mon', 'tue', 'wed', 'thu'\]\)\.forEach/);
 });
