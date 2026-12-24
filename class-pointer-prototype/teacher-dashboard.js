@@ -56,8 +56,8 @@ function init(){
  const title=el('div','cp-topbar-title');
  const logo=el('span','cp-topbar-logo');logo.append(icon('pointer',28,'#F5B800'));
  const h1=header?.querySelector('h1')||el('h1',null,'Class Pointer');
- const brand=el('a','cp-topbar-brand');brand.href='../index.html';brand.title='Back to SOLS Tools';
- brand.append(logo,el('span','cp-topbar-brandname','SOLS Tools'));
+ const brand=el('span','cp-topbar-brand');
+ brand.append(logo);   // ← Back and 🏠 Home (back-nav.js) come first in this bar
  title.append(brand,h1);
  topbar.append(title);
  const picker=controls.querySelector('.pointer-class-picker');if(picker)topbar.append(picker);
