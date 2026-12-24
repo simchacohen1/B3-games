@@ -66,7 +66,10 @@ async function change(page: Page, button: string, done: RegExp, name: string, al
   await expect(box).toBeVisible();
   if (all) await box.getByLabel('All classes').check();
   await shot(page, name);
+  // Wait for the server's own answer: after two Undos in a row the message from the first one is still on the page.
+  const reply = page.waitForResponse(r => /regeneratecomprehensionquestions/i.test(r.url()) && /"action":"(new|redo|undo)"/.test(r.request().postData() || ''), { timeout: 150000 });
   await page.locator('#teacherQuestionGo').click();
+  expect((await reply).status()).toBe(200);
   await expect(page.locator('#teacherQuestionNote')).toHaveText(done, { timeout: 150000 });
 }
 const words = (page: Page) => page.locator('#questionWordChoices .word-choice');
