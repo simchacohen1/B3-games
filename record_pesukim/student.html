@@ -1382,7 +1382,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   <!-- Main app (hidden until name entered) -->
   <div id="app" class="hidden">
     <div id="whoRow" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-      <div style="font-weight:700;">👋 <span id="studentNameLabel"></span></div>
+      <div style="font-weight:700;">👋 <span id="studentNameLabel"></span> <span data-effort-today="today" hidden style="margin-left:8px;white-space:nowrap;padding:3px 12px;border-radius:999px;background:#fff3c4;color:#7a5200;"></span></div>
       <div style="display:flex;gap:8px;">
         <a href="progress.html" class="btn small gold" style="text-decoration:none;display:inline-block;">📊 My Progress</a>
         <button class="btn small" id="switchStudentBtn" style="background:var(--tent-navy);box-shadow:0 4px 0 #16202e;">Not you?</button>
@@ -1659,6 +1659,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
 <script src="../firebase-config.js?v=20261029-staging-config"></script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
+<script src="../shared/effort-stars.js?v=20261223-effort2"></script>
 <script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
 <script src="../shared/open-for-sending-ui.js?v=20261210-staleread"></script>
 
@@ -2680,6 +2681,7 @@ function enterApp(){
     practiceScopeReady=true;ownClassSpace=false;classPracticeLimit=null;
     rebuildPerekOptionsForClassLimit();applyDeepLinkFromURL();if(typeof initOpenForSending==='function')initOpenForSending();return;
   }
+  if(window.EffortStars) EffortStars.start({ tool:'posuk', voice:true });
   // update(), not set(): keeps seenBonus (bonus-point notices already shown).
   db.ref('posukPractice/students/' + studentId).update({
     name: studentName,
@@ -7558,7 +7560,7 @@ async function submitCombinedRecording(){
   if(teacherPreview){ msg.textContent = 'Preview only — nothing is sent to the teacher and no points change.'; return; }
   if(!POSUK_SEND_URL){ msg.textContent = 'Sending recordings to the teacher is not available on this site.'; return; }
   if(splitOn) return submitSplitParts();
-  if(!confirm('Send this recording to your teacher? It is free, and you can earn up to 5 points. You cannot record this posuk again until your teacher grades it.')) return;
+  if(!confirm('Send this recording to your teacher? It is free' + (window.EffortStars && EffortStars.isOn() ? '. ' : ', and you can earn up to 5 points. ') + 'You cannot record this posuk again until your teacher grades it.')) return;
   combinedBusy = true; btn.disabled = true;
   const key = currentPosukKey;
   msg.textContent = '📤 Sending…';
@@ -7893,7 +7895,7 @@ async function submitSplitParts(){
   const msg = combinedEl('combinedMsg'), btn = combinedEl('combinedSubmitBtn');
   if(!splitAllRecorded()){ msg.textContent = 'Record every part first, then send them all together.'; return; }
   const total = splitRecs.length, key = currentPosukKey;
-  if(!confirm('Send all ' + total + ' parts to your teacher? It is free, and you can earn up to 5 points for the whole posuk. You cannot record this posuk again until your teacher grades it.')) return;
+  if(!confirm('Send all ' + total + ' parts to your teacher? It is free' + (window.EffortStars && EffortStars.isOn() ? '. ' : ', and you can earn up to 5 points for the whole posuk. ') + 'You cannot record this posuk again until your teacher grades it.')) return;
   combinedBusy = true; btn.disabled = true; drawAllSplitRows();
   msg.textContent = '📤 Sending…';
   try{

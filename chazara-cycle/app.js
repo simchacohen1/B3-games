@@ -286,6 +286,7 @@
     return state.extraKey ? [state.extraKey].concat(keys.filter(k => k !== state.extraKey)) : keys;
   }
   async function startLive() {
+    if (!state.preview) EF.start({ tool: 'chazara', hands: false, idleMs: 15000 });
     if (!(await micOn())) return;
     const minutes = CC.validMinutes(state.minutes);
     if (!minutes || !CC.position(state.cycle).size) return;
@@ -345,7 +346,7 @@
     live.meter.sample(METER.rmsFromFloatSamples(mic.samples), at, null, features);
     const view = live.meter.live();
     live.speak.sample(at, view.voiceHeard);
-    if (view.voiceHeard) live.heardEver = true;
+    if (view.voiceHeard) { live.heardEver = true; EF.touch(); }   // a short breath between words still counts (15 seconds)
     paintVoiceBar(METER.rmsFromFloatSamples(mic.samples), view.voiceHeard);
     // A mic that hears nothing at all: one calm notice, not a label that keeps changing.
     if (view.micHealth === 'silent' && !live.silentWarned) { live.silentWarned = true; notice('The mic hears nothing. Is it muted?', true); }
@@ -360,6 +361,7 @@
     $('listen').querySelector('.listen-bar').setAttribute('aria-valuenow', String(level));
     $('listen').dataset.heard = heard ? '1' : '0';
   }
+  const EF = window.EffortStars || { isOn: () => false, start: () => {}, touch() {}, flush: async () => {}, today: () => 0 };
   function counted() { return state.live ? state.live.speak.seconds() : 0; }
   function tickLive() {
     const live = state.live; if (!live || live.finished) return;
@@ -369,8 +371,8 @@
     const elapsed = live.elapsedMs / 1000;
     $('timer').textContent = CC.clock(elapsed);
     const pts = live.serverOk ? live.points : Math.floor(counted() / 60);
-    $('livePoints').textContent = plural(pts, 'point', 'points');
-    $('nextPoint').textContent = live.capped ? "Today's points limit reached" : 'Next point at ' + CC.clock(CC.nextPointAt(elapsed, counted()));
+    $('livePoints').textContent = EF.isOn() ? plural(EF.today(), 'star', 'stars') : plural(pts, 'point', 'points');
+    $('nextPoint').textContent = EF.isOn() ? '5 ⭐ for every minute you say it out loud' : live.capped ? "Today's points limit reached" : 'Next point at ' + CC.clock(CC.nextPointAt(elapsed, counted()));
     if (!live.paused && Date.now() - live.lastReportAt > REPORT_EVERY_MS) report();
     if (elapsed >= live.minutes * 60 && !live.ending) finishLive('time');
   }
@@ -393,8 +395,8 @@
         live.points = Math.max(live.points, Number(r.sessionPoints) || 0);
         live.reportedMinute = Math.max(live.reportedMinute, Math.floor(seconds / 60));
         live.capped = !!r.capped;
-        if (r.pointsNotSetUp) live.serverMessage = 'Your time is saved. Your points will be added once your teacher sets up your points.';
-        if (live.points > before && !live.finished) notice('⭐ ' + plural(live.points, 'point', 'points') + ' so far. Keep going!');
+        if (r.pointsNotSetUp && !EF.isOn()) live.serverMessage = 'Your time is saved. Your points will be added once your teacher sets up your points.';
+        if (live.points > before && !live.finished && !EF.isOn()) notice('⭐ ' + plural(live.points, 'point', 'points') + ' so far. Keep going!');
       } else if (r && r.status && r.status < 500) {
         live.serverOk = false; live.serverMessage = 'Points are not being saved: ' + r.error;
       }
@@ -469,6 +471,7 @@
   let reviewGrid = null;
   function openAfter() {
     const s = state.lastSession;
+    EF.flush(true).then(() => { if (EF.isOn()) $('sumPoints').textContent = plural(EF.today(), 'star', 'stars') + ' earned today'; });
     const pos = CC.position(state.cycle);
     $('afterPlace').textContent = pos.done + ' of ' + plural(pos.size, 'pasuk', 'pesukim') + ' reviewed this round';
     $('afterBar').style.width = (pos.size ? Math.round(pos.done / pos.size * 100) : 0) + '%';
@@ -477,8 +480,8 @@
     const heard = s.heard;
     $('sumSound').classList.toggle('none', !heard);
     $('sumSoundText').textContent = heard ? 'Sound detected' : 'No sound detected';
-    $('sumPoints').textContent = plural(s.points, 'point', 'points') + ' earned';
-    $('sumNote').textContent = state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(one point per completed minute)' : (s.message || 'Points could not be saved this time.');
+    $('sumPoints').textContent = EF.isOn() ? plural(EF.today(), 'star', 'stars') + ' earned today' : plural(s.points, 'point', 'points') + ' earned';
+    $('sumNote').textContent = EF.isOn() ? '(5 stars for every minute of Chazara)' : state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(one point per completed minute)' : (s.message || 'Points could not be saved this time.');
     const list = $('reviewList'); list.innerHTML = '';
     // The pesukim he had in front of him during the session (still listed if his cycle changed on another computer meanwhile).
     const keys = (s.keys && s.keys.length ? s.keys : viewKeys()).filter(k => CC.parseKey(k));

@@ -27,7 +27,8 @@ test('the old ids the app and the specs use are all still there', () => {
 test('stars and streak show in the top bar, filled in by the same hud() that fills the round bar', () => {
   assert.ok(html.includes('id="topPts"') && html.includes('id="topStreak"'));
   const app = fs.readFileSync(path.join(dir, 'app.js'), 'utf8');
-  assert.match(app, /\$\('topPts'\)\.textContent = '⭐ ' \+ st\.pointsTotal/);
+  assert.match(app, /\$\('topPts'\)\.textContent = starText\(\)/);
+  assert.match(app, /starText = \(\) => EF\.isOn\(\) \? '⭐ ' \+ EF\.today\(\) \+ ' today' : '⭐ ' \+ st\.pointsTotal/);
   assert.match(app, /\$\('topStreak'\)\.textContent = '🔥 ' \+ st\.streak/);
 });
 

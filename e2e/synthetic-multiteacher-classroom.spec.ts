@@ -139,6 +139,10 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   const studentContext=await browser.newContext();
   page=await studentContext.newPage();
   await configureBrowser(page,pageErrors,failedFirebase);
+  // Effort stars (shared/effort-stars.js) ask this project's own server whether they are on: here they are off.
+  const effortStarsOff = (p: typeof page) => p.route('https://us-central1-demo-ftt-readiness.cloudfunctions.net/studentRewardsAutoAward', route =>
+    /"action":"effort-/.test(route.request().postData() || '') ? route.fulfill({status: 200, contentType: 'application/json', body: '{"ok":true,"on":false}', headers: {'access-control-allow-origin': new URL(origin).origin}}) : route.fallback());
+  await effortStarsOff(page);
   await page.goto(`${origin}/index.html`);
   await page.locator('#studentNameInput').fill('Ari Example');
   await page.locator('#classPinInput').fill('pilot-4101');
@@ -328,6 +332,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
 
   // The teacher hears it in To Grade and marks it gold standard.
   const posukTeacherContext=await browser.newContext(),posukTeacherPage=await posukTeacherContext.newPage();
+  await effortStarsOff(posukTeacherPage);
   await configureBrowser(posukTeacherPage,pageErrors,failedFirebase);
   await posukTeacherPage.goto(`${origin}/teacher-home.html?signin=1`);
   await posukTeacherPage.getByRole('button',{name:'Sign in with Google'}).click();
@@ -431,6 +436,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await page.waitForURL(new RegExp(`/shorashim/revamp/index\\.html\\?class=${CLASS_ID}$`));
   expect(await readFixture(`posukPractice/shorashimLearning/students/${ariId}`)).toBeNull();
   const chazaraTeacherContext=await browser.newContext(),chazaraTeacherPage=await chazaraTeacherContext.newPage();
+  await effortStarsOff(chazaraTeacherPage);
   await configureBrowser(chazaraTeacherPage,pageErrors,failedFirebase);
   await chazaraTeacherPage.goto(`${origin}/teacher-home.html?signin=1`);
   await chazaraTeacherPage.getByRole('button',{name:'Sign in with Google'}).click();

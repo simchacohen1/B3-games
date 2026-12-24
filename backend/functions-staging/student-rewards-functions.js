@@ -26,6 +26,8 @@ require('./firebase-resource-targets.cjs').assertNoProductionFirebaseTarget(admi
 const STAGING_ORIGINS=['https://fun-torah-tools-staging.web.app',/^https:\/\/fun-torah-tools-staging--[a-z0-9-]+\.web\.app$/];
 const rtdb = admin.database();
 const SR_ROOT = "studentRewards";
+const effortStars=require("./effort-stars-core.cjs");
+const prizeWeek=require("./prize-week-core.cjs");
 const DAY_MS = 24*60*60*1000;
 // Store adapter for the purchase core (rewards-purchase-core.cjs).
 const purchaseStore={
@@ -219,9 +221,12 @@ exports.studentRewardsRedeem = onRequest(
       // function dies, the points are returned (now, or by repair on the next visit).
       const requestRef = rtdb.ref(`${SR_ROOT}/redemptionsByStudent/${studentId}`).push();
       const purchaseId = requestRef.key;
-      const charged = await purchase.charge(purchaseStore, studentId, purchaseId, {rewardId, cost, quantityReserved: qty > 0});
+      // Effort stars: earning has no limit, so real prizes have a weekly one per boy. My Island never counts.
+      const limit = await prizeWeek.check(purchaseStore, studentId, await effortStars.enabledFor(purchaseStore, studentId));
+      if (!limit.ok) return res.status(409).json({error:limit.error});
+      const charged = await purchase.charge(purchaseStore, studentId, purchaseId, {rewardId, cost, quantityReserved: qty > 0, prizeSeq: limit.seq});
       if (!charged.ok) {
-        return res.status(409).json({error: charged.insufficient ? "You do not have enough points yet." : "Could not update your point balance."});
+        return res.status(409).json({error: charged.changed ? "Another prize request is going through. Please try again." : charged.insufficient ? "You do not have enough points yet." : "Could not update your point balance."});
       }
       const undo = async (stockReserved) => {
         if (stockReserved) await rtdb.ref(`${SR_ROOT}/rewards/${rewardId}/quantity`).transaction(current=>Number(current||0)+1).catch(()=>{});

@@ -104,7 +104,7 @@ function loadIslandCoins(){
 function islandCoinsHTML(balance){
   const ic=state.islandCoins;
   if(!ic){loadIslandCoins();return ''}
-  if(!ic.open)return '';
+  if(!ic.open||effortStarsOn()||ic.effortStars)return '';
   const rate=Number(ic.coinsPerPoint)||10;
   const buttons=COIN_BUNDLES.map(p=>`<button type="button" class="coin-bundle" data-coin-points="${p}" ${state.busy||balance<p?'disabled':''}><b>${(p*rate).toLocaleString('en-US')} 🪙</b><span>${p} points</span></button>`).join('');
   return `<section class="reward-store-section island-coins" id="islandCoins"><div class="reward-store-heading"><span class="store-kind-icon">🏝️</span><div><h2>Island coins</h2><p>Trade points for My Island coins: 1 point = ${rate} coins. You have <b id="islandCoinCount">${Number(ic.coins||0).toLocaleString('en-US')}</b> coins. Coins you bought and have not used can go back into points on My Island; the free coins cannot.</p></div></div><div class="coin-bundles">${buttons}</div><a class="coin-island-link" href="../my-island/index.html">Go to My Island →</a></section>`;
@@ -121,7 +121,7 @@ async function tradeForCoins(points){
     else{state.serverRewardBalance=j.balance;state.student.rewardBalance=j.balance;state.islandCoins={...ic,coins:j.island?.coins??ic.coins};C.toast(`You got ${Number(j.coins).toLocaleString('en-US')} island coins! 🪙`)}
     state.busy=false;
     load().catch(()=>{}).finally(()=>renderTab());
-  }catch(err){C.toast(err&&err.name==='TimeoutError'?'That took too long. Check your island coins before trying again.':(err.message||String(err)),'error')}
+  }catch(err){C.toast(err&&err.name==='TimeoutError'?'That took too long. Check your island coins before trying again.':(inStars(err.message||String(err))),'error')}
   finally{state.busy=false;renderTab()}
 }
 async function classRewardsApi(action,payload={}){
@@ -138,7 +138,7 @@ async function loadClassRewardStatus(){
   // The server says which class store this student shops in.
   state.storeClassId=String(j.classId||'');state.teacherStore=j.teacherStore===true;
   if(Number.isFinite(Number(j.balance)))state.serverRewardBalance=Math.max(0,Number(j.balance));
-  return {goals:Array.isArray(j.goals)?j.goals:[],storeOpen:j.storeOpen===true||String(j.storeOpen)==='true',balance:state.serverRewardBalance};
+  return {goals:Array.isArray(j.goals)?j.goals:[],storeOpen:j.storeOpen===true||String(j.storeOpen)==='true',balance:state.serverRewardBalance,effort:j.effort||null};
 }
 function isStoreOpen(){
   if(state.storeOpen!==null)return state.storeOpen===true;
@@ -188,7 +188,7 @@ async function login(ev){
   $('#loginError').textContent='';
   $('#loginBtn').disabled=true;
   try{await signInB3($('#studentName').value,$('#pin').value)}
-  catch(err){$('#loginError').textContent=err.message||String(err)}
+  catch(err){$('#loginError').textContent=inStars(err.message||String(err))}
   finally{$('#loginBtn').disabled=false}
 }
 
@@ -204,7 +204,7 @@ async function trySharedB3Login(){
   if(!(id&&name&&pin))return needHome('Please sign in on Fun Torah Tools first.');
   if(note)note.textContent='Signing you in with your Fun Torah Tools login…';
   try{await signInB3(name,pin,id);if(note)note.textContent=''}
-  catch(err){needHome((err.message||String(err))+' Please sign in again on Fun Torah Tools.')}
+  catch(err){needHome((inStars(err.message||String(err)))+' Please sign in again on Fun Torah Tools.')}
 }
 
 async function load(){
@@ -230,7 +230,7 @@ async function load(){
     own('refundRequests').once('value').catch(err=>{console.warn('Could not load refund requests',err);return empty})
   ]);
   state.activityPointHistory=activityPointHistory;
-  state.classGoals=classRewardStatus.goals||[];
+  state.classGoals=classRewardStatus.goals||[];state.effort=classRewardStatus.effort||null;
   if(classRewardStatus.storeOpen!==null)state.storeOpen=classRewardStatus.storeOpen;
   state.root={student:studentSnap.val(),ratings:ratingsSnap.val()||{},attendance:attendanceSnap.val()||{},awards:awardsSnap.val()||{},comments:commentsSnap.val()||{},rewards:rewardsSnap.val()||{},redemptions:redemptionsSnap.val()||{},contributions:contributionsSnap.val()||{},refundRequests:refundsSnap.val()||{},categories:categoriesSnap.val()||{},settings:{rewardStoreEnabled:settingsSnap.val()}};
   state.student=state.root.student;
@@ -313,20 +313,25 @@ function classGoalProgress(g){
   const total=g?.modeVoting?Math.max(0,...(g.modes||[]).map(m=>Number(m.total)||0)):Number(g.totalContributed||0);
   return Math.max(0,Math.min(100,Math.round(total/goal*100)));
 }
-function modePoints(n){const x=Number(n)||0;return Number.isInteger(x)?String(x):x.toFixed(1).replace(/\.0$/,'')}
+// Effort stars (the server says so with the class reward status): balances stay saved in points, and he sees 1 point as 10 stars.
+function effortStarsOn(){return state.effort?.on===true}
+function S(n){const x=Number(n)||0;return effortStarsOn()?Math.round(x*10):x}
+function starWord(){return effortStarsOn()?'stars':'points'}
+function inStars(text){return effortStarsOn()?String(text||'').replace(/(\d+(?:\.\d+)?) (more )?points?\b/g,(m,n,more)=>S(n)+' '+(more||'')+'stars'):String(text||'')}
+function modePoints(n){const x=S(n);return Number.isInteger(x)?String(x):x.toFixed(1).replace(/\.0$/,'')}
 function classGoalCard(g,{compact=false}={}){
   const balance=state.serverRewardBalance!==null?Number(state.serverRewardBalance):Number(state.student?.rewardBalance||0),goal=Number(g.goalPoints||0),total=Number(g.totalContributed||0),remaining=Math.max(0,Number(g.remainingGoal??(goal-total))),mine=Number(g.studentContributed||0),cap=Number(g.studentCap||0),mineLeft=Math.max(0,Number(g.remainingStudentCap??(cap-mine))),maxGive=Math.max(0,Math.min(balance,mineLeft,g.modeVoting?Number.MAX_SAFE_INTEGER:remaining)),pct=classGoalProgress(g),cooling=String(g.status||'')==='cooldown'||timeMs(g.cooldownUntil)>Date.now(),complete=!g.modeVoting&&!cooling&&(String(g.status||'')==='completed'||remaining<=0),storeOpen=isStoreOpen(),rewardOpen=g.available!==false;
   const inputId=`classGive-${String(g.rewardId||'').replace(/[^A-Za-z0-9_-]/g,'-')}-${compact?'top':'store'}`;
   const disabled=!storeOpen||!rewardOpen||cooling||maxGive<1;
-  const buttonText=!storeOpen?'Store closed':!rewardOpen?'Closed':cooling?`Available in ${cooldownText(g.cooldownUntil)}`:maxGive<1?'No points to give':'Give points';
+  const buttonText=!storeOpen?'Store closed':!rewardOpen?'Closed':cooling?`Available in ${cooldownText(g.cooldownUntil)}`:maxGive<1?`No ${starWord()} to give`:`Give ${starWord()}`;
   const cooldownLine=cooling?`<div class="class-goal-complete">⏳ Available again in ${e(cooldownText(g.cooldownUntil))}</div>`:'';
-  const modeRace=g.modeVoting?`<div class="gimkit-mode-race student"><div class="gimkit-mode-race-head"><b>Choose your Gimkit mode${compact?'s':''}</b><span>First bar to ${goal} ★ wins</span></div>${(g.modes||[]).map(m=>`<label class="gimkit-mode-choice"><input type="checkbox" data-gimkit-mode="${e(m.id)}" ${disabled?'disabled':''}><span class="gimkit-mode-choice-main"><span><strong>${e(m.name)}</strong><small>${m.voters} voter${m.voters===1?'':'s'}</small></span><span class="gimkit-mode-bar"><i style="width:${Math.max(0,Math.min(100,Number(m.pct)||0))}%"></i></span></span><b>${modePoints(m.total)} / ${goal} ★</b></label>`).join('')}<p class="gimkit-mode-note">Choose one or more. Your contribution is split between the modes you check. When one wins, only that bar resets; the others keep their points for next time.</p>${g.lastWinner?`<p class="gimkit-last-winner">Last winner: <strong>${e(g.lastWinner.name||g.lastWinner.id||'Gimkit mode')}</strong></p>`:''}</div>`:'';
-  return `<article class="class-goal-card ${complete||cooling?'complete':''} ${compact?'compact':''} ${rewardOpen?'reward-open':'reward-closed'} ${g.modeVoting?'gimkit-voting-card':''}"><div class="class-goal-top"><div class="class-goal-icon">${e(g.icon||'⭐')}</div><div><small>${g.modeVoting?'GIMKIT MODE RACE':'CLASS PRIZE'}${rewardOpen?'':' · CLOSED'}</small><h3>${e(g.name||'Class Reward')}</h3>${Number(g.cooldownDays)>0?`<small>Cooldown: ${Number(g.cooldownDays)} day${Number(g.cooldownDays)===1?'':'s'}</small>`:''}</div><strong>${g.modeVoting?`${modePoints(Math.max(0,...(g.modes||[]).map(m=>Number(m.total)||0)))} / ${goal} ★`:`${total} / ${goal} ★`}</strong></div><div class="class-goal-progress"><i style="width:${pct}%"></i></div>${modeRace}<div class="class-goal-numbers">${g.modeVoting?'':`<span class="need"><b>${remaining} ★</b> still needed (${pct}% there)</span>`}<span>You gave <b>${mine} ★</b></span><span>You can give <b>${maxGive} ★</b></span></div>${cooldownLine||(complete?`<div class="class-goal-complete">✓ Goal reached!</div>`:`<div class="class-contribute"><input id="${e(inputId)}" type="number" inputmode="numeric" min="1" max="${maxGive}" placeholder="Points" ${disabled?'disabled':''}><button class="primary bigbtn" data-class-contribute="${e(g.rewardId)}" data-input="${e(inputId)}" ${g.modeVoting?'data-mode-voting="1"':''} ${state.busy||disabled?'disabled':''}>${buttonText}</button></div>`)}</article>`;
+  const modeRace=g.modeVoting?`<div class="gimkit-mode-race student"><div class="gimkit-mode-race-head"><b>Choose your Gimkit mode${compact?'s':''}</b><span>First bar to ${S(goal)} ★ wins</span></div>${(g.modes||[]).map(m=>`<label class="gimkit-mode-choice"><input type="checkbox" data-gimkit-mode="${e(m.id)}" ${disabled?'disabled':''}><span class="gimkit-mode-choice-main"><span><strong>${e(m.name)}</strong><small>${m.voters} voter${m.voters===1?'':'s'}</small></span><span class="gimkit-mode-bar"><i style="width:${Math.max(0,Math.min(100,Number(m.pct)||0))}%"></i></span></span><b>${modePoints(m.total)} / ${S(goal)} ★</b></label>`).join('')}<p class="gimkit-mode-note">Choose one or more. Your contribution is split between the modes you check. When one wins, only that bar resets; the others keep their ${starWord()} for next time.</p>${g.lastWinner?`<p class="gimkit-last-winner">Last winner: <strong>${e(g.lastWinner.name||g.lastWinner.id||'Gimkit mode')}</strong></p>`:''}</div>`:'';
+  return `<article class="class-goal-card ${complete||cooling?'complete':''} ${compact?'compact':''} ${rewardOpen?'reward-open':'reward-closed'} ${g.modeVoting?'gimkit-voting-card':''}"><div class="class-goal-top"><div class="class-goal-icon">${e(g.icon||'⭐')}</div><div><small>${g.modeVoting?'GIMKIT MODE RACE':'CLASS PRIZE'}${rewardOpen?'':' · CLOSED'}</small><h3>${e(g.name||'Class Reward')}</h3>${Number(g.cooldownDays)>0?`<small>Cooldown: ${Number(g.cooldownDays)} day${Number(g.cooldownDays)===1?'':'s'}</small>`:''}</div><strong>${g.modeVoting?`${modePoints(Math.max(0,...(g.modes||[]).map(m=>Number(m.total)||0)))} / ${S(goal)} ★`:`${S(total)} / ${S(goal)} ★`}</strong></div><div class="class-goal-progress"><i style="width:${pct}%"></i></div>${modeRace}<div class="class-goal-numbers">${g.modeVoting?'':`<span class="need"><b>${S(remaining)} ★</b> still needed (${pct}% there)</span>`}<span>You gave <b>${S(mine)} ★</b></span><span>You can give <b>${S(Math.floor(maxGive))} ★</b></span></div>${cooldownLine||(complete?`<div class="class-goal-complete">✓ Goal reached!</div>`:`<div class="class-contribute"><input id="${e(inputId)}" type="number" inputmode="numeric" min="${S(1)}" step="${S(1)}" max="${S(Math.floor(maxGive))}" placeholder="${effortStarsOn()?'Stars':'Points'}" ${disabled?'disabled':''}><button class="primary bigbtn" data-class-contribute="${e(g.rewardId)}" data-input="${e(inputId)}" ${g.modeVoting?'data-mode-voting="1"':''} ${state.busy||disabled?'disabled':''}>${buttonText}</button></div>`)}</article>`;
 }
 function activeClassGoalsHTML(){
   const active=(state.classGoals||[]).filter(g=>g.modeVoting?(g.modes||[]).some(m=>Number(m.total||0)>0)||String(g.status||'')==='cooldown':Number(g.totalContributed||0)>0||String(g.status||'')==='completed'||String(g.status||'')==='cooldown');
   if(!active.length)return '';
-  return `<section class="active-class-goals"><div class="active-class-goals-head"><div><p class="eyebrow">YOUR CLASS IS WORKING TOWARD</p><h2>Class Reward Goals</h2><p>Add some of your points if you want to help the class reach a goal.</p></div><button class="secondary" id="openClassRewards">See all class rewards →</button></div><div class="active-class-goal-grid">${active.map(g=>classGoalCard(g,{compact:true})).join('')}</div></section>`;
+  return `<section class="active-class-goals"><div class="active-class-goals-head"><div><p class="eyebrow">YOUR CLASS IS WORKING TOWARD</p><h2>Class Reward Goals</h2><p>Add some of your ${starWord()} if you want to help the class reach a goal.</p></div><button class="secondary" id="openClassRewards">See all class rewards →</button></div><div class="active-class-goal-grid">${active.map(g=>classGoalCard(g,{compact:true})).join('')}</div></section>`;
 }
 function captureContributionForms(){
   return [...document.querySelectorAll('[data-class-contribute]')].map(button=>{
@@ -365,7 +370,7 @@ function render(){
   $('#portalView').classList.remove('hidden');
   nav();
   const s=state.student,main=$('#studentMain'),acct=pointAccountTotals();
-  main.className='studentmain'+(state.tab==='Rewards'?' store-mode':'');main.innerHTML=`<div class="studentwelcome"><em class="avatar" style="background:${e(s.color)}">${e(s.initials)}</em><div><p class="eyebrow">HELLO</p><h1>${e(s.name)}</h1><p>Keep up the great work!</p></div><button class="studentbalance studentbalance-breakdown" id="openRewards"><span class="student-point-metrics"><span><small>TOTAL POINTS</small><strong>${acct.totalPoints}</strong></span><span><small>REDEEMED / CONTRIBUTED</small><strong>${acct.redeemed}</strong></span><span class="current"><small>CURRENT BALANCE</small><strong>${acct.currentBalance}</strong></span></span><b>★ REWARD POINTS</b><small class="student-balance-link">Tap to see what you can choose →</small></button></div>${activeClassGoalsHTML()}<div id="studentTab"></div>`;
+  main.className='studentmain'+(state.tab==='Rewards'?' store-mode':'');main.innerHTML=`<div class="studentwelcome"><em class="avatar" style="background:${e(s.color)}">${e(s.initials)}</em><div><p class="eyebrow">HELLO</p><h1>${e(s.name)}</h1><p>Keep up the great work!</p></div><button class="studentbalance studentbalance-breakdown" id="openRewards"><span class="student-point-metrics"><span><small>TOTAL ${starWord().toUpperCase()}</small><strong>${S(acct.totalPoints)}</strong></span><span><small>REDEEMED / CONTRIBUTED</small><strong>${S(acct.redeemed)}</strong></span><span class="current"><small>CURRENT BALANCE</small><strong>${S(acct.currentBalance)}</strong></span></span><b>★ ${effortStarsOn()?'MY STARS':'REWARD POINTS'}</b><small class="student-balance-link">Tap to see what you can choose →</small></button></div>${activeClassGoalsHTML()}<div id="studentTab"></div>`;
   $('#openRewards').onclick=()=>{state.tab='Rewards';render()};
   if($('#openClassRewards'))$('#openClassRewards').onclick=()=>{state.tab='Rewards';render()};
   bindClassContributionButtons();
@@ -417,12 +422,15 @@ function pointHistoryRows(){
 }
 function pointHistoryHTML(){
   const rows=pointHistoryRows(),acct=pointAccountTotals();
-  return `<section class="panel points-history-panel"><div class="points-history-head"><div><h2>⭐ Points History</h2><p>Total Points ${acct.totalPoints} ★ · Redeemed ${acct.redeemed} ★ · Current Balance ${acct.currentBalance} ★</p></div><strong>${acct.currentBalance} ★</strong></div>${rows.length?`<div class="points-history-list">${rows.map(r=>`<article class="points-history-row"><div><b>${e(r.title)}</b>${r.detail?`<small>${e(r.detail)}</small>`:''}<small>${r.when?e(new Date(r.when).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})):''}</small></div><strong class="points-history-amount ${r.amount<0?'negative':'positive'}">${r.amount>0?'+':''}${r.amount} ★</strong></article>`).join('')}</div>`:'<p>No point activity yet.</p>'}</section>`;
+  return `<section class="panel points-history-panel"><div class="points-history-head"><div><h2>⭐ ${effortStarsOn()?'Stars':'Points'} History</h2><p>Total ${effortStarsOn()?'Stars':'Points'} ${S(acct.totalPoints)} ★ · Redeemed ${S(acct.redeemed)} ★ · Current Balance ${S(acct.currentBalance)} ★</p></div><strong>${S(acct.currentBalance)} ★</strong></div>${rows.length?`<div class="points-history-list">${rows.map(r=>`<article class="points-history-row"><div><b>${e(inStars(r.title))}</b>${r.detail?`<small>${e(r.detail)}</small>`:''}<small>${r.when?e(new Date(r.when).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})):''}</small></div><strong class="points-history-amount ${r.amount<0?'negative':'positive'}">${r.amount>0?'+':''}${S(r.amount)} ★</strong></article>`).join('')}</div>`:'<p>No point activity yet.</p>'}</section>`;
 }
 function progressHTML(){
   const hist=history(),cats=['Davening','Learning','Participation'];
-  return `${pointHistoryHTML()}<section class="panel"><h2>Daily History</h2>${hist.length?`<div class="historytable"><div class="historyrow historyhead"><span>Date</span>${cats.map(c=>`<span>${c}</span>`).join('')}<span>Points earned</span></div>${hist.map(d=>`<div class="historyrow ${d.status==='absent'?'absentrow':''}"><strong>${e(C.formatDate(d.date))}</strong>${d.status==='absent'?`<span>Absent</span><span>—</span><span>—</span><span>0 ★</span>`:cats.map(c=>{const r=d.ratings[c]||'—';return `<span><b class="ratingpill ${C.ratingClass(r)}">${e(r)}</b></span>`}).join('')+`<span class="points-pill">${d.points} ★</span>`}</div>`).join('')}</div>`:'<p>No saved school days yet.</p>'}</section>`;
+  return `${pointHistoryHTML()}<section class="panel"><h2>Daily History</h2>${hist.length?`<div class="historytable"><div class="historyrow historyhead"><span>Date</span>${cats.map(c=>`<span>${c}</span>`).join('')}<span>${effortStarsOn()?'Stars':'Points'} earned</span></div>${hist.map(d=>`<div class="historyrow ${d.status==='absent'?'absentrow':''}"><strong>${e(C.formatDate(d.date))}</strong>${d.status==='absent'?`<span>Absent</span><span>—</span><span>—</span><span>0 ★</span>`:cats.map(c=>{const r=d.ratings[c]||'—';return `<span><b class="ratingpill ${C.ratingClass(r)}">${e(r)}</b></span>`}).join('')+`<span class="points-pill">${S(d.points)} ★</span>`}</div>`).join('')}</div>`:'<p>No saved school days yet.</p>'}</section>`;
 }
+// Only real prizes have a weekly limit. The server decides; this only tells him before he taps.
+function prizeWeekFull(){const p=state.effort?.prizes;return effortStarsOn()&&!!p&&p.limit>0&&p.used>=p.limit}
+function prizeWeekText(){const p=state.effort?.prizes;return effortStarsOn()&&p&&p.limit>0?` You can choose ${p.limit} prize${p.limit===1?'':'s'} a week (${Math.max(0,p.limit-p.used)} left).`:''}
 function rewardsHTML(){
   const balance=state.serverRewardBalance!==null?Number(state.serverRewardBalance):(Number(state.student.rewardBalance)||0),
         storeOpen=isStoreOpen(),
@@ -430,16 +438,16 @@ function rewardsHTML(){
         goals=(state.classGoals||[]).filter(g=>g.active!==false).sort((a,b)=>(a.perStudentCost||0)-(b.perStudentCost||0)||(a.name||'').localeCompare(b.name||'')),
         byCost={};
   personalRewards.forEach(r=>(byCost[r.cost]??=[]).push(r));
-  const personalCards=personalRewards.map(r=>{const rewardOpen=r.available!==false,canAfford=balance>=Number(r.cost||0),cd=personalCooldown(r),disabled=state.busy||!storeOpen||!rewardOpen||cd.active||!canAfford||r.quantity===0,buttonText=!storeOpen?'Store closed':!rewardOpen?'Closed':cd.active?cd.label:r.quantity===0?'Unavailable':'Buy',need=Math.max(0,Number(r.cost||0)-balance),message=!rewardOpen?'Not available right now':cd.active?'':canAfford?'':`You need ${need} more ★`,picBg=r.color&&String(r.color).toLowerCase()!=='#f3f1ff'?` style="background:${e(r.color)}"`:'';return `<article class="reward-card prize-card ${rewardOpen&&!cd.active?'reward-open':'reward-closed'}"><div class="prize-pic"${picBg}><span>${e(r.icon||'🎁')}</span></div><h3>${e(r.name)}</h3><div class="prize-price">⭐ ${Number(r.cost)||0} points</div><p class="reward-status ${canAfford&&rewardOpen&&!cd.active?'ok':'wait'}">${e(message)}</p>${Number(r.cooldownDays)>0?`<small class="prize-note">Can be bought once every ${Number(r.cooldownDays)} day${Number(r.cooldownDays)===1?'':'s'}</small>`:''}<button class="primary bigbtn buy-btn" data-redeem="${e(r.id)}" ${disabled?'disabled':''}>${e(buttonText)}</button></article>`}).join('');
+  const personalCards=personalRewards.map(r=>{const rewardOpen=r.available!==false,canAfford=balance>=Number(r.cost||0),cd=personalCooldown(r),disabled=state.busy||!storeOpen||!rewardOpen||cd.active||!canAfford||prizeWeekFull()||r.quantity===0,buttonText=!storeOpen?'Store closed':!rewardOpen?'Closed':cd.active?cd.label:r.quantity===0?'Unavailable':prizeWeekFull()?'Again on Sunday':'Buy',need=Math.max(0,Number(r.cost||0)-balance),message=!rewardOpen?'Not available right now':cd.active?'':canAfford?'':`You need ${S(need)} more ★`,picBg=r.color&&String(r.color).toLowerCase()!=='#f3f1ff'?` style="background:${e(r.color)}"`:'';return `<article class="reward-card prize-card ${rewardOpen&&!cd.active?'reward-open':'reward-closed'}"><div class="prize-pic"${picBg}><span>${e(r.icon||'🎁')}</span></div><h3>${e(r.name)}</h3><div class="prize-price">⭐ ${S(r.cost).toLocaleString('en-US')} ${starWord()}</div><p class="reward-status ${canAfford&&rewardOpen&&!cd.active?'ok':'wait'}">${e(message)}</p>${Number(r.cooldownDays)>0?`<small class="prize-note">Can be bought once every ${Number(r.cooldownDays)} day${Number(r.cooldownDays)===1?'':'s'}</small>`:''}<button class="primary bigbtn buy-btn" data-redeem="${e(r.id)}" ${disabled?'disabled':''}>${e(buttonText)}</button></article>`}).join('');
   const classCards=goals.length?goals.map(g=>classGoalCard(g)).join(''):'<div class="class-goals-empty">No class rewards are available yet.</div>';
   const activity=myActivityRows();
   const storeIcon='<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M8 24 14 8h36l6 16z" fill="#fff"/><path d="M14 8h9l-3 16H8zM32 8h9l3 16H29zM50 8h-3l5 16h4z" fill="#ef4b5f"/><path d="M8 24h48c0 5-4 8-8 8s-8-3-8-8c0 5-4 8-8 8s-8-3-8-8c0 5-4 8-8 8s-8-3-8-8z" fill="#fff"/><rect x="12" y="32" width="40" height="24" rx="3" fill="#ffd1dc" stroke="#ef4b5f" stroke-width="3"/><path d="m32 33 3.5 7.2 7.9 1.1-5.7 5.5 1.4 7.8L32 50.8l-7.1 3.8 1.4-7.8-5.7-5.5 7.9-1.1z" fill="#ffc83d" stroke="#d99a00" stroke-width="2" stroke-linejoin="round"/></svg>';
-  return `<section class="prize-hero"><div class="prize-hero-title"><span class="prize-hero-icon">${storeIcon}</span><h2>Prize Store</h2></div><div class="prize-points-pill"><span>⭐</span><b>${balance}</b> points</div></section>
-  <section class="prize-banner ${storeOpen?'open':'closed'}"><span class="prize-open-pill">🏪 Store is ${storeOpen?'OPEN':'CLOSED'}</span><span class="prize-banner-text">${storeOpen?'Spend your points on a prize!':'Come back when your teacher opens the store.'}</span></section>
+  return `<section class="prize-hero"><div class="prize-hero-title"><span class="prize-hero-icon">${storeIcon}</span><h2>Prize Store</h2></div><div class="prize-points-pill"><span>⭐</span><b>${S(balance).toLocaleString('en-US')}</b> ${starWord()}</div></section>
+  <section class="prize-banner ${storeOpen?'open':'closed'}"><span class="prize-open-pill">🏪 Store is ${storeOpen?'OPEN':'CLOSED'}</span><span class="prize-banner-text">${storeOpen?`Spend your ${starWord()} on a prize!${prizeWeekText()}`:'Come back when your teacher opens the store.'}</span></section>
   ${islandCoinsHTML(balance)}
   <section class="reward-store-section personal-store"><div class="rewardgrid studentrewards">${personalCards||'<p>No personal rewards are available right now.</p>'}</div></section>
-  <section class="reward-store-section class-store"><div class="reward-store-heading"><span class="store-kind-icon">👥</span><div><h2>Class Prizes</h2><p>Everyone adds points. Watch the bar fill up!</p></div></div><div class="class-goal-store-grid">${classCards}</div></section>
-  <section class="panel"><h2>My purchases &amp; contributions</h2><p class="cancel-note">Changed your mind? A personal request can be canceled right away until your teacher approves it. For anything else, tap <b>Ask for refund</b> — your points come back once your teacher approves.</p><div class="purchasehistory">${activity.length?activity.map(activityRowHTML).join(''):'<p>No purchases or contributions yet.</p>'}</div></section>`;
+  <section class="reward-store-section class-store"><div class="reward-store-heading"><span class="store-kind-icon">👥</span><div><h2>Class Prizes</h2><p>Everyone adds ${starWord()}. Watch the bar fill up!</p></div></div><div class="class-goal-store-grid">${classCards}</div></section>
+  <section class="panel"><h2>My purchases &amp; contributions</h2><p class="cancel-note">Changed your mind? A personal request can be canceled right away until your teacher approves it. For anything else, tap <b>Ask for refund</b> — your ${starWord()} come back once your teacher approves.</p><div class="purchasehistory">${activity.length?activity.map(activityRowHTML).join(''):'<p>No purchases or contributions yet.</p>'}</div></section>`;
 }
 // REFUND REQUESTS - 2026-10-08
 function refundFor(key){return state.root?.refundRequests?.[key]||null}
@@ -473,14 +481,14 @@ function activityRowHTML(r){
   const when=r.when?new Date(r.when).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
   const buyLabels={pending:'Pending',ready:'Approved',collected:'Given',declined:'Declined',canceled:'Canceled',refunded:'Refunded'};
   const shown=r.kind==='purchase'?(buyLabels[r.status]||r.status):r.status;
-  const note=r.kind==='purchase'&&r.status==='pending'?'Waiting for your teacher — your points are held, not spent yet':(r.kind==='purchase'&&r.status==='declined'&&r.reason?`Your teacher says: ${r.reason}`:'');
-  return `<article><b>${e(r.name)}<small style="display:block;font-weight:400;opacity:.7">${e(r.type)}${when?` · ${e(when)}`:''}${note?` · ${e(note)}`:''}</small></b><span>${r.cost} ★</span><mark class="badge ${e(r.status)}">${e(shown)}</mark>${action}</article>`;
+  const note=r.kind==='purchase'&&r.status==='pending'?`Waiting for your teacher — your ${starWord()} are held, not spent yet`:(r.kind==='purchase'&&r.status==='declined'&&r.reason?`Your teacher says: ${r.reason}`:'');
+  return `<article><b>${e(r.name)}<small style="display:block;font-weight:400;opacity:.7">${e(r.type)}${when?` · ${e(when)}`:''}${note?` · ${e(note)}`:''}</small></b><span>${S(r.cost)} ★</span><mark class="badge ${e(r.status)}">${e(shown)}</mark>${action}</article>`;
 }
 async function requestRefund(kind,key){
   const row=myActivityRows().find(r=>r.kind===kind&&r.key===key);
   if(!row){C.toast('Could not find that item.','error');return}
   if(refundFor(key)){C.toast('You already asked for a refund on this one.','error');return}
-  const reason=prompt(`Ask your teacher to give back ${row.cost} ★ for ${row.name}?\n\nYou can add a short reason (optional), then press OK.`,'');
+  const reason=prompt(`Ask your teacher to give back ${S(row.cost)} ★ for ${row.name}?\n\nYou can add a short reason (optional), then press OK.`,'');
   if(reason===null)return;
   const record={kind,itemKey:key,status:'pending'};
   const why=String(reason||'').trim().slice(0,200);if(why)record.reason=why;
@@ -520,10 +528,10 @@ async function contributeClassReward(rewardId,inputId,buttonEl){
   const goal=(state.classGoals||[]).find(g=>g.rewardId===rewardId);
   if(goal?.available===false){C.toast('That class reward is closed right now.','error');return}
   if(String(goal?.status||'')==='cooldown'||timeMs(goal?.cooldownUntil)>Date.now()){C.toast(`Gimkit is available again in ${cooldownText(goal.cooldownUntil)}.`,'error');return}
-  const input=document.getElementById(inputId),amount=Math.floor(Number(input?.value||0));
-  if(!Number.isFinite(amount)||amount<1){C.toast('Enter how many points you want to contribute.','error');return}
+  const input=document.getElementById(inputId),typed=Math.floor(Number(input?.value||0)),amount=effortStarsOn()?typed/10:typed;
+  if(!Number.isFinite(amount)||amount<1||!Number.isInteger(amount)){C.toast(effortStarsOn()?'Give 10, 20, 30… stars.':'Enter how many points you want to contribute.','error');return}
   const allowed=Math.max(0,Math.min(spendableRewardBalance(),Number(goal?.remainingStudentCap||0),goal?.modeVoting?Number.MAX_SAFE_INTEGER:Number(goal?.remainingGoal||0)));
-  if(amount>allowed){C.toast(`You can contribute up to ${allowed} points to this goal right now.`,'error');return}
+  if(amount>allowed){C.toast(`You can contribute up to ${S(Math.floor(allowed))} ${starWord()} to this goal right now.`,'error');return}
   let modeIds=[];
   if(goal?.modeVoting){
     const card=buttonEl?.closest('.class-goal-card');
@@ -539,8 +547,8 @@ async function contributeClassReward(rewardId,inputId,buttonEl){
     if(Number.isFinite(Number(j.balance))){state.serverRewardBalance=Math.max(0,Number(j.balance));state.student.rewardBalance=Number(j.balance);if(state.root?.student)state.root.student.rewardBalance=Number(j.balance)}
     state.activityPointHistory=await loadActivityPointHistory().catch(()=>state.activityPointHistory);
     if(j.winner)C.toast(`🎉 ${j.winner.name||'A Gimkit mode'} won! The other mode bars will carry over.`);
-    else C.toast(goal?.modeVoting?`${amount} points added to your Gimkit choices!`:`${amount} points added to ${goal?.name||'the class goal'}!`);
-  }catch(err){C.toast(err.message||String(err),'error')}
+    else C.toast(goal?.modeVoting?`${S(amount)} ${starWord()} added to your Gimkit choices!`:`${S(amount)} ${starWord()} added to ${goal?.name||'the class goal'}!`);
+  }catch(err){C.toast(inStars(err.message||String(err)),'error')}
   finally{state.busy=false;render()}
 }
 function withTimeout(p,ms,msg){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))])}
@@ -571,7 +579,7 @@ async function redeem(rewardId){
     // Free the buttons right away; refreshing the list must never keep them frozen.
     state.busy=false;
     load().catch(()=>{}).finally(()=>renderTab());
-  }catch(err){C.toast(err&&err.name==='TimeoutError'?'That took too long. Check My purchases to see if it went through, then try again.':(err.message||String(err)),'error')}
+  }catch(err){C.toast(err&&err.name==='TimeoutError'?'That took too long. Check My purchases to see if it went through, then try again.':(inStars(err.message||String(err))),'error')}
   finally{state.busy=false;renderTab()}
 }
 // An in-page question instead of the browser's confirm(): a Chromebook or browser that blocks pop-up dialogs answers
@@ -594,7 +602,7 @@ async function cancelRequest(requestId){
   if(!item||String(item.status||'pending')!=='pending'){C.toast('That request can no longer be canceled.','error');return}
   const rewardName=state.root?.rewards?.[item.rewardId]?.name||'this reward',cost=Number(item.cost)||0;
   if(state.busy||document.getElementById('prizeAskBox'))return;
-  if(!await askYesNo(`Cancel your request for ${rewardName}? ${cost} ★ will go back to your balance.`,'Yes, cancel it'))return;
+  if(!await askYesNo(`Cancel your request for ${rewardName}? ${S(cost)} ★ will go back to your balance.`,'Yes, cancel it'))return;
   if(teacherPreview){
     item.status='canceled';item.reviewedAt=Date.now();
     state.serverRewardBalance+=cost;state.student.rewardBalance=state.serverRewardBalance;
@@ -609,10 +617,10 @@ async function cancelRequest(requestId){
     const r=await fetch(C.CANCEL_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},body:JSON.stringify({requestId}),signal:AbortSignal.timeout(25000)});
     const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.error||'Could not cancel that request');
-    C.toast(`Request canceled — ${cost} ★ returned.`);
+    C.toast(`Request canceled — ${S(cost)} ★ returned.`);
     state.busy=false;
     load().catch(()=>{}).finally(()=>renderTab());
-  }catch(err){C.toast(err.message||String(err),'error')}
+  }catch(err){C.toast(inStars(err.message||String(err)),'error')}
   finally{state.busy=false;renderTab()}
 }
 function showBlocked(){$('#blockedView').classList.remove('hidden');$('#loginView').classList.add('hidden');$('#portalView').classList.add('hidden')}

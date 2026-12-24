@@ -249,6 +249,25 @@
     var coins = Math.floor(time * per / DAY_MS);
     return { coins: coins, full: false, from: start + Math.ceil(coins * DAY_MS / per) };
   }
+  // Effort stars: a building gives materials, not coins: 1 a day (2 for one that earned 20 coins or more), 2 days at most.
+  function materials(it, item, now) {
+    var per = earnPerDay(item), none = { count: 0, full: false, from: now };
+    if (!it || !per || !Number.isInteger(it.x) || !Number.isInteger(it.y)) return none;
+    var start = Number(it.earnFrom) || Number(it.boughtAt) || 0, days = Math.floor((now - start) / DAY_MS), each = per >= 20 ? 2 : 1;
+    if (!(days >= 1)) return none;
+    if (days >= EARN_DAYS) return { count: each * EARN_DAYS, full: true, from: now };
+    return { count: each * days, full: false, from: start + days * DAY_MS };
+  }
+  // Adds them to his own kinds, the one he has least of first, never past RES_CAP. null = no room (nothing is lost).
+  function addMaterials(res, count) {
+    var have = Object.assign({}, res.have), got = {}, left = count;
+    while (left > 0) {
+      var k = res.kinds.filter(function (x) { return (have[x] || 0) < RES_CAP; }).sort(function (a, b) { return (have[a] || 0) - (have[b] || 0); })[0];
+      if (!k) break;
+      have[k] = (have[k] || 0) + 1; got[k] = (got[k] || 0) + 1; left--;
+    }
+    return left === count ? null : { have: have, got: got };
+  }
   // ---------- the Beis Chabad brings people ----------
   // No coins: instead one new person moves to the island every day, up to NEWCOMERS_PER_LEVEL for each Beis Chabad level.
   // They count as people for the goals. it.people = how many had come when it last grew, it.peopleFrom = since when the
@@ -365,7 +384,7 @@
     MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, AVATAR_PARTS: AVATAR_PARTS, AVATAR_BASE: AVATAR_BASE, avatarLayers: avatarLayers, avatarOption: avatarOption,
     avatarDefaults: avatarDefaults, cleanAvatar: cleanAvatar, GOALS: GOALS, FAMILY_SIZE: FAMILY_SIZE, BEIS_CHABAD_PEOPLE: BEIS_CHABAD_PEOPLE,
     population: population, houseCount: houseCount, beisChabadOpen: beisChabadOpen, LAND_LIMIT: LAND_LIMIT, MAX_ISLAND_LEVEL: MAX_ISLAND_LEVEL,
-    DAY_MS: DAY_MS, EARN_DAYS: EARN_DAYS, DEFAULT_EARN: DEFAULT_EARN, MAX_EARN: MAX_EARN, earnPerDay: earnPerDay, earned: earned,
+    DAY_MS: DAY_MS, EARN_DAYS: EARN_DAYS, DEFAULT_EARN: DEFAULT_EARN, MAX_EARN: MAX_EARN, earnPerDay: earnPerDay, earned: earned, materials: materials, addMaterials: addMaterials,
     NEWCOMERS_PER_LEVEL: NEWCOMERS_PER_LEVEL, newcomers: newcomers,
     beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, thingZ: thingZ, figureZ: figureZ, coverShare: coverShare, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key,
     RESOURCES: RESOURCES, RES_START: RES_START, RES_REGROW: RES_REGROW, RES_CAP: RES_CAP, MAX_TRADE: MAX_TRADE, RES_NEEDS: RES_NEEDS,

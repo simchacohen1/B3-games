@@ -11,6 +11,7 @@ const balanceCore=require('./rewards-balance-core.cjs');
 const chayusPoints=require('./chayus-points-core.cjs');
 const chazaraLive=require('./chazara-live-core.cjs');
 const shorashimWords=require('./shorashim-words-core.cjs');
+const effortStars=require('./effort-stars-core.cjs');
 const posukReviewCore=require('./posuk-review-core.cjs');
 const submissionOpenCore=require('./submission-open-core.cjs');
 const letterMarks=require('./rashi-letter-marks-core.cjs');
@@ -18,6 +19,7 @@ const studentTools=require('./student-tool-policy.js');
 const {authorizePracticeStudent}=require('./student-practice-auth.cjs');
 const classRewardCharge=require('./class-reward-charge-core.cjs');
 const rashiCore=require('./rashi-recording-core.cjs');
+const prizeWeek=require('./prize-week-core.cjs');
 const chazaraCap=require('./chazara-cap-core.cjs');
 const stagingCors=require('./staging-cors.cjs');
 const SR_ROOT = "studentRewards";
@@ -328,7 +330,9 @@ async function rashiStudentSubmit(req,res){
   // 4. The points request (deterministic id, so a retry never doubles it).
   await makeRequest(claimed);
   // 5. The 2-point cost of sending, taken once (deterministic id, so a retry never charges twice).
-  const charge=await rashiPostPoints({requestId:`rashisubmit_${studentId}_${attemptId}`.slice(0,220),rewardStudentId,studentId,amount:-rashiCore.SUBMIT_COST,
+  // Effort stars on: sending is free (practice minutes earn the stars).
+  const free=await effortOn(rewardStudentId);
+  const charge=free?{ok:false}:await rashiPostPoints({requestId:`rashisubmit_${studentId}_${attemptId}`.slice(0,220),rewardStudentId,studentId,amount:-rashiCore.SUBMIT_COST,
     reason:`Rashi Letters reading sent — ${label}`,record:{sectionId,attemptId}}).catch(err=>{console.warn('Rashi submit charge failed',err);return {ok:false};});
   await rashiRecordRef(studentId,sectionId).transaction(cur=>cur&&cur.attemptId===attemptId?{...cur,submitCharged:!!charge.ok,rewardStudentId}:cur).catch(()=>{});
   return res.status(200).json({ok:true,status:'pending',pointsCharged:charge.ok?rashiCore.SUBMIT_COST:0,sectionId,attempt:claimed.attempt,dailyCount:await rashiDailyCount(studentId,dailyDate),dailyLimit:RASHI_DAILY_LIMIT});
@@ -458,7 +462,7 @@ async function rashiLetterMarks(teacher,body){
   const redoNote=wantRedo?[...String(body.redoNote==null?'':body.redoNote)].filter(c=>c>=' '&&c!=='<'&&c!=='>').join('').trim().slice(0,300):'';
   // Points earned on earlier sends of this section are not paid again: this send pays only what it adds.
   const prior=Math.max(0,Number(record.priorPoints)||0);
-  const target=Math.max(0,scored.points-prior);
+  let target=Math.max(0,scored.points-prior);
   const reqRef=rtdb.ref(`${SR_ROOT}/pointRequests/${requestId}`);
   let before=null;
   const lock=await reqRef.transaction(cur=>{
@@ -471,6 +475,8 @@ async function rashiLetterMarks(teacher,body){
   if(!lock.committed||!before)throw Object.assign(new Error('The marks are being saved right now. Please try again in a moment.'),{code:409});
   const rewardStudentId=String((lock.snapshot.val()||{}).rewardStudentId||'');
   const restore=async msg=>{await reqRef.update({status:before.status,reviewStartedAt:null,gradeFromStatus:null,lastError:msg});};
+  // Effort stars on: marks still show, but pay nothing new; what was already paid stays his.
+  if(rewardStudentId&&await effortOn(rewardStudentId))target=before.paid;
   const delta=target-before.paid;
   let balanceAfter=null;
   if(delta!==0){
@@ -589,7 +595,7 @@ async function requirePracticeStudent(req,source){
   return result;
 }
 
-async function studentPointHistory(studentId){
+async function studentPointHistory(studentId,practiceStudentId=''){
   const [requestsSnap,adjustmentsSnap,classContribSnap,myIslandSnap]=await Promise.all([
     rtdb.ref(`${SR_ROOT}/pointRequests`).get(),
     rtdb.ref(`${SR_ROOT}/pointAdjustments`).get().catch(()=>null),
@@ -597,6 +603,10 @@ async function studentPointHistory(studentId){
     rtdb.ref(`${SR_ROOT}/myIslandSpendsByStudent/${studentId}`).get().catch(()=>null),
   ]);
   const rows=[];
+  if(practiceStudentId){
+    const days=(await rtdb.ref(`${SR_ROOT}/effort/${practiceStudentId}/days`).get().catch(()=>null))?.val();
+    for(const r of effortStars.historyRows(days))rows.push({...r,actualAmount:r.amount,reviewedAt:r.createdAt});
+  }
   requestsSnap.forEach(child=>{
     const item=child.val() || {};
     const amount=Number(item.actualAmount ?? item.amount ?? 0);
@@ -1144,7 +1154,7 @@ async function repairMissingChazaraPointRequests(scope){
         continue;
       }
 
-      const amount=POINTS[source];
+      const amount=(await effortOn(rewardStudentId))?0:POINTS[source];
       const eventMs=Number(e.createdAt)||Date.now();
       const record={
         eventId,
@@ -1314,6 +1324,9 @@ const posukReview=posukReviewCore.createPosukReview({
   rtdb,SR_ROOT,
   resolveRewardStudentId:id=>resolveRewardStudentId(id),
   studentInfo:id=>studentInfo(id),
+  effortOn:id=>effortOn(id),
+  redoBonus:({studentId,rewardStudentId,redoId,label})=>effortBonus({requestId:`effort_redo_${studentId}_${redoId}`,rewardStudentId,studentId,
+    stars:effortStars.REDO_STARS,reason:`Perseverance: you recorded it again and got it — ${label}`,record:{submissionId:redoId}}),
   fileExists:async path=>{
     try{const [exists]=await admin.storage().bucket(POSUK_AUDIO_BUCKET).file(path).exists();return exists;}
     catch(err){console.warn('Posuk recording check failed',err);throw Object.assign(new Error('Recordings cannot be checked on this site (audio storage is not set up).'),{code:503});}
@@ -1329,6 +1342,34 @@ async function chayusRewardStudentId(studentId){
   const id=await resolveRewardStudentId(studentId);
   if(id)chayusRewardIdCache.set(studentId,{id,until:Date.now()+10*60*1000});
   return id;
+}
+// Effort stars (effort-stars-core.cjs): the same stars for every boy's minute of real practice. Off unless
+// studentRewards/settings/effortStars turns it on (for all, or for named classes).
+const effortOn=rewardStudentId=>effortStars.enabledFor(chayusStore,rewardStudentId);
+async function effortBonus({requestId,rewardStudentId,studentId,stars,reason,record}){
+  return awardMilestoneImmediately({requestId:safeKey(requestId),rewardStudentId,studentId,source:'effort-bonus',amount:effortStars.pointsOf(stars),reason,
+    record:{...(record||{}),effortStarsAmount:stars},reviewedBy:'Perseverance (automatic)'});
+}
+async function effortReport(req,res,body,action){
+  const sources={shorashim:shorashimWords.SOURCE,posuk:posukReviewCore.SOURCES.submit,mishnayos:posukReviewCore.SOURCES.submit,chazara:chazaraLive.SOURCE,rashi:'rashi-practice'};
+  const tool=String(body.tool||'');
+  if(!Object.prototype.hasOwnProperty.call(sources,tool))return res.status(400).json({error:'Unknown learning tool.'});
+  const practice=await requirePracticeStudent(req,sources[tool]);
+  if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
+  const rewardStudentId=await chayusRewardStudentId(practice.studentId);
+  if(!rewardStudentId||!(await effortOn(rewardStudentId)))return res.status(200).json({ok:true,on:false});
+  if(action==='effort-status'){
+    const seen=(await rtdb.ref(`${SR_ROOT}/effort/${practice.studentId}/seenIntro`).get()).val()===true;
+    return res.status(200).json({ok:true,on:true,showIntro:!seen,...await effortStars.today(chayusStore,practice.studentId)});
+  }
+  if(action==='effort-intro-seen'){
+    await rtdb.ref(`${SR_ROOT}/effort/${practice.studentId}/seenIntro`).set(true);
+    return res.status(200).json({ok:true,on:true});
+  }
+  const result=await effortStars.report({store:chayusStore,studentId:practice.studentId,rewardStudentId,tool,
+    batchId:String(body.batchId||''),seconds:body.seconds,answers:body.answers,level:body.level,
+    bonus:b=>effortBonus({...b,rewardStudentId,studentId:practice.studentId})});
+  return res.status(result.ok?200:(result.status||400)).json(result.ok?{on:true,...result}:{error:result.error});
 }
 const chayusStore={
   get:async path=>(await rtdb.ref(path).get()).val(),
@@ -1364,13 +1405,16 @@ async function chazaraLivePoints(req,res,body,action){
   if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
   const enabled=(await rtdb.ref(`${SR_ROOT}/settings/chazaraLivePointsEnabled`).get()).val()!==false;
   const sessionId=String(body.sessionId||'');
+  // With effort stars on, his minutes are paid by effort-report. The time here is still kept for the teacher.
+  const effortId=await chayusRewardStudentId(practice.studentId);
+  const effort=!!effortId&&await effortOn(effortId);
   if(action==='chazara-live-start'){
     const result=await chazaraLive.start({enabled,store:chayusStore,studentId:practice.studentId,sessionId});
     return res.status(result.ok?200:(result.status||400)).json(result.ok?result:{error:result.error});
   }
   const rewardStudentId=await chayusRewardStudentId(practice.studentId);
   const result=await chazaraLive.report({
-    enabled,noRewardRow:!rewardStudentId,store:chayusStore,studentId:practice.studentId,sessionId,
+    enabled,noRewardRow:!rewardStudentId||effort,store:chayusStore,studentId:practice.studentId,sessionId,
     reportedSeconds:body.countedSeconds,
     award:({requestId,minute,day})=>awardMilestoneImmediately({
       requestId,rewardStudentId,studentId:practice.studentId,source:chazaraLive.SOURCE,amount:1,
@@ -1388,7 +1432,7 @@ async function shorashimWordPoints(req,res,body,action){
   if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
   const rewardStudentId=await chayusRewardStudentId(practice.studentId);
   if(!rewardStudentId)return res.status(404).json({error:'Could not match this student to Student Rewards.'});
-  const enabled=(await rtdb.ref(`${SR_ROOT}/settings/shorashimWordPointsEnabled`).get()).val()!==false;
+  const enabled=(await rtdb.ref(`${SR_ROOT}/settings/shorashimWordPointsEnabled`).get()).val()!==false&&!(await effortOn(rewardStudentId));
   const result=await shorashimWords.report({
     enabled,store:chayusStore,studentId:practice.studentId,
     words:action==='shorashim-words-report'?body.words:null,batchId:body.batchId,
@@ -1407,7 +1451,8 @@ async function resolveRewardStudentId(posukStudentId){
   const rewardStudents=(await rtdb.ref(`${SR_ROOT}/students`).get()).val()||{};
   const links=Object.keys(rewardStudents).filter(id=>rewardStudents[id]?.b3StudentId===posukStudentId);
   if(links.length===1)return links[0];
-  if(links.length>1)return null;
+  // Never guess between two records: he earns nothing until one is removed. Say so in the log, or it just looks "off".
+  if(links.length>1){console.warn('TWO_REWARDS_RECORDS',{studentId:posukStudentId,records:links});return null;}
 
   const direct = await rtdb.ref(`${SR_ROOT}/students/${posukStudentId}`).get();
   if(direct.exists()) return posukStudentId;
@@ -1949,19 +1994,22 @@ exports.studentRewardsAutoAward = onRequest(
           if(!student.ok) return res.status(401).json({error:student.error});
           const preferredClassId=String(student.decoded?.studentRewardsClassId || student.decoded?.classId || "").trim();
           if(action==="student-point-history"){
-            const history=await studentPointHistory(student.studentId);
+            const history=await studentPointHistory(student.studentId,String(student.decoded?.b3StudentId||''));
             return res.status(200).json({ok:true,history});
           }
           if(action==="class-reward-status"){
             await repairClassRewardCharges(student.studentId);
             const status=await classRewardStatusForStudent(student.studentId,preferredClassId);
-            return res.status(200).json({ok:true,...status});
+            // Effort stars: he sees stars, and how many real prizes he may still choose this week.
+            const effort=await effortOn(student.studentId)?{on:true,prizes:await prizeWeek.status(chayusStore,student.studentId)}:null;
+            return res.status(200).json({ok:true,...status,effort});
           }
           await repairClassRewardCharges(student.studentId);
           const result=await contributeToClassReward(student.studentId,String(body.classRewardId||""),body.amount,preferredClassId,body.modeIds);
           if(!result.ok) return res.status(409).json({error:result.error});
           return res.status(200).json(result);
         }
+        if(action==="effort-report"||action==="effort-status"||action==="effort-intro-seen")return await effortReport(req,res,body,action);
         if(action==="chayus-report"||action==="chayus-status")return await chayusMeter(req,res,body,action);
         if(action==="chazara-live-start"||action==="chazara-live-report")return await chazaraLivePoints(req,res,body,action);
         if(action==="shorashim-words-report"||action==="shorashim-words-status")return await shorashimWordPoints(req,res,body,action);
@@ -2160,7 +2208,10 @@ exports.studentRewardsAutoAward = onRequest(
 
       const rewardStudentId=await resolveRewardStudentId(studentId);
       if(!rewardStudentId) return res.status(404).json({error:"Could not match this student to Student Rewards."});
-      const amount=POINTS[source];
+      const effort=await effortOn(rewardStudentId);
+      // A milestone is still checked and shown, but with effort stars it pays nothing: his minutes already did.
+      if(effort&&isMilestoneRequest({source}))return res.status(200).json({ok:true,requested:false,awarded:false,status:'effort-stars',amount:0});
+      const amount=effort?0:POINTS[source];
 
       let requestId,record={},reason="",chazaraVerification=null,shorashimVerification=null;
       if(source === "reading100" || source === "translation100" || source === "understand100"){

@@ -33,7 +33,7 @@ async function changeWith(adapter, delta, opts = {}) {
     if (cur === null && known !== null && known !== undefined) return null; // not loaded yet: retry with the real value
     const old = num(cur);
     if (opts.guard && !opts.guard(old)) { refused = true; return undefined; }
-    let next = old + delta;
+    let next = Math.round((old + delta) * 1e6) / 1e6; // half points (effort stars) must not drift (0.1 + 0.2)
     if (opts.clamp && delta < 0) next = Math.max(Math.min(old, 0), next);
     before = old; after = next; applied = next - old; refused = false;
     return next;

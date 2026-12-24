@@ -27,7 +27,7 @@
   const canRecord=status=>status==='none'||status==='rejected'||status==='rerecord'||!status;
   const bannerFor=(status,entry)=>{
     if(status==='rerecord'&&entry&&entry.redo)return {icon:'↩',text:'Your teacher asked you to record this again'+(entry.redoNote?' — “'+entry.redoNote+'”':'')+'. Your '+(Number(entry.points)||0)+' of 5 points still count. Sending costs '+POINTS+' points as usual.',cls:'rr-rejected'};
-    if(status==='rerecord')return {icon:'🔁',text:'Graded: you earned '+(Number(entry&&entry.points)||0)+' of 5 points. You can record it again to earn more (sending costs '+POINTS+' points).',cls:'rr-approved'};
+    if(status==='rerecord')return {icon:'🔁',text:'Graded: you earned '+(Number(entry&&entry.points)||0)+' of 5 points. You can record it again to '+(effortOn()?'get a better mark.':'earn more (sending costs '+POINTS+' points).'),cls:'rr-approved'};
     if(status==='approved'&&entry&&entry.letterMode)return {icon:'✅',text:'Graded! You earned '+(Number(entry.points)||0)+' of 5 points',cls:'rr-approved'};
     return BANNERS[status]||BANNERS.none;
   };
@@ -52,6 +52,7 @@
   const openedNotes={};              // graded readings already marked as seen on this page
   let session=null;                  // the section currently on screen
 
+  const effortOn=()=>!!(root.EffortStars&&root.EffortStars.isOn());
   async function idToken(){
     if(root.B3GameGateAuthReady)await root.B3GameGateAuthReady;
     const user=root.firebase&&root.firebase.auth&&root.firebase.auth().currentUser;
@@ -172,7 +173,7 @@
     const card=el('div','card');card.id='recordScreen';card.style.display='none';
     ui={card,title:el('h2',null,'🎤 Read Your Words!'),sub:el('p','rr-sub'),quota:el('p','rr-note'),openNote:el('p','rr-open'),words:el('div','rr-words'),banner:el('div','rr-banner'),
       review:el('div'),letters:el('div'),timer:el('div','rr-timer hidden'),controls:el('div','rr-row'),msg:el('div','rr-msg'),audio:null,
-      note:el('p','rr-note','Sending costs '+POINTS+' points. After your teacher listens you earn up to 5 points: 1 for each fifth of the reading with every letter read right.'),footer:el('div','rr-row')};
+      note:el('p','rr-note',effortOn()?'Sending is free. Every minute you practice earns 5 ⭐.':'Sending costs '+POINTS+' points. After your teacher listens you earn up to 5 points: 1 for each fifth of the reading with every letter read right.'),footer:el('div','rr-row')};
     ui.words.setAttribute('dir','rtl');ui.words.setAttribute('lang','he');ui.msg.setAttribute('role','status');ui.msg.setAttribute('aria-live','polite');
     card.append(ui.title,ui.sub,ui.openNote,ui.quota,ui.words,ui.banner,ui.review,ui.letters,ui.timer,ui.controls,ui.msg,ui.note,ui.footer);
     const anchor=document.getElementById('closedScreen');
@@ -338,7 +339,7 @@
     cfg.hideOthers();
     if(!hub){hub=el('div','card');hub.id='recordHub';hub.style.textAlign='center';ui.card.parentNode.insertBefore(hub,ui.card);}
     hub.style.display='block';
-    hub.replaceChildren(el('h2',null,'🎤 Reading with Mic'),el('p','rr-sub','Pick a set of Rashi words, read them out loud, and send it to your teacher. Sending a reading costs '+POINTS+' points, and you earn up to 5 back (1 for each fifth read perfectly).'));
+    hub.replaceChildren(el('h2',null,'🎤 Reading with Mic'),el('p','rr-sub','Pick a set of Rashi words, read them out loud, and send it to your teacher. '+(effortOn()?'Sending is free. Every minute you practice earns 5 ⭐.':'Sending a reading costs '+POINTS+' points, and you earn up to 5 back (1 for each fifth read perfectly).')));
     const list=el('div'),rows=sections.map(sec=>{
       const row=el('div','rr-menu-row'),name=el('strong',null,sec.label),chip=el('span','rr-chip','…'),openChip=el('span','rr-chip',''),go=button('🎤 Record','',()=>open(sec,()=>openHub(sections),()=>openHub(sections)));
       row.append(name,openChip,chip,go);list.append(row);return {sec,chip,openChip,go,row};});
