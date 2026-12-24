@@ -20,7 +20,7 @@
     /^class-activities\/report\.html$/, /^labs\/(manage|guide)\.html$/, /^my-island\/add-item\.html$/, /^shorashim\/revamp\/pictures\.html$/,
     /^class-pointer-prototype\/dashboard\.html$/, /^yiddish\/sync\.html$/, /^chossid-lamdan\.html$/
   ];
-  var teacher = false, box = null, homeLink = null, row = null, beforeLeave = null;
+  var teacher = false, box = null, homeLink = null, row = null;
 
   function store(key, value) {
     try { if (value === undefined) return JSON.parse(sessionStorage.getItem(key) || 'null'); sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private window: no memory */ }
@@ -76,7 +76,9 @@
     if (history.length > 1 && from && new URL(from).origin === location.origin && pathOf(from) !== here && !wasLocked(from)) return function () { history.back(); };
     return null;
   }
+  // window.B3BeforeLeave: what a page must finish first (save the last answer, close its own sign-in). Waits at most 1.5 seconds.
   function leave(go) {
+    var beforeLeave = window.B3BeforeLeave;
     if (!beforeLeave) { go(); return; }
     var done = false, once = function () { if (!done) { done = true; go(); } };
     setTimeout(once, 1500);
@@ -118,7 +120,7 @@
     homeLink.textContent = '🏠 Home';
     homeLink.addEventListener('click', function (e) {
       e.stopPropagation(); syncHome();
-      if (!beforeLeave || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      if (!window.B3BeforeLeave || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
       e.preventDefault(); leave(goHome);
     });
     box.append(back, homeLink);
@@ -151,8 +153,6 @@
   window.B3BackNav = {
     // teacher-global-controls.js: a verified teacher is signed in (true) or not (false).
     setTeacher: function (on) { teacher = !!on; if (box) tick(); },
-    // A page that must finish something first (the Prize Store closes its own sign-in). Waits at most 1.5 seconds.
-    beforeLeave: function (fn) { beforeLeave = fn; },
     homeHref: homeHref, back: goBack, place: function () { if (box) tick(); }
   };
   if (isHome(location.href)) return;

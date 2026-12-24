@@ -619,7 +619,7 @@ function showBlocked(){$('#blockedView').classList.remove('hidden');$('#loginVie
 
 if($('#loginForm'))$('#loginForm').addEventListener('submit',login);
 // Back or Home leaves Student Rewards only; the Fun Torah Tools login stays active.
-if(window.B3BackNav)window.B3BackNav.beforeLeave(()=>teacherPreview?null:auth.signOut());
+window.B3BeforeLeave=()=>teacherPreview?null:auth.signOut();
 
 auth.onAuthStateChanged(async user=>{
   try{
