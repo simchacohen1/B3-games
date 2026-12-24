@@ -67,3 +67,6 @@ test('the last minute counts from its 55th second, once a day, and never sooner'
   const pay = async seconds => (await core.today({ get: async p => (/days\//.test(p) ? { seconds } : null) }, 'boy', at)).todayMinutes;
   assert.deepEqual([await pay(54), await pay(55), await pay(114), await pay(115), await pay(175)], [0, 1, 1, 2, 3]);
 });
+test('Chazara does not say "your points will be added later" to a boy who is earning stars', () => {
+  assert.match(read('chazara-cycle/app.js'), /r\.pointsNotSetUp && !EF\.isOn\(\)/);
+});

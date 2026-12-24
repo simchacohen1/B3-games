@@ -297,6 +297,7 @@ test('Chazara: two minutes of saying it out loud earn stars; the page shows star
   await expect(p.locator('#nextPoint')).toContainText('5 ⭐ for every minute', { timeout: 30000 });
   await p.waitForTimeout(80000);
   await expect(p.locator('#livePoints')).toContainText('star');
+  await expect(p.locator('#liveFoot')).not.toContainText('points');
   await shot(p, '12-chazara-live-stars');
   await expect(p.locator('#after')).toBeVisible({ timeout: 90000 });
   await expect(p.locator('#sumPoints')).toContainText('stars earned today', { timeout: 30000 });

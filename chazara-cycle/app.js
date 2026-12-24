@@ -395,7 +395,7 @@
         live.points = Math.max(live.points, Number(r.sessionPoints) || 0);
         live.reportedMinute = Math.max(live.reportedMinute, Math.floor(seconds / 60));
         live.capped = !!r.capped;
-        if (r.pointsNotSetUp) live.serverMessage = 'Your time is saved. Your points will be added once your teacher sets up your points.';
+        if (r.pointsNotSetUp && !EF.isOn()) live.serverMessage = 'Your time is saved. Your points will be added once your teacher sets up your points.';
         if (live.points > before && !live.finished && !EF.isOn()) notice('⭐ ' + plural(live.points, 'point', 'points') + ' so far. Keep going!');
       } else if (r && r.status && r.status < 500) {
         live.serverOk = false; live.serverMessage = 'Points are not being saved: ' + r.error;

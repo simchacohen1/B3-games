@@ -139,6 +139,10 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   const studentContext=await browser.newContext();
   page=await studentContext.newPage();
   await configureBrowser(page,pageErrors,failedFirebase);
+  // Effort stars (shared/effort-stars.js) ask this project's own server whether they are on: here they are off.
+  const effortStarsOff = (p: typeof page) => p.route('https://us-central1-demo-ftt-readiness.cloudfunctions.net/studentRewardsAutoAward', route =>
+    /"action":"effort-/.test(route.request().postData() || '') ? route.fulfill({status: 200, contentType: 'application/json', body: '{"ok":true,"on":false}', headers: {'access-control-allow-origin': new URL(origin).origin}}) : route.fallback());
+  await effortStarsOff(page);
   await page.goto(`${origin}/index.html`);
   await page.locator('#studentNameInput').fill('Ari Example');
   await page.locator('#classPinInput').fill('pilot-4101');
@@ -241,10 +245,6 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
     route.fulfill(syntheticJson({verdict: 'correct', feedback: 'You found the right words!', gradingVersion: 'semantic-v1'})));
   await page.route('https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward', route =>
     /"action":"(posuk-submit|submission-open-status)"/.test(route.request().postData() || '') ? route.fallback() : route.fulfill(syntheticJson({ok: true, awarded: false})));
-  // Effort stars (shared/effort-stars.js) ask this project's own server whether they are on: here they are off.
-  const effortStarsOff = (p: typeof page) => p.route('https://us-central1-demo-ftt-readiness.cloudfunctions.net/studentRewardsAutoAward', route =>
-    /"action":"effort-/.test(route.request().postData() || '') ? route.fulfill(syntheticJson({ok: true, on: false})) : route.fallback());
-  await effortStarsOff(page);
   // The server checks the recording in the production bucket name; send the
   // student's real upload to that bucket in the Storage emulator.
   await page.route(/\/v0\/b\/synthetic\.invalid\/o.*_combined_/, route =>
