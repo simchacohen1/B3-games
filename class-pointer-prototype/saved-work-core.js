@@ -164,6 +164,8 @@
       zoom:cleanZoom(custom.zoom),
       savedAt:Math.floor(Number(custom.savedAt))||Date.parse(meta.updated||'')||0,
       placeAt:Math.floor(Number(custom.placeAt))||0, // when lastPage and zoom were last remembered
+      // The same HTML activity in Class Activities (shared/activity-both.js).
+      ...(kind==='interactive'&&/^ad_[a-z0-9]{8,40}$/.test(custom.activityId||'')?{activityId:custom.activityId}:{}),
       size:Number(meta.size)||0
     };
   }

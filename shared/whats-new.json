@@ -32,7 +32,8 @@
           "icon": "🏆",
           "items": [
             "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample.",
-            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers."
+            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers.",
+            "One activity for both places: tick \"Use in both\" when you upload, and it is also kept in Class Pointer, My files. The text for ChatGPT is now the same in both."
           ]
         },
         {

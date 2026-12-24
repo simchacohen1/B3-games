@@ -196,7 +196,7 @@ test('the server page headers still allow no network and no new sandbox permissi
 test('teacher page: has the how-to note with the exact message format, reset buttons and a Reset progress choice on replace',()=>{
   const t=read('class-activities/teacher.html');
   assert.match(t,/How to make an activity save progress/);
-  for(const m of ['sols-ready','sols-load','sols-save'])assert.ok(t.includes(m),m+' is in the note');
+  for(const m of ['sols-ready','sols-load','sols-save'])assert.ok(require('../shared/activity-both.js').PROMPT.includes(m),m+' is in the note');
   assert.match(t,/Reset progress/);assert.match(t,/resetProgress/);assert.match(t,/action: 'progress'/);
 });
 

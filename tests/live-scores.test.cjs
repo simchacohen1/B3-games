@@ -174,9 +174,9 @@ test('the pages, the ChatGPT text and the sample are wired', () => {
   const view = read('class-activities/view.html'), teacher = read('class-activities/teacher.html'), sample = read('class-activities/samples/live-competition-sample.html');
   for (const f of ['shared/live-scores.js', 'shared/live-leaderboard.js', 'shared/live-leaderboard.css']) assert.ok(view.includes('../' + f + '?v='), f);
   assert.match(view, /startLive\(frame\)/); assert.match(view, /id="compete"/);
-  const how = teacher.slice(teacher.indexOf('id="howText"'), teacher.indexOf('</pre>'));
-  for (const must of ['SolsLab.score(points)', 'SolsLab.setScore(total)', 'SolsLab.onStart(', 'window.SolsLab &amp;&amp; SolsLab.score', 'sols-ready', 'sols-save']) assert.ok(how.includes(must), must);
-  assert.match(teacher, /\.then\(withScores\)/); assert.match(teacher, /samples\/live-competition-sample\.html/);
+  const how = require('../shared/activity-both.js').PROMPT; // the page shows this text (tests/activity-both.test.cjs)
+  for (const must of ['SolsLab.score(points)', 'SolsLab.setScore(total)', 'SolsLab.onStart(', 'window.SolsLab && SolsLab.score', 'sols-ready', 'sols-save']) assert.ok(how.includes(must), must);
+  assert.equal(teacher.match(/return withScores\(html\)/g).length, 2, 'upload and replace'); assert.match(teacher, /samples\/live-competition-sample\.html/);
   assert.match(sample, /SolsLab\.score\(10\)/); assert.match(sample, /SolsLab\.onStart\(begin\)/); assert.doesNotMatch(sample, /https?:\/\//);
   for (const f of ['shared/live-leaderboard.js', 'shared/live-scores.js']) assert.doesNotMatch(read(f), /innerHTML/, f + ' shows names as text');
 });

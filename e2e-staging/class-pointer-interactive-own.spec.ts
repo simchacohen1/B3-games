@@ -19,7 +19,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const FN = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/teacherLabs';
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
 const credentials = loadCredentials();
-const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
+const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-BEIS') as any; // ci:teacher=teacher.beis (teacher.alef's My files is full of other tests' leftovers)
 const boys = FRESH ? FRESH.boys.slice(0, 2) : [];
 test.skip(!SITE || !teacher?.uid || boys.length < 2 || !CLASS, 'Needs the preview, the staging credentials and 2 fresh boys in a temporary class.');
 test.describe.configure({ mode: 'serial' });
@@ -124,7 +124,7 @@ test('1. the teacher starts a lesson, two boys join, and he chooses "Each boy ge
   await expect(guide).toBeVisible();
   await expect(guide.locator('h2')).toHaveText('📘 How to make an Interactive');
   const note = guide.locator('#cpiaGuidePrompt');
-  for (const must of ['if (window.SolsLab)', 'SolsLab.page(n, total)', 'SolsLab.onGoToPage', 'SolsLab.onLock', 'SolsLab.save(key, value)', 'SolsLab.load(key)']) await expect(note).toContainText(must);
+  for (const must of ['if (window.SolsLab && SolsLab.save)', 'SolsLab.page(n, total)', 'SolsLab.onGoToPage', 'SolsLab.onLock', 'SolsLab.save("progress", progress)', 'SolsLab.load("progress")', 'sols-done']) await expect(note).toContainText(must);
   // The whole guide is on screen; only the note box scrolls inside itself if it must.
   const box = await guide.locator('.cpia-guide-card').boundingBox();
   expect(box && box.y >= 0 && box.y + box.height <= 768 && box.x >= 0 && box.x + box.width <= 1366, 'the guide fits on screen').toBe(true);

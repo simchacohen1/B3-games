@@ -28,13 +28,16 @@ const COUNT = Number(arg('students', '2'));
 const MANY = COUNT > 4;
 const STUDENTS = ['test_student_alef', 'test_student_alef2', 'test_student_alef3', 'test_student_beis'].slice(0, COUNT);
 const BOYS_FILE = path.join('staging-results', 'ci-boys.json');
-const TEACHERS = arg('teachers', 'teacher.alef').split(',').filter(Boolean);
+// Spec marker "ci:teacher=teacher.beis": the run's class gets that fictional teacher instead of teacher.alef (whose My files can be full of leftovers).
+const MARKED = SPECS.map(f => path.join('e2e-staging', path.basename(f))).filter(f => fs.existsSync(f)).map(f => (/ci:teacher=(teacher\.(?:alef|beis))\b/.exec(fs.readFileSync(f, 'utf8')) || [])[1] || 'teacher.alef');
+const TEACHERS = arg('teachers', MARKED[0] || 'teacher.alef').split(',').filter(Boolean);
 const OUT = 'staging-results';
 const STAGING_PROJECT = 'fun-torah-tools-staging';
 
 const fail = (m) => { console.error('::error title=Staging browser tests::' + m); process.exit(2); };
 if (!/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) fail('preview address must be a fun-torah-tools-staging address (never the live b3-games site).');
 if (!SPECS.length) fail('give at least one spec file.');
+if (new Set(MARKED).size > 1) fail('these specs need different test teachers (ci:teacher=...): start a separate run for each.');
 if (!Number.isInteger(COUNT) || COUNT < 2 || COUNT > 12) fail('students must be a whole number from 2 to 12.');
 for (const s of SPECS) {
   if (!/^(e2e-staging\/)?[A-Za-z0-9._-]+\.spec\.ts$/.test(s)) fail('bad spec name: ' + s);
@@ -139,7 +142,7 @@ function summarize(code, cleaned) {
   let created;
   if (MANY) {
     // Fresh boys; the teacher is the fictional TEST-ALEF teacher.
-    created = boysHelper(['create', '--count', String(COUNT), '--name', BOYS_NAME, '--out', BOYS_FILE]);
+    created = boysHelper(['create', '--count', String(COUNT), '--name', BOYS_NAME, '--teacher', TEACHERS[0], '--out', BOYS_FILE]);
     if (created.ok) {
       const made = JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8'));
       for (const b of made.boys) console.log('::add-mask::' + b.passcode);

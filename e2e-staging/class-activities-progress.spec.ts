@@ -113,7 +113,7 @@ test('teacher page shows the how-to note with the exact message format', async (
   await openUpload(teacher);
   await teacher.locator('#how summary').click();
   const text = await teacher.locator('#howText').innerText();
-  for (const m of ['{ type: "sols-ready" }', 'type === "sols-load"', '{ type: "sols-save", state: myProgress }', '100 KB']) expect(text).toContain(m);
+  for (const m of ['{ type: "sols-ready" }', 'type === "sols-load"', '{ type: "sols-save", state: progress }', '100 KB']) expect(text).toContain(m);
   await shot(teacher, 'teacher-how-to-note');
 });
 
