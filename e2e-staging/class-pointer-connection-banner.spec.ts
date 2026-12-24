@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
-// The student's connection banner: nothing during normal connecting, ONE small banner only when connecting takes longer than
-// about 5 seconds, never stacked, and gone the moment he is connected. Runs in the session's OWN temporary class.
+// The student's connection banner: nothing during normal connecting and nothing while the teacher is not sharing (24 Dec 2026);
+// while he shares, ONE small banner when the trouble lasts longer than about 5 seconds, never stacked, gone the moment he is connected. Runs in the session's OWN temporary class.
 //   FTT_BANNER_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
 //   FTT_STAGING_CREDENTIALS_FILE=<the ignored staging/test-credentials.local.json>
 const SITE = String(process.env.FTT_BANNER_PREVIEW || '').replace(/\/$/, '');
@@ -85,6 +85,7 @@ async function signInStudent(page: Page) {
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#teacherViewLine'), 'the quiet line is always there (this boy also has "Your grades are in!")').toBeVisible();
 }
 const banner = (page: Page) => page.evaluate(() => (window as any).__banner as { maxVisible: number; firstVisibleAt: number; firstStatusAt: number; visibleNow: number; texts: string[] });
 
@@ -104,30 +105,42 @@ test('normal connecting: no banner, no "Connected" note, nothing stacked', async
   await shot(boy, 'normal-connected-no-banner');
 });
 
-test('trouble: nothing for the first seconds, then ONE small banner, gone when connected', async ({ browser }) => {
+test('trouble while the teacher shares nothing: no banner; only "tap to join" after about 20 seconds; gone when connected', async ({ browser }) => {
   const teacher = await newPage(browser, 1400, 900, false);
   const boy = await newPage(browser, 1100, 850, true, true); // connection services blocked from the start
   await openTeacher(teacher);
   await signInStudent(boy);
-  // After about 5 seconds of trouble one small banner appears (and not before).
+  await expect(boy.locator('#fttJoinCard h2')).toHaveText('Class Pointer is open — tap to join.', { timeout: 90000 });
+  await shot(boy, 'trouble-tap-to-join');
+  const b = await banner(boy);
+  console.log('BANNER log', JSON.stringify(b));
+  expect(b.firstStatusAt, 'the connection attempt was seen').toBeGreaterThan(0);
+  expect(b.maxVisible, 'a boy gets no banner only because the teacher opened Class Pointer').toBe(0);
+  // The network comes back: the card disappears by itself and the teacher sees the boy.
+  await boy.evaluate(() => { (window as any).__blockPeer = false; });
+  await expect(boy.locator('#fttJoinCard')).toHaveCount(0, { timeout: 90000 });
+  await expect(teacher.getByText(/^[1-9]\d* of \d+ joined/)).toBeVisible({ timeout: 90000 });
+  expect((await banner(boy)).maxVisible).toBe(0);
+  await shot(boy, 'recovered-card-gone');
+});
+
+test('trouble while the teacher IS sharing: ONE small banner, plain words, gone when connected', async ({ browser }) => {
+  const teacher = await newPage(browser, 1400, 900, false);
+  const boy = await newPage(browser, 1100, 850, true);
+  await openTeacher(teacher);
+  await signInStudent(boy);
+  await teacher.locator('.cp-source-tile[data-source="openWhiteboard"]').click({ timeout: 60000 });
+  await teacher.locator('#cpBoardShare').click({ timeout: 30000 });
+  await expect(boy.getByText('Your teacher’s lesson')).toBeVisible({ timeout: 90000 });
+  await boy.evaluate(() => { (window as any).__blockPeer = true; (window as any).ClassPointerConn.simulateDrop(); });
   await expect.poll(async () => (await banner(boy)).visibleNow, { timeout: 40000 }).toBe(1);
-  const first = await banner(boy);
-  console.log('BANNER log', JSON.stringify(first));
-  expect(first.firstStatusAt, 'the connection attempt was seen').toBeGreaterThan(0);
-  expect(first.firstVisibleAt - first.firstStatusAt, 'no banner during the first ~5 seconds').toBeGreaterThanOrEqual(4500);
-  expect(first.firstVisibleAt - first.firstStatusAt, 'but it does appear soon after').toBeLessThanOrEqual(15000);
-  await shot(boy, 'trouble-one-banner');
-  await boy.waitForTimeout(8000); // stays one banner, text may change from amber "Connecting" to a reason
+  await shot(boy, 'sharing-trouble-one-banner');
+  await boy.waitForTimeout(8000); // stays one banner, text may change
   const mid = await banner(boy);
   expect(mid.maxVisible, 'never stacked').toBe(1);
-  expect(mid.texts.join(' | ')).toMatch(/Connecting to your teacher|Can.t reach your teacher|Reconnecting/);
+  expect(mid.texts.join(' | ')).toMatch(/Connecting to your teacher|Can.t reach your teacher|Reconnecting|Waiting for your teacher/);
   expect(mid.texts.join(' | '), 'plain words only').not.toMatch(/peerjs|port|443|server|service|network|error/i);
-  await shot(boy, 'trouble-still-one-banner');
-  // The network comes back: the banner disappears by itself and the teacher sees the boy.
   await boy.evaluate(() => { (window as any).__blockPeer = false; });
   await expect.poll(async () => (await banner(boy)).visibleNow, { timeout: 90000 }).toBe(0);
-  await expect(teacher.getByText(/^[1-9]\d* of \d+ joined/)).toBeVisible({ timeout: 90000 });
-  const end = await banner(boy);
-  expect(end.maxVisible).toBe(1);
-  await shot(boy, 'recovered-banner-gone');
+  await shot(boy, 'sharing-recovered-banner-gone');
 });

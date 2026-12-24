@@ -4,7 +4,7 @@ import path from 'node:path';
 import { loadCredentials, signInAdult, stagingFunctionAvailable } from './staging-common';
 
 // Principal watch-only view (Live classes): a fictional principal watches the boys' sols.tools pages in a lesson a fictional teacher is running.
-// Covers the teacher's tag, the boys' note, live pictures, one boy large, and who is refused (other school, a teacher, access taken away).
+// Covers the teacher's tag, that boys get no message, live pictures, one boy large, and who is refused (other school, a teacher, access taken away).
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="principal-watch.spec.ts" -f students=2
 // Needs the staging function classPointerWatchAuth. The workflow makes (and deletes) both temporary classes and sets the FTT_WATCH_* variables.
 const SITE = String(process.env.FTT_WATCH_PREVIEW || '').replace(/\/$/, '');
@@ -114,9 +114,8 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   await button.click();
   await expect(pr.locator('.tile')).toHaveCount(2, { timeout: 90000 });
 
-  // ---- the teacher's tag and the boys' note; he is not counted as a student ----
+  // ---- the teacher's tag; the boys get no message; he is not counted as a student ----
   await expect(t.locator('#cpWatchTag')).toHaveText(/Principal is viewing/, { timeout: 30000 });
-  for (const p of [A, B]) await expect(p.locator('#cpMirrorNote')).toHaveText('Your teacher or principal can see your sols.tools screen', { timeout: 60000 });
   // A boy whose page reloads has two connections for a moment, so count boys, not connections.
   const inLesson = await t.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).map((p: any) => ({ boy: p.studentId, peer: String(p.connection?.peer || '') })));
   expect(new Set(inLesson.map(x => x.boy)).size, 'two boys, and the principal is not one of them').toBe(2);
@@ -129,7 +128,8 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   await expect(pr.locator('#fttTeacherQuickBar'), 'no teacher controls on the watch page').toHaveCount(0);
   await shot(pr, 'principal-sees-both-boys-live');
   await shot(t, 'teacher-sees-Principal-is-viewing');
-  await shot(A, 'boy-sees-the-note');
+  for (const p of [A, B]) await expect(p.locator('#cpMirrorNote, #fttConnectionSign:visible'), 'a boy gets no message because the principal is looking').toHaveCount(0);
+  await shot(A, 'boy-while-principal-looks-no-message');
 
   // ---- nothing overlaps and nothing scrolls, at three window sizes ----
   for (const s of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }]) {
@@ -149,8 +149,6 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
     });
     expect(hit, `the tag at ${s.width}x${s.height}`).toEqual([]);
     expect(await pr.evaluate(() => { const d = document.documentElement, g = document.getElementById('grid')!; return d.scrollHeight <= innerHeight && d.scrollWidth <= innerWidth && g.scrollHeight <= g.clientHeight + 1; }), `the watch page fits ${s.width}x${s.height}`).toBe(true);
-    const note = await A.locator('#cpMirrorNote').boundingBox();
-    expect(note!.x >= 0 && note!.x + note!.width <= s.width && note!.height < 26, `the boys' note is one line at ${s.width}`).toBe(true);
     if (s.width === 1366) await shot(t, 'teacher-tag-all-buttons-fit');
     if (s.width === 1024) { await shot(t, 'teacher-tag-small-window'); await shot(pr, 'principal-small-window'); }
   }

@@ -87,7 +87,7 @@ test(`Student Screens shows ${HOW_MANY} boys' sols.tools pages live, masked, lig
   }
   await expect.poll(async () => (await t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0)), { timeout: 240000 }).toBeGreaterThanOrEqual(HOW_MANY);
 
-  // Before the grid is open the boys record and send nothing, and show no note.
+  // Before the grid is open the boys record and send nothing.
   await t.waitForTimeout(3000);
   const quiet = await Promise.all(pages.map(p => p.evaluate(() => ({ rec: (window as any).ClassPointerLiveMirrorStudent?.state?.().recording || false, note: !!document.getElementById('cpMirrorNote') }))));
   expect(quiet.every(q => !q.rec && !q.note), 'boys are silent before the teacher opens the grid').toBe(true);
@@ -108,11 +108,8 @@ test(`Student Screens shows ${HOW_MANY} boys' sols.tools pages live, masked, lig
   await expect.poll(() => t.evaluate(() => document.querySelectorAll('.board-tile .board-mirror .replayer-wrapper').length), { timeout: 120000 }).toBe(HOW_MANY);
   await t.waitForTimeout(4000);
   await shot(t, `teacher-grid-${HOW_MANY}-boys-live`);
-  const note = await pages[0].locator('#cpMirrorNote').boundingBox();
-  expect(note, 'the boy sees the small note while the teacher is viewing').not.toBeNull();
-  await shot(pages[0], 'boy-sees-note-while-viewed');
-  const notes = await Promise.all(pages.map(p => p.locator('#cpMirrorNote').textContent()));
-  expect(notes.every(x => /Your teacher or principal can see your sols.tools screen/.test(x || ''))).toBe(true);
+  await shot(pages[0], 'boy-while-viewed-no-message');
+  for (const p of pages) await expect(p.locator('#cpMirrorNote'), 'boys get no message because the teacher is looking').toHaveCount(0);
 
   // Privacy: the secret strings are nowhere in the teacher's replay.
   const leaked = await t.evaluate(() => {
@@ -152,10 +149,10 @@ test(`Student Screens shows ${HOW_MANY} boys' sols.tools pages live, masked, lig
   await boyCdp.send('Performance.enable');
   const boyMirrored = await cpuOver(boyCdp, 10000);
 
-  // Closing the grid: every boy goes quiet and the note goes away.
+  // Closing the grid: every boy goes quiet.
   await t.getByRole('button', { name: /^My Whiteboard/ }).first().click();
   await expect.poll(async () => (await Promise.all(pages.map(p => p.evaluate(() => (window as any).ClassPointerLiveMirrorStudent?.state?.().recording || !!document.getElementById('cpMirrorNote'))))).some(Boolean), { timeout: 40000 }).toBe(false);
-  await shot(pages[0], 'boy-note-gone-after-grid-closed');
+  await shot(pages[0], 'boy-after-grid-closed');
   const boyQuiet = await cpuOver(boyCdp, 10000);
   const idleAfter = await cpuOver(teacherCdp, 5000);
 

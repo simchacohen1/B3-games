@@ -24,13 +24,13 @@ function studentContext(){
   return{window,body,records,stops,api:window.ClassPointerLiveMirrorStudent};
 }
 
-test('the boy\'s page records nothing and shows no note until the teacher asks',()=>{
+test('the boy\'s page records nothing until the teacher asks',()=>{
   const s=studentContext();
   assert.equal(JSON.stringify(s.api.state()),JSON.stringify({level:'off',recording:false}));
   assert.equal(s.records.length,0);assert.equal(s.body.children.length,0);
 });
 
-test('when the teacher asks, the page records with private things masked and shows the note; off stops it all',async()=>{
+test('when the teacher asks, the page records with private things masked, and nothing at all is added to his page; off stops it all',async()=>{
   const s=studentContext(),sent=[];
   await s.api.ask('light',m=>sent.push(m));
   assert.equal(s.records.length,1);
@@ -41,11 +41,9 @@ test('when the teacher asks, the page records with private things masked and sho
   assert.equal(o.recordCrossOriginIframes,false,'only sols.tools content, never other sites');
   assert.equal(o.recordCanvas,false,'canvases are sent as small pictures instead (picsOnce), not by the heavy canvas recording');
   assert.match(read('class-pointer-prototype/live-mirror-student.js'),/PIC_MS=\{light:600,full:160\}/,'small tiles: about 2 canvas pictures a second');
-  const note=s.body.children.find(n=>n.id==='cpMirrorNote');
-  assert.ok(note&&/Your teacher or principal can see your sols\.tools screen/.test(note.textContent),'the boy sees the small note');
+  assert.equal(s.body.children.filter(n=>n.tagName!=='SCRIPT'&&n.id).length,0,'no message and no style: the boy is not told that somebody is looking');
   await s.api.ask('off');
   assert.equal(s.stops.length,1,'recording stopped');
-  assert.equal(note.removed,true,'the note goes away');
   assert.equal(JSON.stringify(s.api.state()),JSON.stringify({level:'off',recording:false}));
 });
 
