@@ -53,7 +53,7 @@ test('a refused send is kept with the reason and without marks, comments or boys
   assert.equal(w.pushed.length, 1); const { p, v } = w.pushed[0];
   assert.equal(p, 'b3Quiz/nigriFailedSends/t1');
   assert.deepEqual([v.result, v.reason, v.section, v.name, v.boys, v.status, v.who], ['refused', 'Topic never appeared', 'B3 ET', 'Parshas Test', 1, 500, 'Test Teacher']);
-  assert.doesNotMatch(JSON.stringify(v), /secret comment|Test One|97/); assert.equal(w.local().length, 0);
+  assert.doesNotMatch(JSON.stringify({ ...v, at: 0 }), /secret comment|Test One|97/); assert.equal(w.local().length, 0);
 });
 test('saved partly: some boys failed, or Nigri broke after the mark was made', async () => {
   let w = load({ answer: reply({ status: 'success', test_id: 5, results: ['Mark created (testID=5)', 'Test Two: FAILED - No known childID'] }) });
@@ -126,6 +126,16 @@ test('Lamdan page: a draft is refreshed when opened and again before it is sent,
   assert.match(p, /if\(!d\|\|d\.sent\)return \{changed:\[\]\}/); assert.match(p, /extra=await refreshDraft\(draft\)/);
   const send = p.slice(p.indexOf("$('sendBtn').onclick"));
   assert.ok(send.indexOf('refreshDraft(draft)') > 0 && send.indexOf('refreshDraft(draft)') < send.indexOf('sendToNigri(body)'));
+});
+test('Lamdan page: unreadable name matches count as unread (never 95), and changing class during the check sends nothing', async () => {
+  const p = read('sync-to-nigri/chossid-lamdan.html'), code = p.slice(p.indexOf('async function buildDraft('), p.indexOf('// The ratings keep coming in after'));
+  const run = async load => { const box = { L: require('../shared/chossid-lamdan-marks.js'), NM: require('../sync-to-nigri/nigri-name-match.js'), nigriNames: () => ['Zeldovich Berel'], classSection: () => 'B3 ET', parshaFor: async () => 'x',
+    world: { students: async () => [{ id: 's', name: 'Someone Else' }], days: async () => ({ ratings: {}, att: {} }), store: { load } } };
+    vm.createContext(box); vm.runInContext(code, box); return box.buildDraft({ id: 'c' }, '2026-12-25'); };
+  assert.equal((await run(async () => { throw new Error('offline'); })).unread.length, 1);
+  assert.equal((await run(async () => ({}))).unread.length, 0, 'a boy who is simply not matched is not an error');
+  const send = p.slice(p.indexOf("$('sendBtn').onclick"));
+  assert.ok(send.indexOf('if(draft!==sending)return') > 0 && send.indexOf('if(draft!==sending)return') < send.indexOf('const students=[]'));
 });
 test('rules: a teacher adds and reads only his own failed sends, nobody changes one, the owner reads all', () => {
   for (const f of ['firebase-rules.json', 'firebase-rules.hardened.json', 'staging/database.rules.json']) {

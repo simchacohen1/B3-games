@@ -142,14 +142,14 @@ async function parshaFor(friday){
 async function buildDraft(c,friday){
   const dates=L.weekDates(friday),students=await world.students(c.id);
   const names=nigriNames(c),rowNames=names||students.map(s=>s.name);
-  let matchRows=null;
-  if(names){const saved=await world.store.load(c.id).catch(()=>({}));matchRows=NM.resolve(names,students.map(s=>({id:s.id,name:s.name})),saved)}
+  let matchRows=null,noMatches=false;
+  if(names){const saved=await world.store.load(c.id).catch(()=>{noMatches=true;return {}});matchRows=NM.resolve(names,students.map(s=>({id:s.id,name:s.name})),saved)}
   const out={},unmatched=[],unread=[];
   for(let i=0;i<rowNames.length;i++){
     const name=rowNames[i],m=matchRows&&matchRows[i],sid=names?(m&&(m.studentId||(m.guess&&m.guess.id))):students[i].id;
     let s={points:null,learning:null,participation:null,mark:null};
     if(sid){try{const d=await world.days(sid,c.id);const absent={};Object.keys(d.att||{}).forEach(k=>{if(d.att[k]&&d.att[k].status==='absent')absent[k]=true});s=L.summarize(d.ratings,dates,absent)}catch(e){unread.push(L.keyOfName(name))}}
-    else unmatched.push(name);
+    else{unmatched.push(name);if(noMatches)unread.push(L.keyOfName(name))}   // his match could not be read: not the same as having no ratings
     const mark=s.mark==null?L.DEFAULT_MARK:s.mark;
     out[L.keyOfName(name)]={name,mark,comment:L.commentFor(s.points,s.learning,s.participation,name+friday),learning:s.learning,participation:s.participation,noRatings:s.mark==null,edited:false};
   }
@@ -240,8 +240,9 @@ $('sendBtn').onclick=async()=>{
   if(!name){say('Enter the name (the parsha) first.','err');return}
   // A page left open since the start of the week still holds the old suggestions: look once more, and let him see new marks before they go.
   $('sendBtn').disabled=true;say('Checking for new ratings…');
-  let late;
+  let late;const sending=draft;
   try{world=Object.assign(await loadWorld(),{classes:world.classes});late=await refreshDraft(draft)}catch(e){late=null}
+  if(draft!==sending)return;                                    // another class or week was opened meanwhile: nothing is sent
   $('sendBtn').disabled=false;
   if(!late||(late.unread&&late.unread.length)){say('Nothing was sent: the ratings could not be read just now. Try again in a minute.','err');return}
   if(late.changed.length){renderDraft(late);say('Nothing was sent yet: new ratings changed the marks of '+late.changed.join(', ')+'. Look them over, then press Sync to Nigri again.','err');return}
