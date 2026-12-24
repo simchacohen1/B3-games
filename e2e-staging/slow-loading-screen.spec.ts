@@ -112,6 +112,22 @@ for (const [name, url] of [['arcade', '/multiplayer/index.html'], ['manhunt-and-
   });
 }
 
+test('finished pages: the home button is under the page, never above it', async () => {
+  for (const [name, url] of [['arcade', '/multiplayer/index.html'], ['playground', '/multiplayer/playground.html'], ['board-games', '/multiplayer/game.html'], ['dreidel-on-ice', '/multiplayer/ice.html'], ['game-show', '/game-show/player.html']]) {
+    await boy.goto(SITE + url, { waitUntil: 'load' });
+    await expect(boy.locator('#b3-slow-load')).toHaveCount(0, { timeout: 30000 });
+    await expect(boy.getByText(/Checking…/).filter({ visible: true })).toHaveCount(0, { timeout: 30000 });
+    await boy.waitForTimeout(3000);
+    await shot(boy, 'finished-' + name);
+    const at = await boy.evaluate(() => {
+      const row = document.getElementById('b3HomeRow'), title = Array.from(document.querySelectorAll('h1')).find(h => h.getBoundingClientRect().height > 0);
+      return { shown: !!row && row.getBoundingClientRect().height > 0, row: row ? row.getBoundingClientRect().top : null, title: title ? title.getBoundingClientRect().bottom : null };
+    });
+    console.log('finished', name, new URL(boy.url()).pathname, JSON.stringify(at));
+    if (at.shown && at.title !== null) expect(at.row!, name + ': the home button is below the title').toBeGreaterThan(at.title);
+  }
+});
+
 test('normal internet: a saved page opens without the slow words', async () => {
   const page = boy;
   await page.goto(SITE + '/multiplayer/playground.html', { waitUntil: 'load' });
