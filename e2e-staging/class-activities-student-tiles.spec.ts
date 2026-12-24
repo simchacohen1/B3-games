@@ -110,6 +110,9 @@ test('teacher sees the boy\'s Class Activity, and then his My files page, on his
     await shot(t, 'teacher-large-view-of-class-activity');
     await t.getByRole('button', { name: /Back to gallery/ }).click();
 
+    // The recorder leaves nothing of its own on his page (it left two empty boxes until 24 Dec 2026).
+    expect(await frame.locator('iframe').count(), 'no empty boxes in the activity').toBe(0);
+
     // The sandbox is still locked.
     expect(await s.locator('iframe').getAttribute('sandbox')).not.toMatch(/allow-same-origin|allow-top-navigation|allow-popups/);
     for (const k of ['fetch', 'cookie', 'storage', 'parent', 'top', 'popup', 'outsideScript']) await expect(frame.locator('#p-' + k)).toHaveText(k + ': blocked');
