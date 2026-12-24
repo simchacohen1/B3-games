@@ -345,13 +345,14 @@ test('the owner saves the New stars setting: off, one class, prizes a week; the 
   expect((await saved()).enabled).toBe(false);
   expect(await isOn(), 'the boy goes back to the old way at once').toBe(false);
   await open(); await expect(p.locator('#starsSettings')).toContainText('New stars: OFF', { timeout: 30000 }); await expect(who('off')).toBeChecked();
-  await p.locator('#starsSettings').scrollIntoViewIfNeeded(); await shot(p, '14-setting-saved-off');
+  await shot(p, '14-setting-saved-off');
   await who('some').check(); await mine.check(); await p.locator('#starsWeek').fill('2'); await save.click();
   await expect(p.locator('#starsSettings')).toContainText('ON for some classes', { timeout: 20000 });
   expect(await saved()).toEqual({ enabled: true, prizesPerWeek: 2, classes: { [RC]: true } });
   expect(await isOn(), 'and on again').toBe(true);
   await open(); await expect(mine).toBeChecked({ timeout: 30000 }); await expect(p.locator('#starsWeek')).toHaveValue('2');
-  await save.scrollIntoViewIfNeeded(); await shot(p, '11-setting-saved-on-2-prizes-a-week');
+  await expect(save, 'the whole setting fits on one screen').toBeInViewport({ ratio: 1 }); await expect(mine, 'his ticked class is first in the list').toBeInViewport({ ratio: 1 });
+  await shot(p, '11-setting-saved-on-2-prizes-a-week');
   await boy.context().close();
   await ctx.close();
 });

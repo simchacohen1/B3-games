@@ -1197,10 +1197,15 @@ async function removeNigriMatch(key){if(!confirm("Remove this saved match? Atten
 function starsSection(){
   const now=state.root.settings?.effortStars||{},on=now.enabled===true,some=on&&!!now.classes,week=Number.isInteger(now.prizesPerWeek)?now.prizesPerWeek:2;
   const classes=Object.values(state.root.classes||{}).filter(c=>c&&c.id&&c.active!==false&&c.archived!==true).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  return `<div class="settings" id="starsSettings"><article><h2>⭐ New stars: ${on?(some?"ON for some classes":"ON for everyone"):"OFF"}</h2><p>Every boy earns 5 stars for each minute he really practices, whatever his level. 1 point = 10 stars. You and the teachers still see points here.</p>
-    <label><input type="radio" name="starsWho" value="off" ${on?"":"checked"}> Off (points as before)</label><label><input type="radio" name="starsWho" value="some" ${some?"checked":""}> Only these classes</label><label><input type="radio" name="starsWho" value="all" ${on&&!some?"checked":""}> Everyone</label></article>
-    <article><h2>Classes</h2><div style="max-height:180px;overflow:auto">${classes.map(c=>`<label><input type="checkbox" data-stars-class="${esc(c.id)}" ${some&&now.classes[c.id]===true?"checked":""}> ${esc(c.name||c.id)}</label>`).join("")||"<p>No classes yet.</p>"}</div></article>
-    <article><h2>Real prizes a week</h2><label>Each boy may choose <input id="starsWeek" type="number" min="0" max="50" value="${week}"></label><p>0 = no limit. Earning stars and My Island are never limited.</p></article><button class="primary" id="saveStars">Save stars settings</button></div>`;
+  // Compact, so all of it fits on one screen: ticked classes come first.
+  const ticked=c=>some&&now.classes[c.id]===true;classes.sort((a,b)=>ticked(b)-ticked(a));
+  const row='style="display:flex;justify-content:flex-start;align-items:center;gap:8px;padding:5px 0;border:0;margin:0;font-size:14px"',box='style="width:auto;margin:0;flex:none"',card='style="padding:14px 18px;margin:0;min-width:0"',h='style="margin:0 0 6px"';
+  return `<div id="starsSettings"><p style="margin:0 0 10px;font-size:14px"><b>⭐ New stars: ${on?(some?"ON for some classes":"ON for everyone"):"OFF"}.</b> Every boy earns 5 stars for each minute he really practices. 1 point = 10 stars. You and the teachers still see points here.</p>
+    <div class="settings" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;max-width:none"><article ${card}><h2 ${h}>Who has them</h2>
+    <label ${row}><input ${box} type="radio" name="starsWho" value="off" ${on?"":"checked"}> Off (points as before)</label><label ${row}><input ${box} type="radio" name="starsWho" value="some" ${some?"checked":""}> Only these classes</label><label ${row}><input ${box} type="radio" name="starsWho" value="all" ${on&&!some?"checked":""}> Everyone</label></article>
+    <article ${card}><h2 ${h}>Classes</h2><div style="max-height:110px;overflow:auto">${classes.map(c=>`<label ${row}><input ${box} type="checkbox" data-stars-class="${esc(c.id)}" ${ticked(c)?"checked":""}> ${esc(c.name||c.id)}</label>`).join("")||"<p>No classes yet.</p>"}</div></article>
+    <article ${card}><h2 ${h}>Real prizes a week</h2><label ${row}>Each boy may choose <input id="starsWeek" type="number" min="0" max="50" value="${week}" style="width:64px;margin:0"></label><p style="margin:4px 0 0;font-size:13px">0 = no limit. Earning stars and My Island are never limited.</p></article></div>
+    <button class="primary" id="saveStars" style="margin-top:12px">Save stars settings</button></div>`;
 }
 async function saveStars(){
   if(state.teacherMode){toast("Only the administrator can change this.","error");return}
