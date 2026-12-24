@@ -53,8 +53,9 @@ const row = (name: string) => t.evaluate(async x => (await (window as any).FTTSa
 // "Open" in My files, for this row.
 async function openKept(name: string) {
   const f = await row(name); expect(f, name + ' is in My files').toBeTruthy();
-  await t.evaluate(x => { void (window as any).ClassPointerInteractive.openSaved(x); }, f);
-  await expect(t.locator('#cpiaChoose')).toBeVisible({ timeout: 30000 });
+  await t.evaluate(x => { const w = window as any; w.__opened = 'waiting'; w.ClassPointerInteractive.openSaved(x).then((ok: unknown) => { w.__opened = String(ok); }, (e: Error) => { w.__opened = 'error: ' + e.message + ' ' + (e.stack || ''); }); }, f);
+  await t.locator('#cpiaChoose').waitFor({ timeout: 30000 }).catch(() => undefined);
+  if (!await t.locator('#cpiaChoose').isVisible()) throw new Error('Open in My files showed no choice: ' + await t.evaluate(() => (window as any).__opened + ' | teach-here: ' + !!document.getElementById('cpTeachHere') + ' | status: ' + (document.getElementById('status')?.textContent || '')));
   return f;
 }
 
@@ -72,7 +73,11 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   try {
     if (t) {
-      await t.evaluate(async stamp => { const s = (window as any).FTTSavedWork?.store; if (s) for (const f of await s.list()) if (f.name.startsWith(stamp)) await s.remove(f); }, STAMP).catch(() => undefined);
+// Its own files only ("Both my1mfleg"), also those of a run that broke off. My files is on the Class Pointer page.
+      await t.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' }).catch(() => undefined);
+      await t.waitForFunction(() => !!(window as any).FTTSavedWork?.store, null, { timeout: 60000 }).catch(() => undefined);
+      const left = await t.evaluate(async () => { const s = (window as any).FTTSavedWork.store, own = (f: any) => /^Both m[0-9a-z]{7}( watch)?$/.test(f.name); for (const f of await s.list()) if (own(f)) await s.remove(f); return (await s.list()).filter(own).length; }).catch(e => 'error ' + e.message);
+      console.log('own files left in My files: ' + left);
       for (const a of (await call({ action: 'mine' }).catch(() => ({}))).activities || []) if (a.name.startsWith(STAMP)) await call({ action: 'delete', id: a.id });
     }
   } finally { for (const c of contexts) await c.close().catch(() => undefined); }
