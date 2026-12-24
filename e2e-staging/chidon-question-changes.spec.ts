@@ -71,6 +71,8 @@ async function answer(page: Page, picks: number[], address: RegExp) {
   expect((await reply).status()).toBe(200);
   await expect(page.locator('#comprehensionResult')).toContainText('Got it!', { timeout: 20000 });
 }
+// The page shows every Divine name as Hashem, whatever the AI wrote.
+const shown = (q: string) => q.replace(/\b(?:Elohim|Elokim|Adonai|Adonoy|God)\b/gi, 'Hashem').replace(/\bthe\s+LORD\b/gi, 'Hashem');
 const saved = (page: Page) => page.locator('#questionAnsweredHistory');
 
 test('redo, new and undo change one class, and a boy never gets old answers on new questions', async ({ browser }) => {
@@ -108,7 +110,7 @@ test('redo, new and undo change one class, and a boy never gets old answers on n
   await answer(boy, [2], /gradequestionanswer/i);
   await expect.poll(async () => JSON.stringify(await db('GET', attempts)), { timeout: 20000 }).toContain('what was called day');
   await boy.reload({ waitUntil: 'domcontentloaded' });
-  await expect(boy.locator('#questionText')).toHaveText(own.items[1].question, { timeout: 60000 });
+  await expect(boy.locator('#questionText')).toHaveText(shown(own.items[1].question), { timeout: 60000 });
   await expect(saved(boy)).toContainText('Test: who called?');
   await expect(saved(boy)).not.toContainText('Question 2');
   await shot(boy, 'chidon-4-boy-new-question-is-empty-old-answer-kept');
@@ -119,7 +121,7 @@ test('redo, new and undo change one class, and a boy never gets old answers on n
   await expect.poll(async () => JSON.stringify(await db('GET', attempts)), { timeout: 20000 }).toContain(own.items[1].id);
   await boy.reload({ waitUntil: 'domcontentloaded' });
   const fresh = await db('GET', OWN);
-  await expect(boy.locator('#questionText')).toHaveText(fresh.items[0].question, { timeout: 60000 });
+  await expect(boy.locator('#questionText')).toHaveText(shown(fresh.items[0].question), { timeout: 60000 });
   await boy.waitForTimeout(3000);
   await expect(saved(boy)).toBeEmpty();
   await shot(boy, 'chidon-6-boy-new-set-starts-empty');
