@@ -196,13 +196,13 @@ test('CSV: the blank file has every class and boy; uploaded marks fill the draft
   await shot(teacher, '07-csv-buttons-on-the-page');
 
   // The owner's own way of writing it: first name first, a comment with commas, one misspelled name, one boy (Moshe) missing.
-  await teacher.locator('#csvFile').setInputFiles(csvFile('B3 ET Afternoon, Ploni Testone, 100, Great job!\nB3 ET Afternoon, Almony Testtwo, 92, Nice work, keep going\nB3 WT Afternoon, Ploni Testone, 88, Good week\nB9 XX, Nobody, 50, x\n'));
+  await teacher.locator('#csvFile').setInputFiles(csvFile('B3 ET Afternoon, Ploni Testone, 97, Great job!\nB3 ET Afternoon, Almony Testtwo, 92, Nice work, keep going\nB3 WT Afternoon, Ploni Testone, 88, Good week\nB9 XX, Nobody, 50, x\n'));
   await expect(teacher.locator('#csvAsk')).toContainText('1 line needs your choice');
   await expect(teacher.locator('#csvTabs button')).toHaveText([/B3 ET Afternoon.*1 to choose/, /B3 WT Afternoon.*1 mark/]);
   await expect(teacher.locator('#csvRows tr')).toHaveCount(2); await expect(teacher.locator('#csvFillBtn')).toBeDisabled();
   await expect(teacher.locator('[data-csv-empty="b3_b3_et_afternoon"]')).toContainText(BOYS[2][2]);
   await expect(teacher.locator('#csvRejected')).toContainText('not a class you teach'); await expect(teacher.locator('#csvRejected')).toContainText('B9 XX (Nobody)');
-  await expect(mark(BOYS[0][2])).toHaveValue('95');               // nothing changed yet
+  await expect(mark(BOYS[0][2])).toHaveValue('100');              // still the mark from his ratings: nothing changed yet
   await shot(teacher, '08-csv-preview-name-not-matched-pick-the-boy');
   expect(await overlapsAtEverySize(teacher)).toEqual([]);
   await teacher.locator('#csvRows tr.ask select').selectOption(BOYS[1][2]);
@@ -212,7 +212,7 @@ test('CSV: the blank file has every class and boy; uploaded marks fill the draft
   await shot(teacher, '09b-csv-preview-second-class');
   await teacher.locator('#csvFillBtn').click();
   await expect(teacher.locator('#csvDone')).toContainText('2 marks filled in', { timeout: 30000 });
-  await expect(mark(BOYS[0][2])).toHaveValue('100'); await expect(mark(BOYS[1][2])).toHaveValue('92'); await expect(mark(BOYS[2][2])).toHaveValue('');
+  await expect(mark(BOYS[0][2])).toHaveValue('97'); await expect(mark(BOYS[1][2])).toHaveValue('92'); await expect(mark(BOYS[2][2])).toHaveValue('');
   await expect(teacher.locator('#rows tr', { hasText: BOYS[1][2] }).locator('textarea')).toHaveValue('Nice work, keep going');
   await expect(teacher.locator('#sendBtn')).toHaveText('Sync to Nigri: B3 ET Afternoon + B3 WT Afternoon');
   await shot(teacher, '10-csv-draft-filled-missing-boy-empty');
@@ -239,7 +239,7 @@ test('CSV: one press of Sync makes a separate mark for each class, without the b
   expect(asked).toContain('Make 2 separate marks'); expect(asked).toContain('LEFT OUT, no mark: ' + BOYS[2][2]);
   expect(sent.map(x => x.body.class_section)).toEqual(['B3 ET', 'B3 WT']);
   expect(sent[1].body.students.map((s: any) => [s.name, s.mark, s.comment])).toEqual([[BOYS[0][2], 88, 'Good week']]);
-  expect(sent[0].body.students.map((s: any) => [s.name, s.mark, s.comment])).toEqual([[BOYS[0][2], 100, 'Great job!'], [BOYS[1][2], 92, 'Nice work, keep going']]);
+  expect(sent[0].body.students.map((s: any) => [s.name, s.mark, s.comment])).toEqual([[BOYS[0][2], 97, 'Great job!'], [BOYS[1][2], 92, 'Nice work, keep going']]);
   // Again, for the refused class only: the class already saved is not sent twice.
   await teacher.locator('#classSel').selectOption('b3_b3_wt_afternoon'); await expect(teacher.locator('#draftTitle')).toContainText('B3 WT Afternoon', { timeout: 30000 });
   await expect(mark(BOYS[0][2])).toHaveValue('88'); await expect(teacher.locator('#sendBtn')).toHaveText('Sync to Nigri');
@@ -249,5 +249,5 @@ test('CSV: one press of Sync makes a separate mark for each class, without the b
   await openLamdan('b3_et_afternoon'); await expect(teacher.locator('#sendBtn')).toHaveText('Sent ✓');
   await teacher.locator('#csvFile').setInputFiles(csvFile('class,boy name,mark,comment\nB3 ET Afternoon,Ploni Testone,10,x\n'));
   await expect(teacher.locator('#csvNotes')).toContainText('already sent'); await expect(teacher.locator('#csvFillBtn')).toBeDisabled();
-  await teacher.locator('#csvCancelBtn').click(); await expect(teacher.locator('#csvCard')).toBeHidden(); await expect(mark(BOYS[0][2])).toHaveValue('100');
+  await teacher.locator('#csvCancelBtn').click(); await expect(teacher.locator('#csvCard')).toBeHidden(); await expect(mark(BOYS[0][2])).toHaveValue('97');
 });
