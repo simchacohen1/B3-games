@@ -60,6 +60,15 @@ async function longestBlank(boy: Page, teacher: Page, moving: boolean, name: str
   await teacher.waitForTimeout(16000);
   const seen = await teacher.evaluate(() => (window as any).__seen);
   const rebuilds = await teacher.evaluate(() => (window as any).ClassPointerLiveMirror.stats()[0].rebuilds);
+  const look = () => {
+    const f = Array.from(document.querySelectorAll('iframe')), c = document.querySelector('canvas'), r = c?.getBoundingClientRect();
+    return { frames: f.length, parents: f.map(x => x.parentElement?.tagName), canvas: c && { box: [r!.x, r!.y, r!.width, r!.height], bg: c.style.backgroundImage.length, css: getComputedStyle(c).display + ' ' + getComputedStyle(c).visibility }, html: document.body.innerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/base64,[^"&]+/g, 'base64,...').slice(0, 900) };
+  };
+  console.log('DIAG boy ' + JSON.stringify(await boy.frames().find(f => /__tile-game/.test(f.url()))!.evaluate(look)));
+  console.log('DIAG tile ' + JSON.stringify(await teacher.evaluate(src => {
+    const inner = Array.from(document.querySelectorAll<HTMLIFrameElement>('.lm-root iframe'))[0].contentDocument!.querySelector('iframe')!.contentDocument!;
+    return new Function('document', 'getComputedStyle', 'return (' + src + ')()')(inner, (e: Element) => inner.defaultView!.getComputedStyle(e));
+  }, look.toString())));
   await boy.screenshot({ path: path.join(SHOTS, name + '-1-boy.png') });
   await teacher.screenshot({ path: path.join(SHOTS, name + '-2-teacher-tile.png') });
   console.log(`${name}: ${rebuilds} fresh pictures, ${seen.blanks} of ${seen.samples} looks were white, longest ${Math.round(seen.longest)} ms`);
