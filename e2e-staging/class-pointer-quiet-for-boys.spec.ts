@@ -7,6 +7,7 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 // Boys get no message only because the teacher opened Class Pointer, started a lesson or opened Student Screens (24 Dec 2026).
 // What stays: "Class Pointer is open — tap to join." for a page that cannot connect, the ask to share, and one quiet line on Home, always the same.
 // Four fictional boys: Home page, Davening page, the Class Pointer page, and a Home page whose connection to the lesson is blocked (a school filter).
+// Run it on its own: another spec in the same run would share the class and take the lesson over.
 // Everything that newly appears on a boy's page is written down with the moment it appeared (findings.json) and photographed.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="class-pointer-quiet-for-boys.spec.ts" -f students=5
 const SITE = String(process.env.FTT_QUIET_PREVIEW || '').replace(/\/$/, '');
@@ -106,7 +107,8 @@ test('what boys see when the teacher only opens Class Pointer and Student Screen
   await t.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   // Longer than the 20 seconds after which a page asks to join: Class Pointer is closed, so nobody may be told that it is open.
   await t.waitForTimeout(40000);
-  await silent('the teacher closed Class Pointer', connected);
+  // (Not the Class Pointer page itself: a boy who opened it may read there that it is waiting for his teacher.)
+  await silent('the teacher closed Class Pointer', connected.slice(0, 2));
   await expect(pages[3].locator('#fttJoinCard'), 'it is not open any more').toHaveCount(0);
   expect(await lineNow('after he left')).toBe(lineBefore);
   await all('teacher-left', ['home', 'davening', 'class-pointer-page']);
