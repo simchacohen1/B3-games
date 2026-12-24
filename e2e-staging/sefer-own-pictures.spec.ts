@@ -24,14 +24,14 @@ test('our own drawing opens and can be colored; a card without one has no pictur
   await expect(boy.locator('#outline')).toHaveAttribute('src', /coloring-v2\/576\.png/, { timeout: 20000 });
   await expect.poll(() => loaded(boy)).toBe(true);
   await expect(boy.locator('#notice')).toHaveText('', { timeout: 30000 });
-  await expect(boy.locator('#artFrame')).toBeVisible(); await expect(boy.locator('#colorControls')).toBeVisible();
+  await expect(boy.locator('.art')).toBeVisible(); await expect(boy.locator('#colorControls')).toBeVisible();
   await shot(boy, '1-boy-our-own-drawing');
   // Jan 7, 2027: a day with no drawings of our own yet.
   await boy.clock.setFixedTime(new Date('2027-01-07T17:00:00Z'));
   await boy.locator('#today').click();
   await boy.locator('#dayCards [data-card="613"]').click();
   await expect(boy.locator('#notice')).toContainText('coming soon');
-  await expect(boy.locator('#artFrame')).toBeHidden(); await expect(boy.locator('#colorControls')).toBeHidden();
+  await expect(boy.locator('.art')).toBeHidden(); await expect(boy.locator('#colorControls')).toBeHidden();
   await expect(boy.locator('#mitzvahVocabulary')).toBeVisible(); await expect(boy.locator('#mitzvahDescription')).not.toHaveText('');
   await boy.waitForTimeout(1500);
   await shot(boy, '2-boy-card-without-a-drawing-no-picture');
