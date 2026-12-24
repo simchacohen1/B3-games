@@ -37,7 +37,8 @@ test('a signed-in boy sees no Add to Gallery button; his Class Gallery still sho
   try {
     await signInFreshBoy(page, SITE, FRESH!, FRESH!.boys[0]);
     for (const [name, url] of PAGES) {
-      const toolbar = page.waitForRequest(/teacher-global-controls\.js/, { timeout: 45000 });   // loaded by the same file the button was in
+      // The toolbar comes from the same file the button was in. (Staging gives the Yiddish stories their settings itself, so that file is not loaded there.)
+      const toolbar = name.startsWith('yiddish') ? null : page.waitForRequest(/teacher-global-controls\.js/, { timeout: 45000 });
       await page.goto(SITE + url, { waitUntil: 'domcontentloaded' });
       await toolbar;
       await expect.poll(() => covered(page), { timeout: 45000, message: name + ' is open for the boy' }).toBe(false);
