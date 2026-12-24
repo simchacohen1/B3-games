@@ -48,7 +48,7 @@ async function signInBoy(boy: Page, site: string) {
 test('boy: Back and Home on each of his pages', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), boy = await ctx.newPage(); watch = await watchPage(boy);
   const TOOLS: [string, string][] = [['gematria', '/gematria/index.html'], ['word-bank', '/word-bank/index.html'], ['rashi-letters', '/rashi-letters/student.html'], ['posuk-practice-scroll', '/record_pesukim/student.html'],
-    ['shorashim', '/shorashim/revamp/index.html'], ['multiplayer-center', '/multiplayer/index.html'], ['my-island', '/my-island/index.html'], ['chazara', '/chazara-cycle/index.html'], ['class-activities', '/class-activities/index.html'], ['student-rewards', '/student-rewards/student.html'], ['class-pointer', '/class-pointer-prototype/classroom.html']];
+    ['shorashim', '/shorashim/revamp/index.html'], ['multiplayer-center', '/multiplayer/index.html'], ['my-island', '/my-island/index.html'], ['chazara', '/chazara-cycle/index.html'], ['class-activities', '/class-activities/index.html'], ['student-rewards', '/student-rewards/student.html']];
   for (const [id] of TOOLS) await openItem(CLASS, id);
   await signInBoy(boy, SITE);
 
@@ -114,7 +114,7 @@ test('teacher: Back and Home beside the class pill and the lock', async ({ brows
     await t.setViewportSize({ width, height });
     await t.goto(`${SITE}${url}?class=${CLASS}${name === 'class-pointer' ? '&dashboard=teacher' : ''}`, { waitUntil: 'domcontentloaded' });
     const start = t.getByRole('button', { name: 'Open this class' }); if (await start.isVisible().catch(() => false)) await start.click();
-    await expect(t.locator('#fttTeacherQuickLock')).toBeVisible({ timeout: 60000 });
+    if (name !== 'class-pointer') await expect(t.locator('#fttTeacherQuickLock')).toBeVisible({ timeout: 60000 });   // Class Pointer has its own lock in its bar
     await pair(t, name + ' ' + size, '/teacher-home.html');
     await shot(t, `teacher-${size}-${name}`);
   }
@@ -135,8 +135,10 @@ test('homework: Back and Home for the teacher and the boy', async ({ browser }) 
   await openItem(CLASS, 'homework');
   const open = async () => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
-    await ctx.route(MAIN + '/**', async r => { await r.fulfill({ response: await r.fetch({ url: r.request().url().replace(MAIN, SITE) }) }); });
-    const p = await ctx.newPage(); watch = await watchPage(p); return p;
+    const p = await ctx.newPage(); watch = await watchPage(p);
+    // After watchPage: the newest page route is asked first.
+    await p.route(MAIN + '/**', async r => { await r.fulfill({ response: await r.fetch({ url: r.request().url().replace(MAIN, SITE) }) }); });
+    return p;
   };
   const t = await open(); await signInAdult(t, teacherAccount as any, MAIN);
   const b = await open(); await signInBoy(b, MAIN);

@@ -13,7 +13,7 @@
   var base = new URL('./', loader && loader.src || location.href);
   // "← Back" and "🏠 Home" (back-nav.js): the same pair on every page. It sits in this bar's strip.
   if (!window.B3BackNav && !document.querySelector('script[src*="back-nav.js"]')) {
-    var navScript = document.createElement('script'); navScript.src = new URL('back-nav.js?v=20261224-pair1', base).href;
+    var navScript = document.createElement('script'); navScript.src = new URL('back-nav.js?v=20261224-pair2', base).href;
     (document.head || document.documentElement).appendChild(navScript);
   }
   function navTeacher(on) { if (window.B3BackNav) window.B3BackNav.setTeacher(on); }

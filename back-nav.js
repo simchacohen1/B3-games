@@ -13,7 +13,7 @@
   try { if (window.self !== window.top) return; } catch (e) { return; }
   var script = document.currentScript;
   var base = new URL('./', script && script.src || location.href);
-  var LOCKED_KEY = 'b3NavLocked', BACK_KEY = 'b3NavLastBack', LOCKED_MS = 10 * 60 * 1000, BOUNCE_MS = 5000;
+  var LOCKED_KEY = 'b3NavLocked', BACK_KEY = 'b3NavLastBack', TRAIL_KEY = 'b3NavTrail', LOCKED_MS = 10 * 60 * 1000, BOUNCE_MS = 5000;
   var TEACHER_PAGES = [
     /^(admin|owner-admin|one-lock|games-tools-settings|class-schedule|all-pages|teacher-[a-z-]+)\.html$/, /(^|\/)teacher(-[a-z]+)?\.html$/,
     /^(activity-history|bug-reports|chavrusa|class-dashboard|class-reports|comment-log|follow-teacher|hebrew-reading-validation|name-picker|principal-watch|school-usage-report|student-report|sync-to-nigri|whats-new)\//,
@@ -58,6 +58,25 @@
   function wasLocked(url) { var t = (store(LOCKED_KEY) || {})[pathOf(url)]; return !!t && Date.now() - t < LOCKED_MS; }
   window.addEventListener('b3gate:state', function (e) { gateLocked = !!(e.detail && e.detail.locked); setTimeout(markLocked, 0); });
 
+  // ---------- the pages this tab has been on ----------
+  // A page with "no-referrer" (Class Pointer, an open activity, all of staging) hides its address from the pages after it: the
+  // browser's own list then has a page without an address. So every page writes down its own place in that list.
+  var noted = '';
+  function noteHere() {
+    var now = window.navigation && window.navigation.currentEntry, key = now && now.key;
+    if (!key || key === noted) return;
+    noted = key;
+    var trail = (store(TRAIL_KEY) || []).filter(function (t) { return t[0] !== key; });
+    trail.push([key, pathOf(location.href)]);
+    store(TRAIL_KEY, trail.slice(-60));
+  }
+  // The address of a page in the list; '' = a page that wrote nothing down (a home page): it is still a page to go back to.
+  function addressOf(entry) {
+    if (entry.url) return entry.url;
+    var found = (store(TRAIL_KEY) || []).filter(function (t) { return t[0] === entry.key; })[0];
+    return found ? found[1] : '';
+  }
+
   // ---------- where Back goes ----------
   // Returns a function that goes there, or null when there is no page to go back to.
   function previousPage() {
@@ -65,9 +84,9 @@
     if (nav && nav.entries && nav.currentEntry && nav.traverseTo) {
       var list = nav.entries();
       for (var i = nav.currentEntry.index - 1; i >= 0; i--) {
-        var url = list[i].url;
+        var url = addressOf(list[i]);
         // The same page with another class or tab is not "the page before".
-        if (!url || pathOf(url) === here || wasLocked(url)) continue;
+        if (url && (pathOf(url) === here || wasLocked(url))) continue;
         return (function (key) { return function () { var r = nav.traverseTo(key); if (r && r.finished) { r.committed.catch(goHome); r.finished.catch(function () {}); } }; })(list[i].key);
       }
       return null;
@@ -149,7 +168,7 @@
     if (box.parentNode !== spot) spot.insertBefore(box, spot.firstChild);
     if (spot !== row && row.isConnected) row.remove();
   }
-  function tick() { syncHome(); place(); markLocked(); }
+  function tick() { noteHere(); syncHome(); place(); markLocked(); }
   window.B3BackNav = {
     // teacher-global-controls.js: a verified teacher is signed in (true) or not (false).
     setTeacher: function (on) { teacher = !!on; if (box) tick(); },

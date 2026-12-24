@@ -19,7 +19,7 @@ function page({ url, entries, at, session = {}, referrer = '' }) {
     sessionStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
     document: { currentScript: { src: 'https://x.test/back-nav.js' }, readyState: 'loading', addEventListener() {}, referrer, getElementById: () => null } };
   w.window = w; w.self = w; w.top = w;
-  if (entries) w.navigation = { entries: () => entries.map((e, i) => ({ key: String(i), index: i, url: 'https://x.test' + e })), currentEntry: { index: at }, traverseTo: k => { went.push(entries[k]); } };
+  if (entries) w.navigation = { entries: () => entries.map((e, i) => ({ key: String(i), index: i, url: e.startsWith('hidden:') ? null : 'https://x.test' + e })), currentEntry: { index: at }, traverseTo: k => { went.push(entries[k]); } };
   vm.runInNewContext(read('back-nav.js'), w);
   return { nav: w.B3BackNav, went, store, home: () => new URL(w.B3BackNav.homeHref()).pathname };
 }
@@ -52,6 +52,15 @@ test('Back never leaves a boy on a locked page, and never bounces', () => {
   assert.deepEqual(p.went, ['/index.html'], 'only a locked page behind him: Home');
   p = page({ url: '/gematria/index.html', session: { ...BOY, b3NavLastBack: JSON.stringify({ from: '/gematria/', at: Date.now() - 1000 }) }, entries: ['/word-bank/index.html', '/gematria/index.html'], at: 1 }); p.nav.back();
   assert.deepEqual(p.went, ['/index.html'], 'sent straight back here a second ago: Home');
+});
+test('Back works after pages that hide their address (no-referrer: Class Pointer, an open activity, all of staging)', () => {
+  const trail = t => JSON.stringify(t), now = '/gematria/index.html';
+  let p = page({ url: now, session: { ...BOY, b3NavTrail: trail([['1', '/word-bank/']]) }, entries: ['hidden:home', 'hidden:word-bank', now], at: 2 }); p.nav.back();
+  assert.deepEqual(p.went, ['hidden:word-bank']);
+  p = page({ url: now, session: { ...BOY, b3NavTrail: trail([['1', '/word-bank/']]), b3NavLocked: JSON.stringify({ '/word-bank/': Date.now() }) }, entries: ['hidden:home', 'hidden:word-bank', now], at: 2 }); p.nav.back();
+  assert.deepEqual(p.went, ['hidden:home'], 'a locked page is still skipped');
+  p = page({ url: now, session: { ...BOY, b3NavTrail: trail([['1', '/gematria/']]) }, entries: ['hidden:home', 'hidden:same', now], at: 2 }); p.nav.back();
+  assert.deepEqual(p.went, ['hidden:home'], 'the same page is still not the page before');
 });
 test('Back without the browser\'s page list: only to a page of this site', () => {
   let p = page({ url: '/gematria/index.html', session: BOY, referrer: 'https://x.test/word-bank/index.html' }); p.nav.back();
