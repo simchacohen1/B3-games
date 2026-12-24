@@ -22,12 +22,13 @@ test.skip(!SITE || !teacherAccount?.uid || !ownerAccount || !otherTeacher || stu
 test.setTimeout(420000);
 test.describe.configure({ mode: 'serial' });
 
+const stamp = Date.now().toString(36); // ideas stay after the class is deleted, so every run has its own class name
 let CLASS = '';
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
-test.beforeAll(() => { CLASS = helper('create', '--name', 'suggest-idea', '--student', 'test_student_alef', '--student', 'test_student_alef2', '--teacher', teacherAccount!.uid!).split(/\s+/).pop()!; });
+test.beforeAll(() => { CLASS = helper('create', '--name', 'suggest-idea-' + stamp, '--student', 'test_student_alef', '--student', 'test_student_alef2', '--teacher', teacherAccount!.uid!).split(/\s+/).pop()!; });
 test.afterAll(async () => {
   for (const c of contexts.splice(0)) await c.close().catch(() => undefined);
   if (CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
@@ -56,7 +57,6 @@ async function signInStudentToClass(page: Page, account: { name: string; passcod
 }
 const ideaButton = (page: Page) => page.locator('#b3-report-bug-root .b3rb-idea');
 const FUNCTION = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/bugReport';
-const stamp = Date.now().toString(36);
 const FIRST = 'A timer for Chazara ' + stamp, SECOND = 'משחק חדש, a new game ' + stamp;
 
 async function sendIdea(page: Page, text: string, withPicture: boolean, name: string) {
@@ -81,6 +81,7 @@ async function openIdeas(page: Page) {
 const row = (page: Page, text: string) => page.locator('button.row', { hasText: text });
 
 test('boys send ideas; their teacher and the owner read them; nobody else can', async ({ browser }) => {
+  if (test.info().retry) await new Promise(r => setTimeout(r, 31000)); // the same boy may send again only after 30 seconds
   const boy1 = await newPage(browser), boy2 = await newPage(browser);
   await signInStudentToClass(boy1, students.find(s => s.name === 'Test Student A1')!);
   await sendIdea(boy1, FIRST, true, 'boy-1');
