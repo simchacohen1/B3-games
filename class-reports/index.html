@@ -78,7 +78,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="../class-confirm-gate.js?v=20261203-siteclass"></script>
-<script src="core.js?v=20261222-reports1"></script>
+<script src="core.js?v=20261223-activities2"></script>
 <script>
 /* The tool list, the filter bar and one frame. The frame shows the tool's OWN page on its by-boy view; the page asks us for the
    filters (window.B3ClassReports, read by shared/report-view.js). Nothing here writes to the database. */
@@ -89,17 +89,17 @@ const C=window.B3ReportsCore,G=window.B3ClassGate,api=window.B3SiteSettings,db=f
 const $=id=>document.getElementById(id),SAFE=/^[A-Za-z0-9_-]{1,100}$/;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const params=new URLSearchParams(location.search);
-let state=C.clean(read()),classes={},classId='',roster={},frame=null,moreOpen=false,away=false,loadRun=0;
+let state=C.clean(read()),classes={},classId='',roster={},frame=null,moreOpen=false,away=false,loadRun=0,shownDay='';
 if(C.tool(params.get('tool')))state.tool=params.get('tool');
 function read(){try{return JSON.parse(sessionStorage.getItem(STORE)||'null')}catch(e){return null}}   // kept for this tab, so a refresh keeps the filters
 function save(){try{sessionStorage.setItem(STORE,JSON.stringify(state))}catch(e){}}
 const today=()=>C.dayOf(Date.now());
-const filters=()=>C.resolve(state,state.tool,classId,roster,today());
-window.B3ClassReports={core:C,filters,away(on){if(on!==away){away=on;drawNow()}}};
+const filters=()=>Object.assign(C.resolve(state,state.tool,classId,roster,today()),{day:shownDay});   // day: what a one-day tool says it shows now
+window.B3ClassReports={core:C,filters,away(on){if(on!==away){away=on;drawNow()}},day(d){if(d!==shownDay){shownDay=d;drawNow()}}};
 
 /* ---------- drawing ---------- */
 function drawTools(){
- const list=C.toolsFor(classes[classId]),btn=t=>'<button type="button" data-tool="'+t.id+'"'+(t.id===state.tool?' aria-current="true"':'')+' title="'+esc(t.title+': '+t.view)+'"><span class="ico" aria-hidden="true">'+t.icon+'</span>'+esc(t.title)+'</button>';
+ const list=C.toolsFor(classes[classId],classId),btn=t=>'<button type="button" data-tool="'+t.id+'"'+(t.id===state.tool?' aria-current="true"':'')+' title="'+esc(t.title+': '+t.view)+'"><span class="ico" aria-hidden="true">'+t.icon+'</span>'+esc(t.title)+'</button>';
  const more=list.filter(t=>t.more),open=moreOpen||more.some(t=>t.id===state.tool);
  $('tools').innerHTML=list.filter(t=>!t.more).map(btn).join('')+(more.length?'<button type="button" class="more" id="moreBtn" aria-expanded="'+open+'">'+(open?'▾':'▸')+' More tools</button><div id="moreTools"'+(open?'':' hidden')+'>'+more.map(btn).join('')+'</div>':'');
 }
@@ -121,7 +121,7 @@ function drawNow(){
  $('now').innerHTML='<span><b>'+esc(t.title)+' · '+esc(t.view)+'</b></span><span>'+esc(d.text)+'</span>'+(d.skipped?'<span class="skip">'+esc(d.skipped)+'</span>':'')+(f.hint?'<span class="hint">'+esc(f.hint)+'</span>':'')+(away?'<button type="button" id="backAll">← Back to all boys</button>':'');
 }
 function openTool(){   // a new frame every time, so the browser's Back button leaves this page and does not step through tools
- away=false;frame=document.createElement('iframe');frame.title=C.tool(state.tool).title+': '+C.tool(state.tool).view;frame.src=C.pageUrl(state.tool,classId);
+ away=false;shownDay='';frame=document.createElement('iframe');frame.title=C.tool(state.tool).title+': '+C.tool(state.tool).view;frame.src=C.pageUrl(state.tool,classId);
  $('view').replaceChildren(frame);
 }
 function readText(){clearTimeout(typing);state.text=$('fText').value}   // what is typed now, also when he clicks another filter right away
@@ -148,7 +148,7 @@ async function openClass(id){
  const run=++loadRun,names=await boysOf(classes[id]);
  if(run!==loadRun)return;
  classId=id;roster=names;$('fClass').value=id;
- const list=C.toolsFor(classes[id]);
+ const list=C.toolsFor(classes[id],id);
  if(!list.some(t=>t.id===state.tool))state.tool=list[0].id;
  $('boyMenu').hidden=true;drawBoys();pickTool(state.tool);fit();
 }
