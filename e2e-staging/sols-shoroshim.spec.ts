@@ -150,6 +150,7 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
   await test.step('3a. The B5 boy: tile, B5 Shoroshim list for week 13, Matching and Multiple Choice, scores saved', async () => {
     await boy5.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
     await expect(tile(boy5)).toBeVisible({ timeout: 60000 });
+    await tile(boy5).scrollIntoViewIfNeeded();
     await shot(boy5, 'b5-home-with-the-tile');
     await tile(boy5).click();
     await expect(boy5).toHaveURL(/sols-shoroshim\/index\.html/);
