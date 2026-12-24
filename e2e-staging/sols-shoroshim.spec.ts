@@ -77,10 +77,10 @@ const openTool = (page: Page) => page.goto(`${SITE}/sols-shoroshim/index.html`, 
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'no page scrolling').toBeLessThanOrEqual(0);
 
 async function words(page: Page) { // Hebrew -> English of the words on the screen
-  return new Map(await page.locator('.sols-mine .sols-word').evaluateAll(l => l.map(w => [w.querySelector('.he')!.textContent!, w.querySelector('.en')!.textContent!] as [string, string])));
+  return new Map(await page.locator('.sols-main .sols-word').evaluateAll(l => l.map(w => [w.querySelector('.he')!.textContent!, w.querySelector('.en')!.textContent!] as [string, string])));
 }
 async function playMatching(page: Page, w: Map<string, string>, size: number) {
-  await page.locator('.sols-mine [data-game=matching]').click();
+  await page.locator('.sols-practice [data-game=matching]').click();
   await shot(page, 'matching-choose-size');
   await page.locator(`[data-act=size][data-size="${size}"]`).click();
   await expect(page.locator('.sols-board .sols-tile')).toHaveCount(size * 2);
@@ -95,7 +95,7 @@ async function playMatching(page: Page, w: Map<string, string>, size: number) {
   await expect(page.getByRole('heading', { name: 'Nice work!' })).toBeVisible();
 }
 async function playChoice(page: Page, w: Map<string, string>, wrong = 0) {
-  await page.locator('.sols-mine [data-game=multiple-choice]').click();
+  await page.locator('.sols-practice [data-game=multiple-choice]').click();
   await page.locator('[data-act=size][data-size="10"]').click();
   for (let i = 0; i < 10; i++) {
     await expect(page.locator('.sols-gamemid')).toContainText(`${i + 1} / 10`);
@@ -104,6 +104,21 @@ async function playChoice(page: Page, w: Map<string, string>, wrong = 0) {
     if (i === 0) { await fits(page); await shot(page, 'multiple-choice-question'); }
   }
   await expect(page.getByRole('heading', { name: 'Round complete!' })).toBeVisible({ timeout: 5000 });
+}
+async function playFlashcards(page: Page, w: Map<string, string>) {
+  await page.locator('.sols-practice [data-game=flashcards]').click();
+  for (let i = 0; i < w.size; i++) {
+    await expect(page.locator('.sols-gamebar .sols-clock')).toHaveText(`${i + 1} / ${w.size}`);
+    const he = (await page.locator('.sols-fc-he').textContent())!;
+    if (i === 0) await shot(page, 'flashcards-hebrew');
+    await page.locator('.sols-flashcard').click();
+    await expect(page.locator('.sols-fc-en')).toHaveText(w.get(he)!);
+    if (i === 0) { await fits(page); await shot(page, 'flashcards-english'); }
+    await page.getByRole('button', { name: i < 2 ? 'Still learning' : 'Got it!' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'All done!' })).toBeVisible();
+  await expect(page.locator('.sols-message')).toContainText('Great job!');
+  await shot(page, 'flashcards-done');
 }
 async function lockPage(page: Page, cls: string) {
   await page.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(cls)}`, { waitUntil: 'domcontentloaded' });
@@ -154,17 +169,25 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await shot(boy5, 'b5-home-with-the-tile');
     await tile(boy5).click();
     await expect(boy5).toHaveURL(/sols-shoroshim\/index\.html/);
-    await expect(boy5.locator('.sols-mine-head')).toHaveText(/B5\s*Your Grade — Week 13/, { timeout: 60000 });
+    await expect(boy5.locator('#sols-words-title')).toHaveText(/B5\s*Your grade — Week 13/, { timeout: 60000 });
     await expect(boy5.locator('.sols-head')).toContainText('SOLS Shoroshim');
     await expect(boy5.locator('.sols-week')).toHaveCount(30);
     await fits(boy5);
     await expect(boy5.locator('.sols-week').first()).toBeVisible({ timeout: 60000 });   // the lock check has finished
     await expect(boy5.locator('#b3HomeButton')).toBeHidden({ timeout: 10000 });   // one way back only
-    const card = await boy5.locator('.sols-card').boundingBox(), bug = await boy5.getByText('Report a bug').first().boundingBox();
+    const card = await boy5.locator('.sols-layout').boundingBox(), bug = await boy5.getByText('Report a bug').first().boundingBox();
     if (bug) expect(card!.y + card!.height, 'Report a bug has its own space').toBeLessThanOrEqual(bug.y);
     await shot(boy5, 'b5-list-week-13');
+    const he = await boy5.locator('.sols-main .he').first().boundingBox(), en = await boy5.locator('.sols-main .en').first().boundingBox();
+    expect(he!.x, 'Hebrew on the right, English on the left').toBeGreaterThan(en!.x + en!.width);
+    await expect(boy5.locator('.sols-side [data-act=pick]')).toHaveCount(0);   // his class gives his grade
     const w = await words(boy5);
     expect(w.size).toBe(10);
+    await boy5.getByRole('button', { name: 'All Weeks So Far' }).click();
+    await expect(boy5.locator('#sols-words-title')).toContainText('Weeks 1–13');
+    await fits(boy5);
+    await shot(boy5, 'b5-all-weeks-so-far');
+    await boy5.getByRole('button', { name: 'This Week' }).click();
     await playMatching(boy5, w, 6);
     await expect(boy5.locator('#status')).toHaveText(/^Score saved\. Your best: \d+$/, { timeout: 30000 });
     await shot(boy5, 'b5-matching-score-saved');
@@ -174,14 +197,16 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await boy5.getByRole('button', { name: 'Back to the list' }).click();
     await playChoice(boy5, w, 2);
     await expect(boy5.locator('#status')).toHaveText('Score saved. Your best: 2125', { timeout: 30000 });   // the best one is kept
-    const s = await read(`${NODE}/scores/${CLASS}/${b5}`);
+    await boy5.getByRole('button', { name: 'Back to the list' }).click();
+    await playFlashcards(boy5, w);
+    const s = await read(`${NODE}/scores/${CLASS}/${b5}`);   // Flashcards saves no score: still only the two games
     expect(Object.keys(s).sort()).toEqual(['sols-shoroshim-B5-w13-matching-6', 'sols-shoroshim-B5-w13-multiple-choice-10']);
     expect(s['sols-shoroshim-B5-w13-multiple-choice-10']).toMatchObject({ best: 2125, last: 1500, plays: 2 });
   });
 
   await test.step('3b. The B8 boy: B8 Shas Milim list for week 13, 25 weeks', async () => {
     await openTool(boy8);
-    await expect(boy8.locator('.sols-mine-head')).toHaveText(/B8\s*Your Grade — Week 13/, { timeout: 60000 });
+    await expect(boy8.locator('#sols-words-title')).toHaveText(/B8\s*Your grade — Week 13/, { timeout: 60000 });
     await expect(boy8.locator('.sols-head')).toContainText('SOLS Shas Milim');
     await expect(boy8.locator('.sols-week')).toHaveCount(25);
     await fits(boy8);
@@ -232,14 +257,14 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await expect(t.locator('#weekEdit')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#editorsBox')).toBeHidden();
     await openTool(boy5);
-    await expect(boy5.locator('.sols-mine-head')).toContainText('Week 13', { timeout: 60000 });
+    await expect(boy5.locator('#sols-words-title')).toContainText('Week 13', { timeout: 60000 });
     await t.locator('#weekSel').selectOption('12');
     await t.locator('#weekAuto').uncheck();
     await t.locator('#weekSave').click();
     await expect(t.locator('#status')).toHaveText('Saved: Week 12 for the whole school', { timeout: 30000 });
     await expect(t.locator('#weekNote')).toContainText('Paused');
     await shot(t, 'teacher-changed-the-week-and-paused');
-    await expect(boy5.locator('.sols-mine-head')).toContainText('Week 12', { timeout: 30000 });   // his open page follows by itself
+    await expect(boy5.locator('#sols-words-title')).toContainText('Week 12', { timeout: 30000 });   // his open page follows by itself
     await shot(boy5, 'b5-page-follows-to-week-12');
     expect(await read(`${NODE}/week`)).toMatchObject({ week: 12, auto: false, by: teacherUid });
   });
@@ -250,11 +275,19 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     const d = await t.context().newPage();
     await d.goto(`${SITE}/sols-shoroshim/index.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
     await expect(d.locator('#who')).toHaveText('Teacher demo', { timeout: 60000 });
-    await expect(d.locator('.sols-mine-head')).toContainText('B5', { timeout: 30000 });
+    await expect(d.locator('#sols-words-title')).toContainText('B5', { timeout: 30000 });
     await playChoice(d, await words(d));
     await expect(d.locator('#status')).toHaveText('Teacher demo: scores are not saved.');
     await shot(d, 'teacher-demo-not-saved');
     expect(JSON.stringify(await read(`${NODE}/scores/${CLASS}`))).toBe(before);
+    await d.goto(`${SITE}/sols-shoroshim/index.html?class=TEST-ALEF`, { waitUntil: 'domcontentloaded' });   // a class whose name has no grade
+    await expect(d.getByText('Choose your grade to see your words.')).toBeVisible({ timeout: 60000 });
+    await d.locator('.sols-side [data-act=pick]').selectOption('B7');
+    await expect(d.locator('.sols-head')).toContainText('SOLS Shas Milim');
+    await d.locator('.sols-othergrades [data-grade=B3]').click();
+    await expect(d.locator('#sols-words-title')).toHaveText(/B3\s*Other grade — Week 12/);
+    await fits(d);
+    await shot(d, 'no-grade-class-chooses-grade');
     await d.close();
   });
 

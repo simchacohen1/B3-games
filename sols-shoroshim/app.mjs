@@ -1,42 +1,92 @@
-// The SOLS Shoroshim / SOLS Shas Milim screen: the weekly list for a boy's grade, This Week or All Weeks So Far, any
-// week, the other grades, Quizlet links, and Matching and Multiple Choice on the words shown.
+// The SOLS Shoroshim / SOLS Shas Milim screen. A panel on the left: the boy's grade (he chooses it when his class has
+// none), the other grades, This Week or All Weeks So Far, and the weeks. In the middle: the words. On the right:
+// the games (Matching, Multiple Choice, Flashcards) on the words shown, and the Quizlet links.
 //
 // mountSols(element, host) draws it. Everything that belongs to the school system comes in through `host`:
 //   host.lists        {shoroshim, shasMilim}   the two JSON files in this folder
-//   host.classId      "B4 ET", "B8", … or null  the boy's class (gives his grade)
+//   host.classId      "B4 ET", "B8", … or null  the boy's class (gives his grade; without one he chooses his grade here)
 //   host.signedIn     true/false                games are only for a signed-in boy
 //   host.currentWeek  1–30                      the school's current week
 //   host.gamesOpen()  → true/false              false during his class time or when a teacher switched games off
 //   host.onScore(r)   called when a game ends   r = {gameId, game, list, grade, week, mode, size, score, seconds, correct?, total?}
+//                                               (Matching and Multiple Choice; Flashcards has no score, as in school-games)
 // Call the returned update(changes) when any of these change. preview.mjs is a stand-in host with fictional controls.
 
-import {gradeOfClass, listTypeFor, otherGrades, weekCount, activeWeek, wordsFor, quizletFor, canPlay} from "./lists.mjs";
+import {gradeOfClass, listTypeFor, otherGrades, weekCount, activeWeek, wordsFor, quizletFor, canPlay,
+  SHOROSHIM_GRADES, SHAS_MILIM_GRADES} from "./lists.mjs";
 import {pairChoices, buildCards, isMatch, matchingScore, QUESTION_OPTIONS, buildQuestions, answerPoints,
-  multipleChoiceResult, clock} from "./games.mjs";
+  multipleChoiceResult, clock, flashcardDeck, flashcardMessage} from "./games.mjs";
 
 const GAMES = [
   {id: "matching", label: "Matching", emoji: "🃏"},
-  {id: "multiple-choice", label: "Multiple Choice", emoji: "🧠"}
+  {id: "multiple-choice", label: "Multiple Choice", emoji: "🧠"},
+  {id: "flashcards", label: "Flashcards", emoji: "📖"}
 ];
+const ALL_GRADES = [...SHOROSHIM_GRADES, ...SHAS_MILIM_GRADES];
 const esc = value => String(value).replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
 const safeLink = url => { try { const u = new URL(url); return u.protocol === "https:" ? u.href : null; } catch { return null; } };
 
 export function mountSols(root, host) {
-  const ui = {mode: "week", chosenWeek: null, openGrade: null, game: null};
+  // viewGrade: another grade the boy is looking at (null = his own). pickedGrade: his grade when his class gives none.
+  const ui = {mode: "week", chosenWeek: null, viewGrade: null, pickedGrade: null, game: null};
   let timer = null;
 
-  const myGrade = () => gradeOfClass(host.classId);
-  const myList = () => (listTypeFor(myGrade()) === "sols-shas-milim" ? host.lists.shasMilim : host.lists.shoroshim);
+  const classGrade = () => (listTypeFor(gradeOfClass(host.classId)) ? gradeOfClass(host.classId) : null);
+  const myGrade = () => classGrade() || ui.pickedGrade;
+  const shown = () => ui.viewGrade || myGrade();
   const listOf = grade => (listTypeFor(grade) === "sols-shas-milim" ? host.lists.shasMilim : host.lists.shoroshim);
   const current = () => Math.max(1, Number(host.currentWeek) || 1);
-  const week = () => activeWeek(myList(), myGrade() || "B2", current(), ui.chosenWeek);
+  const week = () => activeWeek(listOf(shown()), shown() || "B2", current(), ui.chosenWeek);
 
-  // ── The list screen ──
+  // ── The list screen: left panel, words, practice ──
 
-  function gradeBlock(grade) {
-    const list = listOf(grade), w = week();
-    const words = wordsFor(list, grade, w, ui.mode);
-    const q = quizletFor(list, grade, w);
+  function sidePanel() {
+    const mine = myGrade(), view = shown(), w = week(), now = current();
+    const shas = listTypeFor(view) === "sols-shas-milim";
+    const gradeRow = classGrade()
+      ? `<div class="sols-yours"><span>Your grade</span><span class="sols-chip g-${mine}">${mine}</span></div>`
+      : `<label class="sols-yours">Your grade <select data-act="pick"><option value="">Choose</option>${ALL_GRADES.map(g =>
+          `<option${g === mine ? " selected" : ""}>${g}</option>`).join("")}</select></label>`;
+    const others = otherGrades(mine).map(g =>
+      `<button type="button" class="sols-chip g-${g}" data-act="view" data-grade="${g}" aria-pressed="${view === g}">${g}</button>`).join("");
+    const weeks = Array.from({length: weekCount(listOf(view), view || "B2")}, (_, i) => i + 1).map(n => {
+      const cls = [n === w && "on", n === now && "now", n > now && "future"].filter(Boolean).join(" ");
+      const title = n === now ? "Current week" : n > now ? `Week ${n} — coming soon` : `Week ${n}`;
+      return `<button type="button" class="sols-week ${cls}" data-act="week" data-week="${n}" title="${title}"${n === w ? ' aria-current="true"' : ""}>${n}${n > now ? "<small>future</small>" : ""}</button>`;
+    }).join("");
+    return `<aside class="sols-side" aria-label="Grade and week">
+      <header class="sols-head"><div class="sols-icon" aria-hidden="true">ש</div><div>
+        <h2 class="sols-title" lang="he" dir="rtl">${shas ? "שס מילים" : "שורשים"}</h2>
+        <span class="sols-badge">${shas ? "SOLS Shas Milim" : "SOLS Shoroshim"}</span></div></header>
+      ${gradeRow}
+      <p class="sols-label">Other grades</p>
+      <div class="sols-othergrades">${others}${ui.viewGrade && mine ? `<button type="button" class="sols-mine-back" data-act="view" data-grade="">← My grade</button>` : ""}</div>
+      <div class="sols-modes" role="group" aria-label="Which words">
+        <button type="button" data-act="mode" data-mode="week" aria-pressed="${ui.mode === "week"}">📅 This Week</button>
+        <button type="button" data-act="mode" data-mode="cumulative" aria-pressed="${ui.mode === "cumulative"}">📚 All Weeks So Far</button>
+      </div>
+      <p class="sols-label">Select week</p>
+      <div class="sols-weekgrid">${weeks}</div>
+    </aside>`;
+  }
+
+  function wordsPanel() {
+    const grade = shown();
+    if (!grade) return `<section class="sols-main"><p class="sols-note">Choose your grade to see your words.</p></section>`;
+    const w = week(), words = wordsFor(listOf(grade), grade, w, ui.mode);
+    return `<section class="sols-main" aria-labelledby="sols-words-title">
+      <div class="sols-main-head"><h3 id="sols-words-title"><span class="sols-chip g-${grade}">${grade}</span>
+        ${ui.viewGrade ? "Other grade" : "Your grade"} — ${ui.mode === "cumulative" ? `Weeks 1–${w}` : `Week ${w}`}</h3>
+        <span class="sols-count">${words.length} words · ${ui.mode === "cumulative" ? `Weeks 1–${w}` : `Week ${w} only`}</span></div>
+      <div class="sols-words${ui.mode === "week" ? " big" : ""}">${words.map(x =>
+        `<div class="sols-word"><span class="he" lang="he" dir="rtl">${esc(x.hebrew)}</span><span class="en">${esc(x.english)}</span></div>`).join("")}</div>
+    </section>`;
+  }
+
+  function practicePanel() {
+    const grade = shown();
+    if (!grade) return "";
+    const w = week(), words = wordsFor(listOf(grade), grade, w, ui.mode), q = quizletFor(listOf(grade), grade, w);
     const links = [[q.single, "📘 Quizlet — This Week", ""], [q.cumulative, "📚 Quizlet — All Weeks So Far", " alt"]]
       .map(([url, label, cls]) => (safeLink(url) ? `<a class="sols-quizlet${cls}" href="${esc(safeLink(url))}" target="_blank" rel="noopener noreferrer">${label}</a>` : ""))
       .join("");
@@ -47,62 +97,26 @@ export function mountSols(root, host) {
       games = `<p class="sols-label">Choose a game</p><div class="sols-games">${GAMES.map(g =>
         `<button type="button" class="sols-game" data-act="play" data-game="${g.id}" data-grade="${grade}"><span aria-hidden="true">${g.emoji}</span>${g.label}</button>`).join("")}</div>`;
     }
-    return `<div class="sols-grade" data-g="${grade}">
-      <div class="sols-count"><span class="sols-chip g-${grade}">${words.length} words</span>
-        <span>${ui.mode === "cumulative" ? `Weeks 1–${w}` : `Week ${w} only`}</span></div>
-      <div class="sols-words">${words.map(x => `<div class="sols-word"><span class="he" lang="he" dir="rtl">${esc(x.hebrew)}</span><span class="en">${esc(x.english)}</span></div>`).join("")}</div>
-      ${links ? `<div class="sols-links">${links}</div>` : ""}
-      ${games}
-    </div>`;
+    return `<aside class="sols-practice" aria-label="Practice">${games}${links ? `<p class="sols-label">Quizlet</p><div class="sols-links">${links}</div>` : ""}</aside>`;
   }
 
-  function listScreen() {
-    const grade = myGrade(), type = listTypeFor(grade), list = myList(), w = week(), now = current();
-    const shas = type === "sols-shas-milim";
-    const weeks = Array.from({length: weekCount(list, grade || "B2")}, (_, i) => i + 1);
-    const weekButtons = weeks.map(n => {
-      const cls = [n === w && "on", n === now && "now", n > now && "future"].filter(Boolean).join(" ");
-      const title = n === now ? "Current week" : n > now ? `Week ${n} — coming soon` : `Week ${n}`;
-      return `<button type="button" class="sols-week ${cls}" data-act="week" data-week="${n}" title="${title}"${n === w ? ' aria-current="true"' : ""}>${n}${n > now ? "<small>future</small>" : ""}</button>`;
-    }).join("");
-    const others = otherGrades(grade).map(g => {
-      const open = ui.openGrade === g;
-      return `<div class="sols-other${open ? " open" : ""}">
-        <button type="button" class="sols-other-head" data-act="other" data-grade="${g}" aria-expanded="${open}"><span class="sols-chip g-${g}">${g}</span><span aria-hidden="true">${open ? "▴" : "▾"}</span></button>
-        ${open ? gradeBlock(g) : ""}</div>`;
-    }).join("");
-    return `<section class="sols-card" aria-labelledby="sols-title">
-      <header class="sols-head"><div class="sols-icon" aria-hidden="true">ש</div><div>
-        <div class="sols-titles"><h2 id="sols-title" lang="he" dir="rtl">${shas ? "שס מילים" : "שורשים"}</h2>
-          <span class="sols-badge">${shas ? "SOLS Shas Milim" : "SOLS Shoroshim"}</span>
-          ${grade ? `<span class="sols-badge g-${grade}">${grade}</span>` : ""}</div>
-        <p>Weekly vocabulary practice — ${grade ? `${grade} words` : "all grades"}</p></div></header>
-      <div class="sols-modes" role="group" aria-label="Which words">
-        <button type="button" data-act="mode" data-mode="week" aria-pressed="${ui.mode === "week"}">📅 This Week</button>
-        <button type="button" data-act="mode" data-mode="cumulative" aria-pressed="${ui.mode === "cumulative"}">📚 All Weeks So Far</button>
-      </div>
-      <p class="sols-label">Select week</p>
-      <div class="sols-weeks">${weekButtons}</div>
-      ${grade && type ? `<div class="sols-mine"><div class="sols-mine-head"><span class="sols-chip g-${grade}">${grade}</span><strong>Your Grade — Week ${w}</strong></div>${gradeBlock(grade)}</div>`
-        : `<p class="sols-note">Select your class to see grade-specific content and games.</p>`}
-      <p class="sols-label">Other grades</p>
-      <div class="sols-others">${others}</div>
-    </section>`;
-  }
+  const listScreen = () => `<div class="sols-layout">${sidePanel()}${wordsPanel()}${practicePanel()}</div>`;
 
   // ── Games ──
 
   function startGame(id, grade) {
     const list = listOf(grade);
     ui.game = {id, grade, list: list.type, week: week(), mode: ui.mode, words: wordsFor(list, grade, week(), ui.mode), size: null};
+    if (id === "flashcards") begin(ui.game.words.length);
   }
 
   function begin(size) {
     const g = ui.game;
     g.size = size; g.started = Date.now(); g.done = false;
+    clearInterval(timer);
+    if (g.id === "flashcards") return Object.assign(g, {deck: flashcardDeck(g.words), at: 0, flipped: false, got: 0, still: 0});
     if (g.id === "matching") Object.assign(g, {cards: buildCards(g.words, size), picked: null, wrong: [], matched: new Set()});
     else Object.assign(g, {questions: buildQuestions(g.words, size), at: 0, chosen: null, answers: [], streak: 0, score: 0});
-    clearInterval(timer);
     timer = setInterval(() => {
       const el = root.querySelector("[data-clock]");
       if (el && ui.game && !ui.game.done) el.textContent = elapsedText();
@@ -178,6 +192,28 @@ export function mountSols(root, host) {
     </section>`;
   }
 
+  function flashcardScreen() {
+    const g = ui.game;
+    if (g.done) {
+      const m = flashcardMessage(g.got, g.size);
+      return `<section class="sols-card sols-setup"><div class="sols-big" aria-hidden="true">📖</div><h2>All done!</h2>
+        <p>You went through all ${g.size} cards</p>
+        <div class="sols-stats"><div><b class="got">${g.got}</b><span>Got it</span></div><div><b class="still">${g.still}</b><span>Still learning</span></div></div>
+        <p class="sols-message ${m.tone}">${m.text}</p>
+        <div class="sols-end"><button type="button" class="primary" data-act="again">Study Again</button><button type="button" data-act="exit">Back to the list</button></div></section>`;
+    }
+    const c = g.deck[g.at];
+    const face = g.flipped
+      ? `<span class="sols-face">English</span><span class="sols-fc-en">${esc(c.english)}</span><span class="sols-fc-he small" lang="he" dir="rtl">${esc(c.hebrew)}</span>`
+      : `<span class="sols-face">Hebrew</span><span class="sols-fc-he" lang="he" dir="rtl">${esc(c.hebrew)}</span><span class="sols-tap">Tap to reveal →</span>`;
+    return `<section class="sols-card sols-play">${gameTop(`<span class="sols-clock">${g.at + 1} / ${g.size}</span>`,
+        `<span class="sols-tally"><b class="got">✓ ${g.got}</b> <b class="still">↺ ${g.still}</b></span>`)}
+      <div class="sols-bar"><i style="width:${(g.at / g.size) * 100}%"></i></div>
+      <button type="button" class="sols-flashcard${g.flipped ? " flipped" : ""}" data-act="flip"${g.flipped ? ' aria-disabled="true"' : ""}>${face}</button>
+      ${g.flipped ? `<div class="sols-fc-buttons"><button type="button" class="still" data-act="still">↺ Still learning</button><button type="button" class="got" data-act="got">✓ Got it!</button></div>` : ""}
+    </section>`;
+  }
+
   function doneScreen(emoji, title, line, stats) {
     return `<section class="sols-card sols-setup"><div class="sols-big" aria-hidden="true">${emoji}</div><h2>${title}</h2>${line ? `<p>${line}</p>` : ""}
       <div class="sols-stats">${stats.map(([v, l]) => `<div><b>${esc(v)}</b><span>${l}</span></div>`).join("")}</div>
@@ -188,7 +224,8 @@ export function mountSols(root, host) {
 
   function render() {
     const g = ui.game;
-    root.innerHTML = !g ? listScreen() : !g.size ? setupScreen() : g.id === "matching" ? matchingScreen() : choiceScreen();
+    root.innerHTML = !g ? listScreen() : !g.size ? setupScreen()
+      : g.id === "matching" ? matchingScreen() : g.id === "flashcards" ? flashcardScreen() : choiceScreen();
   }
 
   function focusAfter(selector) {
@@ -196,9 +233,17 @@ export function mountSols(root, host) {
     root.querySelector(selector)?.focus();
   }
 
+  root.addEventListener("change", event => {
+    if (event.target.matches?.('[data-act="pick"]')) {
+      ui.pickedGrade = event.target.value || null;
+      ui.viewGrade = null;
+      focusAfter('[data-act="pick"]');
+    }
+  });
+
   root.addEventListener("click", event => {
     const b = event.target.closest("[data-act]");
-    if (!b || !root.contains(b)) return;
+    if (!b || !root.contains(b) || b.dataset.act === "pick") return;
     const act = b.dataset.act, g = ui.game;
     if (act === "mode") { ui.mode = b.dataset.mode; return focusAfter(`[data-mode="${ui.mode}"]`); }
     if (act === "week") {
@@ -206,17 +251,31 @@ export function mountSols(root, host) {
       ui.chosenWeek = n === current() ? null : n;
       return focusAfter(`[data-week="${n}"]`);
     }
-    if (act === "other") { ui.openGrade = ui.openGrade === b.dataset.grade ? null : b.dataset.grade; return focusAfter(`[data-act="other"][data-grade="${b.dataset.grade}"]`); }
+    if (act === "view") {
+      const grade = b.dataset.grade;
+      ui.viewGrade = !grade || ui.viewGrade === grade || grade === myGrade() ? null : grade;
+      return focusAfter(grade && ui.viewGrade ? `[data-act="view"][data-grade="${grade}"]` : ".sols-modes button");
+    }
     if (act === "play") {
       if (!host.signedIn || !host.gamesOpen()) return render();
       startGame(b.dataset.game, b.dataset.grade);
-      return focusAfter("[data-act=size]");
+      return focusAfter(ui.game.id === "flashcards" ? ".sols-flashcard" : "[data-act=size]");
     }
     if (act === "exit") { clearInterval(timer); ui.game = null; return focusAfter(".sols-modes button"); }
-    if (act === "again") { g.size = null; return focusAfter("[data-act=size]"); }
+    if (act === "again") {
+      if (g.id === "flashcards") { begin(g.words.length); return focusAfter(".sols-flashcard"); }
+      g.size = null; return focusAfter("[data-act=size]");
+    }
     if (act === "size") { begin(Number(b.dataset.size)); return focusAfter(g.id === "matching" ? ".sols-tile" : ".sols-choice"); }
     if (act === "card") return pickCard(b.dataset.card);
     if (act === "answer") return answer(Number(b.dataset.i));
+    if (act === "flip" && !g.flipped) { g.flipped = true; return focusAfter("[data-act=got]"); }
+    if (act === "got" || act === "still") {
+      g[act] += 1;
+      if (g.at + 1 >= g.size) { g.done = true; return focusAfter("[data-act=again]"); }
+      g.at += 1; g.flipped = false;
+      return focusAfter(".sols-flashcard");
+    }
   });
 
   function pickCard(id) {
@@ -251,8 +310,7 @@ export function mountSols(root, host) {
     setTimeout(() => {
       if (ui.game !== g) return;
       if (g.at + 1 >= g.size) {
-        const r = multipleChoiceResult(g.answers);
-        finish(r);
+        finish(multipleChoiceResult(g.answers));
         return focusAfter("[data-act=again]");
       }
       g.at += 1; g.chosen = null;
@@ -264,6 +322,7 @@ export function mountSols(root, host) {
   return {
     update(changes = {}) {
       Object.assign(host, changes);
+      if (ui.viewGrade && ui.viewGrade === myGrade()) ui.viewGrade = null;
       // A game already started is finished (as in school-games); signing out ends it.
       if (ui.game && !host.signedIn) { clearInterval(timer); ui.game = null; }
       if (ui.game?.size && !ui.game.done) return; // don't redraw the board under a boy who is playing

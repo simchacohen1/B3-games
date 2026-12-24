@@ -66,7 +66,7 @@ async function start() {
   let record = saved;
   const host = {
     lists: await lists(),
-    classId: known ? name : null,
+    classId: known ? name : null, // a class whose name has no grade B2 to B8: the boy chooses it in the left panel
     signedIn: true,
     currentWeek: weekNow(record, now()).week,
     gamesOpen: () => !window.B3GameGate?.isLocked?.(),
@@ -95,12 +95,6 @@ async function start() {
   };
   db.ref(weekPath(WS)).on("value", s => { record = s.val(); refresh(); }, () => {});
   setInterval(refresh, 60000); // the week moves up while the page is open
-
-  // A class whose name has no grade B2 to B8: the boy picks his grade.
-  if (!known) {
-    $("gradePick").hidden = false;
-    $("grade").addEventListener("change", () => sols.update({classId: $("grade").value || null}));
-  }
 }
 
 start().catch(error => { console.error(error); stop("The lists could not be loaded. Please refresh the page."); });

@@ -59,3 +59,16 @@ test("Multiple Choice score: 100 a right answer plus 25 for each right answer in
   assert.equal(clock(124), "0:12.4");
   assert.equal(clock(65, false), "1:05");
 });
+
+test("Flashcards: every word once in a new order; the message at the end follows the share he got", async () => {
+  const {flashcardDeck, flashcardMessage} = await import("../sols-shoroshim/games.mjs");
+  const words = wordsFor(shoroshim, "B4", 3);
+  const deck = flashcardDeck(words, seeded(11));
+  assert.equal(deck.length, words.length);
+  assert.deepEqual(new Set(deck.map(w => w.id)), new Set(words.map(w => w.id)));
+  assert.equal(flashcardMessage(10, 10).tone, "pro");
+  assert.equal(flashcardMessage(8, 10).tone, "great");
+  assert.equal(flashcardMessage(5, 10).tone, "good");
+  assert.equal(flashcardMessage(4, 10).tone, "try");
+  assert.equal(flashcardMessage(0, 0).tone, "try");
+});

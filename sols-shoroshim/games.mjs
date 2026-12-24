@@ -78,6 +78,20 @@ export function multipleChoiceResult(answers) {
   return {score, correct: answers.filter(Boolean).length, total: answers.length, bestStreak: best};
 }
 
+// ── Flashcards ──
+
+/** Every word once, in a new order. The boy flips each card and says "Got it" or "Still learning". */
+export const flashcardDeck = (words, random = Math.random) => shuffle(words, random);
+
+/** The message at the end, by the share of cards he got (as in school-games). tone: pro, great, good or try. */
+export function flashcardMessage(got, total) {
+  const pct = total > 0 ? Math.round((got / total) * 100) : 0;
+  if (pct >= 91) return {text: "You're a pro! 🏆", tone: "pro"};
+  if (pct >= 71) return {text: "Great job! Keep it up! ⭐", tone: "great"};
+  if (pct >= 41) return {text: "Good effort! You're getting there 👍", tone: "good"};
+  return {text: "Keep trying! Practice makes perfect 💪", tone: "try"};
+}
+
 /** "0:07.3" from tenths of a second; "1:05" from seconds when `tenths` is false. */
 export function clock(value, tenths = true) {
   const seconds = tenths ? value / 10 : value;
