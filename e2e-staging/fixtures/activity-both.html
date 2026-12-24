@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Both places</title>
+<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{font:22px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}button{font:800 22px system-ui;min-height:52px;padding:0 22px}</style></head>
+<body>
+<!-- Written exactly by the shared text for ChatGPT (shared/activity-both.js PROMPT). -->
+<h1 id="q"></h1><div id="answers"></div><p id="note"></p>
+<div><button id="back" type="button">Back</button> <span id="pageNum"></span> <button id="next" type="button">Next</button></div>
+<script>
+var QS = [['Who built the teiva', 'Noach', 'Lavan'], ['Who was the first Yid', 'Avraham', 'Eisav']];
+var page = 1, progress = {}, locked = false, labDone = !(window.SolsLab && SolsLab.load), pageDone = false, waiting = null, last = 0, told = false;
+function $(id) { return document.getElementById(id); }
+function key(n) { return 'Q' + n + ' ' + QS[n - 1][0]; }
+function restore(s) { if (!s) return; progress = s; page = s.page || 1; show(); }
+function save() {
+  if (!labDone || !pageDone) { clearTimeout(waiting); waiting = setTimeout(save, 500); return; }
+  clearTimeout(waiting);
+  var left = last + 3000 - Date.now(); if (left > 0) { waiting = setTimeout(save, left); return; }
+  last = Date.now(); progress.page = page;
+  window.parent.postMessage({ type: 'sols-save', state: progress }, '*');
+  if (window.SolsLab && SolsLab.save) SolsLab.save('progress', progress).catch(function () {});
+}
+function show() {
+  var q = QS[page - 1], had = progress[key(page)];
+  $('q').textContent = q[0] + '?'; $('pageNum').textContent = 'Page ' + page + ' of ' + QS.length; $('note').textContent = had || '';
+  $('answers').textContent = '';
+  [q[1], q[2]].forEach(function (a) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = a; b.disabled = !!had;
+    b.onclick = function () {
+      var ok = a === q[1]; progress[key(page)] = a + (ok ? ' (right)' : ' (wrong)');
+      if (ok && window.SolsLab && SolsLab.score) SolsLab.score(10);
+      show(); save();
+      if (!told && QS.every(function (x, i) { return progress[key(i + 1)]; })) { told = true; window.parent.postMessage({ type: 'sols-done' }, '*'); }
+    };
+    $('answers').appendChild(b);
+  });
+  $('back').disabled = locked || page === 1; $('next').disabled = locked || page === QS.length;
+  if (window.SolsLab && SolsLab.page) SolsLab.page(page, QS.length).catch(function () {});
+}
+$('back').onclick = function () { page--; show(); save(); };
+$('next').onclick = function () { page++; show(); save(); };
+if (window.SolsLab && SolsLab.onGoToPage) SolsLab.onGoToPage(function (n) { page = n; show(); });
+if (window.SolsLab && SolsLab.onLock) SolsLab.onLock(function (l) { locked = l; show(); });
+if (window.SolsLab && SolsLab.onStart) SolsLab.onStart(function () { progress = {}; page = 1; show(); });
+window.addEventListener('message', function (e) { if (e.data && e.data.type === 'sols-load') { pageDone = true; restore(e.data.state); } });
+window.parent.postMessage({ type: 'sols-ready' }, '*');
+setTimeout(function () { pageDone = true; }, 5000);
+(function load() { if (window.SolsLab && SolsLab.load) SolsLab.load('progress').then(function (s) { labDone = true; restore(s); }, function () { setTimeout(load, 5000); }); })();
+show();
+</script></body></html>

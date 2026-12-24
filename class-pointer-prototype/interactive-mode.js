@@ -96,6 +96,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
 .cpia-choice{display:block;width:100%;text-align:left;margin:0 0 10px;padding:12px 14px;border-radius:12px;border:2px solid #c7d4e6;background:#f8fafc;cursor:pointer;font:15px system-ui,sans-serif;color:#1f2937}
 .cpia-choice:hover,.cpia-choice:focus-visible{border-color:#2563eb;background:#eff6ff;outline:none}
 .cpia-choice b{display:block;font-size:17px;margin-bottom:2px}
+.cpia-also{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-weight:600;cursor:pointer}.cpia-also[hidden]{display:none}.cpia-also input{width:20px;height:20px;flex:none}.cpia-also input[hidden]{display:none}
 .cpia-guide-link{min-height:34px;padding:4px 14px;border-radius:999px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font:700 14px system-ui,sans-serif;cursor:pointer}
 .cpia-choose-foot{display:flex;gap:8px;flex-wrap:wrap}
 .cpia-guide-card{width:min(760px,94vw);max-height:92vh;display:flex;flex-direction:column}
@@ -127,19 +128,29 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const problem=Core.sizeProblem(html);if(problem){fail(problem);return}
     const name=Core.nameFromFile(file.name);
     const mode=await chooseMode(name);if(!mode)return;
+    const both=mode.both;
     const newId=SWC()?SWC().newId():'',copy=fastCopy(newId,html);
-    if(mode==='own'){
+    if(mode.how==='own'){
       // Own copies: it is kept in My files FIRST, because the boys' answers are saved against that file.
       const id=await keep(name,html,{id:newId,hold:true});
       if(!id)say('The boys can use the activity, but their answers cannot be saved because it is not in My files.');
-      await open({html,name,mode,file:id||'',copy,copyId:newId,saved:id||''});
+      await open({html,name,mode:'own',file:id||'',copy,copyId:newId,saved:id||''});
+      if(both)void copy.then(()=>addBoth(name,html,id));
       return;
     }
     // The boys' copy goes up first, alone: keeping it in My files at the same time made them wait twice as long.
-    if(await open({html,name,copy,copyId:newId}))void copy.then(()=>keep(name,html,{id:newId}));else dropCopy(newId);
+    if(await open({html,name,copy,copyId:newId}))void copy.then(()=>keep(name,html,{id:newId})).then(id=>{if(both)return addBoth(name,html,id)});else dropCopy(newId);
   });
-  // "How should the boys get this activity?" -> 'watch' | 'own' | null (Cancel / Escape). A real dialog: he must choose.
-  function chooseMode(name){
+  // "Also add it to Class Activities": after the boys have it here, so it never slows the lesson down.
+  async function addBoth(name,html,fileId){
+    try{
+      const done=await Both().addToActivities({name,html,classId,fileId});
+      say(done.hidden?'Also added to Class Activities. It is hidden from the boys there until you press Shown.':'Also added to Class Activities. The boys can see it there now.');
+    }catch(error){fail('It is open here, but it could not be added to Class Activities: '+(error&&error.message||'error')+'.')}
+  }
+  // "How should the boys get this activity?" -> {how:'watch'|'own', both: also add it to Class Activities} | null (Cancel / Escape).
+  // A real dialog: he must choose. activityId: it was already added to Class Activities (it may have been deleted there since).
+  function chooseMode(name,activityId){
     return new Promise(resolve=>{
       // A real modal dialog (top layer): opened from My files, it must show above that window, which is a modal dialog too.
       const back=h('dialog','cpia-choose');back.id='cpiaChoose';
@@ -153,34 +164,26 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       const cancel=h('button','cpia-cancel','Cancel');cancel.type='button';cancel.addEventListener('click',()=>done(null));
       const help=h('button','cpia-guide-link','📘 How to make an Interactive');help.type='button';help.addEventListener('click',()=>guide());
       const foot=h('div','cpia-choose-foot');foot.append(cancel,help);
-      card.append(head,watch,own,foot);back.append(card);
+      const also=h('label','cpia-also'),tick=h('input');tick.type='checkbox';tick.id='cpiaBoth';
+      also.append(tick,h('span',null,'Also add it to Class Activities (hidden from the boys until you show it there)'));
+      if(!Both()||!classId)also.hidden=true;
+      else if(activityId){
+        const text=also.lastChild,ask=text.textContent;tick.hidden=true;text.textContent='✓ Also in Class Activities';
+        Both().inActivities(activityId).then(there=>{if(!there){tick.hidden=false;text.textContent=ask}},()=>{});
+      }
+      card.append(head,watch,own,also,foot);back.append(card);
       const esc=e=>{if(e.key==='Escape'&&!document.getElementById('cpiaGuide')){e.preventDefault();done(null)}};
       let closed=false;
-      function done(mode){if(closed)return;closed=true;try{back.close()}catch(_){}back.remove();document.removeEventListener('keydown',esc,true);resolve(mode)}
+      function done(mode){if(closed)return;closed=true;try{back.close()}catch(_){}back.remove();document.removeEventListener('keydown',esc,true);resolve(mode?{how:mode,both:tick.checked&&!tick.hidden}:null)}
       back.addEventListener('cancel',e=>{e.preventDefault();done(null)});
       document.addEventListener('keydown',esc,true);
       document.body.append(back);back.showModal();watch.focus();
     });
   }
   // ---------- 📘 How to make an Interactive: a short guide with a ready-to-copy note for ChatGPT ----------
-  // The same wording as the Teacher Labs Guide where it applies. The helper is added by SOLS only when each boy has his own
-  // copy, so the activity checks for it and still works fully when everyone watches the teacher's copy.
-  const GUIDE_PROMPT=[
-    'Change my HTML activity so it works in SOLS Class Pointer "Interactive", both when everyone watches the teacher\'s copy and when each boy gets his own copy.',
-    'It must be ONE .html file (up to 5 MB): put all scripts, styles, pictures (as data: URLs) and sounds inside it.',
-    'Do not load anything from the internet (no CDN scripts, no web fonts, no fetch). It runs in a locked box with no internet and no localStorage.',
-    'SOLS adds a small helper, SolsLab, by itself (do not add a script tag for it). It is there only when each boy has his own copy, so always check first: if (window.SolsLab) { ... }. Without it the activity must still work fully, with its own Next / Back buttons, and simply not save.',
-    'When window.SolsLab is there, use ONLY these functions (each returns a Promise):',
-    '',
-    'SolsLab.me()            -> { role: "student" or "teacher" }',
-    'SolsLab.save(key, value) -> saves this boy\'s work. key: letters, digits, - or _ (up to 40). value: plain data (text, numbers, true/false, lists, objects), up to 100 KB. Answers true when saved, false when saving is paused (at most one save every 2 seconds and 500 a day per boy); never treat false as an error.',
-    'SolsLab.load(key)        -> the value saved under that key for this boy, or null if there is none.',
-    'SolsLab.allWork()        -> teachers only: [{ classId, className, studentId, name, key, value, at }] every boy\'s saved work for this activity.',
-    '',
-    'When the page loads: call SolsLab.me(). If role is "student", call SolsLab.load(...) and put the boy back where he was; save with SolsLab.save(...) when his work changes (wait at least 2 seconds between saves, for example save when he finishes a question, not on every key press). Save all his answers under one key, for example SolsLab.save("answers", { "1": "...", "2": "..." }), so the teacher can read them easily. If role is "teacher", just show the activity (the teacher sees every boy\'s saved answers in Class Pointer under 📋 Answers).',
-    'Build the activity in pages (one step, question or slide per page) so the teacher can use Follow me: call SolsLab.page(n, total) at the start and every time the page changes, show page n when SolsLab.onGoToPage(function (n) { ... }) calls you, and use SolsLab.onLock(function (locked) { ... }) to disable my own Next / Back / page buttons while locked (everything else keeps working).',
-    'Use big, clear buttons and text, so it is easy to read on a shared screen.'
-  ].join('\n');
+  // One text for Interactive and Class Activities (shared/activity-both.js), so one file works fully in both.
+  const Both=()=>window.B3ActivityBoth;
+  const GUIDE_PROMPT=Both()?.PROMPT||'';
   function guide(){
     const old=document.getElementById('cpiaGuide');if(old){try{old.close()}catch(_){}old.remove()}
     const back=h('dialog','cpia-choose');back.id='cpiaGuide';back.setAttribute('aria-labelledby','cpiaGuideTitle');
@@ -190,8 +193,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const steps=h('ol');
     for(const s of ['Make your activity as one .html file (for example with ChatGPT). Pictures and sounds go inside the file.',
       'Click 👆 Interactive, choose the file, then choose 👀 Everyone watches my copy or 📘 Each boy gets his own copy.',
-      'It is kept in My files under Interactive, so you can open it again in any lesson.'])steps.append(h('li',null,s));
-    const intro=h('p',null,'So it works both ways, with Follow me and with saved answers, copy this text and give it to ChatGPT together with your activity:');
+      'It is kept in My files under Interactive. Next lesson, open it from there: the answers your boys saved on their own copies are still with it.'])steps.append(h('li',null,s));
+    const intro=h('p',null,'So one file works fully here and in Class Activities, copy this text and give it to ChatGPT together with your activity:');
     const pre=h('pre',null,GUIDE_PROMPT);pre.id='cpiaGuidePrompt';pre.tabIndex=0;
     const row=h('div','cpia-guide-row');
     const copy=h('button','cpia-guide-link','Copy this text');copy.type='button';copy.id='cpiaGuideCopy';
@@ -314,9 +317,11 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(window.ClassPointerTeachHere?.ask(()=>void openSaved(file).catch(error=>fail(error.message))))return null;   // a second tab has no boys to show it to (teach-here.js)
     const saved=await readSaved(file);
     const copy=savedCopy(file.id,saved.html);
-    const name=file.name||saved.name,mode=await chooseMode(name);
+    const name=file.name||saved.name,mode=await chooseMode(name,file.activityId);
     if(!mode)return false;
-    return open({html:saved.html,name,mode,file:mode==='own'?file.id:'',copy,saved:file.id});
+    const opened=await open({html:saved.html,name,mode:mode.how,file:mode.how==='own'?file.id:'',copy,saved:file.id});
+    if(opened&&mode.both)void copy.then(()=>addBoth(name,saved.html,file.id));
+    return opened;
   }
 
   // ---------- The lesson area ----------

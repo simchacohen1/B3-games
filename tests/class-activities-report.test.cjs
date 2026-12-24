@@ -157,6 +157,6 @@ test('the pages are wired, and show answers as text only', () => {
   const html = read('class-activities/report.html'), view = read('class-activities/view.html');
   assert.doesNotMatch(html, /innerHTML|insertAdjacentHTML/);
   assert.match(view, /use\.js\?v=/); assert.match(view, /if \(!teacherClass && window\.ClassActivitiesUse\)/); assert.match(view, /action: 'keepGame'/);
-  assert.match(read('class-activities/teacher.html'), /type: "sols-done"/);
+  assert.match(require('../shared/activity-both.js').PROMPT, /type: "sols-done"/);
   assert.ok(Reports.toolsFor({}, 'et').some(t => t.id === 'activities')); assert.ok(!Reports.toolsFor({}, 'other').some(t => t.id === 'activities'));
 });

@@ -145,34 +145,12 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
       <input type="file" id="file" accept=".html,.htm,text/html">
       <label>Which classes see it</label>
       <div class="classes" id="classes"></div>
+      <label class="keepnote"><input type="checkbox" id="keepBoth" checked> <span id="keepBothText">Use in both: also keep it in Class Pointer, My files (Interactive)</span></label>
       <p class="err" id="uploadErr" role="alert"></p>
       <details class="how" id="how">
-        <summary>How to make an activity save progress and join a live competition (with ChatGPT)</summary>
-        <p class="note" style="margin:6px 0">An activity cannot save by itself (it runs in a locked box with no internet). It can ask this page to save for it, and to count points for a live competition with a leaderboard (open the activity and press 🏆 Competition). Copy the text below and give it to ChatGPT together with your activity. Activities that do not do this work exactly as before. To see one that works, <a href="samples/live-competition-sample.html" download>download the sample competition</a> and upload it.</p>
-        <pre id="howText">Make my HTML activity (one .html file, everything inside it) save each student's progress and send his points to a live class competition.
-
-PART 1: SAVED PROGRESS
-The activity runs inside an iframe, so use only window.postMessage (no network, no localStorage). Use exactly these messages:
-
-1. When the page has loaded, tell the parent page: window.parent.postMessage({ type: "sols-ready" }, "*");
-2. Listen for the saved progress: window.addEventListener("message", function (e) { if (e.data && e.data.type === "sols-load") { restore(e.data.state); } });
-   e.data.state is the saved progress, or null if the student has none yet. Do not save anything until "sols-load" has arrived.
-3. Whenever the student's progress changes, save it: window.parent.postMessage({ type: "sols-save", state: myProgress }, "*");
-   myProgress is a plain object or array (text, numbers, true/false only), at most 100 KB as JSON.
-
-4. When the student has finished the whole activity, tell the site once: window.parent.postMessage({ type: "sols-done" }, "*");
-The teacher reads myProgress in a report, so keep every answer in it with its question, for example: { answers: [{ question: "...", answer: "...", correct: true }] }.
-
-Write a restore(state) function that puts the student back where they were, and a function that builds myProgress from the current state.
-
-PART 2: LIVE COMPETITION
-The site adds a small helper, SolsLab, by itself (do not add a script tag for it, and do not write your own). Always check first: if (window.SolsLab &amp;&amp; SolsLab.score) { ... }
-Every time the student gets something right, call SolsLab.score(points) once, at that moment. points is a whole number from 1 to 1000, for example 10. It is ADDED to his score.
-Only if my activity keeps its own total, call SolsLab.setScore(total) instead, each time the total changes. Never use both.
-Call SolsLab.onStart(function () { ... }) once when the page loads. The function must put the activity back to the first question with 0 points, ready to play. It runs when the teacher starts a competition.
-Never give points twice for the same answer, and give no points for wrong answers.
-Do not build a leaderboard, a start button, a countdown or a "time is up" screen for the competition: the site shows them.
-The activity must also work normally when there is no competition.</pre>
+        <summary>How to make an activity save progress, join a live competition and work in Class Pointer too (with ChatGPT)</summary>
+        <p class="note" style="margin:6px 0">An activity cannot save by itself (it runs in a locked box with no internet). It can ask this page to save for it, and to count points for a live competition with a leaderboard (open the activity and press 🏆 Competition). Copy the text below and give it to ChatGPT together with your activity; the same file then works here and in Class Pointer, Interactive. Activities that do not do this work exactly as before. To see one that works, <a href="samples/live-competition-sample.html" download>download the sample competition</a> and upload it.</p>
+        <pre id="howText"></pre>
         <button class="b alt" id="copyHow" type="button">Copy this text</button>
       </details>
     </div>
@@ -191,6 +169,7 @@ The activity must also work normally when there is no competition.</pre>
 <script src="../usage-log.js?v=20261203-usage1"></script>
 <script src="teacher-preview.js?v=20261210-activities-redesign"></script>
 <script src="../shared/live-scores.js?v=20261223-reports1"></script>
+<script src="../shared/activity-both.js?v=20261224-both1"></script>
 <script>
 (function () {
   'use strict';
@@ -379,7 +358,7 @@ The activity must also work normally when there is no competition.</pre>
     if (a.archived) item('📤', 'Restore from archive', function () { act({ action: 'update', id: a.id, archived: false }); });
     else item('🗄️', 'Archive', function () { api.call({ action: 'update', id: a.id, archived: true }).then(function () { say("Archived \"" + a.name + "\""); return load(); }).catch(fail); });
     item('🗑️', 'Delete', function () {
-      if (confirm('Delete "' + a.name + '" for good? Students will no longer see it, every boy\'s saved progress and report in it are deleted too, and it cannot be brought back.')) act({ action: 'delete', id: a.id });
+      if (confirm('Delete "' + a.name + '" for good? Students will no longer see it, every boy\'s saved progress and report in it are deleted too, and it cannot be brought back. A copy in Class Pointer, My files, stays there.')) act({ action: 'delete', id: a.id });
     }, 'danger');
     menu.hidden = false;
     var r = anchor.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
@@ -419,7 +398,7 @@ The activity must also work normally when there is no competition.</pre>
   function replaceDialog(a) {
     replacing = a.id;
     var wrap = el('div');
-    wrap.appendChild(el('p', { 'class': 'note' }, 'Choose the new .html file. The title, classes and Shown/Hidden stay the same and the version goes up.'));
+    wrap.appendChild(el('p', { 'class': 'note' }, 'Choose the new .html file. The title, classes and Shown/Hidden stay the same and the version goes up. If it is also in Class Pointer, My files, it is replaced there too.'));
     var lab = el('label', { 'class': 'keepnote' });
     var reset = el('input', { type: 'checkbox', 'aria-label': 'Reset progress when replacing', id: 'resetOnReplace' });
     lab.appendChild(reset); lab.appendChild(document.createTextNode("Also reset every boy's saved progress (otherwise each keeps his place)"));
@@ -540,6 +519,16 @@ The activity must also work normally when there is no competition.</pre>
   $('cancelUpload').addEventListener('click', closeUpload);
   $('uploadDlg').addEventListener('mousedown', function (e) { if (e.target === $('uploadDlg')) closeUpload(); });
 
+  // The one text for both places, and "Use in both" (shared/activity-both.js).
+  var both = window.B3ActivityBoth, KEEP_TEXT = $('keepBothText').textContent;
+  $('howText').textContent = both.PROMPT;
+  // A file too big for Class Pointer (5 MB) can still be used here.
+  function resetKeep() { $('keepBoth').disabled = false; $('keepBoth').checked = true; $('keepBothText').textContent = KEEP_TEXT; }
+  $('file').addEventListener('change', function () {
+    var f = this.files[0]; resetKeep();
+    if (f && f.size > 5 * 1024 * 1024) { $('keepBoth').checked = false; $('keepBoth').disabled = true; $('keepBothText').textContent = 'Only for Class Activities: it is too big for Class Pointer (5 MB at most)'; }
+  });
+
   document.getElementById('copyHow').addEventListener('click', function () {
     var text = document.getElementById('howText').textContent, btn = this;
     var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy this text'; }, 2000); };
@@ -553,7 +542,7 @@ The activity must also work normally when there is no competition.</pre>
       if (!/\.html?$/i.test(file.name)) { reject(new Error('That is not an .html file.')); return; }
       if (file.size > maxBytes) { reject(new Error('That file is ' + (file.size / 1048576).toFixed(1) + ' MB, which is bigger than the ' + Math.round(maxBytes / 1048576) + ' MB limit. Make it smaller and try again.')); return; }
       file.text().then(resolve, function () { reject(new Error('That file could not be read.')); });
-    }).then(withScores);
+    });
   }
   // An activity that uses SolsLab.score gets the live score helper put inside it (shared/live-scores-helper.js). Others stay exactly as they are.
   function withScores(html) {
@@ -579,14 +568,21 @@ The activity must also work normally when there is no competition.</pre>
     var title = $('title').value.trim(), ids = checked($('classes')), btn = $('upload'), sent = '';
     if (!title) { err.textContent = 'Give the activity a title.'; return; }
     if (!ids.length) { err.textContent = 'Choose at least one class.'; return; }
-    readHtml($('file').files[0]).then(function (html) {
+    var keep = $('keepBoth').checked, raw = '', kept = '';
+    readHtml($('file').files[0]).then(function (html) { raw = html; return withScores(html); }).then(function (html) {
       sent = html; btn.disabled = true; err.textContent = 'Uploading…';
       return api.call({ action: 'upload', name: title, classIds: ids, html: html });
     }).then(function (d) {
-      err.className = 'err ok'; err.textContent = 'Uploaded. Students in the chosen classes can see it now.';
+      if (!keep) return d;
+      err.textContent = 'Uploaded. Keeping it in Class Pointer too…';
+      // The file as he made it: Class Pointer adds its own helper.
+      return both.keepInMyFiles({ name: title, html: raw, activityId: d.id }).then(function () { kept = ' It is also in Class Pointer, My files, under Interactive.'; },
+        function (e) { kept = 'no'; fail(new Error('The activity was uploaded, but it could not be kept in Class Pointer: ' + e.message + '.')); }).then(function () { return d; });
+    }).then(function (d) {
+      err.className = 'err ok'; err.textContent = 'Uploaded. Students in the chosen classes can see it now.' + (kept === 'no' ? ' It is not in Class Pointer.' : kept);
       if (view.cls && ids.indexOf(view.cls) < 0) { view.cls = ''; $('classPick').value = ''; }
       if (view.folder === 'archive') view.folder = 'all';
-      $('title').value = ''; $('file').value = '';
+      $('title').value = ''; $('file').value = ''; resetKeep();
       setTimeout(closeUpload, 2500);
       return load().then(function () { return makePicture(d.id, sent); });
     }).catch(function (e) { err.className = 'err'; err.textContent = e.message || 'The upload did not work.'; })
@@ -599,14 +595,17 @@ The activity must also work normally when there is no competition.</pre>
   rf.addEventListener('change', function () {
     var a = activities.filter(function (x) { return x.id === replacing; })[0];
     if (!a || !rf.files[0]) return;
-    var resetBox = document.getElementById('resetOnReplace'), reset = !!(resetBox && resetBox.checked), sent = '';
+    var resetBox = document.getElementById('resetOnReplace'), reset = !!(resetBox && resetBox.checked), sent = '', raw = '';
     closeDlg(); say('Replacing the file…');
-    readHtml(rf.files[0]).then(function (html) {
+    readHtml(rf.files[0]).then(function (html) { raw = html; return withScores(html); }).then(function (html) {
       sent = html;
       var req = { action: 'upload', id: a.id, name: a.name, classIds: a.classIds, html: html };
       if (reset) req.resetProgress = true; // otherwise every boy keeps his saved progress
       return api.call(req);
-    }).then(function () { say('File replaced.'); return load().then(function () { return makePicture(a.id, sent); }); })
+    }).then(function () {
+      return both.updateMyFiles({ activityId: a.id, html: raw }).then(function (n) { return n ? 'File replaced, in Class Pointer too.' : 'File replaced.'; },
+        function (e) { fail(new Error('The file was replaced here, but Class Pointer still has the old one: ' + e.message + '.')); return 'File replaced here only.'; });
+    }).then(function (text) { say(text); return load().then(function () { return makePicture(a.id, sent); }); })
       .catch(function (e) { say('', false); fail(e); });
   });
 

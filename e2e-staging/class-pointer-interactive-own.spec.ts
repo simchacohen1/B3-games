@@ -124,7 +124,7 @@ test('1. the teacher starts a lesson, two boys join, and he chooses "Each boy ge
   await expect(guide).toBeVisible();
   await expect(guide.locator('h2')).toHaveText('📘 How to make an Interactive');
   const note = guide.locator('#cpiaGuidePrompt');
-  for (const must of ['if (window.SolsLab)', 'SolsLab.page(n, total)', 'SolsLab.onGoToPage', 'SolsLab.onLock', 'SolsLab.save(key, value)', 'SolsLab.load(key)']) await expect(note).toContainText(must);
+  for (const must of ['if (window.SolsLab && SolsLab.save)', 'SolsLab.page(n, total)', 'SolsLab.onGoToPage', 'SolsLab.onLock', 'SolsLab.save("progress", progress)', 'SolsLab.load("progress")', 'sols-done']) await expect(note).toContainText(must);
   // The whole guide is on screen; only the note box scrolls inside itself if it must.
   const box = await guide.locator('.cpia-guide-card').boundingBox();
   expect(box && box.y >= 0 && box.y + box.height <= 768 && box.x >= 0 && box.x + box.width <= 1366, 'the guide fits on screen').toBe(true);

@@ -17,7 +17,7 @@ test('the teacher chooses: everyone watches my copy (as today) or each boy gets 
   assert.match(mode,/👀 Everyone watches my copy/);
   assert.match(mode,/📘 Each boy gets his own copy/);
   assert.match(mode,/const mode=await chooseMode\(name\);if\(!mode\)return;/,'a new file asks first');
-  assert.match(mode,/const name=file\.name\|\|saved\.name,mode=await chooseMode\(name\)/,'My files Open asks too');
+  assert.match(mode,/const name=file\.name\|\|saved\.name,mode=await chooseMode\(name,file\.activityId\)/,'My files Open asks too');
   assert.match(read('class-pointer-prototype/teacher-files.js'),/if\(ok===null\)\{say\(''\);return false\}/,'Cancel in the dialog is not an error');
   // Opened from My files (itself a modal dialog), the choice must be a modal dialog too, or it hides behind that window.
   assert.match(mode,/const back=h\('dialog','cpia-choose'\)/);
@@ -128,16 +128,6 @@ test('📘 How to make an Interactive: a guide button on the start screen and in
   // A real modal dialog, so it shows above the mode choice and My files.
   assert.match(mode, /const back=h\('dialog','cpia-choose'\);back\.id='cpiaGuide'/);
   assert.match(mode, /document\.body\.append\(back\);back\.showModal\(\);copy\.focus\(\)/);
-  // The note: one file, no internet, works without the helper, the same functions and wording as the Labs Guide.
-  const note = mode.slice(mode.indexOf('const GUIDE_PROMPT=['), mode.indexOf("].join('\\n');", mode.indexOf('const GUIDE_PROMPT=[')));
-  for (const must of ['ONE .html file', 'no CDN scripts, no web fonts, no fetch', 'if (window.SolsLab)', 'SolsLab.me()', 'SolsLab.save(key, value)', 'SolsLab.load(key)', 'SolsLab.allWork()',
-    'SolsLab.page(n, total)', 'SolsLab.onGoToPage(function (n)', 'SolsLab.onLock(function (locked)', 'never treat false as an error', '📋 Answers'])
-    assert.ok(note.includes(must), 'the note says: ' + must);
-  assert.ok(!note.includes('classList'), 'no class list here (not offered in Class Pointer)');
-  assert.ok(!note.includes('<script src'), 'SOLS adds the helper itself');
-  // Same wording as the Labs Guide for the shared parts.
-  const labs = read('labs/guide.html').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-  for (const line of ['SolsLab.save(key, value) -> saves this boy', 'SolsLab.load(key)        -> the value saved under that key for this boy, or null if there is none.',
-    'so the teacher can use Follow me: call SolsLab.page(n, total) at the start and every time the page changes'])
-    assert.ok(labs.includes(line) && note.includes(line.replace(/\\'/g, "'")), 'same wording as Labs: ' + line.slice(0, 40));
+  // The note is the one text shared with Class Activities (tests/activity-both.test.cjs checks what it says).
+  assert.match(mode, /const GUIDE_PROMPT=Both\(\)\?\.PROMPT\|\|''/);
 });
