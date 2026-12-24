@@ -24,6 +24,7 @@ for (const role of ['teacher', 'student'] as const) for (const [size, width, hei
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${size}-${role}-${rel.replace(/[\/]/g, '_')}.png`) }); }
       if (new URL(page.url()).pathname !== '/' + rel || rel === 'principal-watch/index.html') return;   // the page sent this visitor on
       const seen = await page.evaluate(() => {
+        window.scrollTo({ top: 0, behavior: 'instant' });   // Story Timing scrolls itself to the paragraph in use
         const out: any = { covered: !!document.querySelector('#b3StudentLockCover:not([hidden]),#b3-gate-overlay'), count: document.querySelectorAll('#b3BackNav').length };
         for (const id of ['b3NavBack', 'b3NavHome']) {
           const el = document.getElementById(id), r = el?.getBoundingClientRect(); if (!r) { out[id] = 'missing'; continue; }
