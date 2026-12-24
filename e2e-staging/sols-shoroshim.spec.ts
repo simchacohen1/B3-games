@@ -158,7 +158,10 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await expect(boy5.locator('.sols-head')).toContainText('SOLS Shoroshim');
     await expect(boy5.locator('.sols-week')).toHaveCount(30);
     await fits(boy5);
+    await expect(boy5.locator('.sols-week').first()).toBeVisible({ timeout: 60000 });   // the lock check has finished
     await expect(boy5.locator('#b3HomeButton')).toBeHidden({ timeout: 10000 });   // one way back only
+    const card = await boy5.locator('.sols-card').boundingBox(), bug = await boy5.getByText('Report a bug').first().boundingBox();
+    if (bug) expect(card!.y + card!.height, 'Report a bug has its own space').toBeLessThanOrEqual(bug.y);
     await shot(boy5, 'b5-list-week-13');
     const w = await words(boy5);
     expect(w.size).toBe(10);
