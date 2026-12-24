@@ -605,7 +605,7 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
     }).then(function () {
       return both.updateMyFiles({ activityId: a.id, html: raw }).then(function (n) { return n ? 'File replaced, in Class Pointer too.' : 'File replaced.'; },
         function (e) { fail(new Error('The file was replaced here, but Class Pointer still has the old one: ' + e.message + '.')); return 'File replaced here only.'; });
-    }).then(function (text) { say(text); return load().then(function () { return makePicture(a.id, sent); }); })
+    }).then(function (text) { say(text); return load().then(function () { return makePicture(a.id, sent); }).then(function () { say(text); }); })
       .catch(function (e) { say('', false); fail(e); });
   });
 

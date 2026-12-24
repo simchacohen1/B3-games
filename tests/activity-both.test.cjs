@@ -87,3 +87,8 @@ test('a refusal is passed on, and "could not hide" is told', async () => {
   world({ fail: b => b.action === 'update' });
   assert.equal((await Both.addToActivities({ name: 'x', html: HTML, classId: 'c1' })).hidden, false);
 });
+
+test('after Replace the teacher sees the result: the picture message does not wipe it out', () => {
+  const page = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-activities', 'teacher.html'), 'utf8');
+  assert.match(page, /return makePicture\(a\.id, sent\); \}\)\.then\(function \(\) \{ say\(text\); \}\)/);
+});
