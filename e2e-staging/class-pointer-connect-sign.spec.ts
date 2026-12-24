@@ -32,7 +32,7 @@ test.afterAll(async () => { for (const c of contexts) await c.close().catch(() =
 const BLOCK_PEER = () => {
   const Real = window.WebSocket;
   (window as any).WebSocket = function (url: string, protocols?: string | string[]) {
-    return new Real(/peerjs\.com/.test(String(url)) ? 'wss://127.0.0.1:1/' : url, protocols as any);
+    return new Real(/peerjs\.com|peer\.sols\.tools/.test(String(url)) ? 'wss://127.0.0.1:1/' : url, protocols as any);
   } as any;
   Object.assign((window as any).WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3, prototype: Real.prototype });
 };
@@ -42,7 +42,7 @@ async function newPage(browser: Browser, blockPeer = false) {
   contexts.push(ctx);
   if (blockPeer) {
     await ctx.addInitScript(BLOCK_PEER);
-    await ctx.route(/peerjs\.com/, route => route.abort());
+    await ctx.route(/peerjs\.com|peer\.sols\.tools/, route => route.abort());
   }
   const page = await ctx.newPage();
   page.on('dialog', dialog => dialog.accept().catch(() => undefined));
