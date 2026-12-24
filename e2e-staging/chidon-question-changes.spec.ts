@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { credentials, teacher, shooter, studentPage, VIEW } from './posuk-smaller-common';
 import { signInAdult } from './staging-common';
+import { findOverlaps, OVERLAP_SIZES } from '../e2e/helpers/overlap-detector';
 
 // Chumash Chidon, teacher view: Redo this question, Make new questions and Undo, for the teacher's own class; "All classes" for the
 // owner only. A boy's old answers stay with the questions he answered. Uses the real staging function (and a little real AI), the run's
@@ -109,6 +110,15 @@ test('redo, new and undo change one class, and a boy never gets old answers on n
   await change(t, '#teacherRedoBtn', /^This question was replaced for Class/, 'chidon-2-redo-asks-first');
   await expect(t.locator('#questionText')).not.toHaveText('Test: what was called day?');
   await see(t, 'chidon-3-one-question-replaced', '#teacherQuestionTools');
+  // The buttons and their message sit on nothing else, at a laptop, a small laptop and a Chromebook size.
+  for (const size of OVERLAP_SIZES) {
+    await t.setViewportSize({ width: size.width, height: size.height });
+    await t.locator('#teacherQuestionTools').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await t.waitForTimeout(300);
+    await expect(t.locator('#teacherUndoBtn')).toBeInViewport({ ratio: 1 });
+    expect((await findOverlaps(t, true)).map(o => `${size.name}: ${o.a} ON ${o.b}`)).toEqual([]);
+  }
+  await t.setViewportSize(VIEW);
   const own = await db('GET', OWN);
   expect(own.items.map((i: any) => i.question)[0]).toBe('Test: who called?');
   expect(own.items).toHaveLength(2);
