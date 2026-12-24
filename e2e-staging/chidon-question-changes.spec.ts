@@ -44,6 +44,12 @@ async function relay(page: Page) {
     await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
   });
 }
+// Screenshots with the teacher's buttons (or the boy's question) in the middle of the screen.
+async function see(page: Page, name: string, at = '#questionText') {
+  await page.locator(at).evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(400);
+  await shot(page, name);
+}
 const url = (extra = '') => `${SITE}/record_pesukim/student.html?sefer=Bereishis&perek=1&posuk=5&mode=quiz${extra}`;
 async function adultPage(browser: Browser, account: ReturnType<typeof teacher>) {
   const page = await (await browser.newContext({ viewport: VIEW })).newPage();
@@ -93,13 +99,13 @@ test('redo, new and undo change one class, and a boy never gets old answers on n
   await expect(t.locator('#teacherUndoBtn')).toBeDisabled();
   await t.locator('#questionNextBtn').click();
   await expect(t.locator('#questionText')).toHaveText('Test: what was called day?');
-  await shot(t, 'chidon-1-teacher-three-buttons');
+  await see(t, 'chidon-1-teacher-three-buttons', '#teacherQuestionTools');
   await t.locator('#teacherRegenBtn').click();
   await expect(t.locator('#teacherQuestionAllRow')).toBeHidden();
   await t.getByRole('button', { name: 'Cancel' }).click();
   await change(t, '#teacherRedoBtn', /^This question was replaced for Class/, 'chidon-2-redo-asks-first');
   await expect(t.locator('#questionText')).not.toHaveText('Test: what was called day?');
-  await shot(t, 'chidon-3-one-question-replaced');
+  await see(t, 'chidon-3-one-question-replaced', '#teacherQuestionTools');
   const own = await db('GET', OWN);
   expect(own.items.map((i: any) => i.question)[0]).toBe('Test: who called?');
   expect(own.items).toHaveLength(2);
@@ -113,7 +119,7 @@ test('redo, new and undo change one class, and a boy never gets old answers on n
   await expect(boy.locator('#questionText')).toHaveText(shown(own.items[1].question), { timeout: 60000 });
   await expect(saved(boy)).toContainText('Test: who called?');
   await expect(saved(boy)).not.toContainText('Question 2');
-  await shot(boy, 'chidon-4-boy-new-question-is-empty-old-answer-kept');
+  await see(boy, 'chidon-4-boy-new-question-is-empty-old-answer-kept');
 
   // A whole new set while he is on the page: his question is still checked, by its own id.
   await change(t, '#teacherRegenBtn', /^New questions are ready for Class/, 'chidon-5-make-new-asks-first');
@@ -124,17 +130,17 @@ test('redo, new and undo change one class, and a boy never gets old answers on n
   await expect(boy.locator('#questionText')).toHaveText(shown(fresh.items[0].question), { timeout: 60000 });
   await boy.waitForTimeout(3000);
   await expect(saved(boy)).toBeEmpty();
-  await shot(boy, 'chidon-6-boy-new-set-starts-empty');
+  await see(boy, 'chidon-6-boy-new-set-starts-empty');
 
   // Undo twice: back to the shared questions, and his old answers are there again.
   await change(t, '#teacherUndoBtn', /^The old questions are back for Class/, 'chidon-7-undo-asks-first');
   await change(t, '#teacherUndoBtn', /^The old questions are back for Class/, 'chidon-8-undo-again');
   expect(await db('GET', OWN)).toBeNull();
   await expect(t.locator('#teacherUndoBtn')).toBeDisabled();
-  await shot(t, 'chidon-9-old-questions-back');
+  await see(t, 'chidon-9-old-questions-back', '#teacherQuestionTools');
   await boy.reload({ waitUntil: 'domcontentloaded' });
   await expect(saved(boy)).toContainText('Test: who called?', { timeout: 60000 });
-  await shot(boy, 'chidon-10-boy-old-answers-back');
+  await see(boy, 'chidon-10-boy-old-answers-back');
 
   // A teacher cannot change every class, also not by going around the page.
   const status = await t.evaluate(async key => {
