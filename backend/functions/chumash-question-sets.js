@@ -21,6 +21,9 @@ const core = require('./chumash-question-sets-core.cjs');
 
 const OWNER_EMAIL = 'simcha5770@gmail.com';
 const TEACHER_PROVIDERS = ['google.com'];
+// index.js holds the Torah Umesorah classroom translations and hands its lookup over here, so new and redone questions use them too.
+let classroomReference;
+exports.setClassroomReference = lookup => { classroomReference = lookup; };
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 const store = () => ({ get: async p => (await admin.database().ref(p).get()).val(), update: u => admin.database().ref().update(u) });
 
@@ -46,7 +49,7 @@ exports.regenerateComprehensionQuestions = onRequest(
       res.status(200).json(await core.teacherAction({
         store: store(), ownerEmail: OWNER_EMAIL, providers: TEACHER_PROVIDERS,
         cacheKey: ask => paidCacheKey('generateComprehensionQuestions', ask),
-        generate: (ask, opts) => generateComprehensionItems(ask, { ...opts, apiKey: ANTHROPIC_API_KEY.value() })
+        generate: (ask, opts) => generateComprehensionItems(ask, { ...opts, apiKey: ANTHROPIC_API_KEY.value(), reference: classroomReference })
       }, token, body));
     } catch (err) {
       const code = Number.isInteger(err.code) ? err.code : 500;

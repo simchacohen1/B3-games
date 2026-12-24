@@ -48,8 +48,14 @@ test('reference translations come from the sefer being practiced, not always Gen
 test('every reference lookup passes the sefer through',()=>{
   const kehot=[...backend.matchAll(/fetchPosukPracticeKehotReference\((.*?)\);/g)].map(m=>m[1]);
   const tu=[...backend.matchAll(/fetchPosukPracticeTorahUmesorahReference\((.*?)\);/g)].map(m=>m[1]);
-  assert.equal(kehot.length,4);assert.equal(tu.length,5);
+  assert.equal(kehot.length,4);assert.equal(tu.length,4);
   for(const args of [...kehot,...tu])assert.match(args,/\.sefer$/,args);
+  // The Chidon question generator lives in its own file and is handed the classroom lookup by both of its users.
+  const generator=fs.readFileSync('backend/functions/comprehension-generator.cjs','utf8');
+  assert.match(generator,/= reference\(perekNum, posukNum, posukNum, \(body \|\| \{\}\)\.sefer\);/);
+  assert.match(backend,/generateComprehensionItems\([^\n]*reference: fetchPosukPracticeTorahUmesorahReference \}/,'first questions of a posuk');
+  assert.match(backend,/require\("\.\/chumash-question-sets"\)\.setClassroomReference\(fetchPosukPracticeTorahUmesorahReference\);/,'teacher: new and redo');
+  assert.match(fs.readFileSync('backend/functions/chumash-question-sets.js','utf8'),/generateComprehensionItems\(ask, \{[^\n]*reference: classroomReference \}/);
 });
 
 test('grader prompts no longer credit a name just by its position',()=>{

@@ -1781,6 +1781,7 @@ exports.generateComprehensionQuestions = onRequest(
 );
 
 // Teacher: new questions, redo one question, undo (own class, or every class for the owner). See chumash-question-sets.js.
+require("./chumash-question-sets").setClassroomReference(fetchPosukPracticeTorahUmesorahReference);
 exports.regenerateComprehensionQuestions = require("./chumash-question-sets").regenerateComprehensionQuestions;
 
 /**
