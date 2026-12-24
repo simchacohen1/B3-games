@@ -169,7 +169,10 @@ test('4. next lesson: opened again from My files, the boy\'s answers are still t
   await lesson(); await b.reload({ waitUntil: 'domcontentloaded' }); await boyJoined();
   expect((await openKept(STAMP)).id).toBe(fileId);
   await t.locator('#cpiaChoose [data-mode="own"]').click();
-  await expect(own().getByRole('button', { name: 'Noach' })).toBeDisabled({ timeout: 90000 });
+  // Back where he stopped (page 2), and one page back his answer is there.
+  await expect(own().locator('#pageNum')).toHaveText('Page 2 of 2', { timeout: 90000 });
+  await own().locator('#back').click();
+  await expect(own().getByRole('button', { name: 'Noach' })).toBeDisabled();
   await expect(own().locator('#note')).toHaveText('Noach (right)');
   await shot(b, 'boy-next-lesson-his-answer-is-still-there');
   await t.locator('.cpia-stop').click();
