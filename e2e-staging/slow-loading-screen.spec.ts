@@ -114,7 +114,21 @@ for (const [name, url] of [['arcade', '/multiplayer/index.html'], ['manhunt-and-
 
 test('finished pages: the home button is under the page, never above it', async () => {
   for (const [name, url] of [['arcade', '/multiplayer/index.html'], ['playground', '/multiplayer/playground.html'], ['board-games', '/multiplayer/game.html'], ['dreidel-on-ice', '/multiplayer/ice.html'], ['game-show', '/game-show/player.html']]) {
-    await boy.goto(SITE + url, { waitUntil: 'load' });
+    await boy.goto(SITE + url, { waitUntil: 'commit' });
+    // From the first moment: how long "Report a bug" sits on the home button without a break (both really visible).
+    await boy.evaluate(() => {
+      const w = window as any; w.__cover = { longest: 0, total: 0, both: 0 }; let since = 0, last = performance.now();
+      setInterval(() => {
+        const now = performance.now(), A = document.getElementById('b3HomeButton'), B = document.getElementById('b3-report-bug-root');
+        const a = A?.getBoundingClientRect(), b = B?.getBoundingClientRect();
+        const up = !!a && !!b && a.height > 0 && b.height > 0 && getComputedStyle(A!).visibility === 'visible' && getComputedStyle(B!).visibility === 'visible' && !document.getElementById('b3-slow-load');
+        const on = up && a!.left < b!.right && b!.left < a!.right && a!.top < b!.bottom && b!.top < a!.bottom;
+        if (up) w.__cover.both += now - last;
+        if (on) { since = since || last; w.__cover.total += now - last; w.__cover.longest = Math.max(w.__cover.longest, now - since); } else since = 0;
+        last = now;
+      }, 40);
+    });
+    await boy.waitForLoadState('load');
     await expect(boy.locator('#b3-slow-load')).toHaveCount(0, { timeout: 30000 });
     await expect(boy.getByText(/Checking…/).filter({ visible: true })).toHaveCount(0, { timeout: 30000 });
     await boy.waitForTimeout(3000);
@@ -136,7 +150,9 @@ test('finished pages: the home button is under the page, never above it', async 
       if (!covered && i > 5) break;
       await boy.waitForTimeout(500);
     }
-    console.log('corner', name, times.join(', '));
+    const cover = await boy.evaluate(() => (window as any).__cover);
+    console.log('corner', name, times.join(', '), 'cover', JSON.stringify(cover));
+    expect(cover.longest, name + ': Report a bug leaves the home button at once').toBeLessThan(500);
     await shot(boy, 'settled-' + name);
     expect(covered, name + ': Report a bug does not stay on the home button').toBe(false);
     if (at.shown && at.title !== null) expect(at.row!, name + ': the home button is below the title').toBeGreaterThan(at.title);
