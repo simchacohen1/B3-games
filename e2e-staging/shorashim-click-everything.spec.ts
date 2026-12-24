@@ -113,7 +113,9 @@ test('every button and card on the boy home and game screens does something; Ski
     const ids: string[] = vocab.levels[0].ids;
     const rec = (state: string) => ({ s: state, right: { heb_to_meaning: 2, meaning_to_heb: 1 }, wrong: state === 'needs' ? { heb_to_meaning: 1 } : {}, rightDays: ['2026-12-08'], recheck: 0, due: state === 'mastered' ? '2099-01-01' : '2026-12-08', gap: 1, recent: [], first: '2026-12-08', last: '2026-12-08', lastAct: 'match', m: 0, src: 'new' });
     const seeded: Record<string, any> = {};
-    ids.slice(0, 3).forEach(i => { seeded[i] = rec('mastered'); }); ids.slice(3, 7).forEach(i => { seeded[i] = rec('learning'); }); seeded[ids[7]] = rec('needs');
+    // a level is 5 words: on level 1 two mastered, one learning, one needs practice, one still new (and some learning words after it)
+    ids.slice(0, 2).forEach(i => { seeded[i] = rec('mastered'); }); seeded[ids[2]] = rec('learning'); seeded[ids[3]] = rec('needs'); ids.slice(5, 8).forEach(i => { seeded[i] = rec('learning'); });
+    const SAYS: Record<string, string> = { mastered: 'mastered', learning: 'still learning', needs: 'needs practice', '': 'new word' };
     await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: seeded, profile: { start: 1, startBy: 'test', placedAt: 1, level: 1, openLevels: [1], completed: [] } });
     const sumCounts = (words: any) => Object.values(words).reduce((tot: number, w: any) => tot + Object.values(w.right || {}).concat(Object.values(w.wrong || {})).reduce((a: number, b: any) => a + Number(b), 0), 0);
     const countsBefore = sumCounts(seeded);
@@ -145,17 +147,17 @@ test('every button and card on the boy home and game screens does something; Ski
     await expect(s.locator('#v-home')).toBeVisible();
     await mark('#tabs .tab');
 
-    // ---- the ten word cards: each shows its word and how he is doing (sound only from a speaker button)
+    // ---- the five word cards of his level: each shows its word and how he is doing (sound only from a speaker button)
     const tiles = s.locator('#tiles .tile');
-    await expect(tiles).toHaveCount(10);
-    for (let i = 0; i < 10; i++) {
+    await expect(tiles).toHaveCount(5);
+    const states: string[] = [];
+    for (let i = 0; i < 5; i++) {
       await doesSomething(tiles.nth(i), 'word card ' + (i + 1), { x: 12, y: 12 });   // the corner of the card, away from its small speaker
       const msg = (await statusText()) || '';
-      if (i < 3) expect(msg).toContain('mastered');
-      else if (i < 7) expect(msg).toContain('still learning');
-      else if (i === 7) expect(msg).toContain('needs practice');
-      else expect(msg).toContain('new word');
+      const st = (seeded[(await tiles.nth(i).getAttribute('data-id')) || ''] || { s: '' }).s; states.push(st);
+      expect(msg, 'card ' + (i + 1)).toContain(SAYS[st]);
     }
+    expect(states.sort(), 'every kind of word was on the screen').toEqual(['', 'learning', 'mastered', 'mastered', 'needs']);
     await mark('#tiles .tile');
     // the little speaker on each learned card
     const tileSay = s.locator('#tiles .tile .say');
@@ -171,7 +173,16 @@ test('every button and card on the boy home and game screens does something; Ski
     const left = await s.evaluate(() => Array.from(document.querySelectorAll('#stage button, #stage a[href], #stage [tabindex], header a[href], #tabs a[href], #tabs button')).filter((e: any) => {
       const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && !e.closest('.hidden') && !e.disabled && !e.dataset.e2eClicked;
     }).map((e: any) => e.id || e.className || e.tagName));
-    expect(left.sort(), 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['back', 'friendsBtn', 'rewardsBtn', 'speedBtn', 'startBtn', 'tabhome', 'wallBtn']);
+    expect(left.sort(), 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['back', 'extraBtn', 'friendsBtn', 'knowBtn', 'retestBtn', 'rewardsBtn', 'shoreshBtn', 'speedBtn', 'startBtn', 'tabhome', 'wallBtn']);
+
+    // ---- Extra games (tracing and memory flip, his own choice), Words I know, Test my level again: each opens its screen and comes back
+    for (const [btn, view, back] of [['#extraBtn', '#v-extra', '#extraBack'], ['#knowBtn', '#v-know', '#knowBack'], ['#retestBtn', '#v-rintro', '#rbackBtn']]) {
+      await s.locator(btn).click(); await expect(s.locator(view), btn + ' opens its screen').toBeVisible();
+      expect(await unreachable(s), btn + ': every button reachable').toEqual([]); expect(await overlaps(s), btn + ' overlaps').toEqual([]); await noScroll(s, btn);
+      await s.locator(back).click(); await expect(s.locator('#v-home'), back + ' goes back').toBeVisible();
+    }
+    // Shoresh games are closed until he finishes a level, and the button says so
+    await doesSomething(s.locator('#shoreshBtn'), 'Shoresh games (closed)'); await expect(s.locator('#v-home')).toBeVisible();
 
     // ---- rewards, friends and the two links
     await s.locator('#rewardsBtn').click();
@@ -222,12 +233,12 @@ test('every button and card on the boy home and game screens does something; Ski
       }
       if (screens === 1) await shot(s, 'game-screen-with-skip-button-' + game);
       // skip: same question number, same points, nothing marked right or wrong, a different game style
-      const qBefore = await s.locator('#qCount').textContent(), pts = await s.locator('#hudPts').textContent();
+      const qBefore = await s.locator('#qCount').getAttribute('data-n'), pts = await s.locator('#hudPts').textContent();
       await s.locator('#skipBtn').click();
       await expect.poll(async () => ((await s.locator('#v-q').getAttribute('data-game')) || '') + ((await s.locator('#v-q:not(.hidden)').count()) ? 'q' : 'x'), { timeout: 8000 }).not.toBe(game + 'q');
       await waitQuestion();
       skips++; skippedFrom.push(game);
-      expect(await s.locator('#qCount').textContent(), 'a skipped question does not move the round on').toBe(qBefore);
+      expect(await s.locator('#qCount').getAttribute('data-n'), 'a skipped question does not move the round on').toBe(qBefore);   // the number itself: a whole-board game shows "One board" instead
       expect(await s.locator('#hudPts').textContent(), 'a skip earns and loses no points').toBe(pts);
       expect(await s.locator('#segs i.ok, #segs i.miss').count(), 'a skip is neither right nor wrong').toBe(0);
       expect(await s.locator('#v-q').getAttribute('data-game'), 'a different game style after the skip').not.toBe(game);
