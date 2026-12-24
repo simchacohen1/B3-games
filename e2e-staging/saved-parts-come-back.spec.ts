@@ -17,8 +17,9 @@ test('a refresh in the middle of Smaller parts: same posuk, saved parts back, he
   await openPosuk(page, SITE, 23, 9);
   await wholePosuk(page);
   await page.goto(SITE + '/record_pesukim/student.html', { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => typeof (window as any).applyDeepLinkFromURL === 'function' && document.querySelector('#perekSelect option[value="23"]'), null, { timeout: 60000 });
-  await page.evaluate(() => { history.replaceState(null, '', '?sefer=Bereishis&perek=23&posuk=9'); (window as any).applyDeepLinkFromURL(); history.replaceState(null, '', location.pathname); });
+  const pick = (label: RegExp) => page.locator('.pk-btn').filter({ hasText: label }).filter({ visible: true }).first();
+  await pick(/Bereishis/).click({ timeout: 60000 });
+  await pick(/^כ״ג/).click(); await pick(/^ט׳/).click();
   await expect(page.locator('#smallOnBtn')).toBeVisible({ timeout: 60000 });
   await page.locator('#smallOnBtn').click();
   await recordPart(page, 0); await recordPart(page, 1);
