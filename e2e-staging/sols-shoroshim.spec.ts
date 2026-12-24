@@ -110,7 +110,7 @@ async function playFlashcards(page: Page, w: Map<string, string>) {
   for (let i = 0; i < w.size; i++) {
     await expect(page.locator('.sols-gamebar .sols-clock')).toHaveText(`${i + 1} / ${w.size}`);
     const he = (await page.locator('.sols-fc-he').textContent())!;
-    if (i === 0) await shot(page, 'flashcards-hebrew');
+    if (i === 0) { await expect(page.locator('#status')).toHaveText(''); await shot(page, 'flashcards-hebrew'); }   // no "Score saved" left from the last game
     await page.locator('.sols-flashcard').click();
     await expect(page.locator('.sols-fc-en')).toHaveText(w.get(he)!);
     if (i === 0) { await fits(page); await shot(page, 'flashcards-english'); }

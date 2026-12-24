@@ -89,6 +89,8 @@ async function start() {
   }
 
   const sols = mountSols($("sols"), host);
+  // A new game clears the last game's "Score saved" (Flashcards saves no score, so it must not show there).
+  $("sols").addEventListener("click", event => { if (event.target.closest('[data-act="play"],[data-act="again"]')) say(""); });
   const refresh = () => {
     const week = weekNow(record, now()).week;
     if (week !== host.currentWeek) sols.update({currentWeek: week});
