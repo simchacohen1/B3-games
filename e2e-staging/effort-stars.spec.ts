@@ -196,6 +196,7 @@ test('My Island and Prize Store use the same stars; buildings give materials; on
     await p.goto(SITE + '/my-island/index.html', { waitUntil: 'domcontentloaded' });
     await expect(p.locator('#loading')).toBeHidden({ timeout: 60000 });
     await expect(p.locator('body')).toHaveClass(/effort-on/, { timeout: 30000 });
+    await expect(p.locator('#points')).toHaveText(/\d/, { timeout: 30000 });   // the total is filled in a moment later
   };
   const stars = async () => Number((await p.locator('#points').innerText()).replace(/[^0-9]/g, ''));
   await openIsland();
