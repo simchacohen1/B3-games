@@ -40,19 +40,8 @@
       const s=document.createElement('script');s.src=new URL('vendor/rrweb.umd.min.js?v=20261208-tiles1',here).href;s.onload=resolve;s.onerror=reject;document.head.appendChild(s);
     });
   }
-  let reserve=null;
-  function showNote(on){
-    if(!on){if(note)note.remove();note=null;if(reserve){reserve.remove();reserve=null}return}
-    if(note)return;
-    note=document.createElement('div');note.id='cpMirrorNote';note.className='rr-block';note.setAttribute('role','status');
-    note.textContent='Your teacher or principal can see your sols.tools screen';
-    note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:2147483000;max-width:calc(100vw - 12px);white-space:nowrap;padding:3px 9px;border-radius:999px;background:#1e293b;color:#fff;font:12px/1.4 system-ui,sans-serif;opacity:.88;pointer-events:none';
-    // The note gets its own strip along the bottom edge: the page body is made 20px shorter so nothing sits under it.
-    reserve=document.createElement('style');reserve.id='cpMirrorReserve';reserve.textContent='html{overflow:hidden!important;height:100%!important}body{height:calc(100% - 20px)!important;overflow:auto!important;box-sizing:border-box!important}';
-    (document.head||document.documentElement).appendChild(reserve);
-    // Child of <html>, not <body>: some pages hide every body child while a login gate is up, and the boy must still see the note.
-    document.documentElement.appendChild(note);
-  }
+  // The boy's page shows nothing while it is looked at (24 Dec 2026). One general line is always on his Home page instead (index.html,
+  // #teacherViewLine): the same whether or not anyone is watching.
   async function pack(events){
     const text=JSON.stringify(events);
     if(text.length>3000&&typeof CompressionStream==='function'){
@@ -275,7 +264,7 @@
     stopFn=null;buf=[];bytes=0;since=0;fullAt=0;clearTimeout(timer);timer=0;clearTimeout(fullTimer);fullTimer=0;
   }
   function restart(){stopRecording();if(level!=='off')startRecording()}
-  function off(){level='off';slow=false;send=null;stopRecording();clearTimeout(staleTimer);staleTimer=0;showNote(false)}
+  function off(){level='off';slow=false;send=null;stopRecording();clearTimeout(staleTimer);staleTimer=0}
   // The teacher asks for 'light' (small tile), 'full' (the boy he opened large) or 'off'. His page repeats the ask every few seconds;
   // if the asking stops (he closed the page, the connection dropped) this page switches itself off.
   // nextSlow: another boy is open large, so this one's small tile is not on show and is sent only every few seconds.
@@ -285,7 +274,7 @@
     send=sendFn;connAlive=aliveFn||null;
     clearTimeout(staleTimer);staleTimer=setTimeout(off,STALE_MS);
     const changed=next!==level||slow!==(nextSlow===true);
-    level=next;slow=nextSlow===true;showNote(true);
+    level=next;slow=nextSlow===true;
     if(!stopFn&&!starting){
       starting=true;
       try{await loadLib();if(level!=='off')startRecording()}catch{off()}

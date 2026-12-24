@@ -98,9 +98,14 @@
   // the banner only appears once the trouble has lasted BANNER_DELAY, and it goes away the moment the boy is connected.
   const BANNER_DELAY=5000;
   let bannerEl=null,bannerWant=null,bannerSince=0,bannerTimer=null;
+  // A boy gets no message only because his teacher opened Class Pointer or is looking (24 Dec 2026). So trouble with the connection is shown
+  // only when it matters to him: his teacher is sharing something, he opened the Class Pointer page himself, or he has something to do about it.
+  let teacherIsSharing=()=>false;   // set below, once this page follows the lesson
+  const FOR_HIM=/removed you|already connected|sign-in was not accepted|sign out and sign in|not in a class|no internet/i;
+  const bannerAllowed=()=>presentationView||teacherIsSharing()||FOR_HIM.test(bannerWant?.text||'');
   function paintBanner(){
     try{
-      if(!bannerWant||persistentShareWindow||typeof document.body?.appendChild!=='function'){if(bannerEl)bannerEl.style.display='none';return}
+      if(!bannerWant||!bannerAllowed()||persistentShareWindow||typeof document.body?.appendChild!=='function'){if(bannerEl)bannerEl.style.display='none';return}
       if(!bannerEl){
         bannerEl=document.createElement('div');bannerEl.id='fttConnectionSign';bannerEl.setAttribute('role','status');bannerEl.setAttribute('aria-live','polite');
         // A small row of its own at the very top of the page (the page flows below it), never floating over the content.
@@ -1339,7 +1344,7 @@
       if(level!=='off')step('asked');
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261222-fast1',root).href)}
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261224-quiet1',root).href)}
         const send=message=>{if(presenceConn===conn&&conn.open){step('picture');conn.send(message)}};
         const alive=max=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>(max||1000000))};
         await window.ClassPointerLiveMirrorStudent.ask(level,send,alive,slow);
@@ -1391,16 +1396,19 @@
       if(!latestSession||persistentShareWindow||presenceTimer||!connectingSince)return;
       if(Date.now()-connectingSince>30000&&!(presenceConn&&presenceConn.open&&admitted))rebuildPresence();
     },10000);watchdog?.unref?.()}
-    // ---------- "Your teacher is sharing. Tap to join" (2026-12-15) ----------
+    // ---------- "Class Pointer is open — tap to join." (2026-12-15, words 2026-12-24: only about class, never about watching or screens) ----------
     // A boy whose page is connected sees whatever the teacher shares (Interactive, whiteboard, PDF, Show to class) right on the page he
     // is on. A boy whose page has not been able to connect for JOIN_CARD_MS would see nothing and know nothing: he gets one big card, on
     // any sols.tools page, that opens the Class Pointer page with a fresh connection. It goes away by itself when he is connected; ✕ keeps
     // it away for this lesson on this page.
     const JOIN_CARD_MS=20000;
     let teacherSharing=false,joinCard=null,joinSince=0,joinClosed='';
+    teacherIsSharing=()=>teacherSharing;
     function noteSharing(message){
       const type=message.type;
-      if(type==='ia-start'||type==='ia-own'||type==='ia-part'||type==='present-start'||(type==='lesson-presentation'&&message.active===true))teacherSharing=true;
+      // Just let in: the teacher's page now says again whatever is being shared (it may have stopped while he was away).
+      if(type==='present')teacherSharing=false;
+      else if(type==='ia-start'||type==='ia-own'||type==='ia-part'||type==='present-start'||(type==='lesson-presentation'&&message.active===true))teacherSharing=true;
       else if(type==='ia-stop'||type==='present-stop'||type==='ended'||(type==='lesson-presentation'&&message.active===false))teacherSharing=false;
     }
     function closeJoinCard(){if(joinCard){joinCard.remove();joinCard=null}}
@@ -1408,11 +1416,13 @@
       const s=latestSession,connected=admitted&&presenceConn?.open;
       // Only a live lesson (the teacher's page stamped it in the last 3 minutes) that this page is trying to join and cannot.
       const live=!!s&&sameStudent()&&Number.isFinite(s.lastSeenAt)&&serverNow()-s.lastSeenAt<180000;
-      const wanted=!connected&&live&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.();
-      if(!wanted){joinSince=0;if(connected||!live)closeJoinCard();return}
+      // The teacher closed Class Pointer (or his page dropped): it is not open now, so nobody is asked to join.
+      const teacherHere=live&&!Number.isFinite(s.teacherOfflineAt);
+      const wanted=!connected&&teacherHere&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.();
+      if(!wanted){joinSince=0;if(connected||!teacherHere)closeJoinCard();return}
       if(!joinSince)joinSince=Date.now();
       if(joinCard||joinClosed===s.roomId||Date.now()-joinSince<JOIN_CARD_MS)return;
-      const say=teacherSharing?'Your teacher is sharing':'Your teacher’s lesson is on',room=s.roomId;
+      const say='Class Pointer is open — tap to join.',room=s.roomId;
       joinCard=document.createElement('div');joinCard.id='fttJoinCard';joinCard.setAttribute('role','dialog');joinCard.setAttribute('aria-modal','true');joinCard.setAttribute('aria-label',say);
       joinCard.setAttribute('data-overlap-ok','a real dialog: the boy joins his teacher’s lesson or closes it');
       joinCard.style.cssText='position:fixed;inset:0;z-index:2147483641;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(15,23,42,.6);font-family:system-ui,sans-serif';
@@ -1421,12 +1431,11 @@
       const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Close and stay on this page');
       x.style.cssText='width:40px;height:40px;border:0;border-radius:50%;background:#e2e8f0;color:#14324f;font:800 18px system-ui;cursor:pointer';
       x.addEventListener('click',()=>{joinClosed=room;closeJoinCard()});top.append(x);
-      const h=document.createElement('h2');h.textContent='📺 '+say;h.style.cssText='margin:4px 0 8px;font:900 clamp(26px,4vw,36px)/1.2 system-ui,sans-serif;color:#14324f';
-      const p=document.createElement('p');p.textContent='This page is not connected to the class.';p.style.cssText='margin:0 0 20px;font:600 18px/1.4 system-ui,sans-serif;color:#33465f';
-      const go=document.createElement('button');go.type='button';go.id='fttJoinGo';go.textContent='Tap to join';
+      const h=document.createElement('h2');h.textContent=say;h.style.cssText='margin:4px 0 22px;font:900 clamp(26px,4vw,36px)/1.2 system-ui,sans-serif;color:#14324f';
+      const go=document.createElement('button');go.type='button';go.id='fttJoinGo';go.textContent='Join';
       go.style.cssText='min-height:64px;padding:0 44px;border:0;border-radius:999px;background:#15803d;color:#fff;font:900 26px system-ui,sans-serif;cursor:pointer';
       go.addEventListener('click',()=>{location.href=new URL('class-pointer-prototype/student-view.html',root).href});
-      box.append(top,h,p,go);joinCard.append(box);document.body.append(joinCard);go.focus();
+      box.append(top,h,go);joinCard.append(box);document.body.append(joinCard);go.focus();
     }
     // Not on the Class Pointer page itself (he is there already: it keeps trying by itself) and never in the sharing window.
     if(!persistentShareWindow&&!presentationView&&typeof setInterval==='function'&&typeof document.body?.append==='function'){const joinTimer=setInterval(()=>{try{checkJoinCard()}catch{}},2000);joinTimer?.unref?.()}

@@ -30,7 +30,8 @@ Not video. The boys click nothing and get no share prompt.
 - Other pages: PDFs/worksheets and whiteboards drawn on canvas are recorded as canvas pictures; lesson web-page frames are same-origin so rrweb records them directly; My files (`my-files.html`) now joins the lesson so its tile shows too.
 - Masked on the boy's computer before sending: password fields, fields named or labelled passcode / PIN / e-mail / phone / address / secret / token,
   anything marked `data-private` or `.rr-mask`. Blocked entirely: login boxes, the passcode and PIN inputs, `.rr-block`.
-- The boy sees a small note, "Your teacher or principal can see your sols.tools screen", while it is on.
+- The boy's page shows nothing while it is looked at (24 Dec 2026). His Home page always has one quiet line, the same whether or not anyone is watching:
+  "Your teachers can view your sols.tools page during class." (`#teacherViewLine` in `index.html`).
 - His page answers only the lesson connection that the school server verified for his class, so only the account that opened the lesson gets it directly.
   A principal of the same school can watch through the teacher's page: see "Principal watch-only view".
 

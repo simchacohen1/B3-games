@@ -4,8 +4,7 @@ import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
 // The student's connection sign (bottom left) must never sit on a red "Reconnecting…" with no reason:
-//  - while it is still trying it is amber and says "Connecting to your teacher…"
-//  - when the classroom service cannot be reached it turns red and says what is wrong and what to do
+//  - a boy who cannot connect and is not being shown anything gets no sign, only "Class Pointer is open — tap to join." (24 Dec 2026)
 //  - when the boy's internet is off it says so
 //  - when it works the sign goes away
 // Runs on a preview channel of fun-torah-tools-staging with the fictional TEST-ALEF accounts only.
@@ -88,24 +87,14 @@ test('a connected boy sees no red sign', async ({ browser }) => {
   await shot(teacher, 'teacher-sees-boy-joined');
 });
 
-test('classroom service blocked: amber "Connecting…" first, then red with a reason and what to do', async ({ browser }) => {
+test('classroom service blocked: no sign, only "tap to join"; the problem is still logged', async ({ browser }) => {
   const teacher = await newPage(browser);
   const boy = await newPage(browser, true);
   await openTeacherClassroom(teacher);
   await signInStudent(boy, studentAccounts[1]);
-  await expect(sign(boy)).toBeVisible({ timeout: 60000 });
-  await expect(sign(boy)).toContainText('Connecting to your teacher');
-  await shot(boy, 'boy-blocked-amber-connecting');
-  // Never a bare "Reconnecting…": after about 20 seconds it says what is wrong.
-  await expect(sign(boy)).toContainText('Can’t reach your teacher’s class', { timeout: 90000 });
-  const text = (await sign(boy).innerText()).trim();
-  expect(text).not.toBe('Reconnecting…');
-  // Plain words only: no technical terms anywhere on the boy's screen.
-  expect(text).not.toMatch(/peerjs|port|443|server|service|network|error/i);
-  // Only ONE banner exists (never a second one stacked above it).
-  expect(await boy.locator('#fttClassLinkStatus').count()).toBe(0);
-  expect(await boy.locator('#fttConnectionSign').count()).toBe(1);
-  await shot(boy, 'boy-blocked-red-with-reason');
+  await expect(boy.locator('#fttJoinCard h2')).toHaveText('Class Pointer is open — tap to join.', { timeout: 90000 });
+  await expect(sign(boy)).toHaveCount(0);
+  await shot(boy, 'boy-blocked-tap-to-join');
   // The failure log: closing the page sends the record of this problem (reason + how long). Checked afterwards in the staging database.
   // A problem that lasts 90 seconds is reported while the page is still open ("still-trying"); closing the page reports the rest.
   const isLog = (r: any) => r.method() === 'POST' && /classPointerShareAuth/.test(r.url()) && /"action":"linkLog"/.test(r.postData() || '');
@@ -113,7 +102,6 @@ test('classroom service blocked: amber "Connecting…" first, then red with a re
   console.log('LINKLOG POST (still-trying) SEEN:', !!first, first ? first.postData() : '');
   expect(first).not.toBeNull();
   await boy.close({ runBeforeUnload: true }).catch(() => undefined);
-  console.log('RED SIGN TEXT:', text);
 });
 
 test('boy goes offline: the sign says no internet and that it reconnects by itself', async ({ browser }) => {

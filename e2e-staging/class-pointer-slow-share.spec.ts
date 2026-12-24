@@ -219,7 +219,7 @@ test('a 4 MB workbook on a slow connection reaches every boy, whatever page he i
   await davening.reload({ waitUntil: 'domcontentloaded' });
   const card = davening.locator('#fttJoinCard');
   await expect(card).toBeVisible({ timeout: 120000 });
-  await expect(card).toContainText(/Your teacher (is sharing|’s lesson is on)|Your teacher’s lesson is on/);
+  await expect(card.locator('h2')).toHaveText('Class Pointer is open — tap to join.');
   await shot(davening, 'davening-boy-tap-to-join');
   await card.getByRole('button', { name: 'Close and stay on this page' }).click();
   await shot(davening, 'davening-boy-closed-the-card');
