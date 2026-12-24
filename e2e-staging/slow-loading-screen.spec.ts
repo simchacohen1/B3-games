@@ -124,6 +124,21 @@ test('finished pages: the home button is under the page, never above it', async 
       return { shown: !!row && row.getBoundingClientRect().height > 0, row: row ? row.getBoundingClientRect().top : null, title: title ? title.getBoundingClientRect().bottom : null };
     });
     console.log('finished', name, new URL(boy.url()).pathname, JSON.stringify(at));
+    // "Report a bug" picks its free corner again within 5 seconds of opening: by then it must not sit on the home button.
+    const times: string[] = [];
+    let covered = true;
+    for (let i = 0; i < 16; i++) {
+      covered = await boy.evaluate(() => {
+        const a = document.getElementById('b3HomeButton')?.getBoundingClientRect(), b = document.getElementById('b3-report-bug-root')?.getBoundingClientRect();
+        return !!a && !!b && a.height > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      });
+      times.push((await boy.evaluate(() => Math.round(performance.now()))) + (covered ? ' covered' : ' clear'));
+      if (!covered && i > 5) break;
+      await boy.waitForTimeout(500);
+    }
+    console.log('corner', name, times.join(', '));
+    await shot(boy, 'settled-' + name);
+    expect(covered, name + ': Report a bug does not stay on the home button').toBe(false);
     if (at.shown && at.title !== null) expect(at.row!, name + ': the home button is below the title').toBeGreaterThan(at.title);
   }
 });
