@@ -44,7 +44,7 @@ const rate = (sid: string, rating: string) => { const day = (ratings[sid] ||= {}
 const RATED = (() => { const t = new Date(nyDay() + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - t.getUTCDay()); return t.toISOString().slice(0, 10); })();
 
 const contexts: BrowserContext[] = [];
-async function newPage(browser: Browser) {
+async function newPage(browser: Browser, schoolOn = false) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   await ctx.route('**/weekly-nigri-roster.js*', r => r.fulfill({ contentType: 'application/javascript', body: rosterFile }));
@@ -64,6 +64,11 @@ async function newPage(browser: Browser) {
     const on = { storage: false, posukScoring: false, nigriSync: true };
     Object.defineProperty(window, 'B3_STAGING_FEATURES', { configurable: true, get: () => on, set: () => {} });
   });
+  // The fictional school has "Syncs to Nigri" off; for the teacher's page only, his school check answers "on". The owner's check is the real one.
+  if (schoolOn) await ctx.addInitScript(() => {
+    let scope: any;
+    Object.defineProperty(window, 'B3SchoolScope', { configurable: true, get: () => scope, set: v => { scope = { ...v, checkNigri: async () => ({ allowed: true, reason: 'ok', schoolId: 'test', schoolName: 'Test School' }) }; } });
+  });
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', d => { console.log('DIALOG:', d.message().slice(0, 200)); d.accept().catch(() => undefined); });
@@ -80,7 +85,7 @@ const openLamdan = async (cls: string) => {
 };
 
 test.beforeAll(async ({ browser }) => {
-  teacher = await newPage(browser);
+  teacher = await newPage(browser, true);
   await signInAdult(teacher, teacherAccount!, SITE);
   teacherUid = await teacher.evaluate(() => (window as any).firebase.auth().currentUser.uid);
 });
