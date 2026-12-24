@@ -139,3 +139,13 @@ test('weekly summary: only that week, boys are counted without their names, and 
   const src = read('scripts/student-ideas-week.cjs');
   assert.deepEqual(src.match(/firebase database:\w+/g), ['firebase database:get']);
 });
+
+test('REGRESSION: the idea button only looks at who is signed in; it never subscribes to the page\'s sign-in (that broke Owner Admin\'s sign-in test)', async () => {
+  const src = read('report-bug.js'), a = src.indexOf('  function watchSignIn() {'), body = src.slice(a, src.indexOf('\n  }\n', a) + 4);
+  const user = role => ({ getIdTokenResult: async () => ({ claims: { b3StudentRole: role } }) });
+  const auth = { currentUser: null, onAuthStateChanged() { throw new Error('must not subscribe'); } };
+  const w = new Function('win', 'schedulePlace', `let student=false,seenUser=null,spot={};${body}return{look:watchSignIn,isStudent:()=>student};`)({ firebase: { apps: [{}], auth: () => auth } }, () => {});
+  const after = async who => { auth.currentUser = who; w.look(); await new Promise(setImmediate); return w.isStudent(); };
+  assert.deepEqual([await after(null), await after(user('student')), await after(user('teacher')), await after(user('student')), await after(null)], [false, true, false, true, false]);
+  assert.ok(!/onAuthStateChanged/.test(body));
+});

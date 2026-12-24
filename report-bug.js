@@ -196,7 +196,7 @@
   }
 
   // ---- the button, parked in a free spot
-  var root_, btn, ideaBtn, student = false, watching = false, spot = null, dialogOpen = false, placeTimer = 0;
+  var root_, btn, ideaBtn, student = false, seenUser = null, spot = null, dialogOpen = false, placeTimer = 0;
   var SIZES = [{ w: 120, h: 26 }, { w: 30, h: 30, compact: true }];
   // For a boy: both buttons side by side, then both as icons, then only the bug button (its box also leads to "Suggest an idea").
   var PAIR = 264, PAIR_COMPACT = 66;
@@ -258,19 +258,19 @@
     return true;
   }
 
-  // Is a boy signed in here? The page's own Firebase may load after this file, so this is tried again while the page settles and when it changes.
-  // Only decides whether the idea button shows; the server checks again who is sending.
+  // Is a boy signed in here? Only decides whether the idea button shows; the server checks again who is sending.
+  // It only LOOKS at who is signed in (while the page settles and when it changes). It never subscribes to the page's sign-in,
+  // so it cannot get in the way of it. The page's own Firebase may load after this file.
   function watchSignIn() {
-    if (watching) return;
     try {
       var fb = win.firebase;
       if (!fb || !fb.auth || !fb.apps || !fb.apps.length) return;
-      var set = function (is) { if (is === student) return; student = is; spot = null; schedulePlace(0); };
-      fb.auth().onAuthStateChanged(function (user) {
-        if (!user || !user.getIdTokenResult) { set(false); return; }
-        user.getIdTokenResult().then(function (r) { set(!!(r.claims && r.claims.b3StudentRole === 'student')); }, function () { /* keep what we know */ });
-      });
-      watching = true;
+      var user = fb.auth().currentUser || null;
+      if (user === seenUser) return;
+      seenUser = user;
+      var set = function (is) { if (user !== seenUser || is === student) return; student = is; spot = null; schedulePlace(0); };
+      if (!user || !user.getIdTokenResult) { set(false); return; }
+      user.getIdTokenResult().then(function (r) { set(!!(r.claims && r.claims.b3StudentRole === 'student')); }, function () { set(false); });
     } catch (e) { /* not ready yet */ }
   }
 
