@@ -9,6 +9,9 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "Student Screens: a boy's tile no longer turns white while he plays a Class Activity.",
+            "Slow internet: games and Class Activities now say \"Loading…\" and try again by themselves, instead of a white page. A short internet drop no longer throws a boy out of an activity.",
+            "Rashi Letters: each boy now sees “Letters I mix up”, the pairs of letters he confuses, with a short practice on just those. You see the same pairs for every boy under Letter scores, Mix-ups.",
             "Quiz Center: click a question (Q1, Q2…), then Mark this question, to mark every boy's answer one after another with ← and → arrows.",
             "Quiz Center: a typed answer that is the same as your answer key now marks itself correct. Close answers still wait for you.",
             "Quiz Center: Quiz control shows every question in one table. Slide it sideways; the names and the Score stay in place, and the Q1–Q10 buttons jump along it.",
@@ -41,6 +44,7 @@
             "New \"Smaller parts\" button: a boy can record a posuk in very small pieces, the way it is translated. Still one send and one grade. Ready for all of Bereishis 23.",
             "Smaller parts now go in one column, top to bottom, with big numbers. The part to record now is highlighted, and finished parts are checked off.",
             "Add or fix the smaller parts of any posuk: Translations, then Smaller parts. Tap between two words to add or remove a break.",
+            "Posuk Practice, Marking: pick a boy to see all his recordings in one list, then go through them with ← Previous and Next →. You can also write him a comment with any grade.",
             "Sending a recording in Posuk Practice is now free. The boy earns half his grade in points, up to 5: a 10 or 9 is 5 points, an 8 or 7 is 4. You still grade 0 to 10. Mishnayos Practice has not changed.",
             "When Posuk Practice is closed, tapping a posuk now says so.",
             "Marking, Earlier recordings: a posuk sent in parts now lists its parts top to bottom, and each part has its own play button."
@@ -62,6 +66,7 @@
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "When you share while a boy is in a game or an activity, your lesson opens in a small window beside it and covers nothing. He can hide it. Need everyone? Press ⛶ Show large to everyone in the top bar.",
             "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
             "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing.",
             "Student Screens are closer to real time: a boy's next page shows sooner, and slow Wi-Fi no longer leaves his screen far behind.",
@@ -107,6 +112,8 @@
           "title": "Multiplayer",
           "icon": "🎮",
           "items": [
+            "Manhunt is fairer: both sides see only what is near and not behind things, and nobody shows on the map. Boys hear steps nearby, and 👣 shows the side.",
+            "Manhunt: a bush hides only a boy who stands still. In the last 30 seconds the hiders flash on the seekers' map.",
             "When a race a boy taps has already closed, he can start a new game right there or join a friend who is waiting."
           ]
         },
