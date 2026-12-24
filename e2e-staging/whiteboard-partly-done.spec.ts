@@ -18,7 +18,7 @@ const CLASS = 'TEST-ALEF';
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === CLASS);
 const studentAccount = credentials?.studentAccounts.find(a => a.classId === CLASS && a.name === 'Test Student A1');
 test.skip(!SITE || !teacherAccount || !studentAccount, 'Needs FTT_WB_PREVIEW and the fictional staging credentials file.');
-test.describe.configure({ mode: 'serial' });
+test.use({ actionTimeout: 30000 });
 test.setTimeout(240000);
 
 let n = 0;
@@ -88,7 +88,7 @@ const fileRow = (page: Page, name: string) => dialogText(page).locator('.ftt-sav
 const wholeRow = (page: Page, name: string) => dialogText(page).locator('.ftt-saved-row').filter({ has: page.locator('.ftt-saved-name', { hasText: nameLike(name) }) });
 const dialogText = (page: Page) => page.locator('dialog.ftt-saved-dialog');
 async function openMyFiles(page: Page, tab: 'My whiteboards' | 'Class folders' | 'Student files') {
-  await page.locator('[data-action=quick-files]').click();
+  await page.locator('#cpMyFilesBtn').click();
   // My files is the File Explorer window now; the teacher's tools for the class are two links at the bottom of its left side.
   if (tab === 'Class folders') await page.locator('#fttTeacherFiles .tf-nav-item', { hasText: 'Class folders for students' }).click();
   else if (tab === 'Student files') await page.locator('#fttTeacherFiles .tf-nav-item', { hasText: 'Student files' }).click();
@@ -100,6 +100,10 @@ async function openMyFiles(page: Page, tab: 'My whiteboards' | 'Class folders' |
 }
 
 const stamp = new Date().toISOString().replace(/\D/g, '').slice(4, 12);
+
+// These three build on each other. The shapes and word box tests below stand alone, so a failure here does not skip them.
+test.describe('class folders', () => {
+test.describe.configure({ mode: 'serial' });
 
 test('shared class folders: an ordinary teacher can make, keep and use them (no "not turned on yet")', async ({ browser }) => {
   const teacher = await newPage(browser);
@@ -212,6 +216,8 @@ test('cleanup: remove the test folders and put the previous save-to folder back'
     await teacher.waitForTimeout(1500);
   }
   await expect(dialog.getByText(/📁 E2E/)).toHaveCount(0);
+});
+
 });
 
 test('shapes: draw, move, resize and recolor a rectangle on the teacher whiteboard', async ({ browser }) => {
