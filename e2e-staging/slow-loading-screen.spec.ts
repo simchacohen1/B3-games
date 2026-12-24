@@ -102,6 +102,13 @@ for (const [name, url] of [['arcade', '/multiplayer/index.html'], ['manhunt-and-
     expect(s.loading).toBeGreaterThan(0); expect(s.loading).toBeLessThan(6000);
     expect(s.loading, 'Loading comes well before the page itself').toBeLessThan(s.page);
     await expect(page.locator('#b3-slow-load')).toHaveCount(0);
+    // The home button's row belongs after everything on the page. Moving the scripts into <body> once put it at the top (23 Dec 2026).
+    const place = await page.evaluate(() => {
+      const row = document.getElementById('b3HomeRow'), content = document.querySelector('main, .wrap, #app, .stage, h1');
+      return { row: !!row, after: !!row && !!content && !!(content.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    });
+    expect(place, 'the home button row comes after the page').toEqual({ row: true, after: true });
+    await shot(page, name + '-ready');
   });
 }
 
