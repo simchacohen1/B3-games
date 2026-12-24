@@ -70,3 +70,18 @@ test('the last minute counts from its 55th second, once a day, and never sooner'
 test('Chazara does not say "your points will be added later" to a boy who is earning stars', () => {
   assert.match(read('chazara-cycle/app.js'), /r\.pointsNotSetUp && !EF\.isOn\(\)/);
 });
+test('a boy with two rewards records is never guessed at, and the log says why; one record is found', async () => {
+  for (const d of ['functions', 'functions-staging']) {
+    const src = read('backend/' + d + '/student-rewards-auto-award.js'), at = src.indexOf('async function resolveRewardStudentId');
+    const body = src.slice(at, src.indexOf('\n  const direct', at)) + '\n return "none";}', warned = [];
+    const run = rows => new Function('rtdb', 'SR_ROOT', 'console', body + ';return resolveRewardStudentId;')({ ref: () => ({ get: async () => ({ val: () => rows }) }) }, 'sr', { warn: (...a) => warned.push(a) })('boy');
+    assert.equal(await run({ a: { b3StudentId: 'boy' }, b: { b3StudentId: 'other' } }), 'a');
+    assert.equal(warned.length, 0);
+    assert.equal(await run({ a: { b3StudentId: 'boy' }, b: { b3StudentId: 'boy' } }), null);
+    assert.equal(warned[0][0], 'TWO_REWARDS_RECORDS');
+  }
+});
+test('a refused save of the New stars setting tells the owner', () => {
+  const s = read('student-rewards/teacher.js'), fn = s.slice(s.indexOf('async function saveStars'), s.indexOf('function settingsPage'));
+  assert.match(fn, /try\{await db\.ref[^;]*effortStars[\s\S]*catch\(err\)[\s\S]*Not saved/);
+});

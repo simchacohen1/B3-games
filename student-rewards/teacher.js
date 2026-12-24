@@ -1210,7 +1210,7 @@ async function saveStars(){
   if(who==="some"&&!picked.length){toast("Choose at least one class.","error");return}
   if(who!=="off"&&!confirm(who==="all"?"Turn the new stars on for EVERY class?":`Turn the new stars on for ${picked.length} class${picked.length===1?"":"es"}?`))return;
   const next={enabled:who!=="off",prizesPerWeek:week,classes:who==="some"?Object.fromEntries(picked.map(id=>[id,true])):null};
-  await db.ref(`${ROOT}/settings/effortStars`).set(next);
+  try{await db.ref(`${ROOT}/settings/effortStars`).set(next);}catch(err){console.warn("stars settings",err);toast("Not saved. Please try again.","error");return}
   state.root.settings=state.root.settings||{};state.root.settings.effortStars=next;render();toast(who==="off"?"New stars are off":"New stars are on");
 }
 function settingsPage(){

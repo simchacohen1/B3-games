@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
@@ -19,7 +20,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const owner = loadCredentials()?.adultAccounts.find(a => a.role === 'owner');
 const boys = FRESH?.boys || [];
 const RC = 'b3_' + CLASS, SR = 'studentRewards', SWITCH = `${SR}/settings/effortStars`;
-const row = (i: number) => 'effort_' + boys[i].id;
+// The site's own id for his rewards record. Any open teacher page on staging makes this record for a new boy, so a record under another
+// id would be his second one, and the server refuses to guess between two: the stars then look "off" (23 Dec 2026).
+const row = (i: number) => 'b3_' + crypto.createHash('sha256').update(boys[i].id).digest('hex').slice(0, 28);
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const dayBefore = (n: number) => new Date(Date.parse(today + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
 const TOOLS = ['shorashim', 'posuk-practice-scroll', 'chazara', 'mishnayos-practice', 'rashi-letters', 'my-island', 'student-rewards'];
@@ -309,14 +312,46 @@ test('Chazara: two minutes of saying it out loud earn stars; the page shows star
   await p.context().close();
 });
 
-test('the owner sees the switch and the weekly prize limit in Settings', async ({ browser }) => {
-  test.setTimeout(120000);
+test('the owner saves the New stars setting: off, one class, prizes a week; the boy follows at once', async ({ browser }) => {
+  test.setTimeout(240000);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = await ctx.newPage();
   await signInAdult(p, owner!, SITE);
   await p.goto(SITE + '/student-rewards/teacher.html?class=' + CLASS + '&tab=Settings', { waitUntil: 'domcontentloaded' });
   await p.locator('[data-settings-section="stars"]').click({ timeout: 60000 });
   await expect(p.locator('#starsSettings')).toContainText('ON for some classes');
   await expect(p.locator('#starsWeek')).toHaveValue('1');
-  await shot(p, '11-owner-switch'); await noOverlap(p, 'New stars settings', /star(s|Week)|prizes/i);   // the page's own back button over its logo is older than this
+  await noOverlap(p, 'New stars settings', /star(s|Week)|prizes/i);   // the page's own back button over its logo is older than this
+  // Saving. "Everyone" is only asked for and cancelled here: staging is shared, and it would switch other sessions' classes on.
+  let answer = true; const asked: string[] = [];
+  p.on('dialog', d => { asked.push(d.message()); void (answer ? d.accept() : d.dismiss()); });
+  const who = (v: string) => p.locator(`input[name="starsWho"][value="${v}"]`), save = p.locator('#saveStars'), saved = () => db('GET', SWITCH);
+  const mine = p.locator(`[data-stars-class="${RC}"]`);
+  const open = async () => { await p.reload({ waitUntil: 'domcontentloaded' }); await p.locator('[data-settings-section="stars"]').click({ timeout: 60000 }); };
+  const boy = await boyPage(browser, 0);
+  await boy.goto(SITE + '/mishnayos/student.html', { waitUntil: 'domcontentloaded' });
+  const isOn = async () => (await report(boy, { action: 'effort-status', tool: 'shorashim' })).body.on;
+  expect(await isOn()).toBe(true);
+  const before = await saved();
+  await p.locator('#starsWeek').fill('99'); await save.click();
+  await expect(p.locator('#globalToast')).toContainText('from 0 to 50');
+  await p.locator('#starsWeek').fill('2'); await who('some').check(); await mine.uncheck(); await save.click();
+  await expect(p.locator('#globalToast')).toContainText('Choose at least one class');
+  answer = false; await who('all').check(); await save.click();
+  await expect.poll(() => asked.join()).toContain('EVERY class');
+  await p.waitForTimeout(1500);
+  expect(await saved(), 'nothing was saved so far').toEqual(before);
+  answer = true; await who('off').check(); await save.click();
+  await expect(p.locator('#starsSettings')).toContainText('New stars: OFF', { timeout: 20000 });
+  expect((await saved()).enabled).toBe(false);
+  expect(await isOn(), 'the boy goes back to the old way at once').toBe(false);
+  await open(); await expect(p.locator('#starsSettings')).toContainText('New stars: OFF', { timeout: 30000 }); await expect(who('off')).toBeChecked();
+  await p.locator('#starsSettings').scrollIntoViewIfNeeded(); await shot(p, '14-setting-saved-off');
+  await who('some').check(); await mine.check(); await p.locator('#starsWeek').fill('2'); await save.click();
+  await expect(p.locator('#starsSettings')).toContainText('ON for some classes', { timeout: 20000 });
+  expect(await saved()).toEqual({ enabled: true, prizesPerWeek: 2, classes: { [RC]: true } });
+  expect(await isOn(), 'and on again').toBe(true);
+  await open(); await expect(mine).toBeChecked({ timeout: 30000 }); await expect(p.locator('#starsWeek')).toHaveValue('2');
+  await save.scrollIntoViewIfNeeded(); await shot(p, '11-setting-saved-on-2-prizes-a-week');
+  await boy.context().close();
   await ctx.close();
 });

@@ -1438,7 +1438,8 @@ async function resolveRewardStudentId(posukStudentId){
   const rewardStudents=(await rtdb.ref(`${SR_ROOT}/students`).get()).val()||{};
   const links=Object.keys(rewardStudents).filter(id=>rewardStudents[id]?.b3StudentId===posukStudentId);
   if(links.length===1)return links[0];
-  if(links.length>1)return null;
+  // Never guess between two records: he earns nothing until one is removed. Say so in the log, or it just looks "off".
+  if(links.length>1){console.warn('TWO_REWARDS_RECORDS',{studentId:posukStudentId,records:links});return null;}
 
   const direct = await rtdb.ref(`${SR_ROOT}/students/${posukStudentId}`).get();
   if(direct.exists()) return posukStudentId;
