@@ -48,6 +48,9 @@ async function newPage(browser: Browser, width = 1400, height = 900) {
   return page;
 }
 
+// The Whiteboard card on the start screen. By its own mark, not its name: the switch at the top has a "Whiteboard" button too.
+const whiteboardCard = (page: Page) => page.locator('.cp-source-tile[data-source="openWhiteboard"]');
+
 async function openTeacherClassroom(page: Page) {
   await page.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
@@ -55,7 +58,7 @@ async function openTeacherClassroom(page: Page) {
     await (window as any).firebase.auth().signInWithEmailAndPassword(email, password);
   }, { email: teacherAccount!.email, password: teacherAccount!.password });
   await page.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: /^Whiteboard/ })).toBeVisible({ timeout: 60000 });
+  await expect(whiteboardCard(page)).toBeVisible({ timeout: 60000 });
 }
 
 async function signInStudent(page: Page) {
@@ -101,7 +104,7 @@ const stamp = new Date().toISOString().replace(/\D/g, '').slice(4, 12);
 test('shared class folders: an ordinary teacher can make, keep and use them (no "not turned on yet")', async ({ browser }) => {
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await whiteboardCard(teacher).click();
   const folderName = 'E2E ' + stamp;
   const subName = 'E2E sub ' + stamp;
 
@@ -125,8 +128,8 @@ test('shared class folders: an ordinary teacher can make, keep and use them (no 
 
   // They are kept: reload the page and look again.
   await teacher.reload({ waitUntil: 'domcontentloaded' });
-  await expect(teacher.getByRole('button', { name: /^Whiteboard/ })).toBeVisible({ timeout: 60000 });
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await expect(whiteboardCard(teacher)).toBeVisible({ timeout: 60000 });
+  await whiteboardCard(teacher).click();
   dialog = await openMyFiles(teacher, 'Class folders');
   await expect(dialog.getByText('📁 ' + folderName)).toBeVisible({ timeout: 30000 });
   await expect(dialog.getByText('📁 ' + subName)).toBeVisible();
@@ -192,7 +195,7 @@ test('a student saves into the folder the teacher pointed to, and the teacher se
 test('cleanup: remove the test folders and put the previous save-to folder back', async ({ browser }) => {
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await whiteboardCard(teacher).click();
   const dialog = await openMyFiles(teacher, 'Class folders');
   // Delete every test folder of this kind (a folder takes the folders inside it along; the page asks with the browser's own box, answered Yes).
   for (let i = 0; i < 12; i += 1) {
@@ -214,7 +217,7 @@ test('cleanup: remove the test folders and put the previous save-to folder back'
 test('shapes: draw, move, resize and recolor a rectangle on the teacher whiteboard', async ({ browser }) => {
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await whiteboardCard(teacher).click();
   await teacher.getByRole('button', { name: /Shapes/ }).click();
   await teacher.getByText('Rectangle', { exact: true }).click();
   const dragBy = async (x0: number, y0: number, x1: number, y1: number) => {

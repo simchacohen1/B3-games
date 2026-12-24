@@ -55,8 +55,34 @@ function plan(b: Board, wordsInBoxOrder: string[]) {
   return b.activity.boxes.map((box: any, i: number) => { const t = b.activity.tiles.find((x: any) => x.text === wordsInBoxOrder[i] && !used.has(x.id)); expect(t, 'a tile for ' + wordsInBoxOrder[i]).toBeTruthy(); used.add(t.id); return [t.id, box.id]; }) as [string, string][];
 }
 
+// The boy's own Save button. Gives back the name the page chose.
+async function save(p: Page) {
+  await p.locator('#myBoard .boards-bar').getByRole('button', { name: /Save/ }).click();
+  const status = p.locator('dialog.ftt-saved-dialog .ftt-saved-status');
+  await expect(status).toContainText('Saved as', { timeout: 60000 });
+  const name = (/Saved as "([^"]+)"/.exec(await status.innerText()) || [])[1];
+  await expect(p.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 15000 });
+  return name;
+}
+// My files → Open → "it will replace what is on the whiteboard now" → Open.
+async function reopen(p: Page, name: string) {
+  await p.locator('#myBoard .boards-bar').getByRole('button', { name: /My files/ }).click();
+  const row = p.locator('dialog.ftt-saved-dialog .ftt-saved-row').filter({ hasText: name });
+  await expect(row).toHaveCount(1, { timeout: 45000 });
+  await row.getByRole('button', { name: 'Open', exact: true }).click();
+  await p.locator('dialog[aria-label="Please confirm"]').getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(p.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 45000 });
+}
+const placed = (b: Board) => Object.fromEntries((b?.tiles || []).map(t => [t.id, t.box]));
+
 test('a posuk and an activity in two clicks; ✓ only for the boy who has it all right, and only on the teacher’s page', async ({ browser }) => {
-  const mk = async (w = 1366, h = 768) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx); const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
+  const mk = async (w = 1366, h = 768) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);
+    // A preview address is not in the staging bucket's CORS list, so opening a saved file would be blocked by the browser here only.
+    await ctx.route(/firebasestorage\.googleapis\.com/, async route => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+      try { const response = await route.fetch(); await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } }); } catch (_) { await route.abort().catch(() => undefined); }
+    });
+    const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
   const t = await mk();
   let source = 'the real pesukim';
   await t.route(/www\.sefaria\.org\/api\/texts\//, async route => {
@@ -159,6 +185,35 @@ test('a posuk and an activity in two clicks; ✓ only for the boy who has it all
   const labels = (await board(B)).activity.boxes.map((x: any) => x.label);
   expect(labels).toContain('Hashem'); expect(labels).toContain('in the beginning');
   await shot(B, 'boy-B-match-the-meanings-small-laptop');
+
+  // ---- Saving and reopening: the words, the boxes and where each word was all come back ----
+  const meanings = await t.evaluate(ws => { const w = window as any, f = w.ClassPointerPosuk.lookup(w.ShorashimBank, w.FTT_CHUMASH_VOCAB); return ws.map((x: string) => f.meaning(x)); }, third) as string[];
+  for (const [tile, box] of plan(await board(A), third.filter((_, i) => i === god || meanings[i]))) await drag(A, tile, box);
+  await expect(mark(0)).toHaveClass(/all-right/, { timeout: 15000 });
+  const kept = await board(A), name = await save(A);
+  expect(name).toBeTruthy();
+  // Opened while the teacher's tiles are still up: nothing moves, and the teacher's ✓ stays.
+  await reopen(A, name);
+  expect(placed(await board(A))).toEqual(placed(kept));
+  await t.waitForTimeout(3000);
+  await expect(mark(0)).toHaveClass(/all-right/);
+  // The teacher blanks the boards and the boy loads the page again: his saved file still has everything.
+  await t.getByRole('button', { name: /Blank boards/ }).click();
+  await expect.poll(async () => (await board(A))?.activity || null, { timeout: 45000 }).toBe(null);
+  await A.waitForTimeout(8000); // time for the automatic save, which must not write the blank board over the saved file
+  await A.reload({ waitUntil: 'domcontentloaded' });
+  await expect(A.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 });
+  expect((await board(A))?.activity || null).toBe(null);
+  await shot(A, 'boy-A-blank-board-before-reopening');
+  await reopen(A, name);
+  const back = await board(A);
+  expect(back.activity.tiles).toEqual(kept.activity.tiles);
+  expect(back.activity.boxes).toEqual(kept.activity.boxes);
+  expect(back.activity.instruction).toBe(kept.activity.instruction);
+  expect(placed(back)).toEqual(placed(kept));
+  expect(JSON.stringify(back)).not.toMatch(/answers/i);
+  await expect(A.locator('.all-right')).toHaveCount(0);
+  await shot(A, 'boy-A-saved-board-reopened');
 
   // ---- A long posuk (1:29) still fits: every word goes into its box, with no word on top of another ----
   const long = await pickPosuk('1', 29);
