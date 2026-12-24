@@ -1,4 +1,6 @@
 'use strict';
+// The functions read small class fields (class-light-read.cjs): answer a sub-path from the stored parent row.
+const nestedRow=(rows,path)=>{if(rows.has(path))return rows.get(path);const k=String(path).split('/');for(let i=k.length-1;i>0;i--){const p=k.slice(0,i).join('/');if(rows.has(p))return k.slice(i).reduce((o,x)=>o==null?undefined:o[x],rows.get(p));}return undefined;};
 // Failure log: which reason stops a boy connecting, and for how long. SYNTHETIC data only, in-memory database, no Firebase.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -107,7 +109,7 @@ test('page: logging is optional, never blocks the page, never runs in the sharin
 function fixture() {
   const rows = new Map(); let handler;
   const ref = path => ({
-    once: async () => ({ val: () => (rows.has(path) ? JSON.parse(JSON.stringify(rows.get(path))) : null) }),
+    once: async () => ({ val: () => { const v = nestedRow(rows, path); return v === undefined ? null : JSON.parse(JSON.stringify(v)); } }),
     push: async value => { const k = path + '/' + (rows.size + 1); rows.set(k, JSON.parse(JSON.stringify(value))); },
     transaction: async cb => {
       const before = rows.get(path) ?? null; const first = cb(null); let after = first;
@@ -124,6 +126,7 @@ function fixture() {
     if (name === 'node:crypto') return require('node:crypto');
     if (name === './student-locks-core.cjs') return { featureLockedForClass: async () => ({ locked: false }) };
     if (name === './student-passcodes.cjs') return { readPasscode: async () => ({}), key: s => typeof s === 'string' && /^[a-z0-9_-]+$/i.test(s), equal: () => false };
+    if (name === './class-light-read.cjs') return require('../backend/functions/class-light-read.cjs');
     throw Error(name);
   }, Buffer, Date, console };
   vm.runInNewContext(source, sandbox);
