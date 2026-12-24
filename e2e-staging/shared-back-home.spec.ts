@@ -35,18 +35,22 @@ async function pair(p: Page, what: string, home: string) {
 }
 test.afterEach(() => { expect(watch.productionRequests, 'requests to production').toEqual([]); });
 
-test('boy: Back and Home on his pages, and never stuck on a locked page', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), boy = await ctx.newPage(); watch = await watchPage(boy);
-  const TOOLS: [string, string][] = [['gematria', '/gematria/index.html'], ['word-bank', '/word-bank/index.html'], ['rashi-letters', '/rashi-letters/student.html'], ['posuk-practice-scroll', '/record_pesukim/student.html'],
-    ['shorashim', '/shorashim/revamp/index.html'], ['multiplayer-center', '/multiplayer/index.html'], ['my-island', '/my-island/index.html'], ['chazara', '/chazara-cycle/index.html'], ['homework', '/assignment-center/student.html'], ['class-activities', '/class-activities/index.html'], ['student-rewards', '/student-rewards/student.html'], ['class-pointer', '/class-pointer-prototype/classroom.html']];
-  for (const [id] of TOOLS) await openItem(CLASS, id);
-  await boy.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+async function signInBoy(boy: Page, site: string) {
+  await boy.goto(site + '/', { waitUntil: 'domcontentloaded' });
   await boy.locator('#studentNameInput').fill(boyAccount!.name); await boy.locator('#classPinInput').fill(boyAccount!.passcode); await boy.locator('#studentSignInBtn').click();
   const pick = boy.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true });
   await pick.or(boy.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(boy.locator('#studentBar')).toBeVisible({ timeout: 45000 });
   await expect(boy.locator('#b3BackNav'), 'not on the home page itself').toHaveCount(0);
+}
+
+test('boy: Back and Home on each of his pages', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), boy = await ctx.newPage(); watch = await watchPage(boy);
+  const TOOLS: [string, string][] = [['gematria', '/gematria/index.html'], ['word-bank', '/word-bank/index.html'], ['rashi-letters', '/rashi-letters/student.html'], ['posuk-practice-scroll', '/record_pesukim/student.html'],
+    ['shorashim', '/shorashim/revamp/index.html'], ['multiplayer-center', '/multiplayer/index.html'], ['my-island', '/my-island/index.html'], ['chazara', '/chazara-cycle/index.html'], ['class-activities', '/class-activities/index.html'], ['student-rewards', '/student-rewards/student.html'], ['class-pointer', '/class-pointer-prototype/classroom.html']];
+  for (const [id] of TOOLS) await openItem(CLASS, id);
+  await signInBoy(boy, SITE);
 
   const seen: Record<string, string> = {};
   for (const [id, url] of TOOLS) for (const [size, width, height] of SIZES) {
@@ -59,6 +63,13 @@ test('boy: Back and Home on his pages, and never stuck on a locked page', async 
   }
   console.log('boy pages', JSON.stringify(seen));
   expect(Object.values(seen).filter(v => v === 'open').length, 'most pages were really open').toBeGreaterThan(12);
+  await ctx.close();
+});
+
+test('boy: Back goes to the page before, and he is never stuck on a locked page', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), boy = await ctx.newPage(); watch = await watchPage(boy);
+  for (const id of ['gematria', 'word-bank']) await openItem(CLASS, id);
+  await signInBoy(boy, SITE);
 
   // Back = the page before; Home = the boys' home.
   await boy.setViewportSize({ width: 1366, height: 768 });
@@ -97,7 +108,7 @@ test('teacher: Back and Home beside the class pill and the lock', async ({ brows
   t.on('dialog', d => d.accept().catch(() => undefined));
   await signInAdult(t, teacherAccount as any, SITE);
   await t.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
-  const PAGES: [string, string][] = [['quiz-center', '/weekly-quiz/teacher.html'], ['posuk-practice', '/record_pesukim/teacher.html'], ['class-reports', '/class-reports/index.html'], ['class-activities', '/class-activities/teacher.html'], ['homework', '/assignment-center/teacher.html'],
+  const PAGES: [string, string][] = [['quiz-center', '/weekly-quiz/teacher.html'], ['posuk-practice', '/record_pesukim/teacher.html'], ['class-reports', '/class-reports/index.html'], ['class-activities', '/class-activities/teacher.html'],
     ['prize-store', '/student-rewards/teacher.html'], ['whats-new', '/whats-new/index.html'], ['shorashim', '/shorashim/revamp/teacher.html'], ['class-pointer', '/class-pointer-prototype/classroom.html'], ['boys-page-gematria', '/gematria/index.html']];
   for (const [name, url] of PAGES) for (const [size, width, height] of SIZES) {
     await t.setViewportSize({ width, height });
@@ -115,4 +126,27 @@ test('teacher: Back and Home beside the class pill and the lock', async ({ brows
   await pair(t, 'whats new again', '/teacher-home.html');
   await t.locator('#b3NavHome').click(); await expect.poll(() => at(t), { timeout: 30000 }).toBe('/teacher-home.html');
   await ctx.close();
+});
+
+// Homework only opens on the main staging address (its guard refuses a branch's preview), so the browser stays on that
+// address and gets every page file from this branch's preview.
+test('homework: Back and Home for the teacher and the boy', async ({ browser }) => {
+  const MAIN = 'https://fun-torah-tools-staging.web.app';
+  await openItem(CLASS, 'homework');
+  const open = async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.route(MAIN + '/**', async r => { await r.fulfill({ response: await r.fetch({ url: r.request().url().replace(MAIN, SITE) }) }); });
+    const p = await ctx.newPage(); watch = await watchPage(p); return p;
+  };
+  const t = await open(); await signInAdult(t, teacherAccount as any, MAIN);
+  const b = await open(); await signInBoy(b, MAIN);
+  for (const [size, width, height] of SIZES) {
+    await t.setViewportSize({ width, height });
+    await t.goto(`${MAIN}/assignment-center/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#app')).toBeVisible({ timeout: 60000 }); await pair(t, 'teacher homework ' + size, '/teacher-home.html'); await shot(t, `teacher-${size}-homework`);
+    await b.setViewportSize({ width, height });
+    await b.goto(MAIN + '/assignment-center/student.html', { waitUntil: 'domcontentloaded' });
+    await pair(b, 'boy homework ' + size, '/index.html'); await shot(b, `boy-${size}-homework`);
+  }
+  await t.context().close(); await b.context().close();
 });
