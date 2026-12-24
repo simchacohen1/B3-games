@@ -42,7 +42,9 @@ async function longestBlank(boy: Page, teacher: Page, moving: boolean, name: str
       if (root.style.visibility !== 'visible') return false;
       const doc = root.querySelector('iframe')?.contentDocument, inner = doc?.querySelector('iframe')?.contentDocument;
       const c = inner?.querySelector('canvas') as HTMLElement | null | undefined;
-      return !!c && !!c.style.backgroundImage && /GAME-MARK/.test(inner?.body?.textContent || '');
+      // The game's picture is there AND has its real size (a canvas in a replay without scripts is 0 wide by itself).
+      const box = c?.getBoundingClientRect();
+      return !!c && !!c.style.backgroundImage && Math.round(box!.width) === 600 && Math.round(box!.height) === 300 && /GAME-MARK/.test(inner?.body?.textContent || '');
     });
     w.__seen = { first: 0, blankSince: 0, longest: 0, samples: 0, blanks: 0 };
     setInterval(() => {
@@ -60,15 +62,6 @@ async function longestBlank(boy: Page, teacher: Page, moving: boolean, name: str
   await teacher.waitForTimeout(16000);
   const seen = await teacher.evaluate(() => (window as any).__seen);
   const rebuilds = await teacher.evaluate(() => (window as any).ClassPointerLiveMirror.stats()[0].rebuilds);
-  const look = () => {
-    const f = Array.from(document.querySelectorAll('iframe')), c = document.querySelector('canvas'), r = c?.getBoundingClientRect();
-    return { frames: f.length, parents: f.map(x => x.parentElement?.tagName), canvas: c && { box: [r!.x, r!.y, r!.width, r!.height], bg: c.style.backgroundImage.length, css: getComputedStyle(c).display + ' ' + getComputedStyle(c).visibility }, html: document.body.innerHTML.replace(/<script[\s\S]*?<\/script>/g, '').replace(/base64,[^"&]+/g, 'base64,...').slice(0, 900) };
-  };
-  console.log('DIAG boy ' + JSON.stringify(await boy.frames().find(f => /__tile-game/.test(f.url()))!.evaluate(look)));
-  console.log('DIAG tile ' + JSON.stringify(await teacher.evaluate(src => {
-    const inner = Array.from(document.querySelectorAll<HTMLIFrameElement>('.lm-root iframe'))[0].contentDocument!.querySelector('iframe')!.contentDocument!;
-    return new Function('document', 'getComputedStyle', 'return (' + src + ')()')(inner, (e: Element) => inner.defaultView!.getComputedStyle(e));
-  }, look.toString())));
   await boy.screenshot({ path: path.join(SHOTS, name + '-1-boy.png') });
   await teacher.screenshot({ path: path.join(SHOTS, name + '-2-teacher-tile.png') });
   console.log(`${name}: ${rebuilds} fresh pictures, ${seen.blanks} of ${seen.samples} looks were white, longest ${Math.round(seen.longest)} ms`);

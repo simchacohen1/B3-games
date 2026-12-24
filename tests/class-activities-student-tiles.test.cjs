@@ -169,3 +169,14 @@ test('a fresh picture of the boy\'s page asks the activity for its own picture a
   assert.equal(full,2);assert.equal(sent.length,3,'it does not wait for ever');
   p.api.off();
 });
+test('teacher: a game canvas in a replayed activity gets its own size back (a page without scripts lays it out 0 wide), as weakly as possible',()=>{
+  const src=read('class-pointer-prototype/live-mirror-teacher.js').replace(/\r\n/g,'\n');
+  const a=src.indexOf('  function roomFor(c){'),b=src.indexOf('  function applyPics(s){');assert.ok(a>0&&b>a);
+  const roomFor=new Function(src.slice(a,b)+';return roomFor')(),styles=[],attrs={};
+  const doc={head:{firstChild:null,insertBefore:x=>styles.push(x.textContent)},createElement:()=>({})},c={ownerDocument:doc,width:600,height:300,setAttribute:(k,v)=>{attrs[k]=v}};
+  roomFor(c);roomFor(c);
+  assert.deepEqual(styles,[':where(canvas[data-b3-canvas="600x300"]){display:inline-block;width:600px;height:auto;aspect-ratio:600/300}'],'once for each size');
+  assert.equal(attrs['data-b3-canvas'],'600x300');
+  assert.match(src,/if\(fr===1\)roomFor\(c\)/);
+  assert.match(src,/attributes\.sandbox='allow-same-origin'/,'scripts stay off in the replay');
+});
