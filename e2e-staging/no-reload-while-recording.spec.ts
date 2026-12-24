@@ -52,5 +52,6 @@ test('nothing loads the page again while a boy records; afterwards it does, and 
   await openPosuk(page, SITE, 23, 1);
   await expect(page.locator('.split-row[data-part="0"] .status-tag')).toContainText(/saved/i, { timeout: 60000 });
   await shot(page, '3-page-loaded-again-part-is-back');
+  page.removeAllListeners('dialog');   // wholePosuk answers its own question
   await wholePosuk(page);   // leaves nothing behind
 });
