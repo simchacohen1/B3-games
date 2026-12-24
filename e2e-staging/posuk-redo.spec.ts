@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, takeBackWaitingRecordings } from './staging-common';
 
 // Posuk Practice "Redo" (teacher gives a grade AND asks for a redo). Feature test on a staging preview channel.
 // Fictional staging accounts only, in YOUR OWN temporary test class (never TEST-ALEF / TEST-BEIS):
@@ -104,6 +104,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   const sctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   const sp = await sctx.newPage();
   await signInStudent(sp, student());
+  await takeBackWaitingRecordings(sp);
   await recordAndSend(sp, POSUK);
   await shot(sp, 'redo-1-boy-sent-posuk-waiting-for-teacher');
   await sp.goto(SITE + '/', { waitUntil: 'domcontentloaded' });

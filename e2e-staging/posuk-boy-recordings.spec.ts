@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, takeBackWaitingRecordings } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Posuk Practice > Teacher > Marking, two things (staging preview, fictional accounts, own temporary class):
@@ -99,6 +99,7 @@ test('one boy: his list, Previous / Next and arrow keys; a comment with any grad
   const sp = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
   sp.on('pageerror', e => console.log('BOY PAGEERROR', e.message));
   await signInStudent(sp);
+  await takeBackWaitingRecordings(sp);
   for (const n of POSUKIM) await recordAndSend(sp, n);
 
   // ---- pick the boy: one list, newest first

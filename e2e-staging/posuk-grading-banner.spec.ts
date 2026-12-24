@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, takeBackWaitingRecordings } from './staging-common';
 
 // Pasuk Practice grading, two changes (feature test on a staging preview channel, fictional accounts, own temporary class):
 //  1) teacher: Redo toggles; with Redo on a "Send redo (no mark)" button appears; pressing it saves the redo with no mark and
@@ -103,6 +103,7 @@ test('teacher: Send redo (no mark), redo with a mark, plain mark; boy: banner, n
   sp.on('response', async r => { if (r.status() >= 400 && /cloudfunctions|run\.app/.test(r.url())) log('BOY HTTP ' + r.status() + ' ' + r.url().slice(0, 90) + ' req=' + (r.request().postData() || '').slice(0, 80) + ' body=' + (await r.text().catch(() => '')).slice(0, 150)); });
   sp.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('BOY CONSOLE', m.type(), m.text().slice(0, 250)); });
   await signInStudent(sp);
+  await takeBackWaitingRecordings(sp);
   for (const n of POSUKIM) await recordAndSend(sp, n);
 
   // ---- teacher: Start marking (only this boy)
