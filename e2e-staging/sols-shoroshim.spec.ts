@@ -29,7 +29,7 @@ test.skip(!SITE || !CLASS.startsWith('TEST-') || !CLASS2.startsWith('TEST-') || 
 test.setTimeout(12 * 60 * 1000);
 
 let n = 0;
-const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+const shot = async (page: Page, name: string) => { n += 1; await expect(page.locator('body')).toBeVisible({ timeout: 60000 }); await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const rest = (p: string, init?: RequestInit) => fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(TOKEN)}`, init);
 const read = async (p: string) => (await rest(p)).json() as Promise<any>;
 const put = async (p: string, v: unknown) => expect((await rest(p, { method: 'PUT', body: JSON.stringify(v) })).ok, p).toBe(true);
