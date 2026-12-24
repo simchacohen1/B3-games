@@ -6,6 +6,13 @@
       "label": "Dec 22–28",
       "groups": [
         {
+          "title": "Davening",
+          "icon": "🔥",
+          "items": [
+            "New Class flames at the top of the Davening Player page: every boy with his Chayus Meter on has a flame that climbs to his level for today. Press Show big to share it with the class."
+          ]
+        },
+        {
           "title": "For every class",
           "icon": "🎓",
           "items": [
