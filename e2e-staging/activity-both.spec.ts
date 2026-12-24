@@ -59,8 +59,18 @@ async function openKept(name: string) {
   return f;
 }
 
+// A preview address is not on the staging Storage CORS list; the test passes My files downloads along (as in class-pointer-interactive-fit-width).
+async function relayMyFiles(page: Page) {
+  await page.route(/firebasestorage\.googleapis\.com\/v0\/b\/fun-torah-tools-staging[^/]*\/o\/[^?]+\?alt=media/, async route => {
+    const req = route.request(), origin = req.headers()['origin'] || SITE;
+    const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization', 'access-control-allow-methods': 'GET, OPTIONS', vary: 'Origin' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const res = await route.fetch();
+    await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
+  });
+}
 test.beforeAll(async ({ browser }) => {
-  const mk = async () => { const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(c); const p = await c.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
+  const mk = async () => { const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(c); const p = await c.newPage(); await relayMyFiles(p); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
   t = await mk(); b = await mk();
   await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await t.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
