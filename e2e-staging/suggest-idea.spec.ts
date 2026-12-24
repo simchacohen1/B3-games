@@ -146,6 +146,11 @@ test('boys send ideas; their teacher and the owner read them; nobody else can', 
   await expect(owner.getByText('Student ideas', { exact: true }).first()).toBeAttached({ timeout: 60000 });
   await owner.waitForTimeout(1500);
   await shot(owner, 'owner-home-with-student-ideas-in-the-menu');
+  await owner.locator('[data-admin="student-ideas"]').first().click();
+  const ideasFrame = owner.frameLocator('iframe[src*="student-ideas"]');
+  await expect(ideasFrame.locator('#app')).toBeVisible({ timeout: 60000 });
+  await expect(ideasFrame.locator('button.row').first()).toBeVisible();
+  await shot(owner, 'owner-opens-student-ideas-from-the-menu');
 
   const stranger = await newPage(browser);
   await signInAdult(stranger, otherTeacher!);
