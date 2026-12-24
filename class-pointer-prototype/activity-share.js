@@ -1408,7 +1408,7 @@
       const s=latestSession,connected=admitted&&presenceConn?.open;
       // Only a live lesson (the teacher's page stamped it in the last 3 minutes) that this page is trying to join and cannot.
       const live=!!s&&sameStudent()&&Number.isFinite(s.lastSeenAt)&&serverNow()-s.lastSeenAt<180000;
-      const wanted=!connected&&live&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.();
+      const wanted=!connected&&live&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.()&&!window.B3UnsavedWork?.busy?.();   // never over a boy who is recording: its button leaves the page
       if(!wanted){joinSince=0;if(connected||!live)closeJoinCard();return}
       if(!joinSince)joinSince=Date.now();
       if(joinCard||joinClosed===s.roomId||Date.now()-joinSince<JOIN_CARD_MS)return;

@@ -2315,7 +2315,7 @@ let activeRecordingType = null; // 'hebrew' | 'translate' | 'comprehension'
 window.addEventListener('ftt:before-follow-navigation',event=>{
   const recorders=[mediaRecorder,translationRecorder,chunkFixRecorder,wordFixRecorder];
   const statuses=[...document.querySelectorAll('[id$="Status"], [id$="status"]')];
-  if(recorders.some(r=>r&&r.state!=='inactive') || document.querySelector('[title="Checking…"]') || translationSessionActive ||
+  if(combinedWorkUnsaved() || recorders.some(r=>r&&r.state!=='inactive') || document.querySelector('[title="Checking…"]') || translationSessionActive ||
      translationPillPhase!=='idle' ||
      Object.entries(currentAudio).some(([task,blob])=>blob&&!attemptSaved[task]) ||
      Object.entries(translationSegments).some(([idx,segment])=>segment?.blob&&translationGradedResults[idx]?.evidenceSaved!==true) ||
@@ -7615,6 +7615,12 @@ let splitRecorder = null, splitRecIdx = -1, splitStream = null, splitChunks = []
 function splitRecordedCount(){ return splitRecs.filter(Boolean).length; }
 function splitAllRecorded(){ return splitOn && splitRecs.length >= 2 && splitRecs.every(Boolean); }
 function splitAllSaved(){ return splitRecs.every(r => r && r.saved); }
+// A part or the whole posuk is being recorded, or is recorded and not saved yet: nothing may load the page again (see B3UnsavedWork).
+function combinedWorkUnsaved(){
+  if(teacherPreview) return false;
+  return combinedBusy || !!combinedRecorder || splitRecIdx >= 0 || !!(combinedBlob && !combinedUploaded) || splitRecs.some(r => r && r.blob && !r.saved);
+}
+window.addEventListener('beforeunload', e => { if(combinedWorkUnsaved()){ e.preventDefault(); e.returnValue = ''; } });
 function wholeRecordingExists(){ return !!(combinedBlob || combinedUploaded || combinedRecorder); }
 function canSendNow(){ return splitOn ? splitAllRecorded() : hasCombinedRecording(); }
 /* Smaller parts of what is on screen: { key, texts }, or null while loading and when the posuk has no stored list. */
