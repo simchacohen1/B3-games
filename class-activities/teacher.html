@@ -577,9 +577,9 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
       err.textContent = 'Uploaded. Keeping it in Class Pointer too…';
       // The file as he made it: Class Pointer adds its own helper.
       return both.keepInMyFiles({ name: title, html: raw, activityId: d.id }).then(function () { kept = ' It is also in Class Pointer, My files, under Interactive.'; },
-        function (e) { kept = 'no'; fail(new Error('The activity was uploaded, but it could not be kept in Class Pointer: ' + e.message + '.')); }).then(function () { return d; });
+        function (e) { kept = ' It could not be kept in Class Pointer: ' + e.message + '.'; }).then(function () { return d; });
     }).then(function (d) {
-      err.className = 'err ok'; err.textContent = 'Uploaded. Students in the chosen classes can see it now.' + (kept === 'no' ? ' It is not in Class Pointer.' : kept);
+      err.className = 'err ok'; err.textContent = 'Uploaded. Students in the chosen classes can see it now.' + kept;
       if (view.cls && ids.indexOf(view.cls) < 0) { view.cls = ''; $('classPick').value = ''; }
       if (view.folder === 'archive') view.folder = 'all';
       $('title').value = ''; $('file').value = ''; resetKeep();

@@ -145,7 +145,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   async function addBoth(name,html,fileId){
     try{
       const done=await Both().addToActivities({name,html,classId,fileId});
-      say(done.hidden?'Also added to Class Activities. It is hidden from the boys there until you press Shown.':'Also added to Class Activities. The boys can see it there now.');
+      say(done.hidden?'Also added to Class Activities. It is hidden from the boys until you show it there.':'Also added to Class Activities. The boys can see it there now.');
     }catch(error){fail('It is open here, but it could not be added to Class Activities: '+(error&&error.message||'error')+'.')}
   }
   // "How should the boys get this activity?" -> {how:'watch'|'own', both: also add it to Class Activities} | null (Cancel / Escape).

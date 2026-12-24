@@ -78,6 +78,16 @@ test.afterAll(async () => {
   } finally { for (const c of contexts) await c.close().catch(() => undefined); }
 });
 
+test('0. the test teacher has room in My files', async () => {
+  await t.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+  await t.waitForFunction(() => !!(window as any).FTTSavedWork?.store, null, { timeout: 60000 });
+  const all = await t.evaluate(async () => (await (window as any).FTTSavedWork.store.list()).map((f: any) => ({ name: String(f.name), kind: f.kind, at: f.savedAt || f.updated || '' })));
+  const groups: Record<string, number> = {};
+  for (const f of all) { const k = f.kind + ' | ' + f.name.replace(/[0-9a-z]*\d[0-9a-z]*/gi, '#').slice(0, 40); groups[k] = (groups[k] || 0) + 1; }
+  console.log('My files of the shared test teacher: ' + all.length + '\n' + Object.entries(groups).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, c]) => c + ' x ' + k).join('\n'));
+  expect(all.length, 'the shared test teacher\'s My files is nearly full (limit 200): leftovers of other tests').toBeLessThan(195);
+});
+
 test('1. Class Activities: uploaded once with "Use in both"; the pop-up fits and has the shared ChatGPT text', async () => {
   await activitiesPage(); await openUpload(t);
   await expect(t.locator('#howText')).toContainText('SolsLab.onGoToPage');
