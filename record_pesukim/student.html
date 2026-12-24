@@ -1361,7 +1361,8 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   .combined-history-row.from-alert{ outline:3px solid #dc2626; outline-offset:3px; border-radius:10px; }
   .bonus-notice{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:10px 0; padding:12px 14px; border-radius:14px; background:#fff7dc; border:2px solid var(--gold); font-weight:800; }
 </style>
-<script src="../paid-api.js?v=20261008-cost-controls"></script>
+<script src="../paid-api.js?v=20261224-questions"></script>
+<script src="../shared/question-id-core.js?v=20261224-ids"></script>
 <script defer src="../gallery-share.js?v=20261213-slot1"></script>
 <script defer src="../student-lock.js?v=20261220-ol6" data-feature="posuk-practice-scroll" data-feature-quiz="chumash-quiz"></script>
 </head>
@@ -1563,7 +1564,29 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
           <h3>🧠 Show You Understand</h3>
           <span class="step-chip">STEP 3</span>
         </div>
-        <div style="text-align:center;margin:6px 0;"><button class="btn small hidden" id="teacherRegenBtn" type="button" title="Teachers only: throw away the saved questions for this posuk and make a new set for every boy">🔄 Make new questions (teacher)</button></div>
+        <!-- Teachers only (shown by the script at the end of the page). -->
+        <div id="teacherQuestionTools" class="hidden" style="margin:6px 0;">
+          <div style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;">
+            <button class="btn small" id="teacherRegenBtn" type="button" title="Teachers only: make a new set of questions for this posuk">🔄 Make new questions (teacher)</button>
+            <button class="btn small" id="teacherRedoBtn" type="button" title="Teachers only: replace just the question on screen">🔁 Redo this question</button>
+            <button class="btn small ghost-delete" id="teacherUndoBtn" type="button" disabled title="Teachers only: put back the questions from before the last change">↩️ Undo</button>
+          </div>
+          <div id="teacherQuestionNote" role="status" style="text-align:center;font-size:.85rem;font-weight:700;color:var(--ink-soft);margin-top:4px;min-height:1.2em;"></div>
+        </div>
+        <dialog id="teacherQuestionDialog" style="max-width:440px;border:0;border-radius:16px;padding:18px;font-family:inherit;box-shadow:0 12px 40px rgba(0,0,0,.35);">
+          <form method="dialog">
+            <h3 id="teacherQuestionTitle" style="margin:0 0 8px;"></h3>
+            <p id="teacherQuestionText" style="margin:0 0 12px;"></p>
+            <div id="teacherQuestionScope" style="display:grid;gap:8px;margin-bottom:14px;font-weight:800;">
+              <label><input type="radio" name="questionScope" value="class"> <span id="teacherQuestionClassLabel"></span></label>
+              <label id="teacherQuestionAllRow"><input type="radio" name="questionScope" value="all"> All classes</label>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+              <button class="btn small ghost-delete" value="">Cancel</button>
+              <button class="btn small gold" id="teacherQuestionGo" value="go"></button>
+            </div>
+          </form>
+        </dialog>
 
         <!-- Question-by-question mode (primary way comprehension is graded
              when this posuk/range has a question set authored for it — see
@@ -1860,6 +1883,7 @@ function warmTranslationServices(){
    ========================================================= */
 const GRADE_QUESTION_ANSWER_URL = "https://us-central1-b3-games.cloudfunctions.net/gradeQuestionAnswer";
 const GENERATE_COMPREHENSION_QUESTIONS_URL = "https://us-central1-b3-games.cloudfunctions.net/generateComprehensionQuestions";
+const CHANGE_QUESTIONS_URL = "https://us-central1-b3-games.cloudfunctions.net/regenerateComprehensionQuestions";   // teachers: new / redo one / undo; boys: check
 
 // Warm the question-grading Cloud Function the same way the translation
 // ones are warmed, so the first question of the session doesn't eat a
@@ -1898,6 +1922,7 @@ function normalizeGeneratedItems(items, posukNum){
       ? item.answerWordSets
       : (Array.isArray(item.answerWordIndices) ? [item.answerWordIndices] : []);
     return {
+      id: B3QuestionIds.idOf(item),
       question: normalizeDivineNames(item.question || ''),
       expectedAnswer: normalizeDivineNames(item.expectedAnswer || ''),
       sourceFact: normalizeDivineNames(item.sourceFact || ''),
@@ -1951,9 +1976,41 @@ async function dropStaleLocalQuestions(cacheKey){
     if(at && raw && raw.generatedAt !== at) localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey);
   }catch(_e){}
 }
+// The class whose questions to show: the class the boy signed in with, or the class a teacher's page is on.
+let questionsClassPromise = null;
+function questionsClassId(){
+  if(teacherPreview) return Promise.resolve(window.B3OpenForSending ? B3OpenForSending.pageClassId() : '');
+  if(!studentId || studentId === 'guest_preview') return Promise.resolve('');
+  if(!questionsClassPromise) questionsClassPromise = (async () => {
+    try{ return await studentClassIdForHelp() || (await FunTorahStudentClass.resolve(db, studentId)).classId || ''; }
+    catch(_e){ questionsClassPromise = null; return ''; }
+  })();
+  return questionsClassPromise;
+}
+// A class can have its own questions for a posuk (its teacher changed them). null: it has none, so it uses the shared set.
+async function getClassQuestions(cacheKey, posukNum){
+  const classId = await questionsClassId();
+  if(!/^[A-Za-z0-9_-]{1,100}$/.test(classId)) return null;
+  const localKey = cacheKey + '__class_' + classId;
+  const mark = items => items.map(item => Object.assign(item, { classId }));
+  try{
+    const read = db.ref('posukPractice/generatedQuestions/classSets/' + cacheKey + '/' + classId).once('value');
+    const set = (await Promise.race([read, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))])).val();
+    const items = set ? normalizeGeneratedItems(set.items, posukNum) : [];
+    if(items.length){ saveLocalGeneratedQuestions(localKey, set.items, set.generatedAt); return mark(items); }
+    localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + localKey);
+    return null;
+  }catch(err){   // no answer from the internet: the copy this computer kept
+    console.warn('Could not read the class questions', err);
+    const kept = readLocalGeneratedQuestions(localKey, posukNum);
+    return kept && mark(kept);
+  }
+}
 async function getGeneratedQuestionsForPart(part){
   if(!part || !part.translation || !part.translation.trim()) return [];
   const cacheKey = generatedQuestionCacheKey(part);
+  const own = await getClassQuestions(cacheKey, part.posukNum);
+  if(own) return own;
 
   // Fastest path: this page session already loaded the shared set.
   if(generatedQuestionMemoryCache.has(cacheKey)){
@@ -4248,15 +4305,12 @@ async function restoreSavedQuestionResults(){
     const saved=Object.entries(val)
       .map(([attemptId,a])=>({attemptId,...a}))
       .sort((a,b)=>(b.timestamp||0)-(a.timestamp||0))
-      .find(a=>questionResultEntriesStudent(a.questionResults).length);
+      // An answer belongs to the question he answered. If the teacher changed the questions, old answers stay with the old ones.
+      .find(a=>questionResultEntriesStudent(a.questionResults).some(([,r])=>B3QuestionIds.indexOfSaved(r,comprehensionQuestions)>=0));
     if(!saved) return false;
     const restored={};
     questionResultEntriesStudent(saved.questionResults).forEach(([savedIndex,r])=>{
-      let idx = Number.isInteger(r.questionIndex) ? r.questionIndex : -1;
-      if(idx<0 || idx>=comprehensionQuestions.length){
-        idx=comprehensionQuestions.findIndex(q=>q.question===r.question);
-      }
-      if(idx<0 && savedIndex<comprehensionQuestions.length) idx=savedIndex;
+      const idx = B3QuestionIds.indexOfSaved(r, comprehensionQuestions);
       if(idx>=0){
         restored[idx]={
           verdict:r.verdict,
@@ -5208,8 +5262,10 @@ async function gradeCurrentQuestionAnswer(){
   const check=document.getElementById('checkWordSelectionBtn');
   if(check.disabled)return;
   check.disabled=true;gradingMsg.textContent='Checking your answer…';
-  let grade;
-  try{
+  let grade=await checkByQuestionId(current,part,words,selected);
+  if(comprehensionQIndex!==idx||comprehensionQuestions[idx]!==current){check.disabled=false;return;}
+  if(grade)check.disabled=false;
+  else try{
     const body=JSON.stringify({question:current.question,expectedAnswer:current.expectedAnswer||'',
         posukText:words.join(' '),posukTranslation:(part&&part.translation)||currentPosukTranslation||'',selectionIndices:selected,
         questionCacheKey:part?generatedQuestionCacheKey(part):''});
@@ -5258,6 +5314,19 @@ async function gradeCurrentQuestionAnswer(){
     const next=comprehensionQuestions.findIndex((_,i)=>i>idx&&(!comprehensionQResults[i]||comprehensionQResults[i].verdict!=='correct'));
     if(next>=0){comprehensionQIndex=next;renderComprehensionQuestionUI();}
   },1300);
+}
+// A question its teacher changed ("q..." id) is checked by its id, with no AI, also when it was replaced while he was answering.
+// null: use the usual check.
+async function checkByQuestionId(question,part,words,selected){
+  if(!part||!/^q/.test(question.id||'')&&!question.classId)return null;
+  const stop=typeof AbortController==='function'?new AbortController():null,timer=stop&&setTimeout(()=>stop.abort(),12000);
+  try{
+    const response=await B3PaidApi.fetch(CHANGE_QUESTIONS_URL,{method:'POST',headers:{'Content-Type':'application/json'},...(stop?{signal:stop.signal}:{}),
+      body:JSON.stringify({action:'check',setKey:generatedQuestionCacheKey(part),classId:question.classId||'',questionId:question.id,posukText:words.join(' '),selectionIndices:selected})});
+    const grade=response.ok?await response.json():null;
+    return grade&&['correct','incorrect'].includes(grade.verdict)?grade:null;
+  }catch(_e){return null;}
+  finally{if(timer)clearTimeout(timer);}
 }
 function matchesAnyAnswerWordSet(selected,question){
   const chosen=[...new Set(selected.map(Number))].sort((a,b)=>a-b);
@@ -5404,6 +5473,7 @@ async function autosaveComprehensionQuestions(){
 
       questionResultsData[i] = {
         question: comprehensionQuestions[i].question,
+        questionId: comprehensionQuestions[i].id,
         selectionIndices: Array.isArray(r.selectionIndices) ? r.selectionIndices : [],
         gradingVersion: r.gradingVersion || null,
         credit: typeof r.credit === 'number' ? r.credit : 1,
@@ -8227,38 +8297,126 @@ combinedEl('splitOffBtn').onclick = stopSplit;
 })();
 </script>
 <script>
-/* Teachers only (the page in Teacher Preview, Chidun mode): throw away the saved question set for the part on screen and make a new one.
-   The new set is saved once and every boy gets it. The server refuses anyone who is not a signed-in teacher. */
-async function teacherRegenerateQuestions(btn){
-  const user = window.firebase && firebase.auth && firebase.auth().currentUser;
-  if(!user){ alert('Sign in as a teacher first.'); return; }
-  if(!currentSelectionParts || !currentSelectionParts.length){ alert('Choose what to practice first.'); return; }
-  if(!confirm('Make a brand new set of questions for this part? Every boy will get the new set. This uses AI (a few cents).')) return;
-  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making new questions…';
-  try{
-    const token = await user.getIdToken();
-    const url = GENERATE_COMPREHENSION_QUESTIONS_URL.replace('generateComprehensionQuestions', 'regenerateComprehensionQuestions');
-    for(const part of currentSelectionParts){
-      const response = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + token },
-        body: JSON.stringify({ posukText: part.text || '', posukTranslation: part.translation || '', classroomReferenceTranslation: await getClassroomReferenceForPart(part), sefer: currentSefer, perekNum: currentPerekNum, posukNum: part.posukNum, questionLimit: 5, questionCacheKey: generatedQuestionCacheKey(part) }) });
-      const data = await response.json().catch(() => ({}));
-      if(!response.ok) throw new Error(data.error || ('The service returned ' + response.status));
-      try{ localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + generatedQuestionCacheKey(part)); }catch(_e){}
-    }
-    location.reload();
-  }catch(err){
-    console.error(err); alert('Could not make new questions: ' + (err.message || err));
-    btn.disabled = false; btn.textContent = label;
-  }
-}
+/* Teachers only (the page in Teacher Preview, Chidun mode): make a new set, redo the one question on screen, or undo the last change.
+   It changes the class this page is on. The owner is also offered "All classes". The server checks who may change what
+   and keeps the old questions, so Undo can put them back. */
 (function(){
-  const btn = document.getElementById('teacherRegenBtn');
-  if(btn) btn.onclick = () => teacherRegenerateQuestions(btn);
-  // Show it only to a signed-in teacher looking at the quiz (not to boys, not to guests).
-  const t = setInterval(() => {
-    if(typeof teacherPreview !== 'undefined' && teacherPreview && window.B3_QUIZ_MODE && !(window.B3Guest && B3Guest.isGuest()) && btn){ btn.classList.remove('hidden'); clearInterval(t); }
+  const el = id => document.getElementById(id);
+  const tools = el('teacherQuestionTools');
+  if(!tools) return;
+  const buttons = [el('teacherRegenBtn'), el('teacherRedoBtn'), el('teacherUndoBtn')];
+  const note = text => { el('teacherQuestionNote').textContent = text; };
+  const className = id => 'Class ' + (/^(et|wt)$/.test(id) ? 'B3 ' : '') + id.toUpperCase();
+  let state = null, stateFor = '', busy = false;
+
+  const question = () => comprehensionQuestions[comprehensionQIndex] || null;
+  const partOnScreen = () => {
+    const q = question(), parts = currentSelectionParts || [];
+    return parts.find(p => q && Number(p.posukNum) === Number(q.posukNum)) || parts[0] || null;
+  };
+  async function call(part, fields){
+    const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+    if(!user) throw new Error('Sign in as a teacher first.');
+    const response = await fetch(CHANGE_QUESTIONS_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + await user.getIdToken() },
+      body: JSON.stringify(Object.assign({ setKey: generatedQuestionCacheKey(part) }, fields)) });
+    const data = await response.json().catch(() => ({}));
+    if(!response.ok) throw new Error(data.error || ('The service returned ' + response.status));
+    return data;
+  }
+  const posukFields = async part => ({ posukText: part.text || '', posukTranslation: part.translation || '', classroomReferenceTranslation: await getClassroomReferenceForPart(part),
+    sefer: currentSefer, perekNum: currentPerekNum, posukNum: part.posukNum, questionLimit: 5 });
+
+  function show(){
+    const classId = B3OpenForSending.pageClassId();
+    buttons[0].disabled = busy || !state || !partOnScreen();
+    buttons[1].disabled = busy || !state || !question();
+    buttons[2].disabled = busy || !state || !(state.undoClass || state.undoAll);
+    if(busy || !state) return;
+    note(!classId && !state.owner ? 'Pick your class in the class tag at the top to change questions.'
+      : state.ownSet ? className(classId) + ' has its own questions for this posuk.' : 'These are the shared questions, the same for every class.');
+    if(!classId && !state.owner) buttons.forEach(b => { b.disabled = true; });
+  }
+  // What this teacher may do on the posuk on screen. Asked again when the posuk or class changes, or after a change.
+  async function refresh(again){
+    const part = partOnScreen(), classId = B3OpenForSending.pageClassId();
+    const wanted = part ? generatedQuestionCacheKey(part) + '|' + classId : '';
+    if(!wanted || busy || (!again && wanted === stateFor)) return;
+    stateFor = wanted; state = null; show();
+    try{
+      const got = await call(part, { action:'state', classId });
+      if(stateFor === wanted){ state = got; show(); }
+    }catch(err){ if(stateFor === wanted) note('Could not check these questions: ' + (err.message || err)); }
+  }
+  // Which class? The class on this page is chosen already; "All classes" is only there for the owner. Resolves to '', 'class' or 'all'.
+  function ask(title, text, go, canClass, canAll){
+    const box = el('teacherQuestionDialog'), classId = B3OpenForSending.pageClassId();
+    const radio = value => box.querySelector('input[value="' + value + '"]');
+    canClass = canClass && !!classId;
+    el('teacherQuestionTitle').textContent = title; el('teacherQuestionText').textContent = text; el('teacherQuestionGo').textContent = go;
+    el('teacherQuestionClassLabel').textContent = classId ? className(classId) + ' only' : 'One class (pick it in the class tag at the top first)';
+    radio('class').disabled = !canClass; radio('all').disabled = !canAll;
+    radio('class').checked = canClass; radio('all').checked = !canClass && canAll && !!classId;
+    el('teacherQuestionAllRow').style.display = state && state.owner ? '' : 'none';
+    const check = () => { el('teacherQuestionGo').disabled = !box.querySelector('input[name=questionScope]:checked'); };
+    box.onchange = check; check();
+    return new Promise(done => {
+      box.returnValue = '';
+      box.onclose = () => { const picked = box.querySelector('input[name=questionScope]:checked'); done(box.returnValue === 'go' && picked ? picked.value : ''); };
+      box.showModal();
+    });
+  }
+  async function run(working, done, work){
+    const at = comprehensionQIndex;
+    let message = done;
+    busy = true; show(); note(working);
+    try{ await work(); }catch(err){ console.error(err); message = 'Not changed: ' + (err.message || err); }
+    // Show what is saved now, on the same question.
+    (currentSelectionParts || []).forEach(part => {
+      const key = generatedQuestionCacheKey(part);
+      generatedQuestionMemoryCache.delete(key);
+      try{ localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + key); }catch(_e){}
+    });
+    await completeGeneratedComprehensionQuestions(++generatedQuestionLoadToken);
+    if(comprehensionQuestions.length){ comprehensionQIndex = Math.min(at, comprehensionQuestions.length - 1); renderComprehensionQuestionUI(); }
+    busy = false;
+    await refresh(true);
+    note(message);
+  }
+  const where = scope => scope === 'all' ? 'all classes' : className(B3OpenForSending.pageClassId());
+  const target = scope => scope === 'all' ? { scope } : { scope, classId: B3OpenForSending.pageClassId() };
+
+  buttons[0].onclick = async () => {
+    const parts = (currentSelectionParts || []).slice();
+    const scope = await ask('Make new questions?', 'All the questions for ' + (parts.length > 1 ? 'these ' + parts.length + ' pesukim' : 'this posuk') + ' are replaced. You can undo it. This uses AI (a few cents).', 'Make new questions', true, !!state.owner);
+    if(!scope) return;
+    await run('Making new questions… this can take a minute.', 'New questions are ready for ' + where(scope) + '.', async () => {
+      let made = 0;
+      for(const part of parts){
+        try{ await call(part, Object.assign({ action:'new' }, target(scope), await posukFields(part))); made++; }
+        catch(err){ throw made ? new Error((err.message || err) + ' (the first ' + made + ' of ' + parts.length + ' pesukim were changed)') : err; }
+      }
+    });
+  };
+  buttons[1].onclick = async () => {
+    const q = question(), part = partOnScreen();
+    if(!q) return;
+    const scope = await ask('Redo this question?', 'Only this one is replaced: “' + q.question + '” You can undo it. This uses AI (a few cents).', 'Redo this question', true, !!state.owner);
+    if(!scope) return;
+    await run('Making a different question…', 'This question was replaced for ' + where(scope) + '.', async () => call(part, Object.assign({ action:'redo', questionId: q.id }, target(scope), await posukFields(part))));
+  };
+  buttons[2].onclick = async () => {
+    const part = partOnScreen();
+    const scope = await ask('Undo the last change?', 'The questions from before the last change come back for posuk ' + part.posukNum + '. No AI is used.', 'Undo', !!state.undoClass, !!state.undoAll);
+    if(!scope) return;
+    await run('Putting the old questions back…', 'The old questions are back for ' + where(scope) + '.', () => call(part, Object.assign({ action:'undo' }, target(scope))));
+  };
+  // Only for a signed-in teacher looking at the quiz (not boys, not guests).
+  setInterval(() => {
+    if(document.hidden || !teacherPreview || !window.B3_QUIZ_MODE || !window.B3OpenForSending || (window.B3Guest && B3Guest.isGuest())) return;
+    if(!(window.firebase && firebase.auth && firebase.auth().currentUser)) return;
+    tools.classList.remove('hidden');
+    refresh(false);
   }, 800);
-  setTimeout(() => clearInterval(t), 60000);
 })();
 </script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
