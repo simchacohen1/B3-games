@@ -200,7 +200,8 @@ test('CSV: the blank file has every class and boy; uploaded marks fill the draft
   await expect(teacher.locator('#csvAsk')).toContainText('1 line needs your choice');
   await expect(teacher.locator('#csvTabs button')).toHaveText([/B3 ET Afternoon.*1 to choose/, /B3 WT Afternoon.*1 mark/]);
   await expect(teacher.locator('#csvRows tr')).toHaveCount(2); await expect(teacher.locator('#csvFillBtn')).toBeDisabled();
-  await expect(teacher.locator('[data-csv-empty="b3_b3_et_afternoon"]')).toContainText(BOYS[2][2]);
+  await expect(teacher.locator('[data-csv-empty="b3_b3_et_afternoon"]')).toHaveText('No mark in the CSV, will stay empty: ' + BOYS[2][2] + '.');
+  await expect(teacher.locator('#csvRows tr.ask select')).toHaveValue(''); await expect(teacher.locator('#csvRows tr.ask option').first()).toContainText('maybe ' + BOYS[1][2]);
   await expect(teacher.locator('#csvRejected')).toContainText('not a class you teach'); await expect(teacher.locator('#csvRejected')).toContainText('B9 XX (Nobody)');
   await expect(mark(BOYS[0][2])).toHaveValue('100');              // still the mark from his ratings: nothing changed yet
   await shot(teacher, '08-csv-preview-name-not-matched-pick-the-boy');

@@ -276,11 +276,11 @@ function renderCsv(){
     if(sent)warn('<b>'+esc(title(g))+'</b>: this week was already sent to Nigri, so its draft is not changed.');
     else{
       g.rows.forEach((r,ri)=>{
-        const pick=r.why?'<select data-r="'+ri+'" aria-label="Boy for '+esc(r.name)+'"><option value="">Choose the boy…</option>'+names.map(n=>'<option value="'+esc(n)+'"'+(r.pick===n?' selected':'')+'>'+esc(n)+(r.guess===n&&r.why==='unknown'?' (closest name)':'')+'</option>').join('')+'<option value="'+CSV.LEAVE_OUT+'"'+(r.pick===CSV.LEAVE_OUT?' selected':'')+'>Leave this line out</option></select>'+(r.why==='twice'?'<div class="small">He is in the file twice. Choose for each line.</div>':''):esc(r.pick);
+        const pick=r.why?'<select data-r="'+ri+'" aria-label="Boy for '+esc(r.name)+'"><option value="">Choose the boy…'+(r.guess&&r.why==='unknown'?' (maybe '+esc(r.guess)+'?)':'')+'</option>'+names.map(n=>'<option value="'+esc(n)+'"'+(r.pick===n?' selected':'')+'>'+esc(n)+(r.guess===n&&r.why==='unknown'?' (closest name)':'')+'</option>').join('')+'<option value="'+CSV.LEAVE_OUT+'"'+(r.pick===CSV.LEAVE_OUT?' selected':'')+'>Leave this line out</option></select>'+(r.why==='twice'?'<div class="small">He is in the file twice. Choose for each line.</div>':''):esc(r.pick);
         (r.why?ask:fine).push('<tr'+(r.why&&!r.pick?' class="ask"':'')+'><td>'+esc(r.name||'(no name)')+'</td><td>'+pick+'</td><td>'+(r.badMark?'<b style="color:var(--bad)">“'+esc(r.badMark)+'” is not 0–100: stays empty</b>':r.mark===''?'<span class="small">empty</span>':esc(r.mark))+'</td><td>'+esc(r.comment)+'</td></tr>');
       });
       if(ask.length)warn('<b>'+ask.length+' line'+(ask.length===1?'':'s')+' need'+(ask.length===1?'s':'')+' your choice.</b> Pick the right boy at the top of the table.','csvAsk');
-      const has=new Set(g.rows.filter(r=>r.pick&&r.mark!=='').map(r=>r.pick)),left=names.filter(n=>!has.has(n));
+      const has=new Set(g.rows.filter(r=>r.mark!=='').map(r=>r.pick||r.guess)),left=names.filter(n=>!has.has(n));
       if(left.length)notes.push('<div class="small" data-csv-empty="'+esc(g.id)+'">No mark in the CSV, will stay empty: '+esc(left.join(', '))+'.</div>');
     }
   }
