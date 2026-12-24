@@ -28,7 +28,7 @@ const html = (w, name) => JSON.parse(w.files.get(name).text).html;
 test('the text covers every feature of both places', () => {
   for (const must of ['ONE .html file, under 5 MB', 'Load nothing from the internet', '{ type: "sols-ready" }', 'e.data.type === "sols-load"', '{ type: "sols-save", state: progress }', '{ type: "sols-done" }',
     'SolsLab.load("progress")', 'SolsLab.save("progress", progress)', 'SolsLab.page(n, total)', 'SolsLab.onGoToPage(function (n)', 'SolsLab.onLock(function (locked)',
-    'window.SolsLab && SolsLab.score', 'SolsLab.setScore(total)', 'SolsLab.onStart(', 'Never move to the next question by itself', '960 by 540', 'never take points away'])
+    'window.SolsLab && SolsLab.score', 'SolsLab.setScore(total)', 'SolsLab.onStart(', 'Never move to the next question by itself', '960 by 540, because a leaderboard may sit beside the activity', 'Keep the answer boxes small enough', 'never take points away'])
     assert.ok(Both.PROMPT.includes(must), must);
   assert.ok(!/<script/i.test(Both.PROMPT));
 });

@@ -50,7 +50,7 @@ PART 4: LIVE COMPETITION
 
 PART 5: FAIR AND EASY TO PLAY
 - Never move to the next question by itself, not even in a competition. After an answer, show if it was right and wait until the student presses a big Next button (the Enter key too).
-- Everything must fit on one screen without scrolling: the question, all the answers and the Next button. The space can be as small as 960 by 540. Pictures must shrink with the height of the window.
+- Everything must fit on one screen without scrolling: the question, all the answers and the Next button. The space can be as small as 960 by 540, because a leaderboard may sit beside the activity. Keep the answer boxes small enough for that; pictures must shrink with the height of the window.
 - Use big, clear buttons and text, so it is easy to read on a shared screen.`;
 
   const FN = 'https://us-central1-b3-games.cloudfunctions.net/classActivities';
