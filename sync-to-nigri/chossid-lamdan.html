@@ -9,9 +9,9 @@
 <script src="../vendor/firebase/10.12.2/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/10.12.2/firebase-database-compat.js"></script>
 <script src="../vendor/firebase/10.12.2/firebase-auth-compat.js"></script>
-<script src="./nigri-auth.js"></script><script src="./nigri-connect.js?v=20261127"></script>
+<script src="./nigri-auth.js?v=20261224-failed"></script><script src="./nigri-connect.js?v=20261224-failed"></script>
 <script src="../student-rewards/common.js"></script><script src="nigri-name-match.js?v=20261129-match"></script>
-<script src="../shared/chossid-lamdan-marks.js?v=20261130-lamdan"></script><script src="../record_pesukim/weekly-nigri-roster.js?v=20261223-b3names"></script>
+<script src="../shared/chossid-lamdan-marks.js?v=20261224-refresh"></script><script src="../record_pesukim/weekly-nigri-roster.js?v=20261223-b3names"></script>
 <style>
 :root{--ink:#18324a;--blue:#245d91;--line:#c9dfef;--good:#2e8b57;--muted:#667b8c;--bad:#a1303c}
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f4f8fb;color:var(--ink)}
@@ -89,10 +89,14 @@ async function loadWorld(){
       return list.filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));},
     days:async(sid,cid)=>({ratings:(await get('dailyRatings/'+sid+'/'+cid))||{},att:(await get('dailyAttendance/'+sid+'/'+cid))||{}}),store:NM.dbStore(db,'studentRewards')};
 }
-const sectionOf=c=>{const b=String(c.b3ClassId||'').toLowerCase();return b==='et'||b==='wt'?b:''};
+// The site class id of a B3 class (et, wt, and their afternoon classes), '' for any other class. The afternoon class
+// has its own boys and its own drafts, but goes to the same Nigri class as the morning.
+const sectionOf=c=>{const b=String(c.b3ClassId||'').toLowerCase();return /^(et|wt|b3_(et|wt)_afternoon)$/.test(b)?b:''};
 const wsClassOf=c=>sectionOf(c)||'';                          // the workspace class id used for the shared draft record ('' = this browser only)
 function nigriNames(c){const s=sectionOf(c);return ROSTER&&s&&ROSTER.rosters[s]?ROSTER.rosters[s].map(id=>ROSTER.names[id]):null}
-const classSection=c=>{const s=sectionOf(c);return ROSTER&&s?ROSTER.classSections[s]:c.name};
+const classSection=c=>{const s=sectionOf(c);return ROSTER&&s?ROSTER.classSections[s]:window.NigriAuth?window.NigriAuth.nigriClass(c.name):c.name};
+// What the screen calls the class: morning and afternoon must not look the same in the list.
+const classTitle=c=>{const s=sectionOf(c);return ROSTER&&s&&ROSTER.classTitles&&ROSTER.classTitles[s]||(ROSTER&&s?ROSTER.classSections[s]:c.name)};
 
 // ---------- drafts: this browser always, the shared record when the class has one ----------
 const readLocal=()=>{try{return JSON.parse(localStorage.getItem(LOCAL_KEY)||'{}')||{}}catch(e){return{}}};
@@ -140,16 +144,26 @@ async function buildDraft(c,friday){
   const names=nigriNames(c),rowNames=names||students.map(s=>s.name);
   let matchRows=null;
   if(names){const saved=await world.store.load(c.id).catch(()=>({}));matchRows=NM.resolve(names,students.map(s=>({id:s.id,name:s.name})),saved)}
-  const out={},unmatched=[];
+  const out={},unmatched=[],unread=[];
   for(let i=0;i<rowNames.length;i++){
     const name=rowNames[i],m=matchRows&&matchRows[i],sid=names?(m&&(m.studentId||(m.guess&&m.guess.id))):students[i].id;
     let s={points:null,learning:null,participation:null,mark:null};
-    if(sid){try{const d=await world.days(sid,c.id);const absent={};Object.keys(d.att||{}).forEach(k=>{if(d.att[k]&&d.att[k].status==='absent')absent[k]=true});s=L.summarize(d.ratings,dates,absent)}catch(e){}}
+    if(sid){try{const d=await world.days(sid,c.id);const absent={};Object.keys(d.att||{}).forEach(k=>{if(d.att[k]&&d.att[k].status==='absent')absent[k]=true});s=L.summarize(d.ratings,dates,absent)}catch(e){unread.push(L.keyOfName(name))}}
     else unmatched.push(name);
     const mark=s.mark==null?L.DEFAULT_MARK:s.mark;
     out[L.keyOfName(name)]={name,mark,comment:L.commentFor(s.points,s.learning,s.participation,name+friday),learning:s.learning,participation:s.participation,noRatings:s.mark==null,edited:false};
   }
-  return {draft:{week:friday,classId:c.id,classLabel:classSection(c),name:await parshaFor(friday),date:friday,description:'',students:out,sent:null,updatedAt:Date.now()},unmatched};
+  return {draft:{week:friday,classId:c.id,classLabel:classSection(c),name:await parshaFor(friday),date:friday,description:'',students:out,sent:null,updatedAt:Date.now()},unmatched,unread};
+}
+// The ratings keep coming in after a draft was first opened, so a draft that was not sent is brought up to date each time it is opened and
+// again right before it is sent. Marks and comments the teacher changed stay. Returns the names whose mark or comment is new.
+async function refreshDraft(d){
+  if(!d||d.sent)return {changed:[]};
+  const c=cls,b=await buildDraft(c,d.week);
+  if(cls!==c||draft!==d)return {changed:[]};                      // another class or week was opened meanwhile
+  const r=L.refreshStudents(d.students,b.draft.students,b.unread),label=classSection(c);
+  if(r.touched||d.classLabel!==label){d.students=r.students;d.classLabel=label;await saveDraft()}
+  return {changed:r.changed,unmatched:b.unmatched,unread:b.unread};
 }
 
 // ---------- screen ----------
@@ -157,12 +171,14 @@ const fmtAvg=v=>v==null?'–':(Math.round(v*10)/10).toFixed(1)+' / 4';
 function renderDraft(extra){
   const d=draft;if(!d)return;
   $('date').value=d.date||d.week;$('name').value=d.name||'';$('desc').value=d.description||'';
-  $('draftTitle').textContent=d.classLabel+' · week ending '+d.week+(d.name?' · '+d.name:'');
+  $('draftTitle').textContent=classTitle(cls)+' · week ending '+d.week+(d.name?' · '+d.name:'');
   $('draftSub').textContent=d.sent?'Sent to Nigri on '+new Date(Number(d.sent.at)).toLocaleDateString()+(d.sent.testId?' (mark #'+d.sent.testId+')':'')+'.':'Not sent yet.';
   const keys=Object.keys(d.students);
   $('rows').innerHTML=keys.map(k=>{const s=d.students[k];return '<tr data-key="'+esc(k)+'"><td><b>'+esc(s.name)+'</b>'+(s.noRatings?'<div class="small">No Learning / Participation ratings saved this week: starts at Good.</div>':'')+'</td><td class="ratings">'+fmtAvg(s.learning)+'</td><td class="ratings">'+fmtAvg(s.participation)+'</td><td><input type="number" min="0" max="100" step="1" data-f="mark" value="'+esc(s.mark)+'" aria-label="Mark for '+esc(s.name)+'"></td><td><textarea rows="2" data-f="comment" aria-label="Comment for '+esc(s.name)+'">'+esc(s.comment)+'</textarea></td></tr>'}).join('');
   const notes=[];
   if(extra&&extra.unmatched&&extra.unmatched.length)notes.push('<div class="warn">These names are not matched to a Student Rewards student yet, so they start at Good: '+esc(extra.unmatched.join(', '))+'. Match them once in Sync to Nigri → Attendance → Match names.</div>');
+  if(extra&&extra.unread&&extra.unread.length)notes.push('<div class="warn">The ratings of '+extra.unread.length+' boy'+(extra.unread.length===1?'':'s')+' could not be read just now, so their marks may be old. Refresh the page.</div>');
+  if(extra&&extra.changed&&extra.changed.length)notes.push('<div class="banner" id="freshNote">Updated from new ratings: '+esc(extra.changed.join(', '))+'. Marks and comments you changed yourself were kept.</div>');
   if(!d.name)notes.push('<div class="warn">Could not look up this week\'s parsha. Type the name above.</div>');
   if(STAGING_OFF)notes.push('<div class="warn">Staging: Nigri sending is switched off. You can build and edit drafts only.</div>');
   $('notes').innerHTML=notes.join('');
@@ -178,13 +194,13 @@ async function renderWeeks(){
 }
 async function openDraft(week){
   $('rows').innerHTML='<tr><td colspan="5">Loading from Student Rewards…</td></tr>';$('notes').innerHTML='';
-  openWeek=week;let extra=null;
+  openWeek=week;let extra=null;const c=cls,moved=()=>cls!==c||openWeek!==week;   // he picked another class or week before this one loaded
   try{
-    draft=await readDraft(cls,week);
-    if(!draft){const b=await buildDraft(cls,week);draft=b.draft;extra=b;await saveDraft()}
-    else if(!draft.name){const p=await parshaFor(week);if(p){draft.name=p;queueSave()}}
+    const found=await readDraft(c,week);if(moved())return;draft=found;
+    if(!draft){const b=await buildDraft(c,week);if(moved())return;draft=b.draft;extra=b;await saveDraft()}
+    else{if(!draft.name){const p=await parshaFor(week);if(p){draft.name=p;queueSave()}}extra=await refreshDraft(draft).catch(()=>({unread:Object.keys(draft.students)}))}
   }catch(e){$('rows').innerHTML='<tr><td colspan="5" style="color:var(--bad)">Could not build the draft: '+esc(e.message||e)+'</td></tr>';return}
-  renderDraft(extra);
+  if(!moved())renderDraft(extra);
 }
 $('weeks').addEventListener('click',e=>{const b=e.target.closest('[data-week]');if(b)openDraft(b.dataset.week)});
 $('classSel').addEventListener('change',()=>{cls=world.classes.find(c=>c.id===$('classSel').value);try{localStorage.setItem(LAST_KEY,cls.id)}catch(e){}openDraft(L.fridayOf(L.nyToday()))});
@@ -222,6 +238,14 @@ $('sendBtn').onclick=async()=>{
   const date=$('date').value,name=$('name').value.trim();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){say('Choose a valid date.','err');return}
   if(!name){say('Enter the name (the parsha) first.','err');return}
+  // A page left open since the start of the week still holds the old suggestions: look once more, and let him see new marks before they go.
+  $('sendBtn').disabled=true;say('Checking for new ratings…');
+  let late;
+  try{world=Object.assign(await loadWorld(),{classes:world.classes});late=await refreshDraft(draft)}catch(e){late=null}
+  $('sendBtn').disabled=false;
+  if(!late||(late.unread&&late.unread.length)){say('Nothing was sent: the ratings could not be read just now. Try again in a minute.','err');return}
+  if(late.changed.length){renderDraft(late);say('Nothing was sent yet: new ratings changed the marks of '+late.changed.join(', ')+'. Look them over, then press Sync to Nigri again.','err');return}
+  say('');
   const students=[];
   for(const k of Object.keys(draft.students)){
     const s=draft.students[k],v=String(s.mark==null?'':s.mark).trim();
@@ -251,7 +275,7 @@ async function start(){
     world=await loadWorld();
     let list=world.classes.filter(c=>teacherMode||!ROSTER||sectionOf(c));
     if(!list.length){$('rows').innerHTML='<tr><td colspan="5">No classes found in Student Rewards for this account.</td></tr>';return}
-    $('classSel').innerHTML=list.map(c=>'<option value="'+esc(c.id)+'">'+esc(classSection(c))+'</option>').join('');
+    $('classSel').innerHTML=list.map(c=>'<option value="'+esc(c.id)+'">'+esc(classTitle(c))+'</option>').join('');
     const want=(new URLSearchParams(location.search).get('class')||(window.B3SiteClass&&B3SiteClass.get())||'').toLowerCase();let saved='';try{saved=localStorage.getItem(LAST_KEY)||''}catch(e){}
     const pickId=(list.find(c=>sectionOf(c)===want)||list.find(c=>c.id===saved)||list[0]).id;
     $('classSel').value=pickId;cls=list.find(c=>c.id===pickId);world.classes=list;
