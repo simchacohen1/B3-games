@@ -33,9 +33,12 @@ const OWN_CLASS = !CI_BOYS && !RUN_CLASS;
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
+let teacherPage: Page | null = null;
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
 test.beforeAll(() => { if (!OWN_CLASS) return; CLASS = helper('create', '--name', 'interactive', '--teacher', teacher.uid, ...boys.slice(0, 2).flatMap(b => ['--student', b.id])).split(/\s+/).pop()!; });
 test.afterAll(async () => {
+  // this run's own file goes even when the test failed: a full My files keeps no new activity, and the next run would fail for that
+  if (teacherPage) await clearOld(teacherPage, 0, STAMP).catch(e => console.warn('could not clear', STAMP, e));
   for (const c of contexts) await c.close().catch(() => undefined);
   if (CLASS && OWN_CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
 });
@@ -103,10 +106,10 @@ async function relayStorageDownloads(page: Page) {
     await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
   });
 }
-const clearOld = (t: Page, olderThanMs: number) => t.evaluate(async (age) => {
+const clearOld = (t: Page, olderThanMs: number, only = 'IA test ') => t.evaluate(async ({ age, only }) => {
   const fb = (window as any).firebase, uid = fb.auth().currentUser.uid, prefix = (window as any).FTTSavedWorkCore.teacherPrefix(uid), found = await fb.storage().ref(prefix).listAll();
-  await Promise.all(found.items.filter((r: any) => r.name.endsWith('.json')).map(async (ref: any) => { const m = await ref.getMetadata().catch(() => null); if (m?.customMetadata?.kind === 'interactive' && /^IA test /.test(m.customMetadata.displayName || '') && Date.now() - Date.parse(m.timeCreated) >= age) await ref.delete().catch(() => undefined); }));
-}, olderThanMs);
+  await Promise.all(found.items.filter((r: any) => r.name.endsWith('.json')).map(async (ref: any) => { const m = await ref.getMetadata().catch(() => null); if (m?.customMetadata?.kind === 'interactive' && String(m.customMetadata.displayName || '').startsWith(only) && Date.now() - Date.parse(m.timeCreated) >= age) await ref.delete().catch(() => undefined); }));
+}, { age: olderThanMs, only });
 const watchMode = async (p: Page) => { const d = p.locator('#cpiaChoose'); await expect(d).toBeVisible({ timeout: 30000 }); await d.locator('[data-mode="watch"]').click(); await expect(d).toHaveCount(0); };
 const pageScrolls = (p: Page) => p.evaluate(() => document.scrollingElement!.scrollHeight > innerHeight + 2);
 
@@ -114,7 +117,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   const mkCtx = async () => { const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(ctx); return ctx; };
   const newPage = async (ctx: BrowserContext) => { const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
 
-  const t = await newPage(await mkCtx());
+  const t = await newPage(await mkCtx()); teacherPage = t;
   await relayStorageDownloads(t);
   await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await t.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
@@ -227,6 +230,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   }
   // (smaller letters: other line breaks, and every word still on his screen)
   await shot(a, 'boy-A-tapped-word-41-his-lines-wrap-differently'); await shot(t, 'teacher-has-the-same-word-41');
+  await a.waitForTimeout(600);   // a second tap within 0.15 s is taken for a double tap and left out (interactive-view.js tap())
   const beis = await replayPoint(a, '#b');
   await a.mouse.click(beis!.x, beis!.y);
   await expect(frame.locator('#result')).toHaveText('Picked Beis (2)', { timeout: 20000 });
@@ -282,5 +286,5 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(a.locator('#cpIaView')).toHaveCount(0, { timeout: 20000 });
 
   // Clean up: remove the test activities from the teacher's My files.
-  await clearOld(t, 0); // this run's file, and any left by an earlier run that stopped half way
+  await clearOld(t, 0, STAMP);
 });
