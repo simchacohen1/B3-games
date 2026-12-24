@@ -113,6 +113,8 @@ test('boy goes offline: the sign says no internet and that it reconnects by itse
   await signInStudent(boy, studentAccounts[0]);
   await expect(boy.getByText('Your teacher’s lesson')).toBeVisible({ timeout: 120000 });
   await boy.context().setOffline(true);
+  // The browser's offline switch leaves the direct line to the teacher up; a real internet loss ends it too.
+  await boy.evaluate(() => (window as any).ClassPointerConn.simulateDrop());
   await expect(sign(boy)).toContainText('No internet', { timeout: 30000 });
   await shot(boy, 'boy-offline-says-no-internet');
   await boy.context().setOffline(false);
