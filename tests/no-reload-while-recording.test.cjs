@@ -82,3 +82,9 @@ test('Posuk Practice: a part or whole posuk being recorded or not saved yet coun
   assert.equal(ask({ teacherPreview: true, splitRecIdx: 1 }), false, 'a teacher trying the page saves nothing');
   assert.match(html, /if\(combinedWorkUnsaved\(\) \|\| recorders\.some/);
 });
+test('keeping track of a recording can never break the recording itself', () => {   // 24 Dec 2026: e2e/rashi-recordings caught it
+  const p = helper(); p.w.MediaRecorder.prototype.addEventListener = undefined;
+  const rec = new p.w.MediaRecorder(); assert.doesNotThrow(() => rec.start());
+  assert.equal(p.api.busy(), true); rec.stop();
+  assert.equal(p.api.recording(), false); assert.equal(p.api.busy(), true); p.pass(6000); assert.equal(p.api.busy(), false);
+});

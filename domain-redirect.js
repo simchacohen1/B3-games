@@ -93,7 +93,9 @@
   if (!root || !root.document || root.B3UnsavedWork) return;
   var live = [], endedAt = 0;
   function recording() {
+    var before = live.length;
     live = live.filter(function (r) { return r.state !== 'inactive'; });
+    if (live.length < before) endedAt = Date.now();
     return live.length > 0;
   }
   function busy() {
@@ -112,10 +114,12 @@
   var proto = root.MediaRecorder && root.MediaRecorder.prototype, start = proto && proto.start;
   if (typeof start === 'function') proto.start = function () {
     var rec = this, out = start.apply(rec, arguments);
-    if (live.indexOf(rec) < 0) {
-      live.push(rec);
-      rec.addEventListener('stop', function () { live = live.filter(function (r) { return r !== rec; }); endedAt = Date.now(); }, { once: true });
-    }
+    try {   // keeping track must never get in the way of the recording itself
+      if (live.indexOf(rec) < 0) {
+        live.push(rec);
+        rec.addEventListener('stop', function () { live = live.filter(function (r) { return r !== rec; }); endedAt = Date.now(); }, { once: true });
+      }
+    } catch (e) {}
     return out;
   };
   if (root.addEventListener) root.addEventListener('beforeunload', function (e) { if (recording()) { e.preventDefault(); e.returnValue = ''; } });
