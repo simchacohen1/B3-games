@@ -35,12 +35,12 @@ for (const [size, width, height] of [['laptop', 1366, 768], ['phone', 390, 844]]
   await context.route(/teacher-dashboard\.js/, async route => { await held; await route.fallback(); });
   const page = await context.newPage(); await page.setViewportSize({ width, height });
   await page.goto(BASE + '/class-pointer-prototype/classroom.html?class=et&dashboard=teacher', { waitUntil: 'commit' });
-  // Deferred scripts wait for the held one, so the pair is put in the old header by hand, as it is on a slow load.
-  await page.waitForFunction(() => !!document.querySelector('header'));
-  await page.evaluate(() => { const a = document.createElement('a'); a.id = 'early'; a.className = 'b3-nav-btn'; a.href = '../teacher-home.html'; a.textContent = 'Home'; document.querySelector('header')!.prepend(a); });
+  // The real pair, in the old header before Class Pointer's own script runs.
+  await page.waitForFunction(() => document.readyState !== 'loading');
+  await page.addScriptTag({ url: BASE + '/back-nav.js' });
+  await expect(page.locator('header #b3NavHome')).toBeAttached();
   let_go();
-  await expect(page.locator('.cp-topbar')).toBeVisible({ timeout: 20_000 });
-  expect(await page.evaluate(() => { const a = document.getElementById('early'); return a ? { hiddenBox: !!a.closest('.cp-topbar-holder'), oldLink: a.classList.contains('cp-topbar-back') } : 'gone'; })).toEqual({ hiddenBox: false, oldLink: false });
-  await page.evaluate(() => { document.getElementById('early')!.remove(); document.body.classList.add('cp-is-live'); });
-  await expect(page.locator('.cp-topbar #b3NavBack')).toBeVisible({ timeout: 15_000 }); await expect(page.locator('.cp-topbar #b3NavHome')).toBeVisible();
+  await expect(page.locator('.cp-topbar #b3NavBack')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.cp-topbar #b3NavHome')).toBeVisible();
+  await page.evaluate(() => document.body.classList.add('cp-is-live'));
+  await expect(page.locator('.cp-topbar #b3NavHome')).toBeVisible(); await expect(page.locator('#b3BackNav')).toHaveCount(1);
 });
