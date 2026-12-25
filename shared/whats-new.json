@@ -9,6 +9,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "The \"Add to Gallery\" button is gone from the boys' pages. The Class Gallery and everything already in it stay as they are.",
             "Student Screens: a boy's tile no longer turns white while he plays a Class Activity.",
             "Slow internet: games and Class Activities now say \"Loading…\" and try again by themselves, instead of a white page. A short internet drop no longer throws a boy out of an activity.",
             "Rashi Letters: each boy now sees “Letters I mix up”, the pairs of letters he confuses, with a short practice on just those. You see the same pairs for every boy under Letter scores, Mix-ups.",
@@ -34,7 +35,8 @@
           "icon": "🏆",
           "items": [
             "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample.",
-            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers."
+            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers.",
+            "The text for ChatGPT now asks for games that wait for Next and fit on one screen. Before a competition, boys see that everyone begins with 0 points."
           ]
         },
         {
@@ -72,7 +74,8 @@
             "Student Screens are closer to real time: a boy's next page shows sooner, and slow Wi-Fi no longer leaves his screen far behind.",
             "Student Screens: a tile now says when it is a few seconds behind, when a boy is opening his next page, and when he left sols.tools.",
             "Student Screens in a second tab: when your lesson ends, the old tiles go away and the page says so. The next lesson appears by itself, with no refresh.",
-            "Interactive, Give control: a boy's tap now lands on the answer he tapped, also when you have scrolled down the page."
+            "Interactive, Give control: a boy's tap now lands on the answer he tapped, also when you have scrolled down the page.",
+            "Class Pointer Interactive: when a boy has control and taps a word, that word is chosen, even if the lines on his screen break in other places than yours."
           ]
         },
         {
@@ -112,7 +115,8 @@
             "Multiple choice: boys see only the question at first. The colored choices appear on every screen, and are read aloud if you turned that on, once someone buzzes in.",
             "Fair buzzer: the boy who pressed first wins, even if his internet is slower.",
             "Multiple choice: when a boy taps a color, his answer and points are saved again. Picking a teammate to help and stealing work too.",
-            "When Game Show is open on What's open, when, boys can now play in every class. In some classes their questions and buzzes were refused."
+            "When Game Show is open on What's open, when, boys can now play in every class. In some classes their questions and buzzes were refused.",
+            "Team mode: every boy now sees his team, whose turn it is, and when his own turn comes. The point buttons say +10 and −5, and ask first when the points were already added."
           ]
         },
         {
