@@ -11,7 +11,7 @@ function fixture(local=new Map(),remote=new Map()){
  const els=new Map(),session=new Map([['b3Games_studentId','synthetic-only'],['b3Games_studentClass','synthetic-class']]);let scale=1;
  function element(type='div'){
   const e=type==='canvas'?createCanvas(300,150):type==='image'?new Picture():{};
-  Object.assign(e,{style:{},dataset:{},children:[],events:{},textContent:'',value:'20',classList:{toggle(){},add(){},remove(){}},setAttribute(){},appendChild(child){this.children.push(child)},replaceChildren(){this.children=[]},addEventListener(name,fn){this.events[name]=fn},setPointerCapture(){},getBoundingClientRect(){return {left:10,top:20,width:this.width*scale,height:this.height*scale}}});return e;
+  Object.assign(e,{style:{},dataset:{},children:[],events:{},textContent:'',value:'20',classList:{toggle(){},add(){},remove(){}},setAttribute(){},removeAttribute(k){delete this[k]},appendChild(child){this.children.push(child)},replaceChildren(){this.children=[]},addEventListener(name,fn){this.events[name]=fn},setPointerCapture(){},getBoundingClientRect(){return {left:10,top:20,width:this.width*scale,height:this.height*scale}}});return e;
  }
  const document={getElementById(id){if(!els.has(id))els.set(id,element(['paint','fillPaint'].includes(id)?'canvas':id==='outline'?'image':'div'));return els.get(id)},createElement(type){return element(type)},querySelectorAll(selector){return selector==='#dayCards button'?els.get('dayCards')?.children||[]:[]}};
  const api=map=>({getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,String(v))});

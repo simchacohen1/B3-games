@@ -1052,7 +1052,7 @@
       if(followingPresentation()){event.preventDefault();return}
       if(presentationView)return;
       if(activityPage){chooseView('hidden');return}
-      userClosed=true;saveView({closed:lessonId});lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';
+      userClosed=true;lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';saveView({closed:lessonId});
     });
     reopen.addEventListener('click',()=>{if(lessonActive){userClosed=false;saveView({closed:''});lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();lessonVideo.play?.().catch(()=>{})}});
     function closeLessonCall(){cancelLater(lessonReceiveTimer);lessonReceiveTimer=null;const old=lessonCall;lessonCall=null;try{old?.close()}catch{}lessonVideo.srcObject=null;syncWaiting()}
