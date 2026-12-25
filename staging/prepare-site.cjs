@@ -228,7 +228,7 @@ function stageSource(siteRoot, env = process.env) {
       // The real confirmed-number list never goes to staging either: the fictional boys count as confirmed (a test can take one off).
       const ready = /const NIGRI_READY\s*=\s*new Set\([^\n]*\);/;
       if (!ready.test(content)) throw new Error('Cannot find the confirmed Nigri list in sync-to-nigri/index.html.');
-      content = content.replace(ready, 'const NIGRI_READY=new Set(["Test Student A1","Test Student A2","Test Student A3","Test Student B1","Test Student B2"]);');
+      content = content.replace(ready, 'const NIGRI_READY=new Set(["Test Student A1","Test Student A2","Test Student A3","Test Student B1","Test Student B2",...listNames(NIGRI_LIST.attendanceReady)]);');
     }
     content = content.replace(/(\bADMIN_PASSWORD_HASH\s*=\s*)['"][a-f0-9]{64}['"]/gi, '$1"staging-disabled"');
     for (const name of PRODUCTION_STUDENT_NAMES) content = content.split(name).join('Fictional Staging Student');
