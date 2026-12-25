@@ -294,7 +294,8 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     const group = t.locator('#rows [data-cat=learning]');
     await expect(group).toHaveAttribute('data-state', /some|open/, { timeout: 60000 });
     if (await group.getAttribute('data-state') !== 'open') { await group.getByRole('button', { name: /^Open all/ }).click(); await expect(group).toHaveAttribute('data-state', 'open', { timeout: 60000 }); }
-    await group.click();
+    await group.getByRole('button', { name: /^Close all/ }).click();
+    if (await t.locator('#confirm').isVisible()) await t.locator('#confirm').getByRole('button', { name: 'Close it now' }).click();   // during a break it asks once more
     await expect(group).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
     await expect(covered(boy5)).toBeVisible({ timeout: 90000 });
     await shot(boy5, 'b5-open-page-closed-by-teacher');
