@@ -92,3 +92,11 @@ test("My Island on a phone: the top bar wraps, so Back and Home do not push the 
 test("Prize Store: the side menu leaves room at the top for Back and Home (they covered its logo)", () => {
   assert.match(read("student-rewards/teacher.html"), /body:has\(#fttTeacherQuickStrip #b3BackNav\) \.side\{padding-top:84px!important\}/);
 });
+
+test("Home on the lock screen works while the page gate's own cover is up too (its taps were swallowed)", () => {
+  const gate = read("game-gate.js"), from = gate.indexOf('["click","pointerdown","keydown","submit"].forEach'), block = gate.slice(from, gate.indexOf("});\n", gate.indexOf("},true);", from)) + 3);
+  const on = {}, tap = where => { let stopped = false; on.click({ target: { closest: sel => (sel === where ? {} : null) }, preventDefault() { stopped = true; }, stopImmediatePropagation() {} }); return stopped; };
+  vm.runInNewContext(block, { overlay: { contains: () => false }, window: {}, document: { addEventListener: (type, fn) => { on[type] = fn; } } });
+  assert.equal(tap("#b3StudentLockCover"), false, "Home on the lock screen");
+  assert.equal(tap("main"), true, "the page behind stays closed");
+});

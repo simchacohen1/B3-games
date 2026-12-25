@@ -1426,6 +1426,8 @@
     document.addEventListener(type,function(event){
       if(!overlay||overlay.contains(event.target))return;
       if(window.B3PointerAssignedUI?.allowsEvent(event.target))return;
+      // The lock screen (student-lock.js) can lie on top of this cover: its 🏠 Home must work, or the boy is stuck.
+      if(event.target?.closest?.('#b3StudentLockCover'))return;
       if(event.target?.closest?.('#b3ClassTimerStrip'))return; // the class timer's 🔔/🔕 still works on a closed page
       event.preventDefault();event.stopImmediatePropagation();
     },true);
