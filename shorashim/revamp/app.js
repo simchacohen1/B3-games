@@ -338,11 +338,11 @@
   }
   function pairsDone(g, time) {
     pairsEnd(); st.mode = 'learn';
-    const key = TM.bestKey(g.n), before = TM.bestOf(st.unlocked, g.n), record = !st.readOnly && TM.beats(time, before);
+    const key = TM.bestKey(g.n), before = TM.bestOf(st.unlocked, g.n), demo = st.demo || st.readOnly, record = !demo && TM.beats(time, before);   // a teacher's demo keeps no time
     if (record) st.unlocked[key] = time;
     const say = (isRecord, best) => {
       $('pairTitle').textContent = isRecord ? '🏆 New record!' : 'Nice work!';
-      $('pairBest').textContent = st.readOnly ? 'This is a demo: no time is saved.' : isRecord ? (before ? 'Your old best time was ' + TM.clock(before) + '.' : 'This is your first time for ' + g.n + ' pairs. Try to beat it!') : 'Your best time: ' + TM.clock(best);
+      $('pairBest').textContent = demo ? 'This is a demo: no time is saved.' : isRecord ? (before ? 'Your old best time was ' + TM.clock(before) + '.' : 'This is your first time for ' + g.n + ' pairs. Try to beat it!') : 'Your best time: ' + TM.clock(best);
     };
     $('pairTime').textContent = TM.clock(time); $('pairText').textContent = 'You matched all ' + g.n + ' pairs.'; say(record, before);
     $('pairAgain').onclick = () => pairsBegin(g.n);

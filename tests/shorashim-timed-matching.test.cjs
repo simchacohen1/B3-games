@@ -55,6 +55,6 @@ test('it is an extra game only: not in a round, and it gives no answers, points 
   assert.ok(!Object.keys(Rd.GAMES).some(g => /pair|timed/.test(g))); assert.match(html, /id="pairsBtn"/);
   const code = app.slice(app.indexOf('Timed Matching (match.js)'), app.indexOf('const hasFresh')); assert.ok(code.length > 1000);
   assert.doesNotMatch(code, /applyAnswer|saveWord|pointsTotal|savePoints|questionPoints|saveProfile|tick\(\)/);
-  assert.match(code, /if \(record\) st\.store\.saveBest/); assert.match(code, /record = !st\.readOnly/);
+  assert.match(code, /if \(record\) st\.store\.saveBest/); assert.match(code, /demo = st\.demo \|\| st\.readOnly, record = !demo &&/); assert.match(code, /textContent = demo \? 'This is a demo: no time is saved\.'/);   // a demo game once ended with "Your best time: NaN"
   assert.ok(html.indexOf('match.js?v=') < html.indexOf('app.js?v='));
 });
