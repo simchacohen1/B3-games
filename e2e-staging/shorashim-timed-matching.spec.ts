@@ -111,7 +111,10 @@ test('timed matching: his own words, the clock, a best time that is really saved
     await expect(b.locator('.pairn[data-n="6"]')).toBeEnabled(); await expect(b.locator('.pairn[data-n="9"]')).toBeDisabled(); await expect(b.locator('.pairn[data-n="9"]')).toContainText('2 more words'); await expect(b.locator('.pairn[data-n="12"]')).toContainText('5 more words'); await shot(b, 'a-boy-with-seven-words');
 
     // ---- the teacher's demo opens the menu and saves nothing
-    const t = await tCtx.newPage(); await signInAdult(t, teacherAccount, SITE); await openShorashim(t); await t.locator('#extraBtn').click(); await expect(t.locator('#v-extra')).toBeVisible(); await noScroll(t, 'teacher demo');
+    const t = await tCtx.newPage(); t.setDefaultTimeout(45000); await signInAdult(t, teacherAccount, SITE);
+    await t.goto(`${SITE}/shorashim/revamp/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    const mine = t.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true }); await mine.or(t.locator('#v-home')).first().waitFor({ state: 'visible' }); if (await mine.isVisible()) await mine.click();   // he teaches several classes
+    await expect(t.locator('#v-home')).toBeVisible({ timeout: 45000 }); await t.locator('#extraBtn').click(); await expect(t.locator('#v-extra')).toBeVisible(); await noScroll(t, 'teacher demo');
     await expect(t.locator('#pairsBtn'), 'the demo has no words of its own yet').toBeDisabled(); await shot(t, 'teacher-demo-menu');
     expect(errors).toEqual([]);
   } finally {
