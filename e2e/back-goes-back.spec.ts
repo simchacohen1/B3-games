@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 import { wire, BASE } from './helpers/synthetic-site';
 
 // Owner, 24 Dec 2026: "← Back" really goes to the page before, on the real pages, one after another. Synthetic and local.
@@ -32,15 +34,20 @@ for (const width of [375, 640, 900, 1024]) test(`teacher bar ${width}px wide: Ba
 for (const [size, width, height] of [['laptop', 1366, 768], ['phone', 390, 844]] as const) test(`Class Pointer keeps Home when its own bar comes late, also in a live lesson (${size})`, async ({ context }) => {
   await wire(context, 'teacher');
   let let_go = () => {}; const held = new Promise<void>(r => { let_go = r; });
-  await context.route(/teacher-dashboard\.js/, async route => { await held; await route.fallback(); });
+  await context.route(/teacher-dashboard\.js/, async route => {
+    await held;   // the pair sits in the old header at the very moment this script starts
+    const js = fs.readFileSync(path.join(__dirname, '..', 'class-pointer-prototype', 'teacher-dashboard.js'), 'utf8');
+    await route.fulfill({ contentType: 'text/javascript', body: "document.querySelector('header').prepend(document.getElementById('b3BackNav'));window.__pairFirst=true;\n" + js });
+  });
   const page = await context.newPage(); await page.setViewportSize({ width, height });
   await page.goto(BASE + '/class-pointer-prototype/classroom.html?class=et&dashboard=teacher', { waitUntil: 'commit' });
   // The real pair, in the old header before Class Pointer's own script runs.
   await page.waitForFunction(() => document.readyState !== 'loading');
   await page.addScriptTag({ url: BASE + '/back-nav.js' });
-  await expect(page.locator(size === 'phone' ? 'header #b3NavHome' : '#b3NavHome')).toBeAttached();   // on a laptop the teacher bar can have it first
+  await expect(page.locator('#b3NavHome')).toBeAttached();
   let_go();
   await expect(page.locator('.cp-topbar #b3NavBack')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.cp-topbar #b3NavHome')).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__pairFirst)).toBe(true);
   await page.evaluate(() => document.body.classList.add('cp-is-live'));
   await expect(page.locator('.cp-topbar #b3NavHome')).toBeVisible(); await expect(page.locator('#b3BackNav')).toHaveCount(1);
 });
