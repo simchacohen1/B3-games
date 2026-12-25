@@ -113,30 +113,61 @@
   #parts{display:flex;gap:4px;flex:none}
   header #parts a{background:#e2e8f0;color:var(--ink);font-weight:600}
   header #parts a[aria-current=page]{background:var(--blue);color:#fff}
-  tr[data-now=true] td{background:#eff6ff}
-  .nowTag{margin-left:8px;font-size:11px;font-weight:700;color:#fff;background:var(--blue);border-radius:8px;padding:1px 7px}
-  #how{flex:none;margin:0;font-size:13px;color:var(--mut)}
-  /* Schedules: one table, every part at once (School days, Friday, After school, Days off), each under a heading row. */
-  tr.sec th{background:#f1f5f9;color:var(--ink);font-size:14px;font-weight:700;padding:5px 8px;border-top:2px solid #cbd5e1}
-  tr.sec th>*{vertical-align:middle}
-  tr.sec .choice{display:inline-flex;margin:0 0 0 14px;font-weight:400;font-size:13px}
-  tr.sec button.small{margin-left:14px;background:#fff;border:1px solid var(--line);padding:3px 10px}
-  tr.sec .timesLink{margin-left:14px;font-weight:400;font-size:12px;color:var(--blue)}
-  tr.note td{height:auto;border-top:0;padding:2px 6px 6px}
-  tr.note .empty{margin:0 10px 0 0}
-  td.when input[type=time]{margin-left:6px}td.when span+span input{margin-left:0}
-  td.same{text-align:left}
-  #pane{flex:1 1 auto;min-height:0;overflow:auto}
-  table{border-collapse:collapse;width:100%;font-size:14px}
-  th{font-size:13px;color:var(--mut);text-align:left;font-weight:600;padding:4px 6px}
-  td{padding:4px 6px;border-top:1px solid #e2e8f0;vertical-align:middle;height:40px}
-  td.when{white-space:nowrap;font-size:14px}td.when.brk{color:#475569}td.when b{margin-right:4px}
+  /* Weekly schedule: a school timetable (owner, 25 Dec 2026). Three columns, blocks from morning to night, each saying what is open. */
+  body.plan main{padding:8px 12px}
+  body.plan #box{max-width:1500px;padding:8px 14px;gap:6px}
+  #today{display:flex;flex-wrap:wrap;gap:4px 10px;flex:none;font-size:14px}
+  #today>span{border-radius:10px;padding:4px 12px;min-width:0}
+  #today .sched{background:#eff6ff;border:2px solid var(--blue)}
+  #today .hand{background:#fffbeb;border:2px dashed #d97706}
+  #today a{color:var(--blue);white-space:nowrap}
+  #pane{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+  .col{min-width:0;border:1px solid var(--line);border-radius:12px;background:#f8fafc;padding:6px 8px}
+  .colhead{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:30px;margin-bottom:4px}
+  .colhead h2{font-size:17px;margin:0}
+  .sub{font-size:12.5px;color:var(--mut)}
+  .todayTag{font-size:12px;font-weight:700;color:var(--blue);border:1px solid var(--blue);border-radius:8px;padding:0 7px;background:#fff}
+  .colhead .choice{margin:0;font-size:13px;gap:10px}
+  .block{background:#fff;border:1px solid var(--line);border-left:6px solid #2563eb;border-radius:8px;padding:3px 6px 4px 9px;margin-bottom:5px}
+  .block[data-kind=b]{border-left-color:#f59e0b}
+  .block[data-kind=s]{border-left-color:#7c3aed}
+  .block[data-now=true]{outline:3px solid var(--blue);outline-offset:-1px;background:#eff6ff}
+  .block .top{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
+  .block .top b{font-size:14px}
+  .block .time{font-size:13.5px;color:#334155;font-variant-numeric:tabular-nums}
+  .block .top button{margin-left:auto;padding:2px 10px}
+  .says{font-size:13px;line-height:1.35;color:var(--mut)}
+  .says.open{color:#166534}
+  .nowTag{font-size:11px;font-weight:700;color:#fff;background:var(--blue);border-radius:8px;padding:1px 7px}
+  .note{font-size:13px;color:var(--amber);margin:2px 2px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+  .rest{font-size:12.5px;color:var(--mut);margin:0 2px 5px}
+  .adds{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .timesLink{font-size:13px;color:var(--blue)}
+  #unsaved{font-size:14px;font-weight:700;color:var(--amber)}
   input[type=time]{font:inherit;font-size:14px;padding:3px 4px;border:1px solid #94a3b8;border-radius:8px;background:#fff}
-  button.cat{min-width:86px;padding:5px 14px;background:#f1f5f9;color:var(--mut);border:1px solid var(--line)}
-  button.cat[aria-pressed=true]{background:#dcfce7;color:var(--green);border-color:#86efac;font-weight:700}
   .empty{font-size:14px;color:var(--mut);margin:10px 4px}
   .choice{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:2px 0 8px}
   .choice label{display:flex;align-items:center;gap:5px;cursor:pointer}
+  /* Edit one block. */
+  #ex{width:min(1100px,96vw);max-height:94vh}
+  #ex[open]{display:flex;flex-direction:column}
+  #exBody{overflow:auto;min-height:0}
+  .exTimes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+  .exHelp{margin:8px 0;font-size:14px}
+  .exGroups{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;align-items:start}
+  .exGroups section{border:1px solid var(--line);border-left:6px solid #dc2626;border-radius:10px;padding:5px 9px 8px;min-width:0}
+  .exGroups section[data-on=true]{border-left-color:#16a34a}
+  .exHead{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+  .exHead h3{margin:0 auto 0 0;font-size:16px}
+  .segs{display:inline-flex;gap:4px}
+  button.seg.yes[aria-pressed=true]{background:#15803d;border-color:#15803d}
+  button.seg.no[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+  #ex .chips{max-height:none;overflow:visible;gap:5px}
+  #ex .chip{padding:3px 9px;font-weight:400;background:#fff;border-color:var(--line);color:var(--mut)}
+  #ex .chip[data-state=on]{background:#f0fdf4;border-color:#86efac;color:var(--green)}
+  #ex .chip[data-own=true]{border:2px solid #d97706;font-weight:700}
+  #ex .chip small{margin-left:6px;color:var(--amber);font-weight:700}
+  @media (max-width:900px){#pane,.exGroups{grid-template-columns:1fr}}
   .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none;border-top:1px solid #e2e8f0;padding-top:8px}
   /* Heads-up after a save (boys Open now misses, clashes with another class): its own space, closes with ✕. */
   #notes{flex:none;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:6px 10px;font-size:13px;color:#78350f;display:flex;gap:8px;align-items:flex-start}
@@ -150,9 +181,6 @@
   .chip{background:#f8fafc;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:5px 10px;font-size:13px}
   .chip[data-state=on],.chip[aria-pressed=true]{background:#dcfce7;border-color:#86efac;color:var(--green);font-weight:700}
   .chip[data-state=off]{background:#fee2e2;border-color:#fca5a5;color:var(--red);font-weight:700}
-  .subtabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
-  .subtabs button{font-size:13px;padding:4px 10px;background:#e2e8f0;color:var(--ink)}
-  .subtabs button[aria-selected=true]{background:#334155;color:#fff}
   dialog{border:1px solid var(--line);border-radius:14px;padding:14px;width:min(760px,94vw);max-height:90vh}
   .logrow{display:grid;grid-template-columns:170px 1fr;gap:10px;font-size:14px;padding:5px 0;border-top:1px solid #e2e8f0}
   .logrow span:first-child{color:var(--mut)}
@@ -191,10 +219,11 @@
       <div id="active" aria-label="Opened or closed by hand"></div>
     </div>
     <div id="planView" hidden style="display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0">
-      <p id="how">The site follows this by itself, every week. A tap on Right now lasts only until that class or break ends, then this schedule decides again.</p>
+      <div id="today" role="status"></div>
       <div id="pane"></div>
       <div class="actions">
         <button id="save" type="button" disabled>Save</button>
+        <span id="unsaved" hidden>Your changes are not saved yet.</span>
         <span id="changed"></span>
       </div>
     </div>
@@ -203,16 +232,15 @@
   </section>
 </main>
 <dialog id="ex" aria-labelledby="exTitle">
-  <h2 id="exTitle">Just one item</h2>
-  <div class="subtabs" id="exCats" role="tablist"></div>
-  <div class="chips" id="exItems"></div>
-  <div class="actions"><button type="button" id="exDone">Done</button></div>
+  <h2 id="exTitle"></h2>
+  <div id="exBody"></div>
+  <div class="actions"><button type="button" id="exDone">Done</button><span class="sub">Then press Save under the schedule.</span></div>
 </dialog>
 <dialog id="log" aria-labelledby="logTitle">
   <h2 id="logTitle">Who opened or closed what</h2>
   <div id="logList"></div>
   <div class="actions"><button type="button" id="logClose">Done</button></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261225-one1"></script>
+<script src="one-lock-editor.js?v=20261225-week1"></script>
 </body>
 </html>

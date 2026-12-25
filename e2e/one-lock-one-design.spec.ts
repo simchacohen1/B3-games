@@ -178,19 +178,94 @@ test('closing a group during a break asks first; one item closes at once', async
   await expect(group(page, 'recess')).toHaveAttribute('data-state', 'closed');
 });
 
-test('Weekly schedule: every part on one table, the time running now is marked', async ({ page }) => {
+const block = (page: Page, col: string, id: string) => page.locator(`#pane .col[data-sec=${col}] .block[data-id=${id}]`);
+const weekly = async (page: Page) => { await page.getByRole('link', { name: 'Weekly schedule' }).click(); await expect(page.locator('#pane .col')).toHaveCount(3); await expect(page.locator('#pane .block').first()).toBeVisible(); };
+
+test('Weekly schedule: a timetable from morning to night, in words, with the block running now apart from what was done by hand', async ({ page }) => {
   const w = world(at('14:30'));
   await open(page, w);
-  await page.getByRole('link', { name: 'Weekly schedule' }).click();
-  await expect(page.locator('#pane tr.sec [data-head]')).toHaveText(['School days', 'Friday', 'Before and after school', 'Days off']);
-  await expect(page.locator('tr[data-now=true]')).toHaveCount(1);
-  await expect(page.locator('tr[data-now=true]')).toContainText('Class time 2');
+  await page.getByRole('button', { name: 'Close Chazara', exact: false }).first().click();
+  await expect(item(page, 'chazara')).toHaveAttribute('data-state', 'closed');
+  await weekly(page);
+  await expect(page.locator('#pane .colhead h2')).toHaveText(['School days', 'Friday', 'Days off']);
+  // In order of the clock, each with its name and time.
+  await expect(page.locator('#pane .col[data-sec=every] .block .top b')).toHaveText(['Before school', 'Class time 1', 'Recess', 'Class time 2', 'After school']);
+  await expect(page.locator('#pane .col[data-sec=every] .block .time')).toHaveText(['8:00 am – 12:30 pm', '1:00 pm – 2:00 pm', '2:00 pm – 2:20 pm', '2:20 pm – 3:30 pm', '5:00 pm – 8:00 pm']);
+  await expect(block(page, 'every', 'p2').locator('.says.open')).toHaveText('Open: Learning, Learning games');
+  await expect(block(page, 'every', 'p2').locator('.says.closed')).toHaveText('Closed: Davening, Recess games');
+  await expect(block(page, 'every', 'b1').locator('.says.open')).toHaveText('Open: Recess games (not Checkers)');
+  await expect(block(page, 'every', 's2').locator('.says.open')).toHaveText('Open: Homework');
+  await expect(block(page, 'every', 's2').locator('.says.closed')).toHaveText('Closed: Davening, the rest of Learning, Learning games, Recess games');
+  // Friday meets 10-11: the 8:00-12:30 time counts before and after it, and it follows the school days' choices.
+  await expect(page.locator('#pane .col[data-sec=fri] .block .top b')).toHaveText(['Before and after school', 'Class time 1', 'After school']);
+  await expect(block(page, 'fri', 's1')).toContainText('From 10:00 am to 11:00 am the class times decide.');
+  await expect(block(page, 'off', 's1').locator('.says.open')).toHaveText('Open: Recess games');
+  // The schedule's own block is marked; the hand change is said apart and does not change the block's words.
+  await expect(page.locator('#pane .block[data-now=true]')).toHaveCount(1);
+  await expect(block(page, 'every', 'p2')).toHaveAttribute('data-now', 'true');
+  await expect(page.locator('#schedNow')).toHaveText('🗓 On the schedule now: Class time 2, 2:20 pm – 3:30 pm');
+  await expect(page.locator('#handNow')).toContainText('Changed by hand, for now only: Chazara Chart closed until 3:30 PM');
   expect((await fits(page)).page).toBe(0);
-  // All four parts show at once, with no scrolling in the table either.
   expect(await page.locator('#pane').evaluate(p => p.scrollHeight - p.clientHeight)).toBeLessThanOrEqual(0);
   await shot(page, '8-weekly-schedule');
-  await page.getByRole('link', { name: 'Right now' }).click();
+  await page.locator('#backLink').click();
   await expect(page.locator('#rows .grow')).toHaveCount(4);
+});
+
+test('Weekly schedule: Edit opens or closes groups and single tools; only that is saved, in the same shape as before', async ({ page }) => {
+  const w = world(at('14:30'));
+  await open(page, w, '&page=plan');
+  await expect(page.locator('#pane .block').first()).toBeVisible();
+  const before = w.get(REC), times = JSON.stringify(w.get(SCHED));
+  await block(page, 'every', 'b1').getByRole('button', { name: /^Edit/ }).click();
+  await expect(page.locator('#exTitle')).toHaveText('School days · Recess, 2:00 pm – 2:20 pm');
+  const chip = (id: string) => page.locator(`#exBody .chip[data-item="${id}"]`);
+  await expect(chip('checkers')).toHaveText(/✕ Checkers.*only this is closed/);
+  await expect(chip('ludo')).toHaveAttribute('data-state', 'on');
+  await shot(page, '9-edit-a-block');
+  await chip('ludo').click();
+  await expect(chip('ludo')).toContainText('only this is closed');
+  await chip('checkers').click();   // back with its group
+  await expect(chip('checkers')).toHaveAttribute('data-own', 'false');
+  await page.getByRole('button', { name: 'Davening: Open' }).click();
+  await page.locator('#exDone').click();
+  await expect(block(page, 'every', 'b1').locator('.says.open')).toHaveText('Open: Davening, Recess games (not Ludo)');
+  await expect(page.locator('#unsaved')).toBeVisible();
+  expect(w.get(REC)).toEqual(before);   // nothing is saved before Save
+  await page.locator('#save').click();
+  await expect(page.locator('#status')).toHaveText(/^Saved\./);
+  const after = w.get(REC);
+  expect(after.class.every.b1.open.davening.on).toBe(true);
+  expect(after.class.every.b1.items.ludo.on).toBe(false);
+  expect(after.class.every.b1.items.checkers).toBeUndefined();
+  expect(after.class.every.p1).toEqual(before.class.every.p1); expect(after.class.every.p2).toEqual(before.class.every.p2);
+  expect(after.free).toEqual(before.free); expect(after.class.fri).toBeUndefined();
+  expect(JSON.stringify(w.get(SCHED))).toBe(times);
+});
+
+test('Weekly schedule: times change and new times are added in the same window; Friday can get its own choices', async ({ page }) => {
+  const w = world(at('14:30'));
+  await open(page, w, '&page=plan');
+  await expect(page.locator('#pane .block').first()).toBeVisible();
+  await page.getByRole('button', { name: 'School days: add a class time' }).click();
+  await expect(page.locator('#exTitle')).toHaveText('School days · Class time 3, 3:40 pm – 4:25 pm');
+  await page.getByLabel('School days: Class time 3 ends').fill('16:30');
+  await page.getByRole('button', { name: 'Learning: Open', exact: true }).click();
+  await page.locator('#exDone').click();
+  await expect(page.locator('#pane .col[data-sec=every] .block .top b')).toHaveText(['Before school', 'Class time 1', 'Recess', 'Class time 2', 'Recess', 'Class time 3', 'After school']);
+  await block(page, 'fri', 'p1').getByRole('button', { name: /^Edit/ }).click();
+  await expect(page.locator('#exBody')).toContainText('Friday opens the same as the school days.');
+  await page.getByRole('button', { name: 'Give Friday its own choices' }).click();
+  await page.getByRole('button', { name: 'Recess games: Open' }).click();
+  await shot(page, '10-edit-friday');
+  await page.locator('#exDone').click();
+  await page.locator('#save').click();
+  await expect(page.locator('#status')).toHaveText(/^Saved\./);
+  expect(Object.values(w.get(SCHED).days.mon)).toEqual([{ start: '13:00', end: '14:00' }, { start: '14:20', end: '15:30' }, { start: '15:40', end: '16:30' }]);
+  expect(Object.values(w.get(SCHED).days.fri)).toEqual([{ start: '10:00', end: '11:00' }]);
+  const rec = w.get(REC);
+  expect(Object.keys(rec.class.every.p3.open)).toEqual(['tools']);
+  expect(Object.keys(rec.class.fri.p1.open).sort()).toEqual(['recess', 'tools']);
 });
 
 test('nothing overlaps at any window size, on both parts, with boys chosen and things done by hand', async ({ page }) => {
@@ -202,7 +277,12 @@ test('nothing overlaps at any window size, on both parts, with boys chosen and t
   await expect(item(page, 'checkers')).toHaveAttribute('data-state', 'open');
   expect(await overlapsAtEverySize(page)).toEqual([]);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.getByRole('link', { name: 'Weekly schedule' }).click();
-  await expect(page.locator('#pane tr.slot').first()).toBeVisible();
+  await weekly(page);
   expect(await overlapsAtEverySize(page)).toEqual([]);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await block(page, 'every', 'b1').getByRole('button', { name: /^Edit/ }).click();
+  await expect(page.locator('#exBody .chip').first()).toBeVisible();
+  // The window is a real dialog over the page: only what is inside it counts.
+  const inside = await page.locator('#exBody').evaluate(b => { const c = Array.from(b.querySelectorAll('button')).map(x => x.getBoundingClientRect()); return c.some((p, i) => c.some((q, j) => j > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1)); });
+  expect(inside).toBe(false);
 });

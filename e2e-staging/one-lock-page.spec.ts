@@ -60,12 +60,20 @@ const hhmm = (m: number) => { m = Math.max(0, Math.min(1439, m)); return String(
 test.beforeAll(clear);
 test.afterAll(async () => { await clear(); for (const c of contexts.splice(0)) await c.close().catch(() => undefined); });
 
-// Schedules is one table; each part (every = School days, fri, free = After school, off = Days off) is its own tbody.
-const rows = (page: Page, sec = 'every') => page.locator(`#pane tbody[data-sec=${sec}] tr.slot`);
-async function setRow(page: Page, sec: string, i: number, from: string, to: string) {
-  const r = rows(page, sec).nth(i);
-  await r.locator('input[type=time]').nth(0).fill(from);
-  await r.locator('input[type=time]').nth(1).fill(to);
+// The weekly schedule is a timetable: School days, Friday, Days off. Class times and recesses of a column; free = before / after school
+// (shown with the school days); off = Days off. Everything in a block is changed in its Edit window.
+const rows = (page: Page, sec = 'every') => page.locator(sec === 'free' ? '#pane .col[data-sec=every] .block[data-kind=s]' : sec === 'off' ? '#pane .col[data-sec=off] .block' : `#pane .col[data-sec=${sec}] .block:not([data-kind=s])`);
+async function edit(page: Page, sec: string, i: number) {
+  await rows(page, sec).nth(i).getByRole('button', { name: /^Edit/ }).click();
+  await expect(page.locator('#ex')).toBeVisible();
+}
+const done = async (page: Page) => { await page.locator('#exDone').click(); await expect(page.locator('#ex')).toBeHidden(); };
+const pickGroup = async (page: Page, name: string) => { const b = page.locator('#exBody').getByRole('button', { name: `${name}: Open`, exact: true }); await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true'); };
+const says = (page: Page, sec: string, i: number, what: 'open' | 'closed') => rows(page, sec).nth(i).locator(`.says.${what}`);
+// In the open Edit window: the block's times.
+async function setTimes(page: Page, from: string, to: string) {
+  await page.locator('#exBody input[type=time]').nth(0).fill(from);
+  await page.locator('#exBody input[type=time]').nth(1).fill(to);
 }
 // The two parts of the page: Right now and Weekly schedule.
 const plan = async (page: Page) => { await page.locator('#planLink').click(); await expect(page.locator('#planLink')).toHaveAttribute('aria-current', 'page', { timeout: 45000 }); await expect(page.locator('#planView')).toBeVisible(); };
@@ -125,25 +133,25 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     expect((await rest(SCHED(CLASS), { method: 'PUT', body: JSON.stringify(MY_TIMES) })).ok).toBe(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(rows(page)).toHaveCount(3, { timeout: 45000 });
-    // The class times and the break, with their times right here to change.
-    await expect(rows(page).nth(0)).toContainText('Class time 1');
+    // The class times and the recess, in order, each with its time.
+    await expect(rows(page).locator('.top b')).toHaveText(['Class time 1', 'Recess', 'Class time 2']);
+    await expect(rows(page).locator('.time')).toHaveText(['8:45 am – 9:15 am', '9:15 am – 9:30 am', '9:30 am – 10:15 am']);
+    await edit(page, 'every', 0);
     await expect(page.getByLabel('School days: Class time 1 starts')).toHaveValue('08:45');
-    await expect(rows(page).nth(1)).toContainText('Break');
-    await expect(page.getByLabel('School days: break 1 starts')).toHaveValue('09:15');
-    await expect(page.getByLabel('School days: break 1 ends')).toHaveValue('09:30');
-    await expect(rows(page).nth(2)).toContainText('Class time 2');
+    await pickGroup(page, 'Davening'); await done(page);
+    await edit(page, 'every', 1);
+    await expect(page.getByLabel('School days: recess 1 starts')).toHaveValue('09:15');
+    await expect(page.getByLabel('School days: recess 1 ends')).toHaveValue('09:30');
+    await pickGroup(page, 'Learning'); await done(page);
+    await edit(page, 'every', 2);
     await expect(page.getByLabel('School days: Class time 2 ends')).toHaveValue('10:15');
-    await page.getByRole('button', { name: 'School days: Davening 1', exact: true }).click();
-    await page.getByRole('button', { name: 'School days: Learning 2', exact: true }).click();
-    await page.getByRole('button', { name: 'School days: Learning games 3', exact: true }).click();
-    await page.getByRole('button', { name: 'School days: Recess games 3', exact: true }).click();
-    await page.getByRole('button', { name: 'School days: Just one item 3', exact: true }).click();
-    await page.locator('#exCats').getByRole('tab', { name: 'Recess games' }).click();
-    await page.locator('#exItems').getByRole('button', { name: /^Checkers/ }).click();
-    await expect(page.locator('#exItems').getByRole('button', { name: /^Checkers/ })).toHaveText('Checkers ✕ locked');
-    await shot(page, 'exceptions-recess-open-except-checkers');
-    await page.locator('#exDone').click();
-    await expect(page.getByRole('button', { name: 'School days: Just one item 3', exact: true })).toHaveText('Checkers ✕');
+    await pickGroup(page, 'Learning games'); await pickGroup(page, 'Recess games');
+    await page.locator('#exBody [data-item=checkers]').click();
+    await expect(page.locator('#exBody [data-item=checkers]')).toHaveText(/^✕ Checkers\s*only this is closed$/);
+    await shot(page, 'edit-recess-games-open-except-checkers');
+    await done(page);
+    await expect(says(page, 'every', 2, 'open')).toHaveText('Open: Learning games, Recess games (not Checkers)');
+    await expect(says(page, 'every', 2, 'closed')).toHaveText('Closed: Davening, Learning');
     await save(page);
     await expect(page.locator('#changed')).toContainText('Last changed by');
     await shot(page, 'school-days-saved');
@@ -159,21 +167,21 @@ test('the owner sets the times once, with groups, exceptions, after school and O
 
   await test.step('Friday follows the school days, Homework after school, recess on days off', async () => {
     // Every part is on the page at once (owner, 21 Dec 2026): no tabs, no More.
-    for (const h of ['School days', 'Friday', 'Before and after school', 'Days off']) await expect(page.locator('#pane tr.sec [data-head]', { hasText: h })).toBeVisible();
+    await expect(page.locator('#pane [data-head]')).toHaveText(['School days', 'Friday', 'Days off']);
     await expect(page.locator('#more')).toHaveCount(0);
     await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page.getByLabel('Same as school days')).toBeChecked();
     await page.getByRole('button', { name: 'Before and after school: add a time' }).click();
-    await setRow(page, 'free', 0, '17:00', '20:00');
-    await page.getByRole('button', { name: 'Before and after school: Just one item 1', exact: true }).click();
-    await page.locator('#exCats').getByRole('tab', { name: 'Learning', exact: true }).click();
-    await page.locator('#exItems').getByRole('button', { name: /^Homework/ }).click();
-    await expect(page.locator('#exItems').getByRole('button', { name: /^Homework/ })).toHaveText('Homework ✓ open');
-    await page.locator('#exDone').click();
-    await expect(page.getByRole('button', { name: 'Before and after school: Just one item 1', exact: true })).toHaveText('Homework ✓');
+    await setTimes(page, '17:00', '20:00');
+    await page.locator('#exBody [data-item=homework]').click();
+    await expect(page.locator('#exBody [data-item=homework]')).toHaveText(/^✓ Homework\s*only this is open$/);
+    await done(page);
+    await expect(rows(page, 'free').nth(0).locator('.top b')).toHaveText('After school');
+    await expect(says(page, 'free', 0, 'open')).toHaveText('Open: Homework');
+    await expect(page.locator('#pane .col[data-sec=fri] .block[data-kind=s] .says.open')).toHaveText('Open: Homework');   // the same time counts on Friday
     await page.getByRole('button', { name: 'Days off: add a time' }).click();
-    await setRow(page, 'off', 0, '10:00', '12:00');
-    await page.getByRole('button', { name: 'Days off: Recess games 1', exact: true }).click();
+    await setTimes(page, '10:00', '12:00');
+    await pickGroup(page, 'Recess games'); await done(page);
     await save(page);
     await shot(page, 'schedules-every-row-at-once-saved');
     const r = await saved();
@@ -334,7 +342,7 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await expect(page.locator('#rows .grow')).toHaveCount(4, { timeout: 45000 });
     await plan(page);
     await expect(rows(page)).toHaveCount(3, { timeout: 45000 });
-    await expect(page.getByRole('button', { name: 'School days: Recess games 3', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(says(page, 'every', 2, 'open')).toHaveText('Open: Learning games, Recess games (not Checkers)');
     const fits = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1);
     expect(fits).toBe(true);
     await shot(page, 'after-reload-still-set');
@@ -403,21 +411,25 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     expect((await rest(SCHED(CLASS), { method: 'PUT', body: JSON.stringify(MY_TIMES) })).ok).toBe(true);
     await page.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}&page=plan`, { waitUntil: 'domcontentloaded' });
     await expect(rows(page)).toHaveCount(3, { timeout: 45000 });
-    await expect(page.getByRole('button', { name: 'School days: Recess games 3', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(says(page, 'every', 2, 'open')).toHaveText('Open: Learning games, Recess games (not Checkers)');
     // Add a class time: 10 minutes after the last one, so a break comes between.
     await page.getByRole('button', { name: 'School days: add a class time' }).click();
-    await expect(rows(page)).toHaveCount(5);
     await expect(page.getByLabel('School days: Class time 3 starts')).toHaveValue('10:25');
     await expect(page.getByLabel('School days: Class time 3 ends')).toHaveValue('11:10');
-    // Make the first break longer: Class time 2 now starts at 9:40.
-    await page.getByLabel('School days: break 1 ends').fill('09:40');
-    await expect(page.getByLabel('School days: Class time 2 starts')).toHaveValue('09:40');
-    // Remove Class time 1: the old Class time 2 (with its recess and Checkers) is now Class time 1.
-    await page.getByRole('button', { name: 'School days: remove Class time 1', exact: true }).click();
+    await done(page);
+    await expect(rows(page)).toHaveCount(5);
+    // Make the first recess longer: Class time 2 now starts at 9:40.
+    await edit(page, 'every', 1);
+    await page.getByLabel('School days: recess 1 ends').fill('09:40');
+    await done(page);
+    await expect(rows(page).nth(2).locator('.time')).toHaveText('9:40 am – 10:15 am');
+    // Remove Class time 1: the old Class time 2 (with its recess games and Checkers) is now Class time 1.
+    await edit(page, 'every', 0);
+    await page.getByRole('button', { name: 'Remove this time' }).click();
+    await expect(page.locator('#ex')).toBeHidden();
     await expect(rows(page)).toHaveCount(3);
-    await expect(page.getByLabel('School days: Class time 1 starts')).toHaveValue('09:40');
-    await expect(page.getByRole('button', { name: 'School days: Recess games 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: 'School days: Just one item 1', exact: true })).toHaveText('Checkers ✕');
+    await expect(rows(page).nth(0).locator('.time')).toHaveText('9:40 am – 10:15 am');
+    await expect(says(page, 'every', 0, 'open')).toHaveText('Open: Learning games, Recess games (not Checkers)');
     await expect(page.locator('#pane [data-head=every]')).toHaveText('School days •');
     await shot(page, 'class-times-changed-right-here-not-saved-yet');
     await save(page);
@@ -451,7 +463,7 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await expect(page.locator('#bannerList')).toHaveText(`Today (${today}) has no class times, so it counts as a day off. Only Class Pointer works.`);
     await shot(page, 'closed-says-today-is-a-day-off');
     await plan(page);
-    const note = page.locator('#pane tbody[data-sec=every]');
+    const note = page.locator('#pane .col[data-sec=every]');
     await expect(note).toContainText(`These times are for ${onlyName} only.`, { timeout: 45000 });
     await expect(note).toContainText('have no class times, so they are days off.');
     await shot(page, 'schedules-says-which-days-are-days-off');

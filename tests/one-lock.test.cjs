@@ -290,7 +290,7 @@ test('Open now ends with the class time or break from Class times, on the page a
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
   assert.match(js, /ends = endsNow\(\)/);
   assert.match(js, /' until ' \+ when\(j\.until\)/, 'the message says the end the server saved');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261225-one1/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261225-week1/);
 });
 
 // Owner, 22 Dec 2026: teachers asked for "open for 10 minutes" again. Both places offer the same choice, and it is what the server takes.
@@ -311,12 +311,15 @@ test('Schedules shows School days, Friday, Before and after school and Days off 
   assert.doesNotMatch(html, /id="more"|data-more|data-tab=|class="days"/);
   assert.doesNotMatch(js, /moreOpen|\$\('more'\)|drawTabs/);
   assert.match(js, /var SECTION = \{ every: 'School days', fri: 'Friday', free: 'Before and after school', off: 'Days off' \};/);
-  assert.match(js, /KEYS\.forEach\(function \(key\) \{ table\.appendChild\(section\(key, cols\)\); \}\);/);
+  // Owner, 25 Dec 2026: a school timetable. Its three columns show all four parts (before and after school is in the first two).
+  assert.match(js, /COLUMNS\.forEach\(function \(c\) \{ pane\.appendChild\(column\(c\)\); \}\);/);
+  assert.match(js, /var COLUMNS = \[\{ key: 'every', title: 'School days'.*\{ key: 'fri', title: 'Friday'.*\{ key: 'off', title: 'Days off'/);
+  assert.match(js, /drafts\[col === 'off' \? 'off' : 'free'\]\.rows\.forEach/);
 });
 
 // Owner, 21 Dec 2026: add, remove and change class times and breaks right on Schedules, "Keep Class times and this page in sync: one
 // place stores the times." And "Exceptions" is called "Just one item…".
-test('Schedules saves class times where the Class times page keeps them, with the same code; Exceptions is "Just one item…"', () => {
+test('Schedules saves class times where the Class times page keeps them, with the same code; an exception is "just one item"', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'one-lock.html'), 'utf8');
   const js = fs.readFileSync(path.join(root, 'one-lock-editor.js'), 'utf8');
@@ -336,7 +339,7 @@ test('Schedules saves class times where the Class times page keeps them, with th
   // No "Exceptions" left for a teacher to read.
   assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->/g, ''), />Exceptions</);
   assert.doesNotMatch(js.replace(/\/\/.*$/gm, ''), /'Exceptions[ ']/);
-  assert.match(js, /'Just one item…'/);
+  assert.match(js, /Just one item different\? Tap that item\./);
 });
 
 // Owner, 24 Dec 2026 (Testing class): class times on Monday only, so Thursday was a day off and closed, while Schedules showed

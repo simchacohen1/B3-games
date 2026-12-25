@@ -3,10 +3,10 @@
    b3Games/workspaces/<w>/oneLock/<class> through the server (oneLockSave); the database rules let nobody write there from a browser.
    ONE DESIGN (owner, 25 Dec 2026), two parts of one page. RIGHT NOW: every item with its state and its own Open / Close, by group,
    with Open all / Close all, "Choose several" and everything at once; for the whole class or some boys; opening lasts until this class
-   or break ends, or 5, 10, 15 or 20 minutes; what was done by hand is listed with End now. WEEKLY SCHEDULE: what repeats, all on one
-   table: School days (class times and breaks), Friday, Before and after school, Days off. No tabs in it and no More (21 Dec 2026).
-   In each time a whole group opens with one tap, and "Just one item…" opens or locks one item unlike its group. Class times and
-   breaks can be added, moved and removed here too; they are saved where the Class times page keeps them (one place).
+   or break ends, or 5, 10, 15 or 20 minutes; what was done by hand is listed with End now. WEEKLY SCHEDULE: what repeats, as a
+   timetable: School days, Friday and Days off side by side, each from morning to night. No tabs in it and no More (21 Dec 2026).
+   "Edit" on a block opens or closes whole groups, and single tools unlike their group. Class times and recesses can be added, moved
+   and removed here too; they are saved where the Class times page keeps them (one place).
    OPEN TO EVERY TEACHER (owner, 20 Dec 2026), for his own classes; the owner and admins see every class. Boys never.
    The owner also gets the switch for the whole site ("Turn off the new lock": one tap back to the old locks).
    The staging build swaps the owner's e-mail for the staging owner's. */
@@ -34,7 +34,7 @@
   var drafts = {}, dirty = {}, saving = false, stopWatch = null, boys = null;
   // pic: what is open right now for this class, from the server: the real answer while the new lock is in charge, else its preview.
   var pic = null, asking = null, endTimer = null;   // asking: { items, name } waiting for "Close it now" during a break
-  var nowPick = {}, nowWho = 'class', nowBoys = {}, nowMinutes = 0, picking = false, boysFor = '', exRow = null, exCat = 'tools';
+  var nowPick = {}, nowWho = 'class', nowBoys = {}, nowMinutes = 0, picking = false, boysFor = '';
 
   function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; }
   // Heads-up after a save: boys an Open now does not reach (another class's time), and clashes with another class's free time.
@@ -189,80 +189,161 @@
   function loadDrafts(force) { KEYS.forEach(function (k) { if (force || !dirty[k]) { drafts[k] = draftOf(k); dirty[k] = false; } }); if (force) { timesDirty = false; wholeWeek = false; } }
   function touch(key) { dirty[key] = true; $('save').disabled = saving; say(''); notes([]); }
 
-  // ---------- drawing ----------
-  // Schedules shows every part at once, in one table (owner, 21 Dec 2026: "Show every row right away… Simplicity is the key"):
-  // School days (class times and breaks), Friday, Before and after school, Days off. No tabs, no More.
+  // ---------- Weekly schedule: a school timetable (owner, 25 Dec 2026) ----------
+  // Three columns: School days, Friday, Days off. Each shows its times from morning to night as labeled blocks (before school, class,
+  // recess, after school), and says in words what is open and what is closed in each. "Edit" on a block changes its time, its groups and
+  // single tools. The block running now is marked; what was changed by hand for now is said apart, above, because it is not the schedule.
+  // Saved exactly as before: School days and Friday by their class times, "free" for before and after school, "off" for days off.
   var SECTION = { every: 'School days', fri: 'Friday', free: 'Before and after school', off: 'Days off' };
-  // A dot after a part's name while it has unsaved changes.
+  var COLUMNS = [{ key: 'every', title: 'School days', sub: 'Monday – Thursday' }, { key: 'fri', title: 'Friday', sub: '' }, { key: 'off', title: 'Days off', sub: 'Shabbos, Sunday and any day without class' }];
+  var editing = null;   // the block in the small window: { col, sec, kind: 'p' class | 'b' recess | 's' other time, win, id }
+  var span = function (r) { return show12(r.start) + ' – ' + (r.end === '23:59' ? 'midnight' : show12(r.end)); };
+  function hoursOf(col) {
+    var w = col === 'off' ? [] : drafts[col].wins;
+    return w.length ? { start: minute(w[0].start), end: Math.max.apply(null, w.map(function (x) { return minute(x.end); })) } : null;
+  }
+  // Friday "Same as school days" shows what the school days have now, also before Save.
+  function choicesOf(col, r) {
+    if (col !== 'fri' || !r.linked || drafts.fri.mode === 'own') return r;
+    return drafts.every.rows.filter(function (x) { return x.id === r.id; })[0] || { open: {}, items: {} };
+  }
+  // One column's blocks, morning to night. Before / after school is one list for the school days and Friday.
+  function blocksOf(col) {
+    var h = hoursOf(col), list = [];
+    if (col !== 'off') drafts[col].rows.forEach(function (r) { list.push({ col: col, sec: col, r: r, id: r.id, kind: r.kind, name: r.kind === 'b' ? 'Recess' : r.name }); });
+    if (col === 'fri' && !h) return [];
+    drafts[col === 'off' ? 'off' : 'free'].rows.forEach(function (r) {
+      var from = minute(r.start), to = minute(r.end), before = !!h && from < h.start, after = !!h && to > h.end;
+      list.push({ col: col, sec: col === 'off' ? 'off' : 'free', r: r, id: r.id, kind: 's',
+        name: col === 'off' ? 'Day-off time' : !h ? 'Before or after school' : before && after ? 'Before and after school' : before ? 'Before school' : after ? 'After school' : 'During class hours',
+        note: !h || col === 'off' || (to <= h.start || from >= h.end) ? '' : before || after ? 'From ' + show12(hm(h.start)) + ' to ' + show12(hm(h.end)) + ' the class times decide.' : 'Not used: the class times decide then.' });
+    });
+    return list.sort(function (a, b) { return minute(a.r.start) - minute(b.r.start); });
+  }
+  var hm = function (m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  // In words: { open: ['Recess games (not Checkers)', 'Homework'], closed: ['Davening', 'the rest of Learning'] }.
+  function summary(c) {
+    var out = { open: [], closed: [] };
+    L.CATEGORIES.forEach(function (cat) {
+      var on = !!c.open[cat.id], all = itemsOf(cat.id), odd = all.filter(function (i) { return typeof c.items[i.id] === 'boolean' && c.items[i.id] !== on; }).map(function (i) { return shown(i).name; });
+      var names = odd.length > 3 ? odd.slice(0, 2).join(', ') + ' and ' + (odd.length - 2) + ' more' : odd.length > 1 ? odd.slice(0, -1).join(', ') + ' and ' + odd[odd.length - 1] : odd[0], group = nameOfCat(cat.id);
+      if (odd.length && odd.length === all.length) { out[on ? 'closed' : 'open'].push(group); return; }   // every tool is unlike its group
+      if (on) { out.open.push(group + (odd.length ? ' (not ' + names + ')' : '')); return; }
+      if (odd.length) out.open.push(names);
+      out.closed.push(odd.length ? 'the rest of ' + group : group);
+    });
+    return out;
+  }
+  // Which column and block is the schedule's own answer at this moment (as saved): { col, id } ('' = no time is set for now).
+  function runningNow() {
+    if (!times || timesDirty) return null;
+    var now = new Date(), day = now.toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' }).toLowerCase(), m = minute(now.toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }));
+    var date = now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }), any = S.DAYS.some(function (d) { return dayWindows(d).length; }), w = dayWindows(day);
+    var col = rec && rec.noSchool === date ? 'off' : w.length ? (day === 'fri' ? 'fri' : 'every') : any || day === 'sat' || day === 'sun' ? 'off' : 'every';
+    if (col !== 'off' && w.length && m >= minute(w[0].start) && m < Math.max.apply(null, w.map(function (x) { return minute(x.end); }))) { var s = slotNow(); return { col: col, id: s ? s.key : '' }; }
+    var part = rec && rec.free, slots = rowsOf(part && part[col === 'off' ? 'off' : 'every']).filter(function (r) { return m >= minute(r.start) && m < (r.end === '23:59' ? 1440 : minute(r.end)); });
+    return { col: col, id: slots.length ? slots[slots.length - 1].id : '' };
+  }
+  // A dot after a column's name while it has unsaved changes.
   function drawHeads() {
-    document.querySelectorAll('#pane [data-head]').forEach(function (h) { var k = h.getAttribute('data-head'); h.textContent = SECTION[k] + (dirty[k] ? ' •' : ''); });
+    document.querySelectorAll('#pane [data-head]').forEach(function (h) { var k = h.getAttribute('data-head'); h.textContent = SECTION[k] + (dirty[k] || (k === 'every' && dirty.free) ? ' •' : ''); });
   }
   function draw() {
     document.body.classList.toggle('plan', view === 'plan');
     $('planView').hidden = view !== 'plan';
     drawNow();
-    var pane = $('pane'); pane.textContent = '';
+    var pane = $('pane'), scroll = pane.scrollTop; pane.textContent = '';
     $('save').disabled = saving || !isDirty();
+    $('unsaved').hidden = !isDirty();
     if (!cid || view !== 'plan') return;
-    var cols = L.CATEGORIES.length + 3;
-    var head = el('tr', {}, [el('th', { text: 'From – to' })].concat(L.CATEGORIES.map(function (c) { return el('th', { text: nameOfCat(c.id) }); })).concat([el('th', { text: 'Just one item' }), el('th', {})]));
-    var table = el('table', { 'aria-label': 'Schedules' }, [el('thead', {}, [head])]);
-    KEYS.forEach(function (key) { table.appendChild(section(key, cols)); });
-    pane.appendChild(table);
-    drawHeads();
+    drawToday();
+    COLUMNS.forEach(function (c) { pane.appendChild(column(c)); });
+    drawHeads(); pane.scrollTop = scroll;
   }
-  // One part: a heading row, then its times (or a short line saying why there are none).
-  function section(key, cols) {
-    var d = drafts[key], body = el('tbody', { 'data-sec': key }), extra = [];
-    var linked = key === 'every' || key === 'fri';
-    var line = function (text, kids) { body.appendChild(el('tr', { className: 'note' }, [el('td', { colSpan: cols }, [text ? el('span', { className: 'empty', text: text }) : null].concat(kids || []))])); };
-    if (key === 'every') extra.push(timesLink());
-    if (key === 'fri' && times && d.wins.length && drafts.every.wins.length) {
-      var box = el('span', { className: 'choice', role: 'radiogroup', 'aria-label': 'Friday' });
+  // Two separate lines: what the schedule says now, and what somebody changed by hand for now (it does not change the schedule).
+  function drawToday() {
+    var box = $('today'), run = runningNow(), hand = activeNow().filter(function (n) { return n.items && Object.keys(n.items).length && !replaced(n); });
+    box.textContent = '';
+    if (!times) return;
+    var b = run && run.id ? blocksOf(run.col).filter(function (x) { return x.id === run.id && (x.kind !== 's' || x.sec === (run.col === 'off' ? 'off' : 'free')); })[0] : null;
+    box.appendChild(el('span', { className: 'sched', id: 'schedNow' }, [el('b', { text: '🗓 On the schedule now: ' }), document.createTextNode(!run ? 'save your changes to see it.' : b ? b.name + ', ' + span(b.r) : 'no time is set for now, so everything is closed.')]));
+    if (!hand.length) return;
+    if (!boys && hand.some(function (n) { return n.who === 'boys'; })) loadBoys();
+    var said = hand.sort(function (x, y) { return Number(y.at) - Number(x.at); }).map(function (n) {
+      var ids = Object.keys(n.items), on = ids.some(function (id) { return n.items[id]; }), names = Object.keys(n.boys || {}).map(boyName);
+      return whatOf(ids) + (on ? ' open' : ' closed') + (n.who === 'boys' ? ' for ' + (names.length > 2 ? names.length + ' boys' : names.join(' and ')) : '') + ' until ' + when(n.until);
+    });
+    box.appendChild(el('span', { className: 'hand', id: 'handNow', title: said.join(' · ') }, [el('b', { text: '⚡ Changed by hand, for now only: ' }), document.createTextNode(said.slice(0, 2).join(' · ') + (said.length > 2 ? ' · ' + (said.length - 2) + ' more' : '') + ' '),
+      el('a', { href: $('backLink').href, text: 'See Right now' })]));
+  }
+  function column(c) {
+    var key = c.key, d = drafts[key], run = runningNow(), today = !!run && run.col === key, box = el('section', { className: 'col', 'data-sec': key, 'aria-label': c.title });
+    var line = function (text, kids) { box.appendChild(el('div', { className: 'note' }, [el('span', { text: text })].concat(kids || []))); };
+    var head = el('div', { className: 'colhead' }, [el('h2', { 'data-head': key, text: c.title }), c.sub ? el('span', { className: 'sub', text: c.sub }) : null, today ? el('span', { className: 'todayTag', text: 'Today' }) : null]);
+    box.appendChild(head);
+    if (key !== 'off' && !times) { line('Loading the class times…'); return box; }
+    var edit = key !== 'off' && canEditTimes(key), adds = el('div', { className: 'adds' });
+    if (key === 'fri' && d.wins.length && drafts.every.wins.length) {
+      var pick = el('span', { className: 'choice', role: 'radiogroup', 'aria-label': 'Friday' });
       [['same', 'Same as school days'], ['own', 'Its own choices']].forEach(function (o) {
         var r = el('input', { type: 'radio', name: 'fri', value: o[0], checked: d.mode === o[0] });
-        r.addEventListener('change', function () {
-          var src = o[0] === 'own' ? rowsToSaved(d.rows) : rec && rec.class && rec.class.every;
-          d.mode = o[0]; d.wins.forEach(function (w, i) { w.p = choice(src && src['p' + (i + 1)]); w.b = choice(src && src['b' + (i + 1)]); });
-          relink(d); touch('fri'); draw();
-        });
-        box.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
+        r.addEventListener('change', function () { fridayMode(o[0]); });
+        pick.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
       });
-      extra.push(box);
+      head.appendChild(pick);
     }
-    var headCell = el('th', { colSpan: cols, scope: 'rowgroup' }, [el('span', { 'data-head': key, text: SECTION[key] })].concat(extra));   // its "+ Add" button goes here too, so every part fits on one screen
-    body.appendChild(el('tr', { className: 'sec' }, [headCell]));
-    if (linked && !times) { line('Loading the class times…'); return body; }
-    var edit = linked && canEditTimes(key), missing = key === 'every' ? missingDays() : [];
-    if (missing.length) line('These times are for ' + namesOfDays(schoolDays()) + ' only. ' + namesOfDays(missing) + (missing.length > 1 ? ' have no class times, so they are days off.' : ' has no class times, so it is a day off.'),
-      edit ? [addButton('School days: use these times Monday to Thursday', 'Use them Monday–Thursday', function () { wholeWeek = true; timesDirty = true; touch('every'); draw(); })] : []);
-    d.rows.forEach(function (r, i) { body.appendChild(slotRow(d, key, r, i, edit)); });
-    if (linked) {
-      var none = key === 'every' ? 'This class has no class times yet. Add them here (or on the Class times page), then choose what is open in each one.' : 'No class on Friday, so Friday is a day off.';
-      var why = !edit ? (D && D.isB3(cid) ? 'B3 ET and B3 WT: change their times on the Class times page.' : 'Your school days have different times, so change them on the Class times page, which shows each day.') : '';
-      if (edit && d.wins.length < S.MAX_PER_DAY) headCell.appendChild(addButton(SECTION[key] + ': add a class time', '+ Add a class time', function () { addClassTime(d, key); }));
-      if (!d.rows.length || why) line(why || none);
-      return body;
+    if (key === 'every') {
+      var missing = missingDays();
+      if (missing.length) line('These times are for ' + namesOfDays(schoolDays()) + ' only. ' + namesOfDays(missing) + (missing.length > 1 ? ' have no class times, so they are days off.' : ' has no class times, so it is a day off.'),
+        edit ? [addButton('School days: use these times Monday to Thursday', 'Use them Monday–Thursday', function () { wholeWeek = true; timesDirty = true; touch('every'); draw(); })] : []);
+      if (!d.wins.length) line('This class has no class times yet. Add them here (or on the Class times page), then choose what is open in each one.');
     }
-    if (!d.rows.length) line('No times yet, so everything is locked.');
-    headCell.appendChild(addButton(SECTION[key] + ': add a time', '+ Add a time', function () {
-      var last = d.rows[d.rows.length - 1], start = last && minute(last.end) > 0 && minute(last.end) < 1410 ? last.end : (key === 'free' ? '17:00' : '09:00');
-      var used = d.rows.map(function (x) { return x.id; }), id = 's1';
-      for (var k = 1; used.indexOf(id) >= 0; k++) id = 's' + k;
-      d.rows.push({ id: id, start: start, end: plus(start, 30), open: {}, items: {}, early: false });
-      touch(key); draw();
-    }));
-    return body;
+    if (key === 'fri' && !d.wins.length) line('No class on Friday, so Friday is a day off: the Days off times count.');
+    if (key === 'every' && !edit && !saving) line(D && D.isB3(cid) ? 'B3 ET and B3 WT: change their class times on the Class times page.' : 'Your school days have different times (' + DAY_NAMES[schoolDay()] + '’s are shown), so change them on the Class times page, which shows each day.');
+    var list = blocksOf(key);
+    list.forEach(function (b) { box.appendChild(blockCard(b, today && run.id === b.id)); });
+    if (key === 'off' && !list.length) line('No times yet, so everything is closed all day.');
+    else if (list.length) box.appendChild(el('p', { className: 'rest', text: 'Any other time: everything is closed.' }));
+    if (edit && d.wins.length < S.MAX_PER_DAY) adds.appendChild(addButton(SECTION[key] + ': add a class time', '+ Class time', function () { addClassTime(d, key); }));
+    if (key === 'every') { adds.appendChild(addButton('Before and after school: add a time', '+ Before or after school', function () { addFree('free', key); })); adds.appendChild(timesLink()); }
+    if (key === 'off') adds.appendChild(addButton('Days off: add a time', '+ Time', function () { addFree('off', key); }));
+    if (adds.childNodes.length) box.appendChild(adds);
+    return box;
+  }
+  function blockCard(b, now) {
+    var s = summary(choicesOf(b.col, b.r)), edit = 'Edit ' + SECTION[b.col] + ': ' + b.name + ', ' + span(b.r);
+    var kids = [el('div', { className: 'top' }, [el('b', { text: b.name }), el('span', { className: 'time', text: span(b.r) }), now ? el('span', { className: 'nowTag', text: 'Now' }) : null,
+      el('button', { type: 'button', className: 'small light', text: '✎ Edit', 'aria-label': edit, disabled: saving, onclick: function () { openEdit(b); } })])];
+    kids.push(el('div', { className: 'says open' }, [el('b', { text: 'Open: ' }), document.createTextNode(s.open.length ? s.open.join(', ') : 'nothing')]));
+    if (s.closed.length) kids.push(el('div', { className: 'says closed' }, [el('b', { text: 'Closed: ' }), document.createTextNode(s.closed.join(', '))]));
+    if (b.note) kids.push(el('div', { className: 'says', text: b.note }));
+    var card = el('div', { className: 'block', 'data-kind': b.kind === 's' ? 's' : b.kind, 'data-id': b.id }, kids);
+    if (now) card.setAttribute('data-now', 'true');
+    return card;
+  }
+  function fridayMode(mode) {
+    var d = drafts.fri, src = mode === 'own' ? rowsToSaved(drafts.every.rows) : rec && rec.class && rec.class.every;
+    d.mode = mode; d.wins.forEach(function (w, i) { w.p = choice(src && src['p' + (i + 1)]); w.b = choice(src && src['b' + (i + 1)]); });
+    relink(d); touch('fri'); draw();
+  }
+  function addFree(sec, col) {
+    var d = drafts[sec], last = d.rows[d.rows.length - 1], h = hoursOf(col), first = sec === 'off' ? '09:00' : h && h.end < 1380 ? hm(h.end) : '17:00';
+    var start = last && minute(last.end) > 0 && minute(last.end) < 1410 && (!h || minute(last.end) >= h.end) ? last.end : first;
+    var used = d.rows.map(function (x) { return x.id; }), id = 's1';
+    for (var k = 1; used.indexOf(id) >= 0; k++) id = 's' + k;
+    d.rows.push({ id: id, start: start, end: plus(start, 30), open: {}, items: {}, early: false });
+    touch(sec); draw(); openEdit({ col: col, sec: sec, kind: 's', id: id, r: d.rows[d.rows.length - 1] });
   }
   function addButton(aria, text, go) { var b = el('button', { type: 'button', className: 'small light', text: text, 'aria-label': aria }); b.addEventListener('click', go); return b; }
   // "HH:MM" plus some minutes, never past 23:59.
-  function plus(t, m) { var v = Math.min(minute(t) + m, 1439); return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); }
+  function plus(t, m) { return hm(Math.min(minute(t) + m, 1439)); }
   // A new class time: 10 minutes after the last one (so a break comes between), 45 minutes long.
   function addClassTime(d, key) {
     var last = d.wins[d.wins.length - 1], start = last ? plus(last.end, 10) : '09:00';
     if (last && minute(last.end) >= 1380) { say('There is no room for another class time after ' + show12(last.end) + '.', true); return; }
-    d.wins.push({ start: start, end: plus(start, 45), p: choice(), b: choice() });
-    timesChanged(d, key);
+    var win = { start: start, end: plus(start, 45), p: choice(), b: choice() };
+    d.wins.push(win); timesChanged(d, key);
+    openEdit({ col: key, sec: key, kind: 'p', r: d.rows.filter(function (r) { return r.kind === 'p' && d.wins[r.win] === win; })[0] });
   }
   // Saved shape of linked rows, to start Friday's own choices from what the School days show.
   function rowsToSaved(rows) {
@@ -276,95 +357,82 @@
     return out;
   }
   function timesLink() { return el('a', { href: 'class-schedule.html?class=' + encodeURIComponent(cid), className: 'timesLink', text: 'Class times page' }); }
+
+  // ---------- Edit one block: its time, its groups, and single tools that differ from their group ----------
+  function openEdit(b) {
+    editing = { col: b.col, sec: b.sec, kind: b.kind, id: b.r.id, win: b.r.linked ? drafts[b.sec].wins[b.r.win] : null };
+    drawEdit(); $('ex').showModal();
+  }
+  // The block as it is now: class times are found by the time itself, because their number changes when times are added or moved.
+  function editRow() {
+    var e = editing, d = e && drafts[e.sec];
+    return !e ? null : d.rows.filter(function (r) { return r.linked ? r.kind === e.kind && d.wins[r.win] === e.win : r.id === e.id; })[0] || null;
+  }
   function timeBox(value, aria, set) {
     var i = el('input', { type: 'time', value: value, 'aria-label': aria });
-    i.addEventListener('change', function () { if (i.value) set(i.value); });
-    return el('span', {}, [i]);
+    i.addEventListener('change', function () { if (i.value) { set(i.value); drawEdit(); } });
+    return i;
   }
-  // Is this the class time or break running now (as saved, not while times are being changed)?
-  function runningNow(key, r) {
-    if (timesDirty) return false;
-    var day = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' }).toLowerCase(), s = slotNow();
-    return !!s && s.key === r.id && (key === 'fri' ? day === 'fri' : schoolDays().indexOf(day) >= 0);
-  }
-  // One time: from – to, the four groups, "Just one item…", remove. Class times and breaks are named; their times are the class's
-  // own times (saved on the Class times page's record), the others are this page's own.
-  function slotRow(d, key, r, i, edit) {
-    var cells, who = SECTION[key] + ': ', same = key === 'fri' && d.mode !== 'own', del = null;
-    if (r.linked) {
-      var w = d.wins[r.win], n = d.wins[r.win + 1], kids = [el('b', { text: r.name })];
-      if (!edit) kids.push(document.createTextNode(' ' + show12(r.start) + ' – ' + show12(r.end)));
-      else if (r.kind === 'p') {
-        kids.push(timeBox(w.start, who + r.name + ' starts', function (v) { w.start = v; timesChanged(d, key); }), document.createTextNode(' – '),
-          timeBox(w.end, who + r.name + ' ends', function (v) { w.end = v; timesChanged(d, key); }));
-        del = function () { d.wins.splice(r.win, 1); timesChanged(d, key); };
-      } else {
-        // A break is the time between two class times: changing it moves the end of one and the start of the next.
-        kids.push(timeBox(w.end, who + 'break ' + (r.win + 1) + ' starts', function (v) { w.end = v; timesChanged(d, key); }), document.createTextNode(' – '),
-          timeBox(n.start, who + 'break ' + (r.win + 1) + ' ends', function (v) { n.start = v; timesChanged(d, key); }));
-        del = function () { w.end = n.end; d.wins.splice(r.win + 1, 1); timesChanged(d, key); };
-      }
-      cells = [el('td', { className: r.kind === 'b' ? 'when brk' : 'when' }, kids)];
-    } else {
-      var from = el('input', { type: 'time', value: r.start, 'aria-label': who + 'starts' }), to = el('input', { type: 'time', value: r.end, 'aria-label': who + 'ends' });
-      from.addEventListener('change', function () { r.start = from.value; touch(key); drawHeads(); });
-      to.addEventListener('change', function () { r.end = to.value; touch(key); drawHeads(); });
-      cells = [el('td', {}, [from, document.createTextNode(' – '), to])];
-      del = function () { d.rows.splice(i, 1); touch(key); draw(); };
-    }
-    if (same) cells.push(el('td', { colSpan: L.CATEGORIES.length + 1, className: 'same' }, [el('span', { className: 'empty', text: 'Same choices as school days' })]));
+  function drawEdit() {
+    var e = editing, r = editRow(), box = $('exBody');
+    if (!r) { $('ex').close(); return; }
+    var at = document.activeElement && $('ex').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : '', scroll = box.scrollTop;
+    var d = drafts[e.sec], b = blocksOf(e.col).filter(function (x) { return x.r === r; })[0], who = SECTION[e.sec] + ': ', name = b ? b.name : 'Time', edit = !r.linked || canEditTimes(e.sec);
+    $('exTitle').textContent = (e.col === 'every' ? 'School days' : SECTION[e.col]) + ' · ' + name + ', ' + span(r);
+    box.textContent = '';
+    var row = el('div', { className: 'exTimes' }), del = null, w = r.linked ? d.wins[r.win] : null, n = r.linked ? d.wins[r.win + 1] : null;
+    if (!edit) { row.appendChild(el('span', { text: span(r) + '. Change class times on the ' })); row.appendChild(timesLink()); }
     else {
-      L.CATEGORIES.forEach(function (c) {
-        var b = el('button', { type: 'button', className: 'cat', text: r.open[c.id] ? 'Open' : '—', 'aria-pressed': String(!!r.open[c.id]), 'aria-label': who + nameOfCat(c.id) + ' ' + (i + 1) });
-        b.addEventListener('click', function () { if (r.open[c.id]) delete r.open[c.id]; else r.open[c.id] = true; touch(key); draw(); });
-        cells.push(el('td', {}, [b]));
-      });
-      // "Just one item…" (owner, 21 Dec 2026, was "Exceptions"): one item opened or closed unlike its group, named on the button.
-      var names = Object.keys(r.items).map(function (id) { return nameOf(id) + (r.items[id] ? ' ✓' : ' ✕'); });
-      var ex = el('button', { type: 'button', className: 'small light', text: names.length ? names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : '') : 'Just one item…', title: names.length ? names.join(', ') : 'Open or close just one item, unlike its group', 'aria-label': who + 'Just one item ' + (i + 1) });
-      ex.addEventListener('click', function () { openExceptions(r, key); });
-      cells.push(el('td', {}, [ex]));
+      var from, to, label = r.kind === 'b' ? who + 'recess ' + (r.win + 1) : r.linked ? who + r.name : who + 'time';
+      if (r.kind === 'p') {
+        from = timeBox(w.start, label + ' starts', function (v) { w.start = v; timesChanged(d, e.sec); });
+        to = timeBox(w.end, label + ' ends', function (v) { w.end = v; timesChanged(d, e.sec); });
+        del = function () { d.wins.splice(r.win, 1); timesChanged(d, e.sec); };
+      } else if (r.kind === 'b') {
+        // A recess is the time between two class times: changing it moves the end of one and the start of the next.
+        from = timeBox(w.end, label + ' starts', function (v) { w.end = v; timesChanged(d, e.sec); });
+        to = timeBox(n.start, label + ' ends', function (v) { n.start = v; timesChanged(d, e.sec); });
+        del = function () { w.end = n.end; d.wins.splice(r.win + 1, 1); timesChanged(d, e.sec); };
+      } else {
+        from = timeBox(r.start, label + ' starts', function (v) { r.start = v; touch(e.sec); draw(); });
+        to = timeBox(r.end, label + ' ends', function (v) { r.end = v; touch(e.sec); draw(); });
+        del = function () { d.rows.splice(d.rows.indexOf(r), 1); touch(e.sec); draw(); };
+      }
+      [el('b', { text: 'From' }), from, el('b', { text: 'to' }), to].forEach(function (x) { row.appendChild(x); });
+      row.appendChild(el('button', { type: 'button', className: 'small light', text: r.kind === 'b' ? 'Remove (joins the two class times)' : 'Remove this time', 'aria-label': 'Remove this time', onclick: function () { del(); $('ex').close(); } }));
     }
-    var x = null;
-    if (del && (!r.linked || edit)) {
-      x = el('button', { type: 'button', className: 'small grey', text: '✕', title: r.kind === 'b' ? 'Remove this break (the class times on both sides become one)' : 'Remove this time', 'aria-label': who + 'remove ' + (r.kind === 'b' ? 'break ' + (r.win + 1) : r.linked ? r.name : 'time ' + (i + 1)) });
-      x.addEventListener('click', del);
+    if (e.sec === 'free') row.appendChild(el('span', { className: 'sub', text: 'Counts on Monday – Thursday and on Friday, outside the class hours.' }));
+    box.appendChild(row);
+    if (e.sec === 'fri' && d.mode !== 'own') {
+      box.appendChild(el('div', { className: 'note' }, [el('span', { text: 'Friday opens the same as the school days. ' }), addButton('Give Friday its own choices', 'Give Friday its own choices', function () { fridayMode('own'); drawEdit(); })]));
+      return;
     }
-    cells.push(el('td', {}, x ? [x] : []));
-    var row = el('tr', { className: 'slot' }, cells);
-    if (r.linked && runningNow(key, r)) { row.setAttribute('data-now', 'true'); cells[0].appendChild(el('span', { className: 'nowTag', text: 'Now' })); }
-    return row;
-  }
-
-  // ---------- exceptions ----------
-  function subtabs(box, current, pick) {
-    box.textContent = '';
+    box.appendChild(el('p', { className: 'exHelp', text: 'Choose Open or Closed for each group. Just one item different? Tap that item.' }));
+    var grid = el('div', { className: 'exGroups' });
     L.CATEGORIES.forEach(function (c) {
-      var b = el('button', { type: 'button', role: 'tab', text: nameOfCat(c.id), 'aria-selected': String(c.id === current) });
-      b.addEventListener('click', function () { pick(c.id); });
-      box.appendChild(b);
-    });
-  }
-  function openExceptions(r, key) { exRow = { row: r, key: key }; $('exTitle').textContent = 'Just one item · ' + show12(r.start) + ' – ' + show12(r.end); drawExceptions(); $('ex').showModal(); }
-  function drawExceptions() {
-    var r = exRow.row, box = $('exItems');
-    subtabs($('exCats'), exCat, function (c) { exCat = c; drawExceptions(); });
-    box.textContent = '';
-    var groupOpen = !!r.open[exCat];
-    itemsOf(exCat).forEach(function (i) {
-      var state = r.items[i.id] === true ? 'on' : r.items[i.id] === false ? 'off' : '';
-      var text = i.name + (state === 'on' ? ' ✓ open' : state === 'off' ? ' ✕ locked' : groupOpen ? ' (open with group)' : '');
-      var b = el('button', { type: 'button', className: 'chip', text: text, 'data-state': state });
-      b.addEventListener('click', function () {
-        // Tap: the opposite of what the group says, then back to the group.
-        if (state === '') r.items[i.id] = !groupOpen; else delete r.items[i.id];
-        touch(exRow.key); drawExceptions();
+      var on = !!r.open[c.id], gname = nameOfCat(c.id), seg = el('span', { className: 'segs', role: 'group', 'aria-label': gname });
+      [['Open', true], ['Closed', false]].forEach(function (o) {
+        seg.appendChild(el('button', { type: 'button', className: 'seg ' + (o[1] ? 'yes' : 'no'), text: o[0], 'aria-pressed': String(on === o[1]), 'aria-label': gname + ': ' + o[0], onclick: function () {
+          if (on === o[1]) return;
+          if (o[1]) r.open[c.id] = true; else delete r.open[c.id];
+          touch(e.sec); draw(); drawEdit();
+        } }));
       });
-      box.appendChild(b);
+      var chips = el('div', { className: 'chips' });
+      itemsOf(c.id).forEach(function (i) {
+        var own = typeof r.items[i.id] === 'boolean', open = own ? r.items[i.id] : on, look = shown(i).name, differs = open !== on;
+        var chip = el('button', { type: 'button', className: 'chip', 'data-item': i.id, 'data-state': open ? 'on' : 'off', 'data-own': String(own), 'aria-label': look + ': ' + (open ? 'open' : 'closed') + (own ? ', just this item' : ', with its group'), title: own ? 'Tap to follow its group again' : 'Tap to make just this item ' + (on ? 'closed' : 'open') },
+          [el('span', { text: (open ? '✓ ' : '✕ ') + look }), own ? el('small', { text: differs ? (open ? 'only this is open' : 'only this is closed') : 'always ' + (open ? 'open' : 'closed') }) : null]);
+        chip.addEventListener('click', function () { if (own) delete r.items[i.id]; else r.items[i.id] = !on; touch(e.sec); draw(); drawEdit(); });
+        chips.appendChild(chip);
+      });
+      grid.appendChild(el('section', { 'data-cat': c.id, 'data-on': String(on) }, [el('div', { className: 'exHead' }, [el('h3', { text: gname }), seg]), chips]));
     });
+    box.appendChild(grid); box.scrollTop = scroll;
+    if (at) { var back = Array.prototype.filter.call(box.querySelectorAll('[aria-label]'), function (x) { return x.getAttribute('aria-label') === at; })[0]; if (back) back.focus({ preventScroll: true }); }
   }
   $('exDone').addEventListener('click', function () { $('ex').close(); });
-  $('ex').addEventListener('close', function () { exRow = null; draw(); });
+  $('ex').addEventListener('close', function () { editing = null; loadDrafts(false); draw(); });
 
   // ---------- Right now: every item with its state and its own Open / Close (one design: owner, 25 Dec 2026) ----------
   // At the top: for whom (the whole class, or some boys) and for how long; they count for every Open below. Then all the items by
@@ -678,7 +746,7 @@
       if (!first && isDirty() && !mine && value && value.changed && Number(value.changed.at) > seen) say(value.changed.by + ' just changed this page. Save will ask you to reload first.', true);
       rec = value; if (!isDirty()) seen = rec && rec.changed ? Number(rec.changed.at) || 0 : 0;
       if (first) say('');
-      first = false; showChanged(); loadDrafts(false); if (!$('ex').open) draw();
+      first = false; showChanged(); if (!$('ex').open) { loadDrafts(false); draw(); }
     }, function () { say('Could not load this class. Check your internet and open this page again.', true); });
     stopWatch = function () { ref.off('value', on); };
   }
