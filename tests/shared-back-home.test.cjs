@@ -100,3 +100,8 @@ test("Home on the lock screen works while the page gate's own cover is up too (i
   assert.equal(tap("#b3StudentLockCover"), false, "Home on the lock screen");
   assert.equal(tap("main"), true, "the page behind stays closed");
 });
+
+test("Class Pointer's old header link clean-up never takes the shared Home button (it hid Home on a slow load)", () => {
+  const js = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "class-pointer-prototype", "teacher-dashboard.js"), "utf8");
+  assert.match(js, /header\?\.querySelector\('a\[href\]:not\(\.b3-nav-btn\)'\)/);
+});
