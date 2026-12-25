@@ -88,12 +88,18 @@ test('boy: Back goes to the page before, and he is never stuck on a locked page'
     await boy.goto(SITE + '/word-bank/index.html', { waitUntil: 'domcontentloaded' }); await pair(boy, 'after a locked page', '/index.html');
     await boy.locator('#b3NavBack').click(); await expect.poll(() => at(boy), { timeout: 30000 }).toMatch(/^\/(index\.html)?$/);
     // Locked while he was away: he lands on it, and Home takes him out.
+    // Four times: a boy taps the moment the lock shows, while the page behind it is still opening.
+    const went: string[] = [], t0 = Date.now(); boy.on('framenavigated', f => { if (f === boy.mainFrame()) went.push(`${Date.now() - t0} ${new URL(f.url()).pathname}`); });
+    boy.on('request', r => { if (r.isNavigationRequest() && r.frame() === boy.mainFrame()) went.push(`${Date.now() - t0} asks ${new URL(r.url()).pathname}`); });
+    for (let round = 1; round <= 4; round++) {
     await stagingDb('PUT', lockOf('gematria'), null);
     await boy.goto(SITE + '/gematria/index.html', { waitUntil: 'domcontentloaded' }); await pair(boy, 'gematria open again', '/index.html');
     await boy.goto(SITE + '/word-bank/index.html', { waitUntil: 'domcontentloaded' }); await pair(boy, 'word bank', '/index.html');
     await stagingDb('PUT', lockOf('gematria'), { locked: true, by: 'staging-test', at: Date.now() });
-    await boy.locator('#b3NavBack').click(); await expect(cover).toBeVisible({ timeout: 60000 });
-    await cover.getByRole('link', { name: '🏠 Home' }).click(); await expect(boy.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+    went.length = 0; await boy.locator('#b3NavBack').click(); await expect(cover).toBeVisible({ timeout: 60000 });
+    await cover.getByRole('link', { name: '🏠 Home' }).click(); went.push('tapped Home');
+    await expect(boy.locator('#studentBar'), 'Home from the locked page, round ' + round).toBeVisible({ timeout: 20000 }).catch(e => { throw new Error(e.message + '\nWent: ' + went.join(' | ')); });
+    }
   } finally { await stagingDb('PUT', lockOf('gematria'), null); }
 
   // Opened from a link in a new tab: nothing to go back to, so Back = Home.
