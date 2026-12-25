@@ -69,3 +69,9 @@ test('a lesson he closed stays closed after a reload, until something new or Sho
   assert.match(share, /saveView\(\{view:'big',closed:'',large:/);
   assert.match(share, /userClosed=closedBefore\(message\.id\)/);
 });
+
+test('a part recorded while the saved list was still coming does not stop the earlier parts from coming back', () => {   // found by e2e-staging/holds-and-two-visits
+  const page = fs.readFileSync(path.join(__dirname, '..', 'record_pesukim/student.html'), 'utf8');
+  assert.match(page, /if\(state\.kind === 'open' && !wholeRecordingExists\(\)\) await restoreSplitDraft\(key, subs, token\);/);
+  assert.doesNotMatch(page, /!hasCombinedRecording\(\)\) await restoreSplitDraft/);
+});

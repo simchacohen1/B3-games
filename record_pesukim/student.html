@@ -8112,7 +8112,8 @@ async function loadCombinedStateNow(keepMessage){
   // Opening a graded posuk counts as seeing its grades: clear their badge on the home page.
   if(window.B3GradeSeen && window.B3GradeAlerts) B3GradeSeen.markOpened(studentId, mine.map(x => B3GradeAlerts.posukSeen(x, Date.now())));
   if(state.kind === 'open') await restoreCombinedDraft(key, subs, token);
-  if(state.kind === 'open' && !hasCombinedRecording()) await restoreSplitDraft(key, subs, token);
+  // Also when he already recorded a part while we were looking (slow internet): his earlier parts are added to his list.
+  if(state.kind === 'open' && !wholeRecordingExists()) await restoreSplitDraft(key, subs, token);
   if(mine.length){
     // Opened from a grade alert on the home page (?marks=<recording id>): open that recording's marks and scroll to it.
     const wantId = combinedMarksWanted;
