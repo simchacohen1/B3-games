@@ -96,6 +96,11 @@ test('Right now: every tool with its state on one screen; one item closes withou
   await expect(item(page, 'checkers')).toContainText('Closed');
   expect(await fits(page)).toEqual({ page: 0, wide: 0, rows: 0 });
   await shot(page, '1-right-now');
+  // A browser window on a 1366x768 laptop is shorter than the screen: every item still shows without scrolling.
+  await page.setViewportSize({ width: 1366, height: 657 });
+  expect(await fits(page)).toEqual({ page: 0, wide: 0, rows: 0 });
+  await shot(page, '1b-right-now-short-window');
+  await page.setViewportSize({ width: 1366, height: 768 });
   const plan = JSON.stringify(w.get(REC + '/class'));
   await page.getByRole('button', { name: 'Close Chazara', exact: false }).first().click();
   await expect(item(page, 'chazara')).toHaveAttribute('data-state', 'closed');

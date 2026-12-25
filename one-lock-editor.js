@@ -512,16 +512,16 @@
     if (/^[A-Z]{3}/.test(look.icon || '')) icon.className += ' word';
     icon.setAttribute('aria-hidden', 'true');
     var ends = state === 'open' && !chosenBoys().length && Number(pic.closes[i.id]) || 0;
-    var says = !state ? '…' : state === 'some' ? chosenBoys().filter(function (b) { return isOpenFor(i.id, b); }).length + ' of ' + chosenBoys().length + ' boys' : state === 'open' ? 'Open' + (ends ? ' until ' + when(ends) : '') : 'Closed';
+    var says = !state ? '…' : state === 'some' ? chosenBoys().filter(function (b) { return isOpenFor(i.id, b); }).length + ' of ' + chosenBoys().length + ' boys' : state === 'open' ? 'Open' + (ends ? ' until ' + when(ends).replace('midnight tonight', 'midnight') : '') : 'Closed';
     var text = el('span', { className: 'nm' }, [el('b', { text: look.name }), el('small', { text: says })]);
     if (picking) {
-      return el('button', { type: 'button', className: 'item pick', 'aria-pressed': String(!!nowPick[i.id]), 'data-item': i.id, 'data-state': state, 'data-k': 'i' + i.id, title: look.name, onclick: function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; drawNow(); } },
+      return el('button', { type: 'button', className: 'item pick', 'aria-pressed': String(!!nowPick[i.id]), 'data-item': i.id, 'data-state': state, 'data-k': 'i' + i.id, title: look.name + ': ' + says, onclick: function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; drawNow(); } },
         [icon, text, el('span', { className: 'box', text: nowPick[i.id] ? '✓' : '' })]);
     }
     var kids = [icon, text];
     if (state !== 'open') kids.push(act('Open', 'Open ' + look.name, [i.id], true, look.name, true));
     if (state === 'open' || state === 'some') kids.push(act('Close', 'Close ' + look.name, [i.id], false, look.name, true));
-    return el('div', { className: 'item', 'data-item': i.id, 'data-state': state, title: look.name }, kids);
+    return el('div', { className: 'item', 'data-item': i.id, 'data-state': state, title: look.name + ': ' + says }, kids);
   }
   function drawRows() {
     var box = $('rows'); box.textContent = '';

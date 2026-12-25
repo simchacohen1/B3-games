@@ -93,6 +93,22 @@
   #foot{display:flex;align-items:center;gap:12px;flex:none;min-height:24px}
   #foot #status{flex:1 1 auto;min-width:0}
   @media (max-width:900px){#rows{grid-template-columns:1fr;grid-template-rows:none}.grow[data-cat=recess]{grid-column:auto;grid-row:auto}#nowAll{margin-left:0}}
+  /* A short window (a small laptop's browser): smaller tiles with the name on one line (all of it in the
+     tooltip), so every item still shows without scrolling. */
+  @media (max-height:740px) and (min-width:901px){
+    body:not(.plan) header{padding-top:4px;padding-bottom:4px}
+    body:not(.plan) main{padding:4px 12px}
+    body:not(.plan) #box{padding:5px 12px;gap:3px}
+    #mainView{gap:3px}
+    #banner{padding:1px 12px}#banner h2{font-size:17px}
+    #rows{gap:0 14px}
+    .item{height:36px}
+    .item .nm b{-webkit-line-clamp:1}
+    .item button.act{padding:1px 8px}
+    .items{gap:2px 4px}
+    .ghead{min-height:27px}.ghead h2{font-size:15px}.ghead button.act{padding:1px 10px}
+    #active{padding-top:2px}
+  }
   /* The two parts of the page. */
   #parts{display:flex;gap:4px;flex:none}
   header #parts a{background:#e2e8f0;color:var(--ink);font-weight:600}
