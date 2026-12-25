@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { execSync } = require('node:child_process');
 const root = path.join(__dirname, '..');
-const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
 
 // A tiny page around back-nav.js: enough to ask where Home and Back go.
 function page({ url, entries, at, session = {}, referrer = '' }) {

@@ -79,6 +79,7 @@
 
   // ---------- where Back goes ----------
   // Returns a function that goes there, or null when there is no page to go back to.
+  var triedKey = '';
   function previousPage() {
     var here = pathOf(location.href), nav = window.navigation;
     if (nav && nav.entries && nav.currentEntry && nav.traverseTo) {
@@ -87,7 +88,12 @@
         var url = addressOf(list[i]);
         // The same page with another class or tab is not "the page before".
         if (url && (pathOf(url) === here || wasLocked(url))) continue;
-        return (function (key) { return function () { var r = nav.traverseTo(key); if (r && r.finished) { r.committed.catch(stayed); r.finished.catch(function () {}); } }; })(list[i].key);
+        return (function (key, address, steps) { return function () {
+          // He tapped Back before and stayed (the browser asked first): the browser ignores the same step a second time, so go another way.
+          if (triedKey === key) { if (address) location.href = address; else history.go(steps); return; }
+          triedKey = key;
+          var r = nav.traverseTo(key); if (r && r.finished) { r.committed.catch(stayed); r.finished.catch(function () {}); }
+        }; })(list[i].key, url, i - nav.currentEntry.index);
       }
       return null;
     }
