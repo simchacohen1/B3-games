@@ -42,7 +42,7 @@ test('server: English only, short only, and only our boys and teachers', async (
 
 test('server: the same male voice as the Game Show, no key in the code, live and staging copies the same', () => {
   assert.ok(read('backend/functions/index.js').includes('"' + core.VOICE + '"'), 'same voice as synthesizeSpeech');
-  for (const f of ['spoken-word-core.cjs', 'spoken-word.js', 'class-activities-voice.cjs', 'class-activities-voice-frame.js', 'class-activities-core.cjs', 'paid-api-core.cjs'])
+  for (const f of ['spoken-word-core.cjs', 'spoken-word.js', 'class-activities-voice.cjs', 'class-activities-voice-frame.js', 'class-activity-serve.js', 'paid-api-core.cjs'])
     assert.equal(read('backend/functions-staging/' + f), read('backend/functions/' + f), f);
   for (const d of ['functions', 'functions-staging']) assert.match(read(`backend/${d}/index.js`), /^exports\.spokenWord ?= ?require\('\.\/spoken-word'\)\.spokenWord;/m);
   assert.doesNotMatch(read('backend/functions/spoken-word.js'), /api[_-]?key|AIza|sk-/i);
@@ -185,4 +185,25 @@ test('Shorashim: an English word tapped during the Hebrew stops it, and the old 
 test('Shorashim: without a Hebrew voice only the English is read, and the only browser speech in the page is that Hebrew', () => {
   const p = shorashimPage([{ lang: 'en-US', name: 'Robot' }]); p.sayWord('ארץ', 'Land'); assert.deepEqual(p.log.filter(x => !/stop/.test(x)), ['en:Land']);
   const src = read('shorashim/revamp/app.js'); assert.equal(src.split('new SpeechSynthesisUtterance(').length - 1, 1); assert.match(src, /new SpeechSynthesisUtterance\(he\); h\.lang = voice\.lang; h\.voice = voice/);
+});
+
+test('activity: only a served activity gets the voice; a teacher tool, a missing page and the sending itself stay as they were', () => {
+  const module = { exports: {} }, seen = [];
+  const need = f => ({ 'firebase-functions/v2/https': { onRequest: (o, fn) => fn }, './class-activities': { classActivityServe: (req, res) => { seen.push(req.path); return res.status(req.code || 200).send('<html><head></head>hi</html>'); } },
+    './class-activities-voice.cjs': require('../backend/functions/class-activities-voice.cjs') }[f]);
+  vm.runInNewContext(read('backend/functions/class-activity-serve.js'), { require: need, exports: module.exports, module });
+  const ask = (path, code) => { const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, send(b) { (this.sent = this.sent || []).push(b); return this; } }; module.exports.classActivityServe({ path, code }, res); assert.equal(res.sent.length, 1); return res.sent[0]; };
+  const { snippet } = require('../backend/functions/class-activities-voice.cjs');
+  assert.equal(ask('/a/ad_12345678'), '<html><head>' + snippet() + '</head>hi</html>');
+  for (const same of [ask('/a/lb_1234567890123456'), ask('/a/ad_12345678', 404), ask('/else')]) assert.equal(same, '<html><head></head>hi</html>');
+  assert.equal(seen.length, 4);
+});
+
+test('live deploy: the voice touches classActivityServe and spokenWord only, no other function', () => {
+  const { parseIndex, closure } = require('../scripts/plan-live-functions.cjs'), root = path.join(__dirname, '..');
+  const own = ['class-activity-serve.js', 'class-activities-voice.cjs', 'class-activities-voice-frame.js', 'spoken-word.js', 'spoken-word-core.cjs'].map(f => 'backend/functions/' + f);
+  const using = parseIndex(read('backend/functions/index.js')).entries.filter(e => [...closure(e.module, root)].some(f => own.includes(f))).map(e => e.name).sort();
+  assert.deepEqual(using, ['classActivityServe', 'spokenWord']);
+  const inside = f => /onRequest\(\{([^}]*)\}/.exec(f.slice(f.indexOf('exports.classActivityServe')))[1].replace(/\s/g, '');
+  assert.equal(inside(read('backend/functions/class-activity-serve.js')), inside(read('backend/functions/class-activities.js')), 'same size and limits as before');
 });
