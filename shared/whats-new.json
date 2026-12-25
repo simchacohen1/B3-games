@@ -9,6 +9,9 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "Student Screens: a boy's tile no longer turns white while he plays a Class Activity.",
+            "Slow internet: games and Class Activities now say \"Loading…\" and try again by themselves, instead of a white page. A short internet drop no longer throws a boy out of an activity.",
+            "Rashi Letters: each boy now sees “Letters I mix up”, the pairs of letters he confuses, with a short practice on just those. You see the same pairs for every boy under Letter scores, Mix-ups.",
             "Quiz Center: click a question (Q1, Q2…), then Mark this question, to mark every boy's answer one after another with ← and → arrows.",
             "Quiz Center: a typed answer that is the same as your answer key now marks itself correct. Close answers still wait for you.",
             "Quiz Center: Quiz control shows every question in one table. Slide it sideways; the names and the Score stay in place, and the Q1–Q10 buttons jump along it.",
@@ -39,9 +42,12 @@
           "icon": "📖",
           "items": [
             "New \"Smaller parts\" button: a boy can record a posuk in very small pieces, the way it is translated. Still one send and one grade. Ready for all of Bereishis 23.",
+            "Smaller parts now go in one column, top to bottom, with big numbers. The part to record now is highlighted, and finished parts are checked off.",
             "Add or fix the smaller parts of any posuk: Translations, then Smaller parts. Tap between two words to add or remove a break.",
+            "Posuk Practice, Marking: pick a boy to see all his recordings in one list, then go through them with ← Previous and Next →. You can also write him a comment with any grade.",
             "Sending a recording in Posuk Practice is now free. The boy earns half his grade in points, up to 5: a 10 or 9 is 5 points, an 8 or 7 is 4. You still grade 0 to 10. Mishnayos Practice has not changed.",
-            "When Posuk Practice is closed, tapping a posuk now says so."
+            "When Posuk Practice is closed, tapping a posuk now says so.",
+            "Marking, Earlier recordings: a posuk sent in parts now lists its parts top to bottom, and each part has its own play button."
           ]
         },
         {
@@ -60,6 +66,7 @@
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "When you share while a boy is in a game or an activity, your lesson opens in a small window beside it and covers nothing. He can hide it. Need everyone? Press ⛶ Show large to everyone in the top bar.",
             "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
             "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing.",
             "Student Screens are closer to real time: a boy's next page shows sooner, and slow Wi-Fi no longer leaves his screen far behind.",
@@ -72,13 +79,21 @@
           "title": "Shorashim",
           "icon": "🌱",
           "items": [
+            "The Booklet now goes by week. Set your class's week on the Shorashim teacher page; it can move up every Sunday. Boys do that week's words first, then all the earlier weeks for Friday's test.",
             "Boys go up faster: levels now have 5 words, and a word is mastered after 3 right answers (or 2, if he gets a new word right the first 2 times).",
             "Nobody goes down, but level numbers are about double: Level 11 is now Level 21.",
             "Test my level again can now be used up to 3 times a day.",
             "Quick review: after every 3 rounds, 10 to 15 of a boy's old words come fast, one tap each. One wrong tap does not take away a mastered word; missing it again in a later round does.",
             "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level.",
             "A mistake now costs one step instead of two, and a boy is no longer held in a level by his last one or two hard words. Those words keep coming until he knows them.",
-            "Back now goes to the boy's levels instead of the home page."
+            "Back now goes to the boy's levels instead of the home page.",
+            "Tracing now accepts a boy who starts on the number 1. Matching is one board, and every pair counts.",
+            "Test my level again now gives a second chance, and an unfinished test can be finished later the same day.",
+            "Perakim: each perek has \"Check what I know\", so a boy does not have to begin at Level 1.",
+            "His total now says \"75 words mastered in all\", so nobody takes it for his level.",
+            "New game: drag each Hebrew word onto its meaning. Tracing and memory flip are now under “Extra games”, only for boys who want them.",
+            "A new word shows its picture as a help, until the last question before it is mastered. If he misses that one, the picture comes back.",
+            "When a new word first comes up, the boy says it and its translation out loud 3 times."
           ]
         },
         {
@@ -104,6 +119,8 @@
           "title": "Multiplayer",
           "icon": "🎮",
           "items": [
+            "Manhunt is fairer: both sides see only what is near and not behind things, and nobody shows on the map. Boys hear steps nearby, and 👣 shows the side.",
+            "Manhunt: a bush hides only a boy who stands still. In the last 30 seconds the hiders flash on the seekers' map.",
             "When a race a boy taps has already closed, he can start a new game right there or join a friend who is waiting."
           ]
         },
