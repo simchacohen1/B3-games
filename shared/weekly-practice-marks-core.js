@@ -10,7 +10,7 @@
    Posuk Practice also counts a 0 for each pasuk the class recorded on a day he was present and he did not, and for each
    recording sent back for a redo that he never recorded again (see missedPesukim and collectStudent).
    A tool the student did not use that week gives no mark for that tool. Posuk Practice is sent as type "quiz", Chidon and Rashi as
-   "classwork". Mark names are short ("Posuk Practice Dec 13-19") because Nigri keeps only 30 characters.
+   "classwork". Mark names are short and use the Hebrew dates ("Posuk Practice ג׳–ט׳ טבת") because Nigri keeps only 30 characters.
 
    A week is Sunday 00:00 to Saturday 23:59:59, New York time. The mark is dated the Friday of that week. */
 (function (root, factory) {
@@ -22,9 +22,9 @@
   const TZ = 'America/New_York';
   const KINDS = Object.freeze({
     // type: the Nigri mark type sent by default (the owner, 20 Dec 2026: Posuk Practice is a Quiz; Chidon and Rashi stay Classwork).
-    posuk:  { key: 'posuk',  topic: 'Chumash Translation',   label: 'Posuk Practice', mark: 'Posuk Practice', type: 'quiz' },
-    chidon: { key: 'chidon', topic: 'Chumash Comprehension', label: 'Chidon',         mark: 'Chumash Chidon', type: 'classwork' },
-    rashi:  { key: 'rashi',  topic: 'Chumash-Rashi',         label: 'Rashi reading',  mark: 'Rashi Reading',  type: 'classwork' }
+    posuk:  { key: 'posuk',  topic: 'Chumash Translation',   label: 'Posuk Practice', mark: 'Posuk Practice', short: 'Posuk', type: 'quiz' },
+    chidon: { key: 'chidon', topic: 'Chumash Comprehension', label: 'Chidon',         mark: 'Chumash Chidon', short: 'Chidon', type: 'classwork' },
+    rashi:  { key: 'rashi',  topic: 'Chumash-Rashi',         label: 'Rashi reading',  mark: 'Rashi Reading',  short: 'Rashi', type: 'classwork' }
   });
   const KIND_ORDER = Object.freeze(['posuk', 'chidon', 'rashi']);
   const TYPE = 'classwork';            // the old single default; each kind now has its own (KINDS[kind].type)
@@ -361,8 +361,37 @@
     const a = parseIso(range.start), b = parseIso(range.end);
     return MON[a.mo - 1] + ' ' + a.d + '-' + (b.mo === a.mo ? '' : MON[b.mo - 1] + ' ') + b.d;
   }
-  // "Posuk Practice Dec 13-19": at most 27 characters, so it fits Nigri's 30 even with " #2" for a retry.
-  const markName = (kind, range) => KINDS[kind].mark + ' ' + shortWeek(range);
+  // The same week in Hebrew dates: "י׳–ט״ז טבת", or "כ״ד טבת–א׳ שבט" when it crosses a month (the owner, 25 Dec 2026: names and
+  // descriptions in Nigri use Hebrew dates). Each is the Hebrew date of the daytime. Only the text: the week, the Date field and
+  // the record of what was sent keep the ordinary dates.
+  const HEB_MONTHS = { Tishri: 'תשרי', Heshvan: 'חשון', Kislev: 'כסלו', Tevet: 'טבת', Shevat: 'שבט', Adar: 'אדר', 'Adar I': 'אדר א׳', 'Adar II': 'אדר ב׳',
+    Nisan: 'ניסן', Iyar: 'אייר', Sivan: 'סיון', Tamuz: 'תמוז', Av: 'אב', Elul: 'אלול' };
+  function hebrewNumber(n) {
+    const ones = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+    const s = n === 15 ? 'טו' : n === 16 ? 'טז' : ['', 'י', 'כ', 'ל'][Math.floor(n / 10)] + ones[n % 10];
+    return s.length === 1 ? s + '׳' : s.slice(0, -1) + '״' + s.slice(-1);
+  }
+  // { day: 'י׳', month: 'טבת' }, or null in a browser without the Hebrew calendar.
+  function hebrewDay(iso) {
+    try {
+      const p = parseIso(iso), f = new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long', timeZone: 'UTC' }), out = {};
+      if (f.resolvedOptions().calendar !== 'hebrew') return null;
+      f.formatToParts(new Date(Date.UTC(p.y, p.mo - 1, p.d, 12))).forEach(x => { out[x.type] = x.value; });
+      const day = Number(out.day), month = HEB_MONTHS[out.month];
+      return day >= 1 && day <= 30 && month ? { day: hebrewNumber(day), month } : null;
+    } catch (e) { return null; }
+  }
+  function hebrewWeek(range) {
+    const a = hebrewDay(range.start), b = hebrewDay(range.end);
+    if (!a || !b) return shortWeek(range);   // no Hebrew calendar in this browser: the ordinary dates rather than no date
+    return a.day + (a.month === b.month ? '' : ' ' + a.month) + '–' + b.day + ' ' + b.month;
+  }
+  // "Posuk Practice י׳–ט״ז טבת". At most 27 characters, so it fits Nigri's 30 even with " #2" for a retry. A week that crosses a
+  // month is longer, so there the tool's name is the short one: "Posuk כ״ד טבת–א׳ שבט".
+  function markName(kind, range) {
+    const week = hebrewWeek(range), full = KINDS[kind].mark + ' ' + week;
+    return full.length <= NAME_MAX - 3 ? full : KINDS[kind].short + ' ' + week;
+  }
   // What the page shows before sending (and the teacher can edit): every field of the mark that will be created on Nigri.
   function defaultFields(kind, range, classSection) {
     return { class_section: classSection, topic: KINDS[kind].topic, type: KINDS[kind].type, test_name: markName(kind, range), date: range.friday };
@@ -438,7 +467,7 @@
       if (!students.length) return;
       const f = Object.assign(defaultFields(kind, range, classSection), cleanFields((overrides || {})[kind]));
       const body = { class_section: f.class_section, topic: f.topic, test_name: f.test_name, type: f.type,
-        date: f.date, description: KINDS[kind].label + ' average for the week ' + weekLabel(range) + '.', students };
+        date: f.date, description: KINDS[kind].label + ' average for the week ' + hebrewWeek(range) + '.', students };
       bodies.push({ kind, body });
     });
     return bodies;
@@ -491,6 +520,6 @@
     return Object.assign({}, body, { test_name: retryName(body.test_name), students: body.students.filter(s => want.has(s.name)) });
   }
 
-  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, NAME_MAX, shortWeek, retryName, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
+  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, NAME_MAX, shortWeek, hebrewWeek, hebrewNumber, retryName, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
     posukGrade10, posukPercent, avg, collectStudent, WHY_TEXT, excusedDaysOf, excusedSentence, pasukKeys, presenceFrom, missedPesukim, MISSED_TEXT, REDO_ZERO_TEXT, markComment, parentReport, posukItemLabel, posukKeyLabel, perekPosukLabel, detailLink, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
 });

@@ -108,10 +108,12 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     const beis = posuk.students.find((s: any) => s.name === 'Testboy Beis');
     // Posuk Practice goes as a Quiz, with a short name that fits Nigri's 30 letters; the form shows the same.
     expect(posuk.type).toBe('quiz');
-    expect(posuk.test_name).toBe('Posuk Practice Dec 13-19');
+    expect(posuk.test_name).toBe('Posuk Practice ג׳–ט׳ טבת');
+    expect(posuk.description).toBe('Posuk Practice average for the week ג׳–ט׳ טבת.');
+    expect(posuk.date).toBe('2026-12-18');   // the Date field stays the ordinary Friday date
     const form = page.locator('.wpn-form[data-kind="posuk"]');
     await expect(form.locator('select[data-f="type"]')).toHaveValue('quiz');
-    await expect(form.locator('input[data-f="test_name"]')).toHaveValue('Posuk Practice Dec 13-19');
+    await expect(form.locator('input[data-f="test_name"]')).toHaveValue('Posuk Practice ג׳–ט׳ טבת');
     await expect(form.locator('input[data-f="test_name"]')).toHaveAttribute('maxlength', '30');
     await expect(page.locator('.wpn-form[data-kind="chidon"] select[data-f="type"]')).toHaveValue('classwork');
     await expect(page.locator('.wpn-form[data-kind="rashi"] select[data-f="type"]')).toHaveValue('classwork');
