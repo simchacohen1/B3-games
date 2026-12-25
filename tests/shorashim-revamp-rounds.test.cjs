@@ -46,14 +46,14 @@ test('no listening question is ever offered, even for an old record that has hea
 });
 
 /* ---------- rounds ---------- */
-test('a round is 2 game styles, each a stretch of 5 questions in a row (never more), all different', () => {
+test('a round is 2 game styles, each a stretch of 5 questions in a row (one board for match and memory flip), all different', () => {
   for (let seed = 1; seed < 300; seed++) {
     const plan = R.planRound({ total: seed % 2 ? 9999 : 0, rand: E.mulberry32(seed) });
     assert.equal(plan.length, 2, 'styles: ' + plan.length);
     assert.equal(new Set(plan.map(b => b.game)).size, plan.length, 'a style repeats');
-    for (const b of plan) { assert.ok(b.n === 5, b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
+    for (const b of plan) { assert.ok(b.n === (R.BOARDS.includes(b.game) ? 1 : 5), b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
     assert.ok(plan.filter(b => b.game === 'flash' || b.game === 'trace').length <= 1, 'one quiet style per round');
-    const size = R.planSize(plan); assert.equal(size, 10, 'size ' + size);
+    const size = R.planSize(plan); assert.equal(size, plan.reduce((t, b) => t + (R.BOARDS.includes(b.game) ? 1 : 5), 0), 'size ' + size);
     for (let n = 1; n <= size; n++) assert.ok(R.blockAt(plan, n));
     assert.equal(R.blockAt(plan, size + 1), null);
     assert.ok(!plan.some(b => /^(findshoresh|spotwords)$/.test(b.game)), 'the shoresh games are only in the Shoresh mode');
@@ -82,7 +82,7 @@ test('inside a block the engine is asked for the types that style plays (so the 
 });
 test('every engine activity maps to games that exist, and every game maps back to an activity (or is an effort game)', () => {
   for (const [act, gs] of Object.entries(R.GAME_FOR)) for (const g of gs) { assert.ok(R.GAMES[g], g); assert.ok(R.ACTIVITY_OF[g] || g === 'race', g); }
-  for (const g of Object.keys(R.GAMES)) if (!R.GAMES[g].effort && !R.SHORESH_GAMES.includes(g)) assert.ok(Object.values(R.GAME_FOR).some(l => l.includes(g)), 'unused game ' + g);
+  for (const g of Object.keys(R.GAMES)) if (!R.GAMES[g].effort && !R.SHORESH_GAMES.includes(g) && !R.EXTRA_GAMES.includes(g)) assert.ok(Object.values(R.GAME_FOR).some(l => l.includes(g)), 'unused game ' + g);
 });
 test('all the games of the live tool are brought over: flashcard, tracing, multiple choice, match, target shoot, whack, race, find the shoresh, spot the words', () => {
   for (const g of ['flash', 'trace', 'mc', 'mc2', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords']) { assert.ok(R.GAMES[g] && R.GAMES[g].from === 'live', g); assert.match(games + app, new RegExp('\\b' + g + '\\b'), g); }
@@ -105,7 +105,7 @@ test('locked games are never chosen until his points reach them', () => {
   }
   const seen = new Set();
   for (let s = 1; s < 200; s++) seen.add(R.chooseGame({ activity: 'match', used: [], total: 60, hasRoot: false, rand: E.mulberry32(s) }));
-  assert.ok(seen.has('memory'));
+  assert.deepEqual([...seen].sort(), ['drag', 'match'], 'memory flip is only in Extra games (owner 2026-12-23)');
 });
 test('a shoresh question without a shoresh for that word falls back to a normal game', () => {
   const g = R.chooseGame({ activity: 'shoresh', used: [], total: 0, hasRoot: false, rand: E.mulberry32(1) });
@@ -258,11 +258,14 @@ test('skipBlock: the style of that question ends, the rest of the block becomes 
       const before = JSON.stringify(plan), cur = R.blockAt(plan, n).game;
       const out = R.skipBlock(plan, n, { total: 500, hasShoresh: true, rand: E.mulberry32(seed + n) });
       assert.equal(JSON.stringify(plan), before, 'the old plan is not changed');
-      assert.equal(R.planSize(out), size, 'same number of questions');
       const now = R.blockAt(out, n).game;
+      // a board is one question: skipping one gives 5 of the other game, and a board taken instead of 5 questions is just one
+      if (!R.BOARDS.includes(cur) && !R.BOARDS.includes(now)) assert.equal(R.planSize(out), size, 'same number of questions');
+      if (R.BOARDS.includes(cur) && !R.BOARDS.includes(now)) assert.equal(R.planSize(out), size + 4);
+      assert.ok(out.every(b => !R.BOARDS.includes(b.game) || b.n === 1), 'never two boards in a row');
       assert.notEqual(now, cur, 'question ' + n + ' moves to a different style than ' + cur);
       for (let k = 1; k < n; k++) assert.equal(R.blockAt(out, k).game, R.blockAt(plan, k).game, 'questions already played keep their style');
-      for (let k = n; k <= size; k++) if (R.blockAt(plan, k).game !== cur) assert.equal(R.blockAt(out, k).game, R.blockAt(plan, k).game, 'later blocks stay');
+      const tail = plan.slice(plan.findIndex(b => b.game === cur) + 1); if (tail.length) assert.deepEqual(out.slice(-tail.length), tail, 'later blocks stay');
     }
   }
 });
@@ -406,7 +409,7 @@ test('whack-a-word: each word pops up and down in its OWN hole, Hebrew only on t
   assert.equal((body.match(/at\[spots\[i\]\] = c/g) || []).length, 1);
   assert.ok(!/gridColumn|gridRow|T\.set\(place/.test(body), 'signs never move to another hole');
   // signs: Hebrew (with nekudos, the label as given), never the English; the English is on the banner with a speaker
-  assert.match(body, /class="target he sign"[^`]*\$\{esc\(c\.label\)\}/);
+  assert.match(body, /class="target he sign[^`]*\$\{esc\(c\.label\)\}/);
   assert.match(body, /wkbanner gprompt">\$\{o\.say\(q\.prompt\.en/);
   assert.ok(!/c\.en|prompt\.he/.test(body));
   // fair: only a sign fully up, before it goes down; the tap check comes before a miss is counted
@@ -457,7 +460,7 @@ test('a round plans only styles enough of his words can play (odd one out, the s
   }
   assert.equal(R.playable('odd', { odd_one_out: R.MIN_PLAYERS }), true);
   assert.ok(R.skipBlock([{ game: 'mc', n: 6 }, { game: 'race', n: 6 }], 2, { total: 9999, counts, rand: E.mulberry32(4) }).every(b => !/^(odd|findshoresh|spotwords)$/.test(b.game)));
-  assert.match(app, /counts: E\.playCounts\(st\.bank, st\.words, st\.profile, st\.day\)/);
+  assert.match(app, /counts: E\.playCounts\(st\.bank, practiceWords\(\), st\.profile, st\.day\)/);
 });
 test('in a real sitting one game runs about 6 questions in a row, rarely switching for a word that cannot play it', () => {
   let stretches = [], off = 0, all = 0;
@@ -472,7 +475,7 @@ test('in a real sitting one game runs about 6 questions in a row, rarely switchi
       if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); n--; q--; continue; }
       const game = R.gameFor({ style, activity: it.activity, total: 300, hasRoot: !!bank.entries.find(e => e.id === it.id).root, rand });
       all++; if (game !== style) off++;
-      if (game === cur) len++; else { if (cur) stretches.push(len); cur = game; len = 1; }
+      if (game === cur) len++; else { if (cur && !R.BOARDS.includes(cur)) stretches.push(len);   /* a board is one question by design */ cur = game; len = 1; }
       const gap = E.gapSince(hist, it.id);
       words[it.id] = R.countsTowardMastery(game) ? E.applyAnswer(words[it.id], { activity: game === 'race' ? R.raceActivity(it.activity) : R.ACTIVITY_OF[game], correct: true, day, gap }) : E.practice(words[it.id], { activity: R.ACTIVITY_OF[game], day, gap });
       hist.push({ id: it.id, ok: true }); sinceGame = it.activity === 'match' ? 0 : sinceGame + 1;
@@ -496,7 +499,7 @@ test("whack-a-word uses the owner's art as small WebP files: field, hole, sign a
 
 test('My level shows the same level number as the top of the page (Level N, then "m of 10 mastered, k more to finish")', () => {
   const app = fs.readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'app.js'), 'utf8');
-  assert.match(app, /\$\('sideLvl'\)\.textContent = 'Level ' \+ lvl/);
+  assert.match(app, /\$\('sideLvl'\)\.textContent = lvName\(lvl\)/);
   assert.match(app, /\$\('sideLvlSub'\)\.textContent = li\.text/); assert.match(app, /\$\('levelCount'\)\.textContent = li\.text/);
   assert.match(app, /' of ' \+ ids\.length \+ ' mastered' \+ \(left \? ', ' \+ left \+ ' more to finish'/);
 });
