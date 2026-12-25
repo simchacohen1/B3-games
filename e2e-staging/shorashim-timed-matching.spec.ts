@@ -101,7 +101,7 @@ test('timed matching: his own words, the clock, a best time that is really saved
 
     // ---- the best time is there after he opens the page again, and a better one from another computer is not lost
     const s2 = await s2Ctx.newPage(); await signInBoy(s2, boyA1!, CLASS); await openShorashim(s2); await openSizes(s2); await expect(s2.locator('.pairn[data-n="12"]')).toContainText('🏆'); await shot(s2, 'best-time-on-the-second-computer');
-    await db('set', root(A1) + '/points/unlocked/best:match-12', 1); await s2.evaluate(() => { const real = Date.now, t0 = real(); Date.now = () => t0 + (real() - t0) / 50; });
+    await db('set', root(A1) + '/points/unlocked/best:match-12', 1); await s2.evaluate(() => { const real = Date.now, t0 = real(); Date.now = () => t0 + (real() - t0) / 4; });
     await s2.locator('.pairn[data-n="12"]').click(); await matchAll(s2, bank); await expect(s2.locator('#pairTitle')).toHaveText('Nice work!', { timeout: 15000 }); await expect(s2.locator('#pairBest')).toHaveText('Your best time: 0:00.1'); expect(await best()).toBe(1);
     expect(await same(), 'no word, point or level changed').toBe(before);
 
