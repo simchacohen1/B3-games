@@ -58,6 +58,8 @@ async function matchAll(p: Page, bank: any) {
     await he.click(); await p.locator('#pairBoard .paircard.en').nth(en.indexOf(want!)).click();
   }
 }
+/* Everything a page sends to the database that writes under shorashimPath (Firebase's "p" = set and "m" = update; a transaction is a "p" too). */
+const pathWrites = (p: Page) => { const sent: string[] = []; p.on('websocket', ws => { let part = ''; ws.on('framesent', f => { const x = String(f.payload); part = x.startsWith('{') ? x : part + x; if (/"a":"[pm]"/.test(part) && part.includes('shorashimPath')) { sent.push(part.slice(0, 200)); part = ''; } }); }); return sent; };
 const openSizes = async (p: Page) => { await p.locator('#extraBtn').click(); await p.locator('#pairsBtn').click(); await expect(p.locator('#v-matchpick')).toBeVisible(); };
 
 test('timed matching: his own words, the clock, a best time that is really saved, and nothing else changes', async ({ browser }) => {
@@ -74,9 +76,11 @@ test('timed matching: his own words, the clock, a best time that is really saved
   const later = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
   const word = (s: string, more: any = {}) => ({ s, right: { heb_to_meaning: 2 }, wrong: {}, rightDays: ['2026-12-01'], sp: 0, recheck: 0, due: '2026-12-02', gap: 1, first: '2026-12-01', last: '2026-12-01', recent: [], ...more });
   const seed = (n: number) => ({ profile: { start: 1, startBy: 'test', placedAt: 1790000000000, level: 1 }, points: { total: 500 }, words: Object.fromEntries(bank.levels.slice(0, 8).flatMap((l: any) => l.ids).slice(0, n).map((id: string, i: number) => [id, i % 2 ? word('learning') : word('mastered', { sp: 4, gap: 30, due: later, m: 3, masteredOn: '2026-12-01' })])) });
-  const s = await sCtx.newPage(), errors: string[] = []; s.on('pageerror', e => errors.push(String(e)));
+  const NOT = bank.entries.filter((e: any) => String(e.en).trim().toLowerCase() === 'not').slice(0, 3).map((e: any) => e.id); expect(NOT.length, 'three words that all mean "not"').toBe(3);
+  const seven = [...NOT, ...bank.levels.slice(0, 8).flatMap((l: any) => l.ids).filter((id: string) => !NOT.includes(id)).slice(0, 4)];   // 6 of these 7 always hold two words with the same meaning
+  const s = await sCtx.newPage(), errors: string[] = []; s.on('pageerror', e => errors.push(String(e))); const boyWrites = pathWrites(s);
   try {
-    await db('set', root(A1), seed(30)); await db('set', root(A2), seed(7));
+    await db('set', root(A1), seed(30)); await db('set', root(A2), { ...seed(1), words: Object.fromEntries(seven.map((id: string) => [id, word('learning')])) });
     await signInBoy(s, boyA1!, CLASS); await openShorashim(s);
     const same = async () => { const x: any = await db('get', root(A1)); return JSON.stringify([x.words, x.points.total, x.profile.level, x.profile.completed]); }, before = await same();
     const best = () => db('get', root(A1) + '/points/unlocked/best:match-12');
@@ -99,6 +103,14 @@ test('timed matching: his own words, the clock, a best time that is really saved
     await expect.poll(best, { timeout: 15000 }).toBeLessThan(first); const second = await best(); await shot(s, 'faster-new-record');
     await s.locator('#pairAgain').click(); await s.waitForTimeout(second * 100 + 1500); await matchAll(s, bank); await expect(s.locator('#pairTitle')).toHaveText('Nice work!'); await expect(s.locator('#pairBest')).toContainText('Your best time:'); await s.waitForTimeout(1500); expect(await best()).toBe(second); await shot(s, 'slower-keeps-the-best-time');
 
+    // ---- 6 and 9 pairs are played and saved too, each with its own best time; after a refresh all three are still there
+    for (const n of [6, 9]) {
+      await s.locator('#pairOther').click(); await s.locator(`.pairn[data-n="${n}"]`).click(); await expect(s.locator('#pairBoard .paircard')).toHaveCount(n * 2); await noScroll(s, `${n} pairs`); expect(await overlaps(s), `${n} pairs`).toEqual([]); await shot(s, `${n}-pairs`);
+      await matchAll(s, bank); await expect(s.locator('#pairTitle')).toHaveText('🏆 New record!'); await expect.poll(() => db('get', root(A1) + '/points/unlocked/best:match-' + n), { timeout: 15000 }).toBeGreaterThan(0);
+    }
+    expect(await best(), 'the 12 pairs time is its own').toBe(second); expect(boyWrites.length, 'a boy\'s saves are seen by the same watch the teacher demo gets').toBeGreaterThan(0);
+    await openShorashim(s); await openSizes(s); for (const n of [6, 9, 12]) await expect(s.locator(`.pairn[data-n="${n}"]`)).toContainText('🏆'); await shot(s, 'after-a-refresh-all-best-times-are-there');
+
     // ---- the best time is there after he opens the page again, and a better one from another computer is not lost
     await db('set', root(A1) + '/points/unlocked/best:match-12', 6000);   // the second computer opens with an old, slow time (10 minutes); the fast one below comes after it
     const s2 = await s2Ctx.newPage(); await signInBoy(s2, boyA1!, CLASS); await openShorashim(s2); await openSizes(s2); await expect(s2.locator('.pairn[data-n="12"]')).toContainText('🏆'); await shot(s2, 'best-time-on-the-second-computer');
@@ -109,6 +121,13 @@ test('timed matching: his own words, the clock, a best time that is really saved
     // ---- a boy with only 7 words: 6 pairs is open, and the others say how many more words he needs
     const b = await bCtx.newPage(); await signInBoy(b, boyA2!, CLASS); await openShorashim(b); await openSizes(b);
     await expect(b.locator('.pairn[data-n="6"]')).toBeEnabled(); await expect(b.locator('.pairn[data-n="9"]')).toBeDisabled(); await expect(b.locator('.pairn[data-n="9"]')).toContainText('2 more words'); await expect(b.locator('.pairn[data-n="12"]')).toContainText('5 more words'); await shot(b, 'a-boy-with-seven-words');
+    // two different words with the same meaning: the first one is matched to the OTHER one's card, and both are accepted
+    const words2 = JSON.stringify((await db('get', root(A2))).words);
+    await b.evaluate(() => { const M = (window as any).ShorashimMatch, make = M.cards; M.cards = (...a: any[]) => ((window as any).__cards = make(...a)); });
+    await b.locator('.pairn[data-n="6"]').click(); await expect(b.locator('#pairBoard .paircard')).toHaveCount(12);
+    const cards: any[] = await b.evaluate(() => (window as any).__cards), twin = cards.filter(c => c.lang === 'he' && c.en === 'not'), card = (key: string) => b.locator('#pairBoard .paircard').nth(cards.findIndex(c => c.key === key)); expect(twin.length).toBeGreaterThan(1);
+    await card('h' + twin[0].id).click(); await card('e' + twin[1].id).click(); await expect(b.locator('#pairCount')).toHaveText('1 of 6 matched'); await expect(b.locator('#pairBoard .no')).toHaveCount(0);
+    await matchAll(b, bank); await expect(b.locator('#pairTitle')).toHaveText('🏆 New record!'); expect(JSON.stringify((await db('get', root(A2))).words), 'his words did not change').toBe(words2);
 
     // ---- the teacher's demo opens the menu and saves nothing
     const t = await tCtx.newPage(); t.setDefaultTimeout(45000); await signInAdult(t, teacherAccount, SITE);
@@ -116,6 +135,15 @@ test('timed matching: his own words, the clock, a best time that is really saved
     const mine = t.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true }); await mine.or(t.locator('#v-home')).first().waitFor({ state: 'visible' }); if (await mine.isVisible()) await mine.click();   // he teaches several classes
     await expect(t.locator('#v-home')).toBeVisible({ timeout: 45000 }); await t.locator('#extraBtn').click(); await expect(t.locator('#v-extra')).toBeVisible(); await noScroll(t, 'teacher demo');
     await expect(t.locator('#pairsBtn'), 'the demo has no words of its own yet').toBeDisabled(); await shot(t, 'teacher-demo-menu');
+    // the same demo, given words as if a round was played: a whole game, and nothing at all is written
+    const d = await tCtx.newPage(); d.setDefaultTimeout(45000); d.on('pageerror', e => errors.push(String(e))); const demoWrites = pathWrites(d);
+    await d.addInitScript((words: any) => { let v: any; Object.defineProperty(window, 'ShorashimStore', { configurable: true, get: () => v, set: x => { v = { ...x, forDemo: () => { const o = x.forDemo(); return { ...o, load: async () => ({ ...(await o.load()), words }) }; } }; } }); }, seed(30).words);
+    const beforeDemo = JSON.stringify([await db('get', root(A1)), await db('get', root(A2))]);
+    await d.goto(`${SITE}/shorashim/revamp/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    const mine2 = d.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true }); await mine2.or(d.locator('#v-home')).first().waitFor({ state: 'visible' }); if (await mine2.isVisible()) await mine2.click();
+    await expect(d.locator('#v-home')).toBeVisible(); await expect(d.locator('#who')).toHaveText('Teacher demo'); await openSizes(d); await d.locator('.pairn[data-n="6"]').click(); await matchAll(d, bank);
+    await expect(d.locator('#v-matchdone')).toBeVisible(); await expect(d.locator('#pairBest')).toHaveText('This is a demo: no time is saved.'); await d.waitForTimeout(2500); await shot(d, 'teacher-demo-no-time-is-saved');
+    expect(demoWrites, 'a teacher demo writes nothing').toEqual([]); expect(JSON.stringify([await db('get', root(A1)), await db('get', root(A2))]), 'no boy changed').toBe(beforeDemo);
     expect(errors).toEqual([]);
   } finally {
     for (const id of [A1, A2]) await db('remove', root(id)).catch(e => console.warn('cleanup failed', e));
