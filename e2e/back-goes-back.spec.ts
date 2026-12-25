@@ -38,7 +38,7 @@ for (const [size, width, height] of [['laptop', 1366, 768], ['phone', 390, 844]]
   // The real pair, in the old header before Class Pointer's own script runs.
   await page.waitForFunction(() => document.readyState !== 'loading');
   await page.addScriptTag({ url: BASE + '/back-nav.js' });
-  await expect(page.locator('header #b3NavHome')).toBeAttached();
+  await expect(page.locator(size === 'phone' ? 'header #b3NavHome' : '#b3NavHome')).toBeAttached();   // on a laptop the teacher bar can have it first
   let_go();
   await expect(page.locator('.cp-topbar #b3NavBack')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.cp-topbar #b3NavHome')).toBeVisible();
   await page.evaluate(() => document.body.classList.add('cp-is-live'));
