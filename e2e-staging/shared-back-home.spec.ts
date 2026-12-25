@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult, watchPage, type PageWatch } from './staging-common';
+import { underBackHome } from '../e2e/helpers/under-back-home';
 import { openItem, stagingDb, stagingSite } from './fresh-boys';
 
 // Owner, 24 Dec 2026: "← Back" and "🏠 Home", one pair on every page, for the teacher and the boys, on a laptop and on a phone.
@@ -32,6 +33,7 @@ async function pair(p: Page, what: string, home: string) {
     return r.left < 0 || r.right > innerWidth + 1 || r.top > 200 ? id + ' off the screen' : e.contains(t) ? '' : id + ' covered by ' + (t?.id || t?.className);
   }).filter(Boolean));
   expect(bad, what).toEqual([]);
+  expect(await underBackHome(p), what + ': words under the buttons').toEqual([]);
 }
 test.afterEach(() => { expect(watch.productionRequests, 'requests to production').toEqual([]); });
 

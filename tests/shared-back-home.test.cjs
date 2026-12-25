@@ -88,3 +88,7 @@ test("My Island on a phone: the top bar wraps, so Back and Home do not push the 
   const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "my-island", "island.css"), "utf8");
   assert.match(css, /@media \(max-width:700px\)\{[^\n]*\.top\{height:auto;[^}]*flex-wrap:wrap/);
 });
+
+test("Prize Store: the side menu leaves room at the top for Back and Home (they covered its logo)", () => {
+  assert.match(read("student-rewards/teacher.html"), /body:has\(#fttTeacherQuickStrip #b3BackNav\) \.side\{padding-top:84px!important\}/);
+});

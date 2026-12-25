@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pages, wire, BASE } from './helpers/synthetic-site';
+import { underBackHome } from './helpers/under-back-home';
 
 // Owner, 24 Dec 2026: "← Back" and "🏠 Home" on every page, one pair, on a laptop and on a phone. Synthetic and local.
 test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enough for this page sweep');
@@ -35,7 +36,8 @@ for (const role of ['teacher', 'student'] as const) for (const [size, width, hei
         return out;
       });
       if (await page.getByText('This page is for teachers whose school syncs').isVisible()) return;   // its own screen, with 🏠 Home
-      if (seen.covered) return;   // the locked or closed screen has its own 🏠 Home
+      if (seen.covered) return;
+      expect(await underBackHome(page), 'words under the buttons').toEqual([]);   // the locked or closed screen has its own 🏠 Home
       expect(seen).toMatchObject({ count: 1, b3NavBack: 'ok', b3NavHome: 'ok', home: role === 'teacher' && !UNKNOWN.test(rel) ? '/teacher-home.html' : '/index.html' });
     });
   });
