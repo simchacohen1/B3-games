@@ -151,7 +151,7 @@ function init(){
  let seenGuide=true;try{seenGuide=localStorage.getItem(GUIDE_KEY)==='1'}catch{}
  // Automated browser tests (navigator.webdriver) open it themselves, so it does not cover the page they test.
  if(!seenGuide&&!navigator.webdriver)setTimeout(openGuide,400);
- const back=header?.querySelector('a[href]');
+ const back=header?.querySelector('a[href]:not(.b3-nav-btn)'); // never the shared Home button, which can get here first
  if(back){back.classList.add('cp-topbar-back');holder.append(back)}
  /* The ... menu: settings, Help and Exit. */
  const menuBtn=el('button','cp-topbar-btn cp-topmenu-btn','\u22EF');menuBtn.type='button';menuBtn.id='cpTopMenuBtn';

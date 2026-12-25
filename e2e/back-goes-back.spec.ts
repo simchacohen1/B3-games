@@ -27,3 +27,20 @@ for (const width of [375, 640, 900, 1024]) test(`teacher bar ${width}px wide: Ba
   expect(at.scroll).toBe(0); expect(at.top).toBeGreaterThanOrEqual(0); expect(at.left).toBeGreaterThanOrEqual(0); expect(at.right).toBeLessThanOrEqual(width); expect(at.clash).toBe(false);
   if (process.env.FTT_NAV_SHOTS) await page.screenshot({ path: `${process.env.FTT_NAV_SHOTS}/bar-${width}.png` });
 });
+
+// Class Pointer tidies its old header link away. On a slow load the shared pair is there first, and Home went with it (found on staging, 24 Dec 2026).
+for (const [size, width, height] of [['laptop', 1366, 768], ['phone', 390, 844]] as const) test(`Class Pointer keeps Home when its own bar comes late, also in a live lesson (${size})`, async ({ context }) => {
+  await wire(context, 'teacher');
+  let let_go = () => {}; const held = new Promise<void>(r => { let_go = r; });
+  await context.route(/teacher-dashboard\.js/, async route => { await held; await route.fallback(); });
+  const page = await context.newPage(); await page.setViewportSize({ width, height });
+  await page.goto(BASE + '/class-pointer-prototype/classroom.html?class=et&dashboard=teacher', { waitUntil: 'commit' });
+  // Deferred scripts wait for the held one, so the pair is put in the old header by hand, as it is on a slow load.
+  await page.waitForFunction(() => !!document.querySelector('header'));
+  await page.evaluate(() => { const a = document.createElement('a'); a.id = 'early'; a.className = 'b3-nav-btn'; a.href = '../teacher-home.html'; a.textContent = 'Home'; document.querySelector('header')!.prepend(a); });
+  let_go();
+  await expect(page.locator('.cp-topbar')).toBeVisible({ timeout: 20_000 });
+  expect(await page.evaluate(() => { const a = document.getElementById('early'); return a ? { hiddenBox: !!a.closest('.cp-topbar-holder'), oldLink: a.classList.contains('cp-topbar-back') } : 'gone'; })).toEqual({ hiddenBox: false, oldLink: false });
+  await page.evaluate(() => { document.getElementById('early')!.remove(); document.body.classList.add('cp-is-live'); });
+  await expect(page.locator('.cp-topbar #b3NavBack')).toBeVisible({ timeout: 15_000 }); await expect(page.locator('.cp-topbar #b3NavHome')).toBeVisible();
+});
