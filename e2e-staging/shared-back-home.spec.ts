@@ -50,7 +50,7 @@ async function signInBoy(boy: Page, site: string) {
 test('boy: Back and Home on each of his pages', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), boy = await ctx.newPage(); watch = await watchPage(boy);
   const TOOLS: [string, string][] = [['gematria', '/gematria/index.html'], ['word-bank', '/word-bank/index.html'], ['rashi-letters', '/rashi-letters/student.html'], ['posuk-practice-scroll', '/record_pesukim/student.html'],
-    ['shorashim', '/shorashim/revamp/index.html'], ['multiplayer-center', '/multiplayer/index.html'], ['my-island', '/my-island/index.html'], ['chazara', '/chazara-cycle/index.html'], ['class-activities', '/class-activities/index.html'], ['student-rewards', '/student-rewards/student.html']];
+    ['shorashim', '/shorashim/revamp/index.html'], ['multiplayer-center', '/multiplayer/index.html'], ['my-island', '/my-island/index.html'], ['chazara', '/chazara-cycle/index.html'], ['class-activities', '/class-activities/index.html'], ['student-rewards', '/student-rewards/student.html'], ['sols-shoroshim', '/sols-shoroshim/index.html']];
   for (const [id] of TOOLS) await openItem(CLASS, id);
   await signInBoy(boy, SITE);
 
@@ -117,7 +117,7 @@ test('teacher: Back and Home beside the class pill and the lock', async ({ brows
   await signInAdult(t, teacherAccount as any, SITE);
   await t.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
   const PAGES: [string, string][] = [['quiz-center', '/weekly-quiz/teacher.html'], ['posuk-practice', '/record_pesukim/teacher.html'], ['class-reports', '/class-reports/index.html'], ['class-activities', '/class-activities/teacher.html'],
-    ['prize-store', '/student-rewards/teacher.html'], ['whats-new', '/whats-new/index.html'], ['shorashim', '/shorashim/revamp/teacher.html'], ['class-pointer', '/class-pointer-prototype/classroom.html'], ['boys-page-gematria', '/gematria/index.html']];
+    ['prize-store', '/student-rewards/teacher.html'], ['whats-new', '/whats-new/index.html'], ['shorashim', '/shorashim/revamp/teacher.html'], ['class-pointer', '/class-pointer-prototype/classroom.html'], ['sols-shoroshim', '/sols-shoroshim/teacher.html'], ['boys-page-gematria', '/gematria/index.html']];
   for (const [name, url] of PAGES) for (const [size, width, height] of SIZES) {
     await t.setViewportSize({ width, height });
     await t.goto(`${SITE}${url}?class=${CLASS}${name === 'class-pointer' ? '&dashboard=teacher' : ''}`, { waitUntil: 'domcontentloaded' });
