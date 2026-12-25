@@ -19,6 +19,7 @@
             "Quiz Center: Quiz control shows every question in one table. Slide it sideways; the names and the Score stay in place, and the Q1–Q10 buttons jump along it.",
             "Quiz Center: the “Show on Zoom” button is gone from Quiz control.",
             "Quiz Center: in a question's results, typed answers you have not marked yet now show as waiting, not as wrong.",
+            "New under Learning: SOLS Shoroshim & Shas Milim, weekly word lists for B2–B8 with three games. See your boys' best scores. It starts closed; open it in What's open, when.",
             "New on Teacher Home: Class Reports. Pick a tool on the left and see every boy's full work in it. Choose the class, boys, dates or \"Only problems\" once, and it stays the same for every tool.",
             "Class Reports: Daily points and Attendance now show the saved days for B3 ET and B3 WT. Before, they said nothing was saved.",
             "Class Reports: Daily Checklist and Chayus Meter open on the newest day that has something saved, with a button for each day of the week. Chumash Chidon keeps every pasuk in the week it was learned.",
@@ -36,7 +37,8 @@
           "icon": "🏆",
           "items": [
             "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample.",
-            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers."
+            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers.",
+            "The text for ChatGPT now asks for games that wait for Next and fit on one screen. Before a competition, boys see that everyone begins with 0 points."
           ]
         },
         {
@@ -74,7 +76,8 @@
             "Student Screens are closer to real time: a boy's next page shows sooner, and slow Wi-Fi no longer leaves his screen far behind.",
             "Student Screens: a tile now says when it is a few seconds behind, when a boy is opening his next page, and when he left sols.tools.",
             "Student Screens in a second tab: when your lesson ends, the old tiles go away and the page says so. The next lesson appears by itself, with no refresh.",
-            "Interactive, Give control: a boy's tap now lands on the answer he tapped, also when you have scrolled down the page."
+            "Interactive, Give control: a boy's tap now lands on the answer he tapped, also when you have scrolled down the page.",
+            "Class Pointer Interactive: when a boy has control and taps a word, that word is chosen, even if the lines on his screen break in other places than yours."
           ]
         },
         {
@@ -114,7 +117,8 @@
             "Multiple choice: boys see only the question at first. The colored choices appear on every screen, and are read aloud if you turned that on, once someone buzzes in.",
             "Fair buzzer: the boy who pressed first wins, even if his internet is slower.",
             "Multiple choice: when a boy taps a color, his answer and points are saved again. Picking a teammate to help and stealing work too.",
-            "When Game Show is open on What's open, when, boys can now play in every class. In some classes their questions and buzzes were refused."
+            "When Game Show is open on What's open, when, boys can now play in every class. In some classes their questions and buzzes were refused.",
+            "Team mode: every boy now sees his team, whose turn it is, and when his own turn comes. The point buttons say +10 and −5, and ask first when the points were already added."
           ]
         },
         {
@@ -145,7 +149,8 @@
           "title": "Quiz Center",
           "icon": "📝",
           "items": [
-            "The Quiz Center teacher pages are bigger and easier to read: larger words, taller rows and bigger buttons, using the whole width of your screen."
+            "The Quiz Center teacher pages are bigger and easier to read: larger words, taller rows and bigger buttons, using the whole width of your screen.",
+            "Boys can now change an answer until they press Finish. To stop that, set “Boys can change answers” to No when you give the quiz."
           ]
         }
       ]
