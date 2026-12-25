@@ -449,4 +449,34 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await expect(page.locator('#now')).toContainText('Mon 9:40 am – 10:15 am, 10:25 am – 11:10 am', { timeout: 45000 });
     await shot(page, 'class-times-page-shows-the-same-times');
   });
+  // Owner, 24 Dec 2026 (Testing class): only Monday had class times, so Thursday was a day off and everything was closed, while every
+  // School days row showed Open. Now both pages say it, and one tap gives all four days the same times.
+  await test.step('Times on one school day only: the page says the other days are days off, and one tap fixes it', async () => {
+    const today = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long' });
+    const only = today === 'Monday' ? 'tue' : 'mon', onlyName = today === 'Monday' ? 'Tuesday' : 'Monday';
+    const on = { on: true, at: Date.now(), by: 'Test' }, all = { open: { davening: on, tools: on, learning: on, recess: on } };
+    expect((await rest(SCHED(CLASS), { method: 'PUT', body: JSON.stringify({ enabled: true, days: { [only]: { a: { start: '00:05', end: '23:50' } } } }) })).ok).toBe(true);
+    expect((await rest(AT, { method: 'PUT', body: JSON.stringify({ class: { every: { p1: all } } }) })).ok).toBe(true);
+    await page.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#bannerTitle')).toHaveText('The site is CLOSED for your boys right now', { timeout: 45000 });
+    await expect(page.locator('#bannerList')).toHaveText(`Today (${today}) has no class times, so it counts as a day off. Only Class Pointer works.`);
+    await shot(page, 'closed-says-today-is-a-day-off');
+    await plan(page);
+    const note = page.locator('#pane tbody[data-sec=every]');
+    await expect(note).toContainText(`These times are for ${onlyName} only.`, { timeout: 45000 });
+    await expect(note).toContainText('have no class times, so they are days off.');
+    await shot(page, 'schedules-says-which-days-are-days-off');
+    await page.getByRole('button', { name: 'School days: use these times Monday to Thursday' }).click();
+    await expect(note).not.toContainText('days off');
+    await save(page);
+    const days = (await (await rest(SCHED(CLASS))).json() as any).days;
+    for (const d of ['mon', 'tue', 'wed', 'thu']) expect(Object.values(days[d])).toEqual([{ start: '00:05', end: '23:50' }]);
+    expect(days.fri).toBeFalsy();
+    await shot(page, 'schedules-same-times-monday-to-thursday');
+    if (['Monday', 'Tuesday', 'Wednesday', 'Thursday'].includes(today)) {
+      await back(page);
+      await expect(page.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now', { timeout: 60000 });
+      await shot(page, 'open-after-the-fix');
+    }
+  });
 });

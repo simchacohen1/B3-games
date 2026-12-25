@@ -89,6 +89,18 @@
   // School days: Monday to Thursday, the days that have class. Their times can be changed on this page while those days all have the
   // same times (else on the Class times page, which shows each day). B3 ET / WT keep theirs in the site settings: Class times page only.
   function schoolDays() { return ['mon', 'tue', 'wed', 'thu'].filter(function (d) { return dayWindows(d).length; }); }
+  // Monday-Thursday days without class times while others have them: they count as days off. The page says so, and one tap gives them
+  // the same times (Testing class, 24 Dec 2026: only Monday had times, so Thursday was closed although every row showed Open).
+  var wholeWeek = false;
+  function missingDays() { var ds = schoolDays(); return ds.length && !wholeWeek ? ['mon', 'tue', 'wed', 'thu'].filter(function (d) { return ds.indexOf(d) < 0; }) : []; }
+  var DAY_NAMES = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
+  function namesOfDays(list) { var n = list.map(function (d) { return DAY_NAMES[d]; }), last = n.pop(); return n.length ? n.join(', ') + ' and ' + last : last; }
+  // Why today is a day off, in one line ('' = it is not, or the class times are not loaded).
+  function dayOffToday() {
+    if (!times || !S.DAYS.some(function (d) { return dayWindows(d).length; })) return '';
+    var day = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' }).toLowerCase();
+    return dayWindows(day).length ? '' : 'Today (' + DAY_NAMES[day] + ') has no class times, so it counts as a day off.';
+  }
   function schoolDay() { return schoolDays()[0] || 'mon'; }
   var dayKey = function (d) { return dayWindows(d).map(function (w) { return w.start + '-' + w.end; }).join(); };
   function canEditTimes(key) {
@@ -136,7 +148,7 @@
   function weekDraft() {
     var days = {}, ds = schoolDays(), plain = function (list) { return list.map(function (w) { return { start: w.start, end: w.end }; }); };
     S.DAYS.forEach(function (day) { days[day] = plain(dayWindows(day)); });
-    if (canEditTimes('every')) (ds.length ? ds : ['mon', 'tue', 'wed', 'thu']).forEach(function (day) { days[day] = plain(drafts.every.wins); });
+    if (canEditTimes('every')) (ds.length && !wholeWeek ? ds : ['mon', 'tue', 'wed', 'thu']).forEach(function (day) { days[day] = plain(drafts.every.wins); });
     days.fri = plain(drafts.fri.wins);
     return { days: days };
   }
@@ -176,7 +188,7 @@
     }
     return '';
   }
-  function loadDrafts(force) { KEYS.forEach(function (k) { if (force || !dirty[k]) { drafts[k] = draftOf(k); dirty[k] = false; } }); if (force) timesDirty = false; }
+  function loadDrafts(force) { KEYS.forEach(function (k) { if (force || !dirty[k]) { drafts[k] = draftOf(k); dirty[k] = false; } }); if (force) { timesDirty = false; wholeWeek = false; } }
   function touch(key) { dirty[key] = true; $('save').disabled = saving; say(''); notes([]); }
 
   // ---------- drawing ----------
@@ -222,7 +234,9 @@
     }
     body.appendChild(el('tr', { className: 'sec' }, [el('th', { colSpan: cols, scope: 'rowgroup' }, [el('span', { 'data-head': key, text: SECTION[key] })].concat(extra))]));
     if (linked && !times) { line('Loading the class times…'); return body; }
-    var edit = linked && canEditTimes(key);
+    var edit = linked && canEditTimes(key), missing = key === 'every' ? missingDays() : [];
+    if (missing.length) line('These times are for ' + namesOfDays(schoolDays()) + ' only. ' + namesOfDays(missing) + (missing.length > 1 ? ' have no class times, so they are days off.' : ' has no class times, so it is a day off.'),
+      edit ? [addButton('School days: use these times Monday to Thursday', 'Use them Monday–Thursday', function () { wholeWeek = true; timesDirty = true; touch('every'); draw(); })] : []);
     d.rows.forEach(function (r, i) { body.appendChild(slotRow(d, key, r, i, edit)); });
     if (linked) {
       var none = key === 'every' ? 'This class has no class times yet. Add them here (or on the Class times page), then choose what is open in each one.' : 'No class on Friday, so Friday is a day off.';
@@ -377,7 +391,7 @@
     var open = openList();
     box.setAttribute('data-state', open.length ? 'open' : 'closed');
     title.textContent = open.length ? 'The site is OPEN for your boys right now' : 'The site is CLOSED for your boys right now';
-    list.textContent = open.length ? 'Open: ' + open.join(', ') + '. Class Pointer always works.' : 'Only Class Pointer works.';
+    list.textContent = open.length ? 'Open: ' + open.join(', ') + '. Class Pointer always works.' : [dayOffToday(), 'Only Class Pointer works.'].filter(Boolean).join(' ');
     // The owner's switch is off: say plainly that this is what the boys WILL get.
     pre.hidden = liveOn === true;
     pre.textContent = 'Not in use yet: this is what your boys will have once the new lock is turned on.';
@@ -551,7 +565,7 @@
     saving = true; say('Saving…'); notes([]); draw();
     var forClass = cid, heads = [];
     // The times first (where the Class times page keeps them), then what each time opens, keyed by the new times.
-    var first = week ? storeTimes(forClass, week).then(function (v) { if (forClass === cid) { timesRaw = v; times = week.days; timesDirty = false; } }) : Promise.resolve();
+    var first = week ? storeTimes(forClass, week).then(function (v) { if (forClass === cid) { timesRaw = v; times = week.days; timesDirty = false; wholeWeek = false; } }) : Promise.resolve();
     keys.reduce(function (chain, k) {
       return chain.then(function () {
         var d = drafts[k], t = TABS[k];
@@ -603,7 +617,7 @@
   function choose(id) {
     if (stopWatch) stopWatch();
     if (user && liveOn !== null) checkLive(id);
-    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; timesRaw = null; timesDirty = false; pic = null; asking = ''; notes([]); say('Loading…');
+    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; timesRaw = null; timesDirty = false; wholeWeek = false; pic = null; asking = ''; notes([]); say('Loading…');
     loadTimes(id);
     try { localStorage.setItem('b3OneLockClass', id); } catch (e) { /* not needed */ }
     drawList(); loadDrafts(true); draw();
