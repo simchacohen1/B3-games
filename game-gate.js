@@ -1514,7 +1514,7 @@
   // back-nav.js is the same pair of buttons on every page of the site.
   if (window.top === window && !window.B3BackNav && !document.querySelector('script[src*="back-nav.js"]')) {
     var navScript = document.createElement("script");
-    navScript.src = new URL("back-nav.js?v=20261224-pair2", rootBase).href;
+    navScript.src = new URL("back-nav.js?v=20261224-pair3", rootBase).href;
     (document.head || document.documentElement).appendChild(navScript);
   }
 })();

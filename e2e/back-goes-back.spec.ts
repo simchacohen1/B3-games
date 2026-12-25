@@ -51,3 +51,17 @@ for (const [size, width, height] of [['laptop', 1366, 768], ['phone', 390, 844]]
   await page.evaluate(() => document.body.classList.add('cp-is-live'));
   await expect(page.locator('.cp-topbar #b3NavHome')).toBeVisible(); await expect(page.locator('#b3BackNav')).toHaveCount(1);
 });
+
+// A boy who is recording taps Back; the browser asks, he chooses to stay: asked once, nothing lost. Asked again and he leaves: the page before.
+test('Back while recording: Stay stays, and asks only once', async ({ context }) => {
+  test.setTimeout(60_000);
+  await wire(context, 'teacher');
+  const page = await context.newPage(); let asked = 0, stay = true;
+  page.on('dialog', d => { asked++; return stay ? d.dismiss() : d.accept(); });
+  await open(page, 'word-bank/index.html'); await open(page, 'gematria/index.html');
+  await page.evaluate(() => window.addEventListener('beforeunload', e => { e.preventDefault(); e.returnValue = ''; }));
+  await page.locator('#b3NavBack').click(); await page.waitForTimeout(2500);
+  expect({ asked, at: new URL(page.url()).pathname }).toEqual({ asked: 1, at: '/gematria/index.html' });
+  stay = false; await page.locator('#b3NavBack').click();
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).toBe('/word-bank/index.html'); expect(asked).toBe(2);
+});

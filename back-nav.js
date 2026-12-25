@@ -87,7 +87,7 @@
         var url = addressOf(list[i]);
         // The same page with another class or tab is not "the page before".
         if (url && (pathOf(url) === here || wasLocked(url))) continue;
-        return (function (key) { return function () { var r = nav.traverseTo(key); if (r && r.finished) { r.committed.catch(goHome); r.finished.catch(function () {}); } }; })(list[i].key);
+        return (function (key) { return function () { var r = nav.traverseTo(key); if (r && r.finished) { r.committed.catch(stayed); r.finished.catch(function () {}); } }; })(list[i].key);
       }
       return null;
     }
@@ -103,6 +103,8 @@
     setTimeout(once, 1500);
     Promise.resolve().then(beforeLeave).then(once, once);
   }
+  // The browser asked "Leave?" (he is recording) and he chose to stay: stay. Anything else that stops Back: Home.
+  function stayed(error) { if (error && error.name === 'AbortError') store(BACK_KEY, null); else goHome(); }
   function goHome() { location.href = homeHref(); }
   function goBack() {
     var here = pathOf(location.href), last = store(BACK_KEY);
