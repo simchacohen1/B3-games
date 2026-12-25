@@ -9,6 +9,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "The \"Add to Gallery\" button is gone from the boys' pages. The Class Gallery and everything already in it stay as they are.",
             "Student Screens: a boy's tile no longer turns white while he plays a Class Activity.",
             "Slow internet: games and Class Activities now say \"Loading…\" and try again by themselves, instead of a white page. A short internet drop no longer throws a boy out of an activity.",
             "Rashi Letters: each boy now sees “Letters I mix up”, the pairs of letters he confuses, with a short practice on just those. You see the same pairs for every boy under Letter scores, Mix-ups.",
@@ -35,7 +36,8 @@
           "items": [
             "Shorashim and Class Activities now read English aloud in a natural man's voice instead of the robotic one. Press 🔊 to hear it.",
             "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample.",
-            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers."
+            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers.",
+            "The text for ChatGPT now asks for games that wait for Next and fit on one screen. Before a competition, boys see that everyone begins with 0 points."
           ]
         },
         {
