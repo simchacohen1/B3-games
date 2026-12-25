@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-owner-only="1"></script>
+<head><script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-owner-only="1"></script><script src="../sync-to-nigri/nigri-auth.js?v=20261224-failed"></script>
 <meta charset="UTF-8">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -483,7 +483,8 @@ async function prepareNigri(){
   status.textContent='Syncing to Nigri… this can take under a minute, please wait.';
 
   try{
-    const res=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Key':SYNC_KEY},body:JSON.stringify(body)});
+    const init={method:'POST',headers:{'Content-Type':'application/json','X-Sync-Key':SYNC_KEY},body:JSON.stringify(body)},go=()=>fetch(SYNC_URL,init);
+    const res=window.NigriAuth&&window.NigriAuth.track?await window.NigriAuth.track('/sync-marks',init,go):await go(); // a failed send is kept
     const data=await res.json().catch(()=>({}));
     if(res.ok&&data.status==='success'){
       const failed=(data.results||[]).filter(r=>r.includes('FAILED'));
