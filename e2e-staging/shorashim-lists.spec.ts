@@ -128,6 +128,7 @@ async function practice(p: Page, allowed: Set<string>, pairs: Map<string, string
       await p.evaluate(() => {
         const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
         const q = (sel: string) => Array.from(document.querySelectorAll(sel)).filter(vis)[0] as HTMLElement | undefined;
+        const dd = document.querySelector('#gameBoard:not(.hidden)')?.querySelector('.ddword:not(.gone)') as HTMLElement | null; if (dd) { const w = (window as any).__spoken, n = Array.isArray(w) ? w.length : 0; dd.click(); (document.querySelector('#gameBoard:not(.hidden)')!.querySelector('.ddslot[data-id="' + dd.dataset.id + '"] .ddplace') as HTMLElement).click(); if (Array.isArray(w)) w.length = n; return; }   // drag and drop: it says the word he placed (the owner asked for that)
         (q('#gameBoard:not(.hidden) [data-bi]') || q('#gameBoard:not(.hidden) .tfyes') || (() => { const d = Array.from(document.querySelectorAll('#gameBoard:not(.hidden) .mc.down')).filter(vis); return d[Math.floor(Math.random() * d.length)] as HTMLElement | undefined; })() || q('#gameBoard:not(.hidden) #spotCheck') || q('#gameBoard:not(.hidden) .target:not(.right):not(.wrong)') || q('#gameBoard:not(.hidden) .choice') || q('#choices .choice'))?.click();
       });
     }
@@ -193,7 +194,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await expect(t.locator('#pickUse')).toBeDisabled();
     await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click();
     await expect(t.locator('#pickUse')).toBeEnabled();
-    await expect(t.locator('#pickWarn')).toContainText('word check again');
+    await expect(t.locator('#pickWarn')).toContainText('goes by week');
     await dialogFits(t, '#pickModal .mbox', 'list picker');
     await noScroll(t, 'list picker open');
     await shot(t, 'teacher-chooses-a-built-in-list');
@@ -209,12 +210,11 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     const bookletSet = new Set<string>(); booklet.forEach(e => { bookletSet.add(e.he); bookletSet.add(e.en); });
     const bookletPairs = new Map(booklet.map(e => [e.he, e.en] as [string, string]));
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
-    await takeTest(s, bookletSet, 'booklet');
-    await expect(s.locator('#levelTitle')).toHaveText('Level 1');   // the level is shown once (2026-12-13); the tab says which list
+    await expect(s.locator('#levelTitle')).toHaveText('Week 1', { timeout: 45000 });   // the booklet goes by week (2026-12-23): no word check
     await expect(s.locator('.tab.on')).toContainText('Booklet');
     await noScroll(s, 'boy home on the booklet');
     const tile = await s.locator('#tiles .tile .he').allTextContents();
-    expect(tile.length).toBe(10);
+    expect(tile.length).toBe(6);
     await shot(s, 'boy-home-on-the-booklet-list');
     await s.locator('#startBtn').click();
     const pb = await practice(s, bookletSet, bookletPairs, 22, 'booklet');

@@ -152,8 +152,37 @@ test('activity page: hears only its own activity, and always says "end"', async 
 });
 
 test('no page speaks with the browser default any more, and both load the shared voice before they use it', () => {
-  for (const f of ['shorashim/app.js', 'shorashim/revamp/app.js', 'shorashim/revamp/games.js', 'class-activities/voice.js']) assert.doesNotMatch(read(f), /SpeechSynthesisUtterance|speechSynthesis/, f);
+  for (const f of ['shorashim/app.js', 'shorashim/revamp/games.js', 'class-activities/voice.js']) assert.doesNotMatch(read(f), /SpeechSynthesisUtterance|speechSynthesis/, f);
   for (const [f, user] of [['shorashim/index.html', '<script src="app.js'], ['shorashim/revamp/index.html', '<script src="app.js'], ['class-activities/view.html', '<script src="voice.js']]) {
     const s = read(f), i = s.indexOf('shared/natural-voice.js?v='); assert.ok(i > 0 && i < s.indexOf(user), f);
   }
+});
+
+/* The part of the Shorashim page that speaks, with a stand-in for each of the two voices. */
+function shorashimPage(voices) {
+  const src = read('shorashim/revamp/app.js'), from = src.indexOf('  function hush()'), to = src.indexOf('  const ent = ', from);
+  assert.ok(from > 0 && to > from);
+  const log = [], S = { now: null, getVoices: () => voices, speak(u) { S.now = u; log.push('he:' + u.text + ':' + u.voice.name); }, cancel() { const u = S.now; S.now = null; if (u) { log.push('he-stop'); if (u.onend) u.onend(); } } };
+  function Utterance(text) { this.text = text; }
+  const SolsVoice = { warm() {}, stop() { log.push('en-stop'); }, speak(t) { log.push('en:' + t); } };
+  const window = { SolsVoice, speechSynthesis: S, SpeechSynthesisUtterance: Utterance };
+  const api = vm.runInNewContext('(() => {' + src.slice(from, to) + '; return { speak, sayWord }; })()', { window, SpeechSynthesisUtterance: Utterance, esc: x => x, document: { addEventListener() {}, querySelectorAll: () => [] } });
+  return { ...api, log, S, done() { const u = S.now; S.now = null; u.onend(); } };
+}
+const HEB = [{ lang: 'he-IL', name: 'Hila' }];
+
+test('Shorashim: a new word is Hebrew, then English; the English that was playing stops before the Hebrew starts', () => {
+  const p = shorashimPage(HEB); p.speak('Water'); p.log.length = 0;
+  p.sayWord('ארץ', 'Land'); assert.deepEqual(p.log, ['en-stop', 'he:ארץ:Hila']);
+  p.done(); assert.equal(p.log.at(-1), 'en:Land');
+});
+
+test('Shorashim: an English word tapped during the Hebrew stops it, and the old English does not come after it', () => {
+  const p = shorashimPage(HEB); p.sayWord('ארץ', 'Land'); p.log.length = 0;
+  p.speak('Water'); assert.deepEqual(p.log, ['en-stop', 'he-stop', 'en:Water']);
+});
+
+test('Shorashim: without a Hebrew voice only the English is read, and the only browser speech in the page is that Hebrew', () => {
+  const p = shorashimPage([{ lang: 'en-US', name: 'Robot' }]); p.sayWord('ארץ', 'Land'); assert.deepEqual(p.log.filter(x => !/stop/.test(x)), ['en:Land']);
+  const src = read('shorashim/revamp/app.js'); assert.equal(src.split('new SpeechSynthesisUtterance(').length - 1, 1); assert.match(src, /new SpeechSynthesisUtterance\(he\); h\.lang = voice\.lang; h\.voice = voice/);
 });
