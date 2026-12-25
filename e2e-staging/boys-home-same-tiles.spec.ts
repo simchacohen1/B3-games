@@ -1,7 +1,9 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { stageSource } from '../staging/prepare-site.cjs';
 import { loadCredentials, signInAdult, signInStudent } from './staging-common';
 
 // The boys' home page has the icons, names, order and groups of Teacher Home. The same fictional boy signs in with
@@ -11,10 +13,27 @@ import { loadCredentials, signInAdult, signInStudent } from './staging-common';
 const SITE = String(process.env.FTT_BOYSHOME_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_BOYSHOME_PREVIEW must be a fun-torah-tools-staging address.');
 const mainFile = (file: string) => execFileSync('git', ['show', 'origin/main:' + file], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+// Main's files go through the same staging build as the preview (staging/prepare-site.cjs): it points them at the staging project
+// and refuses to finish if anything of the live project is left in them. Never serve main's raw files here.
+async function mainsStagedFiles(page: Page) {
+  const text = await (await page.request.get(SITE + '/staging/firebase-config.generated.js')).text();
+  const cfg = JSON.parse(/Object\.freeze\((\{.*?\})\)/.exec(text)![1]);
+  if (cfg.projectId !== 'fun-torah-tools-staging') throw new Error('The preview does not use the staging project.');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mains-home-'));
+  try {
+    const files = ['index.html', 'shared/home-tool-registry.js'];
+    fs.mkdirSync(path.join(dir, 'shared'));
+    for (const f of [...files, 'firebase-config.js']) fs.writeFileSync(path.join(dir, f), mainFile(f));
+    stageSource(dir, { B3_STAGING_FIREBASE_API_KEY: cfg.apiKey, B3_STAGING_FIREBASE_AUTH_DOMAIN: cfg.authDomain, B3_STAGING_FIREBASE_DATABASE_URL: cfg.databaseURL,
+      B3_STAGING_FIREBASE_PROJECT_ID: cfg.projectId, B3_STAGING_FIREBASE_STORAGE_BUCKET: cfg.storageBucket, B3_STAGING_FIREBASE_MESSAGING_SENDER_ID: cfg.messagingSenderId, B3_STAGING_FIREBASE_APP_ID: cfg.appId });
+    return Object.fromEntries(files.map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')])) as Record<string, string>;
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
 async function useMainsHomePage(page: Page) {
+  const staged = await mainsStagedFiles(page);
   const served = new Set<string>();
   const swap = (match: (path: string) => boolean, file: string, contentType: string) => {
-    const body = mainFile(file);
+    const body = staged[file];
     return page.route(u => u.origin === SITE && match(u.pathname), route => { served.add(file); return route.fulfill({ body, contentType }); });
   };
   await swap(p => p === '/' || p === '/index' || p === '/index.html', 'index.html', 'text/html; charset=utf-8');
