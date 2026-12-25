@@ -1,13 +1,26 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult, signInStudent } from './staging-common';
 
-// The boys' home page has the icons, names, order and groups of Teacher Home. The same fictional boy signs in on the staging
-// site as it was (before) and on this preview (after): he must see exactly the same tools, so locks behave as before.
+// The boys' home page has the icons, names, order and groups of Teacher Home. The same fictional boy signs in with
+// the home page of current main (before) and with this branch's (after): he must see exactly the same tools, so locks behave as
+// before. "Before" is this same preview with main's own home page files put in its place. The shared staging site is not used: it
+// can be older than main, and then a tool that main just added looks like a difference.
 const SITE = String(process.env.FTT_BOYSHOME_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_BOYSHOME_PREVIEW must be a fun-torah-tools-staging address.');
-const BEFORE = 'https://fun-torah-tools-staging.web.app';
+const mainFile = (file: string) => execFileSync('git', ['show', 'origin/main:' + file], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+async function useMainsHomePage(page: Page) {
+  const served = new Set<string>();
+  const swap = (match: (path: string) => boolean, file: string, contentType: string) => {
+    const body = mainFile(file);
+    return page.route(u => u.origin === SITE && match(u.pathname), route => { served.add(file); return route.fulfill({ body, contentType }); });
+  };
+  await swap(p => p === '/' || p === '/index' || p === '/index.html', 'index.html', 'text/html; charset=utf-8');
+  await swap(p => p === '/shared/home-tool-registry.js', 'shared/home-tool-registry.js', 'text/javascript; charset=utf-8');
+  return served;
+}
 const SHOTS = process.env.FTT_BOYSHOME_SHOTS || path.join('staging-results', 'boys-home-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
@@ -22,7 +35,9 @@ const boy = () => credentials!.studentAccounts.find(s => s.classId === 'TEST-ALE
 test('the same boy sees the same tools before and after, now with the Teacher Home look', async ({ browser }) => {
   const old = await open(browser), now = await open(browser);
   try {
-    await signInStudent(old, boy(), BEFORE);
+    const served = await useMainsHomePage(old);
+    await signInStudent(old, boy(), SITE);
+    expect([...served].sort(), "the before page really is main's").toEqual(['index.html', 'shared/home-tool-registry.js']);
     await signInStudent(now, boy(), SITE);
     for (const p of [old, now]) { await expect(p.locator('#islandMap .game-card:visible').first()).toBeVisible({ timeout: 45000 }); await p.waitForTimeout(6000); }
     const a = await tiles(old), b = await tiles(now);
