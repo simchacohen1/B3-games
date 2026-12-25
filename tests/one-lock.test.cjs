@@ -288,30 +288,29 @@ test('Open now ends with the class time or break from Class times, on the page a
   const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
   assert.match(js, /function endsNow\(\) \{ return L\.openNowEnds\(L\.withTimes\(rec \|\| null, times \|\| \{\}\), Date\.now\(\)\); \}/);
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
-  assert.match(js, /ends = endsNow\(\);/);
+  assert.match(js, /ends = endsNow\(\)/);
   assert.match(js, /' until ' \+ when\(j\.until\)/, 'the message says the end the server saved');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261224-days1/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261225-one1/);
 });
 
 // Owner, 22 Dec 2026: teachers asked for "open for 10 minutes" again. Both places offer the same choice, and it is what the server takes.
-test('opening asks how long: until this class or break ends, or 5, 10, 15 or 20 minutes, in the rows and in the small window', () => {
+test('opening lasts until this class or break ends, or 5, 10, 15 or 20 minutes: one choice at the top, for everything', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
   const server = fs.readFileSync(path.join(__dirname, '..', 'backend', 'functions', 'one-lock-save-core.cjs'), 'utf8');
   assert.match(js, /var MINUTES = \[5, 10, 15, 20\];/);
   assert.match(server, /const NOW_MINUTES = \[5, 10, 15, 20\];/);
-  assert.equal((js.match(/howLong\(/g) || []).length, 3, 'one list of choices, used by the rows and by the small window');
-  assert.match(js, /howLong\(openOne,/);
-  assert.match(js, /howLong\(function \(minutes\) \{ setGroup\(cat, true, minutes\); \}/);
+  assert.match(js, /if \(on && nowMinutes\) body\.minutes = nowMinutes;/, 'only opening takes minutes; closing lasts until this time ends');
+  assert.equal((js.match(/action: 'openNow'/g) || []).length, 1, 'one place opens and closes');
 });
 
 // Owner, 21 Dec 2026: After school and Days off were hidden behind "More" on Schedules. "Show every row right away… Simplicity is
 // the key." Schedules is one table with every part on it; no tabs and no More.
-test('Schedules shows School days, Friday, After school and Days off at once, with no tabs and no More', () => {
+test('Schedules shows School days, Friday, Before and after school and Days off at once, with no tabs and no More', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8');
   const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
   assert.doesNotMatch(html, /id="more"|data-more|data-tab=|class="days"/);
   assert.doesNotMatch(js, /moreOpen|\$\('more'\)|drawTabs/);
-  assert.match(js, /var SECTION = \{ every: 'School days', fri: 'Friday', free: 'After school', off: 'Days off' \};/);
+  assert.match(js, /var SECTION = \{ every: 'School days', fri: 'Friday', free: 'Before and after school', off: 'Days off' \};/);
   assert.match(js, /KEYS\.forEach\(function \(key\) \{ table\.appendChild\(section\(key, cols\)\); \}\);/);
 });
 

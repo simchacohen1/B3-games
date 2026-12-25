@@ -1,12 +1,10 @@
 /* What's open, when (one-lock.html): the teacher's ONE settings page for the new lock (docs/ONE-LOCK-PLAN.md).
    The site follows it once the owner's switch is on (oneLockSwitch); the tag at the top says which. It saves to
    b3Games/workspaces/<w>/oneLock/<class> through the server (oneLockSave); the database rules let nobody write there from a browser.
-   SIMPLE (owner, 20 Dec 2026: "Simplicity is the key"). The page opens on Right now: one line saying what is open, and four big
-   buttons (Davening, Tools, Learning games, Recess games). A tap on a closed group asks how long: until this class or
-   break ends (the big button), or 5, 10, 15 or 20 minutes (owner, 22 Dec 2026), and opens it for the whole class; one tap on an
-   open group closes it. One game, for the class or some boys: "Open one game…", with the same choice of how long.
-   "Set the plan" (Schedules) holds what repeats every day, all on one table: School days and Friday from the Class times page,
-   then After school and Days off. No tabs and no More (owner, 21 Dec 2026).
+   ONE DESIGN (owner, 25 Dec 2026), two parts of one page. RIGHT NOW: every item with its state and its own Open / Close, by group,
+   with Open all / Close all, "Choose several" and everything at once; for the whole class or some boys; opening lasts until this class
+   or break ends, or 5, 10, 15 or 20 minutes; what was done by hand is listed with End now. WEEKLY SCHEDULE: what repeats, all on one
+   table: School days (class times and breaks), Friday, Before and after school, Days off. No tabs in it and no More (21 Dec 2026).
    In each time a whole group opens with one tap, and "Just one item…" opens or locks one item unlike its group. Class times and
    breaks can be added, moved and removed here too; they are saved where the Class times page keeps them (one place).
    OPEN TO EVERY TEACHER (owner, 20 Dec 2026), for his own classes; the owner and admins see every class. Boys never.
@@ -35,8 +33,8 @@
   var D = window.B3ClassDay, S = window.B3ClassSchedule;
   var drafts = {}, dirty = {}, saving = false, stopWatch = null, boys = null;
   // pic: what is open right now for this class, from the server: the real answer while the new lock is in charge, else its preview.
-  var pic = null, asking = '', endTimer = null;   // asking: the group whose "how long?" is showing
-  var nowPick = {}, nowWho = 'class', nowBoys = {}, exRow = null, exCat = 'tools';
+  var pic = null, asking = null, endTimer = null;   // asking: { items, name } waiting for "Close it now" during a break
+  var nowPick = {}, nowWho = 'class', nowBoys = {}, nowMinutes = 0, picking = false, boysFor = '', exRow = null, exCat = 'tools';
 
   function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; }
   // Heads-up after a save: boys an Open now does not reach (another class's time), and clashes with another class's free time.
@@ -193,8 +191,8 @@
 
   // ---------- drawing ----------
   // Schedules shows every part at once, in one table (owner, 21 Dec 2026: "Show every row right away… Simplicity is the key"):
-  // School days (class times and breaks), Friday, After school, Days off. No tabs, no More.
-  var SECTION = { every: 'School days', fri: 'Friday', free: 'After school', off: 'Days off' };
+  // School days (class times and breaks), Friday, Before and after school, Days off. No tabs, no More.
+  var SECTION = { every: 'School days', fri: 'Friday', free: 'Before and after school', off: 'Days off' };
   // A dot after a part's name while it has unsaved changes.
   function drawHeads() {
     document.querySelectorAll('#pane [data-head]').forEach(function (h) { var k = h.getAttribute('data-head'); h.textContent = SECTION[k] + (dirty[k] ? ' •' : ''); });
@@ -232,7 +230,8 @@
       });
       extra.push(box);
     }
-    body.appendChild(el('tr', { className: 'sec' }, [el('th', { colSpan: cols, scope: 'rowgroup' }, [el('span', { 'data-head': key, text: SECTION[key] })].concat(extra))]));
+    var headCell = el('th', { colSpan: cols, scope: 'rowgroup' }, [el('span', { 'data-head': key, text: SECTION[key] })].concat(extra));   // its "+ Add" button goes here too, so every part fits on one screen
+    body.appendChild(el('tr', { className: 'sec' }, [headCell]));
     if (linked && !times) { line('Loading the class times…'); return body; }
     var edit = linked && canEditTimes(key), missing = key === 'every' ? missingDays() : [];
     if (missing.length) line('These times are for ' + namesOfDays(schoolDays()) + ' only. ' + namesOfDays(missing) + (missing.length > 1 ? ' have no class times, so they are days off.' : ' has no class times, so it is a day off.'),
@@ -241,18 +240,18 @@
     if (linked) {
       var none = key === 'every' ? 'This class has no class times yet. Add them here (or on the Class times page), then choose what is open in each one.' : 'No class on Friday, so Friday is a day off.';
       var why = !edit ? (D && D.isB3(cid) ? 'B3 ET and B3 WT: change their times on the Class times page.' : 'Your school days have different times, so change them on the Class times page, which shows each day.') : '';
-      var kids = [];
-      if (edit && d.wins.length < S.MAX_PER_DAY) kids.push(addButton(SECTION[key] + ': add a class time', '+ Add a class time', function () { addClassTime(d, key); }));
-      if (!d.rows.length || why || kids.length) line(why || (d.rows.length ? '' : none), kids);
+      if (edit && d.wins.length < S.MAX_PER_DAY) headCell.appendChild(addButton(SECTION[key] + ': add a class time', '+ Add a class time', function () { addClassTime(d, key); }));
+      if (!d.rows.length || why) line(why || none);
       return body;
     }
-    line(d.rows.length ? '' : 'No times yet, so everything is locked.', [addButton(SECTION[key] + ': add a time', '+ Add a time', function () {
+    if (!d.rows.length) line('No times yet, so everything is locked.');
+    headCell.appendChild(addButton(SECTION[key] + ': add a time', '+ Add a time', function () {
       var last = d.rows[d.rows.length - 1], start = last && minute(last.end) > 0 && minute(last.end) < 1410 ? last.end : (key === 'free' ? '17:00' : '09:00');
       var used = d.rows.map(function (x) { return x.id; }), id = 's1';
       for (var k = 1; used.indexOf(id) >= 0; k++) id = 's' + k;
       d.rows.push({ id: id, start: start, end: plus(start, 30), open: {}, items: {}, early: false });
       touch(key); draw();
-    })]);
+    }));
     return body;
   }
   function addButton(aria, text, go) { var b = el('button', { type: 'button', className: 'small light', text: text, 'aria-label': aria }); b.addEventListener('click', go); return b; }
@@ -281,6 +280,12 @@
     var i = el('input', { type: 'time', value: value, 'aria-label': aria });
     i.addEventListener('change', function () { if (i.value) set(i.value); });
     return el('span', {}, [i]);
+  }
+  // Is this the class time or break running now (as saved, not while times are being changed)?
+  function runningNow(key, r) {
+    if (timesDirty) return false;
+    var day = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' }).toLowerCase(), s = slotNow();
+    return !!s && s.key === r.id && (key === 'fri' ? day === 'fri' : schoolDays().indexOf(day) >= 0);
   }
   // One time: from – to, the four groups, "Just one item…", remove. Class times and breaks are named; their times are the class's
   // own times (saved on the Class times page's record), the others are this page's own.
@@ -326,7 +331,9 @@
       x.addEventListener('click', del);
     }
     cells.push(el('td', {}, x ? [x] : []));
-    return el('tr', { className: 'slot' }, cells);
+    var row = el('tr', { className: 'slot' }, cells);
+    if (r.linked && runningNow(key, r)) { row.setAttribute('data-now', 'true'); cells[0].appendChild(el('span', { className: 'nowTag', text: 'Now' })); }
+    return row;
   }
 
   // ---------- exceptions ----------
@@ -359,7 +366,9 @@
   $('exDone').addEventListener('click', function () { $('ex').close(); });
   $('ex').addEventListener('close', function () { exRow = null; draw(); });
 
-  // ---------- The main screen: one big answer, four rows, one small link ----------
+  // ---------- Right now: every item with its state and its own Open / Close (one design: owner, 25 Dec 2026) ----------
+  // At the top: for whom (the whole class, or some boys) and for how long; they count for every Open below. Then all the items by
+  // group. "Choose several" picks items to open or close together. What was opened or closed by hand is listed with End now.
   // On this page the Tools group is called Learning (owner, 20 Dec 2026).
   var GROUP_NAME = { tools: 'Learning' };
   var nameOfCat = function (cat) { return GROUP_NAME[cat] || (L.CATEGORIES.filter(function (c) { return c.id === cat; })[0] || {}).name || cat; };
@@ -368,19 +377,38 @@
     return Object.keys(list).filter(function (id) { return list[id] && Number(list[id].until) > t; }).map(function (id) { return Object.assign({ id: id }, list[id]); });
   }
   var idsOf = function (cat) { return itemsOf(cat).map(function (i) { return i.id; }); };
+  var allIds = function () { return L.CATEGORIES.reduce(function (list, c) { return list.concat(idsOf(c.id)); }, []); };
   var isOpenNow = function (id) { return !!pic && pic.open.indexOf(id) >= 0; };
-  // A group: 'open' (all of it), 'some' (part of it), 'closed'; until = when the open part closes (0 = not known / past midnight).
+  // The newest tap wins, for the class or for this boy: the same rule as the server's (shared/one-lock.js openedNow).
+  function newestFor(id, boy) {
+    var best = null;
+    activeNow().forEach(function (n) {
+      if (!n.items || typeof n.items[id] !== 'boolean' || !(n.who === 'class' || (boy && n.boys && n.boys[boy] === true))) return;
+      if (!best || Number(n.at) > Number(best.at)) best = n;
+    });
+    return best;
+  }
+  function isOpenFor(id, boy) { var n = newestFor(id, boy); return n && n.who === 'boys' ? n.items[id] : isOpenNow(id); }
+  var chosenBoys = function () { return nowWho === 'boys' ? Object.keys(nowBoys) : []; };
+  // One item for whoever is chosen at the top: 'open', 'closed', or 'some' (open for some of the chosen boys only).
+  function itemState(id) {
+    var who = chosenBoys(), open = who.filter(function (b) { return isOpenFor(id, b); }).length;
+    if (!who.length) return isOpenNow(id) ? 'open' : 'closed';
+    return !open ? 'closed' : open === who.length ? 'open' : 'some';
+  }
+  // A group for the whole class: 'open' (all of it), 'some' (part of it), 'closed'; until = when the open part closes (0 = not known).
   function groupState(cat) {
     var ids = idsOf(cat), open = ids.filter(isOpenNow);
     var ends = open.map(function (id) { return Number(pic.closes[id]) || 0; }).filter(Boolean);
-    return { state: !open.length ? 'closed' : open.length === ids.length ? 'open' : 'some', open: open, until: ends.length ? Math.min.apply(null, ends) : 0 };
+    return { state: !open.length ? 'closed' : open.length === ids.length ? 'open' : 'some', open: open, all: ids.length, until: ends.length ? Math.min.apply(null, ends) : 0 };
   }
-  // What is open, said by group: a whole group by its name, else the items.
+  // What is open, said by group: a whole group by its name, a few items by theirs, more as "Recess games (5 of 24)".
   function openList() {
     var out = [];
     L.CATEGORIES.forEach(function (c) {
       var g = groupState(c.id);
       if (g.state === 'open') out.push(nameOfCat(c.id));
+      else if (g.open.length > 3) out.push(nameOfCat(c.id) + ' (' + g.open.length + ' of ' + g.all + ')');
       else g.open.forEach(function (id) { out.push(nameOf(id)); });
     });
     return out;
@@ -396,47 +424,21 @@
     pre.hidden = liveOn === true;
     pre.textContent = 'Not in use yet: this is what your boys will have once the new lock is turned on.';
   }
-  function drawNow() {
-    drawBanner();
-    var box = $('rows'); box.textContent = '';
-    if (!cid) return;
-    L.CATEGORIES.forEach(function (c) {
-      var g = pic ? groupState(c.id) : { state: 'closed', until: 0 };
-      if (asking === c.id && g.state === 'open' && !breakNow()) asking = '';
-      if (asking === c.id) { box.appendChild(g.state === 'open' ? closeRow(c.id) : askRow(c.id)); return; }
-      var pill = !pic ? '…' : g.state === 'open' ? 'Open' : g.state === 'some' ? 'Partly open' : 'Closed';
-      var until = g.state !== 'closed' && g.until ? 'until ' + when(g.until) : '';
-      var b = el('button', { type: 'button', className: 'grow', 'data-cat': c.id, 'data-state': g.state, 'aria-label': nameOfCat(c.id) + ': ' + pill, disabled: saving || !pic },
-        [el('b', { text: nameOfCat(c.id) }), el('span', { className: 'until', text: until }), el('span', { className: 'pill', text: pill })]);
-      b.title = g.state === 'open' ? 'Tap to close it until this class or break ends' : 'Tap to open it, then choose how long';
-      b.addEventListener('click', function () { tapGroup(c.id, g); });
-      box.appendChild(b);
-    });
-  }
   // When an Open now ends: the end of the class time or break running now. Worked out with the class's times from the Class times
   // page, exactly as the server does (withTimes), so the button, the message and the row all say the same time (owner, 20 Dec 2026:
   // the page said "until midnight tonight" while the row said the class's real end).
   function endsNow() { return L.openNowEnds(L.withTimes(rec || null, times || {}), Date.now()); }
   // How long to open for (owner, 22 Dec 2026): until this class or break ends, or 5, 10, 15 or 20 minutes. Nothing stays open past the
-  // end of the class or break, so minutes that would not fit before it are not offered. Used by the rows and by the small window.
+  // end of the class or break, so minutes that would not fit before it are not offered. After each Open it is "until it ends" again.
   var MINUTES = [5, 10, 15, 20];
-  function howLong(pick, off) {
-    var now = Date.now(), ends = endsNow();
-    var slot = slotNow();
-    var text = slot ? 'Until this ' + (/^b/.test(slot.key) ? 'break' : 'class') + ' ends · ' + when(ends) : 'Until ' + when(ends);
-    return [el('button', { type: 'button', className: 'toEnd', text: text, disabled: !!off, onclick: function () { pick(0); } })]
-      .concat(MINUTES.filter(function (x) { return now + x * 60000 < ends; }).map(function (x) {
-        return el('button', { type: 'button', className: 'mins', text: x + ' min', disabled: !!off, onclick: function () { pick(x); } });
-      }));
-  }
-  // The row of a closed group after a tap: how long? ✕ (or Escape) puts the row back.
-  function askRow(cat) {
-    var stop = function () { asking = ''; drawNow(); var b = document.querySelector('#rows [data-cat=' + cat + ']'); if (b) b.focus(); };
-    var row = el('div', { className: 'grow asking', 'data-cat': cat, 'data-state': 'asking', role: 'group', 'aria-label': 'Open ' + nameOfCat(cat) + ': how long?' },
-      [el('b', { text: nameOfCat(cat) })].concat(howLong(function (minutes) { setGroup(cat, true, minutes); }, saving),
-        [el('button', { type: 'button', className: 'light', text: '✕', 'aria-label': 'Do not open', onclick: stop })]));
-    row.addEventListener('keydown', function (e) { if (e.key === 'Escape') stop(); });
-    return row;
+  function howLong() {
+    var now = Date.now(), ends = endsNow(), slot = slotNow();
+    var fit = MINUTES.filter(function (x) { return now + x * 60000 < ends; });
+    if (fit.indexOf(nowMinutes) < 0) nowMinutes = 0;
+    var text = (slot ? 'Until this ' + (/^b/.test(slot.key) ? 'break' : 'class') + ' ends · ' : 'Until ') + when(ends);
+    return [[0, text]].concat(fit.map(function (x) { return [x, x + ' min']; })).map(function (o) {
+      return el('button', { type: 'button', className: o[0] ? 'seg mins' : 'seg toEnd', text: o[1], 'aria-pressed': String(nowMinutes === o[0]), 'data-k': 'm' + o[0], onclick: function () { nowMinutes = o[0]; drawNow(); } });
+    });
   }
   // The class time or break running now for this class, or undefined.
   function slotNow() {
@@ -444,102 +446,149 @@
     return L.classSlotsOf(L.withTimes(rec || null, times || {}), now).filter(function (s) { return m >= s.start && m < s.end; })[0];
   }
   function breakNow() { var s = slotNow(); return !!s && /^b/.test(s.key || ''); }
-  // Closing during a break asks once more (22 Dec 2026: B3 ET was locked for the last minutes of its break).
-  function closeRow(cat) {
-    var stop = function () { asking = ''; drawNow(); var b = document.querySelector('#rows [data-cat=' + cat + ']'); if (b) b.focus(); };
-    var row = el('div', { className: 'grow asking', 'data-cat': cat, 'data-state': 'closing', role: 'group', 'aria-label': 'Close ' + nameOfCat(cat) + ' during the break?' },
-      [el('b', { text: 'It is break until ' + when(endsNow()) + '. Close ' + nameOfCat(cat) + ' now?' }),
-        el('button', { type: 'button', className: 'toEnd', text: 'Close it now', disabled: saving, onclick: function () { setGroup(cat, false, 0); } }),
-        el('button', { type: 'button', className: 'light', text: 'Keep it open', onclick: stop })]);
-    row.addEventListener('keydown', function (e) { if (e.key === 'Escape') stop(); });
-    return row;
+  // "Some boys" with nobody chosen yet: nothing can be pressed.
+  var ready = function () { return !saving && !!pic && (nowWho === 'class' || chosenBoys().length > 0); };
+  // Opens or closes these items for whoever is chosen at the top. Opening: as long as chosen. Closing: until this time ends.
+  // Closing a group, several items or everything during a break asks once more (22 Dec 2026: B3 ET was locked in its break).
+  function setItems(items, on, name, one) {
+    if (!on && !one && breakNow() && !(asking && asking.yes)) { asking = { items: items, name: name }; drawNow(); var k = document.querySelector('#confirm .light'); if (k) k.focus(); return; }
+    var body = { action: 'openNow', who: nowWho, items: items, on: on }, whom = chosenBoys();
+    if (on && nowMinutes) body.minutes = nowMinutes;
+    if (nowWho === 'boys') body.boys = whom;
+    asking = null;
+    send(body, function (j) { return name + (on ? ' is open' : ' is closed') + (whom.length ? ' for ' + (whom.length === 1 ? boyName(whom[0]) : whom.length + ' boys') : '') + ' until ' + when(j.until) + '.'; }, true)
+      .then(function (ok) { if (ok) { nowMinutes = 0; nowPick = {}; picking = false; drawNow(); } });
   }
-  // A tap on an open group closes it at once (during a break it asks first); on a closed one it asks how long.
-  function tapGroup(cat, g) {
-    if (g.state === 'open' && !breakNow()) { setGroup(cat, false, 0); return; }
-    asking = cat; drawNow();
-    var first = document.querySelector(g.state === 'open' ? '#rows .asking .light' : '#rows .asking .toEnd'); if (first) first.focus();
+  var boyName = function (id) { var b = (boys || []).filter(function (x) { return x.id === id; })[0]; return b ? b.name : 'a boy'; };
+  function act(text, aria, items, on, name, one, look) {
+    return el('button', { type: 'button', className: 'act ' + (on ? 'open' : 'close') + (look ? ' ' + look : ''), text: text, 'aria-label': aria, 'data-k': aria, disabled: !ready(), onclick: function () { setItems(items, on, name, one); } });
   }
-  // The whole group, for the whole class. The message says the end the server saved.
-  function setGroup(cat, on, minutes) {
-    var body = { action: 'openNow', who: 'class', items: idsOf(cat), on: on };
-    if (minutes) body.minutes = minutes;
-    asking = '';
-    send(body, function (j) { return nameOfCat(cat) + (on ? ' is open' : ' is closed') + ' until ' + when(j.until) + '.'; }, true);
-  }
-
-  // ---------- Open one game… (starts on "The whole class"; "Some boys" is one tap: owner, 23 Dec 2026) ----------
-  function drawOne() {
-    // Every item on one screen, as the icon and name the boys see on their own tiles, under a small heading per group. No tabs, no search.
-    var box = $('oneItems');
-    box.textContent = '';
-    L.CATEGORIES.forEach(function (c) {
-      var items = itemsOf(c.id);
-      if (!items.length) return;
-      var tiles = el('div', { className: 'tiles' });
-      items.forEach(function (i) {
-        var look = shown(i), icon;
-        if (look.kind === 'img') icon = el('img', { className: 'ic', src: look.icon, alt: '' });
-        else icon = el('span', { className: 'ic' + (look.kind === 'rashi' ? ' rashi' : ''), text: look.icon });
-        icon.setAttribute('aria-hidden', 'true');
-        var b = el('button', { type: 'button', className: 'tile', 'aria-pressed': String(!!nowPick[i.id]), 'data-item': i.id }, [icon, el('span', { className: 'nm', text: look.name })]);
-        b.addEventListener('click', function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; drawOne(); });
-        tiles.appendChild(b);
-      });
-      box.appendChild(el('section', { className: 'grp', 'data-cat': c.id }, [el('h3', { text: nameOfCat(c.id) }), tiles]));
+  function drawTools() {
+    var who = $('nowWho'), long = $('nowLong'), all = $('nowAll'), list = $('nowBoys'), ask = $('confirm');
+    [who, long, all, list, ask].forEach(function (b) { b.textContent = ''; });
+    if (asking && !breakNow()) asking = null;
+    ask.hidden = !asking; $('tools').hidden = !!asking;
+    if (asking) {
+      var stop = function () { asking = null; drawNow(); };
+      ask.appendChild(el('b', { text: 'It is break until ' + when(endsNow()) + '. Close ' + asking.name + ' now?' }));
+      ask.appendChild(el('button', { type: 'button', className: 'act close', text: 'Close it now', disabled: saving, onclick: function () { asking.yes = true; setItems(asking.items, false, asking.name); } }));
+      ask.appendChild(el('button', { type: 'button', className: 'light', text: 'Keep it open', onclick: stop }));
+      ask.onkeydown = function (e) { if (e.key === 'Escape') stop(); };
+    }
+    [['class', 'The whole class'], ['boys', 'Some boys…']].forEach(function (o) {
+      who.appendChild(el('button', { type: 'button', className: 'seg', text: o[1], 'aria-pressed': String(nowWho === o[0]), 'data-k': 'who' + o[0], onclick: function () { nowWho = o[0]; if (o[0] === 'boys') loadBoys(); drawNow(); } }));
     });
+    howLong().forEach(function (b) { long.appendChild(b); });
     var picked = Object.keys(nowPick);
-    $('oneTitle').textContent = picked.length ? 'Open ' + picked.map(function (id) { return shown({ id: id, name: nameOf(id) }).name; }).join(', ') : 'Open one game…';
-    var who = $('oneWho'); who.textContent = '';
-    [['class', 'The whole class'], ['boys', 'Some boys']].forEach(function (o) {
-      var r = el('input', { type: 'radio', name: 'who', value: o[0], checked: nowWho === o[0] });
-      r.addEventListener('change', function () { nowWho = o[0]; if (o[0] === 'boys') loadBoys(); drawOne(); });
-      who.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
-    });
-    var list = $('oneBoys'); list.textContent = ''; list.hidden = nowWho !== 'boys';
-    if (nowWho === 'boys') {
-      if (!boys) list.appendChild(el('p', { className: 'empty', text: 'Loading the boys…' }));
-      else if (!boys.length) list.appendChild(el('p', { className: 'empty', text: 'No boys in this class yet.' }));
-      else boys.forEach(function (b) {
-        var c = el('button', { type: 'button', className: 'chip', text: b.name, 'aria-pressed': String(!!nowBoys[b.id]) });
-        c.addEventListener('click', function () { if (nowBoys[b.id]) delete nowBoys[b.id]; else nowBoys[b.id] = true; drawOne(); });
-        list.appendChild(c);
+    if (picking) {
+      var several = picked.length === 1 ? nameOf(picked[0]) : picked.length + ' items';
+      all.appendChild(el('span', { className: 'lab', text: picked.length ? picked.length + ' chosen' : 'Tap the items' }));
+      [['Open', true], ['Close', false]].forEach(function (o) {
+        var b = act(o[0], o[0] + ' the chosen items', picked, o[1], several);
+        if (!picked.length) b.disabled = true;
+        all.appendChild(b);
+      });
+      all.appendChild(el('button', { type: 'button', className: 'light', text: 'Cancel', 'data-k': 'several', onclick: function () { picking = false; nowPick = {}; drawNow(); } }));
+    } else {
+      all.appendChild(el('button', { type: 'button', className: 'light', id: 'several', text: 'Choose several', 'data-k': 'several', disabled: !ready(), onclick: function () { picking = true; nowPick = {}; drawNow(); } }));
+      all.appendChild(act('Open everything', 'Open everything', allIds(), true, 'Everything'));
+      all.appendChild(act('Close everything', 'Close everything', allIds(), false, 'Everything'));
+    }
+    list.hidden = nowWho !== 'boys';
+    if (nowWho !== 'boys') return;
+    if (!boys) list.appendChild(el('span', { className: 'empty', text: 'Loading the boys…' }));
+    else if (!boys.length) list.appendChild(el('span', { className: 'empty', text: 'No boys in this class yet.' }));
+    else {
+      list.appendChild(el('span', { className: 'lab', text: chosenBoys().length ? 'Boys:' : 'Tap the boys:' }));
+      boys.forEach(function (b) {
+        list.appendChild(el('button', { type: 'button', className: 'chip', text: b.name, 'aria-pressed': String(!!nowBoys[b.id]), 'data-k': 'b' + b.id, onclick: function () { if (nowBoys[b.id]) delete nowBoys[b.id]; else nowBoys[b.id] = true; drawNow(); } }));
       });
     }
-    var go = $('oneGo'), ready = picked.length && (nowWho === 'class' || Object.keys(nowBoys).length);
-    go.textContent = '';
-    go.appendChild(el('span', { className: 'ask', text: 'Open for how long?' }));
-    howLong(openOne, saving || !ready).forEach(function (b) { go.appendChild(b); });
-    go.appendChild(el('button', { type: 'button', className: 'light', text: 'Cancel', onclick: function () { $('one').close(); } }));
-    // What is open for some boys now, each with End now (they also end by themselves).
-    var mine = $('oneNow'); mine.textContent = '';
-    activeNow().filter(function (n) { return n.who === 'boys'; }).forEach(function (n) {
-      var whom = Object.keys(n.boys || {}).map(function (id) { var b = (boys || []).filter(function (x) { return x.id === id; })[0]; return b ? b.name : 'a boy'; }).join(', ');
-      var end = el('button', { type: 'button', className: 'small grey', text: 'End now', disabled: saving });
-      end.addEventListener('click', function () { send({ action: 'endNow', id: n.id }, 'Ended.').then(function () { if ($('one').open) drawOne(); }); });
-      mine.appendChild(el('div', {}, [el('span', { text: '⚡ ' + Object.keys(n.items || {}).map(nameOf).join(', ') + ' · ' + whom + ' · until ' + when(n.until) }), end]));
+  }
+  function drawItem(i) {
+    var look = shown(i), state = pic ? itemState(i.id) : '', icon;
+    if (look.kind === 'img') icon = el('img', { className: 'ic', src: look.icon, alt: '' });
+    else icon = el('span', { className: 'ic' + (look.kind === 'rashi' ? ' rashi' : ''), text: look.icon });
+    if (/^[A-Z]{3}/.test(look.icon || '')) icon.className += ' word';
+    icon.setAttribute('aria-hidden', 'true');
+    var ends = state === 'open' && !chosenBoys().length && Number(pic.closes[i.id]) || 0;
+    var says = !state ? '…' : state === 'some' ? chosenBoys().filter(function (b) { return isOpenFor(i.id, b); }).length + ' of ' + chosenBoys().length + ' boys' : state === 'open' ? 'Open' + (ends ? ' until ' + when(ends) : '') : 'Closed';
+    var text = el('span', { className: 'nm' }, [el('b', { text: look.name }), el('small', { text: says })]);
+    if (picking) {
+      return el('button', { type: 'button', className: 'item pick', 'aria-pressed': String(!!nowPick[i.id]), 'data-item': i.id, 'data-state': state, 'data-k': 'i' + i.id, title: look.name, onclick: function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; drawNow(); } },
+        [icon, text, el('span', { className: 'box', text: nowPick[i.id] ? '✓' : '' })]);
+    }
+    var kids = [icon, text];
+    if (state !== 'open') kids.push(act('Open', 'Open ' + look.name, [i.id], true, look.name, true));
+    if (state === 'open' || state === 'some') kids.push(act('Close', 'Close ' + look.name, [i.id], false, look.name, true));
+    return el('div', { className: 'item', 'data-item': i.id, 'data-state': state, title: look.name }, kids);
+  }
+  function drawRows() {
+    var box = $('rows'); box.textContent = '';
+    if (!cid) return;
+    L.CATEGORIES.forEach(function (c) {
+      var ids = idsOf(c.id), name = nameOfCat(c.id), open = pic ? ids.filter(function (id) { return itemState(id) === 'open'; }).length : 0;
+      var part = pic && ids.some(function (id) { return itemState(id) === 'some'; });
+      var state = open === ids.length && open ? 'open' : open || part ? 'some' : 'closed';
+      var head = [el('h2', { text: name }), el('span', { className: 'pill', text: !pic ? '…' : state === 'open' ? 'Open' : state === 'some' ? 'Partly open' + (open ? ' · ' + open + ' of ' + ids.length : '') : 'Closed' })];
+      if (picking) {
+        var every = ids.every(function (id) { return nowPick[id]; });
+        head.push(el('button', { type: 'button', className: 'small light', text: every ? 'Choose none' : 'Choose all', 'aria-label': (every ? 'Choose none of ' : 'Choose all of ') + name, 'data-k': 'all' + c.id, onclick: function () { ids.forEach(function (id) { if (every) delete nowPick[id]; else nowPick[id] = true; }); drawNow(); } }));
+      } else {
+        if (state !== 'open') head.push(act('Open all', 'Open all: ' + name, ids, true, name));
+        if (state !== 'closed') head.push(act('Close all', 'Close all: ' + name, ids, false, name));
+      }
+      box.appendChild(el('section', { className: 'grow', 'data-cat': c.id, 'data-state': state, 'aria-label': name },
+        [el('div', { className: 'ghead' }, head), el('div', { className: 'items' }, itemsOf(c.id).map(drawItem))]));
     });
   }
+  // Opened or closed by hand and still running, newest first, for the class and for some boys. End now = back to the schedule.
+  // The newest tap wins: what a later whole-class tap replaced says so.
+  function whatOf(items) {
+    var left = items.slice(), names = [];
+    L.CATEGORIES.forEach(function (c) { var ids = idsOf(c.id); if (ids.length > 1 && ids.every(function (id) { return left.indexOf(id) >= 0; })) { names.push(nameOfCat(c.id)); left = left.filter(function (id) { return ids.indexOf(id) < 0; }); } });
+    var rest = left.map(function (id) { return shown({ id: id, name: nameOf(id) }).name; });
+    return names.concat(rest.length > 3 ? rest.slice(0, 2).concat((rest.length - 2) + ' more') : rest).join(', ');
+  }
+  function replaced(n) {
+    return n.who === 'boys' && Object.keys(n.items || {}).every(function (id) {
+      return activeNow().some(function (m) { return m.who === 'class' && m.items && typeof m.items[id] === 'boolean' && Number(m.at) > Number(n.at); });
+    });
+  }
+  function drawActive() {
+    var box = $('active'), list = activeNow().filter(function (n) { return n.items && Object.keys(n.items).length; }).sort(function (a, b) { return Number(b.at) - Number(a.at); });
+    box.textContent = '';
+    box.appendChild(el('b', { text: '⚡ By hand now' }));
+    if (!list.length) { box.appendChild(el('span', { className: 'none', text: 'Nothing. The weekly schedule decides.' })); return; }
+    if (list.some(function (n) { return n.who === 'boys'; })) { if (!boys) loadBoys(); }
+    list.forEach(function (n) {
+      var ids = Object.keys(n.items), opens = ids.some(function (id) { return n.items[id]; }), names = Object.keys(n.boys || {}).map(boyName);
+      var whom = n.who === 'boys' ? names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : '') : 'whole class', off = replaced(n);
+      var text = (opens ? 'Open: ' : 'Closed: ') + whatOf(ids) + ' · ' + whom + ' · until ' + when(n.until);
+      box.appendChild(el('span', { className: 'by', 'data-who': n.who, 'data-on': String(opens), 'data-off': String(off), title: names.join(', ') }, [
+        el('span', { text: text + (off ? ' (replaced by a newer whole-class tap)' : '') }),
+        el('button', { type: 'button', className: 'small', text: 'End now', title: 'Back to the schedule', 'aria-label': 'End now: ' + whatOf(ids) + ', ' + whom, 'data-k': 'e' + n.id, disabled: saving, onclick: function () { send({ action: 'endNow', id: n.id }, 'Ended. Back to the schedule.'); } })]));
+    });
+  }
+  function drawNow() {
+    // A redraw (each minute, or after a tap) keeps the keyboard where it was.
+    var at = document.activeElement, key = at && at.getAttribute && at.getAttribute('data-k'), scroll = $('rows').scrollTop;
+    drawBanner(); drawTools(); drawRows(); drawActive();
+    $('rows').scrollTop = scroll;
+    if (key && !asking) { var b = Array.prototype.filter.call(document.querySelectorAll('#mainView [data-k]'), function (x) { return x.getAttribute('data-k') === key; })[0]; if (b) b.focus({ preventScroll: true }); }
+  }
   function loadBoys() {
-    if (boys || !cid) return;
-    var forClass = cid;
+    if (boys || !cid || boysFor === cid) return;
+    var forClass = boysFor = cid;
     db.ref('b3Games/workspaces/' + wid + '/classes/' + forClass + '/members').once('value').then(function (s) {
       var m = s.val() || {};
       if (forClass !== cid) return;
       boys = Object.keys(m).filter(function (id) { return VALID.test(id) && m[id] && m[id].active !== false; })
         .map(function (id) { return { id: id, name: String(m[id].name || m[id].displayName || id).slice(0, 40) }; })
         .sort(function (a, b) { return a.name.localeCompare(b.name); });
-      if ($('one').open) drawOne();
-    }, function () { boys = []; say('Could not load the boys of this class.', true); });
+      drawNow();
+    }, function () { if (forClass !== cid) return; boysFor = ''; boys = []; say('Could not load the boys of this class.', true); drawNow(); });
   }
-  function openOne(minutes) {
-    var body = { action: 'openNow', who: nowWho, items: Object.keys(nowPick) };
-    if (minutes) body.minutes = minutes;
-    if (nowWho === 'boys') body.boys = Object.keys(nowBoys);
-    $('one').close();
-    send(body, function (j) { return 'Opened until ' + when(j.until) + '.'; }, true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; } });
-  }
-  $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'class'; loadBoys(); drawOne(); $('one').showModal(); });
 
   // ---------- saving (only through the server) ----------
   function post(body) {
@@ -596,7 +645,9 @@
   function pageLinks() {
     var q = cid ? '?class=' + encodeURIComponent(cid) : '';
     $('planLink').href = 'one-lock.html' + (q ? q + '&' : '?') + 'page=plan';
-    if (view === 'plan') { $('backLink').href = 'one-lock.html' + q; $('backLink').hidden = false; $('title').textContent = '🗓 Schedules'; document.title = 'Schedules · What\'s open, when'; }
+    $('backLink').href = 'one-lock.html' + q;
+    $(view === 'plan' ? 'planLink' : 'backLink').setAttribute('aria-current', 'page');
+    if (view === 'plan') document.title = 'Weekly schedule · What\'s open, when';
   }
   function drawList() {
     pageLinks();
@@ -617,7 +668,7 @@
   function choose(id) {
     if (stopWatch) stopWatch();
     if (user && liveOn !== null) checkLive(id);
-    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; timesRaw = null; timesDirty = false; wholeWeek = false; pic = null; asking = ''; notes([]); say('Loading…');
+    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; timesRaw = null; timesDirty = false; wholeWeek = false; pic = null; asking = null; nowWho = 'class'; nowMinutes = 0; picking = false; boysFor = ''; notes([]); say('Loading…');
     loadTimes(id);
     try { localStorage.setItem('b3OneLockClass', id); } catch (e) { /* not needed */ }
     drawList(); loadDrafts(true); draw();

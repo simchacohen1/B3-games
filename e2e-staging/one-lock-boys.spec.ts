@@ -217,8 +217,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
     const recess = t.locator('#rows [data-cat=recess]');
     await expect(recess).toHaveAttribute('data-state', /some|closed/, { timeout: 60000 });
-    await recess.click();
-    await t.locator('#rows .asking .toEnd').click();
+    await recess.getByRole('button', { name: /^Open all/ }).click();
     await expect(recess).toHaveAttribute('data-state', 'open', { timeout: 60000 });
     await shot(t, 'teacher-opens-recess-games');
     // The recess games' per-game locks are off; Gematria (a learning game) keeps its lock.
@@ -245,8 +244,8 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
     const recess = t.locator('#rows [data-cat=recess]');
     await expect(recess).toHaveAttribute('data-state', /some|closed/, { timeout: 60000 });
-    await recess.click();
-    await t.locator('#rows .asking').getByRole('button', { name: '5 min', exact: true }).click();
+    await t.locator('#nowLong').getByRole('button', { name: '5 min', exact: true }).click();
+    await recess.getByRole('button', { name: /^Open all/ }).click();
     await expect(recess).toHaveAttribute('data-state', 'open', { timeout: 60000 });
     const until = (Object.values(await (await rest(REC(CLASS) + '/now')).json()) as any[])[0].until as number;
     await expect.poll(has, { timeout: 60000 }).toBe(true);
