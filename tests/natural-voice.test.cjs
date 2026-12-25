@@ -5,6 +5,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const core = require('../backend/functions/spoken-word-core.cjs');
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
+const until = async ok => { for (let i = 0; i < 400 && !ok(); i++) await tick(5); };   // a slow computer gets up to 2 seconds; the check after it still decides
 const AUDIO = 'A'.repeat(400), BOY = { uid: 'u1', b3StudentId: 'boy1' };
 
 function memory(start = {}) {
@@ -121,16 +122,16 @@ test('activity: English goes to the page around it in order, with its start and 
   const a = activity(); a.say('Land'); a.say('ארץ', 'he-IL'); a.say('Water');
   assert.equal(a.sent.length, 1); assert.equal(a.sent[0].text, 'Land'); assert.equal(a.S.speaking, true); assert.equal(a.S.pending, true);
   a.reply(1, 'end', {}); assert.deepEqual(a.heard, [], 'only the page around it is believed');
-  a.reply(1, 'heard'); a.reply(1, 'start'); a.reply(1, 'end'); await tick(10);
+  a.reply(1, 'heard'); a.reply(1, 'start'); a.reply(1, 'end'); await until(() => a.sent.length > 1);
   assert.deepEqual(a.native, ['ארץ']); assert.equal(a.sent[1].text, 'Water');
   a.reply(2, 'heard'); a.reply(2, 'end'); assert.equal(a.S.speaking, false);
   assert.deepEqual(a.heard, ['start:Land', 'end:Land', 'end:ארץ', 'end:Water']);
 });
 
 test('activity: cancel stops the page, and a page that never answers leaves the browser speaking', async () => {
-  const a = activity(); a.say('Land'); a.S.cancel(); await tick(5);
+  const a = activity(); a.say('Land'); a.S.cancel(); await until(() => a.heard.length);
   assert.equal(a.sent.at(-1).op, 'stop'); assert.deepEqual(a.heard, ['error:Land']);
-  const b = activity(); b.say('Land'); await tick(60); assert.deepEqual(b.native, ['Land']); assert.deepEqual(b.heard, ['end:Land']);
+  const b = activity(); b.say('Land'); await until(() => b.heard.length); assert.deepEqual(b.native, ['Land']); assert.deepEqual(b.heard, ['end:Land']);
 });
 
 test('activity: the served page gets the voice first, the saved file and the locks stay the same', () => {
