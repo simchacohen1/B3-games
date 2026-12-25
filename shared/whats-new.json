@@ -10,6 +10,7 @@
           "icon": "🎓",
           "items": [
             "New for boys: “Suggest an idea”, next to “Report a bug”. You read your boys' ideas under Bug reports, Student ideas. Other boys never see them.",
+            "The \"Add to Gallery\" button is gone from the boys' pages. The Class Gallery and everything already in it stay as they are.",
             "Student Screens: a boy's tile no longer turns white while he plays a Class Activity.",
             "Slow internet: games and Class Activities now say \"Loading…\" and try again by themselves, instead of a white page. A short internet drop no longer throws a boy out of an activity.",
             "Rashi Letters: each boy now sees “Letters I mix up”, the pairs of letters he confuses, with a short practice on just those. You see the same pairs for every boy under Letter scores, Mix-ups.",
@@ -35,7 +36,8 @@
           "icon": "🏆",
           "items": [
             "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample.",
-            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers."
+            "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers.",
+            "The text for ChatGPT now asks for games that wait for Next and fit on one screen. Before a competition, boys see that everyone begins with 0 points."
           ]
         },
         {
@@ -80,13 +82,21 @@
           "title": "Shorashim",
           "icon": "🌱",
           "items": [
+            "The Booklet now goes by week. Set your class's week on the Shorashim teacher page; it can move up every Sunday. Boys do that week's words first, then all the earlier weeks for Friday's test.",
             "Boys go up faster: levels now have 5 words, and a word is mastered after 3 right answers (or 2, if he gets a new word right the first 2 times).",
             "Nobody goes down, but level numbers are about double: Level 11 is now Level 21.",
             "Test my level again can now be used up to 3 times a day.",
             "Quick review: after every 3 rounds, 10 to 15 of a boy's old words come fast, one tap each. One wrong tap does not take away a mastered word; missing it again in a later round does.",
             "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level.",
             "A mistake now costs one step instead of two, and a boy is no longer held in a level by his last one or two hard words. Those words keep coming until he knows them.",
-            "Back now goes to the boy's levels instead of the home page."
+            "Back now goes to the boy's levels instead of the home page.",
+            "Tracing now accepts a boy who starts on the number 1. Matching is one board, and every pair counts.",
+            "Test my level again now gives a second chance, and an unfinished test can be finished later the same day.",
+            "Perakim: each perek has \"Check what I know\", so a boy does not have to begin at Level 1.",
+            "His total now says \"75 words mastered in all\", so nobody takes it for his level.",
+            "New game: drag each Hebrew word onto its meaning. Tracing and memory flip are now under “Extra games”, only for boys who want them.",
+            "A new word shows its picture as a help, until the last question before it is mastered. If he misses that one, the picture comes back.",
+            "When a new word first comes up, the boy says it and its translation out loud 3 times."
           ]
         },
         {
