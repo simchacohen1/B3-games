@@ -104,13 +104,14 @@
     Promise.resolve().then(beforeLeave).then(once, once);
   }
   // The browser asked "Leave?" (he is recording) and he chose to stay: stay. Anything else that stops Back: Home.
-  function stayed(error) { if (error && error.name === 'AbortError') store(BACK_KEY, null); else goHome(); }
+  function stayed(error) { if (!error || error.name !== 'AbortError') goHome(); }
   function goHome() { location.href = homeHref(); }
   function goBack() {
     var here = pathOf(location.href), last = store(BACK_KEY);
     var bounced = !!last && last.from === here && Date.now() - last.at < BOUNCE_MS;
     var go = bounced ? null : previousPage();
-    store(BACK_KEY, { from: here, at: Date.now() });
+    // Written down only when the page really goes away: a boy who chose to stay has not been back yet.
+    window.addEventListener('pagehide', function () { store(BACK_KEY, { from: here, at: Date.now() }); }, { once: true });
     leave(go || goHome);
   }
 
