@@ -343,7 +343,7 @@
   </div>
 </div>
 
-<script src="nigri-name-match.js?v=20261129-match"></script><script src="../record_pesukim/weekly-nigri-roster.js?v=20261223-b3names"></script><script src="nigri-failed-sends.js?v=20261224-failed"></script><script src="attendance-restore-core.js?v=20261221-restore"></script><script src="nigri-ids-core.js?v=20261206-ids"></script><script src="nigri-ids-setup.js?v=20261206-ids"></script>
+<script src="nigri-name-match.js?v=20261129-match"></script><script src="../record_pesukim/weekly-nigri-roster.js?v=20261225-attendance"></script><script src="nigri-failed-sends.js?v=20261224-failed"></script><script src="attendance-restore-core.js?v=20261221-restore"></script><script src="nigri-ids-core.js?v=20261206-ids"></script><script src="nigri-ids-setup.js?v=20261206-ids"></script>
 <script>
 // Attendance still uses the service's own Nigri account and the fixed B3 ET / WT lists, so only the owner may open it.
 // Teachers sync their own marks with their own Nigri login through School Marks.
@@ -395,29 +395,17 @@ const STATUS_OPTIONS = [
 // If every period lands in this set, he earns no Daily Points that day.
 const NON_ATTENDING_STATUSES = ["absent", "excused"];
 
+// The Nigri names come from the shared list (record_pesukim/weekly-nigri-roster.js), so a new boy is added in one place.
+// 'et' / 'wt' are the MORNING classes; an afternoon class has its own list (see nigriRoster).
+const NIGRI_LIST = window.WEEKLY_NIGRI_ROSTER || { rosters: {}, names: {}, attendanceReady: [] };
+function listNames(ids) { return (ids || []).map(id => NIGRI_LIST.names[id]); }
 const ROSTERS = {
-  "B3 WT": [
-    "Greenberg Ari",
-    "Rosenfeld Zev",
-    "Schtroks Levi",
-    "Simmonds Yisroel Aryeh",
-    "Vogel Leibel",
-    "Wolf Yisroel Arye Leib"
-  ],
-  "B3 ET": [
-    "Chaikin Mayer Chaim",
-    "Gourarie Yossi",
-    "Huebner Sholom DovBer",
-    "Lapine Moshe",
-    "Notik Kehos",
-    "Oirechman Yisroel",
-    "Raichik Berel",
-    "Raichman Moshe Tuvia",
-    "Rosenfeld Avrohom",
-    "Rozmarin Levi",
-    "Traxler Arik"
-  ]
+  "B3 WT": listNames(NIGRI_LIST.rosters.wt),
+  "B3 ET": listNames(NIGRI_LIST.rosters.et)
 };
+// Boys whose own Nigri number was checked in the sync service. The service stops the whole class at a name it has no number
+// for, so any other boy is marked on the screen and left out of the send. Never guessed.
+const NIGRI_READY = new Set(listNames(NIGRI_LIST.attendanceReady));
 
 const classSelect = document.getElementById("classSelect");
 const dateInput = document.getElementById("dateInput");
@@ -611,11 +599,12 @@ function rowHtml(idx) {
   const absent = isAllAbsent(r);
   const total = dayTotal(r);
   let note = "";
+  const noNumber = NIGRI_READY.has(r.name) ? "" : `<small class="warn no-nigri-number">No confirmed Nigri number: not sent to Nigri</small>`;
   if (dp.ready && !r.sid) note = `<small class="warn">Not matched to a Student Rewards student</small>`;
   else if (dp.ready && r.saved) note = `<small>Saved: ${r.saved.points} pts${r.saved.absent ? " (absent)" : ""}</small>`;
   const totalHtml = !dp.ready || !r.sid ? "—" : `${total}<small>${absent ? "absent" : "points"}</small>`;
   return `<div class="student-row${absent ? " all-absent" : ""}" data-row="${idx}">
-      <div class="student-name">${esc(r.name)}${note}</div>
+      <div class="student-name">${esc(r.name)}${noNumber}${note}</div>
       ${PERIOD_KEYS.map(key => periodSelectHtml(idx, key, r)).join("")}
       ${catCellsHtml(idx, r, absent)}
       <div class="dp-total">${totalHtml}</div>
@@ -747,7 +736,14 @@ syncBtn.addEventListener("click", async () => {
   }
   const selectedPeriods = new Set(selectedFields.filter(key => PERIOD_KEYS.includes(key)));
 
-  const students = rows.map(r => {
+  const ready = rows.filter(r => NIGRI_READY.has(r.name)), left = rows.filter(r => !NIGRI_READY.has(r.name)).map(r => r.name);
+  const leftText = left.length ? `Not sent (no confirmed Nigri number): ${left.join(", ")}` : "";
+  if (!ready.length) {
+    statusEl.className = "error";
+    statusEl.textContent = rows.length ? "Nothing was sent to Nigri.\n" + leftText : "The class list did not load, so nothing was sent. Refresh the page.";
+    return;
+  }
+  const students = ready.map(r => {
     const student = { name: r.name, attendance: {}, lateMinutes: {} };
     PERIOD_KEYS.forEach(key => {
       if (!selectedPeriods.has(key)) return;
@@ -783,7 +779,7 @@ syncBtn.addEventListener("click", async () => {
     const data = await res.json();
     if (res.ok && data.status === "success") {
       statusEl.className = "success";
-      statusEl.textContent = `✓ Synced successfully: ${selectedLabel}\n\n` + (data.detail || []).join("\n");
+      statusEl.textContent = `✓ Synced successfully: ${selectedLabel}\n\n` + (data.detail || []).join("\n") + (leftText ? "\n\n" + leftText : "");
       // Sent: keep the draft (Nigri's per-period marks live only here) but mark it sent, so a refresh still shows
       // these periods without calling them unsaved.
       markCurrentDraftSynced();
