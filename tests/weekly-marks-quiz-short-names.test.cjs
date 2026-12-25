@@ -14,10 +14,12 @@ test('Posuk Practice goes as Quiz; Chidon and Rashi as Classwork', () => {
 });
 
 test('the owner\'s example name, and a week that crosses a month', () => {
-  assert.equal(C.markName('posuk', C.weekRange('2026-12-13')), 'Posuk Practice Dec 13-19');
-  assert.equal(C.markName('chidon', C.weekRange('2026-12-13')), 'Chumash Chidon Dec 13-19');
-  assert.equal(C.markName('rashi', C.weekRange('2026-12-13')), 'Rashi Reading Dec 13-19');
-  assert.equal(C.markName('posuk', C.weekRange('2026-12-27')), 'Posuk Practice Dec 27-Jan 2');
+  // Hebrew dates since 25 Dec 2026 (the owner's example: Dec 20-26 is י׳–ט״ז טבת).
+  assert.equal(C.markName('posuk', C.weekRange('2026-12-20')), 'Posuk Practice י׳–ט״ז טבת');
+  assert.equal(C.markName('chidon', C.weekRange('2026-12-20')), 'Chumash Chidon י׳–ט״ז טבת');
+  assert.equal(C.markName('rashi', C.weekRange('2026-12-20')), 'Rashi Reading י׳–ט״ז טבת');
+  assert.equal(C.markName('posuk', C.weekRange('2026-12-27')), 'Posuk Practice י״ז–כ״ג טבת');
+  assert.equal(C.markName('posuk', C.weekRange('2027-01-03')), 'Posuk כ״ד טבת–א׳ שבט');
 });
 
 test('every name, and every retry name, fits in 30 characters for every week of two years', () => {
@@ -44,5 +46,5 @@ test('page: a name over 30 is refused before sending, the box stops at 30, and a
   assert.match(ui, /JSON\.stringify\(\{ v: 2, class_section/);
   assert.match(ui, /type ' \+ typeLabel/, 'the Save question says which type');
   const page = fs.readFileSync(__dirname + '/../sync-to-nigri/weekly-marks.html', 'utf8');
-  assert.ok(page.includes('weekly-practice-marks-core.js?v=20261221-pasuk') && page.includes('weekly-nigri.js?v=20261221-pasuk'), 'new versions so no old copy runs');
+  assert.ok(page.includes('weekly-practice-marks-core.js?v=20261225-hebrew') && page.includes('weekly-nigri.js?v=20261221-pasuk'), 'new versions so no old copy runs');
 });

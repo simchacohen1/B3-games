@@ -205,7 +205,7 @@ test('edited fields change what is sent; a blank field falls back to the default
   const p = edited.find(b => b.kind === 'posuk').body, c = edited.find(b => b.kind === 'chidon').body;
   assert.deepEqual([p.class_section, p.topic, p.type, p.test_name, p.date], ['B3 WT', 'Chumash', 'quiz', 'My quiz', '2026-11-19']);
   assert.ok(!('subject' in p), 'even an old remembered subject is never sent');
-  assert.deepEqual([c.topic, c.type, c.test_name], ['Chumash Comprehension', 'classwork', 'Chumash Chidon Nov 15-21']);
+  assert.deepEqual([c.topic, c.type, c.test_name], ['Chumash Comprehension', 'classwork', 'Chumash Chidon ה׳–י״א כסלו']);
 });
 test('a score keeps the results behind it: date, item, score, and how many were counted', () => {
   const r = C.weekRange('2026-11-18');

@@ -40,6 +40,7 @@
             "A Chossid is a Lamdan: a draft you have not sent now updates by itself when you save new ratings. Marks and comments you changed yourself stay.",
             "A Chossid is a Lamdan: Upload CSV fills in the week's marks and comments. Download blank CSV gives you the file with your boys already in it.",
             "Sync to Nigri: a send that did not go through is now listed on the page, with a short reason and how many boys were not saved. Boys' names are not kept there.",
+            "Weekly Marks to Nigri: the mark's name and description now use Hebrew dates, like Posuk Practice י׳–ט״ז טבת. You can still type your own name.",
             "Games: a teacher can start a game, join the boys' games, or play the computer.",
             "▶ Play on a tool's teacher page opens it for you: Shorashim, sample Homework, the Quiz Center, the Game Show buzzer and more."
           ]
