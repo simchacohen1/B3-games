@@ -46,11 +46,34 @@ test('Attendance: a boy without a confirmed Nigri number is marked and never sen
   expect(sent.length).toBe(1);
   expect(sent[0].students.map((s: any) => s.name)).toEqual(['Test Student A1', 'Test Student A2']);
 
+  // After a refresh he is still not sent. (The staging list starts full again, so he now counts as newly confirmed.)
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('#attendanceChoice').waitFor({ state: 'visible', timeout: 60000 });
+  await page.locator('#attendanceChoice').click();
+  await expect(row('Test Student A3')).toContainText('Not sent to Nigri yet', { timeout: 30000 });
+  await expect(page.locator('.not-sent-yet')).toHaveCount(1);
+  await expect(page.locator('#status')).toContainText('Test Student A3 can be sent now');
+  await page.locator('#status').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(SHOTS, '03-after-refresh-he-is-still-not-sent.png') });
+
+  // The retry sends only him; the other boys are not sent a second time.
+  await page.locator('#syncBtn').click();
+  await expect(page.locator('#status')).toContainText('Test Student A3 only; the others were already sent', { timeout: 30000 });
+  await page.screenshot({ path: path.join(SHOTS, '04-only-he-was-sent.png') });
+  expect(sent.length).toBe(2);
+  expect(sent[1].students.map((s: any) => s.name)).toEqual(['Test Student A3']);
+  await expect(page.locator('.not-sent-yet')).toHaveCount(0);
+
+  // Pressing Sync once more asks first; No (the default here) sends nothing.
+  await page.locator('#syncBtn').click();
+  await expect(page.locator('#status')).toContainText('Nothing was sent again');
+  expect(sent.length).toBe(2);
+
   // None confirmed: nothing goes out at all.
   await page.evaluate(() => (window as any).eval('NIGRI_READY.clear(); drawRows()'));
   await page.locator('#syncBtn').click();
   await expect(page.locator('#status')).toContainText('Nothing was sent to Nigri');
-  expect(sent.length).toBe(1);
+  expect(sent.length).toBe(2);
   await page.evaluate(() => localStorage.removeItem('syncToNigriDrafts'));
   await ctx.close();
 });

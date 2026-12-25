@@ -9,19 +9,20 @@ const shared = () => { const w = {}; vm.runInNewContext(read('record_pesukim/wee
 const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); assert.ok(a >= 0 && b > a, from); return html.slice(a, b); };
 
 // The page's own code for the lists, the rows and the send, with stand-ins for the screen and for Nigri.
-function page({ W = shared(), value = 'B3 ET', classes = [], draft = null, fields = ['davening', 'class1'] } = {}) {
+function page({ W = shared(), value = 'B3 ET', classes = [], draft = null, fields = ['davening', 'class1'], store = {}, again = false, during = null } = {}) {
   const sent = [], el = () => ({ textContent: '', className: '', disabled: false, on: {}, addEventListener(t, f) { this.on[t] = f; } });
   const box = { sent, classSelect: { value }, dateInput: { value: '2026-12-24' }, statusEl: el(), syncBtn: el(), attendanceAllowed: true, attendanceOwner: true, API_KEY: 'test-key',
     PERIOD_KEYS: ['davening', 'class1', 'class2', 'class3'], STATUS_OPTIONS: ['present', 'absent', 'excused', 'late'].map(v => ({ value: v })),
-    dp: { teacherClasses: classes }, getSelectedSyncFields: () => fields, markCurrentDraftSynced() {}, updateButtons() {},
+    dp: { teacherClasses: classes, ready: false }, getSelectedSyncFields: () => fields, updateButtons() {}, drawRows() {}, asked: [], confirm: q => { box.asked.push(q); return again; },
+    localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     window: { WEEKLY_NIGRI_ROSTER: W, NigriAuth: { nigriClass: n => { const m = /b3[_ ](et|wt)/i.exec(n) || /^(et|wt)$/i.exec(n); return m ? 'B3 ' + m[1].toUpperCase() : n; },
-      request: async (p, o) => { sent.push({ path: p, body: JSON.parse(o.body) }); return { response: { ok: true, json: async () => ({ status: 'success', detail: ['ok'] }) } }; } } } };
+      request: async (p, o) => { sent.push({ path: p, body: JSON.parse(o.body) }); if (during) during(box); return { response: { ok: true, json: async () => ({ status: 'success', detail: ['ok'] }) } }; } } } };
   vm.createContext(box);
-  vm.runInContext(cut('const NIGRI_LIST =', 'const classSelect =') + cut('function nigriRoster()', "// A teacher's own Student Rewards classes") + cut('function makeRows(', 'function getSelectedSyncFields')
-    + 'let rows = [];' + cut('syncBtn.addEventListener("click"', '// --- Daily Points (Student Rewards)'), box);
-  box.draft = draft; vm.runInContext('rows = makeRows(nigriRoster() || [], draft)', box);
+  vm.runInContext(cut('const NIGRI_LIST =', 'const classSelect =') + 'let rows = [];' + cut('const DRAFTS_KEY =', 'function todayStr()') + cut('function nigriRoster()', "// A teacher's own Student Rewards classes") + cut('function makeRows(', 'function getSelectedSyncFields')
+    + cut('syncBtn.addEventListener("click"', '// --- Daily Points (Student Rewards)'), box);
+  box.draft = draft || JSON.parse(store.syncToNigriDrafts || '{}')[value + '__2026-12-24'] || null; vm.runInContext('rows = makeRows(nigriRoster() || [], draft)', box);
   const j = x => JSON.parse(JSON.stringify(x));
-  return { names: () => j(vm.runInContext('rows.map(r => r.name)', box)), rows: () => j(vm.runInContext('rows', box)), send: () => box.syncBtn.on.click(), sent, status: box.statusEl, box };
+  return { names: () => j(vm.runInContext('rows.map(r => r.name)', box)), rows: () => j(vm.runInContext('rows', box)), send: () => box.syncBtn.on.click(), sent, status: box.statusEl, box, left: () => vm.runInContext('notSentText()', box), set: (i, k, v) => vm.runInContext('rows[' + i + '].att.' + k + ' = "' + v + '"; rows[' + i + '].changedAt = Date.now(); saveCurrentDraft()', box) };
 }
 const pm = id => ({ value: 'x', classes: [{ id: 'x', b3ClassId: id, name: id }] });
 
@@ -97,4 +98,59 @@ test('staging gets fictional names for both the class list and the confirmed lis
   const src = read('staging/prepare-site.cjs');
   assert.match(html, /const ROSTERS\s*=\s*\{[\s\S]*?\n\};/); assert.match(html, /const NIGRI_READY\s*=\s*new Set\([^\n]*\);/);
   assert.match(src, /const NIGRI_READY=new Set\(\["Test Student A1"/);
+});
+
+// ---- a boy left out of a send stays "not sent", and nobody else is sent twice ----
+const small = ready => ({ rosters: { et: ['a', 'b', 'c'], wt: ['c'] }, names: { a: 'One Test', b: 'Two Test', c: 'Three Test' }, attendanceReady: ready });
+const namesOf = body => body.students.map(s => s.name);
+
+test('after a refresh the left-out boy is still not sent; once his number is confirmed only he goes', async () => {
+  const store = {}, first = page({ W: small(['a', 'b']), store }); await first.send();
+  assert.deepEqual(namesOf(first.sent[0].body), ['One Test', 'Two Test']);
+  const reload = page({ W: small(['a', 'b']), store });
+  assert.deepEqual(reload.rows().map(r => r.nigriLeft), [false, false, true]);
+  assert.match(reload.left(), /Not sent to Nigri yet: Three Test\./); assert.doesNotMatch(reload.left(), /can be sent now/);
+  const confirmed = page({ W: small(['a', 'b', 'c']), store });
+  assert.match(confirmed.left(), /Three Test can be sent now/);
+  await confirmed.send();
+  assert.equal(confirmed.sent.length, 1); assert.deepEqual(namesOf(confirmed.sent[0].body), ['Three Test']);
+  assert.match(confirmed.status.textContent, /Three Test only; the others were already sent/);
+  const after = page({ W: small(['a', 'b', 'c']), store });
+  assert.equal(after.left(), ''); assert.deepEqual(after.rows().map(r => r.nigriLeft), [false, false, false]);
+});
+
+test('sending again with nothing new asks first; No sends nothing, Yes sends everyone', async () => {
+  const store = {}, W = small(['a', 'b']); await page({ W, store }).send();
+  const no = page({ W, store }); await no.send();
+  assert.equal(no.sent.length, 0); assert.equal(no.box.asked.length, 1); assert.match(no.status.textContent, /Nothing was sent again/);
+  const yes = page({ W, store, again: true }); await yes.send(); assert.deepEqual(namesOf(yes.sent[0].body), ['One Test', 'Two Test']);
+});
+
+test('a changed boy goes again, and a period not sent before goes for everyone', async () => {
+  const store = {}, W = small(['a', 'b']); await page({ W, store }).send();
+  const p = page({ W, store }); p.set(1, 'class1', 'absent'); await p.send();
+  assert.deepEqual(namesOf(p.sent[0].body), ['Two Test']); assert.deepEqual(p.sent[0].body.students[0].attendance, { davening: 'present', class1: 'absent' });
+  const next = page({ W, store, fields: ['class2'] }); await next.send(); assert.deepEqual(namesOf(next.sent[0].body), ['One Test', 'Two Test']);
+});
+
+test('a send that failed marks nobody as sent, so the retry sends everyone', async () => {
+  const store = {}, W = small(['a', 'b']), bad = page({ W, store });
+  bad.box.window.NigriAuth.request = async () => ({ response: { ok: false, json: async () => ({ status: 'error' }) } }); await bad.send();
+  assert.match(bad.status.textContent, /Sync failed/);
+  const p = page({ W, store }); assert.equal(p.left(), ''); await p.send(); assert.deepEqual(namesOf(p.sent[0].body), ['One Test', 'Two Test']);
+});
+
+test('changing class, or a boy, while Nigri is saving keeps the right record', async () => {
+  const store = {}, W = small(['a', 'b']);
+  const moved = page({ W, store, during: box => { box.classSelect.value = 'B3 WT'; vm.runInContext("rows = makeRows(['Three Test'], null)", box); } }); await moved.send();
+  const drafts = JSON.parse(store.syncToNigriDrafts);
+  assert.equal(drafts['B3 WT__2026-12-24'], undefined, 'the other class is not marked');
+  assert.deepEqual(Object.values(drafts['B3 ET__2026-12-24'].students).map(s => [Object.keys(s.nigriSent).length, s.nigriLeft]), [[2, false], [2, false], [0, true]]);
+  const store2 = {}, edited = page({ W, store: store2, during: box => vm.runInContext("rows[0].att.class1 = 'late'", box) }); await edited.send();
+  const p = page({ W, store: store2 }); await p.send(); assert.deepEqual(namesOf(p.sent[0].body), ['One Test'], 'the change made meanwhile is still unsent');
+});
+
+test('a draft from before this change has no record per boy, so the first send still sends everyone', async () => {
+  const draft = { savedAt: 5, syncedAt: 9, students: { 'One Test': { attendance: { davening: 'absent' }, changedAt: 5 } } };
+  const p = page({ W: small(['a', 'b']), draft }); await p.send(); assert.deepEqual(namesOf(p.sent[0].body), ['One Test', 'Two Test']);
 });
