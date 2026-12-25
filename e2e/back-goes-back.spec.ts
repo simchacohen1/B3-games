@@ -52,6 +52,17 @@ for (const [size, width, height] of [['laptop', 1366, 768], ['phone', 390, 844]]
   await expect(page.locator('.cp-topbar #b3NavHome')).toBeVisible(); await expect(page.locator('#b3BackNav')).toHaveCount(1);
 });
 
+test('a double tap on Back is one step back', async ({ context }) => {
+  test.setTimeout(60_000);
+  await wire(context, 'teacher');
+  const page = await context.newPage();
+  await open(page, 'whats-new/index.html'); await open(page, 'word-bank/index.html'); await open(page, 'gematria/index.html');
+  await page.evaluate(() => { const b = document.getElementById('b3NavBack')!; b.click(); b.click(); });
+  await page.waitForTimeout(4000);
+  expect(new URL(page.url()).pathname).toBe('/word-bank/index.html');
+  expect(await page.evaluate(() => (window as any).navigation.currentEntry.index), 'a real step back, not a new page').toBe(await page.evaluate(() => (window as any).navigation.entries().length - 2));
+});
+
 // A boy who is recording taps Back; the browser asks, he chooses to stay: asked once, nothing lost. Asked again and he leaves: the page before.
 test('Back while recording: Stay stays, and asks only once', async ({ context }) => {
   test.setTimeout(60_000);

@@ -79,7 +79,8 @@
 
   // ---------- where Back goes ----------
   // Returns a function that goes there, or null when there is no page to go back to.
-  var triedKey = '';
+  var triedKey = '', triedAt = 0;
+  window.addEventListener('pageshow', function (e) { if (e.persisted) triedKey = ''; });   // this page again, kept by the browser
   function previousPage() {
     var here = pathOf(location.href), nav = window.navigation;
     if (nav && nav.entries && nav.currentEntry && nav.traverseTo) {
@@ -90,8 +91,9 @@
         if (url && (pathOf(url) === here || wasLocked(url))) continue;
         return (function (key, address, steps) { return function () {
           // He tapped Back before and stayed (the browser asked first): the browser ignores the same step a second time, so go another way.
+          if (triedKey === key && Date.now() - triedAt < 1000) return;   // a double tap is one tap
           if (triedKey === key) { if (address) location.href = address; else history.go(steps); return; }
-          triedKey = key;
+          triedKey = key; triedAt = Date.now();
           var r = nav.traverseTo(key); if (r && r.finished) { r.committed.catch(stayed); r.finished.catch(function () {}); }
         }; })(list[i].key, url, i - nav.currentEntry.index);
       }
