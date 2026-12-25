@@ -5,7 +5,7 @@
 const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
 const {saveOneLock}=require('./one-lock-save-core.cjs');
-const {statusOf}=require('./one-lock-status-core.cjs');
+const {statusOf,permission}=require('./one-lock-status-core.cjs');
 const OWNER_EMAIL='owner@funtorahtools-staging.test';
 if(!admin.apps.length)admin.initializeApp();
 require('./firebase-resource-targets.cjs').assertNoProductionFirebaseTarget(admin.apps[0]);
@@ -32,7 +32,9 @@ exports.oneLockSave=onRequest({region:'us-central1',cors:STAGING_ORIGINS,maxInst
 });
 
 // What is open right now, for a boy's pages and the teacher bar (one-lock-status-core.cjs). Reads only.
-exports.oneLockStatus=onRequest({region:'us-central1',cors:STAGING_ORIGINS,maxInstances:20},async(req,res)=>{
+// No `cors` option: it cannot tell the browser to remember the permission, which doubled the calls (permission() does both).
+exports.oneLockStatus=onRequest({region:'us-central1',maxInstances:20},async(req,res)=>{
+ if(permission(req,res,STAGING_ORIGINS))return;
  res.set('Cache-Control','no-store');
  if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
  if(Buffer.byteLength(JSON.stringify(req.body||{}))>4096)return res.status(413).json({error:'Request too large.'});
