@@ -27,6 +27,12 @@ test('grading code is the production code, unchanged', () => {
   assert.ok(index.includes(head));
 });
 
+test('the question tools on staging know only the fictional owner', () => {
+  const tools = fs.readFileSync(path.join(out, 'chumash-question-sets.js'), 'utf8');
+  assert.match(tools, /owner@funtorahtools-staging\.test/);
+  assert.doesNotMatch(tools, /simcha5770/);
+});
+
 test('CORS allows only the staging site', () => {
   assert.match(paidApi, new RegExp('const ALLOWED_ORIGINS = \\[' + JSON.stringify(STAGING_ORIGIN).replace(/[.\/]/g, '\\$&') + '\\];'));
   assert.doesNotMatch(paidApi, /funtorahtools\.com|github\.io/);
