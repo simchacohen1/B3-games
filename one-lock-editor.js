@@ -38,7 +38,9 @@
 
   function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; }
   // Heads-up after a save: boys an Open now does not reach (another class's time), and clashes with another class's free time.
+  var noted = [];   // the lines showing now
   function notes(list) {
+    noted = list || [];
     var seenLine = {}, lines = (list || []).filter(function (l) { if (!l || seenLine[l]) return false; seenLine[l] = true; return true; });
     var ul = $('notesList'); ul.textContent = '';
     lines.forEach(function (l) { var li = document.createElement('li'); li.textContent = l; ul.appendChild(li); });
@@ -195,7 +197,7 @@
   // single tools. The block running now is marked; what was changed by hand for now is said apart, above, because it is not the schedule.
   // Saved exactly as before: School days and Friday by their class times, "free" for before and after school, "off" for days off.
   var SECTION = { every: 'School days', fri: 'Friday', free: 'Before and after school', off: 'Days off' };
-  var COLUMNS = [{ key: 'every', title: 'School days', sub: 'Monday – Thursday' }, { key: 'fri', title: 'Friday', sub: '' }, { key: 'off', title: 'Days off', sub: 'Shabbos, Sunday and any day without class' }];
+  var COLUMNS = [{ key: 'every', title: 'School days', sub: 'Monday – Thursday' }, { key: 'fri', title: 'Friday', sub: '' }, { key: 'off', title: 'Days off', sub: 'Shabbos, Sunday and weekdays without class times' }];
   var editing = null;   // the block in the small window: { col, sec, kind: 'p' class | 'b' recess | 's' other time, win, id }
   var span = function (r) { return show12(r.start) + ' – ' + (r.end === '23:59' ? 'midnight' : show12(r.end)); };
   function hoursOf(col) {
@@ -456,7 +458,12 @@
     });
     return best;
   }
-  function isOpenFor(id, boy) { var n = newestFor(id, boy); return n && n.who === 'boys' ? n.items[id] : isOpenNow(id); }
+  // A tool switched off for ONE boy (Students & passcodes) stays closed for him, whatever is open for his class: his page checks his
+  // own switch first (game-gate.js, the home page). shared/boy-tool-switches.js says which switch goes with which item.
+  var W = window.B3BoySwitches;
+  var offFor = function (id) { return W && boys ? boys.filter(function (b) { return W.isOff(b.tools, id, P); }) : []; };
+  var isOff = function (id, boy) { return offFor(id).some(function (b) { return b.id === boy; }); };
+  function isOpenFor(id, boy) { if (isOff(id, boy)) return false; var n = newestFor(id, boy); return n && n.who === 'boys' ? n.items[id] : isOpenNow(id); }
   var chosenBoys = function () { return nowWho === 'boys' ? Object.keys(nowBoys) : []; };
   // One item for whoever is chosen at the top: 'open', 'closed', or 'some' (open for some of the chosen boys only).
   function itemState(id) {
@@ -483,7 +490,15 @@
   }
   function drawBanner() {
     var box = $('banner'), title = $('bannerTitle'), list = $('bannerList'), pre = $('bannerPreview');
+    $('emergencyOff').hidden = !(pic && pic.emergency && isOwner);
     if (!cid || !pic) { box.removeAttribute('data-state'); title.textContent = cid ? 'Checking…' : ''; list.textContent = ''; pre.hidden = true; return; }
+    // The owner's lock on everything beats this whole page: say so, instead of only "closed".
+    if (pic.emergency) {
+      box.setAttribute('data-state', 'emergency'); pre.hidden = true;
+      title.textContent = '🚨 The emergency lock is ON: everything is closed for every class';
+      list.textContent = 'Only Class Pointer works. What is set here counts again when the emergency lock is turned off' + (isOwner ? '.' : ' by the owner.');
+      return;
+    }
     var open = openList();
     box.setAttribute('data-state', open.length ? 'open' : 'closed');
     title.textContent = open.length ? 'The site is OPEN for your boys right now' : 'The site is CLOSED for your boys right now';
@@ -525,7 +540,20 @@
     if (nowWho === 'boys') body.boys = whom;
     asking = null;
     send(body, function (j) { return name + (on ? ' is open' : ' is closed') + (whom.length ? ' for ' + (whom.length === 1 ? boyName(whom[0]) : whom.length + ' boys') : '') + ' until ' + when(j.until) + '.'; }, true)
-      .then(function (ok) { if (ok) { nowMinutes = 0; nowPick = {}; picking = false; drawNow(); } });
+      .then(function (ok) { if (ok) { nowMinutes = 0; nowPick = {}; picking = false; drawNow(); if (on) stillOff(items, whom); } });
+  }
+  // What is switched off for a boy, in words. Every Arcade game goes by one switch, so it is said once.
+  function offWords(ids) {
+    var arcade = function (id) { return W.switchesOf(id, P)[0] === 'multiplayer-center'; }, games = ids.filter(arcade), rest = ids.filter(function (id) { return !arcade(id); });
+    return [rest.length ? whatOf(rest) : '', games.length > 1 ? 'all Arcade games' : games.length ? whatOf(games) : ''].filter(Boolean).join(', ');
+  }
+  // After an Open: the boys it does not reach, because the tool is switched off for them.
+  function stillOff(items, whom) {
+    var lines = (boys || []).filter(function (b) { return !whom.length || whom.indexOf(b.id) >= 0; }).map(function (b) {
+      var ids = items.filter(function (id) { return isOff(id, b.id); });
+      return ids.length ? b.name + ': still closed, because it is switched off for him in Students & passcodes (' + offWords(ids) + ').' : '';
+    }).filter(Boolean);
+    if (lines.length) notes(noted.concat(lines));
   }
   var boyName = function (id) { var b = (boys || []).filter(function (x) { return x.id === id; })[0]; return b ? b.name : 'a boy'; };
   function act(text, aria, items, on, name, one, look) {
@@ -581,15 +609,21 @@
     icon.setAttribute('aria-hidden', 'true');
     var ends = state === 'open' && !chosenBoys().length && Number(pic.closes[i.id]) || 0;
     var says = !state ? '…' : state === 'some' ? chosenBoys().filter(function (b) { return isOpenFor(i.id, b); }).length + ' of ' + chosenBoys().length + ' boys' : state === 'open' ? 'Open' + (ends ? ' until ' + when(ends).replace('midnight tonight', 'midnight') : '') : 'Closed';
-    var text = el('span', { className: 'nm' }, [el('b', { text: look.name }), el('small', { text: says })]);
+    // Switched off for some boys: said on the item itself, because "Open" is not true for them.
+    var off = offFor(i.id), chosen = chosenBoys(), who = off.filter(function (b) { return !chosen.length || chosen.indexOf(b.id) >= 0; });
+    var offText = !who.length ? '' : chosen.length && who.length === chosen.length ? 'Switched off for ' + (who.length === 1 ? 'him' : 'them') : 'off for ' + who.length + (who.length === 1 ? ' boy' : ' boys');
+    var small = !offText || !state ? says : /^S/.test(offText) ? offText : (state === 'open' ? 'Open' : says) + ' · ' + offText;
+    var full = look.name + ': ' + says + (who.length ? '. Switched off for ' + who.map(function (b) { return b.name; }).join(', ') : '');
+    var text = el('span', { className: 'nm' }, [el('b', { text: look.name }), el('small', { text: small, className: offText && state ? 'off' : '' })]);
     if (picking) {
-      return el('button', { type: 'button', className: 'item pick', 'aria-pressed': String(!!nowPick[i.id]), 'data-item': i.id, 'data-state': state, 'data-k': 'i' + i.id, title: look.name + ': ' + says, onclick: function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; drawNow(); } },
+      return el('button', { type: 'button', className: 'item pick', 'aria-pressed': String(!!nowPick[i.id]), 'data-item': i.id, 'data-state': state, 'data-k': 'i' + i.id, title: full, onclick: function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; drawNow(); } },
         [icon, text, el('span', { className: 'box', text: nowPick[i.id] ? '✓' : '' })]);
     }
     var kids = [icon, text];
-    if (state !== 'open') kids.push(act('Open', 'Open ' + look.name, [i.id], true, look.name, true));
+    // Nothing to open for boys whose own switch is off: it is turned on again in Students & passcodes.
+    if (state !== 'open' && !/^S/.test(offText)) kids.push(act('Open', 'Open ' + look.name, [i.id], true, look.name, true));
     if (state === 'open' || state === 'some') kids.push(act('Close', 'Close ' + look.name, [i.id], false, look.name, true));
-    return el('div', { className: 'item', 'data-item': i.id, 'data-state': state, title: look.name + ': ' + says }, kids);
+    return el('div', { className: 'item', 'data-item': i.id, 'data-state': state, title: full }, kids);
   }
   function drawRows() {
     var box = $('rows'); box.textContent = '';
@@ -627,6 +661,8 @@
     var box = $('active'), list = activeNow().filter(function (n) { return n.items && Object.keys(n.items).length; }).sort(function (a, b) { return Number(b.at) - Number(a.at); });
     box.textContent = '';
     box.appendChild(el('b', { text: '⚡ By hand now' }));
+    var off = (boys || []).map(function (b) { var ids = allIds().filter(function (id) { return isOff(id, b.id); }); return ids.length ? b.name + ' (' + offWords(ids) + ')' : ''; }).filter(Boolean);
+    if (off.length) box.appendChild(el('span', { className: 'offBoys', id: 'offBoys', style: 'order:9', title: 'Changed in Students & passcodes: ' + off.join(', '), text: '🚫 Switched off for one boy, so closed for him: ' + off.slice(0, 3).join(', ') + (off.length > 3 ? ' and ' + (off.length - 3) + ' more' : '') }));
     if (!list.length) { box.appendChild(el('span', { className: 'none', text: 'Nothing. The weekly schedule decides.' })); return; }
     if (list.some(function (n) { return n.who === 'boys'; })) { if (!boys) loadBoys(); }
     list.forEach(function (n) {
@@ -652,7 +688,7 @@
       var m = s.val() || {};
       if (forClass !== cid) return;
       boys = Object.keys(m).filter(function (id) { return VALID.test(id) && m[id] && m[id].active !== false; })
-        .map(function (id) { return { id: id, name: String(m[id].name || m[id].displayName || id).slice(0, 40) }; })
+        .map(function (id) { return { id: id, name: String(m[id].name || m[id].displayName || id).slice(0, 40), tools: m[id].toolAccess || null }; })
         .sort(function (a, b) { return a.name.localeCompare(b.name); });
       drawNow();
     }, function () { if (forClass !== cid) return; boysFor = ''; boys = []; say('Could not load the boys of this class.', true); drawNow(); });
@@ -715,6 +751,10 @@
     $('planLink').href = 'one-lock.html' + (q ? q + '&' : '?') + 'page=plan';
     $('backLink').href = 'one-lock.html' + q;
     $(view === 'plan' ? 'planLink' : 'backLink').setAttribute('aria-current', 'page');
+    // What the old Class Access screen held besides the lock (admin.html, part=...): which tools a class has, and the owner's emergency lock.
+    var part = function (name) { return 'admin.html?tab=access&embed=1&part=' + name + (cid ? '&class=' + encodeURIComponent(cid) : ''); };
+    $('toolsLink').href = part('tools'); $('toolsLink').hidden = !cid || !!(D && D.isB3(cid));
+    $('emergencyLink').href = $('emergencyOff').href = part('emergency'); $('emergencyLink').hidden = !isOwner;
     if (view === 'plan') document.title = 'Weekly schedule · What\'s open, when';
   }
   function drawList() {
@@ -733,12 +773,21 @@
     var id = $('pick').value;
     if (id !== cid && (!isDirty() || confirm('Leave without saving your changes to this class?'))) choose(id); else drawList();
   });
+  // Opened from the Home padlock: its window names this page and the class (index.html).
+  function tellHost(id) {
+    if (window.parent === window) return;
+    try { window.parent.postMessage({ type: 'b3-class-access-class', lock: true, user: hosted, classId: id, className: (classes.filter(function (c) { return c.id === id; })[0] || {}).name || id }, location.origin); } catch (e) { /* not ours */ }
+    hosted = true;
+  }
+  var hosted = false;   // false = the first class shown, true = the teacher picked another one here
   function choose(id) {
     if (stopWatch) stopWatch();
     if (user && liveOn !== null) checkLive(id);
     cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; timesRaw = null; timesDirty = false; wholeWeek = false; pic = null; asking = null; nowWho = 'class'; nowMinutes = 0; picking = false; boysFor = ''; notes([]); say('Loading…');
     loadTimes(id);
     try { localStorage.setItem('b3OneLockClass', id); } catch (e) { /* not needed */ }
+    tellHost(id);
+    if (view === 'now') loadBoys();   // for the boys' own switched-off tools
     drawList(); loadDrafts(true); draw();
     var ref = db.ref('b3Games/workspaces/' + wid + '/oneLock/' + id), first = true;
     var on = ref.on('value', function (snap) {
@@ -792,7 +841,7 @@
   }
   function checkLive(forClass) {
     return status({ classId: forClass }).then(function (j) {
-      if (forClass !== cid) return; liveOn = j.on === true; var p = liveOn ? j : j.preview; pic = p && Array.isArray(p.open) ? { open: p.open, closes: p.closes || {} } : null; if (j.owner && j.switch) { isOwner = true; switchOn = j.switch.on === true; } showLive(); if (view === 'now') draw(); else drawNow();
+      if (forClass !== cid) return; liveOn = j.on === true; var p = liveOn ? j : j.preview; pic = p && Array.isArray(p.open) ? { open: p.open, closes: p.closes || {}, emergency: p.emergency === true } : null; if (j.owner && j.switch) { isOwner = true; switchOn = j.switch.on === true; } showLive(); if (view === 'now') draw(); else drawNow();
       // Ask again just after the next thing closes, so a row never says "until 10:42" after 10:42.
       clearTimeout(endTimer);
       var t = Date.now(), next = pic ? Object.keys(pic.closes).map(function (i) { return Number(pic.closes[i]) || 0; }).filter(function (x) { return x > t; }) : [];

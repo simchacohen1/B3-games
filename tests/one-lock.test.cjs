@@ -259,9 +259,9 @@ test('clash warning: closing what another teacher opened warns too; class hours 
 // Step 3 (the teacher's settings page) loads it to show and save settings. Step 5: the server's lock checks load it through
 // one-lock-server.cjs, only while the switch is on. Step 6: the boys' pages, the Arcade and the teacher bar never decide by themselves:
 // they ask the server (oneLockStatus, one-lock-status-core.cjs) through shared/one-lock-client.js, so they show what the server checks.
-const USERS = ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions-staging/one-lock-status-core.cjs', 'backend/functions-staging/one-lock.cjs',
+const USERS = ['admin.html', 'backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions-staging/one-lock-status-core.cjs', 'backend/functions-staging/one-lock.cjs',
   'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock-server.cjs', 'backend/functions/one-lock-status-core.cjs', 'backend/functions/one-lock.cjs',
-  'game-gate.js', 'index.html', 'multiplayer/center.js', 'one-lock-editor.js', 'one-lock.html', 'shared/one-lock-client.js', 'student-lock.js', 'teacher-global-controls.js'];
+  'class-schedule-editor.js', 'game-gate.js', 'index.html', 'multiplayer/center.js', 'one-lock-editor.js', 'one-lock.html', 'shared/one-lock-client.js', 'shared/one-lock-door.js', 'student-lock.js', 'teacher-global-controls.js'];
 test('one source: the boys\' pages use the one lock only through the server\'s answer (one-lock-client.js), never their own copy of the rules', () => {
   const root = path.join(__dirname, '..');
   const files = execFileSync('git', ['ls-files', '*.html', '*.js', '*.cjs', '*.mjs'], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(f => f && !f.startsWith('tests/') && f !== 'shared/one-lock.js');
@@ -290,7 +290,7 @@ test('Open now ends with the class time or break from Class times, on the page a
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
   assert.match(js, /ends = endsNow\(\)/);
   assert.match(js, /' until ' \+ when\(j\.until\)/, 'the message says the end the server saved');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261225-week1/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261226-door1/);
 });
 
 // Owner, 22 Dec 2026: teachers asked for "open for 10 minutes" again. Both places offer the same choice, and it is what the server takes.

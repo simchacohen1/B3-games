@@ -96,8 +96,12 @@ html.embed .ta-panel{padding:16px 12px}
 html.panelmode body{grid-template-columns:1fr}html.panelmode .shell{grid-template-columns:minmax(0,1fr)}
 html.panelmode aside,html.panelmode .topbar{display:none!important}
 html.panelmode .workspace{height:100vh!important}
+/* part=tools / part=emergency: only that one control, opened from the lock page (one-lock.html) while the new lock is on. */
+html.part-tools .cp-status,html.part-tools .cp-bigswitch,html.part-tools .cp-modes,html.part-tools .cp-os,html.part-tools .cp-star,html.part-tools .cp-sub,html.part-tools .cp-emergency,html.part-tools .cp-switch{display:none!important}
+.cp-part{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}.cp-part h2{margin:0;font-size:20px}.cp-part a{font-weight:800;color:#1d4ed8}.cp-part p{margin:0;flex:1 1 100%;color:#475569}
 </style>
 <script defer src="teacher-global-bootstrap.js?v=20261020"></script>
+<script src="shared/one-lock-client.js?v=20261220-ol6"></script><script src="shared/one-lock-door.js?v=20261226-door1"></script>
 <script src="student-lock-core.js?v=20261130-openwin"></script><script src="class-day.js?v=20261215-day1"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
@@ -348,12 +352,36 @@ function startOwnerControl(){
   if(!cpTimer)cpTimer=setInterval(()=>{if(currentTab==="access"&&isOwnerNow())renderOwnerControl()},30000);
   renderOwnerControl();
 }
+// While the new lock is on, the boys follow only "What's open, when": this old screen would contradict it, so it opens that page
+// instead (shared/one-lock-door.js). Off: this screen, as always. Its settings are kept either way.
+let cpDoor=null,cpLeaving=false;
+// One small part of this screen, linked from the lock page: "tools" (which tools the class has) or "emergency" (the owner's lock on everything).
+const cpPart=(()=>{try{const p=adminParams.get("part");if(p!=="tools"&&p!=="emergency")return "";document.documentElement.classList.add("part-"+p);return p}catch(e){return ""}})();
+function cpDoorMode(){
+  if(cpPart||currentTab!=="access"||typeof B3OneLockDoor==="undefined")return "off";
+  if(!cpDoor)cpDoor=B3OneLockDoor.create({token:()=>{const w=frame.contentWindow,user=typeof w?.firebase?.auth==="function"?w.firebase.auth().currentUser:null;return user?user.getIdToken():""},onChange:()=>{if(currentTab==="access")renderOwnerControl()}});
+  return cpDoor.mode(cpClass);
+}
+function cpPartHead(title,line){return '<div class="cp-part"><h2>'+title+'</h2><a href="'+cpEsc(typeof B3OneLockDoor==="undefined"?"one-lock.html":B3OneLockDoor.url(cpClass,{embed:embedMode}))+'">← What’s open, when</a><p>'+line+'</p></div>'}
+function cpEmergencyPart(panel){
+  const on=cpSettings.siteEnabled===false,owner=isOwnerNow();
+  panel.innerHTML='<div class="cp-wrap"><div class="ta-card">'+cpPartHead("🚨 Emergency lock",on?"It is ON: everything is closed for every class. Only Class Pointer works.":"It is off. Turning it on closes everything for every class at once, except Class Pointer.")
+    +(owner?'<button type="button" id="cpEmergencySwitch" class="cp-toggle '+(on?"open":"closed")+'"'+(cpBusy?" disabled":"")+'>'+(on?"Turn emergency lock off":"Turn emergency lock on")+'</button>':'<p>Only the owner can change it.</p>')+'<div class="cp-msg" id="cpMsg">'+cpEsc(cpMsg)+'</div></div></div>';
+  const b=document.getElementById("cpEmergencySwitch");
+  if(b)b.onclick=()=>{if(confirm(on?"Turn the emergency lock off? Every class goes back to its normal settings.":"Close everything for EVERY class now?"))cpSave(()=>cpApi().updateSiteEnabled(on),on?"Emergency lock off ✓":"Emergency lock on ✓")};
+}
 function renderOwnerControl(){
-  if(cpClass!==cpHostedClass){cpHostedClass=cpClass;cpTellHost();}
+  if(cpLeaving)return;
   const panel=document.getElementById("ownerControlPanel"),api=cpApi();
+  const door=cpDoorMode();
+  if(door==="on"){cpLeaving=true;location.replace(B3OneLockDoor.url(cpClass,{embed:embedMode||adminParams.get("panel")==="1"}));return}
+  if(door==="checking"){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">'+(typeof B3Loading!=='undefined'?B3Loading.spinnerHTML():'')+'</div></div>';return}
+  if(cpClass!==cpHostedClass){cpHostedClass=cpClass;cpTellHost();}
+  if(cpPart==="emergency"&&cpSettings&&api)return cpEmergencyPart(panel);
   if(!cpSettings||!api){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">'+(typeof B3Loading!=='undefined'?B3Loading.spinnerHTML():'')+'</div></div>';return}
   if(!CP_CLASSES.length){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">No active classes yet. Add one in Administration.</div></div>';return}
   if(!["et","wt"].includes(cpClass))return renderOwnerPlatformClass(panel);
+  if(cpPart==="tools"){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">'+cpPartHead("🧰 Tools for "+(cpClass==="et"?"B3 ET":"B3 WT"),"B3 ET and B3 WT have every tool. What is open, and when, is on “What’s open, when”.")+'</div></div>';return}
   const s=cpSettings,cls=cpClass,info=api.describeClassAccess(s,cls),access=s.classAccess?.[cls]||{mode:"auto"};
   const stars=api.activeLockedGameList?api.activeLockedGameList(s,cls):String(s.classLockedGameOverride?.[cls]||"").split(",").map(v=>v.trim()).filter(Boolean);
   const starUntil=id=>{const ms=api.lockedGameExpiry?api.lockedGameExpiry(s,cls,id):0;return ms?" · until "+new Date(ms).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"}):""};
@@ -488,6 +516,7 @@ function renderOwnerPlatformClass(panel){
    return '<div class="cp-row"><button type="button" class="cp-star'+(starred?" on":"")+'" data-cp-newstar="'+cpEsc(t.id)+'" title="'+(starred?"Remove the star: this tool locks with the class":"Keep this tool open for students while the class is locked")+'" aria-label="Star '+cpEsc(t.name)+'"'+(cpBusy?" disabled":"")+'>⭐</button><div class="cp-name">'+cpEsc(t.name)+(starred?'<small>'+(isOpen?"⭐ will stay open if you lock the class":"⭐ open for students even though the class is locked")+' · until '+new Date(starMs).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"})+'</small>':'')+'</div><button type="button" class="cp-toggle '+(on?"open":"closed")+'" data-cp-grant="'+cpEsc(t.id)+'"'+(cpBusy?" disabled":"")+'>'+(on?"✅ Enabled":"⛔ Disabled")+'</button></div>';
  }).join("");
  panel.innerHTML='<div class="cp-wrap"><div class="cp-switch">'+cpClassTabs()+'</div>'
+  +(typeof cpPart!=="undefined"&&cpPart==="tools"?cpPartHead("🧰 Tools for "+cpEsc(name),"Which tools this class has. When they are open for the boys is on “What’s open, when”."):"")
   +(cpSettings?.siteEnabled===false&&!teacherMode?'<div class="cp-emergency">🚨 The global emergency lock is on for all classes. <button type="button" id="cpEmergencyOffNew">Turn emergency lock off</button></div>':"")
   +'<div class="cp-status '+(bigState==="open"?"open":"locked")+'"><div>'+(bigState==="open"?"✅ ":bigState==="mixed"?"⚠️ ":cpGamesOnly(st)?"🕒 ":"🔒 ")+cpEsc(name)+(bigState==="open"?" is OPEN":bigState==="mixed"?" is PARTLY LOCKED":cpGamesOnly(st)?" is in class":" is LOCKED")+'<small>'+cpEsc(B3ClassDay.words(st,Date.now()))+' '+(mixed?'Class is open but '+(lockedFeatures?lockedFeatures+' feature'+(lockedFeatures===1?' is':'s are')+' still locked':'a timed feature lock is active')+' — press OPEN to clear it. ':'Only this class is affected by the controls below. ')+(starCount&&!isOpen?'⭐ '+starCount+' starred tool'+(starCount===1?' is':'s are')+' open while locked. ':'')+(lockSchedules?lockSchedules+' weekly lock schedule(s) from a teacher still apply (that teacher clears it). ':'')+'</small></div></div>'
   +'<div class="cp-bigswitch">'+B3ClassDay.CHOICES.map(c=>'<button type="button" data-cp-big="'+c.id+'" class="'+(c.id==="locked"?"lock":c.id)+(st.choice===c.id?" on":"")+'"'+(cpBusy?" disabled":"")+'>'+c.icon+' '+c.name+'<small>'+c.line+'</small></button>').join("")+'</div>'

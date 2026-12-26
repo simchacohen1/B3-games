@@ -9,6 +9,8 @@ import { overlapsAtEverySize } from './helpers/overlap-detector';
 const { saveOneLock } = require('../backend/functions/one-lock-save-core.cjs');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const L = require('../shared/one-lock.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const D = require('../class-day.js');
 test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enough');
 
 const ROOT = path.join(__dirname, '..'), BASE = 'http://one-lock.test', W = 'b3Games/workspaces/b3-2026';
@@ -36,12 +38,15 @@ function world(now: number) {
   const set = (p: string, v: any) => { const k = p.split('/'), last = k.pop()!; const o = k.reduce((x: any, y) => (x[y] = x[y] || {}), data); if (v == null) delete o[last]; else o[last] = v; };
   const store = { get: async (p: string) => get(p), change: async (p: string, m: any) => { const out = m(get(p)) || {}; if (out.record !== undefined) set(p, out.record); return out; } };
   const clock = { now };
-  const status = () => {
-    const o = { emergency: false, classes: { testing: L.withTimes(get(REC), (get(SCHED) || {}).days || {}) } };
+  const flags = { on: true, emergency: false };   // the owner's switch, and his emergency lock
+  const timesOf = (id: string) => D.isB3(id) ? D.timesOf(id, { settings: { classAccess: { [id]: get(`b3Games/siteSettings/classAccess/${id}`) } } }) : (get(SCHED) || {}).days || {};
+  const status = (id = 'testing') => {
+    const o = { emergency: flags.emergency, classes: { [id]: L.withTimes(get(`${W}/oneLock/${id}`), timesOf(id)) } };
     const open = L.openItems(o, clock.now);
-    return { on: true, emergency: false, open, closes: Object.fromEntries(open.map((i: string) => [i, i === 'class-pointer' ? 0 : L.closesAt(o, i, clock.now)])), next: 0, now: clock.now };
+    const answer = { on: true, emergency: flags.emergency, open, closes: Object.fromEntries(open.map((i: string) => [i, i === 'class-pointer' ? 0 : L.closesAt(o, i, clock.now)])), next: 0, now: clock.now };
+    return flags.on ? answer : { on: false, preview: answer, now: clock.now };
   };
-  return { get, set, store, clock, status };
+  return { get, set, store, clock, status, flags };
 }
 type World = ReturnType<typeof world>;
 
@@ -57,13 +62,13 @@ const FIREBASE = `(function(){
   window.firebase={apps:[],initializeApp:function(){this.apps.push(1)},database:function(){return {ref:ref}},auth:function(){return auth}};
 })();`;
 
-async function open(page: Page, w: World, query = '') {
+async function open(page: Page, w: World, query = '', file = 'one-lock.html', cls = 'testing') {
   await page.clock.install({ time: w.clock.now });
   await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
     const json = (v: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(v), headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
     if (req.method() === 'OPTIONS') return json({});
-    if (url.pathname.endsWith('/oneLockStatus')) return json(w.status());
+    if (url.pathname.endsWith('/oneLockStatus')) return json(w.status((req.postDataJSON() || {}).classId));
     if (url.pathname.endsWith('/oneLockSave')) {
       try { return json(await saveOneLock(w.store, { uid: 't1', email: 't1@example.test', email_verified: true }, req.postDataJSON(), ++w.clock.now, { ownerOnly: false, ownerEmail: 'owner@example.test' })); }
       catch (e: any) { return json({ error: e.message }, e.code || 500); }
@@ -75,7 +80,7 @@ async function open(page: Page, w: World, query = '') {
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
   });
-  await page.goto(`${BASE}/one-lock.html?class=testing${query}`);
+  await page.goto(`${BASE}/${file}?class=${cls}${query}`);
 }
 const item = (page: Page, id: string) => page.locator(`#rows .item[data-item="${id}"]`);
 const group = (page: Page, id: string) => page.locator(`#rows .grow[data-cat=${id}]`);
@@ -285,4 +290,107 @@ test('nothing overlaps at any window size, on both parts, with boys chosen and t
   // The window is a real dialog over the page: only what is inside it counts.
   const inside = await page.locator('#exBody').evaluate(b => { const c = Array.from(b.querySelectorAll('button')).map(x => x.getBoundingClientRect()); return c.some((p, i) => c.some((q, j) => j > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1)); });
   expect(inside).toBe(false);
+});
+
+// ---------- one door (owner, 25 and 26 Dec 2026) ----------
+test('a tool switched off for one boy: said on the item and in one line, closed for him, and Open does not claim otherwise', async ({ page }) => {
+  const w = world(at('14:30'));
+  w.set(`${W}/classes/testing/members/m1/toolAccess`, { chazara: false, 'multiplayer-center': false });
+  await open(page, w);
+  await expect(item(page, 'chazara')).toContainText('Open · off for 1 boy');
+  await expect(item(page, 'checkers')).toContainText('Closed · off for 1 boy');   // every Arcade game goes by one switch
+  await expect(item(page, 'halacha')).toContainText('Open until 3:30 PM');
+  await expect(page.locator('#offBoys')).toContainText(/Avi Test \(Chazara.*, all Arcade games\)/);
+  expect(await fits(page)).toMatchObject({ page: 0, wide: 0 });
+  await shot(page, '11-switched-off-for-one-boy');
+  // The whole class: opens, and says whom it does not reach.
+  await page.getByRole('button', { name: 'Open Checkers' }).click();
+  await expect(page.locator('#notes')).toContainText('Avi Test: still closed, because it is switched off for him in Students & passcodes');
+  await page.locator('#notesClose').click();
+  // For him alone: closed, with nothing to press.
+  await page.getByRole('button', { name: 'Some boys…' }).click();
+  await page.locator('#nowBoys').getByRole('button', { name: 'Avi Test' }).click();
+  await expect(item(page, 'chazara')).toHaveAttribute('data-state', 'closed');
+  await expect(item(page, 'chazara')).toContainText('Switched off for him');
+  await expect(item(page, 'chazara').getByRole('button')).toHaveCount(0);
+  await expect(item(page, 'halacha')).toHaveAttribute('data-state', 'open');
+  await shot(page, '12-switched-off-for-him');
+  await page.locator('#nowBoys').getByRole('button', { name: 'Beni Test' }).click();
+  await expect(item(page, 'chazara')).toContainText('1 of 2 boys · off for 1 boy');
+  // His switch is never changed here.
+  expect(w.get(`${W}/classes/testing/members/m1/toolAccess`)).toEqual({ chazara: false, 'multiplayer-center': false });
+  expect(await overlapsAtEverySize(page)).toEqual([]);
+});
+
+test('the emergency lock: the page says everything is closed, whatever is set here', async ({ page }) => {
+  const w = world(at('14:30')); w.flags.emergency = true;
+  await open(page, w);
+  await expect(page.locator('#bannerTitle')).toHaveText(/emergency lock is ON: everything is closed for every class/);
+  await expect(page.locator('#rows .item[data-state=open]')).toHaveCount(0);
+  await expect(page.locator('#emergencyOff')).toBeHidden();   // a teacher cannot turn it off
+  await expect(page.locator('#emergencyLink')).toBeHidden();
+  await expect(page.locator('#toolsLink')).toHaveAttribute('href', /admin\.html\?tab=access&embed=1&part=tools&class=testing/);
+  await shot(page, '13-emergency');
+});
+
+test('the week is a regular week, and says so: holidays are not known', async ({ page }) => {
+  const w = world(at('14:30'));
+  await open(page, w, '&page=plan');
+  await expect(page.locator('#week')).toContainText('A regular week: it repeats every week. Holidays are not taken off by themselves');
+  await expect(page.locator('#pane .col[data-sec=off] .sub')).toHaveText('Shabbos, Sunday and weekdays without class times');
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+  await shot(page, '14-regular-week');
+});
+
+// The real cases of issue #1495: a time before the first class counts, one between two classes does not.
+test('B3 ET and B3 WT: time before school shows and counts; between classes the timetable says it is not used', async ({ page }) => {
+  const w = world(at('07:00'));
+  const row = (name: string) => ({ name, active: true, teacherIds: { t1: true }, members: {} });
+  for (const c of ['et', 'wt']) { w.set(`${W}/classes/${c}`, row(c.toUpperCase())); w.set(`${W}/teachers/t1/classIds/${c}`, true); }
+  const et = [{ start: '08:45', end: '10:17' }, { start: '12:44', end: '15:17' }], wt = [{ start: '12:20', end: '18:47' }];
+  const week = (d: unknown) => ({ mon: d, tue: d, wed: d, thu: d });
+  w.set('b3Games/siteSettings/classAccess', { et: { lockWindows: week(et) }, wt: { lockWindows: week(wt) } });
+  w.set(`${W}/oneLock/et`, { class: { every: { p1: { items: { homework: on } } } }, free: { every: {
+    s1: { start: '15:18', end: '21:44', open: { learning: on, tools: on } }, s2: { start: '06:30', end: '08:45', open: { learning: on, tools: on } }, s3: { start: '10:30', end: '12:00', open: { recess: on } } } } });
+  w.set(`${W}/oneLock/wt`, { free: { every: { s: { start: '06:01', end: '12:20', open: { tools: on } } } } });
+  await open(page, w, '&page=plan', 'one-lock.html', 'et');
+  const first = page.locator('#pane .col[data-sec=every] .block').first();
+  await expect(first).toContainText('Before school'); await expect(first).toContainText('6:30 am – 8:45 am'); await expect(first).toContainText('Now');
+  await expect(block(page, 'every', 's3')).toContainText('Not used: the class times decide then.');
+  await expect(page.locator('#pane .col[data-sec=every]')).toContainText('change their class times on the Class times page');
+  await shot(page, '15-et-before-school');
+  await open(page, w, '', 'one-lock.html', 'et');
+  await expect(item(page, 'chazara')).toContainText('Open until 8:45 AM');
+  await expect(item(page, 'checkers')).toHaveAttribute('data-state', 'closed');
+  w.clock.now = at('11:00');   // between the two classes: the break decides, not the time from 10:30
+  expect(w.status('et').open).not.toContain('checkers');
+  w.clock.now = at('07:00');
+  await open(page, w, '', 'one-lock.html', 'wt');
+  await expect(item(page, 'chazara')).toContainText('Open until 12:20 PM');
+  w.clock.now = at('12:20'); expect(w.status('wt').open).not.toContain('chazara');
+});
+
+test('Class times page: with the new lock on it sets times only and links to the Weekly schedule; off, it is as before', async ({ page }) => {
+  const w = world(at('14:30'));
+  await open(page, w, '', 'class-schedule.html');
+  await expect(page.locator('#lockPageLine')).toBeVisible();
+  await expect(page.locator('#explain')).not.toContainText('Keep to schedule');
+  await expect(page.locator('#lockPageLink')).toHaveAttribute('href', 'one-lock.html?class=testing&page=plan');
+  await expect(page.locator('#box')).toContainText('A regular week:');
+  await shot(page, '16-class-times-new-lock');
+  const plan = JSON.stringify(w.get(REC));
+  await page.getByLabel('Monday meeting 1 ends').fill('14:05');
+  await page.locator('#save').click();
+  await expect(page.locator('#status')).toHaveText('Saved.');
+  expect(w.get(SCHED).days.mon.a).toEqual({ start: '13:00', end: '14:05' }); expect(JSON.stringify(w.get(REC))).toBe(plan);
+  expect(await overlapsAtEverySize(page)).toEqual([]);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.locator('#lockPageLink').click();
+  await expect(page.locator('#pane .col[data-sec=every] .block[data-id=p1]')).toBeVisible();
+  // Off: the old words, no link.
+  w.flags.on = false; await page.evaluate(() => sessionStorage.clear());
+  await open(page, w, '', 'class-schedule.html');
+  await expect(page.locator('#explain')).toContainText('Keep to schedule', { timeout: 20000 });
+  await expect(page.locator('#lockPageLine')).toBeHidden();
+  await shot(page, '17-class-times-old-lock');
 });
