@@ -245,7 +245,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261216-follow1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261224-posuk1',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -260,11 +260,11 @@
     await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261215-fit4',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261222-tabs1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261218-ctl1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261222-scroll1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261223-word1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261223-word1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261224-posuk1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261223-gone1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261224-posuk1',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261215-copy1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261215-copy1',root).href).catch(()=>{});
@@ -1057,9 +1057,9 @@
       if(followingPresentation()){event.preventDefault();return}
       if(presentationView)return;
       if(activityPage){chooseView('hidden');return}
-      userClosed=true;lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';
+      userClosed=true;lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';saveView({closed:lessonId});
     });
-    reopen.addEventListener('click',()=>{if(lessonActive){userClosed=false;lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();lessonVideo.play?.().catch(()=>{})}});
+    reopen.addEventListener('click',()=>{if(lessonActive){userClosed=false;saveView({closed:''});lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();lessonVideo.play?.().catch(()=>{})}});
     function closeLessonCall(){cancelLater(lessonReceiveTimer);lessonReceiveTimer=null;const old=lessonCall;lessonCall=null;try{old?.close()}catch{}lessonVideo.srcObject=null;syncWaiting()}
     // ---------- What the student sees when there is no picture, and the connection sign ----------
     let connState='ok',rtt=0,lastPong=0,pingTimer=null,waitTimer=null,connSince=0,connTick=null,everConnected=false;
@@ -1085,6 +1085,9 @@
     let lessonHidden=false,sideMode=false,sideBad=false,sideRoom=null,sideTimer=null,sideShifted=[];
     function savedView(){try{const v=JSON.parse(sessionStorage.getItem(VIEW_KEY)||'null');return v&&v.room===presenceTarget?v:{}}catch{return{}}}
     function saveView(change){try{sessionStorage.setItem(VIEW_KEY,JSON.stringify({...savedView(),...change,room:presenceTarget}))}catch{}}
+    // He pressed Back to Activity on this same share (24 Dec 2026: it covered his page again after every reload or reconnect). It stays closed,
+    // with the button to open it, until the teacher shares something new or presses "Show large to everyone".
+    function closedBefore(id){return !presentationView&&!activityPage&&savedView().closed===id}
     function wantedView(){if(presentationView)return 'big';const v=savedView().view;return ['big','small','hidden'].includes(v)?v:activityPage?'small':'big'}
     function applyView(){const v=wantedView();if(v==='big'){if(smallMode)applySmall(false)}else applySmall(true,v==='hidden')}
     function chooseView(view){saveView({view});applyView();if(document.activeElement&&lessonOverlay.contains(document.activeElement))document.activeElement.blur()}   // the keys go back to the game
@@ -1176,7 +1179,7 @@
     shrinkBtn.addEventListener('click',()=>{if(idleOffer)idleDismissed=true;if(presentationView)applySmall(!smallMode);else chooseView(smallMode?'big':'small')});
     syncIdleButtons();
     closeShareBtn.addEventListener('click',()=>{
-      idleDismissed=true;userClosed=true;applySmall(false);
+      idleDismissed=true;userClosed=true;saveView({closed:lessonId});applySmall(false);
       lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';
     });
     let overlayShownAt=0,playBlocked=false,userClosed=false;   // userClosed: the student pressed Back to Activity himself
@@ -1319,10 +1322,10 @@
       refreshPresentationLock();
       if(!admitted||typeof message.id!=='string'||!message.id||message.id.length>120||typeof message.active!=='boolean')return;
       if(!message.active){if(message.id===lessonId){lessonActive=false;setPresenting(false);cancelLater(lessonRetryTimer);lessonRetryTimer=null;cancelLater(pendingLessonTimer);const waiting=pendingLessonCall;pendingLessonCall=null;try{waiting?.close()}catch{}closeLessonCall();lessonOverlay.style.display='none';reopen.style.display='none'}return}
-      if(lessonId!==message.id||!lessonActive){closeLessonCall();lessonId=message.id;lessonActive=true;setPresenting(true);userClosed=false;idleDismissed=false;applyView();lessonRetries=0;cancelLater(lessonRetryTimer);lessonRetryTimer=null;lessonReceiveTimer=later(retryLesson,15000);lessonStatus.textContent='Connecting to your teacher…';lessonOverlay.style.display='flex';watchWaiting();reopen.style.display='none'}
+      if(lessonId!==message.id||!lessonActive){closeLessonCall();lessonId=message.id;lessonActive=true;setPresenting(true);userClosed=closedBefore(message.id);idleDismissed=false;applyView();lessonRetries=0;cancelLater(lessonRetryTimer);lessonRetryTimer=null;lessonReceiveTimer=later(retryLesson,15000);lessonStatus.textContent='Connecting to your teacher…';lessonOverlay.style.display=userClosed?'none':'flex';watchWaiting();reopen.style.display=userClosed?'block':'none'}
       // "Show large to everyone": a number this boy has not seen yet for this share. It opens large here and on his next pages, until he picks again.
       if(Number.isInteger(message.large)&&message.large>0&&!presentationView&&savedView().large!==lessonId+':'+message.large){
-        saveView({view:'big',large:lessonId+':'+message.large});userClosed=false;idleDismissed=false;applyView();
+        saveView({view:'big',closed:'',large:lessonId+':'+message.large});userClosed=false;idleDismissed=false;applyView();
         lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();
       }
       if(pendingLessonCall?.metadata?.presentationId===lessonId){const waiting=pendingLessonCall;pendingLessonCall=null;cancelLater(pendingLessonTimer);acceptLesson(waiting)}
@@ -1344,7 +1347,7 @@
       if(level!=='off')step('asked');
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261224-quiet1',root).href)}
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261226-quiet2',root).href)}
         const send=message=>{if(presenceConn===conn&&conn.open){step('picture');conn.send(message)}};
         const alive=max=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>(max||1000000))};
         await window.ClassPointerLiveMirrorStudent.ask(level,send,alive,slow);
@@ -1418,7 +1421,7 @@
       const live=!!s&&sameStudent()&&Number.isFinite(s.lastSeenAt)&&serverNow()-s.lastSeenAt<180000;
       // The teacher closed Class Pointer (or his page dropped): it is not open now, so nobody is asked to join.
       const teacherHere=live&&!Number.isFinite(s.teacherOfflineAt);
-      const wanted=!connected&&teacherHere&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.();
+      const wanted=!connected&&teacherHere&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.()&&!window.B3UnsavedWork?.busy?.();   // never over a boy who is recording: its button leaves the page
       if(!wanted){joinSince=0;if(connected||!teacherHere)closeJoinCard();return}
       if(!joinSince)joinSince=Date.now();
       if(joinCard||joinClosed===s.roomId||Date.now()-joinSince<JOIN_CARD_MS)return;

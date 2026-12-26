@@ -56,7 +56,7 @@
   }
 
   var IMG = ['class-pointer', 'game-show', 'posuk-practice-scroll', 'mishnayos-practice', 'rashi-letters', 'shorashim', 'chazara', 'gematria', 'halacha', 'yiddish', 'sefer-hamitzvos', 'daily-checklist', 'student-rewards', 'weekly-quiz', 'class-gallery', 'chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'work-timer', 'class-activities', 'my-island'];
-  var ICONS = { 'chazara': '🔁', 'class-gallery': '🖼️', 'class-pointer': '👆', 'daily-checklist': '✅', 'halacha': '📔', 'mishnayos-practice': '📚', 'posuk-practice-scroll': '📖', 'sefer-hamitzvos': '⚖️', 'student-rewards': '🏆', 'class-activities': '🎯', 'my-island': '🏝️', 'game-show': '🎤', 'shorashim': '🌱', 'yiddish': '🔤', 'gematria': '🔢', 'weekly-quiz': '📝', 'rashi-letters': 'אב', 'connect-four': '🔴', 'tic-tac-toe': '❌', 'memory-match': '🃏', 'checkers': '♟️', 'reversi': '⚫', 'bingo': '🎱', 'math-race': '➕', 'set': '🔷', 'ludo': '🎲', 'dominoes': '🁣', 'go-fish': '🐟', 'uno-style': '🂡', 'tag': '🏃', 'manhunt': '🔍' };
+  var ICONS = { 'chazara': '🔁', 'class-gallery': '🖼️', 'class-pointer': '👆', 'daily-checklist': '✅', 'halacha': '📔', 'mishnayos-practice': '📚', 'posuk-practice-scroll': '📖', 'sefer-hamitzvos': '⚖️', 'student-rewards': '🏆', 'class-activities': '🎯', 'my-island': '🏝️', 'game-show': '🎤', 'shorashim': '🌱', 'sols-shoroshim': '🗓️', 'yiddish': '🔤', 'gematria': '🔢', 'weekly-quiz': '📝', 'rashi-letters': 'אב', 'connect-four': '🔴', 'tic-tac-toe': '❌', 'memory-match': '🃏', 'checkers': '♟️', 'reversi': '⚫', 'bingo': '🎱', 'math-race': '➕', 'set': '🔷', 'ludo': '🎲', 'dominoes': '🁣', 'go-fish': '🐟', 'uno-style': '🂡', 'tag': '🏃', 'manhunt': '🔍' };
   var SECTIONS = [['tool', 'Student tools', '#2f80ed'], ['learning', 'Learning games', '#8b5cf6'], ['recess', 'Recess games', '#22a447']];
   function icon(id) {
     var d = el('span', null, 'ic');
@@ -181,12 +181,11 @@
     var afterIdentity = function () {
       if (SCHOOL) {
         $('title').textContent = 'School-wide defaults (owner)';
-        $('resetAll').style.display = 'none'; $('back').style.display = 'none'; $('scheduleLink').style.display = 'none'; document.body.classList.add('school');
+        $('resetAll').style.display = 'none'; $('scheduleLink').style.display = 'none'; document.body.classList.add('school');
         $('side').style.display = 'none';
       } else {
         if (window.B3HomeToolRegistry) window.B3HomeToolRegistry.classItems(cid).forEach(function (i) { items.push(i); NAME[i.id] = i.name; classIcon[i.id] = i.icon; });
         $('title').textContent = 'Games & tools settings · ' + (className || cid);
-        $('back').href = 'multiplayer/index.html?classId=' + encodeURIComponent(cid);
         var sched = $('scheduleLink'); if (sched) sched.href = 'class-schedule.html?class=' + encodeURIComponent(cid) + '&workspace=' + encodeURIComponent(wid);
         $('resetAll').addEventListener('click', function () {
           if (!confirm('Remove every change you made for this class and use the school defaults again? (Today’s open/close choices are not touched.)')) return;
