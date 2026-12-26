@@ -312,10 +312,10 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await expect(boy1.locator('#perekPick')).toBeHidden();
   await boy1.locator('#perekChips .perek-tab', { hasText: 'א׳' }).click();
   await expect(boy1.locator('#pesukimList .prow').nth(20)).toBeAttached({ timeout: 45000 });
-  // "×1" on the two pesukim he reviewed, nothing on the one he did not.
+  // "×1" on the one pasuk he reviewed (first = last = א׳), nothing on the others: nothing counts just from being shown.
   await expect(boy1.locator('#pesukimList .prow').nth(0).locator('.times')).toHaveText('×1');
   await expect(boy1.locator('#pesukimList .prow').nth(1).locator('.times')).toBeHidden();
-  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.times')).toHaveText('×1');
+  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.times')).toBeHidden();
   const aBox = await boy1.locator('#perekChips .perek-tab').nth(0).boundingBox(), bBox = await boy1.locator('#perekChips .perek-tab').nth(1).boundingBox();
   expect(aBox!.x, 'פרק א׳ is to the right of פרק ב׳ (right to left)').toBeGreaterThan(bBox!.x);
   await shot(boy1, 'boy1-my-pesukim-teacher-perakim');
