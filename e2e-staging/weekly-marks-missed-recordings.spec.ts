@@ -145,6 +145,30 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     expect(opened).toBe('application/pdf %PDF-');
     // The send button stays off on staging (nothing goes to Nigri).
     await expect(page.locator('button[data-kind="posuk"]')).toBeDisabled();
+
+    // A browser that cannot work out Hebrew dates: the name and the description use the parsha (the lookup is mocked).
+    let parsha: string | null = 'Parshas Achrei Mos-Kedoshim', asked = 0;
+    await page.route('https://www.hebcal.com/**', r => { asked++; return parsha ? r.fulfill({ json: { items: [{ category: 'parashat', title: parsha, date: '2026-12-19' }] } }) : r.abort(); });
+    const again = async () => { const before = asked; await page.locator('#wpnDate').dispatchEvent('change'); await expect.poll(() => asked).toBeGreaterThan(before); };
+    await page.evaluate(() => { const real = Intl.DateTimeFormat; (Intl as any).DateTimeFormat = new Proxy(real, { construct: (t, a) => { if (/hebrew/.test(String(a[0]))) throw new RangeError('no Hebrew calendar'); return new (t as any)(...a); } }); });
+    await again();
+    await expect(form.locator('input[data-f="test_name"]')).toHaveValue('Posuk Achrei Mos-Kedoshim');
+    const pb = (await page.evaluate(() => (window as any).__WEEKLY_NIGRI_TEST__.bodies())).find((x: any) => x.kind === 'posuk').body;
+    expect([pb.test_name, pb.description, pb.date]).toEqual(['Posuk Achrei Mos-Kedoshim', 'Posuk Practice average for Parshas Achrei Mos-Kedoshim.', '2026-12-18']);
+    await form.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, '5-no-hebrew-calendar-uses-the-parsha.png') });
+
+    // The parsha lookup fails too: no name is made up, the teacher is asked for one.
+    parsha = null;
+    await again();
+    await expect(form.locator('.wpn-noname')).toContainText('Please type a name for this mark');
+    await expect(form.locator('input[data-f="test_name"]')).toHaveValue('');
+    const nb = (await page.evaluate(() => (window as any).__WEEKLY_NIGRI_TEST__.bodies())).find((x: any) => x.kind === 'posuk').body;
+    expect([nb.test_name, nb.description]).toEqual(['', 'Posuk Practice average for the week.']);
+    await form.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, '6-nothing-found-teacher-types-the-name.png') });
+    const overlapNoName = await overlapsAtEverySize(page);
+    expect(overlapNoName, 'Things overlap on Weekly marks (no name):\n  ' + overlapNoName.join('\n  ')).toEqual([]);
   } finally {
     if (seeded) {
       await page.evaluate(async ({ boys, cls }) => {

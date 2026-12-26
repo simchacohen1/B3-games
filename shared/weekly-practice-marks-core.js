@@ -383,14 +383,28 @@
   }
   function hebrewWeek(range) {
     const a = hebrewDay(range.start), b = hebrewDay(range.end);
-    if (!a || !b) return shortWeek(range);   // no Hebrew calendar in this browser: the ordinary dates rather than no date
+    if (!a || !b) return '';   // no Hebrew calendar in this browser: the parsha is used instead (range.parsha), never ordinary dates
     return a.day + (a.month === b.month ? '' : ' ' + a.month) + '–' + b.day + ' ' + b.month;
   }
   // "Posuk Practice י׳–ט״ז טבת". At most 27 characters, so it fits Nigri's 30 even with " #2" for a retry. A week that crosses a
   // month is longer, so there the tool's name is the short one: "Posuk כ״ד טבת–א׳ שבט".
+  // Without a Hebrew calendar it is the parsha the page looked up: "Posuk Practice Vayechi", "Posuk Achrei Mos-Kedoshim". Without that
+  // too it is '' and the teacher types a name: an ordinary date is never made up for him (the owner, 25 Dec 2026).
   function markName(kind, range) {
-    const week = hebrewWeek(range), full = KINDS[kind].mark + ' ' + week;
-    return full.length <= NAME_MAX - 3 ? full : KINDS[kind].short + ' ' + week;
+    const week = hebrewWeek(range) || range.parsha || '';
+    if (!week) return '';
+    return [KINDS[kind].mark, KINDS[kind].short].map(n => n + ' ' + week).find(n => n.length <= NAME_MAX - 3) || '';
+  }
+  // The description of the mark: Hebrew dates, else the parsha, else just "the week".
+  function markDescription(kind, range) {
+    const week = hebrewWeek(range);
+    return KINDS[kind].label + ' average for ' + (week ? 'the week ' + week : range.parsha ? 'Parshas ' + range.parsha : 'the week') + '.';
+  }
+  // The parsha of the week's Shabbos in Hebcal's answer, with plain apostrophes: "Vayechi". '' when that Shabbos has none (Yom Tov).
+  function parshaFrom(answer, range) {
+    const it = ((answer && Array.isArray(answer.items) && answer.items) || []).find(x => x && x.category === 'parashat' && String(x.date || '').slice(0, 10) === range.end);
+    const name = String((it && it.title) || '').replace(/^\s*(Parashat|Parshas)\s+/i, '').replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u2010-\u2015]/g, '-').trim();
+    return /^[A-Za-z][A-Za-z' -]{1,30}$/.test(name) ? name : '';
   }
   // What the page shows before sending (and the teacher can edit): every field of the mark that will be created on Nigri.
   function defaultFields(kind, range, classSection) {
@@ -467,7 +481,7 @@
       if (!students.length) return;
       const f = Object.assign(defaultFields(kind, range, classSection), cleanFields((overrides || {})[kind]));
       const body = { class_section: f.class_section, topic: f.topic, test_name: f.test_name, type: f.type,
-        date: f.date, description: KINDS[kind].label + ' average for the week ' + hebrewWeek(range) + '.', students };
+        date: f.date, description: markDescription(kind, range), students };
       bodies.push({ kind, body });
     });
     return bodies;
@@ -520,6 +534,6 @@
     return Object.assign({}, body, { test_name: retryName(body.test_name), students: body.students.filter(s => want.has(s.name)) });
   }
 
-  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, NAME_MAX, shortWeek, hebrewWeek, hebrewNumber, retryName, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
+  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, NAME_MAX, shortWeek, hebrewWeek, hebrewNumber, markDescription, parshaFrom, retryName, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
     posukGrade10, posukPercent, avg, collectStudent, WHY_TEXT, excusedDaysOf, excusedSentence, pasukKeys, presenceFrom, missedPesukim, MISSED_TEXT, REDO_ZERO_TEXT, markComment, parentReport, posukItemLabel, posukKeyLabel, perekPosukLabel, detailLink, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
 });
