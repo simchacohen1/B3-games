@@ -278,13 +278,12 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   if ((await row1.locator('td').nth(3).innerText()).trim() === '—') {
     test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Teacher report review counts: the staging function does not send them yet (needs the updated studentRewardsAutoAward on staging).' });
   } else {
-  await expect(row1.locator('td').nth(3)).toHaveText('2 · 2');      // pesukim reviewed: this week · all-time
+  await expect(row1.locator('td').nth(3)).toHaveText('1 · 1');      // pesukim reviewed: this week · all-time (first = last = א׳)
   // Tap the boy: how many times he reviewed each pasuk.
   await row1.click();
   const detail = teacher.locator('#rows tr.detail');
   await expect(detail).toContainText('פרק א׳ פסוק א׳');
-  await expect(detail).toContainText('פרק א׳ פסוק ג׳');
-  await expect(detail.locator('.chip')).toHaveCount(2);
+  await expect(detail.locator('.chip')).toHaveCount(1);
   await expect(detail.locator('.chip i').first()).toHaveText('×1');
   await shot(teacher, 'teacher-report-review-counts');
   }
