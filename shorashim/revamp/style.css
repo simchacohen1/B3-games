@@ -671,3 +671,67 @@ body.boy .allrow .wpic{border:0;background:none}
 .paircard span{max-width:100%;text-align:center}.paircard.he{font-size:40px;line-height:1.35;background:#fff8e1;border-color:#f0c14a}
 .paircard.on{border-color:var(--primary);background:#dfe4ff;box-shadow:0 0 0 3px var(--primary)}.paircard.no{border-color:#e0453f;background:#ffe6e4}.paircard.gone{visibility:hidden}
 @media (max-width:700px){#v-extra .btn.huge{margin-bottom:10px;padding:14px 26px;font-size:28px}.pairboard,.pairboard.n6{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.paircard{font-size:17px}.paircard.he{font-size:28px}.pairn{min-width:0}}
+
+/* ===== guided redesign (owner 2026-12-26) ===== */
+/* home: one card in the middle: Continue Learning, three small counts, four quiet buttons */
+.home.simple{grid-template-columns:minmax(0,1fr);justify-items:center;align-items:center}
+.home.simple .start{width:min(760px,100%);max-height:100%;padding-top:22px;padding-bottom:22px;gap:18px;justify-content:center}
+.tally{display:flex;gap:12px;justify-content:center;width:100%}
+.tl{flex:0 1 150px;display:grid;justify-items:center;gap:0;padding:6px 10px;border-radius:14px;background:#f3f8ff;border:2px solid #d5e6fb}
+.tl b{font-size:26px;line-height:1.15}.tl small{font-size:14px;font-weight:800;white-space:nowrap}.tl i{font-style:normal}
+.quick{display:flex;flex-wrap:wrap;gap:8px 10px;justify-content:center;width:100%}
+.quick .act{display:flex;align-items:center;gap:7px;font-size:15px;padding:7px 14px;min-height:42px;white-space:nowrap}
+.morehead{width:100%}
+a.weeklink{text-decoration:none;margin-left:auto}
+/* a search box and its choices on one line */
+.findrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.findrow input,.findrow select,.printpick>input,.printpick>select{font:inherit;font-size:17px;font-weight:700;padding:7px 12px;border:2px solid #b9d9ff;border-radius:12px;background:#fff;color:inherit;min-width:0}
+.findrow input{flex:1 1 220px}.findrow select{flex:0 1 230px}
+/* Words I know: Hebrew only, as many as fit; only this box scrolls */
+.knowbox{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));grid-auto-rows:52px;gap:8px;align-content:start;overflow:auto;padding:4px}
+.ktile{position:relative;font:inherit;border:2px solid #b9d9ff;border-radius:12px;background:#fff;color:#13286b;cursor:pointer;padding:0 6px;min-width:0;overflow:hidden}
+.ktile .he{font-size:25px;line-height:1.5;white-space:nowrap}
+.ktile.picked{background:#fff0c2;border-color:#d28a00}.ktile.m{background:#d8f7c6;border-color:#3fa83a}.ktile.l{background:#e3f0ff;border-color:#5ea7f5}
+.ktile.picked::before,.ktile.m::before{content:"✓";position:absolute;left:5px;top:1px;font-size:14px;font-weight:900;color:#17722b}.ktile.picked::before{color:#8a4a00}
+.ktile:focus-visible{outline:3px solid var(--primary);outline-offset:1px}
+.knowbox .wallempty{grid-column:1/-1}
+/* Dictionary */
+.dictcard{grid-template-rows:auto auto minmax(0,1fr)}
+.dictrow{grid-template-columns:44px minmax(0,1fr) minmax(0,1.2fr) auto 104px}
+.dictrow .say{min-width:44px;min-height:40px}.dictrow .place{font-size:12.5px;font-weight:700;color:#4a6392;text-align:right;line-height:1.15}
+.dictrow .wpic.none{visibility:hidden}
+.morerow{grid-column:1/-1;text-align:center;padding:4px}.allbox .wallempty{grid-column:1/-1}
+/* Print cards: choose on the left, the real pages on the right */
+.printcard{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;height:100%}
+.printcols{display:grid;grid-template-columns:minmax(250px,1fr) 1.7fr;gap:16px;min-height:0}
+.printpick{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:8px;min-height:0;min-width:0}
+.prlist{overflow:auto;min-height:0;display:grid;gap:5px;align-content:start;padding:3px}
+.prword{font:inherit;font-weight:800;display:grid;grid-template-columns:1fr 1.2fr;gap:8px;align-items:center;text-align:left;border:2px solid #d5e6fb;border-radius:10px;background:#fff;color:#13286b;padding:2px 10px;cursor:pointer}
+.prword .he{font-size:21px;line-height:1.4;text-align:center}.prword.on{background:#fff0c2;border-color:#d28a00}
+.prword:focus-visible{outline:3px solid var(--primary)}
+.printside{display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;min-height:0;min-width:0}.printside p{margin:0}
+.prsheets{overflow:auto;min-height:0;display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;gap:12px 20px;align-content:start;padding:4px}
+.prsheets figure{margin:0;display:grid;gap:3px;justify-items:center}.prsheets figcaption{font-size:13px;font-weight:800}
+.pview{--k:.36;width:calc(816px*var(--k));height:calc(1056px*var(--k));overflow:hidden;border:1px solid #9bb4d8;background:#fff}.pview .psheet{transform:scale(var(--k));transform-origin:0 0}
+@media (max-width:1200px){.pview{--k:.28}}
+@media (max-width:900px){.pview{--k:.2}}
+/* the page itself: US Letter, 2 x 4 cards of 3.75 x 2.5 inches, the same place on both sides */
+.psheet{box-sizing:border-box;width:8.5in;height:11in;padding:.5in;background:#fff;color:#000;display:grid;grid-template-columns:repeat(2,3.75in);grid-template-rows:repeat(4,2.5in);break-after:page;overflow:hidden}
+.pc{box-sizing:border-box;border:1px dashed #888;display:grid;grid-template-columns:1.5fr 1fr;gap:.1in;place-items:center;padding:.15in;min-width:0;overflow:hidden}
+.pc.empty{border-color:transparent}.pc.nopic,.psheet.back .pc{grid-template-columns:1fr}
+.phe{font-size:46px;line-height:1.35;font-weight:700;text-align:center;white-space:nowrap}
+.ppic{width:1.2in;height:1.2in;display:grid;place-items:center}.ppic img{width:100%;height:100%;object-fit:contain}.ppic .picemoji{font-size:76px}
+.pen{font-size:30px;font-weight:800;text-align:center;line-height:1.2;overflow-wrap:anywhere}.pen.long{font-size:22px}
+#printArea{display:none}
+@page{size:letter portrait;margin:0}
+@media print{
+  html,body,body.boy{height:auto!important;overflow:visible!important;background:#fff!important;display:block!important;margin:0!important;padding:0!important}
+  body:has(>#printArea)>*:not(#printArea){display:none!important}
+  body>#printArea{display:block!important}
+  #printArea .psheet:last-child{break-after:auto}
+}
+@container stage (max-height:460px){.home.simple .start{gap:8px;padding-top:10px;padding-bottom:10px}.tl{padding:2px 10px}.tl b{font-size:20px}.quick .act{min-height:34px;padding:4px 10px;font-size:14px}}
+@container stage (max-height:300px){.home.simple .start{gap:5px;padding-top:6px;padding-bottom:6px}.tl{display:flex;gap:6px;align-items:center}}
+@media (max-width:600px){.quick .act{font-size:14px;padding:6px 10px}.tl small{font-size:12px}.printcols{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.dictrow{grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) auto}.dictrow .place{display:none}}
+/* the teacher's page: where the weekly booklet is now, and the two tools to show or print */
+.tlinks{display:flex;flex-wrap:wrap;gap:6px}.tlinks a{text-decoration:none;font-size:14px;padding:7px 12px}

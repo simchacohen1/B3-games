@@ -53,7 +53,7 @@
 
     // the boys: names from their profile, progress from the new node (never the old Shorashim node)
     const day = S.schoolDay();
-    const weekly = act.key === 'booklet'; let weekN = L.weekNow(week, day, 30).week;   // the class's list is the Booklet: weeks, no start level and no test
+    const weekly = act.key === 'booklet', weekN = L.weekNow(week, day, 30).week;   // the class's list is the Booklet: weeks, no start level and no test
     const rows = await Promise.all(members.map(async ([sid, m]) => {
       let name = String(m.name || '').trim();
       try { const p = (await db.ref('b3Games/students/' + sid + '/profile').once('value')).val(); if (p && p.name) name = String(p.name).trim(); } catch (e) { /* the class record's name is used */ }
@@ -140,8 +140,9 @@
     // No separate on/off switch here (owner, 2026-12-14): the usual Shorashim open/close for the class decides (game-gate.js).
     const link = new URL('index.html', location.href); link.search = '';
     $('studentLink').value = link.href;
+    const c = '?class=' + encodeURIComponent(classId); $('dictLink').href = 'index.html' + c + '&open=dictionary'; $('cardsLink').href = 'index.html' + c + '&open=cards'; $('solsLink').href = '../../sols-shoroshim/teacher.html' + c;
     $('copyLink').onclick = () => { $('studentLink').select(); try { navigator.clipboard.writeText(link.href); status('Link copied'); } catch (e) { document.execCommand('copy'); } };
-    window.ShorashimTeacherLists.init({ db, ws, classId, uid: s.user.uid, S, L, vocab, builtin, settings, custom, week, onWeek: n => { weekN = n; if (weekly) renderBoys(); }, members: members.map(m => m[0]), status, reload: () => setTimeout(() => location.reload(), 600) });
+    window.ShorashimTeacherLists.init({ db, ws, classId, uid: s.user.uid, S, L, vocab, builtin, settings, custom, members: members.map(m => m[0]), status, reload: () => setTimeout(() => location.reload(), 600) });
     if (act.error) $('listNote').textContent = act.error;
     $('t-msg').classList.add('hidden'); $('t-body').classList.remove('hidden');
   }

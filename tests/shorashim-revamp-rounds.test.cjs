@@ -230,8 +230,9 @@ test('badges count only words he mastered himself, not ones the word check place
   // every tab counts (2026-12-15): his words on My Path, Booklet and Perek together
   assert.ok(app.includes("mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk && w[id] !== st.borrowed[id]).length)(Object.assign({}, st.allWords, st.words))"));
 });
-test('the page has the three tabs, the side panel and no Not sure outside the word check', () => {
-  assert.match(html, /data-tab="vocab1"[\s\S]*data-tab="booklet"[\s\S]*data-tab="perek"/);
+test('the page has its two tabs and the weekly booklet link, the side panel and no Not sure outside the word check', () => {
+  assert.match(html, /data-tab="vocab1"[\s\S]*data-tab="perek"[\s\S]*id="solsLink"/);   // the Booklet tab is now a link to SOLS Shoroshim (owner 2026-12-26)
+  assert.ok(!html.includes('data-tab="booklet"'));
   for (const id of ['side', 'sideLvl', 'sideLvlSub', 'homeStars', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.ok(app.includes("$('unsureBtn').classList.add('hidden')"), 'Not sure hidden when a round starts');
   assert.ok(app.includes("$('unsureBtn').classList.remove('hidden')"), 'and shown only in the placement test');
@@ -301,7 +302,7 @@ test('skip: no answer is recorded (no mastery, points or streak), only a per-sty
 });
 test('every button does something: tabs (My Path, Booklet, Perakim with its 50 perakim), word cards, level squares, cards and badges all have a handler', () => {
   assert.ok(!app.includes('coming soon!') && app.includes('function tabClick') && app.includes('useTab(tab)') && app.includes("$('perakimBox').onclick"));
-  assert.ok(app.includes("document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); })"));
+  assert.ok(app.includes("document.querySelectorAll('#tabs .tab[data-tab]').forEach(b => { b.onclick = () => tabClick(b); })"));
   assert.ok(app.includes("$('tiles').onclick") && app.includes("$('sideChips').onclick") && app.includes("querySelectorAll('[data-hint]')"));
   assert.ok(app.includes('class="tile ${cls}" data-id'), 'cards carry their word');
   assert.ok(app.includes('<button type="button" class="c10'), 'level squares are real buttons');
