@@ -494,7 +494,7 @@ test('My pesukim: the list gets the whole screen (wide page, one slim header row
   assert.match(css, /#pesukim \.prow \.hebrew\{font-size:21px;line-height:1\.45\}/);
   // The list itself still fills the tall card and is the only thing that scrolls.
   assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
-  assert.match(html, /chazara-cycle\.css\?v=20261226-range1/);
+  assert.match(html, /chazara-cycle\.css\?v=20261226-range2/);
   assert.match(html, /app\.js\?v=20261226-range1/);
 });
 
