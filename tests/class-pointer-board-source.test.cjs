@@ -134,3 +134,9 @@ test('a whiteboard that was set aside comes back whole and private before words 
   assert.match(p,/if\(options\.share===false\)s\.shared=false;/);
   assert.match(p,/ok=await importWhiteboard\(s\.saved\);if\(!ok\)held=s/);
 });
+
+test('the end of a pasuk is a plain colon on the board, so it never sits on the last letter; nothing else changes',()=>{
+  const board=S.boardsOf(pick([2]),hebNum,true)[0];
+  assert.equal(board.items[0].text,pick([2]).texts[2].replace('\u05c3',':'));
+  assert.ok(board.items[0].text.endsWith(':'));
+});

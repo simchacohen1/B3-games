@@ -45,7 +45,9 @@
   function boardsOf(pick,hebNum,together){
     const nums=order(pick.nums).filter(n=>String(pick.texts[n]||'').trim());
     if(!nums.length)return[];
-    const item=n=>({n,mark:nums.length>1||together===false?hebNum(n):'',text:phrase(pick.texts[n],nums.length===1?pick.part:null)});
+    // The mark that ends a pasuk is drawn as a plain colon: fonts without it (Chromebooks) put it on top of the last letter.
+    const shown=text=>text.replace(/\u05c3/g,':');
+    const item=n=>({n,mark:nums.length>1||together===false?hebNum(n):'',text:shown(phrase(pick.texts[n],nums.length===1?pick.part:null))});
     if(together!==false||nums.length===1)return[{title:refOf(pick,hebNum,nums),items:nums.map(item)}];
     return nums.map(n=>({title:refOf(pick,hebNum,[n]),items:[{...item(n),mark:''}]}));
   }
