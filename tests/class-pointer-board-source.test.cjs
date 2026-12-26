@@ -122,7 +122,15 @@ test('the picker reads only the Hebrew text: no English translation, no answer k
 
 test('adding to the teacher’s whiteboard never opens a new one over it, and asks first when students can see it',()=>{
   const s=read('class-pointer-prototype/student-boards.js'),a=s.slice(s.indexOf('async function wordsToTeacher'),s.indexOf('async function wordsToStudents'));
-  assert.ok(a.indexOf('hasHeld')<a.indexOf('openWhiteboard'),'a whiteboard that was set aside comes back first');
+  assert.ok(a.indexOf('await window.ClassPointerPresentation?.bringBack()')>0&&a.indexOf('bringBack')<a.indexOf('openWhiteboard'),'a whiteboard that was set aside comes back first');
   assert.match(a,/restoreParkedBoard/);assert.match(a,/isBoardShared\?\.\(\)&&!confirm/);assert.match(a,/addImportedPages/);
   assert.doesNotMatch(a,/shareBoard|sendActivity|sendPieces/);
+});
+
+test('a whiteboard that was set aside comes back whole and private before words are added, and is not lost if it cannot',()=>{
+  // Found on staging: the board said it was open before its pages were back, and the old pages wiped out the new one.
+  const d=read('class-pointer-prototype/teacher-dashboard.js'),p=read('class-pointer-prototype/pdf-mode.js');
+  assert.match(d,/bringBack\(\)\{[\s\S]{0,140}await window\.ClassPointerPdf\.resumeHeld\(\{share:false\}\)/);
+  assert.match(p,/if\(ok&&s\.shared&&options\.share!==false\)shareBoard\(true\)/);
+  assert.match(p,/ok=await importWhiteboard\(s\.saved\);if\(!ok\)held=s/);
 });

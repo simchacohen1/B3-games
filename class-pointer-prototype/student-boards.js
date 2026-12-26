@@ -1700,7 +1700,8 @@
     if(!pdf?.addImportedPages||!B.started())return'Wait for your classroom to finish opening, then try again.';
     if(on&&!suspended)document.querySelector('[data-workspace=teach]')?.click();
     // The whiteboard that was set aside when Student Whiteboards opened comes back first, with everything on it.
-    if(pdf.hasHeld?.()){document.getElementById('cpResumePresenting')?.click();await until(()=>pdf.isBoardOpen()||pdf.isDocOpen(),20000)}
+    // It comes back private, and this waits until every page is back: words added sooner would be overwritten by the old pages.
+    if(pdf.hasHeld?.()&&!await window.ClassPointerPresentation?.bringBack())return'Your whiteboard could not be opened right now. Nothing on it was lost. Try again.';
     if(!pdf.isBoardOpen()&&pdf.isDocOpen?.())return'A PDF or webpage is open. Press Whiteboard at the top first, then try again.';
     if(!pdf.isBoardOpen()&&!(pdf.hasParkedBoard?.()&&await pdf.restoreParkedBoard())){
       const open=$('openWhiteboard');if(!open||open.disabled)return'Your whiteboard could not be opened right now. Try again.';
