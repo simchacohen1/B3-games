@@ -587,7 +587,7 @@ for (const size of [...SIZES, { width: 1093, height: 526 }, { width: 910, height
     await page.setViewportSize(size); await setUp(page, context, 'intro', { pics: true });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
-    const look = async (name: string) => { await page.waitForTimeout(300); const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `guided-${name}-${size.width}x${size.height}.png`) }); expect.soft(bad.filter(x => !/^(CUT OFF|OUTSIDE WINDOW) \.?(ktile|say|prword|pc|btn\.ghost|#dictMore)/.test(x.replace(/^(CUT OFF|OUTSIDE WINDOW) #dictMore/, '$1 .btn.ghost'))), name + ': ' + bad.slice(0, 8).join(' | ')).toEqual([]); };   // rows further down their own scrolling box
+    const look = async (name: string) => { await page.waitForTimeout(300); const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `guided-${name}-${size.width}x${size.height}.png`) }); expect.soft(bad, name + ': ' + bad.slice(0, 8).join(' | ')).toEqual([]); };
     await look('home');
     await page.locator('#knowBtn').click(); await expect(page.locator('#knowBox .ktile')).toHaveCount(bank.entries.length);
     expect(await page.locator('#knowBox').innerText(), 'Hebrew only').not.toMatch(/[a-z]/i); await expect(page.locator('#knowBox img, #knowBox .picemoji, #knowBox .say')).toHaveCount(0);

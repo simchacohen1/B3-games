@@ -688,7 +688,7 @@ a.weeklink{text-decoration:none;margin-left:auto}
 .findrow input,.findrow select,.printpick>input,.printpick>select{font:inherit;font-size:17px;font-weight:700;padding:7px 12px;border:2px solid #b9d9ff;border-radius:12px;background:#fff;color:inherit;min-width:0}
 .findrow input{flex:1 1 220px}.findrow select{flex:0 1 230px}
 /* Words I know: Hebrew only, as many as fit; only this box scrolls */
-.knowbox{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));grid-auto-rows:52px;gap:8px;align-content:start;overflow:auto;padding:4px}
+.knowbox{direction:rtl;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));grid-auto-rows:52px;gap:8px;align-content:start;overflow:auto;padding:4px}
 .ktile{position:relative;font:inherit;border:2px solid #b9d9ff;border-radius:12px;background:#fff;color:#13286b;cursor:pointer;padding:0 6px;min-width:0;overflow:hidden}
 .ktile .he{font-size:25px;line-height:1.5;white-space:nowrap}
 .ktile.picked{background:#fff0c2;border-color:#d28a00}.ktile.m{background:#d8f7c6;border-color:#3fa83a}.ktile.l{background:#e3f0ff;border-color:#5ea7f5}

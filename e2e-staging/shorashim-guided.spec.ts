@@ -18,7 +18,7 @@ test.skip(!SITE || !boy || !teacherAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PRE
 const SID = 'test_student_alef2', NAME = 'TEST-SHORASHIM-GUIDED';
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
-const fits = async (p: Page, what: string) => { await p.waitForTimeout(400); const bad = (await problems(p)).filter(x => !/^(CUT OFF|OUTSIDE WINDOW) (\.ktile|\.say|\.prword|\.btn\.ghost|#dictMore)/.test(x)); expect(bad, what).toEqual([]); };
+const fits = async (p: Page, what: string) => { await p.waitForTimeout(400); const bad = await problems(p); expect(bad, what).toEqual([]); };
 
 test('guided home, Words I know, Dictionary, print cards; old progress stays', async ({ browser }) => {
   test.setTimeout(10 * 60 * 1000);
