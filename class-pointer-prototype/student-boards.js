@@ -1433,7 +1433,7 @@
   // The right answers of the activity on the boards now. They stay on this page: never in the activity, a message or a saved board.
   let tileAnswers=null;
   const allRight=set=>!!Posuk&&!!tileAnswers&&tileAnswers.activity===activity&&set.pages.some(p=>Posuk.isRight(tileAnswers.answers,p.tiles));
-  const sendTiles=button('🔤 Hebrew tiles','Pick a posuk and an activity, or paste Hebrew words. Each word becomes a tile students drag into word boxes',()=>openTilesDialog());
+  const sendTiles=button('🔤 Hebrew tiles','Pick pesukim or a Mishnah: show the words, or send an activity. You can also paste Hebrew words',()=>openTilesDialog());
   const tilesDialog=el('div','boards-tiles-dialog');tilesDialog.hidden=true;tilesDialog.setAttribute('role','dialog');tilesDialog.setAttribute('aria-label','Hebrew word tiles');
   tilesDialog.setAttribute('popover','manual');
   tilesDialog.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;box-sizing:border-box;z-index:2147483500;background:#0b1837a8;display:none;align-items:center;justify-content:center;padding:18px';
@@ -1566,10 +1566,11 @@
     }catch(error){B.fail(error?.message||'Could not save the group boards.')}
     finally{saveGroupsBtn.disabled=false}
   }
+  function closeTilesDialog(){try{if(tilesDialog.matches(':popover-open'))tilesDialog.hidePopover()}catch(_){}tilesDialog.hidden=true;tilesDialog.style.display='none';tilesDialog.replaceChildren()}
   function openTilesDialog(){
     if(!Tiles)return;
     const panel=el('div','boards-tiles-panel');
-    panel.style.cssText='background:white;color:#142642;border-radius:15px;padding:16px 18px;width:min(860px,95vw);max-height:92vh;box-sizing:border-box;overflow:auto;box-shadow:0 16px 55px #0005;display:grid;gap:10px';
+    panel.style.cssText='background:white;color:#142642;border-radius:15px;padding:16px 18px;width:min(980px,95vw);max-height:94vh;box-sizing:border-box;overflow:auto;box-shadow:0 16px 55px #0005;display:grid;gap:10px';
     const field=(label,node)=>{const wrap=el('label');wrap.style.cssText='display:grid;gap:4px;font-weight:700';wrap.append(el('span',null,label),node);return wrap};
     const text=el('textarea');text.rows=2;text.dir='rtl';text.lang='he';text.maxLength=Tiles.LIMITS.source;
     text.style.cssText='font:400 26px "David Libre","Frank Ruehl CLM","Times New Roman",serif;padding:8px;border:2px solid #94a3b8;border-radius:10px;width:100%;box-sizing:border-box';
@@ -1584,7 +1585,7 @@
     const labels=el('input');labels.type='text';labels.dir='auto';labels.maxLength=120;labels.placeholder='Box names (optional), separated by commas, for example: prefix, shoresh, suffix';labels.style.cssText=boxes.style.cssText;
     const instruction=el('input');instruction.type='text';instruction.dir='auto';instruction.maxLength=Tiles.LIMITS.instruction;instruction.placeholder='Instructions (optional)';instruction.style.cssText=boxes.style.cssText;
     const note=el('p');note.setAttribute('role','status');note.style.cssText='margin:0;min-height:1.3em;font-weight:700;color:#475569';
-    const close=()=>{try{if(tilesDialog.matches(':popover-open'))tilesDialog.hidePopover()}catch(_){}tilesDialog.hidden=true;tilesDialog.style.display='none';tilesDialog.replaceChildren()};
+    const close=closeTilesDialog;
     const build=()=>Tiles.parse(text.value,{presplit:parts.checked,boxes:boxes.value,labels:labels.value,instruction:instruction.value});
     const refresh=()=>{const r=text.value.trim()?build():null;note.style.color=r?.error?'#b91c1c':'#475569';note.textContent=!r?'':r.error||(r.activity.tiles.length+' tile'+(r.activity.tiles.length===1?'':'s')+' and '+r.activity.boxes.length+' box'+(r.activity.boxes.length===1?'':'es')+'.')};
     for(const node of [text,whole,parts,boxes,labels,instruction])node.addEventListener('input',refresh);
@@ -1602,18 +1603,25 @@
     head.append(el('h3',null,'🔤 Hebrew tiles'));
     if(!Posuk){head.append(x);panel.append(head,paste)}
     else{
-      // Two tabs: pick a posuk (nothing to type), or paste or type as before. Both can use the ready-made activities.
+      // Pick a pasuk or a Mishnah (nothing to type), or paste or type as before.
       const pick=el('div','boards-tiles-pick'),tabs=el('div','boards-modes'),choices={};
+      const sent=made=>{
+        if(!studentsReady()){B.status('Open Student Whiteboards first, then send the activity.');return}
+        close();sendActivity(made.activity,{answers:made.answers});
+      };
+      const studentsReady=()=>on&&!suspended&&mode==='boards';
+      const picker=window.ClassPointerSourcePicker?.mount({root:pick,el,button,parts:loadPosukParts,chooser:activityChooser(sent),toTeacher:wordsToTeacher,toStudents:wordsToStudents,studentsReady})||null;
       const show=name=>{
-        pick.hidden=name!=='pick';paste.hidden=name!=='paste';
+        pick.hidden=name==='paste';paste.hidden=name!=='paste';if(name!=='paste')void picker?.show(name);
         for(const id of Object.keys(choices))choices[id].setAttribute('aria-pressed',String(id===name));
         if(name==='paste')text.focus();
       };
-      choices.pick=button('📖 Pick a posuk','Choose a posuk from Chumash',()=>show('pick'));
+      if(picker){
+        choices.pasuk=button('📖 Pick a pasuk','Choose one or many pesukim from Chumash',()=>show('pasuk'));
+        choices.mishnah=button('📜 Pick a Mishnah','Choose one or many mishnayos',()=>show('mishnah'));
+      }
       choices.paste=button('✏️ Paste or type','Paste or type your own Hebrew words',()=>show('paste'));
-      tabs.append(choices.pick,choices.paste);head.append(tabs,x);
-      const sent=made=>{close();sendActivity(made.activity,{answers:made.answers})};
-      buildPosukPicker(pick,sent);
+      tabs.append(...Object.values(choices));head.append(tabs,x);
       const ownChooser=activityChooser(sent),ownList=()=>{
         if(!parts.checked)return Posuk.words(text.value.replace(/\|/g,''));
         const r=build();return r.error?[]:r.activity.tiles.map(t=>t.text);
@@ -1621,13 +1629,13 @@
       for(const node of [text,whole,parts])node.addEventListener('input',()=>ownChooser.use(ownList()));
       const ready=el('div','boards-tiles-ready');ready.append(el('strong',null,'Or let us make the boxes for these words:'),ownChooser.root);
       paste.append(ready);panel.append(head,pick,paste);
-      tilesDialog.replaceChildren(panel);show('pick');
+      tilesDialog.replaceChildren(panel);show(picker?'pasuk':'paste');
     }
     if(!Posuk)tilesDialog.replaceChildren(panel);
     tilesDialog.hidden=false;tilesDialog.style.display='flex';
     // Above the page's own tabs and buttons, in full screen too.
     try{tilesDialog.showPopover?.()}catch(_){}
-    if(!Posuk)text.focus();else tilesDialog.querySelector('select')?.focus();
+    if(!Posuk)text.focus();else tilesDialog.querySelector('.boards-modes button')?.focus();
   }
   // What the picker needs besides this page's own files, loaded the first time it is opened: the pesukim (the same text
   // Posuk Practice and Chazara use) and our own Shorashim words. No translation of a posuk is ever read here.
@@ -1648,10 +1656,11 @@
     const root=el('div','boards-tiles-activities'),note=el('p','boards-tiles-note');note.setAttribute('role','status');
     const cards=el('div','boards-tiles-cards'),editor=el('div','boards-tiles-editor');editor.hidden=true;
     let list=[],find=null,failed=false;
-    const kinds=[['order','🔢 Put it in order'],['meaning','💬 Match the meanings'],['shoresh','🌱 Find the shoresh']].map(([kind,title])=>{
+    // (Put it in order is no longer offered. A board that was saved with it still opens and works.)
+    const kinds=[['meaning','💬 Match the meanings'],['shoresh','🌱 Find the shoresh']].map(([kind,title])=>{
       const card=el('div','boards-tiles-card'),go=button(title,'Send this activity to every board',()=>finish(kind,Posuk.rows(kind,list,find)));
       const small=el('span','boards-tiles-count'),check=button('✎ Check words','See every word first, fill in what is missing or change it',()=>edit(kind));
-      const line=el('div','boards-tiles-row');line.append(small);if(kind!=='order')line.append(check);card.append(go,line);
+      const line=el('div','boards-tiles-row');line.append(small,check);card.append(go,line);
       cards.append(card);return{kind,go,small,check};
     });
     function finish(kind,rows){
@@ -1661,9 +1670,9 @@
     }
     function refresh(){
       for(const k of kinds){
-        const waiting=k.kind!=='order'&&!find,known=waiting||!list.length?0:Posuk.rows(k.kind,list,find).filter(r=>r.label).length;
+        const waiting=!find,known=waiting||!list.length?0:Posuk.rows(k.kind,list,find).filter(r=>r.label).length;
         k.go.disabled=known<2;k.check.disabled=!list.length||waiting;
-        k.small.textContent=!list.length?'':waiting?(failed?'Could not load our words':'Loading…'):k.kind==='order'?list.length+' words':known+' of '+list.length+' words'+(known<2?' (fill in more)':'');
+        k.small.textContent=!list.length?'':waiting?(failed?'Could not load our words':'Loading…'):known+' of '+list.length+' words'+(known<2?' (fill in more)':'');
       }
     }
     function edit(kind){
@@ -1683,42 +1692,41 @@
     refresh();
     return{root,use(next){list=next;note.textContent='';editor.hidden=true;cards.hidden=false;refresh()}};
   }
-  const POSUK_STORE='classPointer_tilesPosuk_v1';
-  function buildPosukPicker(root,send){
-    const sefer=el('select'),perek=el('select'),row=el('div','boards-tiles-row'),pesukim=el('div','boards-tiles-pesukim'),shown=el('p','boards-tiles-posuk'),chooser=activityChooser(send);
-    sefer.setAttribute('aria-label','Chumash');perek.setAttribute('aria-label','Perek');pesukim.setAttribute('role','group');pesukim.setAttribute('aria-label','Posuk');
-    shown.lang='he';shown.dir='rtl';shown.setAttribute('aria-live','polite');
-    row.append(el('strong',null,'1. Pick the posuk'),sefer,perek);
-    root.append(row,pesukim,shown,el('strong',null,'2. Pick the activity (it goes to every board)'),chooser.root);
-    let last={};try{last=JSON.parse(localStorage.getItem(POSUK_STORE)||'{}')||{}}catch(_){}
-    let turn=0;
-    const say=(text,again)=>{pesukim.replaceChildren(el('span','boards-tiles-note',text));if(again)pesukim.append(button('Try again','Load the pesukim again',again))};
-    const start=()=>{say('Loading…');loadPosukParts().then(parts=>{
-      const C=parts.cycle;
-      const option=(value,label)=>{const o=el('option',null,label);o.value=value;return o};
-      const fillPerek=()=>{const info=C.seferInfo(sefer.value);perek.replaceChildren(...Array.from({length:info.perakim},(_,i)=>option(String(i+1),'פרק '+C.hebNum(i+1)+' ('+(i+1)+')')))};
-      sefer.replaceChildren(...C.SEFORIM.map(s=>option(s.id,s.hebrew+' ('+s.id+')')));
-      if(C.seferInfo(last.sefer))sefer.value=last.sefer;
-      fillPerek();if(Number(last.perek)>=1&&Number(last.perek)<=perek.options.length)perek.value=String(last.perek);
-      async function load(){
-        const mine=++turn;chooser.use([]);shown.textContent='';say('Loading the pesukim…');
-        try{localStorage.setItem(POSUK_STORE,JSON.stringify({sefer:sefer.value,perek:Number(perek.value)}))}catch(_){}
-        let list;
-        try{list=await parts.text.loadPerek(sefer.value,Number(perek.value),{sefariaName:C.seferInfo(sefer.value).sefaria})}
-        catch(_){if(mine===turn)say('Could not load the pesukim now. Try again, or use ✏️ Paste or type.',load);return}
-        if(mine!==turn)return;
-        shown.textContent='';
-        pesukim.replaceChildren(...list.map((text,i)=>{
-          const b=button(C.hebNum(i+1),'Posuk '+(i+1),()=>{
-            for(const other of pesukim.children)other.setAttribute('aria-pressed',String(other===b));
-            shown.textContent=text;chooser.use(Posuk.words(text));
-          });
-          b.setAttribute('aria-label','Posuk '+(i+1));b.setAttribute('aria-pressed','false');return b;
-        }));
-      }
-      sefer.onchange=()=>{fillPerek();load()};perek.onchange=load;load();
-    },()=>say('Could not load the list of pesukim. Try again, or use ✏️ Paste or type.',start))};
-    start();
+  // ---------- 📖 Pick a pasuk / 📜 Pick a Mishnah (board-source-picker.js) ----------
+  // "On my whiteboard": the words become new pages of the teacher's own whiteboard. Nothing that is on it changes, and it stays
+  // private until Show to students. Resolves '' when done, or why nothing was added.
+  async function wordsToTeacher(make){
+    const pdf=window.ClassPointerPdf,until=async(ok,ms)=>{for(let t=0;t<ms&&!ok();t+=100)await pause(100);return ok()};
+    if(!pdf?.addImportedPages||!B.started())return'Wait for your classroom to finish opening, then try again.';
+    if(on&&!suspended)document.querySelector('[data-workspace=teach]')?.click();
+    // The whiteboard that was set aside when Student Whiteboards opened comes back first, with everything on it.
+    if(pdf.hasHeld?.()){document.getElementById('cpResumePresenting')?.click();await until(()=>pdf.isBoardOpen()||pdf.isDocOpen(),20000)}
+    if(!pdf.isBoardOpen()&&pdf.isDocOpen?.())return'A PDF or webpage is open. Press Whiteboard at the top first, then try again.';
+    if(!pdf.isBoardOpen()&&!(pdf.hasParkedBoard?.()&&await pdf.restoreParkedBoard())){
+      const open=$('openWhiteboard');if(!open||open.disabled)return'Your whiteboard could not be opened right now. Try again.';
+      open.click();await until(()=>pdf.isBoardOpen(),15000);
+    }
+    const info=pdf.isBoardOpen()&&await until(()=>!!pdf.importInfo(),5000)?pdf.importInfo():null;
+    if(!info)return'Your whiteboard could not be opened right now. Try again.';
+    const made=make('normal ',info.aspect);
+    if(!made||made.pages.length>info.room)return'That is too much for one whiteboard ('+Pages.MAX_PAGES+' pages at most). Pick fewer.';
+    if(pdf.isBoardShared?.()&&!confirm('Students can see your whiteboard now, so they will see these words too. Add them?'))return'Nothing was added.';
+    let n=0;const block=()=>'s'+Date.now().toString(36)+(++n).toString(36);
+    const {added}=await pdf.addImportedPages(made.pages.map(page=>({strokes:window.ClassPointerSource.teacherMarks(page,{width:made.width,aspect:info.aspect,scale:info.textScale,hebNum:made.hebNum,block})})));
+    if(!added)return'The words could not be added. Try again.';
+    closeTilesDialog();
+    B.status('Added to your whiteboard: '+added+' page'+(added===1?'':'s')+'. '+(pdf.isBoardShared?.()?'Students can see it.':'Only you can see it until you press Show to students.'));
+    return'';
+  }
+  // "Send to every student's board": a fresh copy for each student, one page for each board.
+  async function wordsToStudents(make){
+    if(!on||mode!=='boards'||suspended)return'Open Student Whiteboards first, then send.';
+    const made=make('600 ',ASPECT);
+    if(!made||made.pages.length>Pages.MAX_PAGES)return'That is too much to send at once ('+Pages.MAX_PAGES+' pages at most). Pick fewer.';
+    const id=()=>'t'+Date.now().toString(36)+'-'+(++markSeq).toString(36);
+    const sent=await sendPieces(made.pages.map(page=>({marks:window.ClassPointerSource.boardMarks(page,{width:made.width,hebNum:made.hebNum,id})})));
+    if(!sent)return'Nothing was sent. Students still have their boards.';
+    closeTilesDialog();return'';
   }
   tilesDialog.addEventListener('keydown',e=>{if(e.key==='Escape'){tilesDialog.querySelector('.boards-tiles-close')?.click()}});
   stage.appendChild(tilesDialog);shield(tilesDialog);
@@ -2354,7 +2362,10 @@
     if(!Pages||!on||mode!=='boards'||!Array.isArray(pieces)||!pieces.length)return false;
     const clean=[];
     for(const piece of pieces.slice(0,Pages.MAX_PAGES)){
-      const strokes=[],left=[];
+      // Marks made for the students' boards already (words from a sefer) go exactly as they are.
+      const ready=(piece.marks||[]).map(cleanStroke);
+      if(ready.some(s=>!s)){B.status('Those words could not be sent. Try again.');return false}
+      const strokes=ready.slice(),left=[];
       for(const raw of mergeTextBlocks(piece.strokes||[])){
         const s=strokes.length<MAX_STROKES-1?markToBoardMark(raw):null;
         if(s&&(!s.image||pictureRoom({strokes},s.image))){strokes.push(s)}else left.push(...(raw.src||[raw]));
@@ -2702,6 +2713,8 @@
     // The regular Save (saved-work.js) saves a group board that is open large: is one open, and what is on it?
     groupBoardOpen:()=>!!openGroupId(),
     async openGroupBoardItem(){const gid=openGroupId();return gid?groupItem(Groups.groupById(gstate,gid)):null},
+    // Words from Chumash or Mishnah, from the teacher's own whiteboard too (the Insert menu of the drawing toolbar).
+    pickWords:Tiles&&Posuk&&window.ClassPointerSourcePicker?()=>openTilesDialog():null,
     // Groups, for the drawing toolbar (classroom-annotate.js): the gallery's own top bar is hidden on the teacher page, so the
     // toolbar carries the Groups button. `available` = student whiteboards are showing; `active` = there are groups.
     groups:{

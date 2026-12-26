@@ -3,8 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
-// Student Whiteboards → 🔤 Hebrew tiles: pick a posuk and an activity, every board fills in, and a small ✓ on the teacher's
-// grid (never on a boy's page) shows who has it all right. Teacher + two FRESH fictional boys in this run's own class:
+// Student Whiteboards → 🔤 Hebrew tiles: pick pesukim or a Mishnah in grids. "Just show text" puts the words on the teacher's own
+// whiteboard (private) or on every boy's board; an activity fills every board, and a small ✓ on the teacher's grid (never on a
+// boy's page) shows who has it all right. Teacher + two FRESH fictional boys in this run's own class:
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="whiteboard-tiles-posuk.spec.ts" -f students=5
 const SITE = String(process.env.FTT_TILESPOSUK_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_TILESPOSUK_PREVIEW must be a fun-torah-tools-staging address.');
@@ -75,7 +76,7 @@ async function reopen(p: Page, name: string) {
 }
 const placed = (b: Board) => Object.fromEntries((b?.tiles || []).map(t => [t.id, t.box]));
 
-test('a posuk and an activity in two clicks; ✓ only for the boy who has it all right, and only on the teacher’s page', async ({ browser }) => {
+test('pesukim and Mishnayos as text on both sides; an activity in two clicks; ✓ only for the boy who has it all right, and only on the teacher’s page', async ({ browser }) => {
   const mk = async (w = 1366, h = 768) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);
     // A preview address is not in the staging bucket's CORS list, so opening a saved file would be blocked by the browser here only.
     await ctx.route(/firebasestorage\.googleapis\.com/, async route => {
@@ -103,65 +104,138 @@ test('a posuk and an activity in two clicks; ✓ only for the boy who has it all
     await expect(p.locator('#studentBar')).toBeVisible({ timeout: 60000 });
   }));
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 180000 }).toBeGreaterThanOrEqual(2);
+  // The teacher's own whiteboard already has something on it. It must still be there at the end.
+  await t.evaluate(() => (document.getElementById('openWhiteboard') as HTMLButtonElement).click());
+  await expect.poll(() => t.evaluate(() => !!(window as any).ClassPointerPdf.importInfo()), { timeout: 30000 }).toBe(true);
+  await t.evaluate(() => (window as any).ClassPointerPdf.addImportedPages([{ strokes: [{ tool: 'text', color: '#1f2937', size: .02, text: 'KEEP THIS', points: [{ x: .1, y: .1 }, { x: .4, y: .2 }] }] }]));
   await t.getByRole('button', { name: /^Student Whiteboards/ }).click();
   for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(2);
 
   const dialog = t.getByRole('dialog', { name: 'Hebrew word tiles' });
   const card = (name: RegExp) => dialog.locator('.boards-tiles-pick').getByRole('button', { name });
-  const pickPosuk = async (perek: string, posuk: number) => {
-    await t.getByRole('button', { name: /Hebrew tiles/ }).click();
-    await expect(dialog.getByLabel('Posuk 1', { exact: true })).toBeVisible({ timeout: 30000 });
-    await dialog.getByLabel('Chumash').selectOption('Bereishis'); await dialog.getByLabel('Perek').selectOption(perek);
-    await dialog.getByLabel('Posuk ' + posuk, { exact: true }).click();
-    return t.evaluate(() => (window as any).ClassPointerPosuk.words(document.querySelector('.boards-tiles-posuk')!.textContent)) as Promise<string[]>;
+  const picker = dialog.locator('.boards-tiles-pick');
+  const nums = picker.getByRole('group', { name: 'Posuk', exact: true });
+  const openPicker = async () => { await t.getByRole('button', { name: /Hebrew tiles/ }).click(); await expect(dialog).toBeVisible(); };
+  // The picker remembers the perek, so after the first time it opens straight on the pesukim.
+  const pickPosuk = async (posuk: number) => {
+    await openPicker();
+    await nums.getByLabel('Posuk ' + posuk, { exact: true }).click({ timeout: 30000 });
+    return t.evaluate(() => (window as any).ClassPointerSource.words([...document.querySelectorAll('.boards-src-word')].map(e => e.textContent).join(' ').replace(/־ /g, '־'))) as Promise<string[]>;
   };
+  // Nothing in the window scrolls the window itself, and nothing of the page sits on top of it.
+  const clean = () => dialog.locator('.boards-tiles-panel').evaluate(e => {
+    const r = e.getBoundingClientRect(), bad: string[] = [];
+    if (e.scrollHeight > e.clientHeight + 1) bad.push('scrolls ' + e.scrollHeight + '>' + e.clientHeight);
+    if (r.top < 0 || r.bottom > innerHeight) bad.push('off screen');
+    for (let x = r.left + 6; x < r.right - 4; x += 40) for (let y = r.top + 6; y < r.bottom - 4; y += 20) { const hit = document.elementFromPoint(x, y); if (!hit || !e.contains(hit)) bad.push(`${x},${y} ${(hit as HTMLElement)?.className || hit?.tagName}`); }
+    return bad;
+  });
+  const pagesOf = async (p: Page) => { const b: any = await board(p); return (b?.pages || [b]).map((x: any) => (x?.strokes || []).filter((m: any) => m.tool === 'text').map((m: any) => m.text)) as string[][]; };
+  const mine = () => t.evaluate(async () => (await (window as any).ClassPointerPdf.exportPieces()).map((x: any) => x.strokes.filter((m: any) => m.tool === 'text').map((m: any) => m.text))) as Promise<string[][]>;
   const arrived = (p: Page, label: string) => expect.poll(async () => (await board(p))?.activity?.instruction, { timeout: 45000 }).toBe(label);
   const mark = (i: number) => t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: boys[i].name }) }).first();
 
-  // ---- Put it in order ----
-  await t.getByRole('button', { name: /Hebrew tiles/ }).click();
-  await expect(dialog.getByLabel('Posuk 1', { exact: true })).toBeVisible({ timeout: 30000 });
-  await expect(card(/Put it in order/)).toBeDisabled();
-  await expect(dialog.getByText(/Who said/)).toHaveCount(0);
-  await shot(t, 'teacher-window-opens-on-the-pesukim');
-  await dialog.getByRole('button', { name: 'Close' }).or(dialog.locator('.boards-tiles-close')).first().click();
-  const words = await pickPosuk('1', 3);
-  expect(words.length).toBe(6);
-  await expect(card(/Find the shoresh/)).toBeEnabled();
-  const fits = await dialog.locator('.boards-tiles-panel').evaluate(e => e.scrollHeight <= e.clientHeight + 1);
-  expect(fits, 'the window fits at 1366x768 without scrolling').toBe(true);
-  await shot(t, 'teacher-posuk-picked-three-activities');
-  await card(/Put it in order/).click();
-  for (const p of [A, B]) await arrived(p, 'Put the words in order');
-  const first = await board(A);
-  expect(first.activity.boxes.map((b: any) => b.label)).toEqual(['1', '2', '3', '4', '5', '6']);
-  expect(first.activity.tiles.map((x: any) => x.text)).not.toEqual(words);
-  expect(JSON.stringify(first)).not.toMatch(/answers/i);
-  await shot(A, 'boy-A-words-mixed-up-numbered-boxes');
+  // ---- The grids: Chumash → perek → pesukim ----
+  await openPicker();
+  await expect(picker.getByRole('button', { name: 'בראשית' })).toBeVisible({ timeout: 30000 });
+  await shot(t, 'teacher-pick-the-chumash');
+  await picker.getByRole('button', { name: 'בראשית' }).click();
+  await expect(picker.getByLabel('Perek 50', { exact: true })).toBeVisible();
+  expect(await clean()).toEqual([]);
+  await shot(t, 'teacher-perakim-grid');
+  await picker.getByLabel('Perek 23', { exact: true }).click();
+  await expect(nums.getByLabel('Posuk 1', { exact: true })).toBeVisible({ timeout: 30000 });
+  await picker.getByRole('button', { name: /Back/ }).click();
+  await picker.getByLabel('Perek 1', { exact: true }).click();
+  await nums.getByLabel('Posuk 5', { exact: true }).click({ timeout: 30000 });
+  await nums.getByLabel('Posuk 3', { exact: true }).click();
+  await expect(picker.getByText('2 pesukim picked')).toBeVisible();
+  await picker.getByRole('button', { name: /Clear/ }).click();
+  await expect(nums.locator('[aria-pressed=true]')).toHaveCount(0);
+  // A range, tapped from its end to its start.
+  await picker.getByRole('button', { name: /Pick a range/ }).click();
+  await nums.getByLabel('Posuk 5', { exact: true }).click(); await nums.getByLabel('Posuk 3', { exact: true }).click();
+  await expect(picker.getByText('3 pesukim picked')).toBeVisible();
+  expect(await clean()).toEqual([]);
+  await shot(t, 'teacher-three-pesukim-picked');
+  await expect(dialog.getByText(/Put it in order/)).toHaveCount(0);
 
-  const steps = plan(first, words);
-  for (const [tile, box] of steps.slice(0, -1)) await drag(A, tile, box);
-  await expect(mark(0)).not.toHaveClass(/all-right/);
-  await drag(A, ...steps[steps.length - 1]);
-  await expect(mark(0)).toHaveClass(/all-right/, { timeout: 15000 });
-  // Boy B fills every box, but with two words switched: no ✓.
-  const b = plan(await board(B), words); [b[0][1], b[1][1]] = [b[1][1], b[0][1]];
-  for (const [tile, box] of b) await drag(B, tile, box);
-  await t.waitForTimeout(3000);
-  await expect(mark(1)).not.toHaveClass(/all-right/);
-  expect(await mark(0).locator('.board-name').evaluate(e => getComputedStyle(e, '::before').content)).toContain('✓');
-  await shot(t, 'teacher-grid-check-only-on-boy-A');
-  for (const p of [A, B]) await expect(p.locator('.all-right')).toHaveCount(0);
-  await shot(A, 'boy-A-all-right-but-sees-no-check');
-  // A word pulled out again: the ✓ goes away.
-  await A.reload({ waitUntil: 'domcontentloaded' });
-  await expect(A.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 });
-  await expect(mark(0)).toHaveClass(/all-right/, { timeout: 30000 });
+  // ---- Just show text on my own whiteboard: private, and nothing that was on it changes ----
+  const text = await t.evaluate(async () => { const w = window as any; const list = await w.ChazaraPesukimText?.loadPerek?.('Bereishis', 1, { sefariaName: 'Genesis' }); return list || null; }) as string[] | null;
+  await picker.getByRole('button', { name: /On my whiteboard/ }).click();
+  await expect(dialog).toBeHidden({ timeout: 45000 });
+  await expect.poll(async () => (await mine()).length, { timeout: 20000 }).toBe(2);
+  const own = await mine();
+  expect(own[0]).toEqual(['KEEP THIS']);
+  const shown = own[1].slice(1).join(' ');
+  expect(own[1][0]).toContain('בראשית');
+  if (text) expect(shown.replace(/\s+/g, ' ')).toContain(text[2].replace(/\s+/g, ' ').trim());
+  expect(shown.indexOf('וַיֹּאמֶר')).toBeGreaterThanOrEqual(0);
+  expect(shown.indexOf('וַיֹּאמֶר')).toBeLessThan(shown.indexOf('לַיְלָה') < 0 ? shown.indexOf('אֶחָד') : shown.indexOf('לַיְלָה'));
+  expect(await t.evaluate(() => (window as any).ClassPointerPdf.isBoardShared())).toBe(false);
+  await t.waitForTimeout(1500);
+  await shot(t, 'teacher-own-whiteboard-just-show-text');
+  await expect(A.getByText('בראשית פרק')).toHaveCount(0);
+  await t.evaluate(() => (window as any).ClassPointerPdf.showPage(0)); await t.waitForTimeout(800);
+  await shot(t, 'teacher-first-page-still-there');
+  await t.getByRole('button', { name: /^Student Whiteboards/ }).click();
+  for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
+  for (const p of [A, B]) expect((await pagesOf(p)).flat(), 'nothing reached the boys').toEqual([]);
+
+  // ---- Just show text on every boy's board: one board for each pasuk, in the order of the Chumash ----
+  await openPicker();
+  await nums.getByLabel('Posuk 5', { exact: true }).click({ timeout: 30000 }); await nums.getByLabel('Posuk 3', { exact: true }).click();
+  await picker.getByRole('button', { name: /One board for each/ }).click();
+  await picker.getByRole('button', { name: /Send to every student/ }).click();
+  for (const p of [A, B]) await expect.poll(async () => (await pagesOf(p)).length, { timeout: 45000 }).toBe(2);
+  const got = await pagesOf(A);
+  expect(got[0].join(' ')).toContain('וַיֹּאמֶר'); expect(got[1].join(' ')).toContain('וַיִּקְרָא');
+  expect(await pagesOf(B)).toEqual(got);
+  await A.waitForTimeout(1500);
+  await shot(A, 'boy-A-just-show-text'); await shot(B, 'boy-B-just-show-text-small-laptop'); await shot(t, 'teacher-grid-just-show-text');
+
+  // ---- A phrase of one pasuk, and a list of boards ----
+  await pickPosuk(1);
+  await picker.locator('.boards-src-word').nth(0).click(); await picker.locator('.boards-src-word').nth(2).click();
+  await expect(picker.locator('.boards-src-word[aria-pressed=true]')).toHaveCount(3);
+  await picker.getByRole('button', { name: /Add to a list/ }).click();
+  await nums.getByLabel('Posuk 3', { exact: true }).click(); await picker.getByRole('button', { name: /Add to a list/ }).click();
+  await expect(picker.locator('.boards-src-chip')).toHaveCount(2);
+  expect(await clean()).toEqual([]);
+  await shot(t, 'teacher-list-of-boards');
+  await picker.getByRole('button', { name: /Send to every student/ }).click();
+  await expect.poll(async () => (await pagesOf(A))[0].slice(1).join(' ').split(/\s+/).length, { timeout: 45000 }).toBe(3);
+
+  // ---- A Mishnah ----
+  await openPicker();
+  await dialog.getByRole('button', { name: /Pick a Mishnah/ }).click();
+  await expect(picker.getByRole('button', { name: 'ברכות', exact: true })).toBeVisible({ timeout: 30000 });
+  expect(await clean()).toEqual([]);
+  await shot(t, 'teacher-masechtos');
+  await picker.getByRole('button', { name: 'ברכות', exact: true }).click();
+  await picker.getByLabel('Perek 1', { exact: true }).click();
+  await picker.getByLabel('Mishnah 1', { exact: true }).click({ timeout: 30000 });
+  expect(await clean()).toEqual([]);
+  await expect(picker.getByText(/Match the meanings|Find the shoresh/)).toHaveCount(0);
+  await shot(t, 'teacher-mishnah-picked');
+  await picker.getByRole('button', { name: /Send to every student/ }).click();
+  await expect.poll(async () => (await pagesOf(A)).flat().join(' '), { timeout: 45000 }).toContain('מֵאֵימָתַי');
+  await A.waitForTimeout(1500);
+  await shot(A, 'boy-A-mishnah');
+  // Back to pesukim for the activities.
+  await openPicker(); await dialog.getByRole('button', { name: /Pick a pasuk/ }).click();
+  if (await picker.getByRole('button', { name: 'בראשית' }).isVisible().catch(() => false)) await picker.getByRole('button', { name: 'בראשית' }).click();
+  await picker.getByLabel('Perek 1', { exact: true }).click({ timeout: 30000 });
+  await expect(nums.getByLabel('Posuk 1', { exact: true })).toBeVisible({ timeout: 30000 });
+  await dialog.locator('.boards-tiles-close').click();
 
   // ---- Find the shoresh ----
-  const list = await pickPosuk('1', 5);
+  const list = await pickPosuk(5);
   const shoresh = await t.evaluate(ws => { const w = window as any, f = w.ClassPointerPosuk.lookup(w.ShorashimBank, w.FTT_CHUMASH_VOCAB); return ws.map((x: string) => f.shoresh(x)); }, list) as string[];
+  await expect(card(/Find the shoresh/)).toBeEnabled({ timeout: 30000 });
+  expect(await clean()).toEqual([]);
+  await shot(t, 'teacher-one-pasuk-and-its-activities');
   await card(/Find the shoresh/).click();
   for (const p of [A, B]) await arrived(p, 'Drag each word to its shoresh');
   const known = list.filter((_, i) => shoresh[i]);
@@ -172,12 +246,25 @@ test('a posuk and an activity in two clicks; ✓ only for the boy who has it all
   await shot(A, 'boy-A-find-the-shoresh');
   for (const [tile, box] of plan(second, known)) await drag(A, tile, box);
   await expect(mark(0)).toHaveClass(/all-right/, { timeout: 15000 });
+  // Boy B switches two words of different shorashim: no ✓. No boy ever sees a ✓.
+  const wrong = plan(await board(B), known), roots = shoresh.filter(Boolean), other = roots.findIndex(r => r !== roots[0]);
+  [wrong[0][1], wrong[other][1]] = [wrong[other][1], wrong[0][1]];
+  for (const [tile, box] of wrong) await drag(B, tile, box);
+  await t.waitForTimeout(3000);
+  await expect(mark(1)).not.toHaveClass(/all-right/);
+  expect(await mark(0).locator('.board-name').evaluate(e => getComputedStyle(e, '::before').content)).toContain('✓');
+  for (const p of [A, B]) await expect(p.locator('.all-right')).toHaveCount(0);
+  expect(JSON.stringify(second)).not.toMatch(/answers/i);
   await shot(t, 'teacher-grid-shoresh-boy-A-right');
+  // After a refresh his words are where he left them and the ✓ stays.
+  await A.reload({ waitUntil: 'domcontentloaded' });
+  await expect(A.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 });
+  await expect(mark(0)).toHaveClass(/all-right/, { timeout: 30000 });
 
   // ---- Match the meanings, with one word filled in by the teacher ----
-  const third = await pickPosuk('1', 1);
+  const third = await pickPosuk(1);
   const god = third.findIndex(w => w.includes('לֹהִים'));
-  await dialog.locator('.boards-tiles-pick .boards-tiles-card').nth(1).getByRole('button', { name: /Check words/ }).click();
+  await dialog.locator('.boards-tiles-pick .boards-tiles-card').nth(0).getByRole('button', { name: /Check words/ }).click();
   await dialog.locator('.boards-tiles-pick .boards-tiles-word input').nth(god).fill('Hashem');
   await shot(t, 'teacher-check-words-fill-in-a-meaning');
   await dialog.locator('.boards-tiles-pick').getByRole('button', { name: /Send to all boards/ }).click();
@@ -215,14 +302,17 @@ test('a posuk and an activity in two clicks; ✓ only for the boy who has it all
   await expect(A.locator('.all-right')).toHaveCount(0);
   await shot(A, 'boy-A-saved-board-reopened');
 
-  // ---- A long posuk (1:29) still fits: every word goes into its box, with no word on top of another ----
-  const long = await pickPosuk('1', 29);
-  await card(/Put it in order/).click();
-  await expect.poll(async () => (await board(A))?.activity?.tiles?.length, { timeout: 45000 }).toBe(long.length);
-  await shot(A, 'boy-A-long-posuk-start');
-  for (const [tile, box] of plan(await board(A), long)) await drag(A, tile, box);
-  await expect(mark(0)).toHaveClass(/all-right/, { timeout: 15000 });
-  await shot(A, 'boy-A-long-posuk-done');
+  // ---- Put it in order is no longer offered, but a board saved with it still opens and its words still move ----
+  const old = await t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk; return P.make('order', P.rows('order', ['וַיֹּאמֶר', 'אֱלֹהִים', 'יְהִי', 'אוֹר']), w.ClassPointerTiles.LIMITS).activity; });
+  await t.getByRole('button', { name: /Blank boards/ }).click();
+  await A.reload({ waitUntil: 'domcontentloaded' });
+  await expect(A.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 });
+  await expect.poll(async () => (await board(A))?.activity || null, { timeout: 45000 }).toBe(null);
+  expect(await A.evaluate(activity => { const w = window as any; return w.ClassPointerBoards.importBoard({ version: 1, kind: 'student-board', strokes: [], images: [], text: null, activity, tiles: w.ClassPointerTiles.defaultState(activity) }); }, old)).toBe(true);
+  const replay = await board(A);
+  expect(replay.activity.boxes.map((x: any) => x.label)).toEqual(['1', '2', '3', '4']);
+  for (const [tile, box] of plan(replay, ['וַיֹּאמֶר', 'אֱלֹהִים', 'יְהִי', 'אוֹר'])) await drag(A, tile, box);
+  await shot(A, 'boy-A-old-put-in-order-board-still-works');
 
   // ---- Pasting and | splitting still work, with no ✓ (there is no right answer to check) ----
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
@@ -230,13 +320,7 @@ test('a posuk and an activity in two clicks; ✓ only for the boy who has it all
   await dialog.getByLabel('Hebrew words').fill('ו|אמר|ו הלך');
   await dialog.getByText(/Already split into parts/).click();
   // The whole tab fits, and nothing of the page sits on top of the window.
-  const over = await dialog.locator('.boards-tiles-panel').evaluate(e => {
-    const r = e.getBoundingClientRect(), bad: string[] = [];
-    if (e.scrollHeight > e.clientHeight + 1) bad.push('scrolls');
-    for (let x = r.left + 6; x < r.right - 4; x += 40) for (let y = r.top + 6; y < r.bottom - 4; y += 20) { const hit = document.elementFromPoint(x, y); if (!hit || !e.contains(hit)) bad.push(`${x},${y} ${(hit as HTMLElement)?.className || hit?.tagName}`); }
-    return bad;
-  });
-  expect(over).toEqual([]);
+  expect(await clean()).toEqual([]);
   await shot(t, 'teacher-paste-tab');
   await dialog.locator('.boards-tiles-paste > div').getByRole('button', { name: /Send to all boards/ }).first().click();
   await expect.poll(async () => (await board(B))?.activity?.tiles?.map((x: any) => x.text), { timeout: 45000 }).toEqual(['ו', 'אמר', 'ו', 'הלך']);
