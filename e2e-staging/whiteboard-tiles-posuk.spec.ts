@@ -34,6 +34,8 @@ const FALLBACK = { he: [
   'וַיַּ֧רְא אֱלֹהִ֛ים אֶת־הָא֖וֹר כִּי־ט֑וֹב וַיַּבְדֵּ֣ל אֱלֹהִ֔ים בֵּ֥ין הָא֖וֹר וּבֵ֥ין הַחֹֽשֶׁךְ׃',
   'וַיִּקְרָ֨א אֱלֹהִ֤ים ׀ לָאוֹר֙ י֔וֹם וְלַחֹ֖שֶׁךְ קָ֣רָא לָ֑יְלָה וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם אֶחָֽד׃', ...Array(23).fill(''), 'א ב ג ד ה ו ז ח ט י כ ל מ נ ס ע פ צ ק ר ש ת'] };
 
+// Letters only: vowel signs may be stored in a different order and still be the same word.
+const letters = (s: string) => s.replace(/\u05be/g, ' ').replace(/[^\u05d0-\u05ea ]/g, '').replace(/ +/g, ' ').trim();
 type Board = { activity: any; tiles: { id: string; x: number; y: number; box: string }[] };
 const board = (p: Page) => p.evaluate(() => (window as any).ClassPointerBoards.exportBoard()) as Promise<Board>;
 
@@ -168,11 +170,12 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; �
   await expect.poll(async () => (await mine()).length, { timeout: 20000 }).toBe(2);
   const own = await mine();
   expect(own[0]).toEqual(['KEEP THIS']);
-  const shown = own[1].slice(1).join(' ');
+  const shown = letters(own[1].slice(1).join(' '));
   expect(own[1][0]).toContain('בראשית');
-  if (text) expect(shown.replace(/\s+/g, ' ')).toContain(text[2].replace(/\s+/g, ' ').trim());
-  expect(shown.indexOf('וַיֹּאמֶר')).toBeGreaterThanOrEqual(0);
-  expect(shown.indexOf('וַיֹּאמֶר')).toBeLessThan(shown.indexOf('לַיְלָה') < 0 ? shown.indexOf('אֶחָד') : shown.indexOf('לַיְלָה'));
+  if (text) for (const n of [2, 3, 4]) expect(shown).toContain(letters(text[n]));
+  const at = ['ויאמר', 'וירא', 'ויקרא'].map(w => shown.indexOf(w));
+  expect(Math.min(...at)).toBeGreaterThanOrEqual(0);
+  expect(at, 'in the order of the Chumash').toEqual([...at].sort((x, y) => x - y));
   expect(await t.evaluate(() => (window as any).ClassPointerPdf.isBoardShared())).toBe(false);
   await t.waitForTimeout(1500);
   await shot(t, 'teacher-own-whiteboard-just-show-text');
@@ -190,7 +193,7 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; �
   await picker.getByRole('button', { name: /Send to every student/ }).click();
   for (const p of [A, B]) await expect.poll(async () => (await pagesOf(p)).length, { timeout: 45000 }).toBe(2);
   const got = await pagesOf(A);
-  expect(got[0].join(' ')).toContain('וַיֹּאמֶר'); expect(got[1].join(' ')).toContain('וַיִּקְרָא');
+  expect(letters(got[0].join(' '))).toContain('ויאמר'); expect(letters(got[1].join(' '))).toContain('ויקרא');
   expect(await pagesOf(B)).toEqual(got);
   await A.waitForTimeout(1500);
   await shot(A, 'boy-A-just-show-text'); await shot(B, 'boy-B-just-show-text-small-laptop'); await shot(t, 'teacher-grid-just-show-text');
@@ -220,7 +223,7 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; �
   await expect(picker.getByText(/Match the meanings|Find the shoresh/)).toHaveCount(0);
   await shot(t, 'teacher-mishnah-picked');
   await picker.getByRole('button', { name: /Send to every student/ }).click();
-  await expect.poll(async () => (await pagesOf(A)).flat().join(' '), { timeout: 45000 }).toContain('מֵאֵימָתַי');
+  await expect.poll(async () => letters((await pagesOf(A)).flat().join(' ')), { timeout: 45000 }).toContain('מאימתי');
   await A.waitForTimeout(1500);
   await shot(A, 'boy-A-mishnah');
   // Back to pesukim for the activities.

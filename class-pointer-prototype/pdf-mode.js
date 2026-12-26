@@ -2676,12 +2676,13 @@
   async function resumeHeld(options={}){
     const s=held;held=null;
     if(!s||!isTeacher)return false;
+    if(options.share===false)s.shared=false;
     let ok=false;
     if(s.kind==='board'){ok=await importWhiteboard(s.saved);if(!ok)held=s}
     else if(s.kind==='pdf'){ok=await openFile(s.file);if(ok===false||!lay)return false;if(s.page)goToPage(s.page);ok=true}
     else if(s.kind==='web'){await openWebpage(s.source,s.file);if(!lay)return false;scroller.scrollTop=s.top;scroller.scrollLeft=s.left;ok=true}
     else if(s.kind==='snap')ok=!!(await openSnapshot(...s.args));
-    if(ok&&s.shared&&options.share!==false)shareBoard(true);
+    if(ok&&s.shared)shareBoard(true);
     return ok;
   }
   window.ClassPointerPdf={

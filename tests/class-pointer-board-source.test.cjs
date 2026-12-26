@@ -131,6 +131,6 @@ test('a whiteboard that was set aside comes back whole and private before words 
   // Found on staging: the board said it was open before its pages were back, and the old pages wiped out the new one.
   const d=read('class-pointer-prototype/teacher-dashboard.js'),p=read('class-pointer-prototype/pdf-mode.js');
   assert.match(d,/bringBack\(\)\{[\s\S]{0,140}await window\.ClassPointerPdf\.resumeHeld\(\{share:false\}\)/);
-  assert.match(p,/if\(ok&&s\.shared&&options\.share!==false\)shareBoard\(true\)/);
+  assert.match(p,/if\(options\.share===false\)s\.shared=false;/);
   assert.match(p,/ok=await importWhiteboard\(s\.saved\);if\(!ok\)held=s/);
 });
