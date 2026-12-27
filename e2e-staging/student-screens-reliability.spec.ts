@@ -131,9 +131,9 @@ test('how reliable are the Student Screens', async ({ browser }) => {
     const rows = async (p: Page, from: number, to = Date.now()): Promise<Row[]> => p.evaluate(({ from, to }) => (window as any).__watch.filter((r: any) => r.t >= from && r.t <= to), { from, to });
     // p50 / p95 age, and how long a picture older than 6 seconds was on show with no word about it.
     const ages = (list: Row[], who: number[]) => {
-      const a: number[] = [], f: number[] = [], c: number[] = []; let lie = 0, recon = 0, all = 0; const words: Record<string, number> = {};
-      for (const r of list) for (const i of who) { const x = r.s[name(i)]; if (!x) continue; all++; if (x[0] >= 0) a.push(x[0]); if (x[3] >= 0) f.push(x[3]); if (x[4] >= 0) c.push(x[4]); if (/Reconnecting/.test(x[1])) recon++; if (x[0] > 6000 && !x[1]) lie++; const k = x[1].replace(/\d+ (sec|min)/g, 'N $1'); if (k) words[k] = (words[k] || 0) + 1; }
-      return { looks: all, p50: pct(a, .5), p95: pct(a, .95), worst: pct(a, 1), frameP50: pct(f, .5), frameP95: pct(f, .95), canvasP50: pct(c, .5), canvasP95: pct(c, .95), oldShownAsLiveSec: lie / 4, reconnectingSec: recon / 4, words };
+      const a: number[] = [], f: number[] = [], c: number[] = []; let lie = 0, recon = 0, all = 0; const words: Record<string, number> = {}; const unsaid: any[] = [];   // [boy, when, how old, page in the picture]
+      for (const r of list) for (const i of who) { const x = r.s[name(i)]; if (!x) continue; all++; if (x[0] >= 0) a.push(x[0]); if (x[3] >= 0) f.push(x[3]); if (x[4] >= 0) c.push(x[4]); if (/Reconnecting/.test(x[1])) recon++; if (x[0] > 6000 && !x[1]) { lie++; if (unsaid.length < 12) unsaid.push([i, r.t - list[0].t, x[0], x[2]]); } const k = x[1].replace(/\d+ (sec|min)/g, 'N $1'); if (k) words[k] = (words[k] || 0) + 1; }
+      return { looks: all, p50: pct(a, .5), p95: pct(a, .95), worst: pct(a, 1), frameP50: pct(f, .5), frameP95: pct(f, .95), canvasP50: pct(c, .5), canvasP95: pct(c, .95), oldShownAsLiveSec: lie / 4, reconnectingSec: recon / 4, ...(lie ? { unsaid } : {}), words };
     };
     // Seconds from `from` until his tile shows a picture made after it (and of that page).
     const firstFresh = async (p: Page, i: number, from: number, where = '', ms = 60000) => { const end = Date.now() + ms;
@@ -165,7 +165,7 @@ test('how reliable are the Student Screens', async ({ browser }) => {
         const at = Date.now(); await pages[i].goto(SITE + where, { waitUntil: 'domcontentloaded' }).catch(() => undefined); const landed = await pages[i].evaluate(() => location.pathname); secs[i] = await firstFresh(t, i, at, landed);
       }));
       const got = secs.filter((x): x is number => x !== null).map(x => x * 1000), stay = ages(await rows(t, begin), everyone);
-      say('page ' + where, { p50: pct(got, .5), p95: pct(got, .95), never: secs.filter(x => x === null).length, oldShownAsLiveSec: stay.oldShownAsLiveSec, reconnectingSec: stay.reconnectingSec, words: stay.words });
+      say('page ' + where, { p50: pct(got, .5), p95: pct(got, .95), never: secs.filter(x => x === null).length, oldShownAsLiveSec: stay.oldShownAsLiveSec, reconnectingSec: stay.reconnectingSec, unsaid: stay.unsaid, words: stay.words });
       if (secs.includes(null)) bad(`${where}: ${secs.filter(x => x === null).length} tiles never showed the new page`);
       const sent = await Promise.all(pages.map(p => p.evaluate(() => (window as any).__tx.pictures.map((x: any) => x.kb)).catch(() => []))); say('picture sizes KB ' + where, sent.slice(0, 4));
       say('what the page is made of, KB ' + where, await pages[0].evaluate(() => {
@@ -186,6 +186,7 @@ test('how reliable are the Student Screens', async ({ browser }) => {
     for (const where of ['/halacha/index.html', '/']) {
       from = Date.now(); const p0 = passes;
       await Promise.all(lines.map(([i]) => pages[i].goto(SITE + where, { waitUntil: 'domcontentloaded' })));
+      if (where !== '/') { await t.waitForTimeout(12000); await t.screenshot({ path: path.join(SHOTS, '03-new-screen-coming.png') }); }
       const fresh = await Promise.all(lines.map(([i]) => firstFresh(t, i, from, where === '/' ? '/' : where, 100000)));
       await t.waitForTimeout(Math.max(0, 100000 - (Date.now() - from))); const list = await rows(t, from);
       for (const [k, [i, label]] of lines.entries()) { const conns = await pages[i].evaluate(() => (window as any).__tx).catch(() => null); say(`line ${label} ${where}`, { fresh: fresh[k], ...ages(list, [i]), connectionsMade: conns?.conns, sentKB: Math.round((conns?.bytes || 0) / 1000), pictures: conns?.pictures.length }); if (fresh[k] === null) bad(`line ${label} on ${where}: no picture in 100 seconds`); }
