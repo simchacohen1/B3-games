@@ -8,7 +8,13 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   1. a 1-minute session pays 3 points: one payment of 3 (request ..._M1), his balance goes up by exactly 3;
 //   2. a 5-minute session pays 15 points: five payments of 3 (..._M1 to ..._M5), his balance goes up by exactly 15;
 //   3. a silent minute where he only presses Next pays nothing;
-//   4. the teacher report says 3 points a minute, up to 20 minutes (60 points) a day, and adds up his points.
+//   4. replaying a report (a reload or retry) pays nothing more;
+//   5. payments made before the change stay as they were (no back pay);
+//   6. the 20-minute day limit: 20 paid minutes = 60 points, the 21st minute is not paid;
+//   7. the teacher report says 3 points a minute, up to 20 minutes (60 points) a day, and adds up his points.
+// Evidence comes from the payment records (studentRewards/pointRequests, which the owner may read: amount, actualAmount,
+// balanceBefore/After) and from the server's own answer for a session (the boy's own report of 0 more seconds, which
+// changes nothing). The day counter (studentRewards/chazaraLive) is not readable by anyone but the server.
 // The points are paid by the staging studentRewardsAutoAward function, so it must be deployed from this branch first
 // (backend/functions-staging); the run checks it says pointsPerMinute 3 and stops plainly if not.
 // Run with the default students=2 (A1 is left for the owner's own tries).
@@ -68,7 +74,6 @@ const callServer = (page: Page, body: Record<string, unknown>) => page.evaluate(
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(b) });
   return { status: r.status, data: await r.json().catch(() => ({})) as any };
 }, { url: FUNCTION, b: body });
-const ownerRead = (p: string) => owner.evaluate(path => (window as any).firebase.database().ref(path).once('value').then((s: any) => s.val()), p);
 // His cycle: five pesukim of בראשית א׳, written with his own sign-in (the only way the rules allow).
 const seedCycle = (page: Page) => page.evaluate(async () => {
   const fb = (window as any).firebase;
@@ -86,31 +91,38 @@ async function openPage(page: Page) {
   await page.goto(SITE + PAGE, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#start')).toBeVisible({ timeout: 45000 });
 }
-// Runs one session of `minutes` and returns the server's record of it (today's day record, the new session).
-async function session(minutes: number, { silent = false } = {}) {
+// Today's Chazara payments for this boy: { requestId: record }.
+async function payments() {
+  const pre = `chazaralive_${sid}_${nyDay()}_`;
+  return owner.evaluate(pre => (window as any).firebase.database().ref('studentRewards/pointRequests').orderByKey().startAt(pre).endAt(pre + '\uf8ff').once('value').then((s: any) => s.val() || {}), pre) as Promise<Record<string, any>>;
+}
+const sessionOf = (id: string) => id.slice(`chazaralive_${sid}_${nyDay()}_`.length).replace(/_M\d+$/, '');
+const minuteOf = (id: string) => Number(/_M(\d+)$/.exec(id)![1]);
+// Runs one session of `minutes` (fake mic speaking, or silent) to the end.
+async function session(minutes: number, { silent = false, nextPresses = 0 } = {}) {
   await openPage(boyPage);
   await boyPage.evaluate(s => { (window as any).__silentBoy = s; }, silent);
-  const before = Object.keys(((await ownerRead(`studentRewards/chazaraLive/${sid}/${nyDay()}`)) || {}).sessions || {});
+  const before = await payments();
   await boyPage.locator('#micBtn').click();
   await expect(boyPage.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
   await boyPage.locator('#minuteButtons .chip', { hasText: new RegExp('^' + minutes + ' minutes?') }).click();
   await boyPage.locator('#startBtn').click();
   await expect(boyPage.locator('#live')).toBeVisible();
+  for (let i = 0; i < nextPresses; i++) { await boyPage.waitForTimeout(4000); await boyPage.locator('#nextPasuk').click(); }
   return before;
 }
-async function newSession(before: string[]) {
-  const day = await ownerRead(`studentRewards/chazaraLive/${sid}/${nyDay()}`);
-  const ids = Object.keys((day && day.sessions) || {}).filter(id => !before.includes(id));
-  expect(ids.length, 'exactly one new session on the server').toBe(1);
-  return { id: ids[0], record: day.sessions[ids[0]], day };
+// After a session: its new payments, and the server's own totals for it (a report of 0 more seconds changes nothing).
+async function settle(before: Record<string, any>) {
+  const after = await payments();
+  const fresh = Object.keys(after).filter(id => !(id in before)).sort((a, b) => minuteOf(a) - minuteOf(b));
+  const ids = [...new Set(fresh.map(sessionOf))];
+  let server: any = null;
+  if (ids.length === 1) server = (await callServer(boyPage, { action: 'chazara-live-report', sessionId: ids[0], countedSeconds: 0 })).data;
+  return { fresh: fresh.map(id => after[id]), ids, server, after };
 }
-const requestsFor = async (sessionId: string, upTo: number) => {
-  const out = [];
-  for (let m = 1; m <= upTo; m++) out.push(await ownerRead(`studentRewards/pointRequests/chazaralive_${sid}_${nyDay()}_${sessionId}_M${m}`));
-  return out;
-};
 
 let owner: Page, boyPage: Page, sid = '';
+let oldPayments: Record<string, any> = {};
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(10 * 60 * 1000);
 test.skip(!SITE || !CLASS || !boy || !ownerAccount || !teacherAccount, 'NOT VERIFIED: set FTT_CHAZARA_POINTS_PREVIEW, FTT_CHAZARA_POINTS_CLASS and the fictional staging credentials to run this');
@@ -124,22 +136,25 @@ test.beforeAll(async ({ browser }) => {
   await openPage(boyPage);
   sid = await studentId(boyPage);
   await seedCycle(boyPage);
+  oldPayments = await payments();   // earlier runs today, paid before this function was deployed
 });
 test.afterAll(async () => {
   if (boyPage) await clearCycle(boyPage).catch(() => undefined);
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
-test('the staging server has the new rate (3 points a minute, up to 20 minutes a day)', async () => {
+test('the staging server has the new rate (3 points a minute, up to 20 minutes = 60 points a day)', async () => {
   const r = await callServer(boyPage, { action: 'chazara-live-start', sessionId: 'probe' + Date.now() });
   console.log('staging chazara-live-start:', r.status, JSON.stringify(r.data).slice(0, 300));
   expect(r.status, 'the staging function answers').toBe(200);
-  expect(r.data.pointsPerMinute, 'deploy studentRewardsAutoAward to staging from this branch first').toBe(3);
+  expect(r.data.pointsPerMinute, 'deploy studentRewardsAutoAward to staging from #1568 first').toBe(3);
   expect(r.data.maxMinutes).toBe(20); expect(r.data.maxPoints).toBe(60);
   expect(r.data.paused, 'Chazara points are switched on on staging').toBeFalsy();
+  expect(r.data.dayPoints, 'the day starts empty (the CI runner reset this boy\'s day counter)').toBe(0);
+  test.info().annotations.push({ type: 'before', description: `${Object.keys(oldPayments).length} Chazara payments for this boy earlier today (old rate): ${[...new Set(Object.values(oldPayments).map((p: any) => p.actualAmount))].join(',') || 'none'} each` });
 });
 
-test('1 minute of reading aloud = 3 points: one payment of 3, his balance up by exactly 3', async () => {
+test('1 minute of reading aloud = 3 points: one payment of 3, his balance up by exactly 3; a replayed report pays nothing more', async () => {
   const before = await session(1);
   await expect(boyPage.locator('#nextPoint')).toContainText('Next 3 points at', { timeout: 20000 });
   await expect(boyPage.locator('#livePoints')).toHaveText('3 points', { timeout: 90000 });
@@ -148,18 +163,21 @@ test('1 minute of reading aloud = 3 points: one payment of 3, his balance up by 
   await expect(boyPage.locator('#sumPoints')).toHaveText('3 points earned', { timeout: 30000 });
   await expect(boyPage.locator('#sumNote')).toHaveText('(3 points per completed minute)');
   await shot(boyPage, 'summary-1-minute-3-points-earned');
-  const s = await newSession(before);
-  expect(s.record.awardedMinutes).toBe(1); expect(s.record.awardedPoints).toBe(3);
-  const [m1, m2] = await requestsFor(s.id, 2);
-  expect(m1, 'minute 1 paid').toBeTruthy();
+  const s = await settle(before);
+  expect(s.ids.length, 'one new session paid').toBe(1);
+  expect(s.fresh.length, 'one payment').toBe(1);
+  const m1 = s.fresh[0];
   expect(m1.amount).toBe(3); expect(m1.actualAmount).toBe(3); expect(m1.status).toBe('approved'); expect(m1.source).toBe('chazara-live');
   expect(m1.balanceAfter - m1.balanceBefore, 'balance up by exactly 3').toBe(3);
-  expect(m2, 'no second minute').toBeNull();
-  test.info().annotations.push({ type: '1 minute', description: `paid ${m1.actualAmount} (balance ${m1.balanceBefore} → ${m1.balanceAfter}), request ${m1.id}` });
+  expect(s.server.sessionPoints).toBe(3); expect(s.server.sessionMinutesPaid).toBe(1); expect(s.server.newlyAwarded).toBe(0);
+  // A reload or retry sends the same report again: nothing more is paid.
+  const again = (await callServer(boyPage, { action: 'chazara-live-report', sessionId: s.ids[0], countedSeconds: 60 })).data;
+  expect(again.newlyAwarded, 'replay pays nothing').toBe(0); expect(again.sessionPoints).toBe(3);
+  expect(Object.keys(await payments()).length, 'no new payment record').toBe(Object.keys(s.after).length);
+  test.info().annotations.push({ type: '1 minute', description: `paid ${m1.actualAmount} (balance ${m1.balanceBefore} → ${m1.balanceAfter}), ${m1.id}; replay: newlyAwarded ${again.newlyAwarded}` });
 });
 
 test('5 minutes of reading aloud = 15 points: five payments of 3, his balance up by exactly 15', async () => {
-  test.setTimeout(10 * 60 * 1000);
   const before = await session(5);
   await expect(boyPage.locator('#livePoints')).toHaveText('6 points', { timeout: 150000 });
   await shot(boyPage, 'live-after-2-minutes-6-points');
@@ -167,30 +185,59 @@ test('5 minutes of reading aloud = 15 points: five payments of 3, his balance up
   await expect(boyPage.locator('#sumPoints')).toHaveText('15 points earned', { timeout: 30000 });
   await expect(boyPage.locator('#sumTime')).toHaveText('05:00');
   await shot(boyPage, 'summary-5-minutes-15-points-earned');
-  const s = await newSession(before);
-  expect(s.record.awardedMinutes).toBe(5); expect(s.record.awardedPoints).toBe(15);
-  const paid = await requestsFor(s.id, 6);
-  expect(paid.slice(0, 5).map(r => r && r.actualAmount), 'five payments of 3').toEqual([3, 3, 3, 3, 3]);
-  expect(paid[5], 'no sixth minute').toBeNull();
-  expect(paid[4].balanceAfter - paid[0].balanceBefore, 'balance up by exactly 15').toBe(15);
-  test.info().annotations.push({ type: '5 minutes', description: `paid ${paid.slice(0, 5).map(r => r.actualAmount).join('+')} = 15 (balance ${paid[0].balanceBefore} → ${paid[4].balanceAfter})` });
-  // Today so far: 6 paid minutes = 18 points.
-  expect(s.day && Object.values(s.day.sessions as Record<string, any>).reduce((a: number, x: any) => a + (x.awardedPoints || 0), 0)).toBe(18);
+  const s = await settle(before);
+  expect(s.ids.length).toBe(1);
+  expect(s.fresh.map(p => p.actualAmount), 'five payments of 3').toEqual([3, 3, 3, 3, 3]);
+  expect(s.fresh.map(p => minuteOf(p.id)), 'minutes 1 to 5, each once').toEqual([1, 2, 3, 4, 5]);
+  expect(s.fresh[4].balanceAfter - s.fresh[0].balanceBefore, 'balance up by exactly 15').toBe(15);
+  expect(s.server.sessionPoints).toBe(15); expect(s.server.dayPoints, 'today so far: 3 + 15').toBe(18);
+  test.info().annotations.push({ type: '5 minutes', description: `paid ${s.fresh.map(p => p.actualAmount).join('+')} = 15 (balance ${s.fresh[0].balanceBefore} → ${s.fresh[4].balanceAfter}); day ${s.server.dayPoints}` });
 });
 
-test('a silent minute where he only presses Next pays nothing', async () => {
-  const before = await session(1, { silent: true });
-  for (let i = 0; i < 4; i++) { await boyPage.waitForTimeout(5000); await boyPage.locator('#nextPasuk').click(); }
+test('silent for a minute, pressing Next: 0 points (no payment), while his review progress still counts', async () => {
+  const before = await session(1, { silent: true, nextPresses: 3 });
   await expect(boyPage.locator('#after')).toBeVisible({ timeout: 120000 });
   await expect(boyPage.locator('#sumPoints')).toHaveText('0 points earned');
   await expect(boyPage.locator('#sumSoundText')).toHaveText('No sound detected');
   await shot(boyPage, 'summary-silent-minute-0-points');
-  const s = await newSession(before);
-  expect(s.record.awardedMinutes || 0).toBe(0);
-  expect((await requestsFor(s.id, 1))[0], 'no payment').toBeNull();
+  const s = await settle(before);
+  expect(s.fresh.length, 'no payment for silence or for pressing Next').toBe(0);
 });
 
-test('teacher report: 3 points a minute, up to 20 minutes (60 points) a day; his week adds up to 18', async ({ browser }) => {
+test('the 20-minute day limit: 20 paid minutes = 60 points; the 21st minute is not paid', async () => {
+  test.setTimeout(20 * 60 * 1000);
+  // 6 minutes paid so far. A 10-minute session: 16 minutes = 48 points.
+  let before = await session(10);
+  await expect(boyPage.locator('#after')).toBeVisible({ timeout: 11 * 60 * 1000 });
+  let s = await settle(before);
+  expect(s.fresh.map(p => p.actualAmount)).toEqual(Array(10).fill(3));
+  expect(s.server.dayPoints).toBe(48);
+  // A 5-minute session: only 4 more minutes are paid (20 minutes = 60 points), the 5th is not.
+  before = await session(5);
+  await expect(boyPage.locator('#after')).toBeVisible({ timeout: 6 * 60 * 1000 });
+  await shot(boyPage, 'summary-day-limit-reached');
+  s = await settle(before);
+  expect(s.fresh.map(p => p.actualAmount), 'only 4 more payments of 3').toEqual([3, 3, 3, 3]);
+  expect(s.server.dayPoints, 'the day stops at 60').toBe(60);
+  expect(s.server.dayMinutesPaid).toBe(20);
+  expect(s.server.capped || s.server.dayMinutesPaid === 20).toBeTruthy();
+  test.info().annotations.push({ type: 'day limit', description: `day ${s.server.dayPoints} points / ${s.server.dayMinutesPaid} minutes; last session paid ${s.fresh.length} of 5 minutes` });
+});
+
+test('no back pay: payments made before the change are unchanged, and none were added for old sessions', async () => {
+  const now = await payments();
+  for (const [id, p] of Object.entries(oldPayments)) {
+    expect(now[id], id + ' still there').toBeTruthy();
+    expect(now[id].actualAmount, id + ' unchanged').toBe((p as any).actualAmount);
+    expect(now[id].amount).toBe((p as any).amount);
+  }
+  const oldSessions = new Set(Object.keys(oldPayments).map(sessionOf));
+  const added = Object.keys(now).filter(id => !(id in oldPayments) && oldSessions.has(sessionOf(id)));
+  expect(added, 'no new payment for any session paid before the change').toEqual([]);
+  test.info().annotations.push({ type: 'no back pay', description: `${Object.keys(oldPayments).length} earlier payments unchanged; ${added.length} added to old sessions` });
+});
+
+test('teacher report: 3 points a minute, up to 20 minutes (60 points) a day; his week shows the 60', async ({ browser }) => {
   const teacher = await newPage(browser);
   await signInAdult(teacher, teacherAccount!, SITE);
   await teacher.goto(SITE + '/chazara-cycle/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
@@ -202,6 +249,6 @@ test('teacher report: 3 points a minute, up to 20 minutes (60 points) a day; his
   await expect(teacher.locator('#ppm')).toHaveText('3 points');
   await expect(teacher.locator('#capMin')).toHaveText('20');
   await expect(teacher.locator('#cap')).toHaveText('60');
-  await expect(row).toContainText('⭐ 18');
+  await expect(row).toContainText('⭐ 60');
   await shot(teacher, 'teacher-report-3-points-a-minute');
 });
