@@ -92,7 +92,7 @@ test('view as a teacher: Posuk Practice opens that teacher\'s page, read-only', 
 test('Class Pointer opens on the shared class (not its last class) when no lesson is live', async ({ browser }) => {
   const { ctx, first } = await signedIn(browser, teacher!);
   const tag = (p: Page) => p.locator('#fttTeacherClassBtn .ftt-class-name');
-  const switchTo = async (p: Page, id: string) => { await tag(p).click(); await p.locator('#fttTeacherClassMenu button', { hasText: NAME(id) }).click(); };
+  const switchTo = async (p: Page, id: string) => { await tag(p).click(); await p.locator('#fttTeacherClassMenu button', { hasText: new RegExp('^' + NAME(id) + '( ✓)?$') }).click(); };   // the exact name: one test class's name begins with the other's
   const classOf = (p: Page) => new URL(p.url()).searchParams.get('class');
   const other = await open(ctx, `/weekly-quiz/teacher.html?class=${CLS_B}`);
   await expect(tag(other)).toHaveText(NAME(CLS_B), { timeout: 45000 });
