@@ -143,7 +143,7 @@ test('one door: every old lock screen shows what the boys really have, with oppo
     await open('chazara', 'checkers'); await put(SWITCH, true);
     await signInBoy(b);
     await everyScreen(true, /^Chazara, Checkers until \d{1,2}:\d\d [AP]M$/, 'old-locked-new-open');
-    await boyIs(['chazara', 'checkers', 'class-pointer'], 'old-locked-new-open');
+    await boyIs(['chazara', 'checkers', 'class-pointer', 'multiplayer-center'], 'old-locked-new-open');
     expect(await get(`${ROW}/access/mode`)).toBe('locked');
   });
 
