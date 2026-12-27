@@ -18,7 +18,7 @@ const withWords = boyOf('Test Student A2'), without = boyOf('Test Student A1');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || !withWords || !without || !teacherAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
-const SID = 'test_student_alef2', OTHER = 'test_student_alef1', NAME = 'TEST-SHORASHIM-OLDBOOK';
+const SID = 'test_student_alef2', OTHER = 'test_student_alef', NAME = 'TEST-SHORASHIM-OLDBOOK';
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const fits = async (p: Page, what: string, name = '') => { for (const z of [{ width: 1093, height: 614 }, { width: 1280, height: 720 }, { width: 1366, height: 768 }]) { await p.setViewportSize(z); await p.waitForTimeout(400); expect(await problems(p), what + ' ' + z.width).toEqual([]); if (name && z.width !== 1280) await shot(p, name + '-' + z.width); } };
