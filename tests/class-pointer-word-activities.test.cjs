@@ -104,7 +104,10 @@ test('nothing on a word board overlaps or leaves the board, in every arrangement
     const a=T.cleanActivity({...made.activity,...(style?{style}:{})}),W_=1366,H=768,boxes=T.boxLayout(a).map(b=>[b.x-b.w/2,b.y-b.h/2,b.x+b.w/2,b.y+b.h/2]);
     const tiles=state=>state.map(t=>{const s=T.tileSize(a,a.tiles.find(x=>x.id===t.id).text,W_);return[t.x-s.w/W_/2,t.y-s.h/H/2,t.x+s.w/W_/2,t.y+s.h/H/2]});
     const check=(list,why)=>list.forEach((r,i)=>{assert.ok(r[0]>=0&&r[1]>=0&&r[2]<=1&&r[3]<=1,why+' '+w.word+JSON.stringify(r));list.slice(i+1).forEach(q=>assert.ok(r[2]<=q[0]+.001||q[2]<=r[0]+.001||r[3]<=q[1]+.001||q[3]<=r[1]+.001,why+' '+w.word))});
-    check([...boxes,...tiles(T.defaultState(a))],'start');check(tiles(solve({activity:a,answers:made.answers})),'done');
+    check([...boxes,...tiles(T.defaultState(a))],'start');
+    // The name of a box is a line at its top. No tile in the box reaches it.
+    const names=T.boxLayout(a).map(b=>[b.x-b.w/2,b.y-b.h/2,b.x+b.w/2,b.y-b.h/2+T.LABEL*1.45]);
+    for(const t of tiles(solve({activity:a,answers:made.answers})))for(const n of names)assert.ok(t[1]>=n[3]||t[3]<=n[1]||t[2]<=n[0]||t[0]>=n[2],'a tile covers the name of a box: '+w.word+' '+a.boxes.length);check(tiles(solve({activity:a,answers:made.answers})),'done');
   }
 });
 
@@ -127,6 +130,15 @@ test('the English that can be heard is only what is already written on the board
   assert.deepEqual(T.sounds(W.make('break',item('קִבְרוֹ')).activity),['his grave','grave','his']);
   assert.deepEqual(T.sounds(W.make('break',item('הָאָרֶץ'),{match:true}).activity).sort(),['land','the']);
   assert.deepEqual(T.sounds(P.make('meaning',[{word:'אָב',label:'father'},{word:'בֵּן',label:'son'}],T.LIMITS).activity),[]);
+});
+
+test('✓ and ✗ stand in the corner of the box on a word board, never over a name',()=>{
+  const m=W.make('break',item('שְׁמָעֵנִי'),{match:true}),a=m.activity,state=solve(m),marks=P.score(m.answers,state).marks,dots=[];
+  const ctx=new Proxy({},{get:(t,k)=>k==='measureText'?s=>({width:String(s).length*10}):k==='arc'?(x,y,r)=>dots.push([x,y,r]):k in t?t[k]:()=>({}),set:(t,k,v)=>{t[k]=v;return true}});
+  T.paint(ctx,1366,768,a,state,marks);
+  const at=dots.map(d=>d.map(Math.round).join()).filter((d,i,all)=>all.indexOf(d)===i);
+  assert.equal(at.length,6);
+  for(const b of T.boxLayout(a))assert.ok(dots.some(([x,y,r])=>x-r>=(b.x-b.w/2)*1366&&x+r<=(b.x-b.w/4)*1366&&y-r>=(b.y-b.h/2)*768-1&&y+r<=b.y*768),b.id);
 });
 
 test('an ordinary tiles board keeps exactly its old shape and one tile in a box',()=>{

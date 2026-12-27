@@ -92,6 +92,8 @@
 .boards-src-text .boards-src-word{font:inherit;min-height:0;padding:0 5px;border:1px solid transparent;border-radius:7px;background:transparent;color:#64748b}
 .boards-src-text .boards-src-word[aria-pressed="true"]{background:#e6eefc;color:#142642}
 .boards-src-list{max-height:92px;overflow:auto}
+/* Nothing is picked now, so the list of boards has more room. */
+.boards-tiles-pick:not(:has(.boards-src-text)) .boards-src-list{max-height:210px}
 .boards-src-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 10px;border-radius:999px;background:#eef3fc;font-weight:650}
 .boards-src-chip button{min-height:26px;padding:1px 7px;font-size:13px}
 /* ✔ Check answers, on a student's board and on the teacher's practice board */

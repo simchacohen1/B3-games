@@ -73,7 +73,7 @@
     return[...take(WORDS.map(x=>x.base),1),...take(free('prefixes'),1),...take(free('endings'),1)];
   }
   function build(w,rand=Math.random){
-    const many=w.prefixes.length>1,right=[...w.prefixes.map((p,i)=>[p[0],many?(i?'Second prefix':'First prefix'):'Prefix']),[w.base,'Shoresh'],...w.endings.map(p=>[p[0],'Ending'])];
+    const many=w.prefixes.length>1,right=[...w.prefixes.map((p,i)=>[p[0],many?'Prefix '+(i+1):'Prefix']),[w.base,'Shoresh'],...w.endings.map(p=>[p[0],'Ending'])];
     let pool;const all=[...right.map(r=>r[0]),...others(w,rand)];
     for(let i=0;i<12;i++){pool=mix(all.map((text,n)=>({text,n})),rand);if(pool.some((t,at)=>at<right.length&&t.n!==at))break}
     const tiles=pool.map((t,i)=>({id:'t'+(i+1),text:t.text})),answers={};

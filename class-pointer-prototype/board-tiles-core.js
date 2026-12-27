@@ -128,11 +128,12 @@
 
   // ---------- One word on a board ----------
   // The place and the word on top, the tiles under it, the boxes at the bottom with their names inside.
+  const LABEL=.038;
   const isLetter=text=>HEBREW.test(text);
   const wordFont=activity=>activity.word==='build'?.045*growOf(activity):.035*Math.min(1,5/Math.max(1,activity.tiles.filter(t=>isLetter(t.text)).length));
   const wordTile=(activity,text)=>wordFont(activity)*(Math.max(1,letterCount(text))*.62+1);
   function wordBoxes(activity){
-    const matching=activity.boxes.some(b=>!b.many),row=(list,w,h,y)=>list.map((b,i)=>({...b,w,h,y,ty:y+.02,x:.5+((list.length-1)/2-i)*(w+GAP)}));
+    const matching=activity.boxes.some(b=>!b.many),row=(list,w,h,y)=>list.map((b,i)=>({...b,w,h,y,ty:y+(matching?.029:.02),x:.5+((list.length-1)/2-i)*(w+GAP)}));
     if(activity.word==='build')return row(activity.boxes,Math.min(.2,(.94-(activity.boxes.length-1)*GAP)/activity.boxes.length),.27,.83);
     const many=activity.boxes.filter(b=>b.many),one=activity.boxes.filter(b=>!b.many);
     return[...row(many,.308,matching?.185:.27,matching?.68:.76),...row(one,.308,.185,.88)];
@@ -349,10 +350,10 @@
       ctx.fillStyle=occupied.has(box.id)?'#ecfdf5':'#eff6ff';ctx.fill();
       ctx.setLineDash(occupied.has(box.id)?[]:[7,5]);ctx.lineWidth=2;ctx.strokeStyle=occupied.has(box.id)?'#10b981':'#60a5fa';ctx.stroke();ctx.setLineDash([]);
       if(activity.word){
-        // The name stays inside the box, over the tiles.
-        const size=Math.max(9,Math.min(h*.042,w*.021));
+        // The name stays inside the box, over the tiles. ✓ or ✗ is in the corner of the box, so it never covers a name.
+        const size=Math.max(9,Math.min(h*LABEL,w*.021));
         ctx.fillStyle='#475569';ctx.font='700 '+size+'px Arial, sans-serif';ctx.direction='ltr';ctx.fillText(box.label,box.x*w,y+size*.95,bw*.86);ctx.direction='rtl';
-        if(box.many&&typeof marks?.[box.id]==='boolean'){
+        if(typeof marks?.[box.id]==='boolean'){
           roundRect(ctx,x,y,bw,bh,Math.min(bw,bh)*.14);ctx.lineWidth=4;ctx.strokeStyle=marks[box.id]?'#15803d':'#dc2626';ctx.stroke();
           badge(ctx,x+size*.9,y+size*.95,size*.62,marks[box.id]);
         }
@@ -375,7 +376,7 @@
       const s=tileSize(activity,info.text,w,ctx),x=tile.x*w-s.w/2,y=tile.y*h-s.h/2;
       ctx.save();ctx.shadowColor='rgba(15,23,42,.28)';ctx.shadowBlur=s.font*.22;ctx.shadowOffsetY=s.font*.07;
       roundRect(ctx,x,y,s.w,s.h,s.font*.28);ctx.fillStyle='#ffffff';ctx.fill();ctx.restore();
-      roundRect(ctx,x,y,s.w,s.h,s.font*.28);const checked=tile.box&&marks&&typeof marks[tile.box]==='boolean'&&!activity.boxes.find(b=>b.id===tile.box)?.many?marks[tile.box]:null;
+      roundRect(ctx,x,y,s.w,s.h,s.font*.28);const checked=tile.box&&marks&&typeof marks[tile.box]==='boolean'&&!activity.word?marks[tile.box]:null;
       if(tile.id===picked){ctx.fillStyle='#fef3c7';ctx.fill()}
       ctx.lineWidth=tile.id===picked?5:checked===null?2:4;ctx.strokeStyle=tile.id===picked?'#d97706':checked===false?'#dc2626':checked?'#15803d':tile.box?'#10b981':'#2563eb';ctx.stroke();
       ctx.fillStyle=activity.style?.color||STYLE.colors[0][0];ctx.font=fontCss(s.font,activity.style);
@@ -459,5 +460,5 @@
     };
   }
 
-  return{LIMITS,FONT,STYLE,cleanStyle,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,touched,sounds,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
+  return{LIMITS,FONT,STYLE,cleanStyle,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,touched,sounds,LABEL,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
 });
