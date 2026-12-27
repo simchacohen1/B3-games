@@ -168,8 +168,8 @@
   // otherwise null. m.mirrorIn = how far it is, so his tile can say that his new screen is on the way.
   const MAX_PARTS=1200,MAX_PART=16000;
   function join(m,p){
-    const len=p&&p.d?p.d.length:0;
-    if(!m||!Number.isInteger(p.i)||!Number.isInteger(p.n)||p.n<1||p.n>MAX_PARTS||!len||len>MAX_PART||!(typeof p.d==='string'||p.d instanceof Uint8Array||p.d instanceof ArrayBuffer))return null;
+    const len=p&&p.d?(typeof p.d==='string'?p.d.length:p.d.byteLength):0;   // (bytes arrive as an ArrayBuffer, which has no length)
+    if(!m||!Number.isInteger(p.i)||!Number.isInteger(p.n)||p.n<1||p.n>MAX_PARTS||!len||len>MAX_PART||!(typeof p.d==='string'||p.d.byteLength>0))return null;
     let x=m.mirrorIn;const now=Date.now();
     if(p.i===0)x=m.mirrorIn={id:p.id,n:p.n,got:0,since:now,at:now,list:[]};
     if(!x||x.id!==p.id||x.n!==p.n||p.i!==x.got){m.mirrorIn=null;return null}

@@ -149,7 +149,7 @@ test('how reliable are the Student Screens', async ({ browser }) => {
     // ---- 1. What it costs, and how fresh it is, on a good line ----
     await t.waitForTimeout(5000); await load('screens closed', 15000);
     let from = Date.now(); await t.getByRole('button', { name: /^Student Screens/ }).click();
-    say('opening the grid, seconds to a fresh picture', await Promise.all(everyone.map(i => firstFresh(t, i, from))));
+    const first = await Promise.all(everyone.map(i => firstFresh(t, i, from))); say('opening the grid, seconds to a fresh picture', first); expect(first.filter(x => x !== null).length, 'tiles that show a picture at all').toBe(N);
     await t.waitForTimeout(3000); from = await load('grid', 20000); say('grid', ages(await rows(t, from), everyone)); await t.screenshot({ path: path.join(SHOTS, '01-grid.png') });
     await t.locator('.board-tile', { hasText: name(0) }).click(); await t.waitForTimeout(3000); from = await load('one boy large', 15000); say('large', ages(await rows(t, from), [0]));
     await t.getByRole('button', { name: /Back to gallery/ }).click(); from = Date.now(); say('back to the grid, seconds to a fresh picture', await Promise.all(everyone.map(i => firstFresh(t, i, from))));

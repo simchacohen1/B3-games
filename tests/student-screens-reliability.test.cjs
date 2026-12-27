@@ -29,7 +29,8 @@ test('a big picture never keeps his heartbeat waiting, and arrives whole',async(
     await b.api.ask('light',send,max=>waiting<=max,false,{parts:true,line:'c1'});
     const ev=page();b.recs[0].emit(ev);
     let whole=null,looked=0;
-    for(const end=Date.now()+15000;Date.now()<end&&!whole;){await sleep(10);while(arrived.length){const p=arrived.shift();assert.equal(p.type,'mirror-part');whole=T.join(m,p)||whole;if(m.mirrorIn)looked=Math.max(looked,m.mirrorIn.got/m.mirrorIn.n)}}
+    for(const end=Date.now()+15000;Date.now()<end&&!whole;){await sleep(10);while(arrived.length){const p=arrived.shift();if(p.d.buffer)p.d=p.d.buffer.slice(p.d.byteOffset,p.d.byteOffset+p.d.byteLength);   // PeerJS hands bytes over as an ArrayBuffer
+      assert.equal(p.type,'mirror-part');whole=T.join(m,p)||whole;if(m.mirrorIn)looked=Math.max(looked,m.mirrorIn.got/m.mirrorIn.n)}}
     assert.ok(whole,'the picture arrived');assert.ok(worst<=40000,'at most a little is ever ahead of his heartbeat: '+worst);
     assert.ok(looked>.5,'the tile can say how far it is');assert.equal(m.mirrorIn,null);
     const text=await new Response(new Blob([whole.d]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
