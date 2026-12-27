@@ -112,6 +112,24 @@ test('on a phone under the taller header of the real site (Back and Home on top)
     expect(r.answers, `${z.width}x${z.height}`).toBeLessThanOrEqual(Math.min(r.skip, r.stop)); expect(r.end, `${z.width}x${z.height}: all on the screen`).toBeLessThanOrEqual(r.h); }
 });
 
+for (const way of ['he', 'en'] as const) test(`under the site header every answer keeps its picture and word inside (${way === 'en' ? 'Hebrew answers' : 'English answers'})`, async ({ context, page }) => {
+  await setUp(page, context, 'race', { pics: true }); await page.setViewportSize(SIZES[0]); await toRace(page, way);
+  await page.evaluate(() => { const d = document.createElement('div'); d.id = 'tall'; d.style.cssText = 'flex:none'; document.body.prepend(d); });
+  for (const z of [...SIZES, { width: 375, height: 667 }]) { await page.setViewportSize(z); await page.evaluate(h => { document.getElementById('tall')!.style.height = h + 'px'; }, z.width < 700 ? 98 : 44); await page.waitForTimeout(400);
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll('.rcanswers .choice')).filter(b => { const r = b.getBoundingClientRect(); return b.scrollHeight > b.clientHeight + 1 || Array.from(b.querySelectorAll('.cpic')).some(p => { const q = p.getBoundingClientRect(); return q.top < r.top - 1 || q.bottom > r.bottom + 1; }); }).map(b => b.textContent)), `${z.width}x${z.height}`).toEqual([]); expect(await page.evaluate(() => document.querySelector('#v-q .question')!.getBoundingClientRect().bottom - Math.max(...['skipBtn', 'stopBtn'].map(i => document.getElementById(i)!.getBoundingClientRect().bottom))), `${z.width}x${z.height}: buttons inside the card`).toBeGreaterThanOrEqual(0); }
+});
+
+test('meeting a new word on a phone: nothing covers "I said it 3 times", and every word fits in the card', async ({ context, page }) => {
+  const BANK = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'shorashim', 'revamp', 'bank.json'), 'utf8'));
+  await setUp(page, context, 'intro', { pics: true }); await page.setViewportSize({ width: 390, height: 844 }); await page.goto(BASE + '/shorashim/revamp/index.html'); await page.locator('#startBtn').click(); await expect(page.locator('#v-meet')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'height:98px;flex:none'; document.body.prepend(d); });   // the taller header of the real site
+  for (const z of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) { await page.setViewportSize(z); await page.waitForTimeout(400);
+    expect(await page.evaluate(() => { const g = document.getElementById('meetGo')!, b = g.getBoundingClientRect(); return b.bottom <= innerHeight && g.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }), `${z.width}x${z.height}: the button can be tapped`).toBe(true);
+    expect(await page.evaluate(list => { const e = document.getElementById('meetEn')!, h = document.getElementById('meetHe')!, c = document.querySelector('.card.meet')!, a = e.innerHTML, k = h.textContent, out: string[] = [];
+      for (const [he, en] of list) { h.textContent = he; e.innerHTML = en.replace(/\//g, '/<wbr>'); if (c.scrollWidth > c.clientWidth + 1 || c.getBoundingClientRect().right > innerWidth) out.push(en); } e.innerHTML = a; h.textContent = k; return out; }, BANK.entries.map((x: any) => [x.he, x.en])), `${z.width}x${z.height}`).toEqual([]); }
+  await page.locator('#meetGo').click();
+});
+
 /* ---------- only English is read, also on a computer with a Hebrew voice ---------- */
 for (const hebrew of [true, false]) test(`only English is read aloud (${hebrew ? 'with' : 'without'} a Hebrew voice)`, async ({ context, page }) => {
   const voice = async (p: Page) => p.addInitScript(heb => {

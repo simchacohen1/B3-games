@@ -54,6 +54,10 @@ test('the whole day: cards, a matching check, cards, a multiple choice check, st
   let back = false; while (await page.locator('#cdMain').isVisible()) { if ((await page.locator('#cdHe').innerText()) === EN.get(ids[0]).he) back = true; await card(page); } expect(back, 'the missed word came back').toBe(true);
   // multiple choice, with the pictures
   await expect(page.locator('#cdAsk')).toContainText('What does this word mean? 1 of 4'); await expect(page.locator('#cdBoard .choice .cpic'), 'every answer has its own picture').toHaveCount(4); await sweep(page, 'choice');
+  for (const z of [...SIZES, { width: 375, height: 667 }]) { await page.setViewportSize(z); await page.waitForTimeout(250);   // every meaning fits beside its 🔊 (a cut-off 🔊 at phone width was found here)
+    expect(await page.evaluate(list => { const w = document.querySelector('#cdBoard .cw') as HTMLElement, b = w.querySelector('.choice') as HTMLElement, x = b.querySelector('.ctext')!, was = x.innerHTML, out: string[] = [], over = (e: HTMLElement) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1;
+      for (const en of list) { x.innerHTML = en.replace(/\//g, '/<wbr>'); if (over(b) || over(w)) out.push(en); } x.innerHTML = was; return out; }, BANK.entries.map((e: any) => e.en)), `choice ${z.width}x${z.height}: every meaning fits`).toEqual([]); }
+  await page.setViewportSize(SIZES[0]);
   for (let i = 1; i <= 4; i++) { await expect(page.locator('#cdAsk')).toContainText(`${i} of 4`, { timeout: 5000 }); const h = (await page.locator('#cdBoard .prompt .he').innerText()).trim(), on = await page.locator('#cdBoard .choice').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.id!)); await page.locator(`#cdBoard .choice[data-id="${on.find(x => EN.get(x).he === h)}"]`).click(); }
   for (let i = 0; i < 80 && !(await page.locator('#cdDone').isVisible()); i++) {
     if (await page.locator('#cdMain').isVisible()) { await card(page); continue; }

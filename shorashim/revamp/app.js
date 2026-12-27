@@ -700,7 +700,7 @@
     const e = ent(id), pic = pictureOf(id), box = $('cdPic');
     st.cd.id = id; st.cd.open = false;
     $('cdSay').innerHTML = 'Say the word and what it means <b>out loud</b>. Then tap the Hebrew.';
-    $('cdHe').textContent = e.he; $('cdFace').disabled = false; $('cdFace').setAttribute('aria-label', 'Show what the word means');
+    $('cdHe').innerHTML = esc(e.he).replace(/\//g, '/<wbr>'); $('cdHe').classList.toggle('longhe', e.he.includes('/')); $('cdFace').disabled = false; $('cdFace').setAttribute('aria-label', 'Show what the word means');
     box.classList.toggle('hidden', !pic); box.innerHTML = pic ? Pics.html(pic, '') : '';
     $('cdEn').innerHTML = ''; $('cdRow').classList.add('off'); ['cdAgain', 'cdGot'].forEach(x => { $(x).disabled = true; });
   }
@@ -708,7 +708,7 @@
   function cardOpen() {
     const cd = st.cd; if (!cd || cd.open || C.step(cd.s) !== 'card') return; cd.open = true; const e = ent(cd.id);
     $('cdSay').textContent = 'Did you know it?'; $('cdFace').disabled = true;
-    $('cdEn').innerHTML = '<span class="en">' + esc(e.en) + '</span>' + say(e.en, 'big');
+    $('cdEn').innerHTML = '<span class="en' + (e.en.length > 14 ? ' long' : '') + '">' + esc(e.en).replace(/\//g, '/<wbr>') + '</span>' + say(e.en, 'big');
     $('cdRow').classList.remove('off'); ['cdAgain', 'cdGot'].forEach(x => { $(x).disabled = false; }); $('cdGot').focus({ preventScroll: true });
     speak(e.en);
   }
@@ -745,7 +745,7 @@
     $('cdAsk').textContent = 'Match each Hebrew word to its meaning.';
     const tiles = E.shuffle(ids.map(id => ({ id, he: true })).concat(ids.map(id => ({ id, he: false }))), Math.random);
     $('cdBoard').innerHTML = tiles.map(t => { const e = ent(t.id), pic = t.he ? '' : pictureOf(t.id);
-      return t.he ? '<div class="cw"><button type="button" class="choice he" data-id="' + esc(t.id) + '" dir="rtl" lang="he">' + esc(e.he) + '</button></div>'
+      return t.he ? '<div class="cw"><button type="button" class="choice he' + (e.he.includes('/') ? ' longhe' : '') + '" data-id="' + esc(t.id) + '" dir="rtl" lang="he">' + esc(e.he).replace(/\//g, '/<wbr>') + '</button></div>'
         : '<div class="cw hasSay"><button type="button" class="choice cdtile' + (e.en.length > 9 ? ' long' : '') + '" data-id="' + esc(t.id) + '">' + (pic ? Pics.choicePicHTML(pic) : '') + '<span class="ctext">' + esc(e.en).replace(/\//g, '/<wbr>') + '</span></button>' + say(e.en) + '</div>'; }).join('');
     $('cdBoard').querySelectorAll('.choice').forEach(b => { b.onclick = () => {
       if (st.cd !== cd || b.classList.contains('done') || !left.size) return;
@@ -841,7 +841,7 @@
   function enChoice(c, pics) {
     const pic = pics && pics[c.id] ? Pics.choicePicHTML(pics[c.id]) : '';
     if (!pic) return '<div class="cw hasSay"><button type="button" class="choice" data-id="' + esc(c.id) + '">' + esc(c.label) + '</button>' + say(c.label) + '</div>';
-    return '<div class="cw hasSay hasPic"><button type="button" class="choice withpic" data-id="' + esc(c.id) + '">' + pic + '<span class="ctext">' + esc(c.label) + '</span></button>' + say(c.label) + '</div>';
+    return '<div class="cw hasSay hasPic"><button type="button" class="choice withpic" data-id="' + esc(c.id) + '">' + pic + '<span class="ctext">' + esc(c.label).replace(/\//g, '/<wbr>') + '</span></button>' + say(c.label) + '</div>';
   }
   /* box = the answers' box. data-pics says what he sees ("on" or "off", for the browser tests); a picture that fails takes them all away */
   function markPics(box, pics) {
@@ -967,11 +967,11 @@
     $('meetGo').textContent = batch ? 'I said it 3 times ✓' : 'Got it, let\'s play';
     $('meet3').classList.toggle('hidden', !batch); $('v-meet').classList.toggle('newword', !!batch);
     ['meetRootLine', 'meetFormsHead', 'meetForms'].forEach(id => $(id).classList.toggle('hidden', !r));
-    if (!r) { $('meetHe').textContent = e.he; $('meetRoot').textContent = ''; $('meetForms').innerHTML = ''; }
+    if (!r) { $('meetHe').innerHTML = esc(e.he).replace(/\//g, '/<wbr>'); $('meetHe').classList.toggle('longhe', e.he.includes('/')); $('meetRoot').textContent = ''; $('meetForms').innerHTML = ''; }
     const same = r ? r.forms.find(f => plain(f.he) === plain(e.he)) : null;
     $('meetHe').innerHTML = same && B ? B.highlightHTML(Object.assign({}, same, { he: same.he }), esc, 'sh-root') : esc(e.he);
     if (r) $('meetRoot').textContent = r.disp;
-    $('meetEn').textContent = e.en; $('meetSay').innerHTML = say(e.en, batch ? 'big' : '');
+    $('meetEn').innerHTML = esc(e.en).replace(/\//g, '/<wbr>'); $('meetSay').innerHTML = say(e.en, batch ? 'big' : '');
     const pic = pictureOf(item.id); $('meetPic').classList.toggle('hidden', !pic); $('meetPic').textContent = '';   // only an approved https picture (pictureOf)
     if (pic) $('meetPic').innerHTML = Pics.html(pic, e.en);
     const forms = r ? r.forms.filter(f => plain(f.he) !== plain(e.he)).slice(0, 3) : [];
