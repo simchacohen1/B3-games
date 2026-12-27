@@ -104,6 +104,14 @@ test('the longest meanings of the whole word bank fit in an answer, also when it
   }
 });
 
+test('on a phone under the taller header of the real site (Back and Home on top) nothing covers the answers', async ({ context, page }) => {
+  await setUp(page, context, 'race', { pics: true }); await page.setViewportSize({ width: 390, height: 844 }); await toRace(page, 'he');
+  await page.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'height:98px;flex:none'; document.body.prepend(d); });
+  for (const z of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) { await page.setViewportSize(z); await page.waitForTimeout(400);
+    const r = await page.evaluate(() => { const b = (q: string) => document.querySelector(q)!.getBoundingClientRect(), a = Math.max(...Array.from(document.querySelectorAll('.rcanswers .choice')).map(e => e.getBoundingClientRect().bottom)); return { answers: a, skip: b('#skipBtn').top, stop: b('#stopBtn').top, end: Math.max(b('#skipBtn').bottom, b('#stopBtn').bottom), h: innerHeight }; });
+    expect(r.answers, `${z.width}x${z.height}`).toBeLessThanOrEqual(Math.min(r.skip, r.stop)); expect(r.end, `${z.width}x${z.height}: all on the screen`).toBeLessThanOrEqual(r.h); }
+});
+
 /* ---------- only English is read, also on a computer with a Hebrew voice ---------- */
 for (const hebrew of [true, false]) test(`only English is read aloud (${hebrew ? 'with' : 'without'} a Hebrew voice)`, async ({ context, page }) => {
   const voice = async (p: Page) => p.addInitScript(heb => {
