@@ -314,6 +314,8 @@ test('teacher report: list size from what the class learned, each boy\'s place, 
   await expect(teacher.locator('#statPesukim')).toContainText('3Pesukim moved through with Next this week');
   await expect(teacher.locator('#statHeard')).toContainText('2Mic-heard minutes this week · 1 boy');
   await expect(teacher.locator('#statPoints')).toContainText('⭐ 6');
+  // The whole table fits at 1366 wide: no side-scrolling to reach Fri/Sat.
+  expect(await teacher.locator('.tableWrap').evaluate(e => e.scrollWidth - e.clientWidth), 'class report table fits without side-scrolling').toBeLessThanOrEqual(1);
   await row1.click();
   const detail = teacher.locator('#rows tr.detail');
   await expect(detail.locator('.chip')).toHaveCount(2);
