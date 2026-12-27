@@ -37,8 +37,9 @@
       view.replaceChildren(row,words);
       if(more.length){const extra=el('div','boards-word-list');extra.append(el('strong',null,'Related practice words (optional):'),...more.map(chip));view.append(extra)}
       const boards=n+' board'+(n===1?'':'s'),act=(label,title,run,cls)=>{const b=button(label,title,run,cls);b.disabled=!n;return b};
-      if(!listing)go.append(act('✓ Send '+boards+' to students','Every student gets a fresh copy, one word on each board',()=>o.send(make()),'main'));
-      go.append(act('👁 Try '+(n===1?'it':'them'),'Do it yourself first, on your own practice board. No student sees it',()=>o.demo(make())),
+      const ready=!o.studentsReady||o.studentsReady(),send=act('✓ Send '+boards+' to students'+(ready?'':'…'),ready?'Every student gets a fresh copy, one word on each board':'Asks first, then opens a whiteboard on every student’s screen',()=>o.send(make()),ready?'main':'');
+      const tryIt=act('👁 Try '+(n===1?'it':'them'),'Do it yourself first, on your own practice board. No student sees it',()=>o.demo(make()),ready?'':'main');
+      go.append(...(listing?[tryIt]:ready?[send,tryIt]:[tryIt,send]),
         act('＋ Add to list','Put these with your other boards, one after the other',()=>{const list=make();close();if(o.add(list)!==false)key='';}));
       go.append(el('span','boards-tiles-note','Trial words, for you to review.'));view.append(go);
     }
