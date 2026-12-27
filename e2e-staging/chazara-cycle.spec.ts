@@ -278,12 +278,12 @@ test('boy 2: silent for a whole minute but presses Next once: his review progres
   await shot2(boy2, 'boy2-silent-minute-progress-counts-no-points');
   await boy2.locator('#afterDone').click();
   await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 1 of 6');
-  // The server paid him nothing for the silent minute.
+  // The server paid him nothing for the silent minute: no payment record for him today (owner-readable pointRequests).
   const sid2 = await boy2.evaluate(async () => (await (window as any).firebase.auth().currentUser.getIdTokenResult()).claims.b3StudentId);
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const rec = await owner.evaluate(p => (window as any).firebase.database().ref(p).once('value').then((s: any) => s.val()), 'studentRewards/chazaraLive/' + sid2 + '/' + day);
-  const paid = Object.values((rec && rec.sessions) || {}).reduce((a: number, s: any) => a + (Number(s.awardedMinutes) || 0), 0);
-  expect(paid, 'no paid minutes for silence').toBe(0);
+  const prefix = 'chazaralive_' + sid2 + '_' + day + '_';
+  const paid = await owner.evaluate(pre => (window as any).firebase.database().ref('studentRewards/pointRequests').orderByKey().startAt(pre).endAt(pre + '\uf8ff').once('value').then((s: any) => Object.keys(s.val() || {}).length), prefix);
+  expect(paid, 'no Chazara payment for the silent boy today').toBe(0);
 });
 
 test('teacher report: list size from what the class learned, each boy\'s place, minutes, points and sessions', async () => {
@@ -296,7 +296,9 @@ test('teacher report: list size from what the class learned, each boy\'s place, 
   await expect(row1).toBeVisible({ timeout: 45000 });
   await expect(row1.locator('td').nth(1)).toHaveText('6');
   await expect(row1).toContainText('2 of 6');
-  await expect(teacher.locator('#rows tr.boy', { hasText: boys[1].name })).toContainText('1 of 6');
+  const row2 = teacher.locator('#rows tr.boy', { hasText: boys[1].name });
+  await expect(row2).toContainText('1 of 6');   // the silent boy's Next counted as progress
+  await expect(row2.locator('td').nth(5)).toHaveText('⭐ 0');   // and the server gave him no points
   await expect(row1.locator('td').nth(4)).toContainText(/[1-9]/);   // minutes this week (server)
   await expect(row1.locator('td').nth(5)).toContainText(/[1-9]/);   // points this week (server)
   await expect(row1.locator('td').nth(3)).toHaveText('2 · 2');
