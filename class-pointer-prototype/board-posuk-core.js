@@ -99,9 +99,29 @@
     };
   }
 
+  // The same letters can mean something else in one pasuk. Each entry is for that one place only; everywhere else the word keeps
+  // its usual meaning. meaning:'' = no short meaning is faithful there, so the word is left out (the teacher can fill one in).
+  // next = the words after it, so the place is also known when the pasuk was pasted and nobody told us where it is from.
+  const IN_CONTEXT=[
+    // The years of Sarah's life, not "two".
+    {book:'Bereishis',perek:23,pasuk:1,word:'שְׁנֵי',next:['חַיֵּי','שָׂרָה'],meaning:'the years of'},
+    // The field became Avraham's (Rashi: it rose in importance). Nobody "got up", as Avraham does in pesukim 3 and 7.
+    {book:'Bereishis',perek:23,pasuk:17,word:'וַיָּקׇם',next:['שְׂדֵה','עֶפְרוֹן'],meaning:''},
+    {book:'Bereishis',perek:23,pasuk:20,word:'וַיָּקׇם',next:['הַשָּׂדֶה','וְהַמְּעָרָה'],meaning:''}
+  ].map(c=>({...c,key:norm(c.word),after:c.next.map(norm)}));
+  // place = {book,perek,pasuk} when the words were picked, nothing when they were pasted.
+  function inContext(list,i,place){
+    const key=norm(list[i]);
+    return IN_CONTEXT.find(c=>c.key===key&&(place?c.book===place.book&&c.perek===place.perek&&c.pasuk===place.pasuk:c.after.every((w,n)=>norm(list[i+1+n])===w)));
+  }
+
   // One row for each word: {word,label}. An empty label = we do not know it (the word is left out unless the teacher fills it in).
-  function rows(kind,list,find){
-    return list.map((word,i)=>({word,label:kind==='order'?String(i+1):find?find[kind](word):''}));
+  function rows(kind,list,find,place=null){
+    return list.map((word,i)=>{
+      if(kind==='order')return{word,label:String(i+1)};
+      const special=find&&kind==='meaning'?inContext(list,i,place):null;
+      return{word,label:special?special.meaning:find?find[kind](word):''};
+    });
   }
 
   function mix(list,rand){

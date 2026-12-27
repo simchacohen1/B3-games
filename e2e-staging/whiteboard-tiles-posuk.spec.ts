@@ -34,6 +34,16 @@ const FALLBACK = { he: [
   'וַיַּ֧רְא אֱלֹהִ֛ים אֶת־הָא֖וֹר כִּי־ט֑וֹב וַיַּבְדֵּ֣ל אֱלֹהִ֔ים בֵּ֥ין הָא֖וֹר וּבֵ֥ין הַחֹֽשֶׁךְ׃',
   'וַיִּקְרָ֨א אֱלֹהִ֤ים ׀ לָאוֹר֙ י֔וֹם וְלַחֹ֖שֶׁךְ קָ֣רָא לָ֑יְלָה וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר י֥וֹם אֶחָֽד׃', ...Array(23).fill(''), 'א ב ג ד ה ו ז ח ט י כ ל מ נ ס ע פ צ ק ר ש ת'] };
 
+// The same for Bereishis 23: the pesukim that are checked below (the others are not used).
+const PEREK_23: Record<number, string> = {
+  1: 'וַיִּהְיוּ חַיֵּי שָׂרָה מֵאָה שָׁנָה וְעֶשְׂרִים שָׁנָה וְשֶׁבַע שָׁנִים שְׁנֵי חַיֵּי שָׂרָה׃',
+  3: 'וַיָּקׇם אַבְרָהָם מֵעַל פְּנֵי מֵתוֹ וַיְדַבֵּר אֶל־בְּנֵי־חֵת לֵאמֹר׃',
+  7: 'וַיָּקׇם אַבְרָהָם וַיִּשְׁתַּחוּ לְעַם־הָאָרֶץ לִבְנֵי־חֵת׃',
+  17: 'וַיָּקׇם שְׂדֵה עֶפְרוֹן אֲשֶׁר בַּמַּכְפֵּלָה אֲשֶׁר לִפְנֵי מַמְרֵא הַשָּׂדֶה וְהַמְּעָרָה אֲשֶׁר־בּוֹ וְכׇל־הָעֵץ אֲשֶׁר בַּשָּׂדֶה אֲשֶׁר בְּכׇל־גְּבֻלוֹ סָבִיב׃',
+  20: 'וַיָּקׇם הַשָּׂדֶה וְהַמְּעָרָה אֲשֶׁר־בּוֹ לְאַבְרָהָם לַאֲחֻזַּת־קָבֶר מֵאֵת בְּנֵי־חֵת׃{ס}',
+};
+const FALLBACK_23 = { he: Array.from({ length: 20 }, (_, i) => PEREK_23[i + 1] || PEREK_23[3]) };
+
 // Letters only: vowel signs may be stored in a different order and still be the same word.
 const letters = (s: string) => s.replace(/\u05be/g, ' ').replace(/[^\u05d0-\u05ea ]/g, '').replace(/ +/g, ' ').trim();
 type Board = { activity: any; tiles: { id: string; x: number; y: number; box: string }[] };
@@ -91,7 +101,7 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; �
   await t.route(/www\.sefaria\.org\/api\/texts\//, async route => {
     try { const r = await route.fetch({ timeout: 15000 }); const body = await r.json(); if (Array.isArray(body.he) && body.he.length) { await route.fulfill({ response: r, json: body }); return; } } catch (_) { /* refused */ }
     source = 'the built-in copy (the pesukim site refused the test machine)';
-    await route.fulfill({ json: FALLBACK, headers: { 'access-control-allow-origin': '*' } });
+    await route.fulfill({ json: /23(\D|$)/.test(new URL(route.request().url()).pathname) ? FALLBACK_23 : FALLBACK, headers: { 'access-control-allow-origin': '*' } });
   });
   await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await t.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
@@ -328,6 +338,45 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; �
   await dialog.locator('.boards-tiles-paste > div').getByRole('button', { name: /Send to all boards/ }).first().click();
   await expect.poll(async () => (await board(B))?.activity?.tiles?.map((x: any) => x.text), { timeout: 45000 }).toEqual(['ו', 'אמר', 'ו', 'הלך']);
   await expect(t.locator('.board-tile.all-right')).toHaveCount(0);
+
+  // ---- Bereishis 23: a word that means something else in one pasuk (שְׁנֵי said "two", the field's וַיָּקׇם said "and he got up") ----
+  const inPerek23 = async (posuk: number) => {
+    await openPicker(); await dialog.getByRole('button', { name: /Pick a pasuk/ }).click();
+    if (!await picker.getByRole('button', { name: 'פרק כ״ג' }).isVisible().catch(() => false)) {
+      await picker.getByRole('button', { name: 'בראשית' }).click({ timeout: 30000 });
+      await picker.getByLabel('Perek 23', { exact: true }).click({ timeout: 30000 });
+    }
+    await nums.getByLabel('Posuk ' + posuk, { exact: true }).click({ timeout: 30000 });
+    await expect(card(/Match the meanings/)).toBeEnabled({ timeout: 30000 });
+  };
+  const meaningsShown = async () => {
+    await dialog.locator('.boards-tiles-pick .boards-tiles-card').nth(0).getByRole('button', { name: /Check words/ }).click();
+    return dialog.locator('.boards-tiles-pick .boards-tiles-word').evaluateAll(all => all.map(e => ({ word: e.querySelector('span')!.textContent || '', label: e.querySelector('input')!.value })));
+  };
+  const said = (rows: { word: string; label: string }[], word: string) => rows.filter(x => letters(x.word) === word).map(x => x.label);
+  for (const [posuk, word, label] of [[3, 'ויקם', 'and he got up'], [7, 'ויקם', 'and he got up'], [17, 'ויקם', ''], [20, 'ויקם', '']] as [number, string, string][]) {
+    await inPerek23(posuk);
+    expect(said(await meaningsShown(), word), 'Bereishis 23:' + posuk).toEqual([label]);
+    if (posuk === 17) await shot(t, 'teacher-perek-23-posuk-17-the-field-left-out');
+    await dialog.locator('.boards-tiles-close').click();
+  }
+  await inPerek23(1);
+  expect(said(await meaningsShown(), 'שני')).toEqual(['the years of']);
+  await shot(t, 'teacher-perek-23-posuk-1-the-years-of');
+  await dialog.locator('.boards-tiles-pick').getByRole('button', { name: /Send to all boards/ }).click();
+  for (const x of [A, B]) await expect.poll(async () => (await board(x))?.activity?.boxes?.map((b: any) => b.label) || [], { timeout: 45000 }).toContain('the years of');
+  const years = await board(A), box = years.activity.boxes.find((b: any) => b.label === 'the years of'), tile = years.activity.tiles.find((x: any) => letters(x.text) === 'שני');
+  expect(years.activity.boxes.map((b: any) => b.label)).not.toContain('two');
+  await drag(A, tile.id, box.id);
+  await expect.poll(async () => (await board(A)).tiles.find(x => x.id === tile.id)?.box, { timeout: 15000 }).toBe(box.id);
+  await shot(A, 'boy-A-perek-23-posuk-1');
+  // Pasuk 17 sent as it is: the word is not on the boys' boards at all.
+  await inPerek23(17); await card(/Match the meanings/).click();
+  await expect.poll(async () => (await board(A))?.activity?.instruction || '', { timeout: 45000 }).toContain('י״ז');
+  const field = (await board(A)).activity;
+  expect(field.tiles.map((x: any) => letters(x.text))).not.toContain('ויקם');
+  expect(field.boxes.map((b: any) => b.label)).not.toContain('and he got up');
+  await shot(A, 'boy-A-perek-23-posuk-17-the-field-left-out');
   test.info().annotations.push({ type: 'pesukim', description: source });
   console.log('Pesukim came from: ' + source);
 });

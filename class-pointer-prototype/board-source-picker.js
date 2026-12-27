@@ -191,7 +191,7 @@
       if(made.length)row.append(add);out.append(row);
       const words=st.kind==='pasuk'&&st.nums.length===1,listing=st.list.length>0;
       o.chooser.setStyle(st.style);
-      if(words){o.chooser.use(S.words(S.phrase(st.texts[st.nums[0]],st.part)),S.refOf(pick(),hebNum),listing);out.append(el('strong',null,listing?'Or add an activity with these words to the list:':'Or an activity with these words (it goes to every student’s board):'),o.chooser.root)}
+      if(words){o.chooser.use(S.words(S.phrase(st.texts[st.nums[0]],st.part)),S.refOf(pick(),hebNum),listing,{book:st.book.id,perek:st.perek,pasuk:st.nums[0]});out.append(el('strong',null,listing?'Or add an activity with these words to the list:':'Or an activity with these words (it goes to every student’s board):'),o.chooser.root)}
     }
     async function send(where){
       if(sending)return;

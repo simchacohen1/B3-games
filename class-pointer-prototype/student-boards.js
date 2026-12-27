@@ -1756,15 +1756,15 @@
   function activityChooser(send,more={}){
     const root=el('div','boards-tiles-activities'),note=el('p','boards-tiles-note');note.setAttribute('role','status');
     const cards=el('div','boards-tiles-cards'),editor=el('div','boards-tiles-editor');editor.hidden=true;
-    let list=[],find=null,failed=false,title='',listing=false,look=null;
+    let list=[],find=null,failed=false,title='',listing=false,look=null,place=null;
     // (Put it in order is no longer offered. A board that was saved with it still opens and works.)
     const kinds=[['meaning','💬 Match the meanings'],['shoresh','🌱 Find the shoresh']].map(([kind,name])=>{
-      const card=el('div','boards-tiles-card'),go=button(name,'Send this activity to every board',()=>finish(kind,Posuk.rows(kind,list,find)));
+      const card=el('div','boards-tiles-card'),go=button(name,'Send this activity to every board',()=>finish(kind,Posuk.rows(kind,list,find,place)));
       const small=el('span','boards-tiles-count'),check=button('✎ Check words','See every word first, fill in what is missing or change it',()=>edit(kind));
       const line=el('div','boards-tiles-row');line.append(small,check);
       const extra=[];
-      if(more.demo)extra.push(button('👁 Try it','Do it yourself first, on your own practice board. No student sees it',()=>finish(kind,Posuk.rows(kind,list,find),more.demo)));
-      if(more.add){const add=button('＋ Add to list','Make it one of several boards, one after the other',()=>finish(kind,Posuk.rows(kind,list,find),more.add));add.dataset.add='1';extra.push(add)}
+      if(more.demo)extra.push(button('👁 Try it','Do it yourself first, on your own practice board. No student sees it',()=>finish(kind,Posuk.rows(kind,list,find,place),more.demo)));
+      if(more.add){const add=button('＋ Add to list','Make it one of several boards, one after the other',()=>finish(kind,Posuk.rows(kind,list,find,place),more.add));add.dataset.add='1';extra.push(add)}
       line.append(...extra);card.append(go,line);
       cards.append(card);return{kind,name,go,small,check,extra};
     });
@@ -1778,14 +1778,14 @@
     }
     function refresh(){
       for(const k of kinds){
-        const waiting=!find,known=waiting||!list.length?0:Posuk.rows(k.kind,list,find).filter(r=>r.label).length;
+        const waiting=!find,known=waiting||!list.length?0:Posuk.rows(k.kind,list,find,place).filter(r=>r.label).length;
         k.go.disabled=known<2;for(const b of k.extra){b.disabled=known<2;b.hidden=listing&&b.dataset.add==='1'}
         k.go.title=listing?'Add this activity to the list of boards':'Send this activity to every board';k.go.textContent=(listing?'＋ ':'')+k.name;k.check.disabled=!list.length||waiting;
         k.small.textContent=!list.length?'':waiting?(failed?'Could not load our words':'Loading…'):known+' of '+list.length+' words'+(known<2?' (fill in more)':'');
       }
     }
     function edit(kind){
-      const rows=Posuk.rows(kind,list,find),grid=el('div','boards-tiles-words'),inputs=[];
+      const rows=Posuk.rows(kind,list,find,place),grid=el('div','boards-tiles-words'),inputs=[];
       for(const r of rows){
         const wrap=el('label','boards-tiles-word'),input=el('input');input.type='text';input.dir=kind==='meaning'?'ltr':'rtl';input.value=r.label;input.maxLength=Tiles.LIMITS.label;
         input.placeholder='left out';input.setAttribute('aria-label',(kind==='meaning'?'Meaning of ':'Shoresh of ')+r.word);
@@ -1802,10 +1802,11 @@
     refresh();
     return{root,setStyle(style){look=style},
       // One activity with these words, to show how a style looks on tiles. null when there are not enough words we know.
-      sample(){let made=null;for(const k of kinds){if(k.go.disabled)continue;finish(k.kind,Posuk.rows(k.kind,list,find),m=>{made=m});if(made)return made}return null},
-      use(next,where='',onList=false){
+      sample(){let made=null;for(const k of kinds){if(k.go.disabled)continue;finish(k.kind,Posuk.rows(k.kind,list,find,place),m=>{made=m});if(made)return made}return null},
+      // from = {book,perek,pasuk} of a picked pasuk: a word can mean something else there.
+      use(next,where='',onList=false,from=null){
       // The mark that ends a pasuk goes: it would give away the last word.
-      list=Posuk.words(next.join(' '));title=where;listing=onList;note.textContent='';editor.hidden=true;cards.hidden=false;refresh()}};
+      list=Posuk.words(next.join(' '));place=from;title=where;listing=onList;note.textContent='';editor.hidden=true;cards.hidden=false;refresh()}};
   }
   // ---------- 📖 Pick a pasuk / 📜 Pick a Mishnah (board-source-picker.js) ----------
   // "On my whiteboard": the words become new pages of the teacher's own whiteboard. Nothing that is on it changes, and it stays
