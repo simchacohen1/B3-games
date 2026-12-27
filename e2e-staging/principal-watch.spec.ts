@@ -128,7 +128,7 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
   await expect(pr.locator('#fttTeacherQuickBar'), 'no teacher controls on the watch page').toHaveCount(0);
   await shot(pr, 'principal-sees-both-boys-live');
   await shot(t, 'teacher-sees-Principal-is-viewing');
-  for (const p of [A, B]) await expect(p.locator('#cpMirrorNote, #fttConnectionSign:visible'), 'a boy gets no message because the principal is looking').toHaveCount(0);
+  for (const p of [A, B]) await expect.soft(p.locator('#cpMirrorNote, #fttConnectionSign:visible'), 'a boy gets no message because the principal is looking').toHaveCount(0);   // soft, like the layout check: the access checks below always run
   await shot(A, 'boy-while-principal-looks-no-message');
 
   // ---- nothing overlaps and nothing scrolls, at three window sizes ----
