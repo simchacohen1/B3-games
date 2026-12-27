@@ -103,7 +103,7 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     // ---- The same class, but its usage log cannot be read: not known, and the others keep their numbers.
     await failRead(pp, emptyLog); await pp.reload({ waitUntil: 'domcontentloaded' }); await dash(pp);
     const partial = async (p: Page) => {
-      await expect(p.locator('#pdSentence')).toContainText('This week: at least 1 of 3 teachers used sols.tools, 1 not known');
+      await expect(p.locator('#pdSentence')).toContainText('This week: at least 1 of 3 teachers used sols.tools, 1 not known (last week not known).');
       await expect(p.locator('#principalDashboard .pd-status')).toContainText(`Could not be read: Class Pointer, Class Activities and games (${emptyName})`);
       await expect(activityRow(p, 'Spec Rabbi One').locator('.pd-val')).toHaveText('3');
       await expect(activityRow(p, 'Spec Rabbi Two').locator('.pd-val')).toHaveText('0');

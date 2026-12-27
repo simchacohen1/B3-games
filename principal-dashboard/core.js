@@ -277,9 +277,11 @@
     if (!h.teachers) return cap + ': no teachers are set up for your school yet.';
     if (h.unreadClasses && h.unknown === h.teachers) return cap + ': it is not known how many of your ' + h.teachers + ' teacher' + (h.teachers === 1 ? '' : 's') + ' used sols.tools, because their classes could not be read.';
     if (!h.known) return cap + ': Not enough data yet to say how many of your ' + h.teachers + ' teachers used sols.tools.';
-    var s = cap + ': ' + (h.unknown ? 'at least ' : '') + h.active + ' of ' + h.teachers + ' teacher' + (h.teachers === 1 ? '' : 's') + ' used sols.tools';
-    if (h.unknown) s += ', ' + h.unknown + ' not known';
-    s += h.prevKnown ? ' (' + range.prevName + ' ' + (h.prevUnknown ? 'at least ' : '') + h.prevActive + ').' : ' (' + range.prevName + ': not enough data yet).';
+    /* "At least 0" says nothing: with some teachers not known and nobody found, say that. */
+    var s = h.unknown && !h.active ? cap + ': no use of sols.tools found, but ' + h.unknown + ' of your ' + h.teachers + ' teachers ' + (h.unknown === 1 ? 'is' : 'are') + ' not known'
+      : cap + ': ' + (h.unknown ? 'at least ' : '') + h.active + ' of ' + h.teachers + ' teacher' + (h.teachers === 1 ? '' : 's') + ' used sols.tools';
+    if (h.unknown && h.active) s += ', ' + h.unknown + ' not known';
+    s += h.prevKnown ? ' (' + range.prevName + ' ' + (h.prevUnknown ? (h.prevActive ? 'at least ' + h.prevActive : 'not known') : h.prevActive) + ').' : ' (' + range.prevName + ': not enough data yet).';
     return s;
   }
 

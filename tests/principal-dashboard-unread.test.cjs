@@ -51,6 +51,12 @@ test('each source stands alone: unread quizzes, finished quizzes or class list n
   assert.deepEqual([T(r, 't2').lessons, K(r, 'b').boys, K(r, 'b').tools.pointer, K(r, 'b').tools.activities], [1, null, 1, null], 'an open by somebody who may be a boy is not called a teacher');
 });
 
+test('the sentence never says "at least 0"', () => {
+  const d = two({ log: false }); d.events = [];
+  const s = C.build(d, C.periodRange('week', NOW), NOW).headline.sentence;
+  assert.equal(s, 'This week: no use of sols.tools found, but 1 of your 2 teachers is not known (last week not known).');
+});
+
 test('nothing at all could be read: not known, never "0 of 2"', () => {
   const d = two({ log: false }); d.classes[0].src = { ...ALL, log: false }; d.events = []; d.logSince = 0;
   const r = C.build(d, RANGE, NOW);
