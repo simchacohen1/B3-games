@@ -60,7 +60,9 @@
     const o = Object.assign({ now: () => Date.now(), tab: null, win: root }, opts || {});
     const tab = o.tab || ('t' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
     const ref = db.ref(path + '/' + tab);
-    let last = null, armed = false, cur = null, beat = 0, stopped = true;
+    let last = null, armed = false, cur = null, beat = 0, stopped = true, connRef = null;
+    // The server's "remove when he drops" works once: after every reconnect, arm it again and send at once.
+    const onConn = snap => { if (snap && snap.val() === true && !stopped) { armed = false; send(true); } };
     function send(force) {
       if (stopped || !cur) return;
       const key = cur.s + (cur.s === 'on' && cur.v ? '1' : '0');
@@ -76,10 +78,16 @@
     const onHide = () => api.stop();
     const api = {
       tab,
-      start(s) { stopped = false; cur = { s: s || 'on', v: false }; last = null; send(true); clearInterval(beat); beat = setInterval(() => send(false), 1000); if (o.win && o.win.addEventListener) o.win.addEventListener('pagehide', onHide); },
+      start(s) {
+        stopped = false; cur = { s: s || 'on', v: false }; last = null; send(true);
+        clearInterval(beat); beat = setInterval(() => send(false), 1000);
+        if (o.win && o.win.addEventListener) o.win.addEventListener('pagehide', onHide);
+        try { connRef = db.ref('.info/connected'); if (connRef.on) connRef.on('value', onConn); else connRef = null; } catch (_) { connRef = null; }
+      },
       update(s, v) { if (stopped) return; cur = { s, v: !!v }; send(false); },
       stop() {
         if (stopped) return; stopped = true; clearInterval(beat); cur = null; last = null;
+        if (connRef) { try { connRef.off('value', onConn); } catch (_) { /* ignore */ } connRef = null; }
         if (o.win && o.win.removeEventListener) o.win.removeEventListener('pagehide', onHide);
         try { const p = ref.remove(); if (p && p.catch) p.catch(() => {}); } catch (_) { /* onDisconnect covers it */ }
         try { ref.onDisconnect().cancel(); } catch (_) { /* ignore */ } armed = false;

@@ -94,7 +94,7 @@ test('boy page: publishes only in a running session, never in teacher preview; n
   assert.match(app, /liveStatus\('start'\)/); assert.match(app, /liveStatus\('stop'\)/);
   assert.match(app, /liveStatus\(why === 'nomic' \? 'nomic' : 'paused'\)/);
   assert.match(html, /Your teacher can see whether the mic hears you right now\. No sound is sent\./);
-  assert.match(html, /live-status\.js\?v=20261227-roster1/);
+  assert.match(html, /live-status\.js\?v=20261227-roster2/);
   assert.doesNotMatch(lsSrc, /getFloat|MediaRecorder|new Blob|\.samples|rmsFrom/);
   assert.doesNotMatch(lsSrc.replace(/\/\*[\s\S]*?\*\//, ''), /daveningLive/);
   // the status never touches points or progress
@@ -109,4 +109,21 @@ test('teacher page: Live now roster reads only the boys of the open class, with 
   assert.match(t, /"posukPractice\/chazara\/students\/"\+b\.id\+"\/live"/);
   assert.match(t, /function stop\(\)\{refs\.forEach\(r=>r\.off\(\)\)/);
   assert.match(t, /says nothing about how well he reads/);
+});
+
+test('reconnect: after the connection comes back, the drop-removal is armed again and the status is sent at once', () => {
+  const writes = [], disc = []; let connCb = null;
+  const db = { ref(p) {
+    if (p === '.info/connected') return { on(ev, cb) { connCb = cb; }, off() { connCb = null; } };
+    return { set(v) { writes.push(v); return Promise.resolve(); }, remove() { return Promise.resolve(); }, onDisconnect() { return { remove() { disc.push('arm'); }, cancel() {} }; } };
+  } };
+  let t = 0;
+  const p = LS.publisher(db, 'L', 'C', { tab: 'a', win: null, now: () => t });
+  p.start('on');
+  assert.equal(disc.length, 1); assert.equal(writes.length, 1);
+  connCb({ val: () => false });                 // dropped
+  t = 500; connCb({ val: () => true });         // back: arm again and send now, without waiting for the heartbeat
+  assert.equal(disc.length, 2); assert.equal(writes.length, 2);
+  p.stop();
+  assert.equal(connCb, null, 'listener removed on stop');
 });
