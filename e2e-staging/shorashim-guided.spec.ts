@@ -25,6 +25,9 @@ test('guided home, Words I know, Dictionary, print cards; old progress stays', a
   try { tempClass('delete', NAME); } catch (_) { /* nothing left over */ }
   const CLASS = tempClass('create', '--name', 'shorashim-guided', '--student', SID, '--teacher', teacherAccount.uid);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }), s = await ctx.newPage(), errors: string[] = [];
+  // word pictures for this browser only (the owner's own suggestions), so the shared staging picture list is never changed
+  const sugg = (await (await fetch(SITE + '/shorashim/revamp/picture-suggestions.json')).json()).words, pics: Record<string, string> = {}; Object.keys(sugg).forEach(id => { if (sugg[id]?.p?.[0]) pics[id] = sugg[id].p[0]; });
+  await ctx.addInitScript((given: any) => { let real: any; Object.defineProperty(window, 'ShorashimStore', { configurable: true, get: () => real, set: v => { real = Object.assign({}, v, { readPictures: async () => { const P = (window as any).ShorashimPics, out: any = {}; for (const id of Object.keys(given)) out[id] = { url: P.emojiUrl(given[id]) }; return out; } }); } }); }, pics);
   s.on('pageerror', e => errors.push(String(e)));
   const mine = (f: string, a: any = null): Promise<any> => s.evaluate(async ([f, a, cls, id]: any) => {
     const w = window as any, info = await w.FunTorahStudentClass.resolve(w.firebase.database(), id); if (info.classId !== cls) throw new Error('wrong class ' + info.classId);

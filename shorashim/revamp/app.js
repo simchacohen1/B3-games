@@ -504,8 +504,9 @@
     const all = Object.assign({}, st.allWords, st.words), kind = id => { const w = all[id], s = E.statusOf(w); return !w ? '' : s === 'mastered' || E.isKnown(w) ? 'review' : 'learn'; };
     return findIn(wordBook, q, '').filter(c => { const k = c.ids.map(kind).filter(Boolean); return what === 'my:review' ? k.includes('review') : k.includes('learn') && !k.includes('review'); });
   }
-  const printCards = () => wordBook.words.filter(c => st.printPick.has(c.id));
-  const pageHTML = (p, i) => '<section class="psheet ' + p.side + '" data-page="' + (i + 1) + '">' + p.cards.map(c => {
+  /* the words he chose, in the order of the list he is looking at (a perek: the order of the perek), then the others */
+  const printCards = () => { const w = $('prWhat').value, here = /^my:/.test(w) ? [] : findIn(wordBook, '', w); return [...new Set(here.concat(wordBook.words))].filter(c => st.printPick.has(c.id)); };
+  const pageHTML = (p, i) => '<section class="psheet side-' + p.side + '" data-page="' + (i + 1) + '">' + p.cards.map(c => {
     if (!c) return '<div class="pc empty"></div>';
     if (p.side === 'back') return '<div class="pc" data-id="' + esc(c.id) + '"><span class="pen' + (c.en.length > 26 ? ' long' : '') + '">' + esc(c.en) + '</span></div>';
     const pic = cardPic(c); return '<div class="pc' + (pic ? '' : ' nopic') + '" data-id="' + esc(c.id) + '"><span class="phe" dir="rtl" lang="he">' + esc(c.he) + '</span>' + (pic ? '<span class="ppic">' + Pics.html(pic, '').replace(' loading="lazy"', '') + '</span>' : '') + '</div>';

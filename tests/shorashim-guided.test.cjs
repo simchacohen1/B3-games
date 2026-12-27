@@ -52,6 +52,8 @@ test('print: with flip on long edge every English is exactly behind its own Hebr
   for (const n of [1, 7, 8, 11, 80]) { const p = WB.sheets(words.slice(0, n)); assert.equal(p.length, 2 * Math.ceil(n / 8));
     for (let i = 0; i < p.length; i += 2) for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) assert.equal(p[i + 1].cards[r * 2 + (1 - c)], p[i].cards[r * 2 + c]); }
   assert.equal(WB.sheets(words).length, 20, 'at most 80 cards at one time');
+  // the English side once took the look of the site's round Back button (class "back"), so it was rounded and shifted
+  assert.match(read('app.js'), /class="psheet side-' \+ p\.side/); assert.doesNotMatch(read('style.css'), /\.psheet\.back/);
 });
 test('the page: one Continue Learning button, no Booklet tab, a link to SOLS Shoroshim, and no week setting for the teacher', () => {
   const html = read('index.html'), app = read('app.js'), home = html.slice(html.indexOf('id="v-home"'), html.indexOf('id="v-more"'));
