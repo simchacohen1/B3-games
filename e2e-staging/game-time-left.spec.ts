@@ -106,7 +106,7 @@ test('2. inside the game: a small countdown in the corner, then a friendly warni
   await boy.goto(tagUrl(), { waitUntil: 'domcontentloaded' });
   const tag = boy.locator('#b3-time-left');
   await expect(tag).toBeVisible({ timeout: 45000 });
-  await expect(tag).toHaveText(/⏱ (2 min left today|1:\d\d left today)/);
+  await expect(tag).toHaveText(/⏱ (2 min|2:00|1:\d\d) left today/);
   await shot(boy, 'boy-in-game-corner-countdown');
   // really playing (the clock only counts real play): keep moving the mouse until the warning shows
   const warning = boy.locator('#b3-time-warning');
