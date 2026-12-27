@@ -185,6 +185,7 @@ test('one word on each board: words picked, tried privately, sent as fresh copie
   const spoken = A.waitForResponse(r => /spokenWord/.test(r.url()) && r.request().method() === 'POST', { timeout: 60000 });
   await A.locator('#myBoard .boards-sounds button').first().click();
   const voice = await spoken; console.log('Voice answered ' + voice.status() + ' from ' + new URL(voice.url()).host);
+  console.log('Voice was asked to say ' + (voice.request().postData() || '').slice(0, 200) + '; it sent ' + (await voice.body()).length + ' bytes of ' + voice.headers()['content-type']);
   expect(voice.status()).toBe(200);
   const first = made[0], ok = right(first), spare = first.activity.tiles.find((x: any) => !ok.some(([id]) => id === x.id)).id;
   await put(A, 0, [[spare, ok[0][1]], ok[1]]);
