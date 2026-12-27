@@ -138,7 +138,7 @@ test('a list of boards with their own activities: a private practice board, Chec
   await nums.getByLabel('Posuk 5', { exact: true }).click();
   expect(await clean()).toEqual([]);
   await shot(t, 'teacher-second-board-for-the-list');
-  await cards.nth(1).getByRole('button', { name: /Find the shoresh/ }).click();
+  await cards.getByRole('button', { name: /Find the shoresh/ }).click();
   await nums.getByLabel('Posuk 3', { exact: true }).click();
   await picker.getByRole('button', { name: /Add to a list of boards/ }).click();
   await expect(picker.locator('.boards-src-chip')).toHaveCount(3);
