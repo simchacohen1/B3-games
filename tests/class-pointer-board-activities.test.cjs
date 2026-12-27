@@ -163,3 +163,34 @@ test('the teacher’s practice board sends nothing and touches no student until 
   assert.equal((demo.match(/sendPieces/g)||[]).length,1);
   assert.match(demo,/button\('✓ Send to students'[\s\S]*await sendPieces\(list\)/);
 });
+
+test('Style: a board\u2019s own look goes to every boy, is saved and reopened, and changes no word or answer',async()=>{
+  const l=await lesson(['Arik','Beni']),m=made(),styled={...m,activity:{...m.activity,style:{font:'frank',size:'large',color:'#7b1fa2',bold:true}}};
+  assert.equal(await l.teacher.boards.sendPieces([{made:styled},{made:made()}]),true);await tick();
+  for(const boy of l.boys){
+    const file=saved(boy);
+    assert.deepEqual(file.pages[0].act,styled.activity);assert.equal(file.pages[1].act.style,undefined,'only its own board');
+    assert.equal(boy.boards.importBoard(file),true);assert.deepEqual(saved(boy).pages[0].act,styled.activity);
+  }
+  fill(l.boys[0],styled,0);check(l.boys[0]).click();await tick();
+  assert.equal(l.down.map(x=>x.message).filter(m=>m.type==='board-checked').at(-1).result.right,3);
+});
+
+test('Style: only looks we offer are kept; red and green stay for wrong and right',()=>{
+  const bad={...made().activity,style:{font:'url(x)',size:'huge',color:'#c62828',bold:'yes'}};
+  assert.equal(T.cleanActivity(bad).style,undefined);
+  assert.ok(!T.STYLE.colors.some(([c])=>['#c62828','#dc2626','#2e7d32','#15803d'].includes(c)));
+});
+
+test('Style: Large words are larger, but boxes stay apart, keep their names, and stay clear of the boy\u2019s name tag',()=>{
+  for(const n of [2,3,4,5,8,10,15,24,40]){
+    const act=T.cleanActivity({kind:'tiles',tiles:Array.from({length:n},(_,i)=>({id:'t'+(i+1),text:'\u05e9\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd'})),boxes:Array.from({length:n},(_,i)=>({id:'b'+(i+1),label:'x'})),instruction:'',style:{size:'large'}}),usual=T.cleanActivity({...act,style:null});
+    const grow=T.growOf(act);assert.ok(grow>=1&&grow<=1.3);assert.equal(T.growOf(usual),1);
+    if(n<=5)assert.ok(grow>1,n+' words have room');
+    if(T.labelRoom(usual))assert.ok(T.labelRoom(act),'names stay');
+    const list=T.boxLayout(act);
+    for(const a of list){assert.ok(a.x-a.w/2>=.0399&&a.x+a.w/2<=.9601);if(grow>1)assert.ok(a.y+a.h/2<=.901);
+      for(const b of list)if(a!==b)assert.ok(Math.abs(a.x-b.x)>=(a.w+b.w)/2-1e-9||Math.abs(a.y-b.y)>=(a.h+b.h)/2-1e-9)}
+    if(grow>1)for(const t of T.defaultState(act))assert.ok(t.y<=.5);
+  }
+});

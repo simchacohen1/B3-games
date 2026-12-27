@@ -93,13 +93,26 @@
 .boards-check-note{font-size:14px;color:#142642}
 .board-score-large{padding:4px 10px;border-radius:999px;background:#eef3fc;color:#142642;font-size:14px;font-weight:700}
 /* 👁 The teacher's practice board */
+.boards-tiles-panel.styling>*:not(.boards-style){display:none!important}
+.boards-style{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px 16px;align-items:start}
+.boards-style h3{grid-column:1/-1;margin:0}
+.boards-style-controls,.boards-style-previews{display:grid;gap:12px;min-width:0}
+.boards-style-controls .boards-tiles-row>strong{min-width:44px}
+.boards-style-controls .boards-modes button{padding:5px 9px;font-size:14px}
+.boards-style-previews canvas{display:block;width:100%;aspect-ratio:16/9;border:1px solid #cfd9ea;border-radius:10px;background:#fff}
+.boards-style-colors{display:flex;gap:6px;flex-wrap:wrap}
+.boards-style-colors button{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;font-size:14px}
+.boards-style-colors i{width:16px;height:16px;border-radius:50%}
+.boards-style button[aria-pressed="true"]:not(.boards-modes button){background:#e6eefc;border-color:#3268e8;box-shadow:inset 0 0 0 1px #3268e8}
+.boards-style-bold{min-width:42px;font-weight:900}
+.boards-tiles-panel button.changed{border-color:#3268e8;background:#e6eefc}
 .boards-demo{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:12px;box-sizing:border-box;z-index:2147483501;background:#0b1837a8;color:#142642}
 .boards-demo[hidden]{display:none}
 .boards-demo-panel{display:flex;flex-direction:column;height:100%;background:#eef3fc;border-radius:15px;overflow:hidden}
 .boards-demo-panel .boards-focus{flex:1;min-height:0}.boards-demo-panel .boards-tiles-note{padding:4px 12px}
 .boards-demo .boards-bar button{min-height:34px;padding:4px 9px;font-size:13px}.boards-demo .board-pages-group button:not(.board-pages-step){display:none}
 .boards-demo-private{padding:3px 10px;border-radius:999px;background:#fff4d6;color:#7a4b00;font-size:13px;font-weight:700}
-@media(max-width:640px){.boards-tiles-cards,.boards-tiles-own{grid-template-columns:1fr}}
+@media(max-width:640px){.boards-style,.boards-tiles-cards,.boards-tiles-own{grid-template-columns:1fr}}
 .boards-empty{margin:auto;padding:20px;color:#5d6b82;font-weight:650;text-align:center}
 
 /* One large board (student's own board, or the teacher's enlarged view). */

@@ -54,6 +54,20 @@
 
   // ---------- Laying the words out ----------
   // width(line) = how wide a line is, as a share of the board's width, in letters as high as the whole board's width (so width*size).
+  // width(line, style) may be given the look of the words, so it can measure in that font.
+  // A board may carry a style: {font, size, color, bold, space:'wide', place:'middle'}. Only what is not the usual look is kept.
+  const STYLE={fonts:['david','frank','miriam','sans'],sizes:{small:.041,medium:.052,large:.066,xlarge:.08},colors:['#1f2937','#1d4ed8','#7b1fa2','#795548']};
+  function cleanStyle(raw){
+    if(!raw||typeof raw!=='object')return null;
+    const out={};
+    if(raw.font!=='david'&&STYLE.fonts.includes(raw.font))out.font=raw.font;
+    if(Object.prototype.hasOwnProperty.call(STYLE.sizes,raw.size))out.size=raw.size;
+    if(raw.color!==STYLE.colors[0]&&STYLE.colors.includes(raw.color))out.color=raw.color;
+    if(raw.bold===true)out.bold=true;
+    if(raw.space==='wide')out.space='wide';
+    if(raw.place==='middle')out.place='middle';
+    return Object.keys(out).length?out:null;
+  }
   const SIZES=[.058,.052,.046,.041,.037],PAGED=.041,TITLE=.021,LEFT=.05,RIGHT=.95,TOP=.035,BOTTOM=.965;
   function wrap(text,width,room){
     const out=[];let line='';
@@ -66,15 +80,16 @@
     return out;
   }
   function pagesOf(board,{width,aspect=16/9,max=20}){
-    const step=size=>size*1.25*aspect,room=RIGHT-LEFT,start=TOP+step(TITLE)+.03,space=BOTTOM-start;
+    const style=cleanStyle(board.style),wide=style?.space==='wide'?1.4:1,chosen=STYLE.sizes[style?.size];
+    const step=size=>size*1.25*aspect*wide,room=RIGHT-LEFT,start=TOP+TITLE*1.25*aspect+.03,space=BOTTOM-start;
     const text=item=>(item.mark?item.mark+'. ':'')+item.text;
-    const laid=size=>board.items.map(item=>wrap(text(item),line=>width(line)*size,room));
+    const laid=size=>board.items.map(item=>wrap(text(item),line=>width(line,style||{},true)*size,room));
     const tall=(blocks,size)=>blocks.reduce((sum,b)=>sum+b.length*step(size),0)+Math.max(0,blocks.length-1)*step(size)*.35;
-    let size=SIZES.find(s=>tall(laid(s),s)<=space),pages;
+    let size=(chosen?[chosen]:SIZES).find(s=>tall(laid(s),s)<=space),pages;
     if(size)pages=[laid(size)];
     else{
       // Too much for one page: letters stay readable and the words go on to the next page. A pasuk is kept whole when a page can hold it.
-      size=PAGED;pages=[[]];
+      size=chosen||PAGED;pages=[[]];
       const perPage=Math.max(1,Math.floor(space/step(size)+1e-9));
       for(const block of laid(size)){
         let rest=block;
@@ -88,9 +103,9 @@
     }
     if(pages.length>max)return null;
     return pages.map((blocks,p)=>{
-      let y=start;const lines=[];
+      let y=start+(style?.place==='middle'?Math.max(0,space-tall(blocks,size))/2:0);const lines=[];
       blocks.forEach((block,b)=>{block.forEach((line,i)=>{lines.push({text:line,y,block:b,soft:i>0});y+=step(size)});y+=step(size)*.35});
-      return{title:board.title,page:p+1,of:pages.length,size,lines};
+      return{title:board.title,page:p+1,of:pages.length,size,lines,...(style?{style}:{})};
     });
   }
   const INK='#1f2937',TITLE_INK='#1d4ed8',FONT='david';
@@ -98,22 +113,24 @@
   // The teacher's own board: one mark for each line, the lines of a pasuk joined as one block of words (as if it was typed there).
   // The teacher's letters are drawn 2.4 times their mark size.
   function teacherMarks(page,{width,aspect,scale=2.4,hebNum,block}){
-    const line=(text,y,size,color,id,soft,bold)=>{const w=Math.min(RIGHT-LEFT,Math.max(.02,width(text)*size));return{tool:'text',color,size:size/scale,text,font:FONT,block:id,boxW:RIGHT-LEFT,...(soft?{soft:true}:{}),...(bold?{bold:true}:{}),
+    const look=page.style||{},font=look.font||FONT;
+    const line=(text,y,size,color,id,soft,bold)=>{const w=Math.min(RIGHT-LEFT,Math.max(.02,width(text,{font,bold})*size));return{tool:'text',color,size:size/scale,text,font,block:id,boxW:RIGHT-LEFT,...(soft?{soft:true}:{}),...(bold?{bold:true}:{}),
       points:[{x:RIGHT,y},{x:RIGHT-w,y:Math.min(1,y+Math.max(.02,size*1.25*aspect))}]}};
     const ids=new Map(),idOf=b=>{if(!ids.has(b))ids.set(b,block());return ids.get(b)};
-    return[line(titleOf(page,hebNum),TOP,TITLE,TITLE_INK,block(),false,true),...page.lines.map(l=>line(l.text,l.y,page.size,INK,idOf(l.block),l.soft))];
+    return[line(titleOf(page,hebNum),TOP,TITLE,TITLE_INK,block(),false,true),...page.lines.map(l=>line(l.text,l.y,page.size,look.color||INK,idOf(l.block),l.soft,look.bold))];
   }
   // A student's board: text pieces the student can highlight, draw on and move. A piece holds up to 8 lines and 200 letters.
   function boardMarks(page,{width,hebNum,id}){
-    const out=[];let run=null;
-    const flush=()=>{if(run){const w=Math.max(...run.lines.map(t=>width(t)*run.size));out.push({id:id(),tool:'text',color:run.color,size:run.size,font:FONT,...(run.bold?{bold:true}:{}),text:run.lines.join('\n'),points:[{x:Math.max(0,RIGHT-w),y:run.y}]})}run=null};
+    const look=page.style||{},font=look.font||FONT;const out=[];let run=null;
+    const flush=()=>{if(run){const w=Math.max(...run.lines.map(t=>width(t,{font,bold:run.bold})*run.size));out.push({id:id(),tool:'text',color:run.color,size:run.size,font,...(run.bold?{bold:true}:{plain:true}),text:run.lines.join('\n'),points:[{x:Math.max(0,RIGHT-w),y:run.y}]})}run=null};
     const add=(text,y,size,color,key,bold)=>{
       if(run&&(run.key!==key||run.lines.length>=8||run.lines.join('\n').length+1+text.length>200))flush();
       if(!run)run={key,y,size,color,bold,lines:[]};run.lines.push(text);
     };
     add(titleOf(page,hebNum),TOP,TITLE,TITLE_INK,'title',true);
-    for(const l of page.lines)add(l.text,l.y,page.size,INK,'b'+l.block);
+    // Lines further apart than usual are pieces of their own (inside one piece the lines are always the usual distance apart).
+    for(const l of page.lines){if(look.space)flush();add(l.text,l.y,page.size,look.color||INK,'b'+l.block,look.bold)}
     flush();return out;
   }
-  return{order,runs,tap,words,phrase,refOf,boardsOf,wrap,pagesOf,titleOf,teacherMarks,boardMarks,SIZES,PAGED,FONT};
+  return{order,runs,tap,words,phrase,refOf,boardsOf,wrap,pagesOf,titleOf,teacherMarks,boardMarks,cleanStyle,STYLE,SIZES,PAGED,FONT};
 });

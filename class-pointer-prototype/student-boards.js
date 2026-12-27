@@ -64,6 +64,7 @@
         if(s.align==='center'||s.align==='right')out.align=s.align;
         // Bold and a font are the student's own choice on the text strip; the usual look is stored as nothing.
         if(s.bold===true)out.bold=true;
+        if(s.plain===true)out.plain=true;
         if(typeof s.font==='string'&&s.font!=='sans'&&TEXT_FONT_KEYS.includes(s.font))out.font=s.font}
       else if(tool!=='highlight'&&out.points.length!==2)return null;
       out.tool=tool;
@@ -1659,6 +1660,7 @@
     }catch(error){B.fail(error?.message||'Could not save the group boards.')}
     finally{saveGroupsBtn.disabled=false}
   }
+  const markStyle=(node,style)=>{const n=Object.keys(style||{}).length;node.classList.toggle('changed',n>0);node.textContent='🎨 Style'+(n?' ✓':'')};
   function closeTilesDialog(){try{if(tilesDialog.matches(':popover-open'))tilesDialog.hidePopover()}catch(_){}tilesDialog.hidden=true;tilesDialog.style.display='none';tilesDialog.replaceChildren()}
   function openTilesDialog(){
     if(!Tiles)return;
@@ -1678,14 +1680,14 @@
     const labels=el('input');labels.type='text';labels.dir='auto';labels.maxLength=120;labels.placeholder='Box names (optional), separated by commas, for example: prefix, shoresh, suffix';labels.style.cssText=boxes.style.cssText;
     const instruction=el('input');instruction.type='text';instruction.dir='auto';instruction.maxLength=Tiles.LIMITS.instruction;instruction.placeholder='Instructions (optional)';instruction.style.cssText=boxes.style.cssText;
     const note=el('p');note.setAttribute('role','status');note.style.cssText='margin:0;min-height:1.3em;font-weight:700;color:#475569';
-    const close=closeTilesDialog;
+    const close=closeTilesDialog;let pasteLook={};
     const build=()=>Tiles.parse(text.value,{presplit:parts.checked,boxes:boxes.value,labels:labels.value,instruction:instruction.value});
     const refresh=()=>{const r=text.value.trim()?build():null;note.style.color=r?.error?'#b91c1c':'#475569';note.textContent=!r?'':r.error||(r.activity.tiles.length+' tile'+(r.activity.tiles.length===1?'':'s')+' and '+r.activity.boxes.length+' box'+(r.activity.boxes.length===1?'':'es')+'.')};
     for(const node of [text,whole,parts,boxes,labels,instruction])node.addEventListener('input',refresh);
     for(const node of [whole,parts])node.addEventListener('change',refresh);
     const send=button('✓ Send to all boards','Every student gets their own copy of these tiles and boxes',()=>{
       const r=build();if(r.error){note.style.color='#b91c1c';note.textContent=r.error;return}
-      close();sendActivity(r.activity);
+      close();sendActivity(styledMade({activity:r.activity},pasteLook).activity);
     });
     const cancel=button('Cancel','Close without sending',()=>{close();B.status('Nothing was sent.')});
     const row=el('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap';row.append(send,cancel);
@@ -1703,7 +1705,7 @@
         close();sendActivity(made.activity,{answers:made.answers});
       };
       const studentsReady=()=>on&&!suspended&&mode==='boards';
-      const picker=window.ClassPointerSourcePicker?.mount({root:pick,el,button,parts:loadPosukParts,chooser:activityChooser(sent,{add:made=>picker.add(made),demo:made=>openDemo([{made}])}),demo:openDemo,toTeacher:wordsToTeacher,toStudents:wordsToStudents,studentsReady})||null;
+      const picker=window.ClassPointerSourcePicker?.mount({root:pick,el,button,parts:loadPosukParts,chooser:activityChooser(sent,{add:made=>picker.add(made),demo:made=>openDemo([{made}])}),demo:openDemo,style:openStyle,styledMade,toTeacher:wordsToTeacher,toStudents:wordsToStudents,studentsReady})||null;
       const show=name=>{
         pick.hidden=name==='paste';paste.hidden=name!=='paste';if(name!=='paste')void picker?.show(name);
         for(const id of Object.keys(choices))choices[id].setAttribute('aria-pressed',String(id===name));
@@ -1721,6 +1723,11 @@
       };
       for(const node of [text,whole,parts])node.addEventListener('input',()=>ownChooser.use(ownList()));
       const ready=el('div','boards-tiles-ready');ready.append(el('strong',null,'Or let us make the boxes for these words:'),ownChooser.root);
+      const sampleOf=()=>{const r=text.value.trim()?build():null;return r&&!r.error?r.activity:null};
+      const looks=button('🎨 Style','Font, size and color of the words on the tiles',()=>{
+        const activity=sampleOf();if(!activity){note.style.color='#b91c1c';note.textContent='Type or paste the Hebrew words first.';return}
+        openStyle({style:pasteLook,tiles:true,items:style=>[{made:styledMade({activity},style)}],done:style=>{pasteLook=style;ownChooser.setStyle(style);markStyle(looks,style)}});
+      },'boards-style-open');row.insertBefore(looks,cancel);
       paste.append(ready);panel.append(head,pick,paste);
       tilesDialog.replaceChildren(panel);show(picker?'pasuk':'paste');
     }
@@ -1749,7 +1756,7 @@
   function activityChooser(send,more={}){
     const root=el('div','boards-tiles-activities'),note=el('p','boards-tiles-note');note.setAttribute('role','status');
     const cards=el('div','boards-tiles-cards'),editor=el('div','boards-tiles-editor');editor.hidden=true;
-    let list=[],find=null,failed=false,title='',listing=false;
+    let list=[],find=null,failed=false,title='',listing=false,look=null;
     // (Put it in order is no longer offered. A board that was saved with it still opens and works.)
     const kinds=[['meaning','💬 Match the meanings'],['shoresh','🌱 Find the shoresh']].map(([kind,name])=>{
       const card=el('div','boards-tiles-card'),go=button(name,'Send this activity to every board',()=>finish(kind,Posuk.rows(kind,list,find)));
@@ -1767,7 +1774,7 @@
       // The place in the sefer goes on the board too, so a list of boards is easy to follow.
       if(title)made.activity.instruction=(title+' · '+made.activity.instruction).slice(0,Tiles.LIMITS.instruction);
       made.name=kinds.find(k=>k.kind===kind).name;
-      (to||(listing?more.add:send))(made);
+      (to||(listing?more.add:send))(styledMade(made,look));
     }
     function refresh(){
       for(const k of kinds){
@@ -1793,7 +1800,10 @@
     root.append(cards,editor,note);
     loadPosukParts().then(p=>{find=p.find;refresh()},()=>{failed=true;refresh()});
     refresh();
-    return{root,use(next,where='',onList=false){
+    return{root,setStyle(style){look=style},
+      // One activity with these words, to show how a style looks on tiles. null when there are not enough words we know.
+      sample(){let made=null;for(const k of kinds){if(k.go.disabled)continue;finish(k.kind,Posuk.rows(k.kind,list,find),m=>{made=m});if(made)return made}return null},
+      use(next,where='',onList=false){
       // The mark that ends a pasuk goes: it would give away the last word.
       list=Posuk.words(next.join(' '));title=where;listing=onList;note.textContent='';editor.hidden=true;cards.hidden=false;refresh()}};
   }
@@ -1814,7 +1824,7 @@
     }
     const info=pdf.isBoardOpen()&&await until(()=>!!pdf.importInfo(),5000)?pdf.importInfo():null;
     if(!info)return'Your whiteboard could not be opened right now. Try again.';
-    const made=make('normal ',info.aspect);
+    const made=make(info.aspect);
     if(!made||made.pages.length>info.room)return'That is too much for one whiteboard ('+Pages.MAX_PAGES+' pages at most). Pick fewer.';
     if(pdf.isBoardShared?.()&&!confirm('Students can see your whiteboard now, so they will see these words too. Add them?'))return'Nothing was added.';
     let n=0;const block=()=>'s'+Date.now().toString(36)+(++n).toString(36);
@@ -1827,7 +1837,7 @@
   // "Send to every student's board": a fresh copy for each student, one page for each board.
   async function wordsToStudents(make){
     if(!on||mode!=='boards'||suspended)return'Open Student Whiteboards first, then send.';
-    const made=make('600 ',ASPECT);
+    const made=make(ASPECT);
     if(!made||made.pages.length>Pages.MAX_PAGES)return'That is too much to send at once ('+Pages.MAX_PAGES+' pages at most). Pick fewer.';
     const id=()=>'t'+Date.now().toString(36)+'-'+(++markSeq).toString(36);
     const sent=await sendPieces(made.pages.map(page=>page.made?{made:page.made}:{marks:window.ClassPointerSource.boardMarks(page,{width:made.width,hebNum:made.hebNum,id})}));
@@ -1840,14 +1850,61 @@
   // own whiteboard, where Show to students shows it to the class.
   const demoDialog=el('div','boards-demo');demoDialog.hidden=true;demoDialog.setAttribute('role','dialog');demoDialog.setAttribute('aria-label','My practice board');demoDialog.setAttribute('popover','manual');
   let demo=null,closeDemo=()=>{};
+  function localPage(item,answers){
+    const act=item.made?cleanActivity(item.made.activity):null,page=newPage(Pages.newId(),'',act);
+    page.text=null;if(act){page.tiles=Tiles.defaultState(act);answers?.set(act,item.made.answers);page.check=true}
+    else{page.tiles=null;page.strokes=(item.marks||[]).map(cleanStroke).filter(Boolean).map(s=>({...s,by:'teacher'}))}
+    return page;
+  }
+  // ---------- 🎨 Style: how the words of a board look, chosen before it is sent ----------
+  // o: {style, text, tiles (which of the two it is for), title, items(style) -> [{marks}|{made}] to preview, note(style), done(style)}.
+  // It takes the place of the window's other parts until Done, so nothing sits on top of anything.
+  const STYLE_FONTS=[['david','David (usual)'],['frank','Frank Ruehl'],['miriam','Miriam'],['sans','Plain (Arial)']];
+  function openStyle(o){
+    const panel=tilesDialog.querySelector('.boards-tiles-panel');if(!panel)return;
+    const view=el('div','boards-style'),controls=el('div','boards-style-controls'),shows=el('div','boards-style-previews'),note=el('p','boards-tiles-note');
+    view.setAttribute('role','group');view.setAttribute('aria-label','Style');note.setAttribute('role','status');
+    let style={...(o.style||{})};const back=document.activeElement;
+    const set=(key,value)=>{if(value===undefined)delete style[key];else style[key]=value;draw()};
+    const line=(name,...nodes)=>{const row=el('div','boards-tiles-row'),label=el('strong',null,name);row.append(label,...nodes);return row};
+    const choice=(name,key,list)=>{
+      const group=el('div','boards-modes');group.setAttribute('role','group');group.setAttribute('aria-label',name);
+      for(const [value,label] of list){const b=button(label,'',()=>set(key,value));b.dataset.key=key;b.dataset.value=value||'';group.append(b)}
+      return line(name,group);
+    };
+    const font=el('select');font.setAttribute('aria-label','Font');
+    for(const [value,label] of STYLE_FONTS){const x=el('option',null,label);x.value=value;font.append(x)}
+    font.addEventListener('change',()=>set('font',font.value==='david'?undefined:font.value));
+    const colors=el('div','boards-style-colors');colors.setAttribute('role','group');colors.setAttribute('aria-label','Color');
+    Tiles.STYLE.colors.forEach(([value,label],i)=>{const b=button('',label,()=>set('color',i?value:undefined)),dot=el('i');dot.style.background=value;b.append(dot,label);b.dataset.key='color';b.dataset.value=i?value:'';colors.append(b)});
+    const bold=button('B','Bold',()=>set('bold',style.bold?undefined:true),'boards-style-bold');bold.setAttribute('aria-label','Bold');
+    controls.append(line('Font',font,bold),
+      choice('Size','size',o.text?[[undefined,'Fit the board'],['small','Small'],['medium','Medium'],['large','Large'],['xlarge','Extra large']]:[[undefined,'Usual'],['large','Large']]),line('Color',colors));
+    if(o.text)controls.append(choice('Lines','space',[[undefined,'Usual'],['wide','Far apart']]),choice('Place','place',[[undefined,'Top'],['middle','Middle']]));
+    const finish=save=>{watch.disconnect();panel.classList.remove('styling');view.remove();if(save)o.done(style);if(back?.isConnected)back.focus();else panel.querySelector('.boards-style-open')?.focus()};
+    const buttons=el('div','boards-tiles-row');
+    buttons.append(button('✓ Use this style','Go back with this look',()=>finish(true),'main'),button('↺ Usual look','Take every change away',()=>{style={};draw()}),button('Cancel','Go back and change nothing',()=>finish(false)));
+    controls.append(note,buttons);
+    let sets=[];
+    const repaint=scheduler(()=>{if(view.isConnected)for(const [canvas,board] of sets)paint(canvas,board,null)});
+    const watch=new ResizeObserver(repaint);watch.observe(shows);
+    function draw(){
+      font.value=style.font||'david';bold.setAttribute('aria-pressed',String(style.bold===true));
+      for(const b of controls.querySelectorAll('[data-key]'))b.setAttribute('aria-pressed',String((style[b.dataset.key]||'')===b.dataset.value));
+      sets=o.items(style).map(item=>{const canvas=el('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label',item.made?'How the tiles will look':'How the words will look');return[canvas,makeSet([localPage(item)])]});
+      shows.replaceChildren(...sets.map(x=>x[0]));note.textContent=o.note?.(style)||'';repaint();
+    }
+    view.append(el('h3',null,'🎨 Style'+(o.title?': ':'')),controls,shows);
+    if(o.title)view.firstChild.append(el('bdi',null,o.title));
+    view.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();finish(false)}});
+    panel.classList.add('styling');panel.append(view);Tiles.loadFont(repaint);draw();font.focus();
+  }
+  // The part of a style that tiles can have ("Extra large" is Large there).
+  const tileStyle=style=>Tiles.cleanStyle({...(style||{}),size:/large/.test(style?.size||'')?'large':undefined});
+  function styledMade(made,style){const {style:_old,...activity}=made.activity,look=tileStyle(style);return{...made,activity:{...activity,...(look?{style:look}:{})}}}
   function openDemo(list){
     closeDemo();
-    const answers=new Map(),set=makeSet(list.slice(0,Pages.MAX_PAGES).map(item=>{
-      const act=item.made?cleanActivity(item.made.activity):null,page=newPage(Pages.newId(),'',act);
-      page.text=null;if(act){page.tiles=Tiles.defaultState(act);answers.set(act,item.made.answers);page.check=true}
-      else{page.tiles=null;page.strokes=(item.marks||[]).map(cleanStroke).filter(Boolean).map(s=>({...s,by:'teacher'}))}
-      return page;
-    }));
+    const answers=new Map(),set=makeSet(list.slice(0,Pages.MAX_PAGES).map(item=>localPage(item,answers)));
     demo=set;
     const panel=el('div','boards-demo-panel'),top=el('div','boards-bar'),box=el('div','boards-focus'),surface=el('div','board-fit'),canvas=el('canvas'),note=el('p','boards-tiles-note');
     canvas.setAttribute('aria-label','My practice board. Drag the words.');note.setAttribute('role','status');
@@ -1869,7 +1926,7 @@
       picture.disabled=true;
       try{
         const image=await pageJpeg(set.pages[set.at],(window.ClassPointerCore?.PICTURE_MAX_CHARS||150000)-2000);
-        const why=image?await wordsToTeacher((weight,aspect)=>{
+        const why=image?await wordsToTeacher(aspect=>{
           // The picture keeps its shape on a whiteboard of any shape.
           const h=Math.min(1,aspect/ASPECT),w=h*ASPECT/aspect;
           return{pages:[{marks:[{tool:'picture',color:'#1f2937',size:.016,points:[{x:(1-w)/2,y:(1-h)/2},{x:(1+w)/2,y:(1+h)/2}],image}]}]};

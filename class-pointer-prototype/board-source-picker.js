@@ -15,13 +15,21 @@
     return sefarim.get(file);
   }
   let pen=null;
-  function measure(weight){return line=>{pen=pen||document.createElement('canvas').getContext('2d');pen.font=weight+'100px '+(window.ClassPointerCore?.fontStack?.(S.FONT)||'"David","David CLM","Times New Roman",serif');return pen.measureText(line).width/100}}
+  // How wide a line is in the look of its board. When lines are cut (safe), also as wide as it would be in the font a computer without
+  // the Hebrew fonts uses, so a line never runs off a student's board.
+  function measure(line,look,safe){
+    pen=pen||document.createElement('canvas').getContext('2d');
+    const font=look?.font||S.FONT,weight=look?.bold?'bold ':'normal ',stack=window.ClassPointerCore?.fontStack?.(font)||'"David","David CLM","Times New Roman",serif';
+    const wide=family=>{pen.font=weight+'100px '+family;return pen.measureText(line).width/100};
+    return safe?Math.max(wide(stack),wide(font==='miriam'||font==='sans'?'Arial, sans-serif':'"Times New Roman", serif')):wide(stack);
+  }
 
   // o: {root, el, button, parts() -> the pesukim, chooser {root,use(words)}, toTeacher(make), toStudents(make), demo(boards), studentsReady()}
-  // make({width,aspect}) gives the pages for that board. Both senders resolve '' when done or the reason nothing was sent.
+  // style(options) opens the 🎨 Style view, styledMade(made,style) gives an activity a look.
+  // make(aspect) gives the pages for that board. Both senders resolve '' when done or the reason nothing was sent.
   function mount(o){
     const {el,button}=o,say=text=>{note.textContent=text||''};
-    const st={kind:'pasuk',book:null,perek:0,nums:[],texts:{},total:0,ranging:false,from:0,part:null,partFrom:-1,together:true,list:[]};
+    const st={kind:'pasuk',book:null,perek:0,nums:[],texts:{},total:0,ranging:false,from:0,part:null,partFrom:-1,together:true,list:[],style:{}};
     let hebNum=String,turn=0,sending=false;
     const crumbs=el('nav','boards-src-crumbs'),body=el('div','boards-src-body'),picked=el('div','boards-src-picked'),out=el('div','boards-src-out'),note=el('p','boards-tiles-note');
     crumbs.setAttribute('aria-label','Where you are');note.setAttribute('role','status');
@@ -31,7 +39,25 @@
     const pick=()=>({kind:st.kind,book:st.book.id,bookHebrew:st.book.hebrew,perek:st.perek,nums:st.nums,texts:st.texts,part:st.nums.length===1?st.part:null});
     const one=()=>st.kind==='mishnah'?'mishnah':'pasuk',many=()=>st.kind==='mishnah'?'mishnayos':'pesukim';
     const clearPick=()=>{st.nums=[];st.from=0;st.ranging=false;st.part=null;st.partFrom=-1};
-    const current=()=>st.nums.length?S.boardsOf(pick(),hebNum,st.together):[];
+    const dressed=(board,style)=>{const {style:_old,...rest}=board,look=S.cleanStyle(style);return look?{...rest,style:look}:rest};
+    const current=()=>st.nums.length?S.boardsOf(pick(),hebNum,st.together).map(b=>dressed(b,st.style)):[];
+    let made=0;const marksOf=page=>S.boardMarks(page,{width:measure,hebNum,id:()=>'t'+Date.now().toString(36)+'-'+(++made).toString(36)});
+    const pagesOf=board=>S.pagesOf(board,{width:measure,aspect:16/9})||[];
+    const pagesNote=board=>{const n=pagesOf(board).length;return n>1?'In this size the words go on to '+n+' boards.':''};
+    const NOTE='Red and green are left for wrong and right. After the words are on a board you can still change them with its own tools.';
+    // The look of what is picked now, or of one board on the list.
+    function styleNow(){
+      const boards=current(),sample=st.kind==='pasuk'&&st.nums.length===1?o.chooser.sample():null;if(!boards.length)return;
+      o.style({style:st.style,text:true,tiles:!!sample,items:style=>[{marks:marksOf(pagesOf(dressed(boards[0],style))[0])},...(sample?[{made:o.styledMade(sample,style)}]:[])],
+        note:style=>[pagesNote(dressed(boards[0],style)),sample&&/large/.test(style.size||'')?'On tiles, Large is as large as the boxes have room for.':'',NOTE].filter(Boolean).join(' '),
+        done:style=>{st.style=style;drawPicked()}});
+    }
+    function styleOne(i){
+      const b=st.list[i],tiles=!!b.made;
+      o.style({style:tiles?b.made.activity.style:b.style,text:!tiles,tiles,title:b.title,items:style=>[tiles?{made:o.styledMade(b.made,style)}:{marks:marksOf(pagesOf(dressed(b,style))[0])}],
+        note:style=>[tiles?(style.size?'Large is as large as the boxes have room for.':''):pagesNote(dressed(b,style)),NOTE].filter(Boolean).join(' '),
+        done:style=>{st.list[i]=tiles?{...b,made:o.styledMade(b.made,style)}:dressed(b,style);drawOut()}});
+    }
     const boardsNow=()=>st.list.length?st.list:current();
 
     function crumb(label,go){const b=button(label,go?'Go back to this':'',go);if(!go){b.disabled=true;b.setAttribute('aria-current','step')}return b}
@@ -106,7 +132,8 @@
       range.setAttribute('aria-pressed',String(st.ranging));
       const all=button('All','Pick the whole perek',()=>{clearPick();st.nums=Array.from({length:st.total},(_,i)=>i+1);drawPicked()});
       const clear=button('✕ Clear','Take away everything that is picked',()=>{clearPick();drawPicked()});clear.disabled=!n;
-      row.append(count,range,all,clear);picked.append(row);
+      const styled=Object.keys(st.style).length>0,look=button('🎨 Style'+(styled?' ✓':''),'Font, size, color and place of the words, before you send them',styleNow,'boards-style-open'+(styled?' changed':''));look.disabled=!n;
+      row.append(count,range,all,clear,look);picked.append(row);
       const text=el('div','boards-src-text');text.lang='he';text.dir='rtl';text.setAttribute('role','group');text.setAttribute('aria-label','The words');
       if(n===1){
         // One pasuk: its words are buttons. Tap the first and the last word to keep only a phrase.
@@ -145,14 +172,15 @@
           const chip=el('span','boards-src-chip'),name=el('bdi',null,(i+1)+'. '+b.title);
           const move=(to,label,title)=>{const m=button(label,title,()=>{const [x]=st.list.splice(i,1);st.list.splice(to,0,x);drawOut()});m.disabled=to<0||to>=st.list.length;return m};
           const gone=button('✕','Take this board off the list',()=>{st.list.splice(i,1);drawOut()});
-          chip.append(name,move(i-1,'◀','Earlier'),move(i+1,'▶','Later'),gone);row.append(chip);
+          const look=button('🎨','How the words of this board look',()=>styleOne(i));look.setAttribute('aria-label','Style of board '+(i+1));look.classList.toggle('changed',!!(b.style||b.made?.activity.style));
+          chip.append(name,look,move(i-1,'◀','Earlier'),move(i+1,'▶','Later'),gone);row.append(chip);
         });
         out.append(row);
       }
       const made=current(),n=boardsNow().length,acts=st.list.some(b=>b.made),row=el('div','boards-tiles-row boards-src-send');
       row.append(el('strong',null,st.list.length?'📝 '+n+' board'+(n===1?'':'s')+' from the list:':'📝 Just show text:'));
       // Activities open on the teacher's practice board; words go on the teacher's own whiteboard.
-      const mine=acts?button('👁 Try these boards','Do them yourself first, on your own practice board. No student sees it',()=>void send(async make=>{const got=make('600 ',16/9);if(!got)return'That is too much for one list. Take a board off.';let k=0;o.demo(got.pages.map(p=>p.made?{made:p.made}:{marks:S.boardMarks(p,{width:got.width,hebNum:got.hebNum,id:()=>'t'+Date.now().toString(36)+'-'+(++k)})}));return''}),'main'):button('On my whiteboard','Add it to your own whiteboard as a new page. Nothing already there changes, and students see it only when you show it',()=>void send(o.toTeacher),'main');
+      const mine=acts?button('👁 Try these boards','Do them yourself first, on your own practice board. No student sees it',()=>void send(async make=>{const got=make(16/9);if(!got)return'That is too much for one list. Take a board off.';o.demo(got.pages.map(p=>p.made?{made:p.made}:{marks:marksOf(p)}));return''}),'main'):button('On my whiteboard','Add it to your own whiteboard as a new page. Nothing already there changes, and students see it only when you show it',()=>void send(o.toTeacher),'main');
       const boys=button('Send to every student’s board','Every student gets their own fresh copy to highlight and draw on',()=>void send(o.toStudents),'main');
       const ready=o.studentsReady();if(!ready)boys.title='Open Student Whiteboards first, then send';
       mine.disabled=!n;boys.disabled=!n||!ready;row.append(mine,boys);
@@ -162,6 +190,7 @@
       });
       if(made.length)row.append(add);out.append(row);
       const words=st.kind==='pasuk'&&st.nums.length===1,listing=st.list.length>0;
+      o.chooser.setStyle(st.style);
       if(words){o.chooser.use(S.words(S.phrase(st.texts[st.nums[0]],st.part)),S.refOf(pick(),hebNum),listing);out.append(el('strong',null,listing?'Or add an activity with these words to the list:':'Or an activity with these words (it goes to every student’s board):'),o.chooser.root)}
     }
     async function send(where){
@@ -169,8 +198,8 @@
       const boards=boardsNow();if(!boards.length)return;
       sending=true;say('Making the board…');
       try{
-        const why=await where((weight,aspect)=>{
-          const width=measure(weight),pages=[];
+        const why=await where(aspect=>{
+          const width=measure,pages=[];
           for(const b of boards){if(b.made){pages.push({made:b.made});continue}const got=S.pagesOf(b,{width,aspect});if(!got)return null;pages.push(...got)}
           return{pages,width,hebNum};
         });

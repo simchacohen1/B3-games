@@ -140,3 +140,30 @@ test('the end of a pasuk is a plain colon on the board, so it never sits on the 
   assert.equal(board.items[0].text,pick([2]).texts[2].replace('\u05c3',':'));
   assert.ok(board.items[0].text.endsWith(':'));
 });
+
+test('Style: the look of a passage changes only its look, and the words always fit in readable letters',()=>{
+  assert.equal(S.cleanStyle({font:'david',size:'huge',color:'#c62828',space:'x'}),null,'the usual look and unknown values are not kept');
+  const board=S.boardsOf(pick([1,2,3,4,5,6]),hebNum,true)[0],words=flat(S.pagesOf(board,{width}));
+  for(const size of [undefined,'small','medium','large','xlarge'])for(const space of [undefined,'wide'])for(const place of [undefined,'middle']){
+    const pages=S.pagesOf({...board,style:{font:'frank',size,color:'#7b1fa2',bold:true,space,place}},{width});
+    assert.equal(flat(pages),words,'the same words in the same order');
+    for(const page of pages){
+      assert.ok(page.size>=.037,'never tiny');
+      if(size)assert.equal(page.size,S.STYLE.sizes[size]);
+      const tall=page.size*1.25*16/9;
+      page.lines.forEach((l,i)=>{assert.ok(l.y+tall<=.9651&&width(l.text)*page.size<=.9001);if(i)assert.ok(l.y-page.lines[i-1].y>=tall*(space?1.4:1)-1e-9)});
+      const boys=S.boardMarks(page,{width,hebNum,id:()=>'t1'}).slice(1),mine=S.teacherMarks(page,{width,aspect:16/9,hebNum,block:()=>'ab'}).slice(1);
+      for(const m of [...boys,...mine]){assert.equal(m.font,'frank');assert.equal(m.color,'#7b1fa2');assert.equal(m.bold,true)}
+      assert.equal(boys.map(m=>m.text).join('\n'),page.lines.map(l=>l.text).join('\n'));
+      if(space)assert.ok(boys.every(m=>!m.text.includes('\n')),'lines far apart are pieces of their own');
+    }
+  }
+});
+
+test('Style: the usual look is what it was, in the regular weight',()=>{
+  const board=S.boardsOf(pick([1]),hebNum,true)[0],page=S.pagesOf(board,{width})[0];
+  assert.equal(page.style,undefined);
+  const [title,body]=S.boardMarks(page,{width,hebNum,id:()=>'t1'});
+  assert.equal(title.bold,true);assert.equal(body.plain,true);assert.equal(body.bold,undefined);assert.equal(body.font,'david');assert.equal(body.color,'#1f2937');
+  assert.match(read('class-pointer-prototype/student-boards.js'),/if\(s\.plain===true\)out\.plain=true;/,'a boy\u2019s board keeps it');
+});

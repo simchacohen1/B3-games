@@ -120,7 +120,8 @@
     mono:['Typewriter','"Courier New", "Miriam Fixed", monospace'],
     comic:['Handwriting','"Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive']
   };
-  const textFontCss=(mark,px)=>(mark&&mark.bold===true?'bold ':'600 ')+px+'px '+(TEXT_FONTS[mark&&mark.font]||TEXT_FONTS.sans)[1];
+  // plain: words a page made (a pasuk) in the regular weight, where nekudos are clearest. Bold on the strip still makes them bold.
+  const textFontCss=(mark,px)=>(mark&&mark.bold===true?'bold ':mark&&mark.plain===true?'400 ':'600 ')+px+'px '+(TEXT_FONTS[mark&&mark.font]||TEXT_FONTS.sans)[1];
   // The letter height of a text mark on a surface w pixels wide.
   const wordsPx=(s,w)=>Number.isFinite(s.px)?s.px:Math.max(9,s.size*w);
   // at(p) turns a 0..1 point into canvas pixels; w is the surface width in pixels.
@@ -1206,7 +1207,7 @@
     if(!text.trim()){if(item)commit(s,items.filter(i=>i.id!==item.id));sync();return}
     const same=item&&item.text===text&&(item.align||'left')===align&&item.color===color&&item.size===size&&(item.bold===true)===!!bold&&(item.font||'sans')===font;
     if(same){sync();return scheduleRender()}
-    const mark={id:newId(s.idPrefix),tool:'text',color,size,...(px?{px}:{}),points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{}),...(s.textFormat&&bold?{bold:true}:{}),...(s.textFormat&&font!=='sans'?{font}:{})};
+    const mark={id:newId(s.idPrefix),tool:'text',color,size,...(px?{px}:{}),points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{}),...(s.textFormat&&bold?{bold:true}:{}),...(item?.plain===true?{plain:true}:{}),...(s.textFormat&&font!=='sans'?{font}:{})};
     if(!item&&items.length>=(s.maxItems||MAX_ITEMS_DEFAULT)){showTip('That is a lot of marks. Use 🗑 Clear first.');return}
     commit(s,item?items.map(i=>i.id===item.id?mark:i):items.concat(mark));
     sync();
