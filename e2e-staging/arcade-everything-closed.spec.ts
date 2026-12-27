@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
-import { loadCredentials, signInAdult, watchPage, type PageWatch } from './staging-common';
+import { keepPlaying, loadCredentials, signInAdult, startPlaygroundRound, watchPage, type PageWatch } from './staging-common';
 
 // Everything starts closed; the teacher opens by category (Learning Games / Recess Games), by ticking items, or all; the owner
 // sets each game's category in Admin. A teacher browser (1366x768), two boys and the owner, in the session's OWN temporary
@@ -295,15 +295,39 @@ test('11. daily minutes: a boy who plays up to the allowance is closed out of th
   await teacher.locator('#itemTimerDlg').selectOption('0');
   await teacher.locator('#chooserOpenGroup-recess').click();
   await teacher.locator('#chooserCloseBtn').click();
-  await s1.goto(tagUrl, { waitUntil: 'domcontentloaded' });
-  await expect(s1.getByText(/closed right now|used your/i)).toHaveCount(0, { timeout: 20000 });
-  // really playing: keep moving the mouse for a bit over a minute
-  for (let i = 0; i < 16; i++) { await s1.mouse.move(100 + i * 20, 200 + (i % 4) * 30); await s1.waitForTimeout(4500); }
-  await expect(s1.getByText("You've used your 1 minute of Regular Tag today")).toBeVisible({ timeout: 60000 });
+  // The minutes run only in a real round, and a round needs two boys. The second boy gets 5 extra minutes first, so the same round
+  // uses up only the first boy's time.
+  await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
+  await row(teacher, 'tag').locator('button[data-boys]').click();
+  const second = teacher.locator('#boys .boy', { hasText: alef[1].name }).first();
+  await second.getByRole('button', { name: '+5 min' }).click({ timeout: 30000 });
+  await expect(second).toContainText('(+5)', { timeout: 20000 });
+  for (const p of [s1, s2]) await p.goto(tagUrl, { waitUntil: 'domcontentloaded' });
+  await expect(s1.locator('#pgLobby')).toBeVisible({ timeout: 60000 });
+  await expect(s1.getByText(/closed right now|used your/i)).toHaveCount(0);
+  await expect(s1.locator('#b3-time-left')).toHaveText(/⏱ 1(:00| min) left today/, { timeout: 30000 });
+  // waiting in the lobby, moving about, uses up nothing
+  for (let i = 0; i < 5; i++) { await s1.mouse.move(100 + i * 20, 200 + (i % 4) * 30); await s1.waitForTimeout(3000); }
+  await expect(s1.locator('#b3-time-left')).toHaveText(/⏱ 1(:00| min) left today/);
+  await startPlaygroundRound(s1, s2, 'tag');
+  const used = s1.getByText("You've used your 1 minute of Regular Tag today").first();
+  const started = Date.now();
+  await keepPlaying([s1, s2], 110000, () => used.isVisible());
+  await expect(used).toBeVisible();
+  expect(Date.now() - started, 'he got his whole minute first').toBeGreaterThan(45000);
+  await expect(s1.locator('#pgGame')).toBeHidden();
   await shot(s1, 'boy-used-up-his-minutes-of-tag');
-  // the other boy is not affected, and his own time is counted separately
+  // he cannot start it again, also after loading the page again
+  await s1.goto(tagUrl, { waitUntil: 'domcontentloaded' });
+  await expect(async () => {
+    if (!(await used.isVisible())) await s1.locator('#pgCreate').click({ timeout: 2000 });
+    await expect(used).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 60000 });
+  await expect(s1.locator('#pgRoom')).toBeHidden();
+  // the other boy is not affected, and his own time is counted separately: he played the same round and still has his own minutes
   await s2.goto(tagUrl, { waitUntil: 'domcontentloaded' });
-  await s2.waitForTimeout(4000);
+  await expect(s2.locator('#pgLobby')).toBeVisible({ timeout: 60000 });
+  await expect(s2.locator('#b3-time-left')).toHaveText(/⏱ [45](:\d\d| min) left today/, { timeout: 30000 });
   await expect(s2.getByText(/used your|closed right now/i)).toHaveCount(0);
   // the hub no longer lists Tag for the boy who used it up (other recess games remain)
   await hub(s1);
@@ -323,8 +347,11 @@ test('12. the teacher sees minutes used and gives one boy extra minutes; it open
   void boy;
   const tagUrl = `${SITE}/multiplayer/playground.html?game=tag&classId=${CLASS}&class=${CLASS}`;
   await s1.goto(tagUrl, { waitUntil: 'domcontentloaded' });
+  await expect(s1.locator('#pgLobby')).toBeVisible({ timeout: 60000 });
   await s1.waitForTimeout(5000);
   await expect(s1.getByText(/used your/i)).toHaveCount(0);
+  await s1.locator('.pg-mode[data-mode="tag"]').click(); await s1.locator('#pgCreate').click();   // and he can really start it
+  await expect(s1.locator('#pgRoom')).toBeVisible({ timeout: 30000 });
   await shot(s1, 'boy-plays-again-after-extra-5-minutes');
 });
 
