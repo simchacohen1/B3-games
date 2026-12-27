@@ -331,7 +331,15 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     // it was saved: after a refresh the words are still his, and he is NOT asked to take the test again
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await openMore(s); await expect(s.locator('#tiles .tile.m, #tiles .tile.l').first()).toBeVisible();   // his words are still his (mastered or learning: only meaning games count now, so mastery in one sitting is not guaranteed)
+    // his words are still his: the home count is what is saved, and every word of his level shows as it is saved. (He may have mastered all he started,
+    // so his next level can be all new: the test must not expect a started word there.)
+    const kept: Record<string, any> = await readNode(s, CLASS, 'words') || {}, keptMastered = Object.values(kept).filter((w: any) => w.s === 'mastered').length;
+    expect(Object.keys(kept).length, 'his words were saved').toBeGreaterThanOrEqual(5);
+    await expect(s.locator('#tally .tl.mastered'), 'the mastered count on home is the saved one').toHaveAttribute('data-n', String(keptMastered));
+    await openMore(s); await expect(s.locator('#tiles .tile').first()).toBeVisible();
+    const tiles = await s.locator('#tiles .tile').evaluateAll(l => l.map((x: any) => ({ id: x.dataset.id, m: x.classList.contains('m'), l: x.classList.contains('l') })));
+    for (const t of tiles) expect(t.m, t.id + ': shown as mastered only when it is saved as mastered').toBe(kept[t.id]?.s === 'mastered');
+    expect(tiles.filter(t => kept[t.id] && !t.m && !t.l && kept[t.id].s === 'learning').map(t => t.id), 'no word he is learning shows as new').toEqual([]);
     expect(await assertAudio(s, 'home tiles')).toBeGreaterThanOrEqual(1);
     await shot(s, 'boy-A-home-after-refresh-words-remembered');
     const aWords = await readNode(s, CLASS, 'words');

@@ -5,7 +5,8 @@ import { loadCredentials, signInAdult } from './staging-common';
 
 // Shorashim: the 5-activity mastery path (random order, seven activities) and the teacher's Class tab
 // (Today / This week / All time, Right now, totals, hidden test accounts).
-// Runs on a preview channel of fun-torah-tools-staging with the fictional TEST-ALEF accounts only.
+// Runs on a preview channel of fun-torah-tools-staging with the fictional accounts, in the run's OWN temporary class (never the shared TEST-ALEF).
+// It needs three boys: gh workflow run staging-browser-tests.yml ... -f students=3
 // Set FTT_SHORASHIM_PREVIEW to the preview address and FTT_STAGING_CREDENTIALS_FILE to the ignored credentials file.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_SHORASHIM_PREVIEW must be a fun-torah-tools-staging address.');
@@ -14,14 +15,15 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const students = credentials?.studentAccounts.filter(s => s.classId === 'TEST-ALEF') || [];
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
-const CLASS = 'TEST-ALEF';
+const CLASS = process.env.FTT_SHORASHIM_MASTERY_CLASS || '';
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class.');
 const SEVEN = ['match', 'mc', 'trace', 'g_match', 'g_shoot', 'g_whack', 'g_race'];
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(15 * 60 * 1000);
-test.skip(!SITE || students.length < 3 || !teacherAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials to run this');
+test.skip(!SITE || !CLASS || students.length < 3 || !teacherAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials to run this');
 
 const contexts: BrowserContext[] = [];
 async function newPage(browser: Browser) {
@@ -45,7 +47,7 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
   await page.locator('#studentNameInput').fill(student.name);
   await page.locator('#classPinInput').fill(student.passcode);
   await page.locator('#studentSignInBtn').click();
-  const pick = page.getByRole('button', { name: 'Test Class Alef' });
+  const pick = page.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5) });
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
@@ -203,7 +205,15 @@ test.beforeAll(async ({ browser }) => {
   await signInStudent(a1, students[0]); await signInStudent(a2, students[1]); await signInStudent(a3, students[2]);
   await signInAdult(teacher, teacherAccount!, SITE);
 });
-test.afterAll(async () => { for (const c of contexts) await c.close(); });
+test.afterAll(async ({ browser }) => {
+  for (const c of contexts) await c.close();
+  // the older page's own records of this temporary class (deleting the class does not take them)
+  const owner = credentials?.adultAccounts.find(a => a.role === 'owner'); if (!owner || !CLASS) return;
+  const ctx = await browser.newContext(), p = await ctx.newPage();
+  await signInAdult(p, owner, SITE);
+  await p.evaluate(at => (window as any).firebase.database().ref(at).remove(), 'posukPractice/shorashimLearning/classes/' + CLASS).catch(e => console.warn('clean up failed', String(e).slice(0, 200)));
+  await ctx.close();
+});
 
 test('path card: after learning, the seven activities and the 5-activity rule are shown (and learning comes first)', async () => {
   await startShorashim(a1, 2);
