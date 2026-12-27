@@ -184,8 +184,10 @@ test('what is written: only s / v / c / at for each tab, a boy cannot read anoth
 
 test('two tabs: closing one does not hide him while the other still runs', async () => {
   const b = pages[1];
-  const tab2 = await b.context().newPage();
-  await openChazara(tab2); await startSession(tab2);
+  // A boy's sign-in lives in his tab: a second tab opened from his page (like a link opened in a new tab) carries it over.
+  const [tab2] = await Promise.all([b.context().waitForEvent('page'), b.evaluate(u => { window.open(u, '_blank'); }, SITE + '/chazara-cycle/index.html')]);
+  await expect(tab2.locator('#startBtn')).toBeVisible({ timeout: 45000 });
+  await startSession(tab2);
   await expect.poll(async () => Object.keys((await readOwn(b, 'live')) || {}).length, { timeout: 20000 }).toBe(2);
   await tab2.close();
   await expect.poll(async () => Object.keys((await readOwn(b, 'live')) || {}).length, { timeout: 20000 }).toBe(1);
