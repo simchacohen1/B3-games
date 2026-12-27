@@ -743,3 +743,6 @@ a.weeklink{text-decoration:none;margin-left:auto}
 #v-more .tile{min-height:92px;padding:8px 4px}
 body.boy #v-more .tile .he{font-size:clamp(19px,2.2vw,28px)}
 @container stage (max-height:400px){#v-more .tile{min-height:60px}#v-more .start{gap:6px}}
+.linkrow{display:flex;gap:6px}.linkrow .linkbox{flex:1;min-width:0}.tlinks a{white-space:nowrap}
+body.teacher .tlinks{gap:5px}body.teacher .tlinks a{font-size:12.5px;padding:7px 8px}
+body.teacher .tswitch,body.teacher .tlist{padding:14px 18px}body.teacher .tlist .btn{padding:9px 16px;font-size:15px}
