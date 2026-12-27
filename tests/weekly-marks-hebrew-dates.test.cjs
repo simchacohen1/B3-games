@@ -1,16 +1,16 @@
 'use strict';
-// Weekly marks -> Nigri: the name AND the description use Hebrew dates, not ordinary ones (the owner, 25 Dec 2026). Only that text
+// Weekly marks -> Nigri: the name uses the parsha and the description the Hebrew dates, never ordinary dates (the owner, 25-26 Dec 2026). Only that text
 // changes: the Date field, the week, the marks, the comments and anything typed by hand stay as they were. Nothing here calls Nigri.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
 const C = require('../shared/weekly-practice-marks-core.js');
 const rows = [{ sid: 'a', id: 'a', result: { posuk: { n: 2, mark: 90 }, chidon: { n: 1, mark: 80 }, rashi: { n: 3, mark: 70 } } }], names = { a: 'Boy A' };
-const bodies = (day, over) => C.nigriBodies(rows, C.weekRange(day), 'B3 ET', names, over).map(b => b.body);
+const bodies = (day, over, parsha = 'Vayechi') => C.nigriBodies(rows, Object.assign(C.weekRange(day), { parsha }), 'B3 ET', names, over).map(b => b.body);
 const weeks = (from, n) => Array.from({ length: n }, (_, i) => C.weekRange(C.addDays(from, 7 * i)));
 const SECULAR = /\d|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/;
 
 test('the owner\'s example: name and description of all three marks, and the Date field stays an ordinary date', () => {
   const b = bodies('2026-12-20');
-  assert.deepEqual(b.map(x => x.test_name), ['Posuk Practice י׳–ט״ז טבת', 'Chumash Chidon י׳–ט״ז טבת', 'Rashi Reading י׳–ט״ז טבת']);
+  assert.deepEqual(b.map(x => x.test_name), ['Posuk Practice Vayechi', 'Chumash Chidon Vayechi', 'Rashi Reading Vayechi']);
   assert.deepEqual(b.map(x => x.description), ['Posuk Practice average for the week י׳–ט״ז טבת.', 'Chidon average for the week י׳–ט״ז טבת.', 'Rashi reading average for the week י׳–ט״ז טבת.']);
   assert.deepEqual(b.map(x => x.date), ['2026-12-25', '2026-12-25', '2026-12-25']);
   assert.deepEqual(b.map(x => [x.type, x.topic, x.students[0].mark]), [['quiz', 'Chumash Translation', 90], ['classwork', 'Chumash Comprehension', 80], ['classwork', 'Chumash-Rashi', 70]]);
@@ -22,7 +22,6 @@ test('a week across two months, across the ordinary year, across the Hebrew year
   assert.equal(w('2026-12-27'), 'י״ז–כ״ג טבת', 'Dec 27 - Jan 2 is inside one Hebrew month');
   assert.equal(w('2026-09-06'), 'כ״ד אלול–א׳ תשרי', 'Rosh Hashana 5787 is Shabbos, 12 Sep 2026');
   assert.equal(w('2027-03-07'), 'כ״ח אדר א׳–ד׳ אדר ב׳');
-  assert.equal(C.markName('chidon', C.weekRange('2027-03-07')), 'Chidon כ״ח אדר א׳–ד׳ אדר ב׳');
   assert.equal(w('2026-02-22'), 'ה׳–י״א אדר', 'an ordinary year has one Adar');
 });
 
@@ -31,30 +30,24 @@ test('15 and 16 are written ט״ו and ט״ז, and every day of a month is writt
     'כ״א', 'כ״ב', 'כ״ג', 'כ״ד', 'כ״ה', 'כ״ו', 'כ״ז', 'כ״ח', 'כ״ט', 'ל׳']);
 });
 
-test('40 years of weeks: no ordinary date, the name and its retry fit in 30 characters, and no two weeks near each other share a name', () => {
-  const seen = new Map();
-  weeks('2020-01-05', 52 * 40).forEach((r, i) => {
-    for (const k of C.KIND_ORDER) {
-      const n = C.markName(k, r), again = C.retryName(n);
-      assert.doesNotMatch(n, SECULAR); assert.doesNotMatch(C.hebrewWeek(r), SECULAR);
-      assert.ok(again.length <= 30 && [...again].length === again.length, again); assert.equal(again, n + ' #2', 'the retry keeps the whole name');
-      assert.equal(n, n.normalize('NFC'), 'one way of writing it'); assert.doesNotMatch(n, /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/, 'no hidden direction marks');
-      if (seen.has(n)) assert.ok(i - seen.get(n) > 40, 'same name again only in another year: ' + n);
-      seen.set(n, i);
-    }
-  });
+test('40 years of weeks: the description always has the Hebrew dates and never an ordinary one', () => {
+  for (const r of weeks('2020-01-05', 52 * 40)) for (const k of C.KIND_ORDER) {
+    const d = C.markDescription(k, r), w = C.hebrewWeek(r);
+    assert.ok(w && d.endsWith(' for the week ' + w + '.'), d); assert.doesNotMatch(d, SECULAR);
+    assert.equal(d, d.normalize('NFC'), 'one way of writing it'); assert.doesNotMatch(d, /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/, 'no hidden direction marks');
+  }
 });
 
 test('the Hebrew text survives the trip to the service exactly', () => {
   for (const b of bodies('2027-01-03')) {
     const back = JSON.parse(Buffer.from(JSON.stringify(b), 'utf8').toString('utf8'));
-    assert.equal(back.test_name, b.test_name); assert.equal(back.description, b.description); assert.match(back.test_name, /כ״ד טבת–א׳ שבט$/);
+    assert.equal(back.test_name, b.test_name); assert.equal(back.description, b.description); assert.match(back.description, /כ״ד טבת–א׳ שבט\.$/);
   }
 });
 
 test('a name and date typed by hand are kept as typed; a retry of an older mark keeps its older name', () => {
   const [p, c] = bodies('2026-12-20', { posuk: { test_name: 'Parshas Vayechi test 12/25', date: '2026-12-24' } });
-  assert.equal(p.test_name, 'Parshas Vayechi test 12/25'); assert.equal(p.date, '2026-12-24'); assert.equal(c.test_name, 'Chumash Chidon י׳–ט״ז טבת');
+  assert.equal(p.test_name, 'Parshas Vayechi test 12/25'); assert.equal(p.date, '2026-12-24'); assert.equal(c.test_name, 'Chumash Chidon Vayechi');
   const [old] = bodies('2026-12-13', { posuk: { test_name: 'Posuk Practice Dec 13-19' } });
   assert.equal(C.retryBody(old, ['Boy A']).test_name, 'Posuk Practice Dec 13-19 #2');
   const ui = fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri.js', 'utf8');
@@ -67,7 +60,7 @@ test('the week and the key a sent mark is saved under do not change', () => {
   assert.match(ui, /MARKS_ROOT \+ '\/' \+ s\.cls \+ '\/' \+ s\.range\.start \+ '\/' \+ kind/);
 });
 
-// ---- a browser that cannot work out Hebrew dates: the parsha, and if that is not found, the teacher types the name ----
+// ---- the parsha in the name; none found: the teacher types it. A browser without Hebrew dates has the parsha in the description too ----
 // Every title Hebcal gives for 2024-2035 (outside Israel), as it writes them (curly apostrophes).
 const TITLES = ["Parshas Achrei Mos", "Parshas Achrei Mos-Kedoshim", "Parshas Balak", "Parshas Bamidbar", "Parshas Bechukosai", "Parshas Behar", "Parshas Behar-Bechukosai", "Parshas Beha’aloscha", "Parshas Bereshis", "Parshas Beshalach", "Parshas Bo", "Parshas Chayei Sara", "Parshas Chukas", "Parshas Chukas-Balak", "Parshas Devarim", "Parshas Eikev", "Parshas Emor", "Parshas Ha’azinu", "Parshas Kedoshim", "Parshas Ki Savo", "Parshas Ki Seitzei", "Parshas Ki Sisa", "Parshas Korach", "Parshas Lech-Lecha", "Parshas Masei", "Parshas Matos", "Parshas Matos-Masei", "Parshas Metzora", "Parshas Miketz", "Parshas Mishpatim", "Parshas Nasso", "Parshas Nitzavim", "Parshas Nitzavim-Vayeilech", "Parshas Noach", "Parshas Pekudei", "Parshas Pinchas", "Parshas Re’eh", "Parshas Shemos", "Parshas Shmini", "Parshas Shoftim", "Parshas Sh’lach", "Parshas Tazria", "Parshas Tazria-Metzora", "Parshas Terumah", "Parshas Tetzaveh", "Parshas Toldos", "Parshas Tzav", "Parshas Vaera", "Parshas Vaeschanan", "Parshas Vayakhel", "Parshas Vayakhel-Pekudei", "Parshas Vayechi", "Parshas Vayeilech", "Parshas Vayera", "Parshas Vayeshev", "Parshas Vayetzei", "Parshas Vayigash", "Parshas Vayikra", "Parshas Vayishlach", "Parshas Yisro"];
 function noHebrew(run) {
@@ -100,6 +93,11 @@ test('every parsha and double parsha, all three marks: 30 characters and 30 byte
   assert.equal(C.markName('posuk', withParsha('2026-12-20', 'Parshas Sh\u2019lach')), "Posuk Practice Sh'lach");
 }));
 
+test('Hebrew dates but no parsha (Yom Tov, or the lookup failed): no name is made up, the description still has the Hebrew dates', () => {
+  const b = bodies('2026-12-20', {}, '');
+  assert.deepEqual(b.map(x => x.test_name), ['', '', '']); assert.equal(b[0].description, 'Posuk Practice average for the week י׳–ט״ז טבת.');
+});
+
 test('no Hebrew dates and no parsha: no name is made up, and there is no ordinary date anywhere', () => noHebrew(() => {
   const r = C.weekRange('2026-12-20');
   for (const parsha of ['', undefined, C.parshaFrom(null, r), C.parshaFrom({ items: [] }, r), C.parshaFrom(answer('Parshas Vayechi', '2026-12-19'), r), C.parshaFrom(answer('Parshas 12/26', r.end), r)]) {
@@ -112,15 +110,10 @@ test('no Hebrew dates and no parsha: no name is made up, and there is no ordinar
   assert.equal(typed.test_name, 'Vayechi review');
 }));
 
-test('the page looks the parsha up only when it must, sends nothing without a name, and asks for one', () => {
+test('the page looks the parsha up for the week it shows, sends nothing without a name, and asks for one', () => {
   const ui = fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri.js', 'utf8');
-  assert.match(ui, /if \(!C\.hebrewWeek\(range\)\) range\.parsha = await parshaOf\(range\);\s*const fields/);
+  assert.match(ui, /const parsha = parshaOf\(range\);/); assert.match(ui, /range\.parsha = await parsha;\s*const fields/);
   assert.match(ui, /if \(!b\.test_name\) return 'Give the mark a name\.'/); assert.match(ui, /Please type a name for this mark\./);
   assert.ok(ui.indexOf('const bad = checkFields(item.body)') < ui.indexOf('await deliver(b, status)'), 'checked before anything is sent');
   assert.doesNotMatch(ui, /shortWeek/);
-});
-
-test('for the owner to decide: Hebrew-date names fit 30 characters but most take more than 30 bytes', () => {
-  const all = weeks('2026-09-06', 52).flatMap(r => C.KIND_ORDER.map(k => C.markName(k, r)));
-  assert.ok(all.every(n => n.length <= 27)); assert.ok(all.some(n => bytes(n) > 30));
 });

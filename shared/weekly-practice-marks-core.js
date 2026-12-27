@@ -10,7 +10,7 @@
    Posuk Practice also counts a 0 for each pasuk the class recorded on a day he was present and he did not, and for each
    recording sent back for a redo that he never recorded again (see missedPesukim and collectStudent).
    A tool the student did not use that week gives no mark for that tool. Posuk Practice is sent as type "quiz", Chidon and Rashi as
-   "classwork". Mark names are short and use the Hebrew dates ("Posuk Practice ג׳–ט׳ טבת") because Nigri keeps only 30 characters.
+   "classwork". Mark names are short and use the parsha ("Posuk Practice Vayechi"; the Hebrew dates are in the description) because Nigri keeps only 30 characters.
 
    A week is Sunday 00:00 to Saturday 23:59:59, New York time. The mark is dated the Friday of that week. */
 (function (root, factory) {
@@ -383,15 +383,15 @@
   }
   function hebrewWeek(range) {
     const a = hebrewDay(range.start), b = hebrewDay(range.end);
-    if (!a || !b) return '';   // no Hebrew calendar in this browser: the parsha is used instead (range.parsha), never ordinary dates
+    if (!a || !b) return '';   // no Hebrew calendar in this browser: the description uses the parsha instead (range.parsha), never ordinary dates
     return a.day + (a.month === b.month ? '' : ' ' + a.month) + '–' + b.day + ' ' + b.month;
   }
-  // "Posuk Practice י׳–ט״ז טבת". At most 27 characters, so it fits Nigri's 30 even with " #2" for a retry. A week that crosses a
-  // month is longer, so there the tool's name is the short one: "Posuk כ״ד טבת–א׳ שבט".
-  // Without a Hebrew calendar it is the parsha the page looked up: "Posuk Practice Vayechi", "Posuk Achrei Mos-Kedoshim". Without that
-  // too it is '' and the teacher types a name: an ordinary date is never made up for him (the owner, 25 Dec 2026).
+  // The name is the parsha the page looked up (range.parsha): "Posuk Practice Vayechi", or with the tool's short name when that is too
+  // long: "Posuk Achrei Mos-Kedoshim". At most 27 characters, so it fits Nigri's 30 even with " #2" for a retry. The owner chose the
+  // parsha (26 Dec 2026) because every Hebrew-date name is over 30 bytes, and Nigri may count bytes. No parsha that week (Yom Tov) or
+  // none found: '' and the teacher types a name. An ordinary date is never made up for him.
   function markName(kind, range) {
-    const week = hebrewWeek(range) || range.parsha || '';
+    const week = range.parsha || '';
     if (!week) return '';
     return [KINDS[kind].mark, KINDS[kind].short].map(n => n + ' ' + week).find(n => n.length <= NAME_MAX - 3) || '';
   }
