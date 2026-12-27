@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore } from './shorashim-nav';
 
 // Shorashim pictures on the English answers (owner 2026-12-20). In every Hebrew-to-English multiple choice (word check, round
 // questions, word race, speed run) each answer shows the approved picture of ITS OWN word beside the meaning, the same size on every
@@ -265,8 +266,8 @@ test('pictures on the English answers: own picture each, same size, 🔊 only sp
       else if (await s.locator('#stopBtn:visible').count()) await s.locator('#stopBtn').click();
       await s.waitForTimeout(400);
     }
-    await expect(s.locator('#v-done')).toBeVisible({ timeout: 15000 }); await s.locator('#finishBtn').click();
-    await s.locator('#speedBtn').click(); await s.locator('.speedn[data-n="10"]').click();
+    await expect(s.locator('#v-done')).toBeVisible({ timeout: 15000 }); await s.locator('#finishBtn').click(); await expect(s.locator('#v-home')).toBeVisible();
+    await openMore(s); await s.locator('#speedBtn').click(); await s.locator('.speedn[data-n="10"]').click();
     await expect(s.locator('#v-speed')).toBeVisible();
     expect(await checkRule(s, '#speedChoices', bank, all.want, 'speed run')).toMatch(/^(on|hebrew)$/);
     await speakersOnly(s, '#speedChoices');

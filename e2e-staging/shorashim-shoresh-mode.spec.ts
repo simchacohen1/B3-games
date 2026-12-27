@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
+import { openMore } from './shorashim-nav';
 // Shorashim, the Shoresh games (owner 2026-12-22): normal practice asks only about the meaning; the shoresh games are a mode of their own that opens after he
 // mastered the words, and never changes a word.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
@@ -99,8 +100,8 @@ test('normal practice is only about the meaning; the Shoresh games open after ma
 
     // ---- My Path, still learning: the button is closed and says how many words are left
     await expect(btn).toHaveText('🔒 Shoresh games 20 words to go');   // Level 1 has no shoresh words, so it opens after Level 2
-    await fits('my-path-closed');
-    await btn.click(); await expect(s.locator('#status')).toHaveText('🔒 Master 20 more words to open it.'); expect(await s.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await expect(s.locator('#v-home')).toBeVisible();
+    await openMore(s); await fits('my-path-closed');
+    await openMore(s); await btn.click(); await expect(s.locator('#status')).toHaveText('🔒 Master 20 more words to open it.'); expect(await s.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await expect(s.locator('#v-more')).toBeVisible();
 
     // ---- normal practice on My Path and on a perek: words that HAVE a shoresh, and still never a shoresh game
     const normal: string[] = [];
@@ -122,14 +123,14 @@ test('normal practice is only about the meaning; the Shoresh games open after ma
     // ---- a perek: one word left keeps it closed; the last word opens it
     await open(); await mine('clean'); await mine('master', perek.slice(1)); await toPerek();
     await expect(btn).toHaveText('🔒 Shoresh games 1 word to go');
-    await fits('perek-23-closed-one-word-left');
-    await btn.click(); await expect(s.locator('#status')).toHaveText('🔒 Master 1 more word to open it.'); expect(await s.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await shot(s, 'perek-23-closed-tapped');
+    await openMore(s); await fits('perek-23-closed-one-word-left');
+    await openMore(s); await btn.click(); await expect(s.locator('#status')).toHaveText('🔒 Master 1 more word to open it.'); expect(await s.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await shot(s, 'perek-23-closed-tapped');
     await mine('master', perek.slice(0, 1)); await toPerek();
-    await expect(btn).toHaveText('🔍 Shoresh games'); await fits('perek-23-open-every-word-mastered');
+    await expect(btn).toHaveText('🔍 Shoresh games'); await openMore(s); await fits('perek-23-open-every-word-mastered');
 
     // ---- the Shoresh games: Find the shoresh, then Spot the words; points only, his words stay exactly as they were
     const before = await mine('words'), pts = Number(await mine('points')), shown = new Set<string>();
-    await btn.click(); await expect(s.locator('#v-meet')).toBeVisible({ timeout: 20000 }); await shot(s, 'shoresh-games-meet-the-shoresh');
+    await openMore(s); await btn.click(); await expect(s.locator('#v-meet')).toBeVisible({ timeout: 20000 }); await shot(s, 'shoresh-games-meet-the-shoresh');
     const { games, over } = await play(s, 99, async g => { if (!shown.has(g)) { shown.add(g); await s.waitForTimeout(500); expect(await overlaps(s), g).toEqual([]); await shot(s, 'shoresh-games-' + g); } });
     expect(over, 'the round ends by itself').toBe(true);
     expect(games).toEqual([...Array(5).fill('findshoresh'), ...Array(5).fill('spotwords')]);
@@ -141,8 +142,8 @@ test('normal practice is only about the meaning; the Shoresh games open after ma
     // ---- My Path: opens after his first finished level that has shoresh words
     await mine('clean'); await mine('master', bank.levels[0].ids); await open(); await expect(btn).toHaveText('🔒 Shoresh games 10 words to go');
     await mine('master', bank.levels[1].ids); await open(); await expect(btn).toHaveText('🔍 Shoresh games'); await expect(s.locator('#levelTitle')).toHaveText('Level 5');
-    await fits('my-path-open-after-level-2');
-    await btn.click(); const path2 = await play(s, 99); expect(path2.over).toBe(true); expect(path2.games).toEqual(['findshoresh', 'findshoresh', 'spotwords', 'spotwords']);   // Level 2 has 2 shoresh words
+    await openMore(s); await fits('my-path-open-after-level-2');
+    await openMore(s); await btn.click(); const path2 = await play(s, 99); expect(path2.over).toBe(true); expect(path2.games).toEqual(['findshoresh', 'findshoresh', 'spotwords', 'spotwords']);   // Level 2 has 2 shoresh words
     expect(errors, 'no page errors').toEqual([]);
   } finally {
     await mine('clean').catch(e => console.warn('cleanup failed', e));

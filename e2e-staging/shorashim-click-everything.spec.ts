@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore } from './shorashim-nav';
 
 // Shorashim boy page: click EVERY button and card on the home and game screens. Each one must be reachable (nothing sits on top of it)
 // and must do something: open its screen, play the sound, or show what it is for (Booklet and Perakim open their own words).
@@ -137,18 +138,22 @@ test('every button and card on the boy home and game screens does something; Ski
       await expect.poll(async () => (await hits()) > h0 || (await spokenN()) > sp0, { message: what + ' did nothing', timeout: 4000 }).toBe(true);
     };
 
-    // ---- tabs: My Path says where he is; Booklet opens on its week, Perakim on the list of perakim, and My Path comes back
+    const leftOver = async () => (await s.evaluate(() => Array.from(document.querySelectorAll('#stage button, #stage a[href], #stage [tabindex], header a[href], #tabs a[href], #tabs button')).filter((e: any) => {
+      const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && !e.closest('.hidden') && !e.disabled && !e.dataset.e2eClicked;
+    }).map((e: any) => e.id || e.className || e.tagName))).sort();
+    // ---- tabs: My Path says where he is, Perakim opens the list of perakim, My Path comes back; the weekly booklet is a link to SOLS Shoroshim (owner 2026-12-26)
     const tabs = s.locator('#tabs .tab');
     await expect(tabs).toHaveCount(3);
     await doesSomething(tabs.nth(0), 'My Path tab'); await expect(s.locator('#status')).toContainText('My Path');
-    await tabs.nth(1).click(); await expect(s.locator('.tab.on')).toContainText('Booklet', { timeout: 15000 }); await expect(s.locator('#levelTitle')).toHaveText(/^Week \d+$/);
-    await shot(s, 'booklet-tab-opens-on-its-week');
-    await tabs.nth(2).click(); await expect(s.locator('#v-perakim')).toBeVisible({ timeout: 15000 });
+    await expect(s.locator('.tab[data-tab="booklet"]')).toHaveCount(0); await expect(s.locator('#solsLink')).toHaveAttribute('href', /sols-shoroshim\/index\.html$/);
+    await tabs.nth(1).click(); await expect(s.locator('#v-perakim')).toBeVisible({ timeout: 15000 });
     await tabs.nth(0).click(); await expect(s.locator('.tab.on')).toHaveText('My Path', { timeout: 15000 });
     await expect(s.locator('#v-home')).toBeVisible();
     await mark('#tabs .tab');
 
     // ---- the five word cards of his level: each shows its word and how he is doing (sound only from a speaker button)
+    const homeLeft = await leftOver(); expect(homeLeft, 'buttons on home that are clicked below').toEqual(['b3NavHome', 'dictBtn', 'knowBtn', 'moreActs', 'printBtn', 'startBtn']);
+    await openMore(s); await noScroll(s, 'more'); expect(await overlaps(s), 'more overlaps').toEqual([]);
     const tiles = s.locator('#tiles .tile');
     await expect(tiles).toHaveCount(5);
     const states: string[] = [];
@@ -171,28 +176,27 @@ test('every button and card on the boy home and game screens does something; Ski
     await shot(s, 'home-after-clicking-cards-and-tabs');
 
     // ---- nothing on the home screen was left unclicked (a new dead button would show up here)
-    const left = await s.evaluate(() => Array.from(document.querySelectorAll('#stage button, #stage a[href], #stage [tabindex], header a[href], #tabs a[href], #tabs button')).filter((e: any) => {
-      const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && !e.closest('.hidden') && !e.disabled && !e.dataset.e2eClicked;
-    }).map((e: any) => e.id || e.className || e.tagName));
-    expect(left.sort(), 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['b3NavHome', 'extraBtn', 'friendsBtn', 'knowBtn', 'retestBtn', 'rewardsBtn', 'shoreshBtn', 'speedBtn', 'startBtn', 'wallBtn']);
+    const left = await leftOver();
+    expect(left, 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['b3NavHome', 'extraBtn', 'friendsBtn', 'moreBack', 'retestBtn', 'rewardsBtn', 'shoreshBtn', 'speedBtn', 'wallBtn']);
 
     // ---- Extra games (tracing and memory flip, his own choice), Words I know, Test my level again: each opens its screen and comes back
-    for (const [btn, view, back] of [['#extraBtn', '#v-extra', '#extraBack'], ['#knowBtn', '#v-know', '#knowBack'], ['#retestBtn', '#v-rintro', '#rbackBtn']]) {
+    for (const [btn, view, back] of [['#extraBtn', '#v-extra', '#extraBack'], ['#knowBtn', '#v-know', '#knowBack'], ['#dictBtn', '#v-dict', '#dictBack'], ['#printBtn', '#v-print', '#prBack'], ['#retestBtn', '#v-rintro', '#rbackBtn']]) {
+      if (/extra|retest/.test(btn)) await openMore(s); else if (await s.locator('#v-more').isVisible()) await s.locator('#moreBack').click();
       await s.locator(btn).click(); await expect(s.locator(view), btn + ' opens its screen').toBeVisible();
       expect(await unreachable(s), btn + ': every button reachable').toEqual([]); expect(await overlaps(s), btn + ' overlaps').toEqual([]); await noScroll(s, btn);
       await s.locator(back).click(); await expect(s.locator('#v-home'), back + ' goes back').toBeVisible();
     }
     // Shoresh games are closed until he finishes a level, and the button says so
-    await doesSomething(s.locator('#shoreshBtn'), 'Shoresh games (closed)'); await expect(s.locator('#v-home')).toBeVisible();
+    await openMore(s); await doesSomething(s.locator('#shoreshBtn'), 'Shoresh games (closed)'); await expect(s.locator('#v-more')).toBeVisible(); await s.locator('#moreBack').click(); await expect(s.locator('#v-home')).toBeVisible();
 
     // ---- rewards, friends and the two links
-    await s.locator('#rewardsBtn').click();
+    await openMore(s); await s.locator('#rewardsBtn').click();
     await expect(s.locator('#v-rewards')).toBeVisible();
     for (const b of await s.locator('#rwThemes button:not(:disabled)').all()) { await b.click(); await expect(s.locator('#rwThemes .themebtn.cur')).toHaveCount(1); }
     expect(await unreachable(s), 'rewards: every button reachable').toEqual([]);
     await noScroll(s, 'rewards'); await shot(s, 'rewards-screen');
     await s.locator('#rwBack').click(); await expect(s.locator('#v-home')).toBeVisible();
-    await s.locator('#friendsBtn').click();
+    await openMore(s); await s.locator('#friendsBtn').click();
     await expect(s.locator('#v-friends')).toBeVisible();
     expect(await unreachable(s), 'friends: every button reachable').toEqual([]);
     await noScroll(s, 'friends'); await shot(s, 'play-with-friends-screen');

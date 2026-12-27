@@ -149,17 +149,13 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     await signInBoy(s, boyA2!, CLASS);
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#lvlTag')).toHaveText('Level 47');
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '47');
     await expect(s.locator('#tiles .tile')).toHaveCount(5);
     await expect(s.locator('.tab.on')).toHaveText('My Path');
     await noScroll(s, 'boy home level 25'); await shot(s, 'boy-my-path-level-47-vocab-2-words');
-    // Booklet tab: the booklet roots, from level 1
-    await s.locator('.tab[data-tab="booklet"]').click();
-    await expect(s.locator('.tab.on')).toContainText('Booklet');
-    await expect(s.locator('#lvlTag')).toHaveText('Week 1');
-    await expect(s.locator('#tiles .tile .he').first()).toHaveText('א.כ.ל');
-    await noScroll(s, 'booklet tab'); expect(await overlaps(s), 'nothing overlaps on the tabs').toEqual([]);
-    await shot(s, 'boy-booklet-tab-3rd-grade-booklet-roots');
+    // the weekly booklet is SOLS Shoroshim's now: a link, not a tab (owner 2026-12-26)
+    await expect(s.locator('.tab[data-tab="booklet"]')).toHaveCount(0); await expect(s.locator('#solsLink')).toHaveAttribute('href', /sols-shoroshim\/index\.html$/);
+    await noScroll(s, 'tabs'); expect(await overlaps(s), 'nothing overlaps on the tabs').toEqual([]);
     // Perakim: one button opens all 50 perakim (its own test: shorashim-perakim.spec.ts)
     await s.locator('.tab[data-tab="perek"]').click();
     await expect(s.locator('#perakimBox .pkb')).toHaveCount(50);
@@ -169,7 +165,7 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     await shot(s, 'boy-perakim-perek-19');
     // back to My Path: still level 25
     await s.locator('.tab[data-tab="vocab1"]').click();
-    await expect(s.locator('#lvlTag')).toHaveText('Level 47');
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '47');
     await expect(s.locator('.tab[data-tab="perek"]')).not.toContainText('19');
     // play: the first new word is met on the Meet screen, with its approved picture
     await s.locator('#startBtn').click();

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials } from './staging-common';
+import { openMore } from './shorashim-nav';
 // Shorashim, going up faster (owner 2026-12-22): levels of 5 words; a new word right the first 2 times in 2 types is mastered at once; My Path and Perakim.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
@@ -111,13 +112,12 @@ test('levels of 5: right the first 2 times masters a word, 5 words finish a leve
     expect(Object.values(d.profile.completed)).toEqual([1.5]); expect(d.profile.start, 'the saved start is not touched').toBe(1);
     await open(); await expect(s.locator('#levelTitle')).toHaveText('Level 2'); await expect(s.locator('#v-levelup')).toBeHidden(); await shot(s, 'opened-again-on-level-2');
 
-    // ---- the level pickers: 137 levels, 20 at a time
-    await s.locator('#knowBtn').click(); await expect(s.locator('#knowLv [data-lv]')).toHaveCount(21); await fits('words-i-know-level-picker');
-    await s.locator('#knowLv [aria-label="Later levels"]').click(); await expect(s.locator('#knowLv button.on')).toHaveText('21'); await expect(s.locator('#knowBox .kcard')).toHaveCount(5); await shot(s, 'words-i-know-later-levels');
+    // ---- Words I know: every word on one screen, no levels (owner 2026-12-26); My Words Wall keeps its level picker
+    await s.locator('#knowBtn').click(); await expect(s.locator('#knowLv button')).toHaveCount(3); await expect(s.locator('#knowBox .ktile')).toHaveCount(bank.entries.length); await fits('words-i-know');
     await s.locator('#knowBack').click();
     await mine('master', bank.levels.slice(0, 24).flatMap((l: any) => l.ids)); await open();
     await expect(s.locator('#levelTitle')).toHaveText('Level 25'); await fits('my-path-level-25');
-    await s.locator('#wallBtn').click(); await expect(s.locator('#wallFilter button').first()).toHaveText('All'); await fits('my-words-level-picker'); await s.locator('#wallBack').click();
+    await openMore(s); await s.locator('#wallBtn').click(); await expect(s.locator('#wallFilter button').first()).toHaveText('All'); await fits('my-words-level-picker'); await s.locator('#wallBack').click();
 
     // ---- a perek
     await s.locator('.tab[data-tab="perek"]').click(); await s.locator('#perakimBox [data-perek="19"]').click(); await expect(s.locator('#v-home')).toBeVisible();

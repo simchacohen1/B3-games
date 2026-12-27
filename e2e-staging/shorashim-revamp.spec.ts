@@ -5,6 +5,7 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 import Lists from '../shorashim/revamp/lists.js';
 import { traceIt } from './shorashim-trace';
+import { openMore } from './shorashim-nav';
 
 // Shorashim revamp, Level 1 pilot: the teacher switch, the placement test, a no-limit session, and the teacher view (start level, retake).
 // Fictional staging accounts and the session's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
@@ -58,7 +59,7 @@ async function assertAudio(p: Page, what: string, shotName?: string) {
     });
     const pe = document.querySelector('#v-q:not(.hidden) #qPrompt .en');
     if (pe) { const t = (pe.textContent || '').trim(), b = sayOf(pe, pe.parentElement); if (!b || b.dataset.say !== t || !vis(b)) bad.push('prompt ' + t); else words.push(t); }
-    document.querySelectorAll('#v-home:not(.hidden) .tile:not(.new) .en').forEach(el => { const b = el.querySelector('button.say') as HTMLElement | null; if (!b || !(el.textContent || '').includes(b.dataset.say || '#')) bad.push('tile ' + el.textContent); else words.push(b.dataset.say || ''); });
+    document.querySelectorAll('#v-more:not(.hidden) .tile:not(.new) .en').forEach(el => { const b = el.querySelector('button.say') as HTMLElement | null; if (!b || !(el.textContent || '').includes(b.dataset.say || '#')) bad.push('tile ' + el.textContent); else words.push(b.dataset.say || ''); });
     const fb = document.querySelector('#v-q:not(.hidden) #feedback'); const learnFb = fb && (fb.textContent || '').trim() && !document.querySelector('#unsureBtn:not(.hidden)');
     if (learnFb && !fb!.querySelector('button.say')) bad.push('feedback');
     return { bad, words };
@@ -283,7 +284,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(s.locator('#pdoneText')).toHaveText('You start at Level 1.');
     await s.locator('#pgoBtn').click();
     await expect(s.locator('#v-home')).toBeVisible();
-    await expect(s.locator('#lvlTag')).toHaveText('Level 1');
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '1');
     await noScroll(s, 'boy A home after the test');
     await shot(s, 'boy-A-home-level-1');
 
@@ -304,7 +305,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     const bProf = await readNode(s2, CLASS, 'profile');
     expect(bProf.start, 'saved as a level of the new kind').toBe(6.5); expect(bProf.startBy).toBe('test');
     await s2.locator('#pgoBtn').click();
-    await expect(s2.locator('#lvlTag')).toHaveText('Level 6');
+    await expect(s2.locator('#lvlTag')).toHaveAttribute('data-level', '6');
     await noScroll(s2, 'boy B home after the test');
     await shot(s2, 'boy-B-home-level-6');
     // a boy cannot read another boy's node
@@ -328,7 +329,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     // it was saved: after a refresh the words are still his, and he is NOT asked to take the test again
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#tiles .tile.m, #tiles .tile.l').first()).toBeVisible();   // his words are still his (mastered or learning: only meaning games count now, so mastery in one sitting is not guaranteed)
+    await openMore(s); await expect(s.locator('#tiles .tile.m, #tiles .tile.l').first()).toBeVisible();   // his words are still his (mastered or learning: only meaning games count now, so mastery in one sitting is not guaranteed)
     expect(await assertAudio(s, 'home tiles')).toBeGreaterThanOrEqual(1);
     await shot(s, 'boy-A-home-after-refresh-words-remembered');
     const aWords = await readNode(s, CLASS, 'words');
@@ -374,7 +375,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 8');
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#lvlTag')).toHaveText('Level ' + newStart);
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', String(newStart));
     await shot(s, 'boy-A-now-on-the-level-the-teacher-set');
     await s2.reload({ waitUntil: 'domcontentloaded' });
     const b2 = await takePlacement(s2, bank, 3, false);

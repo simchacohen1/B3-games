@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 import { traceIt } from './shorashim-trace';
+import { openMore } from './shorashim-nav';
 
 // Shorashim revamp: short rounds of mixed games, no listening, sound only on tap, auto-advance after a right answer,
 // Next after a wrong one, finish screen, side panel and tabs, rewards, level-up, picture spot, owner approve page, teacher view.
@@ -148,12 +149,12 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
 
     // ---- home: tabs, side panel, no Not sure anywhere outside the test
     await expect(s.locator('#v-home')).toBeVisible();
-    await expect(s.locator('#tabs .tab')).toHaveCount(3);
+    await expect(s.locator('#tabs .tab')).toHaveCount(3); await expect(s.locator('#tabs [data-tab]')).toHaveCount(2);   // My Path, Perakim, and the link to SOLS Shoroshim
     await expect(s.locator('#tabs .tab.on')).toHaveText('My Path');
     // the level shows once on home (owner 2026-12-13): the level card, no side panel repeating it
     await expect(s.locator('#side')).toBeHidden();
     await expect(s.locator('#levelCount')).toContainText('of 5 mastered');
-    expect((await s.locator('#levelTitle').textContent())?.trim(), 'the level card shows the same level as the top').toBe((await s.locator('#lvlTag').textContent())?.trim());
+    expect((await s.locator('#levelTitle').textContent())?.trim(), 'the level card shows the same level as the top').toBe('Level ' + await s.locator('#lvlTag').getAttribute('data-level'));
     await noScroll(s, 'home'); expect(await overlaps(s), 'home overlaps').toEqual([]);
     await shot(s, 'home-tabs-and-side-panel');
 
@@ -229,7 +230,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
 
     // ---- rewards screen
     await expect(s.locator('#v-home')).toBeVisible();
-    await s.locator('#rewardsBtn').click();
+    await openMore(s); await s.locator('#rewardsBtn').click();
     await expect(s.locator('#v-rewards')).toBeVisible();
     await noScroll(s, 'rewards'); expect(await overlaps(s), 'rewards overlaps').toEqual([]);
     await shot(s, 'my-rewards-games-themes-badges');
@@ -242,7 +243,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 10).map((i, n) => [i, n < 3 ? mastered(i) : { ...mastered(i), s: 'learning', right: { heb_to_meaning: 1 }, due: '2020-01-01' }]))   /* the others are set back to learning: the round just played may have mastered one */, profile: { start: 1.5, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#levelCount')).toHaveText('3 of 5 mastered, 2 more to finish'); await expect(s.locator('#lvlTag')).toHaveText('Level 1');
+    await expect(s.locator('#levelCount')).toHaveText('3 of 5 mastered, 2 more to finish'); await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '1');
     await expect(s.locator('#nextOpen')).toHaveText('');   // 3 of 5 does not open the next level
     await expect(s.locator('#tiles .tile.m')).toHaveCount(3);
     await noScroll(s, 'home at 3 of 5'); await shot(s, 'home-3-of-5-level-not-done-yet');

@@ -211,7 +211,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     const bookletPairs = new Map(booklet.map(e => [e.he, e.en] as [string, string]));
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#levelTitle')).toHaveText('Week 1', { timeout: 45000 });   // the booklet goes by week (2026-12-23): no word check
-    await expect(s.locator('.tab.on')).toContainText('Booklet');
+    await expect(s.locator('#lvlTag')).toHaveText('Week 1'); await expect(s.locator('[data-tab="booklet"]')).toHaveCount(0);   // no Booklet tab (owner 2026-12-26); the class's own list still works
     await noScroll(s, 'boy home on the booklet');
     const tile = await s.locator('#tiles .tile .he').allTextContents();
     expect(tile.length).toBe(6);

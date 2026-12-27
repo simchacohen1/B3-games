@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore } from './shorashim-nav';
 
 // Bugs the boys said out loud in class on 21 and 22 Dec 2026, checked in real browsers on staging, with the run's OWN temporary class and
 // the fictional boys only: Rashi sign-in card, Shorashim Back and stuck levels, closed races, Posuk Practice closed, Homework send more,
@@ -105,7 +106,7 @@ test('Shorashim: Back goes to his levels, and his last hard word no longer holds
     await back.click();
     await expect(s.locator('#v-home')).toBeVisible(); await expect(back).toBeHidden();
     // the browser's own Back
-    await s.locator('#rewardsBtn').click(); await expect(s.locator('#v-rewards')).toBeVisible();
+    await openMore(s); await s.locator('#rewardsBtn').click(); await expect(s.locator('#v-rewards')).toBeVisible();
     await s.goBack(); await expect(s.locator('#v-home')).toBeVisible();
     expect(s.url()).toContain('/shorashim/revamp/');
   } finally { await own('clean').catch(() => undefined); }

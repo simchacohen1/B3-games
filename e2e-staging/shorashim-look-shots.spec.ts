@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 import { traceIt } from './shorashim-trace';
+import { openMore } from './shorashim-nav';
 
 // Screenshots of every boy screen of the Shorashim revamp at 1366x768, named by step, so the look can be compared before and after a restyle.
 // Each screen must also fit with no page scrolling. Fictional staging accounts and the run's OWN temporary class.
@@ -91,14 +92,14 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
     await shot(s, 'home');
 
     // ---- My Words Wall
-    await s.locator('#wallBtn').click(); await expect(s.locator('#v-wall')).toBeVisible();
+    await openMore(s); await s.locator('#wallBtn').click(); await expect(s.locator('#v-wall')).toBeVisible();
     await shot(s, 'words-wall');
     await s.locator('#wallBox .wtile').first().click({ position: { x: 14, y: 14 } });
     await shot(s, 'words-wall-tile-flipped');
     await s.locator('#wallBack').click(); await expect(s.locator('#v-home')).toBeVisible();
 
     // ---- Speed run
-    await s.locator('#speedBtn').click(); await expect(s.locator('#v-speedpick')).toBeVisible();
+    await openMore(s); await s.locator('#speedBtn').click(); await expect(s.locator('#v-speedpick')).toBeVisible();
     await shot(s, 'speed-run-pick');
     await s.locator('.speedn[data-n="10"]').click(); await expect(s.locator('#v-speed')).toBeVisible();
     await shot(s, 'speed-run-question');
@@ -157,10 +158,10 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
     await s.locator('#finishBtn').click(); await expect(s.locator('#v-home')).toBeVisible();
 
     // ---- rewards and play with friends
-    await s.locator('#rewardsBtn').click(); await expect(s.locator('#v-rewards')).toBeVisible();
+    await openMore(s); await s.locator('#rewardsBtn').click(); await expect(s.locator('#v-rewards')).toBeVisible();
     await shot(s, 'rewards');
     await s.locator('#rwBack').click(); await expect(s.locator('#v-home')).toBeVisible();
-    await s.locator('#friendsBtn').click(); await expect(s.locator('#v-friends')).toBeVisible();
+    await openMore(s); await s.locator('#friendsBtn').click(); await expect(s.locator('#v-friends')).toBeVisible();
     await s.waitForTimeout(800);
     await shot(s, 'play-with-friends');
   } finally {
