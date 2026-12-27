@@ -735,3 +735,11 @@ a.weeklink{text-decoration:none;margin-left:auto}
 @media (max-width:600px){.quick .act{font-size:14px;padding:6px 10px}.tl small{font-size:12px}.printcols{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.dictrow{grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) auto}.dictrow .place{display:none}}
 /* the teacher's page: where the weekly booklet is now, and the two tools to show or print */
 .tlinks{display:flex;flex-wrap:wrap;gap:6px}.tlinks a{text-decoration:none;font-size:14px;padding:7px 12px}
+/* More: small word cards (owner 2026-12-26: the five huge level cards are gone) */
+#v-more{align-items:start;align-content:start}
+#v-more .start{justify-content:flex-start;gap:14px}
+#v-more .levelcard{grid-template-rows:auto auto auto}
+#v-more .tiles{grid-auto-rows:auto;align-content:start}
+#v-more .tile{min-height:92px;padding:8px 4px}
+body.boy #v-more .tile .he{font-size:clamp(19px,2.2vw,28px)}
+@container stage (max-height:400px){#v-more .tile{min-height:60px}#v-more .start{gap:6px}}
