@@ -145,10 +145,15 @@ test('Class Pointer page: opened, with boys, no boys and not known are apart, an
   const names = s => show(d, { page: 'teaching', status: s }).csv.lines.map(l => l[0]);
   assert.deepEqual([names('joined'), names('nojoined'), names('nolessons')], [['B5 ET Morning'], ['B3 ET'], ['B5 ET Afternoon']]);
 });
+test('a time with nobody recorded is never listed under a teacher assigned to that class, by the filter or by typing his name', () => {
+  const d = base({ rows: [lesson('am', NOW - DAY, 'u1'), lesson('am', NOW - DAY + 9, 'uStranger'), lesson('am', NOW - DAY + 99, '')] }), n = s => show(d, Object.assign({ page: 'activity' }, s)).csv.lines.length;
+  assert.deepEqual([n({}), n({ activityTeacher: 't1' }), n({ query: 'Rabbi One' }), n({ activityTeacher: 'none' })], [3, 1, 1, 2]);
+  assert.match(show(base({ rows: [] }), { page: 'activity', activityTeacher: 't1' }).html, /<option value="t1" selected>Rabbi One/, 'the filter still shows whose times these are when he has none');
+});
 test('from a teacher to his own times, and by whether boys joined', () => {
   const rows = [lesson('am', NOW - DAY, 'u1', { minutes: 30, joined: 8, ended: true }), lesson('am', NOW - DAY + 9, 'u1', { minutes: 1, joined: 0, ended: true }), lesson('b3', NOW - DAY, 'u2')], d = base({ rows });
-  assert.match(show(d, { page: 'teaching' }).html, /data-arg="\{&quot;page&quot;:&quot;activity&quot;,&quot;activityTab&quot;:&quot;lessons&quot;,&quot;query&quot;:&quot;Rabbi One&quot;\}"/);
+  assert.match(show(d, { page: 'teaching' }).html, /data-arg="\{&quot;page&quot;:&quot;activity&quot;,&quot;activityTab&quot;:&quot;lessons&quot;,&quot;activityTeacher&quot;:&quot;t1&quot;\}"/);
   const n = s => show(d, Object.assign({ page: 'activity' }, s)).csv.lines.length;
-  assert.deepEqual([n({ query: 'Rabbi One' }), n({ activityKind: 'withBoys' }), n({ activityKind: 'noBoys' }), n({ activityKind: 'notKnown' }), n({ activityKind: 'withBoys', activityClass: 'b3' })], [2, 1, 1, 1, 0]);
+  assert.deepEqual([n({ activityTeacher: 't1' }), n({ activityKind: 'withBoys' }), n({ activityKind: 'noBoys' }), n({ activityKind: 'notKnown' }), n({ activityKind: 'withBoys', activityClass: 'b3' })], [2, 1, 1, 1, 0]);
   assert.match(text(show(d, { page: 'activity', activityKind: 'notKnown' }).html), /Not known/);
 });

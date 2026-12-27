@@ -249,7 +249,7 @@
     (input.classes || []).forEach(function (c) { classMap[c.id] = c; });
     return inRange(input.rows, b).filter(function (r) { return r.tool === 'pointer' && classMap[r.classId]; }).map(function (r) {
       var c = classMap[r.classId], l = r.lesson || {}, tid = whoDid ? whoDid(r) : '';
-      return { classId: r.classId, className: c.name, teacher: (c.teacherNames || []).join(', '), taughtBy: tid ? (tName[tid] || tid) : '', when: r.when, minutes: l.minutes == null ? null : l.minutes,
+      return { classId: r.classId, className: c.name, teacher: (c.teacherNames || []).join(', '), taughtBy: tid ? (tName[tid] || tid) : '', taughtById: tid || '', when: r.when, minutes: l.minutes == null ? null : l.minutes,
         joined: l.joined == null ? null : l.joined, kind: joinedKind(l), features: l.features ? l.features.map(function (code) { return FEATURE_BY_CODE[code].label; }) : null, detailed: !!l.ended };
     }).sort(function (a, b2) { return b2.when - a.when; });
   }

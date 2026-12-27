@@ -108,7 +108,9 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await pp.locator('#teacherList .rowbtn', { hasText: 'Spec Rabbi One' }).click();
     const times = pp.locator('#table-lessons tbody tr');
     await expect(times).toHaveCount(2);
-    await pp.locator('#search').fill('');
+    await expect(times.filter({ hasText: 'Not recorded' })).toHaveCount(0);
+    await noPageScroll(pp, 'his own times'); await shot(pp, '6a-activity-log-one-teacher.png');
+    await pp.locator('#set-activityTeacher').selectOption('all');
     await pp.locator('#set-activityClass').selectOption(CLASS);
     await expect(times).toHaveCount(3);
     await noPageScroll(pp, 'activity log'); await shot(pp, '6-activity-log-every-time.png');

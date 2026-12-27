@@ -19,7 +19,7 @@
   var act = function (name, arg) { return ' data-act="' + name + '"' + (arg === undefined ? '' : ' data-arg="' + esc(JSON.stringify(arg)) + '"'); };
 
   function newState() {
-    return { page: 'overview', grade: 'all', status: 'all', query: '', sort: {}, studentClass: '', studentStatus: 'all', activityTab: 'lessons', activityClass: 'all', activityKind: 'all', gameOpen: '', teacherList: 'used', scores: 'all' };
+    return { page: 'overview', grade: 'all', status: 'all', query: '', sort: {}, studentClass: '', studentStatus: 'all', activityTab: 'lessons', activityClass: 'all', activityKind: 'all', activityTeacher: 'all', gameOpen: '', teacherList: 'used', scores: 'all' };
   }
 
   /* "Dec 20 – 26, 2026" */
@@ -229,7 +229,7 @@
     var p = m.p, x = p.summary, t = classTable(m, s, true), not = s.teacherList === 'not', max = p.used.length ? p.used[0].lessons : 1;
     var side = !m.lessonsKnown ? empty(NED, 'Class Pointer could not be counted for every class in this period.')
       : not ? (p.notUsed.map(function (y) { return '<div class="plainrow"><b>' + esc(y.name) + '</b><span class="clip" title="' + esc(y.classNames.join(', ')) + '">' + esc(y.classNames.join(', ')) + '</span></div>'; }).join('') || empty('Every teacher used Class Pointer'))
-        : (p.used.map(function (y, i) { return '<div class="leaderrow"><span class="rank">' + (i + 1) + '</span><div><div class="leadname"><button type="button" class="rowbtn"' + act('go', { page: 'activity', activityTab: 'lessons', query: y.name }) + '>' + esc(y.name) + '</button></div>' + meter(y.lessons / max * 100) + '</div><div class="leadnum">' + num(y.lessons) + '</div></div>'; }).join('') || empty(x.unmatched ? 'No teacher names recorded' : 'Not opened in this period')) + (x.unmatched ? '<div class="muted small">Plus ' + plural(x.unmatched, 'time') + ' where the teacher was not recorded.</div>' : '');
+        : (p.used.map(function (y, i) { return '<div class="leaderrow"><span class="rank">' + (i + 1) + '</span><div><div class="leadname"><button type="button" class="rowbtn"' + act('go', { page: 'activity', activityTab: 'lessons', activityTeacher: y.id }) + '>' + esc(y.name) + '</button></div>' + meter(y.lessons / max * 100) + '</div><div class="leadnum">' + num(y.lessons) + '</div></div>'; }).join('') || empty(x.unmatched ? 'No teacher names recorded' : 'Not opened in this period')) + (x.unmatched ? '<div class="muted small">Plus ' + plural(x.unmatched, 'time') + ' where the teacher was not recorded.</div>' : '');
     var seg = '<div class="seg" role="group" aria-label="Teachers"><button type="button" class="' + (not ? '' : 'active') + '" aria-pressed="' + !not + '"' + act('teachers', 'used') + '>Used it</button><button type="button" class="' + (not ? 'active' : '') + '" aria-pressed="' + not + '"' + act('teachers', 'not') + '>Did not' + (m.lessonsKnown ? ' · ' + p.notUsed.length : '') + '</button></div>';
     return { title: 'Class Pointer', sub: 'How often Class Pointer was opened, and whether boys joined.', csv: t.csv, html: stats([statLessons(m),
       { id: 'stCpTeachers', label: 'Teachers using Class Pointer', value: x.teachersUsed, den: x.teachersTotal, hint: pct(x.teachersUsed, x.teachersTotal) + '% of teachers', icon: '♙', act: 'teachers', arg: 'used', known: m.pointerTeachersKnown },
@@ -304,8 +304,12 @@
       ], games, s, { row: function (g) { return act('game', g.id); }, none: known ? 'No games opened in this period' : NED, noneText: ' ', after: function (g, n) { return s.gameOpen !== g.id ? '' : '<tr class="gamerow"><td colspan="' + n + '"><b>Classes that opened it</b><div class="gamegrid">' + g.classes.map(function (c) { return '<span>' + esc(c.name) + '<b>' + num(c.count) + '</b></span>'; }).join('') + '</div></td></tr>'; } });
       note = 'Opens count recorded game starts, not minutes of play. Click a game to see its classes.';
     } else {
-      var rows = lessons.filter(function (l) { return (s.activityClass === 'all' || l.classId === s.activityClass) && (s.activityKind === 'all' || l.kind === s.activityKind) && matches([l.taughtBy, l.teacher, l.className, day(l.when), (l.features || []).join(' ')].join(' '), s.query); });
-      filters += search(s, 'Search teacher or class…') + select('activityClass', 'Class', s.activityClass, [['all', 'All classes']].concat(m.list.map(function (c) { return [c.id, c.name]; }))) + select('activityKind', 'Boys joined', s.activityKind, [['all', 'All times'], ['withBoys', 'With boys'], ['noBoys', 'No boys joined'], ['notKnown', 'Not known']]);
+      /* By the person recorded as opening it, never by the teachers assigned to the class: a time with nobody recorded is not his. */
+      var by = {}; lessons.forEach(function (l) { if (l.taughtById) by[l.taughtById] = l.taughtBy; });
+      if (s.activityTeacher !== 'all' && s.activityTeacher !== 'none' && !by[s.activityTeacher]) by[s.activityTeacher] = ((m.d.teachers || []).concat(m.d.people || []).filter(function (t) { return t.id === s.activityTeacher; })[0] || {}).name || 'This teacher';
+      var byList = Object.keys(by).map(function (id) { return [id, by[id]]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); });
+      var rows = lessons.filter(function (l) { return (s.activityTeacher === 'all' || (l.taughtById || 'none') === s.activityTeacher) && (s.activityClass === 'all' || l.classId === s.activityClass) && (s.activityKind === 'all' || l.kind === s.activityKind) && matches([l.taughtBy || 'Not recorded', l.className, day(l.when), (l.features || []).join(' ')].join(' '), s.query); });
+      filters += search(s, 'Search teacher or class…') + select('activityTeacher', 'Opened by', s.activityTeacher, [['all', 'All teachers']].concat(byList, [['none', 'Not recorded']])) + select('activityClass', 'Class', s.activityClass, [['all', 'All classes']].concat(m.list.map(function (c) { return [c.id, c.name]; }))) + select('activityKind', 'Boys joined', s.activityKind, [['all', 'All times'], ['withBoys', 'With boys'], ['noBoys', 'No boys joined'], ['notKnown', 'Not known']]);
       count = rows.length + ' of ' + num(lessons.length);
       var pad = function (n) { return ('0' + n).slice(-2); }, iso = function (t0) { var x = new Date(t0); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
       t = table('lessons', [
