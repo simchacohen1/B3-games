@@ -109,6 +109,8 @@ test('one screen: Teacher Home fits 1366x768 with no page scrolling, and the Adm
   await ownerPage.setViewportSize({ width: 1366, height: 768 });
   await ownerPage.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   await expect(ownerPage.locator('.th-sec').first()).toBeVisible({ timeout: 30000 });
+  // The "Staging test site" strip exists only on staging and takes a row the real page keeps for the tiles: measure without it.
+  await ownerPage.evaluate(() => { document.querySelectorAll('.b3-staging-notice').forEach(n => n.remove()); window.dispatchEvent(new Event('resize')); });
   await ownerPage.waitForTimeout(2500);
   const metrics = await ownerPage.evaluate(() => {
     const box = document.getElementById('thHomeBox') as HTMLElement;

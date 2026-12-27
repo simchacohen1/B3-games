@@ -366,21 +366,6 @@ function cpDoorMode(){
   if(!cpDoor)cpDoor=B3OneLockDoor.create({token:()=>{const w=frame.contentWindow,user=typeof w?.firebase?.auth==="function"?w.firebase.auth().currentUser:null;return user?user.getIdToken():""},onChange:()=>{if(currentTab==="access")renderOwnerControl()}});
   return cpDoor.mode(cpClass);
 }
-// "tools" while the new lock is on: what the boys have right now, beside each tool (words only, shared/class-tool-list.js).
-let cpListDoor=null,cpListSeen="";
-function cpListState(){
-  if(cpPart!=="tools"||typeof B3OneLockDoor==="undefined")return null;
-  const seen=()=>{const s=cpListDoor&&cpListDoor.state();return s&&s.ready?JSON.stringify([s.on,s.emergency,s.open]):""};
-  if(!cpListDoor)cpListDoor=B3OneLockDoor.create({token:()=>{const w=frame.contentWindow,user=typeof w?.firebase?.auth==="function"?w.firebase.auth().currentUser:null;return user?user.getIdToken():""},onChange:()=>{if(seen()!==cpListSeen)renderOwnerControl()}});
-  cpListDoor.mode(cpClass);cpListSeen=seen();
-  const s=cpListDoor.state();document.documentElement.classList.toggle("list-only",!(s&&s.ready&&s.on!==true));
-  return s;
-}
-function cpListWords(tool,on,grants,state){
-  if(cpPart!=="tools"||typeof B3ClassToolList==="undefined"||typeof B3ArcadeOpen==="undefined")return {button:on?"✅ Enabled":"⛔ Disabled",boys:""};
-  const x=B3ClassToolList.words({tool,on,grants,state,policy:B3ArcadeOpen,switches:B3BoySwitches});
-  return {button:x.button,boys:x.boys?'<small class="cp-boys'+(x.warn?" warn":"")+'">'+(x.warn?"⚠️ ":"")+cpEsc(x.boys)+'</small>':""};
-}
 function cpPartHead(title,line){return '<div class="cp-part"><h2>'+title+'</h2><a href="'+cpEsc(typeof B3OneLockDoor==="undefined"?"one-lock.html":B3OneLockDoor.url(cpClass,{embed:embedMode}))+'">← What’s open, when</a><p>'+line+'</p></div>'}
 function cpEmergencyPart(panel){
   const on=cpSettings.siteEnabled===false,owner=isOwnerNow();
@@ -444,6 +429,22 @@ function renderOwnerControl(){
 // New classes use their own access and tool grants, never B3's shared ET/WT settings.
 // A tool's id in the Class Access list -> its id in the per-feature lock list (a few differ).
 function cpFeatureOf(tool){return tool==="gallery"||tool==="tag"?"class-gallery":tool}
+// "tools" while the new lock is on: what the boys have right now, beside each tool (words only, shared/class-tool-list.js).
+let cpListDoor=null,cpListSeen="";
+const cpIsList=()=>typeof cpPart!=="undefined"&&cpPart==="tools";
+function cpListState(){
+  if(!cpIsList()||typeof B3OneLockDoor==="undefined")return null;
+  const seen=()=>{const s=cpListDoor&&cpListDoor.state();return s&&s.ready?JSON.stringify([s.on,s.emergency,s.open]):""};
+  if(!cpListDoor)cpListDoor=B3OneLockDoor.create({token:()=>{const w=frame.contentWindow,user=typeof w?.firebase?.auth==="function"?w.firebase.auth().currentUser:null;return user?user.getIdToken():""},onChange:()=>{if(seen()!==cpListSeen)renderOwnerControl()}});
+  cpListDoor.mode(cpClass);cpListSeen=seen();
+  const s=cpListDoor.state();document.documentElement.classList.toggle("list-only",!(s&&s.ready&&s.on!==true));
+  return s;
+}
+function cpListWords(tool,on,grants,state){
+  if(!cpIsList()||typeof B3ClassToolList==="undefined"||typeof B3ArcadeOpen==="undefined")return {button:on?"✅ Enabled":"⛔ Disabled",boys:""};
+  const x=B3ClassToolList.words({tool,on,grants,state,policy:B3ArcadeOpen,switches:B3BoySwitches});
+  return {button:x.button,boys:x.boys?'<small class="cp-boys'+(x.warn?" warn":"")+'">'+(x.warn?"⚠️ ":"")+cpEsc(x.boys)+'</small>':""};
+}
 // Chumash Cheder is ONE tool grant but four tiles; each tile has its own star and its own lock (feature) under its tile key.
 const CP_TILES=[{key:"posuk-practice-scroll",name:"Posuk Practice Scroll"},{key:"chumash-quiz",name:"Chumash חידון"},{key:"record-mishnayos",name:"Mishnayos Practice"},{key:"record-mishnayos-quiz",name:"Mishnayos חידון"}];
 const CP_TILE_KEYS=CP_TILES.map(t=>t.key);
@@ -631,7 +632,7 @@ function renderOwnerPlatformClass(panel){
      if(on)for(const k of (tool==="posuk-practice-scroll"?CP_TILE_KEYS:[tool])){if(Number(row.access?.stars?.[k])>Date.now())await (teacherMode?api.manageClassAccessAction(id,"platformStar",{toolId:k,keepOpen:false}):db.ref(base+"/access/stars/"+k).set(null));}
      // Turning a tool ON also clears an old per-feature lock on that same tool, so the two cannot disagree.
      if(!on&&row.locks?.features?.[fid]?.locked===true){try{await api.manageStudentLocks(id,{action:"setFeature",featureId:fid,locked:false})}catch(e){console.warn("Could not clear the feature lock",e)}}
-   },cpPart==="tools"&&!(listState?.ready&&listState.on!==true)?tool+(on?" taken off the list for ":" put on the list for ")+name+" ✓":tool+(on?" disabled":" enabled")+" for "+name+" ✓");
+   },cpIsList()&&!(listState?.ready&&listState.on!==true)?tool+(on?" taken off the list for ":" put on the list for ")+name+" ✓":tool+(on?" disabled":" enabled")+" for "+name+" ✓");
  });
 }
 async function cpSave(fn,okMsg){
