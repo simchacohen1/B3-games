@@ -77,3 +77,11 @@ Stays. It is for a boy to show something outside sols.tools. A boy who shares hi
 ## When the lesson is gone (23 Dec 2026)
 
 A Student Screens window (second teacher tab) shows the boys of the lesson in the other tab. When that lesson ends, or its tab goes silent for 15 seconds, the window takes the old tiles away and says "Your lesson is not open right now". A quick refresh of the lesson tab (under 12 seconds) keeps the last pictures. The next lesson on the same computer fills the window by itself.
+
+## What is left out of the picture (27 Dec 2026)
+
+A big part of the boy's page that is switched off (`display:none`, over about 8,000 characters) is sent as an empty element: its styles, frames and
+canvases stay, everything else inside stays on his computer. Halacha went from 662 KB to about 40 KB. Changes inside such a part are not sent either.
+When it is switched on, his page sends a fresh picture in place of that change, so the part is never on show empty. If a newer whole picture is ready
+while an older one is still on its way in parts, the older one is dropped (at most twice in a row). Tests: `tests/student-screens-reliability.test.cjs`,
+`e2e/student-screens-hidden-parts.spec.ts` (real recorder and replayer), `e2e-staging/student-screens-reliability.spec.ts` (measures it on staging).
