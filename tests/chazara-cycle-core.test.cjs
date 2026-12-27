@@ -506,8 +506,8 @@ test('My pesukim: the list gets the whole screen (wide page, one slim header row
   assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
   // No self-assessment (owner, 27 Dec 2026): no "I know this", no drop-downs.
   assert.doesNotMatch(html + app, /I know this|seferPick|perekPick|toggleKnow/);
-  assert.match(html, /chazara-cycle\.css\?v=20261227-taught2/);
-  assert.match(html, /app\.js\?v=20261227-taught2/);
+  assert.match(html, /chazara-cycle\.css\?v=20261227-taught3/);
+  assert.match(html, /app\.js\?v=20261227-taught3/);
 });
 
 test('tap grid: pesukim grouped by perek in Torah order, opening on the class perek, else his place (owner, 22 Dec 2026)', () => {
@@ -613,5 +613,8 @@ test('session log for the teacher: when, how long, which pesukim; the last 40 on
 
 test('My pesukim rows: the hidden "You start here" tag keeps its column, so every row is laid out alike', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../chazara-cycle/chazara-cycle.css'), 'utf8');
-  assert.match(css, /\.here-tag\[hidden\]\{display:block;visibility:hidden\}/);
+  assert.match(css, /\.here-tag\.off\{visibility:hidden\}/);
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../chazara-cycle/app.js'), 'utf8');
+  assert.doesNotMatch(app, /here-tag[^\n]*\.hidden\s*=/, 'the tag is never hidden with the hidden attribute ([hidden] is display:none!important)');
+  assert.match(app, /classList\.toggle\('off', row\.dataset\.key !== next\)/);
 });

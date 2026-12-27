@@ -739,7 +739,7 @@
       const key = CC.keyOf(pick.sefer, pick.perek, i + 1);
       if (!mine.has(key)) return;   // only the pesukim he reviews
       const row = document.createElement('div'); row.className = 'prow'; row.dataset.key = key;
-      const tag = document.createElement('span'); tag.className = 'here-tag'; tag.hidden = true; tag.textContent = '▶ You start here';
+      const tag = document.createElement('span'); tag.className = 'here-tag off'; tag.textContent = '▶ You start here';
       const heb = document.createElement('p'); heb.className = 'hebrew'; heb.lang = 'he'; heb.dir = 'rtl'; heb.textContent = text;
       // Like a chumash: the pasuk's number in Hebrew letters, big, on the right just before the pasuk.
       const num = document.createElement('span'); num.className = 'pnum'; num.lang = 'he'; num.dir = 'rtl';
@@ -758,7 +758,7 @@
       const times = CC.reviewCount(state.cycle, row.dataset.key), badge = row.querySelector('.times');
       badge.hidden = !times; badge.textContent = times ? '×' + times : '';
       badge.title = 'Reviewed ' + times + (times === 1 ? ' time' : ' times');
-      row.querySelector('.here-tag').hidden = row.dataset.key !== next;
+      row.querySelector('.here-tag').classList.toggle('off', row.dataset.key !== next);   // invisible, but keeps its column
       row.classList.toggle('here', row.dataset.key === next);
     });
     const size = CC.position(state.cycle).size;
