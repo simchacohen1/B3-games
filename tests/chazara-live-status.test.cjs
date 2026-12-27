@@ -127,3 +127,9 @@ test('reconnect: after the connection comes back, the drop-removal is armed agai
   p.stop();
   assert.equal(connCb, null, 'listener removed on stop');
 });
+
+test('Live now bar: counts spaced apart, chips start at the left in the order heard, quiet, paused, no signal', () => {
+  const t = read('chazara-cycle/teacher.html');
+  assert.match(t, /#rosterCounts\{display:inline-flex;flex-wrap:wrap;gap:4px 14px\}/);
+  assert.match(t, /#rosterChips\{direction:ltr;flex-direction:row;justify-content:flex-start\}/);
+});
