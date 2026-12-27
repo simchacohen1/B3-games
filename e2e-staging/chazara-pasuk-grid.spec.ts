@@ -181,9 +181,16 @@ for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
       await expect(boyPage.locator('#liveMany .mref').first()).toContainText('פרק ג׳ פסוק ד׳');
       await expect(boyPage.locator('#liveMany .mrow.cur .mref')).toContainText('פרק ג׳ פסוק ה׳');
       await expect(boyPage.locator('#liveMany .mrow .hebrew').first()).not.toHaveText('…', { timeout: 20000 });
-      const shownAtOnce = await boyPage.evaluate(() => { const box = document.getElementById('liveMany')!.getBoundingClientRect(); return [...document.querySelectorAll('#liveMany .mrow')].filter(r => { const b = r.getBoundingClientRect(); return b.top >= box.top - 1 && b.bottom <= box.bottom + 1; }).length; });
-      test.info().annotations.push({ type: 'Many pesukim', description: `${w}x${h}: ${shownAtOnce} pesukim fully visible at once` });
-      expect(shownAtOnce, 'several pesukim at once').toBeGreaterThanOrEqual(2);
+      await boyPage.waitForTimeout(900);   // the box scrolls the marked pasuk to its top (smoothly, and again once the Hebrew fills in)
+      const view = await boyPage.evaluate(() => {
+        const box = document.getElementById('liveMany')!.getBoundingClientRect();
+        const rows = [...document.querySelectorAll('#liveMany .mrow')].map(r => ({ cur: r.classList.contains('cur'), b: r.getBoundingClientRect() }));
+        const whole = (b: DOMRect) => b.top >= box.top - 1 && b.bottom <= box.bottom + 1;
+        return { whole: rows.filter(r => whole(r.b)).length, seen: rows.filter(r => r.b.bottom > box.top + 8 && r.b.top < box.bottom - 8).length, curWhole: rows.some(r => r.cur && whole(r.b)) };
+      });
+      test.info().annotations.push({ type: 'Many pesukim', description: `${w}x${h}: ${view.whole} whole and ${view.seen} showing at once; marked pasuk whole: ${view.curWhole}` });
+      expect(view.curWhole, 'the marked pasuk is whole in the box, not cut off').toBe(true);
+      expect(view.seen, 'several pesukim show at once').toBeGreaterThanOrEqual(2);
       expect(await noPageScroll(boyPage), 'no page scrolling').toBeLessThanOrEqual(2);
       await shot(boyPage, `live-many-pesukim-${w}x${h}-marked-row`);
       await boyPage.waitForTimeout(4000); await boyPage.locator('#nextPasuk').click();
