@@ -168,6 +168,12 @@ test('how reliable are the Student Screens', async ({ browser }) => {
       say('page ' + where, { p50: pct(got, .5), p95: pct(got, .95), never: secs.filter(x => x === null).length, oldShownAsLiveSec: stay.oldShownAsLiveSec, reconnectingSec: stay.reconnectingSec, words: stay.words });
       if (secs.includes(null)) bad(`${where}: ${secs.filter(x => x === null).length} tiles never showed the new page`);
       const sent = await Promise.all(pages.map(p => p.evaluate(() => (window as any).__tx.pictures.map((x: any) => x.kb)).catch(() => []))); say('picture sizes KB ' + where, sent.slice(0, 4));
+      say('what the page is made of, KB ' + where, await pages[0].evaluate(() => {
+        const kb = (x: number) => Math.round(x / 1000), html = document.documentElement.outerHTML, data = (x: string) => (x.match(/data:[a-z]+\/[^"')\s]+/g) || []).reduce((a, y) => a + y.length, 0);
+        let css = ''; for (const f of Array.from(document.styleSheets)) try { for (const r of Array.from(f.cssRules)) css += r.cssText; } catch { /* other site */ }
+        let hid = 0; const walk = (e: Element) => { for (const c of Array.from(e.children)) { if (getComputedStyle(c).display === 'none' && !/^(SCRIPT|STYLE|HEAD|LINK|META)$/.test(c.tagName)) hid += c.outerHTML.length; else walk(c); } }; if (document.body) walk(document.body);
+        return { html: kb(html.length), picturesInHtml: kb(data(html)), scripts: kb(Array.from(document.scripts).reduce((a, x) => a + x.text.length, 0)), hiddenParts: kb(hid), css: kb(css.length), picturesInCss: kb(data(css)) };
+      }).catch(() => null));
     };
     const before = passes;
     for (const where of ['/halacha/index.html', '/shorashim/revamp/index.html', '/record_pesukim/student.html', '/multiplayer/index.html', '/']) await trip(where);
