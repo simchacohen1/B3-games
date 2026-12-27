@@ -41,7 +41,7 @@ test('hidden parts are not sent, and are there the moment they are switched on',
   expect((await look())!.hidden).toBe(0);
 
   // He opens it: all of it is there, as it is now, and it was never on show empty.
-  const same = () => page.evaluate(() => { const d = (window as any).doc(); return d?.getElementById('b')?.textContent === document.getElementById('b')!.textContent && getComputedStyle(d.getElementById('b')!).display === 'block'; });
+  const same = () => page.evaluate(() => { const d = (window as any).doc(), lines = (x: Document) => Array.from(x?.querySelectorAll('#b p') || []).map(p => p.textContent).join('|');   /* (the recorder writes a <style> in its own way, so only the lines are compared) */ return !!d && lines(d) === lines(document) && getComputedStyle(d.getElementById('b')!).display === 'block'; });
   await page.evaluate(() => { document.getElementById('a')!.classList.remove('on'); document.getElementById('b')!.classList.add('on'); });
   await expect.poll(same, { timeout: 8000 }).toBe(true);
   expect(await page.evaluate(() => (window as any).seen.filter((x: any) => x[0] === 'block' && !x[1]).length), 'never on show and empty').toBe(0);

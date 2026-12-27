@@ -193,9 +193,9 @@ test('how reliable are the Student Screens', async ({ browser }) => {
       say(`good lines meanwhile ${where}`, ages(list, everyone.filter(i => !lines.some(l => l[0] === i)))); say(`passes on slow lines ${where}`, passes - p0);
       // Something big on the page that was switched off is opened: seconds until its words are in his tile.
       if (where !== '/') say('a hidden part opened, seconds until it shows', await Promise.all([[4, 'on and off'], [1, '60 KB/s'], [2, '20 KB/s'], [3, '10 KB/s']].map(async ([i, label]: any) => {
-        const words = await pages[i].evaluate(() => { for (const e of Array.from(document.body.querySelectorAll('div,section')) as HTMLElement[]) if (getComputedStyle(e).display === 'none' && e.innerHTML.length > 30000 && e.parentElement!.offsetParent !== null) { e.style.setProperty('display', 'block', 'important'); e.setAttribute('data-ftt-open', '1'); return (e.textContent || '').replace(/\s+/g, '').length; } return 0; });
-        const at = Date.now(); while (words && Date.now() - at < 60000) { const got = await t.evaluate(who => { for (const tile of Array.from(document.querySelectorAll('.board-tile'))) if ((tile.querySelector('.board-name')?.textContent || '').split(' · ')[0] === who) for (const r of Array.from(tile.querySelectorAll('.lm-root')) as HTMLElement[]) if (r.style.visibility !== 'hidden') return (r.querySelector('iframe')?.contentDocument?.querySelector('[data-ftt-open]')?.textContent || '').replace(/\s+/g, '').length; return 0; }, name(i)); if (got > words * .8) return [label, Math.round((Date.now() - at) / 100) / 10]; await t.waitForTimeout(100); }
-        return [label, words ? 'never' : 'nothing hidden found'];
+        const words = await pages[i].evaluate(() => { for (const e of Array.from(document.body.querySelectorAll('div,section')) as HTMLElement[]) if (getComputedStyle(e).display === 'none' && e.innerHTML.length > 30000 && e.parentElement!.offsetParent !== null) { e.style.setProperty('display', 'block', 'important'); e.setAttribute('data-ftt-open', '1'); return e.innerText.replace(/\s+/g, '').length; } return 0; });
+        const at = Date.now(); while (words && Date.now() - at < 60000) { const got = await t.evaluate(who => { for (const tile of Array.from(document.querySelectorAll('.board-tile'))) if ((tile.querySelector('.board-name')?.textContent || '').split(' · ')[0] === who) for (const r of Array.from(tile.querySelectorAll('.lm-root')) as HTMLElement[]) if (r.style.visibility !== 'hidden') return (r.querySelector('iframe')?.contentDocument?.querySelector<HTMLElement>('[data-ftt-open]')?.innerText || '').replace(/\s+/g, '').length; return 0; }, name(i)); if (got > words * .8) return [label, Math.round((Date.now() - at) / 100) / 10]; await t.waitForTimeout(100); }
+        return [label, words ? 'never' : 'nothing hidden found', words];
       })));
       await t.screenshot({ path: path.join(SHOTS, `03-slow-lines${where === '/' ? '-home' : '-big-page'}.png`) });
     }
@@ -224,6 +224,7 @@ test('how reliable are the Student Screens', async ({ browser }) => {
     if (!t.isClosed()) await call({ action: 'delete', id: activityId }).catch(() => undefined);
   }
   const lies = Object.entries(report).filter(([, v]: any) => v?.oldShownAsLiveSec > 5).map(([k, v]: any) => `${k}: ${v.oldShownAsLiveSec} s`);
+  for (const x of report['a hidden part opened, seconds until it shows'] || []) if (typeof x[1] !== 'number') bad('a hidden part he opened: ' + x.join(', '));
   if (lies.length) bad('an old picture was shown as live: ' + lies.join('; '));
   say('problems', report.problems); expect(report.problems).toEqual([]);
 });
