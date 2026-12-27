@@ -403,7 +403,11 @@
     if (!LS || state.preview || !state.sid || !state.db) return;
     if (what === 'start') {
       if (state.livePub) state.livePub.stop();
-      state.livePub = LS.publisher(state.db, 'posukPractice/chazara/students/' + state.sid + '/live', state.classId);
+      // His class from his sign-in (b3ClassId): the rules accept only that class. No class known: nothing is sent.
+      const ws = (window.B3SiteSettings && window.B3SiteSettings.workspaceId) || 'b3-2026';
+      const at = LS.livePath(ws, state.classId, state.sid);
+      if (!at) return;
+      state.livePub = LS.publisher(state.db, at);
       state.livePub.start('on');
     } else if (what === 'stop') { if (state.livePub) state.livePub.stop(); state.livePub = null; }
     else if (state.livePub) state.livePub.update(what, heard);
