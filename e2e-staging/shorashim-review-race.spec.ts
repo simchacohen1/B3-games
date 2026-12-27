@@ -55,6 +55,15 @@ test('review cards first and one race over 5 words: what he sees and what is sav
   if (ownClass) { try { tempClass('delete', 'TEST-REVIEW-RACE'); } catch (_) { /* nothing left over */ } }
   const CLASS = process.env.FTT_SHORASHIM_CLASS || tempClass('create', '--name', 'review-race', ...STUDENTS.flatMap(s => ['--student', s]), '--teacher', teacherAccount.uid);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  /* everything the page asks to have read aloud, on a computer that also has a Hebrew voice */
+  const heard: { t: string; l: string }[] = []; await ctx.exposeFunction('__heard', (t: string, l: string) => { heard.push({ t, l }); });
+  await ctx.addInitScript(() => {
+    const voices = [{ lang: 'en-US', name: 'English', localService: true, default: true }, { lang: 'he-IL', name: 'Hebrew', localService: true, default: false }];
+    (window as any).SpeechSynthesisUtterance = class { text: string; lang = ''; constructor(t: string) { this.text = t; } };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => voices, speak(u: any) { (window as any).__heard(String(u.text), String(u.lang || (u.voice && u.voice.lang) || '')); setTimeout(() => { if (u.onstart) u.onstart(); if (u.onend) u.onend(); }, 20); }, cancel() {}, pause() {}, resume() {}, addEventListener() {}, removeEventListener() {} } });
+    let v: any; Object.defineProperty(window, 'SolsVoice', { configurable: true, get: () => v, set: x => { const f = x.speak; x.speak = function (t: string, ...r: any[]) { (window as any).__heard(String(t), 'asked'); return f.call(this, t, ...r); }; v = x; } });
+  });
+  const english = (what: string) => { expect(heard.length, what + ': something was read').toBeGreaterThan(0); for (const h of heard) { expect(h.t, what).not.toMatch(/[\u0590-\u05ff]/); expect(h.l, what).not.toMatch(/^he/i); } };
   const json = async (f: string) => (await fetch(SITE + '/shorashim/revamp/' + f + '?v=' + Date.now())).json();
   const bank = await json('bank.json');
   const s = await ctx.newPage(), errors: string[] = []; s.on('pageerror', e => errors.push(String(e)));
@@ -72,7 +81,7 @@ test('review cards first and one race over 5 words: what he sees and what is sav
   }, [fn, arg, CLASS, STUDENTS[0]]) as Promise<any>;
   const open = async () => { await s.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(s.locator('#v-home').or(s.locator('#v-pintro')).locator('visible=true')).toBeVisible({ timeout: 45000 }); };
   const by = new Map<string, any>(bank.entries.map((e: any) => [e.id, e])), ids: string[] = bank.levels.flatMap((l: any) => l.ids);
-  const sizes = [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 1093, height: 614 }, { width: 820, height: 1180 }];
+  const sizes = [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 1093, height: 614 }, { width: 820, height: 1180 }, { width: 390, height: 844 }];
   const sweep = async (name: string) => { for (const z of sizes) { await s.setViewportSize(z); await s.waitForTimeout(500); const w = `${name}-${z.width}x${z.height}`; await shot(s, w); await noScroll(s, w); expect(await overlaps(s), 'nothing overlaps: ' + w).toEqual([]); } await s.setViewportSize(sizes[0]); };
   const card = async (got = true) => { await s.locator('#cdFace').click(); await s.locator(got ? '#cdGot' : '#cdAgain').click(); };
   const sum = (o: any) => Object.values(o || {}).reduce((a: number, b: any) => a + Number(b), 0);
@@ -82,12 +91,12 @@ test('review cards first and one race over 5 words: what he sees and what is sav
     await mine('clean'); await mine('start'); await mine('master', ids.slice(0, 60)); await s.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('shorashim')).forEach(k => localStorage.removeItem(k))); await open();
     await expect(s.locator('#planText')).toContainText('50 words to review first'); await shot(s, 'home');
     const w0 = JSON.stringify(await mine('words')), p0 = await mine('points');
-    await s.locator('#startBtn').click(); await expect(s.locator('#cdCount')).toHaveText('🔁 Review 1 of 50'); await sweep('card'); await s.locator('#cdFace').click(); await expect(s.locator('#cdEn [data-say]')).toBeVisible(); await sweep('card-open'); await s.locator('#cdGot').click();
+    await s.locator('#startBtn').click(); await expect(s.locator('#cdCount')).toHaveText('🔁 Review 1 of 50'); await sweep('card'); expect(heard, 'nothing is read by itself').toEqual([]); await s.locator('#cdFace').click(); await expect(s.locator('#cdEn [data-say]')).toBeVisible(); await s.locator('#cdEn [data-say]').click(); await expect.poll(() => heard.length).toBeGreaterThan(1); english('review card'); await sweep('card-open'); await s.locator('#cdGot').click();
     await card(false); for (let i = 0; i < 6; i++) await card();
     await s.waitForTimeout(1500); expect(JSON.stringify(await mine('words')), 'Got it and Practice again save nothing to his words').toBe(w0); expect(await mine('points')).toBe(p0);
     const at = await s.locator('#cdCount').innerText(); await s.locator('#cdStop').click(); await expect(s.locator('#v-home')).toBeVisible(); await open(); await s.locator('#startBtn').click(); await expect(s.locator('#cdCount')).toHaveText(at);
     while (await s.locator('#cdMain').isVisible()) await card();
-    await expect(s.locator('#cdBoard .choice')).toHaveCount(12); await sweep('pairs');
+    await expect(s.locator('#cdBoard .choice')).toHaveCount(12); await sweep('pairs'); heard.length = 0; for (const b of await s.locator('#cdBoard [data-say]').all()) await b.click(); await expect.poll(() => heard.length).toBeGreaterThan(5); english('6 pairs');
     const six = await s.locator('#cdBoard .choice.he').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.id!));
     await s.locator(`#cdBoard .choice.he[data-id="${six[0]}"]`).click(); await s.locator(`#cdBoard .cdtile[data-id="${six[1]}"]`).click(); await expect(s.locator('#cdMsg')).toContainText('Not a pair'); await shot(s, 'pairs-wrong'); await s.waitForTimeout(700);
     for (const id of six) { await s.locator(`#cdBoard .choice.he[data-id="${id}"]`).click(); await s.locator(`#cdBoard .cdtile[data-id="${id}"]`).click(); }
@@ -107,7 +116,7 @@ test('review cards first and one race over 5 words: what he sees and what is sav
     const run = async (name: string, miss = 0) => { const got: string[] = []; for (let i = 1; i <= 5; i++) { await expect(s.locator('#qCount')).toContainText(`Question ${i} of 5`, { timeout: 15000 }); const id = await answer(); expect(id, 'the answer is on the board').not.toBe('');
         if (i === miss) { await s.locator(`.rcanswers .choice:not([data-id="${id}"])`).first().click(); await expect(s.locator('.rcpos')).toContainText('Try another'); await shot(s, name + '-wrong-answer'); }
         if (i === 3) await shot(s, name + '-middle'); await s.locator(`.rcanswers .choice[data-id="${id}"]`).click(); got.push(id); } await expect(s.locator('.rcgame')).toHaveAttribute('data-end', /won|lost/); await s.waitForTimeout(650); await shot(s, name + '-end'); return got; };
-    await race(60000); await sweep('race'); const r0 = await mine('points'); const a = await run('win');
+    await race(60000); await sweep('race'); heard.length = 0; for (const b of await s.locator('#gameBoard [data-say]').all()) await b.click(); await expect.poll(() => heard.length).toBeGreaterThan(0); english('Word race'); const r0 = await mine('points'); const a = await run('win');
     await expect(s.locator('.rcpos')).toHaveText('🏁 You won the race!'); expect(new Set(a).size).toBe(5); await expect(s.locator('#v-done')).toBeVisible({ timeout: 10000 }); await s.waitForTimeout(1500);
     const won = (await mine('points')) - r0, w2 = await mine('words'); for (const id of a) expect([sum(w2[id].right), sum(w2[id].wrong)], id + ' once').toEqual([1, 0]);
     await mine('clean'); await mine('start'); await mine('learn', ids.slice(0, 12)); await open(); await race(200); const l0 = await mine('points'); const b = await run('lose');
@@ -115,7 +124,7 @@ test('review cards first and one race over 5 words: what he sees and what is sav
     expect(won - ((await mine('points')) - l0), 'the winning bonus comes once').toBe(5);
     await mine('clean'); await mine('start'); await mine('learn', ids.slice(0, 12)); await open(); await race(9000); const c = await run('mistake', 2);
     await expect(s.locator('#v-done')).toBeVisible({ timeout: 10000 }); await s.waitForTimeout(1500); const w4 = await mine('words'); c.forEach((id, i) => expect([sum(w4[id].right), sum(w4[id].wrong)], id).toEqual(i === 1 ? [0, 1] : [1, 0]));
-    expect(errors).toEqual([]);
+    english('the whole visit'); expect(errors).toEqual([]);
   } finally {
     await mine('clean').catch(() => undefined); await ctx.close();
     if (ownClass) tempClass('delete', CLASS);
