@@ -495,7 +495,7 @@ test('My pesukim: the list gets the whole screen (wide page, one slim header row
   // The list itself still fills the tall card and is the only thing that scrolls.
   assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
   assert.match(html, /chazara-cycle\.css\?v=20261226-range2/);
-  assert.match(html, /app\.js\?v=20261226-range1/);
+  assert.match(html, /app\.js\?v=20261227-roster1/);
 });
 
 test('tap grid: pesukim grouped by perek in Torah order, opening on the class perek, else his place (owner, 22 Dec 2026)', () => {
@@ -527,7 +527,7 @@ test('tap grid: every place a boy picks a pasuk uses it (start, extra practice, 
   assert.match(html, /id="perekChips"/);
   assert.match(app, /useChips = !!c && perakim\.length <= 12/);
   assert.match(css, /\.pgrid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(150px,1fr\)\)/);
-  assert.match(html, /app\.js\?v=20261226-range1/);
+  assert.match(html, /app\.js\?v=20261227-roster1/);
 });
 
 test('Finish review: first and last pasuk, wrapping past the end, same = one, All = the whole round once (owner, 25 Dec 2026)', () => {

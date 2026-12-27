@@ -8,16 +8,18 @@
  *   Points: never written here. The page reports one number per session (counted speaking seconds) to the Student
  *   Rewards server ("chazara-live-start" / "chazara-live-report"), which decides and pays 1 point per completed minute.
  * Sound never leaves the computer: the microphone feeds only the Chayus Meter's local sound detection.
+ * Live mic status (live-status.js): while a session runs, a tiny 'mic hears him / quiet / paused' entry lets his teacher's
+ * class roster show who is reviewing aloud right now. No sound, no samples; removed when the session ends.
  */
 (function () {
   'use strict';
-  const CC = window.ChazaraCycle, TXT = window.ChazaraPesukimText, METER = window.ChayusMeter;
+  const CC = window.ChazaraCycle, TXT = window.ChazaraPesukimText, METER = window.ChayusMeter, LS = window.ChazaraLiveStatus;
   const $ = id => document.getElementById(id);
   const SCREENS = ['loading', 'signedOut', 'start', 'live', 'after', 'pesukim', 'choose'];
   const REPORT_EVERY_MS = 15000;
   const state = {
     sid: '', name: '', preview: false, db: null, full: CC.normalize(null), cycle: CC.normalize(null), minutes: 5, extraKey: null,
-    mic: null, live: null, lastSession: null, choice: null
+    mic: null, live: null, lastSession: null, choice: null, classId: '', livePub: null
   };
 
   // ---------- small helpers ----------
@@ -216,7 +218,7 @@
         mic.warm.sample(rms, performance.now(), null, features);
         if (!$('start').hidden) $('micLevel').style.width = Math.min(100, Math.round(rms * 1400)) + '%';
       }, 150);
-      paintMic('on', 'Mic is on ✓', 'Ready. Your voice stays on this computer.');
+      paintMic('on', 'Mic is on ✓', state.preview ? 'Ready. Your voice stays on this computer.' : 'Ready. No sound is sent. While you review, your teacher can see whether the mic hears you.');
       return true;
     } catch (error) {
       if (stream) stream.getTracks().forEach(t => t.stop());
@@ -300,9 +302,12 @@
       startPromise: Promise.resolve()
     };
     live.speak.mark(t0);
+    live.voice = LS ? LS.voiceHold() : null;
+    liveStatus('start');
     $('live').dataset.paused = '0';
     $('timerOf').textContent = 'of ' + CC.clock(minutes * 60);
     $('pauseBtn').textContent = '⏸ Pause';
+    $('liveSeen').hidden = !!state.preview || !LS;
     paintLiveCycle(); showPasuk(0);
     show('live');
     setView(state.view);
@@ -378,6 +383,7 @@
     const view = live.meter.live();
     live.speak.sample(at, view.voiceHeard);
     if (view.voiceHeard) live.heardEver = true;
+    liveStatus('on', live.voice ? live.voice.sample(at, view.voiceHeard) : view.voiceHeard);
     paintVoiceBar(METER.rmsFromFloatSamples(mic.samples), view.voiceHeard);
     // A mic that hears nothing at all: one calm notice, not a label that keeps changing.
     if (view.micHealth === 'silent' && !live.silentWarned) { live.silentWarned = true; notice('The mic hears nothing. Is it muted?', true); }
@@ -391,6 +397,16 @@
     $('listenLevel').style.width = level + '%';
     $('listen').querySelector('.listen-bar').setAttribute('aria-valuenow', String(level));
     $('listen').dataset.heard = heard ? '1' : '0';
+  }
+  // His teacher's live roster: only for a signed-in boy (never a teacher preview), only while a session runs.
+  function liveStatus(what, heard) {
+    if (!LS || state.preview || !state.sid || !state.db) return;
+    if (what === 'start') {
+      if (state.livePub) state.livePub.stop();
+      state.livePub = LS.publisher(state.db, 'posukPractice/chazara/students/' + state.sid + '/live', state.classId);
+      state.livePub.start('on');
+    } else if (what === 'stop') { if (state.livePub) state.livePub.stop(); state.livePub = null; }
+    else if (state.livePub) state.livePub.update(what, heard);
   }
   function counted() { return state.live ? state.live.speak.seconds() : 0; }
   function tickLive() {
@@ -450,6 +466,7 @@
     $('pauseBtn').textContent = '▶ Resume';
     $('listen').dataset.state = why === 'nomic' ? 'nomic' : 'paused';
     paintVoiceBar(0, false);
+    liveStatus(why === 'nomic' ? 'nomic' : 'paused');
     if (why === 'nomic') notice('The mic turned off. Press Resume to turn it on.', true);
     else if (why === 'hidden') notice('Paused while you were away.');
     report();
@@ -462,6 +479,8 @@
     $('live').dataset.paused = '0';
     $('pauseBtn').textContent = '⏸ Pause';
     $('listen').dataset.state = 'quiet';
+    if (live.voice) live.voice.reset();
+    liveStatus('on', false);
   }
   $('pauseBtn').onclick = () => state.live && (state.live.paused ? resumeLive() : pauseLive('button'));
   $('finishBtn').onclick = () => finishLive('button');
@@ -473,6 +492,7 @@
     sampleLive(); // Count right up to the end, not only to the last 200 ms sample.
     if (why === 'time') live.speak.settle(); // the timer stopped him in the middle of a breath
     live.finished = true;
+    liveStatus('stop');
     clearInterval(live.sampler); clearInterval(live.ticker);
     live.meter.pause(performance.now());
     $('finishBtn').disabled = true;
@@ -837,7 +857,8 @@
         document.querySelector('.who').appendChild(a);
       }
     }
-    if (!state.preview) window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
+    if (!state.preview) window.__B3_PAGE_AS_BOY__=true;
+    if (!state.preview) { const u = firebase.auth().currentUser; if (u) u.getIdTokenResult().then(t => { state.classId = String((t && t.claims && t.claims.b3ClassId) || ''); }).catch(() => {}); } // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
     $('studentName').textContent = state.name;
     if (!state.preview && !state.sid) { show('signedOut'); return; }
     paintAll();
