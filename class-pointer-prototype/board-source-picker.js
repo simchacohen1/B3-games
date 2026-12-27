@@ -17,7 +17,7 @@
   let pen=null;
   function measure(weight){return line=>{pen=pen||document.createElement('canvas').getContext('2d');pen.font=weight+'100px '+(window.ClassPointerCore?.fontStack?.(S.FONT)||'"David","David CLM","Times New Roman",serif');return pen.measureText(line).width/100}}
 
-  // o: {root, el, button, parts() -> the pesukim, chooser {root,use(words)}, toTeacher(make), toStudents(make), studentsReady()}
+  // o: {root, el, button, parts() -> the pesukim, chooser {root,use(words)}, toTeacher(make), toStudents(make), demo(boards), studentsReady()}
   // make({width,aspect}) gives the pages for that board. Both senders resolve '' when done or the reason nothing was sent.
   function mount(o){
     const {el,button}=o,say=text=>{note.textContent=text||''};
@@ -131,6 +131,11 @@
       }
       drawOut();
     }
+    // An activity from the cards goes on the list as a board of its own.
+    function addActivity(made){
+      if(st.list.length>=20){say('That is more than 20 boards. Send these first.');return}
+      st.list.push({title:made.name+' · '+S.refOf(pick(),hebNum),made});clearPick();drawPicked();say('Added. Pick the next one, or press a button to make the boards.');
+    }
     function drawOut(){
       out.replaceChildren();
       if(!st.nums.length&&!st.list.length)return;
@@ -144,9 +149,10 @@
         });
         out.append(row);
       }
-      const made=current(),n=boardsNow().length,row=el('div','boards-tiles-row boards-src-send');
-      row.append(el('strong',null,'📝 Just show text'+(st.list.length?' ('+n+' board'+(n===1?'':'s')+' from the list)':'')+':'));
-      const mine=button('On my whiteboard','Add it to your own whiteboard as a new page. Nothing already there changes, and students see it only when you show it',()=>void send(o.toTeacher),'main');
+      const made=current(),n=boardsNow().length,acts=st.list.some(b=>b.made),row=el('div','boards-tiles-row boards-src-send');
+      row.append(el('strong',null,st.list.length?'📝 '+n+' board'+(n===1?'':'s')+' from the list:':'📝 Just show text:'));
+      // Activities open on the teacher's practice board; words go on the teacher's own whiteboard.
+      const mine=acts?button('👁 Try these boards','Do them yourself first, on your own practice board. No student sees it',()=>void send(async make=>{const got=make('600 ',16/9);if(!got)return'That is too much for one list. Take a board off.';let k=0;o.demo(got.pages.map(p=>p.made?{made:p.made}:{marks:S.boardMarks(p,{width:got.width,hebNum:got.hebNum,id:()=>'t'+Date.now().toString(36)+'-'+(++k)})}));return''}),'main'):button('On my whiteboard','Add it to your own whiteboard as a new page. Nothing already there changes, and students see it only when you show it',()=>void send(o.toTeacher),'main');
       const boys=button('Send to every student’s board','Every student gets their own fresh copy to highlight and draw on',()=>void send(o.toStudents),'main');
       const ready=o.studentsReady();if(!ready)boys.title='Open Student Whiteboards first, then send';
       mine.disabled=!n;boys.disabled=!n||!ready;row.append(mine,boys);
@@ -155,8 +161,8 @@
         st.list.push(...made);clearPick();drawPicked();say('Added. Pick the next one, or press a button to make the boards.');
       });
       add.disabled=!made.length;row.append(add);out.append(row);
-      const words=st.kind==='pasuk'&&st.nums.length===1&&!st.list.length;
-      if(words){o.chooser.use(S.words(S.phrase(st.texts[st.nums[0]],st.part)));out.append(el('strong',null,'Or an activity with these words (it goes to every student’s board):'),o.chooser.root)}
+      const words=st.kind==='pasuk'&&st.nums.length===1,listing=st.list.length>0;
+      if(words){o.chooser.use(S.words(S.phrase(st.texts[st.nums[0]],st.part)),S.refOf(pick(),hebNum),listing);out.append(el('strong',null,listing?'Or add an activity with these words to the list:':'Or an activity with these words (it goes to every student’s board):'),o.chooser.root)}
     }
     async function send(where){
       if(sending)return;
@@ -165,7 +171,7 @@
       try{
         const why=await where((weight,aspect)=>{
           const width=measure(weight),pages=[];
-          for(const b of boards){const got=S.pagesOf(b,{width,aspect});if(!got)return null;pages.push(...got)}
+          for(const b of boards){if(b.made){pages.push({made:b.made});continue}const got=S.pagesOf(b,{width,aspect});if(!got)return null;pages.push(...got)}
           return{pages,width,hebNum};
         });
         say(why||'');
@@ -178,6 +184,7 @@
       drawOut();
     }
     return{
+      add:addActivity,
       // Opens on the perek used last time (kind: 'pasuk' or 'mishnah').
       async show(kind){
         if(st.kind===kind&&(st.book||st.total))return;

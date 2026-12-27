@@ -140,6 +140,24 @@
     return state.filter(t=>t.id!==tile.id).concat(tile);
   }
 
+  // ---------- Check answers ----------
+  // A result = {marks:{b1:true,b2:false}, right, total, tries, first}. The teacher's page works it out and sends it to the one
+  // student whose board it is: which of HIS boxes are right, never what belongs in them.
+  const isFull=(activity,state)=>!!activity&&activity.boxes.length>0&&Array.isArray(state)&&activity.boxes.every(b=>state.some(t=>t.box===b.id));
+  function cleanResult(activity,raw){
+    if(!activity||!raw||typeof raw!=='object'||!raw.marks||typeof raw.marks!=='object')return null;
+    const total=activity.boxes.length,count=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max,marks={};
+    if(raw.total!==total||!count(raw.right,0,total)||!count(raw.first,0,total)||!count(raw.tries,1,9999))return null;
+    for(const b of activity.boxes)if(typeof raw.marks[b.id]==='boolean')marks[b.id]=raw.marks[b.id];
+    return{marks,right:raw.right,total,tries:raw.tries,first:raw.first};
+  }
+  // A word was moved: the boxes it left and entered are no longer checked. The score of the last check stays.
+  function unmark(result,boxes){
+    if(!result||!boxes.some(id=>id in result.marks))return result;
+    const marks={...result.marks};for(const id of boxes)delete marks[id];
+    return{...result,marks};
+  }
+
   // ---------- Size, hit test, snapping ----------
   let measurer=null;
   function measure(text,fontPx,ctx){
@@ -197,7 +215,8 @@
     }
     return best.lines;
   }
-  function paint(ctx,w,h,activity,state){
+  // marks (after Check answers): {box id: right or not}. A word in a checked box gets a green edge and ✓, or a red edge and ✗.
+  function paint(ctx,w,h,activity,state,marks){
     if(!activity)return;
     ctx.save();
     ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -225,19 +244,30 @@
       const s=tileSize(activity,info.text,w,ctx),x=tile.x*w-s.w/2,y=tile.y*h-s.h/2;
       ctx.save();ctx.shadowColor='rgba(15,23,42,.28)';ctx.shadowBlur=s.font*.22;ctx.shadowOffsetY=s.font*.07;
       roundRect(ctx,x,y,s.w,s.h,s.font*.28);ctx.fillStyle='#ffffff';ctx.fill();ctx.restore();
-      roundRect(ctx,x,y,s.w,s.h,s.font*.28);ctx.lineWidth=2;ctx.strokeStyle=tile.box?'#10b981':'#2563eb';ctx.stroke();
+      roundRect(ctx,x,y,s.w,s.h,s.font*.28);const checked=tile.box&&marks&&typeof marks[tile.box]==='boolean'?marks[tile.box]:null;
+      ctx.lineWidth=checked===null?2:4;ctx.strokeStyle=checked===false?'#dc2626':checked?'#15803d':tile.box?'#10b981':'#2563eb';ctx.stroke();
       ctx.fillStyle='#1f2937';ctx.font='400 '+s.font+'px '+FONT;
       ctx.direction=HEBREW.test(info.text)?'rtl':'ltr';ctx.fillText(info.text,tile.x*w,tile.y*h+s.font*.04,s.w);
+      if(checked!==null){
+        // On the top edge of its own tile, at the left (Hebrew words start at the right).
+        const r=s.font*.34,cx=x+r*.35,cy=y+r*.1;
+        ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=checked?'#15803d':'#dc2626';ctx.fill();
+        ctx.strokeStyle='#ffffff';ctx.lineWidth=Math.max(1.5,r*.3);ctx.lineCap='round';ctx.beginPath();
+        if(checked){ctx.moveTo(cx-r*.45,cy+r*.02);ctx.lineTo(cx-r*.1,cy+r*.38);ctx.lineTo(cx+r*.48,cy-r*.36)}
+        else{ctx.moveTo(cx-r*.36,cy-r*.36);ctx.lineTo(cx+r*.36,cy+r*.36);ctx.moveTo(cx+r*.36,cy-r*.36);ctx.lineTo(cx-r*.36,cy+r*.36)}
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
 
   // Loads the bundled Hebrew font (David Libre, SIL Open Font License) once; calls done() when it is ready so the
   // board can paint again. The board works with a fallback font until then.
-  let fontState=null;
+  let fontState=null;const fontWaits=[];
   function loadFont(done){
     if(typeof document==='undefined'||typeof FontFace==='undefined'||!document.fonts)return;
     if(fontState==='ready'){return}
+    if(typeof done==='function')fontWaits.push(done);
     if(fontState==='loading')return;
     fontState='loading';
     let base='';
@@ -245,9 +275,9 @@
       const own=document.currentScript?.src||Array.from(document.scripts).map(s=>s.src).find(src=>/board-tiles-core\.js/.test(src))||'';
       base=own?new URL('fonts/DavidLibre-Regular.ttf',own).href:'';
     }catch(_){base=''}
-    if(!base){fontState=null;return}
+    if(!base){fontState=null;fontWaits.length=0;return}
     const face=new FontFace('David Libre','url('+base+')',{weight:'400'});
-    face.load().then(loaded=>{document.fonts.add(loaded);fontState='ready';if(typeof done==='function')done()},()=>{fontState=null});
+    face.load().then(loaded=>{document.fonts.add(loaded);fontState='ready';for(const run of fontWaits.splice(0))run()},()=>{fontState=null;fontWaits.length=0});
   }
 
   // ---------- Dragging one tile with the mouse, a pen or a finger ----------
@@ -290,5 +320,5 @@
     };
   }
 
-  return{LIMITS,FONT,parse,cleanActivity,defaultState,cleanState,cleanTile,move,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
+  return{LIMITS,FONT,parse,cleanActivity,defaultState,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
 });

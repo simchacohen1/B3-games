@@ -135,7 +135,7 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; �
   });
   const pagesOf = async (p: Page) => { const b: any = await board(p); return (b?.pages || [b]).map((x: any) => (x?.strokes || []).filter((m: any) => m.tool === 'text').map((m: any) => m.text)) as string[][]; };
   const mine = () => t.evaluate(async () => (await (window as any).ClassPointerPdf.exportPieces()).map((x: any) => x.strokes.filter((m: any) => m.tool === 'text').map((m: any) => m.text))) as Promise<string[][]>;
-  const arrived = (p: Page, label: string) => expect.poll(async () => (await board(p))?.activity?.instruction, { timeout: 45000 }).toBe(label);
+  const arrived = (p: Page, label: string) => expect.poll(async () => (await board(p))?.activity?.instruction || '', { timeout: 45000 }).toContain(label);
   const mark = (i: number) => t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: boys[i].name }) }).first();
 
   // ---- The grids: Chumash → perek → pesukim ----

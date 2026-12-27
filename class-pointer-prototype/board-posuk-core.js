@@ -136,5 +136,13 @@
     const at=new Map(state.filter(t=>t.box).map(t=>[t.box,t.id])),ids=Object.keys(answers);
     return ids.length>0&&ids.every(box=>answers[box].includes(at.get(box)));
   }
-  return{KINDS,INSTRUCTION,words,norm,lookup,rows,make,isRight};
+  // Check answers (teacher's page only): which boxes hold a right word. null until every box has a word, so nothing is given away early.
+  function score(answers,state){
+    if(!answers||!Array.isArray(state))return null;
+    const at=new Map(state.filter(t=>t.box).map(t=>[t.box,t.id])),ids=Object.keys(answers),marks={};
+    if(!ids.length||!ids.every(box=>at.has(box)))return null;
+    for(const box of ids)marks[box]=answers[box].includes(at.get(box));
+    return{marks,right:ids.filter(box=>marks[box]).length,total:ids.length};
+  }
+  return{KINDS,INSTRUCTION,words,norm,lookup,rows,make,isRight,score};
 });
