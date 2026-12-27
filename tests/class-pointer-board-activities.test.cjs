@@ -230,3 +230,27 @@ test('the teacher\u2019s pictures and marks also count; an old copy never takes 
   assert.equal(Pages.keepsTeacherWork({...blankFile,strokes:[mark]},{...oldLine(),strokes:[mark,...oldLine().strokes]}),true,'the same mark is in the copy, and one page keeps it');
   assert.equal(Pages.keepsTeacherWork(list({strokes:[mark]},{strokes:[]}),list({strokes:[mark]},{strokes:[]})),false,'several pages are made again, so the mark would go');
 });
+
+test('one word on each board: sent, checked, tried again, saved and opened, with the answers kept on the teacher’s page',async()=>{
+  const W=require('../class-pointer-prototype/board-words-core.js');
+  const l=await lesson(['Arik','Beni']),[boy,other]=l.boys,pick=he=>({word:W.WORDS.find(w=>w.word===he),pasuk:6});
+  const one=W.make('build',pick('קִבְרוֹ')),two=W.make('break',pick('שְׁמָעֵנוּ'));
+  assert.equal(await l.teacher.boards.sendPieces([{made:one},{made:two}]),true);
+  assert.doesNotMatch(JSON.stringify(l.down),/answers|"all"/);
+  assert.deepEqual(saved(boy).pages.map(p=>p.act),plain([one.activity,two.activity]));
+  const put=(index,list)=>{const file=saved(boy);file.pages[index].tiles=list.map(([id,box])=>({id,box,x:.5,y:.7}));file.current=index;assert.equal(boy.boards.importBoard(file),true)};
+  const letters=two.activity.tiles.map(t=>t.id),note=boy.created.find(n=>n.className==='boards-check-note');
+  put(1,letters.slice(1).map(id=>[id,'b2']));await tick();
+  assert.equal(check(boy).disabled,true,'one letter is not in a box');
+  put(1,letters.map(id=>[id,'b2']));await tick();
+  assert.equal(check(boy).disabled,false);check(boy).click();await tick();
+  assert.equal(note.textContent,'1 of 3 right');
+  boy.button('↩ Try again').click();await tick();
+  assert.ok(saved(boy).pages[1].tiles.every(t=>!t.box));
+  const right=Object.entries(two.answers).flatMap(([box,w])=>w.all.map(id=>[id,box]));
+  put(1,right);await tick();check(boy).click();await tick();
+  assert.equal(note.textContent,'🎉 All 3 right!');
+  const file=saved(boy);assert.equal(boy.boards.importBoard(plain(file)),true);
+  assert.deepEqual(saved(boy).pages.map(p=>[p.act,p.tiles]),file.pages.map(p=>[p.act,p.tiles]));
+  assert.ok(saved(other).pages[1].tiles.every(t=>!t.box),'the other boy has his own copy');
+});

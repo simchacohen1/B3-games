@@ -155,17 +155,23 @@
     return{activity:{kind:'tiles',tiles,boxes,instruction:INSTRUCTION[kind]||''},answers};
   }
   // Is every box filled with a right tile? (Teacher's page only.)
+  // {all:[tile ids]} = a box for letters: exactly these, no more and no fewer (an empty list = the box must stay empty).
+  const holds=(want,box,state)=>{
+    const ids=state.filter(t=>t.box===box).map(t=>t.id);
+    return want.all?ids.length===want.all.length&&want.all.every(id=>ids.includes(id)):want.includes(ids[0]);
+  };
   function isRight(answers,state){
     if(!answers||!Array.isArray(state))return false;
-    const at=new Map(state.filter(t=>t.box).map(t=>[t.box,t.id])),ids=Object.keys(answers);
-    return ids.length>0&&ids.every(box=>answers[box].includes(at.get(box)));
+    const ids=Object.keys(answers);
+    return ids.length>0&&ids.every(box=>holds(answers[box],box,state));
   }
   // Check answers (teacher's page only): which boxes hold a right word. null until every box has a word, so nothing is given away early.
   function score(answers,state){
     if(!answers||!Array.isArray(state))return null;
-    const at=new Map(state.filter(t=>t.box).map(t=>[t.box,t.id])),ids=Object.keys(answers),marks={};
-    if(!ids.length||!ids.every(box=>at.has(box)))return null;
-    for(const box of ids)marks[box]=answers[box].includes(at.get(box));
+    const at=new Set(state.filter(t=>t.box).map(t=>t.box)),ids=Object.keys(answers),marks={};
+    const letters=ids.flatMap(box=>answers[box].all||[]);
+    if(!ids.length||!ids.every(box=>answers[box].all||at.has(box))||!letters.every(id=>state.some(t=>t.id===id&&t.box)))return null;
+    for(const box of ids)marks[box]=holds(answers[box],box,state);
     return{marks,right:ids.filter(box=>marks[box]).length,total:ids.length};
   }
   return{KINDS,INSTRUCTION,words,norm,lookup,rows,make,isRight,score};
