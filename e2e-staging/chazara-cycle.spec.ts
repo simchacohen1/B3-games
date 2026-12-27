@@ -191,6 +191,9 @@ test('boy 1: his list filled itself (6 pesukim), nothing to tick, starts at the 
   await expect(boy1.locator('#pesukimList .prow').first().locator('.hebrew')).toHaveText(/[א-ת][ְ-ּ]/);
   await expect(boy1.locator('#pesukimList .prow.here .pnum b')).toHaveText('א׳');
   await expect(boy1.locator('#pesukimList .know')).toHaveCount(0);
+  // Every row is laid out alike: the Hebrew fills most of the row (not squeezed into the narrow tag column).
+  const share = await boy1.locator('#pesukimList .prow').evaluateAll(rows => rows.map(r => r.querySelector('.hebrew')!.getBoundingClientRect().width / r.getBoundingClientRect().width));
+  expect(Math.min(...share), 'Hebrew width share in every row: ' + share.map(x => x.toFixed(2)).join(' ')).toBeGreaterThan(0.5);
   await expect(boy1.locator('#teacherChoice')).toContainText('בראשית א׳ (א׳–ה׳), ב׳ (א׳)');
   await shot2(boy1, 'boy1-my-pesukim-filled-nothing-to-tick');
   await boy1.locator('#pesukimDone').click();
@@ -224,7 +227,8 @@ test('boy 1: live session — reads, presses Next, his place is saved; points by
   if (serverReady) {
     // Two minutes of nonstop (fake) speaking still pays exactly 2 points, through the server (unchanged by this work).
     await expect(boy1.locator('#after')).toBeVisible({ timeout: 200000 });
-    await expect(boy1.locator('#sumPoints')).toHaveText(/^2 points earned$/, { timeout: 30000 });
+    // 2 points at 1 a minute; 6 once the staging server has the 3-points-a-minute change (its own HIGH RISK PR).
+    await expect(boy1.locator('#sumPoints')).toHaveText(/^(2|6) points earned$/, { timeout: 30000 });
   } else {
     test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Points: the staging studentRewardsAutoAward function does not have the chazara-live actions.' });
     await boy1.waitForTimeout(5000);

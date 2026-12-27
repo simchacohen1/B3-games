@@ -349,8 +349,17 @@
     $('prevPasuk').disabled = n < 2;
     $('nextPasuk').disabled = n < 2;
     $('liveMany').querySelectorAll('.mrow').forEach((row, r) => row.classList.toggle('cur', r === live.index));
-    const cur = $('liveMany').querySelector('.mrow.cur');
-    if (cur && !$('liveMany').hidden) cur.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    markedToTop(true);
+  }
+  // Many pesukim: the marked pasuk sits at the top of the box, whole (not cut off at the bottom). Again a moment later,
+  // once the Hebrew of the rows above has filled in and moved it.
+  function markedToTop(smooth) {
+    const put = () => {
+      const box = $('liveMany'), cur = box.querySelector('.mrow.cur');
+      if (!cur || box.hidden) return;
+      box.scrollTo({ top: box.scrollTop + cur.getBoundingClientRect().top - box.getBoundingClientRect().top - 6, behavior: smooth ? 'smooth' : 'auto' });
+    };
+    put(); setTimeout(put, 450);
   }
   // Next (owner, 27 Dec 2026): moving on from a pasuk he read aloud is his review of it. It saves his place right away (the
   // next session starts at the following pasuk) and counts the pasuk once this session. A pasuk he did not read (the mic
@@ -378,7 +387,7 @@
     const live = state.live; if (!live) return;
     const r = readCurrent();
     if (r && r.read) creditPasuk(r.key);
-    else if (r && !state.preview) notice('Read the pasuk aloud before Next: that one was not counted.');
+    else if (r && !state.preview && !live.counted.has(r.key)) notice('Read the pasuk aloud before Next: that one was not counted.');
     showPasuk(live.index + 1);
   }
   // One pasuk or Many pesukim (owner, 25 Dec 2026). Only what is shown changes: the timer, mic and points go on as they were.
@@ -407,8 +416,7 @@
     // pesukim further down the box that he may not have read.
     if (live) $('liveMany').querySelectorAll('.mrow').forEach((row, r) => row.classList.toggle('cur', r === live.index));
     fitScreen();
-    const cur = $('liveMany').querySelector('.mrow.cur');
-    if (many && cur) cur.scrollIntoView({ block: 'nearest' });
+    if (many) markedToTop(false);
   }
   $('viewOne').onclick = () => setView('one');
   $('viewMany').onclick = () => setView('many');

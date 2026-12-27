@@ -106,6 +106,8 @@ test('My pesukim: the list fills itself from what the class learned (14 pesukim)
   await expect(boyPage.locator('#pesukimList .know, #seferPick, #perekPick')).toHaveCount(0);
   await expect(boyPage.locator('#cycleCount')).toHaveText('📘 14 pesukim to review');
   await expect(boyPage.locator('#teacherChoice')).toContainText('בראשית ב׳ (א׳–ו׳), ג׳ (א׳–ח׳)');
+  const share = await boyPage.locator('#pesukimList .prow').evaluateAll(rows => rows.map(r => r.querySelector('.hebrew')!.getBoundingClientRect().width / r.getBoundingClientRect().width));
+  expect(Math.min(...share), 'Hebrew fills every row: ' + share.map(x => x.toFixed(2)).join(' ')).toBeGreaterThan(0.5);
   await shot(boyPage, 'my-pesukim-filled-from-class-perek-gimmel');
   await boyPage.locator('#perekChips .perek-tab', { hasText: 'ב׳' }).click();
   await expect(boyPage.locator('#pesukimList .prow')).toHaveCount(6, { timeout: 45000 });

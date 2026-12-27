@@ -506,8 +506,8 @@ test('My pesukim: the list gets the whole screen (wide page, one slim header row
   assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
   // No self-assessment (owner, 27 Dec 2026): no "I know this", no drop-downs.
   assert.doesNotMatch(html + app, /I know this|seferPick|perekPick|toggleKnow/);
-  assert.match(html, /chazara-cycle\.css\?v=20261227-taught1/);
-  assert.match(html, /app\.js\?v=20261227-taught1/);
+  assert.match(html, /chazara-cycle\.css\?v=20261227-taught2/);
+  assert.match(html, /app\.js\?v=20261227-taught2/);
 });
 
 test('tap grid: pesukim grouped by perek in Torah order, opening on the class perek, else his place (owner, 22 Dec 2026)', () => {
@@ -609,4 +609,9 @@ test('session log for the teacher: when, how long, which pesukim; the last 40 on
   const app = read('chazara-cycle/app.js');
   assert.match(app, /await live\.saving;   \/\/ every Next is saved before the summary shows/);
   assert.match(app, /changeCycle\(cur => CC\.recordSession\(cur, s\.id, row\)\)/);
+});
+
+test('My pesukim rows: the hidden "You start here" tag keeps its column, so every row is laid out alike', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../chazara-cycle/chazara-cycle.css'), 'utf8');
+  assert.match(css, /\.here-tag\[hidden\]\{display:block;visibility:hidden\}/);
 });
