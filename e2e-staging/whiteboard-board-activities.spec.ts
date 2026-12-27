@@ -217,6 +217,18 @@ test('a list of boards with their own activities: a private practice board, Chec
   await expect(large).toContainText('1 try');
   await t.locator('.boards-bar').getByRole('button', { name: 'Previous page' }).first().click();
   await expect(large).toHaveText(`${all} of ${all} right · 2 tries · first try ${all - 2} of ${all}`);
+  // The drawing tools open beside the board. Once the page has made room for them, they cover no button of the board's bar, no tab and not the bottom bar.
+  const toolsCover = async () => {
+    const bar = await t.locator('#fttAnnotate .fa-bar').boundingBox(); if (!bar) return ['the drawing tools are not open'];
+    const bad: string[] = [];
+    for (const area of ['#boardsView .boards-bar button', '#fttAnnotate .fa-actions']) for (const b of await t.locator(area).all()) {
+      if (!await b.isVisible()) continue; const r = await b.boundingBox(); if (!r) continue;
+      if (r.x < bar.x + bar.width - 1 && bar.x < r.x + r.width - 1 && r.y < bar.y + bar.height - 1 && bar.y < r.y + r.height - 1) bad.push((await b.innerText()).trim().slice(0, 30) || area);
+    }
+    for (const name of [/^My Whiteboard/, /^Student Whiteboards/]) { const r = await t.getByRole('button', { name }).first().boundingBox(); if (r && r.x < bar.x + bar.width - 1 && bar.x < r.x + r.width - 1 && r.y < bar.y + bar.height - 1 && bar.y < r.y + r.height - 1) bad.push(String(name)); }
+    return bad;
+  };
+  await expect.poll(toolsCover, { timeout: 6000, message: 'nothing is under the drawing tools when a board is open large' }).toEqual([]);
   await shot(t, 'teacher-boy-A-large-with-first-try');
   await t.getByRole('button', { name: /Back to gallery/ }).click();
 
