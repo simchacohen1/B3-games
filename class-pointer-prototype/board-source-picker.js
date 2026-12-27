@@ -44,18 +44,18 @@
     let made=0;const marksOf=page=>S.boardMarks(page,{width:measure,hebNum,id:()=>'t'+Date.now().toString(36)+'-'+(++made).toString(36)});
     const pagesOf=board=>S.pagesOf(board,{width:measure,aspect:16/9})||[];
     const pagesNote=board=>{const n=pagesOf(board).length;return n>1?'In this size the words go on to '+n+' boards.':''};
-    const NOTE='Red and green are left for wrong and right. After the words are on a board you can still change them with its own tools.';
+    const LATER='Words you show as text can still be changed on the board, with its own tools.',CHECKS='Red and green are left for wrong and right.';
     // The look of what is picked now, or of one board on the list.
     function styleNow(){
       const boards=current(),sample=st.kind==='pasuk'&&st.nums.length===1?o.chooser.sample():null;if(!boards.length)return;
       o.style({style:st.style,text:true,tiles:!!sample,items:style=>[{marks:marksOf(pagesOf(dressed(boards[0],style))[0])},...(sample?[{made:o.styledMade(sample,style)}]:[])],
-        note:style=>[pagesNote(dressed(boards[0],style)),sample&&/large/.test(style.size||'')?'On tiles, Large is as large as the boxes have room for.':'',NOTE].filter(Boolean).join(' '),
+        note:style=>[pagesNote(dressed(boards[0],style)),sample&&/large/.test(style.size||'')?'On tiles, Large is as large as the boxes have room for.':'',sample&&CHECKS,LATER].filter(Boolean).join(' '),
         done:style=>{st.style=style;drawPicked()}});
     }
     function styleOne(i){
       const b=st.list[i],tiles=!!b.made;
       o.style({style:tiles?b.made.activity.style:b.style,text:!tiles,tiles,title:b.title,items:style=>[tiles?{made:o.styledMade(b.made,style)}:{marks:marksOf(pagesOf(dressed(b,style))[0])}],
-        note:style=>[tiles?(style.size?'Large is as large as the boxes have room for.':''):pagesNote(dressed(b,style)),NOTE].filter(Boolean).join(' '),
+        note:style=>[tiles?(style.size?'Large is as large as the boxes have room for. ':'')+CHECKS:pagesNote(dressed(b,style)),!tiles&&LATER].filter(Boolean).join(' '),
         done:style=>{st.list[i]=tiles?{...b,made:o.styledMade(b.made,style)}:dressed(b,style);drawOut()}});
     }
     const boardsNow=()=>st.list.length?st.list:current();

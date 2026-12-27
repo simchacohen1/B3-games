@@ -167,3 +167,8 @@ test('Style: the usual look is what it was, in the regular weight',()=>{
   assert.equal(title.bold,true);assert.equal(body.plain,true);assert.equal(body.bold,undefined);assert.equal(body.font,'david');assert.equal(body.color,'#1f2937');
   assert.match(read('class-pointer-prototype/student-boards.js'),/if\(s\.plain===true\)out\.plain=true;/,'a boy\u2019s board keeps it');
 });
+
+test('Style: the note about changing words later is only for text, since tiles keep the look they were sent with',()=>{
+  const s=read('class-pointer-prototype/board-source-picker.js');
+  assert.match(s,/!tiles&&LATER\]/);assert.match(s,/LATER='Words you show as text /);
+});
