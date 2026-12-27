@@ -98,7 +98,7 @@ test('previous booklet words: history, only allowed practice, class locks and th
 
     // ---- practice: only his saved words of Week 1; nothing new, nothing later
     const plain = () => s.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'mc', n: 5 }, { game: 'mc2', n: 5 }]; });
-    await plain(); await s.locator('#oldGo').click(); await expect(s.locator('#v-q')).toBeVisible({ timeout: 20000 }); await expect(s.locator('#lvlTag')).toHaveText('Previous booklet'); await shot(s, 'practicing-saved-words');
+    await plain(); await s.locator('#oldGo').click(); await expect(s.locator('#v-q')).toBeVisible({ timeout: 20000 }); await expect(s.locator('#lvlTag')).toHaveText('Previous booklet'); await expect.poll(() => problems(s), { message: 'a question: nothing covers anything', timeout: 8000 }).toEqual([]); await shot(s, 'practicing-saved-words');
     const asked = await round(); console.log('no week set, asked: ' + asked.join(' ')); expect(asked.length).toBeGreaterThan(2); expect(asked.every(x => /^bk-w01-[124]$/.test(x)), asked.join(' ')).toBe(true);
     await s.locator('#finishBtn').click(); await expect(s.locator('#v-old')).toBeVisible({ timeout: 20000 });
     let now = await mine(s, SID, 'load'); expect(bk(now), 'no new booklet word').toEqual(all); expect(Object.keys(now.words).sort()).toEqual(Object.keys(before.words).sort());
