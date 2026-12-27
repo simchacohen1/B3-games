@@ -109,7 +109,8 @@ test.beforeAll(async ({ browser }) => {
   }
 });
 test.afterAll(async () => {
-  for (const p of pages) await p.evaluate(() => (window as any).firebase?.database().ref('posukPractice/chazara/students/' + sessionStorage.getItem('b3Games_studentId') + '/cycle').remove()).catch(() => undefined);
+  const soon = (x: Promise<unknown>) => Promise.race([x, new Promise(r => setTimeout(r, 5000))]);
+  for (const p of pages) await soon(p.evaluate(() => (window as any).firebase?.database().ref('posukPractice/chazara/students/' + sessionStorage.getItem('b3Games_studentId') + '/cycle').remove()).catch(() => undefined));
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
@@ -195,7 +196,7 @@ test('two tabs: closing one does not hide him while the other still runs', async
   await expect(chip(teacher, boys[1])).toHaveAttribute('data-state', 'heard');
 });
 
-test('slow connection still arrives; a dropped connection shows "no signal", then the entry is removed', async () => {
+test('slow connection still arrives; a page that stops answering shows "no signal"; a dropped connection is removed; both come back', async () => {
   const p = pages[2];
   const cdp = await p.context().newCDPSession(p);
   await cdp.send('Network.enable');
@@ -205,15 +206,25 @@ test('slow connection still arrives; a dropped connection shows "no signal", the
   await p.evaluate(() => { (window as any).__silentBoy = false; });
   await expect(chip(teacher, boys[2])).toHaveAttribute('data-state', 'heard', { timeout: 30000 });
   test.info().annotations.push({ type: 'slow', description: '1.5 s latency, 20 KB/s up: quiet and heard both reached the teacher' });
-  await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-  const t0 = Date.now();
-  await expect(chip(teacher, boys[2])).toHaveAttribute('data-state', /stale|none/, { timeout: 40000 });
-  const firstState = await chip(teacher, boys[2]).getAttribute('data-state').catch(() => 'none');
-  await shot(teacher, 'teacher-live-now-dropped-connection-no-signal-1366x768');
-  test.info().annotations.push({ type: 'dropped', description: `after ${Math.round((Date.now() - t0) / 1000)} s the teacher saw: ${firstState}` });
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-  // back online: his page keeps sending, so he comes back
+  // A page that stops answering (frozen tab, sleeping laptop): its connection stays open but nothing new arrives,
+  // so after 20 s the teacher sees "no signal"; when it wakes up he is back.
+  await cdp.send('Page.enable');
+  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+  let t0 = Date.now();
+  await expect(chip(teacher, boys[2])).toHaveAttribute('data-state', 'stale', { timeout: 45000 });
+  await shot(teacher, 'teacher-live-now-page-stopped-answering-no-signal-1366x768');
+  test.info().annotations.push({ type: 'stopped answering', description: `no signal after ${Math.round((Date.now() - t0) / 1000)} s` });
+  await cdp.send('Page.setWebLifecycleState', { state: 'active' });
   await expect(chip(teacher, boys[2])).toHaveAttribute('data-state', 'heard', { timeout: 45000 });
+  // A dropped connection: the server removes his entry (onDisconnect), so he is no longer shown as reviewing.
+  await p.evaluate(() => (window as any).firebase.database().goOffline());
+  t0 = Date.now();
+  await expect(chip(teacher, boys[2])).toHaveCount(0, { timeout: 45000 });
+  test.info().annotations.push({ type: 'dropped', description: `removed by the server ${Math.round((Date.now() - t0) / 1000)} s after the connection dropped` });
+  await p.evaluate(() => (window as any).firebase.database().goOnline());
+  await expect(chip(teacher, boys[2])).toHaveAttribute('data-state', 'heard', { timeout: 45000 });
+  test.info().annotations.push({ type: 'reconnect', description: 'back online: shown as voice heard again' });
 });
 
 test('Finish and leaving the page remove him at once; the roster never wrote points or progress', async () => {
