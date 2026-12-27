@@ -90,7 +90,6 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     const row = pp.locator('#table-teaching tbody tr', { has: pp.locator(`.rowbtn[data-arg='"${CLASS}"']`) }), cell = row.locator('td');
     await expect(cell.nth(2)).toHaveText('331 min (2 of 3 timed)');          // 3 opened, 31 minutes from 2 of them
     await expect(cell.nth(3)).toHaveText('11 no boys · 1 not known');        // 1 with boys
-    await expect(row).toContainText('Boys joined');
     await expect(row.locator('.clip').last()).toHaveAttribute('title', 'Spec Rabbi One (2), Not recorded (1)');
     for (const [w, h] of [[1366, 768], [1280, 720], [1024, 768]]) {
       await pp.setViewportSize({ width: w, height: h });

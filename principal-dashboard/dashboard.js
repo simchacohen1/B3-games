@@ -229,7 +229,7 @@
     /* Someone who taught here but is not on this principal's teacher list has no page of his own, so his name is not a link. */
     function whoBtn(t) { return t.outside ? esc(t.name) : nameBtn('teacher', t.id, t.name); }
     function unknownNote(r) {
-      var u = r.unknown, part = [[u.pointer, 'Class Pointer lesson', 'Class Pointer lessons'], [u.activities, 'Class Activities open', 'Class Activities opens'], [u.quiz, 'quiz', 'quizzes']].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[x[0] === 1 ? 1 : 2]; });
+      var u = r.unknown, part = [[u.pointer, 'Class Pointer open', 'Class Pointer opens'], [u.activities, 'Class Activities open', 'Class Activities opens'], [u.quiz, 'quiz', 'quizzes']].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[x[0] === 1 ? 1 : 2]; });
       return part.length ? 'No teacher recorded for ' + part.join(', ') + ': counted for the class only.' : '';
     }
 

@@ -138,6 +138,8 @@ test('Class Pointer page: opened, with boys, no boys and not known are apart, an
   assert.match(text(v.html), /Length not recorded/);
   const am = v.csv.lines.find(l => l[0] === 'B5 ET Morning'), H = v.csv.header, at = h => am[H.indexOf(h)];
   assert.deepEqual(['Opened', 'With boys', 'No boys joined', 'Not known', 'Minutes recorded', 'Times with a length', 'Status'].map(at), [3, 1, 1, 1, 31, 2, 'Boys joined']);
+  assert.doesNotMatch(v.html, /<th[^>]*>(<button[^>]*>)?Status/, 'Status is only in the CSV: with it the table scrolled sideways');
+  assert.match(v.html, /<span class="muted">Not known<\/span>/, 'a class with only unknown times does not say 0');
   const st = id => v.csv.lines.find(l => l[0] === id).at(-1);
   assert.equal(st('B3 ET'), 'Not known'); assert.equal(st('B5 ET Afternoon'), 'Not opened');
   const names = s => show(d, { page: 'teaching', status: s }).csv.lines.map(l => l[0]);
