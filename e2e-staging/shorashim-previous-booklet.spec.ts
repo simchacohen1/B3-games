@@ -16,8 +16,9 @@ const credentials = loadCredentials();
 const boyOf = (name: string) => credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && s.name === name);
 const withWords = boyOf('Test Student A2'), without = boyOf('Test Student A1');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
+const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
-test.skip(!SITE || !withWords || !without || !teacherAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.skip(!SITE || !withWords || !without || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
 const SID = 'test_student_alef2', OTHER = 'test_student_alef', NAME = 'TEST-SHORASHIM-OLDBOOK';
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -35,8 +36,8 @@ test('previous booklet words: history, only allowed practice, class locks and th
   test.setTimeout(14 * 60 * 1000);
   try { tempClass('delete', NAME); } catch (_) { /* nothing left over */ }
   const CLASS = tempClass('create', '--name', 'shorashim-oldbook', '--student', SID, '--student', OTHER, '--teacher', teacherAccount.uid);
-  const view = { viewport: { width: 1366, height: 768 } }, c1 = await browser.newContext(view), c2 = await browser.newContext(view), c3 = await browser.newContext(view);
-  const s = await c1.newPage(), o = await c2.newPage(), t = await c3.newPage(), errors: string[] = [];
+  const view = { viewport: { width: 1366, height: 768 } }, c1 = await browser.newContext(view), c2 = await browser.newContext(view), c3 = await browser.newContext(view), c4 = await browser.newContext(view);
+  const s = await c1.newPage(), o = await c2.newPage(), t = await c3.newPage(), owner = await c4.newPage(), errors: string[] = [];
   for (const p of [s, o, t]) { p.on('pageerror', e => errors.push(String(e))); p.on('dialog', d => d.accept().catch(() => undefined)); }
   const lists = JSON.parse(fs.readFileSync('shorashim/revamp/lists.json', 'utf8')).lists, booklet: any[] = lists.find((l: any) => l.key === 'booklet').entries;
   const mine = (p: Page, id: string, f: string, a: any = null): Promise<any> => p.evaluate(async ([f, a, cls, id]: any) => {
@@ -60,6 +61,9 @@ test('previous booklet words: history, only allowed practice, class locks and th
     await item.getByRole('button', { name: new RegExp('^' + act + ' ') }).click(); if (await t.locator('#confirm').isVisible()) await t.locator('#confirm').getByRole('button', { name: 'Close it now' }).click();
     await expect(item).toHaveAttribute('data-state', want, { timeout: 60000 });
   };
+  // the new lock is on only for this temporary class (staging's list of test classes), as in the other lock tests
+  const newLock = (on: boolean) => owner.evaluate(async ([cls, on]: any) => { await (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/oneLockSwitch/testClasses/' + cls).set(on ? true : null); }, [CLASS, on]);
+  const wipe = () => owner.evaluate(async cls => { const at = (window as any).firebase.database().ref('shorashimPath/b3-2026/' + cls); for (const x of ['lists', 'settings']) await at.child(x).remove().catch(() => undefined); }, CLASS);   // deleting the class leaves these
   // one round, always right; which words he was asked
   const round = async () => {
     const asked: string[] = []; let last = '';
@@ -75,7 +79,7 @@ test('previous booklet words: history, only allowed practice, class locks and th
   const SAVED: [string, boolean][] = [['bk-w01-1', true], ['bk-w01-2', false], ['bk-w01-4', false], ['bk-w04-1', false], ['bk-w04-2', true], ['bk-w12-3', true]];
   const bk = (d: any) => Object.keys(d.words || {}).filter(x => /^bk-/.test(x)).sort(), all = SAVED.map(x => x[0]).sort();
   try {
-    await signInAdult(t, teacherAccount, SITE);
+    await signInAdult(t, teacherAccount, SITE); await signInAdult(owner, ownerAccount, SITE); await wipe();
     await signInBoy(s, withWords!, CLASS); await signInBoy(o, without!, CLASS);
     for (const [p, id] of [[s, SID], [o, OTHER]] as [Page, string][]) { await load(p); await mine(p, id, 'clean'); await mine(p, id, 'start'); }
     await mine(s, SID, 'words', SAVED); await mine(o, OTHER, 'words', [['bk-w04-4', true]]);   // the other boy: only a card that Perakim saves too, so no booklet progress
@@ -116,20 +120,21 @@ test('previous booklet words: history, only allowed practice, class locks and th
     await open(o); await openMore(o); await expect(o.locator('#oldBtn'), 'a saved week opens nothing for the other boy').toBeHidden();
 
     // ---- the class locks: SOLS Shoroshim closed, Shorashim open
-    await lock('sols-shoroshim', 'Close'); await lock('shorashim', 'Open'); await open(s); await openOld(); await expect(s.locator('#oldGo')).toBeVisible(); await s.locator('#solsLink').click(); await s.waitForURL(/\/sols-shoroshim\//, { timeout: 30000 }); await expect(covered(s)).toBeVisible({ timeout: 60000 }); await shot(s, 'lock-sols-shoroshim-closed');
+    await newLock(true); await lock('sols-shoroshim', 'Close'); await lock('shorashim', 'Open'); await open(s); await openOld(); await expect(s.locator('#oldGo')).toBeVisible(); await s.locator('#solsLink').click(); await s.waitForURL(/\/sols-shoroshim\//, { timeout: 30000 }); await expect(covered(s)).toBeVisible({ timeout: 60000 }); await shot(s, 'lock-sols-shoroshim-closed');
     // both closed, then SOLS Shoroshim open and Shorashim closed: Shorashim's own lock covers the old words too
     await lock('shorashim', 'Close');
     for (const sols of ['Close', 'Open'] as const) { await lock('sols-shoroshim', sols); await s.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(covered(s)).toBeVisible({ timeout: 60000 }); await shot(s, 'lock-shorashim-closed-sols-' + sols.toLowerCase()); }
-    await lock('shorashim', 'Open'); await open(s);
+    await lock('shorashim', 'Open'); await open(s); await openOld(); await expect(s.locator('#oldCount')).toContainText('6 words saved');
 
     // ---- a class still assigned the old list: the entry is there for every boy, and Continue Learning goes by the week as before
     await teacherPage(); await t.locator('#changeList').click(); await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click(); await t.locator('#pickUse').click(); await expect(t.locator('#listName')).toHaveText(/3rd grade booklet/, { timeout: 30000 }); await t.waitForTimeout(1500);
     await open(o); await expect(o.locator('#lvlTag')).toHaveText('Week 4'); await openMore(o); await o.locator('#oldBtn').click(); await expect(o.locator('#oldGo')).toHaveText('Continue Learning'); await fits(o, 'class on the old list', 'class-still-on-the-old-list'); await o.locator('#oldGo').click(); await expect(o.locator('#v-home')).toBeVisible();
     expect(errors, 'no page errors').toEqual([]);
   } finally {
-    await lock('shorashim', 'Open').catch(() => undefined);
+    await newLock(false).catch(e => console.warn('cleanup of the lock switch failed', String(e).slice(0, 200)));
     for (const [p, id] of [[s, SID], [o, OTHER]] as [Page, string][]) { await load(p).catch(() => undefined); await mine(p, id, 'clean').catch(e => console.warn('cleanup failed', String(e).slice(0, 200))); }
-    for (const c of [c1, c2, c3]) await c.close().catch(() => undefined);
+    await wipe().catch(e => console.warn('cleanup failed', String(e).slice(0, 200)));
+    for (const c of [c1, c2, c3, c4]) await c.close().catch(() => undefined);
     try { tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
   }
 });
