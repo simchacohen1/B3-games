@@ -37,7 +37,8 @@ const FALLBACK = { he: Array.from({ length: 20 }, (_, i) => REAL[i + 1] || REAL[
 
 type Tile = { id: string; x: number; y: number; box: string };
 type Made = { activity: any; answers: Record<string, string[] | { all: string[] }> };
-const board = (p: Page) => p.evaluate(() => (window as any).ClassPointerBoards.exportBoard()) as Promise<any>;
+// One board alone is saved without a list of pages. Closed (null) while the teacher is on My Whiteboard.
+const board = (p: Page) => p.evaluate(() => { const f = (window as any).ClassPointerBoards.exportBoard(); return !f || f.pages ? f : { ...f, pages: [{ act: f.activity, tiles: f.tiles || [], strokes: f.strokes || [] }] }; }) as Promise<any>;
 const state = async (p: Page, i: number) => (await board(p)).pages[i] as { act: any; tiles: Tile[] };
 const boxSpot = (p: Page, act: any, id: string) => p.evaluate(({ act, id }) => { const b = (window as any).ClassPointerTiles.boxLayout(act).find((x: any) => x.id === id); return { x: b.x, y: b.y + b.h * .2 }; }, { act, id });
 async function drag(p: Page, where: string, from: { x: number; y: number }, to: { x: number; y: number }) {
@@ -136,7 +137,7 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
     await drag(p, '#myBoard', from, await boxSpot(p, s.act, box));
     await expect.poll(async () => (await state(p, 0)).tiles.find(x => x.id === id)?.box, { timeout: 10000 }).toBe(box);
   }
-  const work = async (p: Page) => JSON.stringify((await board(p)).pages.map((x: any) => [x.act, x.tiles, x.strokes]));
+  const work = async (p: Page) => JSON.stringify((await board(p))?.pages.map((x: any) => [x.act, x.tiles, x.strokes]));
   const mine = await Promise.all([A, B].map(work));
   await A.waitForTimeout(1500); await shot(A, 'boy-A-before-the-teacher-prepares');
 
@@ -145,11 +146,11 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   await expect(entry).toBeVisible(); await expect(entry).toBeEnabled({ timeout: 30000 });
   await t.waitForTimeout(3000);
   const see = (p: Page) => p.evaluate(() => { const b = document.querySelector('#myBoard') as HTMLElement | null; return JSON.stringify({ url: location.href, board: !!b && b.getClientRects().length > 0, title: document.title }); });
-  const before = await Promise.all([A, B].map(see));
+  const before = await Promise.all([A, B].map(see)), away = await Promise.all([A, B].map(work));
   for (const p of [A, B]) await p.evaluate(() => { const w = window as any, X = w.ClassPointerBoards, f = X.fromTeacher; w.__got = []; X.fromTeacher = (m: any) => { if (/^board-/.test(String(m?.type))) w.__got.push(m.type + (m.on === undefined ? '' : ':' + m.on)); return f(m); }; });
   const undisturbed = async (when: string) => {
     expect(await Promise.all([A, B].map(see)), when + ': the boys see what they saw').toEqual(before);
-    expect(await Promise.all([A, B].map(work)), when + ': their work is as it was').toEqual(mine);
+    expect(await Promise.all([A, B].map(work)), when + ': their boards are as they were').toEqual(away);
     for (const p of [A, B]) expect((await p.evaluate(() => (window as any).__got) as string[]).filter(x => x !== 'board-mode:false'), when + ': no whiteboard message').toEqual([]);
     expect(await t.evaluate(() => document.body.classList.contains('boards-on')), when + ': Student Whiteboards is not open').toBe(false);
   };
@@ -196,6 +197,14 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   await t.waitForTimeout(1500); await undisturbed('words on my whiteboard');
   await shot(t, 'teacher-words-on-my-own-whiteboard-private');
   await shot(A, 'boy-A-undisturbed-while-the-teacher-prepares');
+
+  // ---- The boys' own work was kept: going back to Student Whiteboards shows it again, untouched ----
+  await tab('whiteboards').click();
+  for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
+  await expect.poll(async () => JSON.stringify(await Promise.all([A, B].map(work))), { timeout: 30000, message: 'the work they had started is still there' }).toBe(JSON.stringify(mine));
+  await shot(A, 'boy-A-his-work-is-still-there');
+  await tab('teach').click(); await expect(entry).toBeEnabled({ timeout: 30000 }); await t.waitForTimeout(3000);
+  for (const p of [A, B]) await p.evaluate(() => { (window as any).__got.length = 0; });
 
   // ---- Send: a no changes nothing, a yes opens the boards with a fresh copy ----
   await entry.click(); await pasuk(17); yes = false; asked.length = 0;
