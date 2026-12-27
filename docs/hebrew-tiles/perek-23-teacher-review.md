@@ -73,9 +73,9 @@ All four are fixed on the draft, for Match the meanings only and for these pesuk
 - נָתַתִּי (pasuk 11, 13): “I gave”. On 13 Rashi explains it as ready to give, not already given.
 - גְּבֻלוֹ (pasuk 17): The meaning is settled for this pasuk, “its border”. Shoresh and pieces are still open.
 
-## Possible small pilot: 8 words, not approved yet
+## The pilot: 8 words, on staging to try
 
-The dictionary word of each is on the perek 23 list the owner approved on December 21, 2026. That approval covers the card and its meaning. It does not cover the shoresh, the pieces or the meaning of the exact form, so these still need a yes.
+The owner agreed on December 27, 2026 to try these eight on staging. They are not approved for sols.tools: that still needs a yes for each word. The dictionary word of each is on the perek 23 list approved on December 21, 2026. Shoresh, prefix and ending of all eight were compared, in every pasuk named here, with the Open Scriptures Hebrew Bible grammar data, and they agree. The English is ours.
 
 | Word | Pasuk | Shoresh | Pieces | Meaning | Teacher |
 |---|---|---|---|---|---|
@@ -87,3 +87,10 @@ The dictionary word of each is on the perek 23 list the owner approved on Decemb
 | שְׁמָעֵנוּ | 6 | שמע | שְׁמָעֵ + נוּ us | listen to us | ☐ OK ☐ Change ☐ Skip |
 | שְׁמָעֵנִי | 11, 13, 15 | שמע | שְׁמָעֵ + נִי me | listen to me | ☐ OK ☐ Change ☐ Skip |
 | וַיְדַבֵּר | 3, 8, 13 | דבר | וַ and + יְ he + דַבֵּר | and he spoke | ☐ OK ☐ Change ☐ Skip |
+
+Small choices to look at while trying them:
+
+- בְּאֶרֶץ: “in the land of”. “The” and “of” come from the next word (כְּנָעַן), so no piece is marked for them.
+- וַיְדַבֵּר: two prefixes, וַ “and” and יְ “he”. In Break down both go in the one Prefix box.
+- שְׁמָעֵנוּ, שְׁמָעֵנִי: “listen to us”, “listen to me”. “Hear us” and “hear me” are also possible.
+- הָאָרֶץ (pasuk 7, 12, 13): it is part of עַם הָאָרֶץ, “the people of the land”. The word alone is “the land”.

@@ -1,7 +1,18 @@
-# Hebrew Tiles, phase 3: the word activities (plan, not built)
+# Hebrew Tiles, phase 3: the word activities
 
-Nothing here is built or shown to boys until a teacher approves the word list (`perek-23-words.draft.json`, `approved: false`).
-Staging only, on the same draft as phases 1 and 2.
+**Built, on staging only (December 27, 2026): a pilot of eight words.** 🧱 Build the Word and ✂️ Break Down the Word, with the eight
+words in `class-pointer-prototype/board-words-core.js`. The owner agreed to try them on staging. The full list
+(`perek-23-words.draft.json`) is still `approved: false` and no page loads it.
+
+## Not built yet (next phases)
+
+1. The other words of the perek: the 25 open words on `perek-23-teacher-review.md` first need a teacher's answer.
+2. Related practice words from outside these eight (nearby perakim, Shorashim), once there is a checked list with places and pieces.
+3. מי אמר אל מי and על מי נאמר: speaker, listener and who it is about. Needs checked answers for each pasuk.
+4. Teach a Skill: pick a beginning or ending and its meaning, and find good pesukim for it. No automatic marks.
+5. Find the shoresh with an Alef-Beis keyboard, and typing the meaning (unsure answers wait for the teacher).
+6. Activity History by class and date. Needs its own plan and approval, because it saves new records.
+7. The same activities for Mishnah, only when there are checked words for it.
 
 ## Build the Word: which words
 
