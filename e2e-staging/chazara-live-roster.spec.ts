@@ -183,6 +183,27 @@ test('what is written: only s / v / c / at for each tab, a boy cannot read anoth
   }
 });
 
+test('a boy in two classes: the roster shows only this class\'s status; reading it directly is still allowed (limitation, reported)', async () => {
+  // Boy 6 is quiet here. His page in ANOTHER class (another teacher) would write an entry with that class: simulate it with
+  // his own sign-in (he may write only his own record).
+  const b = pages[5];
+  await b.evaluate(async () => {
+    const fb = (window as any).firebase;
+    const sid = (await fb.auth().currentUser.getIdTokenResult()).claims.b3StudentId;
+    await fb.database().ref('posukPractice/chazara/students/' + sid + '/live/otherclasstab').set({ s: 'on', v: true, c: 'TEST-SOME-OTHER-CLASS', at: fb.database.ServerValue.TIMESTAMP });
+  });
+  await teacher.waitForTimeout(4000);
+  await expect(chip(teacher, boys[5]), 'the other class\'s "voice heard" is not shown here').toHaveAttribute('data-state', 'quiet');
+  // What the current rule allows: any teacher of the boy (by the teacher–student index) can read his whole record directly.
+  const raw = await teacher.evaluate(async p => { try { const v = (await (window as any).firebase.database().ref(p).once('value')).val(); return Object.values(v || {}).map((e: any) => e.c); } catch (e: any) { return 'denied: ' + (e.code || e.message); } }, LIVE(boys[5].id));
+  test.info().annotations.push({ type: 'two classes', description: 'roster shows only this class; direct read by this class\'s teacher returned classes: ' + JSON.stringify(raw) });
+  await b.evaluate(async () => {
+    const fb = (window as any).firebase;
+    const sid = (await fb.auth().currentUser.getIdTokenResult()).claims.b3StudentId;
+    await fb.database().ref('posukPractice/chazara/students/' + sid + '/live/otherclasstab').remove();
+  });
+});
+
 test('two tabs: closing one does not hide him while the other still runs', async () => {
   const b = pages[1];
   // A boy's sign-in lives in his tab: a second tab opened from his page (like a link opened in a new tab) carries it over.
@@ -209,13 +230,14 @@ test('slow connection still arrives; a page that stops answering shows "no signa
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   // A page that stops answering (frozen tab, sleeping laptop): its connection stays open but nothing new arrives,
   // so after 20 s the teacher sees "no signal"; when it wakes up he is back.
-  await cdp.send('Page.enable');
-  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+  // (Paused in the debugger: none of his page's code runs, while the browser keeps the connection open.)
+  await cdp.send('Debugger.enable');
+  await cdp.send('Debugger.pause');
   let t0 = Date.now();
   await expect(chip(teacher, boys[2])).toHaveAttribute('data-state', 'stale', { timeout: 45000 });
   await shot(teacher, 'teacher-live-now-page-stopped-answering-no-signal-1366x768');
   test.info().annotations.push({ type: 'stopped answering', description: `no signal after ${Math.round((Date.now() - t0) / 1000)} s` });
-  await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+  await cdp.send('Debugger.resume');
   await expect(chip(teacher, boys[2])).toHaveAttribute('data-state', 'heard', { timeout: 45000 });
   // A dropped connection: the server removes his entry (onDisconnect), so he is no longer shown as reviewing.
   await p.evaluate(() => (window as any).firebase.database().goOffline());
