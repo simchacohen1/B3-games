@@ -62,12 +62,14 @@ function twoWrong(m: Made) {
   [list[0][0], list[other][0]] = [list[other][0], list[0][0]];
   return list;
 }
-// No two buttons or labels of a bar touch each other, and the page does not scroll.
+// No two buttons or labels of a bar touch each other, and the whiteboard fits on the screen.
 const crowded = (p: Page, bar: string) => p.evaluate(bar => {
   const seen = [...document.querySelectorAll(bar + ' button,' + bar + ' .boards-check-note,' + bar + ' .boards-title,' + bar + ' .boards-demo-private,' + bar + ' .board-score-large')].map(e => ({ t: (e.textContent || '').trim(), r: e.getBoundingClientRect() })).filter(x => x.r.width && x.r.height && x.t);
   const bad: string[] = [];
   for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) { const a = seen[i].r, b = seen[j].r; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(seen[i].t + ' / ' + seen[j].t); }
-  if (document.documentElement.scrollHeight > innerHeight + 1) bad.push('the page scrolls');
+  // (On a boy's computer the whiteboard covers his home page, so the whiteboard itself is measured, not the page under it.)
+  const view = document.querySelector(bar)!.parentElement!, v = view.getBoundingClientRect();
+  if (view.scrollHeight > view.clientHeight + 1 || v.bottom > innerHeight + 1) bad.push('the whiteboard does not fit on the screen');
   return bad;
 }, bar);
 
