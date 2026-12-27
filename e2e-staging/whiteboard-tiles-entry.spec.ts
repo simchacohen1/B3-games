@@ -248,11 +248,14 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   await expect(A.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 }); await tool(A, 'select').click();
   expect(await arrow(A, .3, .42), 'Select after a refresh').toBe('default');
 
-  // ---- Boy B, touch: tools by tap, a word by two taps ----
+  // ---- Boy B, touch: tools by tap, a word dragged with a finger (two taps are only for the Build and Break down boards) ----
   await tool(B, 'text').tap(); await tool(B, 'select').tap();
   const sb = await state(B, 0), box = made.activity.boxes[4].id, id = (made.answers[box] as string[])[0], from = sb.tiles.find(x => x.id === id)!, to = await boxSpot(B, sb.act, box);
   const r = (await B.locator('#myBoard .boards-focus canvas').first().boundingBox())!;
-  for (const s of [from, to]) { await B.touchscreen.tap(r.x + s.x * r.width, r.y + s.y * r.height); await B.waitForTimeout(150); }
+  const finger = await B.context().newCDPSession(B), at = (k: number) => [{ x: r.x + (from.x + (to.x - from.x) * k) * r.width, y: r.y + (from.y + (to.y - from.y) * k) * r.height }];
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (const k of [.2, .5, .8, 1]) { await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(k) }); await B.waitForTimeout(40); }
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect.poll(async () => (await state(B, 0)).tiles.find(x => x.id === id)?.box, { timeout: 10000 }).toBe(box);
   await shot(B, 'boy-B-touch-screen');
   expect(await crowded(A, '#myBoard .boards-bar')).toEqual([]);
