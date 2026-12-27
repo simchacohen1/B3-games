@@ -523,7 +523,7 @@
     if (!st.printPick.size) return;
     let area = $('printArea'); if (!area) { area = document.createElement('div'); area.id = 'printArea'; area.setAttribute('aria-hidden', 'true'); document.body.appendChild(area); }
     area.innerHTML = WB.sheets(printCards()).map(pageHTML).join('');
-    await Promise.race([Promise.all([...area.querySelectorAll('img')].map(i => (i.decode ? i.decode().catch(() => {}) : null))), new Promise(r => setTimeout(r, 6000))]);   // the pictures are there before the page is printed
+    await Promise.race([Promise.all([...area.querySelectorAll('img')].map(i => (i.decode ? i.decode().catch(() => {}) : null))), new Promise(r => setTimeout(r, 6000))]); [...area.querySelectorAll('img')].forEach(i => { if (i.complete && !i.naturalWidth) dropPic(i); });   // the pictures are there before the page is printed
     window.print();
   }
 
@@ -686,6 +686,9 @@
   }
   // a picture that does not load leaves just the word; among Hebrew answers all of them go, so what is left never gives the answer away
   document.addEventListener('error', ev => { const p = ev.target && ev.target.closest && ev.target.closest('.hpic'); if (!p) return; const set = p.closest('#choices, .choices.rc, #arena'); (set ? set.querySelectorAll('.hpic') : [p]).forEach(x => x.remove()); }, true);
+  // the Dictionary and the printed cards: a picture whose file is gone leaves just the word, never a broken-picture box
+  const dropPic = img => { const box = img && img.closest && img.closest('.ppic, .dictrow .wpic'); if (!box) return; if (box.classList.contains('ppic')) { box.closest('.pc').classList.add('nopic'); box.remove(); } else { box.classList.add('none'); box.textContent = ''; } };
+  document.addEventListener('error', ev => dropPic(ev.target), true);
   const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: helpPic(id, 'flash'), onDeco: url => { st.deco[id] = url; }, buttons }; };
   const gameCtx = onDone => ({ say, onDone, B, heb: id => hebPicHTML(id, st.act), hebPics, play: id => sayWord(ent(id).he, ent(id).en), points: () => st.pointsTotal, choicePics, enChoice, markPics });
 

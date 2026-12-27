@@ -42,7 +42,7 @@ test('approved artwork loads in the Dictionary and prints on the cards; the week
   // every picture in a box: the word, whether it really loaded, and whether it is inside its own space
   const imgs = (p: Page, box: string) => p.evaluate(b => Array.from(document.querySelectorAll(b + ' img')).map((i: any) => { const r = i.getBoundingClientRect(), h = i.parentElement.closest('.ppic, .wpic').getBoundingClientRect(); return { id: i.closest('[data-id]').dataset.id, ok: i.complete && i.naturalWidth > 20, src: i.currentSrc || i.src, inside: r.left >= h.left - 1 && r.right <= h.right + 1 && r.top >= h.top - 1 && r.bottom <= h.bottom + 1 }; }), box);
   const good = drawn.concat(upload).sort();
-  const right = (list: any[], what: string) => { expect(list.filter(x => x.ok).map(x => x.id).sort(), what).toEqual(good); expect(list.filter(x => !x.ok).map(x => x.id), what + ': only the missing file').toEqual([broken]); expect(list.filter(x => x.ok && !x.inside), what + ': inside its space').toEqual([]);
+  const right = (list: any[], what: string) => { expect(list.filter(x => x.ok).map(x => x.id).sort(), what).toEqual(good); expect(list.filter(x => !x.ok).map(x => x.id), what + ': a missing file leaves just the word, no broken-picture box').toEqual([]); expect(list.filter(x => x.ok && !x.inside), what + ': inside its space').toEqual([]);
     for (const x of list.filter(y => drawn.includes(y.id))) expect(x.src, 'the approved drawing of this word').toBe(SITE + '/shorashim/revamp/pics/' + DRAWN[x.id].split('/').pop()); };
   const printIt = async (p: Page, who: string) => {
     await expect(p.locator('#v-print')).toBeVisible({ timeout: 45000 }); await p.locator('#prNone').click(); await p.locator('#prWhat').selectOption('p24');
@@ -57,7 +57,7 @@ test('approved artwork loads in the Dictionary and prints on the cards; the week
     expect((pdf.match(/\/Type\s*\/Page\b/g) || []).length).toBe(4); expect(pdf).toMatch(/MediaBox\s*\[\s*0 0 612 792\s*\]/); expect((pdf.match(/\/Subtype\s*\/Image\b/g) || []).length, 'the artwork is in the printed file').toBeGreaterThanOrEqual(good.length);
     await p.emulateMedia({ media: 'print' }); await p.setViewportSize({ width: 816, height: 1056 });
     right(await imgs(p, '#printArea'), who + ' printed'); await expect(p.locator('#printArea .picemoji')).toHaveCount(0);
-    for (const id of bare) await expect(p.locator(`#printArea .side-front .pc[data-id="${id}"]`), 'no picture, no stand-in').toHaveClass(/nopic/);
+    for (const id of [...bare, broken]) await expect(p.locator(`#printArea .side-front .pc[data-id="${id}"]`), 'no picture, no stand-in').toHaveClass(/nopic/);
     expect(await p.evaluate(() => Array.from(document.querySelectorAll('#printArea .pc')).filter(c => c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1).length), 'nothing cut off').toBe(0);
     for (const i of [0, 1, 2]) { n += 1; await p.locator('#printArea .psheet').nth(i).screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + who + '-printed-page-' + (i + 1) + '.png') }); }
     await p.emulateMedia({ media: null }); await p.setViewportSize({ width: 1366, height: 768 });
@@ -73,7 +73,7 @@ test('approved artwork loads in the Dictionary and prints on the cards; the week
     for (let i = 0; i < 6 && await s.locator('#dictMore').count(); i++) await s.locator('#dictMore').click();
     for (const id of drawn.concat(upload, broken)) await box.locator(`.dictrow[data-id="${id}"]`).scrollIntoViewIfNeeded();
     await expect.poll(async () => (await imgs(s, '#dictBox')).filter(x => x.ok).length, { timeout: 15000 }).toBe(good.length); right(await imgs(s, '#dictBox'), 'Dictionary');
-    await expect(box.locator('.picemoji')).toHaveCount(0); for (const id of bare) await expect(box.locator(`.dictrow[data-id="${id}"] .wpic`)).toHaveClass(/none/);
+    await expect(box.locator('.picemoji')).toHaveCount(0); for (const id of [...bare, broken]) await expect(box.locator(`.dictrow[data-id="${id}"] .wpic`)).toHaveClass(/none/);
     await box.locator(`.dictrow[data-id="${drawn[3]}"]`).scrollIntoViewIfNeeded(); await fits(s, 'Dictionary'); await shot(s, 'boy-dictionary'); await s.locator('#dictBack').click();
     // ---- printed cards, for the boy and for his teacher
     await s.locator('#printBtn').click(); await printIt(s, 'boy');

@@ -65,3 +65,10 @@ test('the page: one Continue Learning button, no Booklet tab, a link to SOLS Sho
   assert.doesNotMatch(tile, /\.en\b|Pics|say\(/, 'Words I know shows Hebrew only');
   const dict = app.slice(app.indexOf('async function openDict'), app.indexOf('/* ---------- Print cards')); assert.doesNotMatch(dict, /saveWord|removeWord|saveProfile|savePoints/);
 });
+
+test('a picture whose file is gone leaves just the word in the Dictionary and on printed cards', () => {
+  const app = read('app.js');
+  assert.match(app, /const dropPic = img =>[^\n]*'\.ppic, \.dictrow \.wpic'[^\n]*classList\.add\('nopic'\)/);
+  assert.match(app, /addEventListener\('error', ev => dropPic\(ev\.target\), true\)/);
+  assert.match(app, /i\.complete && !i\.naturalWidth\) dropPic\(i\)/, 'also swept just before printing');
+});
