@@ -31,7 +31,9 @@ const canvas = (p: Page) => p.locator('#myBoard .boards-focus canvas').first();
 const question = (p: Page) => p.locator('#myBoard .boards-notice [role=alertdialog]');
 const drafts = (p: Page) => p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ftt-board-draft:')).map(k => localStorage.getItem(k) || '').join('\n'));
 async function draw(p: Page, from: [number, number], to: [number, number]) {
-  await p.locator('#fttAnnotate .fa-tool[data-tool="pen"]').click();
+  // Known, not from this work: the first tool pressed on a board that just opened can jump back to Select. So: press until Pen stays.
+  const pen = p.locator('#fttAnnotate .fa-tool[data-tool="pen"]');
+  await expect(async () => { await pen.click(); await p.waitForTimeout(300); await expect(pen).toHaveAttribute('aria-pressed', 'true', { timeout: 500 }); }).toPass({ timeout: 15000 });
   const r = (await canvas(p).boundingBox())!;
   await p.mouse.move(r.x + from[0] * r.width, r.y + from[1] * r.height); await p.mouse.down();
   await p.mouse.move(r.x + to[0] * r.width, r.y + to[1] * r.height, { steps: 12 }); await p.mouse.up();

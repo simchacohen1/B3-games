@@ -16,9 +16,24 @@ Checked on December 27, 2026 against `main` at 19d848bb5. Both problems are on `
 - Only the place changed. When the question is asked, what the two buttons do, and what is saved or deleted are the same as before. No points, rules or server change.
 - Tests: `e2e-staging/whiteboard-messages-room.spec.ts` (three window sizes), and unit tests in `class-pointer-whiteboard-round2` and `class-pointer-annotation-toolbar`.
 
+## Bring it back and a new activity (fixed on the draft)
+
+**Reproduced on staging, December 27, 2026, with fictional boys, before the fix:**
+
+- One activity: Bring it back put the old lines on top of the new tiles.
+- A list of two boards: Bring it back removed the whole list from that boy's page, and from his place on the teacher's grid. The other boy kept his.
+- After a refresh with an activity up, the page could ask on top of the activity, because a board with only tiles counts as empty. This one was shown by running the old page code in a unit test, not on staging.
+
+**The fix:** he is asked only when the old copy takes nothing of the teacher's away. That means nothing of the teacher's is on the board, or the copy was made on the very same activity.
+
+- When something new comes from the teacher, the question steps aside at once. Nothing is brought back or deleted.
+- The copy stays on his computer as before (up to 14 days), and he is asked again when his board is blank.
+- Not now still removes the copy, and only when he presses it. My files, saving, points and database rules are unchanged.
+- Tests: `e2e-staging/whiteboard-bring-back.spec.ts`, and unit tests in `class-pointer-whiteboard-round2` and `class-pointer-board-activities`.
+
 ## Seen, not changed
 
-1. **Bring it back replaces the whole board.** The question is asked when the board is empty. If the teacher sends an activity while the question is still open, pressing Bring it back puts the old whiteboard in place of the new activity on that boy's board. A safe fix would be to take the question away, and keep the saved copy, when something new arrives. That changes when a copy is offered, so it needs its own OK.
-2. **“My files is full”** is pinned to the same corner and covers the same place. The strip would suit it too.
-3. **The teacher's own whiteboard** still shows the question in the corner. That page has a different layout, so it needs its own small change.
-4. **The drawing tools** lie over about 18 pixels of the board's empty left edge on a boy's screen.
+1. **“My files is full”** is pinned to the same corner and covers the same place. The strip would suit it too.
+2. **The teacher's own whiteboard** still shows the question in the corner. That page has a different layout, so it needs its own small change.
+3. **The drawing tools** lie over about 18 pixels of the board's empty left edge on a boy's screen.
+4. **The first tool pressed** on a board that just opened can jump back to Select, so a boy has to press Pen twice. The toolbar opens a moment before the board is laid out and then sets its starting tool again. The same code is on `main`.
