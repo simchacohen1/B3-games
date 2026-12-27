@@ -39,6 +39,8 @@ async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls:
 }
 // no visible control or text box may sit on top of another one
 const overlaps = (p: Page) => p.evaluate(() => {
+  // a long list scrolls inside its own box: only the part of a row that is really on screen counts
+  const seen = (e: Element) => { const r = e.getBoundingClientRect(), l = e.parentElement && e.parentElement.closest('.knowbox, .allbox, .prlist, .prsheets'); if (!l) return r; const q = l.getBoundingClientRect(); return { left: Math.max(r.left, q.left), top: Math.max(r.top, q.top), right: Math.min(r.right, q.right), bottom: Math.min(r.bottom, q.bottom) }; };
   const els = Array.from(document.querySelectorAll('button, .choice, .say, .target, .tab, .tile, .sidecard, .feedback, .progress, .hud, .qsub, .gprompt, .prompt, .status')).filter((e: any) => {
     const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.closest('.hidden') && !e.closest('[data-overlap-ok]');
   }) as HTMLElement[];
@@ -46,7 +48,7 @@ const overlaps = (p: Page) => p.evaluate(() => {
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i], b = els[j]; if (a.contains(b) || b.contains(a)) continue;
     if (a.closest('.arena') && b.closest('.arena')) continue;
-    const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+    const x = seen(a), y = seen(b);
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
     if (w > 3 && h > 3) bad.push((a.className || a.tagName) + ' / ' + (b.className || b.tagName));
   }
