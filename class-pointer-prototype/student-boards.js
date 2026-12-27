@@ -1801,9 +1801,9 @@
       const script=document.createElement('script');script.src=new URL('../'+file,here||location.href).href;
       script.onload=resolve;script.onerror=()=>reject(Error('Could not load '+file));document.head.append(script);
     });
-    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1'),
+    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1'),add('class-pointer-prototype/board-base-words.js?v=20261227-base1'),
       add('class-pointer-prototype/board-words-core.js?v=20261227-pilot4').then(()=>add('class-pointer-prototype/board-words-picker.js?v=20261227-pilot4'))])
-      .then(()=>({cycle:window.ChazaraCycle,text:window.ChazaraPesukimText,find:Posuk.lookup(window.ShorashimBank,window.FTT_CHUMASH_VOCAB)}));
+      .then(()=>({cycle:window.ChazaraCycle,text:window.ChazaraPesukimText,find:{...Posuk.lookup(window.ShorashimBank,window.FTT_CHUMASH_VOCAB),base:window.ClassPointerBaseWords?.make(Posuk.norm)||null}}));
     posukParts.catch(()=>{posukParts=null});
     return posukParts;
   }
@@ -1816,7 +1816,7 @@
     // On My Whiteboard (no student boards open) the big buttons open the teacher's own practice board. Sending is a button of its own.
     const alone=()=>!!more.demo&&!!more.ready&&!more.ready();
     // (Put it in order is no longer offered. A board that was saved with it still opens and works.)
-    const kinds=[['meaning','💬 Match the meanings'],['shoresh','🌱 Find the shoresh']].map(([kind,name])=>{
+    const kinds=[['meaning','💬 Match the meanings'],['base','📗 Find the base word'],['shoresh','🌱 Find the shoresh']].map(([kind,name])=>{
       const card=el('div','boards-tiles-card'),go=button(name,'Send this activity to every board',()=>finish(kind,Posuk.rows(kind,list,find,place),!listing&&alone()?more.demo:undefined));
       const small=el('span','boards-tiles-count'),check=button('✎ Check words','See every word first, fill in what is missing or change it',()=>edit(kind));
       const line=el('div','boards-tiles-row');line.append(small,check);
@@ -1825,7 +1825,7 @@
       if(more.demo&&more.ready){const later=button('✓ Send to students…','Asks first, then opens a whiteboard on every student\'s screen with this activity',()=>finish(kind,Posuk.rows(kind,list,find,place),send));later.dataset.when='alone';extra.push(later)}
       if(more.add){const add=button('＋ Add to list','Make it one of several boards, one after the other',()=>finish(kind,Posuk.rows(kind,list,find,place),more.add));add.dataset.add='1';extra.push(add)}
       line.append(...extra);card.append(go,line);
-      cards.append(card);return{kind,name,go,small,check,extra};
+      cards.append(card);return{kind,name,card,go,small,check,extra};
     });
     function finish(kind,rows,to){
       const made=Posuk.make(kind,rows,Tiles.LIMITS);
@@ -1837,24 +1837,35 @@
     }
     function refresh(){
       for(const k of kinds){
+        // Base words: only for a perek that has a list of them.
+        if(k.kind==='base')k.card.hidden=!find?.base?.has(place);
         const waiting=!find,known=waiting||!list.length?0:Posuk.rows(k.kind,list,find,place).filter(r=>r.label).length;
         k.go.disabled=known<2;for(const b of k.extra){b.disabled=known<2;b.hidden=(listing&&b.dataset.add==='1')||(b.dataset.when==='open'&&alone()&&!listing)||(b.dataset.when==='alone'&&(!alone()||listing))}
         k.go.title=listing?'Add this activity to the list of boards':alone()?'Opens on your own practice board. No student sees it':'Send this activity to every board';k.go.textContent=(listing?'＋ ':'')+k.name;k.check.disabled=!list.length||waiting;
-        k.small.textContent=!list.length?'':waiting?(failed?'Could not load our words':'Loading…'):known+' of '+list.length+' words'+(known<2?' (fill in more)':'');
+        k.small.textContent=!list.length?'':waiting?(failed?'Could not load our words':'Loading…'):known+' of '+list.length+' words'+(known<2?' (fill in more)':'')+(k.kind==='base'?' · trial list':'');
       }
+    }
+    // Why a word has nothing filled in: it has no base word, a teacher still has to decide, or nobody has checked it yet.
+    function wordNote(kind,r){
+      const i=r.info;if(kind==='meaning'||!find?.base?.has(place))return'';
+      if(!i)return r.label?'':'not checked yet';
+      if(i.kind==='base')return kind==='base'?(i.shoresh?'shoresh: '+i.shoresh:''):'base word: '+i.base;
+      if(r.label)return'';
+      return i.kind==='same'?(kind==='base'?'already the base word':''):i.kind==='small'?'small word or name':'you decide'+(i.maybe&&kind==='base'?': '+i.maybe+'?':'');
     }
     function edit(kind){
       const rows=Posuk.rows(kind,list,find,place),grid=el('div','boards-tiles-words'),inputs=[];
       for(const r of rows){
         const wrap=el('label','boards-tiles-word'),input=el('input');input.type='text';input.dir=kind==='meaning'?'ltr':'rtl';input.value=r.label;input.maxLength=Tiles.LIMITS.label;
-        input.placeholder='left out';input.setAttribute('aria-label',(kind==='meaning'?'Meaning of ':'Shoresh of ')+r.word);
+        input.placeholder='left out';input.setAttribute('aria-label',({meaning:'Meaning of ',base:'Base word of ',shoresh:'Shoresh of '})[kind]+r.word);
         const word=el('span',null,r.word);word.lang='he';word.dir='rtl';wrap.append(word,input);grid.append(wrap);inputs.push(input);
+        const why=wordNote(kind,r);if(why&&r.label)wrap.append(el('small','boards-tiles-why',why));else if(why){input.placeholder='\u2066'+why+'\u2069';input.title='Left out: '+why}
       }
       const row=el('div','boards-tiles-row');
       const typed=()=>rows.map((r,i)=>({word:r.word,label:inputs[i].value}));
       if(alone()&&!listing)row.append(button('👁 Try it','Opens on your own practice board. No student sees it',()=>finish(kind,typed(),more.demo)));
       row.append(button(listing?'＋ Add to the list':alone()?'✓ Send to students…':'✓ Send to all boards',listing?'Make it one of the boards on your list':alone()?'Asks first, then opens a whiteboard on every student\'s screen':'Every student gets their own copy',()=>finish(kind,typed())),...(more.add&&!listing?[button('＋ Add to list','Make it one of several boards, one after the other',()=>finish(kind,typed(),more.add))]:[]),...(more.demo&&!(alone()&&!listing)?[button('👁 Try it','Do it yourself first, on your own practice board. No student sees it',()=>finish(kind,typed(),more.demo))]:[]),button('◀ Back','Back to the activities',()=>{editor.hidden=true;cards.hidden=false;note.textContent=''}));
-      editor.replaceChildren(el('strong',null,(kind==='meaning'?'Match the meanings':'Find the shoresh')+': a word with an empty box is left out.'),grid,row);
+      editor.replaceChildren(el('strong',null,({meaning:'Match the meanings',base:'Find the base word (trial list, for you to review)',shoresh:'Find the shoresh'})[kind]+': a word with an empty box is left out.'),grid,row);
       note.textContent='';cards.hidden=true;editor.hidden=false;inputs[0]?.focus();
     }
     root.append(cards,editor,note);

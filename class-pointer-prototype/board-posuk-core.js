@@ -3,7 +3,8 @@
 //
 //   order    the words come mixed up and the boxes are numbered 1, 2, 3…
 //   meaning  each box says what a word means (our own Shorashim words only, never an outside translation)
-//   shoresh  each box says a shoresh from our Shorashim word bank
+//   base     each box says the base word (dictionary form), nouns too: only where board-base-words.js has a list for the perek
+//   shoresh  each box says a shoresh from our Shorashim word bank, or from that same list
 //
 // make() returns the activity that goes to the boys and, separately, the answers. The answers stay on the teacher's page:
 // they are never part of the activity, a message or a saved board. Only the teacher's grid uses them (isRight, the small ✓).
@@ -13,8 +14,8 @@
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.ClassPointerPosuk=api;
 })(typeof window!=='undefined'?window:null,function(){
-  const KINDS=['order','meaning','shoresh'];
-  const INSTRUCTION={order:'Put the words in order',meaning:'Drag each word to its meaning',shoresh:'Drag each word to its shoresh'};
+  const KINDS=['order','meaning','base','shoresh'];
+  const INSTRUCTION={order:'Put the words in order',meaning:'Drag each word to its meaning',base:'Drag each word to its base word',shoresh:'Drag each word to its shoresh'};
   // Built from code numbers so no invisible character ever sits in this file.
   const ch=String.fromCharCode,range=(a,b)=>ch(a)+'-'+ch(b);
   const MAQAF=ch(0x5be),DAGESH=ch(0x5bc),PATACH=ch(0x5b7),KAMATZ=ch(0x5b8),SEGOL=ch(0x5b6);
@@ -120,7 +121,13 @@
   }
 
   // One row for each word: {word,label}. An empty label = we do not know it (the word is left out unless the teacher fills it in).
+  // For the base word and the shoresh there is also info (from board-base-words.js): what this word is, so a small word that has
+  // no base word is never mixed up with a word nobody has checked.
   function rows(kind,list,find,place=null){
+    if(kind==='base'||kind==='shoresh')return list.map(word=>{
+      const info=find?.base?.find(word,place)||null;
+      return{word,info,label:kind==='base'?(info?.kind==='base'?info.base:''):(find?.shoresh(word)||info?.shoresh||'')};
+    });
     return list.map((word,i)=>{
       if(kind==='order')return{word,label:String(i+1)};
       const special=find&&kind==='meaning'?inContext(list,i,place):null;

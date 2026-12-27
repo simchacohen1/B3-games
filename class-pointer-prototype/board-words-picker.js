@@ -19,7 +19,7 @@
     function chip(item){
       const b=button('','',()=>{on.has(item.word.word)?on.delete(item.word.word):on.add(item.word.word);draw();[...view.querySelectorAll('.boards-word-chip')].find(x=>x.dataset.word===item.word.word)?.focus()},'boards-word-chip');
       const he=el('bdi',null,item.word.word);he.lang='he';b.dataset.word=item.word.word;
-      b.append(he,el('span',null,item.word.meaning+(item.why?' · '+item.why+' · ':'')));if(item.why)b.append(el('bdi',null,refOf(item.pasuk)));
+      b.append(he,el('span',null,item.word.meaning+' · '+(item.why||'shoresh '+item.word.shoresh)+(item.why?' · ':'')));if(item.why)b.append(el('bdi',null,refOf(item.pasuk)));
       b.setAttribute('aria-pressed',String(on.has(item.word.word)));return b;
     }
     let from=null;

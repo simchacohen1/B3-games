@@ -1,12 +1,12 @@
 'use strict';
 // Class Pointer "🔤 Hebrew tiles", word activities: 🧱 Build the Word and ✂️ Break Down the Word.
 //
-// PILOT: eight words of Bereishis 23 the owner agreed to try on staging (December 27, 2026). It is not the word list in
-// docs/hebrew-tiles, which is still a draft: a word is here only when its place, pieces, shoresh and meaning are clear.
+// PILOT: eight words of Bereishis 23 the owner agreed to try on staging (December 27, 2026). It is not the longer word list for the perek, which is still a draft: a word is here only when its place, pieces, shoresh and meaning are clear.
 // The pieces were compared with the open Hebrew grammar data of the Open Scriptures Hebrew Bible; meanings are our own.
 //
 // Each word makes one board, with the same tiles and boxes as the other activities (board-tiles-core.js):
-//   build  the English is shown; the pieces, mixed with some that do not belong, go into boxes in order
+//   build  the English is shown; the pieces, mixed with some that do not belong, go into boxes in order. The main piece is called
+//          Base, because it has the nekudos of this word (דַבֵּר); the shoresh is only its letters (דבר)
 //   break  the word is shown; its letters go into Prefix, Shoresh and Ending (a box may stay empty)
 // Only the teacher's picker loads this file (loadPosukParts in student-boards.js). The answers are returned beside the activity and never sent. No DOM, no network.
 (function(root,factory){
@@ -73,7 +73,7 @@
     return[...take(WORDS.map(x=>x.base),1),...take(free('prefixes'),1),...take(free('endings'),1)];
   }
   function build(w,rand=Math.random){
-    const many=w.prefixes.length>1,right=[...w.prefixes.map((p,i)=>[p[0],many?'Prefix '+(i+1):'Prefix']),[w.base,'Shoresh'],...w.endings.map(p=>[p[0],'Ending'])];
+    const many=w.prefixes.length>1,right=[...w.prefixes.map((p,i)=>[p[0],many?'Prefix '+(i+1):'Prefix']),[w.base,'Base'],...w.endings.map(p=>[p[0],'Ending'])];
     let pool;const all=[...right.map(r=>r[0]),...others(w,rand)];
     for(let i=0;i<12;i++){pool=mix(all.map((text,n)=>({text,n})),rand);if(pool.some((t,at)=>at<right.length&&t.n!==at))break}
     const tiles=pool.map((t,i)=>({id:'t'+(i+1),text:t.text})),answers={};
