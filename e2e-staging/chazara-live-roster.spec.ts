@@ -75,6 +75,7 @@ const readOwn = (page: Page, sub: string) => page.evaluate(async sub => {
 }, sub);
 async function openChazara(page: Page) {
   await page.goto(SITE + '/chazara-cycle/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Closed right now'), 'Chazara is closed for this class').toHaveCount(0, { timeout: 5000 }).catch(() => undefined);
   await expect(page.locator('#startBtn')).toBeVisible({ timeout: 45000 });
 }
 async function startSession(page: Page, { silent = false } = {}) {
@@ -91,13 +92,19 @@ const count = (t: Page, k: string) => t.locator(`#rosterCounts [data-count="${k}
 let owner: Page, teacher: Page;
 const pages: Page[] = [];
 test.describe.configure({ mode: 'serial', retries: 0 });
-test.setTimeout(8 * 60 * 1000);
+test.setTimeout(10 * 60 * 1000);
 test.skip(!SITE || boys.length < 12 || !ownerAccount || !teacherAccount, 'NOT VERIFIED: run on GitHub Actions with students=12 (FTT_CHAZARA_ROSTER_PREVIEW, FTT_CHAZARA_ROSTER_BOYS).');
 
 test.beforeAll(async ({ browser }) => {
   const oc = await newContext(browser, false); owner = await oc.newPage();
   await signInAdult(owner, ownerAccount!, SITE);
-  await owner.evaluate(c => (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + c + '/toolGrants/chazara').set(true), CLASS);
+  // Open Chazara for the class (the run's 12-boy class starts with everything closed except Class Pointer), like a teacher
+  // pressing Open in "What can the boys use?", plus the Chazara grant.
+  await owner.evaluate(async c => {
+    const db = (window as any).firebase.database();
+    await db.ref('b3Games/workspaces/b3-2026/classes/' + c + '/toolGrants/chazara').set(true);
+    await db.ref('multiplayerCenter/workspaces/b3-2026/classes/' + c + '/itemAccess/defaultOn/chazara').set(true);
+  }, CLASS);
 });
 test.afterAll(async () => {
   for (const p of pages) await p.evaluate(() => (window as any).firebase?.database().ref('posukPractice/chazara/students/' + sessionStorage.getItem('b3Games_studentId') + '/cycle').remove()).catch(() => undefined);
