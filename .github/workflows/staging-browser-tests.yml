@@ -96,7 +96,7 @@ jobs:
           [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::bad branch name"; exit 1; }
           [[ "$SPECS" =~ ^[A-Za-z0-9._/\ ,-]+$ ]] || { echo "::error::bad spec list"; exit 1; }
           [[ "$BROWSERS" =~ ^[a-z,\ ]+$ ]] || { echo "::error::bad browser list"; exit 1; }
-          [[ "$STUDENTS" =~ ^([2-9]|1[0-2])$ ]] || { echo "::error::students must be a number from 2 to 12"; exit 1; }
+          [[ "$STUDENTS" =~ ^([2-9]|1[0-5])$ ]] || { echo "::error::students must be a number from 2 to 15"; exit 1; }
 
       - uses: actions/checkout@v4
         with:
