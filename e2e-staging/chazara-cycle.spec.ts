@@ -83,6 +83,13 @@ const callServer = (page: Page, body: Record<string, unknown>) => page.evaluate(
   return { status: r.status, data: await r.json().catch(() => ({})) as any };
 }, { url: FUNCTION, b: body });
 
+// How many Chazara payments (pointRequests chazaralive_<boy>_<today>_...) this boy has today. The owner may read these.
+async function chazaraPayments(page: Page) {
+  const sid = await page.evaluate(async () => (await (window as any).firebase.auth().currentUser.getIdTokenResult()).claims.b3StudentId);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const pre = 'chazaralive_' + sid + '_' + day + '_';
+  return owner.evaluate(pre => (window as any).firebase.database().ref('studentRewards/pointRequests').orderByKey().startAt(pre).endAt(pre + '\uf8ff').once('value').then((s: any) => Object.keys(s.val() || {}).length), pre);
+}
 async function openPage(page: Page) {
   await page.goto(SITE + PAGE, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#start')).toBeVisible({ timeout: 45000 });
@@ -263,6 +270,7 @@ test('boy 2: silent for a whole minute but presses Next once: his review progres
   test.skip(!serverReady, 'NOT VERIFIED: the staging server does not have the chazara-live actions');
   await boy2.reload(); await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 6', { timeout: 45000 });
   await boy2.evaluate(() => { (window as any).__silentBoy = true; });
+  const paymentsBefore = await chazaraPayments(boy2);
   await boy2.locator('#micBtn').click();
   await expect(boy2.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
   await boy2.locator('#minuteButtons .chip', { hasText: /^1 minute/ }).click();
@@ -278,12 +286,8 @@ test('boy 2: silent for a whole minute but presses Next once: his review progres
   await shot2(boy2, 'boy2-silent-minute-progress-counts-no-points');
   await boy2.locator('#afterDone').click();
   await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 1 of 6');
-  // The server paid him nothing for the silent minute: no payment record for him today (owner-readable pointRequests).
-  const sid2 = await boy2.evaluate(async () => (await (window as any).firebase.auth().currentUser.getIdTokenResult()).claims.b3StudentId);
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const prefix = 'chazaralive_' + sid2 + '_' + day + '_';
-  const paid = await owner.evaluate(pre => (window as any).firebase.database().ref('studentRewards/pointRequests').orderByKey().startAt(pre).endAt(pre + '\uf8ff').once('value').then((s: any) => Object.keys(s.val() || {}).length), prefix);
-  expect(paid, 'no Chazara payment for the silent boy today').toBe(0);
+  // The server paid him nothing for the silent minute: no new payment record (owner-readable pointRequests).
+  expect(await chazaraPayments(boy2), 'no new Chazara payment for the silent minute').toBe(paymentsBefore);
 });
 
 test('teacher report: list size from what the class learned, each boy\'s place, minutes, points and sessions', async () => {
