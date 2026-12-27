@@ -64,7 +64,7 @@ async function arrow(p: Page, x: number, y: number) {
   await p.mouse.move(X - 4, Y - 4); await p.mouse.move(X, Y); await p.waitForTimeout(150);
   return p.evaluate(([X, Y]) => getComputedStyle(document.elementFromPoint(X, Y)!).cursor, [X, Y]);
 }
-const tool = (p: Page, name: string) => p.locator(`#fttAnnotate [data-tool="${name}"]`);
+const tool = (p: Page, name: string) => p.locator(`#fttAnnotate .fa-tool[data-tool="${name}"]`);
 
 // The buttons in the teacher's top rows do not touch each other, at this size and on a smaller laptop.
 async function crowdedTop(p: Page) {
@@ -222,7 +222,7 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   await t.waitForTimeout(1500); await shot(t, 'teacher-after-send-both-boards-open');
 
   // ---- The mouse arrow, boy A ----
-  const tileAt = (await state(A, 0)).tiles[0], free = { x: .03, y: .62 };
+  const tileAt = (await state(A, 0)).tiles[0], free = { x: .03, y: .5 };
   await tool(A, 'select').click();
   expect(await arrow(A, free.x, free.y), 'Select: a normal arrow').toBe('default');
   await shot(A, 'boy-A-select-is-a-normal-arrow');
@@ -230,12 +230,12 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   for (const [name, want] of [['pen', 'crosshair'], ['highlight', 'crosshair'], ['shape', 'crosshair'], ['text', 'text'], ['eraser', 'cell'], ['pointer', 'default']]) { await tool(A, name).click(); expect(await arrow(A, free.x, free.y), name).toBe(want); }
   // The keyboard: the tool button is reached and pressed without a mouse.
   await tool(A, 'pen').focus(); await A.keyboard.press('Enter'); expect(await arrow(A, free.x, free.y), 'pen by keyboard').toBe('crosshair');
-  await drag(A, '#myBoard', { x: .03, y: .62 }, { x: .09, y: .68 });
+  await drag(A, '#myBoard', { x: .03, y: .5 }, { x: .09, y: .53 });
   await tool(A, 'select').focus(); await A.keyboard.press('Space');
-  expect(await arrow(A, .06, .65), 'over his own line: move').toBe('move');
+  expect(await arrow(A, .06, .515), 'over his own line: move').toBe('move');
   const strokes = async () => (await board(A)).pages[0].strokes;
   await expect.poll(async () => (await strokes()).length).toBe(1); const drawn = JSON.stringify(await strokes());
-  await drag(A, '#myBoard', { x: .06, y: .65 }, { x: .08, y: .65 });
+  await drag(A, '#myBoard', { x: .06, y: .515 }, { x: .08, y: .515 });
   await expect.poll(async () => JSON.stringify(await strokes()), { message: 'select-drag still moves the line' }).not.toBe(drawn);
   // Words can still be dragged with Select, and the score is right.
   for (const b of made.activity.boxes) { const now = await state(A, 0), id = (made.answers[b.id] as string[]).find(x => !now.tiles.find(y => y.id === x)!.box)!;
