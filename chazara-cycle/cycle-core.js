@@ -280,7 +280,7 @@
   // Saved as { sefer: 'Bereishis', perakim: { p21: true, p22: true }, taught: { p22: '1-12,15' }, updatedAt }. The "p" keeps
   // the database from turning the perakim into an array. A perek with no "taught" line = every pasuk of it was learned; with
   // one = only those pesukim (owner, 27 Dec 2026). Every boy of the class reviews exactly these pesukim: his list fills itself,
-  // he never ticks "I know this". No choice = nothing chosen yet (his page says so; pesukim he saved earlier stay his).
+  // he never marks pesukim himself. No choice = nothing chosen yet (his page says so; pesukim he saved earlier stay his).
   // "1-12, 15" -> [1..12, 15], kept inside 1..max. Dashes may be -, – or —.
   function parseRanges(text, max) {
     const top = Math.floor(Number(max)) || 0, out = new Set();
