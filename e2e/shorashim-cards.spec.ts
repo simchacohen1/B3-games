@@ -45,7 +45,7 @@ test('the whole day: cards, a matching check, cards, a multiple choice check, st
   expect(await pts()).toBe(9999 + 5 * 3 + 1);
   let back = false; while (await page.locator('#cdMain').isVisible()) { if ((await page.locator('#cdHe').innerText()) === EN.get(ids[0]).he) back = true; await card(page); } expect(back, 'the missed word came back').toBe(true);
   // multiple choice, with the pictures
-  await expect(page.locator('#cdAsk')).toContainText('What does this word mean? 1 of 4'); await expect(page.locator('#cdBoard .hpic')).toBeVisible(); await sweep(page, 'choice');
+  await expect(page.locator('#cdAsk')).toContainText('What does this word mean? 1 of 4'); await expect(page.locator('#cdBoard .choice .cpic'), 'every answer has its own picture').toHaveCount(4); await sweep(page, 'choice');
   for (let i = 1; i <= 4; i++) { await expect(page.locator('#cdAsk')).toContainText(`${i} of 4`, { timeout: 5000 }); const h = (await page.locator('#cdBoard .prompt .he').innerText()).trim(), on = await page.locator('#cdBoard .choice').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.id!)); await page.locator(`#cdBoard .choice[data-id="${on.find(x => EN.get(x).he === h)}"]`).click(); }
   for (let i = 0; i < 80 && !(await page.locator('#cdDone').isVisible()); i++) {
     if (await page.locator('#cdMain').isVisible()) { await card(page); continue; }
