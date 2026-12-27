@@ -39,7 +39,7 @@
       const boards=n+' board'+(n===1?'':'s'),act=(label,title,run,cls)=>{const b=button(label,title,run,cls);b.disabled=!n;return b};
       if(!listing)go.append(act('✓ Send '+boards+' to students','Every student gets a fresh copy, one word on each board',()=>o.send(make()),'main'));
       go.append(act('👁 Try '+(n===1?'it':'them'),'Do it yourself first, on your own practice board. No student sees it',()=>o.demo(make())),
-        act('＋ Add to list','Put these with your other boards, one after the other',()=>{const list=make();close();o.add(list)}));
+        act('＋ Add to list','Put these with your other boards, one after the other',()=>{const list=make();close();if(o.add(list)!==false)key='';}));
       go.append(el('span','boards-tiles-note','Trial words, for you to review.'));view.append(go);
     }
     return{root,setStyle(style){look=style},

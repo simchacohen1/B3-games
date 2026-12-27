@@ -160,7 +160,7 @@
     }
     // Several boards at once (one word on each): all of them, or none when there is no room.
     function addAll(list){
-      if(st.list.length+list.length>20){say('That is more than 20 boards. Send these first.');return}
+      if(st.list.length+list.length>20){say('That is more than 20 boards. Send these first.');return false}
       st.list.push(...list.map(made=>({title:made.name,made})));clearPick();drawPicked();say('Added. Pick the next one, or press a button to make the boards.');
     }
     // An activity from the cards goes on the list as a board of its own.

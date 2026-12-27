@@ -153,6 +153,8 @@ test('one word on each board: words picked, tried privately, sent as fresh copie
   await expect(picker.locator('.boards-src-chip')).toHaveCount(3);
   await nums.getByLabel('Posuk 6', { exact: true }).click();
   await picker.getByRole('button', { name: /Break down the word/ }).click();
+  // After Add to list the ticks start fresh: the practice word is not ticked by itself.
+  await expect(words.locator('.boards-word-chip[aria-pressed=true]')).toHaveCount(2);
   await chips.nth(1).click();
   await shot(t, 'teacher-break-down-choices');
   await words.getByRole('button', { name: /Add to list/ }).click();
