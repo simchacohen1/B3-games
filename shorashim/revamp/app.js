@@ -7,7 +7,7 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, WB = window.ShorashimWordbook, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-rvdone', 'v-perakim', 'v-allwords', 'v-extra', 'v-matchpick', 'v-match', 'v-matchdone', 'v-more', 'v-dict', 'v-print'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-rvdone', 'v-perakim', 'v-allwords', 'v-old', 'v-extra', 'v-matchpick', 'v-match', 'v-matchdone', 'v-more', 'v-dict', 'v-print'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); markBack(v); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
@@ -96,7 +96,7 @@
     st.weekSet = w.set; return tagRoots(L.weekBank(entries, w.week));
   }
   /* the words practice may use now: in the Booklet this week's first */
-  const practiceWords = () => (byWeek() ? L.weekWords(st.bank, st.words, { done: ((st.profile && st.profile.completed) || []).includes(1), day: st.day }) : st.words);
+  const practiceWords = () => (st.side === 'booklet' ? st.words : byWeek() ? L.weekWords(st.bank, st.words, { done: ((st.profile && st.profile.completed) || []).includes(1), day: st.day }) : st.words);
   let builtinLists = null;
   const loadBuiltin = async () => builtinLists || (builtinLists = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists || []));
   let perakimData = null;
@@ -139,6 +139,39 @@
     document.querySelectorAll('#tabs .tab[data-tab]').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.removeAttribute('aria-disabled'); b.title = on ? '' : 'Open ' + (TAB_NAME[b.dataset.tab] || ''); });
     $('perekNow').textContent = tab === 'perek' ? ': ' + st.side.slice(1) : '';
   }
+  /* My previous booklet words (owner 2026-12-27): the weekly booklet is in SOLS Shoroshim now. What he saved here before stays: every saved word is shown, and he
+     may practice only those in the weeks his class has open (lists.js oldBooklet). Nothing new is opened, and looking saves nothing. Only on the More screen, and
+     only for a boy who has such words or whose class is still on that list. */
+  const hasOld = () => (st.main && st.main.key === 'booklet') || L.hasOldBooklet(st.allWords);
+  async function openOld() {
+    keepWords();
+    const entries = (await loadBuiltin()).find(l => l.key === 'booklet').entries, w = L.weekNow(await st.readWeek(), S.schoolDay(), L.weekBank(entries, 1).weeks);
+    if (st.mode === 'speed' || st.mode === 'review' || st.mode === 'place' || st.round) return;   // he started playing while it loaded
+    st.oldBook = Object.assign({ entries, week: w.week, set: w.set }, L.oldBooklet(entries, st.allWords, w.week)); st.oldWeek = 0; renderOld();
+  }
+  function renderOld() {
+    const o = st.oldBook, stat = id => E.statusOf(st.allWords[id]), n = o.weeks.reduce((t, x) => t + x.words.length, 0), m = o.weeks.reduce((t, x) => t + x.words.filter(e => stat(e.id) === 'mastered').length, 0);
+    const at = o.weeks.find(x => x.week === st.oldWeek) || o.weeks.find(x => x.open) || o.weeks[0], own = st.main.key === 'booklet', later = n - o.open.length;
+    $('oldCount').textContent = n ? n + (n === 1 ? ' word' : ' words') + ' saved · ' + m + ' mastered' : '';
+    $('oldNote').textContent = !n ? 'You have no saved booklet words yet.' : !later ? 'These are the booklet words you saved here before.'
+      : (o.set ? 'Your class is on Week ' + o.week : 'No week is set for your class') + ', so you can practice your words of ' + (o.week > 1 ? 'weeks 1 to ' + o.week : 'Week 1') + '. The later ones are saved here to look at.';
+    $('oldWeeks').innerHTML = o.weeks.map(x => { const k = x.words.filter(e => stat(e.id) === 'mastered').length; return '<button type="button" class="weekbtn' + (k === x.words.length ? ' ok' : '') + (x === at ? ' on' : '') + '" data-week="' + x.week + '" aria-pressed="' + (x === at) + '" aria-label="Week ' + x.week + ', ' + k + ' of your ' + x.words.length + ' saved words mastered' + (x.open ? '' : ', only to look at') + '"><b>' + x.week + '</b><small>' + (x.open ? '' : '👁 ') + k + '/' + x.words.length + '</small></button>'; }).join('');
+    const TAG = { mastered: '<span class="ktag m">✓ Mastered</span>', needs: '<span class="ktag l">Learning</span>', learning: '<span class="ktag l">Learning</span>' };
+    $('oldHead').textContent = at ? 'Week ' + at.week + (at.open ? '' : ' (only to look at)') : '';
+    $('oldBox').innerHTML = !at ? '' : at.words.map(e => { const pic = pictureOf(e.id); return '<li class="allrow" data-id="' + esc(e.id) + '"><span class="wpic">' + (pic ? Pics.html(pic, '') : '') + '</span><span class="he" dir="rtl" lang="he">' + esc(e.he) + '</span><span class="en">' + esc(e.en) + '</span><button type="button" class="say hear" data-say="' + esc(e.en) + '" aria-label="Hear ' + esc(e.en) + '">🔊 Hear it</button>' + (TAG[stat(e.id)] || TAG.learning) + '</li>'; }).join('');
+    $('oldGo').textContent = own ? 'Continue Learning' : 'Practice ' + (o.open.length === 1 ? 'this 1 word' : 'my ' + o.open.length + ' words'); $('oldGo').classList.toggle('hidden', !own && !o.open.length);
+    show('v-old');
+  }
+  /* A normal round with only these words: the same games, points and mastery rules, saved on the same word records. Afterwards he is back on the list he came from. */
+  function practiceOld() {
+    if (st.main.key === 'booklet') return st.side ? useTab('vocab1') : renderHome();   // his class is still on the booklet: Continue Learning already goes by its weeks
+    const bank = L.oldBookletBank(st.oldBook.entries, st.allWords, st.oldBook.week); if (!bank) return renderOld();
+    keepWords(); st.oldBack = onPerek() ? perekNo() : ''; st.borrowed = {};
+    st.side = 'booklet'; st.bank = tagRoots(bank); st.words = {}; bank.levels.forEach(l => l.ids.forEach(id => { st.words[id] = st.allWords[id]; }));
+    st.profile = E.updateProfile(bank, st.words, { start: 1, theme: st.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
+    st.hist = []; st.levelQueue = []; markTabs(); begin();
+  }
+  async function leaveOld() { const p = st.oldBack; await useTab(p ? 'perek' : 'vocab1', p); if (!st.main.needTest || p) await openOld(); }
   async function useTab(tab, perek) {
     const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : ''), perakim = tab === 'perek' ? await loadPerakim() : null;
     if (perakim && !perakim.perakim[perek]) throw new Error('no perek ' + perek);
@@ -162,7 +195,7 @@
   const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile) paintTop(); if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
   const topName = () => (byWeek() ? 'Week ' + st.bank.week : 'Level ' + levelInfo().n);   // the Booklet always shows the week his class is in
   /* No level at the top of the page (owner 2026-12-26): only the perek he is on, or the week when his class's own list is the Booklet. */
-  const paintTop = () => { $('lvlTag').textContent = onPerek() ? 'Perek ' + perekNo() : byWeek() ? topName() : ''; $('lvlTag').dataset.level = levelInfo().n; };
+  const paintTop = () => { $('lvlTag').textContent = st.side === 'booklet' ? 'Previous booklet' : onPerek() ? 'Perek ' + perekNo() : byWeek() ? topName() : ''; $('lvlTag').dataset.level = levelInfo().n; };
   const STAR_AT = [1, 10, 25, 50, 100];   // words mastered (all levels) for 1..5 stars under My words on home
   /* His level, the same everywhere (top of the page, home, side): "Level 3: 3 of 5 mastered, 2 more to finish". A level is done only at 5 of 5. */
   function levelInfo(at) {
@@ -229,6 +262,7 @@
   }
   const openMore = () => { renderHome(); show('v-more'); };
   function renderHome() {
+    if (st.side === 'booklet') { pairsEnd(); st.mode = 'learn'; clearTimeout(st.autoTimer); st.round = null; leaveOld().catch(e => { console.error(e); status('Could not open this. Please try again.', true); }); return; }   // after practicing his previous booklet words
     pairsEnd(); st.mode = 'learn'; clearTimeout(st.autoTimer);
     const li = levelInfo(byWeek() ? st.weekShown || 1 : 0);   // the Booklet opens on this week; tapping another week shows its words
     paintTally(); $('levelTitle').textContent = lvName(li.n); $('tiles').classList.toggle('weeks', byWeek());
@@ -253,7 +287,7 @@
     const next = pick();
     $('planText').textContent = byWeek() ? weekText() : Q.homeText({ reviews: E.reviewsDue(st.words, st.day), hasNew: !!next && next.reason === 'new' || hasFresh(), allDone: !next });
     $('startBtn').disabled = !next;
-    renderRetestBtn();
+    renderRetestBtn(); $('oldBtn').classList.toggle('hidden', !hasOld());
     hud(); applyTheme(st.profile.theme);
     show('v-home');
   }
@@ -983,6 +1017,7 @@
     const up = E.updateProfile(st.bank, st.words, st.profile);
     st.profile = Object.assign({}, up.profile, { lastActive: Date.now(), totalActiveSeconds: Math.min(999999999, (st.profile.totalActiveSeconds || 0) + Math.max(0, st.tot.seconds - st.secSaved)) });
     st.secSaved = st.tot.seconds;
+    up.events = up.events.filter(ev => !(ev.type === 'levelUp' && (st.bank.levels[ev.level - 1] || {}).part));   // previous booklet words: only a whole week is a finished week, as before
     st.events = st.events.concat(up.events);
     up.events.forEach(ev => { if (ev.type === 'levelUp') { st.levelQueue.push(ev.level); st.pointsTotal += R.LEVEL_BONUS; st.points += R.LEVEL_BONUS; st.tot.points += R.LEVEL_BONUS; if (st.round) st.round.levelUps.push(ev.level); } });
     if (up.events.length) { checkUnlocks(); hud(); savePoints(); }
@@ -1193,6 +1228,8 @@
     $('prWhat').onchange = () => { $('prFind').value = ''; renderPrint(); $('prList').scrollTop = 0; }; $('prFind').oninput = () => renderPrint();
     $('prAll').onclick = () => choosePrint(printList().map(c => c.id)); $('prNone').onclick = () => { st.printPick = new Set(); renderPrint(); };
     $('prList').onclick = ev => { const b = ev.target.closest('.prword'); if (!b) return; const id = b.dataset.id; if (st.printPick.has(id)) st.printPick.delete(id); else if (st.printPick.size >= WB.MAX_CARDS) return status('That is the most at one time: ' + WB.MAX_CARDS + ' cards.', false, 4000); else st.printPick.add(id); renderPrint(); };
+    $('oldBtn').onclick = () => openOld().catch(cannot); $('oldBack').onclick = () => openMore(); $('oldGo').onclick = () => practiceOld();
+    $('oldWeeks').onclick = ev => { const b = ev.target.closest('[data-week]'); if (b) { st.oldWeek = Number(b.dataset.week); renderOld(); } };
     $('knowBack').onclick = () => renderHome();
     document.querySelectorAll('.speedn').forEach(b => { b.onclick = () => speedBegin(Number(b.dataset.n)); });
     $('speedPickBack').onclick = () => renderHome();

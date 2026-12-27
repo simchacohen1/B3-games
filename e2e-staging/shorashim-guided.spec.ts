@@ -96,7 +96,7 @@ test('guided home, Words I know, Dictionary, print cards; old progress stays', a
       const t = await tctx.newPage(); t.on('pageerror', e => errors.push('teacher: ' + e)); await signInAdult(t, teacherAccount, SITE);
       const page = async () => { await t.goto(SITE + '/shorashim/revamp/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 }); };
       const week = (set: boolean) => t.evaluate(async ([cls, set]: any) => { const w = window as any, db = w.firebase.database(), ws = (w.B3SiteSettings && w.B3SiteSettings.workspaceId) || 'b3-2026', S = w.ShorashimStore, L = w.ShorashimLists; if (set) await S.writeList(db, ws, cls, L.WEEK_ID, L.weekStored(12, true, '2026-12-23')); return JSON.stringify((await S.readAllLists(db, ws, cls))[L.WEEK_ID]); }, [CLASS, set]);
-      await page(); const saved = await week(true); await page(); await expect(t.locator('#weekSel')).toHaveCount(0); await expect(t.locator('#boysBody tr')).toHaveCount(1);
+      await page(); const saved = await week(true); await page(); await expect(t.locator('#weekSel')).toBeHidden(); await expect(t.locator('#boysBody tr')).toHaveCount(1);
       await expect(t.locator('#solsLink')).toHaveAttribute('href', '../../sols-shoroshim/teacher.html?class=' + CLASS);
       for (const z of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }]) { await t.setViewportSize(z); await fits(t, 'teacher page ' + z.width); } await shot(t, 'teacher-page');
       await t.locator('#changeList').click(); await expect(t.locator('#mineRows')).not.toContainText(/week/i); await t.locator('#pickCancel').click(); expect(await week(false), 'the saved week is still there').toBe(saved);

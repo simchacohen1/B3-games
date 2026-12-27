@@ -746,3 +746,8 @@ body.boy #v-more .tile .he{font-size:clamp(19px,2.2vw,28px)}
 .linkrow{display:flex;gap:6px}.linkrow .linkbox{flex:1;min-width:0}.tlinks a{white-space:nowrap}
 body.teacher .tlinks{gap:5px}body.teacher .tlinks a{font-size:12.5px;padding:7px 8px}
 body.teacher .tswitch,body.teacher .tlist{padding:14px 18px}body.teacher .tlist .btn{padding:9px 16px;font-size:15px}
+/* My previous booklet words (boy) and Previous booklet (teacher) */
+.oldcard{grid-template-rows:auto auto auto auto minmax(0,1fr)}.oldcard .rule,.oldcard h3{margin:0}.oldcard .rwhead .btn{white-space:nowrap}
+.oldweeks{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}.oldweeks:empty{display:none}
+.mbox.oldbox{grid-template-rows:auto auto auto minmax(0,1fr) auto}.oldbox .weekbox{margin:0}
+.oldbox table{width:100%;border-collapse:collapse}.oldbox th,.oldbox td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}

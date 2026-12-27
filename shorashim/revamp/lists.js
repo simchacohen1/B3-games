@@ -168,5 +168,26 @@
     return out;
   }
 
-  return { WEEK_ID, sundayOf, weekStored, weekNow, weekBank, weekWords, perekBank, perekWords, perekList, ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, halves, toStored, fromStored, activeFor, hash8 };
+  /* ---------- "My previous booklet words" (owner 2026-12-27): the weekly booklet is in SOLS Shoroshim now, and what a boy saved here before stays his ----------
+     Perakim saves these few words on their booklet card too (perakim.json; a test keeps this list right), so by themselves they do not show that he used the booklet. */
+  const PEREK_CARDS = new Set('02-3 04-4 05-4 05-5 06-3 07-5 07-6 08-5 09-3 10-4 10-6 14-5 15-1 21-1 21-5 22-5 23-6 26-5 27-6 28-4 29-5'.split(' ').map(x => 'bk-w' + x));
+  const hasOldBooklet = words => Object.keys(words || {}).some(id => bookletWeekOf(id) && !PEREK_CARDS.has(id));
+  /* His saved booklet words, week by week. open = he may practice it now: only in the weeks the class's saved week allows (Week 1 when none is set), exactly as
+     before. The later ones are only to look at. A word he never saved is never in it. */
+  function oldBooklet(entries, words, week) {
+    const weeks = new Map(), ids = [];
+    (entries || []).forEach(e => { const n = bookletWeekOf(e.id); if (!n || !(words || {})[e.id]) return; if (!weeks.has(n)) weeks.set(n, { week: n, open: n <= week, words: [] }); weeks.get(n).words.push(e); if (n <= week) ids.push(e.id); });
+    return { weeks: Array.from(weeks.values()).sort((a, b) => a.week - b.week), open: ids };
+  }
+  /* The bank for practicing them: its "levels" hold only words he saved, so practice never finds a new one. The other words of the open weeks are there only as
+     the other answers of a question. part = he did not save the whole week, so finishing it is not a finished week. null = nothing he may practice now. */
+  function oldBookletBank(entries, words, week) {
+    const all = weekBank(entries, week), saved = new Set(oldBooklet(entries, words, all.week).open), levels = [];
+    all.levels.slice().sort((a, b) => a.week - b.week).forEach(l => { const ids = l.ids.filter(id => saved.has(id)); if (ids.length) levels.push({ n: levels.length + 1, week: l.week, ids, part: ids.length < l.ids.length }); });
+    if (!levels.length) return null;
+    const at = new Map(); levels.forEach(l => l.ids.forEach(id => at.set(id, l.n)));
+    return { key: 'booklet', name: 'Previous booklet words', week: all.week, weeks: all.weeks, entries: all.entries.map(e => Object.assign({}, e, { level: at.get(e.id) || 0 })), levels };
+  }
+
+  return { bookletWeekOf, PEREK_CARDS, hasOldBooklet, oldBooklet, oldBookletBank, WEEK_ID, sundayOf, weekStored, weekNow, weekBank, weekWords, perekBank, perekWords, perekList, ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, halves, toStored, fromStored, activeFor, hash8 };
 });

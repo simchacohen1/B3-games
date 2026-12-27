@@ -73,8 +73,8 @@ test('the page: weeks in the Booklet, levels everywhere else; same saved words; 
   assert.ok(app.includes('if (st.side || byWeek()) {'), 'a week is never saved as his level on My Path');
   assert.ok(app.includes('if (weekly) res.needTest = false;') && app.includes('words: practiceWords()'));
   assert.ok(app.includes('L.perekBank(perakim, perek, st.main.full)'), 'Perakim still knows every word of the class list');
-  // owner 2026-12-26: SOLS Shoroshim owns the weekly booklet, so the teacher sets no week here any more; a saved week still counts for the boys
-  for (const id of ['weekSel', 'weekAuto', 'weekNote', 'weekWords']) { assert.ok(!html.includes('id="' + id + '"')); assert.ok(!tl.includes("$('" + id + "')")); }
+  // owner 2026-12-26: SOLS Shoroshim owns the weekly booklet, so the page itself has no week box; the saved week is only in the "Previous booklet" window (2026-12-27)
+  assert.ok(!html.slice(0, html.indexOf('id="oldModal"')).includes('id="weekSel"') && html.includes('id="weekSel"')); assert.ok(!html.includes('id="weekWords"') && tl.includes("$('oldModal')") === false);
   assert.ok(app.includes('L.weekNow(await st.readWeek()'));
   assert.ok(!L.weekBank(booklet, 3).levels.some(l => l.was));
 });

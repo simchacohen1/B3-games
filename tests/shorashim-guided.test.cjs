@@ -59,7 +59,7 @@ test('the page: one Continue Learning button, no Booklet tab, a link to SOLS Sho
   const html = read('index.html'), app = read('app.js'), home = html.slice(html.indexOf('id="v-home"'), html.indexOf('id="v-more"'));
   assert.match(home, />Continue Learning</); assert.doesNotMatch(home, /levelTitle|lvMap|retestBtn/);
   assert.doesNotMatch(html, /data-tab="booklet"/); assert.match(html, /href="\.\.\/\.\.\/sols-shoroshim\/index\.html"/);
-  assert.doesNotMatch(read('teacher.html'), /weekSel|weekAuto/); assert.doesNotMatch(read('teacher-lists.js'), /WEEK_ID/);
+  const th = read('teacher.html'); assert.doesNotMatch(th.slice(0, th.indexOf('id="oldModal"')), /weekSel|weekAuto/, 'a week only inside the Previous booklet window');
   assert.match(read('teacher.js'), /delete custom\[L\.WEEK_ID\]/);   // the saved week stays in the database and is not shown as a list
   const know = app.slice(app.indexOf('function knowTile'), app.indexOf('function renderWall()')); const tile = know.slice(0, know.indexOf('function paintKnowCount'));
   assert.doesNotMatch(tile, /\.en\b|Pics|say\(/, 'Words I know shows Hebrew only');

@@ -103,7 +103,7 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
   const teacherPage = async () => { await t.goto(SITE + '/shorashim/revamp/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 }); };
   try {
     await signInAdult(t, teacherAccount, SITE); await teacherPage(); await week(null).catch(() => undefined); await teacherPage();
-    await expect(t.locator('#weekSel')).toHaveCount(0); await t.locator('#changeList').click(); await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click(); await t.locator('#pickUse').click(); await expect(t.locator('#listName')).toHaveText(/3rd grade booklet/, { timeout: 30000 }); await t.waitForTimeout(1500);
+    await expect(t.locator('#weekSel')).toBeHidden(); await t.locator('#changeList').click(); await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click(); await t.locator('#pickUse').click(); await expect(t.locator('#listName')).toHaveText(/3rd grade booklet/, { timeout: 30000 }); await t.waitForTimeout(1500);
     await signInBoy(s, boyA2!, CLASS); await open(); await mine('clean'); await mine('start');
 
     // ---- not set yet

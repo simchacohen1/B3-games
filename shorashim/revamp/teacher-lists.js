@@ -9,6 +9,7 @@
   /* ctx: { db, ws, classId, uid, S, L, vocab, builtin, settings, custom (map id -> stored), members: [sid], status(text, err), reload() } */
   function init(ctx) {
     const { db, ws, classId, S, L } = ctx;
+    let weekRec = ctx.week || null;   // the saved week of the previous booklet (lists.js weekNow)
     let chosen = ctx.settings.listKey || 'vocab1';
     let editing = null;          // { id|null, name, entries: [] }
     let sources = null;          // [{ key, label, entries }]
@@ -27,6 +28,30 @@
       $('listNote').textContent = /^c-/.test(key) ? 'Your own list.' : ((builtinMeta().find(x => x.key === key) || {}).note || '');
     }
 
+
+    /* ----- the previous booklet (owner 2026-12-27): the weekly booklet is in SOLS Shoroshim now. What the boys saved here stays, with the same week setting as before.
+       Shown only to a class that has such records, a saved week, or is still on that list. ----- */
+    const bookletWords = (ctx.builtin.find(l => l.key === 'booklet') || {}).entries || [], WEEKS = L.weekBank(bookletWords, 1).weeks, E = window.ShorashimEngine;
+    const dayText = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    const saved = (ctx.boys || []).filter(b => L.hasOldBooklet(b.words));
+    function paintWeek() {
+      const w = L.weekNow(weekRec, S.schoolDay(), WEEKS), own = current() === 'booklet';
+      $('weekSel').innerHTML = (w.set ? '' : '<option value="">Not set</option>') + Array.from({ length: WEEKS }, (_, i) => '<option value="' + (i + 1) + '"' + (w.set && w.week === i + 1 ? ' selected' : '') + '>Week ' + (i + 1) + '</option>').join('');
+      $('weekAuto').checked = w.auto; $('weekAuto').disabled = !w.set;
+      $('weekNote').textContent = (!w.set ? 'No week is set, so only saved words of Week 1 can be practiced.' : w.next ? 'Week ' + (w.week + 1) + ' starts ' + dayText(w.next) + '.' : w.week >= WEEKS ? 'This is the last week.' : 'Stays on Week ' + w.week + ' until you change it.')
+        + (own ? ' This class still uses the booklet as its word list, so the week also sets its new words.' : ' A boy only gets words he already saved, never new ones.');
+      $('oldRows').innerHTML = saved.map(b => { const o = L.oldBooklet(bookletWords, b.words, w.week), all = o.weeks.reduce((t, x) => t.concat(x.words), []), m = all.filter(e => E.statusOf(b.words[e.id]) === 'mastered').length, ws = o.weeks.map(x => x.week);
+        return '<tr data-sid="' + esc(b.sid) + '"><td>' + esc(b.name) + '</td><td>' + all.length + '</td><td>' + m + '</td><td>' + (ws.length === 1 ? ws[0] : ws[0] + ' to ' + ws[ws.length - 1]) + '</td><td>' + o.open.length + '</td></tr>'; }).join('') || '<tr><td colspan="5">No boy in this class has saved booklet words.</td></tr>';
+    }
+    async function saveWeek(week, auto) {
+      const before = weekRec; weekRec = L.weekStored(week, auto, S.schoolDay()); paintWeek();
+      try { await S.writeList(db, ws, classId, L.WEEK_ID, weekRec); ctx.status('Saved: Week ' + week); if (ctx.onWeek) ctx.onWeek(week); }
+      catch (e) { console.error(e); weekRec = before; paintWeek(); ctx.status('Could not save the week.', true); }
+    }
+    $('weekSel').onchange = () => { const n = Number($('weekSel').value); if (n) saveWeek(n, $('weekAuto').checked); };
+    $('weekAuto').onchange = () => { const w = L.weekNow(weekRec, S.schoolDay(), WEEKS); if (w.set) saveWeek(w.week, $('weekAuto').checked); };   // stays on the week it is now
+    $('oldBookBtn').classList.toggle('hidden', !(saved.length || weekRec || current() === 'booklet'));
+    $('oldBookBtn').onclick = () => { paintWeek(); show('oldModal', true); }; $('oldClose').onclick = () => show('oldModal', false);
 
     /* ----- choose a list ----- */
     function paintPick() {
