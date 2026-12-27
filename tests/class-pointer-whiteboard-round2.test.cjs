@@ -208,7 +208,7 @@ const wait=()=>new Promise(resolve=>setTimeout(resolve,5));
 const STUDENT={b3StudentRole:'student',b3StudentId:'stu1',b3ClassId:'et'};
 const DENIED={code:'storage/unauthorized',message:'Firebase Storage: User does not have permission to access this object.'};
 
-function harness({teacher=false,signedIn=true,deny=false,existing={},drafts={}}={}){
+function harness({teacher=false,signedIn=true,deny=false,existing={},drafts={},slot=null}={}){
   const objects=new Map(Object.entries(existing)),puts=[];
   const store={};for(const key of Object.keys(drafts))store[key]=drafts[key];
   const user=signedIn?{uid:'teacherA',getIdToken:async()=>'T',getIdTokenResult:async()=>({claims:teacher?{}:STUDENT})}:null;
@@ -229,7 +229,7 @@ function harness({teacher=false,signedIn=true,deny=false,existing={},drafts={}}=
   // The whiteboard on the page: its data and its id can be changed by the test.
   const state={data:null,id:'b0',imported:[]};
   const png=async()=>new Blob(['png'],{type:'image/png'});
-  const studentApi={exportBoard:()=>state.data,importBoard(data){state.imported.push(data);return true},exportPng:png,boardId:()=>state.id};
+  const studentApi={exportBoard:()=>state.data,importBoard(data){state.imported.push(data);return true},exportPng:png,boardId:()=>state.id,...(slot?{noticeSlot:()=>slot}:{})};
   const lessonApi={exportWhiteboard:async()=>state.data,importWhiteboard:async data=>{state.imported.push(data);return true},exportPng:png,boardId:()=>state.id};
   const window={FTTSavedWorkCore:Core,firebase,B3_FIREBASE_CONFIG:{},ClassPointerBoards:teacher?undefined:studentApi,ClassPointerPdf:teacher?lessonApi:undefined,
     ClassPointerDashboard:teacher?{ready:Promise.resolve({user:{uid:'teacherA'}})}:undefined,addEventListener(){},dispatchEvent(){}};
@@ -345,6 +345,24 @@ test('a board that was not saved before the page closed is offered back, and onl
   const other=harness({drafts:{'ftt-board-draft:studentFiles/et/other/':draft}});other.state.data=blankBoard;
   await other.auto.flush();await wait();await wait();
   assert.equal(walk(other.body).find(node=>node.attrs?.role==='alertdialog'),undefined);
+});
+
+test('the offer goes in the strip over the boy\'s board, never on top of the board; a page without a strip shows it as before',async()=>{
+  const key='ftt-board-draft:studentFiles/et/stu1/',draft=JSON.stringify({at:Date.now()-60000,json:JSON.stringify(withMark('s7'))});
+  const slot=new El('div'),h=harness({slot,drafts:{[key]:draft}});h.state.data=blankBoard;
+  await h.auto.flush();await wait();await wait();
+  const dialog=walk(slot).find(node=>node.attrs?.role==='alertdialog');
+  assert.ok(dialog,'it is in the strip');assert.doesNotMatch(dialog.style.cssText,/position:fixed/);
+  assert.equal(walk(h.body).find(node=>node.attrs?.role==='alertdialog'),undefined);
+  // Only the place changed: nothing is brought back or dropped until the boy answers.
+  assert.equal(h.state.imported.length,0);assert.equal(h.store[key],draft);
+  const plain=harness({drafts:{[key]:draft}});plain.state.data=blankBoard;
+  await plain.auto.flush();await wait();await wait();
+  assert.match(walk(plain.body).find(node=>node.attrs?.role==='alertdialog').style.cssText,/position:fixed/);
+  const boards=read('student-boards.js');
+  assert.match(boards,/view\.append\(bar,studentPages\.panel,notice,focus\)/);
+  assert.match(boards,/noticeSlot:\(\)=>boardOpen\(\)\?notice:null/);
+  assert.match(boards,/new ResizeObserver\(redraw\)\.observe\(focus\)/,'the board is fitted again when the strip comes or goes');
 });
 
 test('a board with something on it is never replaced by the offer',async()=>{

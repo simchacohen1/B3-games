@@ -842,7 +842,14 @@
     window.FTTAnnotate?.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Paste a picture or words you copied',hidden:!(on&&mode==='boards'&&!blocked&&!!Clip),
       items:()=>[{icon:'📋',label:'Paste',title:'Put the picture or words you copied on your whiteboard. You can also press Ctrl+V.',onClick:()=>clip.paste()}]}]);
     const full=button('⛶ Full screen','Full screen',()=>(expanded()?$('exitFullScreenLesson'):$('fullScreenLesson'))?.click());
-    bar.append(el('span','boards-spacer'));
+    // Short messages of the drawing toolbar use the free room of the top bar, never the board. Two lines at most; false = no room.
+    const hint=el('span','boards-spacer boards-tip');hint.setAttribute('role','status');let hintTimer=0;
+    function showHint(text){
+      hint.textContent=text;clearTimeout(hintTimer);
+      if(hint.getClientRects().length&&(hint.scrollHeight>hint.clientHeight+1||hint.scrollWidth>hint.clientWidth+1)){hint.textContent='';return false}
+      hintTimer=setTimeout(()=>{hint.textContent=''},4500);return true;
+    }
+    bar.append(hint);
     if(!B.embedded)bar.append(full);
     else{
       const back=button('↩ Back to Activity','Hide the whiteboard without losing your drawing',()=>{
@@ -864,7 +871,9 @@
     sharePanel.append(shareText,shareBtn,preview,shareNote);
     // Paused panel.
     const pausedPanel=el('div','board-panel');pausedPanel.append(el('p','board-panel-text','⏸ Your teacher paused this for you.'),el('p','board-panel-note','Please wait. Your teacher can turn it back on.'));
-    surface.appendChild(canvas);focus.append(surface,sharePanel,pausedPanel);view.append(bar,studentPages.panel,focus);stage.appendChild(view);shield(view);
+    surface.appendChild(canvas);focus.append(surface,sharePanel,pausedPanel);// A question about this whiteboard ("Bring it back?", saved-work.js) gets its own strip here. The board is made a little smaller meanwhile, never covered.
+    const notice=el('div','boards-notice');
+    view.append(bar,studentPages.panel,notice,focus);stage.appendChild(view);shield(view);
 
     // ui() runs on every drawn frame. Each write below happens only when the value changed: rewriting the same text or
     // flag on every frame while a line is being drawn kept the browser re-measuring and re-committing the whole page.
@@ -932,7 +941,7 @@
       pasteFromClipboard:()=>clip.paste(),
       // The text strip (size, bold, font, color, left / center / right) while words are typed or picked.
       textFormat:true,textSizeRange:[.01,.08],
-      label:'Drawing on your whiteboard. Your teacher sees it.',
+      label:'Drawing on your whiteboard. Your teacher sees it.',tip:showHint,
       rect:()=>{if(!boardOpen()||view.hidden||surface.hidden)return null;const r=canvas.getBoundingClientRect();return r.width&&r.height?r:null},
       getItems:()=>{const own=board.strokes.filter(item=>(item.by==='student'&&ownItem(item))||(!group&&item.by==='teacher'&&!item.locked)),pic=sentPicture();return pic?[pic,...own]:own},
       setItems(list){
@@ -1168,7 +1177,7 @@
       }else if(on&&mode==='boards'&&!blocked)applyTo(board,message,'teacher');
       redraw();return true;
     }
-    new ResizeObserver(redraw).observe(stage);document.addEventListener('fullscreenchange',redraw);
+    new ResizeObserver(redraw).observe(stage);new ResizeObserver(redraw).observe(focus);document.addEventListener('fullscreenchange',redraw);
     // ---------- Save and restore (used by "Save whiteboard") ----------
     // Everything on my board, in drawing order. A pasted picture is a mark with an `image`; `images` lists their ids.
     // One page of my board: its marks (a pasted picture is a mark with an `image`; `images` lists their ids), words, tiles and background.
@@ -1267,7 +1276,7 @@
       return true;
     }
     const exportPng=()=>boardOpen()?boardPng(board):Promise.reject(Error('Your whiteboard is not open.'));
-    window.ClassPointerBoards={fromTeacher,clearScreenMarks,exportBoard,importBoard,exportPng,boardId:()=>boardOpen()?'b'+boardSerial:null,newSlides:()=>newSlides(),reset(){clearScreenMarks();drawer.cancel();stopShare(false);on=false;blocked=false;mode='boards';chooseActivity(null,redraw);board=emptyBoard();show(false);syncAnnotate()}};
+    window.ClassPointerBoards={fromTeacher,clearScreenMarks,exportBoard,importBoard,exportPng,noticeSlot:()=>boardOpen()?notice:null,boardId:()=>boardOpen()?'b'+boardSerial:null,newSlides:()=>newSlides(),reset(){clearScreenMarks();drawer.cancel();stopShare(false);on=false;blocked=false;mode='boards';chooseActivity(null,redraw);board=emptyBoard();show(false);syncAnnotate()}};
     return;
   }
 

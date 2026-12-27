@@ -848,18 +848,25 @@
       if(key!==lastRectKey){lastRectKey=key;Object.assign(capture.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}
     }else lastRectKey='';
   }
-  function showTip(text){
+  // A surface with a place of its own for messages (`tip(text)`: true when the whole message fits there) shows them there, so
+  // nothing floats over the work. The message of the toolbar opening never floats on such a surface, even when there is no room.
+  function showTip(text,s=surface(),opening=false){
     if(!text||mode!=='open'){tip.hidden=true;return}
+    if(typeof s.tip==='function'){
+      let shown=false;try{shown=s.tip(text)===true}catch(e){console.warn('Drawing tools:',e)}
+      if(shown||opening){tip.hidden=true;return}
+    }
     tip.textContent=text;tip.hidden=false;
     const r=bar.getBoundingClientRect(),right=r.left+r.width/2>window.innerWidth/2;
     tip.style.left=Math.round(right?Math.max(4,r.left-270):r.right+10)+'px';tip.style.top=Math.max(8,Math.round(r.top+70))+'px';
     clearTimeout(showTip.timer);showTip.timer=setTimeout(()=>{tip.hidden=true},4500);
   }
 
+  let openFor=null;   // the surface the toolbar is opening for, when it is not on the screen yet (a whiteboard about to appear)
   function openBar(auto){
     if(!visible())return;
     autoOpened=!!auto;mode='open';sync();
-    const s=surface();if(!s.alwaysLabels)showTip(typeof s.label==='function'?s.label():s.label);
+    const s=openFor||surface();if(!s.alwaysLabels)showTip(typeof s.label==='function'?s.label():s.label,s,true);
   }
   function minimize(){
     if(mode==='hidden')return;
@@ -1490,7 +1497,7 @@
       on=!!on;if(reasons.has(name)===on)return;
       if(on){
         // Start with the surface's own tool: Hand on a page (the student keeps working), Pen on a whiteboard.
-        reasons.add(name);mount();const s=stack[stack.length-1]||surface();st.tool=s.defaultTool&&supports(s,s.defaultTool)?s.defaultTool:'pointer';lastSurface=null;openBar(true);return}
+        reasons.add(name);mount();const s=stack[stack.length-1]||surface();st.tool=s.defaultTool&&supports(s,s.defaultTool)?s.defaultTool:'pointer';lastSurface=null;openFor=name==='whiteboard'?s:null;openBar(true);openFor=null;return}
       reasons.delete(name);
       if(!visible())return hideAll();
       if(!reasons.size&&autoOpened&&role==='teacher')mode='mini';

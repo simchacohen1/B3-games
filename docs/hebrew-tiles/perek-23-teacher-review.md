@@ -61,13 +61,17 @@ Not used by any page until it is approved. Nothing here is approved yet. “Skip
 
 - שְׁנֵי (pasuk 1): Match the meanings gives “two”. It should be “the years of”.
 - וַיָּקׇם (pasuk 17, 20): Match the meanings gives “and he got up”, but it is about the field.
+- הָעֵץ (pasuk 17): Match the meanings gives “the tree”. Here it is all the trees.
+- גְּבֻלוֹ (pasuk 17): Match the meanings gives “his border”. Here it is the field’s.
+
+All four are fixed on the draft, for Match the meanings only and for these pesukim only: “the years of”, left out, “the trees”, “its border”. This does not answer the questions about shoresh or pieces above.
 
 ## Also check (not on the first list of 25)
 
 - לִסְפֹּד (pasuk 2): The draft says “to mourn”. The approved card says “Eulogized”.
 - וַיִּשְׁמַע (pasuk 16): “And he heard”, or “and he listened” (he agreed to the price)?
 - נָתַתִּי (pasuk 11, 13): “I gave”. On 13 Rashi explains it as ready to give, not already given.
-- גְּבֻלוֹ (pasuk 17): “Its border” (the field’s) in the draft. The site’s word bank says “his border”.
+- גְּבֻלוֹ (pasuk 17): The meaning is settled for this pasuk, “its border”. Shoresh and pieces are still open.
 
 ## Possible small pilot: 8 words, not approved yet
 

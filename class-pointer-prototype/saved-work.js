@@ -373,6 +373,8 @@
       kind:teacherPage?'lesson-whiteboard':'student-board',
       // Which whiteboard is open (a new one is a new id): the automatic save keeps one file for one board.
       id:()=>{try{return owner?.boardId?.()??null}catch(_){return null}},
+      // Where a question about this whiteboard goes, so it never lies over it (a student's own board has a strip for it).
+      slot:()=>{try{return owner?.noticeSlot?.()||null}catch(_){return null}},
       canSave:typeof owner?.[read]==='function',canOpen:typeof owner?.[write]==='function',
       read:()=>owner[read](),write:data=>owner[write](data),
       picture:async()=>{try{return typeof owner.exportPng==='function'?await owner.exportPng():null}catch(_){return null}}
@@ -1215,10 +1217,11 @@
       // Only a board with nothing on it, or one that is exactly what is already saved, can be replaced: never one with unsaved work.
       if(!now||!(blank(now)||(savedJson&&JSON.stringify(now)===savedJson)))return;
       const box=h('div','ftt-autosave-restore');box.setAttribute('role','alertdialog');box.setAttribute('aria-label','Restore your whiteboard');
-      box.style.cssText='position:fixed;left:14px;bottom:52px;z-index:2147483647;max-width:min(92vw,360px);padding:12px 14px;border-radius:14px;background:#fff;color:#1f2937;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #2563eb';
+      const slot=api.slot();
+      box.style.cssText=slot?'display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;color:#1f2937;font:600 14px system-ui,sans-serif':'position:fixed;left:14px;bottom:52px;z-index:2147483647;max-width:min(92vw,360px);padding:12px 14px;border-radius:14px;background:#fff;color:#1f2937;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #2563eb';
       const when=new Date(draft.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'});
       box.append(h('div',null,'Your last whiteboard ('+when+') was not saved before the page closed.'));
-      const row=h('div');row.style.cssText='display:flex;gap:8px;margin-top:10px';
+      const row=h('div');row.style.cssText=slot?'display:flex;gap:8px':'display:flex;gap:8px;margin-top:10px';
       row.append(button('Bring it back',async()=>{
         box.remove();paused++;
         try{if(!await api.write(data))throw Core.plain('Open your whiteboard first, then try again.');dropDraft(draft)}
@@ -1226,7 +1229,7 @@
         finally{paused--}
         void run(true);
       },'main'),button('Not now',()=>{box.remove();dropDraft(draft);void offerRestore(api)}));
-      box.append(row);document.body.append(box);
+      box.append(row);(slot||document.body).append(box);
     }
     function start(){
       if(started||typeof setInterval!=='function')return;started=true;

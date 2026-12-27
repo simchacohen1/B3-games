@@ -29,6 +29,13 @@
 .student-board.boards-annotated .boards-bar{padding-left:84px}
 .student-board.boards-annotated .boards-focus{padding-left:84px}
 @media(max-height:560px){.student-board.boards-annotated .boards-bar{padding-left:84px}}
+/* Messages on my board have their own room: a short one in the free part of the top bar, a question in a strip under it. */
+.boards-tip{flex:1 1 0;min-width:0;max-height:32px;overflow:hidden;padding:0 6px;color:#475569;font-size:12px;font-weight:600;line-height:16px}
+.boards-notice{flex:none;padding:6px 12px;background:#eff6ff;border-bottom:1px solid #bfdbfe}
+.boards-notice:empty{display:none}
+.student-board.boards-annotated .boards-notice{padding-left:124px}
+.boards-notice button{min-height:32px;padding:4px 12px;border:1px solid #93b4ec;border-radius:10px;background:#fff;color:#1e3a8a;font:700 13px system-ui,sans-serif;box-shadow:none;cursor:pointer}
+.boards-notice button.main{background:#2563eb;border-color:#2563eb;color:#fff}
 
 /* Teacher grid: tile sizes are set by student-boards.js so every board fits at once. */
 .boards-grid{flex:1;min-height:0;display:grid;gap:10px;padding:10px;align-content:center;justify-content:center;overflow:auto}
