@@ -120,6 +120,9 @@ test('one door: every old lock screen shows what the boys really have, with oppo
     await expect(t.locator('#whatBoysBtn')).toBeHidden(); await expect(t.locator('#gameLockStatus')).toBeHidden();
     await expect(t.locator('#mcSettingsBtn')).toBeVisible();
     await shown(t);
+    // "Back to teacher home" never covers the class name beside it.
+    const back = (await t.locator('#b3BackNav').boundingBox())!, name = (await t.locator('#fttTeacherClassBtn').boundingBox())!;
+    expect(back.x + back.width <= name.x || back.y >= name.y + name.height || back.y + back.height <= name.y, JSON.stringify({ back, name })).toBe(true);
     await shot(t, tag + '-arcade-line');
     await t.locator('#mcOpenNowChange').click();
     await expect(t).toHaveURL(lockPage, { timeout: 30000 });

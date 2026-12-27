@@ -210,7 +210,8 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     // The plan saved above opens Homework every day 5–8 pm (after school) and Recess games 10–12 on days off. The answer at the
     // top follows that plan, so what it should say depends on the time this test runs (it failed at 5:38 pm on 21 Dec 2026).
     const at = nyNow();
-    if (at.minute >= 17 * 60 && at.minute < 20 * 60) {
+    const dayOff = at.day === 'sat' || at.day === 'sun';   // the time after school is for school days only; days off have their own
+    if (!dayOff && at.minute >= 17 * 60 && at.minute < 20 * 60) {
       await expect(page.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now');
       await expect(page.locator('#bannerList')).toContainText('Homework');
       await expect(page.locator('#bannerList')).not.toContainText('Recess games');
