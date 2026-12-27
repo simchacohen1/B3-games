@@ -123,7 +123,7 @@ async function settle(before: Record<string, any>) {
 
 let owner: Page, boyPage: Page, sid = '';
 let oldPayments: Record<string, any> = {};
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', retries: 0 });   // a retry would start again on a day that already has points
 test.setTimeout(10 * 60 * 1000);
 test.skip(!SITE || !CLASS || !boy || !ownerAccount || !teacherAccount, 'NOT VERIFIED: set FTT_CHAZARA_POINTS_PREVIEW, FTT_CHAZARA_POINTS_CLASS and the fictional staging credentials to run this');
 
@@ -157,8 +157,7 @@ test('the staging server has the new rate (3 points a minute, up to 20 minutes =
 test('1 minute of reading aloud = 3 points: one payment of 3, his balance up by exactly 3; a replayed report pays nothing more', async () => {
   const before = await session(1);
   await expect(boyPage.locator('#nextPoint')).toContainText('Next 3 points at', { timeout: 20000 });
-  await expect(boyPage.locator('#livePoints')).toHaveText('3 points', { timeout: 90000 });
-  await shot(boyPage, 'live-after-1-minute-3-points');
+  // (In a 1-minute session the minute ends with the session, so the 3 shows on the summary, not the live counter.)
   await expect(boyPage.locator('#after')).toBeVisible({ timeout: 90000 });
   await expect(boyPage.locator('#sumPoints')).toHaveText('3 points earned', { timeout: 30000 });
   await expect(boyPage.locator('#sumNote')).toHaveText('(3 points per completed minute)');
