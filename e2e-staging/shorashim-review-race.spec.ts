@@ -97,8 +97,10 @@ test('review cards first and one race over 5 words: what he sees and what is sav
     await s.locator('#cdSkip').click(); await expect(s.locator('#v-q, #v-intro, #v-meet').locator('visible=true').first()).toBeVisible(); await s.locator('a.back').first().click();
 
     // ---- one race over 5 words
-    await mine('clean'); await mine('learn', ids.slice(0, 12)); await open();
-    const race = async (ms: number) => { await s.evaluate(v => { (window as any).ShorashimGames.RACE.perWordMs = v; (window as any).ShorashimRounds.planRound = () => [{ game: 'race', n: 5 }]; }, ms); await s.locator('#startBtn').click(); await expect(s.locator('.racetrack')).toBeVisible({ timeout: 15000 }); };
+    await mine('clean'); await mine('start'); await mine('learn', ids.slice(0, 12)); await open();
+    const race = async (ms: number) => { await s.evaluate(v => { (window as any).ShorashimGames.RACE.perWordMs = v; (window as any).ShorashimRounds.planRound = () => [{ game: 'race', n: 5 }]; }, ms); await s.locator('#startBtn').click();
+      for (let i = 0; i < 30 && !(await s.locator('.racetrack').isVisible()); i++) { if (await s.locator('#v-meet').isVisible()) await s.locator('#meetGo').click(); await s.waitForTimeout(300); }   // new words are met first, never in the middle of a race
+      await expect(s.locator('.racetrack')).toBeVisible(); };
     const answer = async () => { // from what is on screen: the Hebrew names the word, or the English does
       const heb = await s.locator('.rcword .he').count(), t = (await s.locator(heb ? '.rcword .he' : '.rcword .en').first().innerText()).trim(), on = await s.locator('.rcanswers .choice').evaluateAll(l => l.map(b => (b as HTMLElement).dataset.id!));
       return on.find(i => (heb ? by.get(i).he : by.get(i).en) === t) || ''; };
@@ -108,10 +110,10 @@ test('review cards first and one race over 5 words: what he sees and what is sav
     await race(60000); await sweep('race'); const r0 = await mine('points'); const a = await run('win');
     await expect(s.locator('.rcpos')).toHaveText('🏁 You won the race!'); expect(new Set(a).size).toBe(5); await expect(s.locator('#v-done')).toBeVisible({ timeout: 10000 }); await s.waitForTimeout(1500);
     const won = (await mine('points')) - r0, w2 = await mine('words'); for (const id of a) expect([sum(w2[id].right), sum(w2[id].wrong)], id + ' once').toEqual([1, 0]);
-    await mine('clean'); await mine('learn', ids.slice(0, 12)); await open(); await race(200); const l0 = await mine('points'); const b = await run('lose');
+    await mine('clean'); await mine('start'); await mine('learn', ids.slice(0, 12)); await open(); await race(200); const l0 = await mine('points'); const b = await run('lose');
     await expect(s.locator('.rcgame')).toHaveAttribute('data-end', 'lost'); await expect(s.locator('#v-done')).toBeVisible({ timeout: 10000 }); await s.waitForTimeout(1500); const w3 = await mine('words'); for (const id of b) expect(sum(w3[id].right), id + ' still counts').toBe(1);
     expect(won - ((await mine('points')) - l0), 'the winning bonus comes once').toBe(5);
-    await mine('clean'); await mine('learn', ids.slice(0, 12)); await open(); await race(9000); const c = await run('mistake', 2);
+    await mine('clean'); await mine('start'); await mine('learn', ids.slice(0, 12)); await open(); await race(9000); const c = await run('mistake', 2);
     await expect(s.locator('#v-done')).toBeVisible({ timeout: 10000 }); await s.waitForTimeout(1500); const w4 = await mine('words'); c.forEach((id, i) => expect([sum(w4[id].right), sum(w4[id].wrong)], id).toEqual(i === 1 ? [0, 1] : [1, 0]));
     expect(errors).toEqual([]);
   } finally {
