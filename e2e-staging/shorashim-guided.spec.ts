@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { loadCredentials } from './staging-common';
+import { loadCredentials, signInAdult } from './staging-common';
 import { problems } from '../e2e/helpers/shorashim-layout';
 // Shorashim guided redesign, Phase 1 (owner 2026-12-26): simple home, Words I know as review words, the same in a perek, Dictionary, print cards, and the
 // teacher page without the booklet week. Old progress stays. Fictional staging accounts and the run's OWN temporary class.
@@ -90,6 +90,20 @@ test('guided home, Words I know, Dictionary, print cards; old progress stays', a
     await s.locator('#startBtn').click(); await expect(s.locator('#v-meet')).toBeVisible({ timeout: 30000 }); const he = (await s.locator('#meetHe').innerText()).trim();
     expect(bank.entries.filter((e: any) => mark.includes(e.id) || old.includes(e.id)).map((e: any) => e.he)).not.toContain(he); await shot(s, 'continue-learning-a-new-word');
     expect(errors).toEqual([]);
+    // ---- the teacher's page: no booklet week, a link to SOLS Shoroshim, and his Dictionary and Print cards; a saved week is left alone and is not shown as a list
+    const tctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    try {
+      const t = await tctx.newPage(); t.on('pageerror', e => errors.push('teacher: ' + e)); await signInAdult(t, teacherAccount, SITE);
+      const page = async () => { await t.goto(SITE + '/shorashim/revamp/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 }); };
+      const week = (set: boolean) => t.evaluate(async ([cls, set]: any) => { const w = window as any, db = w.firebase.database(), ws = (w.B3SiteSettings && w.B3SiteSettings.workspaceId) || 'b3-2026', S = w.ShorashimStore, L = w.ShorashimLists; if (set) await S.writeList(db, ws, cls, L.WEEK_ID, L.weekStored(12, true, '2026-12-23')); return JSON.stringify((await S.readAllLists(db, ws, cls))[L.WEEK_ID]); }, [CLASS, set]);
+      await page(); const saved = await week(true); await page(); await expect(t.locator('#weekSel')).toHaveCount(0); await expect(t.locator('#boysBody tr')).toHaveCount(1);
+      await expect(t.locator('#solsLink')).toHaveAttribute('href', '../../sols-shoroshim/teacher.html?class=' + CLASS);
+      for (const z of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }]) { await t.setViewportSize(z); await fits(t, 'teacher page ' + z.width); } await shot(t, 'teacher-page');
+      await t.locator('#changeList').click(); await expect(t.locator('#mineRows')).not.toContainText(/week/i); await t.locator('#pickCancel').click(); expect(await week(false), 'the saved week is still there').toBe(saved);
+      await t.locator('#dictLink').click(); await expect(t.locator('#v-dict')).toBeVisible({ timeout: 45000 }); await shot(t, 'teacher-dictionary');
+      await page(); await t.locator('#cardsLink').click(); await expect(t.locator('#v-print')).toBeVisible({ timeout: 45000 }); await t.locator('#prWhat').selectOption('p1'); await t.locator('#prAll').click(); await expect(t.locator('#prGo')).toBeEnabled(); await fits(t, 'teacher print cards'); await shot(t, 'teacher-print-cards');
+      expect(errors).toEqual([]);
+    } finally { await tctx.close().catch(() => undefined); }
   } finally {
     await mine('clean').catch(e => console.warn('cleanup failed', e)); await ctx.close().catch(() => undefined);
     try { tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }
