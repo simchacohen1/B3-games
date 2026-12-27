@@ -133,6 +133,7 @@
       get('.rcword').innerHTML = prompt(q, o); hold = 0;
       get('.rcanswers').innerHTML = '<div class="choices rc">' + q.choices.map(c => (!he && o.enChoice) ? o.enChoice(c, pics) : `<div class="cw${he ? '' : ' hasSay'}"><button type="button" class="choice${he ? ' he' : ''}${withPic(hp && hp[c.id])}" data-id="${esc(c.id)}"${he ? ' dir="rtl" lang="he"' : ''}>${esc(c.label)}${(hp && hp[c.id]) || ''}</button>${he ? '' : o.say(c.label)}</div>`).join('') + '</div>';
       if (!he && o.markPics) o.markPics(box.querySelector('.choices.rc'), pics);
+      if (!he) el.querySelectorAll('.choice').forEach(b => { b.classList.toggle('long', b.textContent.trim().length > 8); });   // a long meaning in smaller letters, so all of it fits
       el.querySelectorAll('.choice').forEach(b => b.onclick = () => {
         if (done || over) return;
         if (b.dataset.id !== q.answer) { mistakes++; b.classList.add('wrong'); b.disabled = true; pos.textContent = '✗ Not that one. Try another.'; hold = performance.now() + 1800; return; }

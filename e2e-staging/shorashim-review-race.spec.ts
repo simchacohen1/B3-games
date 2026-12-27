@@ -106,7 +106,7 @@ test('review cards first and one race over 5 words: what he sees and what is sav
       return on.find(i => (heb ? by.get(i).he : by.get(i).en) === t) || ''; };
     const run = async (name: string, miss = 0) => { const got: string[] = []; for (let i = 1; i <= 5; i++) { await expect(s.locator('#qCount')).toContainText(`Question ${i} of 5`, { timeout: 15000 }); const id = await answer(); expect(id, 'the answer is on the board').not.toBe('');
         if (i === miss) { await s.locator(`.rcanswers .choice:not([data-id="${id}"])`).first().click(); await expect(s.locator('.rcpos')).toContainText('Try another'); await shot(s, name + '-wrong-answer'); }
-        if (i === 3) await shot(s, name + '-middle'); await s.locator(`.rcanswers .choice[data-id="${id}"]`).click(); got.push(id); } await expect(s.locator('.rcgame')).toHaveAttribute('data-end', /won|lost/); await shot(s, name + '-end'); return got; };
+        if (i === 3) await shot(s, name + '-middle'); await s.locator(`.rcanswers .choice[data-id="${id}"]`).click(); got.push(id); } await expect(s.locator('.rcgame')).toHaveAttribute('data-end', /won|lost/); await s.waitForTimeout(650); await shot(s, name + '-end'); return got; };
     await race(60000); await sweep('race'); const r0 = await mine('points'); const a = await run('win');
     await expect(s.locator('.rcpos')).toHaveText('🏁 You won the race!'); expect(new Set(a).size).toBe(5); await expect(s.locator('#v-done')).toBeVisible({ timeout: 10000 }); await s.waitForTimeout(1500);
     const won = (await mine('points')) - r0, w2 = await mine('words'); for (const id of a) expect([sum(w2[id].right), sum(w2[id].wrong)], id + ' once').toEqual([1, 0]);

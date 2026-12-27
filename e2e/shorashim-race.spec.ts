@@ -41,13 +41,16 @@ const pace = (page: Page, ms: number) => page.addInitScript(v => { let g: any; O
 const right = async (page: Page) => { const id = await front(page); await page.locator(`.rcanswers .choice[data-id="${id}"]`).click(); return id; };
 const onQ = (page: Page, i: number) => expect(page.locator('#qCount')).toContainText(`Question ${i} of 5`, { timeout: 15_000 });
 
+/* "correct" and "not this one" are wholly inside their answer (they were cut off at the bottom) */
+const notCut = async (page: Page) => expect(await page.locator('.rcanswers .choice').evaluateAll(l => l.filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map(e => e.className)), 'nothing cut off in an answer').toEqual([]);
+
 /* plays 5 words; wrongAt = the questions where he taps a wrong answer first */
 async function play(page: Page, wrongAt: number[] = [], before = async (_i: number) => {}) {
   const ids: string[] = [];
   for (let i = 1; i <= 5; i++) {
     await onQ(page, i); await before(i); const id = await front(page);
-    if (wrongAt.includes(i)) { const c = await car(page); await page.locator(`.rcanswers .choice:not([data-id="${id}"])`).first().click(); await expect(page.locator('.rcpos')).toContainText('Try another'); expect(await car(page), 'a wrong answer does not move the car').toBe(c); }
-    await right(page); ids.push(id); expect(await car(page), `after word ${i}`).toBeCloseTo(i / 5, 5);
+    if (wrongAt.includes(i)) { const c = await car(page); await page.locator(`.rcanswers .choice:not([data-id="${id}"])`).first().click(); await expect(page.locator('.rcpos')).toContainText('Try another'); await notCut(page); expect(await car(page), 'a wrong answer does not move the car').toBe(c); }
+    await right(page); await notCut(page); ids.push(id); expect(await car(page), `after word ${i}`).toBeCloseTo(i / 5, 5);
     if (i < 5) await expect(page.locator('.rcgame[data-end]'), 'no finish before the last word').toHaveCount(0);
   }
   return ids;
@@ -88,6 +91,17 @@ test('leaving in the middle: the answered words stay saved, the race stops, and 
   let w = await saved(page); expect([sum(w[a].right), sum(w[b].right)]).toEqual([1, 1]); expect(Object.keys(w).filter(id => sum(w[id].right) + sum(w[id].wrong) > 0).sort()).toEqual([a, b].sort());
   await page.locator('#startBtn').click(); await expect(page.locator('.racetrack')).toBeVisible({ timeout: 15_000 }); await onQ(page, 1); expect(await car(page), 'a new race starts at the start').toBe(0); expect(await total(page)).toBe(t);
   expect(errors).toEqual([]);
+});
+
+test('the longest meanings of the whole word bank fit in an answer, also when it is marked', async ({ context, page }) => {
+  const long = BANK.entries.map((e: any) => e.en).sort((a: string, b: string) => b.length - a.length).slice(0, 60);
+  for (const pics of [true, false]) {
+    const p = pics ? page : await context.newPage(); await setUp(p, context, 'race', { pics }); await p.setViewportSize(SIZES[0]); await toRace(p, 'he');
+    for (const z of SIZES) { await p.setViewportSize(z); await p.waitForTimeout(300);
+      const bad = await p.evaluate(list => { const b = document.querySelector('.rcanswers .choice')!, t = Array.from(b.childNodes).find(x => x.nodeType === 3) || b.querySelector('.ctext')!, out: string[] = [];
+        for (const mark of ['', 'right', 'wrong']) for (const en of list) { t.textContent = en; b.classList.remove('right', 'wrong'); if (mark) b.classList.add(mark); b.classList.toggle('long', en.length > 8); if (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1) out.push(en + ' ' + mark); } return out; }, long);
+      expect(bad, `${pics ? 'with' : 'without'} pictures ${z.width}x${z.height}`).toEqual([]); }
+  }
 });
 
 /* ---------- only English is read, also on a computer with a Hebrew voice ---------- */
