@@ -87,7 +87,8 @@ test.beforeAll(async ({ browser }, info) => {
   test.setTimeout(30 * 60 * 1000);
   await takeLock();
   await getOwnerToken();
-  const slug = 'arcade-closed-' + info.project.name.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  // A new class name every run: the minutes a boy used in an earlier run today (kept under the class's Multiplayer Center record) must not count here.
+  const slug = 'arcade-' + info.project.name.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 4) + '-' + Date.now().toString(36).slice(-5);
   try { tempClass('delete', 'TEST-' + slug.toUpperCase()); } catch (_) { /* nothing left over */ }
   CLASS = tempClass('create', '--name', slug, '--closed', '--student', 'test_student_alef', '--student', 'test_student_alef2', '--teacher', teacherAccount!.uid!);
   s1 = await newPage(browser, 'boy1'); s2 = await newPage(browser, 'boy2');
@@ -97,6 +98,8 @@ test.beforeAll(async ({ browser }, info) => {
 test.afterAll(async () => {
   // Leave the shared category settings as found.
   try { await owner.evaluate(async () => { const u: any = {}; for (const k of ['checkers']) u['gameGroups/' + k] = null; await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026').update(u); }); } catch (_) { /* best effort */ }
+  // Best effort: remove what this run left under the class's Multiplayer Center record (play time, extra minutes, open state).
+  try { await teacher.evaluate(async cls => { await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls).remove(); }, CLASS); } catch (_) { /* not allowed or page gone: the new class name keeps runs apart anyway */ }
   for (const { who, watch } of watches) {
     expect(watch.productionRequests, `${who} requests to production`).toEqual([]);
     // Safari reports fetches and long-poll connections that were cut off when a page closed as page errors; they are not page bugs.

@@ -98,13 +98,15 @@ test('Class Pointer opens on the shared class (not its last class) when no lesso
   await expect(tag(other)).toHaveText(NAME(CLS_B), { timeout: 45000 });
   const home = await open(ctx, '/teacher-home.html');
   // Teacher Home has its own class switcher in the top bar (no floating class tag any more).
-  // A link to one class never changes the class of the other pages (owner, 8 Dec 2026): Home stays on its own class…
-  const pick = home.locator('#homeClassPick');
-  await expect(pick.locator(`option[value="${CLS_B}"]`)).toHaveCount(1, { timeout: 45000 });
-  await home.waitForTimeout(3000);
+  // A link to one class never chooses the class for the other pages (owner, 8 Dec 2026): on this new browser no class is chosen yet,
+  // so Home asks once…
+  const pick = home.locator('#homeClassPick'), ask = home.locator('#b3ClassGate');
+  await expect(ask).toContainText('Which class?', { timeout: 45000 });
   expect(await pick.inputValue(), 'opening a link did not move Teacher Home').not.toBe(CLS_B);
-  // …until the teacher picks B himself. That is the class every page shares.
-  await pick.selectOption(CLS_B);
+  // …and the teacher answers B. That is the class every page shares.
+  await ask.locator('select').selectOption(CLS_B);
+  await ask.getByRole('button', { name: 'Open this class' }).click();
+  await expect(ask).toHaveCount(0);
   await expect(pick).toHaveValue(CLS_B);
   await expect.poll(() => other.evaluate(() => localStorage.getItem('b3TeacherClass:*')), { timeout: 15000 }).toBe(CLS_B);
 
@@ -119,7 +121,7 @@ test('Class Pointer opens on the shared class (not its last class) when no lesso
   await expect(tag(other)).toHaveText(NAME(CLS_A), { timeout: 45000 });
   await expect(home.locator('#homeClassPick')).toHaveValue(CLS_A, { timeout: 45000 });
   // The Class Pointer tile on Teacher Home opens it in the same tab (there is no Class Pointer quick button on Teacher Home any more).
-  await home.locator('a.th-tile[data-tool="class-pointer"]').click();
+  await home.locator('a.th-tile[data-tool="class-pointer"]').click({ timeout: 45000 });
   const viaButton = home;
   await viaButton.waitForURL(/class-pointer-prototype\//, { timeout: 60000 });
   await expect(viaButton.locator('#pointerClassChoice option:checked')).toHaveText(NAME(CLS_A), { timeout: 60000 });
