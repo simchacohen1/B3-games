@@ -17,7 +17,8 @@ const known = (n: number) => Object.fromEntries(ALL.slice(0, n).map(id => [id, M
 const mem = (page: Page) => page.evaluate(() => { const m = (window as any).__mem, o: any = {}; Object.keys(m).filter(k => /\/(words|points)/.test(k)).forEach(k => { o[k] = m[k]; }); return JSON.stringify(o); });
 const open = async (page: Page) => { await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); };
 const card = async (page: Page, got = true) => { await page.locator('#cdFace').click(); await page.locator(got ? '#cdGot' : '#cdAgain').click(); };
-const sweep = async (page: Page, name: string) => { for (const z of SIZES) { await page.setViewportSize(z); await page.waitForTimeout(350); await page.screenshot({ path: path.join(SHOTS, `${name}-${z.width}x${z.height}.png`) }); expect(await problems(page), `${name} ${z.width}x${z.height}`).toEqual([]); } await page.setViewportSize(SIZES[0]); };
+const hangs = (p: Page) => p.evaluate(() => { const c = document.querySelector('#v-cards .card, #v-cards > div')!.getBoundingClientRect(); return Array.from(document.querySelectorAll('#cdRow .btn, #cdFace, #cdBoard .choice')).filter(e => { const r = e.getBoundingClientRect(); return r.width > 2 && (r.bottom > c.bottom + 1 || r.right > c.right + 1 || r.left < c.left - 1 || (e.classList.contains('choice') && e.scrollHeight > e.clientHeight + 1)); }).map(e => e.id || e.className); });   // a button hanging over the edge of the card, or a tile with its picture or word cut off
+const sweep = async (page: Page, name: string) => { for (const z of SIZES) { await page.setViewportSize(z); await page.waitForTimeout(350); await page.screenshot({ path: path.join(SHOTS, `${name}-${z.width}x${z.height}.png`) }); expect(await problems(page), `${name} ${z.width}x${z.height}`).toEqual([]); expect(await hangs(page), `${name} ${z.width}x${z.height}: inside the card`).toEqual([]); } await page.setViewportSize(SIZES[0]); };
 const pair = async (page: Page, id: string) => { await page.locator(`#cdBoard .choice.he[data-id="${id}"]`).click(); await page.locator(`#cdBoard .cdtile[data-id="${id}"]`).click(); };
 
 test('the whole day: cards, a matching check, cards, a multiple choice check, stopping and going on, then new words', async ({ context, page }) => {
@@ -27,6 +28,8 @@ test('the whole day: cards, a matching check, cards, a multiple choice check, st
   await page.locator('#startBtn').click(); await expect(page.locator('#cdCount')).toHaveText('🔁 Review 1 of 24');
   await expect(page.locator('#cdPic')).toBeVisible(); await expect(page.locator('#cdEn')).toBeEmpty(); await expect(page.locator('#cdGot')).toBeHidden(); await sweep(page, 'card-front');
   await page.locator('#cdFace').click(); await expect(page.locator('#cdEn .en')).toBeVisible(); await expect(page.locator('#cdEn [data-say]')).toBeVisible(); await sweep(page, 'card-open');
+  await page.evaluate(() => { const d = document.createElement('div'); d.id = 'tall'; d.style.cssText = 'height:98px;flex:none'; document.body.prepend(d); });   // the taller header of the real site, on a small phone
+  await page.setViewportSize({ width: 375, height: 667 }); await page.waitForTimeout(400); expect(await hangs(page), 'small phone: inside the card').toEqual([]); expect(await page.locator('#cdGot').evaluate(e => e.getBoundingClientRect().bottom <= innerHeight)).toBe(true); await page.evaluate(() => document.getElementById('tall')!.remove()); await page.setViewportSize(SIZES[0]);
   await page.locator('#cdGot').click(); await card(page, false);   // one to practice again
   for (let i = 0; i < 7; i++) await card(page);
   expect(await mem(page), 'what he says about himself changes no word and no points').toBe(before);
@@ -36,6 +39,11 @@ test('the whole day: cards, a matching check, cards, a multiple choice check, st
   while (await page.locator('#cdMain').isVisible()) await card(page);
   // 6 pairs: 12 tiles; one wrong pair is that word's answer, and the word comes back as a card
   await expect(page.locator('#cdBoard .choice')).toHaveCount(12); await expect(page.locator('#cdBoard .cdtile .cpic')).toHaveCount(6); await expect(page.locator('#cdBoard [data-say]')).toHaveCount(6); await sweep(page, 'pairs');
+  // every meaning of the word bank fits on a tile with its picture, also on a small phone
+  for (const z of [...SIZES, { width: 375, height: 667 }]) { await page.setViewportSize(z); await page.waitForTimeout(250);
+    expect(await page.evaluate(list => { const t = document.querySelector('.cdtile') as HTMLElement, x = t.querySelector('.ctext')!, was = x.innerHTML, cls = t.className, out: string[] = [];
+      for (const en of list) { x.innerHTML = en.replace(/\//g, '/<wbr>'); t.classList.toggle('long', en.length > 9); if (t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1) out.push(en); } x.innerHTML = was; t.className = cls; return out; }, BANK.entries.map((e: any) => e.en)), `pairs ${z.width}x${z.height}: every meaning fits`).toEqual([]); }
+  await page.setViewportSize(SIZES[0]);
   const ids = await page.locator('#cdBoard .choice.he').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.id!));
   await page.locator(`#cdBoard .choice.he[data-id="${ids[0]}"]`).click(); await page.locator(`#cdBoard .cdtile[data-id="${ids[1]}"]`).click(); await expect(page.locator('#cdMsg')).toContainText('Not a pair'); await page.waitForTimeout(700);
   for (const id of ids) await pair(page, id);

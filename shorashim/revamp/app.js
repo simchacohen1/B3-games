@@ -746,7 +746,7 @@
     const tiles = E.shuffle(ids.map(id => ({ id, he: true })).concat(ids.map(id => ({ id, he: false }))), Math.random);
     $('cdBoard').innerHTML = tiles.map(t => { const e = ent(t.id), pic = t.he ? '' : pictureOf(t.id);
       return t.he ? '<div class="cw"><button type="button" class="choice he" data-id="' + esc(t.id) + '" dir="rtl" lang="he">' + esc(e.he) + '</button></div>'
-        : '<div class="cw hasSay"><button type="button" class="choice cdtile" data-id="' + esc(t.id) + '">' + (pic ? Pics.choicePicHTML(pic) : '') + '<span class="ctext">' + esc(e.en).replace(/\//g, '/<wbr>') + '</span></button>' + say(e.en) + '</div>'; }).join('');
+        : '<div class="cw hasSay"><button type="button" class="choice cdtile' + (e.en.length > 9 ? ' long' : '') + '" data-id="' + esc(t.id) + '">' + (pic ? Pics.choicePicHTML(pic) : '') + '<span class="ctext">' + esc(e.en).replace(/\//g, '/<wbr>') + '</span></button>' + say(e.en) + '</div>'; }).join('');
     $('cdBoard').querySelectorAll('.choice').forEach(b => { b.onclick = () => {
       if (st.cd !== cd || b.classList.contains('done') || !left.size) return;
       const isHe = x => x.classList.contains('he');
