@@ -1175,6 +1175,8 @@
         // A line, page change or draft from someone in my group (the teacher's page passes it on after checking it).
         if(on&&mode==='boards'&&!blocked&&group)applyTo(board,message.op,'student');
       }else if(on&&mode==='boards'&&!blocked)applyTo(board,message,'teacher');
+      // "Bring it back?" steps aside when the teacher put something new here (saved-work.js).
+      window.FTTSavedWork?.auto?.boardChanged?.();
       redraw();return true;
     }
     new ResizeObserver(redraw).observe(stage);new ResizeObserver(redraw).observe(focus);document.addEventListener('fullscreenchange',redraw);
@@ -1275,8 +1277,10 @@
       redraw();
       return true;
     }
+    // May this old copy replace my board as it is now? Not when that would take the teacher's activity away.
+    const canBringBack=data=>{const now=exportBoard();return !now||!Pages||Pages.keepsTeacherWork(now,data)};
     const exportPng=()=>boardOpen()?boardPng(board):Promise.reject(Error('Your whiteboard is not open.'));
-    window.ClassPointerBoards={fromTeacher,clearScreenMarks,exportBoard,importBoard,exportPng,noticeSlot:()=>boardOpen()?notice:null,boardId:()=>boardOpen()?'b'+boardSerial:null,newSlides:()=>newSlides(),reset(){clearScreenMarks();drawer.cancel();stopShare(false);on=false;blocked=false;mode='boards';chooseActivity(null,redraw);board=emptyBoard();show(false);syncAnnotate()}};
+    window.ClassPointerBoards={fromTeacher,clearScreenMarks,exportBoard,importBoard,exportPng,canBringBack,noticeSlot:()=>boardOpen()?notice:null,boardId:()=>boardOpen()?'b'+boardSerial:null,newSlides:()=>newSlides(),reset(){clearScreenMarks();drawer.cancel();stopShare(false);on=false;blocked=false;mode='boards';chooseActivity(null,redraw);board=emptyBoard();show(false);syncAnnotate()}};
     return;
   }
 

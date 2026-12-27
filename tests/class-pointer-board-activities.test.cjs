@@ -194,3 +194,39 @@ test('Style: Large words are larger, but boxes stay apart, keep their names, and
     if(grow>1)for(const t of T.defaultState(act))assert.ok(t.y<=.5);
   }
 });
+
+// "Bring it back?" (saved-work.js) asks the board whether an old copy may replace it, and is told whenever the teacher sends something.
+const oldLine=(id='s1',extra={})=>({version:1,kind:'student-board',strokes:[{id,tool:'rect',color:'#1f2937',size:.006,points:[{x:.1,y:.1},{x:.3,y:.3}]}],images:[],text:null,activity:null,...extra});
+test('an old copy may come back on a blank board, never on a new activity or a list of boards, and again once the boards are blank',async()=>{
+  const l=await lesson(['Arik','Beni']),[boy,other]=l.boys,may=copy=>boy.boards.canBringBack(copy);let told=0;
+  boy.window.FTTSavedWork={auto:{boardChanged(){told+=1}}};
+  assert.equal(may(oldLine()),true,'blank');
+  // One activity on every board.
+  const one=made();l.teacher.boards.sendActivity(one.activity,{answers:one.answers});await tick();
+  assert.ok(told>0,'the question is told at once');
+  assert.equal(may(oldLine()),false,'one activity');
+  assert.equal(may(oldLine('s1',{activity:made([['יוֹם','day'],['לַיְלָה','night']]).activity})),false,'another activity');
+  // His own unsaved lines on this very activity may come back: nothing of the teacher's goes away.
+  const same=oldLine('s1',{activity:saved(boy).activity});assert.equal(may(same),true,'the same activity');
+  assert.equal(boy.boards.importBoard(same),true);assert.deepEqual(saved(boy).activity,saved(other).activity);assert.equal(saved(boy).strokes.length,1);
+  // A list of boards, each with its own activity.
+  await l.teacher.boards.sendPieces([{made:made()},{made:made([['יוֹם','day'],['לַיְלָה','night']])}],{confirmed:true});await tick();
+  assert.equal(saved(boy).pages.length,2);assert.equal(may(oldLine()),false,'a list');assert.equal(may(saved(boy)),true,'the same list');
+  // Blank boards.
+  l.teacher.boards.sendActivity(null);await tick();
+  assert.equal(may(oldLine()),true,'blank boards: he can be asked again');
+  assert.equal(other.boards.canBringBack(oldLine()),true);assert.equal(saved(other).strokes.length,0,'the other boy got nothing');
+});
+
+test('the teacher\u2019s pictures and marks also count; an old copy never takes them off a board',()=>{
+  const Pages=require('../class-pointer-prototype/board-pages-core.js'),mark={id:'t1',by:'teacher',points:[]};
+  const blankFile={version:1,kind:'student-board',strokes:[],activity:null},list=(...pages)=>({version:2,kind:'student-board',current:0,pages});
+  assert.equal(Pages.keepsTeacherWork(blankFile,oldLine()),true);
+  assert.equal(Pages.keepsTeacherWork(list({strokes:[]},{strokes:[]}),oldLine()),true,'his own empty pages');
+  assert.equal(Pages.keepsTeacherWork({...blankFile,activity:{kind:'image',data:'x'}},oldLine()),false,'a picture');
+  assert.equal(Pages.keepsTeacherWork({...blankFile,activity:{kind:'word',text:'x'}},oldLine()),false,'a word');
+  assert.equal(Pages.keepsTeacherWork(list({strokes:[],bg:'p'}),oldLine()),false,'a page with a picture');
+  assert.equal(Pages.keepsTeacherWork({...blankFile,strokes:[mark]},oldLine()),false,'the teacher\u2019s mark');
+  assert.equal(Pages.keepsTeacherWork({...blankFile,strokes:[mark]},{...oldLine(),strokes:[mark,...oldLine().strokes]}),true,'the same mark is in the copy, and one page keeps it');
+  assert.equal(Pages.keepsTeacherWork(list({strokes:[mark]},{strokes:[]}),list({strokes:[mark]},{strokes:[]})),false,'several pages are made again, so the mark would go');
+});
