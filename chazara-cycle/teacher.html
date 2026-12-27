@@ -102,7 +102,7 @@ tr.detail td{background:#f7fbff;padding:8px 12px 12px}
  </div></div>
  <div id="summary" class="summary"></div>
  <div class="tableWrap"><table><thead><tr>
-  <th data-sort="name">Student</th><th data-sort="size">Pesukim to review</th><th data-sort="place">Place in cycle</th><th data-sort="reviews" title="Pesukim he read aloud and moved on from with Next. Tap a boy to see each pasuk and his sessions.">Pesukim reviewed<br><span style="text-transform:none">week · all-time</span></th><th data-sort="minutes">Minutes this week</th><th data-sort="points">Points this week</th><th class="nosort">Sun – Sat (minutes)</th>
+  <th data-sort="name">Student</th><th data-sort="size">Pesukim to review</th><th data-sort="place">Place in cycle</th><th data-sort="reviews" title="Pesukim he moved through with Next. Not proof of reading or mastery. Tap a boy to see each pasuk and his sessions.">Pesukim moved through<br><span style="text-transform:none">week · all-time</span></th><th data-sort="minutes" title="Minutes the microphone heard him reading aloud">Mic-heard minutes this week</th><th data-sort="points">Points this week</th><th class="nosort">Sun – Sat (minutes)</th>
  </tr></thead><tbody id="rows"><tr><td colspan="7" class="muted">—</td></tr></tbody></table></div>
  <p class="muted">Minutes are only the time the microphone heard the boy reviewing aloud (short pauses are fine). <span id="ppm">3 points</span> per completed minute, for up to <span id="capMin">20</span> minutes a day (<span id="cap">60</span> points). A boy's place moves forward each time he presses Next to move on from a pasuk. “Reviewed” means he went through the pasuk, not that he knows it.</p>
 </main>
@@ -176,17 +176,19 @@ function sessionsHtml(id){
   const when=new Date(x.at).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   const range=x.keys.length?CC.hebRef(x.keys[0],many)+(x.keys.length>1?' – '+CC.hebRef(x.keys[x.keys.length-1],many):''):'';
   return '<div class="s"><b>'+esc(when)+'</b><span>'+esc(CC.clock(x.secs))+' on the timer · '+esc(String(Math.round(x.heard/6)/10))+' min heard</span><span>'+(x.keys.length?x.keys.length+' pesukim: <span class="r">'+esc(range)+'</span>':'<span class="muted">no pesukim moved on from</span>')+'</span></div>';
- }).join("")+(list.length>5?'<button type="button" data-more="'+esc(id)+'">'+(allSess.has(id)?"Show fewer":"Show all "+list.length)+'</button>':'')+'<span class="muted">Pesukim: the ones he read aloud and moved on from with Next. Minutes heard: his own computer\'s mic (points use the server\'s own count).</span></div>';
+ }).join("")+(list.length>5?'<button type="button" data-more="'+esc(id)+'">'+(allSess.has(id)?"Show fewer":"Show all "+list.length)+'</button>':'')+'<span class="muted">Pesukim: the ones he moved through with Next; not proof of reading or mastery. Minutes heard: his own computer\'s mic (points use the server\'s own count).</span></div>';
 }
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button[data-more]");if(!b)return;e.stopPropagation();const id=b.dataset.more;allSess.has(id)?allSess.delete(id):allSess.add(id);draw()},true);
 function summary(){
- const withCycle=rows.filter(r=>r.cycleSize).length,active=rows.filter(r=>r.weekMinutes>0).length;
+ // Owner, 27 Dec 2026: progress (moving through pesukim with Next) and speaking (minutes the mic heard) are counted
+ // separately. Neither is proof of reading or mastery.
+ const withCycle=rows.filter(r=>r.cycleSize).length,moved=rows.filter(r=>(r.reviewsWeek||0)>0).length,heard=rows.filter(r=>r.weekMinutes>0).length;
  const minutes=Math.round(rows.reduce((s,r)=>s+r.weekMinutes,0)*10)/10,points=rows.reduce((s,r)=>s+r.weekPoints,0);
  $("summary").innerHTML='<div class="stat"><div class="v">'+(choice?CC.taughtKeys(choice).length:withCycle+' / '+rows.length)+'</div><div class="l">'+(choice?'Pesukim learned in class':'Boys with pesukim to review')+'</div></div>'+
-  '<div class="stat"><div class="v">'+active+'</div><div class="l">Boys who reviewed this week</div></div>'+
-  '<div class="stat"><div class="v">'+rows.reduce((s,r)=>s+(r.reviewsWeek||0),0)+'</div><div class="l">Pesukim reviewed this week (whole class)</div></div>'+
-  '<div class="stat"><div class="v">'+minutes+'</div><div class="l">Minutes this week (whole class)</div></div>'+
-  '<div class="stat"><div class="v">⭐ '+points+'</div><div class="l">Points this week (whole class)</div></div>';
+  '<div class="stat" id="statMoved"><div class="v">'+moved+'</div><div class="l">Boys who moved through pesukim this week</div></div>'+
+  '<div class="stat" id="statPesukim"><div class="v">'+rows.reduce((s,r)=>s+(r.reviewsWeek||0),0)+'</div><div class="l">Pesukim moved through with Next this week (whole class)</div></div>'+
+  '<div class="stat" id="statHeard"><div class="v">'+minutes+'</div><div class="l">Mic-heard minutes this week · '+heard+' '+(heard===1?'boy':'boys')+'</div></div>'+
+  '<div class="stat" id="statPoints"><div class="v">⭐ '+points+'</div><div class="l">Points this week (whole class)</div></div>';
 }
 // ---- What the class learned (access/chazaraPerakim; none = nothing chosen yet). Every boy reviews exactly those pesukim. ----
 let choice=null,draft=null;

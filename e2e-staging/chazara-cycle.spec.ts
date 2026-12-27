@@ -307,6 +307,13 @@ test('teacher report: list size from what the class learned, each boy\'s place, 
   await expect(row1.locator('td').nth(4)).toContainText(/[1-9]/);   // minutes this week (server)
   await expect(row1.locator('td').nth(5)).toContainText(/[1-9]/);   // points this week (server)
   await expect(row1.locator('td').nth(3)).toHaveText('2 · 2');
+  // Bird's-eye tiles (owner, 27 Dec 2026): progress and speaking are counted apart. Boy 1 spoke 2 minutes and moved through
+  // 2 pesukim (6 points); boy 2 was silent and moved through 1 pasuk (0 points). So 2 boys moved, 3 pesukim, 2 mic-heard
+  // minutes from 1 boy, 6 points.
+  await expect(teacher.locator('#statMoved')).toContainText('2Boys who moved through pesukim this week');
+  await expect(teacher.locator('#statPesukim')).toContainText('3Pesukim moved through with Next this week');
+  await expect(teacher.locator('#statHeard')).toContainText('2Mic-heard minutes this week · 1 boy');
+  await expect(teacher.locator('#statPoints')).toContainText('⭐ 6');
   await row1.click();
   const detail = teacher.locator('#rows tr.detail');
   await expect(detail.locator('.chip')).toHaveCount(2);
