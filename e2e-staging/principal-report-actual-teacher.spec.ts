@@ -52,15 +52,13 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     const key = await pp.evaluate(e => (window as any).B3SchoolScope.inviteKey(e), who.email);
     const record = (await read(`${WS}/teachers/${who.uid}`)) || {}, pid = record.inviteId || key, cls = (await read(`${WS}/classes/${CLASS}`)) || {};
     const className = String(cls.name || CLASS);
-    // Another class of this principal where nothing was ever logged: a real, known empty one.
-    let empty = '';
-    for (const id of Object.keys(record.classIds || {})) if (!empty && id !== CLASS && id !== '*' && (await read(`${WS}/classes/${id}`)) && !(await read(`b3UsageLog/b3-2026/${id}`))) empty = id;
-    expect(empty, 'the principal has a class with an empty usage log').not.toBe('');
-    const emptyName = String((await read(`${WS}/classes/${empty}`)).name), emptyLog = `b3UsageLog/b3-2026/${empty}`;
+    // A second made-up class of this run where nothing was ever logged: a real, known empty one. Removed at the end with the rest.
+    const empty = CLASS + '-EMPTY', emptyName = 'Spec Empty Class', emptyLog = `b3UsageLog/b3-2026/${empty}`;
     const M = 60000, t = Date.now(), log = `b3UsageLog/b3-2026/${CLASS}/`, P = `${WS}/teachers/${who.uid}`, ev = (by: string, at: number, s: string) => ({ tool: 'class-pointer', by, at, s });
     const teacher = (name: string) => ({ name, classIds: { [CLASS]: true } });
     const add: Record<string, unknown> = {
       [`${P}/classIds/${CLASS}`]: true, [`${P}/supervisedTeachers/${ONE}`]: teacher('Spec Rabbi One'), [`${P}/supervisedTeachers/${TWO}`]: teacher('Spec Rabbi Two'),
+      [`${WS}/classes/${empty}`]: { name: emptyName, active: true, ...(cls.schoolId ? { schoolId: cls.schoolId } : {}), teacherIds: { [who.uid]: true, [U3]: true }, members: { ['spec_boy_' + slug]: { name: 'Spec Boy', active: true } } }, [`${P}/classIds/${empty}`]: true,
       [`${P}/supervisedTeachers/${THREE}`]: { name: 'Spec Rabbi Three', classIds: { [empty]: true } }, [`${WS}/teacherInvites/${pid}/staffSignIns/${THREE}`]: U3,
       [`${WS}/teacherInvites/${pid}/staffSignIns/${ONE}`]: U1, [`${WS}/teacherInvites/${pid}/staffSignIns/${TWO}`]: U2,
       [`${WS}/classes/${CLASS}/teacherIds/${who.uid}`]: true, [`${WS}/classes/${CLASS}/teacherIds/${U1}`]: true, [`${WS}/classes/${CLASS}/teacherIds/${U2}`]: true,
@@ -122,7 +120,7 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     // Class and dates stay through the drill-down and Back.
     await pp.locator('[data-act="period"][data-id="last30"]').click();
     await pp.locator('#pdFClass').selectOption(empty);
-    await expect(used('Class Pointer').nth(2)).toHaveText('Not known'); await expect(used('Quiz Center').nth(2)).toHaveText(/^\d+$/);
+    await expect(used('Class Pointer').nth(2)).toHaveText('Not known'); await expect(used('Quiz Center').nth(2)).toHaveText('0');
     await shot(pp, '9-unread-class-is-not-known.png');
     await pp.locator('[data-act="fulltable"]').click();
     await expect(pp.locator('#pdView')).toContainText('Full table · the last 30 days');

@@ -9,7 +9,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
-            "Principals: the dashboard now counts a Class Pointer open only for the teacher who opened it, and says “Not known” when a class could not be read. The School usage report shows how often Class Pointer was opened, how often boys joined, and what is not known.",
+            "Principals: reports count Class Pointer only for the teacher who opened it, show how often boys joined, and say “Not known” when something could not be read.",
             "Chazara: boys now get 3 points for every full minute they review aloud (5 minutes = 15 points), up to 20 minutes a day. Points already earned stay as they were.",
             "Yiddish Story 2: the words a boy knows are now colored in the story, as in Story 1. Green is learned, orange is practicing, blue is new in this step. Words he learned in Story 1 are green too.",
             "Shorashim: a new extra game, Timed matching. A boy matches Hebrew words to their meanings against the clock, and his best time is saved. It does not change his level.",
