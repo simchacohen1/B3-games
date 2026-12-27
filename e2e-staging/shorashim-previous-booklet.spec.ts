@@ -18,7 +18,7 @@ const withWords = boyOf('Test Student A2'), without = boyOf('Test Student A1');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
-test.skip(!SITE || !withWords || !without || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.skip(!SITE || !withWords || !without || !teacherAccount || !ownerAccount || !process.env.ACCESS_TOKEN, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
 const SID = 'test_student_alef2', OTHER = 'test_student_alef', NAME = 'TEST-SHORASHIM-OLDBOOK';
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -62,7 +62,14 @@ test('previous booklet words: history, only allowed practice, class locks and th
     await expect(item).toHaveAttribute('data-state', want, { timeout: 60000 });
   };
   // the new lock is on only for this temporary class (staging's list of test classes), as in the other lock tests
-  const newLock = (on: boolean) => owner.evaluate(async ([cls, on]: any) => { await (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/oneLockSwitch/testClasses/' + cls).set(on ? true : null); }, [CLASS, on]);
+  const newLock = async (on: boolean) => {
+    if (!CLASS.startsWith('TEST-SHORASHIM-OLDBOOK')) throw new Error('only the temporary class of this test');
+    const token = encodeURIComponent(String(process.env.ACCESS_TOKEN || ''));
+    const rest = (p: string, init: RequestInit) => fetch(`https://fun-torah-tools-staging-default-rtdb.firebaseio.com/b3Games/workspaces/b3-2026/${p}.json?access_token=${token}`, init);
+    const done = [await rest(`oneLockSwitch/testClasses/${CLASS}`, on ? { method: 'PUT', body: 'true' } : { method: 'DELETE' })];
+    if (!on) done.push(await rest(`oneLock/${CLASS}`, { method: 'DELETE' }));
+    if (done.some(r => !r.ok)) throw new Error('the lock switch of the temporary class: ' + done.map(r => r.status).join(' '));
+  };
   const wipe = () => owner.evaluate(async cls => { const at = (window as any).firebase.database().ref('shorashimPath/b3-2026/' + cls); for (const x of ['lists', 'settings']) await at.child(x).remove().catch(() => undefined); }, CLASS);   // deleting the class leaves these
   // one round, always right; which words he was asked
   const round = async () => {
