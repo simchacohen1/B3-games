@@ -159,6 +159,7 @@
   .home-class-lock:hover{background:#334155}
   .home-access-modal{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
   .home-access-modal.hidden{display:none}
+  body:has(#homeAccessModal:not(.hidden)) #b3-report-bug-root{display:none!important}   /* it would float over the open window's own buttons */
   .home-access-card{width:min(780px,100%);height:min(92vh,1000px);background:#f1f5f9;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.35)}
   /* The lock page ("What's open, when") needs the width; the old Class Access panel does not. */
   .home-access-card.wide{width:min(1500px,100%)}

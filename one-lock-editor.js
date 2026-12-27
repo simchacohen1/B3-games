@@ -15,6 +15,7 @@
   var L = window.B3OneLock, P = window.B3ArcadeOpen;
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
+  if (window.parent !== window) document.documentElement.classList.add('framed');
   var wid = params.get('workspace') || 'b3-2026', VALID = /^[A-Za-z0-9_-]{1,100}$/;
   var SAVE_URL = 'https://us-central1-b3-games.cloudfunctions.net/oneLockSave';
   var STATUS_URL = 'https://us-central1-b3-games.cloudfunctions.net/oneLockStatus';

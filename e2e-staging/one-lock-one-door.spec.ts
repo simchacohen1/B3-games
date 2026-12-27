@@ -93,6 +93,8 @@ const boyHas = (page: Page) => page.evaluate(() => { const l = (window as any).B
 
 const itemOf = (at: Page | ReturnType<Page['frameLocator']>, id: string) => at.locator(`#rows .item[data-item="${id}"]`);
 const lockPage = new RegExp(`one-lock\\.html\\?class=${CLASS}`);
+// The page is really shown: not still loading, and no notice over it.
+const shown = async (page: Page) => { for (const words of ['Loading…', 'This class is not active.']) await expect(page.getByText(words, { exact: true }).filter({ visible: true })).toHaveCount(0, { timeout: 45000 }); };
 // The class of this run, whatever class this browser used last.
 const useClass = (page: Page) => page.addInitScript(id => { try { localStorage.setItem('b3ControlClass', id); } catch { /* none */ } }, CLASS);
 
@@ -117,6 +119,7 @@ test('one door: every old lock screen shows what the boys really have, with oppo
     await expect(t.locator('#mcOpenNowText')).toHaveText(words, { timeout: 60000 });
     await expect(t.locator('#whatBoysBtn')).toBeHidden(); await expect(t.locator('#gameLockStatus')).toBeHidden();
     await expect(t.locator('#mcSettingsBtn')).toBeVisible();
+    await shown(t);
     await shot(t, tag + '-arcade-line');
     await t.locator('#mcOpenNowChange').click();
     await expect(t).toHaveURL(lockPage, { timeout: 30000 });
@@ -134,6 +137,7 @@ test('one door: every old lock screen shows what the boys really have, with oppo
   const boyIs = async (ids: string[], tag: string) => {
     await b.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => boyHas(b), { timeout: 90000 }).toEqual(ids);
+    await expect(b.locator('#studentBar')).toBeVisible({ timeout: 45000 }); await shown(b);
     await expect(b.locator('#gamesArea .game-card[data-game-id="chazara"]').first())[ids.includes('chazara') ? 'toBeVisible' : 'toBeHidden']({ timeout: 30000 });
     await shot(b, tag + '-boy');
   };
@@ -192,6 +196,7 @@ test('one door: every old lock screen shows what the boys really have, with oppo
       await shot(t, 'one-boy-switched-off');
       await b.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
       await expect.poll(() => boyHas(b), { timeout: 60000 }).toEqual(['chazara', 'class-pointer']);   // open for his class…
+      await expect(b.locator('#studentBar')).toBeVisible({ timeout: 45000 }); await shown(b);
       await expect(b.locator('#gamesArea .game-card[data-game-id="chazara"]').first()).toBeHidden();       // …and not for him
       await shot(b, 'one-boy-switched-off-boy');
       expect(await get(`${ROW}/members/${id}/toolAccess/chazara`)).toBe(false);

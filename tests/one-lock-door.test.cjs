@@ -28,6 +28,12 @@ test('each class has its own answer, and a late answer of the class before is ig
   asked[1].onChange({ ready: true, on: false }); assert.equal(d.mode('b'), 'off');
   d.stop();
 });
+test('an answer the browser kept from a minute ago never decides: right after the switch is turned off the old screen opens', () => {
+  const kept = { ready: true, on: true }; let send;
+  const d = Door.create({ client: { watch: o => { send = o.onChange; return { stop() {}, state: () => kept }; } }, token: () => 't' });
+  assert.equal(d.mode('a'), 'checking'); send(kept); assert.equal(d.mode('a'), 'checking');
+  send({ ready: true, on: false }); assert.equal(d.mode('a'), 'off'); d.stop();
+});
 test('every old lock screen asks the same door, and none of them writes a setting because of it', () => {
   for (const f of ['admin.html', 'multiplayer/index.html', 'class-schedule.html']) assert.match(read(f), /shared\/one-lock-door\.js\?v=/, f);
   for (const f of ['admin.html', 'multiplayer/center.js', 'class-schedule-editor.js']) assert.match(read(f), /B3OneLockDoor\.create\(/, f);

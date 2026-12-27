@@ -8,7 +8,8 @@
  *   door.mode(classId)  -> 'on' (open the lock page) | 'off' (the old screen) | 'checking' (show neither yet)
  *   B3OneLockDoor.url(classId, { embed: true, plan: true })
  *
- * The answer is the server's (oneLockStatus, through shared/one-lock-client.js). No answer after 10 seconds: what was true the last
+ * The answer is the server's (oneLockStatus, through shared/one-lock-client.js), never the one that page kept from a minute ago: right after
+ * the owner turns the new lock on or off, an old answer would send the teacher to the wrong screen. No answer after 10 seconds: what was true the last
  * time on this computer, so a slow connection never brings an old screen back while the new lock is on.
  */
 (function (root) {
@@ -30,9 +31,9 @@
     return 'one-lock.html' + (q.length ? '?' + q.join('&') : '');
   }
   function create(o) {
-    var id = '', watch = null, state = null, since = 0, timer = null;
+    var id = '', watch = null, state = null, kept = null, since = 0, timer = null;
     function changed() { if (o.onChange) o.onChange(); }
-    function stop() { if (watch && watch.stop) watch.stop(); clearTimeout(timer); watch = null; state = null; id = ''; }
+    function stop() { if (watch && watch.stop) watch.stop(); clearTimeout(timer); watch = null; state = kept = null; id = ''; }
     function mode(classId) {
       var client = o.client || root.B3OneLockClient;
       if (!client) return 'off';
@@ -41,10 +42,11 @@
         stop(); id = classId; since = Date.now();
         timer = setTimeout(changed, WAIT_MS + 50);
         watch = client.watch({ classId: classId, token: o.token, onChange: function (s) {
-          if (classId !== id) return;
+          if (classId !== id || (kept && s === kept)) return;
           state = s; if (s.ready) remember(s.on === true);
           changed();
         } });
+        kept = watch && watch.state ? watch.state() : null;   // what the browser kept from before (sent first, a moment from now)
       }
       return decide(state, Date.now() - since, lastOn());
     }
