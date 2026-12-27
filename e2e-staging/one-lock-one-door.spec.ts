@@ -12,6 +12,8 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   5. The new lock off: every old screen is back, and none of the old settings was changed.
 // The emergency lock is for the whole staging site, so it is only looked at here, never switched (other sessions test there too).
 // The new lock is switched on ONLY for this run's own fictional class (oneLockSwitch/testClasses/<TEST-...>). Run on GitHub.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const policy = require('../arcade-open-policy.js');
 const SITE = String(process.env.FTT_ONEDOOR_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_ONEDOOR_PREVIEW must be a fun-torah-tools-staging address.');
 const SHOTS = process.env.FTT_ONEDOOR_SHOTS || path.join('staging-results', 'one-door-shots');
@@ -153,6 +155,21 @@ test('one door: every old lock screen shows what the boys really have, with oppo
     await everyScreen(true, /^Chazara, Checkers until \d{1,2}:\d\d [AP]M$/, 'old-locked-new-open');
     await boyIs(['chazara', 'checkers', 'class-pointer', 'multiplayer-center'], 'old-locked-new-open');
     expect(await get(`${ROW}/access/mode`)).toBe('locked');
+  });
+
+  await test.step('Daily minutes still count with the new lock on: Checkers is open, but his 1 minute is used', async () => {
+    const members = await get(`${ROW}/members`), id = Object.keys(members).find(k => members[k].name === boyName)!;
+    const arcade = SCHED.replace(/\/schedule$/, ''), day = policy.dayKey(Date.now());
+    const game = async () => { await b.goto(`${SITE}/multiplayer/game.html?game=checkers&classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' }); };
+    try {
+      await put(`${arcade}/itemAccess/dailyMinutes/checkers`, 1); await put(`${arcade}/gameTime/${day}/${id}/checkers`, 60);
+      await game();
+      await expect(b.getByText("You've used your 1 minute of Checkers today")).toBeVisible({ timeout: 60000 });
+      await shot(b, 'daily-minutes-used-boy');
+    } finally { await rest(`${arcade}/gameTime/${day}/${id}`, { method: 'DELETE' }); await rest(`${arcade}/itemAccess/dailyMinutes/checkers`, { method: 'DELETE' }); }
+    await game();   // no limit any more: it opens
+    await expect(b.locator('body')).toContainText(/Checkers/, { timeout: 60000 }); await shown(b);
+    await expect(b.getByText(/used your|closed right now/i).filter({ visible: true })).toHaveCount(0);
   });
 
   await test.step('2. The old setting says Open, the new page opens nothing', async () => {
