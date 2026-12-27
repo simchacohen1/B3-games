@@ -65,7 +65,7 @@
 .boards-tiles-word{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr);align-items:center;gap:6px;font-size:20px}
 .boards-tiles-word input{width:100%;box-sizing:border-box;padding:4px 6px;font-size:14px;border:1px solid #94a3b8;border-radius:7px}
 .boards-tiles-own{display:grid;grid-template-columns:1fr 1.6fr 1.4fr;gap:10px}
-.boards-tiles-card .boards-tiles-row button{padding:4px 10px;font-size:14px}
+.boards-tiles-card .boards-tiles-row{gap:6px;justify-content:center}.boards-tiles-card .boards-tiles-row button{padding:4px 9px;font-size:14px}
 .boards-src-crumbs,.boards-src-send,.boards-src-list{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .boards-src-crumbs button:disabled{opacity:1;font-weight:800;color:#142642;background:transparent;border-color:transparent}
 .boards-src-sep{color:#64748b;font-weight:800}
@@ -97,6 +97,7 @@
 .boards-demo[hidden]{display:none}
 .boards-demo-panel{display:flex;flex-direction:column;height:100%;background:#eef3fc;border-radius:15px;overflow:hidden}
 .boards-demo-panel .boards-focus{flex:1;min-height:0}.boards-demo-panel .boards-tiles-note{padding:4px 12px}
+.boards-demo .boards-bar button{min-height:34px;padding:4px 9px;font-size:13px}.boards-demo .board-pages-group button:not(.board-pages-step){display:none}
 .boards-demo-private{padding:3px 10px;border-radius:999px;background:#fff4d6;color:#7a4b00;font-size:13px;font-weight:700}
 @media(max-width:640px){.boards-tiles-cards,.boards-tiles-own{grid-template-columns:1fr}}
 .boards-empty{margin:auto;padding:20px;color:#5d6b82;font-weight:650;text-align:center}

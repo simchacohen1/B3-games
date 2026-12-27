@@ -142,10 +142,24 @@ test('saving and opening: every board comes back with its own words, also when t
   assert.equal(saved(boy).version,1);assert.equal(saved(boy).activity,null);
 });
 
+test('the mark that ends a pasuk never reaches a tile, and a filled box still shows its name when there is room',()=>{
+  assert.match(read('student-boards.js'),/use\(next[^)]*\)\{[\s\S]{0,120}list=Posuk\.words\(next\.join\(' '\)\)/);
+  assert.deepEqual(P.words(['וַיְהִי־','אוֹר׃'].join(' ')),['וַיְהִי־','אוֹר']);
+  for(let n=2;n<=40;n++){
+    const {activity}=P.make('order',P.rows('order',Array.from({length:n},(_,i)=>'אבגדהוזחטי'[i%10]+'ב')),T.LIMITS),under=T.labelRoom(activity),W=1600,H=900;
+    if(n<=21)assert.ok(under,n+' words');
+    if(!under)continue;
+    const ys=[...new Set(T.boxLayout(activity).map(b=>b.y))].sort((a,b)=>a-b),tall=T.tileSize(activity,'אב',W).h/H,top=under.at-under.size/2,bottom=under.at+under.size/2;
+    assert.ok(top>=tall/2-1e-9,n+': the name is below the word');
+    assert.ok(ys.at(-1)+bottom<=1,n+': on the board');
+    for(let i=1;i<ys.length;i++)assert.ok(ys[i-1]+bottom<=ys[i]-tall/2+1e-9,n+': not on the next row');
+  }
+});
+
 test('the teacher’s practice board sends nothing and touches no student until Send is pressed',()=>{
   const s=read('student-boards.js'),demo=s.slice(s.indexOf('function openDemo('),s.indexOf("demoDialog.addEventListener('keydown'"));
   assert.ok(demo.length>500);
   assert.doesNotMatch(demo,/B\.send|sendBoard\(|sendMode|sendActivity|boards\.(get|set|clear)|boardFor|tileAnswers/);
   assert.equal((demo.match(/sendPieces/g)||[]).length,1);
-  assert.match(demo,/button\('✓ Send to every student'[\s\S]*await sendPieces\(list\)/);
+  assert.match(demo,/button\('✓ Send to students'[\s\S]*await sendPieces\(list\)/);
 });

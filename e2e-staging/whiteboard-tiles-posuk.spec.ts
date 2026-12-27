@@ -123,7 +123,7 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; 鉁
   const pickPosuk = async (posuk: number) => {
     await openPicker();
     await nums.getByLabel('Posuk ' + posuk, { exact: true }).click({ timeout: 30000 });
-    return t.evaluate(() => (window as any).ClassPointerSource.words([...document.querySelectorAll('.boards-src-word')].map(e => e.textContent).join(' ').replace(/志 /g, '志'))) as Promise<string[]>;
+    return t.evaluate(() => (window as any).ClassPointerSource.words([...document.querySelectorAll('.boards-src-word')].map(e => e.textContent).join(' ').replace(/志 /g, '志').replace(/\u05c3/g, ''))) as Promise<string[]>;
   };
   // Nothing in the window scrolls the window itself, and nothing of the page sits on top of it.
   const clean = () => dialog.locator('.boards-tiles-panel').evaluate(e => {

@@ -77,7 +77,7 @@
   // ---------- Layout: where the boxes are and where the tiles start ----------
   // Tiles wait in a tray in the top half, boxes fill the bottom half. Rows run right to left, like Hebrew.
   const TRAY={top:.15,bottom:.5},AREA={top:.54,bottom:.97};
-  const sizeScale=count=>count<=12?1:count<=15?.8:count<=35?.62:.52;
+  const sizeScale=count=>count<=10?1:count<=15?.8:count<=35?.62:.52;
   // The height of a tile and its font, as a fraction of the board width.
   const fontFraction=count=>.04*sizeScale(count);
   function letterCount(text){let n=0;for(const c of text)if(!NIKUD.test(c))n++;return n}
@@ -89,12 +89,18 @@
     if(!n)return[];
     // A long posuk gets more boxes in a row, so a word in a box never sits on the word above or below it.
     const cols=Math.min(n,n<=15?5:n<=35?7:8),rows=Math.ceil(n/cols),gap=.012;
-    const w=Math.min(.19,(.92-(cols-1)*gap)/cols),rowH=Math.min(.15,(AREA.bottom-AREA.top)/rows),h=Math.min(.12,rowH-.02);
+    const w=Math.min(.19,(.92-(cols-1)*gap)/cols),rowH=Math.min(.2,(AREA.bottom-AREA.top)/rows),h=Math.min(.12,rowH-.02);
     return list.map((box,i)=>{
       const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),col=i%cols;
       const rowWidth=inRow*w+(inRow-1)*gap,right=.5+rowWidth/2;
       return{id:box.id,label:box.label,w,h,x:right-w/2-col*(w+gap),y:AREA.top+rowH*row+rowH/2};
     });
+  }
+  // Where a filled box's name goes: {at, size} below the middle of the box, as a share of the board's height. null: no room.
+  function labelRoom(activity){
+    const n=activity.boxes.length;if(!n)return null;
+    const tall=fontFraction(activity.tiles.length)*1.9*(16/9),cols=Math.min(n,n<=15?5:n<=35?7:8),rowH=Math.min(.2,(AREA.bottom-AREA.top)/Math.ceil(n/cols)),room=rowH-tall;
+    return room<.03?null:{at:tall/2+Math.min(room,.045)/2+.002,size:Math.min(room*.72,.034)};
   }
   function homeState(activity){
     const count=activity.tiles.length,th=fontFraction(count)*1.9*(16/9),gap=.012;
@@ -225,6 +231,8 @@
       ctx.fillText(activity.instruction,w/2,h*.07,w*.92);
     }
     const occupied=new Set((state||[]).map(t=>t.box).filter(Boolean));
+    // A box that holds a word shows its name in small letters under the word, when the rows leave room for it.
+    const under=labelRoom(activity);
     for(const box of boxLayout(activity)){
       const x=(box.x-box.w/2)*w,y=(box.y-box.h/2)*h,bw=box.w*w,bh=box.h*h;
       roundRect(ctx,x,y,bw,bh,Math.min(bw,bh)*.14);
@@ -235,6 +243,11 @@
         ctx.fillStyle='#64748b';ctx.font='600 '+size+'px '+FONT;ctx.direction=HEBREW.test(box.label)?'rtl':'ltr';
         const lines=labelLines(box.label,text=>ctx.measureText(text).width,bw*.9);
         lines.forEach((line,i)=>ctx.fillText(line,box.x*w,box.y*h+(i-(lines.length-1)/2)*size*1.1,bw*.9));
+        ctx.direction='rtl';
+      }else if(box.label&&under){
+        const size=Math.min(under.size*h,w*.0135);
+        ctx.fillStyle='#475569';ctx.font='600 '+size+'px '+FONT;ctx.direction=HEBREW.test(box.label)?'rtl':'ltr';
+        ctx.fillText(box.label,box.x*w,(box.y+under.at)*h,bw);
         ctx.direction='rtl';
       }
     }
@@ -320,5 +333,5 @@
     };
   }
 
-  return{LIMITS,FONT,parse,cleanActivity,defaultState,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
+  return{LIMITS,FONT,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
 });

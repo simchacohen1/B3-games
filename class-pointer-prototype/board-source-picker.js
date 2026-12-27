@@ -160,7 +160,7 @@
         if(st.list.length+made.length>20){say('That is more than 20 boards. Send these first.');return}
         st.list.push(...made);clearPick();drawPicked();say('Added. Pick the next one, or press a button to make the boards.');
       });
-      add.disabled=!made.length;row.append(add);out.append(row);
+      if(made.length)row.append(add);out.append(row);
       const words=st.kind==='pasuk'&&st.nums.length===1,listing=st.list.length>0;
       if(words){o.chooser.use(S.words(S.phrase(st.texts[st.nums[0]],st.part)),S.refOf(pick(),hebNum),listing);out.append(el('strong',null,listing?'Or add an activity with these words to the list:':'Or an activity with these words (it goes to every student’s board):'),o.chooser.root)}
     }

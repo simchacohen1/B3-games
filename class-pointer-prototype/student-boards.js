@@ -402,6 +402,7 @@
     const prev=button('\u25C0','Previous page',()=>{const s=set();if(s)go(s.at-1)},'board-pages-step'),
       next=button('\u25B6','Next page',()=>{const s=set();if(s)go(s.at+1)},'board-pages-step'),
       more=button('\u25B4 Pages','Show a small picture of every page',()=>{open=!open;sig='';update()});
+    prev.setAttribute('aria-label','Previous page');next.setAttribute('aria-label','Next page');
     root.append(prev,label,next);
     let add,del,left,right;
     if(edit){
@@ -423,7 +424,7 @@
       more.textContent=(open?'\u25BE':'\u25B4')+' Pages';
       if(!open)return;
       let waiting=false;
-      const mark=s.pages.map(p=>{const last=p.strokes[p.strokes.length-1];if(p.bg&&!pictureOf(p.bg))waiting=true;return p.id+':'+p.strokes.length+':'+(last?last.id+':'+last.points.length:'')+':'+(p.bg?1:0)+(p.box?':'+p.box.x+','+p.box.y+','+p.box.w+','+p.box.h:'')});
+      const mark=s.pages.map(p=>{const last=p.strokes[p.strokes.length-1];if(p.bg&&!pictureOf(p.bg))waiting=true;return p.id+':'+(p.tiles?p.tiles.map(t=>t.id+t.box).join('.'):'')+':'+p.strokes.length+':'+(last?last.id+':'+last.points.length:'')+':'+(p.bg?1:0)+(p.box?':'+p.box.x+','+p.box.y+','+p.box.w+','+p.box.h:'')});
       const now=[s.viewId,s.curId,...mark].join('|');
       if(now===sig&&!waiting)return;
       sig=waiting?'':now;
@@ -1792,7 +1793,9 @@
     root.append(cards,editor,note);
     loadPosukParts().then(p=>{find=p.find;refresh()},()=>{failed=true;refresh()});
     refresh();
-    return{root,use(next,where='',onList=false){list=next;title=where;listing=onList;note.textContent='';editor.hidden=true;cards.hidden=false;refresh()}};
+    return{root,use(next,where='',onList=false){
+      // The mark that ends a pasuk goes: it would give away the last word.
+      list=Posuk.words(next.join(' '));title=where;listing=onList;note.textContent='';editor.hidden=true;cards.hidden=false;refresh()}};
   }
   // ---------- 📖 Pick a pasuk / 📜 Pick a Mishnah (board-source-picker.js) ----------
   // "On my whiteboard": the words become new pages of the teacher's own whiteboard. Nothing that is on it changes, and it stays
@@ -1858,11 +1861,11 @@
       if(made)page.result={...made,tries:(before?before.tries:0)+1,first:before?before.first:made.right};
       checks.done(page.id,made?'':'This board cannot be checked.');
     }});
-    const send=button('✓ Send to every student','Every student gets a fresh copy, with nothing filled in',async()=>{
+    const send=button('✓ Send to students','Every student gets a fresh copy, with nothing filled in',async()=>{
       if(!(on&&!suspended&&mode==='boards')){note.textContent='Open Student Whiteboards first, then send.';return}
       if(await sendPieces(list)){closeDemo();closeTilesDialog()}else note.textContent='Nothing was sent. Students still have their boards.';
     });
-    const picture=button('📌 Picture on my whiteboard','Puts this board as it looks now on your own whiteboard. Press Show to students there to show it',async()=>{
+    const picture=button('📌 Put on my whiteboard','Puts this board as it looks now on your own whiteboard. Press Show to students there to show it',async()=>{
       picture.disabled=true;
       try{
         const image=await pageJpeg(set.pages[set.at],(window.ClassPointerCore?.PICTURE_MAX_CHARS||150000)-2000);
