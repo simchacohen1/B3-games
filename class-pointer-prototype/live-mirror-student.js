@@ -64,6 +64,20 @@
     }
     return {type:'mirror-data',c:0,d:text};
   }
+  // A big picture goes in small parts, and the next part waits until the line has room. His page's "I am here" (every 4 seconds) travels on the
+  // same line: behind a whole Halacha page (660 KB) it waited over 20 seconds on weak Wi-Fi, so his page thought the connection was dead, dropped
+  // it and started the same picture again, for ever (measured 27 Dec 2026: 5 pictures sent in 100 seconds, none arrived). Now at most about
+  // PART_ROOM is ever ahead of it. Only for a teacher's page that says it can put the parts together (see activity-share.js).
+  const PART=12000,PART_ROOM=24000,HIDDEN_ROOM=200000;let parts=false,partNo=0,line=null,run=0;
+  async function sendInParts(message){
+    const d=message.d,n=Math.ceil(d.length/PART),id=++partNo,mine=run,on=line;
+    for(let i=0;i<n;i++){
+      // (timers of a page in the background run once a second, so more may wait on the line there)
+      while(connAlive&&connAlive(document.hidden?HIDDEN_ROOM:PART_ROOM)===false){await new Promise(r=>setTimeout(r,15));if(run!==mine||line!==on||!send)return}
+      if(run!==mine||line!==on||!send)return;   // switched off, or a new connection: the rest is of no use
+      send({type:'mirror-part',id,i,n,c:message.c,t:message.t,q:message.q,d:d.slice(i*PART,(i+1)*PART)});
+    }
+  }
   const clogged=()=>!!connAlive&&connAlive(MAX_WAITING[level])===false;
   // Only what a later event replaces completely is dropped: an older picture of the same canvas, an older scroll of the same box, older mouse moves.
   function thin(events){
@@ -90,7 +104,7 @@
     flushing=true;
     const events=thin(buf),from=since;buf=[];bytes=0;since=0;
     // t = when it was sent, q = how long its oldest change waited here: the teacher's page works out how many seconds behind his tile is.
-    try{const message=await pack(events);if(level!=='off'&&send){const now=Date.now();message.t=now;message.q=from?now-from:0;send(message)}}catch{}
+    try{const message=await pack(events);if(level!=='off'&&send){const now=Date.now();message.t=now;message.q=from?now-from:0;if(parts&&message.d.length>PART)await sendInParts(message);else send(message)}}catch{}
     flushing=false;
     if(buf.length)schedule();
   }
@@ -131,7 +145,7 @@
   }
   // A fresh full picture now and then while the page is changing (a big page less often: it costs his computer more).
   function freshLater(){
-    if(fullTimer||!fullAt||Date.now()-fullAt<(fullSize>BIG_PAGE?BIG_CHECKOUT_MS:CHECKOUT_MS))return;
+    if(flushing||fullTimer||!fullAt||Date.now()-fullAt<(fullSize>BIG_PAGE?BIG_CHECKOUT_MS:CHECKOUT_MS))return;
     fullTimer=setTimeout(()=>{fullTimer=0;if(stopFn&&level!=='off')freshPicture()},0);
   }
   // A full picture of this page always holds an EMPTY activity frame (the page cannot see inside it), so every activity must send its own
@@ -280,6 +294,7 @@
     try{document.addEventListener('load',onFrameLoad,true)}catch{}
   }
   function stopRecording(){
+    run++;
     picsStop();
     try{if(stopFn)stopFn()}catch{}
     if(stopFn){const was=level;level='off';askFrames(false);level=was}
@@ -293,11 +308,13 @@
   // The teacher asks for 'light' (small tile), 'full' (the boy he opened large) or 'off'. His page repeats the ask every few seconds;
   // if the asking stops (he closed the page, the connection dropped) this page switches itself off.
   // nextSlow: another boy is open large, so this one's small tile is not on show and is sent only every few seconds.
-  async function ask(next,sendFn,aliveFn,nextSlow){
+  // more: {parts: the teacher's page can put parts together, line: this connection, fresh: his replay broke, send a whole picture again}
+  async function ask(next,sendFn,aliveFn,nextSlow,more){
     if(!['light','full','off'].includes(next))next='off';
     if(next==='off'){off();return}
-    send=sendFn;connAlive=aliveFn||null;
+    send=sendFn;connAlive=aliveFn||null;parts=!!more&&more.parts===true;line=more&&more.line||null;
     clearTimeout(staleTimer);staleTimer=setTimeout(off,STALE_MS);
+    if(more&&more.fresh===true&&stopFn&&!flushing&&Date.now()-fullAt>5000)freshPicture();
     const changed=next!==level||slow!==(nextSlow===true);
     level=next;slow=nextSlow===true;showNote(true);
     if(!stopFn&&!starting){

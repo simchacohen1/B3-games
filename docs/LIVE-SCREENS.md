@@ -20,7 +20,10 @@ Not video. The boys click nothing and get no share prompt.
   start over. While one boy is open large, the others' small tiles (not on show) send every 3 seconds (`mirror-ctl` with `slow:true`).
 - Each `mirror-data` carries `t` (sent) and `q` (how long its oldest change waited); the teacher's page works out how late it is and the tile says "N sec behind" from 3 seconds.
 - A boy opening another page sends `leaving`, so his tile says "Opening next page"; a connection that has not opened after about 3 seconds gets a second try with the same pass.
+- **Big pictures go in parts (27 Dec 2026):** a message over 12 KB is sent as `mirror-part`s, and the next part waits until at most about 24 KB is on the line, so the 4-second heartbeat always gets through. Before, the heartbeat waited behind the whole picture (Halacha: 660 KB), the boy's page took the connection for dead after 20 seconds and started again, for ever. The teacher's page says it can join parts in its `present` answer (`mirrorParts`), and joins them in `classroom.js` before anything else sees them.
+- **What a tile may show without a word:** only a picture of the page he is on, with a heartbeat in the last 8.5 seconds, no whole picture still arriving, and a page that says it is recording (`rec` in `tab-state`). Otherwise the tile says "New screen coming · 40%", "N sec behind", "Old picture" or "Reconnecting". A replay that breaks asks for a whole picture at once (`mirror-ctl` with `fresh:true`, at most 3 times).
 - Browser timing test: `e2e-staging/student-screens-latency.spec.ts` (students=8).
+- Reliability and load measurements: `e2e-staging/student-screens-reliability.spec.ts` (students=6 to 15).
 - Canvas games: rrweb samples canvases as pictures (2 per second light, 8 full).
 
 ## Privacy
