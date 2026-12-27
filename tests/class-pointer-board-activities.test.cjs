@@ -172,7 +172,7 @@ test('Style: a board\u2019s own look goes to every boy, is saved and reopened, a
     assert.deepEqual(file.pages[0].act,styled.activity);assert.equal(file.pages[1].act.style,undefined,'only its own board');
     assert.equal(boy.boards.importBoard(file),true);assert.deepEqual(saved(boy).pages[0].act,styled.activity);
   }
-  fill(l.boys[0],styled,0);check(l.boys[0]).click();await tick();
+  fill(l.boys[0],styled,0);await tick();check(l.boys[0]).click();await tick();
   assert.equal(l.down.map(x=>x.message).filter(m=>m.type==='board-checked').at(-1).result.right,3);
 });
 

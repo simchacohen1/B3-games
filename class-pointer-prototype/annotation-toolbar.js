@@ -1207,7 +1207,7 @@
     if(!text.trim()){if(item)commit(s,items.filter(i=>i.id!==item.id));sync();return}
     const same=item&&item.text===text&&(item.align||'left')===align&&item.color===color&&item.size===size&&(item.bold===true)===!!bold&&(item.font||'sans')===font;
     if(same){sync();return scheduleRender()}
-    const mark={id:newId(s.idPrefix),tool:'text',color,size,...(px?{px}:{}),points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{}),...(s.textFormat&&bold?{bold:true}:{}),...(item?.plain===true?{plain:true}:{}),...(s.textFormat&&font!=='sans'?{font}:{})};
+    const mark={id:newId(s.idPrefix),tool:'text',color,size,...(px?{px}:{}),points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{}),...(s.textFormat&&bold?{bold:true}:{}),...(s.textFormat&&font!=='sans'?{font}:{}),...(item?.plain===true?{plain:true}:{})};
     if(!item&&items.length>=(s.maxItems||MAX_ITEMS_DEFAULT)){showTip('That is a lot of marks. Use 🗑 Clear first.');return}
     commit(s,item?items.map(i=>i.id===item.id?mark:i):items.concat(mark));
     sync();
