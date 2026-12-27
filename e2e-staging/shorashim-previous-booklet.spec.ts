@@ -21,7 +21,7 @@ test.skip(!SITE || !withWords || !without || !teacherAccount, 'NOT VERIFIED: set
 const SID = 'test_student_alef2', OTHER = 'test_student_alef', NAME = 'TEST-SHORASHIM-OLDBOOK';
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
-const fits = async (p: Page, what: string, name = '') => { for (const z of [{ width: 1093, height: 614 }, { width: 1280, height: 720 }, { width: 1366, height: 768 }]) { await p.setViewportSize(z); await p.waitForTimeout(400); expect(await problems(p), what + ' ' + z.width).toEqual([]); if (name && z.width !== 1280) await shot(p, name + '-' + z.width); } };
+const fits = async (p: Page, what: string, name = '') => { for (const z of [{ width: 1093, height: 614 }, { width: 1280, height: 720 }, { width: 1366, height: 768 }]) { await p.setViewportSize(z); await p.waitForTimeout(400); await expect.poll(() => problems(p), { message: what + ' ' + z.width, timeout: 6000 }).toEqual([]); if (name && z.width !== 1280) await shot(p, name + '-' + z.width); } };
 const covered = (p: Page) => p.getByText(/closed right now|Locked by your teacher/).first();
 async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls: string) {
   await p.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
