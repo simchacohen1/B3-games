@@ -147,7 +147,7 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
       bar.querySelectorAll('button').forEach(b => { const o = b.getBoundingClientRect(); if (o.width && b.checkVisibility() && o.right > edge + 1) bad.push('cut off: ' + (b.textContent || '').trim().slice(0, 30)); });
       return bad;
     });
-    expect(hit, `the tag at ${s.width}x${s.height}`).toEqual([]);
+    expect.soft(hit, `the tag at ${s.width}x${s.height}`).toEqual([]);
     expect(await pr.evaluate(() => { const d = document.documentElement, g = document.getElementById('grid')!; return d.scrollHeight <= innerHeight && d.scrollWidth <= innerWidth && g.scrollHeight <= g.clientHeight + 1; }), `the watch page fits ${s.width}x${s.height}`).toBe(true);
     const note = await A.locator('#cpMirrorNote').boundingBox();
     expect(note!.x >= 0 && note!.x + note!.width <= s.width && note!.height < 26, `the boys' note is one line at ${s.width}`).toBe(true);
