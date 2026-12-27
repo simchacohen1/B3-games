@@ -138,6 +138,8 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await meetsNow(c);
     await put(`b3Games/workspaces/${WS}/oneLockSwitch/testClasses/${c}`, true);
   }
+  // The school's week moves up by itself every Saturday at 10 PM New York time: this run sets week 13 as of now, so its week never depends on the date.
+  await put(`${NODE}/week`, { week: 13, auto: true, at: Date.now(), by: '' });
   const b8 = Object.keys(await read(`b3Games/workspaces/${WS}/classes/${CLASS2}/members`))[0];
   const b5 = Object.keys(await read(`b3Games/workspaces/${WS}/classes/${CLASS}/members`)).find(id => id !== b8)!;
   const boy5 = await newPage(browser), boy8 = await newPage(browser), t = await newPage(browser), o = await newPage(browser);
