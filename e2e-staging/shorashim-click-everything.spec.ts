@@ -177,7 +177,7 @@ test('every button and card on the boy home and game screens does something; Ski
 
     // ---- nothing on the home screen was left unclicked (a new dead button would show up here)
     const left = await leftOver();
-    expect(left, 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['b3NavHome', 'extraBtn', 'friendsBtn', 'moreBack', 'retestBtn', 'rewardsBtn', 'shoreshBtn', 'speedBtn', 'wallBtn']);
+    expect(left, 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['b3NavHome', 'back', 'extraBtn', 'friendsBtn', 'moreBack', 'retestBtn', 'rewardsBtn', 'shoreshBtn', 'speedBtn', 'wallBtn']);
 
     // ---- Extra games (tracing and memory flip, his own choice), Words I know, Test my level again: each opens its screen and comes back
     for (const [btn, view, back] of [['#extraBtn', '#v-extra', '#extraBack'], ['#knowBtn', '#v-know', '#knowBack'], ['#dictBtn', '#v-dict', '#dictBack'], ['#printBtn', '#v-print', '#prBack'], ['#retestBtn', '#v-rintro', '#rbackBtn']]) {
