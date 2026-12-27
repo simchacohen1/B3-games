@@ -232,10 +232,11 @@ test('boy 1: live session — reads, presses Next, his place is saved; points by
   await shot2(boy1, 'boy1-live-many-pesukim-marked-row');
   await boy1.locator('#viewOne').click();
   if (serverReady) {
-    // Two minutes of nonstop (fake) speaking still pays exactly 2 points, through the server (unchanged by this work).
+    // Two minutes of nonstop (fake) speaking pays exactly 6 points through the server: 3 a minute, live since 27 Dec 2026
+    // (#1568). This work must not change that.
     await expect(boy1.locator('#after')).toBeVisible({ timeout: 200000 });
-    // 2 points at 1 a minute; 6 once the staging server has the 3-points-a-minute change (its own HIGH RISK PR).
-    await expect(boy1.locator('#sumPoints')).toHaveText(/^(2|6) points earned$/, { timeout: 30000 });
+    await expect(boy1.locator('#sumPoints')).toHaveText('6 points earned', { timeout: 30000 });
+    await expect(boy1.locator('#sumNote')).toHaveText('(3 points per completed minute)');
   } else {
     test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Points: the staging studentRewardsAutoAward function does not have the chazara-live actions.' });
     await boy1.waitForTimeout(5000);
