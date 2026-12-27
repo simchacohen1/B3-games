@@ -890,6 +890,7 @@
   /* every game ends here: placement goes on by itself; a round question is recorded, celebrated and (right) goes on by itself or (wrong) waits for Next */
   function result(res) {
     if (st.mode === 'place') return placeAnswered(!!res.ok);
+    if (st.resolved) return;   // one question counts once: a second tap ("I knew it" twice) gave points again and skipped the next question
     // a practice game (memory flip, tracing, flashcard) is never right or wrong, whatever it reports: points and practice credit only
     if (res.effort || !Rd.countsTowardMastery($('v-q').dataset.game)) return effortDone(res);
     record(!!res.ok, res);

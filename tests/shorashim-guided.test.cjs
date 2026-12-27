@@ -72,3 +72,14 @@ test('a picture whose file is gone leaves just the word in the Dictionary and on
   assert.match(app, /addEventListener\('error', ev => dropPic\(ev\.target\), true\)/);
   assert.match(app, /i\.complete && !i\.naturalWidth\) dropPic\(i\)/, 'also swept just before printing');
 });
+
+test('one question counts once: tapping a finished activity again gives no more points and skips nothing', () => {
+  const app = read('app.js').replace(/\r\n/g, '\n'), body = app.slice(app.indexOf('function result(res) {'), app.indexOf('/* "Skip this activity"'));
+  assert.ok(body.length > 50);
+  const run = new Function('st', 'log', "const placeAnswered = () => log.push('place'), Rd = { countsTowardMastery: () => true }, $ = () => ({ dataset: {} }), effortDone = () => { st.resolved = true; log.push('effort'); }, record = () => { st.resolved = true; log.push('record'); }; " + body.slice(0, body.lastIndexOf('}') + 1) + ' return result;');
+  for (const [res, name] of [[{ effort: true }, 'effort'], [{ ok: true }, 'record']]) {
+    const st = { mode: 'learn', resolved: false }, log = [], result = run(st, log);
+    result(res); result(res); result(res); assert.deepEqual(log, [name]);
+    st.resolved = false; result(res); assert.deepEqual(log, [name, name], 'the next question counts again');
+  }
+});

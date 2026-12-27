@@ -62,6 +62,10 @@ async function play(p: Page, questions: number, onGame?: (g: string) => Promise<
     const g = (await p.locator('#v-q').getAttribute('data-game')) || '', at = (await p.locator('#roundNo').innerText()) + (await p.locator('#qCount').innerText()) + g;
     if (at !== last) { last = at; games.push(g); if (onGame) await onGame(g); }
     if (g === 'trace') { await p.locator('#skipBtn').click({ timeout: 2000 }).catch(() => undefined); continue; }
+    if (g === 'drag') {   // tap a word, then its own meaning
+      await p.evaluate(() => { const w = document.querySelector('#gameBoard .ddword:not(.gone)') as HTMLElement | null; if (w) { w.click(); (document.querySelector('#gameBoard .ddslot[data-id="' + w.dataset.id + '"] .ddplace') as HTMLElement).click(); } });
+      continue;
+    }
     await p.evaluate(() => { const all = Array.from(document.querySelectorAll('#choices .choice:not([disabled]), #matchBoard .choice:not(.done):not([disabled]), #gameBoard .choice:not([disabled]), #gameBoard .target:not([disabled]), #gameBoard .tfyes, #gameBoard [data-bi], #gameBoard .mc.down, #gameBoard #spotCheck:not([disabled])')) as HTMLElement[]; if (all.length) all[Math.floor(Math.random() * all.length)].click(); });
   }
   return { games, over: false };
