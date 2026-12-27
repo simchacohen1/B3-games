@@ -4,8 +4,8 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // New Chazara (owner, 27 Dec 2026): the class learned 14 pesukim (בראשית ב׳ א׳–ו׳, ג׳ א׳–ח׳); the boy's list fills itself.
-// Picking where to start and extra practice are tap grids that open on the class's perek. In a live session Next after
-// reading saves his place (Previous never does), Many pesukim marks the one row that counts, and the list goes round.
+// Picking where to start and extra practice are tap grids that open on the class's perek. In a live session Next
+// saves his place, no mic check (Previous never does), Many pesukim marks the one row that counts, and the list goes round.
 // Checked at 1366x768 and 1920x1080.
 // Staging preview, fictional accounts, the run's OWN temporary class (the workflow makes and deletes it).
 //   FTT_CHAZARA_GRID_PREVIEW = the preview address, FTT_CHAZARA_GRID_CLASS = the temporary class (TEST-...).
@@ -152,7 +152,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
     await boyPage.locator('#extraClear').click();
   });
 
-  test(`${w}x${h}: live: Next after reading saves his place, Previous never does, Many pesukim marks one row`, async () => {
+  test(`${w}x${h}: live: Next saves his place, Previous never does, Many pesukim marks one row`, async () => {
     await boyPage.setViewportSize({ width: w, height: h });
     await openStart(boyPage);
     await boyPage.locator('#micTitle').click();
@@ -169,10 +169,10 @@ for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
       await expect(boyPage.locator('#liveRef')).toContainText('פרק ג׳ פסוק ג׳');
       await boyPage.locator('#nextPasuk').click();
       await expect(boyPage.locator('#liveRef')).toContainText('פרק ג׳ פסוק ד׳');
-      await expect(boyPage.locator('#livePlace')).toHaveText('My cycle · 9 of 14 reviewed this round');
+      await expect(boyPage.locator('#livePlace')).toHaveText('My cycle · 9 of 14 reviewed this round');   // ג׳ counted, his place stays
       await shot(boyPage, `live-one-pasuk-${w}x${h}`);
-      // He reads ד׳ aloud, Next: saved at once (ה׳ is his place, also after a reload).
-      await boyPage.waitForTimeout(4000); await boyPage.locator('#nextPasuk').click();
+      // Next from ד׳ (his place): saved at once, no waiting (ה׳ is his place, also after a reload).
+      await boyPage.locator('#nextPasuk').click();
       await expect(boyPage.locator('#livePlace')).toHaveText('My cycle · 10 of 14 reviewed this round', { timeout: 20000 });
       await expect.poll(async () => (await readCycle(boyPage)).next, { timeout: 20000 }).toBe('Bereishis_3_5');
       // Many pesukim: the whole list in order from where the session began; the marked row is the one that counts.
@@ -193,41 +193,37 @@ for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
       expect(view.seen, 'several pesukim show at once').toBeGreaterThanOrEqual(2);
       expect(await noPageScroll(boyPage), 'no page scrolling').toBeLessThanOrEqual(2);
       await shot(boyPage, `live-many-pesukim-${w}x${h}-marked-row`);
-      await boyPage.waitForTimeout(4000); await boyPage.locator('#nextPasuk').click();
+      await boyPage.locator('#nextPasuk').click();
       await expect(boyPage.locator('#liveMany .mrow.cur .mref')).toContainText('פרק ג׳ פסוק ו׳');
       await expect(boyPage.locator('#livePlace')).toHaveText('My cycle · 11 of 14 reviewed this round', { timeout: 20000 });
-      // Back to ה׳ and straight to Finish: ה׳ was already counted, nothing more is offered.
+      // Back to ה׳ and straight to Finish: ה׳ was already counted this session, nothing more.
       await boyPage.locator('#prevPasuk').click();
       await boyPage.locator('#finishBtn').click();
       await expect(boyPage.locator('#after')).toBeVisible({ timeout: 30000 });
-      await expect(boyPage.locator('#reviewedTitle')).toHaveText('📖 You went through 2 pesukim');
-      await expect(boyPage.locator('#reviewList .done-chip')).toHaveText(['פרק ג׳ פסוק ד׳', 'פרק ג׳ פסוק ה׳']);
-      await expect(boyPage.locator('#lastPasukRow')).toBeHidden();
+      await expect(boyPage.locator('#reviewedTitle')).toHaveText('📖 You went through 3 pesukim');
+      await expect(boyPage.locator('#reviewList .done-chip')).toHaveText(['פרק ג׳ פסוק ג׳', 'פרק ג׳ פסוק ד׳', 'פרק ג׳ פסוק ה׳']);
+      await expect(boyPage.locator('#lastPasukRow')).toHaveCount(0);
       await expect(boyPage.locator('#afterNext')).toContainText('פרק ג׳ פסוק ו׳');
     } else {
-      // Round and round: from the last pasuk of the list, Next after reading goes to the first and starts round 2.
+      // Round and round: from the last pasuk of the list, Next goes to the first and starts round 2.
       await expect(boyPage.locator('#liveRef')).toContainText('פרק ג׳ פסוק ח׳');
-      await boyPage.waitForTimeout(4000); await boyPage.locator('#nextPasuk').click();
+      await boyPage.locator('#nextPasuk').click();
       await expect(boyPage.locator('#liveRef')).toContainText('פרק ב׳ פסוק א׳');
       await expect(boyPage.locator('#notice')).toContainText('finished your whole cycle', { timeout: 20000 });
       await expect(boyPage.locator('#livePlace')).toHaveText('My cycle · 0 of 14 reviewed this round');
       await boyPage.locator('#viewMany').click();
       await expect(boyPage.locator('#liveMany .mrow.cur .mref')).toContainText('פרק ב׳ פסוק א׳');
       await shot(boyPage, `live-many-pesukim-${w}x${h}-after-going-round`);
-      await boyPage.waitForTimeout(4000); await boyPage.locator('#nextPasuk').click();
+      await boyPage.locator('#nextPasuk').click();
       await expect(boyPage.locator('#livePlace')).toHaveText('My cycle · 1 of 14 reviewed this round', { timeout: 20000 });
-      await boyPage.waitForTimeout(4000);   // he reads ב׳ ב׳ and presses Finish instead of Next: one optional tap
-      await boyPage.locator('#finishBtn').click();
+      await boyPage.locator('#finishBtn').click();   // on ב׳ ב׳: not counted, no question; he starts there next time
       await expect(boyPage.locator('#after')).toBeVisible({ timeout: 30000 });
       await expect(boyPage.locator('#reviewList .done-chip')).toHaveText(['פרק ג׳ פסוק ח׳', 'פרק ב׳ פסוק א׳']);
-      await expect(boyPage.locator('#lastPasukRef')).toHaveText('פרק ב׳ פסוק ב׳');
-      await shot(boyPage, `summary-${w}x${h}-optional-last-pasuk`);
-      await boyPage.locator('#lastPasukBtn').click();
-      await expect(boyPage.locator('#reviewList .done-chip')).toHaveCount(3);
-      await expect(boyPage.locator('#afterNext')).toContainText('פרק ב׳ פסוק ג׳');
+      await expect(boyPage.locator('#lastPasukRow')).toHaveCount(0);
+      await expect(boyPage.locator('#afterNext')).toContainText('פרק ב׳ פסוק ב׳');
       const saved = await readCycle(boyPage);
       expect(saved.round).toBe(2);
-      expect(saved.next).toBe('Bereishis_2_3');
+      expect(saved.next).toBe('Bereishis_2_2');
       expect(Object.keys(saved.sessions || {}).length, 'one log line per session').toBe(2);
     }
     expect(await noPageScroll(boyPage), 'summary: no page scrolling').toBeLessThanOrEqual(2);
@@ -236,6 +232,6 @@ for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
     await expect(boyPage.locator('#start')).toBeVisible();
     // A reload starts where he stopped.
     await openStart(boyPage);
-    await expect(boyPage.locator('#startAtRef')).toHaveText(w === 1366 ? 'פרק ג׳ פסוק ו׳' : 'פרק ב׳ פסוק ג׳', { timeout: 20000 });
+    await expect(boyPage.locator('#startAtRef')).toHaveText(w === 1366 ? 'פרק ג׳ פסוק ו׳' : 'פרק ב׳ פסוק ב׳', { timeout: 20000 });
   });
 }

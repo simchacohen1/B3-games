@@ -219,16 +219,16 @@
     c.items[key].lastReviewedAt = nowMs;
   }
 
-  // Going forward (owner, 27 Dec 2026): he reads a pasuk aloud and presses Next. That is his review of it: no list to tick
-  // afterwards. Called with the pasuk he is moving ON FROM.
+  // Going forward (owner, 27 Dec 2026): pressing Next to move on from a pasuk is his own review of it. He makes no other
+  // decision: no list to tick afterwards, no "did you finish" question. Called with the pasuk he is moving ON FROM.
   //   * It was his place (his next pasuk): his place moves to the pasuk after it, round and round (past the last pasuk the
   //     cycle starts again, a new round). Saved right away, so the next session starts there, also after a reload.
   //   * Any other pasuk of his list (he went back with Previous, or extra practice): his place stays.
   //   * count: false when this session already counted it (back and forward again never counts twice). A pasuk counted in
   //     the last REVIEW_GAP_MS is not counted again either (a reload, or two tabs).
-  // The page only calls this after the mic heard him reading that pasuk (READ_SECONDS_TO_COUNT), so a pasuk that was never on
-  // the screen, or one he skipped past without reading, never counts. A count says he went through it, not how well.
-  const READ_SECONDS_TO_COUNT = 3;
+  // Review progress is not points (owner, 27 Dec 2026): Next counts the pasuk without any mic check. Only the pasuk on the
+  // screen (or the marked row in Many pesukim) is ever counted, never one he did not move through. A count says he went
+  // through it, not how well, and never that he knows it. Points stay separate: only mic-heard time earns them (server).
   const REVIEW_GAP_MS = 2 * 60 * 1000;
   function advance(cycle, key, nowMs = Date.now(), opts = {}) {
     const c = normalize(cycle), p = parseKey(key);
@@ -480,5 +480,5 @@
     };
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, PESUKIM, pesukimIn, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, reviewRange, add, remove, applyReviewed, advance, READ_SECONDS_TO_COUNT, REVIEW_GAP_MS, recordSession, normalizeSessions, MAX_SESSIONS, refLabel, hebNum, hebRef, setPlace, parseRanges, rangesText, perakimChoice, perakimRecord, perakimLabel, taughtKeys, isTaught, taughtLabel, perekAllowed, classPerek, gridGroups, firstWords, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, PESUKIM, pesukimIn, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, reviewRange, add, remove, applyReviewed, advance, REVIEW_GAP_MS, recordSession, normalizeSessions, MAX_SESSIONS, refLabel, hebNum, hebRef, setPlace, parseRanges, rangesText, perakimChoice, perakimRecord, perakimLabel, taughtKeys, isTaught, taughtLabel, perekAllowed, classPerek, gridGroups, firstWords, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });

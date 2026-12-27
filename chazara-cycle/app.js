@@ -304,7 +304,7 @@
     const live = state.live = {
       sessionId: newSessionId(), minutes, elapsedMs: 0, lastTick: t0, paused: false, pausedBy: '',
       keys: viewKeys(), index: 0, viewed: new Set(), meter: CC.sessionMeter(METER, warm, t0), speak: CC.speakCounter(),
-      startedAt: Date.now(), counted: new Set(), reviewed: [], moved: 0, shownSpeak: 0, saving: Promise.resolve(),
+      startedAt: Date.now(), counted: new Set(), reviewed: [], moved: 0, saving: Promise.resolve(),
       points: 0, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
       capped: false, heardEver: false, reportBusy: false, reportAgain: false, lastReportAt: Date.now(), reportedMinute: 0, finished: false,
       startPromise: Promise.resolve()
@@ -341,7 +341,6 @@
     // the last. Moving never ends the session and never touches the timer or points.
     const n = live.keys.length;
     live.index = ((Math.trunc(i) % n) + n) % n;
-    live.shownSpeak = counted();   // the mic time heard while THIS pasuk is on the screen starts now
     const key = live.keys[live.index];
     live.viewed.add(key);
     $('liveRef').textContent = refFor(key) + (key === state.extraKey ? ' · extra practice' : '');
@@ -361,14 +360,9 @@
     };
     put(); setTimeout(put, 450);
   }
-  // Next (owner, 27 Dec 2026): moving on from a pasuk he read aloud is his review of it. It saves his place right away (the
-  // next session starts at the following pasuk) and counts the pasuk once this session. A pasuk he did not read (the mic
-  // heard under READ_SECONDS_TO_COUNT while it was on the screen) is shown as skipped: nothing is saved and his place stays.
-  function readCurrent() {
-    const live = state.live; if (!live) return null;
-    const key = live.keys[live.index];
-    return { key, read: counted() - live.shownSpeak >= CC.READ_SECONDS_TO_COUNT };
-  }
+  // Next (owner, 27 Dec 2026): moving forward from a pasuk is his own review of it, with nothing more for him to decide. It
+  // saves his place right away (the next session starts at the following pasuk) and counts the pasuk once this session.
+  // Review progress is not points: no mic check here. Points come only from the time the mic heard (the server decides).
   function creditPasuk(key) {
     const live = state.live; if (!live || !key) return;
     const count = !live.counted.has(key);
@@ -385,9 +379,7 @@
   }
   function nextPasuk() {
     const live = state.live; if (!live) return;
-    const r = readCurrent();
-    if (r && r.read) creditPasuk(r.key);
-    else if (r && !state.preview && !live.counted.has(r.key)) notice('Read the pasuk aloud before Next: that one was not counted.');
+    creditPasuk(live.keys[live.index]);
     showPasuk(live.index + 1);
   }
   // One pasuk or Many pesukim (owner, 25 Dec 2026). Only what is shown changes: the timer, mic and points go on as they were.
@@ -463,7 +455,7 @@
   }
   function paintLiveFoot() {
     const live = state.live; if (!live) return;
-    $('liveFoot').textContent = live.serverMessage || 'Each time you press Next after reading a pasuk, your place is saved.';
+    $('liveFoot').textContent = live.serverMessage || 'Each time you press Next, your place is saved.';
   }
   async function report() {
     const live = state.live;
@@ -546,11 +538,9 @@
         r = await report();
       }
     }
-    // The pasuk on the screen at the end: offered as one optional tap on the summary when he read it (never counted by itself).
-    const cur = readCurrent();
-    const lastKey = cur && cur.read && !live.counted.has(cur.key) ? cur.key : null;
+    // The pasuk on the screen at the end is not counted (he did not move on from it): it is where he starts next time.
     await live.saving;   // every Next is saved before the summary shows
-    state.lastSession = { id: live.sessionId, startedAt: live.startedAt, minutes: live.minutes, elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, reviewed: live.reviewed.slice(), moved: live.moved, lastKey, timeUp: why === 'time' };
+    state.lastSession = { id: live.sessionId, startedAt: live.startedAt, minutes: live.minutes, elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, reviewed: live.reviewed.slice(), moved: live.moved, timeUp: why === 'time' };
     $('finishBtn').disabled = false;
     state.live = null;
     await saveSessionLog();
@@ -579,7 +569,6 @@
     $('sumPoints').textContent = plural(s.points, 'point', 'points') + ' earned';
     $('sumNote').textContent = state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(one point per completed minute)' : (s.message || 'Points could not be saved this time.');
     paintReviewed();
-    $('lastPasukBtn').disabled = false;
     show('after');
     if (s.timeUp) notice('⏰ Time is up. Great Chazara!');
   }
@@ -589,31 +578,14 @@
     list.innerHTML = '';
     if (!keys.length) {
       const d = document.createElement('div'); d.className = 'empty';
-      d.textContent = 'A pasuk is saved when you read it aloud and then press Next. Your review time is still saved.';
+      d.textContent = 'A pasuk is saved when you press Next to move on from it. Your review time is still saved.';
       list.appendChild(d);
     } else {
       const wrap = document.createElement('div'); wrap.className = 'done-chips';
       keys.forEach(k => { const c = document.createElement('span'); c.className = 'done-chip'; c.lang = 'he'; c.dir = 'rtl'; c.textContent = CC.hebRef(k, manySeforim(k)); wrap.appendChild(c); });
       list.appendChild(wrap);
     }
-    $('lastPasukRow').hidden = !s.lastKey;
-    if (s.lastKey) $('lastPasukRef').textContent = CC.hebRef(s.lastKey, manySeforim(s.lastKey));
   }
-  // "I finished it": the pasuk on the screen when he pressed Finish (he read it; he just did not press Next).
-  $('lastPasukBtn').onclick = async () => {
-    const s = state.lastSession; if (!s || !s.lastKey) return;
-    $('lastPasukBtn').disabled = true;
-    try {
-      let res = null;
-      await changeCycle(cur => { res = CC.advance(cur, s.lastKey, Date.now(), { count: true }); return res.cycle; });
-      if (res && res.counted) s.reviewed.push(s.lastKey);
-      s.lastKey = null;
-      await changeCycle(cur => CC.recordSession(cur, s.id, { at: s.startedAt, end: Date.now(), secs: s.elapsed, heard: s.counted, minutes: s.minutes, keys: s.reviewed }));
-      const pos = CC.position(state.cycle);
-      $('afterNext').textContent = 'Next time you start at ' + (pos.next ? refFor(pos.next) : '—');
-      paintReviewed();
-    } catch (e) { console.error(e); notice(e.message || 'Could not save. Please try again.', true); $('lastPasukBtn').disabled = false; }
-  };
   $('afterDone').onclick = () => { state.extraKey = null; paintAll(); show('start'); };
   // ---------- The tap grid ----------
   // Picking a pasuk (owner, 22 Dec 2026): no long lists or drop-downs. Perek buttons on top (only perakim that have pesukim

@@ -5,7 +5,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 
 // The new Chazara (cycle) page, chazara-cycle/index.html, on a staging preview with fictional accounts and the run's OWN temporary class.
 // Owner, 27 Dec 2026: the teacher chooses the perakim and pesukim the class learned; every boy's list fills itself (no "I know
-// this"). In a live session, Next after reading saves his place right away (a reload resumes there); there is nothing to tick
+// this"). In a live session, Next saves his place right away (no mic check: review progress is not points) (a reload resumes there); there is nothing to tick
 // afterwards. The teacher report shows the list size, each boy's place, minutes, points and his sessions. A class with
 // nothing chosen says so. The tool is closed when the class has no grant. Key screens at 1366x768 and 1920x1080.
 // Run the workflow with -f students=3: boy 1 is Test Student A3, so the run's class needs three boys (A1, A2, A3).
@@ -211,10 +211,10 @@ test('boy 1: live session — reads, presses Next, his place is saved; points by
   await expect(boy1.locator('#liveRef')).toContainText('פרק א׳ פסוק א׳');
   await expect(boy1.locator('#listen')).toHaveAttribute('data-heard', '1', { timeout: 30000 });
   await shot2(boy1, 'boy1-live-reading-pasuk-1');
-  await boy1.waitForTimeout(4000); await boy1.locator('#nextPasuk').click();
+  await boy1.locator('#nextPasuk').click();   // no waiting: moving forward is his review (owner, 27 Dec 2026)
   await expect(boy1.locator('#livePlace')).toHaveText('My cycle · 1 of 6 reviewed this round', { timeout: 20000 });
   await expect.poll(async () => (await readCycle(boy1))?.next, { timeout: 20000 }).toBe('Bereishis_1_2');
-  await boy1.waitForTimeout(4000); await boy1.locator('#nextPasuk').click();
+  await boy1.locator('#nextPasuk').click();   // no waiting: moving forward is his review (owner, 27 Dec 2026)
   await expect(boy1.locator('#livePlace')).toHaveText('My cycle · 2 of 6 reviewed this round', { timeout: 20000 });
   // Back and forward again: nothing more is saved or counted.
   await boy1.locator('#prevPasuk').click(); await boy1.locator('#nextPasuk').click();
@@ -238,8 +238,8 @@ test('boy 1: live session — reads, presses Next, his place is saved; points by
   await expect(boy1.locator('#sumSoundText')).toHaveText('Sound detected');
   await expect(boy1.locator('#reviewedTitle')).toHaveText('📖 You went through 2 pesukim');
   await expect(boy1.locator('#reviewList .done-chip')).toHaveText(['פרק א׳ פסוק א׳', 'פרק א׳ פסוק ב׳']);
-  // He sat on ג׳ reading until the time ran out: offered as one optional tap, not counted by itself.
-  await expect(boy1.locator('#lastPasukRef')).toHaveText('פרק א׳ פסוק ג׳');
+  // He was still on ג׳ when the time ran out: not counted (he did not move on from it), no question; he starts there next time.
+  await expect(boy1.locator('#lastPasukRow')).toHaveCount(0);
   await expect(boy1.locator('#afterNext')).toContainText('פרק א׳ פסוק ג׳');
   await shot2(boy1, 'boy1-summary-2-pesukim-saved');
   await boy1.locator('#afterDone').click();
@@ -259,7 +259,7 @@ test('boy 1: live session — reads, presses Next, his place is saved; points by
   await shot2(boy1, 'boy1-reload-resumes-at-pasuk-3');
 });
 
-test('boy 2: the mic is on but he says nothing for a whole minute: no points, nothing saved, his place stays', async () => {
+test('boy 2: silent for a whole minute but presses Next once: his review progress counts, and he earns no points', async () => {
   test.skip(!serverReady, 'NOT VERIFIED: the staging server does not have the chazara-live actions');
   await boy2.reload(); await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 6', { timeout: 45000 });
   await boy2.evaluate(() => { (window as any).__silentBoy = true; });
@@ -268,17 +268,22 @@ test('boy 2: the mic is on but he says nothing for a whole minute: no points, no
   await boy2.locator('#minuteButtons .chip', { hasText: /^1 minute/ }).click();
   await boy2.locator('#startBtn').click();
   await expect(boy2.locator('#live')).toBeVisible();
-  await boy2.waitForTimeout(4000);
-  await boy2.locator('#nextPasuk').click();   // pressing Next without reading saves nothing
+  await boy2.locator('#nextPasuk').click();   // review progress is not points: moving forward counts, with or without sound
   await expect(boy2.locator('#after')).toBeVisible({ timeout: 120000 });
   await expect(boy2.locator('#sumTime')).toHaveText('01:00');
   await expect(boy2.locator('#sumSoundText')).toHaveText('No sound detected');
   await expect(boy2.locator('#sumPoints')).toHaveText('0 points earned');
-  await expect(boy2.locator('#reviewedTitle')).toHaveText('📖 No pesukim saved this time');
-  await expect(boy2.locator('#lastPasukRow')).toBeHidden();
-  await shot2(boy2, 'boy2-silent-minute-nothing-saved');
+  await expect(boy2.locator('#reviewedTitle')).toHaveText('📖 You went through 1 pasuk');
+  await expect(boy2.locator('#reviewList .done-chip')).toHaveText(['פרק א׳ פסוק א׳']);
+  await shot2(boy2, 'boy2-silent-minute-progress-counts-no-points');
   await boy2.locator('#afterDone').click();
-  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 6');
+  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 1 of 6');
+  // The server paid him nothing for the silent minute.
+  const sid2 = await boy2.evaluate(async () => (await (window as any).firebase.auth().currentUser.getIdTokenResult()).claims.b3StudentId);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const rec = await owner.evaluate(p => (window as any).firebase.database().ref(p).once('value').then((s: any) => s.val()), 'studentRewards/chazaraLive/' + sid2 + '/' + day);
+  const paid = Object.values((rec && rec.sessions) || {}).reduce((a: number, s: any) => a + (Number(s.awardedMinutes) || 0), 0);
+  expect(paid, 'no paid minutes for silence').toBe(0);
 });
 
 test('teacher report: list size from what the class learned, each boy\'s place, minutes, points and sessions', async () => {
@@ -291,7 +296,7 @@ test('teacher report: list size from what the class learned, each boy\'s place, 
   await expect(row1).toBeVisible({ timeout: 45000 });
   await expect(row1.locator('td').nth(1)).toHaveText('6');
   await expect(row1).toContainText('2 of 6');
-  await expect(teacher.locator('#rows tr.boy', { hasText: boys[1].name })).toContainText('0 of 6');
+  await expect(teacher.locator('#rows tr.boy', { hasText: boys[1].name })).toContainText('1 of 6');
   await expect(row1.locator('td').nth(4)).toContainText(/[1-9]/);   // minutes this week (server)
   await expect(row1.locator('td').nth(5)).toContainText(/[1-9]/);   // points this week (server)
   await expect(row1.locator('td').nth(3)).toHaveText('2 · 2');

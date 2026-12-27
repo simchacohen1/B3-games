@@ -506,8 +506,8 @@ test('My pesukim: the list gets the whole screen (wide page, one slim header row
   assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
   // No self-assessment (owner, 27 Dec 2026): no "I know this", no drop-downs.
   assert.doesNotMatch(html + app, /I know this|seferPick|perekPick|toggleKnow/);
-  assert.match(html, /chazara-cycle\.css\?v=20261227-taught3/);
-  assert.match(html, /app\.js\?v=20261227-taught3/);
+  assert.match(html, /chazara-cycle\.css\?v=20261227-taught4/);
+  assert.match(html, /app\.js\?v=20261227-taught4/);
 });
 
 test('tap grid: pesukim grouped by perek in Torah order, opening on the class perek, else his place (owner, 22 Dec 2026)', () => {
@@ -563,13 +563,18 @@ test('Live session: Next and Previous go round the cycle, One pasuk / Many pesuk
   const setView = app.slice(app.indexOf('function setView('), app.indexOf("$('viewOne').onclick"));
   assert.ok(setView.length > 200);
   assert.ok(!/report\(|finishLive|tickLive|speak\.|meter\.|points|server\(|changeCycle/.test(setView), 'the view switch never touches timer, mic, points or saving');
-  // Previous only shows: it never saves. Next saves through creditPasuk -> CC.advance, and only when he read the pasuk.
+  // Previous only shows: it never saves. Next saves through creditPasuk -> CC.advance: moving forward is his review
+  // (owner, 27 Dec 2026), with no mic check and nothing more for him to decide. Points stay with the mic and the server.
   assert.match(app, /\$\('prevPasuk'\)\.onclick = \(\) => state\.live && showPasuk\(state\.live\.index - 1\);/);
   assert.match(app, /\$\('nextPasuk'\)\.onclick = \(\) => nextPasuk\(\);/);
-  const showPasuk = app.slice(app.indexOf('function showPasuk('), app.indexOf('function readCurrent('));
-  assert.ok(!/advance|changeCycle|server\(/.test(showPasuk));
-  assert.match(app, /return \{ key, read: counted\(\) - live\.shownSpeak >= CC\.READ_SECONDS_TO_COUNT \};/);
-  assert.match(app, /if \(r && r\.read\) creditPasuk\(r\.key\);/);
+  const showPasuk = app.slice(app.indexOf('function showPasuk('), app.indexOf('function markedToTop('));
+  assert.ok(showPasuk.length > 100 && !/advance|changeCycle|server\(/.test(showPasuk));
+  const next = app.slice(app.indexOf('function nextPasuk('), app.indexOf('function nextPasuk(') + 200);
+  assert.match(next, /creditPasuk\(live\.keys\[live\.index\]\);\s*showPasuk\(live\.index \+ 1\);/);
+  assert.ok(!/counted\(\)|speak|meter|READ_SECONDS/.test(next), 'Next never checks the mic');
+  assert.ok(!/lastPasuk|Did you also finish/.test(app + html), 'no extra question on the summary');
+  const credit = app.slice(app.indexOf('function creditPasuk('), app.indexOf('function nextPasuk('));
+  assert.ok(!/server\(|report\(|points/.test(credit), 'review progress never touches points');
   // Many pesukim: one marked row counts, never the rows further down.
   assert.match(app, /row\.classList\.toggle\('cur', r === live\.index\)/);
 });
