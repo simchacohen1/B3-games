@@ -231,6 +231,20 @@ test('one door: every old lock screen shows what the boys really have, with oppo
     await expect(t.locator('[data-cp-grant]').first()).toBeVisible();
     await expect(t.locator('.cp-bigswitch')).toBeHidden();
     await shot(t, 'tools-this-class-has');
+    // It is a list for the teacher's page, not a lock: a tool that is off the list can still be open for the boys, and the page says so.
+    const line = (id: string) => t.locator('.cp-row', { has: t.locator(`[data-cp-grant="${id}"]`) });
+    const before = await get(`${ROW}/toolGrants/chazara`);
+    try {
+      await put(`${ROW}/toolGrants/chazara`, false);
+      await t.reload({ waitUntil: 'domcontentloaded' });
+      await expect(line('chazara')).toContainText('Boys: open right now, but it may not work or save for them until it is on the list', { timeout: 60000 });
+      await expect(line('chazara').locator('[data-cp-grant]')).toContainText('Not on the list');
+      await expect(line('halacha')).toContainText('Boys: closed right now');
+      await expect(t.locator('#ownerControlPanel')).not.toContainText(/Disabled|Enabled/);
+      await shot(t, 'tools-list-off-the-list-yet-open');
+      await b.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+      await expect.poll(() => boyHas(b), { timeout: 60000 }).toContain('chazara');   // what the line says is what he has
+    } finally { if (before === null) await rest(`${ROW}/toolGrants/chazara`, { method: 'DELETE' }); else await put(`${ROW}/toolGrants/chazara`, before); }
   });
 
   await test.step('5. The new lock off: the old screens are back, with the old settings as they were', async () => {

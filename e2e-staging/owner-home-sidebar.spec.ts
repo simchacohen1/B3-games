@@ -90,15 +90,18 @@ test('no owner/teacher switch anywhere: no Switch to Teacher view button, no ban
 });
 
 test('old Owner Admin and Admin addresses land on Teacher Home with the tool open in the Admin section', async () => {
-  for (const [url, label] of [['/owner-admin.html', 'Owner Admin'], ['/owner-admin.html#tool-access-overview/', 'Tool access overview'], ['/admin.html?tab=access', 'Class Access'], ['/admin.html?tab=students', 'Students & passcodes']] as const) {
+  // "Tool access overview" is a section inside Owner Admin (no menu row of its own since 9 Dec 2026): its old address opens that section.
+  for (const [url, label, section] of [['/owner-admin.html', 'Owner Admin', ''], ['/owner-admin.html#tool-access-overview/', 'Owner Admin', '#toolAccessCard'], ['/admin.html?tab=access', 'Class Access', ''], ['/admin.html?tab=students', 'Students & passcodes', '']] as const) {
+    await ownerPage.goto('about:blank');   // the same page with another #part would not load again
     await ownerPage.goto(SITE + url, { waitUntil: 'domcontentloaded' });
     await ownerPage.waitForURL(/teacher-home.html/, { timeout: 45000 });
     await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
     await expect(ownerPage.locator('#thBody')).toHaveClass(/pane-open/, { timeout: 30000 });
     await expect(ownerPage.locator('#thPane')).toBeVisible();
     await expect(ownerPage.locator('#thSide [data-admin].on')).toContainText(label);
+    if (section) await expect(ownerPage.frameLocator('#thPaneFrame').locator(section)).toBeVisible({ timeout: 45000 });
     await ownerPage.waitForTimeout(3000);
-    await shot(ownerPage, 'old-address-opens-in-admin-section-' + label.toLowerCase().replace(/[^a-z]+/g, '-'));
+    await shot(ownerPage, 'old-address-opens-in-admin-section-' + (section ? 'tool access overview' : label).toLowerCase().replace(/[^a-z]+/g, '-'));
   }
 });
 

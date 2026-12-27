@@ -98,7 +98,15 @@ test('Class Pointer opens on the shared class (not its last class) when no lesso
   await expect(tag(other)).toHaveText(NAME(CLS_B), { timeout: 45000 });
   const home = await open(ctx, '/teacher-home.html');
   // Teacher Home has its own class switcher in the top bar (no floating class tag any more).
-  await expect(home.locator('#homeClassPick')).toHaveValue(CLS_B, { timeout: 45000 });
+  // A link to one class never changes the class of the other pages (owner, 8 Dec 2026): Home stays on its own class…
+  const pick = home.locator('#homeClassPick');
+  await expect(pick.locator(`option[value="${CLS_B}"]`)).toHaveCount(1, { timeout: 45000 });
+  await home.waitForTimeout(3000);
+  expect(await pick.inputValue(), 'opening a link did not move Teacher Home').not.toBe(CLS_B);
+  // …until the teacher picks B himself. That is the class every page shares.
+  await pick.selectOption(CLS_B);
+  await expect(pick).toHaveValue(CLS_B);
+  await expect.poll(() => other.evaluate(() => localStorage.getItem('b3TeacherClass:*')), { timeout: 15000 }).toBe(CLS_B);
 
   // Class Pointer used on B (its lesson opens by itself), then closed.
   const pointer1 = await open(ctx, `/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLS_B}`);
