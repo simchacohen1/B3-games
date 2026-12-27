@@ -8,11 +8,13 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   voice heard (fake mic reading aloud) · quiet (mic on, silent) · mic off or paused · no signal (connection gone) ·
 //   not reviewing. Also checked:
 //   - boys see the notice that the teacher can see whether the mic hears them;
-//   - each entry holds only s / v / c / at (no sound, no samples);
+//   - each entry holds only s / v / at (no sound, no samples), under b3Games/workspaces/b3-2026/chazaraLive/<class>/<boy>;
 //   - a slow connection still arrives; a dropped connection shows "no signal", then the server removes it;
 //   - two tabs: closing one does not hide the boy while the other still runs;
 //   - Finish and leaving the page remove him at once;
-//   - a teacher of another class, and another boy, cannot read it;
+//   - class-scoped (owner approved for staging, 27 Dec 2026): a teacher of another class, another boy, and a teacher of
+//     the SAME boy's other class cannot read it; the boy cannot write under a class he is not signed in to, nor fake the
+//     time or add fields;
 //   - no points or progress written by it (the boy's cycle record is unchanged by the roster).
 // Run on GitHub Actions with students=12 (the runner makes 12 fictional boys and a temporary class, and deletes them after).
 const SITE = String(process.env.FTT_CHAZARA_ROSTER_PREVIEW || '').replace(/\/$/, '');
@@ -30,7 +32,20 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const otherTeacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-BEIS');
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
 const TOKEN = process.env.ACCESS_TOKEN || '';
-const LIVE = (sid: string) => 'posukPractice/chazara/students/' + sid + '/live';
+const LIVE = (sid: string, cls = CLASS) => 'b3Games/workspaces/b3-2026/chazaraLive/' + cls + '/' + sid;
+// The boy's own live folder (his class from his sign-in), read back with the run's staging token: boys cannot read it.
+async function readLive(sid: string, cls = CLASS) {
+  const r = await fetch(`${DB}/${LIVE(sid, cls)}.json`, { headers: { Authorization: 'Bearer ' + TOKEN } });
+  if (!r.ok) throw new Error('could not read the live folder: ' + r.status);
+  return r.json();
+}
+const sidOf = (page: Page) => page.evaluate(async () => (await (window as any).firebase.auth().currentUser.getIdTokenResult()).claims.b3StudentId as string);
+const tryRead = (page: Page, p: string) => page.evaluate(async p => { try { await (window as any).firebase.database().ref(p).once('value'); return 'read'; } catch (e: any) { return String(e.code || e.message); } }, p);
+const tryWrite = (page: Page, p: string, v: unknown, server = true) => page.evaluate(async ({ p, v, server }) => {
+  const fb = (window as any).firebase; const val: any = v && typeof v === 'object' ? { ...(v as any) } : v;
+  if (server && val && typeof val === 'object') val.at = fb.database.ServerValue.TIMESTAMP;
+  try { await fb.database().ref(p).set(val); return 'written'; } catch (e: any) { return String(e.code || e.message); }
+}, { p, v, server });
 
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -112,6 +127,8 @@ test.afterAll(async () => {
   const soon = (x: Promise<unknown>) => Promise.race([x, new Promise(r => setTimeout(r, 5000))]);
   for (const p of pages) await soon(p.evaluate(() => (window as any).firebase?.database().ref('posukPractice/chazara/students/' + sessionStorage.getItem('b3Games_studentId') + '/cycle').remove()).catch(() => undefined));
   for (const c of contexts) await c.close().catch(() => undefined);
+  // Anything left in this class's live folder (normally empty: every tab removes its own entry).
+  if (CLASS && TOKEN) await soon(fetch(`${DB}/b3Games/workspaces/b3-2026/chazaraLive/${CLASS}.json`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + TOKEN } })).catch(() => undefined);
 });
 
 test('teacher opens the class report: Live now shows the full class, nobody reviewing yet', async ({ browser }) => {
@@ -163,45 +180,82 @@ test('12 boys: 5 reading aloud, 2 silent, 1 paused, 4 not reviewing; the teacher
   expect([...seen], 'no flicker while reading').toEqual(['heard']);
 });
 
-test('what is written: only s / v / c / at for each tab, a boy cannot read another boy\'s, a teacher of another class cannot read it', async ({ browser }) => {
-  const mine = await readOwn(pages[0], 'live');
-  const entries = Object.values(mine || {}) as any[];
+test('what is written and who may read it: only s / v / at under this class; other boys and other classes\' teachers refused', async ({ browser }) => {
+  const sid0 = await sidOf(pages[0]);
+  const entries = Object.values((await readLive(sid0)) || {}) as any[];
   expect(entries.length).toBe(1);
-  expect(Object.keys(entries[0]).sort()).toEqual(['at', 'c', 's', 'v']);
-  expect(entries[0]).toMatchObject({ s: 'on', v: true, c: CLASS });
-  test.info().annotations.push({ type: 'entry', description: JSON.stringify(entries[0]) });
-  // another boy
-  const err = await pages[1].evaluate(async p => { try { await (window as any).firebase.database().ref(p).once('value'); return 'read'; } catch (e: any) { return String(e.code || e.message); } }, LIVE(boys[0].id));
-  expect(err).toMatch(/permission/i);
-  // a teacher of another class
+  expect(Object.keys(entries[0]).sort()).toEqual(['at', 's', 'v']);
+  expect(entries[0]).toMatchObject({ s: 'on', v: true });
+  test.info().annotations.push({ type: 'entry', description: LIVE('<boy>') + '/<tab> = ' + JSON.stringify(entries[0]) });
+  // Nothing is written in the old place any more.
+  expect(await readOwn(pages[0], 'live'), 'no status in his own Chazara record').toBeNull();
+  // This class's teacher reads the class folder (the page does this).
+  expect(await tryRead(teacher, LIVE(sid0))).toBe('read');
+  expect(await tryRead(teacher, 'b3Games/workspaces/b3-2026/chazaraLive/' + CLASS)).toBe('read');
+  // Another boy of the class, even his own folder: boys never read it.
+  expect(await tryRead(pages[1], LIVE(sid0))).toMatch(/permission/i);
+  expect(await tryRead(pages[1], 'b3Games/workspaces/b3-2026/chazaraLive/' + CLASS)).toMatch(/permission/i);
+  // A teacher of another class.
   if (otherTeacher) {
     const oc = await newContext(browser, false); const o = await oc.newPage();
     await signInAdult(o, otherTeacher, SITE);
-    const e2 = await o.evaluate(async p => { try { await (window as any).firebase.database().ref(p).once('value'); return 'read'; } catch (e: any) { return String(e.code || e.message); } }, LIVE(boys[0].id));
+    const e2 = await tryRead(o, 'b3Games/workspaces/b3-2026/chazaraLive/' + CLASS);
     expect(e2).toMatch(/permission/i);
+    expect(await tryRead(o, LIVE(sid0))).toMatch(/permission/i);
+    // and no teacher writes it
+    expect(await tryWrite(o, LIVE(sid0) + '/tteacher1234', { s: 'on', v: true })).toMatch(/permission/i);
     test.info().annotations.push({ type: 'other class teacher', description: e2 });
   }
+  expect(await tryWrite(teacher, LIVE(sid0) + '/tteacher1234', { s: 'on', v: true })).toMatch(/permission/i);
+  // The boy himself: not under another class, not another boy's folder, no fake time, no extra fields, no sound.
+  const p0 = pages[0], sid1 = await sidOf(pages[1]);
+  expect(await tryWrite(p0, LIVE(sid0, 'TEST-SOME-OTHER-CLASS') + '/tprobe12345', { s: 'on', v: true }), 'wrong class').toMatch(/permission/i);
+  expect(await tryWrite(p0, LIVE(sid1) + '/tprobe12345', { s: 'on', v: true }), 'another boy').toMatch(/permission/i);
+  expect(await tryWrite(p0, LIVE(sid0) + '/tprobe12345', { s: 'on', v: true, at: 1234 }, false), 'fake time').toMatch(/permission/i);
+  expect(await tryWrite(p0, LIVE(sid0) + '/tprobe12345', { s: 'on', v: true, c: CLASS }), 'extra field').toMatch(/permission/i);
+  expect(await tryWrite(p0, LIVE(sid0) + '/tprobe12345', { s: 'on', v: true, audio: 'x' }), 'no audio').toMatch(/permission/i);
+  expect(await tryWrite(p0, LIVE(sid0) + '/BAD', { s: 'on', v: true }), 'tab id').toMatch(/permission/i);
+  test.info().annotations.push({ type: 'boy writes refused', description: 'wrong class, another boy, fake time, extra field, audio field, bad tab id: all PERMISSION_DENIED' });
 });
 
-test('a boy in two classes: the roster shows only this class\'s status; reading it directly is still allowed (limitation, reported)', async () => {
-  // Boy 6 is quiet here. His page in ANOTHER class (another teacher) would write an entry with that class: simulate it with
-  // his own sign-in (he may write only his own record).
-  const b = pages[5];
-  await b.evaluate(async () => {
-    const fb = (window as any).firebase;
-    const sid = (await fb.auth().currentUser.getIdTokenResult()).claims.b3StudentId;
-    await fb.database().ref('posukPractice/chazara/students/' + sid + '/live/otherclasstab').set({ s: 'on', v: true, c: 'TEST-SOME-OTHER-CLASS', at: fb.database.ServerValue.TIMESTAMP });
-  });
-  await teacher.waitForTimeout(4000);
-  await expect(chip(teacher, boys[5]), 'the other class\'s "voice heard" is not shown here').toHaveAttribute('data-state', 'quiet');
-  // What the current rule allows: any teacher of the boy (by the teacher–student index) can read his whole record directly.
-  const raw = await teacher.evaluate(async p => { try { const v = (await (window as any).firebase.database().ref(p).once('value')).val(); return Object.values(v || {}).map((e: any) => e.c); } catch (e: any) { return 'denied: ' + (e.code || e.message); } }, LIVE(boys[5].id));
-  test.info().annotations.push({ type: 'two classes', description: 'roster shows only this class; direct read by this class\'s teacher returned classes: ' + JSON.stringify(raw) });
-  await b.evaluate(async () => {
-    const fb = (window as any).firebase;
-    const sid = (await fb.auth().currentUser.getIdTokenResult()).claims.b3StudentId;
-    await fb.database().ref('posukPractice/chazara/students/' + sid + '/live/otherclasstab').remove();
-  });
+test('a boy in two classes: a teacher of his OTHER class cannot read his status here, and his other class\'s status never shows here', async ({ browser }) => {
+  // Boy 6 (quiet here) is also put in a temporary second class of this run (<class>-B), taught by another staging teacher.
+  // Made with the run's token and removed at the end (like staging-test-class.mjs --teacher). Never the shared classes.
+  test.skip(!otherTeacher, 'NOT VERIFIED: no second staging teacher account in the credentials.');
+  const sid = await sidOf(pages[5]);
+  const OTHER = CLASS + '-B';
+  const W = 'b3Games/workspaces/b3-2026';
+  const rest = async (at: string, body: unknown) => { const r = await fetch(`${DB}/${at}.json`, { method: body === null ? 'DELETE' : 'PUT', headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, body: body === null ? undefined : JSON.stringify(body) }); if (!r.ok) throw new Error(at + ': ' + r.status); };
+  const getRest = async (at: string) => (await fetch(`${DB}/${at}.json`, { headers: { Authorization: 'Bearer ' + TOKEN } })).json();
+  const oc = await newContext(browser, false); const o = await oc.newPage();
+  await signInAdult(o, otherTeacher!, SITE);
+  const otherUid: string = await o.evaluate(() => (window as any).firebase.auth().currentUser.uid);
+  const classIdAt = `${W}/teachers/${otherUid}/classIds/${OTHER}`, indexAt = `${W}/teacherStudentIndex/${otherUid}/${sid}`;
+  const hadIndex = await getRest(indexAt);
+  try {
+    await rest(`${W}/classes/${OTHER}`, { name: 'Temp second class ' + OTHER, active: true, members: { [sid]: { active: true, name: boys[5].name } }, teacherIds: { [otherUid]: true } });
+    await rest(classIdAt, true);
+    await rest(indexAt, true);   // he is now this teacher's student too (under the old rule this alone let her read his status)
+    // He also reviews in the other class (another tab signed in there): that entry, made with the token.
+    await rest(LIVE(sid, OTHER) + '/totherclass1', { s: 'on', v: true, at: Date.now() });
+    // The other class's teacher reads her own class's folder...
+    expect(await tryRead(o, LIVE(sid, OTHER)), 'teacher of the other class, her own class').toBe('read');
+    // ...but not his status in THIS class.
+    const e = await tryRead(o, LIVE(sid));
+    expect(e, 'teacher of his other class, this class').toMatch(/permission/i);
+    expect(await tryRead(o, `${W}/chazaraLive/${CLASS}`)).toMatch(/permission/i);
+    // This class's teacher cannot read his status in the other class.
+    expect(await tryRead(teacher, LIVE(sid, OTHER))).toMatch(/permission/i);
+    // The roster here still shows only this class: quiet, not the other class's "voice heard".
+    await teacher.waitForTimeout(4000);
+    await expect(chip(teacher, boys[5]), 'the other class\'s "voice heard" is not shown here').toHaveAttribute('data-state', 'quiet');
+    test.info().annotations.push({ type: 'two classes', description: 'teacher of his other class: reads her class, this class ' + e + '; this class\'s teacher reading the other class: denied; roster shows only this class' });
+  } finally {
+    await rest(`${W}/chazaraLive/${OTHER}`, null).catch(() => undefined);
+    await rest(`${W}/classes/${OTHER}`, null).catch(() => undefined);
+    await rest(classIdAt, null).catch(() => undefined);
+    await rest(indexAt, hadIndex ?? null).catch(() => undefined);
+  }
 });
 
 test('two tabs: closing one does not hide him while the other still runs', async () => {
@@ -210,9 +264,10 @@ test('two tabs: closing one does not hide him while the other still runs', async
   const [tab2] = await Promise.all([b.context().waitForEvent('page'), b.evaluate(u => { window.open(u, '_blank'); }, SITE + '/chazara-cycle/index.html')]);
   await expect(tab2.locator('#startBtn')).toBeVisible({ timeout: 45000 });
   await startSession(tab2);
-  await expect.poll(async () => Object.keys((await readOwn(b, 'live')) || {}).length, { timeout: 20000 }).toBe(2);
+  const sidB = await sidOf(b);
+  await expect.poll(async () => Object.keys((await readLive(sidB)) || {}).length, { timeout: 20000 }).toBe(2);
   await tab2.close();
-  await expect.poll(async () => Object.keys((await readOwn(b, 'live')) || {}).length, { timeout: 20000 }).toBe(1);
+  await expect.poll(async () => Object.keys((await readLive(sidB)) || {}).length, { timeout: 20000 }).toBe(1);
   await teacher.waitForTimeout(3000);
   await expect(chip(teacher, boys[1])).toHaveAttribute('data-state', 'heard');
 });
@@ -254,7 +309,7 @@ test('Finish and leaving the page remove him at once; the roster never wrote poi
   await pages[3].locator('#finishBtn').click();
   await expect(pages[3].locator('#after')).toBeVisible({ timeout: 30000 });
   await expect(chip(teacher, boys[3])).toHaveCount(0, { timeout: 10000 });
-  expect(await readOwn(pages[3], 'live')).toBeNull();
+  expect(await readLive(await sidOf(pages[3]))).toBeNull();
   const after = await readOwn(pages[3], 'cycle');
   expect(after.items, 'his cycle pesukim unchanged by the roster').toEqual(before.items);
   await pages[4].goto(SITE + '/', { waitUntil: 'domcontentloaded' });   // leaves the page mid-session
