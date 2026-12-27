@@ -109,10 +109,10 @@ test('one door: every old lock screen shows what the boys really have, with oppo
     const state = isOpen ? 'open' : 'closed';
     await openHome(t);
     await expect(t.locator('#thOpenNowText')).toHaveText(words, { timeout: 60000 });
-    await t.locator('#thLock').click();
+    await t.locator('#thOpenNow').getByText('Change').click();
     await expect(t).toHaveURL(lockPage, { timeout: 60000 });
     await expect(itemOf(t, 'chazara')).toHaveAttribute('data-state', state, { timeout: 60000 });
-    await shot(t, tag + '-teacher-home-lock-button');
+    await shot(t, tag + '-lock-page');
     await t.goto(`${SITE}/multiplayer/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#mcOpenNowText')).toHaveText(words, { timeout: 60000 });
     await expect(t.locator('#whatBoysBtn')).toBeHidden(); await expect(t.locator('#gameLockStatus')).toBeHidden();
