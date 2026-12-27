@@ -30,6 +30,7 @@ test.beforeAll(async () => {
   const policy = createRequire(path.resolve('package.json'))('./arcade-open-policy.js'), open: Record<string, boolean> = {};
   for (const item of policy.ITEMS) if (!item.exempt) open[item.id] = true;
   await stagingDb('PUT', `${classAccess(CLASS)}/defaultOn`, open);
+  await stagingDb('PUT', `b3Games/workspaces/b3-2026/classes/${CLASS}/toolGrants/class-activities`, true);   // Class Activities needs its own yes
 });
 test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
 
@@ -156,7 +157,7 @@ test('how reliable are the Student Screens', async ({ browser }) => {
     say('boys who sit still, words on tiles', ages(await rows(t, from), everyone).words); await Promise.all(pages.map(p => p.evaluate(() => { (window as any).__still = false; })));
 
     // ---- 2. Everybody opens other pages, a few at a time, with an activity and big pages ----
-    const cardOf = async (p: Page) => { await p.goto(SITE + '/class-activities/index.html', { waitUntil: 'domcontentloaded' }); await p.locator('#cards .card', { hasText: 'Rely activity' }).click({ timeout: 60000 }); await p.waitForURL(/view\.html/, { timeout: 60000 }); };
+    const cardOf = async (p: Page) => { await p.goto(SITE + '/class-activities/index.html', { waitUntil: 'domcontentloaded' }); await p.locator('#cards .card', { hasText: 'Rely activity' }).click({ timeout: 60000 }); await p.waitForURL(/view\.html/, { timeout: 60000 }); await expect(p.frameLocator('iframe').locator('#actClock')).not.toHaveText('0', { timeout: 45000 }); };
     const trip = async (where: string) => {
       const secs: (number | null)[] = [], begin = Date.now();
       for (let k = 0; k < N; k += 3) await Promise.all([k, k + 1, k + 2].filter(i => i < N).map(async i => {
