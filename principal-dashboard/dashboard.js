@@ -105,7 +105,8 @@
     function staffSignIns() {
       var S = window.B3SchoolScope, sup = obj(access.supervisedTeachers), viewId = '';
       try { viewId = readOnly && o.preview ? new URLSearchParams(String(o.preview).replace(/^\?/, '')).get('previewTeacher') || '' : ''; } catch (e) { viewId = ''; }
-      var ownId = readOnly ? (viewId ? get(WSP + '/teachers/' + viewId).then(function (r) { return obj(r).inviteId || viewId; }) : Promise.resolve('')) : get(WSP + '/teachers/' + user.uid).then(function (r) { return obj(r).inviteId || (S && S.inviteKey ? S.inviteKey(user.email) : ''); });
+      /* A preview id is an invitation, or a sign-in id when no invitation is claimed: then his invitation is found by his email, as when he signs in himself. */
+      var ownId = readOnly ? (viewId ? get(WSP + '/teachers/' + viewId).then(function (r) { return obj(r).inviteId || (obj(r).email && S && S.inviteKey ? S.inviteKey(r.email) : viewId); }) : Promise.resolve('')) : get(WSP + '/teachers/' + user.uid).then(function (r) { return obj(r).inviteId || (S && S.inviteKey ? S.inviteKey(user.email) : ''); });
       return ownId.then(function (inviteId) {
         if (!inviteId) return { ids: {}, unread: true, nameOf: function () { return ''; } };
         return get(WSP + '/teacherInvites/' + inviteId + '/staffSignIns').then(function (v) {

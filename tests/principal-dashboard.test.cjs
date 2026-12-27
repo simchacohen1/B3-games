@@ -257,4 +257,7 @@ test('the dashboard reads sign-ins only from the principal\'s own invitation, an
   assert.doesNotMatch(js, /get\(WSP \+ '\/teacherInvites'\)|get\(WSP \+ '\/teachers'\)/, 'never the whole staff list');
   assert.match(js, /Promise\.all\(\[loadScript\(USAGE_CORE\), staffSignIns\(\)\]\)/);
   assert.match(js, /staffFromSignIns\(/);
+  // Viewing as a principal whose sign-in has no claimed invitation: found by email in both reports, or everyone shows as not recorded.
+  assert.match(js, /obj\(r\)\.inviteId \|\| \(obj\(r\)\.email && S && S\.inviteKey \? S\.inviteKey\(r\.email\) : viewId\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8'), /preview\.type==='teacher'\?obj\(await get\(WSP\+'\/teachers\/'\+preview\.id\)\)\.inviteId\|\|B3SchoolScope\.inviteKey\(preview\.email\)/);
 });

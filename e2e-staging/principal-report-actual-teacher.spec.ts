@@ -134,6 +134,11 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await dash(op);
     await expect(activityRow(op, 'Spec Rabbi One').locator('.pd-val')).toHaveText('3');
     await expect(activityRow(op, 'Spec Rabbi Two').locator('.pd-val')).toHaveText('0');
+    await shot(op, '7-owner-view-as-principal-same-numbers.png');
+    await op.goto(`${SITE}/school-usage-report/index.html${href.slice(href.indexOf('?'))}&showTestClasses=1`, { waitUntil: 'domcontentloaded' });
+    await expect(op.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 });
+    await op.locator('#nav [data-page="teaching"]').click();
+    await expect(op.locator('#table-teaching tbody tr', { has: op.locator(`.rowbtn[data-arg='"${CLASS}"']`) }).locator('.clip').last()).toHaveAttribute('title', 'Spec Rabbi One (2), Not recorded (1)');
     await octx.close();
     expect(errors, 'page errors').toEqual([]);
   } finally {
