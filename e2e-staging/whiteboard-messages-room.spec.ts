@@ -100,7 +100,7 @@ test('the unsaved whiteboard question and the drawing tip never cover a boy’s 
   const askAgain = async () => {
     await draw(A, [.2, .3], [.4, .5]);
     await expect.poll(async () => (await strokes(A)).length, { timeout: 15000 }).toBe(1);
-    await expect.poll(() => drafts(A), { timeout: 40000 }).toContain('pen');
+    await expect.poll(() => drafts(A), { timeout: 40000 }).toContain('points');
     await A.evaluate(() => (window as any).ClassPointerBoards.newSlides());
     await expect.poll(async () => (await strokes(A)).length, { timeout: 15000 }).toBe(0);
     await A.waitForTimeout(2500);
