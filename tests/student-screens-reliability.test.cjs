@@ -11,7 +11,7 @@ function boy(){
   window.rrweb.record.takeFullSnapshot=()=>recs.push('full');
   const document={currentScript:{src:'https://sols.tools/x.js'},body,head:body,documentElement:body,createElement:el,hidden:false,querySelectorAll:()=>[],addEventListener(){},removeEventListener(){}};
   const ctx={window,document,URL,JSON,Blob,Response,CompressionStream,setTimeout,clearTimeout,setInterval,clearInterval,Promise,Uint8Array};
-  vm.createContext(ctx);vm.runInContext(read('live-mirror-student.js'),ctx);return{api:window.ClassPointerLiveMirrorStudent,recs};
+  vm.createContext(ctx);vm.runInContext(read('live-mirror-student.js'),ctx);return{api:window.ClassPointerLiveMirrorStudent,recs,window,ctx};
 }
 function teacher(){
   const window={},ctx={window,document:{createElement:el,head:el(),dispatchEvent(){}},URL,JSON,Date,Map,Uint8Array,ArrayBuffer,Number,Array,Promise,setTimeout,clearTimeout};
@@ -70,4 +70,26 @@ test('wiring: the parts are put together before anyone else gets them, and only 
   assert.match(c,/if\(message\.type==='mirror-part'\)\{if\(!member\?\.presence\|\|presence\.get\(member\.id\)!==member\)return;/,'only a boy who was let in');
   assert.match(a,/mirrorParts=message\.mirrorParts===true/);
   assert.match(read('teacher-tabs.js'),/mirrorIn:row\.mirrorIn/,'the second teacher tab says it too');
+});
+test('a big part of the page that is switched off is left out, and a newer whole picture replaces one still on its way',async()=>{
+  const b=boy(),sent=[];let room=true;const w=b.window,shown={};
+  // Elements stand in for the recorder's own list: id -> element, with its display.
+  w.rrweb.record.mirror={getNode:id=>({nodeType:1,isConnected:true,id})};b.ctx.getComputedStyle=e=>({display:shown[e.id]===false?'none':'block'});
+  await b.api.ask('light',x=>sent.push(x),()=>room,false,{parts:true,line:'c1'});
+  const el=(id,tagName,childNodes,attributes={})=>({type:2,id,tagName,attributes,childNodes}),text=(id,textContent)=>({type:3,id,textContent});
+  const page=big=>({type:2,timestamp:2,data:{node:{type:0,id:1,childNodes:[el(2,'html',[el(3,'body',[el(4,'p',[text(5,'on show')]),el(6,'div',[el(7,'p',[text(8,big)]),el(9,'style',[text(10,'.x{}')])]),el(11,'div',[text(12,'little')])])])]}}});
+  const read1=async m=>JSON.parse(m.c?await new Response(new Blob([m.d]).stream().pipeThrough(new DecompressionStream('gzip'))).text():m.d);
+  shown[6]=false;shown[11]=false;b.recs[0].emit(page('y'.repeat(50000)));await sleep(300);
+  let json=JSON.stringify(await read1(sent.at(-1)));
+  assert.ok(!json.includes('yyyy')&&json.includes('.x{}')&&json.includes('on show')&&json.includes('little'),'only the big hidden part is empty, and its style stays');
+  const n=sent.length;b.recs[0].emit({type:3,timestamp:3,data:{source:0,adds:[],removes:[],attributes:[],texts:[{id:8,value:'z'}]}});await sleep(700);
+  assert.equal(sent.length,n,'a change inside it is not sent');
+  shown[6]=true;b.recs[0].emit({type:3,timestamp:4,data:{source:0,adds:[],removes:[],texts:[],attributes:[{id:6,attributes:{class:'on'}}]}});await sleep(700);
+  assert.ok(b.recs.includes('full'),'switched on: a whole new picture is taken');
+  // A big picture is on its way and a newer one is taken: the old one stops.
+  b.api.off();b.recs.length=0;sent.length=0;room=()=>sent.length<3;const ok=()=>typeof room==='function'?room():room;
+  await b.api.ask('light',x=>sent.push(x),ok,false,{parts:true,line:'c2'});
+  const noise=()=>crypto.randomBytes(200000).toString('base64');b.recs[0].emit(page(noise()));await sleep(400);const first=sent[0].id,got=sent.length;
+  b.recs[0].emit(page(noise()));room=true;await sleep(700);b.api.off();
+  assert.equal(sent.filter(x=>x.id===first).length,got,'the old picture was dropped');const last=sent.filter(x=>x.id!==first);assert.equal(last.length,last[0].n,'the newer one came whole');
 });

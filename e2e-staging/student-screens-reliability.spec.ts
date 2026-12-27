@@ -154,7 +154,7 @@ test('how reliable are the Student Screens', async ({ browser }) => {
     await t.locator('.board-tile', { hasText: name(0) }).click(); await t.waitForTimeout(3000); from = await load('one boy large', 15000); say('large', ages(await rows(t, from), [0]));
     await t.getByRole('button', { name: /Back to gallery/ }).click(); from = Date.now(); say('back to the grid, seconds to a fresh picture', await Promise.all(everyone.map(i => firstFresh(t, i, from))));
     await Promise.all(pages.map(p => p.evaluate(() => { (window as any).__still = true; }))); await t.waitForTimeout(2000); from = await load('boys who sit still', 20000);
-    say('boys who sit still, words on tiles', ages(await rows(t, from), everyone).words); await Promise.all(pages.map(p => p.evaluate(() => { (window as any).__still = false; })));
+    say('boys who sit still, words on tiles', ages(await rows(t, from), everyone).words); await Promise.all(pages.map(p => p.evaluate(() => { (window as any).__still = false; }))); await t.waitForTimeout(3000);   // (their clocks run again before anything is measured)
 
     // ---- 2. Everybody opens other pages, a few at a time, with an activity and big pages ----
     const cardOf = async (p: Page) => { await p.goto(SITE + '/class-activities/index.html', { waitUntil: 'domcontentloaded' }); await p.locator('#cards .card', { hasText: 'Rely activity' }).click({ timeout: 60000 }); await p.waitForURL(/view\.html/, { timeout: 60000 }); await expect(p.frameLocator('iframe').locator('#actClock')).not.toHaveText('0', { timeout: 45000 }); };
@@ -191,6 +191,12 @@ test('how reliable are the Student Screens', async ({ browser }) => {
       await t.waitForTimeout(Math.max(0, 100000 - (Date.now() - from))); const list = await rows(t, from);
       for (const [k, [i, label]] of lines.entries()) { const conns = await pages[i].evaluate(() => (window as any).__tx).catch(() => null); say(`line ${label} ${where}`, { fresh: fresh[k], ...ages(list, [i]), connectionsMade: conns?.conns, sentKB: Math.round((conns?.bytes || 0) / 1000), pictures: conns?.pictures.length }); if (fresh[k] === null) bad(`line ${label} on ${where}: no picture in 100 seconds`); }
       say(`good lines meanwhile ${where}`, ages(list, everyone.filter(i => !lines.some(l => l[0] === i)))); say(`passes on slow lines ${where}`, passes - p0);
+      // Something big on the page that was switched off is opened: seconds until its words are in his tile.
+      if (where !== '/') say('a hidden part opened, seconds until it shows', await Promise.all([[4, 'on and off'], [1, '60 KB/s'], [2, '20 KB/s'], [3, '10 KB/s']].map(async ([i, label]: any) => {
+        const words = await pages[i].evaluate(() => { for (const e of Array.from(document.body.querySelectorAll('div,section')) as HTMLElement[]) if (getComputedStyle(e).display === 'none' && e.innerHTML.length > 30000 && e.parentElement!.offsetParent !== null) { e.style.setProperty('display', 'block', 'important'); e.setAttribute('data-ftt-open', '1'); return (e.textContent || '').replace(/\s+/g, '').length; } return 0; });
+        const at = Date.now(); while (words && Date.now() - at < 60000) { const got = await t.evaluate(who => { for (const tile of Array.from(document.querySelectorAll('.board-tile'))) if ((tile.querySelector('.board-name')?.textContent || '').split(' · ')[0] === who) for (const r of Array.from(tile.querySelectorAll('.lm-root')) as HTMLElement[]) if (r.style.visibility !== 'hidden') return (r.querySelector('iframe')?.contentDocument?.querySelector('[data-ftt-open]')?.textContent || '').replace(/\s+/g, '').length; return 0; }, name(i)); if (got > words * .8) return [label, Math.round((Date.now() - at) / 100) / 10]; await t.waitForTimeout(100); }
+        return [label, words ? 'never' : 'nothing hidden found'];
+      })));
       await t.screenshot({ path: path.join(SHOTS, `03-slow-lines${where === '/' ? '-home' : '-big-page'}.png`) });
     }
     for (const [i] of lines) await set(i, {});
