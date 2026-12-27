@@ -57,21 +57,24 @@
      Anything that cannot be matched is left out: it never counts for every teacher of the class.
      input: teachers [{id, uid?, email?, classIds}], classes [{id, teacherIds:[uid]}], people? [{id, uid, name}] (staffPeople).
      Returns fn(row) -> teacher id, people id, or ''. */
+  /* A sign-in id (or email) saved for two different people says nothing about which of them it was: it is matched to neither, never to the last one. */
   function teacherMatcher(teachers, classes, people) {
-    var staff = {};
-    (people || []).forEach(function (p) { if (p && p.uid) staff[p.uid] = p.id; });
+    var staff = {}, twice = {};
+    var put = function (map, key, id) { if (Object.prototype.hasOwnProperty.call(map, key) && map[key] !== id) twice[key] = 1; else map[key] = id; };
+    (people || []).forEach(function (p) { if (p && p.uid) put(staff, p.uid, p.id); });
     var classMap = {}, byUid = {}, byEmail = {};
     (classes || []).forEach(function (c) { classMap[c.id] = setOf(c.teacherIds); });
     var assigned = {};
     (teachers || []).forEach(function (t) {
       assigned[t.id] = setOf((t.classIds || []).filter(function (c) { return classMap[c]; }));
-      if (t.uid) byUid[t.uid] = t.id;
-      if (t.email) byEmail[String(t.email).trim().toLowerCase()] = t.id;
+      if (t.uid) put(byUid, t.uid, t.id);
+      if (t.email) put(byEmail, String(t.email).trim().toLowerCase(), t.id);
     });
     return function (r) {
       r = obj(r);
       if (!isTeacherRow(r) || !classMap[r.classId]) return '';
       var id = '';
+      if (twice[r.teacherUid || String(r.teacherEmail || '').trim().toLowerCase()]) return '';
       if (r.teacherUid) {
         id = classMap[r.classId][r.teacherUid] ? byUid[r.teacherUid] || '' : '';
         if (!(id && assigned[id] && assigned[id][r.classId])) return staff[r.teacherUid] || '';
