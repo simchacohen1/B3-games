@@ -28,6 +28,8 @@ const credentials = loadCredentials();
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const otherTeacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-BEIS');
+const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
+const TOKEN = process.env.ACCESS_TOKEN || '';
 const LIVE = (sid: string) => 'posukPractice/chazara/students/' + sid + '/live';
 
 let n = 0;
@@ -93,18 +95,18 @@ let owner: Page, teacher: Page;
 const pages: Page[] = [];
 test.describe.configure({ mode: 'serial', retries: 0 });
 test.setTimeout(10 * 60 * 1000);
-test.skip(!SITE || boys.length < 12 || !ownerAccount || !teacherAccount, 'NOT VERIFIED: run on GitHub Actions with students=12 (FTT_CHAZARA_ROSTER_PREVIEW, FTT_CHAZARA_ROSTER_BOYS).');
+test.skip(!SITE || boys.length < 12 || !ownerAccount || !teacherAccount || !TOKEN, 'NOT VERIFIED: run on GitHub Actions with students=12 (FTT_CHAZARA_ROSTER_PREVIEW, FTT_CHAZARA_ROSTER_BOYS).');
 
 test.beforeAll(async ({ browser }) => {
   const oc = await newContext(browser, false); owner = await oc.newPage();
   await signInAdult(owner, ownerAccount!, SITE);
   // Open Chazara for the class (the run's 12-boy class starts with everything closed except Class Pointer), like a teacher
-  // pressing Open in "What can the boys use?", plus the Chazara grant.
-  await owner.evaluate(async c => {
-    const db = (window as any).firebase.database();
-    await db.ref('b3Games/workspaces/b3-2026/classes/' + c + '/toolGrants/chazara').set(true);
-    await db.ref('multiplayerCenter/workspaces/b3-2026/classes/' + c + '/itemAccess/defaultOn/chazara').set(true);
-  }, CLASS);
+  // pressing Open in "What can the boys use?", plus the Chazara grant. Written with the run's short-lived staging token
+  // (the same way other staging tests seed their own temporary class).
+  for (const at of ['b3Games/workspaces/b3-2026/classes/' + CLASS + '/toolGrants/chazara', 'multiplayerCenter/workspaces/b3-2026/classes/' + CLASS + '/itemAccess/defaultOn/chazara']) {
+    const r = await fetch(`${DB}/${at}.json`, { method: 'PUT', headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, body: 'true' });
+    if (!r.ok) throw new Error(`could not open Chazara for the test class (${at}): ${r.status}`);
+  }
 });
 test.afterAll(async () => {
   for (const p of pages) await p.evaluate(() => (window as any).firebase?.database().ref('posukPractice/chazara/students/' + sessionStorage.getItem('b3Games_studentId') + '/cycle').remove()).catch(() => undefined);
