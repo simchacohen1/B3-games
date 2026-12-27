@@ -200,10 +200,13 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   await shot(A, 'boy-A-undisturbed-while-the-teacher-prepares');
 
   // ---- The boys' own work was kept: going back to Student Whiteboards shows it again, untouched ----
+  // The two Hebrew tiles buttons are never on the page together, not even while it changes over.
+  await t.evaluate(() => { const w = window as any; w.__most = 0; w.__watch = setInterval(() => { w.__most = Math.max(w.__most, [...document.querySelectorAll('button')].filter(b => /Hebrew tiles/.test(b.textContent || '') && b.getClientRects().length).length); }, 15); });
   await tab('whiteboards').click();
   for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
   await expect.poll(async () => JSON.stringify(await Promise.all([A, B].map(work))), { timeout: 30000, message: 'the work they had started is still there' }).toBe(JSON.stringify(mine));
   await shot(A, 'boy-A-his-work-is-still-there');
+  expect(await t.evaluate(() => { const w = window as any; clearInterval(w.__watch); return w.__most; }), 'one Hebrew tiles button at a time').toBe(1);
   await tab('teach').click(); await expect(entry).toBeEnabled({ timeout: 30000 }); await t.waitForTimeout(3000);
   for (const p of [A, B]) await p.evaluate(() => { (window as any).__got.length = 0; });
 
