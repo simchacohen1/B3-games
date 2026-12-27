@@ -17,7 +17,7 @@ const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const boys = FRESH ? FRESH.boys.slice(0, 2) : [];
 test.skip(!SITE || !CLASS || !teacher || boys.length < 2, 'NOT VERIFIED: needs FTT_BOARDNOTE_PREVIEW, the fictional credentials and 2 fresh boys (students=5).');
-test.setTimeout(600000);
+test.setTimeout(420000);
 test.use({ actionTimeout: 30000 });
 
 let n = 0;
@@ -57,7 +57,9 @@ test('the unsaved whiteboard question and the drawing tip never cover a boy’s 
     const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);
     if (boy) {
       // The boy's files cannot be saved here, so his board stays "not saved" and he is asked after a refresh.
-      await ctx.route(/firebasestorage\.googleapis\.com/, route => route.abort());
+      // (A plain "not allowed": with a dead connection the storage library would go on trying for 10 minutes.)
+      await ctx.route(/firebasestorage\.googleapis\.com/, route => route.fulfill({ status: route.request().method() === 'OPTIONS' ? 204 : 403, contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: route.request().method() === 'OPTIONS' ? '' : '{"error":{"code":403,"message":"Permission denied."}}' }));
       // Everything the two messages say, from the first moment.
       await ctx.addInitScript(() => {
         const w = window as any; w.floating = []; w.inBar = [];
@@ -86,7 +88,7 @@ test('the unsaved whiteboard question and the drawing tip never cover a boy’s 
   await t.getByRole('button', { name: /^Student Whiteboards/ }).click();
 
   // ---- The tip: in the top bar, with the right words, gone by itself, and nothing moves ----
-  for (const [i, p] of [A, B].entries()) {
+  await Promise.all([A, B].map(async (p, i) => {
     await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
     await expect.poll(() => p.evaluate(() => (window as any).inBar), { timeout: 20000 }).toEqual(['Drawing on your whiteboard. Your teacher sees it.']);
     const during = await canvas(p).boundingBox();
@@ -94,7 +96,7 @@ test('the unsaved whiteboard question and the drawing tip never cover a boy’s 
     await expect(p.locator('#myBoard .boards-tip')).toHaveText('', { timeout: 10000 });
     expect(await canvas(p).boundingBox()).toEqual(during);
     expect(await p.evaluate(() => (window as any).floating), 'nothing floated over the board').toEqual([]);
-  }
+  }));
 
   // ---- The question after a refresh ----
   const askAgain = async () => {
