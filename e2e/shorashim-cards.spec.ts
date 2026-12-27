@@ -62,7 +62,7 @@ test('the whole day: cards, a matching check, cards, a multiple choice check, st
   for (let i = 0; i < 80 && !(await page.locator('#cdDone').isVisible()); i++) {
     if (await page.locator('#cdMain').isVisible()) { await card(page); continue; }
     const he = page.locator('#cdBoard.cdpairs .choice.he:not(.done)'); if (await he.count()) { await pair(page, (await he.first().getAttribute('data-id'))!); continue; }
-    const q = page.locator('#cdBoard.cdchoice .choice:not([disabled])'); if (await q.count()) await q.first().click(); await page.waitForTimeout(300);
+    const q = page.locator('#cdBoard.cdchoice .choice:not([disabled])'); if (await q.count()) { const h = (await page.locator('#cdBoard .prompt .he').innerText()).trim(), on = await q.evaluateAll(l => l.map(e => (e as HTMLElement).dataset.id!)), id = on.find(x => EN.get(x).he === h); if (id) await page.locator(`#cdBoard .choice[data-id="${id}"]`).click(); } await page.waitForTimeout(300);   // the right answer: wrong ones bring words back, and then the day is longer than this loop
   }
   await expect(page.locator('#cdText')).toContainText('You reviewed 24 words today'); await sweep(page, 'done');
   await page.locator('#cdGo').click(); await expect(page.locator('#v-meet, #v-q').locator('visible=true').first()).toBeVisible({ timeout: 10_000 });

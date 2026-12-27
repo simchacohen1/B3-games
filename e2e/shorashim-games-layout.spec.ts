@@ -683,7 +683,7 @@ test('drag and drop with a finger', async ({ browser }) => {
 const learning = (sp: number, right: Record<string, number>) => ({ s: 'learning', right, wrong: {}, rightDays: ['2026-12-01'], recheck: 0, sp, due: '2020-01-01', gap: 1, recent: [1], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' });
 for (const game of ['mc', 'mc2', 'match', 'race', 'shoot', 'whack', 'catch', 'truefalse', 'flash', 'trace', 'memory']) test('the picture on a new word in ' + game + ', and none in its last round', async ({ context, page }) => {
   test.setTimeout(90_000);
-  const ids = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')).levels.slice(0, game === 'match' ? 999 : 2).flatMap((l: any) => l.ids);
+  const ids = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')).levels.slice(0, game === 'match' || game === 'memory' ? 999 : 2).flatMap((l: any) => l.ids);   // memory may add a word from further on: a new word rightly has its picture, so all of them are set
   for (const last of [false, true]) {
     const p = last ? await context.newPage() : page; await p.setViewportSize(FIT[1]);
     // last round: a right answer now would master the word (2 steps done, 2 kinds of question)

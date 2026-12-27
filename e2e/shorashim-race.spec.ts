@@ -112,10 +112,11 @@ test('on a phone under the taller header of the real site (Back and Home on top)
     expect(r.answers, `${z.width}x${z.height}`).toBeLessThanOrEqual(Math.min(r.skip, r.stop)); expect(r.end, `${z.width}x${z.height}: all on the screen`).toBeLessThanOrEqual(r.h); }
 });
 
+// This page already has the Back and Home row, so 64 more pixels make the header as tall as on staging (measured on a 390x844 staging screenshot: 217).
 for (const way of ['he', 'en'] as const) test(`under the site header every answer keeps its picture and word inside (${way === 'en' ? 'Hebrew answers' : 'English answers'})`, async ({ context, page }) => {
   await setUp(page, context, 'race', { pics: true }); await page.setViewportSize(SIZES[0]); await toRace(page, way);
   await page.evaluate(() => { const d = document.createElement('div'); d.id = 'tall'; d.style.cssText = 'flex:none'; document.body.prepend(d); });
-  for (const z of [...SIZES, { width: 375, height: 667 }]) { await page.setViewportSize(z); await page.evaluate(h => { document.getElementById('tall')!.style.height = h + 'px'; }, z.width < 700 ? 98 : 44); await page.waitForTimeout(400);
+  for (const z of [...SIZES, { width: 375, height: 667 }]) { await page.setViewportSize(z); await page.evaluate(h => { document.getElementById('tall')!.style.height = h + 'px'; }, z.width < 700 ? 64 : 44); await page.waitForTimeout(400);
     expect(await page.evaluate(() => Array.from(document.querySelectorAll('.rcanswers .choice')).filter(b => { const r = b.getBoundingClientRect(); return b.scrollHeight > b.clientHeight + 1 || Array.from(b.querySelectorAll('.cpic')).some(p => { const q = p.getBoundingClientRect(); return q.top < r.top - 1 || q.bottom > r.bottom + 1; }); }).map(b => b.textContent)), `${z.width}x${z.height}`).toEqual([]); expect(await page.evaluate(() => document.querySelector('#v-q .question')!.getBoundingClientRect().bottom - Math.max(...['skipBtn', 'stopBtn'].map(i => document.getElementById(i)!.getBoundingClientRect().bottom))), `${z.width}x${z.height}: buttons inside the card`).toBeGreaterThanOrEqual(0); }
 });
 
