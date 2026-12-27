@@ -12,6 +12,7 @@ const { guarded } = require('./auth-attempts.cjs');
 const DM = require('./homework-messages.cjs');
 const hwItems = require('./homework-items-core.cjs');
 const HF = require('./homework-files-core.cjs');
+const TE = require('./homework-tool-evidence.cjs');
 
 const WS = 'b3-2026';
 const NOTE_VOICE_BYTES = 3 * 1000 * 1000; // a recorded note on an assignment: up to 5 minutes, same as Messages voice notes
@@ -141,6 +142,58 @@ function finishIfComplete(def, rec, now) {
     } else if (next.status === 'assigned' && Object.keys(hwItems.doneMap(def, next)).length) next.status = 'in_progress';
   } else if (next.status === 'assigned') next.status = 'in_progress';
   return next;
+}
+
+// ---- automatic ticks from saved work (#1574) ----------------------------------
+// A part a tool can see (Posuk Practice for now) is ticked from the boy's own saved work, checked against the assignment's own
+// settings, wherever he did it: from the homework link or straight from the tool. Nothing is ever un-ticked here, and work
+// that is handed in, Done, sent back or excused is left exactly as it is.
+const SETTLED = ['submitted', 'approved', 'returned'];
+const settled = rec => !rec || SETTLED.includes(rec.status) || !!excusedWhy(rec);
+function untickedParts(def, rec) {
+  if (settled(rec)) return [];
+  const done = hwItems.doneMap(def, rec);
+  return hwItems.itemsOf(def).filter(item => TE.tracked(item) && !done[item.id]);
+}
+// Work counts from when the homework was given; a part the teacher un-ticked counts only work saved after that.
+const sinceFor = (def, rec, item) => Math.max(Number(def.assignedAt ?? def.createdAt) || 0, Number(rec?.itemsUnmarked?.[item.id]) || 0);
+// The boy's sent recordings first (small, written only by the server); his practice tries only when they are still needed.
+function toolEvidence(store, sid) {
+  const ev = { submissions: null, attempts: null };
+  return {
+    async measure(def, rec, item, classId) {
+      if (ev.submissions === null) ev.submissions = (await store.get('posukPractice/submissions/' + sid)) || {};
+      const args = { item, since: sinceFor(def, rec, item), classId, submissions: ev.submissions, attempts: ev.attempts };
+      let r = TE.posukProgress(args);
+      if (!r.complete && ev.attempts === null) { ev.attempts = (await store.get('posukPractice/attempts/' + sid)) || {}; r = TE.posukProgress({ ...args, attempts: ev.attempts }); }
+      return r;
+    }
+  };
+}
+// pairs: [{ def, rec }] of one boy in one class. Ticks every finished part; returns { assignmentId: { itemId: { left } } }
+// for the parts still to do, so the boy sees exactly what is missing.
+async function syncToolParts(store, classId, sid, pairs, now) {
+  const progress = {}, ev = toolEvidence(store, sid);
+  for (const p of pairs) {
+    const finished = [];
+    for (const item of untickedParts(p.def, p.rec)) {
+      const r = await ev.measure(p.def, p.rec, item, classId);
+      if (r.complete) finished.push(item.id);
+      else (progress[p.def.id] = progress[p.def.id] || {})[item.id] = { left: r.left };
+    }
+    if (!finished.length) continue;
+    let result = null;
+    await store.tx(recordPath(classId, sid, p.def.id), cur => {
+      const rec = cur || newRecord(p.def, now);
+      if (settled(rec)) { result = rec; return rec; } // changed in the meantime: leave it
+      const itemsDone = { ...(rec.itemsDone || {}) }, itemsAuto = { ...(rec.itemsAuto || {}) };
+      finished.forEach(id => { if (!itemsDone[id]) { itemsDone[id] = now; itemsAuto[id] = now; } });
+      result = finishIfComplete(p.def, { ...rec, itemsDone, itemsAuto, updatedAt: now }, now);
+      return result;
+    });
+    if (result) p.rec = result;
+  }
+  return progress;
 }
 
 // Messages as one side sees them. "unread" = sent by the other side after this side last read the thread.
@@ -609,8 +662,11 @@ async function teacherDo(store, identity, body, now, newId) {
     const tx = await store.tx(recordPath(classId, sid, def.id), cur => {
       const rec = cur || newRecord(def, now);
       const itemsDone = { ...(rec.itemsDone || {}) };
-      if (done) { if (!itemsDone[item.id]) itemsDone[item.id] = now; } else delete itemsDone[item.id];
-      result = finishIfComplete(def, { ...rec, itemsDone, updatedAt: now }, now);
+      const itemsUnmarked = { ...(rec.itemsUnmarked || {}) }, itemsAuto = { ...(rec.itemsAuto || {}) };
+      if (done) { if (!itemsDone[item.id]) itemsDone[item.id] = now; delete itemsUnmarked[item.id]; delete itemsAuto[item.id]; }
+      // Un-ticked by the teacher: older saved work no longer ticks it by itself, only work saved after now.
+      else { delete itemsDone[item.id]; delete itemsAuto[item.id]; itemsUnmarked[item.id] = now; }
+      result = finishIfComplete(def, { ...rec, itemsDone, itemsUnmarked, itemsAuto, updatedAt: now }, now);
       return result;
     });
     if (!tx || tx.committed === false || !result) fail(409, 'Could not save. Please try again.');
@@ -675,13 +731,16 @@ async function studentDo(store, body, now, ip, newId) {
   const { student, sid, classId, actor, ctx, scope, defs, mine } = await studentContext(store, body, now, ip);
 
   if (body.action === 'studentList') {
-    const out = [];
+    const pairs = [];
     for (const def of Object.values(defs)) {
       if (!mine(def)) continue;
       let rec = await store.get(recordPath(classId, sid, def.id));
       if (!rec) { rec = newRecord(def, now); await store.set(recordPath(classId, sid, def.id), rec); }
-      out.push(present(def, rec, now));
+      pairs.push({ def, rec });
     }
+    // Work he did straight from a tool (not from the homework link) is ticked here too.
+    const left = await syncToolParts(store, classId, sid, pairs, now);
+    const out = pairs.map(p => ({ ...present(p.def, p.rec, now), ...(left[p.def.id] ? { itemsLeft: left[p.def.id] } : {}) }));
     const order = { returned: 0, assigned: 1, in_progress: 1, submitted: 2, approved: 3 };
     out.sort((a, b) => order[a.status] - order[b.status] || (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity));
     return { ok: true, name: student.profile?.name || '', assignments: out,
@@ -690,6 +749,19 @@ async function studentDo(store, body, now, ip, newId) {
   }
   if (['comment', 'voiceRead', 'markRead'].includes(body.action) && isGeneral(body))
     return generalAction(store, generalPath(classId, sid), body, 'student', now, newId);
+  // Sent by a tool page (Posuk Practice) after the boy saves work, also when he did not open it from his homework.
+  // It only reads his own saved work and his own homework, and ticks what is really finished.
+  if (body.action === 'syncTools') {
+    const pairs = [];
+    for (const def of Object.values(defs)) {
+      if (!mine(def) || !hwItems.itemsOf(def).some(TE.tracked)) continue;
+      let rec = await store.get(recordPath(classId, sid, def.id));
+      if (!rec) { rec = newRecord(def, now); await store.set(recordPath(classId, sid, def.id), rec); } // same as opening his list
+      pairs.push({ def, rec });
+    }
+    const left = await syncToolParts(store, classId, sid, pairs, now);
+    return { ok: true, itemsLeft: left, done: pairs.filter(p => !untickedParts(p.def, p.rec).length && hwItems.itemsOf(p.def).some(TE.tracked)).map(p => p.def.id) };
+  }
 
   const def = key(body.assignmentId) && has(defs, body.assignmentId) && mine(defs[body.assignmentId]) ? defs[body.assignmentId] : null;
   if (!def || !mine(def)) fail(404, 'That assignment was not found.');
@@ -713,6 +785,14 @@ async function studentDo(store, body, now, ip, newId) {
     if (!item) fail(404, 'That homework item was not found.');
     // On a simple assignment, parts the site cannot watch (Other, workbook) are marked done by the teacher only.
     if (def.autoDone === true && hwItems.teacherMarked(item)) fail(403, 'Your teacher will mark this one done.');
+    // A part the site can see is ticked only when his saved work really covers it (not because the page says so).
+    if (TE.tracked(item)) {
+      const before = await store.get(path);
+      if (!hwItems.doneMap(def, before)[item.id]) {
+        const r = await toolEvidence(store, sid).measure(def, before, item, classId);
+        if (!r.complete) fail(409, 'Not finished yet: ' + r.left + '.');
+      }
+    }
     let result = null;
     const tx = await store.tx(path, cur => {
       const rec = cur || newRecord(def, now);
@@ -796,7 +876,7 @@ async function homeworkApi(store, auth, body, now = Date.now(), newId = () => cr
   }
   if (['comment', 'voiceRead', 'markRead', 'instructionVoiceRead', 'fileRead'].includes(a) && auth && auth.identity)
     return teacherDo(store, auth.identity, body, now, newId);
-  if (['studentList', 'save', 'submit', 'itemDone', 'comment', 'voiceRead', 'markRead', 'instructionVoiceRead', 'fileAdd', 'fileRemove', 'fileRead'].includes(a))
+  if (['studentList', 'syncTools', 'save', 'submit', 'itemDone', 'comment', 'voiceRead', 'markRead', 'instructionVoiceRead', 'fileAdd', 'fileRemove', 'fileRead'].includes(a))
     return studentDo(store, body, now, auth && auth.ip, newId);
   fail(400, 'Unknown action.');
 }
