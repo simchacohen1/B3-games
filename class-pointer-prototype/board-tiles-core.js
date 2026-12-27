@@ -89,7 +89,7 @@
     if(!n)return[];
     // A long posuk gets more boxes in a row, so a word in a box never sits on the word above or below it.
     const cols=Math.min(n,n<=15?5:n<=35?7:8),rows=Math.ceil(n/cols),gap=.012;
-    const w=Math.min(.19,(.92-(cols-1)*gap)/cols),rowH=Math.min(.2,(AREA.bottom-AREA.top)/rows),h=Math.min(.12,rowH-.02);
+    const w=Math.min(.19,(.92-(cols-1)*gap)/cols),rowH=Math.min(.18,(AREA.bottom-AREA.top)/rows),h=Math.min(.12,rowH-.02);
     return list.map((box,i)=>{
       const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),col=i%cols;
       const rowWidth=inRow*w+(inRow-1)*gap,right=.5+rowWidth/2;
@@ -99,7 +99,7 @@
   // Where a filled box's name goes: {at, size} below the middle of the box, as a share of the board's height. null: no room.
   function labelRoom(activity){
     const n=activity.boxes.length;if(!n)return null;
-    const tall=fontFraction(activity.tiles.length)*1.9*(16/9),cols=Math.min(n,n<=15?5:n<=35?7:8),rowH=Math.min(.2,(AREA.bottom-AREA.top)/Math.ceil(n/cols)),room=rowH-tall;
+    const tall=fontFraction(activity.tiles.length)*1.9*(16/9),cols=Math.min(n,n<=15?5:n<=35?7:8),rowH=Math.min(.18,(AREA.bottom-AREA.top)/Math.ceil(n/cols)),room=rowH-tall;
     return room<.03?null:{at:tall/2+Math.min(room,.045)/2+.002,size:Math.min(room*.72,.034)};
   }
   function homeState(activity){
