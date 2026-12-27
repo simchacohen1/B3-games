@@ -81,7 +81,7 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await expect(pp.locator('#pdSentence')).toContainText('This week: 1 of 3 teachers used sols.tools');
     await expect(activityRow(pp, 'Spec Rabbi Three').locator('.pd-val')).toHaveText('0');
     await expect(pp.locator('[data-card="notStarted"] li', { hasText: 'Spec Rabbi Three' })).not.toContainText('not known');
-    await expect(pp.locator('#principalDashboard')).not.toContainText(/\blessons?\b/i);
+    await expect(pp.locator('#pdGrid')).not.toContainText(/\blessons?\b/i);   // the "Live classes" button above does mean a running lesson
     await noPageScroll(pp, 'dashboard'); await shot(pp, '1-dashboard-only-the-real-teacher-is-credited.png');
 
     await pp.locator('#pdFClass').selectOption(CLASS);
