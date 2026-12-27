@@ -133,7 +133,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     const now = nyNow();
     if (now.minute < 15 || now.minute > 1439 - 60) { test.info().annotations.push({ type: 'NOT VERIFIED', description: 'before school: too close to midnight' }); return; }
     await put(SCHED(CLASS), { days: { [now.day]: { a: { start: hhmm(now.minute + 30), end: hhmm(now.minute + 55) } } } });
-    await put(REC(CLASS), { free: { every: { s1: { start: hhmm(now.minute - 10), end: hhmm(now.minute + 30), open: { tools: yes(), learning: yes() } } } }, changed: changed() });
+    await put(REC(CLASS), { free: { [['sat', 'sun'].includes(now.day) ? now.day : 'every']: { s1: { start: hhmm(now.minute - 10), end: hhmm(now.minute + 30), open: { tools: yes(), learning: yes() } } } }, changed: changed() });
     await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
     await expect.poll(async () => { const o = (await homeLock(page))?.open || []; return [o.includes('chazara'), o.includes('shorashim'), o.includes('checkers')]; }, { timeout: 60000 }).toEqual([true, true, false]);
     await expect(tile(page, 'chazara')).toBeVisible({ timeout: 30000 });
