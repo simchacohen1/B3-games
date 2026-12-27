@@ -37,4 +37,4 @@ Checked on December 27, 2026 against `main` at 19d848bb5. Both problems are on `
 2. **The teacher's own whiteboard** still shows the question in the corner. That page has a different layout, so it needs its own small change.
 3. **The drawing tools** lie over about 18 pixels of the board's empty left edge on a boy's screen.
 4. **The first tool pressed** on a board that just opened can jump back to Select, so a boy has to press Pen twice. The toolbar opens a moment before the board is laid out and then sets its starting tool again. The same code is on `main`.
-5. **A boy's Save button always makes a new file**, even when the automatic save already made one for the same board, so My files can hold two copies of it. The same code is on `main`.
+5. **A boy's Save button always makes a new file**, even when the automatic save already made one for the same board, so My files can hold two copies of it. When both start at the same moment, the two even get the same name. The same code is on `main`.

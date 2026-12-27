@@ -139,6 +139,8 @@ test('a new activity is never replaced by the old whiteboard, in either order, a
   // ---- A board he saved in My files, from before ----
   await draw(A, [.1, .7], [.3, .8]);
   await expect.poll(() => lines(A), { timeout: 15000 }).toEqual([1]);
+  // The automatic save first: his Save button makes a file of its own, and when both start together the two files get the same name.
+  await expect(A.locator('.ftt-autosave')).toHaveText('✓ Saved', { timeout: 60000 });
   await A.locator('#myBoard .boards-bar').getByRole('button', { name: /Save/ }).click();
   const status = A.locator('dialog.ftt-saved-dialog .ftt-saved-status');
   await expect(status).toContainText('Saved as', { timeout: 60000 });
@@ -191,7 +193,7 @@ test('a new activity is never replaced by the old whiteboard, in either order, a
   // ---- The board from My files still opens ----
   files.refused = false;
   await A.locator('#myBoard .boards-bar').getByRole('button', { name: /My files/ }).click();
-  // The name with its "Saved" date right after it: his Save button makes its own file, so the automatic save may have left a "(2)" beside it.
+  // The name with its "Saved" date right after it, so "(2)" is not mistaken for the first one.
   const row = A.locator('dialog.ftt-saved-dialog .ftt-saved-row').filter({ hasText: name + 'Saved ' });
   await expect(row).toHaveCount(1, { timeout: 45000 });
   await row.getByRole('button', { name: 'Open', exact: true }).click();
