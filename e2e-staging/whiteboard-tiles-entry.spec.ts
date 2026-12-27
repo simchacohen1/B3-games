@@ -191,7 +191,7 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   await undisturbed('word activities tried');
 
   // ---- Just the words, on the teacher's own whiteboard ----
-  await dialog.getByRole('button', { name: '✕' }).first().click(); await entry.click(); await pasuk(17);
+  await dialog.getByRole('button', { name: '◀ Back', exact: true }).first().click(); await dialog.getByRole('button', { name: '✕' }).first().click(); await entry.click(); await pasuk(17);
   await picker.getByRole('button', { name: 'On my whiteboard' }).click();
   await expect(dialog).toBeHidden({ timeout: 45000 });
   await t.waitForTimeout(1500); await undisturbed('words on my whiteboard');

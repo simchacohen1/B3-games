@@ -26,3 +26,7 @@ test('the mouse arrow follows the tool on a drawing board',()=>{
   assert.equal((s.match(/cursor:name=>\{canvas\.style\.cursor=tools\.tool==='move'\?'':name\}/g)||[]).length,2,'the boy’s board and the teacher’s large view');
   assert.match(read('activity-share.js'),/\(\{select:'default',text:'text',eraser:'cell'\}\)\[lessonTool\]\|\|'crosshair'/);
 });
+
+test('a related word: its shoresh stays before the place, also with Hebrew on both sides',()=>{
+  assert.match(read('board-words-picker.js'),/item\.why\?'\\u200e · ':''/);
+});
