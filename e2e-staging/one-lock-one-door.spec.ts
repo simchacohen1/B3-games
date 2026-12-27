@@ -107,6 +107,7 @@ test('one door: every old lock screen shows what the boys really have, with oppo
   const open = (...ids: string[]) => put(REC, { class: { [now.day]: { p1: { items: Object.fromEntries(ids.map(i => [i, yes()])) } } }, changed: { at: Date.now(), by: 'Rabbi Test' } });
 
   // Every way a teacher reached an old lock screen. isOpen: Chazara on the lock page; words: the Arcade's line.
+  let o: Page;   // the owner
   const everyScreen = async (isOpen: boolean, words: RegExp, tag: string) => {
     const state = isOpen ? 'open' : 'closed';
     await openHome(t);
@@ -165,7 +166,7 @@ test('one door: every old lock screen shows what the boys really have, with oppo
 
   await test.step('3. The owner: Class Access and the Home padlock open the same page', async () => {
     await open('chazara');
-    const o = await newPage(browser);
+    o = await newPage(browser);
     await useClass(o);
     await signInAdult(o, owner!, SITE);
     await o.goto(`${SITE}/teacher-home.html?adminPanel=class-access&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
@@ -220,6 +221,10 @@ test('one door: every old lock screen shows what the boys really have, with oppo
     await t.goto(`${SITE}/admin.html?tab=access&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('.cp-bigswitch [data-cp-big="open"]')).toHaveClass(/\bon\b/, { timeout: 90000 });
     await shot(t, 'new-lock-off-class-access');
+    await o.goto(`${SITE}/admin.html?tab=access&panel=1&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
+    await expect(o.locator('.cp-status').first()).toBeVisible({ timeout: 60000 });
+    await expect(o.locator('.cp-bigswitch [data-cp-big="open"], [data-cp-mode="open"]').first()).toBeVisible();
+    await shot(o, 'new-lock-off-owner-class-access');
     await t.goto(`${SITE}/multiplayer/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#whatBoysBtn')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#gameLockStatus')).toHaveText(/\S/); await expect(t.locator('#mcOpenNow')).toBeHidden();
