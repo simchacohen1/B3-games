@@ -79,3 +79,29 @@ test('after Undo his answers to the old questions are back, and a deleted answer
   const noIds = { timestamp: 9, questionResults: [got(A, 'one')] };
   assert.deepEqual(await restore({ first, noIds }, [A, OLD]), { 0: 'one/noIds' });
 });
+
+// Reported 27 Dec 2026: the page matched by place first, so "field / correct" moved from "What was purchased?" to "Who spoke?".
+test('questions made again in another order: every old answer stays with its own words, and an unanswered question stays empty', async () => {
+  const vm = require('node:vm');
+  const page = fs.readFileSync('record_pesukim/student.html', 'utf8').replace(/\r\n/g, '\n');
+  const cut = name => { const at = page.search(new RegExp('^(async )?function ' + name + '\\(', 'm')); return page.slice(at, at + page.slice(at).search(/^\}/m) + 1); };
+  const BOUGHT = 'What was purchased?', SPOKE = 'Who spoke?', NEW = 'Where was it?';
+  const old = (question, questionIndex, transcript, verdict) => ({ question, questionIndex, posukNum: 1, transcript, verdict });   // saved before ids
+  const bought = old(BOUGHT, 0, 'field', 'correct'), spoke = old(SPOKE, 1, 'unknown', 'incorrect');
+  const restore = async (questionResults, shown) => {
+    const saved = { first: { timestamp: 5, questionTotal: 2, questionResults } }, before = JSON.stringify(saved);
+    const c = { B3QuestionIds: ids, console, studentId: 's', currentPosukKey: 'k', comprehensionQIndex: 0, comprehensionQResults: {}, questionTryCounts: {},
+      comprehensionQuestions: shown.map(q => ({ id: q === NEW ? 'q0011223344556677' : ids.textId(q), question: q, posukNum: 1 })),
+      renderComprehensionQuestionUI() {}, db: { ref: () => ({ once: async () => ({ val: () => saved }) }) } };   // no way to write: restoring only reads
+    vm.runInNewContext(['savedResultEntries', 'questionResultEntriesStudent', 'restoreSavedQuestionResults'].map(cut).join('\n'), c);
+    await c.restoreSavedQuestionResults();
+    assert.equal(JSON.stringify(saved), before, 'the saved record is left as it was');
+    return Object.fromEntries(Object.entries(c.comprehensionQResults).map(([i, r]) => [shown[i], r.transcript + '/' + r.verdict]));
+  };
+  const both = { [BOUGHT]: 'field/correct', [SPOKE]: 'unknown/incorrect' };
+  assert.deepEqual(await restore([bought, spoke], [BOUGHT, SPOKE]), both, 'unchanged');
+  assert.deepEqual(await restore([bought, spoke], [SPOKE, BOUGHT]), both, 'reversed');
+  assert.deepEqual(await restore([bought, spoke], [NEW, BOUGHT]), { [BOUGHT]: 'field/correct' }, 'one replaced, the other moved');
+  assert.deepEqual(await restore({ 0: bought }, [NEW, SPOKE]), {}, 'the unanswered question does not get the answer of the replaced one');
+  assert.deepEqual(await restore({ 1: spoke }, [SPOKE, BOUGHT]), { [SPOKE]: 'unknown/incorrect' }, 'unanswered stays empty after moving');
+});
