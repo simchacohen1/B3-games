@@ -41,6 +41,7 @@ async function newPage(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   contexts.push(ctx);
   const page = await ctx.newPage();
+  page.setDefaultTimeout(45000);   // a step that cannot be done fails in its own place, not at the end of the test
   page.on('dialog', d => d.accept().catch(() => undefined));   // Stop all asks once and then says it is done
   return page;
 }
