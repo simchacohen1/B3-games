@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials } from './staging-common';
 import { openMore } from './shorashim-nav';
 // Shorashim Perakim (owner 2026-12-21): one Perakim button, he picks a perek of Bereishis and practices our words that are in it, on the same cards and
@@ -16,6 +17,7 @@ const boyA2 = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF' &
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || !boyA2 || !teacherAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const STUDENTS = ['test_student_alef2'];   // A2: the other Shorashim specs use A1 (a run may share one class)
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };

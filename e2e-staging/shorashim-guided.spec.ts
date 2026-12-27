@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 import { problems } from '../e2e/helpers/shorashim-layout';
 // Shorashim guided redesign, Phase 1 (owner 2026-12-26): simple home, Words I know as review words, the same in a perek, Dictionary, print cards, and the
@@ -15,6 +16,7 @@ const boy = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && 
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || !boy || !teacherAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const SID = 'test_student_alef2', NAME = 'TEST-SHORASHIM-GUIDED';
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };

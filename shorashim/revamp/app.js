@@ -4,10 +4,10 @@
    Sound: nothing ever plays by itself. English words have a 🔊 button he presses. */
 (function () {
   'use strict';
-  const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, WB = window.ShorashimWordbook, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
+  const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, WB = window.ShorashimWordbook, Rd = window.ShorashimRounds, C = window.ShorashimCards, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-rvdone', 'v-perakim', 'v-allwords', 'v-old', 'v-extra', 'v-matchpick', 'v-match', 'v-matchdone', 'v-more', 'v-dict', 'v-print'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-cards', 'v-review', 'v-rvdone', 'v-perakim', 'v-allwords', 'v-old', 'v-extra', 'v-matchpick', 'v-match', 'v-matchdone', 'v-more', 'v-dict', 'v-print'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); markBack(v); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
@@ -27,6 +27,7 @@
     if (!canGoBack()) return false;
     if (st.mode === 'speed') speedDone();             // each of these saves what he did so far
     else if (st.mode === 'review') reviewEnd();
+    else if (st.mode === 'cards') cardsEnd();
     else if (st.mode === 'pairs') pairsEnd();
     else if (st.round) finishRound();
     if (viewNow === 'v-friends') window.ShorashimFriends.leave();
@@ -37,30 +38,16 @@
   window.addEventListener('popstate', () => { if (!inHistory) return; inHistory = false; if (!backToLevels()) history.back(); });
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
   const clock = window.ShorashimActive.watch(window.ShorashimActive.create(), document);   // time he really practised
-  const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
+  const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500, RACE_PAUSE = { right: 700, wrong: 1400, end: 2600 };   // a right answer: a quick celebration, then the next question on its own
 
   const st = { demo: false, bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false, shSeen: {}, again: null };
 
-  /* the natural voice (shared/natural-voice.js) */
-  function hush() { sayTurn++; if (window.SolsVoice) window.SolsVoice.stop(); try { window.speechSynthesis.cancel(); } catch (_) { /* no browser voice */ } }   // the English clip and the browser's Hebrew never talk at once
-  function speak(text) { hush(); if (window.SolsVoice) window.SolsVoice.speak(text, { buttons: [...document.querySelectorAll('[data-say]')].filter(b => b.dataset.say === text) }); }
+  /* the natural voice (shared/natural-voice.js). Only English is ever read aloud, never the Hebrew (owner 2026-12-27) */
+    function speak(text) { if (window.SolsVoice) window.SolsVoice.speak(text, { buttons: [...document.querySelectorAll('[data-say]')].filter(b => b.dataset.say === text) }); }
   if (window.SolsVoice) window.SolsVoice.warm();
   /* Every English word on the page has its own 🔊 that reads it aloud, and only when he presses it. */
   const say = (text, cls) => `<button type="button" class="say${cls ? ' ' + cls : ''}" data-say="${esc(text)}" aria-label="Hear ${esc(text)}">🔊</button>`;
-  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-say]'); if (b && b.dataset.sayhe) sayWord(b.dataset.sayhe, b.dataset.say); else if (b && b.dataset.say) speak(b.dataset.say); });
-  /* The word and its translation, one after the other: a new word's 🔊, and a word he just put in its right place (drag and drop). The Hebrew is read only on a
-     computer that has a Hebrew voice; without one, the translation alone (an English voice would read the Hebrew wrong). */
-  let sayTurn = 0;
-  function sayWord(he, en) {
-    hush(); const turn = sayTurn;
-    try {
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return speak(en);   // the translation always goes through speak(), whatever voice that uses
-      const voice = (window.speechSynthesis.getVoices() || []).find(v => /^(he|iw)([-_]|$)/i.test(v.lang || ''));
-      if (!voice) return speak(en);
-      window.speechSynthesis.cancel(); const h = new SpeechSynthesisUtterance(he); h.lang = voice.lang; h.voice = voice; h.rate = .8;
-      h.onend = () => { if (turn === sayTurn) speak(en); }; window.speechSynthesis.speak(h);
-    } catch (e) { /* no voice: the page still works */ }
-  }
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-say]'); if (b && b.dataset.say) speak(b.dataset.say); });
   const ent = (() => { let m = null, bank = null; return id => { if (bank !== st.bank) { bank = st.bank; m = new Map(st.bank.entries.map(e => [e.id, e])); } return m.get(id); }; })();
 
   /* What a word card or level square says when he taps it: the word, what it means, how he is doing with it. */
@@ -80,6 +67,7 @@
     const tab = b.dataset.tab, name = TAB_NAME[tab] || 'This tab';
     if (st.mode === 'speed') return status('You are on a speed run. Finish, or press Stop.', false, 4000);
     if (st.mode === 'review') return status('Finish your Quick review first.', false, 4000);
+    if (st.mode === 'cards') return status('You are reviewing. Press Stop for now first.', false, 4000);
     if (st.mode === 'place' || st.round) return status('You are playing. Finish, or press "I\'m done for now".', false, 4000);
     if (tab === 'perek') return openPerakim().catch(e => { console.error(e); status('Could not open Perakim. Please try again.', true); });
     if (b.classList.contains('on')) { if (!$('v-home').classList.contains('hidden')) return status('📍 You are on ' + name + '. Press Continue Learning.', false, 4000); return renderHome(); }
@@ -106,7 +94,7 @@
   /* the Perakim screen: all 50 perakim at a glance, each with how many of its words he mastered */
   async function openPerakim() {
     const data = await loadPerakim();
-    if (st.mode === 'speed' || st.mode === 'review' || st.mode === 'place' || st.round) return;   // he started playing while it loaded
+    if (st.mode === 'speed' || st.mode === 'review' || st.mode === 'cards' || st.mode === 'place' || st.round) return;   // he started playing while it loaded
     keepWords();
     const on = st.side ? st.side.slice(1) : '', last = on || lastPerek();
     $('perakimBox').innerHTML = Object.keys(data.perakim).map(n => {
@@ -146,7 +134,7 @@
   async function openOld() {
     keepWords();
     const entries = (await loadBuiltin()).find(l => l.key === 'booklet').entries, w = L.weekNow(await st.readWeek(), S.schoolDay(), L.weekBank(entries, 1).weeks);
-    if (st.mode === 'speed' || st.mode === 'review' || st.mode === 'place' || st.round) return;   // he started playing while it loaded
+    if (st.mode === 'speed' || st.mode === 'review' || st.mode === 'cards' || st.mode === 'place' || st.round) return;   // he started playing while it loaded
     st.oldBook = Object.assign({ entries, week: w.week, set: w.set }, L.oldBooklet(entries, st.allWords, w.week)); st.oldWeek = 0; renderOld();
   }
   function renderOld() {
@@ -286,7 +274,8 @@
     $('nextOpen').textContent = '';
     const next = pick();
     $('planText').textContent = byWeek() ? weekText() : Q.homeText({ reviews: E.reviewsDue(st.words, st.day), hasNew: !!next && next.reason === 'new' || hasFresh(), allDone: !next });
-    $('startBtn').disabled = !next;
+    const cards = cardsLeft(); if (cards) $('planText').textContent = cards + (cards === 1 ? ' word' : ' words') + ' to review first, then new words. Go as long as you like.';
+    $('startBtn').disabled = !next && !cards;
     renderRetestBtn(); $('oldBtn').classList.toggle('hidden', !hasOld());
     hud(); applyTheme(st.profile.theme);
     show('v-home');
@@ -680,7 +669,110 @@
     hud(); show('v-rvdone');
   }
 
+  /* ---------- Continue Learning starts with the review cards (cards.js), then new words. The day's place is kept on this computer only (a database field would
+     need a rules change). Not for a class that goes by the old Booklet's weeks, and not for his previous booklet words: those stay exactly as they were. ---------- */
+  const cardsKey = () => 'shorashimCards:' + (st.demo ? 'teacher-demo' : String(sessionStorage.getItem('b3Games_studentId') || '')) + ':' + (st.side || 'main');
+  const cardsKept = () => { let k = null; try { k = JSON.parse(localStorage.getItem(cardsKey()) || 'null'); } catch (e) { /* private mode */ } return k || (st.cardsMem || {})[cardsKey()] || null; };
+  const cardsKeep = s => { (st.cardsMem = st.cardsMem || {})[cardsKey()] = s; try { localStorage.setItem(cardsKey(), JSON.stringify(s)); } catch (e) { /* private mode */ } };
+  function cardsToday() {
+    if (byWeek() || st.side === 'booklet') return null;
+    const o = { bank: st.bank, words: st.words, day: S.schoolDay(), rand: Math.random }, kept = cardsKept();
+    return C.resume(kept, o) || C.start(Object.assign(o, { again: (kept && kept.again) || [] }));
+  }
+  const cardsLeft = () => { const s = cardsToday(); return s ? s.queue.length : 0; };
+  function cardsDue() { if (st.cardsOff) return false; const s = cardsToday(); return !!s && C.step(s) !== 'end'; }
+  function cardsBegin() {
+    st.mode = 'cards'; st.round = null; st.hist = []; clock.reset(); st.cd = { s: cardsToday(), right: 0, asked: 0, busy: false }; cardsKeep(st.cd.s);
+    cardsNext();
+  }
+  const cardsTime = () => { st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take()); };   // his own report is not an answer, so only his time counts
+  function cardsNext() {
+    clearTimeout(st.autoTimer); const cd = st.cd; if (!cd) return;
+    const s = cd.s, what = C.step(s); cd.busy = false;
+    $('cdCount').textContent = what === 'card' ? '🔁 Review ' + (s.done.length + 1) + ' of ' + s.total : what === 'check' ? '⭐ Quick check' : '';
+    $('cdBar').style.width = Math.round(100 * s.done.length / Math.max(1, s.total)) + '%';
+    ['cdMain', 'cdCheck', 'cdDone'].forEach((id, i) => $(id).classList.toggle('hidden', ['card', 'check', 'end'][i] !== what));
+    ['cdSkip', 'cdStop'].forEach(id => $(id).classList.toggle('hidden', what === 'end'));
+    if (what === 'card') cardShow(s.queue[0]); else if (what === 'check') cardsCheck(); else cardsDone();
+    show('v-cards');
+  }
+  function cardShow(id) {
+    const e = ent(id), pic = pictureOf(id), box = $('cdPic');
+    st.cd.id = id; st.cd.open = false;
+    $('cdSay').innerHTML = 'Say the word and what it means <b>out loud</b>. Then tap the Hebrew.';
+    $('cdHe').textContent = e.he; $('cdFace').disabled = false; $('cdFace').setAttribute('aria-label', 'Show what the word means');
+    box.classList.toggle('hidden', !pic); box.innerHTML = pic ? Pics.html(pic, '') : '';
+    $('cdEn').innerHTML = ''; $('cdRow').classList.add('off'); ['cdAgain', 'cdGot'].forEach(x => { $(x).disabled = true; });
+  }
+  /* he tapped the Hebrew: the English, read aloud once, with a 🔊 to hear it again */
+  function cardOpen() {
+    const cd = st.cd; if (!cd || cd.open || C.step(cd.s) !== 'card') return; cd.open = true; const e = ent(cd.id);
+    $('cdSay').textContent = 'Did you know it?'; $('cdFace').disabled = true;
+    $('cdEn').innerHTML = '<span class="en">' + esc(e.en) + '</span>' + say(e.en, 'big');
+    $('cdRow').classList.remove('off'); ['cdAgain', 'cdGot'].forEach(x => { $(x).disabled = false; }); $('cdGot').focus({ preventScroll: true });
+    speak(e.en);
+  }
+  function cardSaid(got) { const cd = st.cd; if (!cd || !cd.open || cd.busy) return; cd.busy = true; cd.s = C.answer(cd.s, got); cardsKeep(cd.s); cardsTime(); cardsNext(); }
+  /* A short check: real answers, saved and scored like any review answer (3 points right, 1 for trying). */
+  function cardsCheck() {
+    const cd = st.cd, p = C.check(cd.s, (ids, n) => Q.distinct(st.bank, ids, n)); cd.missed = []; $('cdMsg').textContent = '';
+    $('cdBoard').className = p.kind === 'pairs' ? 'cdpairs' : 'cdchoice';
+    if (p.kind === 'pairs') checkPairs(p.ids); else checkChoice(p.ids, 0);
+  }
+  function checkAnswered(id, activity, ok) {
+    const cd = st.cd, w = E.checkAnswer(st.words[id], { activity, correct: ok, day: st.day }), pts = E.questionPoints(ok, 1, 'review');
+    st.words[id] = w; cd.asked++; if (ok) { cd.right++; st.tot.right++; } else cd.missed.push(id);
+    st.tot.planned++; st.tot.done++; st.pointsTotal += pts; st.tot.points += pts; tick(); checkUnlocks(); hud();
+    if (!st.readOnly) { st.store.saveWord(id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
+  }
+  function checkOver() { const cd = st.cd; if (!cd) return; cd.s = C.checked(cd.s, cd.missed); cardsKeep(cd.s); saveProfile(); cardsNext(); }
+  function checkChoice(ids, i) {
+    const cd = st.cd; if (!cd) return; if (i >= ids.length) return checkOver();
+    const id = ids[i], q = Q.build({ bank: st.bank, words: st.words, id, activity: 'heb_to_meaning', rand: Math.random }), pics = choicePics(q); let done = false;
+    $('cdAsk').textContent = 'What does this word mean? ' + (i + 1) + ' of ' + ids.length; $('cdMsg').textContent = '';
+    $('cdBoard').innerHTML = '<div class="prompt"><span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>' + hebPicHTML(id, 'heb_to_meaning') + '</div><div class="choices">' + q.choices.map(c => enChoice(c, pics)).join('') + '</div>';
+    const box = $('cdBoard').querySelector('.choices'); markPics(box, pics);
+    box.querySelectorAll('.choice').forEach(b => { b.onclick = () => {
+      if (done || st.cd !== cd) return; done = true; const ok = b.dataset.id === q.answer;
+      box.querySelectorAll('.choice').forEach(x => { x.disabled = true; if (x.dataset.id === q.answer) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
+      $('cdMsg').textContent = ok ? '✓ Right!' : '✗ Not quite. This word will come back.'; checkAnswered(id, 'heb_to_meaning', ok);
+      st.autoTimer = setTimeout(() => checkChoice(ids, i + 1), ok ? 800 : 2000);
+    }; });
+  }
+  /* 6 pairs, 12 mixed tiles: 6 Hebrew, and 6 English with the word's own picture and a 🔊. The first wrong tap on a word is its answer; he still finds its pair. */
+  function checkPairs(ids) {
+    const cd = st.cd, miss = new Set(), left = new Set(ids); let sel = null;
+    $('cdAsk').textContent = 'Match each Hebrew word to its meaning.';
+    const tiles = E.shuffle(ids.map(id => ({ id, he: true })).concat(ids.map(id => ({ id, he: false }))), Math.random);
+    $('cdBoard').innerHTML = tiles.map(t => { const e = ent(t.id), pic = t.he ? '' : pictureOf(t.id);
+      return t.he ? '<div class="cw"><button type="button" class="choice he" data-id="' + esc(t.id) + '" dir="rtl" lang="he">' + esc(e.he) + '</button></div>'
+        : '<div class="cw hasSay"><button type="button" class="choice cdtile" data-id="' + esc(t.id) + '">' + (pic ? Pics.choicePicHTML(pic) : '') + '<span class="ctext">' + esc(e.en) + '</span></button>' + say(e.en) + '</div>'; }).join('');
+    $('cdBoard').querySelectorAll('.choice').forEach(b => { b.onclick = () => {
+      if (st.cd !== cd || b.classList.contains('done') || !left.size) return;
+      const isHe = x => x.classList.contains('he');
+      if (!sel || isHe(sel) === isHe(b)) { const same = sel === b; if (sel) sel.classList.remove('sel'); sel = same ? null : b; if (sel) b.classList.add('sel'); return; }
+      const h = isHe(b) ? b : sel, e = isHe(b) ? sel : b, id = h.dataset.id; sel.classList.remove('sel'); sel = null;
+      if (id !== e.dataset.id) {
+        if (!miss.has(id)) { miss.add(id); checkAnswered(id, 'match', false); }
+        $('cdMsg').textContent = '✗ Not a pair. Try again.'; [h, e].forEach(x => x.classList.add('wrong')); setTimeout(() => [h, e].forEach(x => x.classList.remove('wrong')), 600); return;
+      }
+      [h, e].forEach(x => { x.classList.add('done'); x.disabled = true; }); left.delete(id); $('cdMsg').textContent = '✓ A pair!';
+      if (!miss.has(id)) checkAnswered(id, 'match', true);
+      if (!left.size) st.autoTimer = setTimeout(checkOver, 900);
+    }; });
+  }
+  function cardsDone() {
+    const cd = st.cd, s = cd.s, hard = s.again; cardsTime(); if (!st.readOnly) saveDaily(); st.justReviewed = true;
+    $('cdTitle').textContent = '🎉 Review done!'; $('cdText').textContent = 'You reviewed ' + s.total + (s.total === 1 ? ' word' : ' words') + ' today.' + (hard.length ? ' These come first next time:' : '');
+    $('cdHard').innerHTML = hard.slice(0, 12).map(id => '<span dir="auto">' + esc(ent(id).he) + ' = ' + esc(ent(id).en) + '</span>').join('') + (hard.length > 12 ? '<span>+ ' + (hard.length - 12) + ' more</span>' : '');
+  }
+  /* leaves the cards; his place is kept, so Continue Learning goes on from there today */
+  function cardsEnd() { clearTimeout(st.autoTimer); if (!st.cd) return; st.cd = null; st.mode = 'learn'; cardsTime(); if (window.SolsVoice) window.SolsVoice.stop(); if (!st.readOnly) saveDaily(); }
+  function cardsToWords() { cardsEnd(); st.cardsOff = true; begin(); }
+
   function begin() {
+    if (cardsDue()) return cardsBegin();
+    if (st.justReviewed) { st.justReviewed = false; if (reviewDue()) keepQuick({ at: roundsDone() }); }   // he has just reviewed: no Quick review right on top of it
     if (reviewDue()) return review(() => begin());
     startRound(null, Rd.planRound({ total: st.pointsTotal, last: st.lastStyle, counts: E.playCounts(st.bank, practiceWords(), st.profile, st.day) }));
   }
@@ -693,17 +785,31 @@
     $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden'); $('skipBtn').classList.remove('hidden');
     next();
   }
-  function endGame() { clearTimeout(st.autoTimer); if (st.stopGame) { try { st.stopGame(); } catch (e) { /* already stopped */ } st.stopGame = null; } }
+  /* a race that still has words to ask goes on over the next question (goOn); anything else that ends a game ends the race too */
+  const raceOn = () => { const r = st.round && st.round.race; return !!r && r.at < r.items.length; };
+  function endGame(goOn) { clearTimeout(st.autoTimer); if (!goOn && st.round && st.round.race) { const r = st.round.race; st.round.race = null; if (r.view) r.view.stop(); } if (st.stopGame) { try { st.stopGame(); } catch (e) { /* already stopped */ } st.stopGame = null; } }
 
   function next() {
-    endGame();
+    const racing = raceOn(); endGame(racing);
+    if (racing) return ask(st.round.race.items[st.round.race.at]);   // a finished level is celebrated after the race
     if (st.levelQueue.length) return levelUp(st.levelQueue.shift());
     if (st.round.n >= st.round.size) return finishRound();
     const item = st.round.sh ? st.round.sh[st.round.n] : pick();
     if (!item) return finishRound();
     st.item = item;
     if (!st.words[item.id] && item.reason === 'new' && !item.shown) return intro(item);   // a brand-new word: he meets it first (the whole batch, one after another)
-    ask(item);
+    ask(!st.round.sh && styleNow() === 'race' ? raceBegin(item) : item);
+  }
+  /* The words of the whole race are picked before it starts (only words he has met, none twice), so nothing comes in the middle of it. With too few words the turn is
+     multiple choice; with fewer than planned the race is shorter. Every word is asked, scored and saved exactly like one question of any other game. */
+  function raceBegin(item) {
+    const R0 = st.round, bp = Rd.blockPos(R0.plan, R0.n + 1);
+    const items = Rd.raceItems(item, bp.n - bp.q + 1, had => E.pickNext({ bank: st.bank, words: practiceWords(), profile: st.profile, day: st.day, rand: Math.random, noNew: true, allowed: Rd.STYLE_ACTIVITIES.race,
+      hist: st.hist.concat(had.map(x => ({ id: x.id, ok: true }))), sinceMaint: st.sinceMaint + had.length, sinceGame: 0, skipIds: R0.skipIds.concat(had.map(x => x.id)) }));
+    if (items.length < 2) { R0.plan = Rd.setBlock(R0.plan, R0.n + 1, bp.n - bp.q + 1, 'mc'); return item; }
+    if (items.length < bp.n - bp.q + 1) { R0.plan = Rd.setBlock(R0.plan, R0.n + 1, items.length); R0.size = Rd.planSize(R0.plan); }
+    R0.race = { items, at: 0, view: null };
+    return items[0];
   }
 
   const Pics = window.ShorashimPics;
@@ -724,7 +830,7 @@
   const dropPic = img => { const box = img && img.closest && img.closest('.ppic, .dictrow .wpic'); if (!box) return; if (box.classList.contains('ppic')) { box.closest('.pc').classList.add('nopic'); box.remove(); } else { box.classList.add('none'); box.textContent = ''; } };
   document.addEventListener('error', ev => dropPic(ev.target), true);
   const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: helpPic(id, 'flash'), onDeco: url => { st.deco[id] = url; }, buttons }; };
-  const gameCtx = onDone => ({ say, onDone, B, heb: id => hebPicHTML(id, st.act), hebPics, play: id => sayWord(ent(id).he, ent(id).en), points: () => st.pointsTotal, choicePics, enChoice, markPics });
+  const gameCtx = onDone => ({ say, onDone, B, heb: id => hebPicHTML(id, st.act), hebPics, play: id => speak(ent(id).en), points: () => st.pointsTotal, choicePics, enChoice, markPics });
 
   /* Pictures on the English answers (owner 2026-12-20): in every Hebrew-to-English multiple choice (word check, rounds, word race, speed run)
      each answer shows the approved picture of ITS OWN word beside the meaning, all the same size, with its own 🔊 that only speaks (never answers).
@@ -783,7 +889,7 @@
 
   /* One question on screen. item = { id, activity, reason }; in the placement test it is a plain multiple choice with "Not sure" and no feedback. */
   function ask(item) {
-    endGame();
+    endGame(raceOn());
     const place = st.mode === 'place', R0 = st.round;
     st.item = item; st.locked = false; st.act = ''; st.resolved = false; $('skipBtn').disabled = false;
     if (!place) R0.n++;
@@ -825,9 +931,13 @@
       st.q = gq; st.act = Rd.ACTIVITY_OF[game]; $('qText').textContent = label + R.GAMES.find(g => g.key === game).how; board.classList.remove('hidden'); st.stopGame = G[game](board, gq, gameCtx(fin));
     } else if (game === 'drag') {
       st.q = gq; st.act = 'match'; $('qText').textContent = meta.icon + ' Drag each Hebrew word onto its meaning.'; board.classList.remove('hidden'); st.stopGame = G.drag(board, gq, gameCtx(fin));
-    } else if (game === 'race' || game === 'shoot' || game === 'whack' || game === 'catch') {
-      const q = build(game === 'race' ? Rd.raceActivity(item.activity) : 'meaning_to_heb');
-      st.q = q; st.act = q.activity; $('qText').textContent = label + (game === 'race' ? 'answer before the robot finishes.' : (game === 'whack' ? 'whack the Hebrew sign that means the word.' : 'find the Hebrew word that means this.'));
+    } else if (game === 'race' && R0.race) {   // the same track from the first word to the last
+      const q = build(item.activity), r = R0.race; r.at++;
+      st.q = q; st.act = q.activity; $('qText').textContent = label + 'get to the finish before the robot.';
+      board.classList.remove('hidden'); if (!r.view) r.view = G.race(board, r.items.length); r.view.ask(q, gameCtx(fin));
+    } else if (game === 'shoot' || game === 'whack' || game === 'catch') {
+      const q = build('meaning_to_heb');
+      st.q = q; st.act = q.activity; $('qText').textContent = label + (game === 'whack' ? 'whack the Hebrew sign that means the word.' : 'find the Hebrew word that means this.');
       board.classList.remove('hidden'); st.stopGame = G[game](board, q, gameCtx(fin));
     } else if (game === 'findshoresh' || game === 'spotwords') {
       st.q = { type: game }; st.act = 'shoresh'; $('qText').textContent = meta.icon + ' ' + meta.name;
@@ -861,7 +971,7 @@
     const same = r ? r.forms.find(f => plain(f.he) === plain(e.he)) : null;
     $('meetHe').innerHTML = same && B ? B.highlightHTML(Object.assign({}, same, { he: same.he }), esc, 'sh-root') : esc(e.he);
     if (r) $('meetRoot').textContent = r.disp;
-    $('meetEn').textContent = e.en; $('meetSay').innerHTML = batch ? `<button type="button" class="say big" data-say="${esc(e.en)}" data-sayhe="${esc(e.he)}" aria-label="Hear the word and its translation">🔊</button>` : say(e.en);
+    $('meetEn').textContent = e.en; $('meetSay').innerHTML = say(e.en, batch ? 'big' : '');
     const pic = pictureOf(item.id); $('meetPic').classList.toggle('hidden', !pic); $('meetPic').textContent = '';   // only an approved https picture (pictureOf)
     if (pic) $('meetPic').innerHTML = Pics.html(pic, e.en);
     const forms = r ? r.forms.filter(f => plain(f.he) !== plain(e.he)).slice(0, 3) : [];
@@ -998,7 +1108,8 @@
     hud();
     if (!st.readOnly) { if (!R0.sh) st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
     if (st.answered % 10 < 1 + (more.points ? 3 : 0)) saveProfile();
-    if (ok) st.autoTimer = setTimeout(next, nowMastered || fresh.length || st.levelQueue.length ? BIG_PAUSE : RIGHT_PAUSE);   // no Next button after a right answer
+    if (res && res.race) st.autoTimer = setTimeout(next, res.race.end ? RACE_PAUSE.end : ok ? RACE_PAUSE.right : RACE_PAUSE.wrong);   // the robot is driving: no Next button in a race (after a miss he already found the right one)
+    else if (ok) st.autoTimer = setTimeout(next, nowMastered || fresh.length || st.levelQueue.length ? BIG_PAUSE : RIGHT_PAUSE);   // no Next button after a right answer
     else { $('nextBtn').classList.remove('hidden'); $('nextBtn').disabled = false; $('nextBtn').focus(); }   // a wrong answer stays on screen until he presses Next
   }
 
@@ -1192,7 +1303,9 @@
   async function start() {
     let studentId = String(sessionStorage.getItem('b3Games_studentId') || '').trim();
     $('who').textContent = String(sessionStorage.getItem('b3Games_studentName') || '');
-    $('startBtn').onclick = () => begin();
+    $('startBtn').onclick = () => { st.cardsOff = false; begin(); };
+    $('cdFace').onclick = () => cardOpen(); $('cdGot').onclick = () => cardSaid(true); $('cdAgain').onclick = () => cardSaid(false);
+    $('cdSkip').onclick = $('cdGo').onclick = () => cardsToWords(); $('cdStop').onclick = () => { cardsEnd(); renderHome(); };
     $('nextBtn').onclick = () => next();
     $('stopBtn').onclick = () => { endGame(); if (st.round) st.round.n = st.round.size; next(); };
     $('unsureBtn').onclick = () => unsure();

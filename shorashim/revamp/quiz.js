@@ -99,6 +99,13 @@
     return { type: 'drag', activity: 'match', target: id, pairs: list, hebOrder: shuffle(list.map(p => p.id)), enOrder: shuffle(list.map(p => p.id)) };
   }
 
+  /* The first n of these words that can stand together on one board: no two mean the same or are spelled the same. null when there are not enough. */
+  function distinct(bank, ids, n) {
+    const E = byId(bank), out = [];
+    ids.forEach(id => { const e = E.get(id); if (e && out.length < n && out.every(p => p.id !== e.id && !sameMeaning(p.en, e.en) && !sameMeaning(e.en, p.en) && p.en !== e.en && hebKey(p.he) !== hebKey(e.he))) out.push(e); });
+    return out.length === n ? out.map(e => e.id) : null;
+  }
+
   /* Wrong-answer feedback and right-answer feedback, kind and short. */
   const RIGHT = ['Yes!', 'Right!', 'Great!', 'You got it!', 'Correct!'];
   const WRONG = ['Not quite.', 'Almost.', 'Good try.', 'Next time!'];
@@ -114,5 +121,5 @@
     return line ? line.charAt(0).toUpperCase() + line.slice(1) + '. Go as long as you like.' : 'Go as long as you like.';
   }
 
-  return { build, buildGame, buildDrag, DRAG_PAIRS, sameMeaning, hebKey, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
+  return { distinct, build, buildGame, buildDrag, DRAG_PAIRS, sameMeaning, hebKey, wrongChoices, homeText, RIGHT, WRONG, pickFrom };
 });

@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // Shorashim mastery, a boy and his teacher (rewritten 2026-12-27: boys no longer get the old page with its seven-activity path, it sends them to the new one).
@@ -26,6 +27,7 @@ const shot = async (page: Page, name: string) => { n += 1; await page.screenshot
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(15 * 60 * 1000);
 test.skip(!SITE || !CLASS || students.length < 3 || !teacherAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials to run this');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 
 const contexts: BrowserContext[] = [];
 async function newPage(browser: Browser) {

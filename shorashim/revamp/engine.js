@@ -179,6 +179,13 @@
     return w;
   }
 
+  /* A real answer in the short checks between the review cards (cards.js). Pictures are always shown there, so it never makes a word mastered (that takes a
+     question without a picture); and like Quick review, one miss on a mastered word only brings it back sooner. */
+  function checkAnswer(word, answer) {
+    const w = applyAnswer(word, Object.assign({}, answer, { quick: true }));
+    return statusOf(word) !== 'mastered' && w.s === 'mastered' ? practice(word, answer) : w;
+  }
+
   /* The picture on a Hebrew word is a help while the word is new (owner 2026-12-23). It goes away for the one question that would master the word, so he
      proves he knows it; a miss there takes a step away, so the picture is back the next time. A word is never mastered on a question that showed its picture.
      activity, gap = the question he is about to get, the same as for applyAnswer. */
@@ -492,6 +499,7 @@
        bank, words (his records), profile, day, rand,
        hist   the questions asked in this sitting, oldest first: [{ id, ok }]
        sinceMaint, sinceGame  questions since the last review / quick game
+       noNew  (optional) true = no word he has not met yet (the middle of a race)
        allowed  (optional) the question types the round's current game style can play. Words that can play the style come first (learning,
                 review and new words alike), so a game runs for its whole stretch instead of switching for a word that cannot play it
      }
@@ -516,7 +524,7 @@
     let fresh = null;
     const reach = freshLevel(bank, words, profile);
     // the next new word in order
-    for (let n = start; n <= reach && !fresh; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
+    for (let n = start; n <= reach && !fresh && !opts.noNew; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
     // New words come in BATCHES (owner 2026-12-13): once a batch has started, the rest of it comes at once, one after another (he meets
     // all of them before the games); the next batch starts when every word he is learning is mastered or well along. No waiting for accuracy.
     const batchStarted = !!fresh && batchOf(bank, fresh).some(id => words[id]);
@@ -613,5 +621,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { isKnown, tally, needsPicture, placementTag, perekKey, perekCheck, freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { checkAnswer, isKnown, tally, needsPicture, placementTag, perekKey, perekCheck, freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

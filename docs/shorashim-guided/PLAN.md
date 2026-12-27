@@ -16,7 +16,8 @@ A word he mastered stays mastered through the update. The SOLS Shoroshim tool it
 - **Dictionary**: every word, with search and a source / perek filter. Looking changes nothing.
 - **Print cards**: US Letter, 8 cards to a page, Hebrew and picture on the front, English on the back, lined up for two-sided printing. No names.
 
-## Phase 2: the guided round behind Continue Learning
+## Phase 2: the guided round behind Continue Learning (BUILT, on staging only, 2026-12-27)
+Built: review cards first (`cards.js`), checks after every 10 cards, then new words; one Word race over 5 words; English-only audio. The day's place in the cards is kept on that computer, because a database field needs a rules change.
 1. **Review first**: 50 cards a day when he knows at least 50 words, else all of them. Due and recently missed words first, then the ones not seen longest.
    He can stop and go on later the same day.
 2. A card shows the Hebrew and its approved picture side by side, with "Say the word and what it means out loud". He taps the Hebrew: English and a speaker.
@@ -24,7 +25,7 @@ A word he mastered stays mastered through the update. The SOLS Shoroshim tool it
 3. About every 10 cards, a short check: multiple choice, or matching with 12 tiles (6 Hebrew, 6 English with picture and speaker). Missed words come back.
 4. Then new words: he meets each one (Hebrew, picture, English, audio) and practices it.
 
-## Phase 3: Mastery Test
+## Phase 3: Mastery Test and the teacher's table (NOT built, drawings only)
 Its own button. No pictures, speaker on every English answer, the existing scoring. Only here, or with answers that already count today, does a word become mastered.
 Results say "He says he knows it" and "Tested" separately, for the boy and on the teacher page. Teacher page cleaned up the same way.
 

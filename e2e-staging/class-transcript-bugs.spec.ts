@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 import { openMore } from './shorashim-nav';
 
@@ -18,6 +19,7 @@ const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const boys = (credentials?.studentAccounts || []).filter(s => s.classId === 'TEST-ALEF').slice(0, 2);
 test.skip(!SITE || !CLASS.startsWith('TEST-') || !TOKEN || !teacher || boys.length < 2, 'NOT VERIFIED: run on GitHub (Staging browser tests).');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 test.setTimeout(5 * 60 * 1000);
 
 const rest = (p: string, init?: RequestInit) => fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(TOKEN)}`, init);

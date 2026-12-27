@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 import { openMore } from './shorashim-nav';
@@ -18,6 +19,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const creds = loadCredentials();
 const teacherAccount = creds?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF'), boy = creds?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS || !TOKEN || !teacherAccount || !boy, 'NOT VERIFIED: needs the workflow (preview, own class, fictional staging accounts)');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 test.describe.configure({ retries: 0 });
 
 const CLS = `b3Games/workspaces/b3-2026/classes/${CLASS}`;
