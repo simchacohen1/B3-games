@@ -101,7 +101,7 @@ test('Shorashim: Back goes to his levels, and his last hard word no longer holds
     await shot(s, '2-shorashim-past-level-11');
     await s.locator('#startBtn').click();
     await expect(s.locator('#v-home')).toBeHidden();
-    await expect(back).toHaveText('← Back to my levels');
+    await expect(back).toHaveText('← Back to my words');
     await shot(s, '2-shorashim-back-to-my-levels');
     await back.click();
     await expect(s.locator('#v-home')).toBeVisible(); await expect(back).toBeHidden();
