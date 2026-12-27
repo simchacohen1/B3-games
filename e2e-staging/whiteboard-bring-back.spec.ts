@@ -191,7 +191,8 @@ test('a new activity is never replaced by the old whiteboard, in either order, a
   // ---- The board from My files still opens ----
   files.refused = false;
   await A.locator('#myBoard .boards-bar').getByRole('button', { name: /My files/ }).click();
-  const row = A.locator('dialog.ftt-saved-dialog .ftt-saved-row').filter({ hasText: name });
+  // The name with its "Saved" date right after it: his Save button makes its own file, so the automatic save may have left a "(2)" beside it.
+  const row = A.locator('dialog.ftt-saved-dialog .ftt-saved-row').filter({ hasText: name + 'Saved ' });
   await expect(row).toHaveCount(1, { timeout: 45000 });
   await row.getByRole('button', { name: 'Open', exact: true }).click();
   await A.locator('dialog[aria-label="Please confirm"]').getByRole('button', { name: 'Open', exact: true }).click();
