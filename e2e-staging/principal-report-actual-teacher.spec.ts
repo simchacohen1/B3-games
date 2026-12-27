@@ -80,7 +80,10 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     // Read, and nothing there: a real zero.
     await expect(pp.locator('#pdSentence')).toContainText('This week: 1 of 3 teachers used sols.tools');
     await expect(activityRow(pp, 'Spec Rabbi Three').locator('.pd-val')).toHaveText('0');
-    await expect(pp.locator('[data-card="notStarted"] li', { hasText: 'Spec Rabbi Three' })).not.toContainText('not known');
+    await expect(pp.locator('[data-card="notStarted"] li', { hasText: 'Spec Rabbi Three' })).toContainText(/none recorded since /);
+    await expect(pp.locator('[data-card="notStarted"] li', { hasText: 'Spec Rabbi Three' })).not.toContainText(/not known|not sure/);
+    await expect(pp.locator('[data-card="notStarted"] h3')).toHaveText('No named activity');
+    await expect(pp.locator('#pdGrid')).not.toContainText(/not started|did not|not used/i);
     await expect(pp.locator('#pdGrid')).not.toContainText(/\blessons?\b/i);   // the "Live classes" button above does mean a running lesson
     await noPageScroll(pp, 'dashboard'); await shot(pp, '1-dashboard-only-the-real-teacher-is-credited.png');
 
@@ -161,6 +164,20 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await expect(pp.locator('#drawer')).toContainText('did boys join?');
     await shot(pp, '5-class-panel.png');
     await pp.keyboard.press('Escape');
+
+    // Teachers with nothing in their name: said as "no named use", with what has no teacher recorded.
+    await pp.locator('#panel .seg button', { hasText: 'No named use' }).click();
+    await expect(pp.locator('#panel .seg')).not.toContainText('Did not');
+    await expect(pp.locator('#noNamedNote')).toContainText(/Not sure: \d+ times? had no teacher recorded, so one of these may have opened it/);
+    for (const n of ['Two', 'Three']) await expect(pp.locator('#teacherList')).toContainText('Spec Rabbi ' + n);
+    await expect(pp.locator('#teacherList')).not.toContainText('Spec Rabbi One');
+    for (const [w, h] of [[1366, 768], [1280, 720], [1024, 768]]) {
+      await pp.setViewportSize({ width: w, height: h }); await noPageScroll(pp, `no named use ${w}`);
+      expect(await pp.locator('#panel .seg button, #noNamedNote').evaluateAll(a => a.filter(e => e.scrollWidth - e.clientWidth > 1 || e.getBoundingClientRect().right > innerWidth).length), `labels whole at ${w}`).toBe(0);
+      await shot(pp, `12-no-named-use-${w}.png`);
+    }
+    await pp.setViewportSize({ width: 1366, height: 768 });
+    await pp.locator('#panel .seg button', { hasText: 'Used it' }).click();
 
     // From the teacher to his own times, then by whether boys joined.
     await pp.locator('#teacherList .rowbtn', { hasText: 'Spec Rabbi One' }).click();

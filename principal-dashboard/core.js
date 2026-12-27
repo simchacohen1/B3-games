@@ -38,7 +38,7 @@
   /* ---------- Cards, in the default order; `on` = shown until the principal changes it ---------- */
   var CARDS = [
     { id: 'activity', title: 'Teacher activity', on: true },
-    { id: 'notStarted', title: 'Not started yet', on: true },
+    { id: 'notStarted', title: 'No named activity', on: true },
     { id: 'participation', title: 'Class participation', on: true },
     { id: 'trend', title: 'Weekly trend', on: true },
     { id: 'tools', title: 'Most-used tools', on: false },
@@ -241,7 +241,7 @@
         unread: anyGap, activeUnread: logGap, active: !any || ((nameless || logGap) && !activeT) ? null : activeT, lessons: any && (lessons || !anyGap) ? lessons : null };
     });
 
-    /* Not started: never used any teacher tool since the log began. */
+    /* No named activity: nothing is recorded in his name. Not proof that he did nothing: unknownInClasses says how much in his classes has no teacher recorded. */
     /* A teacher with an unread class is in neither list: he may well have used it there. */
     var notKnown = per.filter(function (t) { return t.active === null; }).map(function (t) { return { id: t.id, name: t.name, last: t.last, unreadNames: t.unreadNames }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     var notStarted = per.filter(function (t) { return !t.last && t.active === false; }).map(function (t) { return { id: t.id, name: t.name, daysSince: null, last: 0, unknownInClasses: t.unknownInClasses }; })

@@ -121,7 +121,9 @@ test('page: B is read and empty, so it says 0 and there is no warning', async ()
   const p = await page();
   assert.match(p.text(), /This week: 1 of 2 teachers used sols\.tools/);
   assert.doesNotMatch(p.text(), /Could not be read|not known/i);
-  assert.match(p.card('activity'), /Rabbi B 0 No activity this week/);
+  assert.match(p.card('activity'), /Rabbi B 0 No recorded activity this week/);
+  assert.match(p.card('notStarted'), /No named activity .*Nothing recorded in their name this week.*Rabbi B none recorded since /);
+  p.click('card-open', 'notStarted'); assert.match(p.text(), /Rabbi B Class B None recorded /); p.click('back');
   p.click('class', 'b'); assert.match(p.text(), /Class Pointer — 0/);
 });
 
@@ -170,4 +172,15 @@ test('the dashboard counts opens, it does not claim lessons', async () => {
   for (const [act, id] of [['home'], ['teacher', 't1'], ['class', 'a'], ['tool', 'pointer'], ['card-open', 'activity'], ['card-open', 'trend'], ['card-open', 'tools'], ['customize']]) { p.click('home'); p.click(act, id); seen.push(p.text()); }
   assert.doesNotMatch(seen.join(' '), /lesson/i);
   assert.match(seen.join(' '), /Class Pointer opened/); assert.match(seen.join(' '), /Class Pointer opens and quizzes/);
+});
+
+test('page: three different states, three different words: not known, no teacher recorded, nothing recorded', async () => {
+  const db = tree(); db['b3UsageLog/w/b'] = { x: { tool: 'class-pointer', at: Date.now() - 1000 } };
+  const p = await page({ db });
+  assert.match(p.card('notStarted'), /Rabbi B not sure: 1 with no teacher recorded/);
+  assert.match(p.card('activity'), /Rabbi B 0 None in his name; 1 in his classes with no teacher recorded/);
+  p.click('card-open', 'notStarted'); assert.match(p.text(), /None in his name 1 in his classes with no teacher recorded/);
+  const failed = await page({ fail: ['b3UsageLog/w/b'] });
+  assert.match(failed.card('notStarted'), /Rabbi B not known: Class B could not be read/);
+  for (const q of [p, failed, await page()]) assert.doesNotMatch(q.text(), /not started|did not|not used/i);
 });

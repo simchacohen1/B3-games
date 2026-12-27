@@ -157,3 +157,13 @@ test('from a teacher to his own times, and by whether boys joined', () => {
   assert.deepEqual([n({ activityTeacher: 't1' }), n({ activityKind: 'withBoys' }), n({ activityKind: 'noBoys' }), n({ activityKind: 'notKnown' }), n({ activityKind: 'withBoys', activityClass: 'b3' })], [2, 1, 1, 1, 0]);
   assert.match(text(show(d, { page: 'activity', activityKind: 'notKnown' }).html), /Not known/);
 });
+test('Class Pointer teachers: "No named use" is never said as "did not", and tells unrecorded, known empty and unread apart', () => {
+  const side = x => { const h = show(base(x), { page: 'teaching', teacherList: 'not' }).html; return text(h.slice(h.indexOf('aria-label="Teachers"'), h.indexOf('View Class Pointer history'))); };
+  const unnamed = side({ rows: [lesson('am', NOW - DAY, 'u1'), lesson('b3', NOW - DAY, 'nobody')] });
+  assert.match(unnamed, /No named use · 1/); assert.match(unnamed, /Not sure: 1 time had no teacher recorded, so one of these may have opened it\./); assert.match(unnamed, /Rabbi Two/);
+  const empty = side({ rows: [lesson('am', NOW - DAY, 'u1')] });
+  assert.match(empty, /Nothing is recorded in their name in this period\./); assert.doesNotMatch(empty, /Not sure/);
+  const unread = side({ failed: { b3: { log: true } } });
+  assert.match(unread, /Not enough data/); assert.doesNotMatch(unread, /No named use ·|Nothing is recorded|Rabbi Two/);
+  for (const t of [unnamed, empty, unread]) assert.doesNotMatch(t, /did not/i);
+});
