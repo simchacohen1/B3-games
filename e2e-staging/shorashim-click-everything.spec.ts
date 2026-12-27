@@ -184,7 +184,7 @@ test('every button and card on the boy home and game screens does something; Ski
       if (/extra|retest/.test(btn)) await openMore(s); else if (await s.locator('#v-more').isVisible()) await s.locator('#moreBack').click();
       await s.locator(btn).click(); await expect(s.locator(view), btn + ' opens its screen').toBeVisible();
       expect(await unreachable(s), btn + ': every button reachable').toEqual([]); expect(await overlaps(s), btn + ' overlaps').toEqual([]); await noScroll(s, btn);
-      await s.locator(back).click(); await expect(s.locator('#v-home'), back + ' goes back').toBeVisible();
+      await s.locator(back).click(); await expect(s.locator(btn === '#extraBtn' ? '#v-more' : '#v-home'), back + ' goes back to where he opened it').toBeVisible();
     }
     // Shoresh games are closed until he finishes a level, and the button says so
     await openMore(s); await doesSomething(s.locator('#shoreshBtn'), 'Shoresh games (closed)'); await expect(s.locator('#v-more')).toBeVisible(); await s.locator('#moreBack').click(); await expect(s.locator('#v-home')).toBeVisible();
