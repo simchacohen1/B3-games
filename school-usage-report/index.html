@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>School usage report · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/report.svg">
-<link rel="stylesheet" href="pages.css?v=20261222-pages">
+<link rel="stylesheet" href="pages.css?v=20261227-opened1">
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
 <header class="top"><div class="topleft" id="topLeft"><div class="brand"><span class="brandmark" aria-hidden="true">S</span>SOLS Tools <small>School usage report</small></div></div><div class="topright"><span id="who">Usage and progress for your school. Read only.</span><span class="avatar" id="avatar" aria-hidden="true"></span></div></header>
 <div id="gate" class="gate card">Checking your account…</div>
@@ -42,8 +42,8 @@
 <script src="../shorashim/chumash-vocab.js"></script>
 <script src="../activity-history/core.js?v=20261213-teacher-email"></script>
 <script src="../teacher-preview.js?v=20261206-school3"></script>
-<script src="core.js?v=20261222-pages"></script>
-<script src="pages.js?v=20261222-pages"></script>
+<script src="core.js?v=20261227-opened1"></script>
+<script src="pages.js?v=20261227-opened1"></script>
 <script>
 (function(){
 'use strict';
@@ -122,7 +122,7 @@ async function loadClass(c,classes,missing){
  const sessionRows=[];
  Object.keys(obj(pointer)).forEach(k=>{const s=obj(pointer[k]),t=Number(s.createdAt);if(t>0)sessionRows.push({id:'pointer:'+c.id+':'+k,sid:'',student:'',classId:c.id,className:c.name,tool:'pointer',when:t,what:'Class Pointer lesson',result:'',status:'',teacherUid:typeof s.teacherUid==='string'?s.teacherUid:''})});
  /* Usage log: undefined = could not be read (its database rules are not live yet), null = nothing recorded yet. */
- if(fail.log)miss('Class Pointer lessons, Class Activities and games');
+ if(fail.log)miss('Class Pointer, Class Activities and games');
  rows.push(...U.usageLogRows({events:usageLog,classId:c.id,className:c.name,studentIds:ids,sessionRows}));
  await Promise.all(ids.map(async id=>{
   const m=obj(c.members[id]);

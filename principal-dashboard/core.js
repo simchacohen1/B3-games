@@ -100,20 +100,27 @@
     return out;
   }
 
+  /* ---------- Who really did it ----------
+     The same identity rule as the School usage report (school-usage-report/core.js teacherMatcher), never a guess from the class lists.
+     In the browser that file is loaded by dashboard.js before the numbers are worked out. */
+  function usageCore() {
+    if (typeof module === 'object' && module.exports && typeof require === 'function') return require('../school-usage-report/core.js');
+    return typeof self !== 'undefined' ? self.SchoolUsageCore : null;
+  }
+
   /* ---------- Indexing ----------
-     data = { classes:[{id,name,grade,teacherIds,studentIds}], teachers:[{id,name,classIds}],
+     data = { classes:[{id,name,grade,teacherIds:[uid],studentIds}], teachers:[{id,name,uid,classIds}], people:[{id,uid,name}] (staffFromSignIns),
               events:[{classId,tool,when,by,game,session,studentEvent}],   teacher actions have studentEvent false
               quizzes:[{id,classId,when,nigriCount,nigriSent}], completions:[{classId,sid,when}], logSince (ms of first usage-log event, 0 = none) } */
+  /* One entry per recorded action, for the ONE person who did it (the event's own sign-in id). teacherId '' = not recorded or not known:
+     it still counts once for the class, never for every teacher of the class. A quiz record does not say who gave it, so it is always ''. */
   function teacherActions(data) {
-    var byClass = {}, out = [];
-    (data.teachers || []).forEach(function (t) { (t.classIds || []).forEach(function (c) { (byClass[c] = byClass[c] || []).push(t.id); }); });
+    var U = usageCore(), out = [], whoDid = U ? U.teacherMatcher(data.teachers, data.classes, data.people) : function () { return ''; };
     (data.events || []).forEach(function (e) {
       if (e.studentEvent || !isTeacherToolEvent(e.tool)) return;
-      (byClass[e.classId] || []).forEach(function (tid) { out.push({ teacherId: tid, classId: e.classId, tool: e.tool, when: e.when, session: e.session || '' }); });
+      out.push({ teacherId: e.by ? whoDid({ tool: e.tool, classId: e.classId, teacherUid: String(e.by), byTeacher: true }) : '', classId: e.classId, tool: e.tool, when: e.when, session: e.session || '' });
     });
-    (data.quizzes || []).forEach(function (q) {
-      (byClass[q.classId] || []).forEach(function (tid) { out.push({ teacherId: tid, classId: q.classId, tool: 'quiz', when: q.when, quizId: q.id }); });
-    });
+    (data.quizzes || []).forEach(function (q) { out.push({ teacherId: '', classId: q.classId, tool: 'quiz', when: q.when, quizId: q.id }); });
     return out;
   }
   function isTeacherToolEvent(tool) { return tool === 'pointer' || tool === 'activities'; }
@@ -153,6 +160,22 @@
         boys: boys, joined: joined, joinPct: boys ? Math.round(joined / boys * 100) : null, last: last, first: first, perClass: perClass, byClassTool: byClassTool };
     });
 
+    /* Per class: every action once, and by whom ('' = teacher not recorded). */
+    var inNow = acts.filter(function (a) { return inRange(a.when, range.from, range.to); }), classUse = {}, staffName = {}, outside = {};
+    (data.people || []).forEach(function (p) { staffName[p.id] = p.name; });
+    per.forEach(function (t) { staffName[t.id] = t.name; });
+    inNow.forEach(function (a) {
+      var cu = classUse[a.classId] || (classUse[a.classId] = { tools: {}, by: {} }), by = cu.by[a.tool] || (cu.by[a.tool] = {});
+      cu.tools[a.tool] = (cu.tools[a.tool] || 0) + 1; by[a.teacherId] = (by[a.teacherId] || 0) + 1;
+      if (a.teacherId && !per.some(function (t) { return t.id === a.teacherId; })) outside[a.teacherId] = 1;
+    });
+    var useOf = function (cid) { return classUse[cid] || { tools: {}, by: {} }; };
+    per.forEach(function (t) {
+      t.classQuizzes = t.classIds.reduce(function (n, c) { return n + (useOf(c).tools.quiz || 0); }, 0);
+      t.unknownInClasses = inNow.filter(function (a) { return !a.teacherId && t.classIds.indexOf(a.classId) !== -1; }).length;
+    });
+    var unknown = {}; inNow.forEach(function (a) { if (!a.teacherId) unknown[a.tool] = (unknown[a.tool] || 0) + 1; });
+
     var activeNow = per.filter(function (t) { return t.active; }), activePrev = per.filter(function (t) { return t.prevActive; });
     var headline = {
       teachers: per.length, active: activeNow.length, prevActive: activePrev.length, known: covered || activeNow.length > 0, prevKnown: prevCovered || activePrev.length > 0,
@@ -163,7 +186,8 @@
     var cls = classes.map(function (c) {
       var boys = (c.studentIds || []).length, joined = joinedIn(joinedNow, [c.id]), prevJoined = joinedIn(joinedPrev, [c.id]);
       return { id: c.id, name: c.name, grade: c.grade || '', teacherNames: (c.teacherNames || []).slice(), boys: boys, joined: joined, pct: boys ? Math.round(joined / boys * 100) : null,
-        prevPct: boys ? Math.round(prevJoined / boys * 100) : null };
+        prevPct: boys ? Math.round(prevJoined / boys * 100) : null, tools: useOf(c.id).tools,
+        by: Object.keys(useOf(c.id).by).reduce(function (o, tool) { var m = useOf(c.id).by[tool]; o[tool] = Object.keys(m).map(function (id) { return { id: id, name: id ? staffName[id] || id : '', count: m[id] }; }).sort(function (x, y) { return !x.id - !y.id || y.count - x.count || x.name.localeCompare(y.name); }); return o; }, {}) };
     });
 
     /* Most-used tools, this period vs the one before. Class Pointer / Activities / games come from the usage log only. */
@@ -188,24 +212,29 @@
     /* Weekly trend, last 8 weeks. A week that ended before the usage log began is "no data", not zero. */
     var weeks = weekBuckets(now, 8).map(function (w) {
       var known = !data.logSince ? false : w.to >= data.logSince;
-      var act = {}, lessonKeys = {};
-      acts.forEach(function (a) { if (!inRange(a.when, w.from, w.to)) return; act[a.teacherId] = 1; if (a.tool === 'pointer' || a.tool === 'quiz') lessonKeys[a.classId + ':' + a.tool + ':' + (a.session || a.quizId || a.when)] = 1; });
-      var activeT = Object.keys(act).length, lessons = Object.keys(lessonKeys).length;
-      return { from: w.from, to: w.to, label: shortDate(w.from), known: known || activeT > 0, partial: !!data.logSince && w.from < data.logSince && w.to >= data.logSince,
-        active: known || activeT > 0 ? activeT : null, lessons: known || activeT > 0 ? lessons : null };
+      var act = {}, lessonKeys = {}, nameless = false;
+      acts.forEach(function (a) { if (!inRange(a.when, w.from, w.to)) return; if (a.teacherId) act[a.teacherId] = 1; else nameless = true; if (a.tool === 'pointer' || a.tool === 'quiz') lessonKeys[a.classId + ':' + a.tool + ':' + (a.session || a.quizId || a.when)] = 1; });
+      var activeT = Object.keys(act).length, lessons = Object.keys(lessonKeys).length, any = known || activeT > 0 || nameless;
+      /* Something was used but nobody's name is on it: the number of teachers is not known, it is not 0. */
+      return { from: w.from, to: w.to, label: shortDate(w.from), known: any, nameless: nameless, partial: !!data.logSince && w.from < data.logSince && w.to >= data.logSince,
+        active: !any || (nameless && !activeT) ? null : activeT, lessons: any ? lessons : null };
     });
 
     /* Not started: never used any teacher tool since the log began. */
-    var notStarted = per.filter(function (t) { return !t.last; }).map(function (t) { return { id: t.id, name: t.name, daysSince: null, last: 0 }; })
-      .concat(per.filter(function (t) { return t.last && !t.active; }).map(function (t) { return { id: t.id, name: t.name, last: t.last, daysSince: Math.floor(((now == null ? Date.now() : now) - t.last) / DAY) }; }))
+    var notStarted = per.filter(function (t) { return !t.last; }).map(function (t) { return { id: t.id, name: t.name, daysSince: null, last: 0, unknownInClasses: t.unknownInClasses }; })
+      .concat(per.filter(function (t) { return t.last && !t.active; }).map(function (t) { return { id: t.id, name: t.name, last: t.last, unknownInClasses: t.unknownInClasses, daysSince: Math.floor(((now == null ? Date.now() : now) - t.last) / DAY) }; }))
       .sort(function (a, b) { return (a.last || 0) - (b.last || 0) || a.name.localeCompare(b.name); });
 
-    /* Class Pointer per teacher and Quiz Center per teacher */
-    var pointer = per.map(function (t) { return { id: t.id, name: t.name, lessons: covered ? (t.tools.pointer || 0) : null }; }).sort(function (a, b) { return (b.lessons || 0) - (a.lessons || 0) || a.name.localeCompare(b.name); });
-    var quizByTeacher = per.map(function (t) {
-      var qs = acts.filter(function (a) { return a.teacherId === t.id && a.tool === 'quiz' && inRange(a.when, range.from, range.to); }).map(function (a) { return a.quizId; });
-      var sent = (data.quizzes || []).filter(function (q) { return qs.indexOf(q.id) !== -1 && q.nigriSent; }).length;
-      return { id: t.id, name: t.name, given: qs.length, sent: sent };
+    /* Class Pointer per person (also someone who is not on the teacher list but taught here), and Quiz Center per class. */
+    var others = Object.keys(outside).map(function (id) {
+      var mine = inNow.filter(function (a) { return a.teacherId === id; }), tools = {}, byClassTool = {}, last = 0;
+      mine.forEach(function (a) { tools[a.tool] = (tools[a.tool] || 0) + 1; var m = byClassTool[a.classId] || (byClassTool[a.classId] = {}); m[a.tool] = (m[a.tool] || 0) + 1; if (a.when > last) last = a.when; });
+      return { id: id, name: staffName[id] || id, outside: true, tools: tools, byClassTool: byClassTool, last: last, classNames: Object.keys(byClassTool).map(function (c) { return classById[c] ? classById[c].name : c; }) };
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var pointer = per.concat(others.filter(function (t) { return t.tools.pointer; })).map(function (t) { return { id: t.id, name: t.name, outside: !!t.outside, lessons: covered ? (t.tools.pointer || 0) : null }; }).sort(function (a, b) { return (b.lessons || 0) - (a.lessons || 0) || a.name.localeCompare(b.name); });
+    var quizByClass = classes.map(function (c) {
+      var qs = (data.quizzes || []).filter(function (q) { return q.classId === c.id && inRange(q.when, range.from, range.to); });
+      return { id: c.id, name: c.name, teacherNames: (c.teacherNames || []).slice(), given: qs.length, sent: qs.filter(function (q) { return q.nigriSent; }).length };
     }).sort(function (a, b) { return b.given - a.given || a.name.localeCompare(b.name); });
 
     /* New this period: the first time ever a teacher used a tool, inside the period. Needs the log to start before the period. */
@@ -214,7 +243,7 @@
     if (newKnown) per.forEach(function (t) { Object.keys(t.first).forEach(function (tool) { if (inRange(t.first[tool], range.from, range.to)) newTools.push({ teacherId: t.id, name: t.name, tool: tool, label: TOOL_LABEL[tool] || tool, when: t.first[tool] }); }); });
     newTools.sort(function (a, b) { return a.when - b.when; });
 
-    return { range: range, headline: headline, teachers: per, classes: cls, tools: toolRows, weeks: weeks, notStarted: notStarted, pointer: pointer, quiz: quizByTeacher,
+    return { range: range, headline: headline, teachers: per, classes: cls, tools: toolRows, weeks: weeks, notStarted: notStarted, pointer: pointer, quiz: quizByClass, others: others, unknown: unknown,
       newTools: newTools, newKnown: newKnown, covered: covered, prevCovered: prevCovered, logSince: data.logSince || 0 };
   }
 
@@ -240,21 +269,33 @@
   }
   /* Teachers who used a tool in the period, narrowed by class if one is set. */
   function teachersForTool(result, tool, cls) {
-    return result.teachers.filter(function (t) { return !cls || t.classIds.indexOf(cls) !== -1; })
-      .map(function (t) { return { id: t.id, name: t.name, count: cls ? ((t.byClassTool[cls] || {})[tool] || 0) : (t.tools[tool] || 0), last: t.last, classNames: t.classNames }; })
+    return result.teachers.concat(result.others || [])
+      .map(function (t) { return { id: t.id, name: t.name, outside: !!t.outside, count: cls ? ((t.byClassTool[cls] || {})[tool] || 0) : (t.tools[tool] || 0), last: t.last, classNames: t.classNames }; })
       .filter(function (r) { return r.count > 0; }).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
   }
 
-  /* Per-teacher, per-class, per-tool counts for the full table (the deepest level). */
+  /* Uses of a tool with no teacher recorded, per class, narrowed by class if one is set. */
+  function unknownForTool(result, tool, cls) {
+    return result.classes.filter(function (c) { return !cls || c.id === cls; }).map(function (c) {
+      return { id: c.id, name: c.name, count: (c.by[tool] || []).reduce(function (n, w) { return n + (w.id ? 0 : w.count); }, 0) };
+    }).filter(function (c) { return c.count > 0; });
+  }
+
+  /* Per-teacher, per-class, per-tool counts for the full table (the deepest level). A person who taught a class that is not his gets a row
+     of his own, and what has no teacher recorded is one row per class, so every action is in the table exactly once. */
   function fullTable(data, range) {
-    var acts = teacherActions(data), rows = [];
-    (data.teachers || []).forEach(function (t) {
-      (t.classIds || []).forEach(function (cid) {
-        var c = (data.classes || []).filter(function (x) { return x.id === cid; })[0], counts = {};
-        acts.forEach(function (a) { if (a.teacherId === t.id && a.classId === cid && inRange(a.when, range.from, range.to)) counts[a.tool] = (counts[a.tool] || 0) + 1; });
-        rows.push({ teacherId: t.id, teacher: t.name, classId: cid, className: c ? c.name : cid, pointer: counts.pointer || 0, quiz: counts.quiz || 0, activities: counts.activities || 0, boys: c ? (c.studentIds || []).length : 0 });
-      });
-    });
+    var acts = teacherActions(data).filter(function (a) { return inRange(a.when, range.from, range.to); }), rows = [], done = {}, names = {};
+    (data.people || []).forEach(function (p) { names[p.id] = p.name; });
+    var add = function (tid, name, cid, listed) {
+      if (done[tid + '|' + cid]) return; done[tid + '|' + cid] = 1;
+      var c = (data.classes || []).filter(function (x) { return x.id === cid; })[0], counts = {};
+      acts.forEach(function (a) { if (a.teacherId === tid && a.classId === cid) counts[a.tool] = (counts[a.tool] || 0) + 1; });
+      rows.push({ teacherId: tid, teacher: name, listed: listed, classId: cid, className: c ? c.name : cid, pointer: counts.pointer || 0, quiz: counts.quiz || 0, activities: counts.activities || 0, boys: c ? (c.studentIds || []).length : 0 });
+    };
+    (data.teachers || []).forEach(function (t) { names[t.id] = t.name; (t.classIds || []).forEach(function (cid) { add(t.id, t.name, cid, true); }); });
+    var onList = {}; (data.teachers || []).forEach(function (t) { onList[t.id] = true; });
+    acts.forEach(function (a) { if (a.teacherId) add(a.teacherId, names[a.teacherId] || a.teacherId, a.classId, !!onList[a.teacherId]); });
+    acts.forEach(function (a) { if (!a.teacherId) add('', '', a.classId, false); });
     return rows;
   }
 
@@ -285,6 +326,6 @@
 
   return { TEACHER_TOOLS: TEACHER_TOOLS, STUDENT_TOOLS: STUDENT_TOOLS, TOOL_LABEL: TOOL_LABEL, CARDS: CARDS, PERIODS: PERIODS,
     normalizeLayout: normalizeLayout, layoutToSave: layoutToSave, moveCard: moveCard, periodRange: periodRange, weekBuckets: weekBuckets,
-    build: build, headlineSentence: headlineSentence, resolveView: resolveView, teachersForTool: teachersForTool, fullTable: fullTable,
+    build: build, headlineSentence: headlineSentence, resolveView: resolveView, teachersForTool: teachersForTool, unknownForTool: unknownForTool, fullTable: fullTable,
     boySummary: boySummary, levelOf: levelOf, isTeacherTool: isTeacherTool, ymd: ymd, shortDate: shortDate };
 });

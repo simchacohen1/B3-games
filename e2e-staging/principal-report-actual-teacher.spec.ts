@@ -1,0 +1,142 @@
+import { test, expect, type Page } from '@playwright/test';
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials, signInAdult } from './staging-common';
+
+// Principal reports: (1) an action counts for the one teacher who did it, not for every teacher of the class, and one with no known teacher
+// counts once for the class; (2) Class Pointer opened / with boys / no boys / not known, with minutes only from the times that have a length.
+// Staging preview only, fictional accounts, the run's OWN temporary class. It only ADDS two made-up teachers and this class to the fictional
+// principal, and takes exactly those away at the end, also when it fails.
+const SITE = String(process.env.FTT_PACTUAL_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_PACTUAL_PREVIEW must be a fun-torah-tools-staging address.');
+const CLASS = String(process.env.FTT_PACTUAL_CLASS || '');
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use your own temporary class.');
+const SHOTS = process.env.FTT_PACTUAL_SHOTS || path.join('staging-results', 'principal-report-actual-teacher');
+fs.mkdirSync(SHOTS, { recursive: true });
+const creds = loadCredentials();
+const owner = creds?.adultAccounts.find(a => a.role === 'owner'), principal = creds?.adultAccounts.find(a => a.role === 'principal');
+test.skip(!SITE || !CLASS || !owner || !principal, 'NOT VERIFIED: set FTT_PACTUAL_PREVIEW, FTT_PACTUAL_CLASS and the fictional credentials');
+test.setTimeout(8 * 60 * 1000);
+
+const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com', WS = 'b3Games/workspaces/b3-2026';
+const token = () => process.env.ACCESS_TOKEN || execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
+async function patch(values: Record<string, unknown>) {
+  const r = await fetch(`${DB}/.json?access_token=${encodeURIComponent(token())}`, { method: 'PATCH', body: JSON.stringify(values) });
+  if (!r.ok) throw new Error('staging write failed ' + r.status);
+}
+async function read(p: string): Promise<any> { const r = await fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(token())}`); if (!r.ok) throw new Error('staging read failed ' + r.status); return r.json(); }
+const slug = CLASS.toLowerCase().replace(/[^a-z0-9]+/g, '_'), ONE = 'spec_one_' + slug, TWO = 'spec_two_' + slug, U1 = 'uid_one_' + slug, U2 = 'uid_two_' + slug;
+const shot = (p: Page, n: string) => p.screenshot({ path: path.join(SHOTS, n) });
+const noPageScroll = async (p: Page, what: string) => expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), what + ' fits the screen').toBeLessThanOrEqual(2);
+const dash = async (p: Page) => { await expect(p.locator('#principalDashboard .pd-sentence')).not.toContainText('Loading', { timeout: 90000 }); await expect(p.locator('#pdGrid')).toBeVisible({ timeout: 90000 }); };
+const activityRow = (p: Page, name: string) => p.locator('[data-card="activity"] .pd-row', { hasText: name });
+
+test('one teacher is credited, unknown stays unknown, and opened is apart from boys joined', async ({ browser }) => {
+  const errors: string[] = [], pctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'America/New_York' });
+  const pp = await pctx.newPage(); pp.on('pageerror', e => errors.push(String(e)));
+  let undo: Record<string, unknown> | null = null;
+  try {
+    await signInAdult(pp, principal!, SITE);
+    const who = await pp.evaluate(() => { const u = (window as any).firebase.auth().currentUser; return { uid: u.uid as string, email: String(u.email) }; });
+    await pp.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    await dash(pp);
+    const key = await pp.evaluate(e => (window as any).B3SchoolScope.inviteKey(e), who.email);
+    const record = (await read(`${WS}/teachers/${who.uid}`)) || {}, pid = record.inviteId || key, cls = (await read(`${WS}/classes/${CLASS}`)) || {};
+    const className = String(cls.name || CLASS);
+    const M = 60000, t = Date.now(), log = `b3UsageLog/b3-2026/${CLASS}/`, P = `${WS}/teachers/${who.uid}`, ev = (by: string, at: number, s: string) => ({ tool: 'class-pointer', by, at, s });
+    const teacher = (name: string) => ({ name, classIds: { [CLASS]: true } });
+    const add: Record<string, unknown> = {
+      [`${P}/classIds/${CLASS}`]: true, [`${P}/supervisedTeachers/${ONE}`]: teacher('Spec Rabbi One'), [`${P}/supervisedTeachers/${TWO}`]: teacher('Spec Rabbi Two'),
+      [`${WS}/teacherInvites/${pid}/staffSignIns/${ONE}`]: U1, [`${WS}/teacherInvites/${pid}/staffSignIns/${TWO}`]: U2,
+      [`${WS}/classes/${CLASS}/teacherIds/${who.uid}`]: true, [`${WS}/classes/${CLASS}/teacherIds/${U1}`]: true, [`${WS}/classes/${CLASS}/teacherIds/${U2}`]: true,
+      [log + 'a1']: ev(U1, t - 40 * M, 'spec1'), [log + 'a2']: { tool: 'class-pointer-end', by: U1, at: t - 10 * M, st: t - 40 * M, s: 'spec1', n: 8, f: 'wb' },
+      [log + 'b1']: ev(U1, t - 9 * M, 'spec2'), [log + 'b2']: { tool: 'class-pointer-end', by: U1, at: t - 8 * M, st: t - 9 * M, s: 'spec2', n: 0, f: '' },
+      [log + 'c1']: ev('spec_nobody', t - 5 * M, 'spec3'), [log + 'd1']: { tool: 'class-activities', by: U1, at: t - 4 * M },
+      [`b3Quiz/classes/${CLASS}/launches/spec_quiz`]: { classId: CLASS, createdAt: t - 3 * M, startedAt: t - 3 * M, started: false, hiddenFromList: true, quizSnapshot: { title: 'Spec quiz', questions: [] } }
+    };
+    undo = Object.fromEntries(Object.keys(add).map(k => [k, null]));
+    await patch(add);
+
+    // ---- Principal Dashboard
+    await pp.reload({ waitUntil: 'domcontentloaded' });
+    await dash(pp);
+    await expect(activityRow(pp, 'Spec Rabbi One').locator('.pd-val')).toHaveText('3');   // 2 lessons + 1 Class Activities
+    await expect(activityRow(pp, 'Spec Rabbi Two').locator('.pd-val')).toHaveText('0');   // same class, did nothing himself
+    await expect(pp.locator('[data-card="notStarted"] li', { hasText: 'Spec Rabbi Two' })).toContainText('not sure: 2 with no teacher recorded');
+    await expect(pp.locator('[data-card="notStarted"] li', { hasText: 'Spec Rabbi One' })).toHaveCount(0);
+    await noPageScroll(pp, 'dashboard'); await shot(pp, '1-dashboard-only-the-real-teacher-is-credited.png');
+
+    await pp.locator('#pdFClass').selectOption(CLASS);
+    const used = (tool: string) => pp.locator('#pdView .pd-table').first().locator('tbody tr', { hasText: tool }).locator('td');
+    await expect(used('Class Pointer').nth(1)).toHaveText('Spec Rabbi One (2), Teacher not recorded (1)');
+    await expect(used('Class Pointer').nth(2)).toHaveText('3');
+    await expect(used('Quiz Center').nth(1)).toHaveText('Teacher not recorded (1)');
+    await expect(used('Quiz Center').nth(2)).toHaveText('1');
+    await shot(pp, '2-class-each-action-once-and-by-whom.png');
+    await pp.locator('[data-act="fulltable"]').click();
+    const mine = pp.locator('#pdView tbody tr', { hasText: className });
+    await expect(mine.filter({ hasText: 'Spec Rabbi One' }).locator('td').nth(3)).toHaveText('2');
+    await expect(mine.filter({ hasText: 'Spec Rabbi Two' }).locator('td').nth(3)).toHaveText('0');
+    await expect(mine.filter({ hasText: 'Teacher not recorded' }).locator('td').nth(3)).toHaveText('1');
+    await shot(pp, '3-full-table-adds-up.png');
+    await pp.locator('#pdBack').click();
+    await expect(pp.locator('#pdFClass'), 'Back keeps the class').toHaveValue(CLASS);
+
+    // ---- School usage report, Class Pointer
+    await pp.goto(`${SITE}/school-usage-report/index.html?showTestClasses=1`, { waitUntil: 'domcontentloaded' });
+    await expect(pp.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 });
+    await pp.locator('#nav [data-page="teaching"]').click();
+    const row = pp.locator('#table-teaching tbody tr', { has: pp.locator(`.rowbtn[data-arg='"${CLASS}"']`) }), cell = row.locator('td');
+    await expect(cell.nth(2)).toHaveText('331 min (2 of 3 timed)');          // 3 opened, 31 minutes from 2 of them
+    await expect(cell.nth(3)).toHaveText('11 no boys · 1 not known');        // 1 with boys
+    await expect(row).toContainText('Boys joined');
+    await expect(row.locator('.clip').last()).toHaveAttribute('title', 'Spec Rabbi One (2), Not recorded (1)');
+    for (const [w, h] of [[1366, 768], [1280, 720], [1024, 768]]) {
+      await pp.setViewportSize({ width: w, height: h });
+      await noPageScroll(pp, `Class Pointer ${w}`);
+      expect(await pp.locator('#table-teaching').evaluate(e => e.scrollWidth - e.clientWidth), `table fits at ${w}`).toBeLessThanOrEqual(1);
+      expect(await pp.locator('#panel .stathint').evaluateAll(a => a.filter(e => e.scrollWidth - e.clientWidth > 1).map(e => e.textContent)), `nothing cut off at ${w}`).toEqual([]);
+      await shot(pp, `4-class-pointer-${w}.png`);
+    }
+    await pp.setViewportSize({ width: 1366, height: 768 });
+    await row.click();
+    await expect(pp.locator('#drawer')).toContainText('did boys join?');
+    await shot(pp, '5-class-panel.png');
+    await pp.keyboard.press('Escape');
+
+    // From the teacher to his own times, then by whether boys joined.
+    await pp.locator('#teacherList .rowbtn', { hasText: 'Spec Rabbi One' }).click();
+    const times = pp.locator('#table-lessons tbody tr');
+    await expect(times).toHaveCount(2);
+    await pp.locator('#search').fill('');
+    await pp.locator('#set-activityClass').selectOption(CLASS);
+    await expect(times).toHaveCount(3);
+    await noPageScroll(pp, 'activity log'); await shot(pp, '6-activity-log-every-time.png');
+    for (const [kind, words] of [['withBoys', '30 min'], ['noBoys', '1 min'], ['notKnown', 'Not known']]) {
+      await pp.locator('#set-activityKind').selectOption(kind);
+      await expect(times).toHaveCount(1); await expect(times).toContainText(words);
+    }
+
+    // ---- The owner viewing as the principal sees the same names.
+    const octx = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'America/New_York' }), op = await octx.newPage(); op.on('pageerror', e => errors.push(String(e)));
+    await signInAdult(op, owner!, SITE);
+    await op.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    await op.waitForFunction(() => !!(window as any).B3TeacherPreview && !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 60000 });
+    const href = await op.evaluate(async email => {
+      const w = window as any, list = await w.B3TeacherPreview.list(w.firebase.database(), 'b3-2026', { authorized: true, role: 'admin' }, w.firebase.auth().currentUser.uid);
+      const x = list.filter((y: any) => String(y.email).toLowerCase() === email.toLowerCase()).find((y: any) => y.accountType === 'principal');
+      return x ? 'teacher-home.html?previewTeacher=' + encodeURIComponent(x.id) + '&previewType=' + x.type : '';
+    }, principal!.email);
+    expect(href).not.toBe('');
+    await op.goto(`${SITE}/${href}`, { waitUntil: 'domcontentloaded' });
+    await dash(op);
+    await expect(activityRow(op, 'Spec Rabbi One').locator('.pd-val')).toHaveText('3');
+    await expect(activityRow(op, 'Spec Rabbi Two').locator('.pd-val')).toHaveText('0');
+    await octx.close();
+    expect(errors, 'page errors').toEqual([]);
+  } finally {
+    if (undo) await patch(undo);
+    await pctx.close();
+  }
+});
