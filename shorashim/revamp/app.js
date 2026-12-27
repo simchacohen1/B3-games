@@ -169,7 +169,7 @@
     keepWords(); st.oldBack = onPerek() ? perekNo() : ''; st.borrowed = {};
     st.side = 'booklet'; st.bank = tagRoots(bank); st.words = {}; bank.levels.forEach(l => l.ids.forEach(id => { st.words[id] = st.allWords[id]; }));
     st.profile = E.updateProfile(bank, st.words, { start: 1, theme: st.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
-    st.hist = []; st.levelQueue = []; markTabs(); begin();
+    st.hist = []; st.levelQueue = []; markTabs(); hud(); begin();
   }
   async function leaveOld() { const p = st.oldBack; await useTab(p ? 'perek' : 'vocab1', p); if (!st.main.needTest || p) await openOld(); }
   async function useTab(tab, perek) {
