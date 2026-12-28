@@ -819,3 +819,5 @@ body.teacher .tswitch,body.teacher .tlist{padding:14px 18px}body.teacher .tlist 
 .pk:hover{border-color:var(--primary)}.pk.on{border-color:var(--primary);background:var(--primary);color:#fff}.pk:focus-within{outline:3px solid var(--primary2);outline-offset:1px}
 #pickNow{overflow-wrap:anywhere}
 #boys.nolevels :is(th,td):is(:nth-child(2),:nth-child(6),:nth-child(7),:nth-child(10)){display:none}
+/* while one of the teacher windows is open the floating bug button makes way: it sat on the edge of the window */
+body.teacher:has(.modal:not(.hidden)) #b3-report-bug-root{visibility:hidden}
