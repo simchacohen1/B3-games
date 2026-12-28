@@ -704,7 +704,7 @@ a.weeklink{text-decoration:none;margin-left:auto}
 .ktile:focus-visible{outline:3px solid var(--primary);outline-offset:1px}
 .knowbox .wallempty{grid-column:1/-1}
 /* Dictionary */
-.dictcard{grid-template-rows:auto auto minmax(0,1fr)}
+.dictcard{grid-template-rows:auto auto minmax(0,1fr)}.dictcard .allbox{align-self:start;max-height:100%}
 .dictrow{grid-template-columns:44px minmax(0,1fr) minmax(0,1.2fr) auto 104px}
 .dictrow .say{min-width:44px;min-height:40px}.dictrow .place{font-size:12.5px;font-weight:700;color:#4a6392;text-align:right;line-height:1.15}
 .dictrow .wpic.none{visibility:hidden}
