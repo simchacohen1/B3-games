@@ -170,7 +170,12 @@ test('End quiz reads the class id before it awaits (the live launch goes null mi
 
 test('fit-the-window layout: a laptop window holds the whole page (only the grid scrolls, sideways too with the names frozen); Google sign-in hidden when signed in', () => {
   const css = read('weekly-quiz/teacher-live-dashboard.css');
-  assert.match(css, /@media\(min-width:1101px\)\{[\s\S]*\.wq-live\{display:grid;[^}]*grid-template-rows:auto auto minmax\(0,1fr\) auto;[^}]*height:calc\(100vh - var\(--wq-top/);
+  assert.match(css, /@media\(min-width:1101px\)\{[\s\S]*\.wq-live\{display:grid;[^}]*grid-template-rows:auto auto minmax\(190px,1fr\) auto;[^}]*height:calc\(100vh - var\(--wq-top/);
+  // Smaller windows: the bottom bar has its own row too. It never floats over the answers.
+  const small = css.slice(css.indexOf('@media(max-width:1100px)'), css.indexOf('@media(min-width:1101px)'));
+  assert.match(small, /\.wq-live\{display:grid;[^}]*grid-template-rows:auto auto minmax\(190px,1fr\) auto/);
+  assert.doesNotMatch(css, /\.wq-bar\{[^}]*position:(sticky|fixed)/);
+  assert.doesNotMatch(html, /id="liveBar"[^>]*data-overlap-ok/);
   assert.match(css, /\.wq-responses \.grid-wrap\{[^}]*overflow:auto/);
   assert.match(css, /\.wq-grid th\.stcol,[^{]*\{[^}]*position:sticky;left:3px/);
   assert.match(css, /\.wq-more-body\{position:absolute/);
