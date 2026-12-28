@@ -54,10 +54,12 @@ test('teacher colors: the class list is used even when the one-time sign-in sign
  const html=fs.readFileSync(path.join(__dirname,'../yiddish/story2/index.html'),'utf8').replace(/\r\n/g,'\n');
  const start=html.indexOf('  async function teacherStory1Words() {'),src=html.slice(start,html.indexOf('\n  }\n',start)+4);
  const teacher={getIdToken:async()=>'t'};
- const run=async(first,later)=>{const lists=[],calls=[];const window={B3TeacherAccountReady:Promise.resolve(first),B3SiteSettings:{onAuthStateChanged:cb=>later.forEach(a=>cb(...a))},YiddishAPI:{call:async(action,data)=>{calls.push([action,data.classId]);return {story1Words:['a']}}}};
-  await vm.runInNewContext('('+src.trim()+')',{window,location:{search:''},URLSearchParams,setStory1Words:l=>lists.push(l)})();await new Promise(r=>setTimeout(r,20));return {lists,calls}};
+ const run=async(first,later,slow)=>{const lists=[],calls=[];const window={B3TeacherAccountReady:Promise.resolve(first),B3SiteSettings:{onAuthStateChanged:cb=>later.forEach(a=>cb(...a))},YiddishAPI:{call:async(action,data)=>{calls.push([action,data.classId]);return {story1Words:['a']}}}};
+  if(slow){const s=window.B3SiteSettings;delete window.B3SiteSettings;setTimeout(()=>{window.B3SiteSettings=s},300)}
+  await vm.runInNewContext('('+src.trim()+')',{window,setTimeout,location:{search:''},URLSearchParams,setStory1Words:l=>lists.push(l)})();await new Promise(r=>setTimeout(r,slow?700:20));return {lists,calls}};
  const access={classIds:['alpha']},asked=[['teacherStory1Words','alpha']];
  assert.deepEqual(await run({user:teacher,authorized:true,access},[]),{lists:[['a']],calls:asked});
  assert.deepEqual(await run({authorized:false},[[null,false],[teacher,false],[teacher,true,access],[teacher,true,access]]),{lists:[null,['a']],calls:asked},'asked once, after he is confirmed');
+ assert.deepEqual(await run({authorized:false},[[teacher,true,access]],true),{lists:[null,['a']],calls:asked},'the sign-in code arrives late');
  assert.deepEqual(await run({authorized:false},[[null,false]]),{lists:[null],calls:[]},'not a teacher: the standard list, nothing asked');
 });
