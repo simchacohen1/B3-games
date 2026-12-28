@@ -168,7 +168,7 @@ test('3. screenshots at 1366, 1024 and 800 wide: nothing runs off the page or ov
     // The bar never covers the answers, the question strip or the top row: also with a long Nigri message in it, wherever the page is scrolled.
     const covered = () => teacher.evaluate(() => {
       const b = document.querySelector('#liveBar')!.getBoundingClientRect();
-      return [...document.querySelectorAll('.wq-live > section')].filter(e => { const r = e.getBoundingClientRect(); return r.left < b.right - 1 && b.left < r.right - 1 && r.top < b.bottom - 1 && b.top < r.bottom - 1; }).map(e => e.className);
+      return [...document.querySelectorAll('.wq-live > section, .wq-live > [data-nigri-ids]')].filter(e => { const r = e.getBoundingClientRect(); return r.left < b.right - 1 && b.left < r.right - 1 && r.top < b.bottom - 1 && b.top < r.bottom - 1; }).map(e => e.className);
     });
     await teacher.evaluate('window.scrollTo(0,0)');
     expect(await covered(), 'the bar covers nothing at ' + w).toEqual([]);
@@ -179,6 +179,17 @@ test('3. screenshots at 1366, 1024 and 800 wide: nothing runs off the page or ov
     const end = (await teacher.locator('#liveBar').getByRole('button', { name: /End quiz/ }).boundingBox())!;
     expect(end.y + end.height, 'End quiz is on the screen without scrolling at ' + w).toBeLessThanOrEqual(h);
     await shot(teacher, 'teacher-quiz-control-' + w + 'px-wide-long-nigri-message');
+    // The same with the "Your Nigri classes" card open above the bar (staging has no Nigri, so a stand-in of its size is shown).
+    await teacher.locator('#wqLive > [data-nigri-ids]').evaluate(e => { (e as HTMLElement).hidden = false; e.innerHTML = '<div id="cardStandIn" class="card" style="height:130px;margin:0">Your Nigri classes</div>'; });
+    await teacher.waitForTimeout(300);
+    for (const y of [0, 99999]) { await teacher.evaluate(v => window.scrollTo(0, v), y); expect(await covered(), 'the bar covers nothing with the Nigri card open at ' + w).toEqual([]); }
+    const answers = (await teacher.locator('.wq-responses').boundingBox())!;
+    expect(answers.height, 'the answers box keeps its size with the card open at ' + w).toBeGreaterThanOrEqual(185);
+    const endLow = (await teacher.locator('#liveBar').getByRole('button', { name: /End quiz/ }).boundingBox())!;
+    expect(endLow.y + endLow.height, 'End quiz can be reached by scrolling at ' + w).toBeLessThanOrEqual(h);
+    await shot(teacher, 'teacher-quiz-control-' + w + 'px-wide-nigri-card-open');
+    await teacher.locator('#wqLive > [data-nigri-ids]').evaluate(e => { e.innerHTML = ''; (e as HTMLElement).hidden = true; });
+    await teacher.evaluate('window.scrollTo(0,0)');
     await teacher.locator('#nigriMarksStatus').evaluate((e, t) => { e.textContent = t; }, was);
     await teacher.waitForTimeout(300);
     await shot(teacher, 'teacher-quiz-control-' + w + 'px-wide-top');

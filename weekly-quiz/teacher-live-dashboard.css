@@ -117,7 +117,7 @@ table.wq-grid{width:100%;border-collapse:separate;border-spacing:3px 2px;font-si
 
 /* ---------- fit the window (laptop and bigger): no page scrolling, only the grid scrolls ---------- */
 @media(min-width:1101px){
-  .wq-live{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;height:calc(100vh - var(--wq-top,300px) - 10px);min-height:420px}
+  .wq-live{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(190px,1fr) auto;gap:8px;height:calc(100vh - var(--wq-top,300px) - 10px);min-height:420px}
   .wq-setrow,.wq-topbtns,.wq-qstrip{flex-wrap:nowrap}
   .wq-qstrip .qstrip{flex-wrap:nowrap}
   .wq-responses .grid-wrap{max-height:none}
