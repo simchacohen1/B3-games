@@ -134,12 +134,14 @@ test('the same teacher account signed in with a password is refused, and no mark
     const page = await s.open();
     await googleSignIn(page, 'et');
     const google = await token(page);
+    await page.evaluate(() => { const w = window as any, t0 = Date.now(); w.__log = []; const at = () => Date.now() - t0; w.B3NigriGate.onChange((r: any) => w.__log.push([at(), 'gate', r.allowed, r.reason])); w.firebase.auth().onAuthStateChanged((u: any) => { const n = at(); if (!u) w.__log.push([n, 'auth', 'out']); else u.getIdTokenResult().then((t: any) => w.__log.push([n, 'auth', t.signInProvider])); }); const c = w.B3SchoolScope.checkNigri; w.B3SchoolScope.checkNigri = async (x: any) => { const n = at(), r = await c(x); const now = w.firebase.auth().currentUser; w.__log.push([n, 'check', at(), r.reason, now ? (await now.getIdTokenResult()).signInProvider : 'out']); return r; }; });
     await page.evaluate(async p => (window as any).firebase.auth().currentUser.updatePassword(p), PASSWORD);
     const mine = await page.evaluate(async ({ mail, password }) => { const a = (window as any).firebase.auth(); await a.signOut(); const u = (await a.signInWithEmailAndPassword(mail, password)).user; const t = await u.getIdTokenResult(); return { provider: t.signInProvider, uid: u.uid, verified: u.emailVerified }; }, { mail: MAIL, password: PASSWORD });
     expect(mine).toEqual({ provider: 'password', uid: google.uid, verified: true });   // only the sign-in method differs
     expect((await readFixture(`${W}/teachers/${google.uid}`)).active).toBe(true);
     expect(await canRead(page, FLAG)).toEqual({ ok: false });
     await expect.poll(() => page.evaluate(async () => { const f = (window as any).firebase, r = await (window as any).B3SchoolScope.checkNigri({ db: f.database(), user: f.auth().currentUser, workspaceId: 'b3-2026' }); return r.allowed; })).toBe(false);
+    await page.waitForTimeout(12000); console.log('GATELOG', JSON.stringify(await page.evaluate(() => (window as any).__log)));
     await expect.poll(() => hidden(page), { timeout: 15000 }).toEqual(FIVE);
     expect(s.sent).toEqual([]);
   } finally { await s.context.unrouteAll({ behavior: 'ignoreErrors' }); await s.context.close(); }
