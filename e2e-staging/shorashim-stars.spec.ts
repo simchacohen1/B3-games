@@ -32,7 +32,7 @@ test('a boy keeps his stars and rewards: reload, every source, the word check, a
   const mine = (f: string, x: any = null): Promise<any> => a.evaluate(async ([f, x, cls, id]: any) => {
     const w = window as any, db = w.firebase.database(), info = await w.FunTorahStudentClass.resolve(db, id); if (info.classId !== cls) throw new Error('wrong class ' + info.classId);
     const store = w.ShorashimStore.forStudent(db, info.workspaceId, info.classId, id), E = w.ShorashimEngine, at = db.ref(store.paths.student);
-    if (f === 'clean') { for (const k of Object.keys((await store.load()).words || {})) await store.removeWord(k); await at.child('profile').remove(); return null; }
+    if (f === 'clean') { for (const k of Object.keys((await store.load()).words || {})) await store.removeWord(k); return null; }
     if (f === 'stars') { await at.child('points').set(x); return null; }
     if (f === 'level') { await store.saveProfile({ level: 1, start: 1, startBy: 'test', placedAt: Date.now(), openLevels: [1], completed: [], lastActive: Date.now(), totalActiveSeconds: 0 }); return null; }
     if (f === 'words') { const m: any = {}; x.forEach((k: string) => { m[k] = Object.assign(E.newWord('2026-12-01'), { right: { heb_to_meaning: 1 }, last: '2026-12-01' }); }); await store.saveWords(m); return null; }
