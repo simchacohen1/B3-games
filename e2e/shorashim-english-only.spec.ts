@@ -64,5 +64,9 @@ test('a meaning with Hebrew in it is said in English only; one with no English i
 });
 
 test('an old link to Shorashim brings a boy to this page', async ({ context, page }) => {
-  await open(page, context, 'mc'); await page.goto(BASE + '/shorashim/index.html'); await page.waitForURL(/\/shorashim\/revamp\//, { timeout: 20_000 });
+  await open(page, context, 'mc');
+  // The shared stand-in calls every visitor an authorized teacher, and teachers stay on the old page. A boy is not one: that is what sends him on.
+  await page.addInitScript(() => { const s = (window as any).B3SiteSettings; if (s && /\/shorashim\/index\.html$/.test(location.pathname)) s.onAuthStateChanged = (cb: Function) => { setTimeout(() => cb({ uid: 'student_s1' }, false, s.getAccess()), 0); return () => {}; }; });
+  await page.goto(BASE + '/shorashim/index.html?class=tc', { waitUntil: 'commit' }); await page.waitForURL(/\/shorashim\/revamp\/index\.html\?.*class=tc/, { timeout: 20_000 });
+  await page.locator('#startBtn').waitFor({ timeout: 20_000 }); await clean(page, 'old link');
 });
