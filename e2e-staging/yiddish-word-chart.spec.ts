@@ -42,12 +42,16 @@ test('teacher sees who knows which word: filters, boy, word and cell, Back, anot
   };
   // 18 boys: b1 learned a lot, b2 a little, b18 nothing; the second class has other boys.
   const boys = Object.fromEntries(Array.from({ length: 18 }, (_, i) => ['b' + (i + 1), 'Test Boy ' + String(i + 1).padStart(2, '0')]));
-  addClass(CLASS, boys, 6, 1); addClass('TEST-OTHER', { o1: 'Other Boy' }, 1, 0);
+  addClass(CLASS, boys, 6, 3); addClass('TEST-OTHER', { o1: 'Other Boy' }, 1, 0);
   memory['b3Games/workspaces/b3-2026/teachers/teacher'] = { active: true, classIds: { [CLASS]: true, 'TEST-OTHER': true } };
   const day = Date.UTC(2026, 11, 20, 17);
   for (let i = 1; i <= 17; i++) memory[base(CLASS) + '/students/b' + i] = { lastActive: day, words: Object.fromEntries(words1.slice(0, Math.max(3, 24 - i)).map((w, k) => [w.id, { credits: (i + k) % 4 === 0 ? 1 : 2, rounds: 2, lastSeen: day }])) };
   memory[base(CLASS) + '/students/b2'] = { lastActive: day, words: { [words1[0].id]: { credits: 1, rounds: 3, lastSeen: day } } };
   memory[base(CLASS) + '/story2/students/b2'] = { lastActive: day, words: { [words1[0].id]: { credits: 2, rounds: 2, lastSeen: day }, [story2.sections[0].words[0]]: { credits: 1, rounds: 1, lastSeen: day } } };
+  // b3 learned every word of Story 1 and of the open steps of Story 2.
+  const all = (ids: string[]) => ({ lastActive: day, words: Object.fromEntries(ids.map(id => [id, { credits: 2, rounds: 2, lastSeen: day }])) });
+  const words2: string[] = story2.sections.flatMap((s: any) => s.words);
+  memory[base(CLASS) + '/students/b3'] = all(words1.map(w => w.id)); memory[base(CLASS) + '/story2/students/b3'] = all(words2.slice(0, 12));
   // B3 ET and WT share one page.
   const b3 = defaults(); b3.unlocked = { et: 4, wt: 1 }; b3.unlockedSteps = { et: 8, wt: 1 }; memory['yiddishPrivate/config'] = b3;
   memory['posukPractice/allowedStudents'] = { e1: { name: 'ET Boy', classId: 'et' }, w1: { name: 'WT Boy', classId: 'wt' } };
@@ -92,6 +96,25 @@ test('teacher sees who knows which word: filters, boy, word and cell, Back, anot
   await shot(page, 'one-boy-one-word'); await page.locator('.wc-back').click();
   await page.locator(`#wordChart .wc-word button[data-word="${words1[0].id}"]`).click(); await expect(page.locator('#wordChart h3')).toContainText('money'); await expect(page.locator('#wordChart')).toContainText('of 18 boys learned it'); await shot(page, 'one-word-who-knows-it'); await page.locator('.wc-back').click();
   await page.locator('#wordChart .wc-name button[data-boy="b1"]').click(); await expect(page.locator('#wordChart h3')).toHaveText('Test Boy 01'); await expect(page.locator('#wordChart')).toContainText('Story 2'); await shot(page, 'one-boy-all-his-words'); await page.locator('.wc-back').click();
+
+  // Story 2 against the server's own answer: a boy the server lets into a step is "not started" there, any other step is "not opened yet".
+  // The same server code is asked on a copy of the records, signed in as each boy: none, part and all of Story 1 done.
+  const lets = async (id: string) => {
+    const copy = structuredClone(memory), get = async (p: string) => structuredClone(copy[p] ?? null);
+    copy['b3Games/students/' + id + '/profile'] = { name: boys[id], passcode: '1234', active: true }; copy['b3Games/students/' + id + '/memberships'] = { a: { workspaceId: 'b3-2026', classId: CLASS, active: true } };
+    const server = makeService({ get, set: async (p: string, v: any) => { copy[p] = v; }, tx: async (p: string, f: (v: any) => any) => { const v = f(await get(p)); if (v !== undefined) copy[p] = v; } }, async () => null);
+    const { token } = await server({ action: 'login', studentId: id, classId: CLASS, pin: '1234' }), open: boolean[] = [];
+    for (let s = 0; s < 8; s++) open.push(await server({ action: 'start', token, story: 2, group: Math.floor(s / 2), part: s % 2 }).then(() => true, () => false));
+    return open;
+  };
+  await page.locator('#wcStory').selectOption('2');
+  for (const id of ['b18', 'b1', 'b3']) {
+    const open = await lets(id); expect(open.slice(3), id + ': closed steps').toEqual([false, false, false, false, false]);
+    for (let s = 0; s < 8; s++) for (const w of words2.slice(s * 4, s * 4 + 4)) await expect(cell(page, id, w), id + ' step ' + (s + 1)).toHaveAttribute('aria-label', id === 'b3' && s < 3 ? /: Learned$/ : open[s] ? /: Not started$/ : /: Not opened yet$/);
+  }
+  await expect(page.locator('#wordChart tbody tr').filter({ has: page.locator('[data-boy="b3"]') }).locator('.wc-sum')).toHaveText('12/12');
+  await page.locator('#wordChartSection').evaluate(e => e.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior })); await shot(page, 'story2-open-and-closed-steps');
+  await page.locator('#wcStory').selectOption('1');
 
   // Filters, kept after Refresh progress.
   await page.locator('#wcStep').selectOption('1'); expect(await page.locator('#wordChart .wc-word').count()).toBe(4);

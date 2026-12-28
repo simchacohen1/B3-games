@@ -40,12 +40,18 @@
     if (!word.step) return 'off';
     return word.step <= boy.open[word.story] ? 'none' : 'closed';
   }
+  // Can he use the open steps of Story 2? The server says teacherOnly when the teacher's open steps alone decide (issue 1580). A server
+  // without it still asks for a finished Story 1 round with every word, so an open step is then not open for him.
+  function story2Steps(data, v, one) {
+    const ids = ((data.config && data.config.sections) || []).flatMap(s => s.words || []);
+    return data.teacherOnly === true || (ids.length && ids.every(id => Number(one && one[id] && one[id].rounds) >= 1)) ? openSteps(data.config2, v.classId) : 0;
+  }
   // Every boy of the class, also one with no records. students[id] missing = his progress did not arrive.
   function boys(data) {
     return Object.entries(data.roster || {}).filter(([, v]) => v && v.classId && (!data.track || data.track === 'all' || data.track === v.classId))
       .map(([id, v]) => ({id, name: v.name || id, classId: v.classId, lastActive: Math.max(Number(data.students?.[id]?.lastActive) || 0, Number(data.students2?.[id]?.lastActive) || 0),
         one: data.students && data.students[id] ? data.students[id].words || {} : null, two: data.students2?.[id]?.words || {},
-        open: {1: openSteps(data.config, v.classId), 2: openSteps(data.config2, v.classId)}}))
+        open: {1: openSteps(data.config, v.classId), 2: story2Steps(data, v, data.students?.[id]?.words)}}))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
   // Counts over the boys (or words) it applies to: open for him, or already practiced.
@@ -68,7 +74,7 @@
     if (f.show !== 'all') { w = w.filter(x => b.some(y => status(x, y) === f.show)); b = b.filter(y => w.some(x => status(x, y) === f.show)); }
     return {words: w, boys: b};
   }
-  const api = {plan, openSteps, record, status, boys, tally, filtered, LABEL};
+  const api = {plan, openSteps, story2Steps, record, status, boys, tally, filtered, LABEL};
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.YiddishWordChart = api;
   if (typeof document === 'undefined') return;

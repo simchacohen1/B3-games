@@ -4,7 +4,7 @@ const W=require('../yiddish/word-chart.js');
 const box={window:{}};for(const f of ['content.js','story2/words.js'])vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../yiddish',f),'utf8'),box);
 const words1=box.window.YIDDISH_CONTENT.words,C2=box.window.YIDDISH_STORY_2_CONTENT,words2=C2.words;
 const sections=[0,1,2,3].map(g=>({words:words1.filter(w=>w.group===g).map(w=>w.id)}));
-const data=(over={})=>({words1,words2,track:'all',config:{sections,unlocked:{et:4,wt:1},unlockedSteps:{et:8,wt:1}},config2:{sections:C2.sections,unlocked:{et:1,wt:0},unlockedSteps:{et:1,wt:0}},
+const data=(over={})=>({words1,words2,track:'all',teacherOnly:true,config:{sections,unlocked:{et:4,wt:1},unlockedSteps:{et:8,wt:1}},config2:{sections:C2.sections,unlocked:{et:1,wt:0},unlockedSteps:{et:1,wt:0}},
  roster:{a:{name:'Boy A',classId:'et'},b:{name:'Boy B',classId:'et'},c:{name:'Boy C',classId:'wt'},gone:{name:'No class'}},
  students:{a:{words:{[words1[0].id]:{credits:2,rounds:2},[words1[1].id]:{credits:1,rounds:3},[words1[2].id]:{credits:0,rounds:1}},lastActive:5},b:{},c:{}},
  students2:{a:{words:{[words1[1].id]:{credits:2,rounds:2},[words1[0].id]:{credits:0,rounds:1},[words2[0].id]:{credits:1,rounds:1}},lastActive:9}},...over});
@@ -31,6 +31,15 @@ test('practice on a step closed later still counts; missing progress and dropped
  assert.equal(W.status(by(p,words1[0].id),by(b,'a')),'learned');assert.equal(W.status(by(p,words1[5].id),by(b,'a')),'closed');
  const e=data();delete e.students.b;e.config.sections=sections.map((s,i)=>i?s:{words:s.words.slice(1)});p=plan(e);b=W.boys(e);
  assert.equal(W.status(by(p,words1[5].id),by(b,'b')),'unknown');assert.equal(W.status(by(p,words1[0].id),by(b,'c')),'off');assert.equal(W.status(by(p,words1[0].id),by(b,'a')),'learned');
+});
+test('Story 2 is "not started" only for a boy the server lets in: a server that still needs Story 1 finished shows it as not opened',()=>{
+ const done=Object.fromEntries(words1.map(w=>[w.id,{credits:0,rounds:1}])),almost={...done};delete almost[words1[31].id];
+ for(const [teacherOnly,want] of [[true,{b:'none',d:'none',f:'none'}],[undefined,{b:'closed',d:'none',f:'closed'}]]){
+  const d=data({teacherOnly});d.roster={b:{name:'No record',classId:'et'},d:{name:'Finished',classId:'et'},f:{name:'Almost',classId:'et'}};d.students={b:{},d:{words:done},f:{words:almost}};d.students2={f:{words:{[words2[0].id]:{credits:2,rounds:2}}}};
+  const p=plan(d),b=W.boys(d);
+  for(const id of ['b','d','f']){assert.equal(W.status(by(p,words2[1].id),by(b,id)),want[id],id+' '+teacherOnly);assert.equal(W.status(by(p,words2[4].id),by(b,id)),'closed','a closed step, always')}
+  assert.equal(W.status(by(p,words2[0].id),by(b,'f')),'learned','what he has practiced always shows');
+ }
 });
 test('counts and percent use only the boys it applies to',()=>{
  assert.deepEqual(W.tally(['learned','practicing','none','none','closed','unknown','off']),{learned:1,practicing:1,none:2,closed:1,off:1,unknown:1,total:4,percent:25});
