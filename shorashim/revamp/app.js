@@ -194,7 +194,7 @@
 
   /* ---------- home (owner 2026-12-26): one big button, three small counts, and the rest one tap away under More ---------- */
   function paintTally() {
-    const c = E.tally(st.bank, st.words, st.day, byWeek() ? 1 : st.profile.start);
+    const c = E.tally(st.bank, st.words, st.day, byWeek() || E.atEnd(st.bank, st.words, st.profile) ? 1 : st.profile.start);
     $('tally').innerHTML = [['learn', '🌱', 'To learn'], ['review', '🔁', 'To review'], ['mastered', '✓', 'Mastered']].map(([k, icon, name]) => '<span class="tl ' + k + '" data-n="' + c[k] + '"><b>' + c[k] + '</b><small><i aria-hidden="true">' + icon + '</i> ' + name + '</small></span>').join('');
   }
   const openMore = () => { renderHome(); show('v-more'); };
@@ -327,7 +327,7 @@
       if (best >= time) return; st.unlocked[key] = best; if ($('v-matchdone').dataset.run === run) say(false, best);
     }).catch(() => status('Could not save. Check your connection.', true));
   }
-  const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.freshLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
+  const hasFresh = () => E.freshIds(st.bank, st.words, st.profile, 1).length > 0;
 
   /* ---------- Speed run: he picks 10, 25 or 50 of HIS OWN words (needs practice and learning first, then reviews) and taps the English, fast.
      The next word comes at once, there are no round breaks, and every answer is saved and counts toward mastery like any other. One finish screen at the end. ---------- */
