@@ -59,7 +59,7 @@ test('a boy sees only an APPROVED picture: suggestions and proposals never reach
   assert.equal(P.approvedOf({ 'cv-l1-001': { url: P.emojiUrl('🏠') } }, 'cv-l1-001'), P.emojiUrl('🏠'));
   const boy = read('index.html') + read('app.js') + read('games.js');
   assert.ok(!/picture-suggestions|readProposed/.test(boy), 'the boy page never reads suggestions or proposals');
-  assert.match(read('app.js'), /const pictureOf = id => Pics \? Pics\.approvedOf\(st\.pictures, id\) : ''/);
+  assert.match(read('app.js'), /const pictureOf = id => Pics \? Pics\.pictureOf\(st\.pictures, id, st\.twins\) : ''/);
   assert.match(read('app.js'), /st\.pictures = await S\.readPictures\(db\)/);
 });
 

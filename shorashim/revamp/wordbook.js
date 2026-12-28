@@ -12,7 +12,7 @@
   const english = s => String(s == null ? '' : s).toLowerCase().trim();
 
   /* o = { vocab: entries, lists: [{ key, name, entries }], perakim: perakim.json, own: entries of the class's own list }
-     Gives [{ id, ids, he, en, sources: ['vocab1', ...], perakim: [1, 2, ...] }] in the order of the lists. */
+     Gives [{ id, ids, he, en, sources: ['vocab1', ...], perakim: [1, 2, ..., 'shemos1'] }] in the order of the lists. */
   function book(o) {
     const out = [], at = new Map(), text = new Map(), P = o.perakim || { words: {}, perakim: {} };
     const twins = new Map(); Object.keys(P.words).forEach(id => { const all = [id].concat(P.words[id].same || []); all.forEach(x => twins.set(x, all)); });
@@ -29,13 +29,14 @@
     (o.lists || []).forEach(l => (l.entries || []).forEach(e => add(e, l.key)));
     (o.own || []).forEach(e => add(e, 'own'));
     Object.keys(P.perakim).forEach(n => P.perakim[n].forEach(id => { const w = P.words[id]; if (w) add({ id, he: w.he, en: w.en }, '', Number(n)); }));
+    Object.keys(P.more || {}).forEach(ref => P.more[ref].forEach(id => { const w = P.words[id]; if (w) add({ id, he: w.he, en: w.en }, '', ref); }));
     return out;
   }
-  /* The words that fit what he typed (Hebrew with or without nekudos, or English) and the place he chose: '' = everywhere, a list key, or 'p23' = perek 23.
+  /* The words that fit what he typed (Hebrew with or without nekudos, or English) and the place he chose: '' = everywhere, a list key, or 'p23' = perek 23 ('pshemos2' = Shemos 2).
      A perek's words come in the order of the perek. */
   function find(words, o) {
-    const q = String((o && o.q) || '').trim(), he = letters(q), en = english(q), where = String((o && o.where) || ''), perek = /^p(\d+)$/.exec(where);
-    let list = words.filter(c => (perek ? c.perakim.includes(Number(perek[1])) : !where || c.sources.includes(where)));
+    const q = String((o && o.q) || '').trim(), he = letters(q), en = english(q), where = String((o && o.where) || ''), perek = /^p((?:shemos|vayikra|bamidbar|devarim)?\d+)$/.exec(where), inPerek = perek && (/^\d/.test(perek[1]) ? Number(perek[1]) : perek[1]);
+    let list = words.filter(c => (perek ? c.perakim.includes(inPerek) : !where || c.sources.includes(where)));
     if (perek && o.order) { const pos = new Map(o.order.map((id, i) => [id, i])), i = c => Math.min(...c.ids.map(x => (pos.has(x) ? pos.get(x) : 1e9))); list = list.slice().sort((a, b) => i(a) - i(b)); }
     if (!q) return list;
     if (he) return list.filter(c => letters(c.he).includes(he));

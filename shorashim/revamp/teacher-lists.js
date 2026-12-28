@@ -18,8 +18,9 @@
     const current = () => ctx.settings.listKey || 'vocab1';
 
     const builtinMeta = () => [{ key: 'vocab1', name: 'Regular path', note: 'Vocab 1, then 2, then 3', count: ctx.vocab.entries.length }].concat(ctx.builtin.filter(l => l.key !== 'vocab1').map(l => ({ key: l.key, name: l.name, note: l.key === 'booklet' ? 'The 180 roots of the booklet. It goes by week: no word check and no levels' : l.note, count: l.count })));
-    const perekCount = {}; Object.keys(ctx.perakim.perakim).forEach(n => { perekCount[n] = L.activeFor({ settings: { listKey: Src.perekKey(n) }, vocabBank: ctx.vocab, perakim: ctx.perakim }).count; });
-    const nameOf = key => { if (Src.perekOf(key)) return 'Perek ' + Src.perekOf(key); const b = builtinMeta().find(x => x.key === key); if (b) return b.name; const c = ctx.custom[key]; return c ? c.name : 'My list'; };
+    const seforim = Src.seforim(ctx.perakim); let sefer = '';   // the sefer whose perakim are shown ('' = Bereishis)
+    const perekCount = {}; Src.perekRefs(ctx.perakim).forEach(n => { perekCount[n] = L.activeFor({ settings: { listKey: Src.perekKey(n) }, vocabBank: ctx.vocab, perakim: ctx.perakim }).count; });
+    const nameOf = key => { if (Src.perekOf(key)) return Src.perekName(Src.perekOf(key)); const b = builtinMeta().find(x => x.key === key); if (b) return b.name; const c = ctx.custom[key]; return c ? c.name : 'My list'; };
     const countOf = key => { if (Src.perekOf(key)) return perekCount[Src.perekOf(key)]; const b = builtinMeta().find(x => x.key === key); if (b) return b.count; const c = ctx.custom[key]; return c ? Object.keys(c.words || {}).length : 0; };
 
     /* ----- the card on the page ----- */
@@ -28,7 +29,7 @@
       $('listName').textContent = nameOf(key) + ' (' + countOf(key) + ' words)';
       const log = Src.readLog(ctx.srcLog, ctx.settings), was = log.length ? log[log.length - 1].from : '', back = was && was !== key && was !== 'booklet' && (Src.perekOf(was) || builtinMeta().some(x => x.key === was) || ctx.custom[was]);
       show('switchBack', !!back); if (back) { $('switchBack').textContent = '↩ Back to ' + nameOf(was); $('switchBack').onclick = () => openPick(was); }
-      $('listNote').textContent = Src.perekOf(key) ? 'The words of this perek of Bereishis.' : /^c-/.test(key) ? 'Your own list.' : ((builtinMeta().find(x => x.key === key) || {}).note || '');
+      $('listNote').textContent = Src.perekOf(key) ? 'The words of this perek of ' + Src.place(Src.perekOf(key)).name + '.' : /^c-/.test(key) ? 'Your own list.' : ((builtinMeta().find(x => x.key === key) || {}).note || '');
     }
 
 
@@ -62,18 +63,22 @@
       // the older built-in lists (Perek 18, Perek 19, the booklet) are offered only to a class that uses one or has used it: every perek is below now, and the booklet is in SOLS Shoroshim
       const used = new Set([current()]); Src.readLog(ctx.srcLog, ctx.settings).forEach(e => { used.add(e.from); used.add(e.to); });
       $('builtinRows').innerHTML = builtinMeta().filter(l => l.key === 'vocab1' || used.has(l.key)).map(l => row(l.key, l.key === 'vocab1' ? l.name : l.name + ' (older list)', l.count + ' words. ' + (l.key === 'vocab1' ? l.note : ''), false)).join('');
-      $('perekGrid').innerHTML = Object.keys(perekCount).map(n => { const k = Src.perekKey(n); return `<label class="pk${chosen === k ? ' on' : ''}" data-key="${k}" title="${perekCount[n]} words"><input type="radio" name="listpick" value="${k}" aria-label="Perek ${n}, ${perekCount[n]} words"${chosen === k ? ' checked' : ''}><b>${n}</b></label>`; }).join('');
+      const book = seforim.find(s => s.book === sefer) || seforim[0];
+      $('seferTabs').innerHTML = seforim.map(s => `<button type="button" class="btn small${s === book ? ' primary' : ' ghost'}" data-sefer="${s.book}" aria-pressed="${s === book}">${s.name}</button>`).join('');
+      $('seferNote').textContent = book.refs.length < book.last ? book.refs.length + ' of ' + book.last + ' perakim are ready so far.' : '';
+      $('perekGrid').innerHTML = book.refs.map(n => { const k = Src.perekKey(n); return `<label class="pk${chosen === k ? ' on' : ''}" data-key="${k}" title="${perekCount[n]} words"><input type="radio" name="listpick" value="${k}" aria-label="${Src.perekName(n)}, ${perekCount[n]} words"${chosen === k ? ' checked' : ''}><b>${Src.place(n).n}</b></label>`; }).join('');
       const mine = Object.keys(ctx.custom).sort((a, b) => (ctx.custom[b].updatedAt || 0) - (ctx.custom[a].updatedAt || 0));
       $('mineRows').innerHTML = mine.map(id => row(id, ctx.custom[id].name, countOf(id) + ' words', true)).join('') || '<p class="rule">You have no lists of your own yet.</p>';
       $('pickNow').textContent = 'Now: ' + nameOf(current()) + (chosen === current() ? '' : '.  New: ' + nameOf(chosen) + ' (' + countOf(chosen) + ' words)');
       $('pickUse').disabled = chosen === current();
       $('pickWarn').textContent = chosen === current() ? '' : chosen === 'booklet' ? 'The boys keep everything they learned. The booklet goes by week. The weekly booklet of the school is in SOLS Shoroshim.' : 'The boys keep every word, level and point, and nobody takes a word check again. A boy who is playing now changes after his round.';
     }
-    function openPick(key) { chosen = key || current(); paintPick(); show('pickModal', true); }
+    function openPick(key) { chosen = key || current(); sefer = (Src.place(Src.perekOf(chosen)) || { book: '' }).book; paintPick(); show('pickModal', true); }
     $('changeList').onclick = () => openPick();
     $('pickCancel').onclick = () => show('pickModal', false);
     $('pickModal').onchange = ev => { const r = ev.target.closest('input[name=listpick]'); if (r) { chosen = r.value; paintPick(); } };
     $('pickModal').onclick = ev => {
+      const sf = ev.target.closest('[data-sefer]'); if (sf) { sefer = sf.dataset.sefer; paintPick(); const b = $('seferTabs').querySelector('[data-sefer="' + sefer + '"]'); if (b) b.focus(); return; }
       const ed = ev.target.closest('.ed'), del = ev.target.closest('.del');
       if (ed) { ev.preventDefault(); openEdit(ed.dataset.id); }
       if (del) { ev.preventDefault(); removeList(del.dataset.id); }
