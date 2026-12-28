@@ -108,7 +108,7 @@ test('stars: a page from before the fix, slow, refused and lost saves, two tabs 
     // ---- 6. the real page from before the fix, open since before the new version came out
     const old = await newTab(); for (const f of ['app.js', 'store.js', 'index.html']) await old.route('**/shorashim/revamp/' + f + '*', r => r.fulfill({ body: oldFile(f), contentType: f.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8' }));
     await load(old); expect(await old.evaluate(() => !(window as any).ShorashimStore.starsAfter), 'this tab really runs the old version').toBe(true); const oldAt = all;
-    await load(a); w = await answer(a); all += w; await becomes(all, 'the new page earns');
+    await load(a); w = await answer(a) + await answer(a); all += w; await becomes(all, 'the new page earns');
     const o1 = await answer(old); await expect.poll(async () => (await saved()).total, { message: 'the old page writes its own old total' }).toBe(oldAt + o1); say('old page wrote ' + (oldAt + o1) + ' over ' + all);
     await back(a); await expect.poll(() => top(a), { message: 'the new page still shows every star' }).toBe(all); await load(a); expect(await top(a), 'after a refresh too').toBe(all); await a.screenshot({ path: path.join(SHOTS, '01-new-page-after-the-old-one-wrote.png') });
     w = await answer(a); all += w; await becomes(all, 'the next award puts the saved total right'); say('new page put it back: ' + all + '; not kept: the ' + o1 + ' earned on the old page');
