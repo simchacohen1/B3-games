@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=f=>fs.readFileSync(path.join(__dirname,'..','class-pointer-prototype',f),'utf8');
 const share=read('activity-share.js'),mirror=read('live-mirror-student.js');
-const block=share.slice(share.indexOf('  const NOTICE_H=26;'),share.indexOf("  const endpoint='https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth'"));
+const block=share.slice(share.indexOf('  const NOTICE_H=26;'),share.indexOf('  const endpoint='));
 
 function page({signedIn=true,share=false,view=false,framed=false}={}){
   const store=new Map(signedIn?[['b3Games_studentId','boy1']]:[]),ticks=[],kids=[];let changes=0;
