@@ -81,6 +81,13 @@ async function showLive(page: Page) {
   await expect(page.locator('#liveQuizTitle')).toHaveText(TITLE, { timeout: 20000 });
 }
 
+// B3 ET sends only boys on its own Nigri list, and the fictional boy is not on it. Put him on it in this browser only; the page file is unchanged.
+async function onB3List(page: Page) {
+  await page.evaluate(boy => { const q = (window as any).B3QuizNigri, was = q.onList; q.onList = (c: string, id: string) => id === boy || was(c, id); }, BOY);
+  expect(await page.evaluate(boy => (window as any).B3QuizNigri.onList('et', boy), BOY)).toBe(true);
+  await showLive(page);
+}
+
 for (const [cls, label] of [['et', 'the older B3 address'], [CLASS_ID, 'a class of his own']]) test(`Google teacher, ${label}: sees the buttons, sends once, and a new tab sends nothing more`, async ({ browser }, info) => {
   const s = await browserFor(browser);
   try {
@@ -94,6 +101,10 @@ for (const [cls, label] of [['et', 'the older B3 address'], [CLASS_ID, 'a class 
     await showLive(page);
     await expect.poll(() => hidden(page), { timeout: 15000 }).toEqual([]);
     expect(new URL(page.url()).searchParams.get('class')).toBe(cls);
+    if (cls === 'et') {
+      await expect(page.locator('#nigriMarksBtn'), 'a boy who is not on the B3 list is never counted').toHaveText('Send marks to Nigri');
+      await onB3List(page);
+    }
     await expect(page.locator('#nigriMarksBtn')).toHaveText('Send marks to Nigri (1)', { timeout: 15000 });
     await page.locator('#nigriMarksBtn').click();
     await expect(page.locator('#nigriLastSent')).toContainText('9001', { timeout: 60000 });
@@ -109,8 +120,9 @@ for (const [cls, label] of [['et', 'the older B3 address'], [CLASS_ID, 'a class 
     await expect.poll(() => hidden(tab), { timeout: 15000 }).toEqual([]);
     expect((await token(tab, true)).provider, 'still Google after the token is renewed').toBe('google.com');
     expect(await canRead(tab, FLAG)).toEqual({ ok: true, value: true });
+    if (cls === 'et') await onB3List(tab);
     await tab.locator('#nigriMarksBtn').click();
-    await tab.waitForTimeout(3000);
+    await expect.poll(() => s.said.filter(t => /already in Nigri, so nothing new was sent/.test(t)).length, { timeout: 15000 }).toBe(2);
     expect(s.sent, 'never a second mark').toHaveLength(1);
     await tab.screenshot({ path: info.outputPath(`google-teacher-${cls}.png`) });
   } finally { await s.context.unrouteAll({ behavior: 'ignoreErrors' }); await s.context.close(); }
