@@ -91,7 +91,7 @@
   /* ---------- the screen ---------- */
   function board(r) {
     const a = C.ranked(r), medal = ['🥇', '🥈', '🥉'], ended = r.state === 'ended';
-    return '<ol class="lboard' + (a.length > 12 ? ' two' : '') + '">' + a.map(p => '<li data-id="' + esc(p.id) + '" class="' + (p.left && !p.finishedAt ? 'gone' : '') + '"><b class="pl">' + (ended ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span>' + (r.seconds ? '' : '<span class="lbar"><i style="width:' + Math.min(100, Math.round(100 * p.q / (r.total || 1))) + '%"></i></span>') + '<span class="sc">' + p.score + ' right</span><span class="fl">' + (p.left && !p.finishedAt ? 'left' : r.seconds ? 'of ' + p.q : p.finishedAt ? '✓' : p.q + '/' + r.total) + '</span></li>').join('') + '</ol>';
+    return '<ol class="lboard' + (a.length > 6 ? ' two' : '') + '">' + a.map(p => '<li data-id="' + esc(p.id) + '" class="' + (p.left && !p.finishedAt ? 'gone' : '') + '"><b class="pl">' + (ended ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span>' + (r.seconds ? '' : '<span class="lbar"><i style="width:' + Math.min(100, Math.round(100 * p.q / (r.total || 1))) + '%"></i></span>') + '<span class="sc">' + p.score + ' right</span><span class="fl">' + (p.left && !p.finishedAt ? 'left' : r.seconds ? 'of ' + p.q : p.finishedAt ? '✓' : p.q + '/' + r.total) + '</span></li>').join('') + '</ol>';
   }
   function paint() {
     const r = st.room, state = r ? r.state : '', box = $('lGame'), n = r ? C.here(r).length : 0; document.body.dataset.live = state || 'setup';

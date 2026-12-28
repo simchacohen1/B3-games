@@ -103,7 +103,7 @@
     g.shown = 'play-board'; view(over ? 'ended' : 'finished');
     const paint = players => {
       const r = { players, round: g.round, state: over ? 'ended' : 'playing' }, a = C.ranked(r), me = a.find(p => p.id === st.me.participantId), medal = ['🥇', '🥈', '🥉'];
-      box('<div class="lres"><h2>' + (over ? (me ? (me.place <= 3 ? medal[me.place - 1] + ' ' : '') + 'You are number ' + me.place + ' of ' + a.length : 'The game is over') : (g.seconds && !left(g) ? '⏱ Time is up!' : '🏁 You finished!')) + '</h2><p class="big-note">You got ' + (me ? me.score : g.score) + ' right.' + (over ? '' : ' Wait for the others.') + '</p><ol class="lboard' + (a.length > 12 ? ' two' : '') + '">'
+      box('<div class="lres"><h2>' + (over ? (me ? (me.place <= 3 ? medal[me.place - 1] + ' ' : '') + 'You are number ' + me.place + ' of ' + a.length : 'The game is over') : (g.seconds && !left(g) ? '⏱ Time is up!' : '🏁 You finished!')) + '</h2><p class="big-note">You got ' + (me ? me.score : g.score) + ' right.' + (over ? '' : ' Wait for the others.') + '</p><ol class="lboard' + (a.length > 6 ? ' two' : '') + '">'
         + a.map(p => '<li class="' + (p.id === st.me.participantId ? 'me' : '') + '"><b class="pl">' + (over ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span><span class="sc">' + p.score + ' right</span></li>').join('') + '</ol>' + (over ? '<p class="rule">Stay here if your teacher plays again.</p>' : '') + '</div>');
     };
     g.last = g.last || {}; g.over = over; if (g.offBoard) { paint(g.last); return; }
