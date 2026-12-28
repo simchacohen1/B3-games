@@ -5,7 +5,7 @@ import { loadCredentials } from './staging-common';
 import { classAccess, freshBoys, signInFreshBoy, stagingDb, stagingSite } from './fresh-boys';
 
 // #1548 with a real teacher watching: an uploaded game stays at its full height and a worksheet stays where the boy is, and what is private stays
-// private. The recorder inside an activity comes from the server function classActivityServe. NOTHING IS DEPLOYED for this test: the boy's browser gets
+// private. The recorder inside an activity comes from the server function classActivityServe. The test deploys nothing. While the staging function does not have the fix, the boy's browser gets
 // the real answer of the staging function, and only its recorder script is exchanged for this branch's copy, exactly as the function would put it in.
 // One boy (the control) gets the same script without the fix, so the test proves that it can see the fault.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="activity-full-height-watched.spec.ts" -f students=5
@@ -68,7 +68,10 @@ test('an uploaded game keeps its full height and a worksheet its place while the
         let k = 0; while (k < base.length && base[k] === other[k]) k++;
         if (other !== base) different.push(`from character ${k} (lengths ${other.length} and ${base.length}): served "${other.slice(k - 40, k + 80)}" here "${base.slice(k - 40, k + 80)}"`);
         swaps.set(p, (swaps.get(p) || 0) + 1);
-        return route.fulfill({ response, body: body.slice(0, from + open.length) + script + body.slice(to) });
+        // Once the fix is on the staging function, the watched boys get the server's own answer, untouched.
+        const fromServer = script === library && (now.match(FIXED) || []).length === 2;
+        console.log(`recorder for ${p === control ? 'control' : p === game ? 'game' : 'sheet'}: ${fromServer ? 'as the staging function served it' : 'exchanged in the test browser'}`);
+        return route.fulfill(fromServer ? { response, body } : { response, body: body.slice(0, from + open.length) + script + body.slice(to) });
       });
       await p.addInitScript(() => { if (window.top === window) { (window as any).__got = []; addEventListener('message', e => { try { (window as any).__got.push(JSON.stringify(e.data)); } catch { /* not text */ } }); } });
     }
