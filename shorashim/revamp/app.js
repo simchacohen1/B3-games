@@ -161,6 +161,7 @@
   }
   /* The Booklet: every week up to now, each with how many of its words he mastered. Tapping one shows its words. short = one line, for the "Week complete" card. */
   function weekMap(box, short) {
+    box.classList.toggle('weeks', !short); box.setAttribute('aria-label', 'The weeks of the booklet');   // 'weeks' lets the row wrap: without it the last weeks are cut off on a small screen
     const weeks = inOrder(st.bank.levels.map(l => l.n)).map(n => levelInfo(n)), shown = st.weekShown || 1, full = weeks.filter(w => !w.left).length;
     if (short) { box.innerHTML = '<span class="lvdone">✓ ' + full + ' of ' + weeks.length + (weeks.length === 1 ? ' week' : ' weeks') + ' done</span>'; return; }
     box.innerHTML = '<span class="lvlabel">Words mastered in each week</span>' + weeks.map(w => '<button type="button" class="weekbtn' + (w.left ? '' : ' ok') + (w.n === 1 ? ' now' : '') + (w.n === shown ? ' on' : '') + '" data-week="' + w.n + '"' + (w.n === shown ? ' aria-current="true"' : '')

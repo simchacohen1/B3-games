@@ -102,3 +102,9 @@ test('a finished set of words on a perek or a list pays once, even after a word 
   const app = read('app.js'); assert.match(app, /const setKey = n => 'done:'/); assert.match(app, /if \(st\.unlocked\[k\]\) return false; st\.unlocked\[k\] = Date\.now\(\)/);
   assert.match('done:' + L.hash8('a|b'), /^[a-z]{3,12}:[a-z0-9-]{1,30}$/);
 });
+
+test('a class still on the booklet: the row of weeks may wrap, so no week is cut off on a small screen', () => {
+  const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', f), 'utf8');
+  assert.match(read('app.js'), /function weekMap\(box, short\) \{\s*box\.classList\.toggle\('weeks', !short\)/);
+  assert.match(read('style.css'), /\.home \.lvmap\.weeks\{display:grid;[^}]*height:auto;overflow:visible\}/);
+});
