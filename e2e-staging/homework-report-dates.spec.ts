@@ -60,16 +60,18 @@ test('Assignments report: week / chosen days, labelled date rule, same counts on
   const lastSun = RC.addDays(sun, -7), lastSat = RC.addDays(sun, -1);
   const thisGiven = Math.min(now - 60000, RC.startMs(sun) + 3600000);      // this week, and already visible to the boys
   const thisDue = noon(RC.addDays(sun, 6));
-  const stamp = Date.now();
+  // A short run tag keeps names short: the waiting strip cuts long names with an ellipsis, and the overlap check measures the
+  // full uncut text (a false overlap with the count beside it). The strip itself is not part of this change.
+  const stamp = Date.now().toString(36).slice(-5);
   const T = (n: string) => n + ' · ' + stamp;
   const plan = [
-    { key: 'lwDone', title: T('LW done: Chumash 1'), assignedAt: noon(RC.addDays(lastSun, 1)), dueAt: noon(RC.addDays(lastSun, 2)) },
-    { key: 'lwMiss1', title: T('LW missing: Workbook 2'), assignedAt: noon(RC.addDays(lastSun, 1)), dueAt: noon(RC.addDays(lastSun, 3)) },
-    { key: 'lwMiss2', title: T('LW missing: Mishnayos 3'), assignedAt: noon(RC.addDays(lastSun, 2)), dueAt: noon(RC.addDays(lastSun, 4)) },
-    { key: 'twAbsent', title: T('TW absent: Rashi 4'), assignedAt: thisGiven, dueAt: thisDue },
-    { key: 'twWaiting', title: T('TW waiting: Workbook 5'), assignedAt: thisGiven, dueAt: thisDue },
-    { key: 'twReturned', title: T('TW sent back: Chazara 6'), assignedAt: thisGiven, dueAt: thisDue },
-    { key: 'twMissing', title: T('TW missing: Shorashim 7'), assignedAt: thisGiven, dueAt: thisDue }
+    { key: 'lwDone', title: T('LW done: Ch 1'), assignedAt: noon(RC.addDays(lastSun, 1)), dueAt: noon(RC.addDays(lastSun, 2)) },
+    { key: 'lwMiss1', title: T('LW miss: WB 2'), assignedAt: noon(RC.addDays(lastSun, 1)), dueAt: noon(RC.addDays(lastSun, 3)) },
+    { key: 'lwMiss2', title: T('LW miss: Mi 3'), assignedAt: noon(RC.addDays(lastSun, 2)), dueAt: noon(RC.addDays(lastSun, 4)) },
+    { key: 'twAbsent', title: T('TW absent: Ra 4'), assignedAt: thisGiven, dueAt: thisDue },
+    { key: 'twWaiting', title: T('TW wait: WB 5'), assignedAt: thisGiven, dueAt: thisDue },
+    { key: 'twReturned', title: T('TW back: Cz 6'), assignedAt: thisGiven, dueAt: thisDue },
+    { key: 'twMissing', title: T('TW miss: Sh 7'), assignedAt: thisGiven, dueAt: thisDue }
   ];
   const tCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const t = await tCtx.newPage();
@@ -135,7 +137,7 @@ test('Assignments report: week / chosen days, labelled date rule, same counts on
     await expect(row.locator('.boy-count')).toHaveText('1 of 3');
     await expect(row.locator('.boy-tag.wait')).toBeVisible();
     await expect(row.locator('.boy-tag.back')).toBeVisible();
-    await expect(row).not.toContainText('LW missing');
+    await expect(row).not.toContainText('LW miss');
     expect(await fits(t)).toBe(true);
     await shot(t, '02-by-boy-this-week-labelled');
 
@@ -198,7 +200,7 @@ test('Assignments report: week / chosen days, labelled date rule, same counts on
 
     // 8. By assignment uses the same days: this week's four only; All brings back all seven.
     await t.locator('#viewAssignments').click();
-    const mine = t.locator('#list .asg-card').filter({ hasText: String(stamp) });
+    const mine = t.locator('#list .asg-card').filter({ hasText: ' · ' + stamp });
     await expect(mine).toHaveCount(4);
     await expect(t.locator('#list')).not.toContainText('LW done');
     await shot(t, '06-by-assignment-this-week');
