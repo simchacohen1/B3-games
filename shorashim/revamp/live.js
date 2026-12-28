@@ -33,10 +33,10 @@
     let head; try { head = await Promise.all(['state', 'host', 'round', 'mode'].map(k => roomRef(code).child(k).once('value'))); } catch (e) { console.error(e); return wait('This game is not for your class.'); }
     const [state, host, round, mode] = head.map(s => s.val());
     if (!/^teacher_/.test(String(host || '')) || (state !== 'lobby' && state !== 'playing')) return wait('That game is over. When your teacher opens a new one, it comes up here.');
-    const g = st.g = { code, ref: roomRef(code), mine: roomRef(code).child('players/' + st.me.participantId), state, round: Number(round) || 1, mode: mode || 'race', q: 0, score: 0, finishedAt: 0, questions: null, offs: [], timer: 0, kick: 0, shown: '' };
+    const g = st.g = { code, ref: roomRef(code), mine: roomRef(code).child('players/' + st.me.participantId), state, round: Number(round) || 1, mode: mode || 'race', q: 0, score: 0, finishedAt: 0, questions: null, got: '', offs: [], timer: 0, kick: 0, shown: '' };
     try {
       const had = (await g.mine.once('value')).val(), at = C.resume({ round: g.round, players: { me: had } }, 'me'); if (st.g !== g) return; Object.assign(g, at);
-      await g.mine.set(Object.assign({ name: st.me.participantName, role: 'student', round: g.round, score: g.score, q: g.q, left: false }, g.finishedAt ? { finishedAt: g.finishedAt } : {}));
+      await g.mine.set(Object.assign({ name: st.me.participantName, role: 'student', round: g.round, score: g.score, q: g.q, left: false }, g.got ? { got: g.got } : {}, g.finishedAt ? { finishedAt: g.finishedAt } : {}));
     } catch (e) { console.error(e); st.g = null; return wait('You could not join this game. Try again.'); }
     if (st.g !== g) return; route(code);
     const on = (ref, f) => { const cb = ref.on('value', f, e => { console.error(e); if (st.g === g) wait('You left the game.'); }); g.offs.push(() => ref.off('value', cb)); };
@@ -51,7 +51,7 @@
   }
   function phase(g, state, round) {
     if (!state) { g.state = 'ended'; return wait('Your teacher closed the game. When he opens a new one, it comes up here.'); }
-    if (round !== g.round) { clearTimeout(g.timer); if (g.stop) g.stop(); g.stop = null; if (g.offBoard) g.offBoard(); Object.assign(g, { round, q: 0, score: 0, finishedAt: 0, questions: null, shown: '', offBoard: null, last: null }); g.mine.set({ name: st.me.participantName, role: 'student', round, score: 0, q: 0, left: false }).catch(e => console.warn('live round', e)); g.mine.onDisconnect().update({ left: true }); }
+    if (round !== g.round) { clearTimeout(g.timer); if (g.stop) g.stop(); g.stop = null; if (g.offBoard) g.offBoard(); Object.assign(g, { round, q: 0, score: 0, finishedAt: 0, questions: null, got: '', shown: '', offBoard: null, last: null }); g.mine.set({ name: st.me.participantName, role: 'student', round, score: 0, q: 0, left: false }).catch(e => console.warn('live round', e)); g.mine.onDisconnect().update({ left: true }); }
     g.state = state;
     if (state === 'lobby') { g.shown = 'lobby'; view('lobby'); note('🙌', 'You are in! Wait for your teacher to start.', '<p class="rule" id="liveHow"></p>'); showHow(g); return; }
     if (state === 'ended') { clearTimeout(g.timer); if (g.stop) g.stop(); return results(g, true); }
@@ -68,19 +68,26 @@
   }
   async function begin(g) {
     g.shown = 'play'; const round = g.round; view('play'); note('🏁', 'Ready, set, go!');
-    try { const [s, m, sec, at] = await Promise.all(['questions', 'mode', 'seconds', 'startedAt'].map(k => g.ref.child(k).once('value'))); if (st.g !== g || g.round !== round || g.state !== 'playing') return; g.questions = C.list(s.val()); g.mode = C.modeOf(m.val()); g.seconds = Number(sec.val()) || 0; g.startedAt = Number(at.val()) || 0; } catch (e) { console.error(e); return wait('The game could not be loaded. Try again.'); }
-    if (g.finishedAt || g.q >= g.questions.length) return results(g, false);
+    try { const [s, m, sec, at] = await Promise.all(['questions', 'mode', 'seconds', 'startedAt'].map(k => g.ref.child(k).once('value'))); if (st.g !== g || g.round !== round || g.state !== 'playing') return; g.questions = C.list(s.val()); g.mode = C.modeOf(m.val()); g.seconds = Number(sec.val()) || 0; g.startedAt = Number(at.val()) || 0; g.total = g.mode === 'match' ? g.questions.length * C.PAIRS : g.questions.length; } catch (e) { console.error(e); return wait('The game could not be loaded. Try again.'); }
+    if (g.finishedAt || g.q >= g.total) return results(g, false);
     g.timer = setTimeout(() => { if (st.g !== g || g.state !== 'playing') return; question(g); clock(g); }, 900);
   }
   /* his own line, and only that: the number right and how far he is */
   function report(g, timeUp) {
-    const done = timeUp || g.q >= g.questions.length, up = { score: g.score, q: g.q }; if (done) { up.finishedAt = stamp(); g.finishedAt = 1; g.mine.onDisconnect().cancel(); }
+    const done = timeUp || g.q >= g.total, up = { score: g.score, q: g.q }; if (g.mode === 'match') up.got = g.got; if (done) { up.finishedAt = stamp(); g.finishedAt = 1; g.mine.onDisconnect().cancel(); }
     g.mine.update(up).catch(e => { console.warn('live score', e); if (st.g === g && g.state === 'playing' && $('liveNote')) $('liveNote').textContent = 'Your score is on its way. Check your connection.'; });
   }
   function choice(c) { const pic = c.pic && Pics.parse(c.pic) ? Pics.choicePicHTML(c.pic) : ''; return '<div class="cw hasSay"><button type="button" class="choice' + (pic ? ' withpic' : '') + '" data-id="' + esc(c.id) + '">' + pic + '<span class="ctext">' + esc(c.en).replace(/\//g, '/<wbr>') + '</span></button>' + say(c.en) + '</div>'; }
   /* one picture that does not load takes them all away, so a missing one never tells anything */
   function plain(box) { const off = () => { box.querySelectorAll('.cpic').forEach(x => x.remove()); box.querySelectorAll('.withpic').forEach(x => x.classList.remove('withpic')); }; box.querySelectorAll('.cpic img').forEach(i => { i.addEventListener('error', off, { once: true }); if (i.complete && !i.naturalWidth) off(); }); }
+  /* the matching board he is on: the first one with a pair still to find */
+  function matching(g) {
+    const N = C.PAIRS, got = C.gotOf(g.got, g.total), k = g.questions.findIndex((b, i) => got.slice(i * N, i * N + N).includes(false)); if (k < 0) return results(g, false); const pairs = C.list(g.questions[k].pairs), on = () => st.g === g && g.state === 'playing' && !g.finishedAt;
+    g.stop = window.ShorashimLiveMatch.play($('liveBox'), pairs, { choice, plain, mix: a => C.mix(a, Math.random), got: pairs.filter((p, i) => got[k * N + i]).map(p => p.id), board: k + 1, boards: g.questions.length, total: g.total, score: () => g.score, clock: g.seconds ? C.clock(left(g)) : '',
+      onPair: id => { const i = pairs.findIndex(p => p.id === id); if (!on() || got[k * N + i]) return; got[k * N + i] = true; g.got = got.map(x => (x ? '1' : '0')).join(''); g.score = g.q = got.filter(Boolean).length; report(g); }, next: () => { g.stop = null; if (st.g === g && g.state === 'playing') { if (g.q >= g.total) results(g, false); else matching(g); } } });
+  }
   function question(g) {
+    if (g.mode === 'match') return matching(g);
     if (g.mode === 'space') { g.stop = window.ShorashimLiveSpace.play($('liveBox'), g.questions[g.q], { score: g.score, choice, english: say, clock: g.seconds ? C.clock(left(g)) : '', list: C.list, plain, onAnswer: ok => { if (st.g !== g || g.state !== 'playing' || g.finishedAt) return; if (ok) g.score++; g.q++; report(g); }, next: () => { g.stop = null; if (st.g !== g || g.state !== 'playing' || g.finishedAt) return; if (g.q >= g.questions.length) results(g, false); else question(g); } }); return; }
     const q = g.questions[g.q], n = g.questions.length; let done = false; g.shown = 'play';
     box('<div class="lq"><div class="lqtop"><span class="count">Word ' + (g.q + 1) + ' of ' + n + '</span><span class="bar"><i style="width:' + Math.round(100 * g.q / n) + '%"></i></span><span class="count" id="liveScore">' + g.score + ' right</span></div>'
@@ -98,8 +105,8 @@
     g.shown = 'play-board'; view(over ? 'ended' : 'finished');
     const paint = players => {
       const r = { players, state: over ? 'ended' : 'playing' }, a = C.ranked(r), me = a.find(p => p.id === st.me.participantId), medal = ['🥇', '🥈', '🥉'];
-      box('<div class="lres"><h2>' + (over ? (me ? (me.place <= 3 ? medal[me.place - 1] + ' ' : '') + 'You are number ' + me.place + ' of ' + a.length : 'The game is over') : (g.seconds && !left(g) ? '⏱ Time is up!' : '🏁 You finished!')) + '</h2><p class="big-note">You got ' + (me ? me.score : g.score) + ' right.' + (over ? '' : ' Wait for the others.') + '</p><ol class="lboard' + (a.length > 12 ? ' two' : '') + '">'
-        + a.map(p => '<li class="' + (p.id === st.me.participantId ? 'me' : '') + '"><b class="pl">' + (over ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span><span class="sc">' + p.score + ' right</span></li>').join('') + '</ol>' + (over ? '<p class="rule">Stay here if your teacher plays again.</p>' : '') + '</div>');
+      box('<div class="lres"><h2>' + (over ? (me ? (me.place <= 3 ? medal[me.place - 1] + ' ' : '') + 'You are number ' + me.place + ' of ' + a.length : 'The game is over') : (g.seconds && !left(g) ? '⏱ Time is up!' : '🏁 You finished!')) + '</h2><p class="big-note">You got ' + (me ? me.score : g.score) + (g.mode === 'match' ? ' pairs.' : ' right.') + (over ? '' : ' Wait for the others.') + '</p><ol class="lboard' + (a.length > 12 ? ' two' : '') + '">'
+        + a.map(p => '<li class="' + (p.id === st.me.participantId ? 'me' : '') + '"><b class="pl">' + (over ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span><span class="sc">' + p.score + (g.mode === 'match' ? ' pairs' : ' right') + '</span></li>').join('') + '</ol>' + (over ? '<p class="rule">Stay here if your teacher plays again.</p>' : '') + '</div>');
     };
     g.last = g.last || {}; g.over = over; if (g.offBoard) { paint(g.last); return; }
     const ref = g.ref.child('players'), f = s => { g.last = s.val() || {}; if (st.g === g && g.shown === 'play-board') results(g, g.over); };

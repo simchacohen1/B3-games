@@ -36,9 +36,9 @@
   }
   function build() {
     const w = chosen(), pics = {}; w.entries.forEach(e => { const u = [e.id].concat(e.same || []).map(id => window.ShorashimPics.approvedOf(st.pictures, id)).find(Boolean); if (u) pics[e.id] = u; });
-    const mode = C.modeOf($('lMode').value), qs = mode === 'space' ? C.manyQuestions(w.entries, C.SPACE_MAX, pics) : C.questions(w.entries, Number($('lCount').value), pics);
-    if (qs.length < 4) throw new Error('These words are too few for a game. Choose more words.');
-    return { mode, label: w.name, questions: qs, total: qs.length, seconds: C.MODES[mode].clock ? 60 * Number($('lTime').value) : 0 };
+    const mode = C.modeOf($('lMode').value), qs = mode === 'match' ? C.boards(w.entries, Number($('lCount').value), pics) : mode === 'space' ? C.manyQuestions(w.entries, C.SPACE_MAX, pics) : C.questions(w.entries, Number($('lCount').value), pics);
+    if (mode === 'match' ? !qs.length : qs.length < 4) throw new Error('These words are too few for a game. Choose more words.');
+    return { mode, label: w.name, questions: qs, total: mode === 'match' ? qs.length * C.PAIRS : qs.length, seconds: C.MODES[mode].clock ? 60 * Number($('lTime').value) : 0 };
   }
 
   /* ---------- the room ---------- */
@@ -80,17 +80,17 @@
 
   /* ---------- the screen ---------- */
   function board(r) {
-    const a = C.ranked(r), medal = ['🥇', '🥈', '🥉'], ended = r.state === 'ended';
-    return '<ol class="lboard' + (a.length > 12 ? ' two' : '') + '">' + a.map(p => '<li data-id="' + esc(p.id) + '" class="' + (p.left && !p.finishedAt ? 'gone' : '') + '"><b class="pl">' + (ended ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span>' + (r.seconds ? '' : '<span class="lbar"><i style="width:' + Math.min(100, Math.round(100 * p.q / (r.total || 1))) + '%"></i></span>') + '<span class="sc">' + p.score + ' right</span><span class="fl">' + (p.left && !p.finishedAt ? 'left' : r.seconds ? 'of ' + p.q : p.finishedAt ? '✓' : p.q + '/' + r.total) + '</span></li>').join('') + '</ol>';
+    const pairs = C.modeOf(r.mode) === 'match', a = C.ranked(r), medal = ['🥇', '🥈', '🥉'], ended = r.state === 'ended';
+    return '<ol class="lboard' + (a.length > 12 ? ' two' : '') + '">' + a.map(p => '<li data-id="' + esc(p.id) + '" class="' + (p.left && !p.finishedAt ? 'gone' : '') + '"><b class="pl">' + (ended ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span>' + (r.seconds && !pairs ? '' : '<span class="lbar"><i style="width:' + Math.min(100, Math.round(100 * p.q / (r.total || 1))) + '%"></i></span>') + '<span class="sc">' + p.score + (pairs ? ' pairs' : ' right') + '</span><span class="fl">' + (p.left && !p.finishedAt ? 'left' : r.seconds && !pairs ? 'of ' + p.q : p.finishedAt ? '✓' : p.q + '/' + r.total) + '</span></li>').join('') + '</ol>';
   }
   function paint() {
     const r = st.room, state = r ? r.state : '', box = $('lGame'), n = r ? C.here(r).length : 0; document.body.dataset.live = state || 'setup';
     $('lSet').disabled = state === 'lobby' || state === 'playing'; $('lOpen').classList.toggle('hidden', !!r);
     if (!r) { box.innerHTML = '<div class="lempty"><span class="lbig">🎮</span><p class="big-note">Choose the game and the words and open the lobby. The boys join from Shorashim.</p></div>'; return; }
     const m = C.MODES[C.modeOf(r.mode)], kids = C.here(r).map(p => '<span class="lchip" data-id="' + esc(p.id) + '">' + esc(p.name) + '</span>').join('');
-    const head = '<div class="lhead"><h2>' + (state === 'lobby' ? 'Waiting for the boys' : state === 'playing' ? m.on : 'Final scores') + '</h2><span class="rule">' + m.icon + ' ' + m.name + ': ' + esc(r.label || '') + (r.seconds ? ', ' + r.seconds / 60 + ' minutes' : ', ' + r.total + ' words') + '</span>' + (state === 'playing' && r.seconds ? '<b class="lclock" id="lClock">⏱ ' + C.clock(left()) + '</b>' : '') + '</div>';
+    const head = '<div class="lhead"><h2>' + (state === 'lobby' ? 'Waiting for the boys' : state === 'playing' ? m.on : 'Final scores') + '</h2><span class="rule">' + m.icon + ' ' + m.name + ': ' + esc(r.label || '') + (r.seconds ? ', ' + r.seconds / 60 + ' minutes' : '') + (m.pairs ? ', ' + r.total + ' pairs' : r.seconds ? '' : ', ' + r.total + ' words') + '</span>' + (state === 'playing' && r.seconds ? '<b class="lclock" id="lClock">⏱ ' + C.clock(left()) + '</b>' : '') + '</div>';
     const btn = (id, t, cls, off) => '<button type="button" class="btn ' + cls + '" id="' + id + '"' + (off ? ' disabled' : '') + '>' + t + '</button>';
-    box.innerHTML = head + (state === 'lobby' ? '<p class="rule">Boys on the Shorashim page see “Join your teacher’s game” at the top.</p><p class="lcount" role="status">' + n + (n === 1 ? ' boy' : ' boys') + ' here</p><div class="lchips">' + kids + '</div>' : '<p class="lcount" role="status">' + (r.seconds && state === 'playing' ? n + (n === 1 ? ' boy is' : ' boys are') + ' playing' : C.players(r).filter(p => p.finishedAt).length + ' of ' + n + ' finished') + '</p>' + board(r))
+    box.innerHTML = head + (state === 'lobby' ? '<p class="rule">Boys on the Shorashim page see “Join your teacher’s game” at the top.</p><p class="lcount" role="status">' + n + (n === 1 ? ' boy' : ' boys') + ' here</p><div class="lchips">' + kids + '</div>' : '<p class="lcount" role="status">' + (r.seconds && state === 'playing' ? n + (n === 1 ? ' boy is' : ' boys are') + ' playing' + (m.pairs ? ', ' + C.players(r).filter(p => p.finishedAt).length + ' finished' : '') : C.players(r).filter(p => p.finishedAt).length + ' of ' + n + ' finished') + '</p>' + board(r))
       + '<div class="row lbtns">' + (state === 'lobby' ? btn('lStart', '▶ Start', 'primary', !n) + btn('lClose', 'Cancel the game', 'ghost') : state === 'playing' ? btn('lEnd', '■ End the game now', 'primary') : btn('lAgain', 'Play again', 'primary') + btn('lClose', 'Close the game', 'ghost')) + '</div>';
     [['lStart', start], ['lEnd', end], ['lAgain', again], ['lClose', close]].forEach(([id, f]) => { if ($(id)) $(id).onclick = act(f); });
     ticking();
@@ -108,10 +108,10 @@
     st.db = firebase.database(); const asked = new URLSearchParams(location.search).get('class') || '';
     st.me = await window.B3MultiplayerIdentity.resolve(st.db, user, asked, ''); if (st.me.role !== 'teacher') throw new Error('Only a teacher can run a live game.');
     st.P = C.paths(st.me.workspaceId, st.me.classId);
-    await loadWords(); classes().catch(e => console.warn(e)); $('lCount').innerHTML = C.COUNTS.map(n => '<option value="' + n + '">' + n + ' words</option>').join('');
+    await loadWords(); classes().catch(e => console.warn(e));
     $('lTime').innerHTML = C.MINUTES.map(n => '<option value="' + n + '">' + n + ' minutes</option>').join(''); $('lTime').value = '3';
     $('lMode').innerHTML = Object.keys(C.MODES).map(k => '<option value="' + k + '">' + C.MODES[k].icon + ' ' + C.MODES[k].name + '</option>').join('');
-    const rows = () => { const t = !!C.MODES[$('lMode').value].clock; $('lCountRow').classList.toggle('hidden', t); $('lTimeRow').classList.toggle('hidden', !t); }; $('lMode').onchange = rows; rows();
+    const rows = () => { const m = C.MODES[$('lMode').value]; $('lCount').innerHTML = (m.pairs ? C.PAIR_COUNTS : C.COUNTS).map(n => '<option value="' + n + '">' + n + (m.pairs ? ' pairs' : ' words') + '</option>').join(''); $('lCountRow').classList.toggle('hidden', !!m.clock && !m.pairs); $('lTimeRow').classList.toggle('hidden', !m.clock); }; $('lMode').onchange = rows; rows();
     st.db.ref('.info/serverTimeOffset').on('value', s => { st.offset = Number(s.val()) || 0; });
     paintWords(); $('lOpen').onclick = act(openLobby); $('lBack').href = 'teacher.html?class=' + encodeURIComponent(st.me.classId);
     // his game from before a refresh goes on; an old one is cleared away

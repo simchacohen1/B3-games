@@ -27,7 +27,7 @@ test('the game is over when everyone still here has finished; a boy who left doe
 });
 test('a refresh goes on in the same round; a new round starts from zero', () => {
   const room = { round: 2, players: { a: { round: 2, q: 4, score: 3 }, b: { round: 1, q: 9, score: 9, finishedAt: 5 } } };
-  assert.deepEqual(C.resume(room, 'a'), { q: 4, score: 3, finishedAt: 0 }); assert.deepEqual(C.resume(room, 'b'), { q: 0, score: 0, finishedAt: 0 }); assert.deepEqual(C.resume(room, 'x'), { q: 0, score: 0, finishedAt: 0 });
+  assert.deepEqual(C.resume(room, 'a'), { q: 4, score: 3, finishedAt: 0, got: '' }); assert.deepEqual(C.resume(room, 'b'), { q: 0, score: 0, finishedAt: 0, got: '' }); assert.deepEqual(C.resume(room, 'x'), { q: 0, score: 0, finishedAt: 0, got: '' });
   const n = C.again({ round: 2, players: { a: { name: 'A', score: 3 }, b: { name: 'B', left: true } } }); assert.deepEqual(Object.keys(n), ['a']); assert.equal(n.a.round, 3); assert.equal(n.a.score, 0);
 });
 test('a boy sees only a teacher’s fresh live game, never another boy’s race', () => {
@@ -54,4 +54,14 @@ test('a game against the clock: the same end for everyone by the server’s time
 test('Space words: every planet stays in its own part of the sky, moving is never sent, and the 🔊 is not an answer', () => {
   const w = {}; new Function('window', read('live-space.js'))(w); for (let i = 0; i < 4; i++) for (let t = 0; t < 20000; t += 37) { const p = w.ShorashimLiveSpace.place(i, t); assert.ok(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1); }
   const s = read('live-space.js'); assert.doesNotMatch(s, /firebase|\.ref\(|speak\(|https?:/); assert.match(s, /querySelectorAll\('\.choice'\)/); assert.match(s, /prefers-reduced-motion/);
+});
+test('Matching: every board has 6 pairs that cannot be mixed up, no word twice, and pictures on all the meanings or none', () => {
+  const pics = {}; bank.slice(0, 40).forEach(e => { pics[e.id] = 'u-' + e.id; });
+  for (let s = 1; s <= 15; s++) { const bs = C.boards(bank.slice(0, 200), 24, pics, seeded(s)); assert.equal(bs.length, 4); assert.equal(new Set(bs.flatMap(b => b.pairs.map(p => Quiz.hebKey(p.he)))).size, 24);
+    for (const b of bs) { const n = b.pairs.filter(p => p.pic).length; assert.ok(n === 0 || n === 6); b.pairs.forEach((p, i) => b.pairs.slice(i + 1).forEach(q => assert.ok(!Quiz.sameMeaning(p.en, q.en), p.en + ' / ' + q.en))); } assert.ok(bs[0].pairs[0].pic, 'boards with pictures come first'); }
+  assert.deepEqual(C.boards(bank.slice(0, 4), 12, {}, seeded(1)), []); assert.equal(C.boards(bank.slice(0, 15), 24, {}, seeded(1)).length <= 2, true);
+});
+test('Matching: a refresh keeps the pairs he found; the Hebrew card has only the word', () => {
+  assert.deepEqual(C.gotOf('101', 4), [true, false, true, false]); assert.equal(C.resume({ round: 1, players: { a: { q: 2, score: 2, got: '1100' } } }, 'a').got, '1100'); assert.equal(C.resume({ round: 2, players: { a: { round: 1, got: '11' } } }, 'a').got, ''); assert.equal(C.resume({ players: { a: { got: '<b>' } } }, 'a').got, '');
+  const s = read('live-match.js'); assert.match(s, /lang="he">' \+ esc\(c\.p\.he\) \+ '<\/button><\/div>'/); assert.doesNotMatch(s, /firebase|\.ref\(|speak\(/);
 });

@@ -10,11 +10,12 @@
   root.ShorashimLiveCore = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (Quiz) {
   'use strict';
-  const GAME = 'shorashim-live', CODE = /^L\d{4}$/, COUNTS = [10, 15, 20], MINUTES = [2, 3, 5], SPACE_MAX = 60, CHOICES = 4;
+  const GAME = 'shorashim-live', CODE = /^L\d{4}$/, COUNTS = [10, 15, 20], MINUTES = [2, 3, 5], SPACE_MAX = 60, CHOICES = 4, PAIRS = 6, PAIR_COUNTS = [12, 18, 24];
   const KEEP_MS = 3 * 3600e3, INVITE_MS = 10 * 60e3;   // a room left open is forgotten after 3 hours; an invitation is shown for 10 minutes after its last sign of life
   const MODES = Object.freeze({
     race: { icon: '🏁', name: 'Race', on: 'The race is on', how: 'Tap what each Hebrew word means. Everyone gets the same words.' },
     space: { icon: '🚀', name: 'Space words', on: 'The space game is on', clock: true, how: 'The meanings float in space. Tap the one that fits the Hebrew word. Get as many as you can before the time is up.' },
+    match: { icon: '🧩', name: 'Matching', on: 'The matching game is on', clock: true, pairs: true, how: 'Tap a Hebrew word and the card with its meaning. Find every pair before the time is up.' },
   });
   const modeOf = m => (Object.prototype.hasOwnProperty.call(MODES, m) ? m : 'race');
   const list = x => (Array.isArray(x) ? x : x && typeof x === 'object' ? Object.keys(x).sort((a, b) => a - b).map(k => x[k]) : []);
@@ -51,6 +52,19 @@
     const out = []; for (let i = 0; i < 40 && out.length < n; i++) { const more = questions(entries, n - out.length, pictures, rand); if (!more.length) break; if (out.length && more.length > 1 && more[0].answer === out[out.length - 1].answer) more.push(more.shift()); out.push(...more); }
     return out;
   }
+  /* the matching game: boards of 6 pairs, the same words for everyone; where a card lies is mixed on each computer. The pictures of a board are on all its meanings or none. */
+  function boards(entries, n, pictures, rand) {
+    const r = rand || Math.random, pics = pictures || {}, out = [], used = new Set(); let left = mix((entries || []).filter(e => e && e.id && e.he && e.en), r);
+    while (out.length * PAIRS < n) {
+      let best = null;
+      for (const want of [true, false]) { const b = []; for (const e of left) if (b.length < PAIRS && (!want || pics[e.id]) && !used.has(Quiz.hebKey(e.he)) && b.every(x => apart(x, e))) b.push(e); if (b.length === PAIRS) { best = b; break; } }
+      if (!best) break; best.forEach(e => used.add(Quiz.hebKey(e.he))); left = left.filter(e => !best.includes(e)); const shown = best.every(e => pics[e.id]);
+      out.push({ pairs: best.map(e => Object.assign({ id: e.id, he: e.he, en: e.en }, shown ? { pic: pics[e.id] } : {})) });
+    }
+    return out;
+  }
+  /* which pairs he has, one 0 or 1 for each, so a refresh brings back his board as it was */
+  const gotOf = (text, total) => Array.from({ length: total }, (_, i) => String(text || '')[i] === '1');
   /* what is left on the clock: the same end for everyone, by the server's time (offset = server time minus this computer's) */
   const leftMs = (room, now, offset) => (Number(room && room.seconds) > 0 && Number(room.startedAt) > 0 ? Math.max(0, Number(room.startedAt) + 1000 * Number(room.seconds) - (now + (Number(offset) || 0))) : Infinity);
   const clock = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -66,11 +80,11 @@
   /* the same boys again: everyone who is still here starts from zero in the next round */
   const again = room => players(room).filter(p => !p.left).reduce((o, p) => { o[p.id] = { name: p.name, role: 'student', round: (Number(room.round) || 1) + 1, score: 0, q: 0, left: false }; return o; }, {});
   /* where a boy goes on after a refresh: only in the round he was in */
-  const resume = (room, id) => { const p = room && room.players && room.players[id]; return p && (Number(p.round) || 1) === (Number(room.round) || 1) ? { q: Number(p.q) || 0, score: Number(p.score) || 0, finishedAt: Number(p.finishedAt) || 0 } : { q: 0, score: 0, finishedAt: 0 }; };
+  const resume = (room, id) => { const p = room && room.players && room.players[id]; return p && (Number(p.round) || 1) === (Number(room.round) || 1) ? { q: Number(p.q) || 0, score: Number(p.score) || 0, finishedAt: Number(p.finishedAt) || 0, got: /^[01]{0,60}$/.test(String(p.got || '')) ? String(p.got || '') : '' } : { q: 0, score: 0, finishedAt: 0, got: '' }; };
   /* his teacher's open games among the class's invitations, newest first */
   const invites = (rooms, now) => Object.values(rooms || {}).filter(r => r && CODE.test(String(r.roomCode || '')) && /^teacher_/.test(String(r.host || '')) && r.hostRole === 'teacher' && (r.state === 'lobby' || r.state === 'playing') && now - Number(r.updatedAt || r.createdAt || 0) < INVITE_MS)
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
   /* what may be read aloud: only the English, and only when a 🔊 is tapped */
   const spoken = t => String(t || '').replace(/[\u0590-\u05FF\uFB1D-\uFB4F\u200E\u200F]+/g, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim();
-  return { GAME, CODE, COUNTS, MINUTES, SPACE_MAX, MODES, modeOf, manyQuestions, leftMs, clock, KEEP_MS, INVITE_MS, list, mix, paths, inviteId, newCode, questions, players, here, allDone, ranked, again, resume, invites, spoken, apart };
+  return { GAME, CODE, COUNTS, MINUTES, SPACE_MAX, PAIRS, PAIR_COUNTS, boards, gotOf, MODES, modeOf, manyQuestions, leftMs, clock, KEEP_MS, INVITE_MS, list, mix, paths, inviteId, newCode, questions, players, here, allDone, ranked, again, resume, invites, spoken, apart };
 });
