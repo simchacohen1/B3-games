@@ -671,7 +671,7 @@ function studentsPage(){
 }
 function reportsSection(){
   const rows=reportRows();
-  return `<details class="reports-box" ${state.studentsSection==="reports"?"open":""}><summary>Daily history report for ${esc(cls()?.name||"this class")} · ${rows.length} row${rows.length===1?"":"s"}</summary><div class="reportbuttons"><button id="csvBtn">Export CSV</button><button id="printBtn">Print / PDF</button></div><div class="historytable"><table><thead><tr><th>Student</th><th>Date</th><th>Attendance</th><th>Points</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.student)}</td><td>${esc(C.formatDate(r.date))}</td><td>${esc(r.status)}</td><td>${r.points} ★</td></tr>`).join("")}</tbody></table></div></details>`;
+  return `<details class="reports-box" ${state.studentsSection==="reports"?"open":""}><summary>Daily history report for ${esc(cls()?.name||"this class")} · ${rows.length} row${rows.length===1?"":"s"}</summary><div class="reportbuttons"><button id="csvBtn">Export CSV</button><button id="printBtn">Print / PDF</button></div><div class="historytable"><table><thead><tr><th>Student</th><th>Date</th><th>Attendance</th><th>Points</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.student)}</td><td>${esc(C.formatDate(r.date))}</td><td>${esc(window.B3RewardsClassDays.statusText(r.status))}</td><td>${window.B3RewardsClassDays.pointsText(r.points," ★")}</td></tr>`).join("")}</tbody></table></div></details>`;
 }
 function studentPrizesHTML(s){
   const buys=Object.entries(state.root.redemptionsByStudent?.[s.id]||{}).map(([key,item])=>({key,item:item||{}})).sort((a,b)=>timeMs(b.item.requestedAt)-timeMs(a.item.requestedAt));
@@ -739,7 +739,7 @@ function studentDetail(s){
   ${studentSpendingHTML(s)}
   ${studentPrizesHTML(s)}
   ${studentPointsPanel(s)}
-  <section class="panel" style="margin-top:18px"><div class="panelhead"><div><h2>Daily History</h2><p>Saved points and attendance</p></div></div><div class="historytable"><table><thead><tr><th>Date</th><th>Attendance</th><th>Points</th></tr></thead><tbody>${studentHistory(s).map(x=>`<tr><td>${esc(C.formatDate(x.date))}</td><td>${esc(x.status)}</td><td>${x.points} ★</td></tr>`).join("")||`<tr><td colspan="3">No saved days yet.</td></tr>`}</tbody></table></div></section></section>`;
+  <section class="panel" style="margin-top:18px"><div class="panelhead"><div><h2>Daily History</h2><p>Saved points and attendance</p></div></div><div class="historytable"><table><thead><tr><th>Date</th><th>Attendance</th><th>Points</th></tr></thead><tbody>${studentHistory(s).map(x=>`<tr><td>${esc(C.formatDate(x.date))}</td><td>${esc(window.B3RewardsClassDays.statusText(x.status))}</td><td>${window.B3RewardsClassDays.pointsText(x.points," ★")}</td></tr>`).join("")||`<tr><td colspan="3">No saved days yet.</td></tr>`}</tbody></table></div></section></section>`;
 }
 // One student's own history, on the Students page: every change, who did it, prize status, Undo / Refund.
 function studentPointsPanel(s){
@@ -835,7 +835,8 @@ async function saveDaily(){
   await Promise.all(balanceDeltas.filter(x=>x.delta!==0).map(x=>changeBalance(x.id,x.delta,{clamp:true})));
   state.draftDirty=false;toast(`Saved ${r.length} students`);await loadRoot();render();
 }
-function studentHistory(s){const out=[];for(const [date,aw] of Object.entries(state.root.dailyAwards?.[s.id]?.[state.classId]||{})){const at=state.root.dailyAttendance?.[s.id]?.[state.classId]?.[date];out.push({date,points:Number(aw?.points||0),status:at?.status||"present"})}return out.sort((a,b)=>b.date.localeCompare(a.date))}
+// Attendance and points are shown only as saved: a day with points and no attendance is "not recorded", not present.
+function studentHistory(s){return window.B3RewardsClassDays.savedDays(state.root,s.id,state.classId)}
 async function adjustPoints(s){
   s=s||currentStudent();if(!s)return;const raw=prompt(`Adjust ${s.name}'s points. Use a positive number to add or a negative number to deduct:`,"5");if(raw===null)return;const amount=Number(raw);if(!Number.isInteger(amount)||amount===0)return toast("Enter a whole number","error");
   const reason=prompt("Reason:","Teacher adjustment")||"Teacher adjustment";
@@ -1150,24 +1151,25 @@ async function review(sid,key,decision,{quiet=false,reason=""}={}){
   }
   await sdb().ref().update(updates);if(!quiet)toast(`Request ${status}`);return true
 }
-function reportRows(){const out=[];for(const s of roster()){const dates=new Set([...Object.keys(state.root.dailyAwards?.[s.id]?.[state.classId]||{}),...Object.keys(state.root.dailyAttendance?.[s.id]?.[state.classId]||{})]);for(const date of dates){const a=state.root.dailyAttendance?.[s.id]?.[state.classId]?.[date],aw=state.root.dailyAwards?.[s.id]?.[state.classId]?.[date];out.push({student:s.name,date,status:a?.status||"present",points:Number(aw?.points||0)})}}return out.sort((a,b)=>b.date.localeCompare(a.date)||a.student.localeCompare(b.student))}
+function reportRows(){return roster().flatMap(s=>studentHistory(s).map(d=>({student:s.name,...d}))).sort((a,b)=>b.date.localeCompare(a.date)||a.student.localeCompare(b.student))}
 /* Class Reports (shared/report-view.js): the same daily history as a grid, boys down the side and days across, newest day first.
-   Daily points show the points of each day; Attendance shows present or absent. Days come from what was saved, nothing is made up.
+   Daily points show the points of each day; Attendance shows present or absent. Days come from what was saved, nothing is made up:
+   a dash means it was not recorded, and 0 means 0 was saved.
    class-days.js puts together every Student Rewards class that is this site class (B3 ET and B3 WT each have two). */
 function reportGrid(){
   const R=window.B3Report,points=R.tool==="points",f=R.filters(),onList=s=>s.b3StudentId?R.inClass(s.b3StudentId):Object.values(f.roster).some(n=>R.sameName(n,s.name));
   const boys=window.B3RewardsClassDays.read(state.root,f.classId,R.inDay,onList).rows,days=new Set(boys.flatMap(b=>Object.keys(b.days)));
-  const list=[...days].sort().reverse(),here=c=>c&&(c.status||"present")!=="absent";
-  const rows=boys.map(({s,days:c})=>({s,c,total:list.reduce((n,d)=>n+(c[d]?.points||0),0),absent:list.filter(d=>c[d]&&!here(c[d])).length,none:list.filter(d=>!(c[d]?.points>0)).length}))
+  const list=[...days].sort().reverse(),away=c=>c?.status==="absent",here=c=>c?.status==="present";
+  const rows=boys.map(({s,days:c})=>({s,c,total:list.reduce((n,d)=>n+(c[d]?.points||0),0),absent:list.filter(d=>away(c[d])).length,known:list.some(d=>away(c[d])||here(c[d])),scored:list.some(d=>c[d]?.points!==undefined),none:list.filter(d=>!(c[d]?.points>0)).length}))
     .filter(r=>R.keep(r.s.b3StudentId||r.s.id,r.s.name)&&(!f.problems||(points?r.none:r.absent)>0));
   const say=t=>`<div class="b3-report-empty">${esc(t)}</div>`;
   if(!list.length)return say(`Nothing was saved in ${points?"Daily Points":"Attendance"} for these days (${R.text()}).`);
   if(!rows.length)return say(R.emptyText());
-  const cell=c=>points?(c?.points>0?`<td>${c.points} ★</td>`:`<td class="rg-bad">${c&&!here(c)?"Absent":"—"}</td>`):!c?'<td class="rg-none">—</td>':here(c)?'<td class="rg-ok">✓</td>':'<td class="rg-bad">Absent</td>';
-  return `<div class="report-grid" data-report-grid="${points?"points":"attendance"}"><table><thead><tr><th scope="col">Boy</th><th scope="col">${points?"Total":"Absent"}</th>${list.map(d=>`<th scope="col">${esc(R.shortDay(d))}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><th scope="row">${esc(r.s.name)}</th><td><b>${points?r.total+" ★":r.absent||"0"}</b></td>${list.map(d=>cell(r.c[d])).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const cell=c=>points?(c?.points>0?`<td>${c.points} ★</td>`:`<td class="rg-bad"${!away(c)&&c?.points===undefined?' title="Points not recorded"':""}>${away(c)?"Absent":c?.points===undefined?"—":"0"}</td>`):away(c)?'<td class="rg-bad">Absent</td>':here(c)?'<td class="rg-ok">✓</td>':'<td class="rg-none" title="Attendance not recorded">—</td>';
+  return `<div class="report-grid" data-report-grid="${points?"points":"attendance"}"><table><thead><tr><th scope="col">Boy</th><th scope="col">${points?"Total":"Absent"}</th>${list.map(d=>`<th scope="col">${esc(R.shortDay(d))}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><th scope="row">${esc(r.s.name)}</th><td><b>${points?(r.scored?r.total+" ★":"—"):r.known?r.absent:"—"}</b></td>${list.map(d=>cell(r.c[d])).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 if(window.B3Report)window.B3Report.onChange(()=>render());
-function exportCSV(){const q=v=>`"${String(v).replaceAll('"','""')}"`;const csv=[["Student","Date","Attendance","Points"],...reportRows().map(r=>[r.student,r.date,r.status,r.points])].map(row=>row.map(q).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`brightpath-${state.classId}-${C.schoolDateString()}.csv`;a.click();URL.revokeObjectURL(a.href)}
+function exportCSV(){const q=v=>`"${String(v).replaceAll('"','""')}"`;const csv=[["Student","Date","Attendance","Points"],...reportRows().map(r=>[r.student,r.date,window.B3RewardsClassDays.statusText(r.status),window.B3RewardsClassDays.pointsText(r.points)])].map(row=>row.map(q).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`brightpath-${state.classId}-${C.schoolDateString()}.csv`;a.click();URL.revokeObjectURL(a.href)}
 async function addStudent(e){if(state.teacherMode){toast("Only the administrator can change this.","error");return}e.preventDefault();const name=$("#newStudentName").value.trim();if(!name)return;const id=`student-${crypto.randomUUID?crypto.randomUUID():Date.now()}`,ini=initials(name),colors=["#7c3aed","#2563eb","#0891b2","#059669","#d97706","#dc2626","#9333ea","#4f46e5"],color=colors[Math.floor(Math.random()*colors.length)];await db.ref().update({[`${ROOT}/students/${id}`]:{id,classId:state.classId,name,initials:ini,color,rewardBalance:0,active:true},[`${ROOT}/enrollments/${state.classId}/${id}`]:true});toast("Student added")}
 async function addClass(e){if(state.teacherMode){toast("Only the administrator can change this.","error");return}e.preventDefault();const name=$("#newClassName").value.trim();if(!name)return;const id=`class-${crypto.randomUUID?crypto.randomUUID():Date.now()}`;await db.ref(`${ROOT}/classes/${id}`).set({id,name,schoolYear:state.root.settings?.schoolYear||"2026–27",active:true});toast("Class added")}
 function schoolSection(){const enabled=String(state.root.settings?.studentWebsiteEnabled)!=="false";return `<div class="settings"><article><h2>School</h2><label>Display name <input id="displayName" value="${esc(state.root.settings?.displayName||"BrightPath")}"></label><label>Active school year <input id="schoolYear" value="${esc(state.root.settings?.schoolYear||"2026–27")}"></label></article><article><h2>Student website access</h2><label>Current status <b>${enabled?"Enabled":"Blocked"}</b></label><button class="primary" id="settingsAccess">${enabled?"Block student website":"Enable student website"}</button></article><article><h2>Daily rating scale</h2><label>Excellent <b>110%</b></label><label>Good (default) <b>100%</b></label><label>Fair <b>80%</b></label><label>Needs Improvement <b>50%</b></label></article><button class="primary" id="saveSettings">Save settings</button></div>`}

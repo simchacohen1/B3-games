@@ -6,6 +6,7 @@ import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Class Reports, Daily points and Attendance (22 Dec 2026): B3 ET said "Nothing was saved" for a week that was saved. B3 ET has TWO
 // Student Rewards classes; the days are in the older one ("class-..."), and the report opened the newer, empty one ("b3_et").
+// Also (28 Dec 2026): points are not attendance. A day with points and no attendance is "not recorded", never present, and 0 is only a saved 0.
 // This makes a class of the same shape with fictional boys and removes it after.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="class-reports-two-rewards-classes.spec.ts" -f students=12
 const SITE = String(process.env.FTT_CR_PREVIEW || '').replace(/\/$/, '');
@@ -43,8 +44,9 @@ test.beforeAll(async () => {
     v[`studentRewards/enrollments/${OLDER}/${rid(i)}`] = true;
     [...LAST, ...THIS].forEach((day, n) => {
       const out = absent(i, day);
-      v[`studentRewards/dailyAttendance/${rid(i)}/${OLDER}/${day}`] = { status: out ? 'absent' : 'present', savedAt: day + 'T15:00:00.000Z' };
-      v[`studentRewards/dailyAwards/${rid(i)}/${OLDER}/${day}`] = { points: out ? 0 : 5 + (i * 3 + n * 2) % 6, savedAt: day + 'T15:00:00.000Z' };
+      const first = n === 0;   // the first day of last week: Hillel has points only, Itche an attendance row with no status, Gershon a saved 0, Meir's place is empty
+      if (!(first && i === 7)) v[`studentRewards/dailyAttendance/${rid(i)}/${OLDER}/${day}`] = { ...(first && i === 8 ? {} : { status: out ? 'absent' : 'present' }), savedAt: day + 'T15:00:00.000Z' };
+      v[`studentRewards/dailyAwards/${rid(i)}/${OLDER}/${day}`] = { points: out || (first && i === 6) ? 0 : 5 + (i * 3 + n * 2) % 6, savedAt: day + 'T15:00:00.000Z' };
     });
   });
   await patch(v);
@@ -73,6 +75,11 @@ test('days saved in the older Student Rewards class show in Daily points and Att
   await expect(grid('points').locator('thead th')).toHaveCount(2 + LAST.length);
   await expect(row('points', 'Chaim').locator('td.rg-bad')).toHaveText('Absent');
   await expect(row('points', 'Avi').locator('td.rg-bad')).toHaveCount(0);
+  // Newest day first, so the first day of last week is the last column.
+  await expect(row('points', 'Hillel').locator('td').last()).toHaveText(/^\d+ ★$/);
+  await expect(row('points', 'Gershon').locator('td').last()).toHaveText('0');
+  await expect(row('points', 'Meir').locator('td').last()).toHaveText('—');
+  await expect(row('points', 'Meir').locator('td').first()).toHaveText('—');
   await shot(page, '1-daily-points-last-week');
   await status('problems');
   await expect(rows('points')).toHaveCount(3);   // Chaim, Gershon, and Meir who has no days yet
@@ -84,6 +91,12 @@ test('days saved in the older Student Rewards class show in Daily points and Att
   await shot(page, '3-attendance-last-week-only-problems');
   await status('all');
   await expect(rows('attendance')).toHaveCount(12);
+  for (const n of ['Hillel', 'Itche']) {
+    await expect(row('attendance', n).locator('td').last(), n + ': not recorded, not present').toHaveText('—');
+    await expect(row('attendance', n).locator('td.rg-ok')).toHaveCount(LAST.length - 1);
+  }
+  await expect(row('attendance', 'Gershon').locator('td').last()).toHaveText('✓');
+  await expect(row('attendance', 'Meir').locator('td').first()).toHaveText('—');
   await shot(page, '4-attendance-last-week');
   await time('week');
   await expect(grid('attendance').locator('thead th')).toHaveCount(2 + THIS.length);
@@ -107,5 +120,31 @@ test('days saved in the older Student Rewards class show in Daily points and Att
   await expect(rows('attendance')).toHaveCount(12);
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1), 'no page scrolling').toBe(true);
   expect(await overlapsAtEverySize(page)).toEqual([]);
+  expect(problems, 'no page errors').toEqual([]);
+});
+
+test('the daily report, its CSV and a boy\'s own history say the same: not recorded is never present', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })).newPage(), problems: string[] = [], LOAD = { timeout: 60000 };
+  page.on('pageerror', e => problems.push(String(e).slice(0, 300)));
+  await signInAdult(page, owner!, SITE);
+  await page.goto(`${SITE}/student-rewards/teacher.html?tab=Reports&class=${encodeURIComponent(OLDER)}`, { waitUntil: 'domcontentloaded' });
+  const box = page.locator('details.reports-box');
+  await expect(box).toBeAttached(LOAD);
+  if (!(await box.evaluate(d => (d as HTMLDetailsElement).open))) await box.locator('summary').click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#csvBtn').click()]);
+  const lines = fs.readFileSync((await file.path())!, 'utf8').split('\n'), line = (name: string) => lines.find(l => l.startsWith(`"${name} Fictional","${LAST[0]}"`));
+  expect(line('Hillel')).toMatch(/,"not recorded","\d+"$/);
+  expect(line('Itche')).toMatch(/,"not recorded","\d+"$/);
+  expect(line('Gershon')).toMatch(/,"present","0"$/);
+  expect(line('Avi')).toMatch(/,"present","\d+"$/);
+  await expect(box.locator('tbody tr', { hasText: 'Hillel' }).filter({ hasText: 'not recorded' })).toHaveCount(1);
+  await box.locator('tbody tr', { hasText: 'Hillel' }).filter({ hasText: 'not recorded' }).scrollIntoViewIfNeeded();
+  await shot(page, '7-daily-report-not-recorded');
+  await page.locator('[data-open-student="' + rid(7) + '"]').first().click();
+  const history = page.locator('section.panel', { hasText: 'Daily History' }).locator('tbody tr');
+  await expect(history).toHaveCount(LAST.length + THIS.length, LOAD);
+  await expect(history.filter({ hasText: 'not recorded' })).toHaveCount(1);
+  await history.last().scrollIntoViewIfNeeded();
+  await shot(page, '8-one-boy-history-not-recorded');
   expect(problems, 'no page errors').toEqual([]);
 });

@@ -48,3 +48,50 @@ test('a teacher whose load lists only "b3_et" still sees the days; other classes
   d.classes = { b3_b5: { id: 'b3_b5', active: true, b3ClassId: 'b5' } }; d.enrollments = { b3_b5: { avi: true } };
   assert.deepEqual(of(D.read(d, 'b5', lastWeek, onList), 'avi').days, {}, 'only B3 ET and B3 WT have an older class');
 });
+
+/* ---- Only what was saved: points are not attendance (28 Dec 2026) ---- */
+const X = 'b3_x', DAY = '2026-12-14';
+const one = (att, aw, more) => ({ classes: { [X]: { id: X, active: true, b3ClassId: 'x' } }, enrollments: { [X]: { avi: true } }, students: { avi: boy('avi', 'Fictional Avi') },
+  dailyAttendance: { avi: { [X]: att === undefined ? {} : { [DAY]: att } } }, dailyAwards: { avi: { [X]: aw === undefined ? {} : { [DAY]: aw } } }, ...more });
+const gridDay = d => D.read(d, 'x', () => true).rows[0].days[DAY] || {};
+const CASES = [
+  ['points only', undefined, { points: 3 }, '', 3],
+  ['present', { status: 'present' }, { points: 3 }, 'present', 3],
+  ['absent', { status: 'absent' }, { points: 0 }, 'absent', 0],
+  ['zero points saved', { status: 'present' }, { points: 0 }, 'present', 0],
+  ['attendance only: no points recorded', { status: 'present' }, undefined, 'present', undefined],
+  ['an attendance row with no status', { savedAt: 'x' }, { points: 3 }, '', 3],
+  ['a points row with no points', { status: 'absent' }, { savedAt: 'x' }, 'absent', undefined]
+];
+for (const [name, att, aw, status, points] of CASES) test('as saved, in the grid and in the history: ' + name, () => {
+  const d = one(att, aw), before = JSON.stringify(d), g = gridDay(d), h = D.savedDays(d, 'avi', X);
+  assert.equal(g.status || '', status); assert.equal(g.points, points);
+  assert.deepEqual(h, [{ date: DAY, status, points }], 'the history and the CSV say the same as the grid');
+  assert.equal(JSON.stringify(d), before, 'nothing saved is changed');
+});
+test('the words: not recorded is never present, absent or 0', () => {
+  assert.deepEqual([D.statusText(''), D.statusText('present'), D.statusText('absent')], ['not recorded', 'present', 'absent']);
+  assert.deepEqual([D.pointsText(undefined, ' ★'), D.pointsText(0, ' ★'), D.pointsText(3)], ['not recorded', '0 ★', '3']);
+});
+test('two linked classes: absent wins over present, present over not recorded, whatever the order', () => {
+  const both = (a, b) => { const d = root(); d.dailyAttendance.avi = { [OLD]: { [DAY]: a }, [NEW]: { [DAY]: b } }; return of(D.read(d, 'et', lastWeek, onList), 'avi').days[DAY].status; };
+  const P = { status: 'present' }, A = { status: 'absent' }, U = { savedAt: 'x' };
+  assert.deepEqual([both(P, A), both(A, P), both(U, A), both(A, U), both(U, P), both(P, U)], ['absent', 'absent', 'absent', 'absent', 'present', 'present']);
+  assert.equal(both(U, U), undefined);
+});
+test('the grid itself: not recorded is a dash, saved zero is 0, and totals count only what was recorded', () => {
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '../student-rewards/teacher.js'), 'utf8');
+  const src = js.slice(js.indexOf('function reportGrid(){'), js.indexOf('if(window.B3Report)window.B3Report.onChange'));
+  const draw = (tool, root) => {
+    const R = { tool, filters: () => ({ classId: 'x', roster: {}, problems: false }), inDay: () => true, inClass: () => true, sameName: () => true, keep: () => true, shortDay: d => d, text: () => '', emptyText: () => 'none' };
+    return new Function('window', 'state', 'esc', src + ';return reportGrid()')({ B3Report: R, B3RewardsClassDays: D }, { root }, String);
+  };
+  const body = (tool, att, aw) => draw(tool, one(att, aw)).split('<tbody>')[1];
+  assert.match(body('attendance', undefined, { points: 3 }), /<b>—<\/b>.*title="Attendance not recorded">—</);
+  assert.doesNotMatch(body('attendance', undefined, { points: 3 }), /✓|Absent</);
+  assert.match(body('attendance', { status: 'present' }, undefined), /<b>0<\/b>.*✓/);
+  assert.match(body('attendance', { status: 'absent' }, undefined), /<b>1<\/b>.*Absent/);
+  assert.match(body('points', undefined, { points: 3 }), /<b>3 ★<\/b>.*3 ★/);
+  assert.match(body('points', { status: 'present' }, { points: 0 }), /<b>0 ★<\/b>.*>0</);
+  assert.match(body('points', { status: 'present' }, undefined), /<b>—<\/b>.*title="Points not recorded">—</);
+});
