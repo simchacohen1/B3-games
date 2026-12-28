@@ -116,7 +116,7 @@ test('switching class mid-drilldown: nothing of the old class stays; shared boy 
   assert.match(page, /state\.classId=c\.classId;resetForm\(\);classChanged\(\);await load\(\)/, 'the Messages class switch too');
   assert.match(page, /function classChanged\(\)\{scopeChanged\(\);[^\n]*Loading this class/);
   assert.match(page, /state\.data=data;state\.dataClassId=classId;/);
-  assert.match(page, /function renderStudentDetail\(\)\{[^\n]*if\(!d\|\|state\.dataClassId!==state\.classId\)return;/, 'never redrawn from the old class while the new one loads');
+  assert.match(page, /function renderStudentDetail\(\)\{[^\n]*if\(!d\)return;\n  if\(state\.dataClassId!==state\.classId\)\{root\.replaceChildren\(loadingCard\(\)\);return\}/, 'never redrawn from the old class while the new one loads (it shows loading or the error)');
   assert.match(page, /if\(!\(d\.students&&d\.students\[id\]\)&&!d\.assignments\.some\([^\n]*state\.openStudentId=null;state\.detailAll=false;renderReports\(\);showScreen\('screenAssignments'\)/);
 });
 
@@ -124,4 +124,19 @@ test('the waiting strip keeps every date and says so when days are chosen', () =
   assert.match(page, /if\(rangeText\(\)\)\{var all=el\('small','· all dates, not only the days chosen','muted'\);all\.id='waitingAllDates';h\.append\(all\)\}/);
   const strip = page.match(/function waitingList\(\)\{[^\n]*/)[0];
   assert.ok(!/shownInRange|inReport/.test(strip), 'the strip itself is not filtered');
+});
+
+// #1601 review 8147251320: while another class loads (or fails), nothing of the previous class is shown.
+test('class switch: list, waiting strip and side panel show loading at once, then error with Try again; days and view stay', () => {
+  assert.match(page, /function classLoading\(\)\{return !!state\.data&&state\.dataClassId!==state\.classId\}/);
+  assert.match(page, /function waitingList\(\)\{var out=\[\];if\(classLoading\(\)\)return out;/, 'no previous-class waiting work (strip, badges)');
+  assert.match(page, /drawWaitingCount\(\);drawRange\(\);\n  if\(classLoading\(\)\)\{renderClassLoading\(\);return\}/, 'the report draws the loading state, after the days and before any list');
+  const draw = page.match(/function renderClassLoading\(\)\{[^\n]*\n[^\n]*\n[^\n]*/)[0];
+  for (const part of ["$('list').replaceChildren(loadingCard())", "$('sidePanel').replaceChildren(", "strip.replaceChildren(", "$('asgTabs').replaceChildren()"]) assert.ok(draw.includes(part), part);
+  assert.ok(!/state\.range\s*=[^=]|reportView\s*=[^=]/.test(draw), 'days and view are kept');
+  assert.match(page, /function classChanged\(\)\{scopeChanged\(\);state\.waitOpenGroup=null;state\.loadError='';drawWaitingCount\(\);if\(!\$\('screenAssignments'\)\.hidden&&state\.data\)renderReports\(\);/, 'drawn at once on the switch');
+  assert.match(page, /if\(classId===state\.classId&&state\.dataClassId!==classId\)\{state\.loadError=e\.message\|\|'Please try again\.';try\{renderOpenScreens\(\)\}/, 'a failed load of the class being opened shows the error');
+  assert.match(page, /b\.id='classLoadRetry';b\.onclick=function\(\)\{state\.loadError='';renderOpenScreens\(\);load\(\)\}/, 'Try again loads the same class again');
+  assert.match(page, /state\.data=data;state\.dataClassId=classId;state\.loadError='';/);
+  assert.match(page, /if\(state\.dataClassId!==state\.classId\)\{root\.replaceChildren\(loadingCard\(\)\);return\}/, 'the boy page shows the same loading / error');
 });

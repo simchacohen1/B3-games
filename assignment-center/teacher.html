@@ -634,9 +634,12 @@ var loadedAt=0;
 async function load(){
   var classId=state.classId,data;
   try{data=await api({action:'teacherList'})}
-  catch(e){notice('Could not load your class: '+(e.message||'please try again.'),false);return}
+  catch(e){notice('Could not load your class: '+(e.message||'please try again.'),false);
+    // Only a class that is still being opened (nothing of it shown yet) shows the error in place of the report, with Try again.
+    if(classId===state.classId&&state.dataClassId!==classId){state.loadError=e.message||'Please try again.';try{renderOpenScreens()}catch(x){console.error(x)}}
+    return}
   if(classId!==state.classId)return; // the teacher switched class while this was loading
-  state.data=data;state.dataClassId=classId;loadedAt=Date.now();
+  state.data=data;state.dataClassId=classId;state.loadError='';loadedAt=Date.now();
   // Each part is drawn on its own: one part that fails can never leave the waiting count or list out of date.
   [drawWaitingCount,buildPick,itemsBox.refresh,function(){var o=$('cls').selectedOptions[0],t=o?o.textContent:'';document.querySelectorAll('.className').forEach(function(n){n.textContent=t});setHomeClass(t)},renderOpenScreens,renderMessages,renderNotesCount].forEach(function(f){try{f()}catch(e){console.error('Homework teacher page:',e)}});
   if($('pageNotice').classList.contains('err'))notice('')
@@ -704,7 +707,7 @@ function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,past
 function dateLine(a){var p=pubOf(a);if(p==='draft')return 'Created '+H.when(a.createdAt)+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date');return 'Given '+H.when(givenAt(a))+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date')}
 // Every boy's work that is handed in and waiting for a check, in every assignment the boys can see, oldest first.
 // Drafts are skipped (boys cannot see them). This one list feeds the home badge, the header badge and the strip.
-function waitingList(){var out=[];((state.data&&state.data.assignments)||[]).forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];if(isWaiting(a,s))out.push({a:a,id:id,s:s})})});
+function waitingList(){var out=[];if(classLoading())return out;((state.data&&state.data.assignments)||[]).forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];if(isWaiting(a,s))out.push({a:a,id:id,s:s})})});
   return out.sort(function(x,y){return sentAt(x.s)-sentAt(y.s)||String(x.s.name).localeCompare(String(y.s.name))})}
 function drawWaitingCount(){var n=waitingList().length;$('reviewCount').textContent=String(n);$('reviewCount').title=plural(n,'boy')+' waiting for your check';$('waitBadge').textContent=n+' waiting';$('waitBadge').hidden=!n;return n}
 function sortedAssignments(list){list=list.slice();var k=state.reportSort;
@@ -734,6 +737,7 @@ if(window.ResizeObserver)new ResizeObserver(function(){requestAnimationFrame(fit
 function renderReports(){var d=state.data,box=$('list');if(!d)return;
   var keepList=box.scrollTop,keepSide=$('sidePanel').scrollTop,keepSel=JSON.stringify(state.sel);
   drawWaitingCount();drawRange();
+  if(classLoading()){renderClassLoading();return}
   var byStudents=state.reportView==='students';$('viewAssignments').classList.toggle('on',!byStudents);$('viewStudents').classList.toggle('on',byStudents);$('viewAssignments').setAttribute('aria-pressed',String(!byStudents));$('viewStudents').setAttribute('aria-pressed',String(byStudents));$('sortWrap').hidden=byStudents;$('asgTabs').hidden=byStudents;$('reportSort').value=state.reportSort;
   try{renderWaitingStrip()}catch(e){console.error('waiting strip',e)}
   box.replaceChildren();
@@ -815,7 +819,16 @@ function setRange(change){state.range=RR.clean(Object.assign({},state.range,chan
 function scopeChanged(){state.sel=null;state.detailAll=false;state.backToStudent=null}
 // Another class: nothing open from the old class stays. A boy's page waits for the new class, then shows the same boy if he
 // is in it too (renderStudentDetail), or goes back to the list. The chosen days stay.
-function classChanged(){scopeChanged();state.waitOpenGroup=null;if(!$('screenStudent').hidden){$('oneStudent').replaceChildren(el('div','Loading this class…','card muted'));$('oneStudentHeading').textContent='Student'}}
+// A class is being opened: the data on hand is the previous class's, so nothing of it may be shown.
+function classLoading(){return !!state.data&&state.dataClassId!==state.classId}
+// In its place: "Loading this class…", or the error with Try again (the days and view stay as they were).
+function loadingCard(){var err=state.loadError,c=el('div',null,'card '+(err?'err':'muted'));c.id='classLoadState';c.setAttribute('role','status');
+  if(!err){c.textContent='Loading this class…';return c}
+  c.append(el('p','Could not load this class: '+err));var b=el('button','Try again','sec');b.type='button';b.id='classLoadRetry';b.onclick=function(){state.loadError='';renderOpenScreens();load()};c.append(b);return c}
+function renderClassLoading(){var view=state.reportView==='students';$('viewAssignments').classList.toggle('on',!view);$('viewStudents').classList.toggle('on',view);$('viewAssignments').setAttribute('aria-pressed',String(!view));$('viewStudents').setAttribute('aria-pressed',String(view));
+  $('asgTabs').replaceChildren();var strip=$('waitingStrip');strip.replaceChildren(document.createTextNode('Waiting for your check: loading this class…'));strip.classList.add('none');strip.classList.remove('compact');
+  $('list').replaceChildren(loadingCard());$('sidePanel').replaceChildren(el('p',state.loadError?'Nothing to show until this class loads.':'Loading…','side-sub'));fitLayout()}
+function classChanged(){scopeChanged();state.waitOpenGroup=null;state.loadError='';drawWaitingCount();if(!$('screenAssignments').hidden&&state.data)renderReports();if(!$('screenStudent').hidden){$('oneStudent').replaceChildren(el('div','Loading this class…','card muted'));$('oneStudentHeading').textContent='Student'}}
 if(ownRange){$('rangeTime').onchange=function(){setRange({time:$('rangeTime').value})};$('rangeBasis').onchange=function(){setRange({basis:$('rangeBasis').value})};
   $('rangeFrom').onchange=function(){setRange({from:$('rangeFrom').value})};$('rangeTo').onchange=function(){setRange({to:$('rangeTo').value})}}
 // Class Reports' days, item or boys changed: the list and a boy's page open now both redraw with the new scope at once.
@@ -1004,7 +1017,8 @@ function reviewPanel(a,sid,earlier){var s=a.students[sid],now=H.handIns(s),key=a
   c.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+sid,title:'Notes with '+s.name,messages:s.messages||[],
     send:function(body){return api(Object.assign({assignmentId:a.id,studentId:sid},body))},onSent:load,onRead:function(){markSeen(s)}}));
   return c}
-function renderStudentDetail(){var root=$('oneStudent'),id=state.openStudentId,d=state.data;if(!d||state.dataClassId!==state.classId)return; // a new class is still loading
+function renderStudentDetail(){var root=$('oneStudent'),id=state.openStudentId,d=state.data;if(!d)return;
+  if(state.dataClassId!==state.classId){root.replaceChildren(loadingCard());return} // a new class is still loading (or failed)
   if(!(d.students&&d.students[id])&&!d.assignments.some(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]})){state.openStudentId=null;state.detailAll=false;renderReports();showScreen('screenAssignments');fitLayout();return}
   root.replaceChildren();
   var every=d.assignments.filter(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]}).sort(function(a,b){return (givenAt(b)||0)-(givenAt(a)||0)});

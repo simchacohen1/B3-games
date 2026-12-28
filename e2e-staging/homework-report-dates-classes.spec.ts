@@ -152,6 +152,58 @@ test('Assignments report: class switch mid-drilldown (shared and other boy) and 
     await expect(t.locator('#rangeTime')).toHaveValue('week');
     await shot(t, '03-assignment-open-then-class-2-nothing-stale');
 
+    // D. (#1601 review 8147251320) Class 1's list is slow, then fails, then Try again works. Only this test's own page is held:
+    // its request for class 1's list is answered with a fictional error; nothing reaches or changes the server.
+    let mode: 'hold' | 'fail' | 'pass' = 'hold', release: () => void = () => undefined;
+    const held = new Promise<void>(r => { release = r; });
+    const hwCall = (u: URL) => u.pathname.endsWith('/homeworkPortal') && /fun-torah-tools-staging/.test(u.host);
+    await t.route(hwCall, async r => {
+      let b: any = {};
+      try { b = JSON.parse(r.request().postData() || '{}'); } catch { b = {}; }
+      if (b.action !== 'teacherList' || b.classId !== C1 || mode === 'pass') return r.fallback();
+      if (mode === 'hold') await held;
+      return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Fictional test outage' }) });
+    });
+    await switchClass(C1);
+    // While it loads: nothing of class 2 is shown (list, waiting strip, side panel); the days and By boy stay.
+    await expect(t.locator('#classLoadState')).toHaveText('Loading this class…');
+    await expect(t.locator('#list .boy-row')).toHaveCount(0);
+    await expect(t.locator('#list')).not.toContainText('Hei');
+    await expect(t.locator('#waitingStrip')).toHaveText('Waiting for your check: loading this class…');
+    await expect(t.locator('#sidePanel')).toHaveText('Loading…');
+    await expect(t.locator('#rangeTime')).toHaveValue('week');
+    await expect(t.locator('#viewStudents')).toHaveAttribute('aria-pressed', 'true');
+    await shot(t, '03a-class-1-slow-loading-nothing-of-class-2');
+    mode = 'fail'; release();
+    await expect(t.locator('#classLoadState')).toContainText('Could not load this class', { timeout: 30000 });
+    await expect(t.locator('#classLoadRetry')).toBeVisible();
+    await expect(t.locator('#list .boy-row')).toHaveCount(0);
+    await expect(t.locator('#list')).not.toContainText('Hei');
+    await shot(t, '03b-class-1-failed-error-and-try-again');
+    mode = 'pass';
+    await t.locator('#classLoadRetry').click();
+    await expect(row(ONLY1)).toBeVisible({ timeout: 30000 });
+    await expect(row(ONLY1).locator('.boy-count')).toHaveText('0 of 1');
+    await expect(t.locator('#classLoadState')).toHaveCount(0);
+    await expect(t.locator('#rangeTime')).toHaveValue('week');
+    await shot(t, '03c-try-again-class-1-loaded');
+    // The shared boy's page open while the next class fails: error and Try again on his page, then his class 2 page.
+    await switchClass(C2);
+    await expect(row(SHARED)).toBeVisible({ timeout: 30000 });
+    await row(SHARED).locator('.boy-name').click();
+    await expect(t.locator('#oneStudent')).toContainText('Hei');
+    mode = 'fail';
+    await switchClass(C1);
+    await expect(t.locator('#oneStudent #classLoadState')).toContainText('Could not load this class', { timeout: 30000 });
+    await expect(t.locator('#oneStudent')).not.toContainText('Hei');
+    mode = 'pass';
+    await t.locator('#oneStudent #classLoadRetry').click();
+    await expect(t.locator('#screenStudent')).toBeVisible();
+    await expect(t.locator('#oneStudent')).toContainText('Gimmel', { timeout: 30000 });
+    await expect(t.locator('#oneStudent')).not.toContainText('Hei');
+    await shot(t, '03d-shared-boy-page-failed-then-try-again');
+    await t.unroute(hwCall).catch(() => undefined);
+
     // ---------- Inside Class Reports: outer days and search change while a boy's page is open ----------
     await t.goto(`${HW_SITE}/class-reports/index.html?class=${C1}&tool=homework`, { waitUntil: 'domcontentloaded' });
     const f = t.frameLocator('#view iframe');
