@@ -1,0 +1,48 @@
+// Shorashim live games the teacher runs for his class (issue 1603): the questions, the board, the invitation, and what the pages may and may not do.
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
+const D = path.join(__dirname, '..', 'shorashim', 'revamp'), read = f => fs.readFileSync(path.join(D, f), 'utf8').replace(/\r\n/g, '\n');
+const C = require('../shorashim/revamp/live-core.js'), Quiz = require('../shorashim/revamp/quiz.js');
+const bank = JSON.parse(read('bank.json')).entries;
+const seeded = n => () => { n = (n * 1103515245 + 12345) % 2147483648; return n / 2147483648; };
+
+test('every question has one right answer and four meanings that cannot be mixed up', () => {
+  for (let s = 1; s <= 20; s++) {
+    const qs = C.questions(bank, 20, {}, seeded(s)); assert.equal(qs.length, 20); assert.equal(new Set(qs.map(q => Quiz.hebKey(q.he))).size, 20, 'no word twice');
+    for (const q of qs) { assert.equal(q.choices.length, 4); assert.equal(q.choices.filter(c => c.id === q.answer).length, 1); assert.equal(bank.find(e => e.id === q.answer).he, q.he);
+      q.choices.forEach((a, i) => q.choices.slice(i + 1).forEach(b => assert.ok(!Quiz.sameMeaning(a.en, b.en), a.en + ' / ' + b.en))); }
+  }
+});
+test('pictures: on all four meanings or on none, and never on the Hebrew', () => {
+  const pics = {}; bank.slice(0, 60).forEach(e => { pics[e.id] = 'u-' + e.id; }); let withPics = 0;
+  C.questions(bank.slice(0, 120), 40, pics, seeded(7)).forEach(q => { const n = q.choices.filter(c => c.pic).length; assert.ok(n === 0 || n === 4, 'a picture on some meanings only gives the answer away'); if (n) withPics++; assert.deepEqual(Object.keys(q).sort(), ['answer', 'choices', 'he']); });
+  assert.ok(withPics > 5);
+});
+test('too few words give fewer questions, never a broken one', () => { assert.deepEqual(C.questions(bank.slice(0, 3), 10, {}, seeded(1)), []); assert.deepEqual(C.questions(null, 10), []); });
+test('the board: more right first, then who finished sooner; the same place only when all is the same', () => {
+  const r = { total: 10, players: { a: { name: 'A', score: 5, q: 10, finishedAt: 20 }, b: { name: 'B', score: 7, q: 10, finishedAt: 30 }, c: { name: 'C', score: 5, q: 10, finishedAt: 10 }, d: { name: 'D', score: 0, q: 0 }, e: { name: 'E', score: 0, q: 0 } } };
+  assert.deepEqual(C.ranked(r).map(p => p.id + p.place), ['b1', 'c2', 'a3', 'd4', 'e4']);
+});
+test('the game is over when everyone still here has finished; a boy who left does not hold it up', () => {
+  assert.equal(C.allDone({ players: {} }), false); assert.equal(C.allDone({ players: { a: { finishedAt: 1 }, b: { q: 2 } } }), false); assert.equal(C.allDone({ players: { a: { finishedAt: 1 }, b: { q: 2, left: true } } }), true); assert.equal(C.allDone({ players: { b: { left: true } } }), false);
+});
+test('a refresh goes on in the same round; a new round starts from zero', () => {
+  const room = { round: 2, players: { a: { round: 2, q: 4, score: 3 }, b: { round: 1, q: 9, score: 9, finishedAt: 5 } } };
+  assert.deepEqual(C.resume(room, 'a'), { q: 4, score: 3, finishedAt: 0 }); assert.deepEqual(C.resume(room, 'b'), { q: 0, score: 0, finishedAt: 0 }); assert.deepEqual(C.resume(room, 'x'), { q: 0, score: 0, finishedAt: 0 });
+  const n = C.again({ round: 2, players: { a: { name: 'A', score: 3 }, b: { name: 'B', left: true } } }); assert.deepEqual(Object.keys(n), ['a']); assert.equal(n.a.round, 3); assert.equal(n.a.score, 0);
+});
+test('a boy sees only a teacher’s fresh live game, never another boy’s race', () => {
+  const now = 1e12, ok = { roomCode: 'L1234', host: 'teacher_x', hostRole: 'teacher', state: 'lobby', updatedAt: now - 1000, createdAt: now - 1000 };
+  const see = o => C.invites({ r: { ...ok, ...o } }, now).length; assert.equal(see({}), 1); assert.equal(see({ state: 'ended' }), 0); assert.equal(see({ roomCode: '123456' }), 0); assert.equal(see({ host: 'boy1' }), 0); assert.equal(see({ updatedAt: now - C.INVITE_MS - 1 }), 0);
+});
+test('always the class’s own part, never a shared lobby or an odd path', () => { assert.equal(C.paths('b3-2026', 'et').rooms, 'multiplayerCenter/workspaces/b3-2026/classes/et/games/shorashim-live/rooms'); assert.throws(() => C.paths('b3-2026', 'a/b')); for (const f of ['live.js', 'live-host.js', 'live-invite.js']) assert.doesNotMatch(read(f), /scopePath|lobbyId/); });
+test('only the English is ever said, and only after a tap on 🔊', () => {
+  assert.equal(C.spoken('to eat אוכל'), 'to eat'); assert.equal(C.spoken('אוכל'), '');
+  const s = read('live.js'); assert.equal((s.match(/\.speak\(/g) || []).length, 1); assert.match(s, /closest\('\[data-say\]'\); if \(b && window\.SolsVoice\) window\.SolsVoice\.speak/); assert.doesNotMatch(s, /say\((q|esc\(q)\.he/);
+});
+test('a live game never touches stars, words, levels or the class’s own word list', () => {
+  for (const f of ['live.js', 'live-host.js', 'live-invite.js']) assert.doesNotMatch(read(f), /savePoints|saveWord|saveProfile|addPoints|writeSettings|updateSettings|switchSource/, f);
+  assert.doesNotMatch(read('live.html'), /store\.js|app\.js/);
+});
+test('the teacher is never a player, and the boy page listens to the state, not the whole room', () => {
+  assert.doesNotMatch(read('live-host.js'), /child\('players/); const s = read('live.js'); assert.doesNotMatch(s, /roomRef\(code\)\.on|g\.ref\.on\(/); assert.match(s, /child\('questions'\)\.once/);
+});

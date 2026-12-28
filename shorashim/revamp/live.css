@@ -1,0 +1,24 @@
+/* Shorashim live games: the teacher's screen and the boy's screen (issue 1603). One screen, no page scrolling; a long board scrolls inside its own box. */
+.live .lempty{display:grid;justify-items:center;align-content:center;gap:10px;text-align:center;height:100%}.live .lbig{font-size:64px;line-height:1.1}.live .big-note{margin:0;max-width:34em}
+/* teacher */
+.lgrid{display:grid;grid-template-columns:minmax(270px,340px) minmax(0,1fr);gap:16px;min-height:0;height:100%}
+.lset{display:flex;flex-direction:column;gap:12px;margin:0;min-width:0;overflow:auto}.lset legend{float:left}.lset label{display:grid;gap:4px;font-weight:800;font-size:14px}.lset select,.lset input{font:inherit;font-weight:700;font-size:16px;padding:9px 10px;border:2px solid var(--line);border-radius:10px;background:#fff;min-width:0;width:100%}
+.lset:disabled select,.lset:disabled input{background:#f1f5f9;color:#64748b}.lset .rule{margin:0}.lrange{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lset .btn{margin-top:auto}
+.lgame{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;min-height:0;min-width:0}.lgame>.lempty{grid-row:1/-1}
+body[data-live=lobby] .lgame{grid-template-rows:auto auto auto minmax(0,1fr) auto}
+.lhead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}.lhead h2{margin:0}.lgame p{margin:0}.lcount{font-size:22px;font-weight:900}
+.lchips{display:flex;flex-wrap:wrap;gap:8px;align-content:start;overflow:auto;min-height:0}.lchip{background:var(--primary2);border-radius:999px;padding:7px 15px;font-weight:800;font-size:17px}
+.lbtns{justify-content:flex-start}
+.lboard{list-style:none;margin:0;padding:0 4px 0 0;display:grid;gap:5px;align-content:start;overflow:auto;min-height:0}.lboard.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px}
+.lboard li{display:flex;align-items:center;gap:10px;min-width:0;padding:4px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:800;font-size:16px;color:var(--ink)}.lboard li.me{background:#fff0c2;border-color:#d28a00}.lboard li.gone{opacity:.55}
+.lboard .pl{min-width:1.7em;text-align:center;font-size:18px}.lboard .nm{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lboard .lbar{flex:0 1 110px;height:9px;border-radius:9px;background:#e5e7eb;overflow:hidden}.lboard .lbar i{display:block;height:100%;background:var(--primary)}.lboard .sc{white-space:nowrap}.lboard .fl{min-width:3em;text-align:right;color:var(--muted);font-size:14px}
+/* boy */
+.livecard{width:min(940px,100%);height:100%;justify-self:center;display:grid;min-height:0}
+.lq{display:grid;grid-template-rows:auto minmax(74px,1fr) minmax(0,2.2fr) auto;gap:10px;min-height:0}.lqtop{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
+.lq .prompt{display:grid;place-items:center;margin:0;padding:0;min-height:0}.lq .prompt .he{font-size:clamp(46px,11vh,92px);line-height:1.3;font-weight:900}
+.lq .choices{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:12px;min-height:0;margin:0}.lq .cw{min-height:0;min-width:0}.lq .cw .choice{min-height:0;min-width:0;height:100%}.lq .ctext{overflow-wrap:anywhere}
+.lq .feedback{margin:0;min-height:1.6em;text-align:center;font-weight:900}
+.lres{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;text-align:center;min-height:0}.lres h2,.lres p{margin:0}
+body.boy .tabs #liveInvite{background:#ffd23a}
+@media (max-width:760px){.lgrid{grid-template-columns:1fr;height:auto}.lboard.two{grid-template-columns:1fr}.live main{overflow:auto}}
+@media (max-height:560px){.live .lbig{font-size:40px}.lset{gap:7px}}
