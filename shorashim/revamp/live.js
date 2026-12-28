@@ -4,7 +4,7 @@
   'use strict';
   const C = window.ShorashimLiveCore, Pics = window.ShorashimPics;
   const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const st = { db: null, me: null, P: null, g: null, locks: null, invites: null }, RIGHT_MS = 700, WRONG_MS = 1700;
+  const st = { db: null, me: null, P: null, g: null, locks: null, invites: null }, RIGHT_MS = 700, WRONG_MS = 1700; let offset = 0;
   const say = t => { const s = C.spoken(t); return s ? '<button type="button" class="say" data-say="' + esc(s) + '" aria-label="Hear ' + esc(s) + '">🔊</button>' : ''; };
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-say]'); if (b && window.SolsVoice) window.SolsVoice.speak(b.dataset.say, { buttons: [b] }); });
   const box = html => { $('liveBox').innerHTML = html; }, view = v => { document.body.dataset.live = v; };
@@ -46,36 +46,46 @@
     on(st.db.ref('.info/connected'), s => { if (s.val() !== true || st.g !== g) return; if (!g.finishedAt) g.mine.onDisconnect().update({ left: true }); if (g.state !== 'ended') g.mine.update({ left: false }).catch(() => {}); });
   }
   function leave() {
-    const g = st.g; if (!g) return; st.g = null; clearTimeout(g.timer); clearTimeout(g.kick); if (g.stop) g.stop(); g.offs.forEach(f => f());
+    const g = st.g; if (!g) return; st.g = null; clearTimeout(g.timer); clearTimeout(g.kick); clearInterval(g.tick); if (g.stop) g.stop(); g.offs.forEach(f => f());
     g.mine.onDisconnect().cancel(); if (!g.finishedAt && g.state !== 'ended') g.mine.update({ left: true }).catch(() => {});
   }
   function phase(g, state, round) {
     if (!state) { g.state = 'ended'; return wait('Your teacher closed the game. When he opens a new one, it comes up here.'); }
     if (round !== g.round) { clearTimeout(g.timer); if (g.stop) g.stop(); g.stop = null; if (g.offBoard) g.offBoard(); Object.assign(g, { round, q: 0, score: 0, finishedAt: 0, questions: null, shown: '', offBoard: null, last: null }); g.mine.set({ name: st.me.participantName, role: 'student', round, score: 0, q: 0, left: false }).catch(e => console.warn('live round', e)); g.mine.onDisconnect().update({ left: true }); }
     g.state = state;
-    if (state === 'lobby') { g.shown = 'lobby'; view('lobby'); return note('🙌', 'You are in! Wait for your teacher to start.', '<p class="rule">Tap what each Hebrew word means. Everyone gets the same words.</p>'); }
+    if (state === 'lobby') { g.shown = 'lobby'; view('lobby'); note('🙌', 'You are in! Wait for your teacher to start.', '<p class="rule" id="liveHow"></p>'); showHow(g); return; }
     if (state === 'ended') { clearTimeout(g.timer); if (g.stop) g.stop(); return results(g, true); }
     if (state === 'playing' && !g.shown.startsWith('play')) begin(g);
   }
+  /* the teacher may choose another game for the next round, so it is read each time */
+  async function showHow(g) { const m = (await g.ref.child('mode').once('value').catch(() => null)); if (m && st.g === g && $('liveHow')) { const x = C.MODES[C.modeOf(m.val())]; $('liveHow').textContent = x.icon + ' ' + x.name + ': ' + x.how; } }
+  const left = g => C.leftMs(g, Date.now(), offset);
+  /* the clock runs out for everyone at the same moment */
+  function clock(g) {
+    clearInterval(g.tick); g.tick = 0; if (!(g.seconds > 0)) return;
+    const f = () => { if (st.g !== g || g.state !== 'playing' || g.finishedAt) { clearInterval(g.tick); return; } const ms = left(g); if ($('liveClock')) $('liveClock').textContent = '⏱ ' + C.clock(ms); if (!ms) { clearInterval(g.tick); clearTimeout(g.timer); if (g.stop) g.stop(); g.stop = null; g.over = false; report(g, true); results(g, false); } };
+    g.tick = setInterval(f, 200); f();
+  }
   async function begin(g) {
     g.shown = 'play'; const round = g.round; view('play'); note('🏁', 'Ready, set, go!');
-    try { const s = await g.ref.child('questions').once('value'); if (st.g !== g || g.round !== round || g.state !== 'playing') return; g.questions = C.list(s.val()); } catch (e) { console.error(e); return wait('The game could not be loaded. Try again.'); }
+    try { const [s, m, sec, at] = await Promise.all(['questions', 'mode', 'seconds', 'startedAt'].map(k => g.ref.child(k).once('value'))); if (st.g !== g || g.round !== round || g.state !== 'playing') return; g.questions = C.list(s.val()); g.mode = C.modeOf(m.val()); g.seconds = Number(sec.val()) || 0; g.startedAt = Number(at.val()) || 0; } catch (e) { console.error(e); return wait('The game could not be loaded. Try again.'); }
     if (g.finishedAt || g.q >= g.questions.length) return results(g, false);
-    g.timer = setTimeout(() => { if (st.g === g && g.state === 'playing') question(g); }, 900);
+    g.timer = setTimeout(() => { if (st.g !== g || g.state !== 'playing') return; question(g); clock(g); }, 900);
   }
   /* his own line, and only that: the number right and how far he is */
-  function report(g) {
-    const done = g.q >= g.questions.length, up = { score: g.score, q: g.q }; if (done) { up.finishedAt = stamp(); g.finishedAt = 1; g.mine.onDisconnect().cancel(); }
-    g.mine.update(up).catch(e => { console.warn('live score', e); if (st.g === g && g.state === 'playing') $('liveNote').textContent = 'Your score is on its way. Check your connection.'; });
+  function report(g, timeUp) {
+    const done = timeUp || g.q >= g.questions.length, up = { score: g.score, q: g.q }; if (done) { up.finishedAt = stamp(); g.finishedAt = 1; g.mine.onDisconnect().cancel(); }
+    g.mine.update(up).catch(e => { console.warn('live score', e); if (st.g === g && g.state === 'playing' && $('liveNote')) $('liveNote').textContent = 'Your score is on its way. Check your connection.'; });
   }
   function choice(c) { const pic = c.pic && Pics.parse(c.pic) ? Pics.choicePicHTML(c.pic) : ''; return '<div class="cw hasSay"><button type="button" class="choice' + (pic ? ' withpic' : '') + '" data-id="' + esc(c.id) + '">' + pic + '<span class="ctext">' + esc(c.en).replace(/\//g, '/<wbr>') + '</span></button>' + say(c.en) + '</div>'; }
+  /* one picture that does not load takes them all away, so a missing one never tells anything */
+  function plain(box) { const off = () => { box.querySelectorAll('.cpic').forEach(x => x.remove()); box.querySelectorAll('.withpic').forEach(x => x.classList.remove('withpic')); }; box.querySelectorAll('.cpic img').forEach(i => { i.addEventListener('error', off, { once: true }); if (i.complete && !i.naturalWidth) off(); }); }
   function question(g) {
+    if (g.mode === 'space') { g.stop = window.ShorashimLiveSpace.play($('liveBox'), g.questions[g.q], { score: g.score, choice, english: say, clock: g.seconds ? C.clock(left(g)) : '', list: C.list, plain, onAnswer: ok => { if (st.g !== g || g.state !== 'playing' || g.finishedAt) return; if (ok) g.score++; g.q++; report(g); }, next: () => { g.stop = null; if (st.g !== g || g.state !== 'playing' || g.finishedAt) return; if (g.q >= g.questions.length) results(g, false); else question(g); } }); return; }
     const q = g.questions[g.q], n = g.questions.length; let done = false; g.shown = 'play';
     box('<div class="lq"><div class="lqtop"><span class="count">Word ' + (g.q + 1) + ' of ' + n + '</span><span class="bar"><i style="width:' + Math.round(100 * g.q / n) + '%"></i></span><span class="count" id="liveScore">' + g.score + ' right</span></div>'
       + '<div class="prompt"><span class="he" dir="rtl" lang="he">' + esc(q.he) + '</span></div><div class="choices" id="liveChoices">' + C.list(q.choices).map(choice).join('') + '</div><p class="feedback" id="liveNote" role="status" aria-live="polite">What does this word mean?</p></div>');
-    const all = [...$('liveChoices').querySelectorAll('.choice')], imgs = $('liveChoices').querySelectorAll('.cpic img');
-    const plain = () => { $('liveChoices').querySelectorAll('.cpic').forEach(x => x.remove()); all.forEach(x => x.classList.remove('withpic')); };   // one picture that does not load takes them all away
-    imgs.forEach(i => { i.addEventListener('error', plain, { once: true }); if (i.complete && !i.naturalWidth) plain(); });
+    const all = [...$('liveChoices').querySelectorAll('.choice')]; plain($('liveChoices'));
     all.forEach(b => { b.onclick = () => {
       if (done || st.g !== g || g.state !== 'playing') return; done = true; const ok = b.dataset.id === q.answer;
       all.forEach(x => { x.disabled = true; if (x.dataset.id === q.answer) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
@@ -88,7 +98,7 @@
     g.shown = 'play-board'; view(over ? 'ended' : 'finished');
     const paint = players => {
       const r = { players, state: over ? 'ended' : 'playing' }, a = C.ranked(r), me = a.find(p => p.id === st.me.participantId), medal = ['🥇', '🥈', '🥉'];
-      box('<div class="lres"><h2>' + (over ? (me ? (me.place <= 3 ? medal[me.place - 1] + ' ' : '') + 'You are number ' + me.place + ' of ' + a.length : 'The game is over') : '🏁 You finished!') + '</h2><p class="big-note">You got ' + (me ? me.score : g.score) + ' right.' + (over ? '' : ' Wait for the others.') + '</p><ol class="lboard' + (a.length > 12 ? ' two' : '') + '">'
+      box('<div class="lres"><h2>' + (over ? (me ? (me.place <= 3 ? medal[me.place - 1] + ' ' : '') + 'You are number ' + me.place + ' of ' + a.length : 'The game is over') : (g.seconds && !left(g) ? '⏱ Time is up!' : '🏁 You finished!')) + '</h2><p class="big-note">You got ' + (me ? me.score : g.score) + ' right.' + (over ? '' : ' Wait for the others.') + '</p><ol class="lboard' + (a.length > 12 ? ' two' : '') + '">'
         + a.map(p => '<li class="' + (p.id === st.me.participantId ? 'me' : '') + '"><b class="pl">' + (over ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span><span class="sc">' + p.score + ' right</span></li>').join('') + '</ol>' + (over ? '<p class="rule">Stay here if your teacher plays again.</p>' : '') + '</div>');
     };
     g.last = g.last || {}; g.over = over; if (g.offBoard) { paint(g.last); return; }
@@ -101,7 +111,7 @@
     if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
     const user = firebase.auth().currentUser || await new Promise(res => { let t = 0; const off = firebase.auth().onAuthStateChanged(u => { if (u) { off(); clearTimeout(t); res(u); } }); t = setTimeout(() => { off(); res(null); }, 6000); });
     if (!user) return note('👋', 'Sign in on Fun Torah Tools first, then open this page.');
-    st.db = firebase.database(); const q = new URLSearchParams(location.search);
+    st.db = firebase.database(); st.db.ref('.info/serverTimeOffset').on('value', s => { offset = Number(s.val()) || 0; }); const q = new URLSearchParams(location.search);
     st.me = await window.B3MultiplayerIdentity.resolve(st.db, user, q.get('class') || '', String(sessionStorage.getItem('b3Games_studentId') || ''));
     if (st.me.role !== 'student') { location.replace('live-teacher.html?class=' + encodeURIComponent(st.me.classId)); return; }
     $('who').textContent = st.me.participantName; st.P = C.paths(st.me.workspaceId, st.me.classId);

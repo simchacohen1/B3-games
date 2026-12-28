@@ -5,7 +5,7 @@
   const C = window.ShorashimLiveCore, L = window.ShorashimLists, S = window.ShorashimStore, Src = window.ShorashimSource;
   const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const now = () => Date.now(), stamp = () => firebase.database.ServerValue.TIMESTAMP;
-  const st = { db: null, me: null, P: null, room: null, code: '', ref: null, cb: null, words: null, pictures: {}, beat: 0, busy: false };
+  const st = { db: null, me: null, P: null, room: null, code: '', ref: null, cb: null, words: null, pictures: {}, beat: 0, busy: false, offset: 0, tick: 0, late: 0 };
   const status = (t, err) => { $('status').textContent = t || ''; $('status').classList.toggle('err', !!err); };
   const fail = e => { console.error(e); $('lmsg').textContent = (e && e.message) || 'Could not open this page.'; $('l-msg').classList.remove('hidden'); $('l-body').classList.add('hidden'); };
 
@@ -36,9 +36,9 @@
   }
   function build() {
     const w = chosen(), pics = {}; w.entries.forEach(e => { const u = [e.id].concat(e.same || []).map(id => window.ShorashimPics.approvedOf(st.pictures, id)).find(Boolean); if (u) pics[e.id] = u; });
-    const qs = C.questions(w.entries, Number($('lCount').value), pics);
+    const mode = C.modeOf($('lMode').value), qs = mode === 'space' ? C.manyQuestions(w.entries, C.SPACE_MAX, pics) : C.questions(w.entries, Number($('lCount').value), pics);
     if (qs.length < 4) throw new Error('These words are too few for a game. Choose more words.');
-    return { label: w.name, questions: qs, total: qs.length };
+    return { mode, label: w.name, questions: qs, total: qs.length, seconds: C.MODES[mode].clock ? 60 * Number($('lTime').value) : 0 };
   }
 
   /* ---------- the room ---------- */
@@ -53,39 +53,47 @@
     st.cb = st.ref.on('value', s => { const r = s.val(); st.room = r; if (!r) { unwatch(); paint(); return; } paint(); if (r.state === 'playing' && C.allDone(r)) end(); }, e => { console.error(e); status('The connection to the game was lost. Refresh the page to go on.', true); });
     st.beat = setInterval(invite, 4 * 60e3);
   }
-  function unwatch() { if (st.ref && st.cb) st.ref.off('value', st.cb); clearInterval(st.beat); st.ref = st.cb = null; st.beat = 0; }
+  const left = () => C.leftMs(st.room, now(), st.offset);
+  /* the clock on his screen; when it is over the game ends, a moment later so every last answer is in */
+  function ticking() {
+    const r = st.room, on = r && r.state === 'playing' && r.seconds > 0; if (!on) { clearInterval(st.tick); st.tick = 0; return; }
+    if (!st.tick) st.tick = setInterval(ticking, 250); const ms = left(); if ($('lClock')) $('lClock').textContent = '⏱ ' + C.clock(ms);
+    if (!ms) { clearInterval(st.tick); st.tick = 0; if (!st.late) st.late = setTimeout(() => { st.late = 0; if (st.room && st.room.state === 'playing' && !left()) end().catch(e => { console.error(e); status('The game did not end by itself. Press End.', true); }); }, 2500); }
+  }
+  function unwatch() { clearInterval(st.tick); clearTimeout(st.late); st.tick = st.late = 0; if (st.ref && st.cb) st.ref.off('value', st.cb); clearInterval(st.beat); st.ref = st.cb = null; st.beat = 0; }
   const act = f => async () => { if (st.busy) return; st.busy = true; status(''); try { await f(); } catch (e) { console.error(e); status(/permission/i.test(String(e && (e.code || e.message))) ? 'You cannot open a game for this class.' : (e && e.message) || 'That did not work. Try again.', true); } finally { st.busy = false; } };
 
   async function openLobby() {
     const g = build(); let code = '';
     for (let i = 0; i < 8 && !code; i++) { const c = C.newCode(); if (!(await roomRef(c).child('state').once('value')).exists()) code = c; }
     if (!code) throw new Error('Could not open a game. Try again.');
-    await roomRef(code).set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: 1, mode: 'race', createdAt: stamp() }, g));
+    await roomRef(code).set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: 1, createdAt: stamp() }, g));
     watch(code); await invite();
   }
   async function start() { if (!C.here(st.room).length) throw new Error('No boys have joined yet.'); await st.ref.update({ state: 'playing', startedAt: stamp() }); await invite(); }
   async function end() { const code = st.code; if (!st.ref || !st.room || st.room.state === 'ended') return; await st.ref.update({ state: 'ended', endedAt: stamp() }); await inviteRef(code).remove().catch(() => {}); }
   /* the same boys, new questions; words chosen on the left are used */
   async function again() {
-    const g = build(), r = st.room; await st.ref.set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: (Number(r.round) || 1) + 1, mode: r.mode || 'race', createdAt: stamp(), players: C.again(r) }, g)); await invite();
+    const g = build(), r = st.room; await st.ref.set(Object.assign({ host: st.me.participantId, hostName: st.me.participantName, hostRole: 'teacher', state: 'lobby', round: (Number(r.round) || 1) + 1, createdAt: stamp(), players: C.again(r) }, g)); await invite();
   }
   async function close() { const code = st.code; unwatch(); st.room = null; st.code = ''; await Promise.all([roomRef(code).remove(), inviteRef(code).remove()]).catch(e => { console.error(e); status('The game may still be open. Refresh the page and close it again.', true); }); paint(); }
 
   /* ---------- the screen ---------- */
   function board(r) {
     const a = C.ranked(r), medal = ['🥇', '🥈', '🥉'], ended = r.state === 'ended';
-    return '<ol class="lboard' + (a.length > 12 ? ' two' : '') + '">' + a.map(p => '<li data-id="' + esc(p.id) + '" class="' + (p.left && !p.finishedAt ? 'gone' : '') + '"><b class="pl">' + (ended ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span><span class="lbar"><i style="width:' + Math.min(100, Math.round(100 * p.q / (r.total || 1))) + '%"></i></span><span class="sc">' + p.score + ' right</span><span class="fl">' + (p.finishedAt ? '✓' : p.left ? 'left' : p.q + '/' + r.total) + '</span></li>').join('') + '</ol>';
+    return '<ol class="lboard' + (a.length > 12 ? ' two' : '') + '">' + a.map(p => '<li data-id="' + esc(p.id) + '" class="' + (p.left && !p.finishedAt ? 'gone' : '') + '"><b class="pl">' + (ended ? medal[p.place - 1] || p.place : p.place) + '</b><span class="nm">' + esc(p.name) + '</span>' + (r.seconds ? '' : '<span class="lbar"><i style="width:' + Math.min(100, Math.round(100 * p.q / (r.total || 1))) + '%"></i></span>') + '<span class="sc">' + p.score + ' right</span><span class="fl">' + (p.left && !p.finishedAt ? 'left' : r.seconds ? 'of ' + p.q : p.finishedAt ? '✓' : p.q + '/' + r.total) + '</span></li>').join('') + '</ol>';
   }
   function paint() {
     const r = st.room, state = r ? r.state : '', box = $('lGame'), n = r ? C.here(r).length : 0; document.body.dataset.live = state || 'setup';
     $('lSet').disabled = state === 'lobby' || state === 'playing'; $('lOpen').classList.toggle('hidden', !!r);
-    if (!r) { box.innerHTML = '<div class="lempty"><span class="lbig">🏁</span><p class="big-note">Choose the words and open the lobby. The boys join from Shorashim.</p></div>'; return; }
-    const kids = C.here(r).map(p => '<span class="lchip" data-id="' + esc(p.id) + '">' + esc(p.name) + '</span>').join('');
-    const head = '<div class="lhead"><h2>' + (state === 'lobby' ? 'Waiting for the boys' : state === 'playing' ? 'The race is on' : 'Final scores') + '</h2><span class="rule">' + esc(r.label || '') + ', ' + r.total + ' words</span></div>';
+    if (!r) { box.innerHTML = '<div class="lempty"><span class="lbig">🎮</span><p class="big-note">Choose the game and the words and open the lobby. The boys join from Shorashim.</p></div>'; return; }
+    const m = C.MODES[C.modeOf(r.mode)], kids = C.here(r).map(p => '<span class="lchip" data-id="' + esc(p.id) + '">' + esc(p.name) + '</span>').join('');
+    const head = '<div class="lhead"><h2>' + (state === 'lobby' ? 'Waiting for the boys' : state === 'playing' ? m.on : 'Final scores') + '</h2><span class="rule">' + m.icon + ' ' + m.name + ': ' + esc(r.label || '') + (r.seconds ? ', ' + r.seconds / 60 + ' minutes' : ', ' + r.total + ' words') + '</span>' + (state === 'playing' && r.seconds ? '<b class="lclock" id="lClock">⏱ ' + C.clock(left()) + '</b>' : '') + '</div>';
     const btn = (id, t, cls, off) => '<button type="button" class="btn ' + cls + '" id="' + id + '"' + (off ? ' disabled' : '') + '>' + t + '</button>';
-    box.innerHTML = head + (state === 'lobby' ? '<p class="rule">Boys on the Shorashim page see “Join your teacher’s game” at the top.</p><p class="lcount" role="status">' + n + (n === 1 ? ' boy' : ' boys') + ' here</p><div class="lchips">' + kids + '</div>' : '<p class="lcount" role="status">' + C.players(r).filter(p => p.finishedAt).length + ' of ' + n + ' finished</p>' + board(r))
+    box.innerHTML = head + (state === 'lobby' ? '<p class="rule">Boys on the Shorashim page see “Join your teacher’s game” at the top.</p><p class="lcount" role="status">' + n + (n === 1 ? ' boy' : ' boys') + ' here</p><div class="lchips">' + kids + '</div>' : '<p class="lcount" role="status">' + (r.seconds && state === 'playing' ? n + (n === 1 ? ' boy is' : ' boys are') + ' playing' : C.players(r).filter(p => p.finishedAt).length + ' of ' + n + ' finished') + '</p>' + board(r))
       + '<div class="row lbtns">' + (state === 'lobby' ? btn('lStart', '▶ Start', 'primary', !n) + btn('lClose', 'Cancel the game', 'ghost') : state === 'playing' ? btn('lEnd', '■ End the game now', 'primary') : btn('lAgain', 'Play again', 'primary') + btn('lClose', 'Close the game', 'ghost')) + '</div>';
     [['lStart', start], ['lEnd', end], ['lAgain', again], ['lClose', close]].forEach(([id, f]) => { if ($(id)) $(id).onclick = act(f); });
+    ticking();
   }
   async function classes() {
     const ids = Object.keys(st.me.teacherClasses || {}); $('className').textContent = st.me.className; $('lClass').closest('label').classList.toggle('hidden', ids.length < 2); if (ids.length < 2) return;
@@ -101,6 +109,10 @@
     st.me = await window.B3MultiplayerIdentity.resolve(st.db, user, asked, ''); if (st.me.role !== 'teacher') throw new Error('Only a teacher can run a live game.');
     st.P = C.paths(st.me.workspaceId, st.me.classId);
     await loadWords(); classes().catch(e => console.warn(e)); $('lCount').innerHTML = C.COUNTS.map(n => '<option value="' + n + '">' + n + ' words</option>').join('');
+    $('lTime').innerHTML = C.MINUTES.map(n => '<option value="' + n + '">' + n + ' minutes</option>').join(''); $('lTime').value = '3';
+    $('lMode').innerHTML = Object.keys(C.MODES).map(k => '<option value="' + k + '">' + C.MODES[k].icon + ' ' + C.MODES[k].name + '</option>').join('');
+    const rows = () => { const t = !!C.MODES[$('lMode').value].clock; $('lCountRow').classList.toggle('hidden', t); $('lTimeRow').classList.toggle('hidden', !t); }; $('lMode').onchange = rows; rows();
+    st.db.ref('.info/serverTimeOffset').on('value', s => { st.offset = Number(s.val()) || 0; });
     paintWords(); $('lOpen').onclick = act(openLobby); $('lBack').href = 'teacher.html?class=' + encodeURIComponent(st.me.classId);
     // his game from before a refresh goes on; an old one is cleared away
     const mine = Object.entries((await st.db.ref(st.P.rooms).once('value')).val() || {}).filter(([k, r]) => C.CODE.test(k) && r && r.host === st.me.participantId).sort((a, b) => Number(b[1].createdAt) - Number(a[1].createdAt));

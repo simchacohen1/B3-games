@@ -44,5 +44,14 @@ test('a live game never touches stars, words, levels or the class’s own word l
   assert.doesNotMatch(read('live.html'), /store\.js|app\.js/);
 });
 test('the teacher is never a player, and the boy page listens to the state, not the whole room', () => {
-  assert.doesNotMatch(read('live-host.js'), /child\('players/); const s = read('live.js'); assert.doesNotMatch(s, /roomRef\(code\)\.on|g\.ref\.on\(/); assert.match(s, /child\('questions'\)\.once/);
+  assert.doesNotMatch(read('live-host.js'), /child\('players/); const s = read('live.js'); assert.doesNotMatch(s, /roomRef\(code\)\.on|g\.ref\.on\(/); assert.match(s, /\['questions', 'mode', 'seconds', 'startedAt'\]\.map\(k => g\.ref\.child\(k\)\.once/);
+});
+test('a game against the clock: the same end for everyone by the server’s time, and enough questions from a short list', () => {
+  const room = { seconds: 120, startedAt: 1000000 }; assert.equal(C.leftMs(room, 1000000, 0), 120000); assert.equal(C.leftMs(room, 1000000 - 30000, 30000), 120000, 'a computer whose clock is behind'); assert.equal(C.leftMs(room, 2e6, 0), 0); assert.equal(C.leftMs({ seconds: 0, startedAt: 5 }, 9, 0), Infinity); assert.equal(C.clock(61000), '1:01'); assert.equal(C.clock(0), '0:00');
+  const qs = C.manyQuestions(bank.slice(0, 12), 60, {}, seeded(3)); assert.equal(qs.length, 60); qs.slice(1).forEach((q, i) => assert.notEqual(q.answer, qs[i].answer, 'never the same word twice in a row')); assert.deepEqual(C.manyQuestions(bank.slice(0, 2), 60, {}, seeded(3)), []);
+  assert.equal(C.modeOf('toString'), 'race'); assert.equal(C.modeOf('space'), 'space');
+});
+test('Space words: every planet stays in its own part of the sky, moving is never sent, and the 🔊 is not an answer', () => {
+  const w = {}; new Function('window', read('live-space.js'))(w); for (let i = 0; i < 4; i++) for (let t = 0; t < 20000; t += 37) { const p = w.ShorashimLiveSpace.place(i, t); assert.ok(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1); }
+  const s = read('live-space.js'); assert.doesNotMatch(s, /firebase|\.ref\(|speak\(|https?:/); assert.match(s, /querySelectorAll\('\.choice'\)/); assert.match(s, /prefers-reduced-motion/);
 });

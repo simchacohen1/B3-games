@@ -22,3 +22,16 @@ body[data-live=lobby] .lgame{grid-template-rows:auto auto auto minmax(0,1fr) aut
 body.boy .tabs #liveInvite{background:#ffd23a}
 @media (max-width:760px){.lgrid{grid-template-columns:1fr;height:auto}.lboard.two{grid-template-columns:1fr}.live main{overflow:auto}}
 @media (max-height:560px){.live .lbig{font-size:40px}.lset{gap:7px}}
+/* Space words: our own sky, planets and ship. Every planet moves only inside its own quarter of the sky. */
+.lclock{font-size:24px;margin-left:auto}
+.sp{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0;height:100%}.sptop{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}.sptop>:last-child{text-align:right}.sptop b{font-size:20px}
+.spword.prompt{margin:0;padding:0 26px;border-radius:16px;background:#0b1f5c;border:3px solid #7dd3fc}.spword .he{color:#fff;font-weight:900;font-size:clamp(38px,8.5vh,72px);line-height:1.35}
+.spsky{position:relative;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:10px;border-radius:18px;overflow:hidden;background:radial-gradient(2px 2px at 12% 22%,#fff,transparent),radial-gradient(2px 2px at 34% 71%,#fff,transparent),radial-gradient(1.5px 1.5px at 57% 14%,#fff,transparent),radial-gradient(2px 2px at 71% 55%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 30%,#fff,transparent),radial-gradient(2px 2px at 48% 90%,#fff,transparent),linear-gradient(160deg,#0b1026,#27196b 60%,#4b1d6b)}
+.spzone{position:relative;min-width:0;min-height:0;overflow:hidden}.spplanet{position:absolute;left:0;top:0;width:min(74%,330px);will-change:transform}
+.live .spplanet .cw.hasSay{grid-template-columns:minmax(0,1fr) auto;border-radius:999px;border-width:4px;background:#fff}.spplanet .cw .choice{min-height:clamp(58px,13vh,96px);font-size:clamp(17px,2.9vh,25px);line-height:1.1;min-width:0;justify-content:center;text-align:center}.spplanet .cw .say{min-width:52px}.spplanet .choice::before{display:none!important}.spplanet .ctext{overflow-wrap:anywhere}
+.spplanet .choice.withpic{display:flex;align-items:center;gap:10px}.spplanet .choice.withpic .cpic{width:clamp(40px,9vh,64px);height:clamp(40px,9vh,64px);font-size:clamp(28px,6.4vh,46px)}
+.spplanet.hit .cw{animation:sphit .5s ease-out}.spplanet.miss .cw{animation:spmiss .4s}@keyframes sphit{50%{transform:scale(1.12)}}@keyframes spmiss{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.spbeam{position:absolute;bottom:0;width:5px;margin-left:-2px;border-radius:5px;background:linear-gradient(#fef08a,#f97316);transform-origin:50% 100%;opacity:0;pointer-events:none}.spbeam.on{animation:spbeam .45s ease-out}@keyframes spbeam{0%{opacity:1}100%{opacity:0}}
+.spbottom{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.spship{grid-column:2;width:clamp(34px,7vh,54px);height:auto}.spbottom .feedback{grid-column:3;margin:0;font-weight:900;text-align:left;padding-left:14px}.spflame{animation:spflame .35s infinite alternate}@keyframes spflame{to{opacity:.45}}
+@media (max-width:640px){.spplanet{width:92%}.sptop{gap:6px}.spword.prompt{padding:0 12px}.spplanet .cw .say{min-width:40px}}
+@media (prefers-reduced-motion:reduce){.spflame,.spbeam.on,.spplanet .cw{animation:none!important}}
