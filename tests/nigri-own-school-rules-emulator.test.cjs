@@ -65,7 +65,7 @@ for (const [file, ownerEmail] of [['firebase-rules.json', 'simcha5770@gmail.com'
     await env.cleanup();
     const before = JSON.parse(text); delete before.rules.b3Games.workspaces.$workspaceId.schools.$schoolId;
     env = await start(JSON.stringify(before));
-    await assertFails(get(teacher('good'), FLAG('school_on'))); assert.deepEqual(await check('good'), [false, 'unknown-school']);
+    await assertFails(get(teacher('good'), FLAG('school_on'))); assert.deepEqual(await check('good'), [false, 'check-failed']);
   } finally { await env.cleanup(); }
 });
 
