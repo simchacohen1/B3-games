@@ -91,6 +91,12 @@ export async function teacherAccessFlow({ browser, site: SITE, classId: CLASS, s
   const list = (page: Page) => page.evaluate(async () => (await (window as any).YiddishAPI.call('status', { story: 2 })).story1Words);
   const forTeacher = await teacher.evaluate(async c => (window as any).YiddishAPI.call('teacherStory1Words', { classId: c, idToken: await (window as any).firebase.auth().currentUser.getIdToken() }), CLASS);
   expect(await list(none)).toEqual(classWords); expect(await list(part)).toEqual(classWords); expect(forTeacher).toEqual({ classId: CLASS, story1Words: classWords }); expect(classWords).not.toContain(removed);
+  // With pull request 1581 in: the reader's colors use that list, for the teacher too (without the list its legend says "standard word list").
+  if (/id="vocabEarlier"/.test(fs.readFileSync('yiddish/story2/index.html', 'utf8'))) for (const p of [teacher, part]) {
+    await p.goto(SITE + '/yiddish/story2/index.html?part=2&class=' + CLASS, { waitUntil: 'domcontentloaded' });
+    await expect(p.locator('#vocabEarlier')).toHaveText('Previously introduced', { timeout: 30000 }); await expect(p.locator('#text .vw.earlier').first()).toBeAttached();
+    if (p === teacher) { await p.goto(SITE + '/yiddish/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' }); await expect(p.locator('#notice')).toHaveText('Progress loaded.', { timeout: 60000 }); }
+  }
   // A whole practice round, on the page, is saved.
   await none.locator('#segments button').first().click(); await none.locator('#start').click();
   for (let i = 0; i < 20 && !(await none.getByText('Round complete!').isVisible()); i++) {
