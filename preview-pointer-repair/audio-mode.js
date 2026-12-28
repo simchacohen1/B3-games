@@ -45,7 +45,8 @@
   function speak(value,opts={}){
     if(!opts.force&&!enabled())return false;
     if(!root.speechSynthesis||!root.SpeechSynthesisUtterance)return false;
-    const text=cleanText(value);
+    let text=cleanText(value);
+    if(/\/shorashim\//i.test(location.pathname))text=root.ShorashimEnglish?root.ShorashimEnglish.only(text):""; // Shorashim: English only (issue 1604)
     if(!text)return false;
     try{
       stop();

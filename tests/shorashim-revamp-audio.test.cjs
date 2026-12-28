@@ -21,8 +21,8 @@ test('only English is ever read aloud, never the Hebrew, with or without a Hebre
   const said = (app + games).match(/data-say="\$\{esc\(([^)]*)\)\}/g) || [];
   for (const x of said) assert.doesNotMatch(x, /\.he\b/, x);
   // run the real speak(): what reaches the voice is exactly the English it was given
-  const src = app.slice(app.indexOf('function speak(text)')).split('\n')[0], heard = [];
-  const speak = new Function('window', 'document', src + '\nreturn speak;')({ SolsVoice: { speak: t => { heard.push(t); } } }, { querySelectorAll: () => [] });
+  const src = app.slice(app.indexOf('function speak(raw)')).split('\n')[0], heard = [];
+  const speak = new Function('window', 'document', src + '\nreturn speak;')({ ShorashimEnglish: require('../shorashim/english-only.js'), SolsVoice: { speak: t => { heard.push(t); } } }, { querySelectorAll: () => [] });
   speak('Son'); assert.deepEqual(heard, ['Son']);
 });
 

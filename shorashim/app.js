@@ -536,7 +536,7 @@ function updateLearnListTag(){const tag=document.getElementById('learnListTag'),
 function renderLearningScreen(){const isShorashim=currentTrack==='shorashim',isBooklet=isShorashim&&learningPerek==='booklet',label=isBooklet?'3rd Grade Booklet':isShorashim?(String(currentLearningUnit()).startsWith('list:Chumash Vocab')?window.B3ShorashimUnits.unitLabel(currentLearningUnit(),unitLabels()):`${window.B3ShorashimUnits.unitLabel(currentLearningUnit(),unitLabels())} Shorashim`):labelTrack(currentTrack);document.getElementById('learnHeading').textContent=`Learn & Edit ${label}`;document.getElementById('pathTitle').textContent=`Your ${label}`;document.getElementById('changeLearningPerekBtn')?.classList.toggle('hidden',!isShorashim);const list=learningCatalog(currentTrack);if(selectedItemKey&&!list.some(item=>keyFor(currentTrack,item.id)===selectedItemKey))selectedItemKey=null;renderSession();renderWordList();updateLearnListTag();if(!selectedItemKey){const next=nextLearningUncreated(currentTrack);if(next)loadEditorItem(keyFor(currentTrack,next.id));else{const learned=list.filter(item=>student().cards[keyFor(currentTrack,item.id)]?.learnedAt);if(learned.length)loadEditorItem(keyFor(currentTrack,learned[learned.length-1].id));else showNoMoreItems();}}}
 function renderSession(){document.getElementById('startSessionPanel')?.classList.add('hidden');document.getElementById('learnWorkspace')?.classList.remove('hidden');const status=document.getElementById('sessionStatus');if(status)status.textContent='Cards save as you go';const footer=document.querySelector('#learnWorkspace .session-footer');if(footer)footer.classList.add('hidden');}
 /* Speaker button: reads the English meaning aloud with the natural voice (shared/natural-voice.js). No progress, points or recordings are touched. */
-function speakEnglish(text){const t=String(text||'').trim();if(!t||!window.SolsVoice)return false;window.SolsVoice.speak(t,{buttons:[...document.querySelectorAll('[data-speak]')].filter(b=>b.dataset.speak===text)});return true;}
+function speakEnglish(text){const t=window.ShorashimEnglish.only(text);if(!t||!window.SolsVoice)return false;window.SolsVoice.speak(t,{buttons:[...document.querySelectorAll('[data-speak]')].filter(b=>b.dataset.speak===text)});return true;}
 function speakButtonHTML(text){return `<span class="speak-btn" role="button" tabindex="0" data-speak="${escapeHTML(text||'')}" aria-label="Hear the English meaning" title="Hear it">🔊</span>`;}
 function setSpeakButton(id,text){const b=document.getElementById(id);if(!b)return;b.dataset.speak=text||'';b.classList.toggle('hidden',!text);if(window.SolsVoice)window.SolsVoice.stop();}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-speak]');if(!b)return;e.preventDefault();e.stopPropagation();speakEnglish(b.dataset.speak);},true);
@@ -1044,7 +1044,7 @@ bindCloudLogin();
 
 
 /* Spoken instructions use the same natural voice. */
-window.__speakNatural=function(text){if(window.SolsVoice)window.SolsVoice.speak(text);};
+window.__speakNatural=function(raw){const text=window.ShorashimEnglish.only(raw);if(text&&window.SolsVoice)window.SolsVoice.speak(text);};
 
 
 /* Third-grade quick review controls */

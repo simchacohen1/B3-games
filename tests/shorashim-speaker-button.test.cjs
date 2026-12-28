@@ -9,12 +9,13 @@ const fn = name => { const i = source.indexOf(`function ${name}(`); return sourc
 
 test('speakEnglish uses the natural voice (never the browser default) and tolerates missing support', () => {
   const spoken = [], document = { querySelectorAll: () => [] };
-  const ctx = vm.createContext({ document, window: { SolsVoice: { speak(t) { spoken.push(t); } } } });
+  const ctx = vm.createContext({ document, window: { ShorashimEnglish: require('../shorashim/english-only.js'), SolsVoice: { speak(t) { spoken.push(t); } } } });
   vm.runInContext(fn('speakEnglish'), ctx);
   assert.equal(ctx.speakEnglish('saw / appeared'), true);
   assert.deepEqual(spoken, ['saw / appeared']); // natural-voice.js reads "/" as a pause (see natural-voice.test.cjs)
   assert.equal(ctx.speakEnglish(''), false);
-  const none = vm.createContext({ document, window: {} });
+  assert.equal(ctx.speakEnglish('אֶרֶץ'), false, 'Hebrew is never said'); ctx.speakEnglish('to eat אוכל'); assert.deepEqual(spoken, ['saw / appeared', 'to eat']);
+  const none = vm.createContext({ document, window: { ShorashimEnglish: require('../shorashim/english-only.js') } });
   vm.runInContext(fn('speakEnglish'), none);
   assert.equal(none.speakEnglish('tent'), false);
 });

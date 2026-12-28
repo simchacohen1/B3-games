@@ -161,12 +161,13 @@ test('no page speaks with the browser default any more, and both load the shared
 
 /* Shorashim reads only the English (owner 2026-12-27; from 23 to 27 Dec 2026 a new word was read in Hebrew first, by the browser's Hebrew voice). */
 for (const voices of [[{ lang: 'he-IL', name: 'Hila' }], [{ lang: 'en-US', name: 'Robot' }], []]) test('Shorashim: a new word, a right drop and every 🔊 read only the English, with ' + (voices.map(v => v.name).join() || 'no') + ' voice on the computer', () => {
-  const src = read('shorashim/revamp/app.js').replace(/\r\n/g, '\n'), from = src.indexOf('  function speak(text)'), to = src.indexOf('  const ent = ', from);
+  const src = read('shorashim/revamp/app.js').replace(/\r\n/g, '\n'), from = src.indexOf('  function speak(raw)'), to = src.indexOf('  const ent = ', from);
   assert.ok(from > 0 && to > from);
   const log = []; let click = null;
-  const window = { SolsVoice: { warm() {}, stop() {}, speak(t) { log.push(t); } }, speechSynthesis: { getVoices: () => voices, speak() { log.push('BROWSER VOICE'); }, cancel() {} } };
+  const window = { ShorashimEnglish: require('../shorashim/english-only.js'), SolsVoice: { warm() {}, stop() {}, speak(t) { log.push(t); } }, speechSynthesis: { getVoices: () => voices, speak() { log.push('BROWSER VOICE'); }, cancel() {} } };
   vm.runInNewContext('(() => {' + src.slice(from, to) + '})()', { window, esc: x => x, document: { addEventListener(type, f) { if (type === 'click') click = f; }, querySelectorAll: () => [] } });
   click({ target: { closest: () => ({ dataset: { say: 'Land' } }) } }); assert.deepEqual(log, ['Land']);
+  click({ target: { closest: () => ({ dataset: { say: 'to eat אוכל' } }) } }); click({ target: { closest: () => ({ dataset: { say: 'אֶרֶץ' } }) } }); assert.deepEqual(log, ['Land', 'to eat'], 'the Hebrew part is never said');
   for (const f of ['shorashim/revamp/app.js', 'shorashim/revamp/games.js']) assert.doesNotMatch(read(f), /SpeechSynthesisUtterance|speechSynthesis|sayWord|sayhe/, f);
 });
 
