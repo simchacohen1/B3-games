@@ -164,10 +164,10 @@ test('homework-files-core.cjs is copied unchanged into homework-staging/', () =>
   assert.equal(read('backend/functions/homework-files-core.cjs'), read('backend/functions/homework-staging/homework-files-core.cjs'));
 });
 
-test('both endpoints accept a 4 MB file only on fileAdd, other requests keep their small limits', () => {
+test('both endpoints accept a 4 MB file only on fileAdd (a boy) and attachmentAdd (a teacher), other requests keep their small limits', () => {
   for (const p of ['backend/functions/homework.js', 'backend/functions/homework-staging/homework.js']) {
     const src = fs.readFileSync(path.join(root, p), 'utf8');
-    assert.match(src, /const fileUpload=req\.body\?\.action==='fileAdd'&&typeof req\.body\?\.dataURL==='string';/);
+    assert.match(src, /const fileUpload=\['fileAdd','attachmentAdd'\]\.includes\(req\.body\?\.action\)&&typeof req\.body\?\.dataURL==='string';/);
     assert.match(src, /fileUpload\?5500000:voiceMessage\?4200000:voiceComment\?320000:20000/);
   }
 });
