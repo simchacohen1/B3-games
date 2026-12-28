@@ -108,3 +108,10 @@ test('a class still on the booklet: the row of weeks may wrap, so no week is cut
   assert.match(read('app.js'), /function weekMap\(box, short\) \{\s*box\.classList\.toggle\('weeks', !short\)/);
   assert.match(read('style.css'), /\.home \.lvmap\.weeks\{display:grid;[^}]*height:auto;overflow:visible\}/);
 });
+
+test('the Weekly booklet link does not throw a boy out of a speed run, a review, a check or a round', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'app.js'), 'utf8');
+  const guard = app.slice(app.indexOf("$('solsLink').addEventListener")).slice(0, 700);
+  for (const m of ["'speed'", "'review'", "'cards'", "'place' || st.round"]) assert.ok(guard.includes('st.mode === ' + m), m);
+  assert.match(guard, /if \(busy\) \{ ev\.preventDefault\(\); status\(busy/);
+});

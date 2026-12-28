@@ -1321,6 +1321,11 @@
     $('friendsBack').onclick = () => { window.ShorashimFriends.leave(); renderHome(); };
     st.openFriends = openFriends;
     $('rwBack').onclick = () => renderHome();
+    // a tap on Weekly booklet in the middle of something does not throw him out of it
+    $('solsLink').addEventListener('click', ev => {
+      const busy = st.mode === 'speed' ? 'Finish your speed run first.' : st.mode === 'review' ? 'Finish your Quick review first.' : st.mode === 'cards' ? 'Finish your review first.' : st.mode === 'place' || st.round ? 'Finish your game first.' : '';
+      if (busy) { ev.preventDefault(); status(busy, false, 4000); }
+    });
     try {
       const vocab = await (await fetch('bank.json?v=20261215-vocab3')).json();
       st.day = S.schoolDay(); st.vocab = vocab.entries;

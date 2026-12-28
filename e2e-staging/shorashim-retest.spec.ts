@@ -98,7 +98,7 @@ test('Test my level again: old Level 11 is Level 21, then up to 57; 3 a day; not
     try { const old = await s1.newPage(), base = 'https://fun-torah-tools-staging.web.app'; await signInBoy(old, boyA1!, CLASS, base); await old.goto(base + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(old.locator('#lvlTag')).toHaveText('Level 11', { timeout: 45000 }); await old.waitForTimeout(500); await shot(old, 'before-the-change-level-11'); await old.close(); } catch (e) { console.warn('no before picture: ' + String(e).slice(0, 200)); }
     // ---- after: Level 21
     const s = await s1.newPage(); await signInBoy(s, boyA1!, CLASS); await openShorashim(s);
-    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '21'); await expect(s.locator('#levelCount')).toHaveText('0 of 5 mastered, 5 more to finish'); await expect(s.locator('#tiles .tile')).toHaveCount(5); await expect(s.locator('#lvMap .lvdone')).toContainText('20 levels done');
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '21'); await expect(s.locator('#levelCount')).toHaveText('0 of 5 mastered, 5 more to finish'); await expect(s.locator('#tiles .tile')).toHaveCount(5); await expect(s.locator('#lvMap')).toBeHidden(); expect(await s.locator('main').innerText(), 'no level is shown to a boy').not.toMatch(/level/i);
     await expect(s.locator('#retestBtn')).toHaveText(/Check what I know/); await expect(s.locator('#retestBtn')).toBeEnabled();
     for (const size of SIZES) { await s.setViewportSize(size); await s.waitForTimeout(400); await noScroll(s, `home ${size.width}x${size.height}`); expect(await overlaps(s), `home ${size.width}x${size.height}`).toEqual([]); }
     await shot(s, 'after-the-change-the-same-boy-is-on-level-21');
