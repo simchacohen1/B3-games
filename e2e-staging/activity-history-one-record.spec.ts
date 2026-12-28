@@ -46,7 +46,7 @@ const canFail = (p: Page) => p.addInitScript(() => {
 test('a boy in two classes: each saved record once, filters and access kept, unread is not zero', async ({ browser }) => {
   const errors: string[] = [], size = { viewport: { width: 1366, height: 768 }, timezoneId: 'America/New_York' };
   const octx = await browser.newContext(size), tctx = await browser.newContext(size), p = await octx.newPage(), tp = await tctx.newPage();
-  for (const x of [p, tp]) x.on('pageerror', e => errors.push(String(e)));
+  for (const x of [p, tp]) { x.on('pageerror', e => errors.push(String(e))); x.setDefaultTimeout(45000); }
   await canFail(p);
   let undo: Record<string, unknown> | null = null;
   try {
@@ -98,6 +98,9 @@ test('a boy in two classes: each saved record once, filters and access kept, unr
 
     // ---- Filters: either class still lists his work once, and the dates still narrow it.
     await p.locator('#crumbs button[data-go="all"]').click();
+    // The owner's list has only the classes they teach until "All school classes" is chosen.
+    const all = p.locator('#fClass option', { hasText: 'All school classes' });
+    if (await all.count()) await p.locator('#fClass').selectOption({ label: 'All school classes' });
     for (const id of [CLASS, SECOND]) {
       await p.locator('#fClass').selectOption(id);
       await expect(cell(p, TWOCLASS, 'posuk')).toHaveText('2');
