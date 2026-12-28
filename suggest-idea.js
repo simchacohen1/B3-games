@@ -1,6 +1,6 @@
 /* "Suggest an idea" box for boys. report-bug.js downloads this file only when a boy taps its idea button, and hands over
  * its own helpers (screenshot, sign-in). The boy types his idea and may add a picture of the page; nothing else is taken.
- * The server decides from the sign-in who he is and which class he is in. Only teachers and the owner can read ideas.
+ * The server decides from the sign-in who he is and which class he is in. Only the owner can read ideas.
  */
 (function (win) {
   'use strict';
@@ -105,7 +105,7 @@
     dialog.addEventListener('click', function (ev) { if (ev.target === dialog && !sending && !text.value.trim()) close(); });
 
     card.appendChild(el('h2', { id: 'b3id-title' }, '💡 Suggest an idea'));
-    card.appendChild(el('p', {}, 'What would make this site better? Only teachers read it. Your name and class are sent with it.'));
+    card.appendChild(el('p', {}, 'Send your idea to the SOLS Tools team. What would make this site better? Your name and class are sent with it.'));
     card.appendChild(text);
     row.appendChild(pic); row.appendChild(cancel); row.appendChild(go);
     card.appendChild(row);

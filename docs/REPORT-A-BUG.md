@@ -21,8 +21,8 @@ Never captured: password fields or any field named like a password/passcode/PIN/
 ## Suggest an idea (boys)
 - A signed-in boy also gets **💡 Suggest an idea** next to the bug button (`suggest-idea.js`, downloaded when tapped). In a tight spot both become icons; when only the bug button fits, its box has "Suggest an idea instead".
 - He types the idea and may add a picture of the page. The same function `bugReport` saves it (actions `idea-*`, checks in `student-ideas-core.cjs`) under `b3StudentIdeas/`, with his name and class from his sign-in, the page and the date. **No database or storage rules change.** Limits: one every 30 seconds, 5 an hour.
-- Read on `student-ideas/index.html` (owner sidebar, and a link on Bug reports): the owner sees every idea, a teacher only those of classes assigned to them, boys none. New/read is kept for each reader apart.
-- `scripts/student-ideas-week.cjs` prints one week of ideas without names, for the owner's Sunday evening summary. It only reads.
+- Read on `student-ideas/index.html` (owner sidebar, and a link on Bug reports that only the owner sees): only accounts on the owner's private list `b3StudentIdeas/readers` (his own first) can list, open or mark ideas. Teachers, principals and boys are refused by the server. New/read is kept for each reader apart.
+- `scripts/student-ideas-week.cjs` is retired: it could pass on names and private words. The safe summary of ideas and bug reports is `scripts/feedback-ai-export.cjs`, see [FEEDBACK-AI-REVIEW.md](FEEDBACK-AI-REVIEW.md).
 
 ## Deploying
 The live function is deployed from `main` by the existing Action (`deploy-functions-from-main.yml`), never by hand. Staging copy: `backend/functions-staging`.
