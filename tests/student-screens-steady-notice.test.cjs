@@ -18,7 +18,7 @@ function page({signedIn=true,share=false,view=false,framed=false}={}){
 test('a signed-in boy has the line at once, with nobody looking, and it stays the same',()=>{
   const p=page();
   assert.equal(p.note().textContent,'Your teacher or principal may view your SOLS Tools screen.');
-  assert.equal(p.note().className,'rr-block','left out of the picture, as before');
+  assert.equal(p.note().className,'rr-block ftt-mirror-hide','left out of the picture, and no dark bar in its place on the teacher\'s side');
   assert.equal(p.note().attrs.role,'note','not read out again and again');
   const first=p.note(),before=p.changes();
   for(let i=0;i<5;i++){p.tick();p.window.ClassPointerScreenNotice.show()}

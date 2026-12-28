@@ -43,7 +43,7 @@
       if(note&&note.isConnected!==false)return;
       const html=document.documentElement;if(!html||typeof html.appendChild!=='function')return;
       const at=document.scrollingElement?.scrollTop||0;
-      note=document.createElement('div');note.id='cpMirrorNote';note.className='rr-block';note.setAttribute('role','note');note.textContent=TEXT;
+      note=document.createElement('div');note.id='cpMirrorNote';note.className='rr-block ftt-mirror-hide';note.setAttribute('role','note');note.textContent=TEXT;
       note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:2147483000;box-sizing:border-box;height:22px;max-width:calc(100vw - 12px);white-space:nowrap;padding:0 10px;border-radius:999px;background:#1e293b;color:#fff;font:600 clamp(10px,3vw,12.5px)/22px system-ui,sans-serif;pointer-events:none';
       if(!style){
         style=document.createElement('style');style.id='cpMirrorReserve';
