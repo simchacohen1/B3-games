@@ -55,3 +55,6 @@ test('Space words: every planet stays in its own part of the sky, moving is neve
   const w = {}; new Function('window', read('live-space.js'))(w); for (let i = 0; i < 4; i++) for (let t = 0; t < 20000; t += 37) { const p = w.ShorashimLiveSpace.place(i, t); assert.ok(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1); }
   const s = read('live-space.js'); assert.doesNotMatch(s, /firebase|\.ref\(|speak\(|https?:/); assert.match(s, /querySelectorAll\('\.choice'\)/); assert.match(s, /prefers-reduced-motion/);
 });
+test('the invitation goes out from the game itself, so the boys see it at once', () => {
+  const s = read('live-host.js'); assert.match(s, /paint\(\); tell\(\); if/); assert.match(s, /function tell\(\)/); assert.equal((s.match(/[^\w.]invite\(\)/g) || []).length, 2, 'only where it is made and in tell()');
+});
