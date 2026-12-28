@@ -56,7 +56,7 @@ test('boy: wrong, hint, retry, right; the word; cards, dates and the future lock
   await expect(boy.locator('#understandAsk')).toHaveText(q.ask); await expect(boy.locator('#understandStatus')).toHaveText('');
   await boy.locator('#yesterday').click(); await pictureReady(boy, 577);
   expect((await question(boy)).ref).toBe('P180');
-  await expect(boy.locator('#understandAsk')).toContainText('$100');
+  await expect(boy.locator('#understandAsk')).toContainText('two other witnesses');
   // Dec 26 has no question yet: nothing is shown in its place.
   await boy.locator('#yesterday').click(); await pictureReady(boy, 576);
   await expect(boy.locator('#understand')).toBeHidden(); await expect(boy.locator('#mitzvahVocabulary')).toBeVisible();
@@ -66,6 +66,18 @@ test('boy: wrong, hint, retry, right; the word; cards, dates and the future lock
 
 test('boy: longest card on a laptop, Chromebook and narrow screen; coloring still saves and comes back', async ({ browser }) => {
   const boy = await boyOn(browser, '2026-12-30', 586);
+  // The two longest questions: N195 (586) and P180 (577) also keep the layout, answered.
+  for (const [card, ref] of [[586, 'N195'], [577, 'P180']] as const) {
+    if (card === 577) await boy.evaluate(() => (window as any).eval('load')(577));
+    await pictureReady(boy, card); const long = await question(boy); expect(long.ref).toBe(ref);
+    for (const [name, width, height] of [['laptop', 1366, 768], ['chromebook', 1280, 640]] as const) {
+      await boy.setViewportSize({ width, height }); await boy.waitForTimeout(500);
+      if (name === 'laptop') { await shot(boy, 'long-' + ref + '-question'); await choice(boy, '#understandChoices', long.choices[0]).click(); await expect(boy.locator('#understandStatus')).toContainText(long.why); }
+      expect.soft(await findOverlaps(boy), ref + ' ' + name).toEqual([]);
+      expect.soft(await boy.evaluate(() => document.getElementById('colorControls')!.getBoundingClientRect().top - document.getElementById('workspace')!.getBoundingClientRect().bottom), ref + ' ' + name + ': colors right under the picture').toBeLessThan(20);
+      await shot(boy, 'long-' + ref + '-answered-' + name);
+    }
+  }
   await boy.locator('#dayCards [data-card="587"]').click(); await pictureReady(boy, 587);
   for (const [name, width, height] of [['laptop', 1366, 768], ['chromebook', 1280, 640], ['narrow', 600, 900]] as const) {
     await boy.setViewportSize({ width, height }); await boy.waitForTimeout(500);
@@ -107,6 +119,7 @@ test('teacher: every pilot card shows its own question; a card with three words 
     await go(card); const q = await question(page);
     await expect(page.locator('#understandAsk')).toHaveText(q.ask);
     expect((await page.locator('#understandChoices .answer-choice').allTextContents()).sort()).toEqual([...q.choices].sort());
+    await shot(page, 'card-' + card + '-' + q.ref);
     expect.soft(await findOverlaps(page), 'card ' + card).toEqual([]);
   }
   await shot(page, '7-teacher-last-card');

@@ -13,9 +13,9 @@
  'use strict';
  const questions={
   // Sunday, Dec 27
-  P180:{ask:'Two witnesses lied and planned to make an innocent man pay $100. Beis din proved they were plotting. What does the Torah say to do?',
-   choices:['Make the witnesses pay the $100','Let them go, since he never paid','Only make them say sorry'],
-   hint:'Think about what they planned to do to him.',why:'They get what they planned to do to the innocent man.',words:['N285','N288']},
+  P180:{ask:'Two witnesses say they saw a man borrow $100, so beis din rules that he must pay. Then two other witnesses prove that the first two were with them somewhere else at that time. What does the Torah say?',
+   choices:['The first two must pay him the $100','They pay nothing, since he did not pay yet','They only have to say sorry'],
+   hint:'Think about what they planned to do to him.',why:'They get what they planned to do to him. This is only for witnesses proven to have been somewhere else, not for every false witness.',words:['N285','N288']},
   // Monday, Dec 28
   P174:{ask:'The Great Beis Din rules that something is not allowed. What must we do?',
    choices:['Listen and follow the ruling','Follow it only if we agree','Look for someone who will say yes'],
@@ -43,9 +43,9 @@
    choices:['Do not sit in his place','Sit there if you got there first','Sit there when he is not looking'],
    hint:'How do we show awe and respect?',why:'One way to show awe and respect is not to sit in his place.',words:['N318','N314']},
   // Wednesday, Dec 30
-  N195:{ask:'What does this mitzvah warn us not to do?',
-   choices:['Eat and drink in a wild, greedy way','Ever eat meat or drink wine','Eat more when we are still hungry'],
-   hint:'Eating is not the problem. How is he eating?',why:'The Torah forbids the wild, greedy eating of the rebellious son.',words:['N318','P174']},
+  N195:{ask:'The Torah tells about one special case, the rebellious son (ben sorer u’moreh). Which story is like his?',
+   choices:['A boy steals his father’s money, buys meat and wine, and eats and drinks wildly with a bad group','A boy is very hungry after school and eats a big supper very fast','A boy takes extra meat and grape juice at the Shabbos meal with his family'],
+   hint:'Eating a lot is not enough. Which story has other wrong things in it too?',why:'This mitzvah is about that special case, with many exact conditions. Being hungry or eating a lot does not make a boy the rebellious son.',words:['N318','P174']},
   P37:{ask:'A regular kohen’s father passed away. What does the Torah tell the kohen?',
    choices:['He must help bury him, even though he becomes tamei','He must stay away, so that he stays tahor','He can choose whichever one he wants'],
    hint:'This is a mitzvah for him to do.',why:'For the close relatives the Torah lists, becoming tamei is a mitzvah, not a choice.',words:['P210','N195']},

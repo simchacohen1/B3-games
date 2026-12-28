@@ -33,6 +33,18 @@ test('every mitzvah of the pilot week has one complete question',()=>{
  assert.equal(c.FTTSeferQuestions.forRef('P1'),null);assert.equal(c.FTTSeferQuestions.forRef('toString'),null);
 });
 
+// Content review on PR #1583: these four must keep the exact case they are about.
+test('reviewed wording: P180 is edim zomemim, N195 is only the ben sorer u’moreh, P37 and N166 keep their exact case',()=>{
+ const {c}=page(),q=r=>c.FTTSeferQuestions.forRef(r);
+ assert.match(q('P180').ask,/two other witnesses prove that the first two were with them somewhere else/);assert.match(q('P180').ask,/\$100/);
+ assert.match(q('P180').choices[0],/\$100/);assert.match(q('P180').why,/not for every false witness/);
+ assert.match(q('N195').ask,/one special case, the rebellious son/);
+ for(const part of [/steals his father’s money/,/meat and wine/,/bad group/])assert.match(q('N195').choices[0],part);
+ assert.match(q('N195').why,/Being hungry or eating a lot does not make a boy the rebellious son/);
+ assert.match(q('P37').ask,/regular kohen’s father/);assert.match(q('P37').choices[0],/must help bury him, even though he becomes tamei/);
+ assert.match(q('N166').ask,/regular kohen’s neighbor .*other people are burying him/);
+});
+
 test('word choices are reviewed meanings, all different, and never from a later day',()=>{
  const {c}=page(),order=Object.keys(days).length?new Map():null;let i=0;
  for(let d=new Date('2026-12-01T12:00:00Z');d<new Date('2027-01-03T00:00:00Z');d.setUTCDate(d.getUTCDate()+1),i++)for(const r of calendar.lesson(d.toISOString().slice(0,10),days).mitzvos)order.set(r,i);

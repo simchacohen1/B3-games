@@ -21,7 +21,8 @@ All 248 positive and 365 negative references have an original concise English cl
 
 `understanding-questions.js` holds one hand-written question for each of that week's 14 mitzvos. Each right answer was compared with the Hebrew text of Rambam, Sefer HaMitzvos (Sefaria, retrieved Dec 27, 2026) and with `descriptions.js`. **A teacher's review of the wording and halacha is still needed before going live.** Points taken from the text beyond the description:
 
-- P180: money planned against the victim is taken from the witnesses (עשיתם לו כאשר זמם).
+- P180: only עדים זוממים: two other witnesses say "you were with us somewhere else" (Mishneh Torah, Edus 18:2), after beis din ruled (20:1). Witnesses who only contradict each other are not punished this way, so the question must never say that every false witness is. The money they planned to make him lose is paid by them, divided between them (18:1).
+- N195: only the ben sorer u'moreh "under the conditions" of that law, never everyday eating. The story uses stealing from his father, meat and wine, eating greedily, and a bad group (Mishneh Torah, Mamrim 7:1–2). It is a short example, not the full list of conditions; the punishment is left out on purpose for the boys' age.
 - P210: honor is giving food and drink (Sifra, quoted there). P211: awe is not sitting in his place (same).
 - N319: hitting either the father or the mother.
 - P37: a kohen becoming tamei for listed relatives is required, not his choice. N168: the Kohen Gadol not even for father or mother.
