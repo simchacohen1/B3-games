@@ -22,7 +22,9 @@ test.skip(!SITE || !CLASS || !boys[0] || !boys[1] || !teacherAccount, 'NOT VERIF
 test.setTimeout(5 * 60 * 1000);
 
 let n = 0;
-const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+// Nothing may cover or hide the page: the sign-in cover (game-gate.js) and the loading cover (b3-loading.js) are gone.
+const uncovered = (page: Page) => expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).visibility + (document.documentElement.classList.contains('b3-loading') ? ' loading' : '')), { timeout: 45000 }).toBe('visible');
+const shot = async (page: Page, name: string) => { await uncovered(page); n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
 test.afterAll(async () => { for (const c of contexts.splice(0)) await c.close().catch(() => undefined); });
 const errors: string[] = [];
@@ -87,15 +89,16 @@ test('the teacher opens and closes Story 2; boys with none and part of Story 1 f
   for (const p of [none, part]) { await expect(story2(p)).toContainText('🔒'); expect(await direct(p, { group: 0, part: 0 })).toBe('403 Your teacher has not opened Story 2 yet.'); }
   await shot(none, 'closed-library');
   await reader(none, 0);
+  await uncovered(none); await expect(none.locator('.locked-note')).toBeVisible();
   await expect(none.locator('.locked-note')).toContainText('Your teacher has not opened Story 2 yet.', { timeout: 30000 }); await expect(none.locator('#text')).toBeHidden();
   await shot(none, 'closed-reader');
 
   // The teacher opens steps 1-3: the reader opens by itself, and both boys can read and practice, steps 1-3 only.
   await setSteps(3);
-  await expect(teacher.locator('#roster')).toContainText('Open, not started'); await shot(teacher, 'teacher-opened-3-steps');
+  await expect(teacher.locator('#roster')).toContainText('Open, not started'); await teacher.locator('#roster').scrollIntoViewIfNeeded(); await shot(teacher, 'teacher-opened-3-steps');
   await expect(none.locator('#text')).toBeVisible({ timeout: 30000 });
   expect(await none.$$eval('#lessonSelect option', a => a.map(o => (o as HTMLOptionElement).disabled))).toEqual([false, false, false, true, true, true, true, true]);
-  await reader(none, 7); await expect(none.locator('#lessonCount')).toHaveText('Step 3 of 8', { timeout: 30000 }); await expect(none.locator('#lessonNext')).toBeDisabled();
+  await reader(none, 7); await expect(none.locator('#lessonCount')).toHaveText('Step 3 of 8', { timeout: 30000 }); await expect(none.locator('#lessonNext')).toBeDisabled(); await uncovered(none); await expect(none.locator('#text')).toBeVisible();
   await shot(none, 'boy-with-no-story1-practice-reads-step3');
   await library(none); await library(part);
   for (const p of [none, part]) {
@@ -120,7 +123,7 @@ test('the teacher opens and closes Story 2; boys with none and part of Story 1 f
   // Closed again while one boy is in Story 2 and the other is reading: both close by themselves, and the server refuses.
   await reader(part, 0); await expect(part.locator('#text')).toBeVisible({ timeout: 30000 });
   await setSteps(0);
-  await expect(part.locator('.locked-note')).toContainText('Your teacher has not opened Story 2 yet.', { timeout: 30000 }); await expect(part.locator('#text')).toBeHidden();
+  await uncovered(part); await expect(part.locator('.locked-note')).toBeVisible({ timeout: 30000 }); await expect(part.locator('.locked-note')).toContainText('Your teacher has not opened Story 2 yet.', { timeout: 30000 }); await expect(part.locator('#text')).toBeHidden();
   expect(await direct(part, { group: 0, part: 0 })).toMatch(/^403/);
   await library(none); await expect(story2(none)).toContainText('🔒');
   // And opened again: his saved round is still there.
