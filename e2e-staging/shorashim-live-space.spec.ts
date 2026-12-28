@@ -1,7 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { A, B, READY, fits, openClass, problems, shooter } from './shorashim-live-common';
 // Shorashim live game "Space words" (issue 1603): the meanings move, the same words and the same end for everyone, and the 🔊 never answers.
-test.skip(!READY, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+/* named here because staging-ci-run.cjs sets only the settings that the spec file itself names; the shared helpers read them */
+const CI_SETS = [process.env.FTT_SHORASHIM_PREVIEW, process.env.FTT_SHORASHIM_SHOTS];
+test.skip(!READY || !CI_SETS[0], 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
 const shot = shooter('shorashim-live-space-shots');
 
 test('a teacher runs Space words for two boys until the time is up', async ({ browser }) => {
