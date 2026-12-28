@@ -8,6 +8,7 @@ import { loadCredentials, watchPage, signInStudent, signInAdult } from './stagin
 // records and sends: his homework must tick and be Done by itself, and the teacher sees it. Boy 2 records but does not send (a
 // draft): his homework must stay open and show what is still left. Needs this branch's homeworkPortal on staging.
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="homework-posuk-autotick.spec.ts" -f students=5
+// (students=5 is required: the runner makes fresh boys only for more than 4; with fewer the test skips as NOT VERIFIED.)
 const SITE = String(process.env.FTT_HWPOSUK_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_HWPOSUK_PREVIEW must be a fun-torah-tools-staging address.');
 // The homework page and server only work on the main staging address, so the test runs there and serves this branch's pages.
@@ -102,8 +103,11 @@ test('Posuk Practice homework ticks by itself when the boy sends straight from P
       studentIds: [sender.id, drafter.id], items: [{ type: 'posuk', details: { sefer: 'Bereishis', perek: 1, from: 5, to: 5, skills: ['reading'] } }],
       autoDone: true, publishNow: true });
     assignmentId = made.id;
-    await t.evaluate(async ({ cls, until }) => { await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').set(until); },
-      { cls: classId, until: Date.now() + 60 * 60 * 1000 });
+    // A fresh class has every tool closed: open Homework and Posuk Practice (item posuk-practice-scroll) for an hour, as a teacher would.
+    await t.evaluate(async ({ cls, until }) => {
+      const access = (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil');
+      await access.update({ homework: until, 'posuk-practice-scroll': until });
+    }, { cls: classId, until: Date.now() + 60 * 60 * 1000 });
 
     // Boy 1: straight to Posuk Practice, records and sends. Its own page asks Homework to look; the homework is Done.
     const c1 = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(c1);
