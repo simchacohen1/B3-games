@@ -22,7 +22,8 @@ test.describe.configure({ retries: 0 });
 test.use({ actionTimeout: 45000 });
 
 const FIXED = /catch\(a\)\{return f&&f\.remove\(\),t\}/g;
-const safe = (s: string) => s.replace(/<\/(script)/gi, '<\\/$1');   // as class-activities-mirror.cjs does
+const lf = (s: string) => s.replace(/\r\n/g, '\n');   // a copy deployed from a Windows computer differs in its line ends only
+const safe = (s: string) => lf(s).replace(/<\/(script)/gi, '<\\/$1');   // as class-activities-mirror.cjs does
 const library = safe(fs.readFileSync(path.join(__dirname, '..', 'backend', 'functions', 'mirror-frame', 'rrweb.umd.min.js'), 'utf8'));
 const withoutFix = library.replace(FIXED, 'catch(a){return t}');
 
@@ -56,14 +57,16 @@ test('an uploaded game keeps its full height and a worksheet its place while the
     for (const [name, html] of [['Full game', GAME], ['Full sheet', SHEET]]) { const up: any = await call({ action: 'upload', name, classIds: [CLASS], html }); const id = up.id || up.activity?.id; expect(id, JSON.stringify(up)).toMatch(/^ad_/); ids.push(id); }
 
     const [control, game, sheet] = [await mk(), await mk(), await mk()];
-    const swaps = new Map<Page, number>();
+    const swaps = new Map<Page, number>(), different: string[] = [];
     for (const [p, script] of [[control, withoutFix], [game, library], [sheet, library]] as [Page, string][]) {
       await p.route(/\/a\/ad_[^/]+\/(\?|$)/, async route => {
         const response = await route.fetch(), body = await response.text();
         const open = '<script data-b3-mirror="1">', from = body.indexOf(open), to = body.indexOf('\n</script><script data-b3-mirror="2">');
         if (response.status() !== 200 || from < 0 || to < 0) return route.fulfill({ response });
         const served = body.slice(from + open.length, to);
-        expect([library, withoutFix].includes(served), 'staging serves this library, with or without the fix, and nothing else differs').toBe(true);
+        const now = lf(served), other = now.replace(FIXED, 'catch(a){return t}').replace(/let f;try\{const a=f=document/g, 'try{const a=document'), base = withoutFix.replace(/let f;try\{const a=f=document/g, 'try{const a=document');
+        let k = 0; while (k < base.length && base[k] === other[k]) k++;
+        if (other !== base) different.push(`from character ${k} (lengths ${other.length} and ${base.length}): served "${other.slice(k - 40, k + 80)}" here "${base.slice(k - 40, k + 80)}"`);
         swaps.set(p, (swaps.get(p) || 0) + 1);
         return route.fulfill({ response, body: body.slice(0, from + open.length) + script + body.slice(to) });
       });
@@ -78,6 +81,7 @@ test('an uploaded game keeps its full height and a worksheet its place while the
     const answer = inside(sheet).getByLabel('Answer 30', { exact: true });
     await inside(sheet).locator('#w1').fill(SECRETS[0]); await inside(sheet).locator('#w2').fill(SECRETS[1]);
     await answer.scrollIntoViewIfNeeded(); await answer.click(); await answer.pressSequentially('abc');
+    expect(different, 'staging serves this same library (with or without the fix)').toEqual([]);
     for (const p of [control, game, sheet]) expect(swaps.get(p), 'the recorder really was exchanged').toBeGreaterThan(0);
     await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 180000 }).toBeGreaterThanOrEqual(3);
     await game.waitForTimeout(4000);
