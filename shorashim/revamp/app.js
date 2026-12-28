@@ -483,7 +483,7 @@
   const pageHTML = (p, i) => '<section class="psheet side-' + p.side + '" data-page="' + (i + 1) + '">' + p.cards.map(c => {
     if (!c) return '<div class="pc empty"></div>';
     if (p.side === 'back') return '<div class="pc" data-id="' + esc(c.id) + '"><span class="pen' + (c.en.length > 26 ? ' long' : '') + '">' + esc(c.en) + '</span></div>';
-    const pic = cardPic(c); return '<div class="pc' + (pic ? '' : ' nopic') + '" data-id="' + esc(c.id) + '"><span class="phe" dir="rtl" lang="he">' + esc(c.he) + '</span>' + (pic ? '<span class="ppic">' + Pics.html(pic, '').replace(' loading="lazy"', '') + '</span>' : '') + '</div>';
+    const pic = cardPic(c); return '<div class="pc' + (pic ? '' : ' nopic') + '" data-id="' + esc(c.id) + '"><span class="phe' + (c.he.includes('/') ? ' forms' : '') + '" dir="rtl" lang="he">' + esc(c.he).replace(/\//g, '/<wbr>') + '</span>' + (pic ? '<span class="ppic' + (Pics.count((Pics.parse(pic) || {}).emoji || '') > 3 ? ' many' : '') + '">' + Pics.html(pic, '').replace(' loading="lazy"', '') + '</span>' : '') + '</div>';
   }).join('') + '</section>';
   /* other words, or another list: the numbers of the range fit the new list, the preview starts over, and pages made before are gone */
   function choicesChanged() { st.prSheet = 0; st.prPart = 0; st.printing = null; const area = $('printArea'); if (area) area.innerHTML = ''; const n = printList().length; $('prFrom').value = n ? 1 : ''; $('prTo').value = n || ''; renderPrint(); }
