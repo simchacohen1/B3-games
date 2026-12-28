@@ -359,7 +359,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     // 7. The teacher sees both boys' progress, and no level to set or test to ask for (issue 1606)
 
     await t.reload({ waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 }); await expect(t.locator('.startsel, .retake')).toHaveCount(0); await expect(t.locator('#boys')).not.toContainText(/level|test/i);
+    await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 }); await expect(t.locator('.startsel, .retake')).toHaveCount(0); await expect(t.locator('#boys')).not.toContainText(/level|word check|placement/i); await expect(t.locator('#boys thead')).not.toContainText(/test/i);   // the fictional boys are themselves called "Test Student"
     await noScroll(t, 'teacher page with data'); await shot(t, 'teacher-view-progress');
 
     // 9. A smaller laptop window (1280x720): the pages still fit on one screen
