@@ -189,12 +189,13 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
     const account = await window.B3TeacherAccountReady;
     if (account?.user && account.authorized) return load(account);
     setStory1Words(null);
-    // That signal answers only once, sometimes before his sign-in (or, on slow Wi-Fi, the sign-in code) is ready: ask for the list
-    // as soon as he is known as a teacher. Stops looking for the sign-in code after 2 minutes.
+    // That signal can answer before his sign-in is ready, and a listener added that early is told "not a teacher" once and never
+    // corrected (seen on staging, 28 Dec 2026). So listen again after 1, 2, 3... seconds, about a minute in all, until he is known.
     let done = false, tries = 0;
     const listen = () => {
-      if (window.B3SiteSettings) window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => { if (!done && user && authorized) { done = true; load({ user, access }); } });
-      else if (++tries < 480) setTimeout(listen, 250);
+      if (done || ++tries > 10) return;
+      window.B3SiteSettings?.onAuthStateChanged((user, authorized, access) => { if (!done && user && authorized) { done = true; load({ user, access }); } });
+      setTimeout(listen, 1000 * tries);
     };
     listen();
   }

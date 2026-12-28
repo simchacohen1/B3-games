@@ -54,12 +54,16 @@ test('teacher colors: the class list is used even when the one-time sign-in sign
  const html=fs.readFileSync(path.join(__dirname,'../yiddish/story2/index.html'),'utf8').replace(/\r\n/g,'\n');
  const start=html.indexOf('  async function teacherStory1Words() {'),src=html.slice(start,html.indexOf('\n  }\n',start)+4);
  const teacher={getIdToken:async()=>'t'};
- const run=async(first,later,slow)=>{const lists=[],calls=[];const window={B3TeacherAccountReady:Promise.resolve(first),B3SiteSettings:{onAuthStateChanged:cb=>later.forEach(a=>cb(...a))},YiddishAPI:{call:async(action,data)=>{calls.push([action,data.classId]);return {story1Words:['a']}}}};
-  if(slow){const s=window.B3SiteSettings;delete window.B3SiteSettings;setTimeout(()=>{window.B3SiteSettings=s},300)}
-  await vm.runInNewContext('('+src.trim()+')',{window,setTimeout,location:{search:''},URLSearchParams,setStory1Words:l=>lists.push(l)})();await new Promise(r=>setTimeout(r,slow?700:20));return {lists,calls}};
- const access={classIds:['alpha']},asked=[['teacherStory1Words','alpha']];
- assert.deepEqual(await run({user:teacher,authorized:true,access},[]),{lists:[['a']],calls:asked});
- assert.deepEqual(await run({authorized:false},[[null,false],[teacher,false],[teacher,true,access],[teacher,true,access]]),{lists:[null,['a']],calls:asked},'asked once, after he is confirmed');
- assert.deepEqual(await run({authorized:false},[[teacher,true,access]],true),{lists:[null,['a']],calls:asked},'the sign-in code arrives late');
- assert.deepEqual(await run({authorized:false},[[null,false]]),{lists:[null],calls:[]},'not a teacher: the standard list, nothing asked');
+ // answers[n]: what listener n is told (once, never corrected, as on the real page); null = the sign-in code is not loaded yet.
+ const run=async(first,answers)=>{const lists=[],calls=[],waits=[];let n=0;const window={B3TeacherAccountReady:Promise.resolve(first),YiddishAPI:{call:async(action,data)=>{calls.push([action,data.classId]);return {story1Words:['a']}}},
+   get B3SiteSettings(){const a=answers[Math.min(n++,answers.length-1)];return a&&{onAuthStateChanged:cb=>setImmediate(()=>cb(...a))}}};
+  const setTimeout=(f,ms)=>{waits.push(ms);setImmediate(()=>setImmediate(f))};
+  await vm.runInNewContext('('+src.trim()+')',{window,setTimeout,location:{search:''},URLSearchParams,setStory1Words:l=>lists.push(l)})();await new Promise(r=>globalThis.setTimeout(r,100));return {lists,calls,listened:n,waits}};
+ const access={classIds:['alpha']},asked=[['teacherStory1Words','alpha']],no=[null,false],yes=[teacher,true,access];
+ const good=async(first,answers,lists,why)=>{const r=await run(first,answers);assert.deepEqual([r.lists,r.calls],[lists,asked],why);return r};
+ await good({user:teacher,authorized:true,access},[yes],[['a']]);
+ const late=await good({authorized:false},[no,no,yes],[null,['a']],'the first listeners are told no and never corrected');assert.equal(late.listened,3,'stops once he is known');
+ await good({authorized:false},[null,null,yes],[null,['a']],'the sign-in code arrives late');
+ const never=await run({authorized:false},[no]);assert.deepEqual([never.lists,never.calls,never.listened],[[null],[],10],'not a teacher: the standard list, nothing asked, and it stops');
+ assert.deepEqual(never.waits,[1,2,3,4,5,6,7,8,9,10].map(x=>x*1000));
 });
