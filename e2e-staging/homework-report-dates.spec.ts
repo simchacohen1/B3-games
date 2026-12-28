@@ -126,6 +126,7 @@ test('Assignments report: week / chosen days, labelled date rule, same counts on
     // 1. Default: All assignments, exactly as before. 7 given, Absent not counted -> 6; done = last week's + the waiting one.
     await expect(t.locator('#rangeTime')).toHaveValue('all');
     await expect(t.locator('#reportSummary')).toBeHidden();
+    await expect(t.locator('#waitingAllDates')).toHaveCount(0);
     await expect(row.locator('.boy-count')).toHaveText('2 of 6');
     await shot(t, '01-by-boy-all-assignments-default');
 
@@ -134,6 +135,8 @@ test('Assignments report: week / chosen days, labelled date rule, same counts on
     await expect(t.locator('#reportSummary')).toContainText('This week');
     await expect(t.locator('#reportSummary')).toContainText('open on any of these days');
     await expect(t.locator('#rangeBasis')).toHaveValue('open');
+    // The waiting strip still lists every date, and now says so.
+    await expect(t.locator('#waitingAllDates')).toHaveText('· all dates, not only the days chosen');
     await expect(row.locator('.boy-count')).toHaveText('1 of 3');
     await expect(row.locator('.boy-tag.wait')).toBeVisible();
     await expect(row.locator('.boy-tag.back')).toBeVisible();

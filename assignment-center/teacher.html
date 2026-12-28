@@ -563,7 +563,7 @@ var Msgs=window.HomeworkMessages.create({role:'teacher',flat:true,call:function(
   who:function(c){return {classId:c.classId,studentId:c.id}},
   onUnread:function(n){dmUnread=n;drawMessagesCount()},
   onJump:async function(id,c){
-    if(c&&c.classId&&c.classId!==state.classId&&Array.prototype.some.call($('cls').options,function(o){return o.value===c.classId})){$('cls').value=c.classId;state.classId=c.classId;resetForm();await load()}
+    if(c&&c.classId&&c.classId!==state.classId&&Array.prototype.some.call($('cls').options,function(o){return o.value===c.classId})){$('cls').value=c.classId;state.classId=c.classId;resetForm();classChanged();await load()}
     openAssignment(id)}});
 $('dmBox').append(Msgs.root);
 $('dmEveryClass').hidden=!dmOnly.length;
@@ -619,7 +619,7 @@ auth.onAuthStateChanged(async function(u){
     state.classId=$('cls').value;$('app').style.display='';load().then(openAskedView);Msgs.refreshUnread();
   }catch(e){$('signin').style.display='';$('app').style.display='none';say($('signinMsg'),e.message)}
 });
-$('cls').onchange=function(){state.classId=$('cls').value;document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});setHomeClass($('cls').selectedOptions[0].textContent);resetForm();load()};
+$('cls').onchange=function(){state.classId=$('cls').value;document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});setHomeClass($('cls').selectedOptions[0].textContent);resetForm();classChanged();load()};
 document.querySelectorAll('input[name=aud]').forEach(function(r){r.onchange=function(){$('studentPick').style.display=r.value==='some'&&r.checked?'':'none'}});
 
 // Coming back to this tab picks up new hand-ins and notes, unless the teacher is typing or making an assignment.
@@ -636,7 +636,7 @@ async function load(){
   try{data=await api({action:'teacherList'})}
   catch(e){notice('Could not load your class: '+(e.message||'please try again.'),false);return}
   if(classId!==state.classId)return; // the teacher switched class while this was loading
-  state.data=data;loadedAt=Date.now();
+  state.data=data;state.dataClassId=classId;loadedAt=Date.now();
   // Each part is drawn on its own: one part that fails can never leave the waiting count or list out of date.
   [drawWaitingCount,buildPick,itemsBox.refresh,function(){var o=$('cls').selectedOptions[0],t=o?o.textContent:'';document.querySelectorAll('.className').forEach(function(n){n.textContent=t});setHomeClass(t)},renderOpenScreens,renderMessages,renderNotesCount].forEach(function(f){try{f()}catch(e){console.error('Homework teacher page:',e)}});
   if($('pageNotice').classList.contains('err'))notice('')
@@ -754,7 +754,7 @@ function renderWaitingStrip(){var w=waitingList(),strip=$('waitingStrip');strip.
     b.title=x.s.name+' · '+x.a.title+(at?' · sent '+H.when(at):'')+(files?' · '+plural(files,'file'):'')+(fresh?' · '+fresh+' new note'+(fresh>1?'s':''):'');
     b.setAttribute('aria-label','Check '+x.s.name+'’s work on '+x.a.title);b.onclick=function(){if(tabOf(x.a)!==state.listTab)state.listTab=tabOf(x.a);selectBoy(x.a.id,x.id)};return b}
   function draw(compact){strip.replaceChildren();strip.classList.toggle('compact',compact);
-    var h=el('h2');h.append(document.createTextNode('Waiting for your check '),el('span',String(w.length),'badge wait'));if(compact)h.append(el('small','· pick an assignment to see its boys','muted'));strip.append(h);
+    var h=el('h2');h.append(document.createTextNode('Waiting for your check '),el('span',String(w.length),'badge wait'));if(rangeText()){var all=el('small','· all dates, not only the days chosen','muted');all.id='waitingAllDates';h.append(all)}if(compact)h.append(el('small','· pick an assignment to see its boys','muted'));strip.append(h);
     var box=el('div',null,'waiting-groups'),row=null;
     groups.forEach(function(g){var openG=compact&&state.waitOpenGroup===g.a.id,t=el(compact?'button':'span',null,'waiting-group-title'+(openG?' open':''));t.dataset.waitingGroup=g.a.id;
       t.append(el('span',g.a.title,'t'),el('span',String(g.boys.length),'badge wait'));t.title=g.a.title+' · '+plural(g.boys.length,'boy')+' waiting';
@@ -810,10 +810,16 @@ function drawRange(){var box=$('rangeBox');if(!box)return;box.hidden=!ownRange;v
   var sel=$('rangeTime'),bs=$('rangeBasis'),r=state.range;
   if(!sel.options.length){RR.TIMES.forEach(function(x){sel.add(new Option(x[1],x[0]))});RR.BASIS.forEach(function(x){bs.add(new Option(x[1],x[0]))})}
   sel.value=r.time;bs.value=r.basis;$('rangeDays').hidden=r.time!=='custom';$('rangeBasisWrap').hidden=r.time==='all';$('rangeFrom').value=r.from;$('rangeTo').value=r.to}
-function setRange(change){state.range=RR.clean(Object.assign({},state.range,change));state.sel=null;renderReports()}
+function setRange(change){state.range=RR.clean(Object.assign({},state.range,change));scopeChanged();renderReports()}
+// The days or item changed: what was open belonged to the old scope, and "Show all" was a choice for that scope only.
+function scopeChanged(){state.sel=null;state.detailAll=false;state.backToStudent=null}
+// Another class: nothing open from the old class stays. A boy's page waits for the new class, then shows the same boy if he
+// is in it too (renderStudentDetail), or goes back to the list. The chosen days stay.
+function classChanged(){scopeChanged();state.waitOpenGroup=null;if(!$('screenStudent').hidden){$('oneStudent').replaceChildren(el('div','Loading this class…','card muted'));$('oneStudentHeading').textContent='Student'}}
 if(ownRange){$('rangeTime').onchange=function(){setRange({time:$('rangeTime').value})};$('rangeBasis').onchange=function(){setRange({basis:$('rangeBasis').value})};
   $('rangeFrom').onchange=function(){setRange({from:$('rangeFrom').value})};$('rangeTo').onchange=function(){setRange({to:$('rangeTo').value})}}
-if(window.B3Report){state.reportView='students';window.B3Report.onChange(function(){state.sel=null;if(state.data&&!$('screenAssignments').hidden)renderReports()})}
+// Class Reports' days, item or boys changed: the list and a boy's page open now both redraw with the new scope at once.
+if(window.B3Report){state.reportView='students';window.B3Report.onChange(function(){scopeChanged();if(!state.data)return;if(!$('screenAssignments').hidden)renderReports();if(!$('screenStudent').hidden)renderStudentDetail()})}
 function renderStudentList(box){var d=state.data,rows=HomeworkByBoy.rows({classId:state.classId,students:d.students,assignments:d.assignments.filter(function(a){return pubOf(a)!=='draft'&&shownInRange(a)}),state:boyState,late:function(a,s){return isOverdue(a,s)||isPastDue(s)}}).filter(boyInReport);
   if(!rows.length&&window.B3Report){box.append(el('div',window.B3Report.emptyText(),'card muted'));return}
   if(!rows.length){box.append(el('div','No students in this class yet.','card muted'));return}
@@ -998,7 +1004,9 @@ function reviewPanel(a,sid,earlier){var s=a.students[sid],now=H.handIns(s),key=a
   c.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+sid,title:'Notes with '+s.name,messages:s.messages||[],
     send:function(body){return api(Object.assign({assignmentId:a.id,studentId:sid},body))},onSent:load,onRead:function(){markSeen(s)}}));
   return c}
-function renderStudentDetail(){var root=$('oneStudent'),id=state.openStudentId,d=state.data;root.replaceChildren();if(!d)return;
+function renderStudentDetail(){var root=$('oneStudent'),id=state.openStudentId,d=state.data;if(!d||state.dataClassId!==state.classId)return; // a new class is still loading
+  if(!(d.students&&d.students[id])&&!d.assignments.some(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]})){state.openStudentId=null;state.detailAll=false;renderReports();showScreen('screenAssignments');fitLayout();return}
+  root.replaceChildren();
   var every=d.assignments.filter(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]}).sort(function(a,b){return (givenAt(b)||0)-(givenAt(a)||0)});
   // The same days (and, inside Class Reports, the same item) as the list he was opened from, unless the teacher chose "Show all".
   var scoped=every.filter(shownInRange),narrowed=scoped.length<every.length||!!rangeText(),rows=state.detailAll?every:scoped;

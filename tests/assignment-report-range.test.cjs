@@ -103,3 +103,25 @@ test('report only: the change adds no server call, record write or status change
     assert.ok(!/\bapi\(|\.set\(|\.update\(|\.push\(\{/.test(body), fn + ' only draws');
   }
 });
+
+// #1601 review comment 8145802615: scope or class changes while something is open.
+test('Class Reports filter changes redraw an open boy page too, and drop selection, Back-to-boy and "Show all"', () => {
+  assert.match(page, /window\.B3Report\.onChange\(function\(\)\{scopeChanged\(\);if\(!state\.data\)return;if\(!\$\('screenAssignments'\)\.hidden\)renderReports\(\);if\(!\$\('screenStudent'\)\.hidden\)renderStudentDetail\(\)\}\)/);
+  assert.match(page, /function scopeChanged\(\)\{state\.sel=null;state\.detailAll=false;state\.backToStudent=null\}/);
+  assert.match(page, /function setRange\(change\)\{[^\n]*scopeChanged\(\);renderReports\(\)\}/, 'own days choice resets the same way');
+});
+
+test('switching class mid-drilldown: nothing of the old class stays; shared boy keeps his page, another boy goes back to the list', () => {
+  assert.match(page, /\$\('cls'\)\.onchange=function\(\)\{[^\n]*resetForm\(\);classChanged\(\);load\(\)\};/);
+  assert.match(page, /state\.classId=c\.classId;resetForm\(\);classChanged\(\);await load\(\)/, 'the Messages class switch too');
+  assert.match(page, /function classChanged\(\)\{scopeChanged\(\);[^\n]*Loading this class/);
+  assert.match(page, /state\.data=data;state\.dataClassId=classId;/);
+  assert.match(page, /function renderStudentDetail\(\)\{[^\n]*if\(!d\|\|state\.dataClassId!==state\.classId\)return;/, 'never redrawn from the old class while the new one loads');
+  assert.match(page, /if\(!\(d\.students&&d\.students\[id\]\)&&!d\.assignments\.some\([^\n]*state\.openStudentId=null;state\.detailAll=false;renderReports\(\);showScreen\('screenAssignments'\)/);
+});
+
+test('the waiting strip keeps every date and says so when days are chosen', () => {
+  assert.match(page, /if\(rangeText\(\)\)\{var all=el\('small','· all dates, not only the days chosen','muted'\);all\.id='waitingAllDates';h\.append\(all\)\}/);
+  const strip = page.match(/function waitingList\(\)\{[^\n]*/)[0];
+  assert.ok(!/shownInRange|inReport/.test(strip), 'the strip itself is not filtered');
+});
