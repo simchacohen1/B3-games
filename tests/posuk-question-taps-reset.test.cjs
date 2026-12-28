@@ -30,6 +30,7 @@ function page(){
   vm.createContext(c);
   const names=['buildComprehensionQuestions','completeGeneratedComprehensionQuestions','resetComprehensionQuestionState','gradeCurrentQuestionAnswer','getQuestionPosukWords','renderQuestionWordChoices'];
   if(/function wordsInThisPosuk\(/.test(html))names.push('wordsInThisPosuk');
+  names.push('checkByQuestionId');
   vm.runInContext(names.map(fn).join('\n'),c);
   c.open=async(posukNum,text,answers)=>{
     c.currentPosukNum=posukNum;c.currentPosukText=text;

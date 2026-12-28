@@ -24,14 +24,16 @@ const KEEP = [
   'gradeTranslationChunk',
   'gradeComprehension',
   'generateComprehensionQuestions',
-  'gradeQuestionAnswer'
+  'gradeQuestionAnswer',
+  'regenerateComprehensionQuestions'
 ];
 // Production functions defined in the kept part of index.js but not needed here.
-const DROP = ['searchSefariaQuestions', 'synthesizeSpeech', 'regenerateComprehensionQuestions'];
+const DROP = ['searchSefariaQuestions', 'synthesizeSpeech'];
 // The grading functions are all defined above this line; everything after it
 // is unrelated production code (weekly quiz, rewards, gallery, homework...).
 const CUT_MARKER = 'exports.generateWeeklyQuiz = onRequest(';
-const HELPERS = ['paid-api-core.cjs', 'student-passcodes.cjs', 'question-answer-spans.cjs', 'answer-word-grading.cjs', 'posuk-answer-grading.cjs'];
+const HELPERS = ['paid-api-core.cjs', 'student-passcodes.cjs', 'question-answer-spans.cjs', 'answer-word-grading.cjs', 'posuk-answer-grading.cjs',
+  'comprehension-generator.cjs', 'question-id-core.js', 'chumash-question-sets-core.cjs'];
 
 function fail(message) { throw new Error('build-posuk-grading-functions: ' + message); }
 
@@ -40,7 +42,7 @@ function buildIndex(source) {
   if (cut < 0) fail('cut marker not found: ' + CUT_MARKER);
   const head = source.slice(0, cut + 1);
   for (const name of [...KEEP, ...DROP]) {
-    if (!head.includes('exports.' + name + ' = onRequest(')) fail('expected function missing from index.js: ' + name);
+    if (!head.includes('exports.' + name + ' = onRequest(') && !head.includes('exports.' + name + ' = require(')) fail('expected function missing from index.js: ' + name);
   }
   const defined = [...head.matchAll(/^exports\.(\w+)\s*=/gm)].map(m => m[1]);
   const unexpected = defined.filter(name => !KEEP.includes(name) && !DROP.includes(name));
@@ -58,6 +60,14 @@ function buildPaidApi(source) {
   return source.replace(pattern, 'const ALLOWED_ORIGINS = [' + JSON.stringify(STAGING_ORIGIN) + ']; // staging only');
 }
 
+// The fictional staging owner, and staging's teachers, who sign in with an email and password.
+function buildQuestionSets(source) {
+  const owner = "const OWNER_EMAIL = 'simcha5770@gmail.com';", providers = "const TEACHER_PROVIDERS = ['google.com'];";
+  if (!source.includes(owner) || !source.includes(providers)) fail('owner or sign-in setting not found in chumash-question-sets.js');
+  return source.replace(owner, "const OWNER_EMAIL = 'owner@funtorahtools-staging.test'; // staging only")
+    .replace(providers, "const TEACHER_PROVIDERS = ['google.com', 'password', 'custom']; // staging only");
+}
+
 function build(outDir = DEFAULT_OUT) {
   const out = path.resolve(outDir);
   if (out === ROOT || out === SOURCE || !path.basename(out)) fail('refusing to write to ' + out);
@@ -66,6 +76,7 @@ function build(outDir = DEFAULT_OUT) {
   const read = name => fs.readFileSync(path.join(SOURCE, name), 'utf8');
   fs.writeFileSync(path.join(out, 'index.js'), buildIndex(read('index.js')));
   fs.writeFileSync(path.join(out, 'paid-api.js'), buildPaidApi(read('paid-api.js')));
+  fs.writeFileSync(path.join(out, 'chumash-question-sets.js'), buildQuestionSets(read('chumash-question-sets.js')));
   for (const name of [...HELPERS, 'package.json', 'package-lock.json']) {
     fs.copyFileSync(path.join(SOURCE, name), path.join(out, name));
   }

@@ -24,7 +24,7 @@ test('other verses and repeated phrases resolve without special cases',()=>{
  assert.equal(matches(verse,'שני המלאכים',[1,2,3]),false);
 });
 test('old unverified question caches are not reused',()=>{
- const c={normalizeDivineNames:x=>x};
+ const c={normalizeDivineNames:x=>x,B3QuestionIds:require('../shared/question-id-core.js')};
  const start=html.indexOf('function normalizeGeneratedItems(');
  vm.runInNewContext(html.slice(start,html.indexOf('function readLocalGeneratedQuestions(',start)),c);
  const old={question:'Who came?',answerWordSets:[[2,3]]};
