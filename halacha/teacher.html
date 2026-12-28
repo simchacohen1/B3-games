@@ -3,9 +3,9 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Halacha Teacher · SOLS</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicons/halacha-teacher.svg">
-<style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:#eef4f8;color:#203040}header{background:#173b62;color:#fff;padding:16px 22px}main{max-width:1100px;margin:auto;padding:20px}.status{padding:12px;background:#fff;border-radius:12px;margin-bottom:15px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 4px 14px #0001}.card h3{margin:0 0 6px}.pill{display:inline-block;padding:4px 8px;border-radius:999px;background:#e5f5e7;color:#25612f;font-size:12px;font-weight:bold}.empty{color:#718096}.card button{margin-top:12px;border:0;border-radius:9px;padding:9px 12px;background:#173b62;color:white;font-weight:bold;cursor:pointer}.accessbox{background:#fff8df;border:3px solid #d2aa57;border-radius:16px;padding:16px;margin-bottom:18px}.accessbox h2{margin:0 0 8px}.accessrow{padding:10px 0;border-top:1px solid #e4d7b4}.accessrow:first-of-type{border-top:0}.accessrow strong{display:inline-block;min-width:150px}.simanBtns{display:inline-flex;gap:6px;flex-wrap:wrap;direction:rtl}.simanBtns button{margin:0;border:2px solid #b7cfdb;background:#fff;color:#173b62}.simanBtns button.on{background:#173b62;color:#fff}.hint{font-size:12px;color:#64748b;margin-top:6px}</style>
-<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script><script src="../firebase-config.js"></script><script src="../site-settings.js?v=20261215-day1"></script><script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
-<body><header><h1>📔 Halacha — Student Work</h1></header><main><div id=status class=status>Checking teacher access…</div><div id="accessBox" class="accessbox"><h2>🔒 Student Siman Access</h2><div id="accessRows">Loading…</div><div class="hint">Choose the furthest Siman students may open. Earlier Simanim stay available; later ones stay locked.</div></div><div id=grid class=grid></div></main>
+<style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:#eef4f8;color:#203040}header{background:#173b62;color:#fff;padding:16px 22px}main{max-width:1100px;margin:auto;padding:20px}.status{padding:12px;background:#fff;border-radius:12px;margin-bottom:15px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:9px}.boy{background:#fff;border-radius:12px;padding:9px 12px;box-shadow:0 2px 8px #0001;display:flex;align-items:center;justify-content:space-between;gap:10px}.boy h3{margin:0 0 4px;font-size:16px}.in{font-size:12px;color:#52606d;margin:2px 0 4px}.pill{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:bold}.pill.done{background:#e5f5e7;color:#25612f}.pill.zero{background:#e0ecfb;color:#1e3a8a}.pill.none{background:#eef1f4;color:#475569}.pill.unknown{background:#fef3c7;color:#92400e}.empty{color:#52606d}.boy button{flex:none;border:0;border-radius:9px;padding:9px 12px;background:#173b62;color:white;font-weight:bold;cursor:pointer}.pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;font-weight:bold}.pick[hidden]{display:none}.pick select{font:inherit;padding:7px 10px;border:1px solid #94a3b8;border-radius:9px;background:#fff}.pick .in{font-weight:normal;margin:0}.accessbox{background:#fff8df;border:3px solid #d2aa57;border-radius:16px;padding:16px;margin-bottom:18px}.accessbox h2{margin:0 0 8px}.accessrow{padding:10px 0;border-top:1px solid #e4d7b4}.accessrow:first-of-type{border-top:0}.accessrow strong{display:inline-block;min-width:150px}.simanBtns{display:inline-flex;gap:6px;flex-wrap:wrap;direction:rtl}.simanBtns button{margin:0;border:2px solid #b7cfdb;background:#fff;color:#173b62}.simanBtns button.on{background:#173b62;color:#fff}.hint{font-size:12px;color:#64748b;margin-top:6px}</style>
+<script src="../shared/report-view.js?v=20261228-halacha"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script><script src="../firebase-config.js"></script><script src="../site-settings.js?v=20261215-day1"></script><script src="../class-confirm-gate.js?v=20261203-siteclass"></script><script src="report-core.js?v=20261228-roster"></script><script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
+<body><header><h1>📔 Halacha — Student Work</h1></header><main><div id="classPick" class="pick" hidden><label>Class <select id="fClass"></select></label><span class="in">A scrapbook belongs to the boy, not to a class: a boy in two classes has the same one in both.</span></div><div id=status class=status>Checking teacher access…</div><div id="accessBox" class="accessbox"><h2>🔒 Student Siman Access</h2><div id="accessRows">Loading…</div><div class="hint">Choose the furthest Siman students may open. Earlier Simanim stay available; later ones stay locked.</div></div><div id=grid class=grid></div></main>
 <script>
 if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 const db=firebase.database();
@@ -13,8 +13,7 @@ const settingsApi=window.B3SiteSettings;
 const workspaceId=settingsApi?.workspaceId||"b3-2026";
 const statusEl=document.getElementById("status"),grid=document.getElementById("grid");
 function esc(s){return String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
-const HALACHA_SECTION_IDS=["a","b","c","d","e","f","s2a","s2b","s2c","s2d","s3a","s3b","s3c","s3d","s3e","s4a","s4b","s4c","s4d","s4e","s4f","s6a","s6b","s6c","s6d","s6e","s6f","s6g","s6h","s6i","s6j","s6k"];const SIMAN_ORDER=["א","ב","ג","ד","ו"];
-function doneCount(st){return HALACHA_SECTION_IDS.filter(x=>st&&st[x+"_done"]).length}
+const SIMAN_ORDER=["א","ב","ג","ד","ו"];
 async function editableClassIds(access){
  // The owner reads the whole list. A teacher may only read the classes assigned to them (the database rules allow each class on its own, not the list).
  let classes={};
@@ -33,49 +32,77 @@ async function renderSimanAccess(access){
   box.querySelectorAll("[data-class][data-siman]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await db.ref("b3Games/workspaces/"+workspaceId+"/classes/"+b.dataset.class+"/halachaAccess/maxSiman").set(b.dataset.siman);await renderSimanAccess(access)}catch(e){alert("Could not change Halacha access: "+(e.message||e))}});
  }catch(e){box.textContent="Could not load Siman access controls."}
 }
-async function classMembers(classId){
- const snap=await db.ref("b3Games/workspaces/"+workspaceId+"/classes/"+classId+"/members").once("value");
- return Object.entries(snap.val()||{}).filter(([,m])=>!m||m.active!==false).map(([id,m])=>({id,name:String(m?.name||id),classId}));
+/* ---------- Student work (reads only) ----------
+   Opened by itself: one of the teacher's own classes, or all of them. Inside Class Reports (window.B3Report): exactly the boys of the
+   class chosen there, and nothing is read for any other class. Every boy is listed; see report-core.js for what is said about his work. */
+const Core=window.B3HalachaReport,R=window.B3Report||null,Gate=window.B3ClassGate||null,classSel=document.getElementById("fClass");
+let classes=[],lost=[],shownBoys=[],works={},runNo=0,signedIn=false,wanted=new URLSearchParams(location.search).get("class")||"";
+// The classes this teacher may see here (a teacher: assigned and with Halacha on). lost = could not be read, so not known.
+async function readClasses(access){
+ const base="b3Games/workspaces/"+workspaceId+"/classes",all={};lost=[];
+ if(access?.role==="admin")Object.assign(all,(await db.ref(base).once("value")).val()||{});
+ else await Promise.all([...new Set((access?.classIds||[]).filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)))].map(async id=>{try{const row=(await db.ref(base+"/"+id).once("value")).val();if(row&&row.toolGrants?.halacha===true)all[id]=row}catch(e){console.warn("Class not readable",id,e);lost.push(id)}}));
+ return Object.entries(all).filter(([,row])=>row&&row.active!==false).map(([id,row])=>({id,name:Gate?Gate.label(id,row.name):String(row.name||id),members:row.members||{}})).sort((a,b)=>a.name.localeCompare(b.name));
 }
-async function authorizedRoster(access){
- if(access?.role==="admin"){
-  const classesSnap=await db.ref("b3Games/workspaces/"+workspaceId+"/classes").once("value");
-  const classIds=Object.entries(classesSnap.val()||{}).filter(([,row])=>row?.active!==false).map(([id])=>id);
-  const groups=await Promise.all(classIds.map(classMembers));
-  const unique=new Map();groups.flat().forEach(x=>{if(!unique.has(x.id))unique.set(x.id,x)});
-  return [...unique.values()].sort((a,b)=>a.name.localeCompare(b.name));
+async function readWork(id){
+ try{return Core.workOf({ok:true,value:(await db.ref("b3Games/students/"+id+"/halacha/siman1").once("value")).val()})}
+ catch(e){console.warn("Could not read Halacha for",id,e);return Core.workOf({ok:false})}
+}
+const nameOf=id=>Gate?Gate.label(id):id;
+const lostText=()=>!R&&!classSel.value&&lost.length?" · "+lost.map(nameOf).join(", ")+" could not be read, so those boys are not listed here.":"";
+function drawWork(){
+ if(!R&&lost.includes(classSel.value)){grid.innerHTML="";statusEl.textContent=nameOf(classSel.value)+" could not be read, so its boys and their work are not known. Refresh to try again.";return}
+ const list=R?shownBoys.filter(b=>R.keep(b.id,b.name)):shownBoys,many=!R&&!classSel.value;
+ grid.innerHTML=list.map(b=>{const w=works[b.id],can=w.kind==="done"||w.kind==="zero";
+  return '<div class="boy" data-student="'+esc(b.id)+'" data-work="'+w.kind+'"><div class="who"><h3>'+esc(b.name)+'</h3>'+(many?'<div class="in">In '+esc(b.classNames.join(", "))+'</div>':'')+'<span class="pill '+w.kind+'">'+esc(Core.workText(w))+'</span>'+(w.savedAt?'<div class="in">Last saved '+esc(new Date(w.savedAt).toLocaleString([], {dateStyle:"medium",timeStyle:"short"}))+'</div>':'')+'</div>'+(can?'<button type="button" data-open-student="'+esc(b.id)+'">Open scrapbook</button>':'')+'</div>'}).join("")
+  ||'<div class="boy empty">'+esc(shownBoys.length&&R?R.emptyText():lostText()?"No boys to show, but a class could not be read, so this is not known.":"No boys in this class yet.")+'</div>';
+ statusEl.textContent=Core.summary(list.map(b=>works[b.id]))+lostText();
+ grid.querySelectorAll("[data-open-student]").forEach(btn=>btn.onclick=()=>openStudent(btn.dataset.openStudent));
+}
+async function showClass(id){
+ const run=++runNo;statusEl.textContent="Loading student Halacha books…";
+ let boys;
+ if(R){const names=R.filters().roster;boys=Object.keys(names).map(x=>({id:x,name:names[x],classNames:[]})).sort((a,b)=>a.name.localeCompare(b.name))}
+ else{
+  classSel.value=id;boys=Core.roster(classes,id);
+  // Kept in the address, so Back from a scrapbook opens the same class again.
+  const u=new URL(location.href);u.searchParams.set("class",id||"all");history.replaceState(history.state,"",u);
  }
- const ids=await editableClassIds(access);
- const groups=await Promise.all(ids.map(classMembers));
- const unique=new Map();groups.flat().forEach(x=>{if(!unique.has(x.id))unique.set(x.id,x)});
- return [...unique.values()].sort((a,b)=>a.name.localeCompare(b.name));
+ const read=await Promise.all(boys.map(b=>readWork(b.id)));
+ if(run!==runNo)return;   // another class was chosen meanwhile
+ shownBoys=boys;works={};boys.forEach((b,i)=>{works[b.id]=read[i]});drawWork();
 }
+// The class to open on: the one in the address, else the class chosen for the whole site; all of the teacher's classes when it is neither.
+function pickClass(want){want=want||(Gate?Gate.getSite():"");return classes.some(c=>c.id===want)||lost.includes(want)?want:""}
 async function loadForAccess(user,authorized,access){
+ signedIn=false;runNo++;
  if(!user){statusEl.textContent="Please sign in from the Fun Torah Tools Teacher area first.";grid.innerHTML="";return}
  if(!authorized){statusEl.textContent="This Google account is not authorized for Teacher Tools.";grid.innerHTML="";return}
- statusEl.textContent="Loading student Halacha books…";renderSimanAccess(access);
+ statusEl.textContent="Loading student Halacha books…";
  try{
-  const roster=await authorizedRoster(access||{});
-  const rows=await Promise.all(roster.map(async s=>{
-   try{
-    const snap=await db.ref("b3Games/students/"+s.id+"/halacha/siman1").once("value");
-    return {...s,halacha:snap.val()};
-   }catch(e){console.warn("Could not read Halacha for",s.id,e);return {...s,halacha:null}}
-  }));
-  const cards=rows.filter(s=>s.halacha&&s.halacha.state).map(s=>{
-    const h=s.halacha,n=doneCount(h.state),updated=h.updatedAt?new Date(h.updatedAt).toLocaleString():"";
-    return '<div class="card"><h3>'+esc(s.name)+'</h3><span class="pill">'+n+' / '+HALACHA_SECTION_IDS.length+' sections started/completed</span><p>'+(updated?'Last saved: '+esc(updated):'Saved work available')+'</p><button type="button" data-open-student="'+esc(s.id)+'">Open scrapbook</button></div>';
-  });
-  grid.innerHTML=cards.join("")||'<div class="card empty">No student Halacha work has been saved yet.</div>';
-  statusEl.textContent="Student work — "+cards.length+" scrapbook"+(cards.length===1?"":"s")+" · "+roster.length+" students checked";
-  grid.querySelectorAll("[data-open-student]").forEach(btn=>btn.onclick=()=>openStudent(btn.dataset.openStudent));
+  if(!R){
+   renderSimanAccess(access);
+   classes=await readClasses(access||{});
+   if(!classes.length){grid.innerHTML="";statusEl.textContent=lost.length?"Your classes could not be read right now, so the boys' work is not known. Refresh to try again.":"No classes with Halacha are assigned to this teacher.";return}
+   classSel.innerHTML='<option value="">All classes</option>'+classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("")+lost.map(id=>'<option value="'+esc(id)+'">'+esc(nameOf(id))+' (could not be read)</option>').join("");
+   document.getElementById("classPick").hidden=false;if(Gate)Gate.allowAll=true;
+  }
+  signedIn=true;await showClass(R?"":pickClass(wanted));
  }catch(e){
   console.error(e);
-  statusEl.textContent="Could not load student work: "+(e.message||"teacher access error");
+  statusEl.textContent="The boys' work could not be read, so it is not known. Refresh to try again. ("+(e.message||"teacher access error")+")";
   grid.innerHTML="";
  }
 }
-function openStudent(id){sessionStorage.setItem("halachaTeacherViewStudent",id);location.href="index.html?teacherView="+encodeURIComponent(id)}
+classSel.onchange=()=>{wanted=classSel.value||"all";showClass(classSel.value)};
+if(!R)window.addEventListener("b3-class-changed",e=>{   // switched on the teacher toolbar or in another tab
+ const id=pickClass(e.detail&&e.detail.id);wanted=id||"all";if(signedIn&&id!==classSel.value)showClass(id);
+});
+if(R)R.onChange(()=>{if(shownBoys.length)drawWork()});
+// Inside Class Reports an opened scrapbook gets "← Back to all boys", which comes back to the same class and filters.
+function tellReports(open){try{if(R)window.parent.B3ClassReports.away(open)}catch(e){}}
+window.addEventListener("pageshow",()=>tellReports(false));
+function openStudent(id){sessionStorage.setItem("halachaTeacherViewStudent",id);tellReports(true);location.href="index.html?teacherView="+encodeURIComponent(id)}
 if(settingsApi&&typeof settingsApi.onAuthStateChanged==="function"){
  settingsApi.onAuthStateChanged(loadForAccess);
 }else{

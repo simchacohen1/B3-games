@@ -85,8 +85,7 @@
     gematria: { box: '#rows', rows: '#rows tr', name: cell, problem: function (r) { return r.classList.contains('none'); } },
     mishnayos: { box: '#mainContent', rows: 'tr.roster-row', name: function (r) { return words(r.querySelector('.rname')); }, id: function (r) { return r.dataset.id; }, problem: function (r) { var c = r.querySelector('[data-sort]'); return !c || !Number(c.dataset.sort); } },
     yiddish: { box: '#roster', rows: '#roster tr', name: function (r) { return words(r.querySelector('.student-name')); }, problem: function (r) { return words(r.lastElementChild) === 'Not started'; } },
-    wordbank: { box: '#roster', rows: '#roster .student', name: function (r) { return words(r.querySelector('strong')); }, id: function (r) { var b = r.querySelector('[data-student]'); return b ? b.dataset.student : ''; }, problem: function (r) { return /^0 collected/.test(words(r.querySelector('.counts'))); } },
-    halacha: { box: '#grid', rows: '#grid .card', name: function (r) { return words(r.querySelector('h3')); }, id: function (r) { var b = r.querySelector('[data-open-student]'); return b ? b.dataset.openStudent : ''; }, classOnly: true }
+    wordbank: { box: '#roster', rows: '#roster .student', name: function (r) { return words(r.querySelector('strong')); }, id: function (r) { var b = r.querySelector('[data-student]'); return b ? b.dataset.student : ''; }, problem: function (r) { return /^0 collected/.test(words(r.querySelector('.counts'))); } }
   };
   function cell(r) { return r.cells && r.cells.length > 1 ? words(r.cells[0]) : ''; }
   function filterRows(cfg) {
@@ -95,7 +94,7 @@
       var name = cfg.name(r), id = cfg.id ? cfg.id(r) : '';
       if (!name) return;   // a heading or a message, not a boy
       total++;
-      var ok = keep(id, name) && (!cfg.classOnly || inClass(id)) && (!x.problems || !cfg.problem || cfg.problem(r));
+      var ok = keep(id, name) && (!x.problems || !cfg.problem || cfg.problem(r));
       if (ok) { shown++; r.removeAttribute('data-report-hidden'); } else r.setAttribute('data-report-hidden', '');
     });
     var box = $(cfg.box), note = doc.getElementById('b3ReportEmpty');
